@@ -276,6 +276,67 @@ describe("QboProvider entity reads/writes", () => {
   });
 });
 
+describe("QuickBooks chart of accounts", () => {
+  // The Id is QuickBooks' internal key. Read as an account number it showed
+  // beside the name and matched unrelated Carbon account numbers by code.
+  // A sub-account's own name repeats under other parents; its full name not.
+  it("gives an account without a number no code, and a sub-account its full name", async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({
+        QueryResponse: {
+          Account: [
+            {
+              Id: "84",
+              Name: "Inventory Asset",
+              AccountType: "Other Current Asset",
+              Classification: "Asset"
+            },
+            {
+              Id: "85",
+              AcctNum: "1200",
+              Name: "Accounts Receivable (A/R)",
+              AccountType: "Accounts Receivable",
+              Classification: "Asset"
+            },
+            {
+              Id: "86",
+              Name: "Gas",
+              FullyQualifiedName: "Utilities:Gas",
+              AccountType: "Expense",
+              Classification: "Expense"
+            }
+          ]
+        }
+      })
+    );
+    const { provider } = makeProvider();
+
+    await expect(provider.listChartOfAccounts()).resolves.toEqual([
+      {
+        id: "84",
+        code: null,
+        name: "Inventory Asset",
+        accountType: "Other Current Asset",
+        accountClass: "Asset"
+      },
+      {
+        id: "85",
+        code: "1200",
+        name: "Accounts Receivable (A/R)",
+        accountType: "Accounts Receivable",
+        accountClass: "Asset"
+      },
+      {
+        id: "86",
+        code: null,
+        name: "Utilities:Gas",
+        accountType: "Expense",
+        accountClass: "Expense"
+      }
+    ]);
+  });
+});
+
 describe("listChanges (SupportsIncrementalPull)", () => {
   it("excludes Carbon-owned entities from the CDC sweep, ignoring provider-side changes to them", async () => {
     const { provider } = makeProvider();

@@ -566,12 +566,14 @@ export namespace Qbo {
   export type Department = z.infer<typeof DepartmentSchema>;
 
   /**
-   * Chart-of-accounts entry. `AcctNum` is optional in QBO — the account
-   * mapping falls back to `Id` when no number is assigned.
+   * Chart-of-accounts entry. `AcctNum` is optional in QBO; an account
+   * without one has no code. `FullyQualifiedName` ("Utilities:Gas") adds
+   * the parent names, which tell apart sub-accounts of one name.
    */
   export const AccountSchema = z.object({
     Id: z.string(),
     Name: z.string(),
+    FullyQualifiedName: z.string().optional(),
     AcctNum: z.string().optional(),
     AccountType: z.string(),
     /** "Asset" | "Liability" | "Equity" | "Revenue" | "Expense" */

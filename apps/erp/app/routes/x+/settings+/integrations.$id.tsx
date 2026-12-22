@@ -261,7 +261,13 @@ async function getAccountMappingTabData(
   client: SupabaseClient<Database>,
   companyId: string,
   integrationId: string,
-  chart: Array<{ id: string; code: string; name: string }>
+  chart: Array<{
+    id: string;
+    code: string | null;
+    name: string;
+    accountType?: string;
+    accountClass?: string | null;
+  }>
 ) {
   const db = getDatabaseClient();
 
@@ -319,7 +325,13 @@ async function getAccountMappingTabData(
   return {
     mappings: mappings.data ?? [],
     unmapped: unmapped.data ?? [],
-    chart,
+    chart: chart.map(({ id, code, name, accountType, accountClass }) => ({
+      id,
+      code,
+      name,
+      accountType: accountType ?? null,
+      accountClass: accountClass ?? null
+    })),
     proposals: proposals.data ?? [],
     requiredAccountIds,
     unmappedRequiredCount,
@@ -861,8 +873,16 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   // Provider chart of accounts for the Account Mapping tab. Xero manual
   // journals reference accounts by code, so only coded accounts are
-  // mappable.
-  let chartAccounts: Array<{ id: string; code: string; name: string }> = [];
+  // mappable. QuickBooks names most of its account types as Carbon's chart
+  // does, so only its accounts carry a type for the picker to rank by; Xero
+  // and QuickBooks both carry the account's class.
+  let chartAccounts: Array<{
+    id: string;
+    code: string | null;
+    name: string;
+    accountType?: string;
+    accountClass?: string | null;
+  }> = [];
 
   if (integrationId === "xero" && integrationData.data.active) {
     try {
@@ -883,7 +903,14 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
       chartAccounts = accounts.flatMap((account) =>
         account.Code
-          ? [{ id: account.AccountID, code: account.Code, name: account.Name }]
+          ? [
+              {
+                id: account.AccountID,
+                code: account.Code,
+                name: account.Name,
+                accountClass: account.Class ?? null
+              }
+            ]
           : []
       );
     } catch (error) {
@@ -995,11 +1022,12 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         qboIntegration.metadata
       ) as QboProvider;
 
-      // Already normalized to { id, code, name } with code = AcctNum ?? Id.
-      // QBO journal lines reference accounts by Id, so every account is
-      // mappable — no coded-accounts filter like Xero. (The quickbooks
-      // config defines no account-code settings fields, so dynamicOptions
-      // stays empty.)
+      // Already normalized to { id, code, name, accountType, accountClass };
+      // code is the account number, if any. QBO journal lines reference
+      // accounts by Id, so every account is mappable — no coded-accounts
+      // filter like Xero.
+      // (The quickbooks config defines no account-code settings fields, so
+      // dynamicOptions stays empty.)
       chartAccounts = await provider.listChartOfAccounts();
     } catch (error) {
       logger.error("Failed to fetch QuickBooks Online accounts for settings", {

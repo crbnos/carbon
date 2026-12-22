@@ -68,7 +68,7 @@ The QuickBooks Online card reads **Not Configured** and cannot be installed. On 
 An accounting integration has these tabs beyond the basic connection settings. **Tax Rates** shows for Xero and QuickBooks Online only.
 
 <FieldTable>
-  <Field name="Account Mapping">Map each Carbon posting account to a code in the provider's chart of accounts. Posted journals push using the mapped provider account. Use **Suggest with AI** or **Match by code** to fill the map, then resolve anything left unmapped.</Field>
+  <Field name="Account Mapping">Map each Carbon posting account to a code in the provider's chart of accounts. Posted journals push using the mapped provider account. Use **Suggest with AI** or **Match by code** to fill the map, then resolve anything left unmapped. Each row's picker lists first, on QuickBooks Online and Xero, the provider accounts of the Carbon account's class (asset, liability, equity, revenue or expense) or of its name, closest name first; among equally close names, the one whose code is the Carbon account number, then, on QuickBooks Online, those of the same type. QuickBooks accounts show their full name, parent first (`Utilities:Gas`), after the account number when they have one.</Field>
   <Field name="Dimensions">Map Carbon dimensions to the provider's tracking slots. Xero and QuickBooks expose two slots. Rillet sends every dimension on each line and provisions the matching fields automatically, so the slot editor does not apply to it.</Field>
   <Field name="Tax Rates">Map each <Term>tax code</Term> to a provider tax rate, once for sales and once for purchases (see below).</Field>
   <Field name="Posting Sync">Choose how posted journals reach the ledger (see below).</Field>

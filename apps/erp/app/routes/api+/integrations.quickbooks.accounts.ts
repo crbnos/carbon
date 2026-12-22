@@ -47,8 +47,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     ) as QboProvider;
 
     // Fetch accounts from QuickBooks Online — already normalized to
-    // { id, code, name } with code = AcctNum ?? Id (QBO account numbers
-    // are optional)
+    // { id, code, name }, with no code when the account has no number
     const accounts = await provider.listChartOfAccounts();
 
     // Format accounts for dropdown options. QBO references accounts by Id
@@ -56,10 +55,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     // the label shows the account number only when one is assigned.
     const options = accounts.map((account) => ({
       value: account.id,
-      label:
-        account.code !== account.id
-          ? `${account.code} - ${account.name}`
-          : account.name
+      label: account.code ? `${account.code} - ${account.name}` : account.name
     }));
 
     return data({ accounts: options });
