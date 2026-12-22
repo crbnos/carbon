@@ -8,9 +8,9 @@ import { memo, useMemo } from "react";
 import { Hyperlink, Table } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
 import type { InfiniteOptions } from "~/components/Table";
+import type { MethodOperation } from "~/modules/items/types";
 import { operationTypes } from "~/modules/shared/shared.models";
 import { useParts, useTools } from "~/stores";
-import type { MethodOperation } from "../../types";
 import { getPathToMakeMethod } from "./utils";
 
 type MethodOperationsTableProps = {

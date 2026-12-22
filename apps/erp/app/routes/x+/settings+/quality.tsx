@@ -6,6 +6,7 @@ import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { fetchAllFromTable } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import {
   Hidden,
   Input,
@@ -22,12 +23,9 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
-  HStack,
   Label,
   ScrollArea,
-  Switch,
-  toast,
-  VStack
+  toast
 } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
@@ -39,6 +37,10 @@ import { z } from "zod";
 import { Users } from "~/components/Form";
 import { SettingsPage, SettingsPageHeading } from "~/components/SettingsPage";
 import SettingsSectionHeader from "~/components/SettingsSectionHeader";
+import {
+  SettingToggleGroup,
+  SettingToggleRow
+} from "~/components/SettingToggle";
 import { useSavedToggle } from "~/hooks/useSavedToggle";
 import { settingsToggle } from "~/modules/settings/settings.models";
 import { GoodsInStorageCard } from "~/modules/settings/ui/Quality";
@@ -66,9 +68,10 @@ const samplingStandardValidator = z.object({
 });
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { api, client, companyId } = await authorize(request, {
-    "settings.quality": "View"
-  });
+  const { api, client, companyId } = await authorize(
+    request,
+    Permissions.Settings.Quality.View
+  );
 
   const [companySettings, locations, storageUnits] = await Promise.all([
     api.settings.getCompanySettings({}),
@@ -344,92 +347,40 @@ export default function QualitySettingsRoute() {
           <Trans>Issues</Trans>
         </SettingsSectionHeader>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <Trans>Issues: Hold Units</Trans>
-            </CardTitle>
-            <CardDescription>
+        <SettingToggleGroup>
+          <SettingToggleRow
+            label={t`Hold units with an open issue`}
+            description={
               <Trans>
-                Stop shop floor work on a serial unit while an issue linked to
+                Shop floor work stops on a serial unit while an issue linked to
                 it is open.
               </Trans>
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <HStack className="justify-between items-center">
-              <VStack className="items-start" spacing={1}>
-                <span className="font-medium">
-                  {holdEnabled ? (
-                    <Trans>Units with an open issue are on hold</Trans>
-                  ) : (
-                    <Trans>Open issues do not stop work</Trans>
-                  )}
-                </span>
-                <span className="text-sm text-muted-foreground">
-                  <Trans>
-                    When enabled, units marked Scrap or Return to Supplier stay
-                    blocked after the issue closes.
-                  </Trans>
-                </span>
-              </VStack>
-              <Switch
-                aria-label={t`Issues: Hold Units`}
-                checked={holdEnabled}
-                onCheckedChange={handleHoldToggle}
-                disabled={holdFetcher.state !== "idle"}
-              />
-            </HStack>
-          </CardContent>
-        </Card>
+            }
+            help={t`Units marked Scrap or Return to Supplier stay blocked after the issue closes.`}
+            checked={holdEnabled}
+            onCheckedChange={handleHoldToggle}
+            disabled={holdFetcher.state !== "idle"}
+          />
+        </SettingToggleGroup>
 
         <SettingsSectionHeader>
           <Trans>Inspections</Trans>
         </SettingsSectionHeader>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <Trans>Inspections: Require Different Inspector</Trans>
-            </CardTitle>
-            <CardDescription>
+        <SettingToggleGroup>
+          <SettingToggleRow
+            label={t`Require a different inspector`}
+            description={
               <Trans>
-                Warn when the person inspecting an inbound item is the same
+                Warns when the person inspecting an incoming item is the same
                 person who received it.
               </Trans>
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <HStack className="justify-between items-center">
-              <VStack className="items-start" spacing={1}>
-                <span className="font-medium">
-                  {fourEyesEnabled ? (
-                    <Trans>A different inspector is required</Trans>
-                  ) : (
-                    <Trans>The same person may inspect</Trans>
-                  )}
-                </span>
-                <span className="text-sm text-muted-foreground">
-                  {fourEyesEnabled ? (
-                    <Trans>
-                      Inspecting an item you received shows a warning.
-                    </Trans>
-                  ) : (
-                    <Trans>
-                      Enable to warn when the inspector also received the item.
-                    </Trans>
-                  )}
-                </span>
-              </VStack>
-              <Switch
-                aria-label={t`Inspections: Require Different Inspector`}
-                checked={fourEyesEnabled}
-                onCheckedChange={handleFourEyesToggle}
-                disabled={toggleFetcher.state !== "idle"}
-              />
-            </HStack>
-          </CardContent>
-        </Card>
+            }
+            checked={fourEyesEnabled}
+            onCheckedChange={handleFourEyesToggle}
+            disabled={toggleFetcher.state !== "idle"}
+          />
+        </SettingToggleGroup>
         <GoodsInStorageCard locations={locations} storageUnits={storageUnits} />
         <Card>
           <ValidatedForm

@@ -7,7 +7,7 @@ import { createContext, useContext, useMemo, useRef } from "react";
 import type { StoreApi } from "zustand";
 import { useStore } from "zustand";
 import { useShallow } from "zustand/react/shallow";
-import type { MethodLabels } from "../../../items.utils";
+import type { MethodLabels } from "~/modules/items/items.utils";
 import {
   type ChangeCounts,
   correctionNumbers,

@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// Planning action messages (spec §P1) — the persisted, assignable output of an
+// Planning action messages — the persisted, assignable output of an
 // MRP run. One row per suggested action:
 //
 //   Order / Make          — create new supply (from the shared reorder sizing)

@@ -4,6 +4,7 @@
 
 import type { Database, WeekStartDay } from "@carbon/database";
 import type { PageGate } from "@carbon/database/access";
+import { Permissions } from "@carbon/database/access";
 import {
   purchaseOrderStatus,
   purchaseReturnOrderStatus,
@@ -30,6 +31,7 @@ import {
   isValidSwiftBic
 } from "@carbon/utils/bank";
 import { colorNames } from "@carbon/utils/color";
+import { dateYearRangeMessage, isDateInYearRange } from "@carbon/utils/date";
 import { startOfPlanningWeek } from "@carbon/utils/datetime";
 import { addMonths } from "@carbon/utils/lease-math";
 import { groupBy } from "@carbon/utils/object";
@@ -53,14 +55,6 @@ import {
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 import {
-  address,
-  contact,
-  contactEmailRequiredMessage,
-  contactNameOrEmailMessage,
-  hasContactEmail,
-  hasContactNameOrEmail
-} from "~/types/validators";
-import {
   FORCE_DELETE_MIN_REASON_LENGTH,
   forceDeleteApprovalRefusal,
   forceDeleteWithdrawRefusal,
@@ -68,7 +62,15 @@ import {
   isForceDeleteConfirmed,
   itemType,
   taxExemptionReasons
-} from "../shared/shared.models";
+} from "~/modules/shared/shared.models";
+import {
+  address,
+  contact,
+  contactEmailRequiredMessage,
+  contactNameOrEmailMessage,
+  hasContactEmail,
+  hasContactNameOrEmail
+} from "~/types/validators";
 
 /**
  * Each KPI names the pages it reads, so the dashboard shows only what the person may see.
@@ -77,27 +79,27 @@ export const KPIs = [
   {
     key: "supplierQuoteCount",
     label: "Supplier Quotes",
-    gate: { "purchasing.supplierQuotes": "View" }
+    gate: Permissions.Purchasing.SupplierQuotes.View
   },
   {
     key: "purchaseOrderCount",
     label: "Purchase Orders",
-    gate: { "purchasing.purchaseOrders": "View" }
+    gate: Permissions.Purchasing.PurchaseOrders.View
   },
   {
     key: "purchaseInvoiceCount",
     label: "Purchase Invoices",
-    gate: { "invoicing.purchaseInvoices": "View" }
+    gate: Permissions.Invoicing.PurchaseInvoices.View
   },
   {
     key: "purchaseOrderAmount",
     label: "Purchase Order Amount",
-    gate: { "purchasing.purchaseOrders": "View" }
+    gate: Permissions.Purchasing.PurchaseOrders.View
   },
   {
     key: "purchaseInvoiceAmount",
     label: "Purchase Invoice Amount",
-    gate: { "invoicing.purchaseInvoices": "View" }
+    gate: Permissions.Invoicing.PurchaseInvoices.View
   }
   // {
   //   key: "turnaroundTime",
@@ -1146,6 +1148,112 @@ export function purchaseOrderLineDeleteRefusal(
   return isPurchaseOrderAmendable(status)
     ? "Cannot delete a line from a released purchase order. Lower its quantity, or reopen the order to make changes."
     : null;
+}
+
+/** The order a release or a move puts outside processing lines on. */
+export type OutsideProcessingTarget = {
+  purchaseOrderId: string;
+  status: string | null;
+  supplierId: string | null;
+  currencyCode: string | null;
+  purchaseOrderType: string | null;
+};
+
+/**
+ * Why outside processing lines may not go on this order, or null. The order
+ * takes them only before it goes to the supplier, from the same supplier in
+ * the same currency, and only as an Outside Processing order: receipt posting
+ * reads the order type to post the cost to the job.
+ */
+export function outsideProcessingTargetRefusal(
+  target: OutsideProcessingTarget | null | undefined,
+  expected: { supplierId: string; currencyCode: string }
+): string | null {
+  if (!target) return "Purchase order not found";
+  const id = target.purchaseOrderId;
+  if (target.purchaseOrderType !== "Outside Processing") {
+    return `${id} is not an outside processing purchase order`;
+  }
+  if (!purchaseOrderStatus.is("staging", target.status)) {
+    return `${id} is ${target.status}. Outside processing lines go only on a Draft or Planned purchase order.`;
+  }
+  if (target.supplierId !== expected.supplierId) {
+    return `${id} is for another supplier`;
+  }
+  if (target.currencyCode !== expected.currencyCode) {
+    return `${id} is in ${target.currencyCode}, not ${expected.currencyCode}`;
+  }
+  return null;
+}
+
+/** The order lines move from, as `movePurchaseOrderLines` reads it. */
+export type PurchaseOrderMoveSource = {
+  purchaseOrderId: string;
+  status: string | null;
+};
+
+/**
+ * Why lines may not move off this order, or null. A version an approval kept
+ * does not hold a moved line back: a Draft or Planned order has no pending
+ * approval (reopening cancels them), and a restore leaves the lines alone once
+ * a line of the version has left the order (`planPurchaseOrderRestore`).
+ */
+export function purchaseOrderMoveSourceRefusal(
+  source: PurchaseOrderMoveSource | null | undefined
+): string | null {
+  if (!source) return "Purchase order not found";
+  if (!purchaseOrderStatus.is("staging", source.status)) {
+    return `${source.purchaseOrderId} is ${source.status}. Lines move only off a Draft or Planned purchase order.`;
+  }
+  return null;
+}
+
+/** A line to move, with the rows of other documents that name it. */
+export type PurchaseOrderMoveLine = {
+  jobReadableId: string | null;
+  jobOperationId: string | null;
+  quantityShipped: number | null;
+  quantityReceived: number | null;
+  quantityInvoiced: number | null;
+  /** Shipment, receipt and fixed asset receipt lines. */
+  shipmentOrReceiptLines: number;
+  purchaseInvoiceLines: number;
+  nonConformanceLines: number;
+  purchaseReturnLines: number;
+};
+
+/**
+ * Why this line may not move to another order, or null. Only an outside
+ * processing line moves, and only while no other document names it: those
+ * documents point at the order it is on.
+ */
+export function purchaseOrderLineMoveRefusal(
+  line: PurchaseOrderMoveLine
+): string | null {
+  if (!line.jobOperationId) {
+    return "Only an outside processing line can move to another purchase order";
+  }
+  const name = line.jobReadableId ? `Job ${line.jobReadableId}` : "The line";
+  if (
+    (line.quantityShipped ?? 0) > 0 ||
+    (line.quantityReceived ?? 0) > 0 ||
+    (line.quantityInvoiced ?? 0) > 0
+  ) {
+    return `${name} has a quantity shipped, received or invoiced on this purchase order`;
+  }
+  if (line.shipmentOrReceiptLines > 0) {
+    return `${name} has a shipment or receipt line on this purchase order`;
+  }
+  if (line.purchaseInvoiceLines > 0) {
+    return `${name} has a purchase invoice line on this purchase order`;
+  }
+  if (line.nonConformanceLines > 0) {
+    return `${name} has a non-conformance on this purchase order`;
+  }
+  if (line.purchaseReturnLines > 0) {
+    return `${name} has a purchase return line on this purchase order`;
+  }
+  return null;
 }
 
 /**
@@ -2319,6 +2427,36 @@ export function lockedReturnLineField(
   return changed ? changed[0] : null;
 }
 
+/** The prices the Reprice preview showed, as its dialog sends them. */
+export const outsideProcessingRepriceValidator = z.object({
+  lines: z
+    .string()
+    .transform((val, ctx) => {
+      try {
+        return JSON.parse(val) as unknown;
+      } catch {
+        ctx.addIssue({ code: "custom", message: "Invalid lines" });
+        return z.NEVER;
+      }
+    })
+    .pipe(
+      z
+        .array(
+          z.object({
+            id: z.string().min(1),
+            supplierUnitPrice: z.number().finite().min(0)
+          })
+        )
+        .min(1, { message: "At least one line is required" })
+    )
+});
+
+/** The lines Move lines moves, and the order they go to: none makes a new one. */
+export const purchaseOrderLinesMoveValidator = z.object({
+  lineIds: zfd.repeatableOfType(z.string().min(1)),
+  targetPurchaseOrderId: zfd.text(z.string().optional())
+});
+
 /**
  * Credit dialog: repeatable per-line quantity rows (same encoding as
  * selectedLines — a JSON-encoded field)
@@ -2347,8 +2485,7 @@ export const purchaseReturnOrderCreditValidator = z.object({
 });
 
 // -- Leases (lessee, ASC 842) -------------------------------------------------
-// Spec: `.ai/specs/implemented/2026-10-11-lessee-leases.md`. Every enum value comes from
-// these arrays — the DB enums of the same name.
+// Every enum value comes from these arrays — the DB enums of the same name.
 
 export const leaseStatuses = [
   "Draft",
@@ -2409,11 +2546,18 @@ const leaseDate = (required: string) =>
   z
     .string()
     .min(1, { message: required })
-    .refine(isIsoDate, { message: INVALID_DATE });
+    .refine(isIsoDate, { message: INVALID_DATE })
+    .refine(isDateInYearRange, { message: dateYearRangeMessage });
 
 /** An optional lease date: a cleared DatePicker posts "". */
 const optionalLeaseDate = () =>
-  zfd.text(z.string().refine(isIsoDate, { message: INVALID_DATE }).optional());
+  zfd.text(
+    z
+      .string()
+      .refine(isIsoDate, { message: INVALID_DATE })
+      .refine(isDateInYearRange, { message: dateYearRangeMessage })
+      .optional()
+  );
 
 /** How long a lease runs, as the Details step asks it (the AR contract's
  *  Duration): N months from commencement, open-ended, or a custom end date.
@@ -2931,10 +3075,10 @@ export function purchaseOrderStatusAfterReversal(
 }
 
 /** `purchasing.finalizePurchasingRfqAndNotify`: the posting writes the supplier quotes as the system. */
-export const finalizePurchasingRfqAndNotifyPermission = {
-  "purchasing.rfqs": "Edit",
-  "purchasing.supplierQuotes": "Create"
-} satisfies PageGate;
+export const finalizePurchasingRfqAndNotifyPermission = Permissions.all(
+  Permissions.Purchasing.Rfqs.Edit,
+  Permissions.Purchasing.SupplierQuotes.Create
+) satisfies PageGate;
 
 /** A purchase requisition: anyone asks purchasing to buy a quantity of a part. */
 export const purchaseRequisitionValidator = z.object({

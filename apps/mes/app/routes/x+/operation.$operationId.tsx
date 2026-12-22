@@ -169,7 +169,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       error: ownedOperation.error ?? ownedEntity?.error
     });
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(
         request,
         error(
@@ -377,21 +377,21 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   if (job.error) {
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(request, error(job.error, "Failed to fetch job"))
     );
   }
 
   if (operation.error) {
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(request, error(operation.error, "Failed to fetch operation"))
     );
   }
 
   if (!job.data.itemId) {
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(request, error("Item ID is required", "Failed to fetch item"))
     );
   }
@@ -403,7 +403,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       operationId
     });
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(request, error(null, "Operation not found"))
     );
   }
@@ -421,7 +421,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   // boards hide it; this refuses a job-view or direct link too.
   if (op.operationType === "Outside Processing") {
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(request, error(null, OUTSIDE_PROCESSING_REFUSAL))
     );
   }
@@ -439,7 +439,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   // refuses too: the completion form must not run on lots it could not read.
   if (batchResult && (!batchResult.data || batchResult.error)) {
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(
         request,
         error(batchResult.error, "Failed to load the operation's batch", {
@@ -457,7 +457,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   });
   if (notOnFloor) {
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(request, error(null, notOnFloor))
     );
   }

@@ -31,12 +31,12 @@ import { dockerEndpoint } from "../services/docker-runtime.js";
 import { takeMachineLock } from "../services/machine-lock.js";
 import { withAdmin } from "../services/service-schemas.js";
 import { prepareTestDatabase } from "../services/test-database.js";
+import { TEST_USER_EMAIL } from "../services/test-snapshot.js";
 import {
   appEnv,
   stackProject,
   startTestStack,
   suiteEnv,
-  TEST_USER_EMAIL,
   type TestStack
 } from "../services/test-stack.js";
 import {
@@ -110,10 +110,9 @@ export async function test(options: TestOptions): Promise<void> {
   const root = await getWorktreeRoot();
   intro("Carbon · test");
   const running: Running = { stacks: [], processes: [], containers: [] };
-  const interrupted = async () => {
+  const interrupted = () => {
     log("stopping");
-    await stopAll(running);
-    process.exit(130);
+    void stopAll(running).finally(() => process.exit(130));
   };
   process.once("SIGINT", interrupted);
   process.once("SIGTERM", interrupted);

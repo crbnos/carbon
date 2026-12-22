@@ -15,7 +15,7 @@ import {
 } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
 import { useProcesses } from "~/components/Form/Process";
-import { partFieldsOf } from "../../items.utils";
+import { partFieldsOf } from "~/modules/items/items.utils";
 import {
   ItemResults,
   PART_TYPES,

@@ -17,22 +17,22 @@ import { useState } from "react";
 import { Link, useFetcher } from "react-router";
 import { CadModel, DeferredFiles } from "~/components";
 import { DatePicker, Hidden, Select, Submit } from "~/components/Form";
-import { path } from "~/utils/path";
-import type { SupersessionMode } from "../../items.models";
+import type { SupersessionMode } from "~/modules/items/items.models";
 import {
   changeNoticeAffectedItemChangeTypeValidator,
   changeNoticeAffectedItemCutoverValidator,
   changeNoticeChangeTypes,
   supersessionModeMeta,
   supersessionModes
-} from "../../items.models";
+} from "~/modules/items/items.models";
 import type {
   ChangeNoticeAffectedItemWithLabel,
   MethodSummary as MethodSummaryData
-} from "../../items.service";
-import { ItemDocuments, SupplierParts } from "../Item";
-import { MethodSummary } from "../MethodEditor/MethodSummary";
-import PartProperties from "../Parts/PartProperties";
+} from "~/modules/items/items.service";
+import { ItemDocuments, SupplierParts } from "~/modules/items/ui/Item";
+import { MethodSummary } from "~/modules/items/ui/MethodEditor/MethodSummary";
+import PartProperties from "~/modules/items/ui/Parts/PartProperties";
+import { path } from "~/utils/path";
 import type { AffectedItemDraft } from "./affectedItem.types";
 import ChangeNoticeDiffViewer from "./ChangeNoticeDiffViewer";
 import ChangeTypeBadge from "./ChangeTypeBadge";

@@ -5,7 +5,7 @@
 import { assertIsPost, error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import type { Json } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
@@ -27,9 +27,10 @@ import { path } from "~/utils/path";
 /** Saves a Draft's details from setup step 1 and moves on to Units. */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(request, {
-    "sales.rentalAgreements": "Edit"
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.Sales.RentalAgreements.Edit
+  );
 
   const { id } = params;
   if (!id) throw new Error("Could not find id");
@@ -82,11 +83,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     id,
     companyId,
     updatedBy: userId,
-    // Merged, so a field the form did not render is kept.
-    customFields: {
-      ...((current.data.customFields ?? {}) as Record<string, unknown>),
-      ...setCustomFields(formData)
-    } as NonNullable<Json>
+    customFields: setCustomFields(formData)
   });
   if (update.error) {
     throw redirect(
@@ -136,6 +133,7 @@ export default function RentalAgreementSetupDetailsRoute() {
         id,
         rentalAgreementId: agreement.rentalAgreementId ?? undefined,
         customerId: agreement.customerId ?? "",
+        customerReference: agreement.customerReference ?? undefined,
         customerLocationId: agreement.customerLocationId ?? undefined,
         customerContactId: agreement.customerContactId ?? undefined,
         // Only a Draft reaches setup, and its contacts always load.

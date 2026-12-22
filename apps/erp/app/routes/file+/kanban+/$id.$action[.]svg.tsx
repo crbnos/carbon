@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { generateQRCodeSVG } from "@carbon/documents/qr";
 import { getRequestOrigin } from "@carbon/utils/headers";
 import type { LoaderFunctionArgs } from "react-router";
@@ -10,7 +11,7 @@ import { data } from "react-router";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, { "inventory.kanbans": "View" });
+  const { api } = await authorize(request, Permissions.Inventory.Kanbans.View);
 
   const { id, action } = params;
   if (!id) throw new Error("Could not find kanban id");

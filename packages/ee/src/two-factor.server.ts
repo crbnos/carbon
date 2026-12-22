@@ -23,7 +23,7 @@ export async function updateRequireMfaSetting(
   requireMfa: boolean
 ) {
   if (requireMfa) {
-    await requireEntitlement(client, companyId, "TWO_FACTOR");
+    await requireEntitlement(companyId, "TWO_FACTOR");
   }
   return client
     .from("companySettings")

@@ -69,19 +69,19 @@ import {
   withOrphanActionRows
 } from "~/modules/production/ui/Planning/useDrawerOrders";
 import { usePastStartToast } from "~/modules/production/ui/Planning/usePastStartToast";
-import type { loader as openLinesLoader } from "~/routes/api+/purchasing.planning-open-lines";
-import type { action as bulkUpdateAction } from "~/routes/x+/purchasing+/planning.update";
-import { path } from "~/utils/path";
 import type {
   PlannedOrder,
   purchaseOrderStatusType
-} from "../../purchasing.models";
+} from "~/modules/purchasing/purchasing.models";
 import {
   isPurchaseOrderEditableFromPlanning,
   isPurchaseOrderLocked
-} from "../../purchasing.models";
-import type { PurchasingPlanningItem } from "../../types";
-import { PurchasingStatus } from "../PurchaseOrder";
+} from "~/modules/purchasing/purchasing.models";
+import type { PurchasingPlanningItem } from "~/modules/purchasing/types";
+import { PurchasingStatus } from "~/modules/purchasing/ui/PurchaseOrder";
+import type { loader as openLinesLoader } from "~/routes/api+/purchasing.planning-open-lines";
+import type { action as bulkUpdateAction } from "~/routes/x+/purchasing+/planning.update";
+import { path } from "~/utils/path";
 import { DrawerSuppliersTab } from "./DrawerSuppliersTab";
 import {
   type OpenPurchaseOrder,

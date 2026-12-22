@@ -5,6 +5,7 @@
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { deletePayment } from "~/modules/invoicing/invoicing.service";
@@ -18,9 +19,10 @@ import { path } from "~/utils/path";
  */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId } = await authorize(request, {
-    "invoicing.payments": "Full"
-  });
+  const { companyId } = await authorize(
+    request,
+    Permissions.Invoicing.Payments.Full
+  );
 
   const { paymentId } = params;
   if (!paymentId) {

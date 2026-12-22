@@ -19,7 +19,7 @@ import {
   LuPlus,
   LuUnlink
 } from "react-icons/lu";
-import type { MethodRoot } from "../../items.models";
+import type { MethodRoot } from "~/modules/items/items.models";
 import {
   type ChangeStory,
   changeStory,

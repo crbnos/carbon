@@ -12,7 +12,7 @@ import {
   getSmoothStepPath
 } from "@xyflow/react";
 import { memo, type ReactNode } from "react";
-import { inspectionFailedResult } from "../../items.models";
+import { inspectionFailedResult } from "~/modules/items/items.models";
 import type { FlowEdge, FlowEdgeLabel } from "./flow-layout";
 
 /**

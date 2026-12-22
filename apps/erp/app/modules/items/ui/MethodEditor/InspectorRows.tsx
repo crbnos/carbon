@@ -28,17 +28,17 @@ import {
 import { useUnitOfMeasure } from "~/components/Form/UnitOfMeasure";
 import { useUser } from "~/hooks";
 import {
+  canWriteField,
+  type MethodLabels,
+  partFieldsOf,
+  workCenterRunsProcess
+} from "~/modules/items/items.utils";
+import {
   methodType,
   operationTypes,
   standardFactorType
 } from "~/modules/shared/shared.models";
 import { path } from "~/utils/path";
-import {
-  canWriteField,
-  type MethodLabels,
-  partFieldsOf,
-  workCenterRunsProcess
-} from "../../items.utils";
 import {
   Field,
   options,

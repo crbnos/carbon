@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { useLingui } from "@lingui/react/macro";
 import { useSubmit } from "react-router";
 import { Confirm, ConfirmDelete } from "~/components/Modals";
@@ -63,19 +64,21 @@ export function useRentalLineActions(rentalAgreement: RentalAgreement) {
   const id = rentalAgreement.id!;
   const isDraft = rentalAgreement.status === "Draft";
   const isActive = rentalAgreement.status === "Active";
-  const canUpdate = permissions.has({ "sales.rentalAgreements": "Edit" });
+  const canUpdate = permissions.has(Permissions.Sales.RentalAgreements.Edit);
   // Deliver and Return draft an inventory document.
   const canMoveUnits =
     canUpdate &&
-    permissions.has({
-      "inventory.shipments": "Create",
-      "inventory.receipts": "Create"
-    });
+    permissions.has(
+      Permissions.all(
+        Permissions.Inventory.Shipments.Create,
+        Permissions.Inventory.Receipts.Create
+      )
+    );
   // Selling bills a charge and drafts its invoice.
   const canSellPermission =
     canUpdate &&
-    permissions.has({ "sales.rentalAgreements": "Create" }) &&
-    permissions.has({ "invoicing.salesInvoices": "Create" });
+    permissions.has(Permissions.Sales.RentalAgreements.Create) &&
+    permissions.has(Permissions.Invoicing.SalesInvoices.Create);
   const purchaseOptionAmount = rentalAgreement.purchaseOptionAmount ?? 0;
   const currencyFormatter = useCurrencyFormatter({
     currency: rentalAgreement.currencyCode ?? undefined
@@ -83,14 +86,13 @@ export function useRentalLineActions(rentalAgreement: RentalAgreement) {
 
   const stateOf = (line: RentalAgreementLine): RentalLineActionState => {
     // Returned and Sold lines are finished. A receipt also takes back a
-    // Pending unit (spec Q8).
+    // Pending unit.
     const canReturn =
       isActive && (line.status === "On Rent" || line.status === "Pending");
     return {
       canDeliver: isActive && line.status === "Pending",
       canReturn,
-      // A unit treated as a sale comes back on a receipt, with Return To
-      // (plan decision P1).
+      // A unit treated as a sale comes back on a receipt, with Return To.
       canRelease:
         isActive &&
         line.status === "Pending" &&
@@ -108,7 +110,7 @@ export function useRentalLineActions(rentalAgreement: RentalAgreement) {
       returnDisabled: !canMoveUnits,
       releaseDisabled: !canUpdate,
       sellDisabled: !canSellPermission,
-      deleteDisabled: !permissions.has({ "sales.rentalAgreements": "Full" })
+      deleteDisabled: !permissions.has(Permissions.Sales.RentalAgreements.Full)
     };
   };
 

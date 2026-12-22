@@ -6,6 +6,7 @@ import { dataOrThrow, respond } from "@carbon/api/carbon.server";
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { getOnshapePanelOrigin } from "@carbon/ee/onshape";
 import { validationError, validator } from "@carbon/form";
 import type { JSONContent } from "@carbon/react";
@@ -54,7 +55,7 @@ import { path } from "~/utils/path";
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { client, companyId, api } = await authorize(
     request,
-    { "parts.parts": "View" },
+    Permissions.Parts.Parts.View,
     { bypassRls: true }
   );
 
@@ -273,7 +274,7 @@ export default function PartDetailsRoute() {
                 root={{ type: "make", id: methodData.makeMethod.id }}
                 summary={methodData.methodSummary}
                 isDisabled={
-                  !permissions.has({ "parts.parts": "Edit" }) ||
+                  !permissions.has(Permissions.Parts.Parts.Edit) ||
                   methodData.makeMethod.status !== "Draft" ||
                   !!draftLock
                 }
@@ -306,7 +307,7 @@ export default function PartDetailsRoute() {
 
           <CadModel
             isReadOnly={
-              !permissions.has({ "parts.parts": "Edit" }) || !!draftLock
+              !permissions.has(Permissions.Parts.Parts.Edit) || !!draftLock
             }
             metadata={{ itemId }}
             modelUpload={partData?.partSummary ?? null}
@@ -315,7 +316,7 @@ export default function PartDetailsRoute() {
           />
           <ExternalSourceCard
             itemId={itemId}
-            canDetach={permissions.has({ "parts.parts": "Edit" })}
+            canDetach={permissions.has(Permissions.Parts.Parts.Edit)}
             onshapeOrigin={onshapeOrigin}
           />
           <ItemRiskRegister itemId={itemId} />

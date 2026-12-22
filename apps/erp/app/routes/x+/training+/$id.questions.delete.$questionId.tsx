@@ -5,14 +5,16 @@
 import { error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 import { deleteTrainingQuestion } from "~/modules/resources/resources.service";
 
 export async function action({ request, params }: ActionFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    "resources.training": "Full"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Resources.Training.Full
+  );
 
   const { questionId } = params;
 

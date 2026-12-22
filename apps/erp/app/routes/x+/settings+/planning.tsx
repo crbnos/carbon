@@ -5,6 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import { Heading, ScrollArea, VStack } from "@carbon/react";
@@ -15,6 +16,7 @@ import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
 import { z } from "zod";
 import SettingsSectionHeader from "~/components/SettingsSectionHeader";
+import { SettingToggleGroup } from "~/components/SettingToggle";
 import {
   forecastConsumptionValidator,
   mrpScheduleValidator,
@@ -25,12 +27,12 @@ import {
 } from "~/modules/settings/settings.models";
 import { getItemPostingGroupResponsibilities } from "~/modules/settings/settings.service";
 import {
-  CalendarWeeksCard,
+  CalendarWeeksToggle,
   ForecastConsumptionCard,
   MrpScheduleCard,
   PlanningHorizonCard,
-  PlanningPurchaseOrderApprovalCard,
-  ReorderPointFromStockCard,
+  PlanningPurchaseOrderApprovalToggle,
+  ReorderPointFromStockToggle,
   RescheduleToleranceCard,
   ResponsibleEmployeeCard,
   WeekStartDayCard
@@ -46,9 +48,10 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId, api } = await authorize(request, {
-    "settings.planning": "View"
-  });
+  const { client, companyId, api } = await authorize(
+    request,
+    Permissions.Settings.Planning.View
+  );
 
   const [companySettings, locations, itemGroups, responsibilities] =
     await Promise.all([
@@ -233,16 +236,20 @@ export default function PlanningSettingsRoute() {
           backwardPeriods={forecastConsumptionBackwardPeriods}
           forwardPeriods={forecastConsumptionForwardPeriods}
         />
-        <ReorderPointFromStockCard
-          planReorderPointItemsFromStock={planReorderPointItemsFromStock}
-        />
-        <CalendarWeeksCard useCalendarWeeks={useCalendarWeeks} />
+        <SettingToggleGroup>
+          <ReorderPointFromStockToggle
+            planReorderPointItemsFromStock={planReorderPointItemsFromStock}
+          />
+          <CalendarWeeksToggle useCalendarWeeks={useCalendarWeeks} />
+        </SettingToggleGroup>
         <WeekStartDayCard planningWeekStartDay={planningWeekStartDay} />
-        <PlanningPurchaseOrderApprovalCard
-          skipApprovalForPlanningPurchaseOrders={
-            skipApprovalForPlanningPurchaseOrders
-          }
-        />
+        <SettingToggleGroup>
+          <PlanningPurchaseOrderApprovalToggle
+            skipApprovalForPlanningPurchaseOrders={
+              skipApprovalForPlanningPurchaseOrders
+            }
+          />
+        </SettingToggleGroup>
 
         <SettingsSectionHeader>
           <Trans>Ownership</Trans>

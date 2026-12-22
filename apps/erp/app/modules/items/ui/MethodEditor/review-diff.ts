@@ -4,14 +4,14 @@
 
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
-import type { MethodEntity } from "../../items.models";
+import type { MethodEntity } from "~/modules/items/items.models";
 import {
   METHOD_ROOT_TABLES,
   type MethodLabels,
   type MethodRefusal,
   type MethodRowEntity,
   type RevisionChange
-} from "../../items.utils";
+} from "~/modules/items/items.utils";
 import {
   correctionNumbers,
   EMPTY_KEYS,

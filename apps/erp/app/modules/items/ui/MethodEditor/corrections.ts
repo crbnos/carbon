@@ -2,8 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { inspectionFailedResult } from "../../items.models";
-import { triggerMisfit } from "../../items.utils";
+import { inspectionFailedResult } from "~/modules/items/items.models";
+import { triggerMisfit } from "~/modules/items/items.utils";
 import {
   EMPTY_KEYS,
   groupKey,

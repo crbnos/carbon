@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Button,
   Card,
@@ -29,7 +30,7 @@ const PersonAbilities = ({ personId, abilities }: PersonAbilitiesProps) => {
   const { t } = useLingui();
   const navigate = useNavigate();
   const permissions = usePermissions();
-  const canUpdate = permissions.has({ "resources.abilities": "Edit" });
+  const canUpdate = permissions.has(Permissions.Resources.Abilities.Edit);
 
   return (
     <Card>

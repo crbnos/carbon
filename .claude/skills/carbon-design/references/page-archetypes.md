@@ -123,7 +123,7 @@ Centered `max-w-[80rem] p-4`: header Card (name + ⋮ + `CardAttributes` strip o
 
 - **Header** — `DocumentPageHeader`: flat (no Card), pinned, a bottom rule only once content scrolls under it. ID (`Heading h2`) + `Copy` + ⋯ menu + status left; outputs then lifecycle actions right, exactly one `primary` (the next step), hidden once it can no longer apply; a muted `meta` line under the ID ("Created 3 days ago by X · Posted Sep 30 by Y").
 - **Body** — the record's own fields laid flat (`ValidatedForm` with no Card, grids on container queries), then the work (lines, notes) as Cards. Line rows size by their own width (`@container`), never by the viewport — the pane is resizable.
-- **Side panel** — `DocumentSidebar`: **Documents** (one untitled `RelatedDocumentGroup` of `RelatedDocument` rows: counterparty, source, downstream with status, then files as `external` rows) and **Activity** (the inline `AuditLogFeed`), Activity only for audit-logged entities. Cross-link buttons and the ⋯ History item do not exist here. Exemplar: `routes/x+/shipment+/$shipmentId.tsx` + `modules/inventory/ui/Shipments/Shipment{Header,Documents,Form}.tsx`. Rollout notes: `.ai/plans/implemented/2026-10-02-document-page-layout.md`.
+- **Side panel** — `DocumentSidebar`: **Documents** (one untitled `RelatedDocumentGroup` of `RelatedDocument` rows: counterparty, source, downstream with status, then files as `external` rows) and **Activity** (the inline `AuditLogFeed`), Activity only for audit-logged entities. Cross-link buttons and the ⋯ History item do not exist here. Exemplar: `routes/x+/shipment+/$shipmentId.tsx` + `modules/inventory/ui/Shipments/Shipment{Header,Documents,Form}.tsx`.
 
 ## 8. Archetype F — Settings preference page
 
@@ -135,7 +135,7 @@ ScrollArea → VStack py-12 px-4 max-w-[60rem] mx-auto gap-4
   Card [ CardHeader(Title + Description) … Switch on the right → saves instantly + toast ]
 ```
 
-One Card = one independently saved concern (one `intent` each in the route action). A single on/off is a `Switch` / `Boolean bordered` toggle card that autosaves; multi-field groups have a Save footer. Exemplars: `routes/x+/settings+/sales.tsx`, `routes/x+/settings+/inventory.tsx`, `routes/x+/settings+/items.tsx` (toggles), `components/SettingsSectionHeader.tsx`. A toggle's label states the current state plus a one-line consequence (`dd560505c1`).
+One Card = one independently saved concern (one `intent` each in the route action). A single on/off is a `Switch` / `Boolean bordered` toggle card that autosaves; multi-field groups have a Save footer. Exemplars: `routes/x+/settings+/sales.tsx`, `routes/x+/settings+/inventory.tsx`, `routes/x+/settings+/items.tsx` (toggles), `components/SettingsSectionHeader.tsx`. A setting that is only a toggle is a `SettingToggleRow` (its name, one plain line on what it does, the switch); the toggle-only settings of one section share one `SettingToggleGroup` card, so no card repeats its title as a toggle label. A toggle inside a card with more in it is a `SettingToggle`. All three are in `components/SettingToggle.tsx`. A label is fixed and never changes with the switch: the switch shows the state, and the save toast says what changed. Use the ⓘ `help` only for what the visible line does not already say.
 
 Company-wide preferences go in Settings (`modules/settings/ui/useSettingsSubmodules.tsx`). Module lookup tables (types, reasons, statuses) go in the module's **Configure** sub-nav group, not in Settings.
 

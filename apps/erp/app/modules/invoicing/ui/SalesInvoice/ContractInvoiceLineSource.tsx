@@ -8,8 +8,8 @@ import { useEffect, useState } from "react";
 import { useParams } from "react-router";
 import { Hyperlink } from "~/components";
 import { useRouteData, useUser } from "~/hooks";
+import type { SalesInvoiceLine } from "~/modules/invoicing/types";
 import { path } from "~/utils/path";
-import type { SalesInvoiceLine } from "../../types";
 
 /**
  * A line drafted from a contract's invoice schedule carries the contract and

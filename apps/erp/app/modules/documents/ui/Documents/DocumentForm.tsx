@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import {
   Button,
@@ -33,7 +34,7 @@ const DocumentForm = ({ initialValues, ownerId }: DocumentFormProps) => {
   const dialog = useRouteDialog();
   const onClose = dialog.close;
 
-  const isDisabled = !permissions.has({ documents: "Edit" });
+  const isDisabled = !permissions.has(Permissions.Documents.Edit);
 
   return (
     <Drawer

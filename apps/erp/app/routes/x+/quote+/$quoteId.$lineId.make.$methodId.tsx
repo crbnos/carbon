@@ -6,6 +6,7 @@ import { dataOrThrow } from "@carbon/api/carbon.server";
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { VStack } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
 import { useLingui } from "@lingui/react/macro";
@@ -19,7 +20,7 @@ import { QuoteMakeMethodTools } from "~/modules/sales/ui/Quotes";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, { "sales.quotes": "View" });
+  const { api } = await authorize(request, Permissions.Sales.Quotes.View);
 
   const { quoteId, lineId, methodId } = params;
   if (!quoteId) throw new Error("Could not find quoteId");
@@ -60,7 +61,7 @@ export default function QuoteMakeMethodRoute() {
         root={{ type: "quote", id: methodId }}
         summary={loaderData.methodSummary}
         isDisabled={
-          !permissions.has({ "sales.quotes": "Edit" }) ||
+          !permissions.has(Permissions.Sales.Quotes.Edit) ||
           loaderData.methodSummary.status !== "Draft"
         }
       />
@@ -69,7 +70,7 @@ export default function QuoteMakeMethodRoute() {
           {(model) => (
             <CadModel
               key={`cad:${model.itemId}`}
-              isReadOnly={!permissions.has({ "sales.quotes": "Edit" })}
+              isReadOnly={!permissions.has(Permissions.Sales.Quotes.Edit)}
               metadata={{
                 itemId: model?.itemId ?? undefined
               }}

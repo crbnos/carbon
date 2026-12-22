@@ -18,8 +18,8 @@ import {
 import type { ReturnType as RuleReturnType } from "~/components/Configurator/types";
 import { Boolean } from "~/components/Form";
 import { useImageUpload } from "~/hooks/useImageUpload";
-import { methodRowFieldsValidator } from "../../items.models";
-import { canWriteField, type MethodLabels } from "../../items.utils";
+import { methodRowFieldsValidator } from "~/modules/items/items.models";
+import { canWriteField, type MethodLabels } from "~/modules/items/items.utils";
 import { FieldRuleButton, useTakesRules } from "./InspectorRules";
 import {
   type RowView,

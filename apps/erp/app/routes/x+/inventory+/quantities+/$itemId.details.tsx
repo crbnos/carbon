@@ -5,7 +5,7 @@
 import { error, notFound } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { classify } from "@carbon/database/database-error";
+import { Permissions } from "@carbon/database/access";
 import type { JSONContent } from "@carbon/react";
 import { VStack } from "@carbon/react";
 import { pluckUnique } from "@carbon/utils/arrays";
@@ -21,9 +21,7 @@ import {
   getMakeMethodById,
   getMakeMethods,
   getMethodMaterialsByMakeMethod,
-  getMethodOperationsByMakeMethodId,
-  getPickMethod,
-  upsertPickMethod
+  getMethodOperationsByMakeMethodId
 } from "~/modules/items/items.service";
 import { getItemStorageUnitQuantities } from "~/modules/items/items.utils";
 import type { MethodItemType, MethodType } from "~/modules/shared/types";
@@ -32,9 +30,10 @@ import { useItems } from "~/stores/items";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, userId, api } = await authorize(request, {
-    "inventory.quantities": "View"
-  });
+  const { client, companyId, userId, api } = await authorize(
+    request,
+    Permissions.Inventory.Quantities.View
+  );
 
   const { itemId } = params;
   if (!itemId) throw notFound("itemId not found");
@@ -87,8 +86,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         makeMethods.data?.[0])
       : undefined;
 
-  let [
-    pickMethod,
+  const [
     quantities,
     itemStorageUnitQuantities,
     fullMethod,
@@ -96,7 +94,6 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     methodOperations,
     operationTags
   ] = await Promise.all([
-    getPickMethod(client, itemId, companyId, locationId),
     getItemQuantities(client, itemId, companyId, locationId),
     getItemStorageUnitQuantities(client, itemId, companyId, locationId),
     makeMethod ? getMakeMethodById(client, makeMethod.id, companyId) : null,
@@ -106,40 +103,6 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       : null,
     makeMethod ? api.shared.getTagsList({ table: "operation" }) : null
   ]);
-
-  if (pickMethod.error || !pickMethod.data) {
-    const insertPickMethod = await upsertPickMethod(client, {
-      itemId,
-      companyId,
-      locationId,
-      customFields: {},
-      createdBy: userId
-    });
-
-    if (
-      insertPickMethod.error &&
-      classify(insertPickMethod.error)?.kind !== "duplicate"
-    ) {
-      throw redirect(
-        path.to.inventory,
-        await flash(
-          request,
-          error(insertPickMethod.error, "Failed to insert part inventory")
-        )
-      );
-    }
-
-    pickMethod = await getPickMethod(client, itemId, companyId, locationId);
-    if (pickMethod.error || !pickMethod.data) {
-      throw redirect(
-        path.to.inventory,
-        await flash(
-          request,
-          error(pickMethod.error, "Failed to load part inventory")
-        )
-      );
-    }
-  }
 
   if (quantities.error) {
     throw redirect(
@@ -208,7 +171,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   }
 
   return {
-    pickMethod: pickMethod.data,
+    pickMethod: { itemId, locationId },
     quantities: quantities.data,
     itemStorageUnitQuantities: itemStorageUnitQuantities.data,
     item: item.data,
@@ -234,7 +197,7 @@ export default function ItemInventoryRoute() {
     (i) => i.id === item.id
   )?.itemTrackingType;
 
-  const storageUnits = useStorageUnits(pickMethod?.locationId);
+  const storageUnits = useStorageUnits(pickMethod.locationId);
 
   return (
     <VStack spacing={2}>
@@ -244,10 +207,7 @@ export default function ItemInventoryRoute() {
         itemTrackingType={itemTrackingType ?? "Inventory"}
         itemShelfLife={itemShelfLife}
         trackedEntityExpirations={trackedEntityExpirations}
-        pickMethod={{
-          ...pickMethod,
-          defaultStorageUnitId: pickMethod.defaultStorageUnitId ?? undefined
-        }}
+        pickMethod={pickMethod}
         quantities={quantities}
         storageUnits={storageUnits.options}
         variant="quantity"

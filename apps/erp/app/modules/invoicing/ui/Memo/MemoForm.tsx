@@ -77,7 +77,7 @@ const MemoForm = ({ initialValues, storedTax, type }: MemoFormProps) => {
   const currencyDecimals = useCurrencyDecimals(currencyCode);
 
   // Net, code and date are the user's input; the tax and the gross are derived
-  // from them during render (spec "Memo tax"), as `useTaxPair` derives its
+  // from them during render, as `useTaxPair` derives its
   // base. Neither is submitted: `upsertMemo` computes the tax again with the
   // same `resolveMemoTaxAmounts` and stores amount = net + tax. A saved memo
   // whose code is unchanged keeps the rate its stored tax implies.

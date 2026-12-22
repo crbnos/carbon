@@ -3,16 +3,16 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { createStore } from "zustand";
-import { valuesEqual } from "~/modules/shared/shared.utils";
-import { path } from "~/utils/path";
-import type { MethodChange, MethodRoot } from "../../../items.models";
+import type { MethodChange, MethodRoot } from "~/modules/items/items.models";
 import type {
   MethodConflict,
   MethodDocument,
   MethodLabels,
   MethodRefusal
-} from "../../../items.utils";
-import { conflictField } from "../../../items.utils";
+} from "~/modules/items/items.utils";
+import { conflictField } from "~/modules/items/items.utils";
+import { valuesEqual } from "~/modules/shared/shared.utils";
+import { path } from "~/utils/path";
 import {
   type After,
   addKitUse,

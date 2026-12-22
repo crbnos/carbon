@@ -55,6 +55,7 @@ import { flushSync } from "react-dom";
 import { LuCamera, LuCircleCheck, LuFile, LuPaperclip } from "react-icons/lu";
 import { useFetchers, useSubmit } from "react-router";
 import { DateTime } from "#/components";
+import FileDropzone from "#/components/FileDropzone";
 import ItemThumbnail from "#/components/ItemThumbnail";
 import { useUser } from "#/hooks";
 import {
@@ -65,7 +66,6 @@ import type { CorrectionSuggestion } from "#/services/operations.service";
 import type { JobOperationStep } from "#/services/types";
 import { useItems, usePeople } from "#/stores";
 import { getPrivateUrl, path } from "#/utils/path";
-import FileDropzone from "../../FileDropzone";
 import { CorrectionPrompt } from "./CorrectionPrompt";
 import { InspectionResultBody } from "./InspectionResults";
 import type { PhotoSequenceFile } from "./PhotoSequence";

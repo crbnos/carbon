@@ -41,7 +41,7 @@ import {
   LuEyeOff
 } from "react-icons/lu";
 import { useShallow } from "zustand/react/shallow";
-import { canWriteField } from "../../items.utils";
+import { canWriteField } from "~/modules/items/items.utils";
 import { CorrectionFields } from "./InspectorCorrection";
 import { RowForm, text } from "./InspectorForm";
 import {

@@ -3,16 +3,15 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 /**
- * A small, committed summary of the generated tool manifest.
+ * A small summary of the generated tool manifest, gitignored like the manifest.
  *
- * `tool-metadata.json` itself is build-time output and gitignored — at 1.3 MB and
- * rewritten wholesale on every regeneration, it churned 250+ commits. But it was
- * also the only place a schema change was VISIBLE in review: the phantom-property
- * bug (an operation publishing 58 arguments where its validator has 15) was caught
- * by reading that diff.
+ * It makes a schema change visible in review: CI generates it for a pull request
+ * and for its base and lists the lines that differ (check.yml, API contract
+ * changes). The phantom-property bug (an operation publishing 58 arguments where
+ * its validator has 15) was caught by reading such a diff.
  *
- * The digest keeps that signal at a fifth of the size, one line per operation, and
- * does not grow when schemas do (only the hash of one changes). It records the
+ * One line per operation, and it does not grow when schemas do (only the hash of
+ * one changes). It records the
  * facts a reviewer needs to notice a regression — classification, permission,
  * and a hash of each schema — so a changed schema always shows up as a changed
  * line.
@@ -93,7 +92,8 @@ export function buildManifestDigest(tools: ManifestEntry[]): ManifestDigest {
     totalTools: tools.length,
     modules: new Set(tools.map((t) => t.module)).size,
     // Sorted by name: the generator walks modules in a fixed order today, but the
-    // digest is a committed file and must not reorder because a service file moved.
+    // digest is compared line by line and must not reorder because a service file
+    // moved.
     tools: [...tools]
       .sort((a, b) => a.name.localeCompare(b.name))
       .map((t) => ({
@@ -119,60 +119,4 @@ export function buildManifestDigest(tools: ManifestEntry[]): ManifestDigest {
         paginates: t.paginates
       }))
   };
-}
-
-export interface DigestDiff {
-  added: string[];
-  removed: string[];
-  changed: Array<{ name: string; before: DigestEntry; after: DigestEntry }>;
-}
-
-export function diffDigests(
-  before: ManifestDigest,
-  after: ManifestDigest
-): DigestDiff {
-  const beforeByName = new Map(before.tools.map((t) => [t.name, t]));
-  const afterByName = new Map(after.tools.map((t) => [t.name, t]));
-
-  const changed: DigestDiff["changed"] = [];
-  for (const [name, entry] of afterByName) {
-    const prev = beforeByName.get(name);
-    if (!prev) continue;
-    if (JSON.stringify(prev) !== JSON.stringify(entry)) {
-      changed.push({ name, before: prev, after: entry });
-    }
-  }
-
-  return {
-    added: [...afterByName.keys()].filter((n) => !beforeByName.has(n)).sort(),
-    removed: [...beforeByName.keys()].filter((n) => !afterByName.has(n)).sort(),
-    changed
-  };
-}
-
-/** Human-readable summary of a digest diff, for the check script's output. */
-export function formatDigestDiff(diff: DigestDiff): string {
-  const lines: string[] = [];
-  for (const name of diff.added) lines.push(`  + ${name}`);
-  for (const name of diff.removed) lines.push(`  - ${name}`);
-  for (const { name, before, after } of diff.changed) {
-    const parts: string[] = [];
-    if (before.classification !== after.classification) {
-      parts.push(`${before.classification} → ${after.classification}`);
-    }
-    if (before.permission !== after.permission) {
-      parts.push(`permission ${before.permission} → ${after.permission}`);
-    }
-    if (before.paginates !== after.paginates) {
-      parts.push(`paginates ${before.paginates} → ${after.paginates}`);
-    }
-    if (before.schema !== after.schema) parts.push("input schema changed");
-    if (before.response !== after.response) {
-      if (before.response === "none") parts.push("response added");
-      else if (after.response === "none") parts.push("response LOST");
-      else parts.push("response schema changed");
-    }
-    lines.push(`  ~ ${name}: ${parts.join(", ")}`);
-  }
-  return lines.join("\n");
 }

@@ -2,9 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { postingGate } from "@carbon/api/postings";
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
-import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { validationError, validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 import {
@@ -14,8 +14,12 @@ import {
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId, userId } = await authorize(request, {});
-  const serviceRole = await getCarbonServiceRole();
+  // The acting person's client, so the ERP posting checks their permission
+  // too: the service role passes every check.
+  const { client, companyId, userId } = await authorize(
+    request,
+    postingGate("post-inventory-adjustment")
+  );
 
   const formData = await request.formData();
   const validation = await validator(inventoryAdjustmentValidator).validate(
@@ -27,7 +31,7 @@ export async function action({ request }: ActionFunctionArgs) {
   }
   const { ...d } = validation.data;
 
-  const itemLedger = await insertManualInventoryAdjustment(serviceRole, {
+  const itemLedger = await insertManualInventoryAdjustment(client, {
     ...d,
     companyId,
     createdBy: userId

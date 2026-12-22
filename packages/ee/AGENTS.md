@@ -14,7 +14,7 @@ cd tests && pnpm exec vitest list integration/integrations
 ```
 
 - More database tests of this package sit with the module they serve, as `*.ee.test.ts`: `tests/integration/accounting/indirect-rates/`, `tests/integration/projects/`, `tests/integration/users/`, `tests/integration/settings/`, `tests/integration/workflows/`.
-- Nested guides: `packages/ee/src/contract-financing/AGENTS.md`, `packages/ee/src/indirect-rates/AGENTS.md`, `packages/ee/src/issue-sync/AGENTS.md`, `packages/ee/src/jira/AGENTS.md`, `packages/ee/src/linear/AGENTS.md`, `packages/ee/src/oee/AGENTS.md`, `packages/ee/src/onshape/AGENTS.md`, `packages/ee/src/project-control/AGENTS.md`, `packages/ee/src/ramp/AGENTS.md`, `packages/ee/src/stripe-connect/AGENTS.md` and `packages/ee/src/workflows/AGENTS.md`.
+- Nested guides: `packages/ee/src/contract-financing/AGENTS.md`, `packages/ee/src/indirect-rates/AGENTS.md`, `packages/ee/src/issue-sync/AGENTS.md`, `packages/ee/src/jira/AGENTS.md`, `packages/ee/src/linear/AGENTS.md`, `packages/ee/src/mount/AGENTS.md`, `packages/ee/src/oee/AGENTS.md`, `packages/ee/src/onshape/AGENTS.md`, `packages/ee/src/project-control/AGENTS.md`, `packages/ee/src/ramp/AGENTS.md`, `packages/ee/src/stripe-connect/AGENTS.md` and `packages/ee/src/workflows/AGENTS.md`.
 
 ## Rules no test proves yet
 
@@ -30,7 +30,7 @@ cd tests && pnpm exec vitest list integration/integrations
 ## Where to start reading
 
 - Is this company entitled: `companyHasFeature` (`packages/ee/src/plan.server.ts`), and the lock `requireEntitlement` (`packages/ee/src/entitlements.server.ts`).
-- Any grant write, for a role, a person or an API key: `writeAccessGrants` (`packages/ee/src/permissions.server.ts`).
+- Any grant write, for a role, a person or an API key: `writeAccessGrants` (`packages/ee/src/permissions.server.ts`); the refusals it checks under the subject's lock: `packages/ee/src/access-write-guards.server.ts`. The batch form for many people as one actor is `writePeopleAccess`; "Edit permissions" is `bulkEditPeople`.
 - Which syncer handles an entity: `SyncFactory`, then the provider's folder under `packages/ee/src/accounting/providers/` (`packages/ee/src/accounting/core/sync.ts`).
 - What posts to the provider's ledger: `getJournalPostingPolicyDecision` (`packages/ee/src/accounting/core/posting.ts`).
 - An integration's server hooks: `getIntegrationServerHooks` (`packages/ee/src/hooks.server.ts`).
@@ -39,7 +39,7 @@ cd tests && pnpm exec vitest list integration/integrations
 ## Domain terms
 
 - Lock, degrade, redirect — three gates. `requireEntitlement` throws and is the lock; it sits at the top of an authoring function in this package. `companyHasFeature` answers false so a runtime path does nothing. `requireFeature` redirects from a route and is only for the person's benefit.
-- Community edition — `companyHasFeature` is false there. `companyHasPlan` and `requirePlan` pass every edition but Cloud, so never use them for a feature Community must not have.
+- Community edition — `companyHasFeature` is false there. `requirePlan` passes every edition but Cloud, so never use it for a feature Community must not have.
 - Feature — a key of `FEATURE_PLANS`, the one list of which plan grants what.
 - Provider role — `providerRole` on an integration: accounting, spend or oee. A company holds one active integration per role; oee may hold several.
 - Mapping — a row of `externalIntegrationMapping`, written through `createMappingService`. It is the only link between a Carbon record and a provider's id.
@@ -78,8 +78,9 @@ pnpm exec turbo run typecheck --filter=@carbon/ee
 - Gates and licensing: `.claude/rules/commercial-licensing.md`, `packages/stripe/docs/billing-system.md`
 - Accounting sync: `packages/ee/src/accounting/docs/accounting-sync-handlers.md`
 - Ramp: `packages/ee/src/ramp/AGENTS.md`
-- SSO: `.claude/rules/authentication-system.md`, `.ai/specs/implemented/2026-08-29-saml-sso-account-linking.md`
+- SSO: `.claude/rules/authentication-system.md`
 - Machine monitoring: `packages/ee/src/oee/AGENTS.md`
+- Mount: `packages/ee/src/mount/AGENTS.md`
 - Jira and Linear: `packages/ee/src/issue-sync/AGENTS.md`
 - Onshape panel: `packages/ee/src/onshape/AGENTS.md`
 - Government contracting: `packages/ee/src/indirect-rates/AGENTS.md`, `packages/ee/src/project-control/AGENTS.md`, `packages/ee/src/contract-financing/AGENTS.md`

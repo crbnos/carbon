@@ -2,8 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { resolveLanguage } from "@carbon/locale";
-import { type I18n, type Messages, setupI18n } from "@lingui/core";
+import { createI18n, resolveLanguage } from "@carbon/locale";
+import type { I18n, Messages } from "@lingui/core";
 import type { MetaFunction } from "react-router";
 import { getCatalog } from "~/services/lingui";
 
@@ -63,9 +63,7 @@ export function runtimeFor(
     }
   }
   if (cached) return cached.i18n;
-  const i18n = setupI18n();
-  i18n.load(language, catalog);
-  i18n.activate(language);
+  const i18n = createI18n(language, catalog);
   runtimes.set(language, { catalog, i18n });
   return i18n;
 }

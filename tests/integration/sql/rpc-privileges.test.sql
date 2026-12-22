@@ -191,6 +191,13 @@ BEGIN
     RAISE EXCEPTION 'FAIL: an employee of A wrote a group into B through an interceptor';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
+
+  -- The unscoped search ignores the caller's pages: only the server calls it.
+  BEGIN
+    PERFORM * FROM search_company_index(current_setting('test.company_a'), 'x', ARRAY['customer']);
+    RAISE EXCEPTION 'FAIL: an employee called the unscoped search through the API';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
 END;
 $$;
 

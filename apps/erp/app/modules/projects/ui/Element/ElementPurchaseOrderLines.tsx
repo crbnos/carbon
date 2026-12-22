@@ -7,10 +7,10 @@ import { useMemo } from "react";
 import { LuShoppingCart } from "react-icons/lu";
 import { Link } from "react-router";
 import { useDateFormatter, useQuantityFormatter } from "~/hooks";
+import type { ProjectElementPage } from "~/modules/projects/projects.service";
 import PurchasingStatus from "~/modules/purchasing/ui/PurchaseOrder/PurchasingStatus";
 import { useItems } from "~/stores";
 import { path } from "~/utils/path";
-import type { ProjectElementPage } from "../../projects.service";
 
 /** These lines post on the invoice or to the asset: no receipt count to show. */
 const LINES_WITHOUT_RECEIVED_COUNT = ["Service", "G/L Account", "Fixed Asset"];

@@ -46,6 +46,14 @@ msgstr "«{column}»은(는) 필수입니다."
 msgid "(Inactive)"
 msgstr "(비활성)"
 
+#. placeholder {0}: expiredBatchIds.length
+msgid "{0, plural, one {# selected batch is past its expiration date.} other {# selected batches are past their expiration date.}}"
+msgstr "{0, plural, one {선택한 배치 #개가 만료일이 지났습니다.} other {선택한 배치 #개가 만료일이 지났습니다.}}"
+
+#. placeholder {0}: expiredSerialIds.length
+msgid "{0, plural, one {# selected serial is past its expiration date.} other {# selected serials are past their expiration date.}}"
+msgstr "{0, plural, one {선택한 시리얼 #개가 만료일이 지났습니다.} other {선택한 시리얼 #개가 만료일이 지났습니다.}}"
+
 #. placeholder {0}: listed.hidden
 msgid "{0, plural, one {Show # more bin} other {Show # more bins}}"
 msgstr "{0, plural, one {빈 #개 더 보기} other {빈 #개 더 보기}}"
@@ -59,6 +67,10 @@ msgstr "{0} · 세트 {1}"
 msgid "{0} ago"
 msgstr "{0} 전"
 
+#. placeholder {0}: lot.quantity
+msgid "{0} available"
+msgstr "{0}개 가용"
+
 #. placeholder {0}: workCenter.name
 msgid "{0} current work display"
 msgstr "{0} 현재 작업 화면"
@@ -71,6 +83,10 @@ msgstr "{0} 고객"
 #. placeholder {0}: lot.fails
 msgid "{0} failed"
 msgstr "{0}개 불합격"
+
+#. placeholder {0}: unit.part.readableId
+msgid "{0} for {replaced}"
+msgstr "{replaced} 대체용 {0}"
 
 #. placeholder {0}: formatHours(dayTotals[index] ?? 0)
 #. placeholder {0}: formatHours(hours)
@@ -709,12 +725,18 @@ msgstr "배치 번호가 필요합니다"
 msgid "Batch quantity"
 msgstr "배치 수량"
 
+msgid "Batch taken for {replaced}"
+msgstr "{replaced} 대체로 가져온 배치"
+
 #. placeholder {0}: index + 1
 msgid "Batch to unconsume {0}"
 msgstr "소비 취소할 배치 {0}"
 
 msgid "batch total"
 msgstr "배치 총계"
+
+msgid "Batch you took"
+msgstr "가져온 배치"
 
 msgid "Below the lower limit"
 msgstr "하한 미만"
@@ -890,6 +912,9 @@ msgstr "하나 선택"
 
 msgid "Choose Pass or Fail"
 msgstr "합격 또는 불합격 선택"
+
+msgid "Choose stock that has not expired."
+msgstr "만료되지 않은 재고를 선택하세요."
 
 msgid "Choose the operation to open for this unit"
 msgstr "이 유닛에 대해 열 공정을 선택하세요"
@@ -1382,6 +1407,8 @@ msgstr "공정작업 종료"
 
 msgid "Enter a value"
 msgstr "값을 입력하세요"
+msgid "Enter a reason below to record the override."
+msgstr "재정의를 기록하려면 아래에 사유를 입력하세요."
 
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "각 작업 지시의 값을 입력하거나, 첫 번째 행에서 모든 작업 지시를 한 번에 채우세요. 빈 행은 건너뜁니다."
@@ -1417,6 +1444,9 @@ msgstr "만료됨"
 #. placeholder {0}: formatDate(date)
 msgid "Expired {0}"
 msgstr "만료됨 {0}"
+
+msgid "Expired stock selected"
+msgstr "만료된 재고 선택됨"
 
 msgid "Expires <0/>"
 msgstr "만료 <0/>"
@@ -1688,6 +1718,9 @@ msgstr "이 진술을 인증합니다"
 msgid "I understand and want to complete without issuing"
 msgstr "이해했으며 출고 없이 완료하겠습니다"
 
+msgid "I'll grab it from the shelf"
+msgstr "선반에서 제가 가져가겠습니다"
+
 msgid "I'm Still Working"
 msgstr "아직 작업 중입니다"
 
@@ -1787,6 +1820,9 @@ msgstr "{partName} 불출"
 
 msgid "Issue another material"
 msgstr "다른 자재 불출"
+
+msgid "Issue anyway"
+msgstr "그대로 불출"
 
 msgid "Issue Material"
 msgstr "자재 출고"
@@ -2384,6 +2420,8 @@ msgstr "이 배치에 자재가 없습니다."
 
 msgid "No notes on this operation yet."
 msgstr "이 공정에 아직 메모가 없습니다."
+msgid "No MES screens are shared with you. Ask your admin for access."
+msgstr "공유된 MES 화면이 없습니다. 관리자에게 액세스를 요청하세요."
 
 msgid "No open inspections"
 msgstr "미결 검사가 없습니다"
@@ -2626,6 +2664,9 @@ msgstr "이 작업장에 예정된 작업이 없습니다"
 msgid "Nothing to scrap"
 msgstr "스크랩할 것이 없습니다"
 
+msgid "Nothing was issued. Issue more only to replace a part."
+msgstr "불출된 것이 없습니다. 부품을 교체할 때만 추가로 불출하세요."
+
 msgid "Notifications"
 msgstr "알림"
 
@@ -2812,6 +2853,9 @@ msgstr "기한 초과"
 
 msgid "Overdue PMs?"
 msgstr "기한 초과된 PM이 있나요?"
+
+msgid "Override required"
+msgstr "재정의 필요"
 
 msgid "Parameters"
 msgstr "파라미터"
@@ -3289,6 +3333,9 @@ msgstr "서브어셈블리를 다시 열고 대체 부품을 생성하세요"
 msgid "Repairable"
 msgstr "수리 가능"
 
+msgid "Replacement"
+msgstr "대체품"
+
 msgid "Replacement requested: {requested}"
 msgstr "교체 요청: {requested}"
 
@@ -3429,6 +3476,8 @@ msgstr "저장 중 {0}/{1}"
 
 msgid "Saving readings…"
 msgstr "측정값 저장 중…"
+msgid "Say who gets the replacement"
+msgstr "대체품을 받을 사람을 선택하세요"
 
 msgid "Say why"
 msgstr "사유를 입력하세요"
@@ -3475,6 +3524,9 @@ msgstr "추적 대상 ID, 시리얼 번호 또는 배치를 스캔하거나 입�
 msgid "Scan or enter tracking number"
 msgstr "추적 번호를 스캔하거나 입력하세요"
 
+msgid "Scan or pick the batch"
+msgstr "배치를 스캔하거나 선택"
+
 msgid "Scan or search serial number..."
 msgstr "시리얼 번호를 스캔하거나 검색하세요..."
 
@@ -3486,6 +3538,9 @@ msgstr "스캔을 받았습니다"
 
 msgid "Scan the batch label of each lot you take"
 msgstr "꺼내는 각 로트의 배치 라벨을 스캔하세요."
+
+msgid "Scan the batch you took"
+msgstr "가져온 배치를 스캔하세요"
 
 msgid "Scan the bin you take it from, or choose it below."
 msgstr "가져갈 빈을 스캔하거나 아래에서 선택하세요."
@@ -3549,6 +3604,9 @@ msgstr "개 스크랩"
 
 msgid "Scrapped"
 msgstr "스크랩됨"
+
+msgid "Scrapped. Grab replacements from the shelf."
+msgstr "스크랩 처리되었습니다. 선반에서 대체품을 가져가세요."
 
 msgid "Scrapped. The water spider is bringing replacements."
 msgstr "스크랩됨. 자재 공급 담당자가 대체품을 가져오는 중입니다."
@@ -3941,6 +3999,24 @@ msgstr "작업 지시 시작"
 msgid "Start or pause the operation"
 msgstr "공정을 시작하거나 일시 중지"
 
+msgid "Start Labor"
+msgstr "노무 시작"
+
+msgid "Start Machine"
+msgstr "기계 시작"
+
+msgid "Start maintenance"
+msgstr "유지보수 시작"
+
+msgid "Start or pause the operation"
+msgstr "공정을 시작하거나 일시 중지"
+
+msgid "Start Setup"
+msgstr "설정 시작"
+
+msgid "Start work"
+msgstr "작업 시작"
+
 msgid "Starting camera"
 msgstr "카메라 시작 중"
 
@@ -4105,8 +4181,8 @@ msgstr "탭하거나 스캔하여 계속"
 msgid "Tap the ruined parts"
 msgstr "손상된 부품을 탭하세요"
 
-msgid "Tap what is ruined and say why. The water spider brings the replacement."
-msgstr "손상된 항목을 탭하고 사유를 입력하세요. 워터 스파이더가 교체품을 가져옵니다."
+msgid "Tap what is ruined and say why."
+msgstr "불량 품목을 선택하고 사유를 입력하세요."
 
 msgid "Text color"
 msgstr "텍스트 색상"
@@ -4166,6 +4242,9 @@ msgstr "검사가 통과 상태로 표시되고, 해당 단위는 가용 상태�
 
 msgid "The inspection will be marked Passed. Its units are released to Available, except the {fails} that failed a sample, which stay Rejected."
 msgstr "검사가 통과 상태로 표시됩니다. 샘플 검사에 실패한 {fails}개 단위를 제외한 나머지 단위는 가용 상태로 전환되며, 해당 {fails}개 단위는 거부됨 상태로 유지됩니다."
+
+msgid "The issue will go through with a warning."
+msgstr "경고가 표시된 상태로 불출이 진행됩니다."
 
 msgid "the job"
 msgstr "작업 지시"
@@ -4596,9 +4675,9 @@ msgstr "서명 업로드됨"
 msgid "Uploaded: {0}"
 msgstr "업로드됨: {0}"
 
-#. placeholder {0}: avatarFile.name
 #. placeholder {0}: file.name
 #. placeholder {0}: fileUpload.name
+#. placeholder {0}: selected.name
 msgid "Uploading {0}"
 msgstr "{0} 업로드 중"
 
@@ -4677,6 +4756,9 @@ msgstr "보증"
 
 msgid "Water spider"
 msgstr "자재 공급 담당자"
+
+msgid "Water spider brings it"
+msgstr "자재 공급 담당자가 가져다줍니다"
 
 msgid "We've emailed you a sign-in link and a 6-digit code. Follow the link, or enter the code here."
 msgstr "로그인 링크와 6자리 코드를 이메일로 보냈습니다. 링크를 따르거나 여기에 코드를 입력하세요."

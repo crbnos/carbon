@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import { useAction, useLoaderQuery } from "@carbon/query";
 import {
@@ -70,11 +71,11 @@ import type {
 import { getLinkToItemDetails } from "~/modules/items/ui/Item/ItemForm";
 import MakeMethodVersionStatus from "~/modules/items/ui/Item/MakeMethodVersionStatus";
 import { methodVersionName } from "~/modules/items/ui/MethodEditor/version-name";
+import { getJobMethodValidator } from "~/modules/production/production.models";
+import type { Job, JobMakeMethod, JobMethod } from "~/modules/production/types";
 import { QuoteLineMethodForm } from "~/modules/sales/ui/Quotes/QuoteLineMethodForm";
 import type { MethodItemType } from "~/modules/shared/types";
 import { path } from "~/utils/path";
-import { getJobMethodValidator } from "../../production.models";
-import type { Job, JobMakeMethod, JobMethod } from "../../types";
 
 const JobMakeMethodTools = ({ makeMethod }: { makeMethod?: JobMakeMethod }) => {
   const permissions = usePermissions();
@@ -309,7 +310,7 @@ const JobMakeMethodTools = ({ makeMethod }: { makeMethod?: JobMakeMethod }) => {
   });
 
   const canUseTools =
-    permissions.has({ "production.jobs": "Edit" }) &&
+    permissions.has(Permissions.Production.Jobs.Edit) &&
     (isJobMethod || isJobMakeMethod);
   const hasPrintLabel = Boolean(
     makeMethod &&
@@ -349,7 +350,7 @@ const JobMakeMethodTools = ({ makeMethod }: { makeMethod?: JobMakeMethod }) => {
                 <MenubarItem
                   className="rounded-md"
                   isDisabled={
-                    !permissions.has({ "parts.parts": "Edit" }) ||
+                    !permissions.has(Permissions.Parts.Parts.Edit) ||
                     isSaveMethodLoading
                   }
                   isLoading={isSaveMethodLoading}
@@ -367,7 +368,7 @@ const JobMakeMethodTools = ({ makeMethod }: { makeMethod?: JobMakeMethod }) => {
                     leftIcon={<LuSettings />}
                     isDisabled={
                       isDisabled ||
-                      !permissions.has({ "production.jobs": "Edit" }) ||
+                      !permissions.has(Permissions.Production.Jobs.Edit) ||
                       isConfigureLoading
                     }
                     isLoading={isConfigureLoading}
@@ -666,7 +667,7 @@ const JobMakeMethodTools = ({ makeMethod }: { makeMethod?: JobMakeMethod }) => {
                 variant={hasMethods ? "destructive" : "primary"}
                 isDisabled={
                   !selectedMakeMethod ||
-                  !permissions.has({ "parts.parts": "Edit" }) ||
+                  !permissions.has(Permissions.Parts.Parts.Edit) ||
                   !hasMethodParts
                 }
               >

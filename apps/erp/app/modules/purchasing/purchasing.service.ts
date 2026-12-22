@@ -4,17 +4,6 @@
 
 import { isDataLayerError } from "@carbon/api/errors";
 import type { PermissionRule } from "@carbon/api/permissions";
-import {
-  ConflictRefusal,
-  ForbiddenRefusal,
-  InternalFailure,
-  isServiceError,
-  NotFoundRefusal,
-  RuleRefusal,
-  type ServiceError,
-  ValidationRefusal,
-  withFailureMessage
-} from "@carbon/api/refusal";
 import { type ServiceContext } from "@carbon/api/service-fn.server";
 import { Constants, type Database, type Json } from "@carbon/database";
 import {
@@ -23,7 +12,11 @@ import {
   fetchAllRecords,
   getCompanyTimeZone
 } from "@carbon/database";
-import { type ExpandedClaims, holdsGate } from "@carbon/database/access";
+import {
+  type ExpandedClaims,
+  holdsGate,
+  Permissions
+} from "@carbon/database/access";
 import { isBeforeCutover } from "@carbon/database/accounting-cutover-dates";
 import {
   type Kysely,
@@ -65,6 +58,10 @@ import {
   EPSILON,
   round
 } from "@carbon/database/precision";
+import {
+  releasePurchaseRequisitions,
+  syncReceivedPurchaseRequisitions
+} from "@carbon/database/purchase-requisition";
 import { withInspectionRelease } from "@carbon/database/quality";
 import {
   gte,
@@ -102,6 +99,18 @@ import {
 } from "@carbon/ee/approvals.server";
 import { insertAuditLogEntries } from "@carbon/ee/audit.server";
 import {
+  ConflictError,
+  ForbiddenError,
+  InternalError,
+  isServiceError,
+  NotFoundError,
+  RuleError,
+  refusal,
+  type ServiceError,
+  ValidationError,
+  withFailureMessage
+} from "@carbon/errors";
+import {
   getCompanyPrivateBucket,
   getFileExtension,
   isStoredDocumentPdf,
@@ -113,6 +122,7 @@ import { isModelRawDownloadable } from "@carbon/files/cad";
 import { trigger } from "@carbon/jobs";
 import { getPrintedDocument } from "@carbon/lib/document-edit.server";
 import { isEmailableContact } from "@carbon/lib/party-contact";
+import { raiseMoment } from "@carbon/lib/workflows";
 import { getLogger } from "@carbon/logger";
 import { NotificationEvent } from "@carbon/notifications";
 import { async } from "@carbon/utils/async";
@@ -149,7 +159,7 @@ import {
   paymentMonthIndex,
   remeasureLease
 } from "@carbon/utils/lease-math";
-import { groupBy } from "@carbon/utils/object";
+import { groupBy, pick } from "@carbon/utils/object";
 import { requireAffected } from "@carbon/utils/require-affected";
 import { addDays } from "@carbon/utils/revenue-schedule";
 import { getCompletionAfterQuantityChange } from "@carbon/utils/short-close";
@@ -175,6 +185,19 @@ import { render } from "react-email";
 import { z } from "zod";
 import { getPaymentTermsList } from "~/modules/accounting/accounting.service";
 import {
+  getCurrencyByCode,
+  getExchangeRate,
+  getTaxCodeInputs,
+  resolveLineTaxes
+} from "~/modules/accounting/accounting.service";
+import {
+  chargedRateOr,
+  decidePurchaseTaxAmount,
+  decideWrittenLineTax,
+  type LineTaxDecision,
+  newPurchaseLineTax
+} from "~/modules/accounting/accounting.utils";
+import {
   createDocumentUploadUrl,
   upsertDocument
 } from "~/modules/documents/documents.service";
@@ -183,44 +206,21 @@ import {
   removeUnpickedPutAways
 } from "~/modules/inventory/inventory.service";
 import { shippableEntityStatuses } from "~/modules/inventory/inventory.utils";
+import type { PurchaseInvoice } from "~/modules/invoicing/types";
 import { EACH_UNIT_OF_MEASURE_CODE } from "~/modules/items/items.models";
 import { getUnreleasedChangeOrderIssue } from "~/modules/items/items.service";
 import { getEmployeeJob } from "~/modules/people/people.service";
 import {
+  claimPlanningActions,
+  releasePlanningActionClaims
+} from "~/modules/production/production.service";
+import { planningSegmentFilter } from "~/modules/production/ui/Planning/planning-action-scope";
+import { isItemTaxable } from "~/modules/sales/sales.service";
+import {
   getCompany,
   getCompanySettings
 } from "~/modules/settings/settings.service";
-import { getUser } from "~/modules/users/users.service";
-import {
-  contactNameOrEmailMessage,
-  hasContactNameOrEmail
-} from "~/types/validators";
-import { path } from "~/utils/path";
-import type { GenericQueryFilters, Paging } from "~/utils/query";
-import { listCount, setGenericQueryFilters } from "~/utils/query";
-import { searchTerms, withSearchLines } from "~/utils/search";
-import { ruleError, sanitize } from "~/utils/supabase";
-import {
-  getCurrencyByCode,
-  getExchangeRate,
-  getTaxCodeInputs,
-  resolveLineTaxes
-} from "../accounting/accounting.service";
-import {
-  chargedRateOr,
-  decidePurchaseTaxAmount,
-  decideWrittenLineTax,
-  type LineTaxDecision,
-  newPurchaseLineTax
-} from "../accounting/accounting.utils";
-import type { PurchaseInvoice } from "../invoicing/types";
-import {
-  claimPlanningActions,
-  releasePlanningActionClaims
-} from "../production/production.service";
-import { planningSegmentFilter } from "../production/ui/Planning/planning-action-scope";
-import { isItemTaxable } from "../sales/sales.service";
-import * as sharedPostings from "../shared/shared.service";
+import * as sharedPostings from "~/modules/shared/shared.service";
 import {
   allocateJournalLineIds,
   attributesContain,
@@ -229,6 +229,7 @@ import {
   createAdjustmentJournal,
   currencyDecimals,
   cutLeasePaymentRows,
+  insertOutsideProcessingPurchaseOrder,
   getCurrentAccountingPeriod,
   getSupplierPartPriceConverter,
   insertNegatedJournal,
@@ -238,8 +239,22 @@ import {
   designatedApproverId,
   resolveAccountingPeriod,
   upsertExternalLink,
-  updateSortOrder
-} from "../shared/shared.service";
+  updateSortOrder,
+  withItemDescription
+} from "~/modules/shared/shared.service";
+import { getUser } from "~/modules/users/users.service";
+import {
+  type Clearable,
+  CONTACT_NAME_OR_EMAIL_REQUIRED,
+  contactNameOrEmailMessage,
+  hasContactEmail,
+  hasContactNameOrEmail
+} from "~/types/validators";
+import { path } from "~/utils/path";
+import type { GenericQueryFilters, Paging } from "~/utils/query";
+import { listCount, setGenericQueryFilters } from "~/utils/query";
+import { searchTerms, withSearchLines } from "~/utils/search";
+import { ruleError, sanitize } from "~/utils/supabase";
 import type {
   leasePaymentValidator,
   leaseValidator,
@@ -267,6 +282,9 @@ import type {
 import {
   exceedsApprovedAmount,
   isPurchaseOrderAmendable,
+  outsideProcessingTargetRefusal,
+  purchaseOrderLineMoveRefusal,
+  purchaseOrderMoveSourceRefusal,
   linesMissingPromisedDate,
   missingPromisedDateRefusal,
   leaseDetailFields,
@@ -323,6 +341,7 @@ import {
   withDefaultSupplierPrintFields
 } from "./purchasing.models";
 import { renderPurchaseOrderPdf } from "./purchasing.pdf";
+import { priceOutsideProcessingLines } from "./purchasing.utils";
 import type {
   PurchaseOrder,
   PurchaseOrderStatus,
@@ -407,19 +426,94 @@ async function clearPlanningOrigin(
   return { error: cleared.error };
 }
 
-export async function deletePurchaseOrderLine(
-  client: SupabaseClient<Database>,
-  purchaseOrderLineId: string
-) {
-  const cleared = await clearPlanningOrigin(client, { purchaseOrderLineId });
-  if (cleared.error) return { data: null, error: cleared.error };
-  return requireAffected(
-    client
-      .from("purchaseOrderLine")
-      .delete()
-      .eq("id", purchaseOrderLineId)
-      .select("id")
+/** Raises `purchasing.requisitionReceived` for each requisition, after the commit that received it. */
+export async function raisePurchaseRequisitionsReceived(
+  ctx: ServiceContext,
+  requisitions: { id: string; purchaseOrderId: string }[]
+): Promise<void> {
+  await Promise.all(
+    requisitions.map((requisition) =>
+      raiseMoment("purchasing.requisitionReceived", {
+        outputs: {
+          purchaseRequisition: { id: requisition.id },
+          purchaseOrder: { id: requisition.purchaseOrderId },
+          receivedBy: { id: ctx.auditUserId }
+        },
+        companyId: ctx.company.id,
+        actorId: ctx.auditUserId
+      })
+    )
   );
+}
+
+/**
+ * Brings the requisitions on PO lines to or from Received once a write that
+ * holds no transaction of ours has committed (a line edit, a reopened order),
+ * and raises the moment for each newly Received. Idempotent; a failure is
+ * logged, since the write it follows stands and the next sync corrects it.
+ */
+export async function syncPurchaseRequisitionsReceived(
+  ctx: ServiceContext,
+  lines: { purchaseOrderLineIds: string[] } | { purchaseOrderIds: string[] }
+): Promise<void> {
+  try {
+    const received = await syncReceivedPurchaseRequisitions(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      userId: ctx.auditUserId,
+      at: datetime.timestamp(),
+      ...lines
+    });
+    await raisePurchaseRequisitionsReceived(ctx, received);
+  } catch (error) {
+    logger.error(
+      "Failed to bring purchase requisitions in step with their lines",
+      {
+        companyId: ctx.company.id,
+        ...lines,
+        error
+      }
+    );
+  }
+}
+
+/** Deletes a PO line, releasing the requisition on it in the same transaction. */
+export async function deletePurchaseOrderLine(
+  ctx: ServiceContext,
+  purchaseOrderLineId: string
+): Promise<{ id: string }[] | ServiceError> {
+  const cleared = await clearPlanningOrigin(ctx.asCaller.supabase, {
+    purchaseOrderLineId
+  });
+  if (cleared.error) return refusal(cleared.error);
+  const companyId = ctx.company.id;
+  const deleted = await ctx.transaction(async (tx) => {
+    // The line before its requisition, as a receipt posting to it locks them.
+    const line = await tx.asSystem.pg
+      .selectFrom("purchaseOrderLine")
+      .select("id")
+      .where("id", "=", purchaseOrderLineId)
+      .where("companyId", "=", companyId)
+      .forUpdate()
+      .executeTakeFirst();
+    if (!line) return undefined;
+    await releasePurchaseRequisitions(tx.asSystem.pg, {
+      companyId,
+      userId: ctx.auditUserId,
+      at: datetime.timestamp(),
+      purchaseOrderLineIds: [purchaseOrderLineId]
+    });
+    return tx.asSystem.pg
+      .deleteFrom("purchaseOrderLine")
+      .where("id", "=", purchaseOrderLineId)
+      .where("companyId", "=", companyId)
+      .returning("id")
+      .executeTakeFirst();
+  });
+  if (deleted.isErr()) return deleted.error;
+  if (!deleted.value) {
+    return new NotFoundError({ message: "Purchase order line not found" });
+  }
+  return [deleted.value];
 }
 
 /**
@@ -924,6 +1018,22 @@ export async function getPurchaseOrderSuppliers(
     .select("id, name")
     .eq("companyId", companyId)
     .order("name");
+}
+
+/** What the company's open purchase orders add up to, in its base currency. */
+export async function getOpenPurchaseOrderTotal(
+  db: Kysely<KyselyDatabase>,
+  companyId: string
+) {
+  // The purchaseOrders view converts supplier shipping to the base currency;
+  // one SUM keeps it the same number the order list shows.
+  const { rows } = await sql<{ total: number }>`
+    SELECT COALESCE(SUM("orderTotal"), 0) AS total
+    FROM "purchaseOrders"
+    WHERE "companyId" = ${companyId}
+      AND status = ANY(${[...purchaseOrderStatus.sets.open]})
+  `.execute(db);
+  return round(rows[0]?.total ?? 0);
 }
 
 export async function getPurchasingDocumentsAssignedToMe(
@@ -2005,7 +2115,7 @@ export async function finalizePurchaseOrder(
   if (updated.error || updated.data.length > 0) return updated;
   return {
     data: null,
-    error: new ValidationRefusal({
+    error: new ValidationError({
       message: purchaseOrderStatus.refusal(
         purchaseOrder.data?.status ?? null,
         status
@@ -2182,8 +2292,8 @@ export async function submitPurchaseOrderForApproval(
       .where("companyId", "=", companyId)
       .executeTakeFirst();
     if (!current)
-      throw new NotFoundRefusal({ message: "Purchase order not found" });
-    throw new ValidationRefusal({
+      throw new NotFoundError({ message: "Purchase order not found" });
+    throw new ValidationError({
       message: purchaseOrderStatus.refusal(current.status, "Needs Approval")
     });
   }
@@ -2443,6 +2553,12 @@ export async function restorePurchaseOrderVersion(
 
     const stamp = { updatedBy: userId, updatedAt: datetime.timestamp() };
     if (plan.deleteIds.length > 0) {
+      await releasePurchaseRequisitions(trx, {
+        companyId,
+        userId,
+        at: stamp.updatedAt,
+        purchaseOrderLineIds: plan.deleteIds
+      });
       await trx
         .deleteFrom("purchaseOrderLine")
         .where("id", "in", plan.deleteIds)
@@ -2777,7 +2893,7 @@ export async function purchaseOrderFundsGate(
       .eq("companyId", ctx.company.id)
       .in("id", lineIds);
     if (lines.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to read the purchase order lines",
         cause: lines.error
       });
@@ -2792,12 +2908,12 @@ export async function purchaseOrderFundsGate(
     intent
   );
   if (funds.error) {
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to read the purchase order",
       cause: funds.error
     });
   }
-  return funds.data ? new RuleRefusal({ message: funds.data }) : null;
+  return funds.data ? new RuleError({ message: funds.data }) : null;
 }
 
 /**
@@ -2893,7 +3009,7 @@ export async function withPurchaseOrderEditLock<T>(
   });
   if (edited.isOk()) return edited.value;
   if (edited.error instanceof EditLockBusy) {
-    return new ConflictRefusal({
+    return new ConflictError({
       message:
         "Another change to this purchase order is being saved. Try again in a moment."
     });
@@ -2954,9 +3070,17 @@ export async function amendPurchaseOrder<T>(
   write: () => Promise<T>,
   options: AmendPurchaseOrderOptions = {}
 ): Promise<T | ServiceError> {
-  return withPurchaseOrderEditLock(ctx, [purchaseOrderId], () =>
+  const result = await withPurchaseOrderEditLock(ctx, [purchaseOrderId], () =>
     amendLockedPurchaseOrder(ctx, purchaseOrderId, write, options)
   );
+  // A line's quantity edit can make it received, or no longer received. Out
+  // of the lock: the lock holds a connection of its own until it is released.
+  if (!isServiceError(result) && (options.line || options.restatesStatus)) {
+    await syncPurchaseRequisitionsReceived(ctx, {
+      purchaseOrderIds: [purchaseOrderId]
+    });
+  }
+  return result;
 }
 
 /** `amendPurchaseOrder`'s body, run under the order's edit lock. */
@@ -2980,17 +3104,17 @@ async function amendLockedPurchaseOrder<T>(
     { supplierId, currencyCode }
   );
   if (gate.error) {
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to read the purchase order",
       cause: gate.error
     });
   }
   if (!gate.data)
-    return new NotFoundRefusal({ message: "Purchase order not found" });
-  if (gate.data.refusal) return new RuleRefusal({ message: gate.data.refusal });
+    return new NotFoundError({ message: "Purchase order not found" });
+  if (gate.data.refusal) return new RuleError({ message: gate.data.refusal });
   if (setsPartNumberDisplay) {
     const refusal = purchaseOrderPartNumberRefusal(gate.data.status);
-    if (refusal) return new RuleRefusal({ message: refusal });
+    if (refusal) return new RuleError({ message: refusal });
   }
   if (line) {
     const lineRefusal =
@@ -2998,7 +3122,7 @@ async function amendLockedPurchaseOrder<T>(
         ? purchaseOrderLineDeleteRefusal(gate.data.status)
         : null) ??
       purchaseOrderLineAmendRefusal(line, line.purchaseQuantity, line.edit);
-    if (lineRefusal) return new RuleRefusal({ message: lineRefusal });
+    if (lineRefusal) return new RuleError({ message: lineRefusal });
     // A date the edit changes follows the same rule as the date routes. A
     // date the edit leaves out is not a change.
     for (const [field, value] of Object.entries(line.dates ?? {})) {
@@ -3009,7 +3133,7 @@ async function amendLockedPurchaseOrder<T>(
         status: gate.data.status,
         receivedComplete: line.receivedComplete ?? false
       });
-      if (dateRefusal) return new RuleRefusal({ message: dateRefusal });
+      if (dateRefusal) return new RuleError({ message: dateRefusal });
     }
   }
 
@@ -3025,7 +3149,7 @@ async function amendLockedPurchaseOrder<T>(
         ])
       ).get(purchaseOrderId);
     } catch (error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to read the purchase order",
         cause: error
       });
@@ -3097,7 +3221,7 @@ export async function unreleasedChangeOrderRefusal(
     companyId: ctx.company.id
   });
   return issue
-    ? new RuleRefusal({ message: `${issue} It cannot be purchased.` })
+    ? new RuleError({ message: `${issue} It cannot be purchased.` })
     : null;
 }
 
@@ -3120,15 +3244,15 @@ export async function lineOperationJob(
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (operation.error) {
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to read the job operation",
       cause: operation.error
     });
   }
   if (!operation.data)
-    return new NotFoundRefusal({ message: "Job operation not found" });
+    return new NotFoundError({ message: "Job operation not found" });
   if (line.jobId && line.jobId !== operation.data.jobId) {
-    return new ValidationRefusal({
+    return new ValidationError({
       message: "The operation is not an operation of the line's job"
     });
   }
@@ -3344,137 +3468,135 @@ export async function reopenPurchaseOrderAsRevision(
   return Number(result.numUpdatedRows ?? 0);
 }
 
-/** A contact's person fields: left out keeps the stored value, null clears it. */
+/** A contact's person fields: left out keeps the stored value, blank or null
+ *  clears it. */
 type ContactPerson = {
-  firstName?: string;
-  lastName?: string;
-  title?: string;
+  firstName?: string | null;
+  lastName?: string | null;
+  title?: string | null;
   email?: string | null;
-  mobilePhone?: string;
-  homePhone?: string;
-  workPhone?: string;
-  notes?: string;
+  mobilePhone?: string | null;
+  homePhone?: string | null;
+  workPhone?: string | null;
+  notes?: string | null;
 };
 
 /**
- * Why a supplier contact's details cannot be saved, or null when they can: it
- * would have neither a name nor an email, or no email while the company
- * requires one. Read-only; `updateSupplierContact` writes.
- */
-export async function supplierContactRefusal(
-  client: SupabaseClient<Database>,
-  supplierContact: {
-    contactId: string;
-    companyId: string;
-    contact: ContactPerson;
-  }
-) {
-  if (supplierContact.contact.email?.trim()) return null;
-  const [owner, settings] = await Promise.all([
-    client
-      .from("supplierContact")
-      .select("contact(firstName, lastName, email)")
-      .eq("contactId", supplierContact.contactId)
-      .eq("companyId", supplierContact.companyId)
-      .maybeSingle(),
-    client
-      .from("companySettings")
-      .select("requireSupplierContactEmail")
-      .eq("id", supplierContact.companyId)
-      .maybeSingle()
-  ]);
-  if (owner.error) return owner.error;
-  if (settings.error) return settings.error;
-  // A field left out of the update keeps the stored value; a blank one
-  // clears it.
-  const stored = owner.data?.contact;
-  const { contact } = supplierContact;
-  const merged = {
-    firstName: "firstName" in contact ? contact.firstName : stored?.firstName,
-    lastName: "lastName" in contact ? contact.lastName : stored?.lastName,
-    email: "email" in contact ? contact.email : stored?.email
-  };
-  if (
-    !hasContactNameOrEmail({
-      firstName: merged.firstName ?? undefined,
-      lastName: merged.lastName ?? undefined,
-      email: merged.email ?? undefined
-    })
-  ) {
-    return ruleError(contactNameOrEmailMessage.message);
-  }
-  if (settings.data?.requireSupplierContactEmail && !merged.email?.trim()) {
-    return ruleError(SUPPLIER_CONTACT_EMAIL_REQUIRED);
-  }
-  return null;
-}
-
-/**
- * Saves a supplier contact: its link's location and custom fields, then the
- * person. Only a contact linked to a supplier of `companyId` is written; any
- * other contact id returns null and writes nothing. Run it in a transaction:
- * the writes go together.
+ * Saves a supplier contact: the person, then its link's location and custom
+ * fields. Only a contact linked to a supplier of `companyId` is written; any
+ * other contact id returns null and writes nothing. Refuses a contact left
+ * with neither a name nor an email, or with no email while the company requires
+ * one, and a location that is not the supplier's. Run it in a transaction: the
+ * lock and the writes go together.
  */
 export async function updateSupplierContact(
   db: Kysely<KyselyDatabase>,
   companyId: string,
   supplierContact: {
     contactId: string;
+    /** The link to write, for a contact with several. Left out, a location
+     *  picks the link of its own supplier, and custom fields alone go to all. */
+    supplierContactId?: string;
     contact: ContactPerson;
     supplierLocationId?: string;
     customFields?: NonNullable<Json>;
   }
 ) {
-  const { contactId, supplierLocationId, customFields } = supplierContact;
+  const {
+    contactId,
+    supplierContactId,
+    contact,
+    supplierLocationId,
+    customFields
+  } = supplierContact;
+  // Locked, so an update that clears another field at the same time is seen
+  // by the name and email check.
+  const stored = await db
+    .selectFrom("contact")
+    .select(["firstName", "lastName", "email"])
+    .where("id", "=", contactId)
+    .where("companyId", "=", companyId)
+    .forUpdate()
+    .executeTakeFirst();
+  let links = await db
+    .selectFrom("supplierContact")
+    .select(["id", "supplierId", "supplierLocationId"])
+    .where("contactId", "=", contactId)
+    .where("companyId", "=", companyId)
+    .execute();
+  if (!stored || links.length === 0) return null;
+  if (supplierContactId !== undefined) {
+    links = links.filter((link) => link.id === supplierContactId);
+    if (links.length === 0) {
+      throw new NotFoundError({ message: "Supplier contact not found" });
+    }
+  }
+
+  // Only the person's own columns. A form sends a blank field as undefined.
+  const person = sanitize(
+    pick(contact, [
+      "firstName",
+      "lastName",
+      "title",
+      "email",
+      "mobilePhone",
+      "homePhone",
+      "workPhone",
+      "notes"
+    ])
+  );
+  const merged = { ...stored, ...person };
+  if (!hasContactNameOrEmail(merged)) {
+    throw new RuleError({ message: CONTACT_NAME_OR_EMAIL_REQUIRED });
+  }
+  if (
+    !hasContactEmail(merged) &&
+    (await isContactEmailRequired(db, companyId, "supplier"))
+  ) {
+    throw new RuleError({ message: SUPPLIER_CONTACT_EMAIL_REQUIRED });
+  }
+
+  // The link named can already hold another supplier's location, which the edit
+  // form sends back with the rest: kept, so the edit still saves.
+  const keepsLocation =
+    supplierContactId !== undefined &&
+    links[0]?.supplierLocationId === supplierLocationId;
+  if (supplierLocationId !== undefined && !keepsLocation) {
+    const location = await db
+      .selectFrom("supplierLocation")
+      .select("supplierId")
+      .where("id", "=", supplierLocationId)
+      .where("companyId", "=", companyId)
+      .executeTakeFirst();
+    // One of the supplier's own locations, as on insert.
+    links = links.filter((link) => link.supplierId === location?.supplierId);
+    if (links.length === 0) {
+      throw new RuleError({ message: "Location not found" });
+    }
+  }
+
+  if (Object.keys(person).length > 0) {
+    await db
+      .updateTable("contact")
+      .set(person)
+      .where("id", "=", contactId)
+      .where("companyId", "=", companyId)
+      .execute();
+  }
   // Left out, the location and custom fields keep their values.
   const linkFields = {
     ...(customFields ? { customFields } : {}),
     ...(supplierLocationId !== undefined ? { supplierLocationId } : {})
   };
-  const link =
-    Object.keys(linkFields).length > 0
-      ? await db
-          .updateTable("supplierContact")
-          .set(linkFields)
-          .where("contactId", "=", contactId)
-          .where("companyId", "=", companyId)
-          .returning("id")
-          .executeTakeFirst()
-      : await db
-          .selectFrom("supplierContact")
-          .select("id")
-          .where("contactId", "=", contactId)
-          .where("companyId", "=", companyId)
-          .executeTakeFirst();
-  if (!link) return null;
-
-  // Only the person's own columns: a field left out (undefined) keeps its
-  // value, a null clears it.
-  const {
-    firstName,
-    lastName,
-    title,
-    email,
-    mobilePhone,
-    homePhone,
-    workPhone,
-    notes
-  } = supplierContact.contact;
-  const person = {
-    firstName,
-    lastName,
-    title,
-    email,
-    mobilePhone,
-    homePhone,
-    workPhone,
-    notes
-  };
-  if (Object.values(person).some((value) => value !== undefined)) {
+  if (Object.keys(linkFields).length > 0) {
     await db
-      .updateTable("contact")
-      .set(person)
-      .where("id", "=", contactId)
+      .updateTable("supplierContact")
+      .set(linkFields)
+      .where(
+        "id",
+        "in",
+        links.map((link) => link.id)
+      )
       .where("companyId", "=", companyId)
       .execute();
   }
@@ -3494,12 +3616,12 @@ export async function updateSupplierLocation(
     addressId: string;
     name: string;
     address: {
-      addressLine1?: string;
-      addressLine2?: string;
-      city?: string;
-      stateProvince?: string;
-      countryCode?: string;
-      postalCode?: string;
+      addressLine1?: string | null;
+      addressLine2?: string | null;
+      city?: string | null;
+      stateProvince?: string | null;
+      countryCode?: string | null;
+      postalCode?: string | null;
     };
     customFields?: NonNullable<Json>;
   }
@@ -3514,18 +3636,30 @@ export async function updateSupplierLocation(
     .executeTakeFirst();
   if (!location) return null;
 
-  await db
-    .updateTable("address")
-    .set(sanitize(address))
-    .where("id", "=", addressId)
-    .where("companyId", "=", companyId)
-    .execute();
+  const fields = sanitize(
+    pick(address, [
+      "addressLine1",
+      "addressLine2",
+      "city",
+      "stateProvince",
+      "countryCode",
+      "postalCode"
+    ])
+  );
+  if (Object.keys(fields).length > 0) {
+    await db
+      .updateTable("address")
+      .set(fields)
+      .where("id", "=", addressId)
+      .where("companyId", "=", companyId)
+      .execute();
+  }
   return { id: addressId };
 }
 
 export async function updateSupplierPayment(
   client: SupabaseClient<Database>,
-  supplierPayment: z.infer<typeof supplierPaymentValidator> & {
+  supplierPayment: Clearable<z.infer<typeof supplierPaymentValidator>> & {
     updatedBy: string;
     customFields?: NonNullable<Json>;
   }
@@ -3592,7 +3726,7 @@ export async function updateSupplierQuoteStatus(
 
 export async function updateSupplierShipping(
   client: SupabaseClient<Database>,
-  supplierShipping: z.infer<typeof supplierShippingValidator> & {
+  supplierShipping: Clearable<z.infer<typeof supplierShippingValidator>> & {
     updatedBy: string;
     customFields?: NonNullable<Json>;
   }
@@ -3616,7 +3750,9 @@ export async function getSupplierTax(
 
 export async function updateSupplierTax(
   client: SupabaseClient<Database>,
-  supplierTax: Omit<z.infer<typeof supplierTaxValidator>, "taxExempt"> & {
+  supplierTax: Clearable<
+    Omit<z.infer<typeof supplierTaxValidator>, "taxExempt">
+  > & {
     taxExempt?: boolean;
     companyId: string;
     updatedBy: string;
@@ -4045,7 +4181,7 @@ async function updatePurchaseOrderLineRestatingCompletion(
       if (refusal) {
         return {
           data: null,
-          error: new ValidationRefusal({ message: refusal })
+          error: new ValidationError({ message: refusal })
         };
       }
     }
@@ -4131,7 +4267,7 @@ export async function upsertPurchaseOrderLine(
     );
   }
 
-  const [existing, delivery] = await Promise.all([
+  const [existing, delivery, described] = await Promise.all([
     client
       .from("purchaseOrderLine")
       .select("sortOrder")
@@ -4141,9 +4277,11 @@ export async function upsertPurchaseOrderLine(
       .select("receiptRequestedDate, receiptPromisedDate")
       .eq("id", normalized.purchaseOrderId)
       .eq("companyId", normalized.companyId)
-      .maybeSingle()
+      .maybeSingle(),
+    withItemDescription(client, normalized.companyId, normalized)
   ]);
   if (delivery.error) return { data: null, error: delivery.error };
+  if (described.error) return { data: null, error: described.error };
 
   const maxSortOrder = (existing.data ?? []).reduce(
     (max, row) => Math.max(max, row.sortOrder ?? 0),
@@ -4154,7 +4292,7 @@ export async function upsertPurchaseOrderLine(
     .from("purchaseOrderLine")
     .insert([
       {
-        ...normalized,
+        ...described.data,
         requiredDate:
           normalized.requiredDate ??
           delivery.data?.receiptRequestedDate ??
@@ -4568,7 +4706,7 @@ async function readPurchaseTaxDocument(
   return {
     data: {
       supplierId: invoice.data.supplierId,
-      // The invoice's tax point (plan decision 1).
+      // The invoice's tax point.
       date: invoice.data.dateIssued ?? invoice.data.postingDate ?? null,
       currencyCode: invoice.data.currencyCode
     },
@@ -4727,7 +4865,13 @@ export async function shortClosePurchaseOrderLine(
 ): Promise<
   | { found: false; refusal: null; status: null }
   | { found: true; refusal: string; status: null }
-  | { found: true; refusal: null; status: PurchaseOrderStatus }
+  | {
+      found: true;
+      refusal: null;
+      status: PurchaseOrderStatus;
+      /** Requisitions the close made Received. */
+      requisitionsReceived: { id: string; purchaseOrderId: string }[];
+    }
 > {
   return db.transaction().execute(async (trx) => {
     // The order before the line, as every writer of the line's counters
@@ -4794,6 +4938,12 @@ export async function shortClosePurchaseOrderLine(
       .where("purchaseOrderId", "=", purchaseOrderId)
       .where("companyId", "=", companyId)
       .execute();
+    const requisitionsReceived = await syncReceivedPurchaseRequisitions(trx, {
+      companyId,
+      userId,
+      at: datetime.timestamp(),
+      purchaseOrderLineIds: [lineId]
+    });
 
     const lines = await trx
       .selectFrom("purchaseOrderLine")
@@ -4816,7 +4966,7 @@ export async function shortClosePurchaseOrderLine(
       .where("status", "in", purchaseOrderStatus.from(status))
       .execute();
 
-    return { found: true, refusal: null, status };
+    return { found: true, refusal: null, status, requisitionsReceived };
   });
 }
 
@@ -5071,8 +5221,11 @@ export async function applyPurchasingPlanningActions(
     //     claim to keep and nothing to un-claim.
     const cancels = held.filter((a) => a.type === "Cancel");
     if (cancels.length > 0) {
-      const deleted = await trx
-        .deleteFrom("purchaseOrderLine")
+      // Locked, then reopened and deleted by id: a requisition is reopened
+      // only for a line that is really deleted.
+      const deletable = await trx
+        .selectFrom("purchaseOrderLine")
+        .select("id")
         .where(
           "id",
           "in",
@@ -5102,9 +5255,24 @@ export async function applyPurchasingPlanningActions(
             )
           )
         )
-        .returning("id")
+        .orderBy("id")
+        .forUpdate()
         .execute();
-      for (const row of deleted) changedLines.add(row.id);
+      const deletedIds = deletable.map((row) => row.id);
+      if (deletedIds.length > 0) {
+        await releasePurchaseRequisitions(trx, {
+          companyId,
+          userId,
+          at: datetime.timestamp(),
+          purchaseOrderLineIds: deletedIds
+        });
+        await trx
+          .deleteFrom("purchaseOrderLine")
+          .where("id", "in", deletedIds)
+          .where("companyId", "=", companyId)
+          .execute();
+      }
+      for (const id of deletedIds) changedLines.add(id);
     }
 
     // 3. settle: applied, or refused and un-claimed
@@ -5178,7 +5346,7 @@ export async function upsertSupplier(
         createdBy: string;
         customFields?: NonNullable<Json>;
       })
-    | (SupplierWrite & {
+    | (Clearable<SupplierWrite, "readableId"> & {
         id: string;
         updatedBy: string;
         customFields?: NonNullable<Json>;
@@ -5406,33 +5574,38 @@ export async function updateSupplierQuote(
     .single();
 }
 
-export async function upsertSupplierQuoteLine(
+export function updateSupplierQuoteLine(
   client: SupabaseClient<Database>,
-  supplierQuoteLine:
-    | (Omit<z.infer<typeof supplierQuoteLineValidator>, "id"> & {
-        companyId: string;
-        createdBy: string;
-        customFields?: NonNullable<Json>;
-      })
-    | (Omit<z.infer<typeof supplierQuoteLineValidator>, "id"> & {
-        id: string;
-        updatedBy: string;
-        customFields?: NonNullable<Json>;
-      })
-) {
-  if ("id" in supplierQuoteLine) {
-    return client
-      .from("supplierQuoteLine")
-      .update(sanitize(supplierQuoteLine))
-      .eq("id", supplierQuoteLine.id)
-      .select("id")
-      .single();
+  supplierQuoteLine: Omit<z.infer<typeof supplierQuoteLineValidator>, "id"> & {
+    id: string;
+    updatedBy: string;
+    customFields?: NonNullable<Json>;
   }
-
-  const existing = await client
+) {
+  return client
     .from("supplierQuoteLine")
-    .select("sortOrder")
-    .eq("supplierQuoteId", supplierQuoteLine.supplierQuoteId);
+    .update(sanitize(supplierQuoteLine))
+    .eq("id", supplierQuoteLine.id)
+    .select("id")
+    .single();
+}
+
+export async function insertSupplierQuoteLine(
+  client: SupabaseClient<Database>,
+  supplierQuoteLine: Omit<z.infer<typeof supplierQuoteLineValidator>, "id"> & {
+    companyId: string;
+    createdBy: string;
+    customFields?: NonNullable<Json>;
+  }
+) {
+  const [existing, described] = await Promise.all([
+    client
+      .from("supplierQuoteLine")
+      .select("sortOrder")
+      .eq("supplierQuoteId", supplierQuoteLine.supplierQuoteId),
+    withItemDescription(client, supplierQuoteLine.companyId, supplierQuoteLine)
+  ]);
+  if (described.error) return { data: null, error: described.error };
 
   const maxSortOrder = (existing.data ?? []).reduce(
     (max, row) => Math.max(max, row.sortOrder ?? 0),
@@ -5443,8 +5616,8 @@ export async function upsertSupplierQuoteLine(
     .from("supplierQuoteLine")
     .insert([
       {
-        ...supplierQuoteLine,
-        description: supplierQuoteLine.description ?? "",
+        ...described.data,
+        description: described.data.description ?? "",
         sortOrder: maxSortOrder + 1
       }
     ])
@@ -5746,48 +5919,44 @@ export async function upsertPurchasingRFQ(
     .single();
 }
 
-export async function upsertPurchasingRFQLine(
+type PurchasingRfqLineWrite = {
+  purchasingRfqId: string;
+  itemId: string;
+  description?: string;
+  quantity: number[];
+  purchaseUnitOfMeasureCode: string;
+  inventoryUnitOfMeasureCode: string;
+  conversionFactor?: number;
+  order: number;
+  companyId: string;
+  customFields?: NonNullable<Json>;
+};
+
+export function updatePurchasingRFQLine(
   client: SupabaseClient<Database>,
-  purchasingRfqLine:
-    | {
-        purchasingRfqId: string;
-        itemId: string;
-        description?: string;
-        quantity: number[];
-        purchaseUnitOfMeasureCode: string;
-        inventoryUnitOfMeasureCode: string;
-        conversionFactor?: number;
-        order: number;
-        companyId: string;
-        createdBy: string;
-        customFields?: NonNullable<Json>;
-      }
-    | {
-        id: string;
-        purchasingRfqId: string;
-        itemId: string;
-        description?: string;
-        quantity: number[];
-        purchaseUnitOfMeasureCode: string;
-        inventoryUnitOfMeasureCode: string;
-        conversionFactor?: number;
-        order: number;
-        companyId: string;
-        updatedBy: string;
-        customFields?: NonNullable<Json>;
-      }
+  purchasingRfqLine: PurchasingRfqLineWrite & { id: string; updatedBy: string }
 ) {
-  if ("id" in purchasingRfqLine) {
-    return client
-      .from("purchasingRfqLine")
-      .update(sanitize(purchasingRfqLine))
-      .eq("id", purchasingRfqLine.id)
-      .select("id")
-      .single();
-  }
   return client
     .from("purchasingRfqLine")
-    .insert([purchasingRfqLine])
+    .update(sanitize(purchasingRfqLine))
+    .eq("id", purchasingRfqLine.id)
+    .select("id")
+    .single();
+}
+
+export async function insertPurchasingRFQLine(
+  client: SupabaseClient<Database>,
+  purchasingRfqLine: PurchasingRfqLineWrite & { createdBy: string }
+) {
+  const described = await withItemDescription(
+    client,
+    purchasingRfqLine.companyId,
+    purchasingRfqLine
+  );
+  if (described.error) return { data: null, error: described.error };
+  return client
+    .from("purchasingRfqLine")
+    .insert([described.data])
     .select("id")
     .single();
 }
@@ -5940,7 +6109,7 @@ export async function insertRequestQuoteRfqs(
       suppliers.length !== supplierIds.length ||
       (locationId && !location)
     ) {
-      throw new ValidationRefusal({
+      throw new ValidationError({
         message: "Item, supplier or location not found"
       });
     }
@@ -7457,7 +7626,7 @@ export async function getCreditableQuantitiesForPurchaseReturn(
 
 /**
  * Issue supplier credit: AP memos + per-line purchaseReturnOrderCreditLine
- * breakdown. One memo per tax rate (spec "Memo tax": a memo has one code and
+ * breakdown. One memo per tax rate (a memo has one code and
  * one rate): each return line takes the code and rate of the purchase invoice
  * line it returns, else of its purchase order line. A memo's net is rounded
  * once at the currency's decimals, its tax computed forward from the net, and
@@ -7998,7 +8167,7 @@ export async function createSupplierInteractionLineDocumentUploadUrl(
 }
 
 // ----------------------------------------------------------------------
-// Leases (lessee, ASC 842; spec `.ai/specs/implemented/2026-10-11-lessee-leases.md`).
+// Leases (lessee, ASC 842).
 // Lifecycle changes — activate, modify, terminate, purchase, cancel — go
 // through the `post-lease` server function; invoices are drafted by
 // `create-lease-invoices`. These are the plain reads and the Draft writes.
@@ -8961,7 +9130,7 @@ export async function draftLeaseSetupPath(
     .eq("companyId", companyId)
     .maybeSingle();
   if (lease.error || lease.data?.status !== "Draft") return null;
-  if (!holdsGate(permissions, { "purchasing.leases": "Edit" }, companyId)) {
+  if (!holdsGate(permissions, Permissions.Purchasing.Leases.Edit, companyId)) {
     return null;
   }
   return path.to.leaseSetup(id, "assets");
@@ -9334,7 +9503,7 @@ export async function statusesOf(
     .in("id", ids)
     .eq("companyId", ctx.company.id);
   if (rows.error) {
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to read the records",
       cause: rows.error
     });
@@ -9365,7 +9534,7 @@ export async function purchaseOrderPromisedDateChangeRefusal(
   ]);
   if (isServiceError(statuses)) return statuses;
   if (stored.error) {
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to read the purchase order delivery",
       cause: stored.error
     });
@@ -9378,7 +9547,7 @@ export async function purchaseOrderPromisedDateChangeRefusal(
   const refusal = statuses
     .map(purchaseOrderPromisedDateRefusal)
     .find((message) => message !== null);
-  return refusal ? new RuleRefusal({ message: refusal }) : null;
+  return refusal ? new RuleError({ message: refusal }) : null;
 }
 
 /**
@@ -9404,7 +9573,7 @@ export async function supplierQuoteLink(
     companyId: ctx.company.id
   });
   if (link.error || !link.data) {
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to create the share link",
       cause: link.error
     });
@@ -9438,12 +9607,12 @@ export async function sharedSupplierQuote(
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (quote.error) {
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to read the quote",
       cause: quote.error
     });
   }
-  if (!quote.data) return new NotFoundRefusal({ message: "Quote not found" });
+  if (!quote.data) return new NotFoundError({ message: "Quote not found" });
   return quote.data;
 }
 
@@ -9456,8 +9625,8 @@ export function refusedBy(
   fallback: string
 ): ServiceError {
   return err instanceof Error && !isDataLayerError(err)
-    ? new RuleRefusal({ message: err.message, cause: err })
-    : new InternalFailure({ message: fallback, cause: err });
+    ? new RuleError({ message: err.message, cause: err })
+    : new InternalError({ message: fallback, cause: err });
 }
 
 // ── Leases (lessee) ─────────────────────────────────────────────────────────
@@ -9470,7 +9639,7 @@ async function leaseNotFound(
 ): Promise<ServiceError | null> {
   const lease = await getLease(ctx.asCaller.supabase, leaseId, ctx.company.id);
   return lease.error || lease.data?.companyId !== ctx.company.id
-    ? new NotFoundRefusal({ message: "Lease not found", cause: lease.error })
+    ? new NotFoundError({ message: "Lease not found", cause: lease.error })
     : null;
 }
 
@@ -9536,16 +9705,16 @@ export async function writeClassificationOverride(
       .maybeSingle()
   ]);
   if (lease.error || line.error) {
-    return new InternalFailure({
+    return new InternalError({
       message: "Leased asset not found",
       cause: lease.error ?? line.error
     });
   }
   if (!lease.data || !line.data) {
-    return new NotFoundRefusal({ message: "Leased asset not found" });
+    return new NotFoundError({ message: "Leased asset not found" });
   }
   const fixed = () =>
-    new RuleRefusal({
+    new RuleError({
       message: "The classification is fixed once the lease is activated"
     });
   if (lease.data.status !== "Draft") return fixed();
@@ -9568,7 +9737,7 @@ export async function writeClassificationOverride(
     .select("id")
     .maybeSingle();
   if (update.error) {
-    return new InternalFailure({
+    return new InternalError({
       message: override
         ? "Failed to override the classification"
         : "Failed to remove the classification override",
@@ -10651,7 +10820,7 @@ export async function attachPurchaseOrderPdf(
       purchaseOrderId
     });
   } catch (err) {
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to generate PDF",
       cause: err
     });
@@ -10670,7 +10839,7 @@ export async function attachPurchaseOrderPdf(
       upsert: true
     });
   if (upload.error) {
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to upload file",
       cause: upload.error
     });
@@ -10689,7 +10858,7 @@ export async function attachPurchaseOrderPdf(
     companyId
   });
   if (document.error) {
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to create document",
       cause: document.error
     });
@@ -10916,7 +11085,7 @@ export async function decidePendingPurchaseOrderRequest(
     userId
   );
   if (!canApprove) {
-    return new ForbiddenRefusal({
+    return new ForbiddenError({
       message: "You do not have permission to approve this request"
     });
   }
@@ -10929,7 +11098,7 @@ export async function decidePendingPurchaseOrderRequest(
       "approve"
     );
     if (promisedDateRule) {
-      return new RuleRefusal({ message: promisedDateRule });
+      return new RuleError({ message: promisedDateRule });
     }
   }
 
@@ -10938,7 +11107,7 @@ export async function decidePendingPurchaseOrderRequest(
     input.notification === "Email" &&
     !input.supplierContact
   ) {
-    return new ValidationRefusal({
+    return new ValidationError({
       message: "Supplier contact is required for email"
     });
   }
@@ -10949,7 +11118,7 @@ export async function decidePendingPurchaseOrderRequest(
     input.supplierContact &&
     !(await supplierContactHasEmail(system, input.supplierContact, companyId))
   ) {
-    return new ValidationRefusal({
+    return new ValidationError({
       message:
         "The supplier contact has no email address. Pick another contact, or send without email."
     });
@@ -10965,14 +11134,20 @@ export async function decidePendingPurchaseOrderRequest(
           userId
         })
       : null;
+  if (rejected?.data?.restored) {
+    // The approved version's quantities are back on the lines.
+    await syncPurchaseRequisitionsReceived(ctx, {
+      purchaseOrderIds: [purchaseOrderId]
+    });
+  }
   const decided =
     rejected ??
     (await approveRequest(ctx.asSystem.pg, approvalRequestId, userId));
   if (decided.error && "code" in decided.error) {
-    return new ValidationRefusal({ message: decided.error.message });
+    return new ValidationError({ message: decided.error.message });
   }
   if (decided.error) {
-    return new InternalFailure({
+    return new InternalError({
       message: decided.error.message ?? "Failed to process approval decision",
       cause: decided.error
     });
@@ -11116,7 +11291,7 @@ export function worklistChange(
       Reopened: "reopen",
       Assigned: "assign"
     }[verb];
-    return new ConflictRefusal({
+    return new ConflictError({
       message: `Nothing to ${what} — these actions changed since the page loaded`
     });
   }
@@ -11132,10 +11307,6 @@ export function worklistChange(
 export const finalizeSupplierQuoteInput = z.object({
   supplierQuoteId: z.string()
 });
-
-export const finalizeSupplierQuotePermission = {
-  "purchasing.supplierQuotes": "Create"
-} satisfies PermissionRule<z.output<typeof finalizeSupplierQuoteInput>>;
 
 /**
  * Marks a supplier quote Active and copies its prices into the supplier's
@@ -11163,9 +11334,9 @@ export async function finalizeSupplierQuote(
       .where("companyId", "=", companyId)
       .executeTakeFirst();
     if (!quote)
-      throw new NotFoundRefusal({ message: "Supplier quote not found" });
+      throw new NotFoundError({ message: "Supplier quote not found" });
     if (!quote.supplierId) {
-      throw new ValidationRefusal({
+      throw new ValidationError({
         message: "Supplier quote has no supplier"
       });
     }
@@ -11212,7 +11383,7 @@ export async function finalizeSupplierQuote(
             .where("companyId", "=", companyId)
             .executeTakeFirst()
         : undefined;
-      throw new ValidationRefusal({
+      throw new ValidationError({
         message: `Line ${item?.readableIdWithRevision ?? unpriced.id} must have at least one quantity with price and lead time`
       });
     }
@@ -11230,7 +11401,7 @@ export async function finalizeSupplierQuote(
       .returning("id")
       .executeTakeFirst();
     if (!activated) {
-      throw new ValidationRefusal({
+      throw new ValidationError({
         message: supplierQuoteStatus.refusal(quote.status, "Active")
       });
     }
@@ -11306,7 +11477,7 @@ export async function finalizeSupplierQuote(
     for (const line of pricedLines) {
       const supplierPart = supplierPartByItem.get(line.itemId);
       if (!supplierPart) {
-        throw new InternalFailure({
+        throw new InternalError({
           message: "Failed to create supplier part"
         });
       }
@@ -11417,9 +11588,9 @@ export async function finalizePurchasingRfq(
       .where("companyId", "=", companyId)
       .forUpdate()
       .executeTakeFirst();
-    if (!rfq) throw new NotFoundRefusal({ message: "RFQ not found" });
+    if (!rfq) throw new NotFoundError({ message: "RFQ not found" });
     if (rfq.status !== "Draft") {
-      throw new ValidationRefusal({
+      throw new ValidationError({
         message: `Only a draft RFQ can be finalized; this one is ${rfq.status}`
       });
     }
@@ -11433,7 +11604,7 @@ export async function finalizePurchasingRfq(
       .orderBy("id")
       .execute();
     if (suppliers.length === 0) {
-      throw new ValidationRefusal({
+      throw new ValidationError({
         message: "No suppliers found for this RFQ"
       });
     }
@@ -11445,7 +11616,7 @@ export async function finalizePurchasingRfq(
       { orderBy: ["order"] }
     );
     if (lines.length === 0) {
-      throw new ValidationRefusal({
+      throw new ValidationError({
         message: "No line items found for this RFQ"
       });
     }
@@ -11608,9 +11779,10 @@ const calculateLeadTimeInDays = (
   }
 };
 
-export const updatePurchasedPricesPermission = {
-  "purchasing.purchaseOrders": "Edit"
-} satisfies PermissionRule<z.output<typeof updatePurchasedPricesInput>>;
+export const updatePurchasedPricesPermission = Permissions.Purchasing
+  .PurchaseOrders.Edit satisfies PermissionRule<
+  z.output<typeof updatePurchasedPricesInput>
+>;
 
 export async function updatePurchasedPrices(
   ctx: ServiceContext,
@@ -11656,7 +11828,7 @@ export async function updatePurchasedPrices(
 
       if (purchaseOrder.error) throw new Error("Failed to fetch purchaseOrder");
       if (!purchaseOrder.data)
-        throw new NotFoundRefusal({ message: "Purchase order not found" });
+        throw new NotFoundError({ message: "Purchase order not found" });
       if (purchaseOrderLines.error)
         throw new Error("Failed to fetch purchase order lines");
       if (!purchaseOrder.data.supplierId)
@@ -11739,7 +11911,7 @@ export async function updatePurchasedPrices(
       if (purchaseInvoice.error)
         throw new Error("Failed to fetch purchaseInvoice");
       if (!purchaseInvoice.data)
-        throw new NotFoundRefusal({ message: "Purchase invoice not found" });
+        throw new NotFoundError({ message: "Purchase invoice not found" });
       if (purchaseInvoiceLines.error)
         throw new Error("Failed to fetch invoice lines");
       if (!purchaseInvoice.data.supplierId)
@@ -12130,7 +12302,7 @@ export type LeaseRow = {
   supplierId: string;
   locationId: string | null;
   commencementDate: string;
-  /** Null is open-ended: every asset is short-term (spec Addendum A10). */
+  /** Null is open-ended: every asset is short-term. */
   endDate: string | null;
   invoiceFromDate: string;
   paymentFrequency: Enums["leasePaymentFrequency"];
@@ -12200,7 +12372,7 @@ export async function lockLease(
     .where("companyId", "=", companyId)
     .forUpdate()
     .executeTakeFirst();
-  if (!lease) throw new NotFoundRefusal({ message: "Lease not found" });
+  if (!lease) throw new NotFoundError({ message: "Lease not found" });
   return {
     ...lease,
     annualEscalationPercent: Number(lease.annualEscalationPercent),
@@ -12254,7 +12426,7 @@ export async function readLines(
 /** The one asset of the lease the payload names, or a 404. */
 export function findLine(lines: LeaseLineRow[], id: string): LeaseLineRow {
   const line = lines.find((row) => row.id === id);
-  if (!line) throw new NotFoundRefusal({ message: "Leased asset not found" });
+  if (!line) throw new NotFoundError({ message: "Leased asset not found" });
   return line;
 }
 
@@ -12343,7 +12515,7 @@ export async function loadLesseeAccounting(
   if (!defaults) throw new Error("Error getting account defaults");
   const ids = LESSEE_DEFAULT_COLUMNS.map((column) => defaults[column]);
   if (ids.some((id) => !id)) {
-    throw new ValidationRefusal({ message: LESSEE_ACCOUNTS_REQUIRED });
+    throw new ValidationError({ message: LESSEE_ACCOUNTS_REQUIRED });
   }
 
   // `account` is group-scoped; the ids came from this company's defaults.
@@ -12355,7 +12527,7 @@ export async function loadLesseeAccounting(
   const classOf = (id: string): AccountClass => {
     const account = accounts.find((row) => row.id === id);
     if (!account?.class) {
-      throw new ValidationRefusal({
+      throw new ValidationError({
         message: `Account ${id} in the lease account defaults has no class. Set its class in Accounting → Chart of Accounts.`
       });
     }
@@ -12504,8 +12676,8 @@ export type AssetSchedule = {
 
 /**
  * Writes each asset's schedule lines, and two `revenueRecognitionSchedule`
- * rows per line (Interest and Amortization, each on its own accounts — spec
- * §3) that the lease run posts. A row with no amount is not written. Rows
+ * rows per line (Interest and Amortization, each on its own accounts)
+ * that the lease run posts. A row with no amount is not written. Rows
  * dated before `postedBefore` are written Posted with no journal, and their
  * lines with `postedAt`: their entries are in an opening balance, as the
  * enable's step 5 does for rows before the cutover.
@@ -12980,8 +13152,8 @@ export function commencementLines(args: {
   );
 }
 
-/** Opening balance of a lease that commenced before the accounting cutover
- *  (spec Q8): the balances its schedule reaches on the as-of date, with the
+/** Opening balance of a lease that commenced before the accounting cutover:
+ *  the balances its schedule reaches on the as-of date, with the
  *  difference — the lease cost of the months before it, already in the
  *  opening equity — to retained earnings.
  *
@@ -13066,7 +13238,7 @@ export function purchaseLines(args: {
 }): { lines: PostingLine[]; assetCost: number } {
   const { legs, assetCost } = lesseePurchaseLegs(args);
   if (assetCost < 0) {
-    throw new ValidationRefusal({
+    throw new ValidationError({
       message:
         "The purchased asset would have a negative cost; check the purchase price"
     });
@@ -13082,7 +13254,7 @@ export function purchaseLines(args: {
   };
 }
 
-/** The accounts of one month's two schedule rows (spec §3): an operating
+/** The accounts of one month's two schedule rows: an operating
  *  lease books both to the lease cost; a finance lease books interest and
  *  amortization separately. */
 export function scheduleRowAccounts(
@@ -13159,23 +13331,23 @@ async function prepare(
 ): Promise<Map<string, LesseeCarrying>> {
   const { companyId, lease, lines, startDate, label } = args;
   if (lease.status !== "Active") {
-    throw new ValidationRefusal({
+    throw new ValidationError({
       message: `The lease is ${lease.status}; only an Active lease can be ${label}`
     });
   }
   const ended = lines.find((line) => line.status !== "Active");
   if (ended) {
-    throw new ValidationRefusal({
+    throw new ValidationError({
       message: `${ended.description} is ${ended.status}; only an active asset can be ${label}`
     });
   }
   if (leaseMonthStarting(lease.commencementDate, startDate) === null) {
-    throw new ValidationRefusal({
+    throw new ValidationError({
       message: `The date must fall on a lease-month boundary: the month starts on day ${lease.commencementDate.slice(8)} of a month`
     });
   }
   if (lease.endDate && startDate > addDays(lease.endDate, 1)) {
-    throw new ValidationRefusal({
+    throw new ValidationError({
       message: "The date is after the end of the lease"
     });
   }
@@ -13186,7 +13358,7 @@ async function prepare(
   );
   const straddled = straddledPeriod(payments, startDate);
   if (straddled) {
-    throw new ValidationRefusal({
+    throw new ValidationError({
       message: `The date falls inside the payment period ${straddled.periodStart} to ${straddled.periodEnd}; choose a date where a payment period starts or ends`
     });
   }
@@ -13194,7 +13366,7 @@ async function prepare(
     (payment) => payment.status === "Invoiced" && payment.dueDate >= startDate
   );
   if (invoiced) {
-    throw new ValidationRefusal({
+    throw new ValidationError({
       message: `The payment due ${invoiced.dueDate} is already invoiced; choose a later date or delete the invoice`
     });
   }
@@ -13206,7 +13378,7 @@ async function prepare(
       (payment) => payment.status === "Skipped" && payment.dueDate >= startDate
     );
     if (skipped) {
-      throw new ValidationRefusal({
+      throw new ValidationError({
         message: `The payment due ${skipped.dueDate} is Skipped (paid outside Carbon); choose a date after it`
       });
     }
@@ -13242,7 +13414,7 @@ async function prepare(
     .orderBy("s.scheduledDate")
     .executeTakeFirst();
   if (unposted) {
-    throw new ValidationRefusal({
+    throw new ValidationError({
       message: `Post the lease run for ${unposted.scheduledDate} first: the months before the change must be on the books`
     });
   }
@@ -13264,7 +13436,7 @@ async function prepare(
     .orderBy("s.scheduledDate", "desc")
     .executeTakeFirst();
   if (postedLater) {
-    throw new ValidationRefusal({
+    throw new ValidationError({
       message: `The month ending ${postedLater.scheduledDate} is already posted; choose a date after it`
     });
   }
@@ -13275,7 +13447,7 @@ async function prepare(
     leaseLineIds: recognizedIds
   });
   if (run) {
-    throw new ValidationRefusal({
+    throw new ValidationError({
       message: `${run} holds this lease's entries from ${startDate}; delete or recalculate it first`
     });
   }
@@ -13385,7 +13557,7 @@ async function insertEvents(
 }
 
 /** Ends one asset and, when it was the last active one, the lease: the lease
- *  takes the last asset's status and end date (spec Addendum A8). */
+ *  takes the last asset's status and end date. */
 async function endAsset(
   trx: Trx,
   args: {
@@ -13403,7 +13575,7 @@ async function endAsset(
   const current =
     args.lines.find((line) => line.id === args.leaseLineId)?.status ?? null;
   if (!current || !leaseLineStatus.can(current, args.status)) {
-    throw new ValidationRefusal({
+    throw new ValidationError({
       message: leaseLineStatus.refusal(current, args.status)
     });
   }
@@ -13424,7 +13596,7 @@ async function endAsset(
   );
   if (stillActive) return;
   if (!leaseStatus.can(args.lease.status, args.status)) {
-    throw new ValidationRefusal({
+    throw new ValidationError({
       message: leaseStatus.refusal(args.lease.status, args.status)
     });
   }
@@ -13465,12 +13637,12 @@ export async function modify(
       (line) => line.status === "Active"
     );
     if (lines.length === 0) {
-      throw new ValidationRefusal({
+      throw new ValidationError({
         message: "The lease has no active asset to modify"
       });
     }
     if (!lease.endDate) {
-      throw new ValidationRefusal({
+      throw new ValidationError({
         message:
           "An open-ended lease has no term to modify; terminate it and enter the new terms as a new lease"
       });
@@ -13488,7 +13660,7 @@ export async function modify(
       lines.some((line) => line.lesseeClassification === "Short-Term") &&
       !isTermWithinTwelveMonths(lease.commencementDate, payload.endDate)
     ) {
-      throw new ValidationRefusal({
+      throw new ValidationError({
         message:
           "A short-term lease cannot run past 12 months; end it and enter the extension as a new lease"
       });
@@ -13733,7 +13905,7 @@ export async function terminate(
     const line = findLine(lines, payload.leaseLineId);
     const endOfLease = payload.terminationDate;
     if (endOfLease < lease.commencementDate) {
-      throw new ValidationRefusal({
+      throw new ValidationError({
         message: `The termination date cannot be before the commencement date, ${lease.commencementDate}`
       });
     }
@@ -13856,20 +14028,20 @@ export async function purchase(
     const lines = await readLines(trx, companyId, lease.id);
     const line = findLine(lines, payload.leaseLineId);
     if (line.lesseeClassification === "Short-Term") {
-      throw new ValidationRefusal({
+      throw new ValidationError({
         message:
           "A short-term asset has no right-of-use asset to purchase; end it and buy the asset on a purchase order"
       });
     }
     if (!lease.endDate) {
-      throw new ValidationRefusal({
+      throw new ValidationError({
         message:
           "An open-ended lease is short-term and has no right-of-use asset to purchase; end it and buy the asset on a purchase order"
       });
     }
     const exerciseDate = payload.exerciseDate;
     if (exerciseDate < lease.commencementDate) {
-      throw new ValidationRefusal({
+      throw new ValidationError({
         message: `The exercise date cannot be before the commencement date, ${lease.commencementDate}`
       });
     }
@@ -13878,17 +14050,17 @@ export async function purchase(
     const hasOption = (line.purchaseOptionAmount ?? 0) > 0;
     if (!hasOption) {
       if (!line.ownershipTransfers) {
-        throw new ValidationRefusal({
+        throw new ValidationError({
           message: `${line.description} has no purchase option`
         });
       }
       if (exerciseDate !== lease.endDate) {
-        throw new ValidationRefusal({
+        throw new ValidationError({
           message: `Ownership of ${line.description} passes at the end of the lease; take it on ${lease.endDate}`
         });
       }
       if (!equals(payload.purchasePrice, 0)) {
-        throw new ValidationRefusal({
+        throw new ValidationError({
           message: `${line.description} has no purchase option: ownership passes at the end of the lease for nothing, so the price is 0`
         });
       }
@@ -13918,7 +14090,7 @@ export async function purchase(
       .where("companyId", "=", companyId)
       .executeTakeFirst();
     if (!assetClass || assetClass.isConstructionInProgress) {
-      throw new ValidationRefusal({
+      throw new ValidationError({
         message: "Choose an in-service fixed asset class"
       });
     }
@@ -13929,7 +14101,7 @@ export async function purchase(
       .where("id", "=", assetClass.assetAccountId)
       .executeTakeFirst();
     if (!assetAccount?.class) {
-      throw new ValidationRefusal({
+      throw new ValidationError({
         message: "The fixed asset class's asset account has no class"
       });
     }
@@ -13953,7 +14125,7 @@ export async function purchase(
       invoicedOption &&
       round(Number(invoicedOption.amount)) !== round(payload.purchasePrice)
     ) {
-      throw new ValidationRefusal({
+      throw new ValidationError({
         message: `The purchase option is already invoiced at ${Number(invoicedOption.amount)}; exercise it at that price or delete the invoice`
       });
     }
@@ -14077,9 +14249,8 @@ export async function purchase(
   });
 }
 /**
- * Payload contract and pure blockers for `post-lease` (a lessee lease, spec
- * `.ai/specs/implemented/2026-10-11-lessee-leases.md`). No I/O, so the server function's
- * decisions can be pinned without a database.
+ * Payload contract and pure blockers for `post-lease` (a lessee lease).
+ * No I/O, so the server function's decisions can be pinned without a database.
  */
 
 // Calendar dates travel as `YYYY-MM-DD` text end to end: a JavaScript Date
@@ -14198,7 +14369,7 @@ export function activateBlocker(args: {
   }
   return null;
 }
-// The lifecycle of a lessee lease (spec `.ai/specs/implemented/2026-10-11-lessee-leases.md`).
+// The lifecycle of a lessee lease.
 // A lease holds one or more assets (`leaseLine`); each asset is a separate
 // lease component (ASC 842-10-15-28) with its own classification,
 // measurement, payment rows and schedule. Each action is ONE transaction that
@@ -14210,7 +14381,7 @@ export function activateBlocker(args: {
 //              asset and write each asset's monthly schedule with its lease
 //              run rows. A Short-Term asset posts nothing: its invoices go to
 //              lease expense. A lease that started before the accounting
-//              cutover posts an opening balance instead (spec Q8).
+//              cutover posts an opening balance instead.
 //   cancel     Active with nothing invoiced, posted by a run, modified or
 //              ended → Cancelled, the commencement journal voided. A Draft
 //              is deleted instead (the app's delete route).
@@ -14221,7 +14392,7 @@ export function activateBlocker(args: {
 //   purchase   exercise one asset's purchase option into a fixed asset
 //              (lifecycle.ts).
 //
-// Business-validation failures are 400s (ValidationRefusal) with the message
+// Business-validation failures are 400s (ValidationError) with the message
 // the app shows; a record the caller's company does not own is a 404.
 
 /** The carrying liability and the accumulated ROU amortization a schedule
@@ -14296,7 +14467,7 @@ async function retainedEarningsAccount(
     .where("accountDefault.companyId", "=", companyId)
     .executeTakeFirst();
   if (!row?.class) {
-    throw new ValidationRefusal({
+    throw new ValidationError({
       message:
         "Set the retained earnings account in Accounting → Default Accounts before activating a lease that started before accounting was set up"
     });
@@ -14330,17 +14501,17 @@ async function activate(
       currencyCode: lease.currencyCode,
       baseCurrencyCode: company.baseCurrencyCode
     });
-    if (blocker) throw new ValidationRefusal({ message: blocker });
+    if (blocker) throw new ValidationError({ message: blocker });
 
     const { shortTermExpedient, ...thresholds } = await readThresholds(
       trx,
       companyId
     );
     // An open-ended lease can be ended on notice, so every asset is
-    // short-term (spec Addendum A10); it needs the expedient.
+    // short-term; it needs the expedient.
     const endDate = lease.endDate;
     if (!endDate && !shortTermExpedient) {
-      throw new ValidationRefusal({ message: OPEN_ENDED_NEEDS_EXPEDIENT });
+      throw new ValidationError({ message: OPEN_ENDED_NEEDS_EXPEDIENT });
     }
     const measured: MeasuredAsset[] = lines.map((line) =>
       endDate
@@ -14373,7 +14544,7 @@ async function activate(
       const span = lesseeScheduleSpan(lease.commencementDate, endDate);
 
       // A lease that started before the accounting cutover opens with the
-      // balances its schedules reach on the as-of date (spec Q8) — the
+      // balances its schedules reach on the as-of date — the
       // cutover, or the first open period after it — and the months before
       // that are already in the opening equity: written Posted with no
       // journal. The payments those months pay are in that balance too, so
@@ -14398,7 +14569,7 @@ async function activate(
             periodDates: span.periodDates,
             openingAsOf
           });
-          if (skipped) throw new ValidationRefusal({ message: skipped });
+          if (skipped) throw new ValidationError({ message: skipped });
         }
       }
 
@@ -14544,12 +14715,12 @@ async function cancel(
   return db.transaction().execute(async (trx: Trx) => {
     const lease = await lockLease(trx, companyId, payload.leaseId);
     if (lease.status === "Draft") {
-      throw new ValidationRefusal({
+      throw new ValidationError({
         message: "A Draft lease is deleted, not cancelled; delete it instead"
       });
     }
     if (lease.status !== "Active") {
-      throw new ValidationRefusal({
+      throw new ValidationError({
         message: `The lease is ${lease.status}; only an Active lease with nothing invoiced or posted can be cancelled`
       });
     }
@@ -14561,7 +14732,7 @@ async function cancel(
       (line) => line.status !== "Active"
     );
     if (ended) {
-      throw new ValidationRefusal({
+      throw new ValidationError({
         message: `${ended.description} is ${ended.status}; a lease with an ended asset cannot be cancelled. Terminate its other assets instead.`
       });
     }
@@ -14572,7 +14743,7 @@ async function cancel(
       .where("companyId", "=", companyId)
       .executeTakeFirst();
     if (event) {
-      throw new ValidationRefusal({
+      throw new ValidationError({
         message: `The lease has a ${event.eventType} since it commenced; terminate it instead`
       });
     }
@@ -14584,14 +14755,14 @@ async function cancel(
       .where("status", "=", "Invoiced")
       .executeTakeFirst();
     if (invoiced) {
-      throw new ValidationRefusal({
+      throw new ValidationError({
         message:
           "A payment of this lease is already invoiced; terminate the lease instead"
       });
     }
     const run = await heldByRun(trx, { companyId, leaseId: lease.id });
     if (run) {
-      throw new ValidationRefusal({
+      throw new ValidationError({
         message: `${run} holds this lease's entries; delete or recalculate it first`
       });
     }
@@ -14606,7 +14777,7 @@ async function cancel(
       .where("runLineId", "is not", null)
       .executeTakeFirst();
     if (posted) {
-      throw new ValidationRefusal({
+      throw new ValidationError({
         message:
           "A lease run has posted entries of this lease; terminate the lease instead"
       });
@@ -14623,7 +14794,7 @@ async function cancel(
         .executeTakeFirstOrThrow();
       const cutoverDate = await readAccountingCutoverDate(trx, companyId);
       if (isBeforeCutover(journal.postingDate, cutoverDate)) {
-        throw new ValidationRefusal({
+        throw new ValidationError({
           message:
             "This lease commenced before accounting was set up; its balances came from the opening journal. Terminate it instead."
         });
@@ -14663,10 +14834,6 @@ async function cancel(
 export const postLeaseInput = payloadValidator;
 
 export type PostLeaseInput = LeasePayload;
-
-export const postLeaseActionPermission = {
-  "purchasing.leases": "Edit"
-} satisfies PermissionRule<z.output<typeof postLeaseInput>>;
 
 export async function postLeaseAction(
   ctx: ServiceContext,
@@ -15112,10 +15279,10 @@ export const createLeaseInvoicesInput = z.object({
   leaseId: z.string().optional()
 });
 
-export const createLeaseInvoicesPermission = {
-  "purchasing.leases": "Edit",
-  "invoicing.purchaseInvoices": "Create"
-} satisfies PermissionRule<z.output<typeof createLeaseInvoicesInput>>;
+export const createLeaseInvoicesPermission = Permissions.all(
+  Permissions.Purchasing.Leases.Edit,
+  Permissions.Invoicing.PurchaseInvoices.Create
+) satisfies PermissionRule<z.output<typeof createLeaseInvoicesInput>>;
 
 /** Drafts the lease invoices due on or before `asOf` (see
  *  `createLeaseInvoicesForDuePayments`). A lease that fails is reported in
@@ -15137,8 +15304,9 @@ export async function createLeaseInvoices(
 }
 
 // ── Purchase requisitions ───────────────────────────────────────────────────
-// A requisition is ordered while it points at a PO line: deleting the line
-// nulls the pointer (ON DELETE SET NULL) and the requisition is back in the queue.
+// A requisition is Ordered exactly while it points at a PO line. Deleting the
+// line reopens it first (`releasePurchaseRequisitions`), so it is back in
+// the queue.
 
 /** The PO statuses whose unreceived lines count as already on order. */
 const ON_ORDER_STATUSES = [
@@ -15246,10 +15414,8 @@ export async function insertPurchaseRequisition(
   return existing ?? null;
 }
 
-/** Where a requisition is: Ordered while it points at a PO line, else its status. */
 export type PurchaseRequisitionState =
-  | Database["public"]["Enums"]["purchaseRequisitionStatus"]
-  | "Ordered";
+  Database["public"]["Enums"]["purchaseRequisitionStatus"];
 
 /** A purchase requisition, as every read returns it. */
 export type PurchaseRequisition = {
@@ -15312,7 +15478,6 @@ function selectPurchaseRequisitions(
       "pr.supplierId",
       "s.name as supplierName",
       "pr.status",
-      "pr.purchaseOrderLineId",
       "pr.dismissedReason",
       "po.id as purchaseOrderId",
       "po.purchaseOrderId as purchaseOrderReadableId",
@@ -15323,20 +15488,6 @@ function selectPurchaseRequisitions(
     .where("pr.companyId", "=", companyId);
 }
 
-function toPurchaseRequisition<
-  T extends Omit<PurchaseRequisition, "status"> & {
-    status: Database["public"]["Enums"]["purchaseRequisitionStatus"];
-    purchaseOrderLineId: string | null;
-  }
->({ purchaseOrderLineId, ...row }: T) {
-  return {
-    ...row,
-    status: (purchaseOrderLineId
-      ? "Ordered"
-      : row.status) as PurchaseRequisitionState
-  };
-}
-
 /** One requisition of the company, or undefined. */
 export async function getPurchaseRequisition(
   db: Kysely<KyselyDatabase>,
@@ -15345,20 +15496,26 @@ export async function getPurchaseRequisition(
   const row = await selectPurchaseRequisitions(db, args.companyId)
     .where("pr.id", "=", args.id)
     .executeTakeFirst();
-  return row && toPurchaseRequisition(row);
+  return row;
 }
 
 /** One user's requisitions, newest first. */
 export async function getMyPurchaseRequisitions(
   db: Kysely<KyselyDatabase>,
-  args: { companyId: string; userId: string; limit: number }
+  args: {
+    companyId: string;
+    userId: string;
+    status?: PurchaseRequisitionState;
+    limit: number;
+  }
 ): Promise<PurchaseRequisition[]> {
   const rows = await selectPurchaseRequisitions(db, args.companyId)
     .where("pr.createdBy", "=", args.userId)
+    .$if(!!args.status, (q) => q.where("pr.status", "=", args.status!))
     .orderBy("pr.createdAt", "desc")
     .limit(args.limit)
     .execute();
-  return rows.map(toPurchaseRequisition);
+  return rows;
 }
 
 export type PurchaseRequisitionSupplierOption = {
@@ -15494,7 +15651,6 @@ export async function getPurchaseRequisitionQueue(
       ).as("draftPurchaseOrder")
     ])
     .where("pr.status", "=", "Open")
-    .where("pr.purchaseOrderLineId", "is", null)
     .$if(!!locationId, (qb) => qb.where("pr.locationId", "=", locationId!))
     .$if(!!after, (qb) =>
       qb.where((eb) =>
@@ -15509,12 +15665,10 @@ export async function getPurchaseRequisitionQueue(
     .orderBy("pr.id")
     .limit(args.limit)
     .execute();
-  return rows.map(
-    (row) => toPurchaseRequisition(row) as PurchaseRequisitionQueueRow
-  );
+  return rows as PurchaseRequisitionQueueRow[];
 }
 
-/** Points open, unordered requisitions at a supplier of the company; the ids changed. */
+/** Points open requisitions at a supplier of the company; the ids changed. */
 export async function setPurchaseRequisitionSupplier(
   db: Kysely<KyselyDatabase>,
   args: { companyId: string; userId: string; ids: string[]; supplierId: string }
@@ -15529,7 +15683,6 @@ export async function setPurchaseRequisitionSupplier(
     .where("id", "in", args.ids)
     .where("companyId", "=", args.companyId)
     .where("status", "=", "Open")
-    .where("purchaseOrderLineId", "is", null)
     .where(({ exists, selectFrom }) =>
       exists(
         selectFrom("supplier")
@@ -15571,14 +15724,13 @@ export async function updatePurchaseRequisition(
     .where("companyId", "=", args.companyId)
     .where("createdBy", "=", args.userId)
     .where("status", "=", "Open")
-    .where("purchaseOrderLineId", "is", null)
     .returning("id")
     .executeTakeFirst();
   return row !== undefined;
 }
 
 /**
- * Moves open, unordered requisitions to Dismissed or Cancelled; the ids changed.
+ * Moves open requisitions to Dismissed or Cancelled; the ids changed.
  * `createdBy` limits it to one requester's own (a cancel).
  */
 export async function closePurchaseRequisitions(
@@ -15603,8 +15755,7 @@ export async function closePurchaseRequisitions(
     })
     .where("id", "in", args.ids)
     .where("companyId", "=", args.companyId)
-    .where("status", "in", purchaseRequisitionStatus.from(args.status))
-    .where("purchaseOrderLineId", "is", null);
+    .where("status", "in", purchaseRequisitionStatus.from(args.status));
   if (args.createdBy) query = query.where("createdBy", "=", args.createdBy);
   const rows = await query.returning("id").execute();
   return rows.map((row) => row.id);
@@ -15643,7 +15794,7 @@ export type PurchaseRequisitionToOrder = {
     | null;
 };
 
-/** The open, unordered requisitions among `ids`, with what their PO lines are priced from. */
+/** The open requisitions among `ids`, with what their PO lines are priced from. */
 export async function getPurchaseRequisitionsToOrder(
   db: Kysely<KyselyDatabase>,
   args: { companyId: string; ids: string[] }
@@ -15725,7 +15876,6 @@ export async function getPurchaseRequisitionsToOrder(
     .where("pr.companyId", "=", args.companyId)
     .where("pr.id", "in", args.ids)
     .where("pr.status", "=", "Open")
-    .where("pr.purchaseOrderLineId", "is", null)
     .orderBy("pr.neededBy")
     .orderBy("pr.id")
     .execute();
@@ -15843,14 +15993,20 @@ export type PurchaseRequisitionLine = {
  * Orders requisitions onto Draft POs; call it in a transaction. The target POs
  * are locked in id order (two buyers adding to one PO wait, never deadlock)
  * and must still be Draft. Then the requisitions are locked, also in id order,
- * and each one still open, unordered and for the supplier it was priced for
- * gets its PO line. One someone else ordered, dismissed or re-pointed
- * meanwhile is skipped. Returns the requisitions ordered, with their PO.
+ * and each one still Open and for the supplier it was priced for is Ordered
+ * onto its PO line. One someone else ordered, dismissed or re-pointed
+ * meanwhile is skipped. Returns the requisitions ordered, with their PO line.
  */
 export async function orderPurchaseRequisitionLines(
   tx: Kysely<KyselyDatabase>,
   args: { companyId: string; userId: string; lines: PurchaseRequisitionLine[] }
-): Promise<{ requisitionId: string; purchaseOrderId: string }[]> {
+): Promise<
+  {
+    requisitionId: string;
+    purchaseOrderId: string;
+    purchaseOrderLineId: string;
+  }[]
+> {
   const { companyId, userId } = args;
   if (args.lines.length === 0) return [];
   const drafts = await tx
@@ -15874,7 +16030,6 @@ export async function orderPurchaseRequisitionLines(
     )
     .where("companyId", "=", companyId)
     .where("status", "=", "Open")
-    .where("purchaseOrderLineId", "is", null)
     .orderBy("id")
     .forUpdate()
     .execute();
@@ -15968,6 +16123,7 @@ export async function orderPurchaseRequisitionLines(
         lineOf = lineOf.when("id", "=", row.requisitionId).then(row.lineId);
       }
       return {
+        status: "Ordered" as const,
         purchaseOrderLineId: lineOf.end(),
         updatedBy: userId,
         updatedAt: datetime.timestamp()
@@ -15982,6 +16138,741 @@ export async function orderPurchaseRequisitionLines(
     .execute();
   return ordered.map((row) => ({
     requisitionId: row.requisitionId,
-    purchaseOrderId: row.line.purchaseOrderId
+    purchaseOrderId: row.line.purchaseOrderId,
+    purchaseOrderLineId: row.lineId
   }));
+}
+
+/** One outside processing line as Reprice prices it, in the order's currency. */
+export type OutsideProcessingRepricingLine = {
+  id: string;
+  jobReadableId: string | null;
+  purchaseQuantity: number;
+  currentUnitPrice: number;
+  newUnitPrice: number;
+};
+
+/** The outside processing lines of one process on an order, priced together. */
+export type OutsideProcessingRepricingGroup = {
+  processId: string;
+  processName: string;
+  baseTotal: number;
+  minimum: number;
+  total: number;
+  lines: OutsideProcessingRepricingLine[];
+};
+
+/** What Reprice would write on an order. */
+export type OutsideProcessingRepricing = {
+  id: string;
+  purchaseOrderId: string;
+  status: string;
+  currencyCode: string | null;
+  groups: OutsideProcessingRepricingGroup[];
+};
+
+type RepricedLine = OutsideProcessingRepricingLine & {
+  itemId: string | null;
+  taxCodeId: string | null;
+  taxPercent: number | null;
+  supplierTaxAmount: number | null;
+  supplierShippingCost: number | null;
+};
+
+/** The company's base currency: an order with no currency is in it. */
+const baseCurrencyOf = async (db: Kysely<KyselyDatabase>, companyId: string) =>
+  (
+    await db
+      .selectFrom("company")
+      .select("baseCurrencyCode")
+      .where("id", "=", companyId)
+      .executeTakeFirstOrThrow()
+  ).baseCurrencyCode;
+
+async function priceOrderOutsideProcessing(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  purchaseOrderId: string,
+  { lock = false }: { lock?: boolean } = {}
+): Promise<{
+  repricing: OutsideProcessingRepricing;
+  lines: RepricedLine[];
+  /** The rate the new prices are in. */
+  exchangeRate: number;
+} | null> {
+  const order = await db
+    .selectFrom("purchaseOrder")
+    .select(["id", "purchaseOrderId", "status", "currencyCode", "exchangeRate"])
+    .where("id", "=", purchaseOrderId)
+    .where("companyId", "=", companyId)
+    // Finalize takes no edit lock: the row lock makes it wait for the write.
+    .$if(lock, (query) => query.forNoKeyUpdate())
+    .executeTakeFirst();
+  if (!order) return null;
+  const rows = await db
+    .selectFrom("purchaseOrderLine as pol")
+    .innerJoin("jobOperation as jo", (join) =>
+      join
+        .onRef("jo.id", "=", "pol.jobOperationId")
+        .onRef("jo.companyId", "=", "pol.companyId")
+    )
+    .innerJoin("process as p", (join) =>
+      join
+        .onRef("p.id", "=", "jo.processId")
+        .onRef("p.companyId", "=", "jo.companyId")
+    )
+    .leftJoin("job as j", (join) =>
+      join
+        .onRef("j.id", "=", "pol.jobId")
+        .onRef("j.companyId", "=", "pol.companyId")
+    )
+    .select([
+      "pol.id",
+      "pol.itemId",
+      "pol.purchaseQuantity",
+      "pol.supplierUnitPrice",
+      "pol.supplierShippingCost",
+      "pol.supplierTaxAmount",
+      "pol.taxCodeId",
+      "pol.taxPercent",
+      "jo.processId",
+      "jo.operationUnitCost",
+      "jo.operationMinimumCost",
+      "p.name as processName",
+      "j.jobId as jobReadableId"
+    ])
+    .where("pol.purchaseOrderId", "=", purchaseOrderId)
+    .where("pol.companyId", "=", companyId)
+    .orderBy("pol.sortOrder")
+    .orderBy("pol.id")
+    .execute();
+
+  const byProcess = Map.groupBy(rows, (row) => row.processId!);
+  const groups: OutsideProcessingRepricingGroup[] = [];
+  const lines: RepricedLine[] = [];
+  for (const [processId, group] of byProcess) {
+    const price = priceOutsideProcessingLines(
+      group.map((row) => ({
+        quantity: row.purchaseQuantity ?? 0,
+        unitCost: row.operationUnitCost ?? 0,
+        minimumCost: row.operationMinimumCost ?? 0
+      })),
+      order.exchangeRate ?? 1
+    );
+    const priced = group.map((row, index) => ({
+      id: row.id,
+      jobReadableId: row.jobReadableId,
+      purchaseQuantity: row.purchaseQuantity ?? 0,
+      currentUnitPrice: row.supplierUnitPrice ?? 0,
+      newUnitPrice: price.lines[index]!.supplierUnitPrice
+    }));
+    groups.push({
+      processId,
+      processName: group[0]!.processName,
+      baseTotal: price.baseTotal,
+      minimum: price.minimum,
+      total: price.total,
+      lines: priced
+    });
+    group.forEach((row, index) => {
+      lines.push({
+        ...priced[index]!,
+        itemId: row.itemId,
+        taxCodeId: row.taxCodeId,
+        taxPercent: row.taxPercent,
+        supplierTaxAmount: row.supplierTaxAmount,
+        supplierShippingCost: row.supplierShippingCost
+      });
+    });
+  }
+  return {
+    repricing: {
+      id: order.id,
+      purchaseOrderId: order.purchaseOrderId,
+      status: order.status,
+      currencyCode: order.currencyCode,
+      groups
+    },
+    lines,
+    exchangeRate: order.exchangeRate ?? 1
+  };
+}
+
+/**
+ * What Reprice would write on an order: its outside processing lines priced
+ * together for each process, with one minimum for each process. Null when
+ * the order is not the company's.
+ */
+export async function readOutsideProcessingRepricing(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  purchaseOrderId: string
+): Promise<OutsideProcessingRepricing | null> {
+  return (
+    (await priceOrderOutsideProcessing(db, companyId, purchaseOrderId))
+      ?.repricing ?? null
+  );
+}
+
+/**
+ * Writes Reprice's prices on a Draft or Planned order, under the order's
+ * edit lock. The caller sends the prices the preview showed: when a job
+ * operation's cost changed since, the prices differ and nothing is written.
+ * A coded line's tax amount follows the new price, as a price edit's does.
+ * Like every manual line edit, it ends the order's planning origin.
+ */
+export async function repriceOutsideProcessingLines(
+  ctx: ServiceContext,
+  input: {
+    purchaseOrderId: string;
+    lines: { id: string; supplierUnitPrice: number }[];
+  }
+): Promise<{ updated: number } | ServiceError> {
+  const companyId = ctx.company.id;
+  return amendPurchaseOrder(ctx, input.purchaseOrderId, async () => {
+    const settled = await ctx.transaction(async (tx) => {
+      const db = tx.asSystem.pg as KyselyTx;
+      const priced = await priceOrderOutsideProcessing(
+        db,
+        companyId,
+        input.purchaseOrderId,
+        { lock: true }
+      );
+      if (!priced)
+        return new NotFoundError({ message: "Purchase order not found" });
+      const { repricing, lines, exchangeRate } = priced;
+      if (!purchaseOrderStatus.is("staging", repricing.status)) {
+        return new RuleError({
+          message: `${repricing.purchaseOrderId} is ${repricing.status}. Reprice works only on a Draft or Planned purchase order.`
+        });
+      }
+      if (lines.length === 0) {
+        return new RuleError({
+          message: `${repricing.purchaseOrderId} has no outside processing lines`
+        });
+      }
+      const sent = new Map(
+        input.lines.map((line) => [line.id, line.supplierUnitPrice])
+      );
+      const unchanged =
+        sent.size === lines.length &&
+        lines.every(
+          (line) =>
+            sent.has(line.id) && equals(sent.get(line.id)!, line.newUnitPrice)
+        );
+      if (!unchanged) {
+        return new ConflictError({
+          message: "Prices changed since the preview. Open Reprice again."
+        });
+      }
+
+      const itemIds = [
+        ...new Set(lines.flatMap((line) => (line.itemId ? [line.itemId] : [])))
+      ];
+      const codeIds = [
+        ...new Set(
+          lines.flatMap((line) => (line.taxCodeId ? [line.taxCodeId] : []))
+        )
+      ];
+      const restatesTax = lines.some(
+        (line) => line.taxCodeId || line.taxPercent
+      );
+      const currencyCode =
+        repricing.currencyCode ?? (await baseCurrencyOf(db, companyId));
+      const [items, codes, decimals] = await Promise.all([
+        itemIds.length > 0
+          ? db
+              .selectFrom("item")
+              .select(["id", "taxable"])
+              .where("companyId", "=", companyId)
+              .where("id", "in", itemIds)
+              .execute()
+          : [],
+        codeIds.length > 0
+          ? db
+              .selectFrom("taxCode")
+              .select(["id", "calculationType"])
+              .where("companyId", "=", companyId)
+              .where("id", "in", codeIds)
+              .execute()
+          : [],
+        // A line's tax follows its new price, in the order's currency (the
+        // company's when the order has none): a currency not set up refuses
+        // rather than keep a stale amount.
+        restatesTax ? currencyDecimals(db, companyId, currencyCode) : null
+      ]);
+      const taxable = new Map(items.map((item) => [item.id, item.taxable]));
+      const codeById = new Map(codes.map((code) => [code.id, code]));
+
+      const values: { id: string; price: number; tax: number | null }[] = [];
+      for (const line of lines) {
+        const base = taxableBase(
+          line.newUnitPrice,
+          line.purchaseQuantity,
+          line.supplierShippingCost ?? 0
+        );
+        const amount = decidePurchaseTaxAmount({
+          itemTaxable: line.itemId ? taxable.get(line.itemId) !== false : true,
+          tax: {
+            taxCodeId: line.taxCodeId,
+            taxPercent: line.taxPercent ?? undefined
+          },
+          code: line.taxCodeId ? (codeById.get(line.taxCodeId) ?? null) : null,
+          codeWasSent: false,
+          sentTaxAmount: undefined,
+          base,
+          currencyDecimals: decimals
+        });
+        if (amount.error !== null)
+          return new RuleError({ message: amount.error });
+        values.push({
+          id: line.id,
+          price: line.newUnitPrice,
+          // An uncoded line's amount follows its percent, as the line form
+          // restates it when the price changes (`useTaxPair`).
+          tax:
+            amount.data ??
+            (line.taxPercent && decimals !== null
+              ? applyRate(base, line.taxPercent, decimals)
+              : line.supplierTaxAmount)
+        });
+      }
+
+      // An order planning made is no longer only planning's once a person
+      // changes its lines (`clearPlanningOrigin`).
+      await db
+        .updateTable("purchaseOrder")
+        .set({ createdFromPlanning: false })
+        .where("companyId", "=", companyId)
+        .where("id", "=", input.purchaseOrderId)
+        .where("createdFromPlanning", "=", true)
+        .execute();
+
+      const rows = sql.join(
+        values.map(
+          (value) =>
+            sql`(${value.id}::text, ${value.price}::numeric, ${value.tax}::numeric)`
+        )
+      );
+      // The prices are at the order's rate: a line added on another day's
+      // rate takes the order's, so its company-currency price is the cost.
+      const updated = await sql<{
+        id: string;
+      }>`UPDATE "purchaseOrderLine" AS t SET "supplierUnitPrice" = v."price", "supplierTaxAmount" = v."tax", "exchangeRate" = ${exchangeRate}::numeric, "updatedBy" = ${ctx.auditUserId}, "updatedAt" = ${datetime.timestamp()} FROM (VALUES ${rows}) AS v("id", "price", "tax") WHERE t."id" = v."id" AND t."companyId" = ${companyId} AND t."purchaseOrderId" = ${input.purchaseOrderId} RETURNING t."id"`.execute(
+        db
+      );
+      if (updated.rows.length !== values.length) {
+        return new ConflictError({
+          message: "Prices changed since the preview. Open Reprice again."
+        });
+      }
+      return { updated: updated.rows.length };
+    });
+    return settled.isErr() ? settled.error : settled.value;
+  });
+}
+
+/** An order that can take another order's outside processing lines. */
+export type OutsideProcessingMoveTarget = {
+  id: string;
+  purchaseOrderId: string;
+  status: string;
+};
+
+/**
+ * What Move lines can do with an order: the orders it can take the order's
+ * outside processing lines to, and those lines with their jobs.
+ */
+export type OutsideProcessingMoveTargets = {
+  orders: OutsideProcessingMoveTarget[];
+  lines: { id: string; jobReadableId: string | null }[];
+};
+
+/**
+ * The orders Move lines can take this order's outside processing lines to:
+ * the supplier's other Draft or Planned Outside Processing orders in the
+ * same currency (`outsideProcessingTargetRefusal`). Each line comes with its
+ * job: lines of several jobs for one part look the same otherwise. Null when
+ * the order is not the company's.
+ */
+export async function getOutsideProcessingMoveTargets(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  purchaseOrderId: string
+): Promise<OutsideProcessingMoveTargets | null> {
+  const source = await db
+    .selectFrom("purchaseOrder")
+    .select(["id", "supplierId", "currencyCode"])
+    .where("id", "=", purchaseOrderId)
+    .where("companyId", "=", companyId)
+    .executeTakeFirst();
+  if (!source) return null;
+  const [lines, orders, baseCurrencyCode] = await Promise.all([
+    db
+      .selectFrom("purchaseOrderLine as pol")
+      .leftJoin("job as j", (join) =>
+        join
+          .onRef("j.id", "=", "pol.jobId")
+          .onRef("j.companyId", "=", "pol.companyId")
+      )
+      .select(["pol.id", "j.jobId as jobReadableId"])
+      .where("pol.purchaseOrderId", "=", source.id)
+      .where("pol.companyId", "=", companyId)
+      .where("pol.jobOperationId", "is not", null)
+      .orderBy("pol.sortOrder")
+      .orderBy("pol.id")
+      .execute(),
+    db
+      .selectFrom("purchaseOrder")
+      .select([
+        "id",
+        "purchaseOrderId",
+        "status",
+        "supplierId",
+        "currencyCode",
+        "purchaseOrderType"
+      ])
+      .where("companyId", "=", companyId)
+      .where("supplierId", "=", source.supplierId)
+      .where("id", "!=", source.id)
+      .where("purchaseOrderType", "=", "Outside Processing")
+      .where("status", "in", [...purchaseOrderStatus.sets.staging])
+      .orderBy("purchaseOrderId")
+      .execute(),
+    baseCurrencyOf(db, companyId)
+  ]);
+  const targets = orders
+    .filter(
+      (order) =>
+        outsideProcessingTargetRefusal(
+          { ...order, currencyCode: order.currencyCode ?? baseCurrencyCode },
+          {
+            supplierId: source.supplierId,
+            currencyCode: source.currencyCode ?? baseCurrencyCode
+          }
+        ) === null
+    )
+    .map(({ id, purchaseOrderId, status }) => ({
+      id,
+      purchaseOrderId,
+      status
+    }));
+  return { orders: targets, lines };
+}
+
+const countByLine = async (
+  query: Promise<{ lineId: string | null; count: string | number | bigint }[]>
+) => new Map((await query).map((row) => [row.lineId, Number(row.count)]));
+
+/**
+ * Moves outside processing lines from a Draft or Planned order to another
+ * one of the same supplier and currency, or to a new Draft order made from
+ * the first. Each line keeps its job, price and tax; Reprice on the target
+ * shares the minimum. Both orders stay under their edit locks and row locks
+ * for the whole move, so an edit or a second move of either waits for it.
+ */
+export async function movePurchaseOrderLines(
+  ctx: ServiceContext,
+  input: {
+    purchaseOrderId: string;
+    lineIds: string[];
+    targetPurchaseOrderId?: string;
+  }
+): Promise<
+  { purchaseOrderId: string; readableId: string; moved: number } | ServiceError
+> {
+  const companyId = ctx.company.id;
+  const targetId = input.targetPurchaseOrderId;
+  if (targetId === input.purchaseOrderId) {
+    return new ValidationError({
+      message: "The lines are already on this purchase order"
+    });
+  }
+  return withPurchaseOrderEditLock(
+    ctx,
+    targetId ? [input.purchaseOrderId, targetId] : [input.purchaseOrderId],
+    async () => {
+      const settled = await ctx.transaction(async (tx) => {
+        const db = tx.asSystem.pg as KyselyTx;
+        // Row locks in id order: a status change of either order waits.
+        const orders = await db
+          .selectFrom("purchaseOrder")
+          .select([
+            "id",
+            "purchaseOrderId",
+            "status",
+            "supplierId",
+            "supplierContactId",
+            "supplierLocationId",
+            "currencyCode",
+            "exchangeRate",
+            "exchangeRateUpdatedAt",
+            "purchaseOrderType"
+          ])
+          .where("companyId", "=", companyId)
+          .where(
+            "id",
+            "in",
+            targetId
+              ? [input.purchaseOrderId, targetId]
+              : [input.purchaseOrderId]
+          )
+          .orderBy("id")
+          .forNoKeyUpdate()
+          .execute();
+        const source = orders.find(
+          (order) => order.id === input.purchaseOrderId
+        );
+        if (!source)
+          return new NotFoundError({ message: "Purchase order not found" });
+        const baseCurrencyCode = await baseCurrencyOf(db, companyId);
+        const currencyCode = source.currencyCode ?? baseCurrencyCode;
+
+        const sourceRefusal = purchaseOrderMoveSourceRefusal({
+          purchaseOrderId: source.purchaseOrderId,
+          status: source.status
+        });
+        if (sourceRefusal) return new RuleError({ message: sourceRefusal });
+
+        const target = targetId
+          ? orders.find((order) => order.id === targetId)
+          : undefined;
+        if (targetId) {
+          const targetRefusal = outsideProcessingTargetRefusal(
+            target && {
+              ...target,
+              currencyCode: target.currencyCode ?? baseCurrencyCode
+            },
+            { supplierId: source.supplierId, currencyCode }
+          );
+          if (targetRefusal) return new RuleError({ message: targetRefusal });
+        }
+
+        const lines = await db
+          .selectFrom("purchaseOrderLine as pol")
+          .leftJoin("job as j", (join) =>
+            join
+              .onRef("j.id", "=", "pol.jobId")
+              .onRef("j.companyId", "=", "pol.companyId")
+          )
+          .select([
+            "pol.id",
+            "pol.jobId",
+            "pol.jobOperationId",
+            "pol.quantityShipped",
+            "pol.quantityReceived",
+            "pol.quantityInvoiced",
+            "j.jobId as jobReadableId"
+          ])
+          .where("pol.companyId", "=", companyId)
+          .where("pol.purchaseOrderId", "=", source.id)
+          .where("pol.id", "in", input.lineIds)
+          .orderBy("pol.sortOrder")
+          .orderBy("pol.id")
+          // The job is read alongside: lock only the lines.
+          .modifyEnd(sql`FOR NO KEY UPDATE OF pol`)
+          .execute();
+        if (lines.length !== input.lineIds.length) {
+          return new NotFoundError({
+            message: "Purchase order line not found on this purchase order"
+          });
+        }
+
+        const ids = lines.map((line) => line.id);
+        const [
+          shipments,
+          receipts,
+          assetReceipts,
+          invoices,
+          nonConformances,
+          returns
+        ] = await Promise.all([
+          countByLine(
+            db
+              .selectFrom("shipmentLine")
+              .select((eb) => ["lineId", eb.fn.countAll().as("count")])
+              .where("companyId", "=", companyId)
+              .where("lineId", "in", ids)
+              .groupBy("lineId")
+              .execute()
+          ),
+          countByLine(
+            db
+              .selectFrom("receiptLine")
+              .select((eb) => ["lineId", eb.fn.countAll().as("count")])
+              .where("companyId", "=", companyId)
+              .where("lineId", "in", ids)
+              .groupBy("lineId")
+              .execute()
+          ),
+          countByLine(
+            db
+              .selectFrom("receiptFixedAssetLine")
+              .select((eb) => [
+                "purchaseOrderLineId as lineId",
+                eb.fn.countAll().as("count")
+              ])
+              .where("companyId", "=", companyId)
+              .where("purchaseOrderLineId", "in", ids)
+              .groupBy("purchaseOrderLineId")
+              .execute()
+          ),
+          countByLine(
+            db
+              .selectFrom("purchaseInvoiceLine")
+              .select((eb) => [
+                "purchaseOrderLineId as lineId",
+                eb.fn.countAll().as("count")
+              ])
+              .where("companyId", "=", companyId)
+              .where("purchaseOrderLineId", "in", ids)
+              .groupBy("purchaseOrderLineId")
+              .execute()
+          ),
+          countByLine(
+            db
+              .selectFrom("nonConformancePurchaseOrderLine")
+              .select((eb) => [
+                "purchaseOrderLineId as lineId",
+                eb.fn.countAll().as("count")
+              ])
+              .where("companyId", "=", companyId)
+              .where("purchaseOrderLineId", "in", ids)
+              .groupBy("purchaseOrderLineId")
+              .execute()
+          ),
+          countByLine(
+            db
+              .selectFrom("purchaseReturnOrderLine")
+              .select((eb) => [
+                "purchaseOrderLineId as lineId",
+                eb.fn.countAll().as("count")
+              ])
+              .where("companyId", "=", companyId)
+              .where("purchaseOrderLineId", "in", ids)
+              .groupBy("purchaseOrderLineId")
+              .execute()
+          )
+        ]);
+        for (const line of lines) {
+          const refusal = purchaseOrderLineMoveRefusal({
+            jobReadableId: line.jobReadableId,
+            jobOperationId: line.jobOperationId,
+            quantityShipped: line.quantityShipped,
+            quantityReceived: line.quantityReceived,
+            quantityInvoiced: line.quantityInvoiced,
+            shipmentOrReceiptLines:
+              (shipments.get(line.id) ?? 0) +
+              (receipts.get(line.id) ?? 0) +
+              (assetReceipts.get(line.id) ?? 0),
+            purchaseInvoiceLines: invoices.get(line.id) ?? 0,
+            nonConformanceLines: nonConformances.get(line.id) ?? 0,
+            purchaseReturnLines: returns.get(line.id) ?? 0
+          });
+          if (refusal) return new RuleError({ message: refusal });
+        }
+
+        let destination: {
+          id: string;
+          purchaseOrderId: string;
+          exchangeRate: number;
+        };
+        if (target) {
+          destination = {
+            id: target.id,
+            purchaseOrderId: target.purchaseOrderId,
+            exchangeRate: target.exchangeRate ?? 1
+          };
+        } else {
+          const [delivery, payment] = await Promise.all([
+            db
+              .selectFrom("purchaseOrderDelivery")
+              .select(["locationId", "shippingMethodId", "shippingTermId"])
+              .where("id", "=", source.id)
+              .where("companyId", "=", companyId)
+              .executeTakeFirst(),
+            db
+              .selectFrom("purchaseOrderPayment")
+              .select([
+                "paymentTermId",
+                "invoiceSupplierId",
+                "invoiceSupplierContactId",
+                "invoiceSupplierLocationId"
+              ])
+              .where("id", "=", source.id)
+              .where("companyId", "=", companyId)
+              .executeTakeFirst()
+          ]);
+          const created = await insertOutsideProcessingPurchaseOrder(db, {
+            companyId,
+            userId: ctx.auditUserId,
+            supplierId: source.supplierId,
+            supplierContactId: source.supplierContactId,
+            supplierLocationId: source.supplierLocationId,
+            jobId: lines[0]!.jobId,
+            jobReadableId: lines[0]!.jobReadableId,
+            currencyCode,
+            exchangeRate: source.exchangeRate ?? 1,
+            exchangeRateUpdatedAt: source.exchangeRateUpdatedAt,
+            delivery: {
+              locationId: delivery?.locationId ?? null,
+              shippingMethodId: delivery?.shippingMethodId,
+              shippingTermId: delivery?.shippingTermId
+            },
+            payment: {
+              paymentTermId: payment?.paymentTermId,
+              invoiceSupplierId: payment?.invoiceSupplierId,
+              invoiceSupplierContactId: payment?.invoiceSupplierContactId,
+              invoiceSupplierLocationId: payment?.invoiceSupplierLocationId
+            }
+          });
+          destination = {
+            ...created,
+            exchangeRate: source.exchangeRate ?? 1
+          };
+        }
+
+        const last = await db
+          .selectFrom("purchaseOrderLine")
+          .select((eb) => eb.fn.max("sortOrder").as("sortOrder"))
+          .where("companyId", "=", companyId)
+          .where("purchaseOrderId", "=", destination.id)
+          .executeTakeFirst();
+        const after = Number(last?.sortOrder ?? 0);
+        const rows = sql.join(
+          lines.map(
+            (line, index) =>
+              sql`(${line.id}::text, ${after + index + 1}::numeric)`
+          )
+        );
+        const moved = await sql<{
+          id: string;
+        }>`UPDATE "purchaseOrderLine" AS t SET "purchaseOrderId" = ${destination.id}, "exchangeRate" = ${destination.exchangeRate}, "sortOrder" = v."sortOrder", "updatedBy" = ${ctx.auditUserId}, "updatedAt" = ${datetime.timestamp()} FROM (VALUES ${rows}) AS v("id", "sortOrder") WHERE t."id" = v."id" AND t."companyId" = ${companyId} AND t."purchaseOrderId" = ${source.id} RETURNING t."id"`.execute(
+          db
+        );
+        if (moved.rows.length !== lines.length) {
+          return new ConflictError({
+            message: "A line changed while it moved. Try again."
+          });
+        }
+
+        // An order planning made is no longer only planning's once a person
+        // changes its lines (`clearPlanningOrigin`).
+        await db
+          .updateTable("purchaseOrder")
+          .set({ createdFromPlanning: false })
+          .where("companyId", "=", companyId)
+          .where("id", "in", [source.id, destination.id])
+          .where("createdFromPlanning", "=", true)
+          .execute();
+
+        return {
+          purchaseOrderId: destination.id,
+          readableId: destination.purchaseOrderId,
+          moved: moved.rows.length
+        };
+      });
+      return settled.isErr() ? settled.error : settled.value;
+    }
+  );
 }

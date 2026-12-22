@@ -146,6 +146,7 @@ msgid "{0, plural, one {# day short} other {# days short}}"
 msgstr "{0, plural, one {# 日の不足} other {# 日の不足}}"
 
 #. placeholder {0}: Number(value)
+#. placeholder {0}: period.days
 msgid "{0, plural, one {# day} other {# days}}"
 msgstr "{0, plural, one {# 日} other {# 日}}"
 
@@ -1043,6 +1044,9 @@ msgstr "{characteristic}、サンプル {sample}"
 msgid "{chargesLeftOff, plural, one {# line leaves off add-ons or shipping from its order} other {# lines leave off add-ons or shipping from their order}}"
 msgstr "{chargesLeftOff, plural, one {# 件の明細には受注の追加料金・送料が含まれていません} other {# 件の明細には受注の追加料金・送料が含まれていません}}"
 
+msgid "{closedWithoutDisposition, plural, one {# closed in Mount without a closure disposition} other {# closed in Mount without a closure disposition}}"
+msgstr "{closedWithoutDisposition, plural, one {# 件がクローズ時の処置なしで Mount でクローズ済} other {# 件がクローズ時の処置なしで Mount でクローズ済}}"
+
 msgid "{code} counted"
 msgstr "{code} がカウント済"
 
@@ -1146,6 +1150,9 @@ msgstr "{count, plural, one {# バッチを解散} other {# バッチを解散}}
 msgid "{count, plural, one {Dissolved # batch} other {Dissolved # batches}}"
 msgstr "{count, plural, one {# バッチが解散} other {# バッチが解散}}"
 
+msgid "{count, plural, one {Moved # line to {order}} other {Moved # lines to {order}}}"
+msgstr "{count, plural, one {#件の明細を{order}に移動しました} other {#件の明細を{order}に移動しました}}"
+
 msgid "{count, plural, one {Overtime set for # person} other {Overtime set for # people}}"
 msgstr "{count, plural, one {# 人員の超過勤務を設定} other {# 人員の超過勤務を設定}}"
 
@@ -1163,6 +1170,9 @@ msgstr "{count, plural, one {# バッチがリリース済} other {# バッチ�
 
 msgid "{count, plural, one {Released # job} other {Released # jobs}}"
 msgstr "{count, plural, one {# 製造指図がリリース済} other {# 製造指図がリリース済}}"
+
+msgid "{count, plural, one {Repriced # line} other {Repriced # lines}}"
+msgstr "{count, plural, one {#件の明細の価格を再計算しました} other {#件の明細の価格を再計算しました}}"
 
 msgid "{count, plural, one {Select all # matching row} other {Select all # matching rows}}"
 msgstr "{count, plural, one {一致する# 行をすべて選択} other {一致する# 行をすべて選択}}"
@@ -1250,6 +1260,9 @@ msgstr "{discount} 割引"
 
 msgid "{dismissed} dismissed"
 msgstr "{dismissed}件却下済み"
+
+msgid "{disposition}, completes at {dueAt}"
+msgstr "{disposition}、{dueAt} に完了"
 
 msgid "{documentTypeLabel} approval rule"
 msgstr "{documentTypeLabel}承認ルール"
@@ -1362,6 +1375,9 @@ msgstr "{issueCount, plural, one {以下の問題を修正し、ファイル全�
 
 msgid "{itemCount, plural, one {# change} other {# changes}}"
 msgstr "{itemCount, plural, one {# 変更} other {# 変更}}"
+
+msgid "{itemCount, plural, one {# item uses this storage type. Deleting it clears the item's storage type.} other {# items use this storage type. Deleting it clears their storage type.}}"
+msgstr "{itemCount, plural, one {この保管タイプを使用している品目は# 件です。削除すると、この品目の保管タイプは消去されます。} other {この保管タイプを使用している品目は# 件です。削除すると、これらの品目の保管タイプは消去されます。}}"
 
 msgid "{itemReadableId}: enter a serial number to save the line's properties, or clear them."
 msgstr "{itemReadableId}: 明細のプロパティを保存するにはシリアル番号を入力するか、プロパティをクリアしてください。"
@@ -1635,9 +1651,6 @@ msgstr "{percent}ピッキング済"
 msgid "{percentage}%"
 msgstr "{percentage}%"
 
-msgid "{periods, plural, one {period} other {periods}}"
-msgstr "{periods, plural, one {期間} other {期間}}"
-
 msgid "{personDays, plural, one {# person-day} other {# person-days}}"
 msgstr "{personDays, plural, one {#人日} other {#人日}}"
 
@@ -1723,6 +1736,9 @@ msgstr "{selectedCount} 件が選択されています"
 msgid "{selectedTotal} selected — actions"
 msgstr "{selectedTotal} 件選択中 — 操作"
 
+msgid "{sent, plural, one {# NC sent to Mount} other {# NCs sent to Mount}}"
+msgstr "{sent, plural, one {# 件の NC を Mount に送信済} other {# 件の NC を Mount に送信済}}"
+
 msgid "{serialLabel} has no components recorded in Carbon. Build from the item's bill of materials instead."
 msgstr "{serialLabel} にはCarbonに記録されたコンポーネントがありません。品目の部品表から構築してください。"
 
@@ -1768,6 +1784,9 @@ msgstr "{suppliersWithoutTaxCode, plural, one {# 仕入先は税率を持って�
 
 msgid "{taxRate} tax"
 msgstr "{taxRate}税"
+
+msgid "{template}, set up {configuredAt}"
+msgstr "{template}、{configuredAt} に設定"
 
 msgid "{termMonths, plural, one {# month} other {# months}}"
 msgstr "{termMonths, plural, one {# ヶ月} other {# ヶ月}}"
@@ -2238,9 +2257,6 @@ msgstr "1つの会社は一度に1つのOnshapeにしか接続できません。
 msgid "A company connects to one Onshape at a time. Uninstall Onshape, then connect Onshape Government."
 msgstr "1つの会社は一度に1つのOnshapeにしか接続できません。Onshapeをアンインストールしてから、Onshape Governmentを接続してください。"
 
-msgid "A company for trying things before you do them for real. Its emails reach only your team and the recipients you allow."
-msgstr "本番の前に操作を試すための会社です。メールはチームと許可した宛先にのみ届きます。"
-
 msgid "A company that designs and builds its own finished products end to end (here, the shop building humanoid robots) rather than making parts to another company's specification."
 msgstr "自社で最初から最後まで完成製品を設計・製造する会社です（ここでは、ヒューマノイドロボットを製造するショップ）。別の会社の仕様に従って部品を製造するのではなく。"
 
@@ -2304,11 +2320,8 @@ msgstr "累積イベントは、その前のすべてのイベントの完了後
 msgid "A custom solution to meet your needs"
 msgstr "お客様のニーズに合わせたカスタムソリューション"
 
-msgid "A customer contact and location are optional"
-msgstr "得意先の担当者と拠点は任意です"
-
-msgid "A customer contact and location are required"
-msgstr "得意先の担当者と拠点が必須です"
+msgid "A customer contact can't be saved or imported without an email. Existing contacts change only when they are next edited."
+msgstr "メールアドレスがない得意先の担当者は、保存もインポートもできません。既存の担当者は次回編集時にのみ変更されます。"
 
 msgid "A customer is a business or person who buys your parts or services."
 msgstr "得意先は、あなたの部品またはサービスを購入する企業または個人です。"
@@ -2318,9 +2331,6 @@ msgstr "得意先が作成されました"
 
 msgid "A customer is deleted"
 msgstr "得意先が削除されました"
-
-msgid "A customer must have at least one contact with an email address and at least one location with a country — plus a state, for US addresses — before its quotes, orders and invoices can be issued or posted. The mirror of the supplier requirement under Purchasing; no integration requires it today."
-msgstr "得意先は、見積、注文書、請求書を発行または転記する前に、メールアドレスを持つ担当者が少なくとも1人と、国を指定した拠点が少なくとも1つ必要です。米国の住所の場合は州も必須です。これは購買の仕入先要件の対称です。現在のところ、どの連携でも要求されていません。"
 
 msgid "A customer receipt recorded against a sales order or rental agreement, whose unapplied cash is held on the Customer Prepayments liability until it is applied to an invoice or refunded."
 msgstr "販売注文またはレンタル契約に対して記録された得意先からの現金受取で、請求書に適用されるか返金されるまで、未適用現金は得意先前払金負債に保持されます。"
@@ -2369,9 +2379,6 @@ msgstr "毎期残り帳簿価額の一定の割合を請求する減価償却方
 
 msgid "A depreciation method that charges an equal amount each period across the asset's useful life."
 msgstr "資産の耐用年数全体にわたって、毎期同じ金額を請求する減価償却方法。"
-
-msgid "A different inspector is required"
-msgstr "異なる検査担当者が必須です"
 
 msgid "A discount can end on a date; the line then bills its full rate."
 msgstr "値引は日付で終了でき、その後明細は完全な料率で請求されます。"
@@ -2470,6 +2477,12 @@ msgstr "ジョブのステータスが変更されました"
 msgid "A journal dated on the invoice's posting date moves the line's posted amount to the new account. The period must be open."
 msgstr "請求書の転記日を日付とする仕訳は、明細の転記済金額を新しい勘定科目に移動します。会計期間が開いている必要があります。"
 
+msgid "A kanban creates a stock transfer"
+msgstr "かんばんが在庫転送を作成したとき"
+
+msgid "A label and a value"
+msgstr "ラベルと値"
+
 msgid "A labor category sets the cost and bill rates of the people in it."
 msgstr "労務カテゴリは、その中にいる人々の原価および請求率を設定します。"
 
@@ -2525,9 +2538,6 @@ msgstr "材料要求のステータスが変更される"
 
 msgid "A measurement instrument (caliper, micrometer, pin gauge, CMM) tracked as a record and held to a recurring calibration schedule."
 msgstr "キャリパー、マイクロメーター、ピンゲージ、CMM などの測定器で、レコードとして追跡され、定期的な校正スケジュールに従います。"
-
-msgid "A method version needs a Pull From storage unit on each pulled material before it can be made active."
-msgstr "製法バージョンを有効にする前に、各抽出材料に抽出元保管ユニットを設定する必要があります。"
 
 msgid "A name is required to save a view"
 msgstr "ビューを保存するには名前が必要です"
@@ -2597,9 +2607,14 @@ msgstr "この工程の部品は、この製法のキットにも含まれてい
 
 msgid "A path the floor chooses"
 msgstr "現場が選ぶ経路"
+msgid "A part's lead time is updated each time a purchase receipt is posted."
+msgstr "部品のリードタイムは、購買入荷が転記されるたびに更新されます。"
 
 msgid "A PDF drawing to balloon, or a STEP model. Click to choose a file."
 msgstr "バルーン付けするPDFの図面またはSTEPモデルです。クリックしてファイルを選択してください。"
+
+msgid "A person completes it"
+msgstr "担当者が完了します"
 
 msgid "A photo or PDF the operator sees on this step"
 msgstr "このステップで作業者が見る写真またはPDF"
@@ -2655,12 +2670,6 @@ msgstr "購買発注明細、問題、またはプロジェクト消費ジョブ
 msgid "A project, or a project and one of its elements, that a job, a purchase order or invoice line, a timesheet entry or a material issue charges its cost to. Only Released projects and chargeable elements in an Unstarted or Started state can be picked."
 msgstr "製造指図、発注書、請求書明細、タイムシート入力、または材料出庫がコストを請求するプロジェクト、またはプロジェクトとそのいずれかの要素。リリース済のプロジェクトおよび未開始または開始状態の請求可能要素のみを選択できます。"
 
-msgid "A promised date is optional to finalize"
-msgstr "確定に回答納期は任意です"
-
-msgid "A promised date is required to finalize"
-msgstr "確定には回答納期が必要です"
-
 msgid "A Provisional journal dated before the cutover date; setting up accounting replaces it with the opening journal, and it can never change again."
 msgstr "会計開始日前に日付した仮仕訳。会計を設定すると開始仕訳に置き換わり、その後は変更できません。"
 
@@ -2673,8 +2682,8 @@ msgstr "仕入先請求書は各期日ごとに作成され、各資産の支払
 msgid "A purchase invoice is posted"
 msgstr "仕入先請求書が転記されました"
 
-msgid "A purchase order cannot be finalized until it has a supplier promised date. A date on the order covers every line. Keep this off if suppliers give you a date after they receive the order."
-msgstr "仕入先の回答納期が入るまで、発注書は確定できません。発注書に入力した日付はすべての明細に適用されます。仕入先が発注書の受領後に納期を回答する場合は、この設定をオフにしてください。"
+msgid "A purchase order can't be finalized until it has a promised date. A date on the order covers every line."
+msgstr "回答納期が入るまで発注書は確定できません。発注書に入れた日付は、すべての明細に適用されます。"
 
 msgid "A purchase order is created"
 msgstr "発注書が作成されました"
@@ -2708,6 +2717,12 @@ msgstr "発注書のタグが変更される"
 
 msgid "A purchase order's type changes"
 msgstr "発注書の種類が変更される"
+
+msgid "A purchase requisition is ordered"
+msgstr ""
+
+msgid "A purchase requisition is received"
+msgstr ""
 
 msgid "A quality issue — a logged deviation or defect with a configurable workflow of investigation and action tasks."
 msgstr "品質上の問題―記録された特別採用または不具合で、調査およびアクションタスクの設定可能なワークフローを備えています。"
@@ -2762,12 +2777,6 @@ msgstr "見積のステータスが変更される"
 
 msgid "A read-only copy of a project's plan, taken with Take Baseline or when a milestone completes, that you compare with the current plan or with another baseline."
 msgstr "Take Baseline で取得されたか、マイルストーンが完了したときに取得されたプロジェクト計画の読み取り専用コピー。現在の計画または別のベースラインと比較します。"
-
-msgid "A readable Customer ID appears on lists, forms and dropdowns."
-msgstr "読みやすい得意先IDがリスト、フォーム、ドロップダウンに表示されます。"
-
-msgid "A readable Supplier ID appears on lists, forms and dropdowns."
-msgstr "読みやすい仕入先IDがリスト、フォーム、ドロップダウンに表示されます。"
 
 msgid "A readiness check fails. <0>Go to Readiness</0>"
 msgstr "準備状況チェックが失敗しています。<0>準備状況に移動</0>"
@@ -2861,9 +2870,6 @@ msgstr "この依頼が変更する行はバージョンから削除されまし
 
 msgid "A run starts when a period locks, or with Run Period. Each run computes the Actual rates, burdens the projects and bills the burden on Cost Plus lines."
 msgstr "実行は期間がロックされるか、「期間の実行」で開始されます。各実行は実績率を計算し、プロジェクトに負担を付与し、Cost Plus 明細に負担を請求します。"
-
-msgid "A running timer runs until the operator stops it."
-msgstr "実行中のタイマーは、作業者が停止するまで動き続けます。"
 
 msgid "A sales document that bills a customer for Service items under an agreement: one-time fees and recurring charges, invoiced on a planned schedule from its confirmation until it ends or is cancelled."
 msgstr "販売文書で得意先に外注サービス品目を契約に基づいて請求します: 一回限りの手数料と定期的な料金、確定済みから終了またはキャンセル済みまでのスケジュールに従って請求されます。"
@@ -2985,12 +2991,6 @@ msgstr "出荷のステータスが変更される"
 msgid "A shipment's tracking number changes"
 msgstr "出荷の追跡番号が変更される"
 
-msgid "A short storage unit falls back to another storage unit with stock."
-msgstr "在庫が不足している保管ユニットは、在庫がある別の保管ユニットにフォールバックします。"
-
-msgid "A short storage unit goes below zero, and the operation or job still completes."
-msgstr "保管ユニットが不足してマイナスに達しても、工程または製造指図は完了する。"
-
 msgid "A short-term asset cannot run past 12 months from the commencement. End it and enter the extension as a new lease."
 msgstr "短期資産はcommencement（開始日）から12ヶ月を超えて実行することはできません。終了してから、延長を新しいリースとして入力してください。"
 
@@ -3002,12 +3002,6 @@ msgstr "短期資産は有効化時に仕訳を転記しません。各請求書
 
 msgid "A short-term lease has no schedule. Each invoice is expensed."
 msgstr "短期リースにはスケジュールがありません。各請求書は費用計上されます。"
-
-msgid "A signature is optional to approve"
-msgstr "承認に署名はオプションです"
-
-msgid "A signature is required to approve"
-msgstr "承認には署名が必要です"
 
 msgid "A step can have at most {MAX_PHOTO_CAPTURES} photos"
 msgstr "1つのステップに登録できる写真は最大{MAX_PHOTO_CAPTURES}枚です"
@@ -3029,6 +3023,20 @@ msgstr "工程 {op} のステップがこの部品を使用していますが、
 
 msgid "A step result decides the path"
 msgstr "ステップの結果で経路が決まります"
+msgid "A stock transfer is created"
+msgstr "在庫転送が作成されたとき"
+
+msgid "A stock transfer is deleted"
+msgstr "在庫転送が削除されたとき"
+
+msgid "A stock transfer's assignee changes"
+msgstr "在庫転送の担当者が変更されたとき"
+
+msgid "A stock transfer's location changes"
+msgstr "在庫転送の拠点が変更されたとき"
+
+msgid "A stock transfer's status changes"
+msgstr "在庫転送のステータスが変更されたとき"
 
 msgid "A stored booking of a work center or operator for one operation's placed time span — the materialized output of a scheduling run, and what the Forecast draws."
 msgstr "作業区または作業者の予約で、1つの工程の配置された時間帯のもの — スケジュール実行の具現化された出力で、予測が描画するもの"
@@ -3039,11 +3047,8 @@ msgstr "SubCLIN：同じ契約上の親CLINの4桁に2文字または数字を�
 msgid "A suggestion MRP writes after each run: Order or Make new supply; Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order; Overdue for an open order that is late and still needed; Release a planned document; Transfer or Borrow stock between owners. Apply it from the planning page, dismiss it, or assign it."
 msgstr "MRPが各実行後に書き込む提案：新規の供給を発注または内製する。オープンな発注書明細、製造指図、計画オーダーを前倒し、繰り延べ、増量、減量、またはキャンセルする。必要とされているのに遅延しているオープンなオーダーを期限超過とする。計画済の文書をリリースする。責任者間で在庫を転送または借用する。計画画面から適用するか、却下するか、割り当てます。"
 
-msgid "A supplier contact and location are optional"
-msgstr "仕入先の担当者と拠点は任意です"
-
-msgid "A supplier contact and location are required"
-msgstr "仕入先の担当者と拠点が必須です"
+msgid "A supplier contact can't be saved or imported without an email. Existing contacts change only when they are next edited."
+msgstr "メールアドレスがない仕入先の担当者は、保存もインポートもできません。既存の担当者は次回編集時にのみ変更されます。"
 
 msgid "A supplier does this operation. Cost and lead time come from the supplier."
 msgstr "この工程は仕入先が実施します。原価とリードタイムは仕入先から取得されます。"
@@ -3053,9 +3058,6 @@ msgstr "仕入先が作成される"
 
 msgid "A supplier is deleted"
 msgstr "仕入先が削除される"
-
-msgid "A supplier must have at least one contact with an email address and at least one location with a country — plus a state, for US addresses — before its quotes, orders and invoices can be issued or posted. Spend platforms cannot create a vendor without all of them, so a supplier missing any has its bills rejected after the fact."
-msgstr "仕入先は、見積、注文書、請求書を発行または転記する前に、メールアドレスを持つ担当者が少なくとも1人と、国を指定した拠点が少なくとも1つ必要です。米国の住所の場合は州も必須です。支出管理プラットフォームはこれらすべてがなければベンダーを作成できないため、不足している仕入先の請求書は後で却下されます。"
 
 msgid "A supplier return sends previously received goods back to the supplier for credit or replacement."
 msgstr "仕入先への返品は、以前受け取った商品を仕入先に返品してクレジットまたは交換を受けます。"
@@ -3189,6 +3191,12 @@ msgstr "吸収"
 
 msgid "Academy"
 msgstr "アカデミー"
+
+msgid "Accent"
+msgstr "アクセント"
+
+msgid "Accent text"
+msgstr "アクセントテキスト"
 
 msgid "Accept"
 msgstr "承諾"
@@ -3471,6 +3479,9 @@ msgstr "完了時のアクション"
 msgid "Action Status"
 msgstr "アクションステータス"
 
+msgid "Action Tasks"
+msgstr "アクションタスク"
+
 msgid "Action Type"
 msgstr "アクションタイプ"
 
@@ -3668,9 +3679,6 @@ msgstr "文書に明細を追加"
 msgid "Add a material"
 msgstr "材料を追加"
 
-msgid "Add a materials section that lists each item on the bill of materials with its quantity."
-msgstr "部品表の各項目とその数量をリストアップした材料セクションを追加します。"
-
 msgid "Add a parameter (procedures only)"
 msgstr "パラメータを追加（手順書のみ）"
 
@@ -3678,7 +3686,7 @@ msgid "Add a printer in the printing settings to print labels directly."
 msgstr "プリンター設定にプリンターを追加して、ラベルを直接印刷します。"
 
 msgid "Add a promised date to {list} before you approve this purchase order."
-msgstr "この発注書を承認する前に、{list} に回答納期を入力してください。"
+msgstr "この発注書を承認する前に、{list} に回答納期を追加してください。"
 
 msgid "Add a promised date to {list} before you finalize this purchase order."
 msgstr "この発注書を確定する前に、{list} に回答納期を入力してください。"
@@ -3784,6 +3792,9 @@ msgstr "認証器アプリを追加"
 
 msgid "Add Back to Report"
 msgstr "レポートに戻す"
+
+msgid "Add block"
+msgstr "ブロックを追加"
 
 msgid "Add Calibration Record"
 msgstr "校正記録を追加"
@@ -4223,6 +4234,12 @@ msgstr "この得意先に追加済み"
 msgid "Added to the change request"
 msgstr "変更要求に追加されました"
 
+msgid "Added to the emails sent to customers."
+msgstr "顧客へ送信されるメールに追加されます。"
+
+msgid "Added to the template: {added}"
+msgstr "テンプレートに追加: {added}"
+
 msgid "Added to the unit price for the chosen values, before discounts and markups. Use a negative amount for a credit."
 msgstr "選択値に対する単価への加算で、値引およびマークアップの前に適用されます。クレジットには負の金額を使用してください。"
 
@@ -4249,6 +4266,12 @@ msgstr "住所 行1"
 
 msgid "Address line2"
 msgstr "住所 行2"
+
+msgid "Addresses & Details"
+msgstr "住所と詳細"
+
+msgid "Addresses, values, item details"
+msgstr "住所、値、品目の詳細"
 
 msgid "Adds cost the asset was never charged with, such as the labor and material of a job that recorded none. The value is booked to the asset from the account it was spent from: Retained Earnings for an earlier year, or this year's labor or material expense."
 msgstr "資産に計上されなかった原価を追加します。例えば、記録されていない製造指図の労務と材料などです。その価値は、支出元の勘定から資産に計上されます。前年度の利益剰余金、あるいは当年度の労務費または材料費から計上されます。"
@@ -4386,6 +4409,9 @@ msgstr "すべて"
 msgid "All {0} cells tie out"
 msgstr "すべての{0}個のセルが一致します"
 
+msgid "All {remainingPeriods}"
+msgstr "残りの{remainingPeriods}期間すべて"
+
 msgid "All {total} phases are done. Nice work — your team is up and running."
 msgstr "すべての{total}フェーズが完了しました。素晴らしい仕事です。チームが稼働しています。"
 
@@ -4413,14 +4439,14 @@ msgstr "すべての当局"
 msgid "All change requests"
 msgstr "すべての変更リクエスト"
 
-msgid "All changes to auditable entities are being recorded."
-msgstr "監査対象エンティティへのすべての変更が記録されています。"
-
 msgid "All classes"
 msgstr "全クラス"
 
 msgid "All Companies"
 msgstr "すべての会社"
+
+msgid "All customer invoices show one billing address, such as your head office, instead of each location's."
+msgstr "すべての得意先の請求書には、拠点ごとではなく本社などの請求先住所が1つ表示されます。"
 
 msgid "All Customers"
 msgstr "すべての得意先"
@@ -4474,12 +4500,6 @@ msgstr "すべてのオープン製造指図"
 msgid "All Others"
 msgstr "その他すべて"
 
-msgid "All remaining"
-msgstr "残りすべて"
-
-msgid "All remaining bills every period left in one invoice."
-msgstr "各期間の残りの請求分はすべて1枚の請求書にまとめられます。"
-
 msgid "All returnable lines"
 msgstr "すべての返品対象明細"
 
@@ -4503,6 +4523,9 @@ msgstr "すべてのステップが完了"
 
 msgid "All stock owners"
 msgstr "すべての在庫所有者"
+
+msgid "All supplier invoices go to one address, such as your head office, instead of to each buyer."
+msgstr "すべての仕入先の請求書は、購買担当者ごとではなく本社などの1つの住所に送られます。"
 
 msgid "All Suppliers"
 msgstr "すべての仕入先"
@@ -4540,6 +4563,9 @@ msgstr "費用要素別配分基準"
 msgid "Allow lowercase item IDs"
 msgstr "品目IDの小文字を許可"
 
+msgid "Allow with a reason"
+msgstr "理由を添えて許可"
+
 msgid "Allowability"
 msgstr "許容性"
 
@@ -4572,6 +4598,9 @@ msgstr "ストレージタイプ {sourceName} により、すでにMRP対象外�
 
 msgid "also at {otherStationNames}"
 msgstr "{otherStationNames}でも実施中"
+
+msgid "Also needs {needs}"
+msgstr "{needs} も必要です"
 
 msgid "Also notify"
 msgstr "また通知する"
@@ -4635,17 +4664,14 @@ msgstr "金額タイプ"
 msgid "Amounts and quantities can't be changed on one document."
 msgstr "金額と数量は個別の文書では変更できません。"
 
-msgid "Amounts are padded to their currency's decimal places."
-msgstr "金額は通貨の小数点以下の桁数までパディングされます。"
-
 msgid "Amounts exclude tax."
 msgstr "金額は税抜きです。"
 
 msgid "Amounts include tax."
 msgstr "金額には税が含まれています。"
 
-msgid "Amounts show only the digits that carry value."
-msgstr "金額は値を持つ桁のみを表示します。"
+msgid "Amounts show every decimal place, like 300.00, so columns line up. Printed documents and stored amounts don't change."
+msgstr "金額は列がそろうよう、300.00のように小数点以下をすべて表示します。印刷される帳票と保存された金額は変わりません。"
 
 msgid "An ability is a process's qualification. Only processes without one are listed."
 msgstr "スキルは工法の適格条件です。適格条件のない工法のみが表示されます。"
@@ -4721,18 +4747,6 @@ msgstr "統制勘定科目がオンになっており、統制勘定科目マネ
 
 msgid "An element's code in the work breakdown structure, such as 1.3.2. Carbon numbers the tree by position unless the code is pinned, for example to match the contract WBS; a pinned code stays when the element moves."
 msgstr "作業分解構造内の要素のコード（例：1.3.2）。Carbonは位置に基づいて自動的にツリーに番号を付けますが、契約WBSと一致させるなど、コードを固定することで、要素が移動してもコードは変わりません。"
-
-msgid "An email is optional on customer contacts"
-msgstr "得意先担当者のメールアドレスは任意です"
-
-msgid "An email is optional on supplier contacts"
-msgstr "仕入先担当者のメールアドレスは任意です"
-
-msgid "An email is required on customer contacts"
-msgstr "得意先担当者のメールアドレスは必須です"
-
-msgid "An email is required on supplier contacts"
-msgstr "仕入先担当者のメールアドレスは必須です"
 
 msgid "An employee's rate wins over a labor category's. With neither, an hour bills at the labor category's default bill rate."
 msgstr "従業員のレートは労務カテゴリのレートより優先されます。どちらもない場合、1時間は労務カテゴリのデフォルトビルレートで請求されます。"
@@ -4863,9 +4877,6 @@ msgstr "期限を定めないリースは予告で終了できるため、短期
 msgid "An open-ended lease is short-term: activating it posts no journal, and each invoice is expensed."
 msgstr "期限を定めないリースは短期です。これを有効化すると、仕訳が転記されず、各請求書は費用計上されます。"
 
-msgid "An operation cannot complete until every serial and batch part on it is issued."
-msgstr "工程は、そこに含まれるシリアル・バッチ管理の部品がすべて払い出されるまで完了できません。"
-
 msgid "An operation done by an outside supplier rather than an in-house work center, covered by a subcontracting purchase order."
 msgstr "社内作業区ではなく外部仕入先が実行する工程で、外注発注書でカバーされます。"
 
@@ -4875,17 +4886,8 @@ msgstr "製法にもうない工程"
 msgid "An operation on this job runs in this batch"
 msgstr "このジョブの工程がこのバッチで実行されます"
 
-msgid "An operation or job that would take its storage unit below zero is stopped until the stock is there."
-msgstr "保管ユニットをマイナスにする工程または製造指図は、在庫が準備されるまで停止する。"
-
 msgid "An operation's position in its work center's queue — the order the floor picks work up. The engine numbers it from placement order (earliest projected start first); reordering cards on the Work Centers board overrides it without changing dates."
 msgstr "作業区のキューにおける工程のポジション — 床がピックアップする順序。エンジンは配置順序（最初に予想される開始が最初）からそれに番号を付けます。作業区ボード上でカードを並べ替えることは、日付を変えずにそれを上書きします。"
-
-msgid "An order raised from Material Planning follows the same approval rule as any other purchase order."
-msgstr "材料計画から作成された発注書は、その他の発注書と同じ承認ルールに従います。"
-
-msgid "An order raised from Material Planning is released as soon as it is finalized, without an approval request."
-msgstr "材料計画から作成された発注書は、確定するとすぐにリリースされ、承認リクエストを経ません。"
 
 msgid "An unexpected error occurred while connecting to Onshape. Save the integration settings to try again."
 msgstr "Onshapeへの接続中に予期しないエラーが発生しました。連携設定を保存して再度お試しください。"
@@ -5048,9 +5050,6 @@ msgstr "買掛金エージング"
 msgid "AP Clerk"
 msgstr "買掛金担当者"
 
-msgid "AP invoices are routed to a single billing address."
-msgstr "買掛金請求書は単一の請求先住所にルーティングされます。"
-
 msgid "AP Outstanding"
 msgstr "未払買掛金"
 
@@ -5111,6 +5110,9 @@ msgstr "適用先"
 msgid "Applied, discount and write-off amounts are in company base currency ({baseCurrency})."
 msgstr "適用済み金額、値引額、償却額は会社の基本通貨（{baseCurrency}）で表示されます。"
 
+msgid "Applies at every location."
+msgstr "すべての拠点に適用されます。"
+
 msgid "Applies to"
 msgstr "適用対象"
 
@@ -5132,8 +5134,8 @@ msgstr "今後下書きされる請求書に適用されます"
 msgid "Applies to Projects"
 msgstr "プロジェクトに適用"
 
-msgid "Applies when strict backflush is on."
-msgstr "厳密なバックフラッシュが有効な場合に適用します。"
+msgid "Applies to the whole document."
+msgstr "文書全体に適用されます。"
 
 msgid "Apply"
 msgstr "適用"
@@ -5205,6 +5207,9 @@ msgstr "按分"
 
 msgid "Approaching {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB cap."
 msgstr "{PO_EMAIL_ATTACHMENT_LIMIT_MB} MBの上限に近づいています。"
+
+msgid "Approval"
+msgstr "承認"
 
 msgid "Approval Date"
 msgstr "承認日"
@@ -5298,6 +5303,9 @@ msgstr "承認日"
 msgid "Approver"
 msgstr "承認者"
 
+msgid "Approvers need a signature in Account → Profile before they can approve a purchase order. The PDF prints it."
+msgstr "承認者は、発注書を承認する前にアカウント → プロフィールで署名を登録する必要があります。署名はPDFに印刷されます。"
+
 msgid "Approving deletes {readableId} now. This cannot be undone."
 msgstr "承認すると {readableId} は直ちに削除されます。この操作は元に戻せません。"
 
@@ -5333,9 +5341,6 @@ msgstr "売掛金エージング"
 
 msgid "AR Clerk"
 msgstr "売掛金係員"
-
-msgid "AR invoices are routed to a single billing address."
-msgstr "売掛金請求書は単一の請求先住所にルーティングされます。"
 
 msgid "AR Outstanding"
 msgstr "売掛金未払い"
@@ -5666,6 +5671,10 @@ msgstr "シフト「{name}」を{locationName}から削除してもよろしい�
 #. placeholder {0}: shippingMethod.name
 msgid "Are you sure you want to delete the shipping method: {0}? This cannot be undone."
 msgstr "出荷方法: {0} を削除してもよろしいですか?これは元に戻せません。"
+
+#. placeholder {0}: storageType.name
+msgid "Are you sure you want to delete the storage type: {0}? {itemsNote} This cannot be undone."
+msgstr "保管タイプ「{0}」を削除してもよろしいですか？ {itemsNote} この操作は元に戻せません。"
 
 #. placeholder {0}: storageType.name
 msgid "Are you sure you want to delete the storage type: {0}? This cannot be undone."
@@ -6176,7 +6185,7 @@ msgstr "ファイルを添付"
 msgid "Attach Job"
 msgstr "製造指図を添付"
 
-msgid "Attach Part Files Automatically"
+msgid "Attach part files automatically"
 msgstr "部品ファイルを自動で添付"
 
 msgid "Attach supporting documents"
@@ -6227,15 +6236,6 @@ msgstr "監査ログ"
 msgid "Audit logging"
 msgstr "監査ログ"
 
-msgid "Audit Logging"
-msgstr "監査ログ"
-
-msgid "Audit logging is disabled"
-msgstr "監査ログは無効です"
-
-msgid "Audit logging is enabled"
-msgstr "監査ログが有効です"
-
 msgid "Audit logging is not enabled"
 msgstr "監査ログが有効になっていません"
 
@@ -6266,11 +6266,17 @@ msgstr "自動適用"
 msgid "Auto arrange"
 msgstr "自動配置"
 
+msgid "Auto release"
+msgstr "自動リリース"
+
 msgid "Auto Release"
 msgstr "自動リリース"
 
 msgid "Auto release must be enabled to start a job automatically"
 msgstr "ジョブを自動的に開始するには、自動リリースを有効にする必要があります"
+
+msgid "Auto start job"
+msgstr "製造指図を自動開始"
 
 msgid "Auto Start Job"
 msgstr "自動ジョブ開始"
@@ -6302,6 +6308,9 @@ msgstr "所要量および発注点から購買を自動提案"
 msgid "Automate"
 msgstr "自動化"
 
+msgid "Automate on"
+msgstr "自動処理日"
+
 msgid "Automate quality flags and notifications"
 msgstr "品質フラグと通知を自動化"
 
@@ -6313,9 +6322,6 @@ msgstr "自動"
 
 msgid "Automatic Cost Updates"
 msgstr "原価の自動更新"
-
-msgid "Automatic Lead Time Updates"
-msgstr "自動リードタイム更新"
 
 msgid "Automatic Updates"
 msgstr "自動更新"
@@ -6444,6 +6450,8 @@ msgstr "工程 {op} に戻る（最大 {attempts} 回）"
 
 msgid "Back to Op {op}, no limit"
 msgstr "工程 {op} に戻る（回数制限なし）"
+msgid "Back to templates"
+msgstr "テンプレートに戻る"
 
 msgid "Back to traceability"
 msgstr "トレーサビリティに戻る"
@@ -6623,12 +6631,6 @@ msgstr "{itemReadableId} のバッチ番号"
 msgid "Batch number is required"
 msgstr "バッチ番号は必須です"
 
-msgid "Batch numbers are entered by hand"
-msgstr "バッチ番号は手入力します"
-
-msgid "Batch numbers are generated"
-msgstr "バッチ番号は自動採番されます"
-
 msgid "Batch or Serial"
 msgstr "バッチまたはシリアル"
 
@@ -6667,6 +6669,9 @@ msgstr "バッチ可能なプロセス"
 
 msgid "Batches"
 msgstr "バッチ"
+
+msgid "Batches received on a purchase order are numbered from the order and the day, such as PO000123-20261116. A second delivery that day gets -2. Receivers can still change them."
+msgstr "発注書から入荷したバッチには、発注番号と日付から番号が付きます（例: PO000123-20261116）。同日2回目の入荷には -2 が付きます。入荷担当者は番号を変更できます。"
 
 msgid "Batches to return"
 msgstr "返品するバッチ"
@@ -6834,9 +6839,6 @@ msgstr "請求済み"
 msgid "Billed Externally"
 msgstr "請求済み（外部）"
 
-msgid "Billed On"
-msgstr "請求日"
-
 msgid "Billed through"
 msgstr "請求対象"
 
@@ -6960,9 +6962,6 @@ msgstr "ブロック"
 msgid "Block with an error"
 msgstr "エラーでブロック"
 
-msgid "Block, allow override"
-msgstr "ブロック、上書き許可"
-
 msgid "Blocked"
 msgstr "ブロック中"
 
@@ -6995,8 +6994,17 @@ msgstr "ボード"
 msgid "Body"
 msgstr "本文"
 
+msgid "Body font"
+msgstr "本文フォント"
+
 msgid "Body for the email you want to send"
 msgstr "送信するメールの本文"
+
+msgid "Body section"
+msgstr "本文セクション"
+
+msgid "Body text"
+msgstr "本文テキスト"
 
 msgid "Body Type"
 msgstr "本文の種類"
@@ -7012,9 +7020,6 @@ msgstr "BOM"
 
 msgid "BoM + BoP"
 msgstr "BoM + BoP"
-
-msgid "BoM Explorer"
-msgstr "BoM Explorer"
 
 msgid "BoM explorer setting updated"
 msgstr "BoM エクスプローラー設定を更新"
@@ -7087,6 +7092,9 @@ msgstr "両方のテストが合格しました；資金なし (§41(d)(4)(H)) �
 
 msgid "Bottleneck"
 msgstr "ボトルネック"
+
+msgid "Bottom"
+msgstr "下"
 
 msgid "Branch an editable copy of this version that you can change and publish."
 msgstr "このバージョンの編集可能なコピーをブランチして、変更して公開できます。"
@@ -7177,6 +7185,9 @@ msgstr "製造可能数量"
 
 msgid "Builds"
 msgstr "製造"
+
+msgid "Builds raw material IDs and descriptions from the material's properties."
+msgstr "材料の属性から材料IDと説明を生成します。"
 
 msgid "Built after this step"
 msgstr "このステップの後に構築"
@@ -7396,9 +7407,6 @@ msgstr "計算方法"
 
 msgid "Calendar"
 msgstr "カレンダー"
-
-msgid "Calendar Weeks"
-msgstr "暦週"
 
 msgid "Calibration"
 msgstr "校正"
@@ -7807,14 +7815,11 @@ msgstr "CC メール"
 msgid "Ceiling"
 msgstr "上限"
 
-msgid "Centralized Billing Address"
-msgstr "一元化された請求先住所"
+msgid "Center"
+msgstr "中央"
 
-msgid "Centralized billing is disabled"
-msgstr "一括請求は無効です"
-
-msgid "Centralized billing is enabled"
-msgstr "一括請求は有効です"
+msgid "Centered"
+msgstr "中央揃え"
 
 msgid "Cert Version"
 msgstr "認定バージョン"
@@ -7969,6 +7974,9 @@ msgstr "変更者"
 msgid "Changed for this view only. The item's planning horizon is not updated."
 msgstr "このビューのみの変更です。品目の計画期間は更新されません。"
 
+msgid "Changed in Mount"
+msgstr "Mount で変更"
+
 #. placeholder {0}: conflict.fields.join(", ")
 msgid "changed live: {0}"
 msgstr "ライブで変更されました: {0}"
@@ -8075,9 +8083,6 @@ msgstr "仕掛品への計上"
 msgid "Charges"
 msgstr "カード請求"
 
-msgid "Charges invoice"
-msgstr "請求書発行"
-
 msgid "Charging"
 msgstr "チャージ中"
 
@@ -8133,6 +8138,9 @@ msgstr "左側の工程をチェックしてバッチを構築してください
 
 msgid "Check Quantity"
 msgstr "数量を確認"
+
+msgid "Check that the month is still open in your books."
+msgstr "帳簿でその月がまだ締められていないことを確認してください。"
 
 msgid "Check the details below. A posted invoice can't be edited."
 msgstr "下記の内容をご確認ください。転記済の請求書は編集できません。"
@@ -8348,9 +8356,6 @@ msgstr "この依頼を支払った転記済の支払を選択してください
 msgid "Choose the services this contract bills. Each is added as a recurring line you can price in the grid."
 msgstr "このコントラクトが請求する外注サービスを選択してください。各サービスは、グリッドで価格設定できる繰り返し明細として追加されます。"
 
-msgid "Choose what a new receipt fills in as each line's received quantity: what is still to receive, or zero so the receiver enters what actually arrived."
-msgstr "新規入荷における各明細の受け取り数量の初期値を選択してください：入荷待ち数量を使用するか、受け取り者が実績値を入力できるようゼロから開始するか。"
-
 msgid "Choose what appears on the printed job traveler."
 msgstr "印刷された製造指図現品票に表示される内容を選択します。"
 
@@ -8365,9 +8370,6 @@ msgstr "移動元を選択"
 
 msgid "Choose where it goes"
 msgstr "移動先を選択"
-
-msgid "Choose whether the bill of material explorer on items, quotes, and jobs labels each line with its description or its item ID."
-msgstr "品目、見積、製造指図上の部品表エクスプローラーが各明細を説明またはアイテムIDのどちらでラベル付けするかを選択します。"
 
 msgid "Choose which column Carbon should read for each field."
 msgstr "各項目について、Carbon が読み込む列を選択してください。"
@@ -8595,11 +8597,17 @@ msgstr "完了者"
 msgid "Closed Date"
 msgstr "終了日"
 
+msgid "Closed in Mount without a closure disposition"
+msgstr "クローズ時の処置なしで Mount でクローズ済"
+
 msgid "Closed Job With WIP"
 msgstr "仕掛品が残るクローズ済み製造指図"
 
 msgid "Closing"
 msgstr "終了残高"
+
+msgid "Closing comment"
+msgstr "クローズ時のコメント"
 
 msgid "Closing finishes the agreement. Every unit must be returned or sold and every billing period invoiced."
 msgstr "クローズにより契約が完了します。すべてのユニットは返却または売却され、すべての請求期間は請求済でなければなりません。"
@@ -8609,6 +8617,24 @@ msgstr "期末仕掛品"
 
 msgid "Closure blocked"
 msgstr "完了がブロックされています"
+
+msgid "Closure disposition"
+msgstr "クローズ時の処置"
+
+msgid "Closure disposition {disposition} is not matched"
+msgstr "クローズ時の処置 {disposition} が一致しません"
+
+msgid "Closure disposition {disposition} needs a person"
+msgstr "クローズ時の処置 {disposition} には担当者が必要です"
+
+msgid "Closure disposition changed in Mount to {now} after Carbon completed it"
+msgstr "Carbon が完了した後、Mount でクローズ処置が {now} に変更されました"
+
+msgid "Closure disposition without a title"
+msgstr "タイトルのないクローズ時の処置"
+
+msgid "Closure dispositions"
+msgstr "クローズ時の処置"
 
 msgid "Cloud, or your self-hosted environment."
 msgstr "クラウド、またはセルフホストされた環境。"
@@ -8866,6 +8892,9 @@ msgstr "仕入先見積を比較"
 msgid "Compare with current"
 msgstr "現在と比較"
 
+msgid "Compare with field"
+msgstr "フィールドと比較"
+
 msgid "Compare with…"
 msgstr "比較対象を選択"
 
@@ -8935,8 +8964,14 @@ msgstr "完了 · スクラップ · 手直し"
 msgid "Completed <0/>"
 msgstr "完了 <0/>"
 
+msgid "Completed at"
+msgstr "完了日時"
+
 msgid "Completed At"
 msgstr "完了日時"
+
+msgid "Completed barcode override"
+msgstr "完了バーコードの上書き"
 
 msgid "Completed date"
 msgstr "完了日"
@@ -8944,8 +8979,20 @@ msgstr "完了日"
 msgid "Completed Date"
 msgstr "完了日"
 
+msgid "Completed from Mount"
+msgstr "Mount から完了"
+
+msgid "Completed in Carbon"
+msgstr "Carbon で完了"
+
 msgid "Completed Qty"
 msgstr "完了数量"
+
+msgid "Completes from Mount after the wait"
+msgstr "待機後に Mount から完了されます"
+
+msgid "Completes from Mount at {dueAt}"
+msgstr "{dueAt} に Mount から完了されます"
 
 #. placeholder {0}: tracking?.fixedAssetClassId
 msgid "Completes to fixed asset class {0}"
@@ -8953,9 +9000,6 @@ msgstr "{0}の固定資産クラスとして完了します"
 
 msgid "Completing"
 msgstr "完了中"
-
-msgid "Completing a job's first operation prints its unit labels."
-msgstr "製造指図の最初の工程を完了すると、その個品ラベルが印刷されます。"
 
 msgid "Completing this training grants or renews the selected ability."
 msgstr "この教育訓練を完了すると、選択されたスキルが付与または更新されます。"
@@ -9293,12 +9337,6 @@ msgstr "コンソールモードを有効化、ただし {0}. ユーザー → �
 msgid "Console mode has been enabled. Use this PIN to identify yourself at MES terminals."
 msgstr "コンソールモードが有効になりました。このPINを使用してMES端末で自分自身を識別してください。"
 
-msgid "Console mode is disabled"
-msgstr "コンソールモードは無効です"
-
-msgid "Console mode is enabled"
-msgstr "コンソールモードが有効です"
-
 msgid "Console mode settings updated"
 msgstr "コンソールモード設定を更新"
 
@@ -9310,9 +9348,6 @@ msgstr "コンソールオペレーターのアカウントは承認できませ
 
 msgid "Console Operator Created"
 msgstr "コンソールオペレーターが作成されました"
-
-msgid "Console terminals start the timer"
-msgstr "コンソール端末がタイマーを開始"
 
 msgid "Construction in Progress"
 msgstr "建設中資産"
@@ -9509,9 +9544,6 @@ msgstr "作業者が製造現場で材料をピッキングし時間を追跡す
 msgid "Control how parts and labels move from the pick to the finished unit."
 msgstr "部品とラベルが、ピッキングから完成品になるまでどのように移動するかを管理します。"
 
-msgid "Control whether item IDs (parts, materials, consumables, tools, and services) may contain lowercase characters."
-msgstr "アイテムID（部品、材料、消耗品、工具、およびサービス）に小文字を含めることができるかどうかを制御します。"
-
 msgid "Controller, Accountant"
 msgstr "コントローラー、会計士"
 
@@ -9577,6 +9609,12 @@ msgstr "IDをクリップボードにコピーしました"
 
 msgid "Copied link to clipboard"
 msgstr "クリップボードにリンクをコピーしました"
+
+msgid "Copied on every customer email. Customers see these addresses."
+msgstr "顧客へのすべてのメールに同報されます。顧客にもこれらのアドレスが表示されます。"
+
+msgid "Copied on every invoice email. Customers don't see these addresses."
+msgstr "すべての請求書メールに同報されます。顧客にはこれらのアドレスは表示されません。"
 
 msgid "Copied setup prompt to your clipboard"
 msgstr "セットアップ プロンプトをクリップボードにコピーしました"
@@ -10094,6 +10132,9 @@ msgstr "プロバイダーのデバイスを取得できませんでした。マ
 msgid "Could not load operations"
 msgstr "工程を読み込むことができませんでした"
 
+msgid "Could not load the NCs sent to Mount"
+msgstr "Mount に送信した NC を読み込めませんでした"
+
 msgid "Could not load the non-nettable storage units. Non-nettable markers may be missing."
 msgstr "MRP対象外の保管場所を読み込めませんでした。表示が欠けている可能性があります。"
 
@@ -10258,6 +10299,9 @@ msgstr "配置"
 msgid "Coverage changed"
 msgstr "カバレッジが変更されました"
 
+msgid "Covers"
+msgstr "対象期間"
+
 msgid "CPI"
 msgstr "CPI"
 
@@ -10293,6 +10337,9 @@ msgstr "作成とスナップショット"
 msgid "Create a change notice for the new revision and open it"
 msgstr "新しいリビジョンの変更通知を作成して開く"
 
+msgid "Create a custom field"
+msgstr "カスタムフィールドを作成"
+
 msgid "Create a job"
 msgstr "ジョブを作成"
 
@@ -10313,6 +10360,8 @@ msgstr "新しいバージョンを作成"
 
 msgid "Create a new version of the manufacturing method"
 msgstr "製造方法の新しいバージョンを作成"
+msgid "Create a picking list on release"
+msgstr "リリース時にピッキングリストを作成"
 
 msgid "Create a purchase order"
 msgstr "発注書を作成"
@@ -10322,6 +10371,9 @@ msgstr "新しい見積ID で見積を作成"
 
 msgid "Create a sales order"
 msgstr "受注を作成"
+
+msgid "Create a shared section"
+msgstr "共有セクションを作成"
 
 msgid "Create Account"
 msgstr "アカウントを作成"
@@ -10356,8 +10408,8 @@ msgstr "変更通知を作成"
 msgid "Create Contract"
 msgstr "契約を作成"
 
-msgid "Create Draft Invoice"
-msgstr "下書き請求書を作成"
+msgid "Create Draft"
+msgstr "下書きを作成"
 
 msgid "Create element"
 msgstr "要素を作成"
@@ -10400,9 +10452,6 @@ msgstr "新しいルールを作成"
 
 msgid "Create Operator"
 msgstr "作業者を作成"
-
-msgid "Create picking lists on release"
-msgstr "リリース時にピッキングリストを作成"
 
 msgid "Create PO"
 msgstr "POを作成"
@@ -10721,10 +10770,16 @@ msgstr "適用されたクレジット"
 msgid "Critical"
 msgstr "重大"
 
+msgid "Crop"
+msgstr "トリミング"
+
 #. placeholder {0}: round(c.x * 100, 0)
 #. placeholder {1}: round(c.y * 100, 0)
 msgid "Crop area: {0}% from left, {1}% from top. Arrow keys move it."
 msgstr "切り抜き範囲: 左から {0}%、上から {1}%。矢印キーで移動できます。"
+
+msgid "Crop logo"
+msgstr "ロゴをトリミング"
 
 #. placeholder {0}: round(c.width * 100, 0)
 #. placeholder {1}: round(c.height * 100, 0)
@@ -10965,12 +11020,6 @@ msgstr "得意先ID"
 
 msgid "Customer ID cannot be changed after creation"
 msgstr "得意先IDは作成後に変更することはできません"
-
-msgid "Customer IDs are hidden"
-msgstr "得意先IDは非表示です"
-
-msgid "Customer IDs are shown"
-msgstr "得意先IDは表示されています"
 
 msgid "Customer IDs hidden"
 msgstr "得意先IDが非表示になりました"
@@ -11514,6 +11563,9 @@ msgstr "定期的な減価償却実行のデフォルトGL費用勘定科目"
 msgid "Default horizon (days)"
 msgstr "デフォルト計画期間（日数）"
 
+msgid "Default Invoice BCC Recipients"
+msgstr "請求書の既定の BCC 受信者"
+
 msgid "Default Method"
 msgstr "デフォルト方法"
 
@@ -11935,6 +11987,12 @@ msgstr "受注を削除"
 msgid "Delete Schedule"
 msgstr "スケジュールを削除"
 
+msgid "Delete section"
+msgstr "セクションを削除"
+
+msgid "Delete Selected"
+msgstr "選択項目を削除"
+
 msgid "Delete Service"
 msgstr "サービスを削除"
 
@@ -12068,6 +12126,15 @@ msgstr "削除済み"
 
 msgid "Deleted attribute value"
 msgstr "属性値を削除"
+
+msgid "Deleted in Mount"
+msgstr "Mount で削除済"
+
+msgid "Deleted in Mount. Carbon no longer sends it."
+msgstr "Mount で削除されました。Carbon はこれ以上送信しません。"
+
+msgid "Deleting this correction removes its operations, materials and result mappings. Jobs already created keep their own copy."
+msgstr "この補正を削除すると、その工程、部品、結果の割り当ても削除されます。作成済みの製造指図は独自のコピーを保持します。"
 
 msgid "Deliver"
 msgstr "配送"
@@ -12608,6 +12675,9 @@ msgstr "バッチを解消"
 msgid "Dissolving {0} returns its {memberCount} operations to the schedule un-run and deletes the batch. A batch with recorded production must be completed instead."
 msgstr "{0}を解除するとその{memberCount}個の工程がスケジュールに未実行で戻され、バッチが削除されます。記録された生産があるバッチは代わりに完了させる必要があります。"
 
+msgid "Divider line"
+msgstr "区切り線"
+
 msgid "Doc-Backed"
 msgstr "文書バック"
 
@@ -12788,6 +12858,8 @@ msgstr "下書きを保存しました"
 
 msgid "Drafted on <0/>. Nothing is saved until then."
 msgstr "<0/>に下書きしました。それまで何も保存されません。"
+msgid "Drafted by the daily run on <0/>. Nothing is saved until then."
+msgstr "<0/>の毎日の実行で下書きが作成されます。それまでは何も保存されません。"
 
 msgid "Drafts a credit memo for the time already invoiced after the end date."
 msgstr "終了日後に既に請求された時間のクレジットメモを下書きします。"
@@ -12806,6 +12878,9 @@ msgstr "ドラッグハンドル"
 
 msgid "Drag steps here to build them on their own."
 msgstr "ステップをここにドラッグして個別に構築します。"
+
+msgid "Drag the box to move it, drag the bottom-right handle to resize."
+msgstr "ボックスをドラッグして移動し、右下のハンドルをドラッグしてサイズを変更します。"
 
 msgid "Drag the red waypoints in the viewer"
 msgstr "ビューアーで赤いウェイポイントをドラッグ"
@@ -13109,9 +13184,6 @@ msgstr "各明細は、この会社のデータから所有していない行へ
 msgid "Each line is a link from this company's data to a row it doesn't own. Removing those rows lets the restore run."
 msgstr "各明細はこの会社のデータから、それが所有していない行へのリンクです。それらの行を削除すると、復元を実行できます。"
 
-msgid "Each line shows its item ID and revision."
-msgstr "各明細はアイテムIDとリビジョンを表示します。"
-
 msgid "Each line starts as One-time. Set it to Recurring for a service billed every period."
 msgstr "各明細は「一回限り」で始まります。期間ごとに請求されるサービスの場合は、「定期」に設定してください。"
 
@@ -13120,6 +13192,9 @@ msgstr "各明細には、発行日時点で請求書の出荷先に対して品
 
 msgid "Each line takes the tax code and rate its item gets at the order's ship-to on the order date. This overwrites a tax code you cleared on a line."
 msgstr "各明細には、受注日時点で受注の出荷先に対して品目に適用される税コードと税率が設定されます。明細で消去した税コードは上書きされます。"
+
+msgid "Each list shows its newest {listLimit} NCs."
+msgstr "各一覧には最新の NC が {listLimit} 件表示されます。"
 
 msgid "Each month the lease run posts each asset's interest and right-of-use amortization."
 msgstr "毎月、リース実行は各資産の利息と使用権償却を転記します。"
@@ -13166,9 +13241,6 @@ msgstr "各物理的な個が独自の追跡対象と一意番号を取得しま
 msgid "Each point is one run. The dotted lines are the average of each method version across the runs made with it."
 msgstr "各点は1回の実行を表します。点線は、各製法バージョンについて、その版で行われた実行の平均です。"
 
-msgid "Each released job gets one picking list. Its parts go to the lineside storage unit of each work center that uses them."
-msgstr "リリース済の製造指図ごとに1つのピッキングリストが作成されます。部品は、それを使用する各作業区のラインサイド保管ユニットへ配送されます。"
-
 msgid "Each rental agreement's or contract's salesperson (or its creator) gets a daily summary of its invoices."
 msgstr "各レンタル契約または契約の営業担当者（またはその作成者）は、毎日その請求書のサマリーを受け取ります。"
 
@@ -13180,9 +13252,6 @@ msgstr "各仕入先の全製造指図からの外注工程は、1つの新規�
 
 msgid "Each unit's fair value and economic life decide whether the term covers most of it. Click a cell to change it."
 msgstr "各個の公正価値と経済的耐用年数により、条件がほとんどをカバーするかどうかが決まります。セルをクリックして変更してください。"
-
-msgid "Each week is headed with its ISO 8601 week of the year: Week 44, Week 45, Week 46."
-msgstr "各週の見出しには ISO 8601 の年間週番号が表示されます: 週 44、週 45、週 46。"
 
 msgid "Each, lb, ft…"
 msgstr "各、ポンド、フィート…"
@@ -13345,6 +13414,9 @@ msgstr "原価センターを編集"
 msgid "Edit Count"
 msgstr "カウントを編集"
 
+msgid "Edit crop"
+msgstr "トリミングを編集"
+
 msgid "Edit Currency"
 msgstr "通貨を編集"
 
@@ -13405,6 +13477,9 @@ msgstr "故障モードを編集"
 msgid "Edit Fixed Asset"
 msgstr "固定資産を編集"
 
+msgid "Edit footer section"
+msgstr "フッターセクションを編集"
+
 msgid "Edit Funding"
 msgstr "ファンディング編集"
 
@@ -13417,6 +13492,9 @@ msgstr "測定器タイプを編集"
 msgid "Edit Group"
 msgstr "グループを編集"
 
+msgid "Edit header section"
+msgstr "ヘッダーセクションを編集"
+
 msgid "Edit Holiday"
 msgstr "休日を編集"
 
@@ -13428,6 +13506,12 @@ msgstr "時間を編集…"
 
 msgid "Edit Inspection Plan"
 msgstr "検査計画を編集"
+
+msgid "Edit invoice document"
+msgstr "請求書の文書を編集"
+
+msgid "Edit invoice template"
+msgstr "請求書テンプレートを編集"
 
 msgid "Edit Item Group"
 msgstr "アイテムグループを編集"
@@ -13595,6 +13679,9 @@ msgstr "スケジュールを編集"
 msgid "Edit Scheduled Maintenance"
 msgstr "定期保全を編集"
 
+msgid "Edit section"
+msgstr "セクションを編集"
+
 msgid "Edit Sequence"
 msgstr "採番を編集"
 
@@ -13657,6 +13744,11 @@ msgstr "税登録を編集"
 
 msgid "Edit the rule for {label}"
 msgstr "{label}のルールを編集"
+msgid "Edit template"
+msgstr "テンプレートを編集"
+
+msgid "Edit Template"
+msgstr "テンプレートを編集"
 
 msgid "Edit the rule to remove the \"Applies to all\" flag"
 msgstr "ルールを編集して、\"すべてに適用\" フラグを削除します"
@@ -13794,9 +13886,6 @@ msgstr "メール送信済"
 msgid "Emails"
 msgstr "メール"
 
-msgid "Emails get [Sandbox] in the subject. Stripe sends are off."
-msgstr "メールの件名には [Sandbox] が付きます。Stripe の送信は無効です。"
-
 msgid "Emails go only to your team"
 msgstr "メールはチームにのみ送信されます"
 
@@ -13846,6 +13935,9 @@ msgstr "従業員はこの教育訓練を開くことができなくなりまし
 msgid "Employees certify their week with this text when they submit a timesheet."
 msgstr "従業員がタイムシートを提出するときに、このテキストで週を認証します。"
 
+msgid "Employees clock in and out of their shifts."
+msgstr "従業員はシフトの出勤・退勤を打刻します。"
+
 msgid "Employees complete a training in Carbon"
 msgstr "従業員がCarbonで教育訓練を完了する"
 
@@ -13863,6 +13955,9 @@ msgstr "空 = すべてのアイテムに一致"
 
 msgid "Empty list"
 msgstr "空のリスト"
+
+msgid "Empty space"
+msgstr "空白スペース"
 
 msgid "Empty work centers"
 msgstr "作業区がありません"
@@ -13906,68 +14001,8 @@ msgstr "このルールを有効にして、一致するドキュメントの承
 msgid "Enable timecard tracking for work shifts."
 msgstr "勤務シフトのタイムカード追跡を有効にします。"
 
-msgid "Enable to allow lowercase characters in item IDs."
-msgstr "アイテムIDで小文字を許可するには有効にしてください。"
-
-msgid "Enable to allow shared workstation mode."
-msgstr "共有ワークステーションモードを有効にします。"
-
-msgid "Enable to block approval from anyone with no signature on file."
-msgstr "ファイルに署名がない人からの承認をブロックするために有効化。"
-
-msgid "Enable to block issuing or posting for a customer with no contact or no location."
-msgstr "担当者または拠点がない得意先の発行または転記をブロックするために有効にします。"
-
-msgid "Enable to block issuing or posting for a supplier with no contact or no location."
-msgstr "担当者または拠点がない仕入先の発行または転記をブロックするために有効にします。"
-
 msgid "Enable to configure tax-specific depreciation methods on asset classes (e.g., MACRS, accelerated)."
 msgstr "税固有の減価償却方法を資産クラスで設定するために有効にします（例：MACRS、加速）。"
-
-msgid "Enable to fill in each purchase order receipt's batch numbers instead of typing them."
-msgstr "有効にすると、発注書の入荷ごとのバッチ番号を手入力する代わりに自動で入力します。"
-
-msgid "Enable to generate IDs and descriptions for raw materials."
-msgstr "有効にして、原材料のIDと説明を生成します。"
-
-msgid "Enable to make receivers enter the quantity on each line instead of confirming the quantity still to receive."
-msgstr "受け取り担当者が入荷待ち数量を確認する代わりに、各明細の数量を入力できるようにする。"
-
-msgid "Enable to require an authenticator app before anyone can open this company."
-msgstr "この会社を開く前に誰でも認証器アプリが必須となるように有効にします。"
-
-msgid "Enable to route all AP invoices to a single billing address."
-msgstr "すべての買掛金請求書を単一の請求先住所にルーティングするために有効にします。"
-
-msgid "Enable to route all AR invoices to a single billing address."
-msgstr "すべての売掛金請求書を単一の請求先住所にルーティングするために有効にします。"
-
-msgid "Enable to send email only to your team and the recipients you allow."
-msgstr "有効にすると、メールはチームと許可した宛先にのみ送信されます。"
-
-msgid "Enable to show a readable Customer ID on lists, forms and dropdowns."
-msgstr "リスト、フォーム、ドロップダウンに読みやすい得意先IDを表示するために有効にします。"
-
-msgid "Enable to show a readable Supplier ID on lists, forms and dropdowns."
-msgstr "リスト、フォーム、ドロップダウンに読みやすい仕入先IDを表示するために有効にします。"
-
-msgid "Enable to show the item ID and revision instead of the description."
-msgstr "有効にして、説明の代わりにアイテムIDとリビジョンを表示します。"
-
-msgid "Enable to start tracking changes to your data."
-msgstr "データへの変更の追跡を開始するには有効にしてください。"
-
-msgid "Enable to start tracking work shifts."
-msgstr "作業シフトの追跡を開始するには有効にしてください。"
-
-msgid "Enable to update part lead times from posted purchase receipts."
-msgstr "転記済の購買入荷から部品のリードタイムを更新するために有効にします。"
-
-msgid "Enable to use metric units for material dimensions."
-msgstr "材料の寸法にメートル法単位を使用できるようにします。"
-
-msgid "Enable to warn when the inspector also received the item."
-msgstr "検査担当者が品目を受け取った場合に警告するために有効にします。"
 
 msgid "Enabled"
 msgstr "有効"
@@ -14144,9 +14179,6 @@ msgstr "各アカウントについて、カットオーバーの前日現在の
 
 msgid "Enter the quantity counted"
 msgstr "カウント数量を入力"
-
-msgid "Enter the quantity on each line that arrived. A line left at zero is not received when the receipt is posted."
-msgstr "到着した各明細の数量を入力してください。ゼロのままの明細は、入荷が転記済になったときに受け取られません。"
 
 msgid "Enter the quantity this movement should have been. An opposite movement for the difference is posted next to the original, in the original's time period."
 msgstr "この移動がどの数量であるべきかを入力します。差分の反対の移動は、オリジナルの横に、オリジナルの期間に投稿されます。"
@@ -14422,9 +14454,6 @@ msgstr "会社に属するすべてのレコード。認証情報、連携トー
 msgid "Every condition must match"
 msgstr "すべての条件が一致する必要があります"
 
-msgid "Every customer contact must have an email address. A contact with no email cannot be saved or imported. Existing contacts are not changed until they are next edited."
-msgstr "すべての得意先担当者にメールアドレスが必要です。メールアドレスのない担当者は保存もインポートもできません。既存の担当者は、次に編集されるまで変更されません。"
-
 msgid "Every delivery carries a Carbon-Signature header signed with this secret. Verify it to know a request came from Carbon."
 msgstr "すべての配信にはこのシークレットで署名されたCarbon-Signatureヘッダーが含まれます。Carbonからのリクエストであることを検証してください。"
 
@@ -14442,6 +14471,8 @@ msgstr "期間中に転記された請求書およびメモのすべての明細
 
 msgid "Every item"
 msgstr "すべての品目"
+msgid "Every invoice this agreement drafts uses it."
+msgstr "この契約で下書き作成されるすべての請求書がこれを使用します。"
 
 msgid "Every job of {name} is complete. Is it done?"
 msgstr "{name}のすべての製造指図が完了しました。完了ですか？"
@@ -14471,11 +14502,8 @@ msgstr "それ以外の結果は次の工程に進みます。"
 msgid "Every other tax code. Pick a different provider rate to re-map."
 msgstr "他のすべての税コード。別の連携先税率を選択して再マッピングしてください。"
 
-msgid "Every part file starts ticked; untick any you don't want to send."
-msgstr "部品ファイルは最初はすべてチェックされています。送信しないものはチェックを外してください。"
-
-msgid "Every part file starts unticked; tick the ones to send."
-msgstr "部品ファイルはすべて初期状態でチェックが外れています。送信するファイルにチェックを入れてください。"
+msgid "Every part file, such as a drawing, starts ticked when you send an RFQ or quote. Untick the ones you don't want to send."
+msgstr "見積依頼や見積を送信すると、図面などの部品ファイルはすべて最初からチェックが入ります。送らないものはチェックを外してください。"
 
 msgid "Every posted journal line in a period"
 msgstr "期間内のすべての転記済み仕訳明細"
@@ -14492,9 +14520,6 @@ msgstr "すべての行が正常にインポートされました。"
 msgid "Every storage unit of this type is non-nettable: MRP and picking ignore the stock in it."
 msgstr "このタイプのすべての保管ユニットはMRP対象外です。MRPとピッキングはその在庫を無視します。"
 
-msgid "Every supplier contact must have an email address. A contact with no email cannot be saved or imported. Existing contacts are not changed until they are next edited."
-msgstr "すべての仕入先担当者にメールアドレスが必要です。メールアドレスのない担当者は保存もインポートもできません。既存の担当者は、次に編集されるまで変更されません。"
-
 msgid "Every tax code in use is mapped"
 msgstr "使用中のすべての税コードがマップされています"
 
@@ -14507,8 +14532,8 @@ msgstr "一覧の絞り込み条件に一致するすべてのユーザーが対
 msgid "Everyone is assigned"
 msgstr "全員が割当済です"
 
-msgid "Everyone must set up an authenticator app before opening this company."
-msgstr "この会社を開く前に、誰もが認証器アプリをセットアップする必要があります。"
+msgid "Everyone needs an authenticator app to open this company. Their other companies don't change. See each person's status on the <0>employee accounts page</0>."
+msgstr "この会社を開くには、全員が認証アプリを使う必要があります。他の会社には影響しません。各個人の状況は<0>従業員アカウントページ</0>で確認できます。"
 
 msgid "Everyone working any day of the week you pick stays on past their shift by the hours you set. Only the departments and shifts you're filtering by are affected."
 msgstr "選択した週のどの日でも勤務している全員が、設定した時間分シフトを超えて勤務します。フィルタリングしている部門とシフトのみが影響を受けます。"
@@ -14802,6 +14827,9 @@ msgstr "選択した工法が完了すると使用期限が開始します。"
 
 msgid "Expiry begins when the selected process starts."
 msgstr "選択した工法が開始すると使用期限が開始します。"
+
+msgid "Expiry Date"
+msgstr "使用期限日"
 
 msgid "Expiry trace"
 msgstr "使用期限トレース"
@@ -15169,6 +15197,12 @@ msgstr "獲得価値の保存に失敗しました"
 msgid "Failed to save the serial number"
 msgstr "シリアル番号を保存できませんでした"
 
+msgid "Failed to save tools"
+msgstr "ツールの保存に失敗しました"
+
+msgid "Failed to send the issue again"
+msgstr "問題の再送信に失敗しました"
+
 msgid "Failed to turn on government contracting"
 msgstr "Government Contractingの有効化に失敗しました"
 
@@ -15324,6 +15358,9 @@ msgstr "フィールド情報"
 
 msgid "Field Mapping"
 msgstr "フィールドマッピング"
+
+msgid "Field name"
+msgstr "フィールド名"
 
 msgid "Fields"
 msgstr "フィールド"
@@ -15712,6 +15749,9 @@ msgstr "フォント"
 msgid "Footer"
 msgstr "フッター"
 
+msgid "Footer is hidden — turn it on with the eye toggle to apply these."
+msgstr "フッターは非表示です。これらを適用するには、目のアイコンのトグルでオンにしてください。"
+
 msgid "For <0/>"
 msgstr "用<0/>"
 
@@ -15730,11 +15770,17 @@ msgstr "例: 溶接前にエッジを検査"
 msgid "For Form 6765 Section E"
 msgstr "フォーム6765セクションE用"
 
+msgid "For items with a Fixed Reorder Quantity or Maximum Quantity policy, only the reorder point and maximum order new supply."
+msgstr "固定発注数量または最大数量の方針を使う品目では、発注点と最大数量だけが新たな供給の発注に使われます。"
+
 msgid "For job {jobReadableId}"
 msgstr "製造指図 {jobReadableId} 向け"
 
 msgid "For new units with shelf life set to {mode}, include Expiration Date in YYYY-MM-DD format. Leave it blank for other parts."
 msgstr "保存期間が「{mode}」に設定された部品を新たに追加する場合は、有効期限を YYYY-MM-DD 形式で入力してください。その他の部品では空欄にしてください。"
+
+msgid "For trying things before you do them for real. Emails go only to your team and the recipients you allow, with [Sandbox] in the subject, and Stripe sends are off."
+msgstr "本番の前に試すためのモードです。メールはチームと許可した宛先にのみ、件名に[Sandbox]を付けて送信されます。Stripeへの送信はオフになります。"
 
 msgid "Force delete"
 msgstr "強制削除"
@@ -15790,6 +15836,9 @@ msgstr "Form 6765 Section G"
 
 msgid "Format"
 msgstr "フォーマット"
+
+msgid "Formatted text with merge fields"
+msgstr "差し込みフィールド付きの書式設定テキスト"
 
 msgid "Formula"
 msgstr "公式"
@@ -15932,6 +15981,9 @@ msgstr "どの製造指図・受注にも引き当てられていない在庫か
 msgid "From stock no job or order has claimed. {0} if committed stock were used"
 msgstr "どの製造指図・受注にも引き当てられていない在庫から。引当済在庫も使用できる場合は{0}"
 
+msgid "From storage unit"
+msgstr "移動元の保管ユニット"
+
 msgid "From Storage Unit"
 msgstr "保管ユニットから"
 
@@ -15962,6 +16014,9 @@ msgstr "氏名"
 
 msgid "Full setup and migrations"
 msgstr "完全なセットアップとマイグレーション"
+
+msgid "Full width"
+msgstr "全幅"
 
 msgid "Full Year"
 msgstr "4桁の年"
@@ -16115,8 +16170,8 @@ msgstr "生成"
 msgid "Generate and send customer invoices"
 msgstr "得意先請求書を生成して送信する"
 
-msgid "Generate Batch Numbers from the Purchase Order"
-msgstr "発注書からバッチ番号を生成"
+msgid "Generate batch numbers"
+msgstr "バッチ番号を生成"
 
 msgid "Generate Billable Items"
 msgstr "請求可能品目を生成"
@@ -16127,8 +16182,8 @@ msgstr "会計年度を生成"
 msgid "Generate Fiscal Year"
 msgstr "会計年度を生成"
 
-msgid "Generate material IDs and descriptions based on the properties of the material."
-msgstr "材料のプロパティに基づいて材料IDと説明を生成します。"
+msgid "Generate material IDs"
+msgstr "材料IDを生成"
 
 msgid "Generate Picking List"
 msgstr "ピッキングリストを生成"
@@ -16147,15 +16202,6 @@ msgstr "レンタル契約から生成されています。この明細を変更
 
 msgid "Generated from contract <0>{readableId}</0>"
 msgstr "<0>{readableId}</0>から生成された契約"
-
-msgid "Generated IDs are disabled"
-msgstr "生成されたIDは無効です"
-
-msgid "Generated IDs are enabled"
-msgstr "生成されたIDが有効です"
-
-msgid "Generated material IDs"
-msgstr "生成された材料ID"
 
 msgid "Generating suggestions…"
 msgstr "提案を生成中…"
@@ -16542,14 +16588,32 @@ msgstr "競合がある"
 msgid "Has operations that can't be scheduled"
 msgstr "スケジュール化できない工程があります"
 
+msgid "Header"
+msgstr "ヘッダー"
+
+msgid "Header layout"
+msgstr "ヘッダーのレイアウト"
+
 msgid "Headers"
 msgstr "ヘッダー"
+
+msgid "Heading"
+msgstr "見出し"
+
+msgid "Heading (optional)"
+msgstr "見出し（任意）"
 
 msgid "Heading {level}"
 msgstr "見出し {level}"
 
+msgid "Headings"
+msgstr "見出し"
+
 msgid "Healthy"
 msgstr "正常"
+
+msgid "Height (pt)"
+msgstr "高さ（pt）"
 
 msgid "Help"
 msgstr "ヘルプ"
@@ -16616,9 +16680,17 @@ msgstr "工程を非表示"
 
 msgid "Hide kit parts"
 msgstr "キット部品を非表示"
+msgid "Hide Footer"
+msgstr "フッターを非表示"
+
+msgid "Hide Header"
+msgstr "ヘッダーを非表示"
 
 msgid "Hide lines"
 msgstr "明細を非表示"
+
+msgid "Hide logo"
+msgstr "ロゴを非表示"
 
 msgid "Hide menu"
 msgstr "メニューを非表示"
@@ -16682,6 +16754,9 @@ msgstr "品目を保留"
 
 msgid "Hold the journal as a warning to fix."
 msgstr "修正が必要な警告として仕訳を保留"
+
+msgid "Hold units with an open issue"
+msgstr "未解決の問題がある個体を保留"
 
 msgid "Hold, release, write off or reprice items in <0>Projects → Approvals</0>, on the Billing tab."
 msgstr "ホールド、リリース、償却、または品目を再価格設定 <0>プロジェクト → 承認</0>の請求タブで。"
@@ -16898,9 +16973,6 @@ msgstr "実際にはいくつ選ばれましたか？"
 msgid "How many, and the rate each one bills."
 msgstr "数量と請求料率"
 
-msgid "How MRP plans items whose reordering policy is Fixed Reorder Quantity or Maximum Quantity."
-msgstr "発注方針が「固定発注量」または「最大数量」の品目を、MRPがどのように計画するか。"
-
 msgid "How often the customer is invoiced, and from when. The invoices below follow."
 msgstr "得意先がどのくらいの頻度で請求されるか、いつから。以下の請求書が続きます。"
 
@@ -16936,9 +17008,6 @@ msgstr "サンプルサイズがどのように決定されるか—すべてを
 
 msgid "How the unit price of each quantity was calculated."
 msgstr "各数量の単価がどのように計算されたか。"
-
-msgid "How the weekly columns of Material Planning, Production Planning and Demand Forecasts are numbered."
-msgstr "材料計画、生産計画、所要量予測の週次列の番号の付け方。"
 
 msgid "How the whole build is turned on a step, such as flipped to fit parts on its underside. Later steps of the same build keep it until a step turns the build again."
 msgstr "ステップ内でアセンブリ全体の向きを変えます。たとえば、底面に部品を取り付けるために裏返す場合などです。同じアセンブリの後続ステップは、別のステップで向きが変わるまでこの向きを維持します。"
@@ -17048,6 +17117,9 @@ msgstr "アイデア、提案、または問題はありますか？"
 msgid "Idempotency key"
 msgstr "冪等性キー"
 
+msgid "Identification"
+msgstr "識別情報"
+
 msgid "Identifier"
 msgstr "識別子"
 
@@ -17069,20 +17141,11 @@ msgstr "アイドルチェック無効"
 msgid "Idle check enabled"
 msgstr "アイドルチェック有効"
 
-msgid "Idle timers are stopped"
-msgstr "アイドルタイマーは停止しています"
-
-msgid "Idle timers keep running"
-msgstr "アイドルタイマーは動作を継続しています"
-
 msgid "IdP Metadata URL"
 msgstr "IdP メタデータURL"
 
 msgid "IdP Metadata XML"
 msgstr "IdP メタデータXML"
-
-msgid "IDs and descriptions are generated for raw materials."
-msgstr "IDと説明は原材料に対して生成されます。"
 
 msgid "If"
 msgstr "条件"
@@ -17110,6 +17173,9 @@ msgstr "発注済の場合、今後48週間での欠品は見込まれていま�
 
 msgid "If something is off track"
 msgstr "何か問題が生じた場合"
+
+msgid "If the shop floor app sits unused while a timer runs, it asks if the operator is still working. With no answer in a minute, the time stops at their last input."
+msgstr "タイマーが動いたまま製造現場アプリが使われていない場合、作業者が作業を続けているか確認します。1分間回答がなければ、最後の入力時点で時間を停止します。"
 
 msgid "If you wish to change the part numbers, please click Cancel and manually assign the parts for each line item before converting."
 msgstr "部品番号を変更したい場合は、[キャンセル]をクリックして、変換する前に各行アイテムの部品を手動で割り当ててください。"
@@ -17378,11 +17444,11 @@ msgstr "リストアに含める"
 msgid "Include Inactive"
 msgstr "無効を含める"
 
-msgid "Include materials on the traveler"
-msgstr "現品票に材料を含める"
+msgid "Include materials"
+msgstr "材料を含める"
 
-msgid "Include operations on the traveler"
-msgstr "現品票に工程を含める"
+msgid "Include operations"
+msgstr "工程を含める"
 
 msgid "Include outliers"
 msgstr "外れ値を含める"
@@ -17547,9 +17613,6 @@ msgstr "検査項目"
 msgid "Inspected by"
 msgstr "検査者"
 
-msgid "Inspecting an item you received shows a warning."
-msgstr "受け取った品目の検査時に警告が表示されます。"
-
 msgid "Inspection"
 msgstr "検査"
 
@@ -17633,9 +17696,6 @@ msgstr "検査、不適合、およびCAPA"
 msgid "Inspections, Nonconformance, CAPA"
 msgstr "検査、不適合、CAPA"
 
-msgid "Inspections: Require Different Inspector"
-msgstr "検査：別の検査官が必要です"
-
 msgid "Install"
 msgstr "インストール"
 
@@ -17659,9 +17719,6 @@ msgstr "手順"
 
 msgid "Integration"
 msgstr "連携"
-
-msgid "Integration credentials"
-msgstr "連携認証情報"
 
 msgid "Integration not found"
 msgstr "連携が見つかりません"
@@ -17918,6 +17975,9 @@ msgstr "請求書が転記済および Stripe 経由で送信"
 msgid "Invoice posted to the GL"
 msgstr "請求書は総勘定元帳に転記済み"
 
+msgid "Invoice preview"
+msgstr "請求書プレビュー"
+
 msgid "Invoice Rate"
 msgstr "請求書の為替レート"
 
@@ -17947,9 +18007,6 @@ msgstr "請求書仕入先拠点"
 
 msgid "Invoice Supplier Location"
 msgstr "請求書仕入先の場所"
-
-msgid "Invoice the next"
-msgstr "次回を請求"
 
 msgid "Invoice Total"
 msgstr "請求書合計"
@@ -18001,6 +18058,9 @@ msgstr "請求書は請求日に自動的に下書き作成されます。これ
 
 msgid "Invoices are drafted for review and posted by hand."
 msgstr "請求書は下書きはレビュー用に作成され、手動で転記されます。"
+
+msgid "Invoices are drafted once the agreement is active."
+msgstr "契約が有効になると、請求書の下書きが作成されます。"
 
 msgid "Invoices are drafted, posted and emailed automatically."
 msgstr "請求書は下書き、転記、メール送信が自動的に行われます。"
@@ -18103,6 +18163,11 @@ msgstr "課題の説明"
 
 msgid "Issue its parts into this job"
 msgstr "この製造指図へ部品を出庫"
+msgid "Issue Details"
+msgstr "不適合の詳細"
+
+msgid "Issue ID"
+msgstr "出庫ID"
 
 msgid "Issue material"
 msgstr "材料を出庫"
@@ -18112,6 +18177,9 @@ msgstr "材料を出庫"
 
 msgid "Issue material (the open element)"
 msgstr "材料を出庫（オープン要素）"
+
+msgid "Issue material to job"
+msgstr "製造指図へ材料を出庫"
 
 msgid "Issue Name"
 msgstr "問題名"
@@ -18194,9 +18262,6 @@ msgstr "種類別の問題（累積割合付き）"
 msgid "Issues opened and closed by week"
 msgstr "週ごとの問題の発生とクローズ"
 
-msgid "Issues: Hold Units"
-msgstr "問題：ユニットの保留"
-
 msgid "It also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
 msgstr "また、入荷 {receipts} も取り消します。入荷した在庫は除去され、それらの転記は反対仕訳されます。その後にその在庫が使用されている場合は拒否されます。"
 
@@ -18242,6 +18307,12 @@ msgstr "ステータスや承認状況にかかわらず、この発注書とそ
 msgid "It shows with no hours until you add some."
 msgstr "時間が追加されるまで表示されません"
 
+msgid "It stays a draft until you post it."
+msgstr "転記するまでは下書きのままです。"
+
+msgid "It stays a draft until you post it. It needs review:"
+msgstr "転記するまでは下書きのままです。レビューが必要です:"
+
 msgid "It was removed after this page loaded. Reload the page and try again."
 msgstr "このページの読み込み後に削除されました。ページを再度読み込んで、もう一度お試しください。"
 
@@ -18262,6 +18333,9 @@ msgstr "アイテム"
 
 msgid "Item / Location"
 msgstr "品目 / 場所"
+
+msgid "Item custom fields"
+msgstr "品目のカスタムフィールド"
 
 msgid "Item filters"
 msgstr "品目の絞り込み"
@@ -18293,14 +18367,8 @@ msgstr "アイテムID"
 msgid "Item ID casing setting updated"
 msgstr "品目IDの表記設定が更新されました"
 
-msgid "Item IDs"
-msgstr "アイテムID"
-
-msgid "Item IDs are forced to uppercase"
-msgstr "アイテムIDは大文字に強制されます"
-
-msgid "Item IDs keep the casing you type."
-msgstr "アイテムIDは入力した大文字小文字を保持します。"
+msgid "Item IDs keep the casing you type. When off, they are changed to uppercase."
+msgstr "品目IDは入力した大文字と小文字をそのまま保持します。オフの場合は大文字に変換されます。"
 
 msgid "Item ledger"
 msgstr "アイテム台帳"
@@ -18334,6 +18402,8 @@ msgstr "品目の保存期間ルール"
 
 msgid "Item type"
 msgstr "品目タイプ"
+msgid "Item text"
+msgstr "品目テキスト"
 
 msgid "Item Type"
 msgstr "品目タイプ"
@@ -18432,6 +18502,9 @@ msgstr "製造指図原価は<0/>から開始"
 msgid "Job cost starts when accounting is set up"
 msgstr "会計の設定時点から製造指図原価が開始"
 
+msgid "Job Details"
+msgstr "製造指図の詳細"
+
 msgid "Job ID"
 msgstr "ジョブID"
 
@@ -18485,9 +18558,6 @@ msgstr "製造指図は一時停止中"
 
 msgid "Job Priority"
 msgstr "ジョブ優先度"
-
-msgid "Job readable"
-msgstr "ジョブ読取可能"
 
 msgid "Job released"
 msgstr "製造指図がリリース済"
@@ -18577,6 +18647,9 @@ msgstr "かんばんカード"
 msgid "Kanban for {kanbanName}"
 msgstr "{kanbanName}のかんばん"
 
+msgid "Kanban ID"
+msgstr "かんばんID"
+
 msgid "Kanban IDs"
 msgstr "かんばんID"
 
@@ -18654,6 +18727,8 @@ msgstr "バージョンの値を保持"
 
 msgid "Keep where it is now"
 msgstr "現在の位置を維持"
+msgid "Keep this off if suppliers give you a date after they get the order."
+msgstr "仕入先が発注を受けてから日付を返す場合は、オフのままにしてください。"
 
 msgid "Keep your numbers through plan updates?"
 msgstr "計画の更新後も自分の数値を維持しますか？"
@@ -18675,6 +18750,9 @@ msgstr "キー"
 
 msgid "Key"
 msgstr "キー"
+
+msgid "Key-Value List"
+msgstr "キーと値のリスト"
 
 msgid "Keyboard shortcuts"
 msgstr "キーボードショートカット"
@@ -18706,9 +18784,18 @@ msgstr "ラベル"
 msgid "Label"
 msgstr "ラベル"
 
+msgid "Label (optional)"
+msgstr "ラベル（任意）"
+
 #. placeholder {0}: index + 1
 msgid "Label {0}"
 msgstr "ラベル {0}"
+
+msgid "Label / value rows"
+msgstr "ラベル／値の行"
+
+msgid "Label printers always print the logo in black & white."
+msgstr "ラベルプリンターは、ロゴを常に白黒で印刷します。"
 
 msgid "Label size"
 msgstr "ラベルサイズ"
@@ -18740,9 +18827,6 @@ msgstr "ラベル種別"
 
 msgid "Labels"
 msgstr "ラベル"
-
-msgid "Labels print at the first operation"
-msgstr "ラベルは最初の工程で印刷されます"
 
 msgid "Labor"
 msgstr "労務"
@@ -18902,17 +18986,29 @@ msgstr "前回の{when}の送信は失敗しました: {0}"
 msgid "Last push {when}:"
 msgstr "最後のプッシュ {when}:"
 
+msgid "Last push on change {when}:"
+msgstr "変更時の最後のプッシュ {when}:"
+
 msgid "Last pushed {lastPushed}"
 msgstr "最終プッシュ: {lastPushed}"
 
 msgid "Last Quarter"
 msgstr "前四半期"
 
+msgid "Last read {lastRead}"
+msgstr "最終読み取り {lastRead}"
+
 msgid "Last run"
 msgstr "最後の実行"
 
 msgid "Last Run"
 msgstr "最終実行"
+
+msgid "Last run failed {failedAt}"
+msgstr "前回の実行が失敗しました {failedAt}"
+
+msgid "Last run failed: {runError}"
+msgstr "前回の実行が失敗しました: {runError}"
 
 msgid "Last scheduled push {when}:"
 msgstr "最後にスケジュールされたプッシュ {when}:"
@@ -18976,12 +19072,6 @@ msgstr "{lineLabel}のリードタイム、数量 {qty}"
 
 msgid "Lead time for quantity {quantity}"
 msgstr "数量 {quantity} のリードタイム"
-
-msgid "Lead time updates are disabled"
-msgstr "リードタイム更新は無効です"
-
-msgid "Lead time updates are enabled"
-msgstr "リードタイム更新は有効です"
 
 msgid "Lead time updates on receipt disabled"
 msgstr "入荷時のリードタイム更新が無効にされました"
@@ -19354,6 +19444,9 @@ msgstr "行アイテムID"
 msgid "Line items"
 msgstr "明細行"
 
+msgid "Line Items"
+msgstr "明細"
+
 msgid "Line Non-Taxable Add-On"
 msgstr "行の非課税アドオン"
 
@@ -19389,6 +19482,8 @@ msgstr "明細が未ピックです"
 
 msgid "Lineage"
 msgstr "系譜"
+msgid "Line-items header bar"
+msgstr "明細ヘッダーバー"
 
 msgid "Linear Team"
 msgstr "Linear Team"
@@ -19405,17 +19500,17 @@ msgstr "受注出荷が転記された後に、別のRMAで既に認可されて
 msgid "Lines billed from project work, and the invoices that billed them."
 msgstr "プロジェクト作業から請求された明細と、それらを請求した請求書。"
 
+msgid "Lines in the bill of materials explorer on items, quotes and jobs show their item ID and revision instead of the description."
+msgstr "品目、見積、製造指図の部品表エクスプローラーの明細には、説明の代わりに品目IDとリビジョンが表示されます。"
+
+msgid "Lines keep their job, price and tax"
+msgstr "明細は製造指図、価格、税を維持します"
+
 msgid "Lines need internal part numbers"
 msgstr "明細には社内部品番号が必要です"
 
 msgid "Lines need prices or lead times"
 msgstr "ラインには価格またはリードタイムが必要です"
-
-msgid "Lines show descriptions"
-msgstr "明細が説明を表示"
-
-msgid "Lines show item IDs"
-msgstr "明細がアイテムIDを表示"
 
 msgid "Lineside"
 msgstr "ラインサイド"
@@ -19571,6 +19666,9 @@ msgstr "さらに行を読み込み中"
 msgid "Loading part files"
 msgstr "部品ファイルを読み込んでいます"
 
+msgid "Loading prices..."
+msgstr "価格を読み込み中..."
+
 msgid "Loading related items..."
 msgstr "関連項目を読み込み中..."
 
@@ -19678,6 +19776,9 @@ msgstr "ログインするか新しいアカウントを作成してください
 
 msgid "Logo"
 msgstr "ロゴ"
+
+msgid "Logo is hidden — turn it on with the eye toggle in the list."
+msgstr "ロゴは非表示になっています。一覧の目のアイコンで表示を切り替えてください。"
 
 msgid "Logo removed successfully"
 msgstr "ロゴが正常に削除されました"
@@ -19864,9 +19965,6 @@ msgstr "製造部品はピッキングリストから除外されます"
 msgid "Made parts are picked from stock"
 msgstr "製造部品は在庫からピッキングされます"
 
-msgid "Made parts come from their own line, so the picking list made on release leaves them out. Turn on when finished sub-assemblies are kept on the shelf."
-msgstr "製造部品は独自の明細から供給されるため、リリース時に作成されるピッキングリストからは除外されます。完成したサブアセンブリを棚に保管している場合にオンにしてください。"
-
 msgid "Magic link"
 msgstr "マジックリンク"
 
@@ -20009,6 +20107,8 @@ msgstr "ゴー/ノーゴー判定を下す"
 
 msgid "Make this version Active?"
 msgstr "このバージョンを有効にしますか？"
+msgid "Make this company a sandbox"
+msgstr "この会社をサンドボックスにする"
 
 msgid "Make to Asset"
 msgstr "資産製造"
@@ -20041,6 +20141,9 @@ msgstr "管理"
 msgid "Manage authentication and sign-in requirements for your company."
 msgstr "会社の認証およびサインイン要件を管理してください。"
 
+msgid "Manage custom fields"
+msgstr "カスタムフィールドを管理"
+
 msgid "Manage how shelf life is tracked, computed, and enforced across inventory."
 msgstr "保存期間が在庫全体で追跡、計算、および適用される方法を管理します。"
 
@@ -20052,6 +20155,9 @@ msgstr "所有権を管理"
 
 msgid "Manage shared sections"
 msgstr "共有セクションを管理"
+
+msgid "Manage storage types"
+msgstr "保管タイプを管理"
 
 msgid "Manage Subscription"
 msgstr "サブスクリプションを管理"
@@ -20126,6 +20232,9 @@ msgstr "マッピング済みのデバイス"
 
 msgid "Mapped values"
 msgstr "マップされた値"
+
+msgid "Mark"
+msgstr "マーク"
 
 #. placeholder {0}: i18n._(step.gate)
 msgid "Mark \"{0}\" as passed?"
@@ -20298,9 +20407,6 @@ msgstr "材料ディメンション"
 msgid "Material Dimensions"
 msgstr "材料ディメンション"
 
-msgid "Material dimensions use metric units."
-msgstr "材料ディメンションはメートル法単位を使用します。"
-
 msgid "Material Finish"
 msgstr "表面処理"
 
@@ -20325,14 +20431,8 @@ msgstr "材料グレード"
 msgid "Material ID"
 msgstr "材料ID"
 
-msgid "Material IDs"
-msgstr "材料ID"
-
 msgid "Material IDs setting updated"
 msgstr "材料IDの設定が更新されました"
-
-msgid "Material is pre-selected"
-msgstr "材料は事前に選択されています"
 
 msgid "Material Issued and Goods Received"
 msgstr "材料払出および入荷"
@@ -20616,15 +20716,6 @@ msgstr "方法"
 msgid "Metric"
 msgstr "メートル法"
 
-msgid "Metric units"
-msgstr "メトリック単位"
-
-msgid "Metric units are disabled"
-msgstr "メートル法の単位は無効です"
-
-msgid "Metric units are enabled"
-msgstr "メートル法単位が有効です"
-
 msgid "Metrics"
 msgstr "指標"
 
@@ -20832,6 +20923,9 @@ msgstr "あなたに支払われるべき金額"
 msgid "Money you owe"
 msgstr "あなたが負っている金額"
 
+msgid "Mono"
+msgstr "モノスペース"
+
 msgid "Month"
 msgstr "月"
 
@@ -20937,6 +21031,9 @@ msgstr "モーション"
 msgid "Motion planning started — steps generate when it finishes"
 msgstr "モーション計画が開始されました—完了時にステップが生成されます"
 
+msgid "Mount"
+msgstr "Mount"
+
 msgid "Mount has {matches} records with this identifier. Delete or merge the extra ones in Mount, then push again."
 msgstr "Mount に {matches} 件のこの識別子を持つレコードがあります。Mount の余分なレコードを削除するか統合してからもう一度プッシュしてください。"
 
@@ -20997,6 +21094,9 @@ msgstr "依頼どおりに移動"
 msgid "Move item"
 msgstr "アイテムを移動"
 
+msgid "Move Lines"
+msgstr "明細を移動"
+
 msgid "Move Out of Sub-Assembly"
 msgstr "サブアセンブリから移動"
 
@@ -21027,6 +21127,8 @@ msgstr "工程 {op} に移動"
 
 msgid "Move to operation"
 msgstr "工程へ移動"
+msgid "Move to Purchase Order"
+msgstr "発注書に移動"
 
 msgid "Move to tax codes"
 msgstr "税コードに移動"
@@ -21212,11 +21314,17 @@ msgstr "その後のNBV"
 msgid "NBV at Disposal"
 msgstr "除却時のNBV"
 
+msgid "NC template"
+msgstr "NC テンプレート"
+
 msgid "NCRs by Type"
 msgstr "タイプ別NCR"
 
 msgid "NCRs by type and priority"
 msgstr "種類と優先度別のNCR"
+
+msgid "NCs are sent without their job"
+msgstr "NC はジョブなしで送信されます"
 
 msgid "Need by"
 msgstr "必要日"
@@ -21236,6 +21344,9 @@ msgstr "所要日目標"
 #. placeholder {0}: formatDate(card.date)
 msgid "Needed {0}"
 msgstr "{0}が必要"
+
+msgid "Needed by"
+msgstr ""
 
 msgid "Needed By"
 msgstr "必要日"
@@ -21570,6 +21681,9 @@ msgstr "新しい材料"
 msgid "New Material Dimension"
 msgstr "新規材料ディメンション"
 
+msgid "New material dimensions use metric units."
+msgstr "新しい材料の寸法はメートル法の単位を使います。"
+
 msgid "New Material Finish"
 msgstr "新規表面処理"
 
@@ -21651,9 +21765,6 @@ msgstr "新しいプロジェクト在庫転送"
 msgid "New purchase order"
 msgstr "新しい発注書"
 
-msgid "New purchase order receipts fill in batch numbers. Receivers can still change them before posting."
-msgstr "新しい発注書の入荷では、バッチ番号が自動入力されます。転記前であれば、受入担当者がバッチ番号を変更できます。"
-
 msgid "New Quality Document"
 msgstr "新規品質文書"
 
@@ -21720,6 +21831,9 @@ msgstr "新規受注明細"
 msgid "New Scheduled Maintenance"
 msgstr "新規定期保全"
 
+msgid "New section"
+msgstr "新しいセクション"
+
 msgid "New Serial Number"
 msgstr "新しいシリアル番号"
 
@@ -21728,6 +21842,9 @@ msgstr "新規サービス"
 
 msgid "New Service Job"
 msgstr "新規サービス製造指図"
+
+msgid "New shared section"
+msgstr "新しい共有セクション"
 
 msgid "New Shift"
 msgstr "新しいシフト"
@@ -21795,6 +21912,9 @@ msgstr "新規転送明細"
 msgid "New Unit of Measure"
 msgstr "新しい測定単位"
 
+msgid "New unit price"
+msgstr "新しい単価"
+
 msgid "New Value"
 msgstr "新しい値"
 
@@ -21842,6 +21962,9 @@ msgstr "次の校正"
 
 msgid "Next Calibration Date"
 msgstr "次の校正日"
+
+msgid "Next charges invoice"
+msgstr "次回の料金請求書"
 
 msgid "Next column"
 msgstr "次の列"
@@ -21899,6 +22022,8 @@ msgstr "次の記録セット"
 
 msgid "Next sample"
 msgstr "次のサンプル"
+msgid "Next rent invoice"
+msgstr "次回の家賃請求書"
 
 msgid "Next Sequence"
 msgstr "次の採番"
@@ -21941,6 +22066,9 @@ msgstr "まだ{0}がありません"
 
 msgid "No {departmentName} work is scheduled at this location."
 msgstr "この拠点では{departmentName}の作業はスケジュール済みではありません。"
+
+msgid "No {statusName} requisitions"
+msgstr ""
 
 msgid "No {title} yet"
 msgstr "{title}はまだありません"
@@ -22172,6 +22300,9 @@ msgstr "会社が見つかりません"
 
 msgid "No companies match \"{query}\""
 msgstr "「{query}」に一致する会社がありません"
+
+msgid "No company logo set — upload one in company settings to crop it."
+msgstr "会社のロゴが設定されていません。トリミングするには、会社設定でロゴをアップロードしてください。"
 
 msgid "No completed jobs within range"
 msgstr "範囲内に完了した製造指図がありません"
@@ -22440,6 +22571,9 @@ msgstr "計画済請求書がありません。"
 msgid "No invoices planned. Add one to bill these lines."
 msgstr "計画済みの請求書がありません。これらの明細を請求するために1つ追加してください。"
 
+msgid "No invoices yet."
+msgstr "請求書はまだありません。"
+
 msgid "No issue types configured"
 msgstr "問題タイプが設定されていません"
 
@@ -22578,6 +22712,12 @@ msgstr "まだマイルストーンはありません"
 msgid "No modules found"
 msgstr "モジュールが見つかりません"
 
+msgid "No NCs in this list"
+msgstr "この一覧に NC はありません"
+
+msgid "No NCs need attention"
+msgstr "対応が必要な NC はありません"
+
 msgid "No new notifications"
 msgstr "新しい通知はありません"
 
@@ -22683,6 +22823,9 @@ msgstr "他の従業員が見つかりません。所有権の譲渡を有効に
 
 msgid "No other tax codes"
 msgstr "他の税コードはありません"
+
+msgid "No outside processing lines"
+msgstr "外注加工の明細がありません"
 
 msgid "No outstanding trainings"
 msgstr "未実施の教育訓練がありません"
@@ -22878,6 +23021,8 @@ msgstr "レコードが見つかりません"
 
 msgid "No release has been requested."
 msgstr "リリースは申請されていません。"
+msgid "No reference image"
+msgstr "参照画像がありません"
 
 msgid "No remaining entities to inspect."
 msgstr "検査する残りのエンティティはありません。"
@@ -22962,6 +23107,9 @@ msgstr "サービス製造指図が見つかりません"
 
 msgid "No services yet. Add the services this contract bills."
 msgstr "まだサービスがありません。このプラクティスの外注サービスを追加します。"
+
+msgid "No shared sections yet."
+msgstr "共有セクションはまだありません。"
 
 msgid "No shifts configured — assuming Mon–Fri, 8h days"
 msgstr "シフトが構成されていません — 月～金、8時間営業を想定"
@@ -23231,9 +23379,6 @@ msgstr "公称値"
 msgid "Nominal Cost"
 msgstr "名目原価"
 
-msgid "Non conformance"
-msgstr "不適合"
-
 msgid "Non Conformance Type"
 msgstr "不適合タイプ"
 
@@ -23343,8 +23488,14 @@ msgstr "実現不可能"
 msgid "Not for a company with real books"
 msgstr "実際の帳簿を持つ会社には使用しないでください"
 
+msgid "Not found"
+msgstr "見つかりません"
+
 msgid "Not funded"
 msgstr "未資金化"
+
+msgid "Not in Mount yet"
+msgstr "Mount にはまだありません"
 
 msgid "Not in service"
 msgstr "未供用"
@@ -23396,6 +23547,9 @@ msgstr "適格外"
 msgid "Not reached"
 msgstr "未到達"
 
+msgid "Not read yet"
+msgstr "まだ読み取っていません"
+
 msgid "Not recorded"
 msgstr "記録されていません"
 
@@ -23420,6 +23574,9 @@ msgstr "スケジュール未定 — 実行可能なスロットがありませ�
 msgid "Not sent"
 msgstr "未送信"
 
+msgid "Not sent: {problemReason}"
+msgstr "未送信: {problemReason}"
+
 msgid "Not set"
 msgstr "未設定"
 
@@ -23440,6 +23597,9 @@ msgstr "まだ開始されていません"
 
 msgid "Not synced"
 msgstr "未同期"
+
+msgid "Not updated in Mount: {problemReason}"
+msgstr "Mount で未更新: {problemReason}"
 
 msgid "Not usable stock. MRP and planning do not count it, and picking does not take from it."
 msgstr "使用可能な在庫ではありません。MRPと計画には含まれず、ピッキングでも引き当てられません。"
@@ -23532,16 +23692,12 @@ msgstr "期限が来ていません。期間が到来すると請求書が自動
 
 msgid "Nothing is saved until you Review and save. Undo takes the copy back."
 msgstr "「確認して保存」するまで何も保存されません。元に戻すと、コピーが取り消されます。"
+msgid "Nothing is sent to or read from Mount."
+msgstr "Mount への送信も Mount からの読み取りも行われません。"
 
 #. placeholder {0}: formatQuantity(data.targetQuantity)
 msgid "Nothing is short for {0}"
 msgstr "{0}に対して不足はありません"
-
-msgid "Nothing is synced until you turn sync on."
-msgstr "同期を有効にするまで、何も同期されません。"
-
-msgid "Nothing is synced until you turn sync on. Every required account is mapped."
-msgstr "同期をオンにするまで、何も同期されません。必要なすべてのアカウントがマップされています。"
 
 msgid "Nothing lent"
 msgstr "何も貸していません"
@@ -23584,6 +23740,9 @@ msgstr "まだ認識するものがありません。売上高は請求書が請
 
 msgid "Nothing to review"
 msgstr "レビューするものがありません"
+
+msgid "Nothing to send again"
+msgstr "再送信するものはありません"
 
 msgid "Nothing to tie to before accounting is set up"
 msgstr "会計を設定するまで照合先がありません"
@@ -23649,9 +23808,6 @@ msgstr "現在はステップ {step} · {stepName} で使用されています"
 msgid "Number"
 msgstr "数字"
 
-msgid "Number each batch received against a purchase order with the purchase order and the day it was received, such as PO000123-20261116. A second delivery on the same day gets -2."
-msgstr "発注書に対して受け入れた各バッチには、発注書番号と入荷日を組み合わせて番号を付けます（例: PO000123-20261116）。同じ日に2回目の納品があった場合は -2 が付きます。"
-
 msgid "Number format"
 msgstr "数値形式"
 
@@ -23677,9 +23833,6 @@ msgstr "所要時間別の実行回数。平均 {0}、中央値 {1}。"
 
 msgid "Number weeks by calendar week"
 msgstr "週を暦週で番号付けする"
-
-msgid "Number weeks from the present week"
-msgstr "週を今週から番号付けする"
 
 msgid "Numbering sequence"
 msgstr "採番"
@@ -23829,6 +23982,9 @@ msgstr "レンタル中"
 msgid "On Sales Order"
 msgstr "受注に対して"
 
+msgid "On scrap, the operator may take the replacement from the shelf"
+msgstr "スクラップ時、作業者は棚から代替品を取り出すことができます"
+
 msgid "On Storage Unit"
 msgstr "保管ユニット上"
 
@@ -23877,6 +24033,9 @@ msgstr "レンタル中日数"
 msgid "On-time delivery"
 msgstr "オンタイム配送"
 
+msgid "On: a record created or changed in Carbon goes to Mount a minute after the last change, or every five minutes while changes keep coming. Off: it goes in the daily push at 02:30 UTC and when you press Run."
+msgstr "オン：Carbon で作成または変更されたレコードは、最後の変更から 1 分後、または変更が続く間は 5 分ごとに Mount に送られます。オフ：毎日 02:30 UTC のプッシュと、実行を押したときに送られます。"
+
 msgid "Onboard your agent to Carbon"
 msgstr "エージェントを Carbon にオンボード"
 
@@ -23900,6 +24059,9 @@ msgstr "発生コストスケジュールごとに1つのCSV。スケジュー�
 msgid "One firing of a workflow, recorded step by step with the values each step used and produced, acting throughout with the permissions of the workflow's owner."
 msgstr "ワークフローの1回の実行。各ステップが使用および生成した値を含めてステップバイステップで記録され、全体を通じてワークフロー責任者の権限で実行されます。"
 
+msgid "One invoice for the next periods of every unit."
+msgstr "各ユニットの次の期間分をまとめた請求書1件。"
+
 msgid "One item of a project's tree, typed System, Requirement, Function, Task, Test Case or Parameter, with a readable id such as ST-12: the project identifier and a sequence number."
 msgstr "プロジェクトツリーの1つの項目で、System、Requirement、Function、Task、Test Case、またはParameterのタイプを持ち、ST-12のような表示IDを持ちます: プロジェクト識別子とシーケンス番号です。"
 
@@ -23908,6 +24070,9 @@ msgstr "一度に1件の製造指図"
 
 msgid "One line per CLIN. Time & Materials and Cost Plus lines bill from project cost; a Fixed Price line bills its price. Click a cell to change it."
 msgstr "CLINごとに1明細。時間・材料および原価加算明細はプロジェクト原価から請求します。定額明細はその価格を請求します。セルをクリックして変更します。"
+
+msgid "One minimum for each process on this order"
+msgstr "この注文の工法ごとに最低料金は1つ"
 
 msgid "One of None, View, Create, Edit or Full on a module; each level includes the ones before it, and Full adds deleting records."
 msgstr "モジュールごとに「なし」「表示」「作成」「編集」「フル」のいずれかを設定します。各レベルには前のレベルの権限が含まれ、「フル」はレコードの削除も含みます。"
@@ -24011,6 +24176,8 @@ msgstr "この品目の承認者のみが有効にできます。"
 
 msgid "Only Carbon staff can turn on sandbox mode."
 msgstr "サンドボックスモードを有効にできるのは Carbon のスタッフのみです。"
+msgid "Only Carbon staff can change this."
+msgstr "この設定はCarbonのスタッフのみ変更できます。"
 
 msgid "Only Draft procedures are editable. Create a new version to change an Active or Archived procedure."
 msgstr "下書きの手順書のみが編集可能です。有効またはアーカイブ済の手順書を変更するには、新しいバージョンを作成してください。"
@@ -24170,6 +24337,8 @@ msgstr "工程{order}"
 
 msgid "Op {order} · {description}"
 msgstr "工程{order} · {description}"
+msgid "Opacity (%)"
+msgstr "不透明度（%）"
 
 msgid "Open"
 msgstr "開く"
@@ -24259,14 +24428,14 @@ msgstr "MESで開く"
 msgid "Open in Onshape"
 msgstr "Onshapeで開く"
 
+msgid "Open Invoice"
+msgstr "請求書を開く"
+
 msgid "Open Issues"
 msgstr "未解決の問題"
 
 msgid "Open issues by criticality and weeks open"
 msgstr "重要度と未完了週数別のオープンの問題"
-
-msgid "Open issues do not stop work"
-msgstr "未解決の問題があっても作業は止まりません"
 
 msgid "Open issues no longer stop work"
 msgstr "未解決の問題で作業が止まらなくなりました"
@@ -24338,6 +24507,9 @@ msgstr "オープンプロジェクト"
 msgid "Open Purchase Invoices"
 msgstr "オープン仕入先請求書"
 
+msgid "Open Purchase Order Value"
+msgstr "未処理の発注書の金額"
+
 msgid "Open purchase orders"
 msgstr "未処理の発注書"
 
@@ -24364,6 +24536,9 @@ msgstr "オープン受注"
 
 msgid "Open Scheduled"
 msgstr "スケジュール済みを開く"
+
+msgid "Open section library"
+msgstr "セクションライブラリを開く"
 
 msgid "Open service job"
 msgstr "サービス製造指図を開く"
@@ -24525,12 +24700,6 @@ msgstr "工程"
 msgid "Operations / steps"
 msgstr "工程 / ステップ"
 
-msgid "Operations are included"
-msgstr "工程が含まれています"
-
-msgid "Operations are not included"
-msgstr "工程が含まれていません"
-
 msgid "Operations Type"
 msgstr "工程タイプ"
 
@@ -24540,6 +24709,9 @@ msgstr "作業者"
 msgid "Operator gets a warning. Stock still goes through."
 msgstr "作業者に警告が表示されます。在庫はそのまま処理されます。"
 
+msgid "Operator Gets Scrap Replacement"
+msgstr "作業者がスクラップ代替品を取得"
+
 msgid "Operator must pick a different batch/serial."
 msgstr "作業者は別のバッチ/シリアル番号を選択する必要があります。"
 
@@ -24548,6 +24720,9 @@ msgstr "作業者がこのステップを記録する必要があります"
 
 msgid "Operator or device"
 msgstr "作業者または装置"
+
+msgid "Operator picks scrap replacement"
+msgstr "作業者によるスクラップ代替品のピッキング"
 
 msgid "Operator Pool"
 msgstr "作業者プール"
@@ -24564,20 +24739,14 @@ msgstr "作業者は欠落している品目を確認して完了できます。
 msgid "Operators"
 msgstr "作業者"
 
-msgid "Operators can open and start any job on the schedule."
-msgstr "作業者は、スケジュール上のすべての製造指図を開いて開始できます。"
-
 msgid "Operators can start any step."
 msgstr "作業者は、すべてのステップを開始できます。"
 
-msgid "Operators can start only their work center's next job on the schedule, or one they already started. Other jobs still open to read. People who can edit Priorities can pick any job."
-msgstr "作業者は、スケジュール上で自分の作業区の次の製造指図、または既に開始済みの製造指図のみ開始できます。その他の製造指図は、閲覧のために引き続き開けます。優先順位を編集できる人員は、任意の製造指図を選択できます。"
-
-msgid "Operators can use shared workstations with PIN authentication."
-msgstr "作業者は PIN 認証で共有ワークステーションを使用できます。"
-
 msgid "Operators choose a reason from Production → Pause Reasons when they pause a timer."
 msgstr "作業者は、タイマーを一時停止する際に、生産 → 一時停止理由から理由を選択します。"
+
+msgid "Operators must enter a reason. The reason is saved on the batch's history."
+msgstr "作業者は理由を入力する必要があります。理由はバッチの履歴に保存されます。"
 
 msgid "Operators must take each required photo before they can record the step."
 msgstr "作業者はステップを記録する前に、必須の写真をすべて撮影する必要があります。"
@@ -24913,9 +25082,6 @@ msgstr "{0}の分類を上書き"
 msgid "Override line {line}"
 msgstr "明細{line}を上書き"
 
-msgid "Override needs the inventory:update permission and a reason."
-msgstr "上書きにはinventory:update権限と理由が必要です。"
-
 msgid "Override Peg"
 msgstr "上書きペグ"
 
@@ -24996,14 +25162,29 @@ msgstr "所有者: {0}"
 msgid "Packing Slip"
 msgstr "梱包明細書"
 
-msgid "Pad amounts to their currency's decimal places, so 300 appears as 300.00 and columns of figures stay aligned. Turn this off to show only the digits that carry value. Printed documents and stored amounts are unaffected either way."
-msgstr "金額をその通貨の小数点以下の桁に合わせます。例えば300は300.00と表示され、数字の列が揃います。これをオフにすると、実際の値を持つ数字のみが表示されます。印刷されたドキュメントおよび保存された金額は、どちらの方法でも影響を受けません。"
-
 msgid "Page"
 msgstr "ページ"
 
 msgid "Page {pdfViewPage} of {documentPageCount}"
 msgstr "ページ {pdfViewPage} / {documentPageCount}"
+
+msgid "Page 1"
+msgstr "ページ 1"
+
+msgid "Page 1 of 3"
+msgstr "3 ページ中 1 ページ目"
+
+msgid "Page break"
+msgstr "改ページ"
+
+msgid "Page footer"
+msgstr "ページフッター"
+
+msgid "Page header"
+msgstr "ページヘッダー"
+
+msgid "Page numbers"
+msgstr "ページ番号"
 
 msgid "Paid"
 msgstr "支払済"
@@ -25104,12 +25285,6 @@ msgstr "部品フィールド"
 msgid "Part files"
 msgstr "部品ファイル"
 
-msgid "Part files are attached automatically"
-msgstr "部品ファイルは自動的に添付されます"
-
-msgid "Part files are attached only when picked"
-msgstr "部品ファイルは、ピッキング済の場合のみ添付されます"
-
 msgid "Part files attached automatically"
 msgstr "部品ファイルを自動で添付"
 
@@ -25124,9 +25299,6 @@ msgstr "部品は製造用に構成されています"
 
 msgid "Part issued"
 msgstr "部品出庫済"
-
-msgid "Part lead times update from posted purchase receipts."
-msgstr "部品のリードタイムは転記済の購買入荷から更新されます。"
 
 msgid "Part Number"
 msgstr "部品番号"
@@ -25579,6 +25751,9 @@ msgstr "期間のロックが解除されました"
 msgid "Periodic depreciation expense for fixed assets"
 msgstr "固定資産の定期的な減価償却費用"
 
+msgid "Periods"
+msgstr "期間"
+
 msgid "Periods to invoice"
 msgstr "請求する期間"
 
@@ -25703,8 +25878,8 @@ msgstr "在庫からピッキング"
 msgid "Pick List"
 msgstr "ピッキングリスト"
 
-msgid "Pick made parts on release"
-msgstr "リリース時に製造部品をピッキング"
+msgid "Pick made parts from stock"
+msgstr "製造した部品を在庫からピッキング"
 
 msgid "Pick one of its fields"
 msgstr "そのフィールドの1つを選択してください"
@@ -25764,9 +25939,6 @@ msgstr "ピッキングリストのメモ"
 
 msgid "Picking Lists"
 msgstr "ピッキングリスト"
-
-msgid "Picking lists are created by hand"
-msgstr "ピッキングリストは手動で作成します"
 
 msgid "Picking lists on release disabled"
 msgstr "リリース時のピッキングリスト：無効"
@@ -25833,9 +26005,6 @@ msgstr "計画"
 msgid "Plan ahead by projecting demand per item and location, then feed it straight into MRP and scheduling."
 msgstr "品目と拠点ごとの所要量を予測して先行計画を立て、MRP とスケジューリングに直接フィードします。"
 
-msgid "Plan from stock levels and demand"
-msgstr "在庫数と所要量から計画"
-
 msgid "Plan from stock levels only"
 msgstr "在庫数のみから計画"
 
@@ -25847,9 +26016,6 @@ msgstr "検査計画名"
 
 msgid "Plan order"
 msgstr "計画発注"
-
-msgid "Plan reorder-point items from stock levels only"
-msgstr "発注点品目を在庫数のみから計画"
 
 msgid "Plan several projects as one, buy once for all of them, and see which project each order is for."
 msgstr "複数のプロジェクトを1つとして計画し、すべて一度に購入し、各注文がどのプロジェクト用かを確認します。"
@@ -26147,6 +26313,12 @@ msgstr "転記済 <0/>（<1/>による）"
 msgid "Posted At"
 msgstr "投稿日時"
 
+msgid "Posted automatically by the next daily run, then sent as the agreement's Invoicing says. Post it yourself to send it sooner."
+msgstr "次回の毎日の実行で自動的に転記され、契約の請求設定に従って送信されます。早く送信したい場合は、ご自身で転記してください。"
+
+msgid "Posted automatically on {automateOn}, then sent as the agreement's Invoicing says. Post it yourself to send it sooner."
+msgstr "{automateOn}に自動転記され、その後契約の請求条件に従って送信されます。早く送信するには、ご自身で転記してください。"
+
 msgid "Posted by"
 msgstr "投稿者"
 
@@ -26186,8 +26358,17 @@ msgstr "転記日が変更されました"
 msgid "Posting refunds the advances held for this document."
 msgstr "転記すると、この文書に対して保持されている前払金が返金されます。"
 
+msgid "Posts {automateOn}"
+msgstr "{automateOn}に転記"
+
 msgid "Posts a new entry with every amount negated, on the date you choose, and marks this entry Reversed. The date cannot be before this entry's posting date or in a closed period."
 msgstr "選択した日付で、すべての金額の符号を反転させた新しい仕訳を転記し、この仕訳を反対仕訳済にします。日付は、この仕訳の転記日より前にすることも、クローズ済の期間に含めることもできません。"
+
+msgid "Posts next run"
+msgstr "次回の実行で転記"
+
+msgid "Posts on {postDate} and is sent as the agreement's Invoicing says."
+msgstr "{postDate}に転記され、契約の請求設定に従って送信されます。"
 
 msgid "Posts the invoice and sends it through your connected Stripe account with a payment link. An invoice for a customer with no linked Stripe customer is posted and marked not sent."
 msgstr "請求書を転記して、接続されたStripeアカウント経由で支払いリンク付きで送信します。Stripe得意先がリンクされていない得意先の請求書は転記され、未送信としてマークされます。"
@@ -26290,6 +26471,11 @@ msgstr "設備の予防保全スケジュール"
 
 msgid "Preview"
 msgstr "プレビュー"
+
+#. placeholder {0}: invoice.invoiceId ?? ""
+#. placeholder {0}: roleLabel(invoice.role)
+msgid "Preview {0}"
+msgstr "{0}のプレビュー"
 
 msgid "Preview and Cancel leave your draft unchanged."
 msgstr "プレビューやキャンセルをしても、下書きは変更されません。"
@@ -26435,6 +26621,9 @@ msgstr "{0}個のラベルを印刷"
 msgid "Print batch list"
 msgstr "バッチリストを印刷"
 
+msgid "Print in black & white"
+msgstr "白黒で印刷"
+
 msgid "Print job deleted"
 msgstr "印刷ジョブが削除されました"
 
@@ -26466,6 +26655,12 @@ msgstr "製造指図の最終工程が完了したら、その品目のシリア
 
 msgid "Print travelers at the pick"
 msgstr "ピッキング時に現品票を印刷"
+
+msgid "Printed before the value, e.g. “{printedName}: …”."
+msgstr "値の前に印刷されます。例: “{printedName}: …”。"
+
+msgid "Printed on every invoice"
+msgstr "すべての請求書に印刷されます"
 
 msgid "Printed on the purchase orders you approve."
 msgstr "あなたが承認した発注書に印刷されています。"
@@ -26499,6 +26694,9 @@ msgstr "印刷内容"
 
 msgid "Prints each document's own notes. The preview shows sample notes. Edit them on the document itself."
 msgstr "各書類自身のメモを印刷します。プレビューにはサンプルのメモが表示されます。メモは書類本体で編集してください。"
+
+msgid "Prints once the order is approved."
+msgstr "注文が承認されると印刷されます。"
 
 msgid "Priorities"
 msgstr "優先度"
@@ -26620,6 +26818,9 @@ msgstr "生産の例外"
 
 msgid "Production Lines"
 msgstr "生産明細"
+
+msgid "Production order"
+msgstr "製造指図"
 
 msgid "Production planning"
 msgstr "生産計画"
@@ -27009,17 +27210,20 @@ msgstr "発注書 {target} は {date} が期限でしたが、まだ必要です
 msgid "Purchase Order Amount"
 msgstr "発注書金額"
 
-msgid "Purchase Order Approval"
-msgstr "発注書承認"
-
 msgid "Purchase order for {supplierName}"
 msgstr "{supplierName}向けの発注書"
 
 msgid "Purchase Order Force Delete"
 msgstr "発注書の強制削除"
 
+msgid "Purchase order ID"
+msgstr "発注書ID"
+
 msgid "Purchase Order ID"
 msgstr "発注書ID"
+
+msgid "Purchase order line"
+msgstr ""
 
 msgid "Purchase Order Line"
 msgstr "発注書明細"
@@ -27042,8 +27246,8 @@ msgstr "発注書"
 msgid "Purchase Orders and Planning"
 msgstr "発注書と計画"
 
-msgid "Purchase orders created from Material Planning can be finalized without going through the approval rule. Adding, changing or deleting a line on one by hand sends it back through approval."
-msgstr "材料計画から作成された発注書は、承認ルールを経ずに確定できます。明細を手動で追加、変更、または削除すると、再度承認が必要になります。"
+msgid "Purchase orders from Material Planning are released as soon as they are finalized. Adding, changing or deleting a line by hand sends one back for approval."
+msgstr "資材計画から作成された発注書は、確定と同時にリリースされます。明細を手作業で追加、変更、削除すると、承認に戻ります。"
 
 msgid "Purchase orders required"
 msgstr "発注書が必要です"
@@ -27072,6 +27276,9 @@ msgstr "購入数量"
 msgid "Purchase receipts"
 msgstr "購入入荷"
 
+msgid "Purchase requisition"
+msgstr ""
+
 msgid "Purchase Return"
 msgstr "購買返品"
 
@@ -27080,6 +27287,9 @@ msgstr "受注購買"
 
 msgid "Purchase Unit of Measure"
 msgstr "購入単位"
+
+msgid "Purchase unit of measure code"
+msgstr "購買用単位コード"
 
 msgid "Purchase Unit:"
 msgstr "購入単位:"
@@ -27135,11 +27345,23 @@ msgstr "紫"
 msgid "Push"
 msgstr "プッシュ"
 
+msgid "Push customers on change"
+msgstr "変更時に顧客をプッシュ"
+
 msgid "Push it re-dated to the first open day, keeping the original date in the narration."
 msgstr "元の日付を説明に保持しながら、最初の開いている日に再日付してプッシュする"
 
+msgid "Push on change"
+msgstr "変更時にプッシュ"
+
+msgid "Push parts on change"
+msgstr "変更時に部品をプッシュ"
+
 msgid "Push record changes to external systems the moment they happen."
 msgstr "レコードの変更が発生した直後に社外システムにプッシュします。"
+
+msgid "Push suppliers on change"
+msgstr "変更時にサプライヤーをプッシュ"
 
 msgid "Push the journal without the dimension"
 msgstr "ディメンションなしで仕訳を転記する"
@@ -27477,11 +27699,11 @@ msgstr "見積"
 msgid "Quotes with Lines"
 msgstr "明細付き見積"
 
-msgid "Quotes, orders and invoices are blocked until the customer has a contact with an email address and a location with a country."
-msgstr "得意先がメールアドレスを持つ担当者と国を指定した拠点を持つまで、見積、注文書、請求書はブロックされます。"
+msgid "Quotes, orders and invoices can't be sent or posted until the customer has a contact with an email and a location with a country (and a state for US addresses)."
+msgstr "得意先にメールアドレスのある担当者と、国が設定された拠点（米国の住所は州も）がない限り、見積、受注、請求書は送信も転記もできません。"
 
-msgid "Quotes, orders and invoices are blocked until the supplier has a contact with an email address and a location with a country."
-msgstr "仕入先がメールアドレスを持つ担当者と国を指定した拠点を持つまで、見積、注文書、請求書はブロックされます。"
+msgid "Quotes, orders and invoices can't be sent or posted until the supplier has a contact with an email and a location with a country (and a state for US addresses)."
+msgstr "仕入先にメールアドレスのある担当者と、国が設定された拠点（米国の住所は州も）がない限り、見積、発注、請求書は送信も転記もできません。"
 
 msgid "Quotes, orders, invoices and RFQs"
 msgstr "見積、受注、請求書および見積依頼"
@@ -27633,6 +27855,9 @@ msgstr "再度有効化"
 msgid "Reactivation"
 msgstr "再開"
 
+msgid "Read from Mount {readAt}"
+msgstr "{readAt} に Mount から読み取り"
+
 msgid "Read the receipt again"
 msgstr "入荷を読み直してください"
 
@@ -27641,9 +27866,6 @@ msgstr "これを読んでください — Carbonがあなたのセットアッ�
 
 msgid "Read this through. When it's right, sign off at the bottom. It's the statement your commercial agreement points to, with no prices or legal terms here."
 msgstr "これを読み通してください。正しいと思ったら、下部で署名してください。これはあなたの商業契約が指す声明であり、価格や法的条件は含まれていません。"
-
-msgid "Readable"
-msgstr "読み取り可能"
 
 msgid "Readable ID"
 msgstr "表示ID"
@@ -27671,6 +27893,21 @@ msgstr "格納可能"
 
 msgid "Ready for Quote"
 msgstr "見積準備完了"
+
+msgid "Ready to complete"
+msgstr "完了準備完了"
+
+msgid "Ready to complete: {disposition} needs a person. Set the disposition of each part and complete it."
+msgstr "完了準備完了: 処置 {disposition} には担当者が必要です。各部品の処置を設定し、完了してください。"
+
+msgid "Ready to complete: closed in Mount without a closure disposition. Set the disposition of each part and complete it."
+msgstr "完了準備完了: クローズ時の処置なしで Mount でクローズ済です。各部品の処置を設定し、完了してください。"
+
+msgid "Ready to complete: the closure disposition is not matched in the Mount settings. Set the disposition of each part and complete it."
+msgstr "完了準備完了: クローズ時の処置が Mount の設定と一致しません。各部品の処置を設定し、完了してください。"
+
+msgid "Ready to complete. {reason}"
+msgstr "完了準備完了。{reason}"
 
 msgid "Ready to Finish"
 msgstr "完成準備完了"
@@ -27867,12 +28104,6 @@ msgstr "検査が必要な受入部品は検査用の保管ユニットに入り
 msgid "Received Qty"
 msgstr "受け取り数量"
 
-msgid "Received quantities start at the quantity to receive"
-msgstr "受け取り数量は入荷待ち数量から開始します"
-
-msgid "Received quantities start at zero"
-msgstr "受け取り数量はゼロから開始します"
-
 msgid "Received quantity for {itemName}"
 msgstr "{itemName}の受入数量"
 
@@ -27887,6 +28118,9 @@ msgstr "受領済: {assetName}"
 
 msgid "Receiver Email (To)"
 msgstr "受信者メール（宛先）"
+
+msgid "Receivers type the quantity that arrived on each line, and a line left at zero is not received. When off, each line starts at the quantity still to receive."
+msgstr "入荷担当者は各明細に届いた数量を入力します。0のままの明細は入荷されません。オフの場合、各明細は未入荷数量から始まります。"
 
 msgid "Receives the invoice email"
 msgstr "請求書メールを受け取ります"
@@ -27991,6 +28225,9 @@ msgstr "得意先向けのクレジットメモを記録します — これは�
 msgid "Record a customer payment, supplier payment, refund, or employee reimbursement. Applications to invoices, memos or reimbursements are added after the payment is created."
 msgstr "得意先からの支払、仕入先への支払、返金、または従業員への払戻を記録します。請求書、メモ、または払戻への適用は、支払が作成された後に追加されます。"
 
+msgid "Record changes"
+msgstr "変更を記録"
+
 msgid "Record deleted"
 msgstr "レコード削除済み"
 
@@ -28048,8 +28285,8 @@ msgstr "記録された値は記録どおりに印刷され、編集できませ
 msgid "Records"
 msgstr "記録"
 
-msgid "Records and posted journals are being sent to and received from this provider."
-msgstr "レコードと転記済仕訳がこのプロバイダーとの間で送受信されています。"
+msgid "Records every change to invoices, orders, customers, suppliers and other key records."
+msgstr "請求書、受注、得意先、仕入先などの主要な記録へのすべての変更を記録します。"
 
 msgid "Records here appear as plain text — {appLabel} doesn't support links in this field."
 msgstr "このフィールドのレコードはプレーンテキストとして表示されます — {appLabel} はこのフィールドのリンクに対応していません。"
@@ -28194,6 +28431,12 @@ msgstr "登録済"
 msgid "Registration failed"
 msgstr "登録に失敗しました"
 
+msgid "Registration line"
+msgstr "登録情報の行"
+
+msgid "Registration number"
+msgstr "登録番号"
+
 msgid "Registration Number"
 msgstr "登録番号"
 
@@ -28268,6 +28511,12 @@ msgstr "却下者"
 
 msgid "Rejected Date"
 msgstr "却下日"
+
+msgid "Rejected in Mount"
+msgstr "Mount で却下済"
+
+msgid "Rejected in Mount: {status}"
+msgstr "Mount で却下: {status}"
 
 msgid "Rejected storage unit"
 msgstr "却下品保管ユニット"
@@ -28675,9 +28924,6 @@ msgstr "更新時の値上げ (%)"
 msgid "Rent"
 msgstr "賃料"
 
-msgid "Rent invoice"
-msgstr "レンタル請求書"
-
 msgid "Rental"
 msgstr "レンタル"
 
@@ -28762,6 +29008,9 @@ msgstr "計画アクション{changed}件が再度開かれました"
 msgid "Reopened 1 planning action"
 msgstr "1個の計画操作を再度開きました"
 
+msgid "Reopened in Mount after it was completed in Carbon"
+msgstr "Carbon で完了した後に Mount で再オープンされました"
+
 msgid "Reorder"
 msgstr "並び替え"
 
@@ -28810,9 +29059,6 @@ msgstr "再注文数量"
 
 msgid "Reorder Quantity:"
 msgstr "リオーダー数量:"
-
-msgid "Reorder-Point Items"
-msgstr "発注点品目"
 
 msgid "Reorder-point items plan from stock levels only"
 msgstr "発注点品目は在庫数のみから計画"
@@ -28895,8 +29141,14 @@ msgstr "レビュー済みのスナップショットを、製造指図の現在
 msgid "Replacing the PDF removes all balloon placements on this document. Characteristic rows and their values stay; you can place balloons again on the new drawing."
 msgstr "PDFを置き換えると、このドキュメント上のすべてのバルーン配置が削除されます。特性行とその値は保持されます。新しい図面でバルーンを再度配置できます。"
 
+msgid "Replenish"
+msgstr "補充する"
+
 msgid "Replenishment"
 msgstr "補充"
+
+msgid "Replenishment level"
+msgstr "補充レベル"
 
 msgid "Replenishment Level"
 msgstr "補充レベル"
@@ -28943,6 +29195,12 @@ msgstr "報告ディメンション"
 msgid "Reports"
 msgstr "レポート"
 
+msgid "Reprice"
+msgstr "価格を再計算"
+
+msgid "Reprice Outside Processing"
+msgstr "外注加工の価格を再計算"
+
 msgid "Reprice with current rules"
 msgstr "現在のルールで価格を再設定"
 
@@ -28977,6 +29235,9 @@ msgstr "承認を依頼"
 
 msgid "Request date"
 msgstr "リクエスト日付"
+
+msgid "Request for Quote"
+msgstr "見積依頼"
 
 msgid "Request Force Delete"
 msgstr "リクエストの強制削除"
@@ -29040,35 +29301,29 @@ msgstr "下書きバージョンを有効にする申請を、新しい順に表
 msgid "Require a 6-digit code from an authenticator app when signing in."
 msgstr "サインイン時に認証器アプリから6桁のコードが必要です。"
 
-msgid "Require a Customer Contact and Location"
-msgstr "得意先の担当者と拠点が必須"
+msgid "Require a contact and location"
+msgstr "担当者と拠点を必須にする"
+
+msgid "Require a different inspector"
+msgstr "別の検査者を必須にする"
 
 msgid "Require a pause reason"
 msgstr "一時停止理由を必須にする"
 
-msgid "Require a Promised Date to Finalize Purchase Orders"
-msgstr "発注書の確定には回答納期を必須にする"
+msgid "Require a promised date"
+msgstr "回答納期を必須にする"
 
-msgid "Require a Signature to Approve Purchase Orders"
-msgstr "発注書を承認するには署名が必要です"
-
-msgid "Require a Supplier Contact and Location"
-msgstr "仕入先の担当者と拠点が必須"
+msgid "Require a signature to approve"
+msgstr "承認には署名を必須にする"
 
 msgid "Require an assigned operator before the scheduler places work at a location. When on, unstaffed work centers get no work and an operation with no manned coverage shows as unschedulable. Lights-out (24×7) work centers are exempt."
 msgstr "スケジューラがある拠点に作業を配置する前に、割当済の作業者を必要とします。オンの場合、スタッフなしの作業区は作業を取得せず、配置された人員がいない工程はスケジュール不可として表示されます。ライトアウト（24×7）作業区は除外されます。"
 
-msgid "Require an authenticator app before anyone can open this company. Their other companies are unaffected. Visit the <0>employee accounts page</0> to see each person's status."
-msgstr "このアプリケーション認証器を要求して、誰もがこの会社を開く前に認証を要求します。他の会社は影響を受けません。<0>従業員アカウントページ</0>にアクセスして、各個人のステータスを確認してください。"
-
 msgid "Require an element on every project charge"
 msgstr "すべてのプロジェクト請求に要素を必須にする"
 
-msgid "Require an Email on Customer Contacts"
-msgstr "得意先担当者のメールアドレスを必須にする"
-
-msgid "Require an Email on Supplier Contacts"
-msgstr "仕入先担当者のメールアドレスを必須にする"
+msgid "Require an email on contacts"
+msgstr "担当者にメールアドレスを必須にする"
 
 msgid "Require approval before a change merges into an item's or a job's method. An item's own rule replaces the rule for every item."
 msgstr "品目または製造指図の製法に変更を反映する前に、承認を必要とします。品目個別のルールがある場合は、すべての品目のルールより優先されます。"
@@ -29112,6 +29367,9 @@ msgstr "二要素認証が必要です"
 
 msgid "Required"
 msgstr "必須"
+
+msgid "Required — always shown"
+msgstr "必須（常に表示）"
 
 msgid "Required Action"
 msgstr "必須アクション"
@@ -29541,6 +29799,9 @@ msgstr "返品"
 msgid "Returns:"
 msgstr "返す:"
 
+msgid "Reusable rich-text blocks referenced across your documents. Edit once — every document updates."
+msgstr "複数の文書で参照できる再利用可能なリッチテキストブロックです。一度編集すると、すべての文書に反映されます。"
+
 msgid "Rev {revision}"
 msgstr "Rev {revision}"
 
@@ -29766,6 +30027,9 @@ msgstr "レビュー者"
 msgid "Reviewer"
 msgstr "レビュー担当者"
 
+msgid "Reviewers"
+msgstr "レビュー担当者"
+
 msgid "Revision"
 msgstr "リビジョン"
 
@@ -29796,6 +30060,11 @@ msgstr "手直し"
 
 msgid "Rework (chosen on the floor) or scrap"
 msgstr "手直し（現場で選択）またはスクラップ"
+msgid "Rework on every part"
+msgstr "すべての部品を手直し"
+
+msgid "Rework-only operations that a step result suggests, such as a re-torque when a check finds a nut too loose. Normal units never run them."
+msgstr "ステップ結果が示す手直し専用の工程です（例: 点検でナットの緩みが見つかった場合の再締付け）。通常の個体では実行されません。"
 
 msgid "Rework-only operations that a step result suggests. This job keeps its own copy from the make method."
 msgstr "ステップ結果が示す手直し専用の工程です。この製造指図は製造方法からの独自のコピーを保持します。"
@@ -29834,6 +30103,9 @@ msgid "RFQs"
 msgstr "RFQ"
 
 msgid "Rich text"
+msgstr "リッチテキスト"
+
+msgid "Rich Text"
 msgstr "リッチテキスト"
 
 msgid "Ride Carbon dimensions along on pushed journals. Each slot maps one Carbon dimension to one provider analytics target; the value mapping below pairs individual dimension values with provider options."
@@ -29946,12 +30218,6 @@ msgstr "丸めアカウント (既定)"
 msgid "Rounding adjusted"
 msgstr "端数調整済み"
 
-msgid "Route all AP invoices to one address (e.g. corporate headquarters) instead of individual purchasers."
-msgstr "すべての買掛金請求書を、個別の購買担当者の代わりに、1つの住所（例：本社）にルーティングします。"
-
-msgid "Route all AR invoices to one address (e.g. corporate headquarters) instead of individual locations."
-msgstr "すべての売掛金請求書を、個別の拠点の代わりに、1つの住所（例：本社）にルーティングします。"
-
 msgid "Routing"
 msgstr "工順"
 
@@ -30021,6 +30287,9 @@ msgstr "チャンピオンとのハンズオンセッションを実施する"
 msgid "Run ID"
 msgstr "実行ID"
 
+msgid "Run it again after the NC template changes in Mount"
+msgstr "Mount で NC テンプレートを変更したら再実行してください"
+
 msgid "Run month-end close and standard reconciliations"
 msgstr "月末クローズと標準的な照合を実行"
 
@@ -30032,6 +30301,9 @@ msgstr "支払いバッチを実行し、経過期間を追跡する"
 
 msgid "Run Period"
 msgstr "実行期間"
+
+msgid "Run Set up NCs on the Non-conformances tab first."
+msgstr "先に「不適合」タブで「NC を設定」を実行してください。"
 
 msgid "Run test"
 msgstr "テストを実行"
@@ -30208,6 +30480,9 @@ msgstr "受注"
 msgid "Sales Order"
 msgstr "受注"
 
+msgid "Sales order ID"
+msgstr "受注ID"
+
 msgid "Sales Order ID"
 msgstr "受注ID"
 
@@ -30231,9 +30506,6 @@ msgstr "受注"
 
 msgid "Sales Orders"
 msgstr "受注"
-
-msgid "Sales orders, job materials and the demand of parent items take stock down, and the reorder point orders more."
-msgstr "受注、指図材料および親品目の所要量は在庫を減らし、発注点によってさらに発注します。"
 
 msgid "Sales Person"
 msgstr "営業担当者"
@@ -30341,6 +30613,9 @@ msgstr "サンドボックス"
 
 msgid "Sandbox Recipients"
 msgstr "サンドボックスの受信者"
+
+msgid "Sans"
+msgstr "サンセリフ"
 
 msgid "Satisfied by"
 msgstr "～により満たされる"
@@ -30569,6 +30844,9 @@ msgstr "スケジュール"
 msgid "Schedule {schedule}"
 msgstr "スケジュール {schedule}"
 
+msgid "Schedule Invoice"
+msgstr "請求書を予約"
+
 msgid "Schedule jobs against work-center capacity"
 msgstr "ワークセンタ容量に対して製造指図をスケジュール"
 
@@ -30607,6 +30885,9 @@ msgstr "計画保全"
 
 msgid "Scheduled work days with no time entered, with each manager"
 msgstr "各マネージャーで時間が入力されていないスケジュール済み作業日"
+
+msgid "Scheduled: {invoiceId}"
+msgstr "スケジュール済み: {invoiceId}"
 
 msgid "Schedules"
 msgstr "スケジュール"
@@ -30656,6 +30937,8 @@ msgstr "部品をスクラップ"
 
 msgid "Scrap parts of {partName}"
 msgstr "{partName}の部品をスクラップ"
+msgid "Scrap of serial units"
+msgstr "シリアル管理品のスクラップ"
 
 msgid "Scrap Percent"
 msgstr "スクラップ率"
@@ -30943,6 +31226,9 @@ msgstr "セクション E ライン 38、役員給与 QRE：{0}"
 msgid "Section saved"
 msgstr "セクションが保存されました"
 
+msgid "Section titles (BILL TO, NOTES…)"
+msgstr "セクションのタイトル（BILL TO、NOTES…）"
+
 msgid "Secure your account with 2FA"
 msgstr "2FAでアカウントを保護"
 
@@ -30974,6 +31260,9 @@ msgstr "{itemReadableId} を選択"
 
 msgid "Select {jobReadableId}"
 msgstr "{jobReadableId} を選択"
+
+msgid "Select {name}"
+msgstr "{name}を選択"
 
 msgid "Select {operationName}"
 msgstr "{operationName} を選択"
@@ -31346,12 +31635,19 @@ msgstr "送信"
 
 msgid "Send a result to the correction the operator is asked to run."
 msgstr "作業者に実行を求める是正へ結果を送ります。"
+msgid "Send again"
+msgstr "再送信"
 
 msgid "Send all to"
 msgstr "すべてを次へ移動"
 
 msgid "Send back to author"
 msgstr "作成者に差し戻す"
+msgid "Send and read NCs now"
+msgstr "NC を今すぐ送信して読み取る"
+
+msgid "Send and read NCs now on the Actions tab sends it again"
+msgstr "「アクション」タブの「NC を今すぐ送信して読み取る」で再送信します"
 
 msgid "Send error"
 msgstr "送信エラー"
@@ -31359,17 +31655,35 @@ msgstr "送信エラー"
 msgid "Send Estimate {serviceJobId}"
 msgstr "見積を送信 {serviceJobId}"
 
+msgid "Send failed"
+msgstr "送信失敗"
+
 msgid "Send Invite"
 msgstr "招待を送信"
 
 msgid "Send Invites"
 msgstr "招待を送信"
 
+msgid "Send invoice"
+msgstr "請求書を送信"
+
+msgid "Send NCs"
+msgstr "NC を送信"
+
+msgid "Send NCs to Mount"
+msgstr "NC を Mount に送信"
+
+msgid "Send NCs to Mount is off."
+msgstr "「NC を Mount に送信」はオフです。"
+
 msgid "Send Notifications"
 msgstr "通知を送信"
 
 msgid "Send order confirmation"
 msgstr "注文確認を送信"
+
+msgid "Send queued at"
+msgstr "送信キュー待ち日時"
 
 msgid "Send Reminder"
 msgstr "リマインダーを送信"
@@ -31401,6 +31715,9 @@ msgstr "仕入先見積を送信"
 msgid "Send to Carbon"
 msgstr "Carbon に送信"
 
+msgid "Send via"
+msgstr "経由で送信"
+
 msgid "Send via email"
 msgstr "メールで送信"
 
@@ -31410,17 +31727,32 @@ msgstr "送信者メールアドレス"
 msgid "Sender Name"
 msgstr "送信者名"
 
-msgid "Sending an RFQ or a supplier quote lists each line item's model and the files on its Files tab, such as drawings. Only the files ticked there are attached to the email and shown on the supplier's quote page."
-msgstr "見積依頼または仕入先見積を送信すると、各明細の機種と、その「ファイル」タブにある図面などのファイルが一覧に含まれます。そこでチェックしたファイルのみがメールに添付され、仕入先の見積ページに表示されます。"
-
 msgid "Sending defective units back to an earlier operation to be corrected instead of scrapping them."
 msgstr "不良ユニットをスクラップするのではなく、以前の操作に戻して修正する。"
+
+msgid "Sending failed, retrying: {problemReason}"
+msgstr "送信に失敗したため再試行中: {problemReason}"
 
 msgid "Sending invoice"
 msgstr "請求書を送信中"
 
+msgid "Sending to Mount again"
+msgstr "Mount へ再送信中"
+
+msgid "Sending…"
+msgstr "送信中…"
+
+msgid "Sends NCs raised since {since}"
+msgstr "{since} 以降に登録された NC を送信します"
+
+msgid "Sends records and posted journals to this provider and brings its changes back."
+msgstr "レコードと転記済みの仕訳をこのプロバイダーに送信し、変更を取り込みます。"
+
 msgid "Sends this document for approval before it can go active."
 msgstr "この文書を有効にする前に承認用に送信します。"
+
+msgid "Sends waiting NCs and reads Mount now, instead of at the next run. Also sends again the NCs Mount refused."
+msgstr "待機中の NC を送信し、次回の実行を待たずに今すぐ Mount を読み取ります。Mount が拒否した NC も再送信します。"
 
 msgid "Sensor"
 msgstr "センサー"
@@ -31466,6 +31798,9 @@ msgstr "シリアル / バッチ"
 
 msgid "Serial / Batch Number"
 msgstr "シリアル / バッチ番号"
+
+msgid "Serial and batch numbers"
+msgstr "シリアル番号・バッチ番号"
 
 msgid "Serial items require a sales order"
 msgstr "シリアル品目は受注が必要です"
@@ -31557,6 +31892,9 @@ msgstr "{partNumber} のシリアル番号"
 
 msgid "Series"
 msgstr "シリーズ"
+
+msgid "Serif"
+msgstr "セリフ"
 
 msgid "service"
 msgstr "サービス"
@@ -31731,6 +32069,9 @@ msgstr "会計年度を設定してください。"
 msgid "Set the job's bill rate first."
 msgstr "まず製造指図の請求単価を設定してください。"
 
+msgid "Set the logo from the Logo item under Header."
+msgstr "ヘッダーの「ロゴ」項目でロゴを設定してください。"
+
 msgid "Set the Migration Clearing account to an active Equity account that is not a group."
 msgstr "マイグレーション清算勘定科目をグループではない有効な純資産勘定科目に設定してください。"
 
@@ -31757,6 +32098,18 @@ msgstr "Email を設定"
 
 msgid "Set up Email in Integrations first"
 msgstr "まず連携で Email を設定してください"
+
+msgid "Set up failed"
+msgstr "設定に失敗しました"
+
+msgid "Set up finished"
+msgstr "設定が完了しました"
+
+msgid "Set up NCs"
+msgstr "NC を設定"
+
+msgid "Set up NCs reads Mount's NC template and adds the fields Carbon needs. Run it before you turn on Send NCs to Mount."
+msgstr "「NC を設定」は Mount の NC テンプレートを読み取り、Carbon に必要なフィールドを追加します。「NC を Mount に送信」をオンにする前に実行してください。"
 
 msgid "Set up the right way"
 msgstr "正しい方法でセットアップ"
@@ -31877,8 +32230,14 @@ msgstr "共有"
 msgid "Shared channel"
 msgstr "共有チャネル"
 
+msgid "Shared Section"
+msgstr "共有セクション"
+
 msgid "Shared Section (deleted)"
 msgstr "共有セクション（削除済み）"
+
+msgid "Shared sections"
+msgstr "共有セクション"
 
 msgid "Shared Sections"
 msgstr "共有セクション"
@@ -31894,6 +32253,9 @@ msgstr "保存期間と使用期限の設定が更新されました"
 
 msgid "Shelf Life Start Process"
 msgstr "保存期間開始プロセス"
+
+msgid "Shelf Life Type"
+msgstr "保存期間タイプ"
 
 msgid "Shelf-Life"
 msgstr "棚卸し寿命"
@@ -32024,6 +32386,9 @@ msgstr "出荷日"
 msgid "Shipped lines for this customer with quantity remaining to return"
 msgstr "この得意先の出荷済明細のうち、返品待ち数量がある行"
 
+msgid "Shipped on"
+msgstr "出荷日"
+
 msgid "Shipped Qty"
 msgstr "出荷数量"
 
@@ -32119,6 +32484,8 @@ msgstr "製造現場リード、プランナー"
 
 msgid "Shop floor preview"
 msgstr "製造現場プレビュー"
+msgid "Shop floor work stops on a serial unit while an issue linked to it is open."
+msgstr "リンクされた品質課題がオープンの間、そのシリアル管理品の製造現場での作業は止まります。"
 
 msgid "Shop-floor app and scheduling"
 msgstr "ショップフロアアプリとスケジューリング"
@@ -32181,12 +32548,6 @@ msgstr "さらに{hidden}件表示"
 msgid "Show {label}"
 msgstr "{label}を表示"
 
-msgid "Show a readable Customer ID column on the customer list, customer forms, and dropdowns. Customers are still identified internally either way."
-msgstr "得意先リスト、得意先フォーム、ドロップダウンで読みやすい得意先IDカラムを表示します。得意先はどちらの方法でも内部的に識別されます。"
-
-msgid "Show a readable Supplier ID column on the supplier list, supplier forms, and dropdowns. Suppliers are still identified internally either way."
-msgstr "仕入先リスト、仕入先フォーム、ドロップダウンで読みやすい仕入先IDカラムを表示します。仕入先はどちらの方法でも内部的に識別されます。"
-
 msgid "Show a warning on the shop floor, but let them work."
 msgstr "製造現場に警告を表示しますが、作業を続けさせます。"
 
@@ -32219,6 +32580,10 @@ msgid "Show completed"
 msgstr "完了を表示"
 
 msgid "Show Customer IDs"
+msgid "Show company address"
+msgstr "会社の住所を表示"
+
+msgid "Show customer IDs"
 msgstr "得意先IDを表示"
 
 msgid "Show description"
@@ -32229,6 +32594,12 @@ msgstr "詳細を表示"
 
 msgid "Show details for {lineName}"
 msgstr "{lineName} の詳細を表示"
+
+msgid "Show document number"
+msgstr "文書番号を表示"
+
+msgid "Show document title"
+msgstr "文書のタイトルを表示"
 
 msgid "Show documents and activity"
 msgstr "ドキュメントとアクティビティを表示"
@@ -32250,6 +32621,14 @@ msgstr "作業指示を表示"
 
 msgid "Show item IDs on BoM Explorer lines"
 msgstr "部品表エクスプローラーの行に品目IDを表示"
+msgid "Show Footer"
+msgstr "フッターを表示"
+
+msgid "Show Header"
+msgstr "ヘッダーを表示"
+
+msgid "Show item IDs on lines"
+msgstr "明細に品目IDを表示"
 
 msgid "Show its operations"
 msgstr "工程を表示"
@@ -32265,6 +32644,9 @@ msgstr "凡例を表示"
 
 msgid "Show lines"
 msgstr "明細を表示"
+
+msgid "Show logo"
+msgstr "ロゴを表示"
 
 msgid "Show menu"
 msgstr "メニューを表示"
@@ -32292,17 +32674,21 @@ msgstr "親アイテムを表示"
 
 msgid "Show pins"
 msgstr "ピンを表示"
+msgid "Show QR codes"
+msgstr "QRコードを表示"
 
 msgid "Show raw"
 msgstr "生データを表示"
 
 msgid "Show steps"
 msgstr "ステップを表示"
+msgid "Show signature"
+msgstr "署名を表示"
 
 msgid "Show summary"
 msgstr "概要を表示"
 
-msgid "Show Supplier IDs"
+msgid "Show supplier IDs"
 msgstr "仕入先IDを表示"
 
 msgid "Show Supplier Part ID"
@@ -32324,7 +32710,14 @@ msgid "Show the list"
 msgstr "一覧を表示"
 
 msgid "Show Trailing Zeros"
+msgid "Show thumbnails"
+msgstr "サムネイルを表示"
+
+msgid "Show trailing zeros"
 msgstr "末尾のゼロを表示"
+
+msgid "Show work instructions"
+msgstr "作業手順書を表示"
 
 #. placeholder {0}: visible.length
 #. placeholder {1}: filtered.length
@@ -32371,11 +32764,26 @@ msgstr "生成されたPDFの各ページの背景に薄く表示されます"
 msgid "Shown at the bottom of every page."
 msgstr "各ページの下部に表示されます。"
 
+msgid "Shown in the header of every document."
+msgstr "すべての文書のヘッダーに表示されます。"
+
+msgid "Shown on {registrationDocuments} documents."
+msgstr "{registrationDocuments} 件の文書に表示されます。"
+
+msgid "Shown on the tax row, e.g. \"VAT 15%\"."
+msgstr "税の行に表示されます。例: 「VAT 15%」"
+
 msgid "Shown to the customer on the invoice"
 msgstr "請求書で顧客に表示されます"
 
 msgid "Shown to the user when this rule fails."
 msgstr "このルールが失敗したときにユーザーに表示されます。"
+
+msgid "Shows each customer's readable ID on lists, forms and dropdowns."
+msgstr "一覧、フォーム、ドロップダウンに、各得意先の表示IDを表示します。"
+
+msgid "Shows each supplier's readable ID on lists, forms and dropdowns."
+msgstr "一覧、フォーム、ドロップダウンに、各仕入先の表示IDを表示します。"
 
 msgid "Shuffle"
 msgstr "シャッフル"
@@ -32479,14 +32887,17 @@ msgstr "サイト、拠点、作業区、ユーザー、仕入先、および会
 msgid "Size"
 msgstr "サイズ"
 
+msgid "Size (% of width)"
+msgstr "サイズ（幅に対する%）"
+
 msgid "Sizes"
 msgstr "サイズ"
 
 msgid "Skip"
 msgstr "スキップ"
 
-msgid "Skip approval for planning purchase orders"
-msgstr "計画発注書の承認をスキップ"
+msgid "Skip approval for planning orders"
+msgstr "計画オーダーの承認をスキップ"
 
 msgid "Skip corrupted rows and retry"
 msgstr "破損行をスキップして再試行"
@@ -32632,9 +33043,6 @@ msgstr "何かがうまくいきませんでした"
 msgid "Something went wrong. Please try again."
 msgstr "何か問題が発生しました。もう一度お試しください。"
 
-msgid "Soon"
-msgstr "もうすぐ"
-
 msgid "Soonest expiry across every material sets the finished good."
 msgstr "すべての材料で最も早い使用期限が完成品を決定します。"
 
@@ -32683,14 +33091,14 @@ msgstr "参照伝票"
 msgid "Source Document"
 msgstr "参照伝票"
 
+msgid "Source document ID"
+msgstr "参照伝票ID"
+
 msgid "Source Document ID"
 msgstr "参照伝票ID"
 
 msgid "Source Document Number"
 msgstr "参照伝票番号"
-
-msgid "Source document readable"
-msgstr "参照伝票判読可能"
 
 msgid "Source Document Type"
 msgstr "参照伝票タイプ"
@@ -32722,6 +33130,12 @@ msgstr "調達タイプ"
 msgid "SP Metadata URL"
 msgstr "SP メタデータURL"
 
+msgid "Space, divider, or page break"
+msgstr "スペース、区切り線、改ページ"
+
+msgid "Spacer / Divider"
+msgstr "スペーサー / 区切り線"
+
 msgid "Span"
 msgstr "スパン"
 
@@ -32752,6 +33166,9 @@ msgstr "特定の品目"
 msgid "Spend by supplier, item, or category — your biggest cost drivers"
 msgstr "仕入先、品目、またはカテゴリ別の支出 — 最大の原価ドライバー"
 
+msgid "Spend platforms can't create a vendor without these, so their bills for that supplier get rejected."
+msgstr "経費管理プラットフォームは以下の情報がないと仕入先を登録できないため、その仕入先の請求書は拒否されます。"
+
 msgid "SPI"
 msgstr "SPI"
 
@@ -32781,9 +33198,6 @@ msgstr "出荷明細を分割"
 
 msgid "SSO/SAML"
 msgstr "SSO/SAML"
-
-msgid "Staffing optional"
-msgstr "人員配置は任意です"
 
 msgid "Staffing required"
 msgstr "スタッフが必要"
@@ -32876,14 +33290,16 @@ msgstr "会計年度の開始"
 msgid "Start of Tax Year"
 msgstr "税年度の開始"
 
-msgid "Start Receipt Quantities at Zero"
-msgstr "入荷数量をゼロから開始"
+msgid "Start received quantities at zero"
+msgstr "入荷数量を0から開始"
 
 msgid "Start the sample job again"
 msgstr "サンプルの製造指図を再度開始"
 
 msgid "Start the timer on a console terminal"
 msgstr "コンソール端末でタイマーを開始"
+msgid "Start the timer automatically"
+msgstr "タイマーを自動で開始"
 
 msgid "Start Time"
 msgstr "開始時刻"
@@ -32905,12 +33321,11 @@ msgstr "機械を開始"
 
 msgid "started setup"
 msgstr "段取りを開始"
+msgid "Started. Waiting NCs go to Mount and Mount is read within a minute."
+msgstr "開始しました。待機中の NC は 1 分以内に Mount に送られ、Mount が読み取られます。"
 
 msgid "Starting"
 msgstr "開始中"
-
-msgid "Starting a picking list prints one traveler per unit. The first operation prints no label."
-msgstr "ピッキングリストを開始すると、個数ごとに1枚の現品票が印刷されます。最初の工程ではラベルは印刷されません。"
 
 msgid "Starting a step before the steps it depends on are done asks the operator to confirm."
 msgstr "依存するステップが完了する前にステップを開始する場合、作業者に確認を求めます。"
@@ -32965,6 +33380,9 @@ msgstr "ステータスコール：進捗、ブロッカー、次のステップ
 
 msgid "Status Distribution"
 msgstr "ステータス分布"
+
+msgid "Status in Mount"
+msgstr "Mount のステータス"
 
 msgid "Statuses"
 msgstr "ステータス"
@@ -33111,8 +33529,14 @@ msgstr "在庫サイズ — 例：シート厚さまたはバー直径"
 msgid "Stock that no project owns. A project with project stock draws its own stock first and then this; every other demand, such as a sales shipment, draws only this."
 msgstr "プロジェクトが所有しない在庫。プロジェクト在庫を持つプロジェクトは、最初に独自の在庫を引き出し、次にこれを引き出します。販売出荷など他のすべての需要は、これのみを引き出します。"
 
+msgid "Stock transfer"
+msgstr "在庫転送"
+
 msgid "Stock Transfer"
 msgstr "在庫転送"
+
+msgid "Stock transfer ID"
+msgstr "在庫転送ID"
 
 msgid "Stock Transfer ID"
 msgstr "在庫移動ID"
@@ -33141,6 +33565,9 @@ msgstr "停止"
 
 msgid "Stop clock and complete"
 msgstr "タイマーを停止して完了"
+
+msgid "Stop idle timers"
+msgstr "放置タイマーを停止"
 
 msgid "Stop raising purchase orders after this date"
 msgstr "この日付以降の発注書の作成を停止"
@@ -33257,17 +33684,8 @@ msgstr "ファイナンスリース使用権資産の定額償却"
 msgid "Straight-line lease cost of operating leases, and the payments of short-term leases"
 msgstr "運用リースの定額リース費用および短期リースの支払"
 
-msgid "Strict backflush"
-msgstr "厳密バックフラッシュ"
-
 msgid "Strict Backflush"
 msgstr "厳密なバックフラッシュ"
-
-msgid "Strict backflush is off"
-msgstr "厳密なバックフラッシュは無効です"
-
-msgid "Strict backflush is on"
-msgstr "厳密なバックフラッシュは有効です"
 
 msgid "Strict backflush is on. Set a Pull From storage unit on these materials before releasing:"
 msgstr "厳密なバックフラッシュが有効です。これらの材料をリリースする前に抽出元保管ユニットを設定してください："
@@ -33299,6 +33717,9 @@ msgstr "StripeにはこのCarbon得意先用のカスタマーがまだありま
 msgid "Stripe has no customer for this Carbon customer yet. Posting will create one on your connected account."
 msgstr "StripeにはこのCarbon得意先に対応する顧客がまだありません。転記すると、接続済みアカウント上に作成されます。"
 
+msgid "Striped rows"
+msgstr "縞模様の行"
+
 msgid "Structure"
 msgstr "構造"
 
@@ -33310,9 +33731,6 @@ msgstr "スタイルの既定"
 
 msgid "Style of kanban output to show in the Kanban table"
 msgstr "かんばんテーブルに表示するかんばん出力のスタイル"
-
-msgid "Sub-assemblies and other made parts are picked from the shelf with the rest of the job's parts."
-msgstr "サブアセンブリやその他の製造部品は、製造指図の他の部品と一緒に棚からピッキングされます。"
 
 msgid "Sub-assembly"
 msgstr "サブアセンブリ"
@@ -33635,12 +34053,6 @@ msgstr "仕入先ID"
 
 msgid "Supplier ID cannot be changed after creation"
 msgstr "仕入先IDは作成後に変更できません"
-
-msgid "Supplier IDs are hidden"
-msgstr "仕入先IDは非表示です"
-
-msgid "Supplier IDs are shown"
-msgstr "仕入先IDは表示されています"
 
 msgid "Supplier IDs hidden"
 msgstr "仕入先IDが非表示になりました"
@@ -34220,6 +34632,9 @@ msgstr "税務ID"
 msgid "Tax Information"
 msgstr "税務情報"
 
+msgid "Tax label"
+msgstr "税ラベル"
+
 msgid "Tax ledger"
 msgstr "税台帳"
 
@@ -34398,6 +34813,9 @@ msgstr "解約違約金"
 msgid "Terms"
 msgstr "条件"
 
+msgid "Terms & Conditions"
+msgstr "取引条件"
+
 msgid "Terms and Privacy"
 msgstr "利用規約とプライバシー"
 
@@ -34430,6 +34848,12 @@ msgstr "テキスト"
 
 msgid "Text color"
 msgstr "文字色"
+
+msgid "Text field"
+msgstr "テキストフィールド"
+
+msgid "Text on the accent bar"
+msgstr "アクセントバーのテキスト"
 
 msgid "Text size"
 msgstr "テキストサイズ"
@@ -34712,6 +35136,12 @@ msgstr "勘定科目表はグループ内のすべての会社で共有されて
 
 msgid "The chosen Service lines move to a new Draft contract, which invoices them on its schedule. The order counts them as invoiced."
 msgstr "選択された外注サービス明細は新しい下書き契約に移動され、そのスケジュール通りに請求されます。注文はそれらを請求済として計算します。"
+
+msgid "The closure disposition"
+msgstr "クローズ時の処置"
+
+msgid "The closure disposition changed in Mount after Carbon completed it"
+msgstr "Carbon で完了した後に、Mount でクローズ時の処置が変更されました"
 
 msgid "The code printed on the kanban card that operators scan to mark the job complete; auto-generated when left blank."
 msgstr "かんばんカードに印刷されるコード。作業者がスキャンして製造指図を完了するとマークします。空白の場合は自動生成されます。"
@@ -35026,9 +35456,6 @@ msgstr "税コンポーネントが適用される最初の日。空欄の場合
 msgid "The first day of a lease month (day {commencementDay}) where a payment period starts, after the last posted lease run"
 msgstr "最後に転記済のリース実行の後の、支払期間が開始されるリース月の初日（{commencementDay}日）"
 
-msgid "The first time an operator opens an operation on a console terminal, its timer starts, so time is tracked from the moment work begins."
-msgstr "作業者が初めてコンソール端末で工程を開くと、その工程のタイマーが開始され、作業の開始時点から時間が記録されます。"
-
 msgid "The fixed number of units to inspect from the front of each lot, regardless of lot size."
 msgstr "ロットサイズに関係なく、各ロットの前面から検査する固定単位数。"
 
@@ -35055,6 +35482,9 @@ msgstr "以下の行項目は価格またはリードタイムが不足してい
 
 msgid "The following tasks are not done yet:"
 msgstr "以下のタスクはまだ完了していません:"
+
+msgid "The footer is shared by every document."
+msgstr "フッターはすべての文書で共通です。"
 
 msgid "The forms and shapes your raw materials come in"
 msgstr "あなたの原材料が来る形態と形状"
@@ -35088,6 +35518,11 @@ msgstr "このアカウントがロールアップされるグループアカウ
 
 msgid "The history could not be read"
 msgstr "履歴を読み込めませんでした"
+msgid "The header is shared by every document — same logo, fields, and banner everywhere."
+msgstr "ヘッダーはすべての文書で共通です。ロゴ、項目、バナーはどこでも同じになります。"
+
+msgid "The header section isn't available yet — save the template first."
+msgstr "ヘッダーセクションはまだ利用できません。先にテンプレートを保存してください。"
 
 msgid "The hourly cost of operator labor on this work center; combined with logged labor hours to charge labor cost into a job's WIP."
 msgstr "この作業区の作業者労務の時間原価。ログ記録された労務時間と組み合わせて、製造指図の仕掛品に労務原価を転記します。"
@@ -35161,14 +35596,14 @@ msgstr "連携がどのアカウントがサインインしたかを指定しな
 msgid "The inventory cost recognized when a shipment posts, valued by the item's costing method."
 msgstr "出荷が転記されるときに認識されるインベントリコスト。品目の原価計算方法で評価されます。"
 
+msgid "The invoice did not go out"
+msgstr "請求書は送信されませんでした"
+
 msgid "The invoice for this payment is drafted on this date"
 msgstr "この支払いの請求書は、この日付で下書きされます。"
 
 msgid "The invoice is posted, so the change is also posted to the Rounding Account and Accounts Payable on the invoice's posting date."
 msgstr "請求書は転記済みのため、変更内容も請求書の転記日付で端数調整勘定と買掛金に転記されます。"
-
-msgid "The invoice stays a draft. Nothing is posted or emailed."
-msgstr "請求書は下書きのままです。転記もメール送信もされません。"
 
 msgid "The IRS recovery-period class for this asset under MACRS (3, 5, 7, 10, 15, 20, 27.5, 39-year)."
 msgstr "MACRS（3、5、7、10、15、20、27.5、39年）に基づくこのアセットのIRS回収期間クラス。"
@@ -35242,6 +35677,9 @@ msgstr "製造指図を読み込めませんでした"
 
 msgid "The kind of adjustment this rule applies — discount, surcharge, or fixed override; combined with Amount Type to compute the actual delta on each line."
 msgstr "このルールが適用する調整の種類—値引、割増、または固定上書き。Amount Typeと組み合わせて、各明細の実際の差分を計算します。"
+
+msgid "The kind of storage this item needs, such as cold or hazardous. Storage rules use it to decide which storage units can hold the item."
+msgstr "品目に必要な保管の種類です（冷蔵や危険物など）。保管ルールはこの値を使って、どの保管ユニットに品目を置けるかを判定します。"
 
 msgid "The kind of value this attribute accepts (text, number, date, boolean, list); locked after the attribute has any recorded values."
 msgstr "この属性が受け入れる値の種類（テキスト、数字、日付、ブール値、リスト）。属性に記録された値がある場合、ロック中になります。"
@@ -35457,6 +35895,8 @@ msgstr "この拠点での次の{departmentName}作業は{nextWorkDate}に開始
 
 msgid "The next operation"
 msgstr "次の工程"
+msgid "The next daily run posts it and sends it as the agreement's Invoicing says."
+msgstr "次回の毎日の実行で転記され、契約の請求設定に従って送信されます。"
 
 msgid "The next scheduled work at this location starts {nextWorkDate}."
 msgstr "この拠点における次のスケジュール済みの仕事は {nextWorkDate} に開始します。"
@@ -35632,6 +36072,9 @@ msgstr "プレビューを描画できませんでした。直前に描画でき
 
 msgid "The preview could not be loaded."
 msgstr "プレビューを読み込めませんでした。"
+
+msgid "The preview could not be shown."
+msgstr "プレビューを表示できませんでした。"
 
 msgid "The price of an hour on a Time & Materials line: the line's rate for the employee, else for the labor category, else the labor category's default Bill Rate, in effect on the day."
 msgstr "タイム & マテリアル明細の 1 時間の価格：従業員の明細レート。それ以外の場合は労務カテゴリ。それ以外の場合は労務カテゴリの既定請求レート。その日から有効。"
@@ -35845,9 +36288,6 @@ msgstr "受注を読み込めなかったため、この請求書との照合は
 msgid "The sales order line this job was created to supply, tying the job to the customer demand behind it."
 msgstr "この製造指図が供給するために作成された受注明細であり、製造指図を背後の得意先所要量に結びつけます。"
 
-msgid "The same person may inspect"
-msgstr "同じ個人が検査できます"
-
 msgid "The SAML metadata URL published by your identity provider"
 msgstr "あなたのアイデンティティプロバイダーによって公開されたSAMLメタデータURL"
 
@@ -36034,9 +36474,6 @@ msgstr "メッセージのテキスト。Block Kit ブロックを使用する�
 msgid "The thread linking a sales RFQ, its quote, and the resulting sales order — a join, not a document with its own status."
 msgstr "販売見積依頼、その見積、および結果の受注をリンクするスレッド — 独自ステータスを持つ文書ではなく、結合です。"
 
-msgid "The timer starts manually"
-msgstr "タイマーが手動で開始されます"
-
 msgid "The tooling and fixtures your operations rely on"
 msgstr "あなたの工程が依存する工具と治具。"
 
@@ -36054,12 +36491,6 @@ msgstr "教育訓練が下書きに戻り、変更できます。従業員は再
 
 msgid "The training goes back to Pending for {employeeName}. The employee keeps any ability this training granted. Remove it on their Abilities page if needed."
 msgstr "教育訓練は{employeeName}に対して待機中に戻ります。従業員はこの教育訓練によって付与されたスキルを保持しています。必要に応じてスキルページで除去してください。"
-
-msgid "The traveler lists each item on the bill of materials with its quantity."
-msgstr "現品票は部品表上の各品目をその数量と共にリストします。"
-
-msgid "The traveler lists each routing operation with its expected times and scan barcodes."
-msgstr "現品票は各工順工程とその予想時間及びスキャンバーコードをリストアップします。"
 
 msgid "The type sets this person's access, and changes to it reach them too."
 msgstr "タイプがこの人のアクセス権を決めます。タイプへの変更も、この人に反映されます。"
@@ -36292,9 +36723,6 @@ msgstr "これらの文書は総勘定元帳に転記されていないため、
 msgid "These email addresses will be automatically CC'd on all emails sent to suppliers (quotes, purchase orders, etc.)."
 msgstr "これらのメールアドレスは、仕入先に送信されるすべてのメール（見積、発注書など）に自動的にCC（カーボンコピー）されます。"
 
-msgid "These email addresses will be automatically CC'd on all quote emails sent to customers."
-msgstr "これらのメールアドレスは、得意先に送信されるすべての見積メールに自動的にCC（カーボンコピー）されます。"
-
 msgid "These have no batch number, so a transfer can't pick them. Give them a batch to move them."
 msgstr "これらにはバッチ番号がないため、転送でピッキングできません。移動するにはバッチを設定してください。"
 
@@ -36407,12 +36835,6 @@ msgstr "このコミットでは、ここに表示されている内容は変更
 
 msgid "This company already synced with another Ramp environment"
 msgstr "この会社は、すでに別の Ramp 環境と同期されています"
-
-msgid "This company is a sandbox"
-msgstr "この会社はサンドボックスです"
-
-msgid "This company is live"
-msgstr "この会社は本番環境です"
 
 msgid "This company is now a sandbox"
 msgstr "この会社はサンドボックスになりました"
@@ -36557,8 +36979,8 @@ msgstr "これは <0/> 変更です"
 msgid "This is a controlled environment, so an authenticator app is required."
 msgstr "これは管理環境のため、認証アプリが必須です。"
 
-msgid "This is a controlled environment, so two-factor authentication is required for everyone and cannot be turned off."
-msgstr "これは管理されたリソースのため、二要素認証は全員に必須であり、無効にすることはできません。"
+msgid "This is a controlled environment, so this is always on."
+msgstr "管理された環境のため、この設定は常にオンです。"
 
 msgid "This is a pass / fail check. Press P or F."
 msgstr "これは合否判定の項目です。P または F を押してください。"
@@ -36823,6 +37245,9 @@ msgstr "このシリアル"
 msgid "This shared section no longer exists. Remove the block or recreate the section."
 msgstr "この共有セクションは存在しません。ブロックを除去するか、セクションを作成し直してください。"
 
+msgid "This shipment posts to {postingMonth}"
+msgstr "この出荷は{postingMonth}に転記されます"
+
 msgid "This station runs ability-gated work — it only runs while a qualified operator is on shift; operators assigned on the manning board further shape available labor."
 msgstr "このステーションはスキル制限のある作業を実行します — 適切なスキルを持つ作業者がシフト中のみ実行されます。人員配置ボードに割り当てられた作業者は、利用可能な労務をさらに決定します。"
 
@@ -37043,9 +37468,6 @@ msgstr "照合"
 
 msgid "Tie-Out unavailable"
 msgstr "Tie-Outは利用できません"
-
-msgid "Tier"
-msgstr "ティア"
 
 msgid "Ties to Trial Balance"
 msgstr "試算表と一致"
@@ -37357,6 +37779,8 @@ msgstr "ツール"
 
 msgid "Tools and parts"
 msgstr "工具と部品"
+msgid "Top"
+msgstr "上部"
 
 msgid "Top level"
 msgstr "トップレベル"
@@ -37366,6 +37790,9 @@ msgstr "ページ上部"
 
 msgid "Top-level classification (asset / liability / equity / revenue / expense); set only on root groups, inherited by children."
 msgstr "トップレベルの分類（資産/負債/純資産/売上高/費用）；ルートグループにのみ設定され、子に継承されます。"
+
+msgid "Top-right"
+msgstr "右上"
 
 msgid "Topic"
 msgstr "トピック"
@@ -37491,9 +37918,6 @@ msgstr "トレースリンク"
 msgid "Traceability"
 msgstr "トレーサビリティ"
 
-msgid "Track changes to key business entities including invoices, orders, customers, suppliers, and more."
-msgstr "請求書、注文、得意先、仕入先など、主要なビジネスエンティティへの変更を追跡します。"
-
 msgid "Track every change to your orders, invoices, customers, and more."
 msgstr "注文、請求書、得意先など、すべての変更を追跡します。"
 
@@ -37539,17 +37963,11 @@ msgstr "追跡対象エンティティIDが必要ですが、見つかりませ�
 msgid "Tracked entity ID, serial, or batch"
 msgstr "追跡対象の ID、シリアル番号、またはバッチ"
 
-msgid "Tracked material is pre-selected by pick order (FEFO), even without a picking list."
-msgstr "追跡される材料は、ピッキングリストがない場合でも、ピック順（FEFO）によって事前に選択されます。"
-
-msgid "Tracked parts are not required"
-msgstr "追跡対象部品は必須ではありません"
-
-msgid "Tracked parts must be scanned in"
-msgstr "追跡対象部品はスキャンして登録が必要"
-
 msgid "Tracking"
 msgstr "追跡"
+
+msgid "Tracking Label"
+msgstr "追跡ラベル"
 
 msgid "Tracking method"
 msgstr "追跡方法"
@@ -37571,12 +37989,6 @@ msgstr "追跡タイプ"
 
 msgid "Tracking URL"
 msgstr "トラッキングURL"
-
-msgid "Trailing zeros are hidden"
-msgstr "末尾の0は非表示です"
-
-msgid "Trailing zeros are shown"
-msgstr "末尾の0は表示されています"
 
 msgid "Train"
 msgstr "トレーニング"
@@ -37698,9 +38110,6 @@ msgstr "現品票工程が無効化されました"
 msgid "Traveler operations enabled"
 msgstr "現品票工程が有効化されました"
 
-msgid "Travelers print at the pick"
-msgstr "ピッキング時に現品票が印刷されます"
-
 msgid "Treatment"
 msgstr "会計処理"
 
@@ -37727,6 +38136,9 @@ msgstr "トリガー元"
 
 msgid "Triggers"
 msgstr "トリガー"
+
+msgid "Truncate to one line"
+msgstr "1行で省略表示"
 
 msgid "Try a different name."
 msgstr "別の名前を試してください。"
@@ -37758,9 +38170,6 @@ msgstr "Government Contractingをオンにする"
 msgid "Turn on the built-in pieces"
 msgstr "組み込み機能をオンにする"
 
-msgid "Turn on to create one picking list for each job when it is released."
-msgstr "有効にすると、製造指図のリリース時に製造指図ごとにピッキングリストを1つ作成します。"
-
 msgid "Turn planned orders into documents: ordering a week's Order or Make suggestion creates Planned jobs or Planned purchase order lines and marks that week's planned orders Converted, one per job or line created. Not the same as Release, which moves a Planned job or purchase order to its next status."
 msgstr "有効にすると、製造指図のリリース時に製造指図ごとにピッキングリストを1つ作成します。"
 
@@ -37772,9 +38181,20 @@ msgstr "{0}により却下"
 #. placeholder {1}: request.decisionNotes
 msgid "Turned down by {0}: {1}"
 msgstr "{0}により却下: {1}"
+msgid "Turned off push on change"
+msgstr "変更時のプッシュをオフにしました"
+
+msgid "Turned off Send NCs to Mount"
+msgstr "「NC を Mount に送信」をオフにしました"
 
 msgid "Turned off sync"
 msgstr "同期がオフになりました"
+
+msgid "Turned on push on change"
+msgstr "変更時のプッシュをオンにしました"
+
+msgid "Turned on Send NCs to Mount"
+msgstr "「NC を Mount に送信」をオンにしました"
 
 msgid "Turned on sync"
 msgstr "同期をオンにしました"
@@ -37811,12 +38231,6 @@ msgstr "二要素認証は有効になっていません。"
 
 msgid "Two-factor authentication is now required"
 msgstr "二要素認証が必須になりました"
-
-msgid "Two-factor authentication is optional"
-msgstr "二要素認証は任意です"
-
-msgid "Two-factor authentication is required"
-msgstr "二要素認証は必須です"
 
 msgid "Type"
 msgstr "種類"
@@ -38095,6 +38509,9 @@ msgstr "単位が一致しません"
 
 msgid "Units excluded from this receipt"
 msgstr "今回の入庫から除外されるユニット"
+
+msgid "Units marked Scrap or Return to Supplier stay blocked after the issue closes."
+msgstr "スクラップまたは仕入先返品とマークされた個体は、課題をクローズした後も引き続きブロックされます。"
 
 msgid "Units of base currency per one unit of this currency; used to translate amounts on posting."
 msgstr "この通貨の1単位あたりの基軸通貨の単位数。転記時の金額変換に使用します。"
@@ -38377,11 +38794,11 @@ msgstr "Jiraの問題を更新"
 msgid "Update Kanban"
 msgstr "かんばんを更新"
 
+msgid "Update lead times from receipts"
+msgstr "入荷からリードタイムを更新"
+
 msgid "Update Linear issue"
 msgstr "Linear イシューを更新"
-
-msgid "Update part lead times from posted purchase receipts."
-msgstr "投稿された購買領収書から部品のリードタイムを更新します。"
 
 msgid "Update Permissions"
 msgstr "権限を更新"
@@ -38449,6 +38866,9 @@ msgstr "正常に更新されました"
 msgid "Updated task status"
 msgstr "タスクステータスが更新されました"
 
+msgid "Updating Mount failed, retrying: {problemReason}"
+msgstr "Mount の更新に失敗したため再試行中: {problemReason}"
+
 msgid "Updating…"
 msgstr "更新中…"
 
@@ -38490,6 +38910,9 @@ msgstr "アップロード"
 msgid "Upload a PDF first"
 msgstr "まずPDFをアップロードしてください"
 
+msgid "Upload a watermark logo in Logos to see it."
+msgstr "ロゴ一覧で透かしロゴをアップロードすると表示されます。"
+
 msgid "Upload chart"
 msgstr "勘定科目表をアップロード"
 
@@ -38525,9 +38948,9 @@ msgstr "アップロード完了: {0}"
 msgid "Uploading"
 msgstr "アップロード中"
 
-#. placeholder {0}: avatarFile.name
 #. placeholder {0}: file.name
 #. placeholder {0}: fileUpload.name
+#. placeholder {0}: selected.name
 msgid "Uploading {0}"
 msgstr "アップロード中 {0}"
 
@@ -38612,6 +39035,12 @@ msgstr "別のメールアドレスを使用"
 msgid "Use a finished sub-assembly in this step"
 msgstr "このステップで完成したサブアセンブリを使用"
 
+msgid "Use As Is on every part"
+msgstr "すべての部品を特採（現状使用）"
+
+msgid "Use console mode"
+msgstr "コンソールモードを使用"
+
 msgid "Use Current View"
 msgstr "現在のビューを使用"
 
@@ -38621,14 +39050,20 @@ msgstr "カスタムIDを使用"
 msgid "Use DCAA controls"
 msgstr "DCAA制御を使用する"
 
-msgid "Use metric system for default material dimensions."
-msgstr "デフォルト材料ディメンションにメートル法を使用してください。"
+msgid "Use metric units"
+msgstr "メートル法の単位を使用"
+
+msgid "Use one billing address"
+msgstr "請求先住所を1つにする"
 
 msgid "Use one row per serialized unit with the PO part number and serial number."
 msgstr "1個につき1行に、発注書の部品番号とシリアル番号を入力してください。"
 
 msgid "Use separate columns for part numbers and serial numbers."
 msgstr "部品番号とシリアル番号は別々の列に入力してください。"
+
+msgid "Use strict backflush"
+msgstr "厳密なバックフラッシュを使用"
 
 msgid "Use Sub-Assembly"
 msgstr "サブアセンブリを使用"
@@ -39306,9 +39741,6 @@ msgstr "使用期限の何日前に警告"
 msgid "Warn when a sales order line's promised date, or a quote's lead time, can't be met. To use a different check for one item, set it on the item's Planning tab."
 msgstr "受注明細の約束日、または見積のリードタイムに間に合わない場合に警告します。特定の品目で別のチェックを使うには、その品目の「計画」タブで設定します。"
 
-msgid "Warn when the person inspecting an inbound item is the same person who received it."
-msgstr "受け取った人と同じ人が受け入れ品を検査する場合に警告します。"
-
 msgid "Warning"
 msgstr "警告"
 
@@ -39317,6 +39749,9 @@ msgstr "警告"
 
 msgid "Warns when a sales order line's promised date can't be met, and suggests the earliest date that can."
 msgstr "受注明細の約束日に間に合わない場合に警告し、間に合う最も早い日付を提案します。"
+
+msgid "Warns when the person inspecting an incoming item is the same person who received it."
+msgstr "入荷品を検査する担当者が、その入荷を受け付けた担当者と同じ場合に警告します。"
 
 msgid "Warranty"
 msgstr "保証"
@@ -39335,6 +39770,9 @@ msgstr "見る"
 
 msgid "Watch full video"
 msgstr "フル動画を視聴"
+
+msgid "Watermark"
+msgstr "透かし"
 
 msgid "WBS code"
 msgstr "WBSコード"
@@ -39426,6 +39864,9 @@ msgstr "週単位料金"
 msgid "Weekly"
 msgstr "毎週"
 
+msgid "Weekly columns in Material Planning, Production Planning and Demand Forecasts show the week of the year, like Week 44. When off, they count from today: Present Week, Week 2."
+msgstr "資材計画、生産計画、所要量予測の週別列には、第44週のように年間の週番号が表示されます。オフの場合は今日から数え、今週、第2週と表示されます。"
+
 msgid "Weekly demand"
 msgstr "毎週所要量"
 
@@ -39448,9 +39889,6 @@ msgstr "週5～7"
 
 msgid "Weeks 7 to 8"
 msgstr "7～8週目"
-
-msgid "Weeks are counted from today: Present Week, Week 2, Week 3."
-msgstr "週は今日から数えます: 今週、週 2、週 3。"
 
 msgid "Weeks are numbered by calendar week"
 msgstr "週は暦週で番号付けされます"
@@ -39550,9 +39988,6 @@ msgstr "この材料用にラインサイドに実際にピッキングされた
 
 msgid "What is {translatedTerm}?"
 msgstr "{translatedTerm}とは何ですか?"
-
-msgid "What is a period?"
-msgstr "期間とは何ですか？"
 
 msgid "What is leased, for example Forklift FL-12"
 msgstr "リースされている内容（例：Forklift FL-12など）"
@@ -39701,14 +40136,13 @@ msgstr "繰延収益、見越収益およびリース利息収益が認識され
 msgid "When each billing period of a rental agreement or contract falls due for invoicing: Advance on its first day, before the period is used, or Arrears on its last day, after it is earned."
 msgstr "レンタル契約または契約の各請求期間が請求期日に到達したとき：期間が使用される前にその初日に前払い請求するか、期間が獲得された後にその最終日に後払い請求するかを選択してください。"
 
-msgid "When enabled, units marked Scrap or Return to Supplier stay blocked after the issue closes."
-msgstr "有効にすると、廃棄または仕入先への返品と判定されたユニットは、問題のクローズ後もブロックされます。"
-
 msgid "When expired stock is used"
 msgstr "期限切れの在庫が使用される場合"
 
 msgid "When it is done"
 msgstr "完了時"
+msgid "When it posts"
+msgstr "転記のタイミング"
 
 msgid "When MRP starts using this part for the old part's demand"
 msgstr "MRPがこの部品を旧部品の所要量に使用し始めるとき"
@@ -39716,20 +40150,59 @@ msgstr "MRPがこの部品を旧部品の所要量に使用し始めるとき"
 msgid "When MRP uses the successor for new demand"
 msgstr "MRPが新しい所要量に対して後継品目を使用する場合"
 
+msgid "When off, amounts show only the digits they need, like 300."
+msgstr "オフの場合、金額は必要な桁だけを表示します（例: 300）。"
+
 msgid "When on, a line's share of the document's header shipping joins its taxable amount, so the tax code taxes it at the same rate as the goods. A line's own shipping charge is always taxed."
 msgstr "オンにすると、ヘッダーの配送料のうち明細に按分された金額が課税対象額に含まれ、税コードが商品と同じ税率で課税します。明細自身の配送料は常に課税されます。"
+
+msgid "When on, an operation can't be completed until every serial and batch part on it is issued. When off, operators see a warning but can still complete."
+msgstr "オンにすると、シリアル・バッチ管理の部品がすべて出庫されるまで工程を完了できません。オフにすると、作業者には警告が表示されますが、そのまま完了できます。"
+
+msgid "When on, an operation or job that would take its storage unit below zero stops until the stock is there. When off, the storage unit goes below zero and the work still completes."
+msgstr "オンにすると、工程または製造指図によって保管ユニットの在庫がゼロを下回る場合、在庫が補充されるまで停止します。オフにすると、保管ユニットはゼロを下回り、作業は完了します。"
+
+msgid "When on, an operation's timer starts the first time an operator opens it on a console terminal. When off, operators start it themselves."
+msgstr "オンにすると、工程のタイマーは作業者がコンソール端末で初めて開いたときに開始されます。オフにすると、作業者が自分で開始します。"
 
 msgid "When on, attributes in this category show up on a person's public profile; otherwise they're visible to admins only."
 msgstr "有効にすると、このカテゴリーの属性がユーザーの公開プロフィールに表示されます。そうでない場合は、管理者のみが表示できます。"
 
+msgid "When on, each material is taken only from the storage unit on its line, and every pulled material needs one before a method can be made active. When off, a short storage unit falls back to another with stock."
+msgstr "オンにすると、各材料は明細の保管ユニットからのみ出庫され、出庫されるすべての材料に保管ユニットが設定されるまで製法を有効にできません。オフにすると、在庫が不足している保管ユニットは、在庫のある別の保管ユニットに切り替わります。"
+
+msgid "When on, each released job gets one picking list. Its parts go to the lineside storage of each work center that uses them."
+msgstr "オンにすると、リリース済みの製造指図ごとにピッキングリストが1つ作成されます。部品は、それを使用する各作業区のラインサイド保管場所に送られます。"
+
 msgid "When on, employees can edit this attribute's value on their own profile; otherwise only admins can."
 msgstr "オンの場合、従業員は自分のプロフィールでこの属性の値を編集できます。そうでない場合は、管理者のみが可能です。"
+
+msgid "When on, operators can start only their work center's next job, or one they already started. People who can edit Priorities can still pick any job. When off, operators can start any job."
+msgstr "オンにすると、作業者は自分の作業区の次の製造指図、または既に開始した製造指図のみを開始できます。優先順位を編集できる人は、任意の製造指図を選択できます。オフにすると、作業者は任意の製造指図を開始できます。"
+
+msgid "When on, operators share shop floor terminals and sign in with a PIN."
+msgstr "オンにすると、作業者は製造現場の端末を共有し、PINでサインインします。"
 
 msgid "When on, pricing rules (volume discounts, promotions) still apply on top of this override; when off, this override is the final price."
 msgstr "オンの場合、価格設定ルール（ボリューム値引、プロモーション）はこの上書きの上に引き続き適用されます。オフの場合、この上書きが最終価格です。"
 
+msgid "When on, sales orders and job materials are shown but not planned. When off, they are planned too."
+msgstr "オンの場合、受注と指図材料は表示されますが、計画には含まれません。オフの場合は計画にも含まれます。"
+
 msgid "When on, scanning this process's operation barcode reports all remaining open quantity as complete in one action; turn off when operators routinely report partials."
 msgstr "オンのとき、この工法の工程バーコードをスキャンすると、残りのすべてのオープンな数量が1つのアクションで完了として報告されます。作業者が定期的に一部を報告する場合はオフにしてください。"
+
+msgid "When on, starting a picking list prints one traveler per unit. When off, labels print when the job's first operation is completed."
+msgstr "オンにすると、ピッキングリストを開始したときに、ユニットごとに1枚の現品票が印刷されます。オフにすると、製造指図の最初の工程が完了したときにラベルが印刷されます。"
+
+msgid "When on, sub-assemblies and other made parts are added to the picking list. Turn this on if you keep them on the shelf."
+msgstr "オンにすると、サブアセンブリやその他の製造部品がピッキングリストに追加されます。棚で保管している場合はオンにしてください。"
+
+msgid "When on, the traveler lists each material from the bill of materials with its quantity."
+msgstr "オンにすると、現品票には部品表の各材料とその数量が記載されます。"
+
+msgid "When on, the traveler lists each operation with its expected times and scan barcodes."
+msgstr "オンにすると、現品票には各工程の想定時間とスキャン用バーコードが記載されます。"
 
 msgid "When on, this party's invoices skip tax calculation; the party is responsible for keeping the exemption certificate current."
 msgstr "有効にすると、この当事者の請求書は税計算をスキップします。当事者は免税証明書を最新の状態に保つ責任があります。"
@@ -39739,6 +40212,9 @@ msgstr "オンの場合、この価格上書きは一致する注文に適用さ
 
 msgid "When on, this rule fires for every target of its type. Assignment rows are ignored but preserved."
 msgstr "オンの場合、このルールはそのタイプのすべてのターゲットに対して発火します。割り当て行は無視されますが保持されます。"
+
+msgid "When on, tracked material is chosen for the operator in pick order, even without a picking list. When off, operators pick it from the Scan tab."
+msgstr "オンにすると、ピッキングリストがなくても、追跡対象の材料はピッキング順に作業者向けに選択されます。オフにすると、作業者はスキャンタブから材料を選びます。"
 
 msgid "When replying to a thread, also make the message visible to everyone in the channel (only applicable when Thread Timestamp is provided)"
 msgstr "スレッドに返信するときは、メッセージをチャネル内の全員に表示させます（スレッドタイムスタンプが指定されている場合のみ適用）"
@@ -40166,6 +40642,8 @@ msgstr "取り下げ済"
 
 msgid "Without a picking list, operators pick material from the Scan tab."
 msgstr "ピッキングリストがない場合、作業者はスキャンタブから材料をピッキングします。"
+msgid "without a title"
+msgstr "タイトルなし"
 
 msgid "Without an end date this is always treated as a rental: a unit can only pass to the customer over a fixed term. Add an end date to test whether it is a sale."
 msgstr "終了日がない場合、これは常にレンタルとして扱われます：ユニットは固定期間でのみ顧客に移行できます。販売かどうかを確認するために終了日を追加してください。"
@@ -40180,6 +40658,9 @@ msgstr "週"
 
 msgid "Won"
 msgstr "獲得"
+
+msgid "Wordmark"
+msgstr "ワードマーク"
 
 msgid "Wordmark Dark Mode"
 msgstr "ワードマーク ダークモード"
@@ -40271,9 +40752,6 @@ msgstr "ワークパッケージ"
 msgid "Work Phone"
 msgstr "仕事用電話"
 
-msgid "Work shift tracking is active."
-msgstr "勤務シフト追跡がアクティブです。"
-
 msgid "Work Site"
 msgstr "作業現場"
 
@@ -40298,8 +40776,14 @@ msgstr "ワークフロー"
 msgid "Working sessions on configuration and data"
 msgstr "設定とデータに関するワーキングセッション"
 
+msgid "Works only when strict backflush is on."
+msgstr "厳密なバックフラッシュがオンの場合にのみ機能します。"
+
 msgid "Worst Performing Machines"
 msgstr "最も性能が低い機械"
+
+msgid "Wrap to new lines"
+msgstr "折り返して表示"
 
 msgid "Write"
 msgstr "書く"
@@ -40447,7 +40931,7 @@ msgid "You haven't created any contacts yet."
 msgstr "まだ担当者を作成していません。"
 
 msgid "You haven't requested anything yet"
-msgstr "まだ依頼はありません"
+msgstr ""
 
 msgid "You keep the unit on your books and depreciate it. Rent is revenue as it is earned."
 msgstr "あなたはユニットを帳簿に記載し、それを減価償却します。レンタル料は発生時に売上高として計上されます。"
@@ -40631,6 +41115,9 @@ msgstr "入力値"
 
 msgid "Your vendor list"
 msgstr "あなたのベンダーリスト"
+
+msgid "Your watermark logo (set in Logos), faint behind the document."
+msgstr "透かしロゴ（ロゴで設定）を文書の背面にうっすらと表示します。"
 
 msgid "yourself"
 msgstr "自分自身"

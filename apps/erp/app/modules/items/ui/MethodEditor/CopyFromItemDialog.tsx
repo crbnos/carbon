@@ -29,10 +29,10 @@ import {
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useId, useState } from "react";
 import { LuInfo } from "react-icons/lu";
+import type { MethodDocumentJson } from "~/modules/items/items.utils";
+import MakeMethodVersionStatus from "~/modules/items/ui/Item/MakeMethodVersionStatus";
 import type { loader as itemVersionsLoader } from "~/routes/api+/methods+/item.$itemId.versions";
 import { path } from "~/utils/path";
-import type { MethodDocumentJson } from "../../items.utils";
-import MakeMethodVersionStatus from "../Item/MakeMethodVersionStatus";
 import { ItemSearchButton } from "./ItemSearch";
 import {
   useChangeCounts,

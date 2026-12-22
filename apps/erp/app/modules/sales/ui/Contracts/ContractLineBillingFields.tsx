@@ -13,7 +13,7 @@ import { useCurrencyDecimals } from "~/hooks";
 import type {
   contractBillingBases,
   contractBillingMethods
-} from "../../sales.models";
+} from "~/modules/sales/sales.models";
 
 type BillingMethod = (typeof contractBillingMethods)[number];
 

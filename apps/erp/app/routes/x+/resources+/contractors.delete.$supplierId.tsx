@@ -5,6 +5,7 @@
 import { error, notFound, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { useRouteDialog } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
 import { useLingui } from "@lingui/react/macro";
@@ -15,7 +16,10 @@ import { deleteContractor } from "~/modules/resources/resources.service";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, { "resources.abilities": "View" });
+  const { api } = await authorize(
+    request,
+    Permissions.Resources.Abilities.View
+  );
 
   const { supplierId } = params;
   if (!supplierId) throw notFound("supplierId not found");
@@ -36,9 +40,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
-  const { client } = await authorize(request, {
-    "resources.abilities": "Full"
-  });
+  const { client } = await authorize(
+    request,
+    Permissions.Resources.Abilities.Full
+  );
 
   const { supplierId } = params;
   if (!supplierId) {

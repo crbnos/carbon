@@ -6,6 +6,7 @@ import { dataOrThrow } from "@carbon/api/carbon.server";
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { Alert, AlertDescription, Menubar, VStack } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
 import { Suspense } from "react";
@@ -24,9 +25,7 @@ import type { ItemType } from "~/modules/shared/types";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, {
-    "parts.services": "View"
-  });
+  const { api } = await authorize(request, Permissions.Parts.Services.View);
 
   const { itemId, makeMethodId } = params;
   if (!itemId) throw new Error("Could not find itemId");
@@ -110,7 +109,7 @@ export default function ServiceMakeMethodPage() {
         root={{ type: "make", id: makeMethodId }}
         summary={loaderData.methodSummary}
         isDisabled={
-          !permissions.has({ "parts.services": "Edit" }) ||
+          !permissions.has(Permissions.Parts.Services.Edit) ||
           makeMethod.status !== "Draft" ||
           !!draftLock
         }

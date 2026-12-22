@@ -5,7 +5,7 @@
 import { isDataLayerError } from "@carbon/api/errors";
 import {
   type PermissionRule,
-  type Permissions,
+  type Permission,
   type Requirement,
   type RowsToRead,
   resolvePermissions
@@ -14,20 +14,10 @@ import {
   type CreateInput,
   type CreateResult,
   type CreateResultFor,
-  createInput
+  createInput,
+  type PostingCaller
 } from "@carbon/api/postings";
 import type { PostingHandles } from "@carbon/api/postings.server";
-import {
-  ConflictRefusal,
-  ForbiddenRefusal,
-  InternalFailure,
-  NotFoundRefusal,
-  RateLimitedRefusal,
-  RuleRefusal,
-  refusal,
-  type ServiceError,
-  ValidationRefusal
-} from "@carbon/api/refusal";
 import {
   type Actor,
   createServiceContext,
@@ -58,12 +48,15 @@ import {
   getCompanyTimeZone as resolveCompanyTimeZone
 } from "@carbon/database";
 import {
+  type AccessActor,
   type AccessRequirement,
   type AnyOfGate,
   admits,
   ITEM_TYPE_PAGES,
   type PageGate,
   pageById,
+  Permissions,
+  refusalReason,
   userActor
 } from "@carbon/database/access";
 import {
@@ -87,6 +80,7 @@ import {
   orderLayersForConsumption,
   relieveLayers
 } from "@carbon/database/cost-relief";
+import { reasonText } from "@carbon/database/database-error";
 import { TEMPLATE_ASSET_PREFIX } from "@carbon/database/dataset-assets";
 import type { AutomaticJournalStatus } from "@carbon/database/journal-posting-status";
 import {
@@ -200,6 +194,17 @@ import {
   SUPABASE_SERVICE_ROLE_KEY
 } from "@carbon/env";
 import {
+  ConflictError,
+  ForbiddenError,
+  InternalError,
+  NotFoundError,
+  RateLimitedError,
+  RuleError,
+  refusal,
+  type ServiceError,
+  ValidationError
+} from "@carbon/errors";
+import {
   getContentType,
   getFileExtension,
   imageTransformErrorMessage,
@@ -221,7 +226,6 @@ import { getLogger } from "@carbon/logger";
 import { NotificationEvent } from "@carbon/notifications";
 import type { Signals } from "@carbon/onboarding";
 import { detectImplementationSignals } from "@carbon/onboarding/server";
-import type { PrinterRoute } from "@carbon/printing";
 import { credit, debit, postingYearRefusal } from "@carbon/utils/accounting";
 import { indexByMapped, pluckUnique } from "@carbon/utils/arrays";
 import { async } from "@carbon/utils/async";
@@ -246,6 +250,7 @@ import {
   type TrackedEntityBin
 } from "@carbon/utils/resolve-tracked-entity-bin";
 import { escapeLike } from "@carbon/utils/supabase";
+import { taxableBase } from "@carbon/utils/tax";
 import {
   type CalendarDate,
   endOfMonth,
@@ -305,10 +310,12 @@ import {
 } from "~/modules/items/items.service";
 import { getMethod } from "~/modules/production/production.service";
 import {
+  outsideProcessingTargetRefusal,
   purchaseOrderLineRemainingToInvoice,
   readDefaultPurchaseOrderSupplierParties,
   SUPPLIER_CONTACT_EMAIL_REQUIRED
 } from "~/modules/purchasing/purchasing.models";
+import { priceOutsideProcessingLines } from "~/modules/purchasing/purchasing.utils";
 import { getLocationsList } from "~/modules/resources/resources.service";
 import { CUSTOMER_CONTACT_EMAIL_REQUIRED } from "~/modules/sales/sales.models";
 import {
@@ -318,6 +325,7 @@ import {
   getSalesOrderLines
 } from "~/modules/sales/sales.service";
 import { getCompany, withLogoUrls } from "~/modules/settings/settings.service";
+import type { CustomFieldsTableType } from "~/modules/settings/types";
 import { getUser, getUserDefaults } from "~/modules/users/users.service";
 import { path } from "~/utils/path";
 import {
@@ -327,7 +335,6 @@ import {
   type Paging,
   setGenericQueryFilters
 } from "~/utils/query";
-import type { CustomFieldsTableType } from "../settings/types";
 import {
   type assignableTables,
   methodItemType,
@@ -775,7 +782,7 @@ export async function reorderSavedViews(
       trx
     );
     if (rows.length !== updates.length) {
-      throw new NotFoundRefusal({ message: "Saved view not found" });
+      throw new NotFoundError({ message: "Saved view not found" });
     }
   });
 }
@@ -1336,13 +1343,12 @@ export async function withOperationStandards<T extends OperationStandards>(
   ]);
   const failed = process.error ?? workCenters.error ?? supplierProcess?.error;
   if (failed) {
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to read the process defaults",
       cause: failed
     });
   }
-  if (!process.data)
-    return new NotFoundRefusal({ message: "Process not found" });
+  if (!process.data) return new NotFoundError({ message: "Process not found" });
 
   const centers = (workCenters.data ?? []).map((row) =>
     "workCenter" in row
@@ -1350,7 +1356,7 @@ export async function withOperationStandards<T extends OperationStandards>(
       : (row as WorkCenterStandards)
   );
   if (operation.workCenterId && centers.length === 0) {
-    return new NotFoundRefusal({ message: "Work center not found" });
+    return new NotFoundError({ message: "Work center not found" });
   }
   return fillOperationStandards(operation, {
     processStandardFactor: process.data.defaultStandardFactor,
@@ -1379,7 +1385,7 @@ export async function withPartLinks(ctx: ServiceContext, doc: JSONContent) {
   const refs = partMentionRefs(doc);
   if (refs.length === 0) return doc;
   if (refs.length > MAX_PART_LINKS) {
-    return new ValidationRefusal({
+    return new ValidationError({
       message: `A work instruction links at most ${MAX_PART_LINKS} parts`
     });
   }
@@ -1398,7 +1404,7 @@ export async function withPartLinks(ctx: ServiceContext, doc: JSONContent) {
   ]);
   const failed = byRevision.error ?? byNumber.error;
   if (failed) {
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to look up the linked parts",
       cause: failed
     });
@@ -1413,7 +1419,7 @@ export async function withPartLinks(ctx: ServiceContext, doc: JSONContent) {
     ...items.values()
   ]);
   if (unknown.length > 0 || ambiguous.length > 0) {
-    return new ValidationRefusal({
+    return new ValidationError({
       message: [
         ...unknown.map((ref) => `No part has the number ${ref}.`),
         ...ambiguous.map(({ ref, options }) =>
@@ -1917,14 +1923,14 @@ export async function refuseWithoutEmailDelivery(
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (integration.error) {
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to read the company's Email settings",
       cause: integration.error
     });
   }
   return resolveEmailDelivery(integration.data, SERVER_MAIL_CONFIGURED)
     ? null
-    : new RuleRefusal({ message: NO_EMAIL_DELIVERY });
+    : new RuleError({ message: NO_EMAIL_DELIVERY });
 }
 
 /**
@@ -1940,13 +1946,13 @@ export async function refuseStripeSendInSandbox(
     ctx.company.id
   );
   if (sandbox.error) {
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to read the company",
       cause: sandbox.error
     });
   }
   return sandbox.data.enabled
-    ? new RuleRefusal({ message: STRIPE_SEND_SANDBOX_BLOCKED })
+    ? new RuleError({ message: STRIPE_SEND_SANDBOX_BLOCKED })
     : null;
 }
 
@@ -1982,25 +1988,15 @@ export async function refuseUnlessOwned(
  * key holding any permission, even a read-only one), and one gated narrower
  * than what its writes need (the Accounts Create invites, a custom field
  * write the table's own page decides). A key also needs `required`: every
- * entry of a page gate, or one gate of an `anyOf`.
+ * entry of a page gate, or one gate of an `anyOf`. The refusal is
+ * `ctx.lacks(required)`, so it names the pages the key lacks.
  */
 export function refuseKeyWithout(
   ctx: ServiceContext,
-  required: PageGate | AnyOfGate
+  required: PageGate | AnyOfGate | readonly PageGate[]
 ): ServiceError | null {
-  if (ctx.actor.type !== "apiKey" || ctx.can(required)) return null;
-  const named = (gate: PageGate) =>
-    Object.entries(gate)
-      .map(([page, level]) => `${page}: ${level}`)
-      .join(", ");
-  const gates = "anyOf" in required ? required.anyOf : [required];
-  return new ForbiddenRefusal({
-    message: `This API key needs ${
-      gates.length === 1
-        ? named(gates[0]!)
-        : `one of ${gates.map(named).join("; ")}`
-    } to do this`
-  });
+  if (ctx.actor.type !== "apiKey") return null;
+  return ctx.lacks(required);
 }
 
 /**
@@ -2054,7 +2050,6 @@ type AppShellRows = {
     PublicTables["userModulePreference"]["Row"],
     "module" | "position" | "hidden" | "hiddenSubmodules" | "submoduleOrder"
   >[];
-  printerRoutes: PrinterRoute[];
   implementationHub: PublicTables["implementationHub"]["Row"] | null;
 };
 
@@ -2485,11 +2480,11 @@ export async function editableActionTask(
       actionId,
       ctx.company.id
     );
-    return refusal ? new RuleRefusal({ message: refusal }) : task;
+    return refusal ? new RuleError({ message: refusal }) : task;
   }
   if (entityType !== "changeOrderActionTask") return task;
 
-  const notFound = new NotFoundRefusal({
+  const notFound = new NotFoundError({
     message: "Could not find change notice"
   });
   if (!task.parentId) return notFound;
@@ -2501,7 +2496,7 @@ export async function editableActionTask(
     .maybeSingle();
   if (notice.error || !notice.data) return notFound;
   if (!canEditChangeNoticeWorkflow(notice.data.status)) {
-    return new RuleRefusal({
+    return new RuleError({
       message: changeNoticeLockedMessage(notice.data.status)
     });
   }
@@ -2604,10 +2599,12 @@ export async function invalidateLocationTimeZone(
 
 export type { PostingHandles };
 
-type PostingRule<I> = PermissionRule<I> | ((input: I) => Permissions);
+type PostingRule<I> =
+  | PermissionRule<I>
+  | ((input: I, caller: PostingCaller) => Permission);
 type PostingBody<I, R> = (ctx: ServiceContext, input: I) => Promise<R>;
 type PostingResult<R> =
-  | { data: R; error: null }
+  | { data: Exclude<R, ServiceError>; error: null }
   | { data: null; error: ServiceError };
 type PostingSchema = { parse(value: unknown): unknown };
 type PostingOptions<I> = {
@@ -2754,7 +2751,12 @@ async function runPosting<I, R>(
         const admitsCaller = await admitPostingCaller(
           handles,
           caller,
-          typeof as === "function" ? as(parsed) : resolvePermissions(as, parsed)
+          typeof as === "function"
+            ? as(parsed, {
+                userId: handles.userId,
+                apiKey: caller.type === "apiKey"
+              })
+            : resolvePermissions(as, parsed)
         );
         if (callerGrants) callerCan = admitsCaller;
       }
@@ -2805,11 +2807,11 @@ async function postingCompany(
     .executeTakeFirst();
   // An unknown company is the caller's mistake; a company with no group is ours.
   if (!company)
-    throw new NotFoundRefusal({ message: `Company ${companyId} not found` });
+    throw new NotFoundError({ message: `Company ${companyId} not found` });
   if (company.companyGroupId) {
     return { id: companyId, groupId: company.companyGroupId };
   }
-  const noGroup = new InternalFailure({
+  const noGroup = new InternalError({
     message: `Company ${companyId} has no company group`
   });
   if (!groupless) throw noGroup;
@@ -5843,7 +5845,6 @@ async function resolveSupplierProcess(
 }
 export async function importStockQuantities(
   db: Kysely<KyselyDatabase>,
-  client: SupabaseClient<Database>,
   args: {
     table: StockImportTable;
     mappedRecords: Rec[];
@@ -9724,7 +9725,7 @@ export async function importCsvTable(
     case "inventoryQuantity":
     case "batchQuantity":
     case "serialQuantity": {
-      await importStockQuantities(db, client, {
+      await importStockQuantities(db, {
         table,
         mappedRecords,
         companyId,
@@ -10102,9 +10103,9 @@ export async function releaseLockedMakeMethod(
 ): Promise<MethodRelease> {
   const { makeMethodId, versions, companyId, userId } = args;
   const current = versions.find((version) => version.id === makeMethodId);
-  if (!current) throw new NotFoundRefusal({ message: "Make method not found" });
+  if (!current) throw new NotFoundError({ message: "Make method not found" });
   if (!makeMethodStatus.can(current.status, "Active")) {
-    throw new ValidationRefusal({
+    throw new ValidationError({
       message: makeMethodStatus.refusal(current.status, "Active")
     });
   }
@@ -10190,21 +10191,21 @@ export const convertDocumentPermission = {
   rules: {
     // `activateMethodVersion` passes the item's row rule instead: a keyed
     // rule names one page, and a method's page is its item's type.
-    methodVersionToActive: { "parts.parts": "Edit" },
-    purchaseOrderToPurchaseInvoice: { "invoicing.purchaseInvoices": "Edit" },
+    methodVersionToActive: Permissions.Parts.Parts.Edit,
+    purchaseOrderToPurchaseInvoice: Permissions.Invoicing.PurchaseInvoices.Edit,
     quoteToSalesOrder: quoteToSalesOrderPermission,
-    salesOrderToSalesInvoice: { "invoicing.salesInvoices": "Edit" },
+    salesOrderToSalesInvoice: Permissions.Invoicing.SalesInvoices.Edit,
     salesRfqToQuote: salesRfqToQuotePermission,
-    shipmentToSalesInvoice: { "invoicing.salesInvoices": "Edit" },
+    shipmentToSalesInvoice: Permissions.Invoicing.SalesInvoices.Edit,
     supplierQuoteToPurchaseOrder: supplierQuoteToPurchaseOrderPermission,
-    warehouseTransferToShipment: {
-      "inventory.warehouseTransfers": "Edit",
-      "inventory.shipments": "Create"
-    },
-    warehouseTransferToReceipt: {
-      "inventory.warehouseTransfers": "Edit",
-      "inventory.receipts": "Create"
-    }
+    warehouseTransferToShipment: Permissions.all(
+      Permissions.Inventory.WarehouseTransfers.Edit,
+      Permissions.Inventory.Shipments.Create
+    ),
+    warehouseTransferToReceipt: Permissions.all(
+      Permissions.Inventory.WarehouseTransfers.Edit,
+      Permissions.Inventory.Receipts.Create
+    )
   }
 } satisfies PermissionRule<z.output<typeof convertInput>>;
 
@@ -10233,7 +10234,7 @@ export async function convertDocument(
       });
       if (makeMethod.error) throw new Error(makeMethod.error.message);
       if (!makeMethod.data)
-        throw new NotFoundRefusal({ message: "Make method not found" });
+        throw new NotFoundError({ message: "Make method not found" });
       const { itemId } = makeMethod.data;
 
       if (await isStrictBackflush(db, companyId)) {
@@ -10292,15 +10293,15 @@ export async function convertDocument(
       ]);
 
       if (!purchaseOrder.data)
-        throw new NotFoundRefusal({ message: "Purchase order not found" });
+        throw new NotFoundError({ message: "Purchase order not found" });
       if (purchaseOrderLines.error)
         throw new Error(purchaseOrderLines.error.message);
       if (!purchaseOrderPayment.data)
-        throw new NotFoundRefusal({
+        throw new NotFoundError({
           message: "Purchase order payment not found"
         });
       if (!purchaseOrderDelivery.data)
-        throw new NotFoundRefusal({
+        throw new NotFoundError({
           message: "Purchase order delivery not found"
         });
 
@@ -10323,7 +10324,7 @@ export async function convertDocument(
       }, []);
 
       if (!uninvoicedLines || uninvoicedLines.length === 0) {
-        throw new ValidationRefusal({
+        throw new ValidationError({
           message:
             "No lines available to invoice. All lines may already be marked as invoiced complete."
         });
@@ -10509,22 +10510,22 @@ export async function convertDocument(
       ]);
 
       if (quote.error)
-        throw new NotFoundRefusal({ message: `Quote with id ${id} not found` });
+        throw new NotFoundError({ message: `Quote with id ${id} not found` });
       if (quoteLines.error || !quoteLines.data)
-        throw new NotFoundRefusal({
+        throw new NotFoundError({
           message: `Quote Lines with id ${id} not found`
         });
       if (quoteLinePrices.error || !quoteLinePrices.data)
-        throw new NotFoundRefusal({
+        throw new NotFoundError({
           message: `Quote line prices with id ${id} not found`
         });
       const quoteLineRows = quoteLines.data;
       if (quotePayment.error)
-        throw new NotFoundRefusal({
+        throw new NotFoundError({
           message: `Quote payment with id ${id} not found`
         });
       if (quoteShipping.error)
-        throw new NotFoundRefusal({
+        throw new NotFoundError({
           message: `Quote shipping with id ${id} not found`
         });
 
@@ -10953,19 +10954,19 @@ export async function convertDocument(
 
       if (salesOrder.error) throw new Error(salesOrder.error.message);
       if (!salesOrder.data)
-        throw new NotFoundRefusal({ message: "Sales order not found" });
+        throw new NotFoundError({ message: "Sales order not found" });
       const order = salesOrder.data;
       if (salesOrderLines.error) throw new Error(salesOrderLines.error.message);
       if (salesOrderPayment.error)
         throw new Error(salesOrderPayment.error.message);
       if (!salesOrderPayment.data)
-        throw new NotFoundRefusal({
+        throw new NotFoundError({
           message: "Sales order payment details not found"
         });
       if (salesOrderShipment.error)
         throw new Error(salesOrderShipment.error.message);
       if (!salesOrderShipment.data)
-        throw new NotFoundRefusal({
+        throw new NotFoundError({
           message: "Sales order delivery details not found"
         });
       const orderShipment = salesOrderShipment.data;
@@ -11000,7 +11001,7 @@ export async function convertDocument(
       }, 0);
 
       if (!uninvoicedLines || uninvoicedLines.length === 0) {
-        throw new ValidationRefusal({
+        throw new ValidationError({
           message:
             "No lines available to invoice. All lines may already be marked as invoiced complete."
         });
@@ -11151,7 +11152,7 @@ export async function convertDocument(
       ]);
 
       if (salesRfq.error)
-        throw new NotFoundRefusal({
+        throw new NotFoundError({
           message: `Sales RFQ with id ${id} not found`
         });
       if (salesRfq.data?.status !== "Ready for Quote")
@@ -11160,7 +11161,7 @@ export async function convertDocument(
         );
 
       if (salesRfqLines.error) {
-        throw new NotFoundRefusal({
+        throw new NotFoundError({
           message: `Sales RFQ Lines with id ${id} not found`
         });
       }
@@ -11468,7 +11469,7 @@ export async function convertDocument(
           )
           .executeTakeFirst();
         if (Number(claimed.numUpdatedRows ?? 0) === 0) {
-          throw new ValidationRefusal({
+          throw new ValidationError({
             message: salesRfqStatus.refusal(null, "Ready for Quote")
           });
         }
@@ -11588,7 +11589,7 @@ export async function convertDocument(
 
       if (shipment.error) throw shipment.error;
       if (!shipment.data)
-        throw new NotFoundRefusal({ message: "Shipment not found" });
+        throw new NotFoundError({ message: "Shipment not found" });
       if (shipmentLines.error) throw shipmentLines.error;
       if (shipmentFixedAssetLines.error) throw shipmentFixedAssetLines.error;
 
@@ -11652,19 +11653,19 @@ export async function convertDocument(
 
       if (salesOrder.error) throw new Error(salesOrder.error.message);
       if (!salesOrder.data)
-        throw new NotFoundRefusal({ message: "Sales order not found" });
+        throw new NotFoundError({ message: "Sales order not found" });
       const order = salesOrder.data;
       if (salesOrderLines.error) throw new Error(salesOrderLines.error.message);
       if (salesOrderPayment.error)
         throw new Error(salesOrderPayment.error.message);
       if (!salesOrderPayment.data)
-        throw new NotFoundRefusal({
+        throw new NotFoundError({
           message: "Sales order payment details not found"
         });
       if (salesOrderShipment.error)
         throw new Error(salesOrderShipment.error.message);
       if (!salesOrderShipment.data)
-        throw new NotFoundRefusal({
+        throw new NotFoundError({
           message: "Sales order delivery details not found"
         });
       const orderShipment = salesOrderShipment.data;
@@ -11708,7 +11709,7 @@ export async function convertDocument(
       }, 0);
 
       if (!uninvoicedLines || uninvoicedLines.length === 0) {
-        throw new ValidationRefusal({
+        throw new ValidationError({
           message:
             "No lines available to invoice. All lines may already be marked as invoiced complete."
         });
@@ -11901,9 +11902,9 @@ export async function convertDocument(
       );
 
       if (quote.error)
-        throw new NotFoundRefusal({ message: `Quote with id ${id} not found` });
+        throw new NotFoundError({ message: `Quote with id ${id} not found` });
       if (quoteLines.error)
-        throw new NotFoundRefusal({
+        throw new NotFoundError({
           message: `Quote Lines with id ${id} not found`
         });
 
@@ -12276,7 +12277,7 @@ export async function convertDocument(
       if (warehouseTransfer.error)
         throw new Error(warehouseTransfer.error.message);
       if (!warehouseTransfer.data)
-        throw new NotFoundRefusal({ message: "Warehouse transfer not found" });
+        throw new NotFoundError({ message: "Warehouse transfer not found" });
       if (warehouseTransferLines.error)
         throw new Error(warehouseTransferLines.error.message);
 
@@ -12349,7 +12350,7 @@ export async function convertDocument(
       if (warehouseTransfer.error)
         throw new Error(warehouseTransfer.error.message);
       if (!warehouseTransfer.data)
-        throw new NotFoundRefusal({ message: "Warehouse transfer not found" });
+        throw new NotFoundError({ message: "Warehouse transfer not found" });
       if (warehouseTransferLines.error)
         throw new Error(warehouseTransferLines.error.message);
 
@@ -12503,29 +12504,29 @@ async function deleteDraftReceiptLines(
 export const createDocumentPermission = {
   by: "type",
   rules: {
-    nonConformanceTasks: { "quality.issues": "Edit" },
-    purchaseOrderFromJob: {
-      "purchasing.purchaseOrders": "Create",
-      "production.jobs": "Create"
-    },
-    receiptDefault: { "inventory.receipts": "Create" },
-    receiptFromPurchaseOrder: { "inventory.receipts": "Create" },
-    receiptFromInboundTransfer: { "inventory.receipts": "Create" },
-    receiptFromSalesReturnOrder: { "inventory.receipts": "Create" },
-    receiptFromWarehouseTransfer: { "inventory.receipts": "Create" },
-    receiptLineSplit: { "inventory.receipts": "Create" },
-    shipmentDefault: { "inventory.shipments": "Create" },
-    shipmentFromPurchaseOrder: { "inventory.shipments": "Create" },
-    shipmentFromWarehouseTransfer: { "inventory.shipments": "Create" },
-    shipmentFromPurchaseReturnOrder: { "inventory.shipments": "Create" },
-    shipmentFromSalesOrder: { "inventory.shipments": "Create" },
-    shipmentFromSalesReturnOrder: { "inventory.shipments": "Create" },
-    shipmentFromSalesOrderLine: { "inventory.shipments": "Create" },
-    shipmentLineSplit: { "inventory.shipments": "Create" },
-    shipmentFromRentalAgreement: { "inventory.shipments": "Create" },
-    receiptFromRentalAgreement: { "inventory.receipts": "Create" },
-    shipmentFromCustomerContract: { "inventory.shipments": "Create" },
-    journalEntry: { "accounting.journalEntries": "Create" }
+    nonConformanceTasks: Permissions.Quality.Issues.Edit,
+    purchaseOrderFromJob: Permissions.all(
+      Permissions.Purchasing.PurchaseOrders.Create,
+      Permissions.Production.Jobs.Create
+    ),
+    receiptDefault: Permissions.Inventory.Receipts.Create,
+    receiptFromPurchaseOrder: Permissions.Inventory.Receipts.Create,
+    receiptFromInboundTransfer: Permissions.Inventory.Receipts.Create,
+    receiptFromSalesReturnOrder: Permissions.Inventory.Receipts.Create,
+    receiptFromWarehouseTransfer: Permissions.Inventory.Receipts.Create,
+    receiptLineSplit: Permissions.Inventory.Receipts.Create,
+    shipmentDefault: Permissions.Inventory.Shipments.Create,
+    shipmentFromPurchaseOrder: Permissions.Inventory.Shipments.Create,
+    shipmentFromWarehouseTransfer: Permissions.Inventory.Shipments.Create,
+    shipmentFromPurchaseReturnOrder: Permissions.Inventory.Shipments.Create,
+    shipmentFromSalesOrder: Permissions.Inventory.Shipments.Create,
+    shipmentFromSalesReturnOrder: Permissions.Inventory.Shipments.Create,
+    shipmentFromSalesOrderLine: Permissions.Inventory.Shipments.Create,
+    shipmentLineSplit: Permissions.Inventory.Shipments.Create,
+    shipmentFromRentalAgreement: Permissions.Inventory.Shipments.Create,
+    receiptFromRentalAgreement: Permissions.Inventory.Receipts.Create,
+    shipmentFromCustomerContract: Permissions.Inventory.Shipments.Create,
+    journalEntry: Permissions.Accounting.JournalEntries.Create
   }
 } satisfies PermissionRule<z.output<typeof createInput>>;
 
@@ -12688,7 +12689,7 @@ async function addJobShipmentLine(
     .returning(["id"])
     .executeTakeFirst();
   if (!shipmentLine?.id)
-    throw new NotFoundRefusal({ message: "Shipment line not found" });
+    throw new NotFoundError({ message: "Shipment line not found" });
   if (unitIds.length === 0) return false;
 
   // Merged into the stored attributes, so a concurrent attribute write is kept.
@@ -12751,7 +12752,7 @@ async function skippedJobLineMessages(
       `${item.readableIdWithRevision ?? item.name}: no finished units are in stock at ${where} yet. Complete them to inventory on the job first.`
   );
   if (!line && !fixedAssetLine)
-    throw new ValidationRefusal({ message: messages.join(" ") });
+    throw new ValidationError({ message: messages.join(" ") });
   return messages;
 }
 
@@ -12792,6 +12793,162 @@ export async function clearShipmentTags(
     );
   }
   await query.execute();
+}
+
+/** The header of a new Draft Outside Processing order. */
+export type OutsideProcessingPurchaseOrderHeader = {
+  companyId: string;
+  userId: string;
+  supplierId: string;
+  supplierContactId: string | null;
+  supplierLocationId: string | null;
+  /** The job the order's badge shows. */
+  jobId: string | null;
+  jobReadableId: string | null;
+  currencyCode: string;
+  exchangeRate: number;
+  /** When `exchangeRate` was read. Left out, it is now; an order that copies
+   *  another's rate copies its date too. */
+  exchangeRateUpdatedAt?: string | null;
+  delivery: {
+    locationId: string | null;
+    shippingMethodId?: string | null;
+    shippingTermId?: string | null;
+  };
+  payment: {
+    paymentTermId?: string | null;
+    invoiceSupplierId?: string | null;
+    invoiceSupplierContactId?: string | null;
+    invoiceSupplierLocationId?: string | null;
+  };
+};
+
+/**
+ * Creates a Draft Outside Processing order with its supplier interaction,
+ * delivery and payment. Job release creates one for each supplier;
+ * `movePurchaseOrderLines` creates one from the order the lines leave.
+ *
+ * @throws When the sequence or an insert returns no row.
+ */
+export async function insertOutsideProcessingPurchaseOrder(
+  trx: KyselyTx,
+  header: OutsideProcessingPurchaseOrderHeader
+): Promise<{ id: string; purchaseOrderId: string }> {
+  const { companyId, userId } = header;
+  const supplierInteraction = await trx
+    .insertInto("supplierInteraction")
+    .values({ companyId, supplierId: header.supplierId })
+    .returning(["id"])
+    .executeTakeFirst();
+  if (!supplierInteraction?.id) {
+    throw new Error("Failed to create supplier interaction");
+  }
+  const nextSequence = await getNextSequence(trx, "purchaseOrder", companyId);
+  if (!nextSequence) throw new Error("Failed to get next sequence");
+
+  const order = await trx
+    .insertInto("purchaseOrder")
+    .values({
+      purchaseOrderId: nextSequence,
+      status: "Draft",
+      supplierId: header.supplierId,
+      supplierContactId: header.supplierContactId,
+      supplierLocationId: header.supplierLocationId,
+      jobId: header.jobId,
+      jobReadableId: header.jobReadableId,
+      companyId,
+      createdBy: userId,
+      purchaseOrderType: "Outside Processing",
+      supplierInteractionId: supplierInteraction.id,
+      currencyCode: header.currencyCode,
+      exchangeRate: header.exchangeRate,
+      exchangeRateUpdatedAt:
+        header.exchangeRateUpdatedAt === undefined
+          ? datetime.timestamp()
+          : header.exchangeRateUpdatedAt
+    })
+    .returning(["id", "purchaseOrderId"])
+    .executeTakeFirst();
+  if (!order?.id) throw new Error("Failed to create purchase order");
+
+  await Promise.all([
+    trx
+      .insertInto("purchaseOrderDelivery")
+      .values({ id: order.id, ...header.delivery, companyId })
+      .execute(),
+    trx
+      .insertInto("purchaseOrderPayment")
+      .values({ id: order.id, ...header.payment, companyId })
+      .execute()
+  ]);
+  return { id: order.id, purchaseOrderId: order.purchaseOrderId };
+}
+
+/**
+ * Why job release may not put a supplier's outside processing lines on the
+ * order the caller chose for it, or null. Release checks every chosen order
+ * before it releases the first job, so a refused order releases no job.
+ */
+export async function outsideProcessingTargetsRefusal(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  purchaseOrdersBySupplierId: Record<string, string>
+): Promise<string | null> {
+  const chosen = Object.entries(purchaseOrdersBySupplierId).filter(
+    ([, orderId]) => orderId && orderId !== "new"
+  );
+  if (chosen.length === 0) return null;
+  const [orders, suppliers, company] = await Promise.all([
+    db
+      .selectFrom("purchaseOrder")
+      .select([
+        "id",
+        "purchaseOrderId",
+        "status",
+        "supplierId",
+        "currencyCode",
+        "purchaseOrderType"
+      ])
+      .where("companyId", "=", companyId)
+      .where(
+        "id",
+        "in",
+        chosen.map(([, orderId]) => orderId)
+      )
+      .execute(),
+    db
+      .selectFrom("supplier")
+      .select(["id", "currencyCode"])
+      .where("companyId", "=", companyId)
+      .where(
+        "id",
+        "in",
+        chosen.map(([supplierId]) => supplierId)
+      )
+      .execute(),
+    db
+      .selectFrom("company")
+      .select("baseCurrencyCode")
+      .where("id", "=", companyId)
+      .executeTakeFirstOrThrow()
+  ]);
+  for (const [supplierId, orderId] of chosen) {
+    const order = orders.find((row) => row.id === orderId);
+    const refusal = outsideProcessingTargetRefusal(
+      order && {
+        ...order,
+        currencyCode: order.currencyCode ?? company.baseCurrencyCode
+      },
+      {
+        supplierId,
+        currencyCode:
+          suppliers.find((supplier) => supplier.id === supplierId)
+            ?.currencyCode ?? company.baseCurrencyCode
+      }
+    );
+    if (refusal) return refusal;
+  }
+  return null;
 }
 
 /** Creates receipts, shipments, NCR tasks, purchase orders and journal entries, per `type`. */
@@ -12845,7 +13002,7 @@ export async function createDocument(
 
       if (nonConformance.error) throw new Error(nonConformance.error.message);
       if (!nonConformance.data)
-        throw new NotFoundRefusal({ message: "Non-conformance not found" });
+        throw new NotFoundError({ message: "Non-conformance not found" });
 
       const workflow = nonConformance.data?.nonConformanceWorkflowId
         ? await maybeSingle(db, "nonConformanceWorkflow", {
@@ -13090,7 +13247,7 @@ export async function createDocument(
       ]);
 
       if (job.error) throw new Error(job.error.message);
-      if (!job.data) throw new NotFoundRefusal({ message: "Job not found" });
+      if (!job.data) throw new NotFoundError({ message: "Job not found" });
       if (jobOperations.error) throw new Error(jobOperations.error.message);
 
       // Caller-chosen existing POs must belong to this company — lines are
@@ -13349,89 +13506,32 @@ export async function createDocument(
                 ? undefined
                 : purchaseOrdersBySupplierId[supplier];
 
+            const chosen = !!purchaseOrderId;
             if (!purchaseOrderId) {
               const party = supplierParties.get(supplier);
-              const supplierInteraction = await trx
-                .insertInto("supplierInteraction")
-                .values({
-                  companyId,
-                  supplierId: supplier
-                })
-                .returning(["id"])
-                .execute();
-
-              const supplierInteractionId = supplierInteraction?.[0]?.id;
-              const nextSequence = await getNextSequence(
-                trx,
-                "purchaseOrder",
-                companyId
-              );
-
-              if (!nextSequence) throw new Error("Failed to get next sequence");
-              if (!supplierInteractionId)
-                throw new Error("Failed to create supplier interaction");
-
-              const order = await trx
-                .insertInto("purchaseOrder")
-                .values({
-                  purchaseOrderId: nextSequence,
-                  status: "Draft",
-                  supplierId: supplier,
-                  supplierContactId: party?.supplierContactId ?? null,
-                  supplierLocationId: party?.supplierLocationId ?? null,
-                  jobId: jobId,
-                  jobReadableId: job.data?.jobId,
-                  companyId: companyId,
-                  createdBy: userId,
-                  purchaseOrderType: "Outside Processing",
-                  supplierInteractionId: supplierInteractionId,
-                  currencyCode: supplierCurrencyCode,
-                  exchangeRate,
-                  exchangeRateUpdatedAt: datetime.timestamp()
-                })
-                .returning(["id"])
-                .execute();
-
-              if (!order?.[0]?.id)
-                throw new Error("Failed to create purchase order");
-
-              purchaseOrderId = order[0].id;
-
-              // Create purchase order delivery and payment
-              const locationId = job.data?.locationId ?? null; // Default location
-              const shippingMethodId = shipping?.shippingMethodId;
-              const shippingTermId = shipping?.shippingTermId;
-
-              const paymentTermId = payment?.paymentTermId;
-              const invoiceSupplierId = payment?.invoiceSupplierId;
-              const invoiceSupplierContactId =
-                payment?.invoiceSupplierContactId;
-              const invoiceSupplierLocationId =
-                payment?.invoiceSupplierLocationId;
-
-              await Promise.all([
-                trx
-                  .insertInto("purchaseOrderDelivery")
-                  .values({
-                    id: purchaseOrderId,
-                    locationId,
-                    shippingMethodId,
-                    shippingTermId,
-                    companyId
-                  })
-                  .execute(),
-                trx
-                  .insertInto("purchaseOrderPayment")
-                  .values({
-                    id: purchaseOrderId,
-                    invoiceSupplierId,
-                    invoiceSupplierContactId,
-                    invoiceSupplierLocationId,
-                    paymentTermId,
-                    companyId
-                  })
-                  .execute()
-              ]);
+              const created = await insertOutsideProcessingPurchaseOrder(trx, {
+                companyId,
+                userId,
+                supplierId: supplier,
+                supplierContactId: party?.supplierContactId ?? null,
+                supplierLocationId: party?.supplierLocationId ?? null,
+                jobId,
+                jobReadableId: job.data?.jobId ?? null,
+                currencyCode: supplierCurrencyCode,
+                exchangeRate,
+                delivery: {
+                  locationId: job.data?.locationId ?? null,
+                  shippingMethodId: shipping?.shippingMethodId,
+                  shippingTermId: shipping?.shippingTermId
+                },
+                payment: {
+                  paymentTermId: payment?.paymentTermId,
+                  invoiceSupplierId: payment?.invoiceSupplierId,
+                  invoiceSupplierContactId: payment?.invoiceSupplierContactId,
+                  invoiceSupplierLocationId: payment?.invoiceSupplierLocationId
+                }
+              });
+              purchaseOrderId = created.id;
             }
 
             purchaseOrderIdsBySupplierId[supplier] = purchaseOrderId;
@@ -13439,7 +13539,15 @@ export async function createDocument(
             const [order, decimals] = await Promise.all([
               trx
                 .selectFrom("purchaseOrder")
-                .select(["orderDate", "currencyCode"])
+                .select([
+                  "purchaseOrderId",
+                  "orderDate",
+                  "currencyCode",
+                  "exchangeRate",
+                  "status",
+                  "supplierId",
+                  "purchaseOrderType"
+                ])
                 .where("id", "=", purchaseOrderId)
                 .where("companyId", "=", companyId)
                 .executeTakeFirst(),
@@ -13448,6 +13556,20 @@ export async function createDocument(
                 () => null
               )
             ]);
+            // A chosen order takes the lines only if it can (`releaseCheckedJobs`
+            // checked first; this guards every other caller). Its lines take its
+            // rate: the header trigger keeps every line at the header's rate.
+            if (chosen) {
+              const refusal = outsideProcessingTargetRefusal(
+                order && {
+                  ...order,
+                  currencyCode: order.currencyCode ?? baseCurrencyCode
+                },
+                { supplierId: supplier, currencyCode: supplierCurrencyCode }
+              );
+              if (refusal) throw new RuleError({ message: refusal });
+            }
+            const orderRate = order?.exchangeRate ?? exchangeRate;
             const taxDate = order?.orderDate ?? today;
             const supplierTaxCodeId =
               supplierTaxes.data?.find((row) => row.supplierId === supplier)
@@ -13477,22 +13599,28 @@ export async function createDocument(
               const supplierProcess = resolveSupplierProcess(operation);
 
               if (item && supplierProcess) {
-                const totalCostWithUnitPrice =
-                  (operation.operationUnitCost ?? 0) *
-                  (operation.operationQuantity ?? 0);
-                const totalCostWithMinimumCost =
-                  (operation.operationMinimumCost ?? 0) > totalCostWithUnitPrice
-                    ? (operation.operationMinimumCost ?? 0)
-                    : totalCostWithUnitPrice;
+                // Released alone, the line pays its own minimum. Reprice shares
+                // one minimum across the lines of a process on one order.
+                const supplierUnitPrice = priceOutsideProcessingLines(
+                  [
+                    {
+                      quantity: operation.operationQuantity ?? 0,
+                      unitCost: operation.operationUnitCost ?? 0,
+                      minimumCost: operation.operationMinimumCost ?? 0
+                    }
+                  ],
+                  orderRate
+                ).lines[0]!.supplierUnitPrice;
+                const purchaseQuantity = operation.operationQuantity || 1;
 
                 const tax = newPurchaseLineTax(supplierDecision, {
                   itemTaxable: item.taxable !== false,
                   date: taxDate,
-                  base: totalCostWithMinimumCost,
+                  base: taxableBase(supplierUnitPrice, purchaseQuantity, 0),
                   currencyDecimals: decimals
                 });
                 if (tax.error !== null)
-                  throw new ValidationRefusal({ message: tax.error });
+                  throw new ValidationError({ message: tax.error });
 
                 // Create purchase order line
                 purchaseOrderLineInserts.push({
@@ -13501,21 +13629,17 @@ export async function createDocument(
                   purchaseOrderLineType: item.type,
                   itemId: item.id,
                   description: item.name || item.description,
-                  purchaseQuantity: operation.operationQuantity || 1,
+                  purchaseQuantity,
                   purchaseUnitOfMeasureCode: item.unitOfMeasureCode,
                   inventoryUnitOfMeasureCode: item.unitOfMeasureCode,
                   conversionFactor: 1,
-                  supplierUnitPrice:
-                    operation.operationQuantity &&
-                    operation.operationQuantity > 0
-                      ? totalCostWithMinimumCost / operation.operationQuantity
-                      : totalCostWithMinimumCost,
+                  supplierUnitPrice,
                   locationId: job.data?.locationId,
                   jobId: job.data?.id,
                   jobOperationId: operation.id,
                   companyId,
                   createdBy: userId,
-                  exchangeRate
+                  exchangeRate: orderRate
                 });
               }
             }
@@ -13619,7 +13743,7 @@ export async function createDocument(
         ]);
 
       if (!purchaseOrder.data)
-        throw new NotFoundRefusal({ message: "Purchase order not found" });
+        throw new NotFoundError({ message: "Purchase order not found" });
       if (purchaseOrderLines.error)
         throw new Error(purchaseOrderLines.error.message);
 
@@ -13694,7 +13818,7 @@ export async function createDocument(
       // A supplied id that is not this company's receipt is a 404, not a
       // silent create-new.
       if (existingReceiptId && !receipt.data)
-        throw new NotFoundRefusal({ message: "Receipt not found" });
+        throw new NotFoundError({ message: "Receipt not found" });
       const hasReceipt = !!receipt.data?.id;
       const isOutsideOperation =
         purchaseOrder.data.purchaseOrderType === "Outside Processing";
@@ -14015,7 +14139,7 @@ export async function createDocument(
         ]);
 
       if (!warehouseTransfer.data)
-        throw new NotFoundRefusal({ message: "Warehouse transfer not found" });
+        throw new NotFoundError({ message: "Warehouse transfer not found" });
       if (warehouseTransferLines.error)
         throw new Error(warehouseTransferLines.error.message);
 
@@ -14046,7 +14170,7 @@ export async function createDocument(
       // A supplied id that is not this company's receipt is a 404, not a
       // silent create-new.
       if (existingReceiptId && !receipt.data)
-        throw new NotFoundRefusal({ message: "Receipt not found" });
+        throw new NotFoundError({ message: "Receipt not found" });
       const hasReceipt = !!receipt.data?.id;
 
       const previouslyReceivedQuantitiesByLine = (
@@ -14182,7 +14306,7 @@ export async function createDocument(
       ]);
 
       if (!salesReturnOrder.data)
-        throw new NotFoundRefusal({ message: "Sales return order not found" });
+        throw new NotFoundError({ message: "Sales return order not found" });
       if (salesReturnOrder.data.status !== "To Receive")
         throw new Error(
           `Cannot receive against a return order in ${salesReturnOrder.data.status} status`
@@ -14247,7 +14371,7 @@ export async function createDocument(
       // A supplied id that is not this company's receipt is a 404, not a
       // silent create-new.
       if (existingReceiptId && !receipt.data)
-        throw new NotFoundRefusal({ message: "Receipt not found" });
+        throw new NotFoundError({ message: "Receipt not found" });
       const hasReceipt = !!receipt.data?.id;
       // Re-targeting deletes and rebuilds the lines — only a Draft may be
       // rebuilt; a Posted document's lines are referenced by ledger rows.
@@ -14380,7 +14504,7 @@ export async function createDocument(
         ]);
 
       if (!warehouseTransfer.data)
-        throw new NotFoundRefusal({ message: "Warehouse transfer not found" });
+        throw new NotFoundError({ message: "Warehouse transfer not found" });
       if (warehouseTransferLines.error)
         throw new Error(warehouseTransferLines.error.message);
 
@@ -14411,7 +14535,7 @@ export async function createDocument(
       // A supplied id that is not this company's receipt is a 404, not a
       // silent create-new.
       if (existingReceiptId && !receipt.data)
-        throw new NotFoundRefusal({ message: "Receipt not found" });
+        throw new NotFoundError({ message: "Receipt not found" });
       const hasReceipt = !!receipt.data?.id;
 
       const previouslyReceivedQuantitiesByLine = (
@@ -14550,10 +14674,9 @@ export async function createDocument(
           .where("companyId", "=", companyId)
           .forShare()
           .executeTakeFirst();
-        if (!receipt)
-          throw new NotFoundRefusal({ message: "Receipt not found" });
+        if (!receipt) throw new NotFoundError({ message: "Receipt not found" });
         if (receipt.status !== "Draft") {
-          throw new ValidationRefusal({
+          throw new ValidationError({
             message: "A posted receipt can no longer be changed"
           });
         }
@@ -14566,7 +14689,7 @@ export async function createDocument(
           .forUpdate()
           .executeTakeFirst();
         if (!locked)
-          throw new NotFoundRefusal({ message: "Receipt line not found" });
+          throw new NotFoundError({ message: "Receipt line not found" });
 
         const [receiptLine, trackedEntities] = await inOrder([
           () => single(trx, "receiptLine", { companyId, id: receiptLineId }),
@@ -14582,7 +14705,7 @@ export async function createDocument(
         });
 
         if (!receiptLine.data) {
-          throw new NotFoundRefusal({ message: "Receipt line not found" });
+          throw new NotFoundError({ message: "Receipt line not found" });
         }
         const { id: _id, ...data } = receiptLine.data;
 
@@ -14672,7 +14795,7 @@ export async function createDocument(
               status: entity.status
             });
             if (!trackedEntityStatus.can(entity.status, settled.status)) {
-              throw new ValidationRefusal({
+              throw new ValidationError({
                 message: trackedEntityStatus.refusal(
                   entity.status,
                   settled.status
@@ -14760,7 +14883,7 @@ export async function createDocument(
         ]);
 
       if (!warehouseTransfer.data)
-        throw new NotFoundRefusal({ message: "Warehouse transfer not found" });
+        throw new NotFoundError({ message: "Warehouse transfer not found" });
       if (warehouseTransferLines.error)
         throw new Error(warehouseTransferLines.error.message);
 
@@ -14791,7 +14914,7 @@ export async function createDocument(
       // A supplied id that is not this company's shipment is a 404, not a
       // silent create-new.
       if (existingShipmentId && !shipment.data)
-        throw new NotFoundRefusal({ message: "Shipment not found" });
+        throw new NotFoundError({ message: "Shipment not found" });
       const hasShipment = !!shipment.data?.id;
 
       const previouslyShippedQuantitiesByLine = (
@@ -14966,7 +15089,7 @@ export async function createDocument(
       );
 
       if (!salesReturnOrder.data)
-        throw new NotFoundRefusal({ message: "Sales return order not found" });
+        throw new NotFoundError({ message: "Sales return order not found" });
       if (salesReturnOrderLines.error)
         throw new Error(salesReturnOrderLines.error.message);
       // Goods can only go back out once they came in: the return must be
@@ -15073,7 +15196,7 @@ export async function createDocument(
       // A supplied id that is not this company's shipment is a 404, not a
       // silent create-new.
       if (existingShipmentId && !shipment.data)
-        throw new NotFoundRefusal({ message: "Shipment not found" });
+        throw new NotFoundError({ message: "Shipment not found" });
       const hasShipment = !!shipment.data?.id;
       if (hasShipment && shipment.data!.status !== "Draft")
         throw new Error(`Cannot re-source a ${shipment.data!.status} shipment`);
@@ -15255,7 +15378,7 @@ export async function createDocument(
         ]);
 
       if (!purchaseReturnOrder.data)
-        throw new NotFoundRefusal({
+        throw new NotFoundError({
           message: "Purchase return order not found"
         });
       if (purchaseReturnOrder.data.status !== "To Ship")
@@ -15292,7 +15415,7 @@ export async function createDocument(
       // A supplied id that is not this company's shipment is a 404, not a
       // silent create-new.
       if (existingShipmentId && !shipment.data)
-        throw new NotFoundRefusal({ message: "Shipment not found" });
+        throw new NotFoundError({ message: "Shipment not found" });
       const hasShipment = !!shipment.data?.id;
       if (hasShipment && shipment.data!.status !== "Draft")
         throw new Error(`Cannot re-source a ${shipment.data!.status} shipment`);
@@ -15601,7 +15724,7 @@ export async function createDocument(
       ]);
 
       if (!purchaseOrder.data)
-        throw new NotFoundRefusal({ message: "Purchase order not found" });
+        throw new NotFoundError({ message: "Purchase order not found" });
       if (purchaseOrderLines.error)
         throw new Error(purchaseOrderLines.error.message);
 
@@ -15628,7 +15751,7 @@ export async function createDocument(
       // A supplied id that is not this company's shipment is a 404, not a
       // silent create-new.
       if (existingShipmentId && !shipment.data)
-        throw new NotFoundRefusal({ message: "Shipment not found" });
+        throw new NotFoundError({ message: "Shipment not found" });
       const hasShipment = !!shipment.data?.id;
       const isOutsideOperation =
         purchaseOrder.data.purchaseOrderType === "Outside Processing";
@@ -15818,7 +15941,7 @@ export async function createDocument(
       ]);
 
       if (!salesOrder.data)
-        throw new NotFoundRefusal({ message: "Sales order not found" });
+        throw new NotFoundError({ message: "Sales order not found" });
       if (salesOrderLines.error) throw new Error(salesOrderLines.error.message);
 
       const items = await many(
@@ -15844,7 +15967,7 @@ export async function createDocument(
       // A supplied id that is not this company's shipment is a 404, not a
       // silent create-new.
       if (existingShipmentId && !shipment.data)
-        throw new NotFoundRefusal({ message: "Shipment not found" });
+        throw new NotFoundError({ message: "Shipment not found" });
       const hasShipment = !!shipment.data?.id;
       if (hasShipment && shipment.data!.status !== "Draft")
         throw new Error(`Cannot re-source a ${shipment.data!.status} shipment`);
@@ -16100,7 +16223,7 @@ export async function createDocument(
       });
 
       if (!salesOrderLine.data || !salesOrderLine.data.itemId)
-        throw new NotFoundRefusal({ message: "Sales order line not found" });
+        throw new NotFoundError({ message: "Sales order line not found" });
       // Services are never shipped
       if (salesOrderLine.data.salesOrderLineType === "Service")
         throw new Error("Service lines cannot be shipped");
@@ -16124,7 +16247,7 @@ export async function createDocument(
       ]);
 
       if (!salesOrder.data)
-        throw new NotFoundRefusal({ message: "Sales order not found" });
+        throw new NotFoundError({ message: "Sales order not found" });
 
       const item = await single(
         db,
@@ -16133,7 +16256,7 @@ export async function createDocument(
         { columns: ["id", "itemTrackingType"] }
       );
 
-      if (!item.data) throw new NotFoundRefusal({ message: "Item not found" });
+      if (!item.data) throw new NotFoundError({ message: "Item not found" });
 
       const isSerial = item.data.itemTrackingType === "Serial";
       const isBatch = item.data.itemTrackingType === "Batch";
@@ -16141,7 +16264,7 @@ export async function createDocument(
       // A supplied id that is not this company's shipment is a 404, not a
       // silent create-new.
       if (existingShipmentId && !shipment.data)
-        throw new NotFoundRefusal({ message: "Shipment not found" });
+        throw new NotFoundError({ message: "Shipment not found" });
       const hasShipment = !!shipment.data?.id;
       if (hasShipment && shipment.data!.status !== "Draft")
         throw new Error(`Cannot re-source a ${shipment.data!.status} shipment`);
@@ -16310,7 +16433,7 @@ export async function createDocument(
       ]);
 
       if (!shipmentLine.data)
-        throw new NotFoundRefusal({ message: "Shipment line not found" });
+        throw new NotFoundError({ message: "Shipment line not found" });
 
       await db.transaction().execute(async (trx) => {
         const { id: _id, ...data } = shipmentLine.data;
@@ -16370,9 +16493,9 @@ export async function createDocument(
           .forUpdate()
           .executeTakeFirst();
         if (!agreement)
-          throw new NotFoundRefusal({ message: "Rental agreement not found" });
+          throw new NotFoundError({ message: "Rental agreement not found" });
         if (agreement.status !== "Active") {
-          throw new ValidationRefusal({
+          throw new ValidationError({
             message: `Rental agreement ${agreement.rentalAgreementId} is ${agreement.status}; units are delivered from an Active agreement`
           });
         }
@@ -16421,7 +16544,7 @@ export async function createDocument(
         }
         const candidates = await candidatesQuery.orderBy("id").execute();
         if (rentalAgreementLineId && candidates.length === 0) {
-          throw new ValidationRefusal({
+          throw new ValidationError({
             message: "Only a Pending unit can be delivered"
           });
         }
@@ -16432,7 +16555,7 @@ export async function createDocument(
             (row) => row.rentalAgreementLineId === rentalAgreementLineId
           );
           if (onDocument && onDocument.shipmentId !== draft.id) {
-            throw new ValidationRefusal({
+            throw new ValidationError({
               message: "The unit is already on an open shipment"
             });
           }
@@ -16465,7 +16588,7 @@ export async function createDocument(
         );
         const units = candidates.filter((line) => !onOpenDocument.has(line.id));
         if (units.length === 0) {
-          throw new ValidationRefusal({ message: "No units to deliver" });
+          throw new ValidationError({ message: "No units to deliver" });
         }
 
         const header = await trx
@@ -16499,7 +16622,7 @@ export async function createDocument(
       });
     }
     case "shipmentFromCustomerContract": {
-      // A contract delivery (spec section 10.4): one Draft shipment per
+      // A contract delivery: one Draft shipment per
       // contract holds its part CLINs, each at what its jobs completed and
       // it has not delivered yet. The part moves no stock: the job consumed
       // it to the project. A per-CLIN shortcut adds its line to the Draft.
@@ -16528,9 +16651,9 @@ export async function createDocument(
           .forUpdate()
           .executeTakeFirst();
         if (!contract)
-          throw new NotFoundRefusal({ message: "Contract not found" });
+          throw new NotFoundError({ message: "Contract not found" });
         if (contract.status !== "Active") {
-          throw new ValidationRefusal({
+          throw new ValidationError({
             message: `Contract ${contract.customerContractId} is ${contract.status}; parts are delivered on an Active contract`
           });
         }
@@ -16571,13 +16694,13 @@ export async function createDocument(
         }
         const lines = await linesQuery.orderBy("l.sortOrder").execute();
         if (customerContractLineId && lines.length === 0) {
-          throw new ValidationRefusal({
+          throw new ValidationError({
             message: "Only a contract line that names a part is delivered"
           });
         }
         const lineIds = lines.map((line) => line.id);
         if (lineIds.length === 0) {
-          throw new ValidationRefusal({ message: "Nothing to deliver" });
+          throw new ValidationError({ message: "Nothing to deliver" });
         }
 
         const [jobs, shipped, draft] = await Promise.all([
@@ -16661,12 +16784,12 @@ export async function createDocument(
             customerContractLineId &&
             !onOpenDocument.has(customerContractLineId)
           ) {
-            throw new ValidationRefusal({ message: "Nothing to deliver" });
+            throw new ValidationError({ message: "Nothing to deliver" });
           }
           return { id: draft.id };
         }
         if (toDeliver.length === 0) {
-          throw new ValidationRefusal({
+          throw new ValidationError({
             message:
               customerContractLineId &&
               onOpenDocument.has(customerContractLineId)
@@ -16719,7 +16842,7 @@ export async function createDocument(
     }
     case "receiptFromRentalAgreement": {
       // A rental return: one Draft receipt per agreement holds the units
-      // that can come back — On Rent ticked, Pending unticked (spec Q8). A
+      // that can come back — On Rent ticked, Pending unticked. A
       // per-unit shortcut adds (or ticks) its unit on it.
       const { rentalAgreementId, rentalAgreementLineId } = payload;
 
@@ -16746,9 +16869,9 @@ export async function createDocument(
           .forUpdate()
           .executeTakeFirst();
         if (!agreement)
-          throw new NotFoundRefusal({ message: "Rental agreement not found" });
+          throw new NotFoundError({ message: "Rental agreement not found" });
         if (agreement.status !== "Active") {
-          throw new ValidationRefusal({
+          throw new ValidationError({
             message: `Rental agreement ${agreement.rentalAgreementId} is ${agreement.status}; units are returned from an Active agreement`
           });
         }
@@ -16799,7 +16922,7 @@ export async function createDocument(
         }
         const candidates = await candidatesQuery.orderBy("id").execute();
         if (rentalAgreementLineId && candidates.length === 0) {
-          throw new ValidationRefusal({
+          throw new ValidationError({
             message: "Only a Pending or On Rent unit can be returned"
           });
         }
@@ -16810,7 +16933,7 @@ export async function createDocument(
             (row) => row.rentalAgreementLineId === rentalAgreementLineId
           );
           if (onDocument && onDocument.receiptId !== draft.id) {
-            throw new ValidationRefusal({
+            throw new ValidationError({
               message: "The unit is already on an open receipt"
             });
           }
@@ -16843,7 +16966,7 @@ export async function createDocument(
         );
         const units = candidates.filter((line) => !onOpenDocument.has(line.id));
         if (units.length === 0) {
-          throw new ValidationRefusal({ message: "No units to return" });
+          throw new ValidationError({ message: "No units to return" });
         }
 
         const header = await trx
@@ -16912,7 +17035,7 @@ export async function createDocument(
       return { id };
     }
     default:
-      throw new ValidationRefusal({ message: "Invalid document type" });
+      throw new ValidationError({ message: "Invalid document type" });
   }
 }
 
@@ -17386,7 +17509,7 @@ export async function currencyDecimals(
     .where("currency.code", "=", currencyCode)
     .executeTakeFirst();
   if (!currency || currency.decimalPlaces === null) {
-    throw new ValidationRefusal({
+    throw new ValidationError({
       message: `Currency ${currencyCode} is not set up for this company`
     });
   }
@@ -17427,7 +17550,7 @@ export async function refuseVoidBeforeCutover(
   if (!postingDate) return;
   const cutoverDate = await readAccountingCutoverDate(db, companyId);
   if (isBeforeCutover(postingDate, cutoverDate)) {
-    throw new ValidationRefusal({ message: message });
+    throw new ValidationError({ message: message });
   }
 }
 
@@ -17738,7 +17861,7 @@ export async function resolveAccountingPeriod(
 
   if (!period) {
     const yearRefusal = postingYearRefusal(requestedDate);
-    if (yearRefusal) throw new ValidationRefusal({ message: yearRefusal });
+    if (yearRefusal) throw new ValidationError({ message: yearRefusal });
 
     const date = parseDate(requestedDate);
     const fiscalSettings = await db
@@ -17854,15 +17977,13 @@ export function backdatedPostingDate(
     postingStatus === "Posted"
   );
   if (refusal) {
-    throw new ValidationRefusal({
+    throw new ValidationError({
       message: BACKDATED_POSTING_DATE_MESSAGES[refusal]
     });
   }
-  if (!ctx.can({ "accounting.journalEntries": "Edit" })) {
-    throw new ForbiddenRefusal({
-      message: "Posting on a past date needs Edit on Journal Entries."
-    });
-  }
+  // Thrown, like the date refusals above: callers read the date inline.
+  const lacking = ctx.lacks(Permissions.Accounting.JournalEntries.Edit);
+  if (lacking) throw lacking;
   return requested;
 }
 
@@ -17887,12 +18008,12 @@ export function voidPostingDate(args: {
  * Journal Entries. Before accounting is enabled an invoice keeps the opening rules
  * of `backdatedPostingDate`.
  *
- * @throws ValidationRefusal for a malformed, future or pre-cutover date, or
+ * @throws ValidationError for a malformed, future or pre-cutover date, or
  *   before accounting is enabled.
- * @throws ForbiddenRefusal without Edit on Journal Entries.
+ * @throws ForbiddenError without Edit on Journal Entries.
  */
 export async function pastInvoicePostingDate(
-  ctx: Pick<ServiceContext, "can" | "company">,
+  ctx: Pick<ServiceContext, "can" | "company" | "lacks">,
   db: Kysely<DB>,
   args: {
     requested: string | null | undefined;
@@ -17911,17 +18032,17 @@ export async function pastInvoicePostingDate(
   try {
     date = parseDate(requested);
   } catch {
-    throw new ValidationRefusal({
+    throw new ValidationError({
       message: "Use a posting date in YYYY-MM-DD form."
     });
   }
   if (date.compare(parseDate(today)) > 0) {
-    throw new ValidationRefusal({
+    throw new ValidationError({
       message: BACKDATED_POSTING_DATE_MESSAGES.afterToday
     });
   }
   if (postingStatus !== "Posted") {
-    throw new ValidationRefusal({
+    throw new ValidationError({
       message:
         args.notEnabledMessage ??
         "Accounting is not enabled. An invoice posts on today's date."
@@ -17930,15 +18051,12 @@ export async function pastInvoicePostingDate(
   const cutoverDate =
     args.cutoverDate ?? (await readAccountingCutoverDate(db, ctx.company.id));
   if (isBeforeCutover(requested, cutoverDate)) {
-    throw new ValidationRefusal({
+    throw new ValidationError({
       message: `The posting date cannot be before the accounting cutover (${cutoverDate}).`
     });
   }
-  if (!ctx.can({ "accounting.journalEntries": "Edit" })) {
-    throw new ForbiddenRefusal({
-      message: "Posting on a past date needs Edit on Journal Entries."
-    });
-  }
+  const lacking = ctx.lacks(Permissions.Accounting.JournalEntries.Edit);
+  if (lacking) throw lacking;
   return date.toString();
 }
 
@@ -17948,7 +18066,7 @@ export async function pastInvoicePostingDate(
  * refusal. The post resolves the period again in its transaction
  * (`confirmInvoicePostingPeriod`), which is what holds.
  *
- * @throws ValidationRefusal when the period is Locked or Closed.
+ * @throws ValidationError when the period is Locked or Closed.
  */
 export async function refuseClosedPostingPeriod(
   db: Kysely<DB>,
@@ -17967,7 +18085,7 @@ export async function refuseClosedPostingPeriod(
   if (!period) return;
   const closed = period.closeStatus === "Closed" || period.closedAt !== null;
   if (closed || period.closeStatus === "Locked") {
-    throw new ValidationRefusal({
+    throw new ValidationError({
       message: closed
         ? `The accounting period of ${postingDate} is closed. Reopen it, or post on a date in an open period.`
         : `The accounting period of ${postingDate} is locked. Unlock it, or post on a date in an open period.`
@@ -17982,7 +18100,7 @@ export async function refuseClosedPostingPeriod(
  * close that starts now waits for the post. A missing period is created, as a
  * post on today's date does.
  *
- * @throws ValidationRefusal when the period is Locked or Closed.
+ * @throws ValidationError when the period is Locked or Closed.
  */
 export async function confirmInvoicePostingPeriod(
   trx: Kysely<DB>,
@@ -17998,7 +18116,7 @@ export async function confirmInvoicePostingPeriod(
       err instanceof Error &&
       /^Accounting period is (locked|closed)\./.test(err.message)
     ) {
-      throw new ValidationRefusal({
+      throw new ValidationError({
         message: `The accounting period of ${postingDate} is locked or closed. Reopen it, or post on a date in an open period.`
       });
     }
@@ -18267,7 +18385,7 @@ export async function getOffsetAccount(
   accountId: string | null | undefined
 ): Promise<{ id: string; type: AccountType }> {
   if (!accountId) {
-    throw new ValidationRefusal({
+    throw new ValidationError({
       message: "Choose the account the cost was booked to when it was spent"
     });
   }
@@ -18281,7 +18399,7 @@ export async function getOffsetAccount(
     .where("account.isGroup", "=", false)
     .executeTakeFirst();
   if (!account || !isAccountClass(account.class)) {
-    throw new ValidationRefusal({
+    throw new ValidationError({
       message: "The offset account must be an active posting account"
     });
   }
@@ -19446,7 +19564,7 @@ export async function assertPostable(
     .where("companyId", "=", companyId)
     .executeTakeFirst();
   if (document && !["Draft", "Pending"].includes(document.status ?? "")) {
-    throw new ConflictRefusal({
+    throw new ConflictError({
       message: `Cannot post: it is already ${document.status}`
     });
   }
@@ -19471,7 +19589,7 @@ export async function lockPostable(
     .forUpdate()
     .executeTakeFirst();
   if (document && !["Draft", "Pending"].includes(document.status ?? "")) {
-    throw new ConflictRefusal({
+    throw new ConflictError({
       message: `Cannot post: it is already ${document.status}`
     });
   }
@@ -19479,8 +19597,8 @@ export async function lockPostable(
 /**
  * Manual accounting work (recognition runs here) runs only after the
  * company's accounting cutover: before it, journals are Provisional and count
- * nowhere (.ai/specs/implemented/2026-10-08-accounting-cutover.md section 1). The ERP
- * service functions refuse the same work with the same message.
+ * nowhere. The ERP service functions refuse the same work with the same
+ * message.
  */
 export const ACCOUNTING_NOT_STARTED =
   "Set up accounting before you post journals, runs or period closes.";
@@ -19490,7 +19608,7 @@ export async function assertAccountingCutover(
   companyId: string
 ) {
   if (!(await readAccountingCutoverDate(db, companyId))) {
-    throw new ValidationRefusal({ message: ACCOUNTING_NOT_STARTED });
+    throw new ValidationError({ message: ACCOUNTING_NOT_STARTED });
   }
 }
 type AccountDefaults = Database["public"]["Tables"]["accountDefault"]["Row"];
@@ -19952,7 +20070,7 @@ export async function lockOrderLinesAsRead(
         : Number(before ?? 0) !== Number(after ?? 0);
     });
   });
-  if (moved) throw new ValidationRefusal({ message: refusal });
+  if (moved) throw new ValidationError({ message: refusal });
 }
 
 /**
@@ -20637,7 +20755,7 @@ type CompanyRecordTable =
   | "workCenter";
 
 /**
- * Throws `NotFoundRefusal` unless every provided id is a row of `table` in
+ * Throws `NotFoundError` unless every provided id is a row of `table` in
  * `companyId`. Null / undefined / duplicate ids are ignored, so optional input
  * fields stay optional. One query per call — collect the ids first.
  */
@@ -20661,7 +20779,7 @@ export async function assertCompanyRecords(
     .execute();
 
   if (rows.length !== unique.length) {
-    throw new NotFoundRefusal({ message: `${label} not found` });
+    throw new NotFoundError({ message: `${label} not found` });
   }
 }
 export type ExpiredEntityPolicy = "Warn" | "Block" | "BlockWithOverride";
@@ -20760,7 +20878,7 @@ export function postingCredential(
     return { type: "system" };
   }
   if (bearerSubject(headers.Authorization) !== userId) {
-    throw new ForbiddenRefusal({
+    throw new ForbiddenError({
       message: "userId does not match the signed-in user"
     });
   }
@@ -20803,7 +20921,7 @@ async function admitPostingCaller(
 ): Promise<(required: AccessRequirement) => boolean> {
   if (caller.type === "system") return () => true;
   if (resolved === "system") {
-    throw new ForbiddenRefusal({
+    throw new ForbiddenError({
       message: "Only server-side callers may run this"
     });
   }
@@ -20815,29 +20933,39 @@ async function admitPostingCaller(
   if (caller.type === "apiKey") {
     const { key, refusal } = await authenticateApiKey(caller.apiKey);
     if (refusal?.status === 429) {
-      throw new RateLimitedRefusal({ message: refusal.message });
+      throw new RateLimitedError({ message: refusal.message });
     }
     if (!key || key.companyId !== companyId) {
-      throw new ForbiddenRefusal({
+      throw new ForbiddenError({
         message: refusal?.message ?? "Invalid API key"
       });
     }
     const actor = { type: "apiKey" as const, permissions: key.permissions };
-    if (!admits(actor, companyId, required)) {
-      throw new ForbiddenRefusal({
-        message: "API key lacks required permissions"
-      });
-    }
-    return (other) => admits(actor, companyId, other);
+    return admitOrRefuse(actor, companyId, required);
   }
   const { role, permissions } = await readClaimsFresh(
     caller.client,
     userId,
     companyId
   );
-  const actor = userActor({ role, permissions });
+  return admitOrRefuse(userActor({ role, permissions }), companyId, required);
+}
+
+/**
+ * Throws the refusal naming the pages `actor` lacks for `required`, as
+ * `ctx.lacks` gives it; otherwise returns what else `actor` holds.
+ */
+function admitOrRefuse(
+  actor: AccessActor,
+  companyId: string,
+  required: AccessRequirement
+): (other: AccessRequirement) => boolean {
   if (!admits(actor, companyId, required)) {
-    throw new ForbiddenRefusal({ message: "Insufficient permissions" });
+    const reason = refusalReason(required, actor, companyId);
+    const title = "You do not have permission to do this";
+    throw reason
+      ? new ForbiddenError({ message: reasonText(reason), title, reason })
+      : new ForbiddenError({ message: title });
   }
   return (other) => admits(actor, companyId, other);
 }
@@ -20916,7 +21044,7 @@ export async function customerLineTaxes(
     date: args.date
   });
   if (hasNoRateInForce(decision)) {
-    throw new ValidationRefusal({ message: noRateInForceMessage(args.date) });
+    throw new ValidationError({ message: noRateInForceMessage(args.date) });
   }
   const taxable = new Map(items.map((item) => [item.id, item.taxable]));
   return (itemId) => {
@@ -21035,7 +21163,7 @@ export function taxCodesInForceOn(
     taxCodesWithoutComponents(codes, args.taxCodeIds, args.taxPointDate)
       .length > 0
   ) {
-    throw new ValidationRefusal({
+    throw new ValidationError({
       message: `${args.document} has a tax code with no component in force on ${args.taxPointDate}, its tax date. Add a component that covers that date, or change the tax code.`
     });
   }
@@ -21077,7 +21205,7 @@ export async function loadTaxCodesInForce(
     const names = named.length
       ? named.map((code) => code.name).join(", ")
       : missing.join(", ");
-    throw new ValidationRefusal({
+    throw new ValidationError({
       message: `Tax code ${names} has no component in force on ${args.taxPointDate}, the ${args.document}'s tax date. Add a component that covers that date, or change the line's tax code.`
     });
   }
@@ -21125,7 +21253,7 @@ export async function refuseLineRateMismatches<
     .where("companyId", "=", args.companyId)
     .where("id", "=", mismatch.line.taxCodeId!)
     .executeTakeFirst();
-  throw new ValidationRefusal({
+  throw new ValidationError({
     message: `${documentLineLabel(mismatch.line, args.lines)} charges ${percentLabel(mismatch.line.taxPercent)}, but tax code ${named?.name ?? mismatch.line.taxCodeId} is ${percentLabel(mismatch.chargedPercent)} on ${args.taxPointDate}, the ${args.document}'s tax date. Save the line again to take the code's rate on that date. Recalculate taxes replaces every line's code with the customer's default.`
   });
 }
@@ -21197,7 +21325,7 @@ export function withPurchaseTax<T extends TaxedPurchaseLine & PositionedLine>(
       code.calculationType === "Reverse Charge" &&
       !equals(line.taxAmount ?? 0, 0)
     ) {
-      throw new ValidationRefusal({
+      throw new ValidationError({
         message: `${documentLineLabel(line, lines)} has a Reverse Charge tax code and a tax amount of ${line.taxAmount}. A supplier charges no tax on a reverse charge, and Carbon self-assesses it when it posts. Clear the line's tax amount.`
       });
     }
@@ -21278,7 +21406,7 @@ export async function loadTaxAccountClasses(
   const found = new Set(rows.map((row) => row.id));
   const foreign = requested.find((id) => !found.has(id));
   if (foreign) {
-    throw new ValidationRefusal({
+    throw new ValidationError({
       message: `Tax account ${foreign} is not an account of this company. Choose one of this company's accounts on the tax code or in the account defaults.`
     });
   }
@@ -21413,7 +21541,6 @@ export function designatedApproverId(
 // period, the gross wages and the hours paid, from the payroll system's
 // export. The labor distribution report compares them with the timesheets.
 // A re-import of the same period updates its row, never adds a second.
-// Plan: .ai/plans/2026-10-09-government-contracting-phase-5a.md (Task 28, P8).
 
 type PayrollTotalSummary = {
   inserted: number;
@@ -21876,7 +22003,7 @@ export function strictBackflushRefusal(problems: string[]): ServiceError {
   if (problems.length > SHORTFALLS_SHOWN) {
     strictBackflushLogger.warning("Strict backflush refused", { problems });
   }
-  return new ConflictRefusal({
+  return new ConflictError({
     message: summarizeList(problems, SHORTFALLS_SHOWN)
   });
 }
@@ -21940,7 +22067,7 @@ export async function assertMethodHasPullFrom(
 ): Promise<void> {
   const parts = await getMethodPartsMissingPullFrom(db, args);
   if (parts.length > 0) {
-    throw new ValidationRefusal({ message: activationRefusalMessage(parts) });
+    throw new ValidationError({ message: activationRefusalMessage(parts) });
   }
 }
 
@@ -21961,7 +22088,6 @@ async function readItemName(
 // Journal entry import
 
 // Journal entries from another accounting system, one row per journal line.
-// Spec: .ai/specs/implemented/2026-11-14-journal-entry-import.md
 
 const journalImportLogger = getLogger("erp", "shared", "journal-entry-import");
 
@@ -22691,4 +22817,44 @@ async function claimJournalReference(
     .returning("entityId")
     .executeTakeFirst();
   return row?.entityId;
+}
+
+type DescribedLine = {
+  itemId?: string | null;
+  description?: string | null;
+};
+
+/**
+ * Whether a new document line takes its item's name as its description: it
+ * names an item and was sent no description of its own.
+ */
+export function takesItemDescription(line: DescribedLine): boolean {
+  return Boolean(line.itemId) && !line.description?.trim();
+}
+
+/**
+ * Fills a new line's missing description with its item's name.
+ *
+ * @remarks
+ * Every line form fills the description when an item is picked. This gives a
+ * line added through the API, MCP, planning or an import the same text, so
+ * the document and its PDF name the part.
+ */
+export async function withItemDescription<T extends DescribedLine>(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  line: T
+) {
+  if (!takesItemDescription(line)) return { data: line, error: null };
+  const item = await client
+    .from("item")
+    .select("name")
+    .eq("id", line.itemId!)
+    .eq("companyId", companyId)
+    .maybeSingle();
+  if (item.error) return { data: null, error: item.error };
+  return {
+    data: { ...line, description: item.data?.name ?? line.description },
+    error: null
+  };
 }

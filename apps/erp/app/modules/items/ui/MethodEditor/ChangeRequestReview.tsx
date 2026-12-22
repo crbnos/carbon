@@ -40,19 +40,19 @@ import type { StoreApi } from "zustand";
 import { EmployeeAvatar } from "~/components";
 import { Hidden, Submit, TextArea } from "~/components/Form";
 import { useUser } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   type MethodChange,
   type MethodRoot,
   methodChangeDecisionValidator
-} from "../../items.models";
+} from "~/modules/items/items.models";
 import {
   type MethodCommitPreview,
   type MethodDocumentJson,
   type MethodRowEntity,
   methodDocumentFromJson,
   type RequestConflict
-} from "../../items.utils";
+} from "~/modules/items/items.utils";
+import { path } from "~/utils/path";
 import { postMethodJson, useApproveRequests } from "./change-requests";
 import { changeSizeOfChangeset } from "./change-size";
 import { ChangeRequestStatus } from "./ChangeRequestStatus";

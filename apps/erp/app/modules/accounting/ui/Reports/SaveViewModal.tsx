@@ -23,12 +23,12 @@ import type {
   CloseReportKey,
   CloseReportView,
   PivotState
-} from "../../accounting.models";
+} from "~/modules/accounting/accounting.models";
 import {
   reportViewValidator,
   reportViewVisibilities
-} from "../../accounting.models";
-import type { ReportView } from "../../types";
+} from "~/modules/accounting/accounting.models";
+import type { ReportView } from "~/modules/accounting/types";
 
 type SaveViewModalProps = {
   reportKey: AnalyticsReportKey | CloseReportKey;

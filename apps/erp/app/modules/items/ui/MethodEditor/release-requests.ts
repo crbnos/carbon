@@ -11,8 +11,11 @@ import {
 import { toast } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
 import { useMutation } from "@tanstack/react-query";
+import type {
+  MethodChangeSize,
+  RevisionChange
+} from "~/modules/items/items.utils";
 import { path } from "~/utils/path";
-import type { MethodChangeSize, RevisionChange } from "../../items.utils";
 
 /** A release request is an approval request: Cancelled is the author's withdrawal. */
 export type ReleaseRequestStatus =

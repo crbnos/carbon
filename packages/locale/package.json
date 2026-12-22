@@ -3,6 +3,7 @@
   "dependencies": {
     "@carbon/env": "workspace:*",
     "@lingui/core": "catalog:",
+    "@lingui/message-utils": "catalog:",
     "@lingui/react": "catalog:"
   },
   "devDependencies": {

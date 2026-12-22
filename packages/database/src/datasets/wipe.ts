@@ -142,6 +142,26 @@ const PARENT_CHECK_TABLES = [
   "approvalRule"
 ];
 
+// Tables with a unique index that counts a NULL foreign key as a value (a
+// partial index on `fk IS NULL`, COALESCE(fk, ''), or NULLS NOT DISTINCT), so
+// the FK-nulling pass makes distinct rows equal and aborts on the index. A new
+// table with an index like that goes here, whether a dataset seeds it or only
+// the app writes it.
+const UNIQUE_INDEX_TABLES = [
+  // customerItemPriceOverride_all_item_uq: one all-customers override per item.
+  // Nulling customerId and customerTypeId makes every override an
+  // all-customers one, so an item with two overrides of any scope collides.
+  // Its breaks cascade.
+  "customerItemPriceOverride",
+  // *_person_day_key: one row per person, day and COALESCE(shiftId, ''), so
+  // nulling shiftId collides a person's two shifts on one day.
+  "peopleAssignment",
+  "peopleAbsence",
+  // jobMaterialScrap_idempotencyKey_key is NULLS NOT DISTINCT over
+  // trackedEntityId, so nulling it collides the lots of one scrap.
+  "jobMaterialScrap"
+];
+
 type ForeignKey = {
   child: string;
   parent: string;
@@ -346,7 +366,11 @@ const DOCUMENT_JOURNAL_SOURCES = [
   "Sales Shipment",
   "Inventory Adjustment",
   "Reimbursement",
-  "Service Job"
+  "Service Job",
+  // Matched by what their lines name: a lease (lessee side) or a rental
+  // agreement (lessor side)
+  "Lease",
+  "Lease Run"
 ];
 
 /**
@@ -365,6 +389,9 @@ async function reverseDocumentJournals(ctx: Ctx): Promise<void> {
     `SELECT j.id, j."journalEntryId", j.description, j."sourceType"
      FROM journal j
      WHERE j."companyId" = $1 AND j.status = 'Posted'
+       -- Reverse Run keeps the run's source: the reversal already offsets its
+       -- Reversed original, so voiding it would bring the original back
+       AND j."reversalOfId" IS NULL
        AND j."sourceType"::text = ANY($2::text[])
        AND (
          EXISTS (
@@ -378,7 +405,9 @@ async function reverseDocumentJournals(ctx: Ctx): Promise<void> {
              UNION ALL SELECT id FROM shipment WHERE "companyId" = $1
              UNION ALL SELECT id FROM "reimbursement" WHERE "companyId" = $1
              UNION ALL SELECT id FROM "serviceJob" WHERE "companyId" = $1
-             UNION ALL SELECT id FROM "itemLedger" WHERE "companyId" = $1))
+             UNION ALL SELECT id FROM "itemLedger" WHERE "companyId" = $1
+             UNION ALL SELECT id FROM lease WHERE "companyId" = $1
+             UNION ALL SELECT id FROM "rentalAgreement" WHERE "companyId" = $1))
          -- a zero-cash payment's journal has no lines to match on
          OR j.id IN (SELECT "journalId" FROM payment WHERE "companyId" = $1)
          OR j.id IN (SELECT "journalId" FROM memo WHERE "companyId" = $1)
@@ -439,11 +468,14 @@ export async function wipeCompanyBusinessData(ctx: Ctx): Promise<void> {
   // parent is being deleted — would violate the CHECK and abort the wipe.
   // Deleting outright is safe for a dataset apply: MRP regenerates these on
   // its next run (the planner's dismissals and assignments on planningAction
-  // go with the rest of the company's data, as the apply intends).
+  // go with the rest of the company's data, as the apply intends). The other
+  // lists go first for the same reason: a CHECK or a unique index the nulling
+  // pass would break.
   for (const t of [
     ...TRANSIENT_MRP_TABLES,
     ...MODEL_SLIDE_TABLES,
-    ...PARENT_CHECK_TABLES
+    ...PARENT_CHECK_TABLES,
+    ...UNIQUE_INDEX_TABLES
   ]) {
     if (deleteSet.has(t)) {
       await client.query(`DELETE FROM ${quote(t)} WHERE "companyId" = $1`, [

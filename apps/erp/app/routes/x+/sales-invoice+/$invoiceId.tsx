@@ -7,12 +7,15 @@ import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
+import { salesInvoiceSendsViaStripe } from "@carbon/database/invoice-automation";
 import { createMappingService } from "@carbon/ee/accounting";
 import { getExpectedLiquidation } from "@carbon/ee/contract-financing.server";
 import { getLogger } from "@carbon/logger";
 import { RecordOutlet, VStack } from "@carbon/react";
 import { STRIPE_CONNECT_INTEGRATION } from "@carbon/stripe/send-sales-invoice.server";
 import { DEFAULT_PAYMENT_TERM } from "@carbon/utils/calculate-due-date";
+import { invoiceEmailCc } from "@carbon/utils/invoice-send";
 import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import type {
@@ -25,6 +28,7 @@ import { DocumentForceDeleteBanner } from "~/components/ForceDelete/DocumentForc
 import { PanelProvider, ResizablePanels } from "~/components/Layout";
 import { getCurrencyByCode } from "~/modules/accounting/accounting.service";
 import { getDocumentForceDeleteData } from "~/modules/invoicing/invoicing.service";
+import { canSendSalesInvoice } from "~/modules/invoicing/invoicing.utils";
 import SalesInvoiceExplorer from "~/modules/invoicing/ui/SalesInvoice/SalesInvoiceExplorer";
 import SalesInvoiceHeader from "~/modules/invoicing/ui/SalesInvoice/SalesInvoiceHeader";
 import SalesInvoiceProperties from "~/modules/invoicing/ui/SalesInvoice/SalesInvoiceProperties";
@@ -68,7 +72,7 @@ export const meta: MetaFunction<typeof loader> = ({ data }) =>
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { client, companyId, companyGroupId, userId, api } = await authorize(
     request,
-    { "invoicing.salesInvoices": "View" }
+    Permissions.Invoicing.SalesInvoices.View
   );
 
   const { invoiceId } = params;
@@ -139,9 +143,14 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       : null
   ]);
 
-  const defaultCc = customer?.data?.defaultCc?.length
-    ? customer.data.defaultCc
-    : (companySettings.data?.defaultCustomerCc ?? []);
+  // What the send job copies when no CC is chosen, so the Send and Post
+  // dialogs start with it: what the person keeps replaces it.
+  const defaultCc = invoiceEmailCc({
+    customerDefaultCc: customer?.data?.defaultCc ?? null,
+    companyDefaultCc: companySettings.data?.defaultCustomerCc ?? null,
+    receivablesEmail: companySettings.data?.accountsReceivableEmail || null
+  });
+  const defaultBcc = companySettings.data?.defaultInvoiceBcc ?? [];
 
   // Fetch Stripe invoice URL if this invoice was posted via Stripe
   let stripeInvoiceUrl: string | null = null;
@@ -159,6 +168,25 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     }
   }
 
+  // Send goes through Stripe the way this invoice is sent; anything else
+  // opens the email dialog.
+  let sendsViaStripe = false;
+  if (salesInvoice.data && canSendSalesInvoice(salesInvoice.data.state)) {
+    try {
+      sendsViaStripe = await salesInvoiceSendsViaStripe(
+        serviceRole,
+        companyId,
+        salesInvoice.data
+      );
+    } catch (err) {
+      logger.error("Failed to read the invoice's send mode", {
+        companyId,
+        invoiceId,
+        error: err
+      });
+    }
+  }
+
   // A delivery invoice of a financed contract: the liquidation the
   // government will take from it. Degrades to null without the feature.
   let expectedLiquidation: number | null = null;
@@ -167,11 +195,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     !["Draft", "Voided", "Paid"].includes(salesInvoice.data.status)
   ) {
     try {
-      const liquidation = await getExpectedLiquidation(
-        client,
-        getDatabaseClient(),
-        { companyId, salesInvoiceId: invoiceId }
-      );
+      const liquidation = await getExpectedLiquidation(getDatabaseClient(), {
+        companyId,
+        salesInvoiceId: invoiceId
+      });
       expectedLiquidation = liquidation?.amount ?? null;
     } catch (err) {
       logger.error("Failed to read the expected liquidation", {
@@ -201,8 +228,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     opportunity: opportunity?.data ?? null,
     customer: customer?.data ?? null,
     defaultCc,
+    defaultBcc,
     orgHasCredits,
     stripeInvoiceUrl,
+    sendsViaStripe,
     // The tax a new line opens with (customer, ship-to, no item).
     resolvedTax: tax.data
       ? {

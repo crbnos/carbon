@@ -3,4 +3,4 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 // The rule lives beside `changeSizeOf`, so the server sizes a request the same way.
-export { changeSizeOfChangeset } from "../../items.utils";
+export { changeSizeOfChangeset } from "~/modules/items/items.utils";

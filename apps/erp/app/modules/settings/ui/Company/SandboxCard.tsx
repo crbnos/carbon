@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { useField, ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -17,15 +18,16 @@ import {
   FormControl,
   FormErrorMessage,
   FormLabel,
-  HStack,
-  Switch,
-  toast,
-  VStack
+  toast
 } from "@carbon/react";
 import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { type KeyboardEvent, useRef, useState } from "react";
 import { Hidden, Submit } from "~/components/Form";
+import {
+  SettingToggleGroup,
+  SettingToggleRow
+} from "~/components/SettingToggle";
 import { usePermissions } from "~/hooks";
 import { useSavedToggle } from "~/hooks/useSavedToggle";
 import { sandboxRecipientsValidator } from "~/modules/settings/settings.models";
@@ -62,57 +64,31 @@ export function SandboxCards({
 
   return (
     <>
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <Trans>Sandbox</Trans>
-          </CardTitle>
-          <CardDescription>
+      <SettingToggleGroup>
+        <SettingToggleRow
+          label={t`Make this company a sandbox`}
+          description={
             <Trans>
-              A company for trying things before you do them for real. Its
-              emails reach only your team and the recipients you allow.
+              For trying things before you do them for real. Emails go only to
+              your team and the recipients you allow, with [Sandbox] in the
+              subject, and Stripe sends are off.
             </Trans>
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <HStack className="justify-between items-center">
-            <VStack className="items-start" spacing={1}>
-              <span className="font-medium">
-                {enabled ? (
-                  <Trans>This company is a sandbox</Trans>
-                ) : (
-                  <Trans>This company is live</Trans>
-                )}
-              </span>
-              <span className="text-sm text-muted-foreground">
-                {enabled ? (
-                  <Trans>
-                    Emails get [Sandbox] in the subject. Stripe sends are off.
-                  </Trans>
-                ) : isCarbonStaff ? (
-                  <Trans>
-                    Enable to send email only to your team and the recipients
-                    you allow.
-                  </Trans>
-                ) : (
-                  <Trans>Only Carbon staff can turn on sandbox mode.</Trans>
-                )}
-              </span>
-            </VStack>
-            <Switch
-              aria-label={t`Sandbox`}
-              checked={enabled}
-              disabled={!isCarbonStaff || toggle.state !== "idle"}
-              onCheckedChange={(checked) =>
-                toggle.submit(
-                  { intent: "sandbox", enabled: checked.toString() },
-                  { method: "POST", action: path.to.company }
-                )
-              }
-            />
-          </HStack>
-        </CardContent>
-      </Card>
+          }
+          note={
+            isCarbonStaff ? undefined : (
+              <Trans>Only Carbon staff can change this.</Trans>
+            )
+          }
+          checked={enabled}
+          disabled={!isCarbonStaff || toggle.state !== "idle"}
+          onCheckedChange={(checked) =>
+            toggle.submit(
+              { intent: "sandbox", enabled: checked.toString() },
+              { method: "POST", action: path.to.company }
+            )
+          }
+        />
+      </SettingToggleGroup>
       {isSandbox ? (
         <SandboxRecipientsCard recipients={sandboxRecipients} />
       ) : null}
@@ -152,7 +128,9 @@ function SandboxRecipientsCard({ recipients }: { recipients: string[] }) {
           </div>
         </CardContent>
         <CardFooter>
-          <Submit isDisabled={!permissions.has({ "settings.company": "Edit" })}>
+          <Submit
+            isDisabled={!permissions.has(Permissions.Settings.Company.Edit)}
+          >
             <Trans>Save</Trans>
           </Submit>
         </CardFooter>

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { useAction } from "@carbon/query";
 import {
   Button,
@@ -571,7 +572,7 @@ export function InventoryValuationWorkbench({
                 </span>
               </div>
               {hasVariance &&
-              permissions.has({ "accounting.journalEntries": "Create" }) ? (
+              permissions.has(Permissions.Accounting.JournalEntries.Create) ? (
                 <reconcileFetcher.Form
                   method="post"
                   action={path.to.inventoryValuationReconcile}

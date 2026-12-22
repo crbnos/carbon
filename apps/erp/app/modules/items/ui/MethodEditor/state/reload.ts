@@ -3,13 +3,13 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { StoreApi } from "zustand";
-import { path } from "~/utils/path";
-import type { MethodRoot } from "../../../items.models";
+import type { MethodRoot } from "~/modules/items/items.models";
 import {
   type MethodDocument,
   type MethodDocumentJson,
   methodDocumentFromJson
-} from "../../../items.utils";
+} from "~/modules/items/items.utils";
+import { path } from "~/utils/path";
 import { countChanges } from "./model";
 import type { MethodEditorState, MethodHead } from "./store";
 

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { postingGate } from "@carbon/api/postings";
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
@@ -19,6 +20,7 @@ import { erpPosting } from "#/services/erp";
 import { inspectionVerdictValidator } from "#/services/models";
 import { readOrigin, withOrigin } from "#/utils/origin";
 import { path } from "#/utils/path";
+import { queueOrHome } from "#/utils/queues";
 
 const logger = getLogger("mes", "inspection-verdict");
 
@@ -31,9 +33,11 @@ const logger = getLogger("mes", "inspection-verdict");
  */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(request, {
-    "quality.inspections": "Edit"
-  });
+  const { client, companyId, permissions, userId } = await authorize(
+    request,
+    postingGate("reject-inspection")
+  );
+  const inspections = queueOrHome("inspections", permissions, companyId);
   const { id } = params;
   if (!id) throw new Error("id is required");
 
@@ -69,7 +73,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
       );
     }
     throw redirect(
-      origin ?? path.to.inspections,
+      origin ?? inspections,
       await flash(request, success("Inspection accepted"))
     );
   }
@@ -117,7 +121,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
   }
 
   throw redirect(
-    origin ?? path.to.inspections,
+    origin ?? inspections,
     await flash(
       request,
       success(

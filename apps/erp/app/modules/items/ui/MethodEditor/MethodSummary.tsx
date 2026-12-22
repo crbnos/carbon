@@ -16,9 +16,9 @@ import { Plural, Trans } from "@lingui/react/macro";
 import type { ComponentType } from "react";
 import { LuPencil } from "react-icons/lu";
 import { Link } from "react-router";
+import type { MethodRoot } from "~/modules/items/items.models";
+import type { MethodSummary as Summary } from "~/modules/items/items.service";
 import { path } from "~/utils/path";
-import type { MethodRoot } from "../../items.models";
-import type { MethodSummary as Summary } from "../../items.service";
 
 /**
  * A method level at a glance, with a link to its editor. `operationSummary`

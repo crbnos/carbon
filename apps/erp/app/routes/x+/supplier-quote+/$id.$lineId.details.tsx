@@ -6,6 +6,7 @@ import { assertIsPost, error, notFound } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import type { JSONContent } from "@carbon/react";
@@ -24,7 +25,7 @@ import {
   getSupplierQuote,
   getSupplierQuoteLine,
   getSupplierQuoteLinePrices,
-  upsertSupplierQuoteLine
+  updateSupplierQuoteLine
 } from "~/modules/purchasing/purchasing.service";
 import type {
   SupplierQuote,
@@ -46,9 +47,10 @@ import { path } from "~/utils/path";
 const logger = getLogger("erp", "supplier-quote-line-details");
 
 export const loader = async ({ request, params }: LoaderFunctionArgs) => {
-  const { companyId } = await authorize(request, {
-    "purchasing.supplierQuotes": "View"
-  });
+  const { companyId } = await authorize(
+    request,
+    Permissions.Purchasing.SupplierQuotes.View
+  );
 
   const { id, lineId } = params;
   if (!id) throw new Error("Could not find id");
@@ -93,17 +95,19 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, userId } = await authorize(request, {
-    "purchasing.supplierQuotes": "Create"
-  });
+  const { client, userId } = await authorize(
+    request,
+    Permissions.Purchasing.SupplierQuotes.Create
+  );
 
   const { id, lineId } = params;
   if (!id) throw new Error("Could not find id");
   if (!lineId) throw new Error("Could not find lineId");
 
-  const { client: viewClient } = await authorize(request, {
-    "purchasing.supplierQuotes": "View"
-  });
+  const { client: viewClient } = await authorize(
+    request,
+    Permissions.Purchasing.SupplierQuotes.View
+  );
   const quote = await getSupplierQuote(viewClient, id);
   await requireUnlocked({
     request,
@@ -124,22 +128,19 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
   const { id: _id, ...d } = validation.data;
 
-  const updateSupplierQuoteLine = await upsertSupplierQuoteLine(client, {
+  const updatedLine = await updateSupplierQuoteLine(client, {
     id: lineId,
     ...d,
     updatedBy: userId,
     customFields: setCustomFields(formData)
   });
 
-  if (updateSupplierQuoteLine.error) {
+  if (updatedLine.error) {
     throw redirect(
       path.to.supplierQuoteLine(id, lineId),
       await flash(
         request,
-        error(
-          updateSupplierQuoteLine.error,
-          "Failed to update supplierQuote line"
-        )
+        error(updatedLine.error, "Failed to update supplierQuote line")
       )
     );
   }

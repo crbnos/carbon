@@ -2,10 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { ChangeNoticeItemDiff } from "../../items.models";
-import type { ChangeNoticeAffectedItemWithLabel } from "../../items.service";
-import type { MakeMethod } from "../../types";
-import type { PartPropertiesData } from "../Parts/PartProperties";
+import type { ChangeNoticeItemDiff } from "~/modules/items/items.models";
+import type { ChangeNoticeAffectedItemWithLabel } from "~/modules/items/items.service";
+import type { MakeMethod } from "~/modules/items/types";
+import type { PartPropertiesData } from "~/modules/items/ui/Parts/PartProperties";
 
 // Shared type for a change-order affected item + its CO-owned Draft make method.
 // Lives in this dedicated file (not in a component) so the sidebar, the detail

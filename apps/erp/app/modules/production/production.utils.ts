@@ -4,6 +4,7 @@
 
 import type { Database } from "@carbon/database";
 import type { PageGate } from "@carbon/database/access";
+import { Permissions } from "@carbon/database/access";
 import { fetchAll } from "@carbon/database/fetch-all";
 import { resolvePlanningTimeFenceDays } from "@carbon/utils/planning-time-fence";
 import type { AssemblyStep } from "@carbon/viewer";
@@ -331,17 +332,104 @@ export function isInDrawScope(
   }
 }
 
+export type UtilizationEvent = {
+  startTime: string;
+  endTime: string | null;
+  workCenterId: string | null;
+};
+
+/**
+ * The time logged at each work center in a period, longest first, for the
+ * Work Center Utilization KPI. Each event counts only its part between
+ * `start` and `end`, and overlapping events at one work center count once.
+ *
+ * An event still running counts until `now`, or until `end` for a period that
+ * is over. `start`, `end` and `now` are instants with their zone (`…Z`), as
+ * the events' times are.
+ *
+ * A work center is labelled by its name whether or not it is active. One
+ * missing from `workCenters` keeps its id as the label, so its time still
+ * counts in the KPI's total.
+ */
+export function getWorkCenterUtilization(
+  events: UtilizationEvent[],
+  workCenters: { id: string; name: string }[],
+  period: { start: string; end: string; now: string }
+): { key: string; value: number }[] {
+  const periodStart = new Date(period.start).getTime();
+  const periodEnd = new Date(period.end).getTime();
+  const now = new Date(period.now).getTime();
+
+  const grouped = events.reduce<
+    Record<string, { startTime: number; endTime: number }[]>
+  >((acc, event) => {
+    if (!event.workCenterId) return acc;
+    // An event across an edge of the period splits its time between the two
+    // periods, so each counts only the part inside it.
+    const startTime = Math.max(
+      new Date(event.startTime).getTime(),
+      periodStart
+    );
+    const endTime = Math.min(
+      event.endTime === null ? now : new Date(event.endTime).getTime(),
+      periodEnd
+    );
+    if (endTime <= startTime) return acc;
+
+    if (!acc[event.workCenterId]) {
+      acc[event.workCenterId] = [];
+    }
+
+    acc[event.workCenterId].push({ startTime, endTime });
+    return acc;
+  }, {});
+
+  return Object.entries(grouped)
+    .map(([workCenterId, events]) => {
+      const workCenter = workCenters.find((wc) => wc.id === workCenterId);
+
+      const sortedEvents = [...events].sort(
+        (a, b) => a.startTime - b.startTime || a.endTime - b.endTime
+      );
+
+      let totalTime = 0;
+      let lastEndTime: number | null = null;
+
+      for (const { startTime, endTime } of sortedEvents) {
+        if (lastEndTime === null) {
+          totalTime += endTime - startTime;
+        } else {
+          if (startTime > lastEndTime) {
+            totalTime += endTime - startTime;
+          } else if (endTime > lastEndTime) {
+            totalTime += endTime - lastEndTime;
+          }
+        }
+
+        if (lastEndTime === null || endTime > lastEndTime) {
+          lastEndTime = endTime;
+        }
+      }
+
+      return {
+        key: workCenter?.name ?? workCenterId,
+        value: totalTime
+      };
+    })
+    .sort((a, b) => b.value - a.value);
+}
+
 /** `production.syncAssemblyToOperation`: the sync rewrites the job operation's steps as the system. */
-export const syncAssemblyToOperationPermission = {
-  "production.assemblies": "Edit",
-  "production.jobs": "Edit"
-} satisfies PageGate;
+export const syncAssemblyToOperationPermission = Permissions.all(
+  Permissions.Production.Assemblies.Edit,
+  Permissions.Production.Jobs.Edit
+) satisfies PageGate;
 
 /** A planned order is a planning suggestion, not a document: a Make one is
  *  changed from production's Material Planning, a Buy one from purchasing's. */
 export const plannedOrderChangePages = {
-  Make: { "production.materialPlanning": "Edit" },
-  Buy: { "purchasing.materialPlanning": "Edit" }
+  Make: Permissions.Production.MaterialPlanning.Edit,
+  Buy: Permissions.Purchasing.MaterialPlanning.Edit
 } as const satisfies Record<"Make" | "Buy", PageGate>;
 
 /** Firm / unfirm / edit a planned order: either page lets the call in, and
@@ -355,25 +443,22 @@ export const plannedOrderChangeGate = [
  *  in. An action on a planned order needs no more (`plannedOrderChangePages`);
  *  an action on a job also needs `applyPlanningJobActionsPermission`, which
  *  the body checks per action. */
-export const applyPlanningActionsPermission = {
-  "production.materialPlanning": "Edit"
-} satisfies PageGate;
+export const applyPlanningActionsPermission = Permissions.Production
+  .MaterialPlanning.Edit satisfies PageGate;
 
 /** An Apply that edits or cancels a job: checked per action. */
-export const applyPlanningJobActionsPermission = {
-  "production.jobs": "Edit"
-} satisfies PageGate;
+export const applyPlanningJobActionsPermission =
+  Permissions.Production.Jobs.Edit;
 
 /** `purchasing.applyPlanningActions`: Edit on Purchase Orders or on Purchasing
  *  → Material Planning lets the call in. The body checks each action: one on
  *  a PO line needs `applyPurchasingLineActionsPermission`, one on a planned
  *  order `plannedOrderChangePages.Buy`. */
 export const applyPurchasingPlanningActionsGate = [
-  { "purchasing.purchaseOrders": "Edit" },
+  Permissions.Purchasing.PurchaseOrders.Edit,
   plannedOrderChangePages.Buy
 ] as const;
 
 /** An Apply that edits or deletes a purchase order line: checked per action. */
-export const applyPurchasingLineActionsPermission = {
-  "purchasing.purchaseOrders": "Edit"
-} satisfies PageGate;
+export const applyPurchasingLineActionsPermission = Permissions.Purchasing
+  .PurchaseOrders.Edit satisfies PageGate;

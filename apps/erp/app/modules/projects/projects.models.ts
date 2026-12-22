@@ -4,6 +4,7 @@
 
 import type { Database } from "@carbon/database";
 import type { Gate } from "@carbon/database/access";
+import { Permissions } from "@carbon/database/access";
 import { projectStatus } from "@carbon/database/lifecycle";
 import { EPSILON, equals, round } from "@carbon/database/precision";
 import {
@@ -20,6 +21,7 @@ import {
   toPlanSnapshot
 } from "@carbon/database/project-plan";
 import { stripCsvFormulaPrefix } from "@carbon/files/csv";
+import { dateYearRangeMessage, isDateInYearRange } from "@carbon/utils/date";
 import { formatPercent, formatQuantity } from "@carbon/utils/format";
 import { estimateAtCompletion } from "@carbon/utils/project-billing";
 import {
@@ -46,8 +48,12 @@ import {
   months,
   optionalTiptapDoc,
   toTiptapDoc
-} from "../shared/shared.models";
-import { type DiffEntry, diffFields, diffRows } from "../shared/shared.utils";
+} from "~/modules/shared/shared.models";
+import {
+  type DiffEntry,
+  diffFields,
+  diffRows
+} from "~/modules/shared/shared.utils";
 
 type Enums = Database["public"]["Enums"];
 
@@ -276,7 +282,7 @@ export function canChangeProjectStatus(
 
 /**
  * The refusal for a status change of a project with a stop-work order, else
- * null (C16). The order keeps the project On Hold until Resume, which also
+ * null. The order keeps the project On Hold until Resume, which also
  * clears it; the CHECK `project_stopWork_check` refuses any other status.
  */
 export function stopWorkStatusRefusal(
@@ -320,8 +326,18 @@ export const projectMilestoneValidator = z
   .object({
     id: zfd.text(z.string().optional()),
     name: z.string().trim().min(1, { message: "Name is required" }),
-    startDate: zfd.text(z.string().optional()),
-    endDate: zfd.text(z.string().optional())
+    startDate: zfd.text(
+      z
+        .string()
+        .optional()
+        .refine(isDateInYearRange, { message: dateYearRangeMessage })
+    ),
+    endDate: zfd.text(
+      z
+        .string()
+        .optional()
+        .refine(isDateInYearRange, { message: dateYearRangeMessage })
+    )
   })
   .refine(
     (data) =>
@@ -952,10 +968,10 @@ export function assertCanApprove(args: {
 }
 
 /** Issue to Project moves stock to a project: its route and its sidebar entry. */
-export const PROJECT_ISSUE_GATE = {
-  "inventory.quantities": "Edit",
-  "projects.projects": "Edit"
-} as const satisfies Gate;
+export const PROJECT_ISSUE_GATE = Permissions.all(
+  Permissions.Inventory.Quantities.Edit,
+  Permissions.Projects.Projects.Edit
+) satisfies Gate;
 
 export const projectIssueDirections = ["Issue", "Return"] as const;
 
@@ -3471,9 +3487,13 @@ export type BurnPoint = {
   actual: number | null;
 };
 
+/** Two years of daily points; a longer milestone is sampled to stay under it. */
+const BURN_SERIES_MAX_POINTS = 732;
+
 /**
- * One point per day from `startDate` to `endDate` (both `YYYY-MM-DD`): the
- * ideal hours, `plannedHours × day ÷ days`, and the cumulative posted hours of
+ * One point per day from `startDate` to `endDate` (both `YYYY-MM-DD`), or every
+ * Nth day when that would pass `BURN_SERIES_MAX_POINTS`, with the end date
+ * always included: the ideal hours, `plannedHours × day ÷ days`, and the cumulative posted hours of
  * `entries` up to that day (an entry before the start counts from day 0; one
  * after the end does not count). Days after `today`, when given, have no
  * actual. An end before the start gives no points.
@@ -3500,9 +3520,12 @@ export function buildBurnSeries(args: {
   const today = args.today ? parseDate(args.today) : null;
   const points: BurnPoint[] = [];
   let cumulative = 0;
+  let step = 1;
+  while (days / step > BURN_SERIES_MAX_POINTS - 2) step++;
   for (let day = 0; day <= days; day++) {
-    const date = start.add({ days: day });
     cumulative += hoursByDay[day] ?? 0;
+    if (day % step !== 0 && day !== days) continue;
+    const date = start.add({ days: day });
     points.push({
       date: date.toString(),
       day,
@@ -4202,24 +4225,24 @@ export function isProjectReportKey(value: string): value is ProjectReportKey {
  * CSV and the Reports list all read this one map.
  */
 export const projectReportPermissions: Record<ProjectReportKey, Gate> = {
-  "late-entries": { "projects.reports": "View" },
-  "missing-time": { "projects.reports": "View" },
-  "labor-transfers": { "projects.reports": "View" },
-  "timesheet-audit": { "projects.reports": "View" },
-  "labor-distribution": {
-    "projects.reports": "View",
-    "people.employees": "View"
-  },
+  "late-entries": Permissions.Projects.Reports.View,
+  "missing-time": Permissions.Projects.Reports.View,
+  "labor-transfers": Permissions.Projects.Reports.View,
+  "timesheet-audit": Permissions.Projects.Reports.View,
+  "labor-distribution": Permissions.all(
+    Permissions.Projects.Reports.View,
+    Permissions.People.Employees.View
+  ),
   // Either contracts list opens the contracts the report rolls up.
-  "cost-by-clin": withContractRead({ "projects.reports": "View" }),
-  "rd-section-174a": {
-    "projects.reports": "View",
-    "accounting.reporting": "View"
-  },
-  "rd-form-6765-g": {
-    "projects.reports": "View",
-    "accounting.reporting": "View"
-  }
+  "cost-by-clin": withContractRead(Permissions.Projects.Reports.View),
+  "rd-section-174a": Permissions.all(
+    Permissions.Projects.Reports.View,
+    Permissions.Accounting.Reporting.View
+  ),
+  "rd-form-6765-g": Permissions.all(
+    Permissions.Projects.Reports.View,
+    Permissions.Accounting.Reporting.View
+  )
 };
 
 /**
@@ -4252,6 +4275,12 @@ export const missingTimeActionValidator = z.discriminatedUnion("intent", [
     endDate: z.string().refine(isCalendarDate)
   })
 ]);
+
+/** Who reminds employees of missing time; the server and the Remind button read this one gate. */
+export const missingTimeReminderGate = Permissions.all(
+  Permissions.Projects.Reports.View,
+  Permissions.People.Employees.Edit
+);
 
 /** True for a valid `YYYY-MM-DD` date. */
 function isCalendarDate(value: string) {
@@ -4451,8 +4480,8 @@ export function buildLaborDistribution(
 
 /**
  * One `projectLedger` row of a business component's subtree in the tax year
- * (`getRdLedgerRows`): the work country (decision D3), the research role and
- * whether the row is funded research (decision D10).
+ * (`getRdLedgerRows`): the work country, the research role and
+ * whether the row is funded research.
  */
 export type RdLedgerRow = {
   componentId: string;
@@ -4507,7 +4536,7 @@ export type Section174ARow = {
 /**
  * The §174A R&E rows: per business component, its ledger cost split by work
  * country (Domestic, Foreign, Unknown). Burden rows go to a Burden column for
- * review and stay out of the total. Funded research is not excluded (D6):
+ * review and stay out of the total. Funded research is not excluded:
  * "Of which funded" shows it. A last row holds the totals.
  */
 export function buildSection174ARows(
@@ -4594,7 +4623,7 @@ export function monthNumber(month: string | null | undefined): number {
 
 /**
  * The tax year that holds `today` (`YYYY-MM-DD`): named by the calendar year
- * in which it starts (decision D9).
+ * in which it starts.
  */
 export function taxYearOf(today: string, taxStartMonth: number): number {
   const year = Number(today.slice(0, 4));
@@ -4607,12 +4636,12 @@ export function taxYearOf(today: string, taxStartMonth: number): number {
  * 1. Qualified hours: Timesheet rows with a role other than Not Qualified,
  *    not funded, in a Domestic country.
  * 2. Wages: the employee's imported gross wages, else the Labor ledger
- *    amount (decision D4), counted in `estimatedEmployeeCount`.
+ *    amount, counted in `estimatedEmployeeCount`.
  * 3. Supplies: Material rows; contract research: Outside Processing and
  *    Purchased Service rows; both not funded and Domestic. Computer rental
- *    is 0 (decision D7).
+ *    is 0.
  * A component with no QRE at all is left out. `unknownCountryHours` is the
- * qualified, unfunded time that has no work country (decision D2).
+ * qualified, unfunded time that has no work country.
  */
 export function buildSection6765Input(
   rows: RdLedgerRow[],

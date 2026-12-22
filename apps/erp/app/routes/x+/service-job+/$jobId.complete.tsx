@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 import { serviceJobFixedPriceValidator } from "~/modules/service/service.models";
@@ -18,7 +19,7 @@ export async function action(args: ActionFunctionArgs) {
   });
   if ("invalid" in input) return input.invalid;
   const { jobId } = input.params;
-  const { api } = await authorize(args.request, { "service.jobs": "Edit" });
+  const { api } = await authorize(args.request, Permissions.Service.Jobs.Edit);
 
   if (input.data.fixedPrice !== undefined) {
     const saved = await api.service.updateServiceJob({

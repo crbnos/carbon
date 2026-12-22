@@ -2,10 +2,18 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { postingGate } from "@carbon/api/postings";
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
+import {
+  holdsGate,
+  type PageGate,
+  refusalReason,
+  userActor,
+  Permissions
+} from "@carbon/database/access";
 import { trackedEntityStatus } from "@carbon/database/lifecycle";
 import { dispositionInspection } from "@carbon/database/quality";
 import { validationError, validator } from "@carbon/form";
@@ -25,6 +33,7 @@ import {
 import {
   checkRequiredScans,
   checkStrictBackflush,
+  completionIssueType,
   createInspectionRejectionIssue,
   getInspectionOutcomeState,
   postBulkCompletion,
@@ -33,6 +42,7 @@ import {
 import { getSerialCompletionCandidates } from "#/utils/inspectionOutcome";
 import { readOrigin, withOrigin } from "#/utils/origin";
 import { path } from "#/utils/path";
+import { reworkGate } from "#/utils/rework";
 
 /**
  * One decision surface: the quality verdict carries its physical outcome.
@@ -43,9 +53,10 @@ import { path } from "#/utils/path";
  */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(request, {
-    "quality.inspections": "Edit"
-  });
+  const { client, companyId, userId, permissions, role } = await authorize(
+    request,
+    Permissions.Quality.Inspections.Edit
+  );
   const { id } = params;
   if (!id) throw new Error("id is required");
 
@@ -232,6 +243,36 @@ export async function action({ request, params }: ActionFunctionArgs) {
     );
   }
 
+  // The postings below run after the lot closes, which cannot be undone.
+  // Refuse before the close an operator who may not make every one of them:
+  // the gate is built from the postings' own rules (`postingGate`).
+  const scrapping = scrapTotal > 0 && !!scrapReasonId;
+  const reworking = reworkTotal > 0 && !!targetOperationId && !!reworkReason;
+  const gates: PageGate[] = [
+    ...(completionQuantity > 0 || scrapping
+      ? [postingGate("issue", "jobOperationDryRun")]
+      : []),
+    ...(completionQuantity > 0
+      ? [postingGate("issue", completionIssueType(state))]
+      : []),
+    ...(scrapping ? [postingGate("issue", "jobOperation")] : []),
+    ...(reworking ? [reworkGate(targetOperationId!)] : [])
+  ];
+  const postingsGate = Permissions.all(...gates);
+  if (!holdsGate(permissions, postingsGate, companyId)) {
+    // What `authorize` flashes when it refuses a gate.
+    return fail(
+      {
+        reason: refusalReason(
+          postingsGate,
+          userActor({ role, permissions }),
+          companyId
+        )
+      },
+      "Access Denied"
+    );
+  }
+
   // Required scans: the units this decision completes must hold their
   // tracked parts. Refuse before the lot closes; a closed lot cannot be
   // dispositioned again.
@@ -252,7 +293,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
     jobOperationId: state.jobOperationId,
     quantity: completionQuantity + (scrapReasonId ? scrapTotal : 0),
     companyId,
-    userId
+    userId,
+    client
   });
   if (backflushCheck.error) {
     return fail(backflushCheck.error, backflushCheck.message!);
@@ -295,6 +337,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
         workCenterId: state.operation.workCenterId,
         inspectionId: id,
         eventIds,
+        client,
         companyId,
         userId
       });
@@ -320,7 +363,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     }
   }
 
-  if (scrapTotal > 0 && scrapReasonId) {
+  if (scrapping) {
     const scrapResult = await insertScrapQuantity(client, {
       jobOperationId: state.jobOperationId,
       quantity: scrapTotal,
@@ -355,7 +398,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
     const backflush = await erpPosting(
       "issue",
-      { companyId, userId },
+      { companyId, userId, client },
       {
         id: state.jobOperationId,
         type: "jobOperation",
@@ -367,7 +410,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     }
   }
 
-  if (reworkTotal > 0 && targetOperationId && reworkReason) {
+  if (reworking) {
     // The target is an earlier operation, or one of the part's corrections.
     const jobCorrectionId = correctionIdOfTarget(targetOperationId);
     const shared = {
@@ -383,12 +426,12 @@ export async function action({ request, params }: ActionFunctionArgs) {
     const rework = jobCorrectionId
       ? await erpPosting(
           "trigger-correction",
-          { companyId, userId },
+          { companyId, userId, client },
           { ...shared, jobCorrectionId }
         )
       : await erpPosting(
           "trigger-rework",
-          { companyId, userId },
+          { companyId, userId, client },
           { ...shared, targetJobOperationId: targetOperationId }
         );
     if (rework.error) {
@@ -400,7 +443,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
     const recalculated = await erpPosting(
       "recalculate",
-      { companyId, userId },
+      { companyId, userId, client },
       {
         type: "jobRequirements",
         id: state.jobId
@@ -434,11 +477,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
         state.operation.operationQuantity ??
         0);
   if (willBeFinished) {
-    const finishResult = await finishJobOperation(serviceRole, {
-      jobOperationId: state.jobOperationId,
-      userId,
-      companyId
-    });
+    const finishResult = await finishJobOperation(
+      { client: serviceRole, db: getDatabaseClient },
+      { jobOperationId: state.jobOperationId, userId, companyId }
+    );
     if (finishResult.error) {
       warnings.push("failed to finish the operation");
     }
@@ -462,7 +504,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
   if (warnings.length > 0) {
     throw redirect(
-      willBeFinished ? (origin ?? path.to.operations) : returnTo,
+      willBeFinished ? (origin ?? path.to.authenticatedRoot) : returnTo,
       await flash(
         request,
         error(null, `${message}, but ${warnings.join("; ")}`)
@@ -471,7 +513,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
   }
 
   throw redirect(
-    willBeFinished ? (origin ?? path.to.operations) : returnTo,
+    willBeFinished ? (origin ?? path.to.authenticatedRoot) : returnTo,
     await flash(request, success(message))
   );
 }

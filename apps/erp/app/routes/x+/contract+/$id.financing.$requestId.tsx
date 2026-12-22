@@ -5,6 +5,7 @@
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import {
   financingApproveValidator,
   financingOverrideValidator
@@ -66,14 +67,14 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
  */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(request, {
-    "sales.serviceContracts": "Edit"
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.Sales.ServiceContracts.Edit
+  );
   const { id, requestId } = params;
   if (!id || !requestId) throw new Error("Could not find the request");
   await requireFeature({
     request,
-    client,
     companyId,
     redirectTo: path.to.contractFinancing(id),
     feature: "GOVERNMENT_CONTRACTING"
@@ -91,7 +92,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
           formData
         );
         if (validation.error) return validationError(validation.error);
-        await overrideRequestLine(client, db, {
+        await overrideRequestLine(db, {
           ...actor,
           ...validation.data
         });
@@ -101,7 +102,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
         );
       }
       case "submit": {
-        const number = await submitFinancingRequest(client, db, actor);
+        const number = await submitFinancingRequest(db, actor);
         return data(
           { success: true },
           await flash(request, success(`Submitted as request ${number}`))
@@ -112,7 +113,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
           formData
         );
         if (validation.error) return validationError(validation.error);
-        await approveFinancingRequest(client, db, {
+        await approveFinancingRequest(db, {
           ...actor,
           approvedAmount: validation.data.approvedAmount
         });
@@ -122,7 +123,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
         );
       }
       case "withdraw": {
-        await withdrawFinancingRequest(client, db, actor);
+        await withdrawFinancingRequest(db, actor);
         throw redirect(
           path.to.contractFinancing(id),
           await flash(request, success("Request withdrawn"))

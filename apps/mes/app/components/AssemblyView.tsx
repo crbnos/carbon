@@ -746,8 +746,7 @@ export function AssemblyView({
   // Serial binds a serial per unit, Batch binds the lot to unit 0, and Inventory binds
   // none — all still page 1..N with per-unit step records. A job can pre-generate more
   // serials than the quantity, so the count caps the entity list.
-  // See apps/mes/app/utils/units.ts + .ai/specs/2026-07-14-mes-execution-views.md
-  // §2 ("unit axis").
+  // See apps/mes/app/utils/units.ts.
   const unitCount = Math.max(
     1,
     Math.round(operation?.operationQuantity ?? trackedEntities.length)
@@ -998,8 +997,7 @@ export function AssemblyView({
   const isLastStep = steps.length === 0 || currentStep >= steps.length - 1;
 
   // Reference slides for this step (first-class media, ordered) + "Completed item"
-  // = the finished product (the assembly item's thumbnail). See
-  // .ai/specs/2026-07-14-mes-execution-views.md §4.
+  // = the finished product (the assembly item's thumbnail).
   const stepSlides = (step?.jobOperationStepSlide ?? [])
     .slice()
     .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));

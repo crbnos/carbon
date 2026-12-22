@@ -5,7 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { ITEM_TYPE_PAGES } from "@carbon/database/access";
+import { ITEM_TYPE_PAGES, Permissions } from "@carbon/database/access";
 import { jobStatus } from "@carbon/database/lifecycle";
 import {
   Badge,
@@ -388,7 +388,7 @@ export default function MethodRoute() {
       : { to: backTo(root, head), label: head.readableId };
   const backLabel = back.label;
 
-  const canEditRules = permissions.has({ "parts.parts": "Edit" });
+  const canEditRules = permissions.has(Permissions.Parts.Parts.Edit);
   const rules = useMemo(
     () => configuration && { ...configuration, canEdit: canEditRules },
     [configuration, canEditRules]

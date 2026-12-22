@@ -37,7 +37,7 @@ export type SelectProps = Omit<SelectBaseProps, "onChange"> & {
   label?: string;
   termId?: TermId;
   /** The label's ⓘ text when no glossary term fits; ignored with `termId`. */
-  labelHelp?: string;
+  labelHelp?: ReactNode;
   helperText?: string;
   isConfigured?: boolean;
   isOptional?: boolean;

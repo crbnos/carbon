@@ -2,11 +2,17 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import type { Database } from "@carbon/database";
+import {
+  type GateLevel,
+  ITEM_TYPE_PAGES,
+  type PageGate
+} from "@carbon/database/access";
 import { isChangeNoticeLocked } from "@carbon/database/change-notice";
 import type { PostgrestError } from "@supabase/supabase-js";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
-import { nonConformancePriority } from "../quality/quality.models";
+import { nonConformancePriority } from "~/modules/quality/quality.models";
 import {
   deliveryDateControlTypes,
   methodItemType,
@@ -16,8 +22,8 @@ import {
   procedureStepType,
   sourcingType,
   standardFactorType
-} from "../shared/shared.models";
-import type { DiffEntry, DiffStatus } from "../shared/shared.utils";
+} from "~/modules/shared/shared.models";
+import type { DiffEntry, DiffStatus } from "~/modules/shared/shared.utils";
 
 export const batchPropertyDataTypes = [
   "text",
@@ -803,7 +809,7 @@ export const itemPlanningValidator = z
     deliveryDateControl: zfd.text(
       z.enum(deliveryDateControlTypes).nullable().optional()
     ),
-    // the ownership ladder's leaf override (spec §P1.3): this item at this
+    // the ownership ladder's leaf override: this item at this
     // location; empty = inherit item group → location → company default
     responsibleEmployee: zfd.text(z.string().optional()),
     // Projects Phase 2b: whether a project segment may draw this item's
@@ -1099,7 +1105,8 @@ export const pickMethodWithShelfLifeValidator = pickMethodValidator
       shelfLifeDays: zfd.numeric(z.number().positive().optional()),
       shelfLifeTriggerProcessId: zfd.text(z.string().optional()),
       shelfLifeTriggerTiming: z.enum(shelfLifeTriggerTimings).optional(),
-      shelfLifeCalculateFromBom: zfd.checkbox()
+      shelfLifeCalculateFromBom: zfd.checkbox(),
+      storageTypeId: zfd.text(z.string().optional())
     })
   )
   .refine(
@@ -1187,6 +1194,20 @@ export const serviceValidator = applyStorageAndShelfLifeRefines(
     })
   )
 );
+
+/**
+ * `{ "<type's page>": level }`: a gate on the page of an item type. Creating
+ * an item, or a record that creates one (a revision, a change notice's New
+ * Part, a supplier part), is its type's page at Create.
+ */
+export function itemPageGate(
+  type: Database["public"]["Enums"]["itemType"],
+  level: GateLevel
+): PageGate {
+  const gate: PageGate = {};
+  gate[ITEM_TYPE_PAGES[type]] = level;
+  return gate;
+}
 
 export const supplierPartValidator = z.object({
   id: zfd.text(z.string().optional()),
@@ -1513,7 +1534,7 @@ export const changeNoticeAffectedItemChangeTypeValidator = z.object({
 });
 
 /**
- * Per-item revision cutover config (Q3): existence of the oldRev→newRev
+ * Per-item revision cutover config: existence of the oldRev→newRev
  * supersession is automatic at release; the user only tunes mode + dates here.
  */
 export const changeNoticeAffectedItemCutoverValidator = z.object({

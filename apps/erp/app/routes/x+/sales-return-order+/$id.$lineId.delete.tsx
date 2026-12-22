@@ -5,6 +5,7 @@
 import { assertIsPost, error, notFound, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { isSalesReturnOrderLocked } from "~/modules/sales/sales.models";
@@ -22,9 +23,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
   if (!orderId) throw notFound("Could not find orderId");
   if (!lineId) throw notFound("Could not find lineId");
 
-  const { client: viewClient } = await authorize(request, {
-    "sales.returns": "View"
-  });
+  const { client: viewClient } = await authorize(
+    request,
+    Permissions.Sales.Returns.View
+  );
 
   const [salesReturnOrder, line] = await Promise.all([
     getSalesReturnOrder(viewClient, orderId),
@@ -60,7 +62,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     );
   }
 
-  const { client } = await authorize(request, { "sales.returns": "Full" });
+  const { client } = await authorize(request, Permissions.Sales.Returns.Full);
 
   const { error: deleteLineError } = await deleteSalesReturnOrderLine(
     client,

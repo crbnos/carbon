@@ -29,9 +29,7 @@ import { nanoid } from "nanoid";
 import { useEffect, useRef, useState } from "react";
 import { LuTriangleAlert } from "react-icons/lu";
 import { Submit, TextArea } from "~/components/Form";
-import { usePeople } from "~/stores";
-import { path } from "~/utils/path";
-import { methodCommitMessageValidator } from "../../items.models";
+import { methodCommitMessageValidator } from "~/modules/items/items.models";
 import {
   changeSizeOf,
   METHOD_ROW_ENTITIES,
@@ -40,7 +38,9 @@ import {
   type MethodConflictValues,
   type MethodLabels,
   type MethodRowEntity
-} from "../../items.utils";
+} from "~/modules/items/items.utils";
+import { usePeople } from "~/stores";
+import { path } from "~/utils/path";
 import { postMethodJson } from "./change-requests";
 import { ChangeSizeBadge } from "./ChangeSizeBadge";
 import {

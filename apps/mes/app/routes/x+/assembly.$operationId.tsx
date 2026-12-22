@@ -6,7 +6,7 @@ import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
-import { holdsGate } from "@carbon/database/access";
+import { holdsGate, Permissions } from "@carbon/database/access";
 import { floorRuleRefusal } from "@carbon/lib/production/floor";
 import { loadStartGates } from "@carbon/lib/production/start-gates";
 import { getLogger } from "@carbon/logger";
@@ -104,7 +104,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   );
   const canOverrideComplete = holdsGate(
     permissions,
-    { "production.jobs": "Full" },
+    Permissions.Production.Jobs.Full,
     companyId
   );
   if (!ownedOperation.data) {
@@ -114,7 +114,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       error: ownedOperation.error
     });
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(request, error(ownedOperation.error, "Operation not found"))
     );
   }
@@ -300,12 +300,12 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   if (job.error)
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(request, error(job.error, "Failed to fetch job"))
     );
   if (operation.error)
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(request, error(operation.error, "Failed to fetch operation"))
     );
 
@@ -317,13 +317,13 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   });
   if (notOnFloor) {
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(request, error(null, notOnFloor))
     );
   }
 
   const op = operation.data?.[0];
-  if (!op) throw redirect(path.to.operations);
+  if (!op) throw redirect(path.to.authenticatedRoot);
   // The early redirect used the ownership read's type; check the row this
   // page renders too.
   if (resolveOperationView(op.operationType) !== "assembly") {

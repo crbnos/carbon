@@ -5,12 +5,14 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { RecordOutlet, VStack } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { useLoaderData, useMatches, useParams } from "react-router";
 import { PanelProvider, ResizablePanels } from "~/components/Layout";
+import { SALES_INVOICE_STATE_COLUMNS } from "~/modules/invoicing/invoicing.utils";
 import { getRentalAgreementContacts } from "~/modules/sales/sales.service";
 import type {
   RentalInvoiceLinks,
@@ -36,9 +38,10 @@ export const meta: MetaFunction<typeof loader> = ({ data }) =>
   recordMeta(data?.rentalAgreement?.rentalAgreementId, "Rental Agreement");
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, api } = await authorize(request, {
-    "sales.rentalAgreements": "View"
-  });
+  const { client, companyId, api } = await authorize(
+    request,
+    Permissions.Sales.RentalAgreements.View
+  );
 
   const { id } = params;
   if (!id) throw new Error("Could not find id");
@@ -120,13 +123,13 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       ? await client
           .from("salesInvoiceLine")
           .select(
-            "id, salesInvoice!salesInvoiceLine_invoiceId_fkey(id, invoiceId, status, automationHoldReason)"
+            `id, salesInvoices!salesInvoiceLine_invoiceId_fkey(id, invoiceId, dateIssued, totalAmount, ${SALES_INVOICE_STATE_COLUMNS})`
           )
           .eq("companyId", companyId)
           .in("id", invoiceLineIds)
       : null;
 
-  // Lease classification (spec §4): the company's thresholds, and — while the
+  // Lease classification: the company's thresholds, and — while the
   // agreement is Draft — what activation will derecognize each line at (the
   // fleet unit's net book value), so the Activate confirmation can preview
   // the commencement journal. Each line is priced at its own rate.
@@ -173,14 +176,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   const invoiceLinks: RentalInvoiceLinks = {};
   for (const line of invoiceLines?.data ?? []) {
-    if (line.salesInvoice?.id) {
-      invoiceLinks[line.id] = {
-        id: line.salesInvoice.id,
-        invoiceId: line.salesInvoice.invoiceId,
-        status: line.salesInvoice.status,
-        automationHoldReason: line.salesInvoice.automationHoldReason
-      };
-    }
+    if (line.salesInvoices) invoiceLinks[line.id] = line.salesInvoices;
   }
 
   return {

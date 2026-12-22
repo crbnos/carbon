@@ -3,24 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { createHash } from "node:crypto";
-import {
-  type GateLevel,
-  type PermissionRule,
-  type RowHop,
-  rowRule
-} from "@carbon/api/permissions";
-import {
-  ConflictRefusal,
-  ForbiddenRefusal,
-  InternalFailure,
-  isServiceError,
-  NotFoundRefusal,
-  Refusal,
-  RuleRefusal,
-  refusal,
-  type ServiceError,
-  ValidationRefusal
-} from "@carbon/api/refusal";
+import { type GateLevel, type RowHop, rowRule } from "@carbon/api/permissions";
 import { type ServiceContext } from "@carbon/api/service-fn.server";
 import { payload, unwrap } from "@carbon/api/service-tools.server";
 import { error } from "@carbon/auth";
@@ -38,7 +21,8 @@ import {
   type AnyOfGate,
   ITEM_PAGES,
   ITEM_TYPE_PAGES,
-  type PageGate
+  type PageGate,
+  Permissions
 } from "@carbon/database/access";
 import {
   type ExpressionBuilder,
@@ -84,6 +68,18 @@ import {
 } from "@carbon/ee/approvals.server";
 import { decideApprovalRequest } from "@carbon/ee/approvals/document.server";
 import {
+  ConflictError,
+  defineServiceError,
+  ForbiddenError,
+  InternalError,
+  isServiceError,
+  NotFoundError,
+  refusal,
+  RuleError,
+  type ServiceError,
+  ValidationError
+} from "@carbon/errors";
+import {
   isUnsafeStoragePath,
   storage,
   TEMP_STAGING_BUCKET
@@ -111,7 +107,10 @@ import { nanoid } from "nanoid";
 import { data } from "react-router";
 import { z } from "zod";
 import { createDocumentUploadUrl } from "~/modules/documents/documents.service";
+import { makeToAssetItemError } from "~/modules/production/production.models";
 import type { JobCorrectionDefinition } from "~/modules/production/production.service";
+import * as productionPostings from "~/modules/production/production.service";
+import type { nonConformancePriority } from "~/modules/quality/quality.models";
 import {
   getCompanySettings,
   loadMethodWriteRefusals
@@ -120,6 +119,12 @@ import type {
   newStepPartValidator,
   newStepSlideValidator
 } from "~/modules/shared/shared.models";
+import * as sharedPostings from "~/modules/shared/shared.service";
+import {
+  invokePosting,
+  updateSortOrder
+} from "~/modules/shared/shared.service";
+import type { MethodType, SourcingType } from "~/modules/shared/types";
 import type { ListItem } from "~/types";
 import {
   buildKeysetFilter,
@@ -133,12 +138,6 @@ import {
   setSearchFilter
 } from "~/utils/query";
 import { ruleError, SERVICE_RULE_ERROR_CODE, sanitize } from "~/utils/supabase";
-import { makeToAssetItemError } from "../production/production.models";
-import * as productionPostings from "../production/production.service";
-import type { nonConformancePriority } from "../quality/quality.models";
-import * as sharedPostings from "../shared/shared.service";
-import { invokePosting, updateSortOrder } from "../shared/shared.service";
-import type { MethodType, SourcingType } from "../shared/types";
 import type { plmReleaseControl } from "./items.models";
 import {
   type ChangeNoticeChangeType,
@@ -146,6 +145,7 @@ import {
   type ChangeNoticeItemDiff,
   canEditChangeNoticeEngineering,
   canEditChangeNoticeWorkflow,
+  itemPageGate,
   changeNoticeAwaitingApprovalMessage,
   changeNoticeLockedMessage,
   changeNoticeOpenStatuses,
@@ -274,12 +274,6 @@ const SERVICES_LIST_COLUMNS =
 
 const logger = getLogger("erp", "items");
 
-/** Activating a method version is an edit of its item, on the item type's page. */
-export const activateMethodVersionPermission = itemRule("Edit", {
-  id: "id",
-  from: "makeMethod"
-});
-
 export async function activateMethodVersion(
   client: SupabaseClient<Database>,
   db: Kysely<KyselyDatabase>,
@@ -298,7 +292,13 @@ export async function activateMethodVersion(
       id
     },
     sharedPostings.convertDocument,
-    { as: activateMethodVersionPermission }
+    // An edit of its item, on the item type's page.
+    {
+      as: itemRule("Edit", {
+        id: "id",
+        from: "makeMethod"
+      })
+    }
   );
 }
 
@@ -667,7 +667,7 @@ export async function createRevision(
       | "thumbnailPath"
       | "mpn"
       | "modelUploadId"
-    > & { looseKit?: boolean };
+    > & { looseKit?: boolean; operatorPicksScrapReplacement?: boolean };
     revision: string;
     createdBy: string;
     // Change-order draft revisions are created inactive so they don't surface
@@ -741,6 +741,8 @@ export async function createRevision(
           thumbnailPath: item.thumbnailPath,
           mpn: item.mpn,
           looseKit: item.looseKit ?? false,
+          operatorPicksScrapReplacement:
+            item.operatorPicksScrapReplacement ?? false,
           active,
           modelUploadId: item.modelUploadId,
           companyId,
@@ -1156,7 +1158,9 @@ export async function getItem(client: SupabaseClient<Database>, id: string) {
 
 /**
  * The item's flags: whether sales and purchase lines for it take tax
- * (`taxable`), and whether it is a kit of loose parts (`looseKit`).
+ * (`taxable`), whether it is a kit of loose parts (`looseKit`), and whether
+ * an operator who scraps it may take its replacement from the shelf
+ * (`operatorPicksScrapReplacement`).
  */
 export async function getItemFlags(
   client: SupabaseClient<Database>,
@@ -1165,7 +1169,7 @@ export async function getItemFlags(
 ) {
   return client
     .from("item")
-    .select("taxable, looseKit")
+    .select("taxable, looseKit, operatorPicksScrapReplacement")
     .eq("id", itemId)
     .eq("companyId", companyId)
     .maybeSingle();
@@ -3363,6 +3367,23 @@ export async function getItemShelfLife(
 }
 
 /**
+ * Fetch the item's storage type. Returns `data: null` (without an error)
+ * when the item has none.
+ */
+export async function getItemStorage(
+  client: SupabaseClient<Database>,
+  itemId: string,
+  companyId: string
+) {
+  return client
+    .from("itemStorage")
+    .select("storageTypeId")
+    .eq("itemId", itemId)
+    .eq("companyId", companyId)
+    .maybeSingle();
+}
+
+/**
  * Returns true when the item's active make-method has at least one BOM
  * input with a managed shelf-life policy. Used to surface a warning when
  * the user picks a BOM-driven shelf-life mode (Calculated, or Fixed
@@ -3753,6 +3774,8 @@ export async function upsertPickMethodWithShelfLife(
     companyId: string;
     userId: string;
     shelfLife: ShelfLifeSetup;
+    /** The item's storage type at every location; null clears it, undefined keeps it. */
+    storageTypeId?: string | null;
   }
 ) {
   const updatedAt = datetime.timestamp();
@@ -3770,7 +3793,7 @@ export async function upsertPickMethodWithShelfLife(
       throw new Error(`Item ${args.itemId} not found`);
     }
 
-    await trx
+    const saved = await trx
       .updateTable("pickMethod")
       .set({
         defaultStorageUnitId: args.defaultStorageUnitId ?? null,
@@ -3784,7 +3807,9 @@ export async function upsertPickMethodWithShelfLife(
       .where("itemId", "=", args.itemId)
       .where("locationId", "=", args.locationId)
       .where("companyId", "=", args.companyId)
-      .execute();
+      .returning("itemId")
+      .executeTakeFirst();
+    if (!saved) throw new NotFoundError({ message: "Pick method not found" });
 
     await writeItemShelfLife(trx, {
       itemIds: [args.itemId],
@@ -3793,7 +3818,60 @@ export async function upsertPickMethodWithShelfLife(
       updatedAt,
       shelfLife: args.shelfLife
     });
+
+    if (args.storageTypeId !== undefined) {
+      await writeItemStorage(trx, {
+        itemId: args.itemId,
+        companyId: args.companyId,
+        userId: args.userId,
+        updatedAt,
+        storageTypeId: args.storageTypeId || null
+      });
+    }
   });
+}
+
+/**
+ * Sets or clears the item's storage type inside the caller's transaction.
+ * Throws {@link ThrownRefusal} for a storage type that is not the company's.
+ */
+async function writeItemStorage(
+  trx: KyselyTx,
+  args: {
+    itemId: string;
+    companyId: string;
+    userId: string;
+    updatedAt: string;
+    storageTypeId: string | null;
+  }
+) {
+  const { itemId, companyId, userId, updatedAt, storageTypeId } = args;
+  if (!storageTypeId) {
+    await trx
+      .deleteFrom("itemStorage")
+      .where("itemId", "=", itemId)
+      .where("companyId", "=", companyId)
+      .execute();
+    return;
+  }
+
+  const storageType = await trx
+    .selectFrom("storageType")
+    .select("id")
+    .where("id", "=", storageTypeId)
+    .where("companyId", "=", companyId)
+    .executeTakeFirst();
+  if (!storageType) throw new ThrownRefusal("Storage type not found");
+
+  await trx
+    .insertInto("itemStorage")
+    .values({ itemId, companyId, storageTypeId, createdBy: userId })
+    .onConflict((oc) =>
+      oc
+        .columns(["itemId", "companyId"])
+        .doUpdateSet({ storageTypeId, updatedBy: userId, updatedAt })
+    )
+    .execute();
 }
 
 /**
@@ -4202,7 +4280,10 @@ export async function insertTypedItem(
         .executeTakeFirstOrThrow();
 
       // A type row left by the number's deleted items is taken over.
-      const typed = { createdBy, customFields: toJson(item.customFields) };
+      const typed = {
+        createdBy,
+        customFields: toJson(item.customFields ?? null)
+      };
       await trx
         .insertInto(typedItemTables[type])
         .values({ id: item.id, companyId, ...typed })
@@ -4510,7 +4591,7 @@ export async function upsertPart(
         id: part.id,
         companyId: part.companyId,
         createdBy: part.createdBy,
-        customFields: part.customFields
+        customFields: part.customFields ?? null
       }),
       client
         .from("itemCost")
@@ -4684,6 +4765,22 @@ export async function upsertItemCost(
     .from("itemCost")
     .update(sanitize(itemCost))
     .eq("itemId", itemCost.itemId);
+}
+
+/** A loader can race a save after reading an absent pick method. Never replace the winner. */
+export function initializePickMethod(
+  client: SupabaseClient<Database>,
+  key: {
+    itemId: string;
+    locationId: string;
+    companyId: string;
+    createdBy: string;
+  }
+) {
+  return client.from("pickMethod").upsert(key, {
+    onConflict: "itemId,locationId",
+    ignoreDuplicates: true
+  });
 }
 
 export async function upsertPickMethod(
@@ -5278,7 +5375,7 @@ async function sourceReleaseRefusal(
   ) {
     return null;
   }
-  return new ForbiddenRefusal({
+  return new ForbiddenError({
     message: `Release v${input.version} before you start a new version: request its release, or ask an approver.`
   });
 }
@@ -6011,7 +6108,7 @@ export async function insertMaterial(
       const properties = {
         ...plan.properties,
         createdBy,
-        customFields: toJson(material.customFields)
+        customFields: toJson(material.customFields ?? null)
       };
       await trx
         .insertInto("material")
@@ -6464,7 +6561,7 @@ export async function upsertService(
         serviceType: "External",
         companyId: service.companyId,
         createdBy: service.createdBy,
-        customFields: service.customFields
+        customFields: service.customFields ?? null
       }),
       client
         .from("itemCost")
@@ -6926,7 +7023,7 @@ export async function deleteChangeNotice(
 }
 
 // -----------------------------------------------------------------------------
-// Stage transition — the single guarded writer (G8), a compare-and-swap (G2).
+// Stage transition — the single guarded writer, a compare-and-swap.
 // Forward-only (changeOrderStatus).
 // -----------------------------------------------------------------------------
 export const changeNoticeUpdatedElsewhere =
@@ -7227,6 +7324,51 @@ type DraftMethodResult = {
 };
 
 /**
+ * The gate of the item a change mints when it is made, Create on its page: a
+ * Revision or Replacement Part makes a new item of the affected item's type,
+ * and so does a bought item's Version, which becomes a Revision. The item is
+ * named directly or by its affected-item row. Null when the change mints none,
+ * or the item is not this company's (the write answers that). The database
+ * refuses the mint too, but names no page.
+ */
+export async function changeNoticeNewItemGate(
+  client: SupabaseClient<Database>,
+  args: ({ itemId: string } | { affectedItemId: string }) & {
+    changeType: ChangeNoticeChangeType;
+    companyId: string;
+  }
+): Promise<{ data: PageGate | null; error: PostgrestError | null }> {
+  if (args.changeType === "New Part") return { data: null, error: null };
+  let itemId: string | null;
+  if ("itemId" in args) {
+    itemId = args.itemId;
+  } else {
+    const affected = await client
+      .from("changeOrderAffectedItem")
+      .select("itemId")
+      .eq("id", args.affectedItemId)
+      .eq("companyId", args.companyId)
+      .maybeSingle();
+    if (affected.error) return { data: null, error: affected.error };
+    itemId = affected.data?.itemId ?? null;
+  }
+  if (!itemId) return { data: null, error: null };
+  const item = await client
+    .from("item")
+    .select("type, replenishmentSystem")
+    .eq("id", itemId)
+    .eq("companyId", args.companyId)
+    .maybeSingle();
+  if (item.error || !item.data) return { data: null, error: item.error };
+  const mints =
+    args.changeType !== "Version" || item.data.replenishmentSystem === "Buy";
+  return {
+    data: mints ? itemPageGate(item.data.type, "Create") : null,
+    error: null
+  };
+}
+
+/**
  * Create the CO-owned Draft make method for an affected item per its change type.
  */
 export async function createChangeNoticeDraftMethod(
@@ -7453,6 +7595,7 @@ export async function createChangeNoticeDraftMethod(
       thumbnailPath: source.data.thumbnailPath,
       mpn: source.data.mpn,
       looseKit: source.data.looseKit,
+      operatorPicksScrapReplacement: source.data.operatorPicksScrapReplacement,
       active: false,
       revisionStatus: "Design",
       changeOrderId: changeNoticeId,
@@ -8171,7 +8314,7 @@ export async function removeChangeNoticeAffectedItem(
 // =============================================================================
 // Change Notices — item traceability reads (part/tool ↔ CO) and the linked-NCR
 // reverse view. Kept as its own section of items.service.ts to keep each area
-// focused and under the module's 1000-line budget (G4).
+// focused and under the module's 1000-line budget.
 // =============================================================================
 
 /**
@@ -8241,7 +8384,7 @@ export async function getChangeNoticesForNonConformance(
 // =============================================================================
 // Change Notices — Actions (freeform tasks; reuse changeOrderActionTask). Any
 // user, any stage; non-gating. Kept as its own section of items.service.ts to
-// keep each area focused and under the module's 1000-line budget (G4).
+// keep each area focused and under the module's 1000-line budget.
 // =============================================================================
 export async function getChangeNoticeActions(
   client: SupabaseClient<Database>,
@@ -10064,9 +10207,9 @@ export async function notifyChangeNoticeTransition(args: {
 // applyChangeNotice — the top-to-bottom "release", run on the Implementation →
 // Done transition (this function IS that transition). It materializes each
 // affected item's CO-staged end-state onto a NEW inactive revision, activates
-// it, then auto-writes the oldRev → newRev supersession (Q1/Q2/Q5).
+// it, then auto-writes the oldRev → newRev supersession.
 //
-// Atomicity (G2): createRevision + activateMethodVersion call the get-method /
+// Atomicity: createRevision + activateMethodVersion call the get-method /
 // convert operations, each of which commits its own transaction, so this CANNOT
 // be one Kysely transaction. The apply is therefore an idempotent, CAS-guarded orchestration:
 //   - PER-AFFECTED-ITEM idempotency: each changeOrderAffectedItem gets its
@@ -10221,7 +10364,7 @@ export async function changeNoticeReleaseRefusal(
     drafts.map(async (draft) => {
       const rule = await getMethodChangeRule(system, companyId, draft.itemId);
       if (rule.error) {
-        throw new InternalFailure({
+        throw new InternalError({
           message: "Failed to read the method approval rule",
           cause: rule.error
         });
@@ -10671,7 +10814,9 @@ export const syncInput = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("onshape"),
     makeMethodId: z.string(),
-    data: onShapeDataValidator.array()
+    data: onShapeDataValidator.array(),
+    // Whether the caller holds Create on Parts: a row no part matches makes one.
+    createParts: z.boolean()
   })
 ]);
 
@@ -10828,12 +10973,6 @@ async function copyMakeMethodOperations(
   });
 }
 
-export const syncMakeMethodPermission = itemRule("Edit", {
-  id: "makeMethodId",
-  from: "makeMethod",
-  path: [["itemId", "item"]]
-}) satisfies PermissionRule<z.output<typeof syncInput>>;
-
 /**
  * What the Onshape sync does with a make method. An Active one is never
  * edited: the sync writes into `pickSyncDraft`'s Draft, else a new version.
@@ -10919,7 +11058,7 @@ export async function syncMakeMethod(
 
   switch (payload.type) {
     case "onshape": {
-      const { type, makeMethodId, data } = payload;
+      const { type, makeMethodId, data, createParts } = payload;
 
       logger.info("Syncing a make method from Onshape", {
         type,
@@ -10938,7 +11077,7 @@ export async function syncMakeMethod(
 
       // Service-role client: a make method outside companyId is a 404.
       if (!topLevelMakeMethod.data) {
-        throw new NotFoundRefusal({ message: "Make method not found" });
+        throw new NotFoundError({ message: "Make method not found" });
       }
       const topLevelItemId = topLevelMakeMethod.data.itemId;
 
@@ -10974,7 +11113,7 @@ export async function syncMakeMethod(
       // anything is written (the Draft make method below).
       for (const itemId of existingItemIds) {
         if (!existingItemsByItemId.has(itemId as string)) {
-          throw new NotFoundRefusal({ message: "Item not found" });
+          throw new NotFoundError({ message: "Item not found" });
         }
       }
 
@@ -11062,7 +11201,7 @@ export async function syncMakeMethod(
       );
       if (topLevel.action === "skip") {
         // The sync writes nothing when the method it was given is refused.
-        throw new RuleRefusal({
+        throw new RuleError({
           message: `${topLevelItem.data?.readableIdWithRevision ?? "This item"}: ${topLevel.reason}`
         });
       }
@@ -11214,7 +11353,7 @@ export async function syncMakeMethod(
               ).map((method) => [method.id, method.status])
             );
             if (lockedStatus.get(activeMakeMethodId) !== "Draft") {
-              throw new ConflictRefusal({
+              throw new ConflictError({
                 message: `${topLevelItem.data?.readableIdWithRevision ?? "This item"}: its make method version changed while the sync ran. Sync again.`
               });
             }
@@ -11329,6 +11468,20 @@ export async function syncMakeMethod(
                 itemId = newlyCreatedItemsByPartId.get(partId);
 
                 if (!itemId) {
+                  // The sync runs as the system: it makes a part only for a
+                  // caller who may, and else writes nothing.
+                  if (!createParts) {
+                    throw new ForbiddenError({
+                      message: `${partId} is not a part yet, and creating it needs Create on Parts`,
+                      reason: {
+                        code: "needsAccess",
+                        values: {
+                          pages: [{ page: "parts.parts", level: "Create" }],
+                          match: "all"
+                        }
+                      }
+                    });
+                  }
                   // Create new item and part
                   const item = await trx
                     .insertInto("item")
@@ -11674,12 +11827,12 @@ export function changeNoticeRefusal(
   fallback: string
 ) {
   if (error?.message === changeNoticeUpdatedElsewhere) {
-    return new ConflictRefusal({ message: error.message });
+    return new ConflictError({ message: error.message });
   }
   if (error?.code === SERVICE_RULE_ERROR_CODE) {
-    return new RuleRefusal({ message: error.message });
+    return new RuleError({ message: error.message });
   }
-  return new InternalFailure({ message: fallback, cause: error });
+  return new InternalError({ message: fallback, cause: error });
 }
 
 /**
@@ -11727,7 +11880,7 @@ export async function jobCreationRefusal(
     { itemId: job.itemId, companyId: ctx.company.id }
   );
   if (unreleasedIssue) {
-    return new RuleRefusal({
+    return new RuleError({
       message: `${unreleasedIssue} A job cannot be made for it.`
     });
   }
@@ -11743,7 +11896,7 @@ export async function jobCreationRefusal(
       ...job,
       itemTrackingType: item.data?.itemTrackingType
     });
-    if (itemError) return new RuleRefusal({ message: itemError });
+    if (itemError) return new RuleError({ message: itemError });
   }
   return null;
 }
@@ -11780,9 +11933,7 @@ export async function methodSaveRefusal(
       error: "release_pending"
     });
   }
-  return editable.refusal
-    ? new RuleRefusal({ message: editable.refusal })
-    : null;
+  return editable.refusal ? new RuleError({ message: editable.refusal }) : null;
 }
 
 // Demand projection
@@ -12215,7 +12366,7 @@ export async function readMakeMethodSnapshot(
  * Records a make method's content as its version snapshot, the base a job or
  * quote copied from it upgrades from. Run it in the activation's transaction:
  * an Active version no longer changes. A second call keeps the first snapshot.
- * @throws NotFoundRefusal when the method is not in the company.
+ * @throws NotFoundError when the method is not in the company.
  */
 export async function snapshotMakeMethod(
   db: Kysely<KyselyDatabase>,
@@ -12223,8 +12374,7 @@ export async function snapshotMakeMethod(
 ): Promise<void> {
   const { makeMethodId, companyId, userId } = args;
   const snapshot = await readMakeMethodSnapshot(db, makeMethodId, companyId);
-  if (!snapshot)
-    throw new NotFoundRefusal({ message: "Make method not found" });
+  if (!snapshot) throw new NotFoundError({ message: "Make method not found" });
   await sql`
     INSERT INTO "methodVersionSnapshot"
       ("companyId", "makeMethodId", "itemId", "version", "revision", "contentHash", "snapshot", "createdBy")
@@ -12275,7 +12425,7 @@ export async function labelReleasedVersion(
     .where("m.companyId", "=", companyId)
     .execute();
   const next = rows.find((row) => row.id === makeMethodId);
-  if (!next) throw new NotFoundRefusal({ message: "Make method not found" });
+  if (!next) throw new NotFoundError({ message: "Make method not found" });
   const prev = replacedMakeMethodId
     ? rows.find((row) => row.id === replacedMakeMethodId)
     : undefined;
@@ -14306,7 +14456,7 @@ export async function requireMethodCopyTarget(
   const verdict = (
     await makeMethodsNotEditable(trx, [makeMethodId], companyId)
   ).get(makeMethodId);
-  if (!verdict) throw new NotFoundRefusal({ message: "Method not found" });
+  if (!verdict) throw new NotFoundError({ message: "Method not found" });
   if (!verdict.refusal || verdict.reason === "revisionLock") return;
   if (verdict.releasePending) {
     throw new MethodReleasePending({
@@ -14314,7 +14464,7 @@ export async function requireMethodCopyTarget(
       error: "release_pending"
     });
   }
-  throw new RuleRefusal({ message: verdict.refusal });
+  throw new RuleError({ message: verdict.refusal });
 }
 
 /** The (entity, lineage, field) each change writes, to match against later commits. */
@@ -15239,7 +15389,7 @@ export async function previewMethodChangeRequest(
 }
 
 /** A commit to a Draft version whose release waits on an approver; `error` tells the client why. */
-export class MethodReleasePending extends Refusal(
+export class MethodReleasePending extends defineServiceError(
   "MethodReleasePending",
   "rule"
 )<{ error: "release_pending" }> {}
@@ -15248,7 +15398,7 @@ export const RELEASE_PENDING_MESSAGE =
   "This version is waiting for release approval. Withdraw the request to change it.";
 
 /** A direct commit to a method an approval rule covers; `error` tells the client to submit a request. */
-export class MethodApprovalRequired extends Refusal(
+export class MethodApprovalRequired extends defineServiceError(
   "MethodApprovalRequired",
   "rule"
 )<{ error: "approval_required" }> {}
@@ -15342,9 +15492,9 @@ export function methodRequestKeyGate(
   type?: MethodRequestRoot["type"]
 ): PageGate | AnyOfGate {
   const items = ITEM_PAGES.map((page) => ({ [page]: "Edit" }) as PageGate);
-  if (type === "job") return { "production.jobs": "Edit" };
+  if (type === "job") return Permissions.Production.Jobs.Edit;
   if (type === "make") return { anyOf: items };
-  return { anyOf: [...items, { "production.jobs": "Edit" }] };
+  return { anyOf: [...items, Permissions.Production.Jobs.Edit] };
 }
 
 /**
@@ -15519,7 +15669,7 @@ async function methodRuleOf(
   if (!scope) return null;
   const rule = await getMethodChangeRule(client, companyId, scope.itemId);
   if (rule.error) {
-    throw new InternalFailure({ message: rule.error.message, cause: rule });
+    throw new InternalError({ message: rule.error.message, cause: rule });
   }
   return rule.data ? { scope, rule: rule.data } : null;
 }
@@ -15631,14 +15781,14 @@ async function lockMethodChangeRequest(
     .forUpdate()
     .executeTakeFirst();
   if (!request) {
-    throw new NotFoundRefusal({ message: "The change request is not found" });
+    throw new NotFoundError({ message: "The change request is not found" });
   }
   // `can` allows a move to the state a row is in; a request never moves in place.
   if (
     request.status === to ||
     !methodChangeRequestStatus.can(request.status, to)
   ) {
-    throw new RuleRefusal({
+    throw new RuleError({
       message: methodChangeRequestStatus.refusal(request.status, to)
     });
   }
@@ -15666,7 +15816,7 @@ async function lockPendingApproval(
     .forUpdate()
     .executeTakeFirst();
   if (!pending) {
-    throw new RuleRefusal({
+    throw new RuleError({
       message: "The change request has no pending approval"
     });
   }
@@ -15753,21 +15903,21 @@ export async function approveMethodChangeRequest(
 
   const root = methodRequestRootOf(request);
   if (!root.id) {
-    throw new RuleRefusal({
+    throw new RuleError({
       message: "The version this request names was deleted. Reject it."
     });
   }
   const target: MethodRoot = root;
 
   const doc = await readMethodDocument(tx, target, companyId);
-  if (!doc) throw new NotFoundRefusal({ message: "The method is not found" });
+  if (!doc) throw new NotFoundError({ message: "The method is not found" });
 
   const { changes, baseValues } = request.changes;
   const { approved, remaining } = input.rows
     ? selectRequestRows(doc, changes, new Set(input.rows))
     : { approved: changes, remaining: [] };
   if (approved.length === 0) {
-    throw new ValidationRefusal({
+    throw new ValidationError({
       message: "Tick at least one row to approve"
     });
   }
@@ -15781,10 +15931,10 @@ export async function approveMethodChangeRequest(
       input.resolutions
     );
     if ("error" in resolved) {
-      throw new ValidationRefusal({ message: resolved.error });
+      throw new ValidationError({ message: resolved.error });
     }
     if (resolved.changes.length === 0) {
-      throw new ValidationRefusal({
+      throw new ValidationError({
         message:
           "Every change keeps the current value: reject the request instead"
       });
@@ -15835,7 +15985,7 @@ export async function approveMethodChangeRequest(
   });
   if (!result.ok) {
     if (result.error === "revision_conflict") {
-      throw new ConflictRefusal({
+      throw new ConflictError({
         message: "The method changed while you approved. Try again.",
         cause: result
       });
@@ -15882,7 +16032,7 @@ export async function approveMethodChangeRequest(
       input.approverId
     );
     if (decided.error) {
-      throw new InternalFailure({
+      throw new InternalError({
         message: decided.error.message,
         cause: decided.error
       });
@@ -15959,7 +16109,7 @@ export async function withdrawMethodChangeRequest(
     "Withdrawn"
   );
   if (request.createdBy !== userId) {
-    throw new ForbiddenRefusal({ message: "Only the author can withdraw it" });
+    throw new ForbiddenError({ message: "Only the author can withdraw it" });
   }
   await tx
     .updateTable("methodChangeRequest")
@@ -15998,7 +16148,7 @@ export async function resubmitMethodChangeRequest(
     "Open"
   );
   if (request.createdBy !== userId) {
-    throw new ForbiddenRefusal({ message: "Only the author can resubmit it" });
+    throw new ForbiddenError({ message: "Only the author can resubmit it" });
   }
   await tx
     .updateTable("methodChangeRequest")
@@ -16427,13 +16577,13 @@ type RevisionConflictResult = Extract<
 >;
 
 /** A commit made against an older revision; its fields are the later commits to review. */
-export class MethodRevisionConflict extends Refusal(
+export class MethodRevisionConflict extends defineServiceError(
   "MethodRevisionConflict",
   "conflict"
 )<Pick<RevisionConflictResult, "head" | "commits" | "conflicts">> {}
 
 /** A commit whose changes the planner refused, each with its reason. */
-export class MethodChangesRefused extends Refusal(
+export class MethodChangesRefused extends defineServiceError(
   "MethodChangesRefused",
   "rule"
 )<{ refusals: MethodRefusal[] }> {}
@@ -16462,7 +16612,7 @@ export function methodCommitOutcome(
         refusals: result.refusals
       });
     case "method_not_editable":
-      return new RuleRefusal({ message: result.message, cause: result });
+      return new RuleError({ message: result.message, cause: result });
     case "release_pending":
       return new MethodReleasePending({
         message: result.message,
@@ -16470,13 +16620,13 @@ export function methodCommitOutcome(
         error: "release_pending"
       });
     case "idempotency_key_reused":
-      return new ValidationRefusal({
+      return new ValidationError({
         message:
           "This idempotency key was used for another method or user: send a new key",
         cause: result
       });
     case "not_found":
-      return new NotFoundRefusal({
+      return new NotFoundError({
         message: "The method is not found",
         cause: result
       });
@@ -16644,8 +16794,7 @@ export async function commitMethodRows(
           input.on.id,
           companyId
         );
-  if (!level)
-    return new NotFoundRefusal({ message: "The method is not found" });
+  if (!level) return new NotFoundError({ message: "The method is not found" });
 
   const ids = [...rowIdsOf(input.changes)];
   const lineageOf = new Map<string, string>();
@@ -16684,7 +16833,7 @@ export async function commitMethodRows(
       c.op !== "create" && !LINK_ENTITIES.has(c.entity) && !lineageOf.has(c.id)
   );
   if (missing) {
-    return new NotFoundRefusal({
+    return new NotFoundError({
       message: `The ${missing.entity} is not found`
     });
   }
@@ -17064,12 +17213,12 @@ export async function insertMethodReleaseRequest(
     .where("companyId", "=", companyId)
     .forUpdate()
     .executeTakeFirst();
-  if (!version) throw new NotFoundRefusal({ message: "Method not found" });
+  if (!version) throw new NotFoundError({ message: "Method not found" });
   if (version.status !== "Draft") {
-    throw new RuleRefusal({ message: "Only a Draft version is released" });
+    throw new RuleError({ message: "Only a Draft version is released" });
   }
   if (await pendingMethodRelease(tx, makeMethodId, companyId)) {
-    throw new ConflictRefusal({
+    throw new ConflictError({
       message: "This version is already waiting for release approval"
     });
   }
@@ -17349,7 +17498,7 @@ export async function releaseMethodVersion(
   const lock = await checkRevisionLocks(ctx.asSystem.supabase, ctx.company.id, [
     { kind: "makeMethod", id: input.id }
   ]);
-  if (!lock.ok) return new RuleRefusal({ message: lock.message });
+  if (!lock.ok) return new RuleError({ message: lock.message });
   if (input.releaseNote !== undefined) {
     await setMethodReleaseNote(ctx.asSystem.pg, {
       makeMethodId: input.id,

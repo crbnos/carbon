@@ -46,6 +46,14 @@ msgstr "«{column}» требуется."
 msgid "(Inactive)"
 msgstr "(Неактивный)"
 
+#. placeholder {0}: expiredBatchIds.length
+msgid "{0, plural, one {# selected batch is past its expiration date.} other {# selected batches are past their expiration date.}}"
+msgstr "{0, plural, one {# выбранная серия просрочена.} few {# выбранные серии просрочены.} many {# выбранных серий просрочены.} other {# выбранных серий просрочены.}}"
+
+#. placeholder {0}: expiredSerialIds.length
+msgid "{0, plural, one {# selected serial is past its expiration date.} other {# selected serials are past their expiration date.}}"
+msgstr "{0, plural, one {# выбранный серийный номер просрочен.} few {# выбранных серийных номера просрочены.} many {# выбранных серийных номеров просрочены.} other {# выбранных серийных номеров просрочены.}}"
+
 #. placeholder {0}: listed.hidden
 msgid "{0, plural, one {Show # more bin} other {Show # more bins}}"
 msgstr "{0, plural, one {Показать ещё # ячейку} few {Показать ещё # ячейки} many {Показать ещё # ячеек} other {Показать ещё # ячейки}}"
@@ -59,6 +67,10 @@ msgstr "{0} · Набор {1}"
 msgid "{0} ago"
 msgstr "{0} назад"
 
+#. placeholder {0}: lot.quantity
+msgid "{0} available"
+msgstr "Доступно: {0}"
+
 #. placeholder {0}: workCenter.name
 msgid "{0} current work display"
 msgstr "Экран текущей работы — {0}"
@@ -71,6 +83,10 @@ msgstr "{0} покупателей"
 #. placeholder {0}: lot.fails
 msgid "{0} failed"
 msgstr "{0} не прошли"
+
+#. placeholder {0}: unit.part.readableId
+msgid "{0} for {replaced}"
+msgstr "{0} вместо {replaced}"
 
 #. placeholder {0}: formatHours(dayTotals[index] ?? 0)
 #. placeholder {0}: formatHours(hours)
@@ -709,12 +725,18 @@ msgstr "Номер партии обязателен"
 msgid "Batch quantity"
 msgstr "Количество серии"
 
+msgid "Batch taken for {replaced}"
+msgstr "Партия, взятая вместо {replaced}"
+
 #. placeholder {0}: index + 1
 msgid "Batch to unconsume {0}"
 msgstr "Серия для отмены списания {0}"
 
 msgid "batch total"
 msgstr "итого серии"
+
+msgid "Batch you took"
+msgstr "Взятая партия"
 
 msgid "Below the lower limit"
 msgstr "Ниже нижнего предела"
@@ -890,6 +912,9 @@ msgstr "Выберите один вариант"
 
 msgid "Choose Pass or Fail"
 msgstr "Выберите Годен или Не годен"
+
+msgid "Choose stock that has not expired."
+msgstr "Выберите запас, срок годности которого не истек."
 
 msgid "Choose the operation to open for this unit"
 msgstr "Выберите операцию для открытия этой единицы"
@@ -1382,6 +1407,8 @@ msgstr "Завершить операции"
 
 msgid "Enter a value"
 msgstr "Введите значение"
+msgid "Enter a reason below to record the override."
+msgstr "Укажите причину ниже, чтобы зафиксировать переопределение."
 
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "Введите значение для каждого производственного заказа или заполните все производственные заказы одновременно из первой строки. Пустые строки пропускаются."
@@ -1417,6 +1444,9 @@ msgstr "Истек срок"
 #. placeholder {0}: formatDate(date)
 msgid "Expired {0}"
 msgstr "Истек срок {0}"
+
+msgid "Expired stock selected"
+msgstr "Выбран запас, срок которого истек"
 
 msgid "Expires <0/>"
 msgstr "Истекает <0/>"
@@ -1688,6 +1718,9 @@ msgstr "Я удостоверяю это заявление"
 msgid "I understand and want to complete without issuing"
 msgstr "Я понимаю и хочу завершить без выдачи"
 
+msgid "I'll grab it from the shelf"
+msgstr "Возьму с полки"
+
 msgid "I'm Still Working"
 msgstr "Я ещё работаю"
 
@@ -1787,6 +1820,9 @@ msgstr "Списать в производство {partName}"
 
 msgid "Issue another material"
 msgstr "Списать в производство другой материал"
+
+msgid "Issue anyway"
+msgstr "Списать в производство все равно"
 
 msgid "Issue Material"
 msgstr "Выдать материал"
@@ -2384,6 +2420,8 @@ msgstr "На этой серии нет материалов."
 
 msgid "No notes on this operation yet."
 msgstr "К этой операции примечаний пока нет."
+msgid "No MES screens are shared with you. Ask your admin for access."
+msgstr "Вам не открыт доступ ни к одному экрану MES. Обратитесь к администратору."
 
 msgid "No open inspections"
 msgstr "Нет открытых контролей"
@@ -2626,6 +2664,9 @@ msgstr "Ничего не запланировано на этом рабоче�
 msgid "Nothing to scrap"
 msgstr "Нечего браковать"
 
+msgid "Nothing was issued. Issue more only to replace a part."
+msgstr "Ничего не было списано в производство. Списывайте больше только для замены детали."
+
 msgid "Notifications"
 msgstr "Уведомления"
 
@@ -2812,6 +2853,9 @@ msgstr "Просрочено"
 
 msgid "Overdue PMs?"
 msgstr "Просроченное ПМ?"
+
+msgid "Override required"
+msgstr "Требуется переопределение"
 
 msgid "Parameters"
 msgstr "Параметры"
@@ -3289,6 +3333,9 @@ msgstr "Открыть заново узел и создать единицу д
 msgid "Repairable"
 msgstr "Подлежит ремонту"
 
+msgid "Replacement"
+msgstr "Замена"
+
 msgid "Replacement requested: {requested}"
 msgstr "Запрошена замена: {requested}"
 
@@ -3429,6 +3476,8 @@ msgstr "Сохранение {0}/{1}"
 
 msgid "Saving readings…"
 msgstr "Сохранение показаний…"
+msgid "Say who gets the replacement"
+msgstr "Укажите, кто получит замену"
 
 msgid "Say why"
 msgstr "Укажите причину"
@@ -3475,6 +3524,9 @@ msgstr "Сканировать или ввести идентификатор о
 msgid "Scan or enter tracking number"
 msgstr "Сканировать или ввести номер отслеживания"
 
+msgid "Scan or pick the batch"
+msgstr "Отсканируйте или выберите партию"
+
 msgid "Scan or search serial number..."
 msgstr "Сканировать или найти серийный номер..."
 
@@ -3486,6 +3538,9 @@ msgstr "Скан получен"
 
 msgid "Scan the batch label of each lot you take"
 msgstr "Сканируйте этикетку серии для каждой взятой партии"
+
+msgid "Scan the batch you took"
+msgstr "Отсканируйте взятую партию"
 
 msgid "Scan the bin you take it from, or choose it below."
 msgstr "Сканировать ячейку, из которой вы берёте деталь, или выбрать её ниже."
@@ -3549,6 +3604,9 @@ msgstr "Отправить единицу в брак"
 
 msgid "Scrapped"
 msgstr "Списано в брак"
+
+msgid "Scrapped. Grab replacements from the shelf."
+msgstr "Брак оформлен. Возьмите замены с полки."
 
 msgid "Scrapped. The water spider is bringing replacements."
 msgstr "Списано в брак. Раздатчик подает замены."
@@ -3941,6 +3999,24 @@ msgstr "Начать производственный заказ"
 msgid "Start or pause the operation"
 msgstr "Запустить или приостановить операцию"
 
+msgid "Start Labor"
+msgstr "Начать трудозатраты"
+
+msgid "Start Machine"
+msgstr "Запустить станок"
+
+msgid "Start maintenance"
+msgstr "Начать техобслуживание"
+
+msgid "Start or pause the operation"
+msgstr "Запустить или приостановить операцию"
+
+msgid "Start Setup"
+msgstr "Начать наладку"
+
+msgid "Start work"
+msgstr "Начать работу"
+
 msgid "Starting camera"
 msgstr "Запуск камеры"
 
@@ -4105,8 +4181,8 @@ msgstr "Нажмите или отсканируйте, чтобы продол�
 msgid "Tap the ruined parts"
 msgstr "Нажмите на испорченные детали"
 
-msgid "Tap what is ruined and say why. The water spider brings the replacement."
-msgstr "Нажмите на испорченное и укажите причину. Раздатчик материалов принесет замену."
+msgid "Tap what is ruined and say why."
+msgstr "Нажмите на испорченное и укажите причину."
 
 msgid "Text color"
 msgstr "Цвет текста"
@@ -4166,6 +4242,9 @@ msgstr "Контроль будет помечен как Пройдено, а �
 
 msgid "The inspection will be marked Passed. Its units are released to Available, except the {fails} that failed a sample, which stay Rejected."
 msgstr "Контроль будет помечен как Пройдено. Его единицы переводятся в Доступно, за исключением не прошедших образец ({fails}) — они останутся отклонёнными."
+
+msgid "The issue will go through with a warning."
+msgstr "Списание в производство будет проведено с предупреждением."
 
 msgid "the job"
 msgstr "производственный заказ"
@@ -4596,9 +4675,9 @@ msgstr "Загружена подпись"
 msgid "Uploaded: {0}"
 msgstr "Загружено: {0}"
 
-#. placeholder {0}: avatarFile.name
 #. placeholder {0}: file.name
 #. placeholder {0}: fileUpload.name
+#. placeholder {0}: selected.name
 msgid "Uploading {0}"
 msgstr "Загрузка {0}"
 
@@ -4677,6 +4756,9 @@ msgstr "Гарантия"
 
 msgid "Water spider"
 msgstr "Раздатчик"
+
+msgid "Water spider brings it"
+msgstr "Раздатчик принесёт"
 
 msgid "We've emailed you a sign-in link and a 6-digit code. Follow the link, or enter the code here."
 msgstr "Мы отправили вам по электронной почте ссылку для входа и 6-значный код. Перейдите по ссылке или введите код здесь."

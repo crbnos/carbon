@@ -44,7 +44,7 @@ describe("getOperationTieOutBucket", () => {
   it("maps Excluded/DOC_BACKED to docBacked only while the backing document is delivered", () => {
     expect(bucketOf("Excluded", DOC_BACKED_ERROR_CODE, true)).toBe("docBacked");
     // an undelivered doc-backed journal has NOT reached the external GL —
-    // it is pending, never silently "accounted for" (spec §5)
+    // it is pending, never silently "accounted for"
     expect(bucketOf("Excluded", DOC_BACKED_ERROR_CODE, false)).toBe("pending");
   });
 

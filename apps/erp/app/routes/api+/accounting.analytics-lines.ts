@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import type { LoaderFunctionArgs } from "react-router";
 import type { PivotState } from "~/modules/accounting/accounting.models";
 import {
@@ -10,7 +11,6 @@ import {
   analyticsReports,
   pivotStateValidator
 } from "~/modules/accounting/accounting.models";
-import { getDimensionPivotLines } from "~/modules/accounting/accounting.service";
 
 /**
  * Fetcher endpoint for the analytics pivot drill-through drawer
@@ -31,9 +31,10 @@ import { getDimensionPivotLines } from "~/modules/accounting/accounting.service"
  * - colstart / colend    — period column bounds (period axis)
  */
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId, companyGroupId, api } = await authorize(request, {
-    "accounting.reporting": "View"
-  });
+  const { api } = await authorize(
+    request,
+    Permissions.Accounting.Reporting.View
+  );
 
   const url = new URL(request.url);
   const searchParams = url.searchParams;
@@ -73,9 +74,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
   const optional = (name: string) => searchParams.get(name) ?? undefined;
 
-  const lines = await getDimensionPivotLines(client, {
-    companyId,
-    companyGroupId,
+  const lines = await api.accounting.getDimensionPivotLines({
     report,
     scrapAccountIds,
     startDate,

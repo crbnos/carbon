@@ -7,7 +7,10 @@ import {
   type MaterialConsumption,
   materialConsumption
 } from "@carbon/lib/production/consumption";
-import type { MethodDocument, MethodRecorded } from "../../items.utils";
+import type {
+  MethodDocument,
+  MethodRecorded
+} from "~/modules/items/items.utils";
 import {
   correctionNumbers,
   EMPTY_KEYS,

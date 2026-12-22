@@ -174,7 +174,7 @@ import {
   EnumerableAsText,
   useEnumerableAsText
 } from "./Enumerable";
-import { errorDescription, toastError } from "./ErrorReason";
+import { ErrorReason, errorDescription, toastError } from "./ErrorReason";
 import { File } from "./File";
 import {
   FormControl,
@@ -329,6 +329,7 @@ import {
   ResizablePanelGroup
 } from "./Resizable";
 import { type MentionAttrs, RichText } from "./RichText";
+import { ScanConfirmation } from "./ScanConfirmation";
 import { ScrollArea, ScrollBar } from "./ScrollArea";
 import {
   Select,
@@ -435,6 +436,7 @@ export * from "./hooks";
 export * from "./ImageZoomViewer";
 export * from "./InlineTrigger";
 export * from "./RecordOutlet";
+export * from "./useLevelWord";
 export { useReportUnsavedChanges } from "./RouteDialogScope";
 export type {
   ActionPresentation,
@@ -605,6 +607,7 @@ export {
   dockMenuRowClassName,
   Enumerable,
   EnumerableAsText,
+  ErrorReason,
   errorDescription,
   File,
   FormControl,
@@ -736,6 +739,7 @@ export {
   ResizablePanelGroup,
   RichTextView,
   reactNodeToString,
+  ScanConfirmation,
   ScrollArea,
   ScrollBar,
   Select,

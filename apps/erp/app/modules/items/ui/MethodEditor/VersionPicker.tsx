@@ -18,12 +18,9 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useMemo } from "react";
 import { useNavigate } from "react-router";
 import { usePermissions } from "~/hooks";
-import type { ItemType } from "~/modules/shared/types";
-import type { loader as editabilityLoader } from "~/routes/api+/methods+/make.$id.editability";
-import { path } from "~/utils/path";
-import type { MethodChangeSize } from "../../items.utils";
-import { ItemChangeNoticeLock } from "../ChangeNotice";
-import MakeMethodVersionStatus from "../Item/MakeMethodVersionStatus";
+import type { MethodChangeSize } from "~/modules/items/items.utils";
+import { ItemChangeNoticeLock } from "~/modules/items/ui/ChangeNotice";
+import MakeMethodVersionStatus from "~/modules/items/ui/Item/MakeMethodVersionStatus";
 import {
   ActiveVersionLockReason,
   canRelease,
@@ -31,8 +28,11 @@ import {
   MethodVersionActions,
   type MethodVersionRow,
   useMethodVersions
-} from "../Item/MethodVersionActions";
-import { ReleaseDialog } from "../Item/ReleaseDialog";
+} from "~/modules/items/ui/Item/MethodVersionActions";
+import { ReleaseDialog } from "~/modules/items/ui/Item/ReleaseDialog";
+import type { ItemType } from "~/modules/shared/types";
+import type { loader as editabilityLoader } from "~/routes/api+/methods+/make.$id.editability";
+import { path } from "~/utils/path";
 import { ChangeSizeBadge } from "./ChangeSizeBadge";
 import { CopyFromItemDialog } from "./CopyFromItemDialog";
 import { useMethodEditorStore } from "./state/hooks";

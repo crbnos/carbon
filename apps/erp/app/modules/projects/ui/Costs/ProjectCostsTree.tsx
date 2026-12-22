@@ -20,14 +20,14 @@ import { useParams } from "react-router";
 import { Empty } from "~/components";
 import { LevelLine, TreeView, useTree } from "~/components/TreeView";
 import { useCurrencyFormatter } from "~/hooks";
-import { path } from "~/utils/path";
 import type {
   ProjectCostFigures,
   ProjectElementType
-} from "../../projects.models";
-import { buildElementTree } from "../../projects.models";
-import { ElementTypeIcon } from "../Elements/ElementTypeIcon";
-import { useGovernmentContracting } from "../useGovernmentContracting";
+} from "~/modules/projects/projects.models";
+import { buildElementTree } from "~/modules/projects/projects.models";
+import { ElementTypeIcon } from "~/modules/projects/ui/Elements/ElementTypeIcon";
+import { useGovernmentContracting } from "~/modules/projects/ui/useGovernmentContracting";
+import { path } from "~/utils/path";
 import type { ProjectBurdenPoolRow } from "./ProjectBurdenByPool.ee";
 import ProjectBurdenByPool from "./ProjectBurdenByPool.ee";
 

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { Button, HStack } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
 import type { PostgrestSingleResponse } from "@supabase/supabase-js";
@@ -23,9 +24,9 @@ import { Hyperlink, Table } from "~/components";
 import { EditableNumber } from "~/components/Editable";
 import { Enumerable } from "~/components/Enumerable";
 import { usePermissions } from "~/hooks";
+import type { JobOperation } from "~/modules/production/types";
 import { operationTypes } from "~/modules/shared/shared.models";
 import { path } from "~/utils/path";
-import type { JobOperation } from "../../types";
 import { JobOperationStatus } from "./JobOperationStatus";
 
 type JobOperationsTableProps = {
@@ -207,7 +208,7 @@ const JobOperationsTable = memo((props: JobOperationsTableProps) => {
       columns={columns}
       data={optimisticData}
       primaryAction={
-        data.length > 0 && permissions.has({ "production.jobs": "Edit" }) ? (
+        data.length > 0 && permissions.has(Permissions.Production.Jobs.Edit) ? (
           <fetcher.Form action={path.to.jobRecalculate(jobId)} method="post">
             <Button
               leftIcon={<LuRefreshCcwDot />}
@@ -223,7 +224,7 @@ const JobOperationsTable = memo((props: JobOperationsTableProps) => {
       }
       editableComponents={editableComponents}
       title={t`Operations`}
-      withInlineEditing={permissions.has({ "production.jobs": "Edit" })}
+      withInlineEditing={permissions.has(Permissions.Production.Jobs.Edit)}
     />
   );
 });

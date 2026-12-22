@@ -2,20 +2,20 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { valuesEqual } from "~/modules/shared/shared.utils";
 import type {
   correctionMeasurementConditions,
   EntityRef,
   MethodChange,
   MethodEntity
-} from "../../../items.models";
+} from "~/modules/items/items.models";
 import {
   canWriteField,
   METHOD_ROOT_TABLES,
   METHOD_ROW_ENTITIES,
   type MethodDocument,
   type MethodRowEntity
-} from "../../../items.utils";
+} from "~/modules/items/items.utils";
+import { valuesEqual } from "~/modules/shared/shared.utils";
 
 // The editor's working state: the saved rows, the user's field edits laid
 // over them, and the rows the user created, moved and deleted. Nothing here

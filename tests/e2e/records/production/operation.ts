@@ -16,6 +16,7 @@ import type {
   materialRequestValidator,
   nonScrapQuantityValidator
 } from "@mes/services/models";
+import { mesPage } from "../../context.ts";
 import {
   addMethodOperation,
   addMethodStep,
@@ -92,6 +93,20 @@ export class Operation extends TestRecord<Made<typeof create>> {
       .line(this.made.entered.description)
       .action("operation.openInMes")
       .tap({ waitForPage: true });
+  }
+
+  /** The link its traveler's Start code holds, for a `type` timer. */
+  async startLink(type: "Setup" | "Labor" | "Machine") {
+    await this.openInMes();
+    const id = await this.ui.recordId("operation");
+    return mesPage(`/x/start/${id}?type=${type}`);
+  }
+
+  /** The link its traveler's Complete code holds. */
+  async endLink() {
+    await this.openInMes();
+    const id = await this.ui.recordId("operation");
+    return mesPage(`/x/end/${id}`);
   }
 
   /** Starts its timer with Start, as the operator who is signed in. */
@@ -231,11 +246,11 @@ export class Operation extends TestRecord<Made<typeof create>> {
     },
     /** What its MES page says of its timer and the good parts logged. */
     hasProgressInMes: async (progress: {
-      timer: RegExp;
+      timer?: RegExp;
       completed: string;
     }) => {
       await this.openInMes();
-      await this.ui.sees(progress.timer);
+      if (progress.timer) await this.ui.sees(progress.timer);
       await this.ui.sees(progress.completed);
     }
   };

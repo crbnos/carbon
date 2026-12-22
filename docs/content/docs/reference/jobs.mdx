@@ -47,7 +47,7 @@ A **Completed**, **Closed**, or **Cancelled** job is locked. Its method, quantit
 In the Jobs list, the **Ready** status is labelled **"Released"** — the underlying value is still `Ready`. Note also the spelling: a job is **Cancelled** (two L's), but a job *operation* is **Canceled** (one L). Different enums, different spelling.
 </Callout>
 
-To release several jobs at once, select them in the Jobs list and choose **"Release Jobs"** from the actions menu. Only **Draft** and **Planned** jobs in the selection are released. There is no dialog here: a job that needs fixing, or whose outside operations go to a supplier that already has a draft purchase order to choose from, is skipped and named in the summary. Release those from the job itself.
+To release several jobs at once, select them in the Jobs list and choose **"Release Jobs"** from the actions menu. Only **Draft** and **Planned** jobs in the selection are released. There is no dialog here: a job that needs fixing, or whose outside operations go to a supplier that already has a Draft or Planned outside processing purchase order in its currency to choose from, is skipped and named in the summary. Release those from the job itself.
 
 ### Pausing a job
 
@@ -80,7 +80,7 @@ The job's <Term id="routing">routing</Term> is copied into job-specific **operat
 Each operation carries an <Term id="operation-type">operation type</Term>: **Process**, **Assembly**, **Inspection**, or **Outside Processing**. The first three run in-house on one of your work centers and price against its rates, and the type decides which execution view the operator sees on the shop floor. A plain **Process** operation runs the standard operation view. An **Assembly** operation opens a guided, step-by-step build view: 3D animated work instructions play each step's insertion motion, with the parts, tools, and reference images scoped to the step in front of the operator. An **Inspection** operation runs a quality check, recording measured features against a ballooned drawing (the same execution screen the quality module uses for received goods). An **<Term id="outside-operation">Outside Processing</Term>** operation is subcontracted: instead of a work center it points at a supplier process, copies that supplier's cost and lead time, and drives an outside-processing <Term id="purchase-order">purchase order</Term>. The process you pick carries the same type and defaults it on new operations.
 
 <Callout type="warn">
-An Outside Processing operation's cost and lead time are copied when you set the supplier process, not linked live. If the supplier's pricing changes, re-select the supplier process to refresh it.
+An Outside Processing operation's cost and lead time are copied when you set the supplier process, not linked live. If the supplier's pricing changes, re-select the supplier process to refresh it. The cost is in your company's currency; releasing the job converts it to the supplier's currency on the purchase order ([outside processing prices](/docs/reference/purchase-orders#outside-processing-prices)).
 </Callout>
 
 ### Sequencing

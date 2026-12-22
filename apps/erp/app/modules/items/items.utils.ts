@@ -22,17 +22,6 @@ import {
 } from "@carbon/utils/photo-captures";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
-  SupplierPartPricing,
-  SupplierPriceMap
-} from "../shared/shared.models";
-import {
-  BASE_IGNORED_FIELDS,
-  comparedFields,
-  diffRows,
-  lookupBuyPriceFromMap,
-  valuesEqual
-} from "../shared/shared.utils";
-import type {
   EntityRef,
   MethodChange,
   MethodDiffEntry,
@@ -40,12 +29,23 @@ import type {
   MethodRoot,
   OperationChildrenDiff,
   OperationDiffEntry
-} from "./items.models";
+} from "~/modules/items/items.models";
 import {
   correctionMeasurementConditions,
   correctionReturnTo,
   inspectionFailedResult
-} from "./items.models";
+} from "~/modules/items/items.models";
+import type {
+  SupplierPartPricing,
+  SupplierPriceMap
+} from "~/modules/shared/shared.models";
+import {
+  BASE_IGNORED_FIELDS,
+  comparedFields,
+  diffRows,
+  lookupBuyPriceFromMap,
+  valuesEqual
+} from "~/modules/shared/shared.utils";
 
 const logger = getLogger("erp", "items");
 

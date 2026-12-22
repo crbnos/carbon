@@ -4257,6 +4257,159 @@ export default {
         tags: ["employeeSummary"]
       }
     },
+    "/itemStorage": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.itemStorage.itemId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemStorage.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemStorage.storageTypeId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemStorage.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemStorage.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemStorage.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemStorage.updatedAt"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/itemStorage"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["itemStorage"]
+      },
+      post: {
+        parameters: [
+          {
+            $ref: "#/parameters/body.itemStorage"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/preferPost"
+          }
+        ],
+        responses: {
+          "201": {
+            description: "Created"
+          }
+        },
+        tags: ["itemStorage"]
+      },
+      delete: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.itemStorage.itemId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemStorage.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemStorage.storageTypeId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemStorage.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemStorage.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemStorage.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemStorage.updatedAt"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["itemStorage"]
+      },
+      patch: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.itemStorage.itemId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemStorage.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemStorage.storageTypeId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemStorage.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemStorage.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemStorage.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemStorage.updatedAt"
+          },
+          {
+            $ref: "#/parameters/body.itemStorage"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["itemStorage"]
+      }
+    },
     "/assemblyInstructionStepSlide": {
       get: {
         parameters: [
@@ -20220,6 +20373,9 @@ export default {
             $ref: "#/parameters/rowFilter.rentalAgreements.taxCodeId"
           },
           {
+            $ref: "#/parameters/rowFilter.rentalAgreements.customerReference"
+          },
+          {
             $ref: "#/parameters/rowFilter.rentalAgreements.customerName"
           },
           {
@@ -26361,6 +26517,9 @@ export default {
             $ref: "#/parameters/rowFilter.rentalAgreement.taxCodeId"
           },
           {
+            $ref: "#/parameters/rowFilter.rentalAgreement.customerReference"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -26519,6 +26678,9 @@ export default {
             $ref: "#/parameters/rowFilter.rentalAgreement.taxCodeId"
           },
           {
+            $ref: "#/parameters/rowFilter.rentalAgreement.customerReference"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -26629,6 +26791,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.rentalAgreement.taxCodeId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.rentalAgreement.customerReference"
           },
           {
             $ref: "#/parameters/body.rentalAgreement"
@@ -33117,6 +33282,15 @@ export default {
             $ref: "#/parameters/rowFilter.salesInvoice.customerContractId"
           },
           {
+            $ref: "#/parameters/rowFilter.salesInvoice.sendQueuedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesInvoice.sendVia"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesInvoice.automateOn"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -33290,6 +33464,15 @@ export default {
             $ref: "#/parameters/rowFilter.salesInvoice.customerContractId"
           },
           {
+            $ref: "#/parameters/rowFilter.salesInvoice.sendQueuedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesInvoice.sendVia"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesInvoice.automateOn"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -33415,6 +33598,15 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.salesInvoice.customerContractId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesInvoice.sendQueuedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesInvoice.sendVia"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesInvoice.automateOn"
           },
           {
             $ref: "#/parameters/body.salesInvoice"
@@ -92460,6 +92652,21 @@ export default {
             $ref: "#/parameters/rowFilter.salesInvoices.invoiceCustomerName"
           },
           {
+            $ref: "#/parameters/rowFilter.salesInvoices.sendQueuedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesInvoices.sendVia"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesInvoices.automateOn"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesInvoices.scheduled"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesInvoices.state"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -115311,6 +115518,9 @@ export default {
             $ref: "#/parameters/rowFilter.item.looseKit"
           },
           {
+            $ref: "#/parameters/rowFilter.item.operatorPicksScrapReplacement"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -115457,6 +115667,9 @@ export default {
             $ref: "#/parameters/rowFilter.item.looseKit"
           },
           {
+            $ref: "#/parameters/rowFilter.item.operatorPicksScrapReplacement"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -115555,6 +115768,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.item.looseKit"
+          },
+          {
+            $ref: "#/parameters/rowFilter.item.operatorPicksScrapReplacement"
           },
           {
             $ref: "#/parameters/body.item"
@@ -126309,6 +126525,9 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.numberFormat"
           },
           {
+            $ref: "#/parameters/rowFilter.companySettings.defaultInvoiceBcc"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -126710,6 +126929,9 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.numberFormat"
           },
           {
+            $ref: "#/parameters/rowFilter.companySettings.defaultInvoiceBcc"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -127063,6 +127285,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.companySettings.numberFormat"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.defaultInvoiceBcc"
           },
           {
             $ref: "#/parameters/body.companySettings"
@@ -133184,6 +133409,69 @@ export default {
         tags: ["(rpc) is_claims_admin"]
       }
     },
+    "/rpc/search_company_index_scoped": {
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                p_company_id: {
+                  format: "text",
+                  type: "string"
+                },
+                p_entity_types: {
+                  format: "text[]",
+                  items: {
+                    type: "string"
+                  },
+                  type: "array"
+                },
+                p_limit: {
+                  format: "integer",
+                  type: "integer"
+                },
+                p_link_patterns: {
+                  format: "text[]",
+                  items: {
+                    type: "string"
+                  },
+                  type: "array"
+                },
+                p_query: {
+                  format: "text",
+                  type: "string"
+                }
+              },
+              required: [
+                "p_company_id",
+                "p_query",
+                "p_entity_types",
+                "p_limit",
+                "p_link_patterns"
+              ],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) search_company_index_scoped"]
+      }
+    },
     "/rpc/get_item_change_notices": {
       get: {
         parameters: [
@@ -135740,6 +136028,47 @@ export default {
           }
         },
         tags: ["(rpc) get_sales_invoice_customer_names"]
+      }
+    },
+    "/rpc/request_company_scope": {
+      get: {
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) request_company_scope"]
+      },
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) request_company_scope"]
       }
     },
     "/rpc/get_sales_order_lines_by_customer_id": {
@@ -142722,6 +143051,74 @@ export default {
         tags: ["(rpc) increment_webhook_error"]
       }
     },
+    "/rpc/sales_invoice_state": {
+      get: {
+        parameters: [
+          {
+            format: '"salesInvoice"',
+            in: "query",
+            name: "si",
+            required: true,
+            type: "string"
+          },
+          {
+            format: '"invoiceAutomation"',
+            in: "query",
+            name: "p_agreement_automation",
+            required: true,
+            type: "string"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) sales_invoice_state"]
+      },
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                p_agreement_automation: {
+                  format: '"invoiceAutomation"',
+                  type: "string"
+                },
+                si: {
+                  format: '"salesInvoice"',
+                  type: "string"
+                }
+              },
+              required: ["si", "p_agreement_automation"],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) sales_invoice_state"]
+      }
+    },
     "/rpc/get_audit_logs_for_archive": {
       post: {
         parameters: [
@@ -146032,6 +146429,63 @@ export default {
         tags: ["(rpc) sync_update_customer_type_group_name"]
       }
     },
+    "/rpc/sales_invoice_send_in_flight": {
+      get: {
+        parameters: [
+          {
+            format: "timestamp with time zone",
+            in: "query",
+            name: "p_queued_at",
+            required: true,
+            type: "string"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) sales_invoice_send_in_flight"]
+      },
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                p_queued_at: {
+                  format: "timestamp with time zone",
+                  type: "string"
+                }
+              },
+              required: ["p_queued_at"],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) sales_invoice_send_in_flight"]
+      }
+    },
     "/rpc/get_item_type": {
       get: {
         parameters: [
@@ -147141,6 +147595,63 @@ export default {
           }
         },
         tags: ["(rpc) get_production_planning"]
+      }
+    },
+    "/rpc/supports_custom_field_merge": {
+      get: {
+        parameters: [
+          {
+            format: "text",
+            in: "query",
+            name: "p_table",
+            required: true,
+            type: "string"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) supports_custom_field_merge"]
+      },
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                p_table: {
+                  format: "text",
+                  type: "string"
+                }
+              },
+              required: ["p_table"],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) supports_custom_field_merge"]
       }
     },
     "/rpc/searchSalesOrders": {
@@ -149501,6 +150012,74 @@ export default {
         tags: ["(rpc) items_search"]
       }
     },
+    "/rpc/sales_invoice_agreement_automation": {
+      get: {
+        parameters: [
+          {
+            format: "text",
+            in: "query",
+            name: "p_invoice_id",
+            required: true,
+            type: "string"
+          },
+          {
+            format: "text",
+            in: "query",
+            name: "p_company_id",
+            required: true,
+            type: "string"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) sales_invoice_agreement_automation"]
+      },
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                p_company_id: {
+                  format: "text",
+                  type: "string"
+                },
+                p_invoice_id: {
+                  format: "text",
+                  type: "string"
+                }
+              },
+              required: ["p_invoice_id", "p_company_id"],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) sales_invoice_agreement_automation"]
+      }
+    },
     "/rpc/get_direct_ancestors_of_tracked_entity_strict": {
       post: {
         parameters: [
@@ -151413,6 +151992,55 @@ export default {
         },
         managerName: {
           format: "text",
+          type: "string"
+        }
+      },
+      type: "object"
+    },
+    itemStorage: {
+      required: [
+        "itemId",
+        "companyId",
+        "storageTypeId",
+        "createdBy",
+        "createdAt"
+      ],
+      properties: {
+        itemId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `item.id`.<fk table='item' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        storageTypeId: {
+          format: "text",
+          type: "string"
+        },
+        createdBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        createdAt: {
+          default: "now()",
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        updatedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        updatedAt: {
+          format: "timestamp with time zone",
           type: "string"
         }
       },
@@ -158498,6 +159126,10 @@ export default {
           format: "text",
           type: "string"
         },
+        customerReference: {
+          format: "text",
+          type: "string"
+        },
         customerName: {
           format: "text",
           type: "string"
@@ -161477,7 +162109,8 @@ export default {
             "Printing",
             "Workflows",
             "Projects",
-            "Service"
+            "Service",
+            "Mes"
           ],
           format: "public.module",
           type: "string"
@@ -161786,6 +162419,10 @@ export default {
           type: "string"
         },
         taxCodeId: {
+          format: "text",
+          type: "string"
+        },
+        customerReference: {
           format: "text",
           type: "string"
         }
@@ -164428,7 +165065,8 @@ export default {
             "Printing",
             "Workflows",
             "Projects",
-            "Service"
+            "Service",
+            "Mes"
           ],
           format: "public.module",
           type: "string"
@@ -164910,6 +165548,18 @@ export default {
         customerContractId: {
           format: "text",
           type: "string"
+        },
+        sendQueuedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        sendVia: {
+          format: "text",
+          type: "string"
+        },
+        automateOn: {
+          format: "date",
+          type: "string"
         }
       },
       type: "object"
@@ -164942,7 +165592,8 @@ export default {
             "Printing",
             "Workflows",
             "Projects",
-            "Service"
+            "Service",
+            "Mes"
           ],
           format: "public.module",
           type: "string"
@@ -171087,8 +171738,6 @@ export default {
           type: "string"
         },
         employeeTypeId: {
-          description:
-            "Note:\nThis is a Foreign Key to `employeeType.id`.<fk table='employeeType' column='id'/>",
           format: "text",
           type: "string"
         },
@@ -184147,7 +184796,7 @@ export default {
         },
         status: {
           default: "Open",
-          enum: ["Open", "Dismissed", "Cancelled"],
+          enum: ["Open", "Ordered", "Received", "Dismissed", "Cancelled"],
           format: 'public."purchaseRequisitionStatus"',
           type: "string"
         },
@@ -186419,8 +187068,6 @@ export default {
           type: "string"
         },
         employeeTypeId: {
-          description:
-            "Note:\nThis is a Foreign Key to `employeeType.id`.<fk table='employeeType' column='id'/>",
           format: "text",
           type: "string"
         },
@@ -192866,6 +193513,26 @@ export default {
         invoiceCustomerName: {
           format: "text",
           type: "string"
+        },
+        sendQueuedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        sendVia: {
+          format: "text",
+          type: "string"
+        },
+        automateOn: {
+          format: "date",
+          type: "string"
+        },
+        scheduled: {
+          format: "boolean",
+          type: "boolean"
+        },
+        state: {
+          format: "text",
+          type: "string"
         }
       },
       type: "object"
@@ -198586,7 +199253,8 @@ export default {
             "Printing",
             "Workflows",
             "Projects",
-            "Service"
+            "Service",
+            "Mes"
           ],
           format: "public.module",
           type: "string"
@@ -203779,7 +204447,8 @@ export default {
         "sourcingType",
         "revisionStatus",
         "taxable",
-        "looseKit"
+        "looseKit",
+        "operatorPicksScrapReplacement"
       ],
       properties: {
         id: {
@@ -203929,6 +204598,11 @@ export default {
           type: "boolean"
         },
         looseKit: {
+          default: false,
+          format: "boolean",
+          type: "boolean"
+        },
+        operatorPicksScrapReplacement: {
           default: false,
           format: "boolean",
           type: "boolean"
@@ -208900,7 +209574,8 @@ export default {
             "Printing",
             "Workflows",
             "Projects",
-            "Service"
+            "Service",
+            "Mes"
           ],
           format: "public.module",
           type: "string"
@@ -209108,7 +209783,8 @@ export default {
         "requireNextJob",
         "language",
         "dateFormat",
-        "numberFormat"
+        "numberFormat",
+        "defaultInvoiceBcc"
       ],
       properties: {
         id: {
@@ -209715,6 +210391,13 @@ export default {
           default: "1,234.56",
           format: "text",
           type: "string"
+        },
+        defaultInvoiceBcc: {
+          format: "text[]",
+          items: {
+            type: "string"
+          },
+          type: "array"
         }
       },
       type: "object"
@@ -210200,7 +210883,8 @@ export default {
             "Printing",
             "Workflows",
             "Projects",
-            "Service"
+            "Service",
+            "Mes"
           ],
           format: "public.module",
           type: "string"
@@ -213091,6 +213775,57 @@ export default {
     },
     "rowFilter.employeeSummary.managerName": {
       name: "managerName",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "body.itemStorage": {
+      name: "itemStorage",
+      description: "itemStorage",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/itemStorage"
+      }
+    },
+    "rowFilter.itemStorage.itemId": {
+      name: "itemId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.itemStorage.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.itemStorage.storageTypeId": {
+      name: "storageTypeId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.itemStorage.createdBy": {
+      name: "createdBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.itemStorage.createdAt": {
+      name: "createdAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.itemStorage.updatedBy": {
+      name: "updatedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.itemStorage.updatedAt": {
+      name: "updatedAt",
       required: false,
       in: "query",
       type: "string"
@@ -220921,6 +221656,12 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.rentalAgreements.customerReference": {
+      name: "customerReference",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "rowFilter.rentalAgreements.customerName": {
       name: "customerName",
       required: false,
@@ -224677,6 +225418,12 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.rentalAgreement.customerReference": {
+      name: "customerReference",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.material": {
       name: "material",
       description: "material",
@@ -228173,6 +228920,24 @@ export default {
     },
     "rowFilter.salesInvoice.customerContractId": {
       name: "customerContractId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesInvoice.sendQueuedAt": {
+      name: "sendQueuedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesInvoice.sendVia": {
+      name: "sendVia",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesInvoice.automateOn": {
+      name: "automateOn",
       required: false,
       in: "query",
       type: "string"
@@ -259336,6 +260101,36 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.salesInvoices.sendQueuedAt": {
+      name: "sendQueuedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesInvoices.sendVia": {
+      name: "sendVia",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesInvoices.automateOn": {
+      name: "automateOn",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesInvoices.scheduled": {
+      name: "scheduled",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesInvoices.state": {
+      name: "state",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.projectElementComment": {
       name: "projectElementComment",
       description: "projectElementComment",
@@ -271707,6 +272502,12 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.item.operatorPicksScrapReplacement": {
+      name: "operatorPicksScrapReplacement",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.inspectionDocuments": {
       name: "inspectionDocuments",
       description: "inspectionDocuments",
@@ -278067,6 +278868,12 @@ export default {
     },
     "rowFilter.companySettings.numberFormat": {
       name: "numberFormat",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.companySettings.defaultInvoiceBcc": {
+      name: "defaultInvoiceBcc",
       required: false,
       in: "query",
       type: "string"

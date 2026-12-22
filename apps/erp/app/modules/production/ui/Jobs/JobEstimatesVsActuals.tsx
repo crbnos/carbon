@@ -59,16 +59,16 @@ import {
   useBaseCurrency
 } from "~/hooks";
 import { usePersistentPageTab } from "~/hooks/usePersistentPageTab";
-import { useItems } from "~/stores";
-import { makeDurations } from "~/utils/duration";
-import { path } from "~/utils/path";
-import type { jobOperationValidator } from "../../production.models";
-import type { getJobMaterialsByMethodId } from "../../production.service";
+import type { jobOperationValidator } from "~/modules/production/production.models";
+import type { getJobMaterialsByMethodId } from "~/modules/production/production.service";
 import type {
   JobOperation,
   ProductionEvent,
   ProductionQuantity
-} from "../../types";
+} from "~/modules/production/types";
+import { useItems } from "~/stores";
+import { makeDurations } from "~/utils/duration";
+import { path } from "~/utils/path";
 import { JobOperationStatus } from "./JobOperationStatus";
 
 type Operation = z.infer<typeof jobOperationValidator> & {

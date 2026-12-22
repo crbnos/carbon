@@ -11,7 +11,7 @@ import {
   TooltipTrigger
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { MethodChangeSize } from "../../items.utils";
+import type { MethodChangeSize } from "~/modules/items/items.utils";
 
 const VARIANT: Record<MethodChangeSize, BadgeProps["variant"]> = {
   Major: "red",

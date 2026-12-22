@@ -27,14 +27,14 @@ import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useMutation, useQueries } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";
-import type { jobStatus } from "~/modules/production/production.models";
-import JobStatus from "~/modules/production/ui/Jobs/JobStatus";
-import { path } from "~/utils/path";
 import type {
   MethodRolloutJob,
   MethodRolloutState,
   UpgradeConflict
-} from "../../items.utils";
+} from "~/modules/items/items.utils";
+import type { jobStatus } from "~/modules/production/production.models";
+import JobStatus from "~/modules/production/ui/Jobs/JobStatus";
+import { path } from "~/utils/path";
 
 type RolloutPage = {
   target: {

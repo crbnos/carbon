@@ -12,7 +12,7 @@ import {
   type MethodFlowCorrection,
   type MethodReworkRun,
   triggerMisfit
-} from "../../items.utils";
+} from "~/modules/items/items.utils";
 import { storageUnitIdsOf } from "./materials-list";
 import {
   EMPTY_KEYS,

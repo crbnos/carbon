@@ -27,12 +27,12 @@ import { useId, useMemo, useState } from "react";
 import { LuChevronRight, LuFactory, LuInbox } from "react-icons/lu";
 import { EmployeeAvatar } from "~/components";
 import { useUser } from "~/hooks";
-import { usePeople } from "~/stores";
-import { path } from "~/utils/path";
 import {
   type MethodDocumentJson,
   methodDocumentFromJson
-} from "../../items.utils";
+} from "~/modules/items/items.utils";
+import { usePeople } from "~/stores";
+import { path } from "~/utils/path";
 import { ChangeSizeBadge } from "./ChangeSizeBadge";
 import { ChangeStoryView, useValueText } from "./ChangeStory";
 import { ChangesAndFlow } from "./MethodFlow";

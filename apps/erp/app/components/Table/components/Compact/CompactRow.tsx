@@ -7,7 +7,7 @@ import { useLingui } from "@lingui/react/macro";
 import type { Cell, Column, Row } from "@tanstack/react-table";
 import { flexRender } from "@tanstack/react-table";
 import { LuChevronRight } from "react-icons/lu";
-import IndeterminateCheckbox from "../IndeterminateCheckbox";
+import IndeterminateCheckbox from "~/components/Table/components/IndeterminateCheckbox";
 import type { CompactSlots } from "./resolveSlots";
 
 function renderCell<T>(row: Row<T>, column: Column<T, unknown> | undefined) {

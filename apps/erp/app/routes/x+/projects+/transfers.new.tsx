@@ -5,6 +5,7 @@
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { useRouteDialog } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
@@ -26,9 +27,10 @@ import { path } from "~/utils/path";
  * and `?borrow` prefill it (the project Stock tab's buttons).
  */
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { api, client, companyId, userId } = await authorize(request, {
-    "projects.projects": "Edit"
-  });
+  const { api, client, companyId, userId } = await authorize(
+    request,
+    Permissions.Projects.Projects.Edit
+  );
 
   const searchParams = new URL(request.url).searchParams;
   const [owners, openBorrows, userDefaults] = await Promise.all([

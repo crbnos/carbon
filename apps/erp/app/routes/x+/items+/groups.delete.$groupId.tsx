@@ -5,6 +5,7 @@
 import { error, notFound, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { useRouteDialog } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
 import { useLingui } from "@lingui/react/macro";
@@ -15,7 +16,7 @@ import { deleteItemPostingGroup } from "~/modules/items/items.service";
 import { getParams, path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, { "parts.itemGroups": "View" });
+  const { api } = await authorize(request, Permissions.Parts.ItemGroups.View);
   const { groupId } = params;
   if (!groupId) throw notFound("groupId not found");
 
@@ -34,7 +35,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
-  const { client } = await authorize(request, { "parts.itemGroups": "Full" });
+  const { client } = await authorize(
+    request,
+    Permissions.Parts.ItemGroups.Full
+  );
 
   const { groupId } = params;
   if (!groupId) {

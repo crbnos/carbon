@@ -6,6 +6,7 @@ import { respond } from "@carbon/api/carbon.server";
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import type { JSONContent } from "@carbon/react";
 import { Menubar, VStack } from "@carbon/react";
@@ -50,7 +51,7 @@ import { path } from "~/utils/path";
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { client, companyId, api } = await authorize(
     request,
-    { "parts.tools": "View" },
+    Permissions.Parts.Tools.View,
     { bypassRls: true }
   );
 
@@ -243,7 +244,7 @@ export default function ToolDetailsRoute() {
                 root={{ type: "make", id: methodData.makeMethod.id }}
                 summary={methodData.methodSummary}
                 isDisabled={
-                  !permissions.has({ "parts.tools": "Edit" }) ||
+                  !permissions.has(Permissions.Parts.Tools.Edit) ||
                   methodData.makeMethod.status !== "Draft" ||
                   !!draftLock
                 }
@@ -269,7 +270,7 @@ export default function ToolDetailsRoute() {
 
           <CadModel
             isReadOnly={
-              !permissions.has({ "parts.tools": "Edit" }) || !!draftLock
+              !permissions.has(Permissions.Parts.Tools.Edit) || !!draftLock
             }
             metadata={{ itemId }}
             modelUpload={toolData?.toolSummary ?? null}

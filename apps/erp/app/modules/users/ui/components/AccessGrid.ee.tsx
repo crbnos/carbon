@@ -4,7 +4,6 @@
 
 import type { TermId } from "@carbon/content/glossary";
 import {
-  LEVEL_ACTION,
   LEVELS,
   type Level,
   lowerLevel,
@@ -26,11 +25,17 @@ import {
   LabelWithHelp,
   Tooltip,
   TooltipContent,
-  TooltipTrigger
+  TooltipTrigger,
+  useLevelWord
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { LuChevronRight, LuShieldCheck, LuUndo2 } from "react-icons/lu";
+import {
+  type PageReadNote,
+  pageLabel,
+  pageReadNote
+} from "~/modules/users/users.utils";
 
 /**
  * What the grid edits. `grants`: a role's or a key's own grants. `overrides`:
@@ -63,26 +68,21 @@ type AccessGridProps = {
 /** The checkbox columns; column N holds level LEVELS[N]. */
 const STEPS = LEVELS.slice(1).map((level) => LEVELS.indexOf(level));
 
-/** A level by the action it adds, as the grid's columns name it. */
-export function useLevelWord() {
-  const { t } = useLingui();
-  const words = {
-    view: t`View`,
-    create: t`Create`,
-    update: t`Update`,
-    delete: t`Delete`
-  };
-  return (level: Level) =>
-    level === "None" ? t`None` : words[LEVEL_ACTION[level]];
-}
-
 /** Checking column N sets level N; unchecking it drops to the level below. */
 const target = (current: number, step: number) =>
   step <= current ? step - 1 : step;
 
 /** A row of a module's table: one of its pages, or the module itself (`page`
  *  null) while it has no pages. */
-type Row = { page: string | null; label: string; max: Level };
+type Row = {
+  page: string | null;
+  label: string;
+  max: Level;
+  /** What the database rule lets read the page's records (`pageReadNote`). */
+  readNote?: PageReadNote | null;
+  /** Other pages it needs to open, as "Module › Page". */
+  needs?: string;
+};
 
 const AccessGrid = ({
   pages = PAGES,
@@ -103,6 +103,11 @@ const AccessGrid = ({
   const inheritsFrom = inherits ? mode.from : undefined;
   const resettable = mode.edits !== "grants";
   const resetLabel = inherits ? t`Role default` : t`No change`;
+  const readNoteText: Record<PageReadNote, string> = {
+    thisPage: t`The database API reads these records only with this page.`,
+    thisPageAndOwner: t`The database API reads these records only with this page, and each person reads their own.`,
+    anyModulePage: t`The database API still reads these records with any page of the module.`
+  };
   const levelWord = useLevelWord();
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   // The cell under the pointer: the row previews what clicking it would set.
@@ -165,7 +170,15 @@ const AccessGrid = ({
       };
       const pageRows = pages
         .filter((p) => p.id !== id && moduleOf(p.id) === id)
-        .map((p): Row => ({ page: p.id, label: p.label, max: p.maxLevel }));
+        .map((p): Row => ({
+          page: p.id,
+          label: p.label,
+          max: p.maxLevel,
+          readNote: pageReadNote(p),
+          needs: p.alsoNeeds?.length
+            ? p.alsoNeeds.map(pageLabel).join(", ")
+            : undefined
+        }));
       return {
         id,
         enumValue,
@@ -215,11 +228,10 @@ const AccessGrid = ({
 
   const canSetColumn = !inherits && !isDisabled;
 
-  /** Every row of a module to one level each. A role, key or bulk edit sets a
-   *  module with pages through its module grant, which also covers pages added
-   *  later; a person sets each row, so each one compares with its own default. */
+  /** A role or key sets a module through its module grant (covering pages added later); a
+   *  person or bulk edit sets each row, since a module row in a bulk edit would beat the role's pages. */
   const setModule = (module: Module, levelOf: (row: Row) => Level) => {
-    if (!inherits && module.rows[0]?.page !== null) {
+    if (!inherits && mode.edits !== "bulk" && module.rows[0]?.page !== null) {
       const level = levelOf(module.row);
       const rest = value.filter((g) => g.module !== module.enumValue);
       onChange(
@@ -489,6 +501,7 @@ const AccessGrid = ({
                     <tbody>
                       {module.rows.map((row) => {
                         const own = grantFor(module.enumValue, row.page);
+                        const needs = row.needs;
                         return (
                           <tr
                             key={row.page ?? module.id}
@@ -497,6 +510,16 @@ const AccessGrid = ({
                             <td className="truncate py-2 pr-2">
                               {row.label}
                               {note(row.page)}
+                              {needs ? (
+                                <span className="block truncate text-xs text-muted-foreground">
+                                  {t`Also needs ${needs}`}
+                                </span>
+                              ) : null}
+                              {row.readNote ? (
+                                <p className="whitespace-normal text-xs text-muted-foreground">
+                                  {readNoteText[row.readNote]}
+                                </p>
+                              ) : null}
                             </td>
                             {cells(module, row)}
                             {inherits ? (

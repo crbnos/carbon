@@ -10,8 +10,8 @@ import type { CSSProperties } from "react";
 import { memo, useState } from "react";
 import { LuPencil } from "react-icons/lu";
 import type { EditableTableCellComponent } from "~/components/Editable";
+import { getAccessorKey, getColumnLabel } from "~/components/Table/utils";
 import { useMovingCellRef } from "~/hooks";
-import { getAccessorKey, getColumnLabel } from "../utils";
 import { CellContent } from "./CellContent";
 
 const logger = getLogger("erp", "cell");

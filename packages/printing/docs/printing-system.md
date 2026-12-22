@@ -27,13 +27,14 @@ The generate and deliver functions, the printer cache and routing have no tests.
 - A long QR value shrinks its module until it fits the label (`fitQrModule`).
 - A label type with no built-in renderer and no template fails the job, naming the label type and media size that need a template.
 - The ProxyBox API key never leaves the server: it is read with the service role (`getPrinterApiKey`) only by delivery and `testPrinterRoute`. It is not stored on the job: delivery finds the route by the job's `printerUrl`, so a changed key applies to the next delivery.
+- Both shells read printer routes as the system through `getPrinterChoices`, which returns no `printerUrl`, so printing a label needs only View on the source document's page, which `apps/mes/app/routes/x+/print.tsx` checks. Settings › Printing only manages printers.
 
 ## Where to start reading
 
 - Generate: `packages/jobs/src/inngest/functions/tasks/print-job/index.tsx`, then `resolvers.ts` and `renderers.tsx` (`renderItemWithTemplate`, `renderItemBuiltIn`).
 - Deliver: `packages/jobs/src/inngest/functions/tasks/print-job-deliver.ts`.
 - Which printer: `getPrinterContextForSource`, `resolveContextAssignment`, `getCachedPrinterConfig` (`packages/printing/`).
-- Should a completed unit print a label: `shouldPrintOperationLabel` (`@carbon/database/travelers`), called by `autoPrintOperationLabel` (MES).
+- Should a completed unit print a label: `shouldPrintOperationLabel` (`@carbon/database/travelers`), called by `printOperationLabel` (`@carbon/lib/production/operation-label`), which the MES's `autoPrintOperationLabel` and the ERP's `completeTrackedOperation` bind to their print queue.
 - Travelers: `claimTravelerPrint`, `releaseTravelerPrintClaim`, `printTravelersOnStart` (ERP `inventory.service.ts`, MES `services/printing.server.ts`).
 
 ## Domain terms
@@ -51,14 +52,14 @@ The generate and deliver functions, the printer cache and routing have no tests.
 
 - Write a print job outside the `create-print-jobs` step, or give either print function retries.
 - Let a print failure throw out of the business operation that queued it: wrap the auto-print in a try/catch.
-- Add a path in MES that completes a serial or batch unit without calling `autoPrintOperationLabel`: it mints serials with no label.
+- Add a path that completes a serial or batch unit without calling `printOperationLabel`: it mints serials with no label.
 - Print travelers without `claimTravelerPrint`, or keep a claim whose enqueue failed (give it back with `releaseTravelerPrintClaim`).
 - Change a printer route or assignment without `invalidatePrinterCache`.
 
 ## How it connects
 
 - inventory — receipt post, shipment post, kanban create, stock-transfer splits and picking lists queue automatic prints through `autoPrint` (`inventory.service.ts`).
-- MES — completion paths call `autoPrintOperationLabel`; the picking list header has a Print travelers `PrintButton`, which ignores the claim.
+- MES — completion paths call `autoPrintOperationLabel`; the ERP's `production_completeOperation` calls `printOperationLabel` for a tracked item; the picking list header has a Print travelers `PrintButton`, which ignores the claim.
 - settings — `savePrinterRoute`, `removePrinterRoute`, `assignPrinter`, `testPrinterRoute` (`settings.server.ts`); assignments live in `companySettings.printing`.
 - documents — the PDF and ZPL renderers; the `trackingLabel` template drives product labels (`packages/documents/docs/document-template-customizer.md`).
 - file routes — `apps/erp/app/routes/file+/*/…labels[.]{pdf,zpl}.tsx` download labels when no printer is set up.

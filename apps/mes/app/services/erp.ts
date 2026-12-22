@@ -2,17 +2,11 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { categoryOfStatus, isErrorCategory } from "@carbon/api/error-status";
 import type { MES_POSTINGS, MesPostingName } from "@carbon/api/postings";
 import type {
   PostingContract,
   PostingOutcome
 } from "@carbon/api/postings.server";
-import {
-  InternalFailure,
-  refusal,
-  UnavailableRefusal
-} from "@carbon/api/refusal";
 import {
   CarbonEdition,
   CONTROLLED_ENVIRONMENT,
@@ -23,6 +17,9 @@ import {
   VERCEL_ENV
 } from "@carbon/auth";
 import type { Database } from "@carbon/database";
+import { InternalError, refusal, UnavailableError } from "@carbon/errors";
+import { categoryOfStatus, isErrorCategory } from "@carbon/errors/error-status";
+import type { PostIssue } from "@carbon/lib/production/refusal";
 import { getLogger } from "@carbon/logger";
 import { Edition } from "@carbon/utils/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -44,10 +41,11 @@ type Caller = {
   /** Recorded on every write the posting makes. */
   userId: string;
   /**
-   * The signed-in user's client: the posting checks that user's permission
-   * first. Without it (or with the service role) it runs as the system.
+   * Who the posting runs as. A signed-in user's client: the posting checks
+   * that user's permission first. The service role: the system, for a write
+   * the caller's own gate already covers.
    */
-  client?: SupabaseClient<Database>;
+  client: SupabaseClient<Database>;
 };
 
 /**
@@ -76,10 +74,20 @@ export function erpPostingUrl(
 }
 
 /** Runs a posting in the ERP. Never throws: `{ data, error }`. */
-export async function erpPosting<K extends MesPostingName>(
+export function erpPosting<K extends MesPostingName>(
   name: K,
   caller: Caller,
   input: ErpPostingInput<K>
+): Promise<PostingOutcome<PostingContract[K]["output"]>> {
+  return erpPostingAs(name, caller, input, credentialOf(caller.client));
+}
+
+/** {@link erpPosting} with what it reads of the caller's client. */
+export async function erpPostingAs<K extends MesPostingName>(
+  name: K,
+  caller: Pick<Caller, "companyId" | "userId">,
+  input: ErpPostingInput<K>,
+  credential: ClientCredential
 ): Promise<PostingOutcome<PostingContract[K]["output"]>> {
   // A throw here is this deployment's set-up (ERP_URL, SESSION_SECRET, a
   // client with no signed-in user), not the network: retrying will not help.
@@ -87,7 +95,7 @@ export async function erpPosting<K extends MesPostingName>(
   let init: RequestInit;
   try {
     const authorization = callerAuthorization(
-      credentialOf(caller.client),
+      credential,
       SUPABASE_SERVICE_ROLE_KEY
     );
     ({ url, init } = await erpPostingRequest(
@@ -104,7 +112,7 @@ export async function erpPosting<K extends MesPostingName>(
     });
     return {
       data: null,
-      error: new InternalFailure({
+      error: new InternalError({
         message:
           "MES is not configured to post to the ERP. Ask an administrator to check its configuration.",
         cause
@@ -143,7 +151,7 @@ export async function erpPosting<K extends MesPostingName>(
     });
     return {
       data: null,
-      error: new UnavailableRefusal({
+      error: new UnavailableError({
         message: "Could not reach the ERP",
         cause
       })
@@ -186,14 +194,19 @@ export async function erpPostingRequest<K extends MesPostingName>(
   };
 }
 
+/** The `issue` posting as the shared shop-floor writes in @carbon/lib take it. */
+export function issuePosting(caller: Caller): PostIssue {
+  return (input) => erpPosting("issue", caller, input);
+}
+
 /** What a posting reads of the caller's client: its key, and its
  *  `Authorization` header when a user is signed in. */
-export type ClientCredential = { key?: string; authorization?: string };
+export type ClientCredential = {
+  key?: string;
+  authorization?: string;
+};
 
-function credentialOf(
-  client: SupabaseClient<Database> | undefined
-): ClientCredential | undefined {
-  if (!client) return undefined;
+function credentialOf(client: SupabaseClient<Database>): ClientCredential {
   const { supabaseKey, headers } = client as unknown as {
     supabaseKey?: string;
     headers?: Record<string, string>;

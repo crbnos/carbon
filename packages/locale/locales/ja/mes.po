@@ -46,6 +46,14 @@ msgstr "「{column}」は必須です。"
 msgid "(Inactive)"
 msgstr "(無効)"
 
+#. placeholder {0}: expiredBatchIds.length
+msgid "{0, plural, one {# selected batch is past its expiration date.} other {# selected batches are past their expiration date.}}"
+msgstr "{0, plural, one {#個の選択されたバッチは有効期限を過ぎています。} other {#個の選択されたバッチは有効期限を過ぎています。}}"
+
+#. placeholder {0}: expiredSerialIds.length
+msgid "{0, plural, one {# selected serial is past its expiration date.} other {# selected serials are past their expiration date.}}"
+msgstr "{0, plural, one {#個の選択されたシリアルは有効期限を過ぎています。} other {#個の選択されたシリアルは有効期限を過ぎています。}}"
+
 #. placeholder {0}: listed.hidden
 msgid "{0, plural, one {Show # more bin} other {Show # more bins}}"
 msgstr "{0, plural, one {さらに# 件のビンを表示} other {さらに# 件のビンを表示}}"
@@ -59,6 +67,10 @@ msgstr "{0} · セット {1}"
 msgid "{0} ago"
 msgstr "{0}前"
 
+#. placeholder {0}: lot.quantity
+msgid "{0} available"
+msgstr "{0} 在庫あり"
+
 #. placeholder {0}: workCenter.name
 msgid "{0} current work display"
 msgstr "{0} の現在の作業表示"
@@ -71,6 +83,10 @@ msgstr "{0}件の得意先"
 #. placeholder {0}: lot.fails
 msgid "{0} failed"
 msgstr "{0} 件不合格"
+
+#. placeholder {0}: unit.part.readableId
+msgid "{0} for {replaced}"
+msgstr "{replaced} の代わりの {0}"
 
 #. placeholder {0}: formatHours(dayTotals[index] ?? 0)
 #. placeholder {0}: formatHours(hours)
@@ -709,12 +725,18 @@ msgstr "バッチ番号は必須です"
 msgid "Batch quantity"
 msgstr "バッチ数量"
 
+msgid "Batch taken for {replaced}"
+msgstr "{replaced} の代わりに取ったバッチ"
+
 #. placeholder {0}: index + 1
 msgid "Batch to unconsume {0}"
 msgstr "消費を取り消すバッチ {0}"
 
 msgid "batch total"
 msgstr "バッチ合計"
+
+msgid "Batch you took"
+msgstr "取ったバッチ"
 
 msgid "Below the lower limit"
 msgstr "下限を下回っています"
@@ -890,6 +912,9 @@ msgstr "1つ選択"
 
 msgid "Choose Pass or Fail"
 msgstr "合格または不合格を選択"
+
+msgid "Choose stock that has not expired."
+msgstr "期限切れではない在庫を選択してください。"
 
 msgid "Choose the operation to open for this unit"
 msgstr "このユニットを開く工程を選択してください"
@@ -1382,6 +1407,8 @@ msgstr "工程を終了"
 
 msgid "Enter a value"
 msgstr "値を入力"
+msgid "Enter a reason below to record the override."
+msgstr "上書きを記録するには、下に理由を入力してください。"
 
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "各製造指図の値を入力するか、最初の行からすべての製造指図を一度に入力します。空の行はスキップされます。"
@@ -1417,6 +1444,9 @@ msgstr "期限切れ"
 #. placeholder {0}: formatDate(date)
 msgid "Expired {0}"
 msgstr "期限切れ {0}"
+
+msgid "Expired stock selected"
+msgstr "期限切れの在庫が選択されています"
 
 msgid "Expires <0/>"
 msgstr "有効期限：<0/>"
@@ -1688,6 +1718,9 @@ msgstr "この声明を認証します"
 msgid "I understand and want to complete without issuing"
 msgstr "理解した上で払出なしで完了します"
 
+msgid "I'll grab it from the shelf"
+msgstr "棚から取ります"
+
 msgid "I'm Still Working"
 msgstr "まだ作業中です"
 
@@ -1787,6 +1820,9 @@ msgstr "{partName}を出庫"
 
 msgid "Issue another material"
 msgstr "別の材料を出庫"
+
+msgid "Issue anyway"
+msgstr "それでも出庫"
 
 msgid "Issue Material"
 msgstr "材料払出"
@@ -2384,6 +2420,8 @@ msgstr "このバッチに材料がありません。"
 
 msgid "No notes on this operation yet."
 msgstr "この工程のメモはまだありません。"
+msgid "No MES screens are shared with you. Ask your admin for access."
+msgstr "共有されている MES 画面はありません。管理者にアクセスを依頼してください。"
 
 msgid "No open inspections"
 msgstr "オープン中の検査はありません"
@@ -2626,6 +2664,9 @@ msgstr "この作業区には予定がありません。"
 msgid "Nothing to scrap"
 msgstr "スクラップするものがない"
 
+msgid "Nothing was issued. Issue more only to replace a part."
+msgstr "何も出庫されませんでした。部品を交換する場合のみ追加出庫してください。"
+
 msgid "Notifications"
 msgstr "通知"
 
@@ -2812,6 +2853,9 @@ msgstr "期限超過"
 
 msgid "Overdue PMs?"
 msgstr "期限超過のPM?"
+
+msgid "Override required"
+msgstr "上書きが必要です"
 
 msgid "Parameters"
 msgstr "パラメーター"
@@ -3289,6 +3333,9 @@ msgstr "サブアセンブリを再オープンし、代替品を作成"
 msgid "Repairable"
 msgstr "修理可能"
 
+msgid "Replacement"
+msgstr "代替品"
+
 msgid "Replacement requested: {requested}"
 msgstr "補充を依頼済み: {requested}"
 
@@ -3429,6 +3476,8 @@ msgstr "保存中 {0}/{1}"
 
 msgid "Saving readings…"
 msgstr "測定値を保存中…"
+msgid "Say who gets the replacement"
+msgstr "代替品を受け取る人を選択"
 
 msgid "Say why"
 msgstr "理由を入力"
@@ -3475,6 +3524,9 @@ msgstr "追跡対象のID、シリアル番号、またはバッチをスキャ�
 msgid "Scan or enter tracking number"
 msgstr "スキャンまたは追跡番号を入力"
 
+msgid "Scan or pick the batch"
+msgstr "バッチをスキャンまたは選択"
+
 msgid "Scan or search serial number..."
 msgstr "シリアル番号をスキャンまたは検索..."
 
@@ -3486,6 +3538,9 @@ msgstr "スキャンを受け付けました"
 
 msgid "Scan the batch label of each lot you take"
 msgstr "取り出すロットごとに、バッチラベルをスキャンしてください"
+
+msgid "Scan the batch you took"
+msgstr "取ったバッチをスキャンしてください"
 
 msgid "Scan the bin you take it from, or choose it below."
 msgstr "取り出すビンをスキャンするか、下から選択してください。"
@@ -3549,6 +3604,9 @@ msgstr "個をスクラップ"
 
 msgid "Scrapped"
 msgstr "スクラップ済み"
+
+msgid "Scrapped. Grab replacements from the shelf."
+msgstr "スクラップ処理しました。棚から代替品を取ってください。"
 
 msgid "Scrapped. The water spider is bringing replacements."
 msgstr "スクラップしました。水すましが代替品を運んでいます。"
@@ -3941,6 +3999,24 @@ msgstr "製造指図を開始"
 msgid "Start or pause the operation"
 msgstr "工程を開始 / 一時停止"
 
+msgid "Start Labor"
+msgstr "労務を開始"
+
+msgid "Start Machine"
+msgstr "機械を開始"
+
+msgid "Start maintenance"
+msgstr "保全を開始"
+
+msgid "Start or pause the operation"
+msgstr "工程を開始 / 一時停止"
+
+msgid "Start Setup"
+msgstr "段取りを開始"
+
+msgid "Start work"
+msgstr "作業開始"
+
 msgid "Starting camera"
 msgstr "カメラを起動しています"
 
@@ -4105,8 +4181,8 @@ msgstr "タップまたはスキャンして続行"
 msgid "Tap the ruined parts"
 msgstr "不良になった部品をタップ"
 
-msgid "Tap what is ruined and say why. The water spider brings the replacement."
-msgstr "不良になった部品をタップし、理由を入力してください。ウォータースパイダーが補充品を運びます。"
+msgid "Tap what is ruined and say why."
+msgstr "不良になったものをタップし、理由を入力してください。"
 
 msgid "Text color"
 msgstr "文字色"
@@ -4166,6 +4242,9 @@ msgstr "検査は合格とされ、個体は利用可能に振り替えられま
 
 msgid "The inspection will be marked Passed. Its units are released to Available, except the {fails} that failed a sample, which stay Rejected."
 msgstr "検査は合格とされます。個体は、サンプルで不合格となった{fails}個を除き利用可能に振り替えられます。その{fails}個は却下済のまま残ります。"
+
+msgid "The issue will go through with a warning."
+msgstr "警告付きで出庫されます。"
 
 msgid "the job"
 msgstr "製造指図"
@@ -4596,9 +4675,9 @@ msgstr "署名がアップロードされました"
 msgid "Uploaded: {0}"
 msgstr "アップロード完了: {0}"
 
-#. placeholder {0}: avatarFile.name
 #. placeholder {0}: file.name
 #. placeholder {0}: fileUpload.name
+#. placeholder {0}: selected.name
 msgid "Uploading {0}"
 msgstr "{0} をアップロード中"
 
@@ -4677,6 +4756,9 @@ msgstr "保証"
 
 msgid "Water spider"
 msgstr "水すまし"
+
+msgid "Water spider brings it"
+msgstr "ウォータースパイダーが運ぶ"
 
 msgid "We've emailed you a sign-in link and a 6-digit code. Follow the link, or enter the code here."
 msgstr "サインインリンクと6桁コードをメールで送信しました。リンクをクリックするか、ここにコードを入力してください。"

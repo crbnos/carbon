@@ -46,6 +46,14 @@ msgstr "«{column}» es obligatorio."
 msgid "(Inactive)"
 msgstr "(Inactivo)"
 
+#. placeholder {0}: expiredBatchIds.length
+msgid "{0, plural, one {# selected batch is past its expiration date.} other {# selected batches are past their expiration date.}}"
+msgstr "{0, plural, one {# lote seleccionado ha superado su fecha de caducidad.} other {# lotes seleccionados han superado su fecha de caducidad.}}"
+
+#. placeholder {0}: expiredSerialIds.length
+msgid "{0, plural, one {# selected serial is past its expiration date.} other {# selected serials are past their expiration date.}}"
+msgstr "{0, plural, one {# número de serie seleccionado ha superado su fecha de caducidad.} other {# números de serie seleccionados han superado su fecha de caducidad.}}"
+
 #. placeholder {0}: listed.hidden
 msgid "{0, plural, one {Show # more bin} other {Show # more bins}}"
 msgstr "{0, plural, one {Mostrar # contenedor más} other {Mostrar # contenedores más}}"
@@ -59,6 +67,10 @@ msgstr "{0} · Conjunto {1}"
 msgid "{0} ago"
 msgstr "hace {0}"
 
+#. placeholder {0}: lot.quantity
+msgid "{0} available"
+msgstr "{0} disponibles"
+
 #. placeholder {0}: workCenter.name
 msgid "{0} current work display"
 msgstr "Vista del trabajo actual de {0}"
@@ -71,6 +83,10 @@ msgstr "{0} clientes"
 #. placeholder {0}: lot.fails
 msgid "{0} failed"
 msgstr "{0} fallidos"
+
+#. placeholder {0}: unit.part.readableId
+msgid "{0} for {replaced}"
+msgstr "{0} para {replaced}"
 
 #. placeholder {0}: formatHours(dayTotals[index] ?? 0)
 #. placeholder {0}: formatHours(hours)
@@ -709,12 +725,18 @@ msgstr "El número de lote es obligatorio"
 msgid "Batch quantity"
 msgstr "Cantidad del lote de producción"
 
+msgid "Batch taken for {replaced}"
+msgstr "Lote tomado para {replaced}"
+
 #. placeholder {0}: index + 1
 msgid "Batch to unconsume {0}"
 msgstr "Lote de producción a revertir consumo {0}"
 
 msgid "batch total"
 msgstr "total del lote de producción"
+
+msgid "Batch you took"
+msgstr "Lote que tomó"
 
 msgid "Below the lower limit"
 msgstr "Por debajo del límite inferior"
@@ -890,6 +912,9 @@ msgstr "Elija una"
 
 msgid "Choose Pass or Fail"
 msgstr "Elija Conforme o No conforme"
+
+msgid "Choose stock that has not expired."
+msgstr "Elija existencias que no hayan vencido."
 
 msgid "Choose the operation to open for this unit"
 msgstr "Elija la operación a abrir para esta unidad"
@@ -1382,6 +1407,8 @@ msgstr "Finalizar operaciones"
 
 msgid "Enter a value"
 msgstr "Ingrese un valor"
+msgid "Enter a reason below to record the override."
+msgstr "Ingrese un motivo abajo para registrar la sobrescritura."
 
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "Ingresa el valor de cada orden de trabajo, o completa todas las órdenes de trabajo a la vez desde la primera fila. Las filas vacías se omiten."
@@ -1417,6 +1444,9 @@ msgstr "Vencido"
 #. placeholder {0}: formatDate(date)
 msgid "Expired {0}"
 msgstr "Vencido {0}"
+
+msgid "Expired stock selected"
+msgstr "Existencias vencidas seleccionadas"
 
 msgid "Expires <0/>"
 msgstr "Expira <0/>"
@@ -1688,6 +1718,9 @@ msgstr "Certifico esta declaración"
 msgid "I understand and want to complete without issuing"
 msgstr "Entiendo y deseo completar sin emitir"
 
+msgid "I'll grab it from the shelf"
+msgstr "Lo tomaré del estante"
+
 msgid "I'm Still Working"
 msgstr "Sigo trabajando"
 
@@ -1787,6 +1820,9 @@ msgstr "Salida de {partName}"
 
 msgid "Issue another material"
 msgstr "Registrar otra salida de material"
+
+msgid "Issue anyway"
+msgstr "Salir de todos modos"
 
 msgid "Issue Material"
 msgstr "Emitir material"
@@ -2384,6 +2420,8 @@ msgstr "Sin materiales en este lote de producción."
 
 msgid "No notes on this operation yet."
 msgstr "Aún no hay notas en esta operación."
+msgid "No MES screens are shared with you. Ask your admin for access."
+msgstr "No tienes pantallas de MES compartidas. Pide acceso a tu administrador."
 
 msgid "No open inspections"
 msgstr "No hay inspecciones abiertas"
@@ -2626,6 +2664,9 @@ msgstr "Nada programado en este centro de trabajo"
 msgid "Nothing to scrap"
 msgstr "Nada que enviar a desperdicio"
 
+msgid "Nothing was issued. Issue more only to replace a part."
+msgstr "No se salieron materiales. Salga más solo para reemplazar una pieza."
+
 msgid "Notifications"
 msgstr "Notificaciones"
 
@@ -2812,6 +2853,9 @@ msgstr "Atrasado"
 
 msgid "Overdue PMs?"
 msgstr "¿Mantenimiento preventivo atrasado?"
+
+msgid "Override required"
+msgstr "Se requiere sobrescritura"
 
 msgid "Parameters"
 msgstr "Parámetros"
@@ -3289,6 +3333,9 @@ msgstr "Reabrir el subensamble y crear una unidad de reemplazo"
 msgid "Repairable"
 msgstr "Reparable"
 
+msgid "Replacement"
+msgstr "Reemplazo"
+
 msgid "Replacement requested: {requested}"
 msgstr "Reposición solicitada: {requested}"
 
@@ -3429,6 +3476,8 @@ msgstr "Guardando {0}/{1}"
 
 msgid "Saving readings…"
 msgstr "Guardando lecturas…"
+msgid "Say who gets the replacement"
+msgstr "Indique quién recibe el reemplazo"
 
 msgid "Say why"
 msgstr "Indique el motivo"
@@ -3475,6 +3524,9 @@ msgstr "Escanee o ingrese ID de entidad rastreada, serie o lote"
 msgid "Scan or enter tracking number"
 msgstr "Escanear o ingresar número de seguimiento"
 
+msgid "Scan or pick the batch"
+msgstr "Escanee o elija el lote"
+
 msgid "Scan or search serial number..."
 msgstr "Escanear o buscar número de serie..."
 
@@ -3486,6 +3538,9 @@ msgstr "Escaneo recibido"
 
 msgid "Scan the batch label of each lot you take"
 msgstr "Escanee la etiqueta de lote de producción de cada lote que tome."
+
+msgid "Scan the batch you took"
+msgstr "Escanee el lote que tomó"
 
 msgid "Scan the bin you take it from, or choose it below."
 msgstr "Escanee el contenedor del que lo toma o elija uno abajo."
@@ -3549,6 +3604,9 @@ msgstr "Desperdiciar unidad"
 
 msgid "Scrapped"
 msgstr "Descartado"
+
+msgid "Scrapped. Grab replacements from the shelf."
+msgstr "Desechado. Tome los reemplazos del estante."
 
 msgid "Scrapped. The water spider is bringing replacements."
 msgstr "Desechado. El abastecedor de línea está llevando los reemplazos."
@@ -3941,6 +3999,24 @@ msgstr "Iniciar orden de trabajo"
 msgid "Start or pause the operation"
 msgstr "Iniciar o pausar la operación"
 
+msgid "Start Labor"
+msgstr "Iniciar mano de obra"
+
+msgid "Start Machine"
+msgstr "Iniciar máquina"
+
+msgid "Start maintenance"
+msgstr "Iniciar mantenimiento"
+
+msgid "Start or pause the operation"
+msgstr "Iniciar o pausar la operación"
+
+msgid "Start Setup"
+msgstr "Iniciar preparación"
+
+msgid "Start work"
+msgstr "Iniciar trabajo"
+
 msgid "Starting camera"
 msgstr "Iniciando cámara"
 
@@ -4105,8 +4181,8 @@ msgstr "Toque o escanee para continuar"
 msgid "Tap the ruined parts"
 msgstr "Toque las piezas arruinadas"
 
-msgid "Tap what is ruined and say why. The water spider brings the replacement."
-msgstr "Toque lo que está arruinado e indique el motivo. El water spider trae la reposición."
+msgid "Tap what is ruined and say why."
+msgstr "Toque lo que está dañado e indique el motivo."
 
 msgid "Text color"
 msgstr "Color del texto"
@@ -4166,6 +4242,9 @@ msgstr "La inspección se marcará como Superada y sus unidades pasarán a Dispo
 
 msgid "The inspection will be marked Passed. Its units are released to Available, except the {fails} that failed a sample, which stay Rejected."
 msgstr "La inspección se marcará como Superada. Sus unidades pasarán a Disponibles, excepto las {fails} que fallaron en alguna muestra, que seguirán Rechazadas."
+
+msgid "The issue will go through with a warning."
+msgstr "La salida de material se procesará con una advertencia."
 
 msgid "the job"
 msgstr "la orden de trabajo"
@@ -4596,9 +4675,9 @@ msgstr "Firma cargada"
 msgid "Uploaded: {0}"
 msgstr "Subido: {0}"
 
-#. placeholder {0}: avatarFile.name
 #. placeholder {0}: file.name
 #. placeholder {0}: fileUpload.name
+#. placeholder {0}: selected.name
 msgid "Uploading {0}"
 msgstr "Subiendo {0}"
 
@@ -4677,6 +4756,9 @@ msgstr "Garantía"
 
 msgid "Water spider"
 msgstr "Abastecedor de línea"
+
+msgid "Water spider brings it"
+msgstr "Lo trae el abastecedor de línea"
 
 msgid "We've emailed you a sign-in link and a 6-digit code. Follow the link, or enter the code here."
 msgstr "Le hemos enviado por correo electrónico un enlace de inicio de sesión y un código de 6 dígitos. Siga el enlace o ingrese el código aquí."

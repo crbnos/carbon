@@ -190,7 +190,7 @@ export function WorkspaceSplit({
         direction="horizontal"
         onLayout={(sizes) => setMethodEditorLayout(document, sizes)}
         stackOnCompact
-        className="relative min-h-0 flex-1 border-t border-border data-[glide]:[&>[data-panel]]:transition-[flex-grow] data-[glide]:[&>[data-panel]]:duration-300 data-[glide]:[&>[data-panel]]:ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:[&>[data-panel]]:transition-none!"
+        className="relative min-h-0 flex-1 border-t border-border data-[glide]:[&>[data-panel]]:transition-[flex-grow] data-[glide]:[&>[data-panel]]:duration-300 data-[glide]:[&>[data-panel]]:ease-out motion-reduce:[&>[data-panel]]:transition-none!"
       >
         {hidden === "list" && (
           <EdgeTab side="left" onClick={() => context.actions.open("list")}>

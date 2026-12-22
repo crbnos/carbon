@@ -3,15 +3,17 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { StorageUnitLabelPDF } from "@carbon/documents/pdf";
 import { labelSizes } from "@carbon/utils/labels";
 import { renderToStream } from "@react-pdf/renderer";
 import type { LoaderFunctionArgs } from "react-router";
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client } = await authorize(request, {
-    "inventory.storageUnits": "View"
-  });
+  const { client } = await authorize(
+    request,
+    Permissions.Inventory.StorageUnits.View
+  );
 
   const url = new URL(request.url);
   const idsParam = url.searchParams.get("ids");

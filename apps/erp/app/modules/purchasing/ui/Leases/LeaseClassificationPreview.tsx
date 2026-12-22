@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Badge,
   Button,
@@ -119,7 +120,7 @@ export function LeaseClassificationPreview({
   const percent = (value: number) => formatPercent(value / 100, locale);
   const canOverride =
     lease.status === "Draft" &&
-    permissions.has({ "accounting.leases": "Edit" });
+    permissions.has(Permissions.Accounting.Leases.Edit);
   const isSingle = assets.length === 1;
 
   if (!lease.endDate) {

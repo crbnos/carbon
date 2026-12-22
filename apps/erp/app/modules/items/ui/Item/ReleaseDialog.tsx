@@ -19,13 +19,13 @@ import {
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useId, useState } from "react";
 import { LuShieldCheck } from "react-icons/lu";
-import { path } from "~/utils/path";
-import type { MethodChangeSize } from "../../items.utils";
+import type { MethodChangeSize } from "~/modules/items/items.utils";
 import {
   useMethodRelease,
   useReleaseAction
-} from "../MethodEditor/release-requests";
-import { JobImpactNote } from "../MethodEditor/ReleaseRequestsSheet";
+} from "~/modules/items/ui/MethodEditor/release-requests";
+import { JobImpactNote } from "~/modules/items/ui/MethodEditor/ReleaseRequestsSheet";
+import { path } from "~/utils/path";
 
 /**
  * Make Active for an item's method version, asking what changed and why. Under

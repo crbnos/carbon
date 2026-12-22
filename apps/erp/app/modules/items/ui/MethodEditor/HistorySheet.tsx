@@ -25,13 +25,13 @@ import {
 } from "react-icons/lu";
 import { Link } from "react-router";
 import { EmployeeAvatar } from "~/components";
-import { usePeople } from "~/stores";
-import { path } from "~/utils/path";
 import type {
   MethodCommitEntry,
   MethodRevisionSource,
   RevisionChange
-} from "../../items.utils";
+} from "~/modules/items/items.utils";
+import { usePeople } from "~/stores";
+import { path } from "~/utils/path";
 import { ChangeSizeBadge } from "./ChangeSizeBadge";
 import { ChangeStoryView, useValueText } from "./ChangeStory";
 import {

@@ -37,6 +37,7 @@ cd apps/erp && pnpm exec vitest list app/modules/sales
 - An RMA's status: `refreshSalesReturnOrderStatus` (`sales.service.ts`).
 - Every rental agreement lifecycle change: `postRentalAgreement` (`sales.service.ts`).
 - Every contract lifecycle change: `postCustomerContract` (`sales.service.ts`).
+- How a drafted rental invoice prints: `insertRentalInvoice` copies the agreement's invoice edit with `copyDocumentEdit` (`settings.service.ts`) and `rentalInvoiceValueEdits`.
 
 ## Domain terms
 
@@ -78,12 +79,7 @@ pnpm exec turbo run typecheck --filter=erp
 ## Design records
 
 - Pricing: `apps/erp/app/modules/sales/docs/quote-discount-system.md`
-- RMAs: `.ai/specs/implemented/2026-08-07-rma-module.md`
-- Rentals and service contracts: `.ai/specs/implemented/2026-09-22-revenue-recognition-rentals-and-contracts.md`
-- Rental delivery and return: `.ai/specs/2026-10-07-rental-shipments-and-receipts.md`
-- Project contracts: `.ai/specs/implemented/2026-10-21-project-contracts.md`
 - Contract financing: `packages/ee/src/contract-financing/AGENTS.md`
-- Delivery date check: `.ai/specs/implemented/2026-11-10-sales-order-delivery-date-check.md`
 
 ## Feature guides
 

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import {
   Card,
@@ -32,10 +33,13 @@ import {
   useRouteData,
   useUser
 } from "~/hooks";
+import {
+  isQuoteLocked,
+  quoteShipmentValidator
+} from "~/modules/sales/sales.models";
+import type { Quotation } from "~/modules/sales/types";
 import { incoterms } from "~/modules/shared/shared.models";
 import { path } from "~/utils/path";
-import { isQuoteLocked, quoteShipmentValidator } from "../../sales.models";
-import type { Quotation } from "../../types";
 
 type QuoteShipmentFormProps = {
   initialValues: z.infer<typeof quoteShipmentValidator>;
@@ -161,7 +165,7 @@ const QuoteShipmentForm = forwardRef<
         <CardFooter>
           <Submit
             isDisabled={
-              !permissions.has({ "sales.quotes": "Edit" }) || !isEditable
+              !permissions.has(Permissions.Sales.Quotes.Edit) || !isEditable
             }
           >
             <Trans>Save</Trans>

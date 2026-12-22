@@ -46,6 +46,14 @@ msgstr "\"{column}\" gereklidir."
 msgid "(Inactive)"
 msgstr "(Pasif)"
 
+#. placeholder {0}: expiredBatchIds.length
+msgid "{0, plural, one {# selected batch is past its expiration date.} other {# selected batches are past their expiration date.}}"
+msgstr "{0, plural, one {# seçili partinin son kullanma tarihi geçti.} other {# seçili partinin son kullanma tarihi geçti.}}"
+
+#. placeholder {0}: expiredSerialIds.length
+msgid "{0, plural, one {# selected serial is past its expiration date.} other {# selected serials are past their expiration date.}}"
+msgstr "{0, plural, one {# seçili seri numarasının son kullanma tarihi geçti.} other {# seçili seri numarasının son kullanma tarihi geçti.}}"
+
 #. placeholder {0}: listed.hidden
 msgid "{0, plural, one {Show # more bin} other {Show # more bins}}"
 msgstr "{0, plural, one {# göz daha göster} other {# göz daha göster}}"
@@ -59,6 +67,10 @@ msgstr "{0} · Set {1}"
 msgid "{0} ago"
 msgstr "{0} önce"
 
+#. placeholder {0}: lot.quantity
+msgid "{0} available"
+msgstr "{0} mevcut"
+
 #. placeholder {0}: workCenter.name
 msgid "{0} current work display"
 msgstr "{0} mevcut iş ekranı"
@@ -71,6 +83,10 @@ msgstr "{0} müşteri"
 #. placeholder {0}: lot.fails
 msgid "{0} failed"
 msgstr "{0} başarısız"
+
+#. placeholder {0}: unit.part.readableId
+msgid "{0} for {replaced}"
+msgstr "{replaced} için {0}"
 
 #. placeholder {0}: formatHours(dayTotals[index] ?? 0)
 #. placeholder {0}: formatHours(hours)
@@ -709,12 +725,18 @@ msgstr "Lot numarası zorunludur"
 msgid "Batch quantity"
 msgstr "Parti miktarı"
 
+msgid "Batch taken for {replaced}"
+msgstr "{replaced} için alınan parti"
+
 #. placeholder {0}: index + 1
 msgid "Batch to unconsume {0}"
 msgstr "Tüketimi geri alınacak parti {0}"
 
 msgid "batch total"
 msgstr "parti toplamı"
+
+msgid "Batch you took"
+msgstr "Aldığınız parti"
 
 msgid "Below the lower limit"
 msgstr "Alt sınırın altında"
@@ -890,6 +912,9 @@ msgstr "Birini seçin"
 
 msgid "Choose Pass or Fail"
 msgstr "Uygun veya Uygun değil seçin"
+
+msgid "Choose stock that has not expired."
+msgstr "Süresi dolmamış stok seçin."
 
 msgid "Choose the operation to open for this unit"
 msgstr "Bu birim için açılacak operasyonu seçin"
@@ -1382,6 +1407,8 @@ msgstr "Operasyonları Sonlandır"
 
 msgid "Enter a value"
 msgstr "Bir değer girin"
+msgid "Enter a reason below to record the override."
+msgstr "Geçersiz kılmayı kaydetmek için aşağıya bir neden girin."
 
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "Her iş emrinin değerini girin veya ilk satırdan tüm iş emirlerini bir kez doldurun. Boş satırlar atlanır."
@@ -1417,6 +1444,9 @@ msgstr "Süresi doldu"
 #. placeholder {0}: formatDate(date)
 msgid "Expired {0}"
 msgstr "Süresi {0} doldu"
+
+msgid "Expired stock selected"
+msgstr "Süresi dolmuş stok seçildi"
 
 msgid "Expires <0/>"
 msgstr "Süresi doluyor <0/>"
@@ -1688,6 +1718,9 @@ msgstr "Bu beyanı onaylarım"
 msgid "I understand and want to complete without issuing"
 msgstr "Anladığımı ve çıkarmadan tamamlamak istediğimi anlıyorum"
 
+msgid "I'll grab it from the shelf"
+msgstr "Raftan ben alacağım"
+
 msgid "I'm Still Working"
 msgstr "Hala Çalışıyorum"
 
@@ -1787,6 +1820,9 @@ msgstr "{partName} için malzeme çıkışı"
 
 msgid "Issue another material"
 msgstr "Başka malzeme çıkışı yap"
+
+msgid "Issue anyway"
+msgstr "Yine de çıkış yap"
 
 msgid "Issue Material"
 msgstr "Malzeme Çıkart"
@@ -2384,6 +2420,8 @@ msgstr "Bu Partide Malzeme yok."
 
 msgid "No notes on this operation yet."
 msgstr "Bu operasyon için henüz not yok."
+msgid "No MES screens are shared with you. Ask your admin for access."
+msgstr "Sizinle paylaşılan MES ekranı yok. Erişim için yöneticinize başvurun."
 
 msgid "No open inspections"
 msgstr "Açık muayene yok"
@@ -2626,6 +2664,9 @@ msgstr "Bu iş merkezinde hiçbir şey planlanmadı"
 msgid "Nothing to scrap"
 msgstr "Fire edilecek birşey yok"
 
+msgid "Nothing was issued. Issue more only to replace a part."
+msgstr "Hiçbir malzeme çıkışı yapılmadı. Sadece bir parçayı değiştirmek için daha fazla malzeme çıkışı yapın."
+
 msgid "Notifications"
 msgstr "Bildirimler"
 
@@ -2812,6 +2853,9 @@ msgstr "Gecikmiş"
 
 msgid "Overdue PMs?"
 msgstr "Gecikmiş PM'ler?"
+
+msgid "Override required"
+msgstr "Geçersiz kılma gerekli"
 
 msgid "Parameters"
 msgstr "Parametreler"
@@ -3289,6 +3333,9 @@ msgstr "Alt montajı yeniden aç ve bir yedek birim oluştur"
 msgid "Repairable"
 msgstr "Onarılabilir"
 
+msgid "Replacement"
+msgstr "Yedek"
+
 msgid "Replacement requested: {requested}"
 msgstr "Yedek istendi: {requested}"
 
@@ -3429,6 +3476,8 @@ msgstr "Kaydediliyor {0}/{1}"
 
 msgid "Saving readings…"
 msgstr "Okumalar kaydediliyor…"
+msgid "Say who gets the replacement"
+msgstr "Yedeği kimin alacağını belirtin"
 
 msgid "Say why"
 msgstr "Nedenini yazın"
@@ -3475,6 +3524,9 @@ msgstr "İzlenen varlık kimliğini, seri numarasını veya grubunu tarayın vey
 msgid "Scan or enter tracking number"
 msgstr "Takip numarasını tarayın veya girin"
 
+msgid "Scan or pick the batch"
+msgstr "Partiyi tarayın veya seçin"
+
 msgid "Scan or search serial number..."
 msgstr "Seri numaras tarayın veya arayın..."
 
@@ -3486,6 +3538,9 @@ msgstr "Tarama alındı"
 
 msgid "Scan the batch label of each lot you take"
 msgstr "Aldığınız her lotun parti etiketini tarayın"
+
+msgid "Scan the batch you took"
+msgstr "Aldığınız partiyi tarayın"
 
 msgid "Scan the bin you take it from, or choose it below."
 msgstr "Aldığınız gözü tarayın veya aşağıdan seçin."
@@ -3549,6 +3604,9 @@ msgstr "Adedi fireye ayır"
 
 msgid "Scrapped"
 msgstr "Hurdaya Ayrılan"
+
+msgid "Scrapped. Grab replacements from the shelf."
+msgstr "Fireye ayrıldı. Yedekleri raftan alın."
 
 msgid "Scrapped. The water spider is bringing replacements."
 msgstr "Fireye ayrıldı. Malzeme taşıyıcı yedekleri getiriyor."
@@ -3941,6 +3999,24 @@ msgstr "İş emrini Başlat"
 msgid "Start or pause the operation"
 msgstr "Operasyonu başlat veya duraklat"
 
+msgid "Start Labor"
+msgstr "İşçiliği başlat"
+
+msgid "Start Machine"
+msgstr "Makineyi başlat"
+
+msgid "Start maintenance"
+msgstr "Bakımı başlat"
+
+msgid "Start or pause the operation"
+msgstr "Operasyonu başlat veya duraklat"
+
+msgid "Start Setup"
+msgstr "Kurulumu başlat"
+
+msgid "Start work"
+msgstr "İşe Başla"
+
 msgid "Starting camera"
 msgstr "Kamera başlatılıyor"
 
@@ -4105,8 +4181,8 @@ msgstr "Devam etmek için dokunun veya tarayın"
 msgid "Tap the ruined parts"
 msgstr "Hurda olan parçalara dokunun"
 
-msgid "Tap what is ruined and say why. The water spider brings the replacement."
-msgstr "Hurda olanlara dokunun ve nedenini yazın. Yedeği water spider getirir."
+msgid "Tap what is ruined and say why."
+msgstr "Bozulan parçaya dokunun ve nedenini belirtin."
 
 msgid "Text color"
 msgstr "Metin rengi"
@@ -4166,6 +4242,9 @@ msgstr "Muayene Geçti olarak işaretlenecek ve birimleri Kullanılabilir durumu
 
 msgid "The inspection will be marked Passed. Its units are released to Available, except the {fails} that failed a sample, which stay Rejected."
 msgstr "Muayene Geçti olarak işaretlenecek. Birimleri Kullanılabilir durumuna geçecek; ancak numune testinde kalan {fails} adet Reddedildi durumunda kalacak."
+
+msgid "The issue will go through with a warning."
+msgstr "Malzeme çıkışı uyarıyla tamamlanacak."
 
 msgid "the job"
 msgstr "iş emri"
@@ -4596,9 +4675,9 @@ msgstr "İmza yüklendi"
 msgid "Uploaded: {0}"
 msgstr "Yüklendi: {0}"
 
-#. placeholder {0}: avatarFile.name
 #. placeholder {0}: file.name
 #. placeholder {0}: fileUpload.name
+#. placeholder {0}: selected.name
 msgid "Uploading {0}"
 msgstr "Yükleniyor {0}"
 
@@ -4677,6 +4756,9 @@ msgstr "Garanti"
 
 msgid "Water spider"
 msgstr "Malzeme taşıyıcı"
+
+msgid "Water spider brings it"
+msgstr "Malzeme taşıyıcı getirsin"
 
 msgid "We've emailed you a sign-in link and a 6-digit code. Follow the link, or enter the code here."
 msgstr "Size oturum açma bağlantısı ve 6 haneli bir kod gönderdik. Bağlantıyı takip edin veya kodu buraya girin."

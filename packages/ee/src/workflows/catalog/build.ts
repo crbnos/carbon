@@ -18,6 +18,7 @@ import type {
   ActionDeclarationLike,
   IntegrationDeclarationLike
 } from "./actions";
+import { isReadableIdColumn } from "./columns";
 import type { OperationDeclarationLike } from "./operations";
 
 /** The slice of `swagger-docs-schema.ts` the builder reads. */
@@ -62,6 +63,9 @@ export interface RegistryEntry {
   article?: "A" | "An";
   /** Present => triggerable; absent => reference-only, no events generated. */
   watch?: Record<string, WatchedColumnLike | undefined>;
+  /** Registry entity per unwatched column whose composite foreign key the schema does not
+   * note, so it dot-reads as that record rather than a bare id. A watched column says it in `watch`. */
+  refs?: Record<string, string | undefined>;
   /** Inert columns a workflow may set. Unrelated to `watch`; the default is excluded. */
   write?: Record<string, WritableColumnLike | undefined>;
   /** Plain-English explanation per column, surfaced as a tooltip in the variable picker.
@@ -286,11 +290,20 @@ function humanizeColumn(column: string): string {
 }
 
 /** One label per column, shared by `entity.<name>.<column>` and `<name>.update`'s inputs. */
-function columnLabel(entry: RegistryEntry, column: string): string {
+function columnLabel(
+  name: string,
+  entry: RegistryEntry,
+  column: string
+): string {
   const rawLabel = entry.watch?.[column]?.label ?? entry.write?.[column]?.label;
-  return rawLabel === undefined
-    ? humanizeColumn(column)
-    : rawLabel.charAt(0).toUpperCase() + rawLabel.slice(1);
+  if (rawLabel !== undefined)
+    return rawLabel.charAt(0).toUpperCase() + rawLabel.slice(1);
+  // A record number reads as "Job ID": "Job" alone reads as the job record.
+  if (column === "readableId" || column === `${name}Id`)
+    return `${entry.label} ID`;
+  if (isReadableIdColumn(name, column, entry.display))
+    return `${humanizeColumn(column.replace(/ReadableId$/, ""))} ID`;
+  return humanizeColumn(column);
 }
 
 /** Labels are spliced verbatim into a msg`` template literal, so these would
@@ -425,6 +438,27 @@ export function validateCatalogInputs(
       if (fkTarget !== undefined && watched.ref !== fkTarget) {
         problems.push(
           `Entity "${name}" declares ref "${watched.ref}" on column "${column}", but its foreign key points at "${fkTable}".`
+        );
+      }
+    }
+
+    for (const [column, ref] of Object.entries(entry.refs ?? {})) {
+      if (ref === undefined) continue;
+      const property = definition.properties[column];
+      if (property === undefined || DROPPED_COLUMNS.has(column)) {
+        problems.push(
+          `Entity "${name}" declares ref "${ref}" on column "${column}", which is not a property of table "${entry.table}".`
+        );
+        continue;
+      }
+      if (registry[ref] === undefined) {
+        problems.push(
+          `Entity "${name}" declares ref "${ref}" on column "${column}", which is not a registry entity.`
+        );
+      }
+      if (fkTableOf(property) !== undefined) {
+        problems.push(
+          `Entity "${name}" declares ref "${ref}" on column "${column}", which already has a foreign key note; drop the ref.`
         );
       }
     }
@@ -687,7 +721,11 @@ function entityProperties(
     if (property === undefined || DROPPED_COLUMNS.has(column)) continue;
     properties[column] = propertyType(
       property,
-      refFor(property, entry.watch?.[column]?.ref, byTable)
+      refFor(
+        property,
+        entry.watch?.[column]?.ref ?? entry.refs?.[column],
+        byTable
+      )
     );
   }
   return properties;
@@ -751,7 +789,7 @@ export function buildCatalog(
     for (const [column] of Object.entries(definition.properties)) {
       if (DROPPED_COLUMNS.has(column)) continue;
       const key = `entity.${name}.${column}`;
-      const label = columnLabel(entry, column);
+      const label = columnLabel(name, entry, column);
       assertLabelIsSafe(key, label);
       labels[key] = label;
     }
@@ -801,7 +839,7 @@ export function buildCatalog(
       for (const [column, spec] of writable) {
         if (definition.properties[column] === undefined) continue;
         const key = `action.${id}.input.${column}`;
-        const label = columnLabel(entry, column);
+        const label = columnLabel(name, entry, column);
         assertLabelIsSafe(key, label);
         labels[key] = label;
         if (spec?.help !== undefined) help[key] = spec.help;

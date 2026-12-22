@@ -28,8 +28,8 @@ import type {
   ConfigurationParameter,
   ConfigurationParameterGroup,
   ConfigurationRule
-} from "../../types";
-import ConfigurationParametersForm from "../Parts/ConfigurationParameters";
+} from "~/modules/items/types";
+import ConfigurationParametersForm from "~/modules/items/ui/Parts/ConfigurationParameters";
 import { type RowView, useLabels, useMethodEditor } from "./state/hooks";
 
 /** A configurable item's parameters and rules, as the method route loads them. */

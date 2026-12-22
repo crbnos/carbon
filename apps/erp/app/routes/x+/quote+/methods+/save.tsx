@@ -4,6 +4,7 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
@@ -25,9 +26,10 @@ function saveError(error: { message: string; category?: string } | null) {
 }
 
 export async function action({ request }: ActionFunctionArgs) {
-  const { companyId, userId } = await authorize(request, {
-    "sales.quotes": "Edit"
-  });
+  const { companyId, userId } = await authorize(
+    request,
+    Permissions.Sales.Quotes.Edit
+  );
 
   const formData = await request.formData();
   const type = formData.get("type") as string;

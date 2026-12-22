@@ -5,6 +5,7 @@
 import type { Database } from "@carbon/database";
 import { type PageId, pageOfTable } from "@carbon/database/access";
 import { toBaseAmount } from "@carbon/database/accounting-currency";
+import { SALES_INVOICE_SEND_VIAS } from "@carbon/database/invoice-automation";
 import {
   purchaseInvoiceStatus,
   reimbursementStatus,
@@ -18,7 +19,11 @@ import { zfd } from "zod-form-data";
 // Import the constants from the models file directly (not the `../shared` barrel),
 // which also re-exports shared.service/shared.server — those transitively pull in
 // `@carbon/auth`'s Lingui-macro glossary and break plain unit tests of this module.
-import { incoterms, itemType, methodType } from "../shared/shared.models";
+import {
+  incoterms,
+  itemType,
+  methodType
+} from "~/modules/shared/shared.models";
 
 /** The classes a purchase or purchase order G/L Account line may be coded to.
  *  Revenue is left out: a supplier's credit belongs on a credit memo, not a
@@ -304,7 +309,7 @@ export const stripeCustomerChoiceValidator = z.object({
 
 export const salesInvoicePostOptionsValidator = z
   .object({
-    notification: z.enum(["Email", "Stripe", "None"]).optional(),
+    notification: z.enum([...SALES_INVOICE_SEND_VIAS, "None"]).optional(),
     customerContact: zfd.text(z.string().optional()),
     cc: z.array(z.string()).optional(),
     bcc: z.array(z.string()).optional(),
@@ -351,6 +356,20 @@ export const salesInvoicePostOptionsValidator = z
       path: ["stripeCustomerId"]
     }
   );
+
+/** The invoice's Send: the dialog's email to a contact and who else gets a
+ *  copy, or Stripe's Send, which names no one. */
+export const salesInvoiceSendValidator = z
+  .object({
+    via: z.enum(SALES_INVOICE_SEND_VIAS),
+    customerContact: zfd.text(z.string().optional()),
+    cc: z.array(z.string()).optional(),
+    bcc: z.array(z.string()).optional()
+  })
+  .refine((data) => data.via === "Stripe" || data.customerContact, {
+    message: "Customer contact is required",
+    path: ["customerContact"]
+  });
 
 /** The screen requires a chosen date. API and MCP callers may omit it. */
 export const salesInvoicePostValidator =
@@ -565,7 +584,7 @@ export const memoValidator = z
     exchangeRate: zfd.numeric(z.number().positive().default(1)),
     // The memo form enters the NET and a tax code; `upsertMemo` computes the
     // tax forward from the code's rate on the memo date and stores
-    // amount = net + tax (spec "Memo tax"). A caller that sends `amount` and
+    // amount = net + tax. A caller that sends `amount` and
     // no `netAmount` keeps the old meaning: a gross with no tax — refused on
     // an update of a memo that carries tax (`resolveMemoTaxAmounts` in invoicing.utils).
     netAmount: zfd.numeric(
@@ -1007,7 +1026,6 @@ export function purchaseInvoiceRoundingAmount(
 }
 
 // --- Payment requests ---------------------------------------------------------
-// Spec: .ai/specs/implemented/2026-11-23-supplier-payment-requests.md
 
 export {
   canTransitionPaymentRequest,

@@ -14,6 +14,7 @@ import { useLingui } from "@lingui/react/macro";
 import type { ComponentProps, MouseEvent } from "react";
 import { useEffect, useMemo, useRef } from "react";
 import { useFetcher } from "react-router";
+import { useTimerGate } from "#/components/JobOperation/hooks/useTimerGate";
 import type { OutOfOrderRefusal, productionEventType } from "#/services/models";
 import { productionEventValidator } from "#/services/models";
 import type {
@@ -23,7 +24,6 @@ import type {
 } from "#/services/types";
 import { START_STOP_SHORTCUT } from "#/shortcuts";
 import { path } from "#/utils/path";
-import { useTimerGate } from "../hooks/useTimerGate";
 
 const startStopFormId = "start-stop-form";
 export function StartStopButton({

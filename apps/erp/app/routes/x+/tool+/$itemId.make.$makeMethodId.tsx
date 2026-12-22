@@ -6,6 +6,7 @@ import { dataOrThrow } from "@carbon/api/carbon.server";
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { Alert, AlertDescription, Menubar, VStack } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
 import { useLingui } from "@lingui/react/macro";
@@ -31,9 +32,10 @@ import type { ItemType } from "~/modules/shared/types";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, api } = await authorize(request, {
-    "parts.tools": "View"
-  });
+  const { client, companyId, api } = await authorize(
+    request,
+    Permissions.Parts.Tools.View
+  );
 
   const { itemId, makeMethodId } = params;
   if (!itemId) throw new Error("Could not find itemId");
@@ -130,7 +132,7 @@ export default function ToolMakeMethodPage() {
         root={{ type: "make", id: makeMethodId }}
         summary={loaderData.methodSummary}
         isDisabled={
-          !permissions.has({ "parts.tools": "Edit" }) ||
+          !permissions.has(Permissions.Parts.Tools.Edit) ||
           makeMethod.status !== "Draft" ||
           isReleaseLocked ||
           !!draftLock
@@ -157,7 +159,7 @@ export default function ToolMakeMethodPage() {
           {(model) => (
             <CadModel
               key={`cad:${model.itemId}`}
-              isReadOnly={!permissions.has({ "parts.tools": "Edit" })}
+              isReadOnly={!permissions.has(Permissions.Parts.Tools.Edit)}
               metadata={{
                 itemId: model?.itemId ?? undefined
               }}

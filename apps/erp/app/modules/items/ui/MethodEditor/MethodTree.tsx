@@ -69,9 +69,9 @@ import {
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { useShallow } from "zustand/react/shallow";
 import { useQuantityFormatter } from "~/hooks";
+import { canWriteField } from "~/modules/items/items.utils";
 import { POINTER_SENSOR_OPTIONS } from "~/utils/drag-sensors";
 import { path } from "~/utils/path";
-import { canWriteField } from "../../items.utils";
 import { BomView } from "./BomView";
 import { correctionTriggers, uniqueCorrectionName } from "./corrections";
 import { RETURN_ICON, ReturnText, useResultText } from "./InspectorCorrection";

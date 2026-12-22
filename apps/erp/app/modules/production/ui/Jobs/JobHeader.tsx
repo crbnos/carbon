@@ -3,8 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
+import { purchaseOrderStatus } from "@carbon/database/lifecycle";
 import { Hidden, NumberControlled, ValidatedForm } from "@carbon/form";
-import { useAction } from "@carbon/query";
+import { cachedApiQuery, useAction } from "@carbon/query";
 import {
   Alert,
   AlertDescription,
@@ -92,6 +94,7 @@ import Select from "~/components/Select";
 import SupplierAvatar from "~/components/SupplierAvatar";
 import { flattenTree } from "~/components/TreeView";
 import {
+  useBaseCurrency,
   useOptimisticLocation,
   usePermissions,
   useRouteData,
@@ -99,20 +102,20 @@ import {
 } from "~/hooks";
 import { useCompanySettings } from "~/hooks/useCompanySettings";
 import { usePullFromLocationIds } from "~/hooks/usePullFromLocationIds";
+import {
+  deadlineRequiresDueDate,
+  isJobDeletable,
+  jobCompleteValidator
+} from "~/modules/production/production.models";
+import type { JobProjectCharge } from "~/modules/production/production.service";
+import { getJobMethodTree } from "~/modules/production/production.utils";
+import type { Job } from "~/modules/production/types";
 import type { action as cancelAction } from "~/routes/x+/job+/$jobId.cancel";
 import type { action as completeAction } from "~/routes/x+/job+/$jobId.complete";
 import type { action as statusAction } from "~/routes/x+/job+/$jobId.status";
 import { useSuppliers } from "~/stores";
 import { generateBomIds } from "~/utils/bom";
 import { path } from "~/utils/path";
-import {
-  deadlineRequiresDueDate,
-  isJobDeletable,
-  jobCompleteValidator
-} from "../../production.models";
-import type { JobProjectCharge } from "../../production.service";
-import { getJobMethodTree } from "../../production.utils";
-import type { Job } from "../../types";
 import {
   getReceiptConfirmation,
   getTrackedReceiptQuantity,
@@ -301,7 +304,7 @@ const JobHeader = () => {
         disabled={
           !["Ready", "In Progress", "Paused"].includes(status ?? "") ||
           expediteFetcher.state !== "idle" ||
-          !permissions.has({ "production.jobs": "View" })
+          !permissions.has(Permissions.Production.Jobs.View)
         }
         onClick={() => {
           expediteModal.onOpen();
@@ -320,7 +323,7 @@ const JobHeader = () => {
           !["Cancelled", "Completed"].includes(routeData?.job?.status ?? "") ||
           statusFetcher.state !== "idle" ||
           pause.state !== "idle" ||
-          !permissions.has({ "production.jobs": "Edit" })
+          !permissions.has(Permissions.Production.Jobs.Edit)
         }
         onClick={() => {
           statusFetcher.submit(
@@ -341,7 +344,7 @@ const JobHeader = () => {
       <DropdownMenuItem
         shortcut={MENU_ITEM_SHORTCUTS.delete}
         disabled={
-          !permissions.has({ "production.jobs": "Full" }) ||
+          !permissions.has(Permissions.Production.Jobs.Full) ||
           !permissions.is("employee") ||
           !isJobDeletable(routeData?.job?.status)
         }
@@ -494,7 +497,7 @@ const JobHeader = () => {
                       <Trans>Job Traveler</Trans>
                     </a>
                   </DropdownMenuItem>
-                  {permissions.has({ "inventory.pickingLists": "View" }) &&
+                  {permissions.has(Permissions.Inventory.PickingLists.View) &&
                     routeData?.pickingLists?.map((list) => (
                       <DropdownMenuItem asChild key={list.id}>
                         <Link to={path.to.pickingList(list.id)}>
@@ -560,7 +563,7 @@ const JobHeader = () => {
                       !["Ready", "In Progress"].includes(status ?? "") ||
                       pause.state !== "idle" ||
                       statusFetcher.state !== "idle" ||
-                      !permissions.has({ "production.jobs": "Edit" })
+                      !permissions.has(Permissions.Production.Jobs.Edit)
                     }
                     leftIcon={<LuCirclePause />}
                     onClick={() =>
@@ -590,7 +593,7 @@ const JobHeader = () => {
                     isDisabled={
                       statusFetcher.state !== "idle" ||
                       pause.state !== "idle" ||
-                      !permissions.has({ "production.jobs": "Edit" })
+                      !permissions.has(Permissions.Production.Jobs.Edit)
                     }
                     leftIcon={<LuCirclePlay />}
                     type="submit"
@@ -611,7 +614,7 @@ const JobHeader = () => {
                   statusFetcher.state !== "idle" ||
                   pause.state !== "idle" ||
                   release.isPending ||
-                  !permissions.has({ "production.jobs": "Edit" }) ||
+                  !permissions.has(Permissions.Production.Jobs.Edit) ||
                   (routeData?.job?.quantity === 0 &&
                     routeData?.job?.scrapQuantity === 0)
                 }
@@ -638,7 +641,7 @@ const JobHeader = () => {
                   ["Completed", "Cancelled"].includes(status ?? "") ||
                   statusFetcher.state !== "idle" ||
                   pause.state !== "idle" ||
-                  !permissions.has({ "production.jobs": "Edit" })
+                  !permissions.has(Permissions.Production.Jobs.Edit)
                 }
                 leftIcon={<LuCircleCheck />}
                 variant={status === "Completed" ? "primary" : "secondary"}
@@ -656,7 +659,7 @@ const JobHeader = () => {
                   statusFetcher.state !== "idle" ||
                   pause.state !== "idle" ||
                   cancel.isPending ||
-                  !permissions.has({ "production.jobs": "Edit" })
+                  !permissions.has(Permissions.Production.Jobs.Edit)
                 }
                 leftIcon={<LuCircleStop />}
                 variant="secondary"
@@ -801,6 +804,7 @@ export function JobStartModal({
 }) {
   const { t } = useLingui();
   const { carbon } = useCarbon();
+  const baseCurrency = useBaseCurrency();
   const [suppliers] = useSuppliers();
   const companySettings = useCompanySettings();
   const strictBackflush = companySettings?.requireBackflushStorageUnit === true;
@@ -880,6 +884,11 @@ export function JobStartModal({
       operations.data?.filter(
         (op) => op.operationType === "Outside Processing"
       ) || [];
+    // Started here, so it runs alongside the reads below. It never rejects.
+    const supplierCurrenciesRead =
+      outsideOperations.length > 0
+        ? getJobSupplierCurrencies(job.id!)
+        : Promise.resolve([]);
     const existingPurchaseOrderLines =
       outsideOperations.length > 0
         ? await carbon
@@ -1016,23 +1025,44 @@ export function JobStartModal({
     setSelectedSupplierProcessByOperationId(resolvedSupplierChoice);
 
     if (uniqueSupplierIds.size) {
-      const draftPurchaseOrders = await carbon
-        .from("purchaseOrder")
-        .select("id, purchaseOrderId, supplierId")
-        .eq("status", "Draft")
-        .in("supplierId", Array.from(uniqueSupplierIds));
+      // Only an order release can add to: a Draft or Planned Outside
+      // Processing order of the supplier, in the supplier's currency.
+      const [draftPurchaseOrders, supplierCurrencies] = await Promise.all([
+        carbon
+          .from("purchaseOrder")
+          .select("id, purchaseOrderId, supplierId, currencyCode")
+          .eq("companyId", job.companyId!)
+          .eq("purchaseOrderType", "Outside Processing")
+          .in("status", [...purchaseOrderStatus.sets.staging])
+          .in("supplierId", Array.from(uniqueSupplierIds)),
+        supplierCurrenciesRead
+      ]);
+      const currencyOf = new Map(
+        (supplierCurrencies ?? []).map((supplier) => [
+          supplier.id,
+          supplier.currencyCode ?? baseCurrency
+        ])
+      );
 
       setExistingPurchaseOrdersBySupplierId(
-        draftPurchaseOrders.data?.reduce<
-          Record<string, { id: string; purchaseOrderId: string }[]>
-        >((acc, po) => {
-          acc[po.supplierId] = acc[po.supplierId] || [];
-          acc[po.supplierId].push({
-            id: po.id,
-            purchaseOrderId: po.purchaseOrderId
-          });
-          return acc;
-        }, {}) ?? {}
+        (draftPurchaseOrders.error ? [] : (draftPurchaseOrders.data ?? []))
+          .filter(
+            (po) =>
+              supplierCurrencies !== null &&
+              (po.currencyCode ?? baseCurrency) ===
+                currencyOf.get(po.supplierId)
+          )
+          .reduce<Record<string, { id: string; purchaseOrderId: string }[]>>(
+            (acc, po) => {
+              acc[po.supplierId] = acc[po.supplierId] || [];
+              acc[po.supplierId].push({
+                id: po.id,
+                purchaseOrderId: po.purchaseOrderId
+              });
+              return acc;
+            },
+            {}
+          )
       );
     }
 
@@ -1691,6 +1721,26 @@ function JobExpediteModal({
       </ModalContent>
     </Modal>
   );
+}
+
+/**
+ * The currency of each supplier the job's outside operations can go to, or
+ * null when the read fails. The server reads them: viewing a supplier takes
+ * Purchasing, and a planner who sees the orders through Receipts or Purchase
+ * Invoices may not have it. Cached by URL, so picking another supplier in the
+ * dialog does not read them again.
+ */
+async function getJobSupplierCurrencies(
+  jobId: string
+): Promise<{ id: string; currencyCode: string | null }[] | null> {
+  try {
+    const body = await cachedApiQuery<{
+      currencies: { id: string; currencyCode: string | null }[];
+    }>(path.to.api.jobSupplierCurrencies(jobId));
+    return body.currencies;
+  } catch {
+    return null;
+  }
 }
 
 // What the job has received as of now, from api+/production.job.$jobId.receipts.

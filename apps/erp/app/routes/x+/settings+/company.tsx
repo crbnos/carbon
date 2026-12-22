@@ -4,6 +4,7 @@
 
 import { respond } from "@carbon/api/carbon.server";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { asWeekNumbering } from "@carbon/database/sequence-tokens";
 import {
   documentFormatsSchema,
@@ -52,9 +53,10 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { api, email } = await authorize(request, {
-    "settings.company": "View"
-  });
+  const { api, email } = await authorize(
+    request,
+    Permissions.Settings.Company.View
+  );
   const change = await api.settings.getBaseCurrencyChange({});
   // Unknown blockers keep the base currency read-only.
   return {

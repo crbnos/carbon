@@ -37,6 +37,75 @@ const isRead = (url: string, method: string) =>
   isStorageRead(url, method) ||
   (url.includes("/rest/v1/") && (method === "GET" || method === "HEAD"));
 
+/** Only record edits submit a partial map. Properties-panel deletes use their
+ * own RPC. Inserts (including creating a new item under an old number) and
+ * direct API replacements keep their normal semantics. */
+export function isErpFormRequest(request?: Request) {
+  if (!request || request.method !== "POST") return false;
+  const type = request.headers
+    .get("content-type")
+    ?.split(";")[0]
+    ?.trim()
+    .toLowerCase();
+  if (
+    type !== "application/x-www-form-urlencoded" &&
+    type !== "multipart/form-data"
+  )
+    return false;
+  const path = new URL(request.url).pathname.replace(/(?:\.data)?\/?$/, "");
+  return path.startsWith("/x/") && path !== "/x/settings/custom-fields";
+}
+
+// PostgREST replaces a JSON column even on PATCH. Request a merge outside
+// the value map, and never send a partial map to a pre-migration database.
+async function patchCustomFields(
+  input: RequestInfo | URL,
+  init: RequestInit,
+  table: string,
+  body: string
+) {
+  const row = JSON.parse(body);
+  const fields = row?.customFields;
+  if (!fields || typeof fields !== "object" || Array.isArray(fields))
+    return storageReadFetch(input, init);
+  if (!Object.keys(fields).length) {
+    delete row.customFields;
+    return storageReadFetch(input, { ...init, body: JSON.stringify(row) });
+  }
+
+  const headers = new Headers(init.headers);
+  // Contract operations also merge outside forms and check the schema themselves.
+  if (headers.get("x-carbon-custom-fields") === "merge")
+    return storageReadFetch(input, init);
+  const endpoint = new URL(
+    "rpc/supports_custom_field_merge",
+    input instanceof Request ? input.url : input
+  );
+  const checkHeaders = new Headers({ "content-type": "application/json" });
+  for (const name of ["authorization", "apikey", "carbon-key"]) {
+    const value = headers.get(name);
+    if (value) checkHeaders.set(name, value);
+  }
+  const check = await storageReadFetch(endpoint, {
+    method: "POST",
+    headers: checkHeaders,
+    body: JSON.stringify({ p_table: table }),
+    signal: init.signal
+  });
+  if (!check.ok || (await check.json()) !== true) {
+    return Response.json(
+      {
+        code: "CUSTOM_FIELD_MERGE_UNAVAILABLE",
+        message:
+          "The database cannot safely save custom fields. Check that migrations are up to date."
+      },
+      { status: 409 }
+    );
+  }
+  headers.set("x-carbon-custom-fields", "merge");
+  return storageReadFetch(input, { ...init, headers });
+}
+
 /**
  * The fetch for a client built while handling `request` (by default the one
  * being handled; undefined outside a request, for jobs' own work and scripts).
@@ -68,6 +137,15 @@ export function requestFetch(
     return limit(() => {
       started?.();
       const { url, method } = urlAndMethod(input, init);
+      if (
+        method === "PATCH" &&
+        typeof init?.body === "string" &&
+        init.body.includes('"customFields"') &&
+        isErpFormRequest(request)
+      ) {
+        const table = new URL(url).pathname.match(/\/rest\/v1\/(\w+)$/)?.[1];
+        if (table) return patchCustomFields(input, init, table, init.body);
+      }
       if (!signal || !isRead(url, method)) return storageReadFetch(input, init);
       return storageReadFetch(input, {
         ...init,
@@ -95,8 +173,23 @@ export const getCarbonServiceRole = (): SupabaseClient<Database> => {
   return getCarbonClient(SUPABASE_SERVICE_ROLE_KEY!, undefined, requestFetch());
 };
 
-/** A 5-minute token that signs in as `userId`; server-side only. */
-async function signUserToken(userId: string, workflowRunId?: string) {
+/**
+ * A token that signs in as `userId`, for 5 minutes unless `expiresAt` says
+ * otherwise: epoch seconds, or a span from now ("900s").
+ */
+async function signUserToken(
+  userId: string,
+  {
+    workflowRunId,
+    expiresAt,
+    companyId
+  }: {
+    workflowRunId?: string;
+    expiresAt?: number | string;
+    /** Binds the token to one company (`util.request_company_scope`). */
+    companyId?: string;
+  } = {}
+) {
   if (!SUPABASE_JWT_SECRET) {
     throw new Error("SUPABASE_JWT_SECRET is required for user-scoped clients");
   }
@@ -105,19 +198,35 @@ async function signUserToken(userId: string, workflowRunId?: string) {
     sub: userId,
     aud: "authenticated",
     role: "authenticated",
-    ...(workflowRunId ? { workflow_run_id: workflowRunId } : {})
+    ...(workflowRunId ? { workflow_run_id: workflowRunId } : {}),
+    ...(companyId ? { company_id: companyId } : {})
   })
     .setProtectedHeader({ alg: "HS256", typ: "JWT" })
     .setIssuedAt()
-    .setExpirationTime("5m")
+    .setExpirationTime(expiresAt ?? "5m")
     .sign(secret);
+}
+
+/**
+ * The browser's token for an operator pinned in on a console terminal: theirs,
+ * never the terminal account's, and bound to the terminal's company: the PIN
+ * was checked there, so the token reaches none of the operator's other
+ * companies. Until `expiresAt` (epoch seconds, or a span from now).
+ */
+export function pinnedOperatorAccessToken(
+  userId: string,
+  { companyId, expiresAt }: { companyId: string; expiresAt: number | string }
+) {
+  return signUserToken(userId, { companyId, expiresAt });
 }
 
 export async function getUserScopedClient(
   userId: string,
   options?: { workflowRunId?: string }
 ): Promise<SupabaseClient<Database>> {
-  const jwt = await signUserToken(userId, options?.workflowRunId);
+  const jwt = await signUserToken(userId, {
+    workflowRunId: options?.workflowRunId
+  });
   return getCarbonClient(SUPABASE_ANON_KEY!, jwt, requestFetch());
 }
 

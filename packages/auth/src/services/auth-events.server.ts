@@ -98,8 +98,7 @@ function grantedPermissionKeys(
  * Records WHO changed WHOSE permissions in which company, plus the before/after
  * grant set for that company and the derived `granted` / `revoked` deltas.
  * Emitted by `writeAccessGrants` (`@carbon/ee/permissions.server`) when a
- * person's access changes, whether from the access editor or the
- * `update-permissions` job.
+ * person's access changes.
  */
 export function logPermissionChange(fields: {
   /** The acting admin's userId. Falls back to {@link SYSTEM_ACTOR} when absent. */

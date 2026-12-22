@@ -21,7 +21,7 @@ import {
 } from "@xyflow/react";
 import { useEffect, useMemo } from "react";
 import "@xyflow/react/dist/style.css";
-import type { Company } from "../../types";
+import type { Company } from "~/modules/settings/types";
 import { CompanyNode } from "./CompanyNode";
 import { getLayoutedElements } from "./layout-utils";
 

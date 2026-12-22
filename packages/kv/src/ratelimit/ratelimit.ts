@@ -108,7 +108,8 @@ export class Ratelimit {
       limit: 0,
       remaining: 0,
       reset: 0,
-      pending: Promise.resolve()
+      pending: Promise.resolve(),
+      unavailable: true
     };
   }
 

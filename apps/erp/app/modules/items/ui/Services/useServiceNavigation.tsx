@@ -12,11 +12,11 @@ import {
 } from "react-icons/lu";
 import { useParams } from "react-router";
 import { usePermissions, useRouteData } from "~/hooks";
+import type { ServiceSummary } from "~/modules/items/types";
+import { ITEM_TAB_GATES } from "~/modules/items/ui/itemTabGates";
 import { DETAIL_TAB_SHORTCUTS } from "~/shortcuts";
 import { visibleRoutes } from "~/utils/nav";
 import { path } from "~/utils/path";
-import type { ServiceSummary } from "../../types";
-import { ITEM_TAB_GATES } from "../itemTabGates";
 
 export function useServiceNavigation() {
   const { t } = useLingui();

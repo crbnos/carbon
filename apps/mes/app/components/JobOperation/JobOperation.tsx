@@ -95,6 +95,8 @@ import {
   PrintButton
 } from "#/components";
 import { MethodItemTypeIcon } from "#/components/Icons";
+import ItemThumbnail from "#/components/ItemThumbnail";
+import { useMesBottomBar } from "#/components/MesBottomBar";
 import {
   MethodVersionBadge,
   releasedMethodVersion,
@@ -147,8 +149,6 @@ import {
   shownRecordIndex,
   isSerialEntityIncompleteForOperation
 } from "#/utils/workUnit";
-import ItemThumbnail from "../ItemThumbnail";
-import { useMesBottomBar } from "../MesBottomBar";
 import { BatchCompleteModal } from "./components/BatchCompleteModal";
 import { BatchOverview } from "./components/BatchOverview";
 import { OperationChat, useOperationNotes } from "./components/Chat";
@@ -416,7 +416,7 @@ export const JobOperation = ({
       batchCompleteFetcher.state === "idle" &&
       batchCompleteFetcher.data?.completed
     ) {
-      navigate(path.to.operations);
+      navigate(path.to.authenticatedRoot);
     }
   }, [batchCompleteFetcher.state, batchCompleteFetcher.data, navigate]);
   const { carbon } = useCarbon();
@@ -2016,7 +2016,7 @@ export const JobOperation = ({
         onHoldEntities={workUnit.onHoldUnits}
         unitHolds={unitHolds}
         onClose={workUnit.closePicker}
-        onCancel={() => navigate(path.to.operations)}
+        onCancel={() => navigate(path.to.authenticatedRoot)}
         onSelect={(entity) => workUnit.pick(entity.id)}
       />
 

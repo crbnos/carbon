@@ -34,8 +34,8 @@ import { path } from "~/utils/path";
 
 const logger = getLogger("erp", "contract-setup-review");
 
-/** A project contract's Review step also lists what its setup still lacks
- *  (spec section 5). The reads are best effort: a fact the user may not read
+/** A project contract's Review step also lists what its setup still lacks.
+ * The reads are best effort: a fact the user may not read
  *  (RLS) or that fails to load is unknown, and gives no gap. */
 export async function loader({
   request,

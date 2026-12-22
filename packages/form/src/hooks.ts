@@ -25,6 +25,10 @@ import { isFieldOptional } from "./internal/isFieldOptional";
 export const useIsSubmitting = () =>
   useRvfFormContext<any>().formState.isSubmitting;
 
+/** Distinguishes a successful submission from a rejected or cancelled one. */
+export const useSubmitStatus = () =>
+  useRvfFormContext<any>().formState.submitStatus;
+
 /**
  * Returns whether or not the current form is valid.
  */

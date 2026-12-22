@@ -78,6 +78,13 @@ import type {
   SavedRow
 } from "~/modules/items/ui/MethodEditor/state/panels";
 import { reloadHead } from "~/modules/items/ui/MethodEditor/state/reload";
+import {
+  jobOperationNoteValidator,
+  procedureSyncValidator,
+  syncAssemblyToBopValidator
+} from "~/modules/production/production.models";
+import { syncAssemblyToOperationPermission } from "~/modules/production/production.utils";
+import type { Job, JobOperation } from "~/modules/production/types";
 import type { loader as eventsLoader } from "~/routes/api+/production.job-operation.$operationId.events";
 import type { loader as notesLoader } from "~/routes/api+/production.job-operation.$operationId.notes";
 import type { loader as recordsLoader } from "~/routes/api+/production.job-step.$stepId.records";
@@ -85,13 +92,6 @@ import type { action as syncAssemblyAction } from "~/routes/x+/assembly+/$id.syn
 import type { action as syncProcedureAction } from "~/routes/x+/job+/methods+/operation.procedure.sync";
 import { usePeople } from "~/stores";
 import { getPrivateUrl, path } from "~/utils/path";
-import {
-  jobOperationNoteValidator,
-  procedureSyncValidator,
-  syncAssemblyToBopValidator
-} from "../../production.models";
-import { syncAssemblyToOperationPermission } from "../../production.utils";
-import type { Job, JobOperation } from "../../types";
 import { JobOperationStatus } from "./JobOperationStatus";
 import { OperationDueDatePicker } from "./OperationDueDatePicker";
 

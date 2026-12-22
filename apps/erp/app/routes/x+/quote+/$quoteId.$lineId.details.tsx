@@ -6,6 +6,7 @@ import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import type { JSONContent } from "@carbon/react";
 import { RecordOutlet } from "@carbon/react";
@@ -54,9 +55,10 @@ import { getCustomFields, setCustomFields } from "~/utils/form";
 import { path } from "~/utils/path";
 
 export const loader = async ({ request, params }: LoaderFunctionArgs) => {
-  const { companyId, api } = await authorize(request, {
-    "sales.quotes": "View"
-  });
+  const { companyId, api } = await authorize(
+    request,
+    Permissions.Sales.Quotes.View
+  );
 
   const { quoteId, lineId } = params;
   if (!quoteId) throw new Error("Could not find quoteId");
@@ -240,7 +242,7 @@ export default function QuoteLine() {
           root={{ type: "quote", id: methodData.rootMethodId }}
           summary={methodData.methodSummary}
           isDisabled={
-            !permissions.has({ "sales.quotes": "Edit" }) ||
+            !permissions.has(Permissions.Sales.Quotes.Edit) ||
             methodData.methodSummary.status !== "Draft"
           }
         />
@@ -312,7 +314,7 @@ export default function QuoteLine() {
             {(model) => (
               <CadModel
                 key={`cad:${model?.itemId}`}
-                isReadOnly={!permissions.has({ "sales.quotes": "Edit" })}
+                isReadOnly={!permissions.has(Permissions.Sales.Quotes.Edit)}
                 metadata={{
                   quoteLineId: lineId ?? undefined,
                   itemId: model?.itemId ?? undefined
@@ -327,7 +329,7 @@ export default function QuoteLine() {
         </Suspense>
       ) : (
         <CadModel
-          isReadOnly={!permissions.has({ "sales.quotes": "Edit" })}
+          isReadOnly={!permissions.has(Permissions.Sales.Quotes.Edit)}
           metadata={{
             quoteLineId: line.id ?? undefined,
             itemId: line.itemId ?? undefined

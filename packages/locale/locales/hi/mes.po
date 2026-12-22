@@ -46,6 +46,14 @@ msgstr "«{column}» आवश्यक है।"
 msgid "(Inactive)"
 msgstr "(निष्क्रिय)"
 
+#. placeholder {0}: expiredBatchIds.length
+msgid "{0, plural, one {# selected batch is past its expiration date.} other {# selected batches are past their expiration date.}}"
+msgstr "{0, plural, one {# चयनित बैच की समाप्ति तिथि निकल चुकी है।} other {# चयनित बैचों की समाप्ति तिथि निकल चुकी है।}}"
+
+#. placeholder {0}: expiredSerialIds.length
+msgid "{0, plural, one {# selected serial is past its expiration date.} other {# selected serials are past their expiration date.}}"
+msgstr "{0, plural, one {# चयनित सीरियल की समाप्ति तिथि निकल चुकी है।} other {# चयनित सीरियलों की समाप्ति तिथि निकल चुकी है।}}"
+
 #. placeholder {0}: listed.hidden
 msgid "{0, plural, one {Show # more bin} other {Show # more bins}}"
 msgstr "{0, plural, one {# और बिन दिखाएँ} other {# और बिन दिखाएँ}}"
@@ -59,6 +67,10 @@ msgstr "{0} · सेट {1}"
 msgid "{0} ago"
 msgstr "{0} पहले"
 
+#. placeholder {0}: lot.quantity
+msgid "{0} available"
+msgstr "{0} उपलब्ध"
+
 #. placeholder {0}: workCenter.name
 msgid "{0} current work display"
 msgstr "{0} वर्तमान कार्य प्रदर्शन"
@@ -71,6 +83,10 @@ msgstr "{0} ग्राहक"
 #. placeholder {0}: lot.fails
 msgid "{0} failed"
 msgstr "{0} विफल"
+
+#. placeholder {0}: unit.part.readableId
+msgid "{0} for {replaced}"
+msgstr "{replaced} के लिए {0}"
 
 #. placeholder {0}: formatHours(dayTotals[index] ?? 0)
 #. placeholder {0}: formatHours(hours)
@@ -709,12 +725,18 @@ msgstr "बैच नंबर आवश्यक है"
 msgid "Batch quantity"
 msgstr "बैच की मात्रा"
 
+msgid "Batch taken for {replaced}"
+msgstr "{replaced} के लिए लिया गया बैच"
+
 #. placeholder {0}: index + 1
 msgid "Batch to unconsume {0}"
 msgstr "उपभोग वापस लेने के लिए बैच {0}"
 
 msgid "batch total"
 msgstr "बैच कुल"
+
+msgid "Batch you took"
+msgstr "आपने जो बैच लिया"
 
 msgid "Below the lower limit"
 msgstr "निचली सीमा से कम"
@@ -890,6 +912,9 @@ msgstr "एक चुनें"
 
 msgid "Choose Pass or Fail"
 msgstr "उत्तीर्ण या अनुत्तीर्ण चुनें"
+
+msgid "Choose stock that has not expired."
+msgstr "ऐसा स्टॉक चुनें जो समाप्त न हुआ हो।"
 
 msgid "Choose the operation to open for this unit"
 msgstr "इस इकाई के लिए खोलने का ऑपरेशन चुनें"
@@ -1382,6 +1407,8 @@ msgstr "ऑपरेशन समाप्त करें"
 
 msgid "Enter a value"
 msgstr "मान दर्ज करें"
+msgid "Enter a reason below to record the override."
+msgstr "ओवरराइड दर्ज करने के लिए नीचे कारण लिखें।"
 
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "प्रत्येक जॉब का मान दर्ज करें, या पहली पंक्ति से सभी जॉब्स को एक बार में भरें। खाली पंक्तियां छोड़ दी जाती हैं।"
@@ -1417,6 +1444,9 @@ msgstr "समाप्त"
 #. placeholder {0}: formatDate(date)
 msgid "Expired {0}"
 msgstr "समाप्त {0}"
+
+msgid "Expired stock selected"
+msgstr "समाप्त स्टॉक चयनित"
 
 msgid "Expires <0/>"
 msgstr "समाप्त होता है <0/>"
@@ -1688,6 +1718,9 @@ msgstr "मैं इस विवरण को प्रमाणित कर�
 msgid "I understand and want to complete without issuing"
 msgstr "मैं समझता हूँ और बिना जारी किए पूरा करना चाहता हूँ"
 
+msgid "I'll grab it from the shelf"
+msgstr "मैं इसे शेल्फ से उठाऊँगा"
+
 msgid "I'm Still Working"
 msgstr "मैं अभी भी काम कर रहा हूँ"
 
@@ -1787,6 +1820,9 @@ msgstr "{partName} निर्गत करें"
 
 msgid "Issue another material"
 msgstr "एक और सामग्री निर्गत करें"
+
+msgid "Issue anyway"
+msgstr "फिर भी निर्गम करें"
 
 msgid "Issue Material"
 msgstr "सामग्री जारी करें"
@@ -2384,6 +2420,8 @@ msgstr "इस बैच पर कोई सामग्री नहीं ह
 
 msgid "No notes on this operation yet."
 msgstr "इस ऑपरेशन पर अभी कोई नोट नहीं।"
+msgid "No MES screens are shared with you. Ask your admin for access."
+msgstr "आपके साथ कोई MES स्क्रीन साझा नहीं की गई है। पहुँच के लिए अपने व्यवस्थापक से कहें।"
 
 msgid "No open inspections"
 msgstr "कोई खुला निरीक्षण नहीं"
@@ -2626,6 +2664,9 @@ msgstr "इस वर्क सेंटर पर कुछ भी शेड्
 msgid "Nothing to scrap"
 msgstr "स्क्रैप करने के लिए कुछ नहीं"
 
+msgid "Nothing was issued. Issue more only to replace a part."
+msgstr "कोई निर्गम नहीं हुआ। केवल किसी पार्ट को बदलने के लिए ही अधिक निर्गम करें।"
+
 msgid "Notifications"
 msgstr "सूचनाएं"
 
@@ -2812,6 +2853,9 @@ msgstr "अतिदेय"
 
 msgid "Overdue PMs?"
 msgstr "अतिदेय PMs?"
+
+msgid "Override required"
+msgstr "ओवरराइड आवश्यक है"
 
 msgid "Parameters"
 msgstr "पैरामीटर"
@@ -3289,6 +3333,9 @@ msgstr "सब-असेंबली को फिर से खोलें औ
 msgid "Repairable"
 msgstr "मरम्मत योग्य"
 
+msgid "Replacement"
+msgstr "प्रतिस्थापन"
+
 msgid "Replacement requested: {requested}"
 msgstr "प्रतिस्थापन का अनुरोध: {requested}"
 
@@ -3429,6 +3476,8 @@ msgstr "सहेजा जा रहा है {0}/{1}"
 
 msgid "Saving readings…"
 msgstr "रीडिंग सहेजी जा रही हैं…"
+msgid "Say who gets the replacement"
+msgstr "बताएं कि प्रतिस्थापन कौन लेगा"
 
 msgid "Say why"
 msgstr "कारण बताएँ"
@@ -3475,6 +3524,9 @@ msgstr "ट्रैक की गई इकाई आईडी, सीरिय
 msgid "Scan or enter tracking number"
 msgstr "स्कैन करें या ट्रैकिंग नंबर दर्ज करें"
 
+msgid "Scan or pick the batch"
+msgstr "बैच स्कैन करें या चुनें"
+
 msgid "Scan or search serial number..."
 msgstr "सीरियल नंबर स्कैन करें या खोजें..."
 
@@ -3486,6 +3538,9 @@ msgstr "स्कैन प्राप्त हुआ"
 
 msgid "Scan the batch label of each lot you take"
 msgstr "आप जो हर लॉट लें, उसका बैच लेबल स्कैन करें।"
+
+msgid "Scan the batch you took"
+msgstr "आपने जो बैच लिया उसे स्कैन करें"
 
 msgid "Scan the bin you take it from, or choose it below."
 msgstr "जिस बिन से लेंगे उसे स्कैन करें, या नीचे से चुनें।"
@@ -3549,6 +3604,9 @@ msgstr "इकाई स्क्रैप करें"
 
 msgid "Scrapped"
 msgstr "स्क्रैप किया गया"
+
+msgid "Scrapped. Grab replacements from the shelf."
+msgstr "स्क्रैप किया गया। शेल्फ से प्रतिस्थापन उठाएँ।"
 
 msgid "Scrapped. The water spider is bringing replacements."
 msgstr "स्क्रैप किया गया। वॉटर स्पाइडर प्रतिस्थापन ला रहा है।"
@@ -3941,6 +3999,24 @@ msgstr "जॉब शुरू करें"
 msgid "Start or pause the operation"
 msgstr "ऑपरेशन को शुरू करें या रोकें"
 
+msgid "Start Labor"
+msgstr "श्रम शुरू करें"
+
+msgid "Start Machine"
+msgstr "मशीन शुरू करें"
+
+msgid "Start maintenance"
+msgstr "रखरखाव शुरू करें"
+
+msgid "Start or pause the operation"
+msgstr "ऑपरेशन को शुरू करें या रोकें"
+
+msgid "Start Setup"
+msgstr "सेटअप शुरू करें"
+
+msgid "Start work"
+msgstr "कार्य शुरू करें"
+
 msgid "Starting camera"
 msgstr "कैमरा शुरू हो रहा है"
 
@@ -4105,8 +4181,8 @@ msgstr "जारी रखने के लिए टैप करें या
 msgid "Tap the ruined parts"
 msgstr "खराब हुए पार्ट्स पर टैप करें"
 
-msgid "Tap what is ruined and say why. The water spider brings the replacement."
-msgstr "जो खराब हुआ है उस पर टैप करें और कारण बताएँ। वॉटर स्पाइडर प्रतिस्थापन लाएगा।"
+msgid "Tap what is ruined and say why."
+msgstr "खराब हुई चीज़ों पर टैप करें और कारण बताएं।"
 
 msgid "Text color"
 msgstr "टेक्स्ट रंग"
@@ -4166,6 +4242,9 @@ msgstr "निरीक्षण को उत्तीर्ण चिह्न
 
 msgid "The inspection will be marked Passed. Its units are released to Available, except the {fails} that failed a sample, which stay Rejected."
 msgstr "निरीक्षण को उत्तीर्ण चिह्नित किया जाएगा। इसकी इकाइयाँ उपलब्ध कर दी जाएँगी, सिवाय उन {fails} इकाइयों के जो एक नमूने में विफल रहीं; वे अस्वीकृत रहेंगी।"
+
+msgid "The issue will go through with a warning."
+msgstr "निर्गम चेतावनी के साथ पूरा हो जाएगा।"
 
 msgid "the job"
 msgstr "जॉब"
@@ -4596,9 +4675,9 @@ msgstr "हस्ताक्षर अपलोड किया गया"
 msgid "Uploaded: {0}"
 msgstr "अपलोड किया गया: {0}"
 
-#. placeholder {0}: avatarFile.name
 #. placeholder {0}: file.name
 #. placeholder {0}: fileUpload.name
+#. placeholder {0}: selected.name
 msgid "Uploading {0}"
 msgstr "अपलोड किया जा रहा है {0}"
 
@@ -4677,6 +4756,9 @@ msgstr "वारंटी"
 
 msgid "Water spider"
 msgstr "वॉटर स्पाइडर"
+
+msgid "Water spider brings it"
+msgstr "वॉटर स्पाइडर लाएगा"
 
 msgid "We've emailed you a sign-in link and a 6-digit code. Follow the link, or enter the code here."
 msgstr "हमने आपको एक साइन-इन लिंक और एक 6-अंकीय कोड ईमेल किया है। लिंक का अनुसरण करें, या यहाँ कोड दर्ज करें।"

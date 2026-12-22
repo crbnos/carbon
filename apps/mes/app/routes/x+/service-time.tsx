@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { serviceJobEditPermission } from "@carbon/api/postings";
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
@@ -23,7 +24,7 @@ import {
   stopServiceClock,
   updateServiceJobStatus
 } from "#/services/service.service";
-import { path } from "#/utils/path";
+import { queueOrHome } from "#/utils/queues";
 
 const logger = getLogger("mes", "service-time");
 
@@ -35,7 +36,11 @@ const logger = getLogger("mes", "service-time");
  */
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId, userId } = await authorize(request, {});
+  const { client, companyId, permissions, userId } = await authorize(
+    request,
+    serviceJobEditPermission
+  );
+  const service = queueOrHome("service", permissions, companyId);
 
   const formData = await request.formData();
   const action = formData.get("action") as "Start" | "Stop" | "Complete";
@@ -219,7 +224,7 @@ export async function action({ request }: ActionFunctionArgs) {
       }
     }
 
-    const completed = await completeServiceJob(serviceRole, {
+    const completed = await completeServiceJob(client, {
       serviceJobId,
       companyId,
       userId
@@ -237,7 +242,7 @@ export async function action({ request }: ActionFunctionArgs) {
     }
 
     throw redirect(
-      path.to.service,
+      service,
       await flash(request, success(`${job.data.serviceJobId} completed`))
     );
   }

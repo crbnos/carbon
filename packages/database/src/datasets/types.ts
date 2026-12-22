@@ -764,7 +764,10 @@ export type OpeningStockSpec = {
 
 export type TrackedStockSpec = {
   item: string;
-  /** When set, tier 03 writes the opening ledger of this item at this shelf per lot. */
+  /**
+   * When set, tier 03 writes the opening ledger of this item at this shelf per
+   * lot. Every openingStock shelf of the item needs one (validator-enforced).
+   */
   shelf?: string;
   entities: Array<{
     readableId: string;
@@ -791,6 +794,8 @@ export type TrackedStockSpec = {
 export type ShelfLifeSpec = {
   item: string;
   days: number;
+  /** One of FoundationData.storageTypes; the item's storage type (`itemStorage`). */
+  storageType?: string;
 };
 
 export type KanbanItemSpec = {
@@ -1148,6 +1153,8 @@ export type RentalAgreementSpec = {
   customer: string;
   /** The lastName of the primary customer contact. */
   primaryContact: string;
+  /** The customer's PO, printed as Customer Ref on every invoice drafted. */
+  customerReference?: string;
   /** The other contacts, by lastName, in the order they were added. */
   contacts?: { contact: string; role?: string }[];
   status: "Draft" | "Active";

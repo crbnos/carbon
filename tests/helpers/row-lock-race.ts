@@ -75,15 +75,22 @@ export async function waitUntilAnyBlockedBy(
   );
 }
 
-/** Runs every post at once, each on its own connection, while another
- *  connection holds `FOR UPDATE` on one row. The row is released only when
- *  every post waits on a lock, so they all read before any of them writes:
- *  without a lock of their own on that row, each acts on the same stale read.
- *  Returns the posts' results in order. */
+/** Runs the posts in order, each on its own connection and started once the
+ *  one before waits on a lock, while another connection holds `FOR UPDATE` on
+ *  one row. The row is released only when every post waits, so they all read
+ *  before any of them writes: without a lock of their own on that row, each
+ *  acts on the same stale read. Returns the posts' results in order. */
 export async function raceBehindRowLock<T>(
   connect: Connect,
   row: {
-    table: "trackedEntity" | "materialRequest" | "jobOperation" | "serviceJob";
+    table:
+      | "trackedEntity"
+      | "materialRequest"
+      | "jobOperation"
+      | "jobMaterial"
+      | "serviceJob"
+      | "employee"
+      | "contact";
     id: string;
   },
   posts: Array<(db: Db) => Promise<T>>
@@ -97,16 +104,18 @@ export async function raceBehindRowLock<T>(
       await sql`SELECT 1 FROM ${sql.table(row.table)} WHERE "id" = ${row.id} FOR UPDATE`.execute(
         trx
       );
-      started.push(...posts.map((post, i) => post(connections[i]!)));
-      await vi.waitUntil(
-        async () => {
-          const waiting = await sql<{ count: number }>`
-          SELECT count(*)::int AS count FROM pg_stat_activity
-          WHERE pid = ANY(${pids}) AND wait_event_type = 'Lock'`.execute(trx);
-          return waiting.rows[0]!.count === posts.length;
-        },
-        { timeout: 15_000, interval: 25 }
-      );
+      for (const [i, post] of posts.entries()) {
+        started.push(post(connections[i]!));
+        await vi.waitUntil(
+          async () => {
+            const waiting = await sql<{ count: number }>`
+            SELECT count(*)::int AS count FROM pg_stat_activity
+            WHERE pid = ANY(${pids}) AND wait_event_type = 'Lock'`.execute(trx);
+            return waiting.rows[0]!.count === started.length;
+          },
+          { timeout: 15_000, interval: 25 }
+        );
+      }
     });
     return await Promise.all(started);
   } finally {

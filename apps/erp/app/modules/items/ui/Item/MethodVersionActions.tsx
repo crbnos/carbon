@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
-import { ITEM_TYPE_PAGES } from "@carbon/database/access";
+import { ITEM_TYPE_PAGES, Permissions } from "@carbon/database/access";
 import { makeMethodStatus } from "@carbon/database/lifecycle";
 import { Submit, ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
@@ -48,17 +48,20 @@ import {
 } from "react-icons/lu";
 import { Hidden } from "~/components/Form";
 import { usePermissions } from "~/hooks";
-import type { ItemType } from "~/modules/shared/types";
-import { path } from "~/utils/path";
-import { makeMethodVersionValidator } from "../../items.models";
-import type { ChangeNoticeForItem } from "../../items.service";
-import type { MethodChangeSize } from "../../items.utils";
-import { CreateChangeNoticeModal, ItemChangeNoticeLock } from "../ChangeNotice";
+import { makeMethodVersionValidator } from "~/modules/items/items.models";
+import type { ChangeNoticeForItem } from "~/modules/items/items.service";
+import type { MethodChangeSize } from "~/modules/items/items.utils";
+import {
+  CreateChangeNoticeModal,
+  ItemChangeNoticeLock
+} from "~/modules/items/ui/ChangeNotice";
 import {
   useMethodRelease,
   useMethodReleases
-} from "../MethodEditor/release-requests";
-import { methodVersionName } from "../MethodEditor/version-name";
+} from "~/modules/items/ui/MethodEditor/release-requests";
+import { methodVersionName } from "~/modules/items/ui/MethodEditor/version-name";
+import type { ItemType } from "~/modules/shared/types";
+import { path } from "~/utils/path";
 import MakeMethodVersionStatus from "./MakeMethodVersionStatus";
 import { ReleaseDialog } from "./ReleaseDialog";
 import { RolloutDialog } from "./RolloutDialog";
@@ -226,7 +229,7 @@ export function MethodVersionActions({
   const canEdit = !!page && permissions.has({ [page]: "Edit" });
   const canCreateChangeNotice =
     (type === "Part" || type === "Tool") &&
-    permissions.has({ "parts.changeNotices": "Create" });
+    permissions.has(Permissions.Parts.ChangeNotices.Create);
   const action = activeAction(current);
   const versionBlocked = !canCreate || isLocked || newVersionBlocked;
 
@@ -336,7 +339,7 @@ export function MethodVersionActions({
           </ItemChangeNoticeLock>
           {current.status === "Active" && (
             <DropdownMenuItem
-              disabled={!permissions.has({ "production.jobs": "View" })}
+              disabled={!permissions.has(Permissions.Production.Jobs.View)}
               onClick={rolloutModal.onOpen}
             >
               <DropdownMenuIcon icon={<LuRocket />} />
@@ -385,7 +388,7 @@ export function MethodVersionActions({
         open={rolloutModal.isOpen}
         makeMethodId={current.id}
         versionLabel={current.versionLabel ?? null}
-        canUpgrade={permissions.has({ "production.jobs": "Edit" })}
+        canUpgrade={permissions.has(Permissions.Production.Jobs.Edit)}
         onClose={rolloutModal.onClose}
       />
 

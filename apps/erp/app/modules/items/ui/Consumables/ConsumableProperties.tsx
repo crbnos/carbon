@@ -33,27 +33,28 @@ import CustomFormInlineFields from "~/components/Form/CustomFormInlineFields";
 import { ItemThumbnailUpload } from "~/components/ItemThumnailUpload";
 import { useCompanySettings, useRouteData } from "~/hooks";
 import { useResolved } from "~/hooks/useResolved";
+import { itemTrackingTypes } from "~/modules/items/items.models";
+import type { ItemUsedIn } from "~/modules/items/items.service";
+import type {
+  ConsumableSummary,
+  ItemFile,
+  PickMethod,
+  SupplierPart
+} from "~/modules/items/types";
+import {
+  FileBadge,
+  ItemDescription,
+  SourcingTypeProperty,
+  ScrapReplacementProperty,
+  TaxableProperty,
+  useIsComponentOfBuyAndMake
+} from "~/modules/items/ui/Item";
 import { methodType } from "~/modules/shared/shared.models";
 import type { action } from "~/routes/x+/items+/update";
 import { useSuppliers } from "~/stores";
 import type { ListItem } from "~/types";
 import { path } from "~/utils/path";
 import { copyToClipboard } from "~/utils/string";
-import { itemTrackingTypes } from "../../items.models";
-import type { ItemUsedIn } from "../../items.service";
-import type {
-  ConsumableSummary,
-  ItemFile,
-  PickMethod,
-  SupplierPart
-} from "../../types";
-import {
-  FileBadge,
-  ItemDescription,
-  SourcingTypeProperty,
-  TaxableProperty,
-  useIsComponentOfBuyAndMake
-} from "../Item";
 
 type ConsumablePropertiesProps = {
   data?: {
@@ -98,6 +99,7 @@ const ConsumableProperties = ({ data }: ConsumablePropertiesProps) => {
   // route and returns undefined — harmless, hooks must be called unconditionally.
   const routeDataFromRoute = useRouteData<{
     taxable?: boolean;
+    operatorPicksScrapReplacement?: boolean;
     consumableSummary: ConsumableSummary;
     files: Promise<ItemFile[]>;
     supplierParts: SupplierPart[];
@@ -181,6 +183,7 @@ const ConsumableProperties = ({ data }: ConsumablePropertiesProps) => {
         | "consumableId"
         | "active"
         | "taxable"
+        | "operatorPicksScrapReplacement"
         | "mpn"
         | "unitOfMeasureCode",
       value: string | null
@@ -553,6 +556,13 @@ const ConsumableProperties = ({ data }: ConsumablePropertiesProps) => {
         itemId={itemId}
         taxable={routeDataFromRoute?.taxable}
         onChange={(value) => onUpdate("taxable", value)}
+      />
+      <ScrapReplacementProperty
+        itemId={itemId}
+        operatorPicksScrapReplacement={
+          routeDataFromRoute?.operatorPicksScrapReplacement
+        }
+        onChange={(value) => onUpdate("operatorPicksScrapReplacement", value)}
       />
       {routeData?.consumableSummary?.replenishmentSystem?.includes("Buy") && (
         <ValidatedForm

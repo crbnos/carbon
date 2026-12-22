@@ -5,6 +5,7 @@
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { useRouteDialog, useUrlParams } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
@@ -21,9 +22,10 @@ import { setCustomFields } from "~/utils/form";
 import { getParams, path } from "~/utils/path";
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    "quality.records": "Create"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Quality.Records.Create
+  );
   const url = new URL(request.url);
   const id = url.searchParams.get("id");
   const gaugeId = url.searchParams.get("gaugeId");
@@ -45,9 +47,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { api } = await authorize(request, {
-    "quality.records": "Create"
-  });
+  const { api } = await authorize(request, Permissions.Quality.Records.Create);
 
   const formData = await request.formData();
   const validation = await validator(gaugeCalibrationRecordValidator).validate(
@@ -65,7 +65,7 @@ export async function action({ request }: ActionFunctionArgs) {
   // permission.
   const createGauge = await api.quality.createGaugeCalibrationRecord({
     ...d,
-    customFields: setCustomFields(formData)
+    customFields: setCustomFields(formData, { isCreate: true })
   });
 
   if (createGauge.error || !createGauge.data) {

@@ -23,15 +23,15 @@ import { cva } from "class-variance-authority";
 import { useMemo, useRef } from "react";
 import { LuGripVertical } from "react-icons/lu";
 import { Link } from "react-router";
-import { useUrlParams } from "#/hooks";
-import { path } from "#/utils/path";
 import type {
   Column,
   ColumnDragData,
   DisplaySettings,
   Item,
   Progress
-} from "../types";
+} from "#/components/Kanban/types";
+import { useUrlParams } from "#/hooks";
+import { path } from "#/utils/path";
 import { ItemCard } from "./ItemCard";
 
 // First guesses with the gap below; the virtualizer measures each card it

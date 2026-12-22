@@ -4,7 +4,6 @@
 
 import {
   Badge,
-  Button,
   cn,
   HStack,
   IconButton,
@@ -14,20 +13,22 @@ import {
   Td,
   Th,
   Thead,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
   Tr,
   useViewport,
   VStack
 } from "@carbon/react";
 import { getItemReadableId } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { Fragment } from "react";
+import { Fragment, type ReactElement } from "react";
 import {
   LuGitBranchPlus,
   LuMapPin,
   LuPackageCheck,
   LuPackageX,
   LuPersonStanding,
-  LuQrCode,
   LuTriangleAlert
 } from "react-icons/lu";
 import { MethodIcon, TrackingTypeIcon } from "#/components/Icons";
@@ -51,8 +52,6 @@ type MaterialRow = {
   /** Kit children take their parent's. */
   isRelatedToOperation: boolean;
   issue: MaterialIssue;
-  /** The tracked issue still owed by this operation. */
-  isPrimaryIssue: boolean;
   /** Batched operations, parent rows only. */
   batchTotal?: BatchMaterialTotal;
 };
@@ -134,23 +133,12 @@ function toMaterialGroups({
 
   return baseMaterials.map((material) => {
     const isRelatedToOperation = material.jobOperationId === operationId;
-    const someRelatedMaterialIsIssued = baseMaterials.some(
-      (m) =>
-        m.itemReadableIdWithoutRevision ===
-          material.itemReadableIdWithoutRevision &&
-        ((m.quantityIssued ?? 0) > 0 || (material.quantityIssued ?? 0) > 0)
-    );
-    const issue = issueOf(material);
     return {
       parent: {
         material,
         isKitChild: false,
         isRelatedToOperation,
-        issue,
-        isPrimaryIssue:
-          issue === "scan" &&
-          isRelatedToOperation &&
-          !someRelatedMaterialIsIssued,
+        issue: issueOf(material),
         batchTotal: material.itemId
           ? batchMaterialTotals?.[material.itemId]
           : undefined
@@ -162,8 +150,7 @@ function toMaterialGroups({
         material: child,
         isKitChild: true,
         isRelatedToOperation,
-        issue: issueOf(child),
-        isPrimaryIssue: false
+        issue: issueOf(child)
       }))
     };
   });
@@ -192,14 +179,74 @@ function ScrapPartsButton({
     material.description ||
     "";
   return (
-    <IconButton
-      aria-label={t`Scrap parts of ${label}`}
-      variant="ghost"
+    <LabeledIconButton
+      label={t`Scrap parts of ${label}`}
       size={size}
       icon={<LuPackageX />}
-      className={size ? undefined : "h-8 w-8"}
-      isDisabled={disabled}
+      disabled={disabled}
       onClick={() => onScrap(material)}
+    />
+  );
+}
+
+function LabeledIconButton({
+  label,
+  icon,
+  size,
+  disabled,
+  onClick
+}: {
+  label: string;
+  icon: ReactElement;
+  size?: "lg";
+  disabled?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <IconButton
+          aria-label={label}
+          variant="ghost"
+          size={size}
+          icon={icon}
+          className={size ? undefined : "h-8 w-8"}
+          isDisabled={disabled}
+          onClick={onClick}
+        />
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+/** The material's Issue icon button, named by its part; none when the part is not issued here. */
+export function IssueMaterialButton({
+  material,
+  onIssue,
+  disabled,
+  size
+}: {
+  material: JobMaterial;
+  onIssue: (material: JobMaterial) => void;
+  disabled?: boolean;
+  size?: "lg";
+}) {
+  const { t } = useLingui();
+  const [items] = useItems();
+  const issue = issueOf(material);
+  if (issue === null) return null;
+  const item =
+    getItemReadableId(items, material.itemId ?? "") ||
+    material.description ||
+    "";
+  return (
+    <LabeledIconButton
+      label={t`Issue ${item}`}
+      size={size}
+      icon={<LuGitBranchPlus />}
+      disabled={disabled}
+      onClick={() => onIssue(material)}
     />
   );
 }
@@ -509,49 +556,14 @@ function MaterialsTable({
   onScrap,
   disabled
 }: LayoutProps) {
-  const { t } = useLingui();
   const [items] = useItems();
-  // Every row has an Issue button: name each by its material.
-  const issueLabel = (material: JobMaterial) => {
-    const item =
-      getItemReadableId(items, material.itemId ?? "") ||
-      material.description ||
-      "";
-    return t`Issue ${item}`;
-  };
-
-  const issueButton = (row: MaterialRow) =>
-    row.issue === "direct" ? (
-      <IconButton
-        aria-label={issueLabel(row.material)}
-        variant="ghost"
-        icon={<LuGitBranchPlus />}
-        className="h-8 w-8"
-        isDisabled={disabled}
-        onClick={() => onIssue(row.material)}
-      />
-    ) : row.issue === "scan" && row.isKitChild ? (
-      <IconButton
-        aria-label={issueLabel(row.material)}
-        variant="secondary"
-        icon={<LuQrCode />}
-        className="h-8 w-8"
-        isDisabled={disabled}
-        onClick={() => onIssue(row.material)}
-      />
-    ) : row.issue === "scan" ? (
-      <Button
-        className="flex-shrink-0"
-        size="lg"
-        variant={row.isPrimaryIssue ? "primary" : "secondary"}
-        leftIcon={<LuQrCode />}
-        isDisabled={disabled}
-        onClick={() => onIssue(row.material)}
-        aria-label={issueLabel(row.material)}
-      >
-        <Trans>Issue</Trans>
-      </Button>
-    ) : null;
+  const issueButton = (row: MaterialRow) => (
+    <IssueMaterialButton
+      material={row.material}
+      onIssue={onIssue}
+      disabled={disabled}
+    />
+  );
 
   const fadedIfUnrelated = (row: MaterialRow) =>
     !row.isRelatedToOperation && "opacity-50 hover:opacity-100";
@@ -751,16 +763,7 @@ function MaterialsList({
   onScrap,
   disabled
 }: LayoutProps) {
-  const { t } = useLingui();
   const [items] = useItems();
-  // Every row has an Issue button: name each by its material.
-  const issueLabel = (material: JobMaterial) => {
-    const item =
-      getItemReadableId(items, material.itemId ?? "") ||
-      material.description ||
-      "";
-    return t`Issue ${item}`;
-  };
 
   // Stacked, so the part, its bins and the Issue button each get the full width.
   const renderRow = (row: MaterialRow) => {
@@ -828,21 +831,12 @@ function MaterialsList({
         />
         {row.issue || (onScrap && canScrapParts(material)) ? (
           <div className="flex items-center gap-2">
-            {row.issue ? (
-              <Button
-                size="lg"
-                className="flex-1"
-                variant={row.isPrimaryIssue ? "primary" : "secondary"}
-                leftIcon={
-                  row.issue === "scan" ? <LuQrCode /> : <LuGitBranchPlus />
-                }
-                isDisabled={disabled}
-                onClick={() => onIssue(material)}
-                aria-label={issueLabel(material)}
-              >
-                <Trans>Issue</Trans>
-              </Button>
-            ) : null}
+            <IssueMaterialButton
+              material={material}
+              onIssue={onIssue}
+              disabled={disabled}
+              size="lg"
+            />
             <ScrapPartsButton
               material={material}
               onScrap={onScrap}

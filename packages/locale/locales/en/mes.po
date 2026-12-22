@@ -46,6 +46,14 @@ msgstr "\"{column}\" is required."
 msgid "(Inactive)"
 msgstr "(Inactive)"
 
+#. placeholder {0}: expiredBatchIds.length
+msgid "{0, plural, one {# selected batch is past its expiration date.} other {# selected batches are past their expiration date.}}"
+msgstr "{0, plural, one {# selected batch is past its expiration date.} other {# selected batches are past their expiration date.}}"
+
+#. placeholder {0}: expiredSerialIds.length
+msgid "{0, plural, one {# selected serial is past its expiration date.} other {# selected serials are past their expiration date.}}"
+msgstr "{0, plural, one {# selected serial is past its expiration date.} other {# selected serials are past their expiration date.}}"
+
 #. placeholder {0}: listed.hidden
 msgid "{0, plural, one {Show # more bin} other {Show # more bins}}"
 msgstr "{0, plural, one {Show # more bin} other {Show # more bins}}"
@@ -59,6 +67,10 @@ msgstr "{0} · Set {1}"
 msgid "{0} ago"
 msgstr "{0} ago"
 
+#. placeholder {0}: lot.quantity
+msgid "{0} available"
+msgstr "{0} available"
+
 #. placeholder {0}: workCenter.name
 msgid "{0} current work display"
 msgstr "{0} current work display"
@@ -71,6 +83,10 @@ msgstr "{0} customers"
 #. placeholder {0}: lot.fails
 msgid "{0} failed"
 msgstr "{0} failed"
+
+#. placeholder {0}: unit.part.readableId
+msgid "{0} for {replaced}"
+msgstr "{0} for {replaced}"
 
 #. placeholder {0}: formatHours(dayTotals[index] ?? 0)
 #. placeholder {0}: formatHours(hours)
@@ -709,12 +725,18 @@ msgstr "Batch number is required"
 msgid "Batch quantity"
 msgstr "Batch quantity"
 
+msgid "Batch taken for {replaced}"
+msgstr "Batch taken for {replaced}"
+
 #. placeholder {0}: index + 1
 msgid "Batch to unconsume {0}"
 msgstr "Batch to unconsume {0}"
 
 msgid "batch total"
 msgstr "batch total"
+
+msgid "Batch you took"
+msgstr "Batch you took"
 
 msgid "Below the lower limit"
 msgstr "Below the lower limit"
@@ -890,6 +912,9 @@ msgstr "Choose one"
 
 msgid "Choose Pass or Fail"
 msgstr "Choose Pass or Fail"
+
+msgid "Choose stock that has not expired."
+msgstr "Choose stock that has not expired."
 
 msgid "Choose the operation to open for this unit"
 msgstr "Choose the operation to open for this unit"
@@ -1382,6 +1407,8 @@ msgstr "End Operations"
 
 msgid "Enter a value"
 msgstr "Enter a value"
+msgid "Enter a reason below to record the override."
+msgstr "Enter a reason below to record the override."
 
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
@@ -1417,6 +1444,9 @@ msgstr "Expired"
 #. placeholder {0}: formatDate(date)
 msgid "Expired {0}"
 msgstr "Expired {0}"
+
+msgid "Expired stock selected"
+msgstr "Expired stock selected"
 
 msgid "Expires <0/>"
 msgstr "Expires <0/>"
@@ -1688,6 +1718,9 @@ msgstr "I certify this statement"
 msgid "I understand and want to complete without issuing"
 msgstr "I understand and want to complete without issuing"
 
+msgid "I'll grab it from the shelf"
+msgstr "I'll grab it from the shelf"
+
 msgid "I'm Still Working"
 msgstr "I'm Still Working"
 
@@ -1787,6 +1820,9 @@ msgstr "Issue {partName}"
 
 msgid "Issue another material"
 msgstr "Issue another material"
+
+msgid "Issue anyway"
+msgstr "Issue anyway"
 
 msgid "Issue Material"
 msgstr "Issue Material"
@@ -2384,6 +2420,8 @@ msgstr "No materials on this batch."
 
 msgid "No notes on this operation yet."
 msgstr "No notes on this operation yet."
+msgid "No MES screens are shared with you. Ask your admin for access."
+msgstr "No MES screens are shared with you. Ask your admin for access."
 
 msgid "No open inspections"
 msgstr "No open inspections"
@@ -2626,6 +2664,9 @@ msgstr "Nothing scheduled at this work center"
 msgid "Nothing to scrap"
 msgstr "Nothing to scrap"
 
+msgid "Nothing was issued. Issue more only to replace a part."
+msgstr "Nothing was issued. Issue more only to replace a part."
+
 msgid "Notifications"
 msgstr "Notifications"
 
@@ -2812,6 +2853,9 @@ msgstr "Overdue"
 
 msgid "Overdue PMs?"
 msgstr "Overdue PMs?"
+
+msgid "Override required"
+msgstr "Override required"
 
 msgid "Parameters"
 msgstr "Parameters"
@@ -3289,6 +3333,9 @@ msgstr "Reopen the subassembly and create a replacement unit"
 msgid "Repairable"
 msgstr "Repairable"
 
+msgid "Replacement"
+msgstr "Replacement"
+
 msgid "Replacement requested: {requested}"
 msgstr "Replacement requested: {requested}"
 
@@ -3429,6 +3476,8 @@ msgstr "Saving {0}/{1}"
 
 msgid "Saving readings…"
 msgstr "Saving readings…"
+msgid "Say who gets the replacement"
+msgstr "Say who gets the replacement"
 
 msgid "Say why"
 msgstr "Say why"
@@ -3475,6 +3524,9 @@ msgstr "Scan or enter tracked entity ID, serial, or batch"
 msgid "Scan or enter tracking number"
 msgstr "Scan or enter tracking number"
 
+msgid "Scan or pick the batch"
+msgstr "Scan or pick the batch"
+
 msgid "Scan or search serial number..."
 msgstr "Scan or search serial number..."
 
@@ -3486,6 +3538,9 @@ msgstr "Scan received"
 
 msgid "Scan the batch label of each lot you take"
 msgstr "Scan the batch label of each lot you take"
+
+msgid "Scan the batch you took"
+msgstr "Scan the batch you took"
 
 msgid "Scan the bin you take it from, or choose it below."
 msgstr "Scan the bin you take it from, or choose it below."
@@ -3549,6 +3604,9 @@ msgstr "Scrap unit"
 
 msgid "Scrapped"
 msgstr "Scrapped"
+
+msgid "Scrapped. Grab replacements from the shelf."
+msgstr "Scrapped. Grab replacements from the shelf."
 
 msgid "Scrapped. The water spider is bringing replacements."
 msgstr "Scrapped. The water spider is bringing replacements."
@@ -3941,6 +3999,24 @@ msgstr "Start Job"
 msgid "Start or pause the operation"
 msgstr "Start or pause the operation"
 
+msgid "Start Labor"
+msgstr "Start Labor"
+
+msgid "Start Machine"
+msgstr "Start Machine"
+
+msgid "Start maintenance"
+msgstr "Start maintenance"
+
+msgid "Start or pause the operation"
+msgstr "Start or pause the operation"
+
+msgid "Start Setup"
+msgstr "Start Setup"
+
+msgid "Start work"
+msgstr "Start work"
+
 msgid "Starting camera"
 msgstr "Starting camera"
 
@@ -4105,8 +4181,8 @@ msgstr "Tap or scan to continue"
 msgid "Tap the ruined parts"
 msgstr "Tap the ruined parts"
 
-msgid "Tap what is ruined and say why. The water spider brings the replacement."
-msgstr "Tap what is ruined and say why. The water spider brings the replacement."
+msgid "Tap what is ruined and say why."
+msgstr "Tap what is ruined and say why."
 
 msgid "Text color"
 msgstr "Text color"
@@ -4166,6 +4242,9 @@ msgstr "The inspection will be marked Passed and its units released to Available
 
 msgid "The inspection will be marked Passed. Its units are released to Available, except the {fails} that failed a sample, which stay Rejected."
 msgstr "The inspection will be marked Passed. Its units are released to Available, except the {fails} that failed a sample, which stay Rejected."
+
+msgid "The issue will go through with a warning."
+msgstr "The issue will go through with a warning."
 
 msgid "the job"
 msgstr "the job"
@@ -4596,9 +4675,9 @@ msgstr "Uploaded signature"
 msgid "Uploaded: {0}"
 msgstr "Uploaded: {0}"
 
-#. placeholder {0}: avatarFile.name
 #. placeholder {0}: file.name
 #. placeholder {0}: fileUpload.name
+#. placeholder {0}: selected.name
 msgid "Uploading {0}"
 msgstr "Uploading {0}"
 
@@ -4677,6 +4756,9 @@ msgstr "Warranty"
 
 msgid "Water spider"
 msgstr "Water spider"
+
+msgid "Water spider brings it"
+msgstr "Water spider brings it"
 
 msgid "We've emailed you a sign-in link and a 6-digit code. Follow the link, or enter the code here."
 msgstr "We've emailed you a sign-in link and a 6-digit code. Follow the link, or enter the code here."

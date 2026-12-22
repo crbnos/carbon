@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import {
   Button,
@@ -29,8 +30,8 @@ import {
   Submit
 } from "~/components/Form";
 import { usePermissions } from "~/hooks";
+import { requiredActionValidator } from "~/modules/quality/quality.models";
 import { path } from "~/utils/path";
-import { requiredActionValidator } from "../../quality.models";
 
 type RequiredActionFormProps = {
   initialValues: z.infer<typeof requiredActionValidator>;
@@ -64,8 +65,8 @@ const RequiredActionForm = ({
 
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.has({ "quality.actionTypes": "Edit" })
-    : !permissions.has({ "quality.actionTypes": "Create" });
+    ? !permissions.has(Permissions.Quality.ActionTypes.Edit)
+    : !permissions.has(Permissions.Quality.ActionTypes.Create);
 
   return (
     <ModalDrawerProvider type={type}>

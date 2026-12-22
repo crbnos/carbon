@@ -8805,6 +8805,7 @@ export type Database = {
           customerPartNumberDisplay: Database["public"]["Enums"]["partNumberDisplay"];
           dateFormat: string;
           defaultCustomerCc: string[] | null;
+          defaultInvoiceBcc: string[];
           defaultPlanningHorizonDays: number | null;
           defaultResponsibleEmployee: string | null;
           defaultSupplierCc: string[] | null;
@@ -8922,6 +8923,7 @@ export type Database = {
           customerPartNumberDisplay?: Database["public"]["Enums"]["partNumberDisplay"];
           dateFormat?: string;
           defaultCustomerCc?: string[] | null;
+          defaultInvoiceBcc?: string[];
           defaultPlanningHorizonDays?: number | null;
           defaultResponsibleEmployee?: string | null;
           defaultSupplierCc?: string[] | null;
@@ -9038,6 +9040,7 @@ export type Database = {
           customerPartNumberDisplay?: Database["public"]["Enums"]["partNumberDisplay"];
           dateFormat?: string;
           defaultCustomerCc?: string[] | null;
+          defaultInvoiceBcc?: string[];
           defaultPlanningHorizonDays?: number | null;
           defaultResponsibleEmployee?: string | null;
           defaultSupplierCc?: string[] | null;
@@ -19065,10 +19068,10 @@ export type Database = {
           },
           {
             foreignKeyName: "employee_employeeTypeId_fkey";
-            columns: ["employeeTypeId"];
+            columns: ["employeeTypeId", "companyId"];
             isOneToOne: false;
             referencedRelation: "employeeType";
-            referencedColumns: ["id"];
+            referencedColumns: ["id", "companyId"];
           }
         ];
       };
@@ -29123,6 +29126,7 @@ export type Database = {
           mpn: string | null;
           name: string;
           notes: Json | null;
+          operatorPicksScrapReplacement: boolean;
           readableId: string;
           readableIdWithRevision: string | null;
           replenishmentSystem: Database["public"]["Enums"]["itemReplenishmentSystem"];
@@ -29155,6 +29159,7 @@ export type Database = {
           mpn?: string | null;
           name: string;
           notes?: Json | null;
+          operatorPicksScrapReplacement?: boolean;
           readableId: string;
           readableIdWithRevision?: never;
           replenishmentSystem?: Database["public"]["Enums"]["itemReplenishmentSystem"];
@@ -29186,6 +29191,7 @@ export type Database = {
           mpn?: string | null;
           name?: string;
           notes?: Json | null;
+          operatorPicksScrapReplacement?: boolean;
           readableId?: string;
           readableIdWithRevision?: never;
           replenishmentSystem?: Database["public"]["Enums"]["itemReplenishmentSystem"];
@@ -31477,6 +31483,185 @@ export type Database = {
           quantityOnHand?: number;
         };
         Relationships: [];
+      };
+      itemStorage: {
+        Row: {
+          companyId: string;
+          createdAt: string;
+          createdBy: string;
+          itemId: string;
+          storageTypeId: string;
+          updatedAt: string | null;
+          updatedBy: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          companyId: string;
+          createdAt?: string;
+          createdBy: string;
+          itemId: string;
+          storageTypeId: string;
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+        };
+        Update: {
+          companyId?: string;
+          createdAt?: string;
+          createdBy?: string;
+          itemId?: string;
+          storageTypeId?: string;
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "itemStorage_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "itemStorage_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "company";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "itemStorage_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "customFieldTables";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "itemStorage_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "integrations";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "itemStorage_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "itemStorage_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "itemStorage_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "itemStorage_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "itemStorage_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          },
+          {
+            foreignKeyName: "itemStorage_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "consumables";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "itemStorage_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "item";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "itemStorage_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "materials";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "itemStorage_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "parts";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "itemStorage_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "services";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "itemStorage_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "tools";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "itemStorage_storageTypeId_fkey";
+            columns: ["storageTypeId", "companyId"];
+            isOneToOne: false;
+            referencedRelation: "storageType";
+            referencedColumns: ["id", "companyId"];
+          },
+          {
+            foreignKeyName: "itemStorage_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "itemStorage_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "itemStorage_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "itemStorage_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "itemStorage_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          }
+        ];
       };
       itemSupersession: {
         Row: {
@@ -73266,6 +73451,7 @@ export type Database = {
           customerContactId: string | null;
           customerId: string;
           customerLocationId: string | null;
+          customerReference: string | null;
           customFields: Json | null;
           depositAmount: number;
           discountRate: number;
@@ -73304,6 +73490,7 @@ export type Database = {
           customerContactId?: string | null;
           customerId: string;
           customerLocationId?: string | null;
+          customerReference?: string | null;
           customFields?: Json | null;
           depositAmount?: number;
           discountRate: number;
@@ -73341,6 +73528,7 @@ export type Database = {
           customerContactId?: string | null;
           customerId?: string;
           customerLocationId?: string | null;
+          customerReference?: string | null;
           customFields?: Json | null;
           depositAmount?: number;
           discountRate?: number;
@@ -76084,6 +76272,7 @@ export type Database = {
       salesInvoice: {
         Row: {
           assignee: string | null;
+          automateOn: string | null;
           automationHoldReason: string | null;
           companyId: string;
           createdAt: string;
@@ -76110,6 +76299,8 @@ export type Database = {
           paymentTermId: string | null;
           postingDate: string | null;
           sendError: string | null;
+          sendQueuedAt: string | null;
+          sendVia: string | null;
           sentAt: string | null;
           sentTo: string | null;
           shipmentId: string | null;
@@ -76125,6 +76316,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           assignee?: string | null;
+          automateOn?: string | null;
           automationHoldReason?: string | null;
           companyId: string;
           createdAt?: string;
@@ -76151,6 +76343,8 @@ export type Database = {
           paymentTermId?: string | null;
           postingDate?: string | null;
           sendError?: string | null;
+          sendQueuedAt?: string | null;
+          sendVia?: string | null;
           sentAt?: string | null;
           sentTo?: string | null;
           shipmentId?: string | null;
@@ -76165,6 +76359,7 @@ export type Database = {
         };
         Update: {
           assignee?: string | null;
+          automateOn?: string | null;
           automationHoldReason?: string | null;
           companyId?: string;
           createdAt?: string;
@@ -76191,6 +76386,8 @@ export type Database = {
           paymentTermId?: string | null;
           postingDate?: string | null;
           sendError?: string | null;
+          sendQueuedAt?: string | null;
+          sendVia?: string | null;
           sentAt?: string | null;
           sentTo?: string | null;
           shipmentId?: string | null;
@@ -97904,10 +98101,10 @@ export type Database = {
           },
           {
             foreignKeyName: "employee_employeeTypeId_fkey";
-            columns: ["employeeTypeId"];
+            columns: ["employeeTypeId", "companyId"];
             isOneToOne: false;
             referencedRelation: "employeeType";
-            referencedColumns: ["id"];
+            referencedColumns: ["id", "companyId"];
           }
         ];
       };
@@ -109816,6 +110013,7 @@ export type Database = {
           customerId: string;
           customerLocationId: string | null;
           customerName: string;
+          customerReference: string | null;
           customFields: Json | null;
           depositAmount: number;
           discountRate: number;
@@ -110662,6 +110860,7 @@ export type Database = {
       salesInvoices: {
         Row: {
           assignee: string | null;
+          automateOn: string | null;
           automationHoldReason: string | null;
           balance: number | null;
           baseStatus: Database["public"]["Enums"]["salesInvoiceStatus"];
@@ -110695,10 +110894,14 @@ export type Database = {
           paymentTermId: string | null;
           paymentTermName: string | null;
           postingDate: string | null;
+          scheduled: boolean | null;
           sendError: string | null;
+          sendQueuedAt: string | null;
+          sendVia: string | null;
           sentAt: string | null;
           sentTo: string | null;
           shipmentId: string | null;
+          state: string | null;
           status: string | null;
           subtotal: number | null;
           tags: string[] | null;
@@ -116505,6 +116708,7 @@ export type Database = {
         };
         Returns: {
           availableQuantity: number;
+          projectId: string;
           storageUnitName: string;
           trackedEntityId: string;
         }[];
@@ -118663,6 +118867,10 @@ export type Database = {
         Args: { p_receipt_id: string };
         Returns: undefined;
       };
+      request_company_scope: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
       resolve_shelf_life_start_for_receipt: {
         Args: { p_item_id: string; p_receipt_id: string };
         Returns: string;
@@ -118678,6 +118886,24 @@ export type Database = {
       };
       rotate_webhook_signing_secret: {
         Args: { p_company_id: string; p_webhook_id: string };
+        Returns: string;
+      };
+      sales_invoice_agreement_automation: {
+        Args: { p_company_id: string; p_invoice_id: string };
+        Returns: Database["public"]["Enums"]["invoiceAutomation"];
+      };
+      sales_invoice_send_in_flight: {
+        Args: { p_queued_at: string };
+        Returns: boolean;
+      };
+      sales_invoice_state: {
+        Args: {
+          p_agreement_automation: Database["public"]["Enums"]["invoiceAutomation"];
+          si: Omit<
+            Database["public"]["Tables"]["salesInvoice"]["Row"],
+            Database["public"]["Tables"]["salesInvoice"]["ComputedFields"]
+          >;
+        };
         Returns: string;
       };
       save_connection: {
@@ -118726,6 +118952,25 @@ export type Database = {
           p_company_id: string;
           p_entity_types: string[];
           p_limit?: number;
+          p_query: string;
+        };
+        Returns: {
+          description: string;
+          entityId: string;
+          entityType: string;
+          id: number;
+          link: string;
+          metadata: Json;
+          tags: string[];
+          title: string;
+        }[];
+      };
+      search_company_index_scoped: {
+        Args: {
+          p_company_id: string;
+          p_entity_types: string[];
+          p_limit: number;
+          p_link_patterns: string[];
           p_query: string;
         };
         Returns: {
@@ -118993,6 +119238,7 @@ export type Database = {
         Args: { company_id: string; terms: string[] };
         Returns: {
           assignee: string | null;
+          automateOn: string | null;
           automationHoldReason: string | null;
           balance: number | null;
           baseStatus: Database["public"]["Enums"]["salesInvoiceStatus"];
@@ -119026,10 +119272,14 @@ export type Database = {
           paymentTermId: string | null;
           paymentTermName: string | null;
           postingDate: string | null;
+          scheduled: boolean | null;
           sendError: string | null;
+          sendQueuedAt: string | null;
+          sendVia: string | null;
           sentAt: string | null;
           sentTo: string | null;
           shipmentId: string | null;
+          state: string | null;
           status: string | null;
           subtotal: number | null;
           tags: string[] | null;
@@ -119338,6 +119588,10 @@ export type Database = {
           name: string;
           similarity: number;
         }[];
+      };
+      supports_custom_field_merge: {
+        Args: { p_table: string };
+        Returns: boolean;
       };
       sync_add_customer_account_to_group: {
         Args: {
@@ -120718,7 +120972,8 @@ export type Database = {
         | "Printing"
         | "Workflows"
         | "Projects"
-        | "Service";
+        | "Service"
+        | "Mes";
       month:
         | "January"
         | "February"
@@ -120951,7 +121206,12 @@ export type Database = {
       purchasePriceUpdateTiming:
         | "Purchase Invoice Post"
         | "Purchase Order Finalize";
-      purchaseRequisitionStatus: "Open" | "Dismissed" | "Cancelled";
+      purchaseRequisitionStatus:
+        | "Open"
+        | "Ordered"
+        | "Received"
+        | "Dismissed"
+        | "Cancelled";
       purchaseReturnOrderStatus:
         | "Draft"
         | "To Ship"

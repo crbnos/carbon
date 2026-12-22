@@ -9,14 +9,14 @@ import { LuPlus } from "react-icons/lu";
 import type {
   ProjectElementType,
   RequirementStatus
-} from "../../projects.models";
+} from "~/modules/projects/projects.models";
 import type {
   ProjectElementListItem,
   ProjectElementPage
-} from "../../projects.service";
-import type { ProjectLabel, ProjectState } from "../../types";
-import { ElementRow } from "../Elements/ElementList";
-import { useElementRoutes } from "../Elements/ElementRoutes";
+} from "~/modules/projects/projects.service";
+import type { ProjectLabel, ProjectState } from "~/modules/projects/types";
+import { ElementRow } from "~/modules/projects/ui/Elements/ElementList";
+import { useElementRoutes } from "~/modules/projects/ui/Elements/ElementRoutes";
 import { ElementJobs } from "./ElementJobs";
 import { ElementPurchaseOrderLines } from "./ElementPurchaseOrderLines";
 import { QuickAddRow } from "./QuickAddRow";

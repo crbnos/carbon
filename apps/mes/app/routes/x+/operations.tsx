@@ -5,7 +5,7 @@
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { getLocationTimeZone } from "@carbon/database";
-import { holdsGate } from "@carbon/database/access";
+import { holdsGate, Permissions } from "@carbon/database/access";
 import {
   nextJobAllows,
   nextUpByWorkCenter,
@@ -78,6 +78,7 @@ import { makeDurations } from "#/utils/durations";
 import type { Handle } from "#/utils/handle";
 import { pageMeta } from "#/utils/meta";
 import { path } from "#/utils/path";
+import { QUEUES } from "#/utils/queues";
 import {
   matchesDates,
   parseDates,
@@ -129,11 +130,14 @@ function getBatchTotals(
 export const meta: MetaFunction = () => pageMeta("Schedule");
 
 export async function loader({ context, request }: LoaderFunctionArgs) {
-  const { companyId, permissions } = await authorize(request, {});
+  const { companyId, permissions } = await authorize(
+    request,
+    QUEUES.operations.gate
+  );
   const serviceRole = getCarbonServiceRole();
   const canPickAnyJob = holdsGate(
     permissions,
-    { "production.priorities": "Edit" },
+    Permissions.Production.Priorities.Edit,
     companyId
   );
 
@@ -924,7 +928,7 @@ function useProgressByOperation(
           : initial.progress;
       const result = applyProductionEventChange(base, change);
       if (result.resync) {
-        revalidate();
+        void revalidate();
         return;
       }
       latest.current = { seed: initial.progress, progress: result.progress };

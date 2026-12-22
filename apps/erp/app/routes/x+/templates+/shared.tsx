@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import type {
   DocumentSectionPlacement,
   HeaderOptions
@@ -21,22 +22,17 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
-import { useLingui } from "@lingui/react/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { LuArrowLeft, LuPencil, LuPlus, LuTrash2 } from "react-icons/lu";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { Link, useLoaderData } from "react-router";
 import { z } from "zod";
+import { SECTION_PLACEMENT_NAMES } from "~/components/DocumentTemplateEditor/documentNames";
 import { SectionFormModal } from "~/components/DocumentTemplateEditor/SectionFormModal";
 import { usePermissions } from "~/hooks";
 import { documentSectionValidator } from "~/modules/settings/settings.models";
 import { path } from "~/utils/path";
-
-const PLACEMENT_LABELS: Record<DocumentSectionPlacement, string> = {
-  body: "Body section",
-  header: "Page header",
-  footer: "Page footer"
-};
 
 type Section = {
   id: string;
@@ -50,9 +46,10 @@ type Section = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, {
-    "settings.documentTemplates": "View"
-  });
+  const { api } = await authorize(
+    request,
+    Permissions.Settings.DocumentTemplates.View
+  );
 
   const sections = await api.settings.getDocumentSections({});
   return {
@@ -81,11 +78,11 @@ export async function action(args: ActionFunctionArgs) {
 export default function SharedSectionsRoute() {
   const { sections } = useLoaderData<typeof loader>();
   const permissions = usePermissions();
-  const canEdit = permissions.has({ "settings.documentTemplates": "Edit" });
+  const canEdit = permissions.has(Permissions.Settings.DocumentTemplates.Edit);
 
   const [editing, setEditing] = useState<Section | null>(null);
   const disclosure = useDisclosure();
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const deleteFetcher = useAction<typeof action>({
     onSuccess: () => toast.success(t`Section deleted`)
   });
@@ -109,22 +106,26 @@ export default function SharedSectionsRoute() {
           <div className="flex items-center gap-3">
             <Link
               to={path.to.documentTemplates}
-              aria-label="Back to templates"
+              aria-label={t`Back to templates`}
               className="flex size-8 items-center justify-center rounded-md border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground max-md:shrink-0 max-md:hit-area"
             >
               <LuArrowLeft className="size-4" />
             </Link>
             <div className="flex flex-col gap-1">
-              <Heading size="h3">Shared Sections</Heading>
+              <Heading size="h3">
+                <Trans>Shared Sections</Trans>
+              </Heading>
               <p className="text-sm text-muted-foreground">
-                Reusable rich-text blocks referenced across your documents. Edit
-                once — every document updates.
+                <Trans>
+                  Reusable rich-text blocks referenced across your documents.
+                  Edit once — every document updates.
+                </Trans>
               </p>
             </div>
           </div>
           {canEdit && (
             <Button leftIcon={<LuPlus />} onClick={openNew}>
-              New section
+              <Trans>New section</Trans>
             </Button>
           )}
         </div>
@@ -132,7 +133,7 @@ export default function SharedSectionsRoute() {
         <div className="flex w-full flex-col gap-2">
           {sections.length === 0 && (
             <div className="rounded-lg border border-dashed px-4 py-10 text-center text-sm text-muted-foreground">
-              No shared sections yet.
+              <Trans>No shared sections yet.</Trans>
             </div>
           )}
           {sections.map((section) => (
@@ -143,16 +144,20 @@ export default function SharedSectionsRoute() {
               <div className="flex flex-1 flex-col">
                 <span className="text-sm font-medium">{section.name}</span>
               </div>
-              {section.builtIn && <Badge>System</Badge>}
+              {section.builtIn && (
+                <Badge>
+                  <Trans>System</Trans>
+                </Badge>
+              )}
               <Badge variant="secondary">
-                {PLACEMENT_LABELS[section.placement]}
+                {i18n._(SECTION_PLACEMENT_NAMES[section.placement])}
               </Badge>
               {canEdit && (
                 <>
                   <IconButton
                     size="sm"
                     variant="ghost"
-                    aria-label="Edit section"
+                    aria-label={t`Edit section`}
                     icon={<LuPencil />}
                     onClick={() => openEdit(section)}
                   />
@@ -164,7 +169,8 @@ export default function SharedSectionsRoute() {
                         size="sm"
                         variant="ghost"
                         type="submit"
-                        aria-label="Delete section"
+                        aria-label={t`Delete section`}
+                        isDisabled={deleteFetcher.state !== "idle"}
                         icon={<LuTrash2 />}
                       />
                     </deleteFetcher.Form>

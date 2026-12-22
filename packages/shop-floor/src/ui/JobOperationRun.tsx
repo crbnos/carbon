@@ -309,7 +309,7 @@ export function JobOperationRun<TStep extends InstructionStep>(
     batch = false,
     onLogCompleted,
     logCompletedDisabled = false,
-    logCompletedTestId,
+    logCompletedTestId: testId,
     onSelectUnit,
     actions,
     sheetOpen,
@@ -480,7 +480,7 @@ export function JobOperationRun<TStep extends InstructionStep>(
               <ScreenHeaderAction
                 tone="complete"
                 icon={logCompletedIcon}
-                data-testid={logCompletedTestId}
+                data-testid={testId}
                 disabled={logCompletedDisabled}
                 onClick={onLogCompleted}
               >

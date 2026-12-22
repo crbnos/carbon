@@ -9,9 +9,9 @@ import { useUrlParams } from "~/hooks";
 import {
   type CloseReportKey,
   closeReportViewValidator
-} from "../../../accounting.models";
-import type { ReportView } from "../../../types";
-import ReportViewMenu from "../ReportViewMenu";
+} from "~/modules/accounting/accounting.models";
+import type { ReportView } from "~/modules/accounting/types";
+import ReportViewMenu from "~/modules/accounting/ui/Reports/ReportViewMenu";
 import { reportViewPath } from "./closeReportLinks";
 
 /** The saved views of a close report, as its loader returns them. */
