@@ -64,6 +64,30 @@ export function fillRemarks(
   );
 }
 
+/**
+ * One tag save at a time. The router may render a save's busy state late, or
+ * never (a fast answer), so a second tap on Try again would send the tags
+ * again before the button goes: the gate refuses it as it is tapped.
+ */
+export function createTagSaveGate() {
+  let inFlight = false;
+  return {
+    /** Starts a save; false while one is in flight. */
+    open(): boolean {
+      if (inFlight) return false;
+      inFlight = true;
+      return true;
+    },
+    /** The save answered: Try again may send again. */
+    settle(): void {
+      inFlight = false;
+    },
+    get inFlight(): boolean {
+      return inFlight;
+    }
+  };
+}
+
 export type CompletionResult =
   | { status: "logged"; redirectTo: string | null }
   | { status: "failed"; message: string }

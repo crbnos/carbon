@@ -36,7 +36,7 @@ cd packages/documents && pnpm exec vitest list src/zpl/partialIdTagZPL
 
 - Partial ID tag — one `partialIdTag` row per container, numbered by the company's `partialIdTag` sequence (PT000001) and "n of N". It names the job, the operation, the operation's part (a sub-assembly operation tags its own part) and, for a batch part, the open lot. A tag is never edited or deleted through the API: its only change is a void. Deleting its job removes it.
 - Void — Active to Void (`partialIdTagStatus`), with `voidedBy` and `voidedAt`. Any operator voids a tag from the list. The void route writes as the service role, because no API caller may update a tag. A Void tag stays in the list, and a new print of it fails (`resolvePartialIdTagData`).
-- The second request — the tags save in their own request, after the log. A failed save keeps the logged quantity, and Try again sends only the tags.
+- The second request — the tags save in their own request, after the log. A failed save keeps the logged quantity, and Try again sends only the tags. One save is in flight at a time (`createTagSaveGate`): a second tap is refused before the busy state renders, and Close waits for the answer.
 - Download — the printer choice that queues nothing. The dialog then links one PDF and one ZPL file of the new tags.
 - Print record — one `partialIdTagPrint` row per tag each time it goes to a printer (after its label renders, with the printer's name and print job) or into a PDF or ZPL download: who and when. Only the server writes one; a reprint adds a row, and a void tag's failed reprint adds none.
 

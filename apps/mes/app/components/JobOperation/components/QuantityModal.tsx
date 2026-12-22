@@ -47,7 +47,11 @@ import type {
   ProductionQuantity
 } from "#/services/types";
 import { OriginInput } from "#/utils/origin";
-import { linesMatch, readCompletion } from "#/utils/partialIdTags";
+import {
+  createTagSaveGate,
+  linesMatch,
+  readCompletion
+} from "#/utils/partialIdTags";
 import { path } from "#/utils/path";
 import {
   PartialIdTagFields,
@@ -141,10 +145,19 @@ export function QuantityModal({
     body: z.infer<typeof partialIdTagsValidator>;
     printerName: string | null;
   } | null>(null);
-  // The second request: only the tags, never the quantity.
-  const tagsAction = useAction<typeof savePartialIdTagsAction>();
+  // The second request: only the tags, never the quantity. The gate opens as
+  // it is sent, so a second tap saves nothing twice (`createTagSaveGate`).
+  const [tagSaveGate] = useState(createTagSaveGate);
+  const [isSavingTags, setIsSavingTags] = useState(false);
+  const tagsAction = useAction<typeof savePartialIdTagsAction>({
+    onSettled: () => {
+      tagSaveGate.settle();
+      setIsSavingTags(false);
+    }
+  });
   const saveTags = () => {
-    if (!tagRequest) return;
+    if (!tagRequest || !tagSaveGate.open()) return;
+    setIsSavingTags(true);
     tagsAction.submit(tagRequest.body, {
       method: "post",
       action: path.to.partialIdTagsNew,
@@ -177,7 +190,7 @@ export function QuantityModal({
   // action's redirect does with the switch off. While the tags are saving the
   // dialog stays: closing it would cut off the save it reports.
   const closeDialog = () => {
-    if (tagsAction.isPending) return;
+    if (tagSaveGate.inFlight) return;
     if (logged?.redirectTo) navigate(logged.redirectTo);
     onClose();
   };
@@ -200,7 +213,7 @@ export function QuantityModal({
   };
   const tagsData = tagsAction.data;
   const tagsSave: PartialIdTagsSave =
-    tagsAction.isPending || !tagsData
+    isSavingTags || !tagsData
       ? { status: "saving" }
       : tagsData.success
         ? {
@@ -581,7 +594,7 @@ export function QuantityModal({
             <Button
               variant="secondary"
               size="lg"
-              isDisabled={tagsAction.isPending}
+              isDisabled={isSavingTags}
               onClick={closeDialog}
             >
               {logged ? <Trans>Close</Trans> : <Trans>Cancel</Trans>}

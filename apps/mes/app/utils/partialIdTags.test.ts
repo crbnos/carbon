@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import {
   containerCount,
+  createTagSaveGate,
   fillRemarks,
   keepsPageForPartialIdTags,
   linesMatch,
@@ -104,6 +105,18 @@ describe("readCompletion", () => {
     [[], { status: "unknown" }]
   ])("reads each answer of the complete action (%j)", (answer, expected) => {
     expect(readCompletion(answer)).toEqual(expected);
+  });
+});
+
+// A second tap on Try again, before the busy state renders, would save every
+// tag twice under new numbers.
+describe("createTagSaveGate", () => {
+  it("refuses a second save while one is in flight, and opens again once it answers", () => {
+    const gate = createTagSaveGate();
+
+    expect([gate.open(), gate.open()]).toEqual([true, false]);
+    gate.settle();
+    expect(gate.open()).toBe(true);
   });
 });
 
