@@ -132,7 +132,8 @@ test.describe("inventory.kanban", () => {
     await scanWithCamera(carbon.page, await kanban.completeCardLink());
     await carbon.ui.sees("Records 5 and finishes the operation");
     await carbon.ui.press("Complete", { saves: true });
-    await operation.assert.hasProgressInMes({ completed: "5 of 5" });
+    // Its only operation finished, so the job completed.
+    await job.assert.hasStatus("Completed");
   });
 
   test("a kanban card scanned with a phone's camera while signed out still asks after sign-in", async ({
