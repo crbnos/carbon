@@ -77,12 +77,9 @@ test.describe("items.method-change-requests", () => {
     await ui.sees("Method saved");
 
     // Making it Active is a request, and the Draft locks until it is decided.
-    await app.goto(`/x/part/${part.id}/details`);
-    await page
-      .getByRole("button", { name: /^v1\.0\.0\b/ })
-      .first()
-      .click();
-    await page.getByRole("menuitem", { name: /^v1\.0\.0\b/ }).hover();
+    // The version actions live in the method editor's ⋯ menu.
+    await app.goto(draft);
+    await ui.press("Version actions");
     // The item's name carries its description ("An approver of this item decides.").
     await page.getByRole("menuitem", { name: /^Request Release/ }).click();
     const note = faker.lorem.sentence();
