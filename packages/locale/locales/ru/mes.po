@@ -211,12 +211,6 @@ msgstr "{completions} пройденных единиц будут заверш�
 msgid "{count, plural, one {# photo} other {# photos}}"
 msgstr "{count, plural, one {# фото} other {# фото}}"
 
-msgid "{count, plural, one {Saved # tag} other {Saved # tags}}"
-msgstr "{count, plural, one {Сохранена # этикетка} few {Сохранено # этикетки} many {Сохранено # этикеток} other {Сохранено # этикетки}}"
-
-msgid "{count, plural, one {Sent # tag to {printerName}} other {Sent # tags to {printerName}}}"
-msgstr "{count, plural, one {# этикетка отправлена на {printerName}} few {# этикетки отправлены на {printerName}} many {# этикеток отправлено на {printerName}} other {# этикетки отправлено на {printerName}}}"
-
 msgid "{days, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{days, plural, one {Отставание на # день} few {Отставание на # дня} many {Отставание на # дней} other {Отставание на # дня}}"
 
@@ -264,9 +258,6 @@ msgstr "{lost} отсканированных единиц не были спи�
 
 msgid "{maxSizeMB}MB limit"
 msgstr "Ограничение {maxSizeMB}МБ"
-
-msgid "{n} of {count}"
-msgstr "{n} из {count}"
 
 msgid "{name} is already taken"
 msgstr "{name} уже используется"
@@ -317,9 +308,6 @@ msgstr "{serialNumber} приостановлена"
 
 msgid "{station} asked for it. Nothing is delivered, and the request leaves the board."
 msgstr "{station} запросил это. Ничего не доставляется, и запрос снимается с доски."
-
-msgid "{tagged} of {total}"
-msgstr "{tagged} из {total}"
 
 msgid "{unbinned} in stock, in no bin"
 msgstr "{unbinned} на складе, без ячейки"
@@ -618,9 +606,6 @@ msgstr "Назначенные мне"
 
 msgid "Assignee"
 msgstr "Исполнитель"
-
-msgid "At most {max} tags per log"
-msgstr "Не более {max} этикеток за одну запись"
 
 msgid "Attach file"
 msgstr "Прикрепить файл"
@@ -1021,12 +1006,6 @@ msgstr "Завершено"
 msgid "Completing"
 msgstr "Завершение"
 
-msgid "Confirm void"
-msgstr "Подтвердить аннулирование"
-
-msgid "Confirm void of {tagNumber}"
-msgstr "Подтвердить аннулирование {tagNumber}"
-
 msgid "Connecting"
 msgstr "Подключение"
 
@@ -1210,9 +1189,6 @@ msgstr "Описание"
 msgid "Details"
 msgstr "Детали"
 
-msgid "Difference: {difference}"
-msgstr "Разница: {difference}"
-
 msgid "Discard"
 msgstr "Отклонить"
 
@@ -1265,18 +1241,6 @@ msgstr "Скачать {fileName}"
 
 msgid "Download Labels"
 msgstr "Скачать наклейки"
-
-msgid "Download PDF"
-msgstr "Скачать PDF"
-
-msgid "Download ZPL"
-msgstr "Скачать ZPL"
-
-msgid "Downloaded as PDF"
-msgstr "Скачано как PDF"
-
-msgid "Downloaded as ZPL"
-msgstr "Скачано как ZPL"
 
 msgid "Draft"
 msgstr "Черновик"
@@ -1493,9 +1457,6 @@ msgstr "Не удалось загрузить заявки на материа�
 msgid "Failed to load the bins. Close this and try again."
 msgstr "Не удалось загрузить ячейки. Закройте это окно и попробуйте снова."
 
-msgid "Failed to load the partial ID tags. Close this and try again."
-msgstr "Не удалось загрузить частичные ID-этикетки. Закройте окно и попробуйте снова."
-
 msgid "Failed to load the step records. Close this and try again."
 msgstr "Не удалось загрузить записи шагов. Закройте это окно и попробуйте снова."
 
@@ -1538,9 +1499,6 @@ msgstr "Не удалось загрузить изображение"
 
 msgid "Failed to upload signature"
 msgstr "Не удалось загрузить подпись"
-
-msgid "Failed to void the tag"
-msgstr "Не удалось аннулировать этикетку"
 
 msgid "Failure Mode"
 msgstr "Режим отказа"
@@ -1871,9 +1829,6 @@ msgstr "Производственные заказы"
 
 msgid "Judged against the limits"
 msgstr "Оценено по допускам"
-
-msgid "Keep"
-msgstr "Оставить"
 
 msgid "Keep navigation open"
 msgstr "Не сворачивать навигацию"
@@ -2409,9 +2364,6 @@ msgstr "Опция не найдена."
 msgid "No options found."
 msgstr "Варианты не найдены."
 
-msgid "No partial ID tags for this job"
-msgstr "Нет частичных ID-этикеток для этого производственного заказа"
-
 msgid "No parts added yet"
 msgstr "Детали ещё не добавлены"
 
@@ -2573,9 +2525,6 @@ msgstr "Нет в этом списке"
 
 msgid "Not picked"
 msgstr "Не отобрано"
-
-msgid "Not printed yet"
-msgstr "Ещё не напечатано"
 
 msgid "Not scheduled"
 msgstr "Не запланировано"
@@ -2820,9 +2769,6 @@ msgstr "Частичный"
 msgid "Partial Disposition"
 msgstr "Частичное решение"
 
-msgid "Partial ID Tags"
-msgstr "Частичные ID-этикетки"
-
 msgid "Parts"
 msgstr "Детали"
 
@@ -3034,17 +2980,8 @@ msgstr "Печать"
 msgid "Print batch list"
 msgstr "Печать списка серий"
 
-msgid "Print partial ID tags"
-msgstr "Печать частичных ID-этикеток"
-
 msgid "Print travelers"
 msgstr "Печать маршрутных листов"
-
-msgid "Printed"
-msgstr "Напечатано"
-
-msgid "Printed on {printerName}"
-msgstr "Напечатано на {printerName}"
 
 msgid "Printed on the purchase orders you approve."
 msgstr "Напечатано на заказах поставщику, которые вы утверждаете."
@@ -3052,14 +2989,8 @@ msgstr "Напечатано на заказах поставщику, кото�
 msgid "Printed on the purchase orders you approve. Only you can see it here."
 msgstr "Напечатано на заказах поставщику, которые вы утверждаете. Только вы можете видеть это здесь."
 
-msgid "Printer"
-msgstr "Принтер"
-
 msgid "Printer Settings"
 msgstr "Настройки принтера"
-
-msgid "Prints of {tagNumber}"
-msgstr "Распечатки {tagNumber}"
 
 msgid "Priority"
 msgstr "Приоритет"
@@ -3124,12 +3055,6 @@ msgstr "Количество {0}"
 
 msgid "Quantity must be greater than 0"
 msgstr "Количество должно быть больше 0"
-
-msgid "Quantity of tag {n}"
-msgstr "Количество этикетки {n}"
-
-msgid "Quantity per container"
-msgstr "Количество на контейнер"
 
 msgid "Quantity to move"
 msgstr "Количество для перемещения"
@@ -3256,12 +3181,6 @@ msgstr "Отклонить партию"
 msgid "Released"
 msgstr "Запущено"
 
-msgid "Remarks"
-msgstr "Примечания"
-
-msgid "Remarks of tag {n}"
-msgstr "Примечания к этикетке {n}"
-
 msgid "Remove"
 msgstr "Убрать"
 
@@ -3314,12 +3233,6 @@ msgstr "Замена"
 
 msgid "Replacement requested: {requested}"
 msgstr "Запрошена замена: {requested}"
-
-msgid "Reprint"
-msgstr "Перепечатать"
-
-msgid "Reprint them later from the job's Partial ID Tags."
-msgstr "Перепечатайте их позже в разделе «Частичные ID-этикетки» производственного заказа."
 
 msgid "Request"
 msgstr "Запрос"
@@ -3434,9 +3347,6 @@ msgstr "Подпись сохранена"
 #. placeholder {1}: bulkProgress.total
 msgid "Saving {0}/{1}"
 msgstr "Сохранение {0}/{1}"
-
-msgid "Saving the partial ID tags..."
-msgstr "Сохранение частичных ID-этикеток..."
 
 msgid "Say who gets the replacement"
 msgstr "Укажите, кто получит замену"
@@ -4083,12 +3993,6 @@ msgstr "Система"
 msgid "Tag"
 msgstr "Тег"
 
-msgid "Tag {n} of {count}"
-msgstr "Этикетка {n} из {count}"
-
-msgid "Tag voided"
-msgstr "Этикетка аннулирована"
-
 msgid "Take {label} off"
 msgstr "Снять {label}"
 
@@ -4199,9 +4103,6 @@ msgstr "Производственный заказ закрыт"
 msgid "The job opens with your clock running."
 msgstr "Производственный заказ открывается с запущенным таймером."
 
-msgid "The job's partial ID tags, newest first"
-msgstr "Частичные ID-этикетки производственного заказа, сначала новые"
-
 msgid "The jobs and parts that make up this run."
 msgstr "Производственные заказы и детали, которые составляют этот запуск."
 
@@ -4220,20 +4121,11 @@ msgstr "Партия будет отмечена как Пройдена, и {re
 msgid "The lot will still be dispositioned, but an NCR cannot be created until at least one Issue Type is configured."
 msgstr "Партия все еще будет распределена, но NCR не может быть создана до тех пор, пока не будет настроен хотя бы один тип проблемы."
 
-msgid "The quantity is logged. The tags were not saved."
-msgstr "Количество записано. Этикетки не сохранены."
-
-msgid "The quantity is not logged"
-msgstr "Количество не записано"
-
 msgid "The result shows here as soon as it is recorded."
 msgstr "Результат появится здесь сразу после записи."
 
 msgid "The serial lookup failed. Try again."
 msgstr "Поиск по серийному номеру не удался. Попробуйте снова."
-
-msgid "The tags are saved, but printing failed"
-msgstr "Этикетки сохранены, но печать не удалась"
 
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
@@ -4671,15 +4563,6 @@ msgstr "Просмотр или открытие"
 
 msgid "View Traceability"
 msgstr "Посмотреть прослеживаемость"
-
-msgid "Void"
-msgstr "Аннулировать"
-
-msgid "Void {tagNumber}"
-msgstr "Аннулировать {tagNumber}"
-
-msgid "Voided"
-msgstr "Аннулировано"
 
 msgid "Wait for the files to upload"
 msgstr "Дождитесь загрузки файлов"

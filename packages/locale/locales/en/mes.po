@@ -211,12 +211,6 @@ msgstr "{completions} passed unit(s) will be completed."
 msgid "{count, plural, one {# photo} other {# photos}}"
 msgstr "{count, plural, one {# photo} other {# photos}}"
 
-msgid "{count, plural, one {Saved # tag} other {Saved # tags}}"
-msgstr "{count, plural, one {Saved # tag} other {Saved # tags}}"
-
-msgid "{count, plural, one {Sent # tag to {printerName}} other {Sent # tags to {printerName}}}"
-msgstr "{count, plural, one {Sent # tag to {printerName}} other {Sent # tags to {printerName}}}"
-
 msgid "{days, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{days, plural, one {Behind target by # day} other {Behind target by # days}}"
 
@@ -264,9 +258,6 @@ msgstr "{lost} scanned pieces were not issued. Scan them again."
 
 msgid "{maxSizeMB}MB limit"
 msgstr "{maxSizeMB}MB limit"
-
-msgid "{n} of {count}"
-msgstr "{n} of {count}"
 
 msgid "{name} is already taken"
 msgstr "{name} is already taken"
@@ -317,9 +308,6 @@ msgstr "{serialNumber} is on hold"
 
 msgid "{station} asked for it. Nothing is delivered, and the request leaves the board."
 msgstr "{station} asked for it. Nothing is delivered, and the request leaves the board."
-
-msgid "{tagged} of {total}"
-msgstr "{tagged} of {total}"
 
 msgid "{unbinned} in stock, in no bin"
 msgstr "{unbinned} in stock, in no bin"
@@ -618,9 +606,6 @@ msgstr "Assigned to Me"
 
 msgid "Assignee"
 msgstr "Assignee"
-
-msgid "At most {max} tags per log"
-msgstr "At most {max} tags per log"
 
 msgid "Attach file"
 msgstr "Attach file"
@@ -1021,12 +1006,6 @@ msgstr "Completed"
 msgid "Completing"
 msgstr "Completing"
 
-msgid "Confirm void"
-msgstr "Confirm void"
-
-msgid "Confirm void of {tagNumber}"
-msgstr "Confirm void of {tagNumber}"
-
 msgid "Connecting"
 msgstr "Connecting"
 
@@ -1210,9 +1189,6 @@ msgstr "Description"
 msgid "Details"
 msgstr "Details"
 
-msgid "Difference: {difference}"
-msgstr "Difference: {difference}"
-
 msgid "Discard"
 msgstr "Discard"
 
@@ -1265,18 +1241,6 @@ msgstr "Download {fileName}"
 
 msgid "Download Labels"
 msgstr "Download Labels"
-
-msgid "Download PDF"
-msgstr "Download PDF"
-
-msgid "Download ZPL"
-msgstr "Download ZPL"
-
-msgid "Downloaded as PDF"
-msgstr "Downloaded as PDF"
-
-msgid "Downloaded as ZPL"
-msgstr "Downloaded as ZPL"
 
 msgid "Draft"
 msgstr "Draft"
@@ -1493,9 +1457,6 @@ msgstr "Failed to load material requests"
 msgid "Failed to load the bins. Close this and try again."
 msgstr "Failed to load the bins. Close this and try again."
 
-msgid "Failed to load the partial ID tags. Close this and try again."
-msgstr "Failed to load the partial ID tags. Close this and try again."
-
 msgid "Failed to load the step records. Close this and try again."
 msgstr "Failed to load the step records. Close this and try again."
 
@@ -1538,9 +1499,6 @@ msgstr "Failed to upload image"
 
 msgid "Failed to upload signature"
 msgstr "Failed to upload signature"
-
-msgid "Failed to void the tag"
-msgstr "Failed to void the tag"
 
 msgid "Failure Mode"
 msgstr "Failure Mode"
@@ -1871,9 +1829,6 @@ msgstr "Jobs"
 
 msgid "Judged against the limits"
 msgstr "Judged against the limits"
-
-msgid "Keep"
-msgstr "Keep"
 
 msgid "Keep navigation open"
 msgstr "Keep navigation open"
@@ -2409,9 +2364,6 @@ msgstr "No option found."
 msgid "No options found."
 msgstr "No options found."
 
-msgid "No partial ID tags for this job"
-msgstr "No partial ID tags for this job"
-
 msgid "No parts added yet"
 msgstr "No parts added yet"
 
@@ -2573,9 +2525,6 @@ msgstr "Not on this list"
 
 msgid "Not picked"
 msgstr "Not picked"
-
-msgid "Not printed yet"
-msgstr "Not printed yet"
 
 msgid "Not scheduled"
 msgstr "Not scheduled"
@@ -2820,9 +2769,6 @@ msgstr "Partial"
 msgid "Partial Disposition"
 msgstr "Partial Disposition"
 
-msgid "Partial ID Tags"
-msgstr "Partial ID Tags"
-
 msgid "Parts"
 msgstr "Parts"
 
@@ -3034,17 +2980,8 @@ msgstr "Print"
 msgid "Print batch list"
 msgstr "Print batch list"
 
-msgid "Print partial ID tags"
-msgstr "Print partial ID tags"
-
 msgid "Print travelers"
 msgstr "Print travelers"
-
-msgid "Printed"
-msgstr "Printed"
-
-msgid "Printed on {printerName}"
-msgstr "Printed on {printerName}"
 
 msgid "Printed on the purchase orders you approve."
 msgstr "Printed on the purchase orders you approve."
@@ -3052,14 +2989,8 @@ msgstr "Printed on the purchase orders you approve."
 msgid "Printed on the purchase orders you approve. Only you can see it here."
 msgstr "Printed on the purchase orders you approve. Only you can see it here."
 
-msgid "Printer"
-msgstr "Printer"
-
 msgid "Printer Settings"
 msgstr "Printer Settings"
-
-msgid "Prints of {tagNumber}"
-msgstr "Prints of {tagNumber}"
 
 msgid "Priority"
 msgstr "Priority"
@@ -3124,12 +3055,6 @@ msgstr "Quantity {0}"
 
 msgid "Quantity must be greater than 0"
 msgstr "Quantity must be greater than 0"
-
-msgid "Quantity of tag {n}"
-msgstr "Quantity of tag {n}"
-
-msgid "Quantity per container"
-msgstr "Quantity per container"
 
 msgid "Quantity to move"
 msgstr "Quantity to move"
@@ -3256,12 +3181,6 @@ msgstr "Reject Lot"
 msgid "Released"
 msgstr "Released"
 
-msgid "Remarks"
-msgstr "Remarks"
-
-msgid "Remarks of tag {n}"
-msgstr "Remarks of tag {n}"
-
 msgid "Remove"
 msgstr "Remove"
 
@@ -3314,12 +3233,6 @@ msgstr "Replacement"
 
 msgid "Replacement requested: {requested}"
 msgstr "Replacement requested: {requested}"
-
-msgid "Reprint"
-msgstr "Reprint"
-
-msgid "Reprint them later from the job's Partial ID Tags."
-msgstr "Reprint them later from the job's Partial ID Tags."
 
 msgid "Request"
 msgstr "Request"
@@ -3434,9 +3347,6 @@ msgstr "Saved signature"
 #. placeholder {1}: bulkProgress.total
 msgid "Saving {0}/{1}"
 msgstr "Saving {0}/{1}"
-
-msgid "Saving the partial ID tags..."
-msgstr "Saving the partial ID tags..."
 
 msgid "Say who gets the replacement"
 msgstr "Say who gets the replacement"
@@ -4083,12 +3993,6 @@ msgstr "System"
 msgid "Tag"
 msgstr "Tag"
 
-msgid "Tag {n} of {count}"
-msgstr "Tag {n} of {count}"
-
-msgid "Tag voided"
-msgstr "Tag voided"
-
 msgid "Take {label} off"
 msgstr "Take {label} off"
 
@@ -4199,9 +4103,6 @@ msgstr "The job is closed"
 msgid "The job opens with your clock running."
 msgstr "The job opens with your clock running."
 
-msgid "The job's partial ID tags, newest first"
-msgstr "The job's partial ID tags, newest first"
-
 msgid "The jobs and parts that make up this run."
 msgstr "The jobs and parts that make up this run."
 
@@ -4220,20 +4121,11 @@ msgstr "The lot will be marked Passed and {remaining} remaining unit(s) will be 
 msgid "The lot will still be dispositioned, but an NCR cannot be created until at least one Issue Type is configured."
 msgstr "The lot will still be dispositioned, but an NCR cannot be created until at least one Issue Type is configured."
 
-msgid "The quantity is logged. The tags were not saved."
-msgstr "The quantity is logged. The tags were not saved."
-
-msgid "The quantity is not logged"
-msgstr "The quantity is not logged"
-
 msgid "The result shows here as soon as it is recorded."
 msgstr "The result shows here as soon as it is recorded."
 
 msgid "The serial lookup failed. Try again."
 msgstr "The serial lookup failed. Try again."
-
-msgid "The tags are saved, but printing failed"
-msgstr "The tags are saved, but printing failed"
 
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
@@ -4671,15 +4563,6 @@ msgstr "View or open"
 
 msgid "View Traceability"
 msgstr "View Traceability"
-
-msgid "Void"
-msgstr "Void"
-
-msgid "Void {tagNumber}"
-msgstr "Void {tagNumber}"
-
-msgid "Voided"
-msgstr "Voided"
 
 msgid "Wait for the files to upload"
 msgstr "Wait for the files to upload"

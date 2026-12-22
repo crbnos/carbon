@@ -211,12 +211,6 @@ msgstr "{completions} 个已通过的件将被完成。"
 msgid "{count, plural, one {# photo} other {# photos}}"
 msgstr "{count, plural, one {# 张照片} other {# 张照片}}"
 
-msgid "{count, plural, one {Saved # tag} other {Saved # tags}}"
-msgstr "{count, plural, one {已保存 # 个标签} other {已保存 # 个标签}}"
-
-msgid "{count, plural, one {Sent # tag to {printerName}} other {Sent # tags to {printerName}}}"
-msgstr "{count, plural, one {已将 # 个标签发送到 {printerName}} other {已将 # 个标签发送到 {printerName}}}"
-
 msgid "{days, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{days, plural, other {落后于目标 # 天}}"
 
@@ -264,9 +258,6 @@ msgstr "有 {lost} 件已扫码的件未领料，请重新扫码。"
 
 msgid "{maxSizeMB}MB limit"
 msgstr "{maxSizeMB}MB 限制"
-
-msgid "{n} of {count}"
-msgstr "{n} / {count}"
 
 msgid "{name} is already taken"
 msgstr "{name} 已被占用"
@@ -317,9 +308,6 @@ msgstr "{serialNumber} 已搁置"
 
 msgid "{station} asked for it. Nothing is delivered, and the request leaves the board."
 msgstr "{station} 提出了此需求。不会送料，该请求将从看板中移除。"
-
-msgid "{tagged} of {total}"
-msgstr "{tagged} / {total}"
 
 msgid "{unbinned} in stock, in no bin"
 msgstr "库存 {unbinned}，不在任何料箱中"
@@ -618,9 +606,6 @@ msgstr "已分配给我"
 
 msgid "Assignee"
 msgstr "经办人"
-
-msgid "At most {max} tags per log"
-msgstr "每次记录最多 {max} 个标签"
 
 msgid "Attach file"
 msgstr "附加文件"
@@ -1021,12 +1006,6 @@ msgstr "已完成"
 msgid "Completing"
 msgstr "完成中"
 
-msgid "Confirm void"
-msgstr "确认作废"
-
-msgid "Confirm void of {tagNumber}"
-msgstr "确认作废 {tagNumber}"
-
 msgid "Connecting"
 msgstr "连接中"
 
@@ -1210,9 +1189,6 @@ msgstr "描述"
 msgid "Details"
 msgstr "详情"
 
-msgid "Difference: {difference}"
-msgstr "差异：{difference}"
-
 msgid "Discard"
 msgstr "丢弃"
 
@@ -1265,18 +1241,6 @@ msgstr "下载 {fileName}"
 
 msgid "Download Labels"
 msgstr "下载标签"
-
-msgid "Download PDF"
-msgstr "下载 PDF"
-
-msgid "Download ZPL"
-msgstr "下载 ZPL"
-
-msgid "Downloaded as PDF"
-msgstr "以 PDF 下载"
-
-msgid "Downloaded as ZPL"
-msgstr "以 ZPL 下载"
 
 msgid "Draft"
 msgstr "草稿"
@@ -1493,9 +1457,6 @@ msgstr "无法加载物料申请"
 msgid "Failed to load the bins. Close this and try again."
 msgstr "加载料箱失败。请关闭后重试。"
 
-msgid "Failed to load the partial ID tags. Close this and try again."
-msgstr "无法加载部分ID标签。请关闭后重试。"
-
 msgid "Failed to load the step records. Close this and try again."
 msgstr "加载步骤记录失败。请关闭后重试。"
 
@@ -1538,9 +1499,6 @@ msgstr "图片上传失败"
 
 msgid "Failed to upload signature"
 msgstr "上传签名失败"
-
-msgid "Failed to void the tag"
-msgstr "无法作废标签"
 
 msgid "Failure Mode"
 msgstr "失效模式"
@@ -1871,9 +1829,6 @@ msgstr "工单"
 
 msgid "Judged against the limits"
 msgstr "按限值判定"
-
-msgid "Keep"
-msgstr "保留"
 
 msgid "Keep navigation open"
 msgstr "保持导航展开"
@@ -2409,9 +2364,6 @@ msgstr "未找到选项。"
 msgid "No options found."
 msgstr "未找到选项。"
 
-msgid "No partial ID tags for this job"
-msgstr "此工单没有部分ID标签"
-
 msgid "No parts added yet"
 msgstr "还未添加零件"
 
@@ -2573,9 +2525,6 @@ msgstr "不在此清单中"
 
 msgid "Not picked"
 msgstr "未拣货"
-
-msgid "Not printed yet"
-msgstr "尚未打印"
 
 msgid "Not scheduled"
 msgstr "未安排"
@@ -2820,9 +2769,6 @@ msgstr "部分"
 msgid "Partial Disposition"
 msgstr "部分处置"
 
-msgid "Partial ID Tags"
-msgstr "部分ID标签"
-
 msgid "Parts"
 msgstr "零件"
 
@@ -3034,17 +2980,8 @@ msgstr "打印"
 msgid "Print batch list"
 msgstr "打印生产批次列表"
 
-msgid "Print partial ID tags"
-msgstr "打印部分ID标签"
-
 msgid "Print travelers"
 msgstr "打印流转卡"
-
-msgid "Printed"
-msgstr "已打印"
-
-msgid "Printed on {printerName}"
-msgstr "已在 {printerName} 上打印"
 
 msgid "Printed on the purchase orders you approve."
 msgstr "打印在您审批的采购订单上。"
@@ -3052,14 +2989,8 @@ msgstr "打印在您审批的采购订单上。"
 msgid "Printed on the purchase orders you approve. Only you can see it here."
 msgstr "打印在您审批的采购订单上。仅您可以在此看到它。"
 
-msgid "Printer"
-msgstr "打印机"
-
 msgid "Printer Settings"
 msgstr "打印机设置"
-
-msgid "Prints of {tagNumber}"
-msgstr "{tagNumber} 的打印记录"
 
 msgid "Priority"
 msgstr "优先级"
@@ -3124,12 +3055,6 @@ msgstr "数量 {0}"
 
 msgid "Quantity must be greater than 0"
 msgstr "数量必须大于 0"
-
-msgid "Quantity of tag {n}"
-msgstr "标签 {n} 的数量"
-
-msgid "Quantity per container"
-msgstr "每个容器的数量"
 
 msgid "Quantity to move"
 msgstr "待移动数量"
@@ -3256,12 +3181,6 @@ msgstr "拒绝批次"
 msgid "Released"
 msgstr "已下达"
 
-msgid "Remarks"
-msgstr "备注"
-
-msgid "Remarks of tag {n}"
-msgstr "标签 {n} 的备注"
-
 msgid "Remove"
 msgstr "移除"
 
@@ -3314,12 +3233,6 @@ msgstr "替换件"
 
 msgid "Replacement requested: {requested}"
 msgstr "已请求补料：{requested}"
-
-msgid "Reprint"
-msgstr "重新打印"
-
-msgid "Reprint them later from the job's Partial ID Tags."
-msgstr "稍后可在工单的部分ID标签中重新打印。"
 
 msgid "Request"
 msgstr "申请"
@@ -3434,9 +3347,6 @@ msgstr "已保存签名"
 #. placeholder {1}: bulkProgress.total
 msgid "Saving {0}/{1}"
 msgstr "正在保存 {0}/{1}"
-
-msgid "Saving the partial ID tags..."
-msgstr "正在保存部分ID标签..."
 
 msgid "Say who gets the replacement"
 msgstr "选择由谁领取替换件"
@@ -4083,12 +3993,6 @@ msgstr "系统"
 msgid "Tag"
 msgstr "标签"
 
-msgid "Tag {n} of {count}"
-msgstr "标签 {n} / {count}"
-
-msgid "Tag voided"
-msgstr "标签已作废"
-
 msgid "Take {label} off"
 msgstr "取下 {label}"
 
@@ -4199,9 +4103,6 @@ msgstr "工单已关闭"
 msgid "The job opens with your clock running."
 msgstr "工单打开时您的时钟开始运行。"
 
-msgid "The job's partial ID tags, newest first"
-msgstr "工单的部分ID标签，最新的在前"
-
 msgid "The jobs and parts that make up this run."
 msgstr "组成此次运行的工单和零件。"
 
@@ -4220,20 +4121,11 @@ msgstr "批次将标记为已通过，{remaining} 个剩余件将在此工序完
 msgid "The lot will still be dispositioned, but an NCR cannot be created until at least one Issue Type is configured."
 msgstr "该批次仍将进行处置，但在至少配置一个问题类型之前，无法创建NCR。"
 
-msgid "The quantity is logged. The tags were not saved."
-msgstr "数量已记录。标签未保存。"
-
-msgid "The quantity is not logged"
-msgstr "数量未记录"
-
 msgid "The result shows here as soon as it is recorded."
 msgstr "记录后结果将显示在此处。"
 
 msgid "The serial lookup failed. Try again."
 msgstr "序列号查询失败，请重试。"
-
-msgid "The tags are saved, but printing failed"
-msgstr "标签已保存，但打印失败"
 
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
@@ -4671,15 +4563,6 @@ msgstr "查看或打开"
 
 msgid "View Traceability"
 msgstr "查看可追溯性"
-
-msgid "Void"
-msgstr "作废"
-
-msgid "Void {tagNumber}"
-msgstr "作废 {tagNumber}"
-
-msgid "Voided"
-msgstr "已作废"
 
 msgid "Wait for the files to upload"
 msgstr "请等待文件上传完成"

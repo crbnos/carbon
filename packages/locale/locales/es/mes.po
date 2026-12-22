@@ -211,12 +211,6 @@ msgstr "{completions} unidades superadas se completarán."
 msgid "{count, plural, one {# photo} other {# photos}}"
 msgstr "{count, plural, one {# foto} other {# fotos}}"
 
-msgid "{count, plural, one {Saved # tag} other {Saved # tags}}"
-msgstr "{count, plural, one {# etiqueta guardada} other {# etiquetas guardadas}}"
-
-msgid "{count, plural, one {Sent # tag to {printerName}} other {Sent # tags to {printerName}}}"
-msgstr "{count, plural, one {# etiqueta enviada a {printerName}} other {# etiquetas enviadas a {printerName}}}"
-
 msgid "{days, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{days, plural, one {Retrasado por # día} other {Retrasado por # días}}"
 
@@ -264,9 +258,6 @@ msgstr "{lost} piezas escaneadas no se sacaron. Escanéalas de nuevo."
 
 msgid "{maxSizeMB}MB limit"
 msgstr "Límite de {maxSizeMB}MB"
-
-msgid "{n} of {count}"
-msgstr "{n} de {count}"
 
 msgid "{name} is already taken"
 msgstr "{name} ya está en uso"
@@ -317,9 +308,6 @@ msgstr "{serialNumber} está suspendida"
 
 msgid "{station} asked for it. Nothing is delivered, and the request leaves the board."
 msgstr "{station} lo solicitó. No se entrega nada y la solicitud sale del tablero."
-
-msgid "{tagged} of {total}"
-msgstr "{tagged} de {total}"
 
 msgid "{unbinned} in stock, in no bin"
 msgstr "{unbinned} en existencias, en ningún contenedor"
@@ -618,9 +606,6 @@ msgstr "Asignado a mí"
 
 msgid "Assignee"
 msgstr "Asignado"
-
-msgid "At most {max} tags per log"
-msgstr "Como máximo {max} etiquetas por registro"
 
 msgid "Attach file"
 msgstr "Adjuntar archivo"
@@ -1021,12 +1006,6 @@ msgstr "Completado"
 msgid "Completing"
 msgstr "Finalizando"
 
-msgid "Confirm void"
-msgstr "Confirmar anulación"
-
-msgid "Confirm void of {tagNumber}"
-msgstr "Confirmar anulación de {tagNumber}"
-
 msgid "Connecting"
 msgstr "Conectando"
 
@@ -1210,9 +1189,6 @@ msgstr "Descripción"
 msgid "Details"
 msgstr "Detalles"
 
-msgid "Difference: {difference}"
-msgstr "Diferencia: {difference}"
-
 msgid "Discard"
 msgstr "Descartar"
 
@@ -1265,18 +1241,6 @@ msgstr "Descargar {fileName}"
 
 msgid "Download Labels"
 msgstr "Descargar Etiquetas"
-
-msgid "Download PDF"
-msgstr "Descargar PDF"
-
-msgid "Download ZPL"
-msgstr "Descargar ZPL"
-
-msgid "Downloaded as PDF"
-msgstr "Descargado como PDF"
-
-msgid "Downloaded as ZPL"
-msgstr "Descargado como ZPL"
 
 msgid "Draft"
 msgstr "Borrador"
@@ -1493,9 +1457,6 @@ msgstr "No se pudieron cargar las solicitudes de material"
 msgid "Failed to load the bins. Close this and try again."
 msgstr "No se pudieron cargar los contenedores. Cierre esto e inténtelo de nuevo."
 
-msgid "Failed to load the partial ID tags. Close this and try again."
-msgstr "No se pudieron cargar las etiquetas ID parciales. Cierre esto e inténtelo de nuevo."
-
 msgid "Failed to load the step records. Close this and try again."
 msgstr "No se pudieron cargar los registros de pasos. Cierre esto e inténtelo de nuevo."
 
@@ -1538,9 +1499,6 @@ msgstr "Error al subir la imagen"
 
 msgid "Failed to upload signature"
 msgstr "Error al cargar la firma"
-
-msgid "Failed to void the tag"
-msgstr "No se pudo anular la etiqueta"
 
 msgid "Failure Mode"
 msgstr "Modo de falla"
@@ -1871,9 +1829,6 @@ msgstr "Órdenes de trabajo"
 
 msgid "Judged against the limits"
 msgstr "Evaluado según los límites"
-
-msgid "Keep"
-msgstr "Mantener"
 
 msgid "Keep navigation open"
 msgstr "Mantener navegación abierta"
@@ -2409,9 +2364,6 @@ msgstr "No se encontró ninguna opción."
 msgid "No options found."
 msgstr "No se encontraron opciones."
 
-msgid "No partial ID tags for this job"
-msgstr "No hay etiquetas ID parciales para esta orden de trabajo"
-
 msgid "No parts added yet"
 msgstr "Sin piezas agregadas aún"
 
@@ -2573,9 +2525,6 @@ msgstr "No está en esta lista"
 
 msgid "Not picked"
 msgstr "No preparado"
-
-msgid "Not printed yet"
-msgstr "Aún no impreso"
 
 msgid "Not scheduled"
 msgstr "No programado"
@@ -2820,9 +2769,6 @@ msgstr "Parcial"
 msgid "Partial Disposition"
 msgstr "Disposición Parcial"
 
-msgid "Partial ID Tags"
-msgstr "Etiquetas ID parciales"
-
 msgid "Parts"
 msgstr "Piezas"
 
@@ -3034,17 +2980,8 @@ msgstr "Imprimir"
 msgid "Print batch list"
 msgstr "Imprimir lista de lotes de producción"
 
-msgid "Print partial ID tags"
-msgstr "Imprimir etiquetas ID parciales"
-
 msgid "Print travelers"
 msgstr "Imprimir hojas viajeras"
-
-msgid "Printed"
-msgstr "Impreso"
-
-msgid "Printed on {printerName}"
-msgstr "Impreso en {printerName}"
 
 msgid "Printed on the purchase orders you approve."
 msgstr "Se imprime en las órdenes de compra que aprueba."
@@ -3052,14 +2989,8 @@ msgstr "Se imprime en las órdenes de compra que aprueba."
 msgid "Printed on the purchase orders you approve. Only you can see it here."
 msgstr "Se imprime en las órdenes de compra que aprueba. Solo usted puede verlo aquí."
 
-msgid "Printer"
-msgstr "Impresora"
-
 msgid "Printer Settings"
 msgstr "Configuración de impresora"
-
-msgid "Prints of {tagNumber}"
-msgstr "Impresiones de {tagNumber}"
 
 msgid "Priority"
 msgstr "Prioridad"
@@ -3124,12 +3055,6 @@ msgstr "Cantidad {0}"
 
 msgid "Quantity must be greater than 0"
 msgstr "La cantidad debe ser mayor que 0"
-
-msgid "Quantity of tag {n}"
-msgstr "Cantidad de la etiqueta {n}"
-
-msgid "Quantity per container"
-msgstr "Cantidad por contenedor"
 
 msgid "Quantity to move"
 msgstr "Cantidad a mover"
@@ -3256,12 +3181,6 @@ msgstr "Rechazar lote"
 msgid "Released"
 msgstr "Liberado"
 
-msgid "Remarks"
-msgstr "Observaciones"
-
-msgid "Remarks of tag {n}"
-msgstr "Observaciones de la etiqueta {n}"
-
 msgid "Remove"
 msgstr "Quitar"
 
@@ -3314,12 +3233,6 @@ msgstr "Reemplazo"
 
 msgid "Replacement requested: {requested}"
 msgstr "Reposición solicitada: {requested}"
-
-msgid "Reprint"
-msgstr "Reimprimir"
-
-msgid "Reprint them later from the job's Partial ID Tags."
-msgstr "Reimprímalas más tarde desde las Etiquetas ID parciales de la orden de trabajo."
 
 msgid "Request"
 msgstr "Solicitud"
@@ -3434,9 +3347,6 @@ msgstr "Firma guardada"
 #. placeholder {1}: bulkProgress.total
 msgid "Saving {0}/{1}"
 msgstr "Guardando {0}/{1}"
-
-msgid "Saving the partial ID tags..."
-msgstr "Guardando las etiquetas ID parciales..."
 
 msgid "Say who gets the replacement"
 msgstr "Indique quién recibe el reemplazo"
@@ -4083,12 +3993,6 @@ msgstr "Sistema"
 msgid "Tag"
 msgstr "Etiqueta"
 
-msgid "Tag {n} of {count}"
-msgstr "Etiqueta {n} de {count}"
-
-msgid "Tag voided"
-msgstr "Etiqueta anulada"
-
 msgid "Take {label} off"
 msgstr "Quitar {label}"
 
@@ -4199,9 +4103,6 @@ msgstr "La orden de trabajo está cerrada"
 msgid "The job opens with your clock running."
 msgstr "La orden de trabajo se abre con tu reloj en marcha."
 
-msgid "The job's partial ID tags, newest first"
-msgstr "Las etiquetas ID parciales de la orden de trabajo, las más recientes primero"
-
 msgid "The jobs and parts that make up this run."
 msgstr "Las órdenes de trabajo y piezas que componen esta ejecución."
 
@@ -4220,20 +4121,11 @@ msgstr "El lote será marcado como Superado y {remaining} unidades restantes se 
 msgid "The lot will still be dispositioned, but an NCR cannot be created until at least one Issue Type is configured."
 msgstr "El lote seguirá siendo disposicionado, pero no se puede crear un NCR hasta que se configure al menos un tipo de problema."
 
-msgid "The quantity is logged. The tags were not saved."
-msgstr "La cantidad está registrada. Las etiquetas no se guardaron."
-
-msgid "The quantity is not logged"
-msgstr "La cantidad no está registrada"
-
 msgid "The result shows here as soon as it is recorded."
 msgstr "El resultado aparecerá aquí en cuanto se registre."
 
 msgid "The serial lookup failed. Try again."
 msgstr "No se pudo completar la búsqueda del número de serie. Inténtelo de nuevo."
-
-msgid "The tags are saved, but printing failed"
-msgstr "Las etiquetas están guardadas, pero no se pudieron imprimir"
 
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
@@ -4671,15 +4563,6 @@ msgstr "Ver o abrir"
 
 msgid "View Traceability"
 msgstr "Ver trazabilidad"
-
-msgid "Void"
-msgstr "Anular"
-
-msgid "Void {tagNumber}"
-msgstr "Anular {tagNumber}"
-
-msgid "Voided"
-msgstr "Anulado"
 
 msgid "Wait for the files to upload"
 msgstr "Espere a que se suban los archivos"

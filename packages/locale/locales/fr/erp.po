@@ -1311,9 +1311,6 @@ msgstr "{missingSupplier, plural, one {# pièce cochée nécessite un fournisseu
 msgid "{more} more"
 msgstr "{more} de plus"
 
-msgid "{n} of {count}"
-msgstr "{n} sur {count}"
-
 msgid "{name} at {station}"
 msgstr "{name} à {station}"
 
@@ -8793,9 +8790,6 @@ msgstr "Contacts"
 
 msgid "Contained"
 msgstr "Contenu"
-
-msgid "Container"
-msgstr "Contenant"
 
 msgid "Containment"
 msgstr "Confinement"
@@ -18127,12 +18121,6 @@ msgstr "Nom"
 msgid "Last Name"
 msgstr "Nom de famille"
 
-msgid "Last Printed At"
-msgstr "Dernière impression le"
-
-msgid "Last Printed By"
-msgstr "Dernière impression par"
-
 #. placeholder {0}: record.error
 msgid "Last push {when} failed: {0}"
 msgstr "Le dernier envoi {when} a échoué : {0}"
@@ -24061,9 +24049,6 @@ msgstr "Fournisseur de pièces créé"
 msgid "Partial"
 msgstr "Partielle"
 
-msgid "Partial ID Tags"
-msgstr "Étiquettes ID partielles"
-
 msgid "Partial Lot"
 msgstr "Lot partiel"
 
@@ -25379,9 +25364,6 @@ msgstr "Imprimantes"
 
 msgid "Printing"
 msgstr "Impression"
-
-msgid "Prints"
-msgstr "Impressions"
 
 msgid "Prints as"
 msgstr "S'imprime comme"
@@ -27280,9 +27262,6 @@ msgstr "Soldes restants dus aux fournisseurs, triés par échéance la plus proc
 
 msgid "Remaining balances with suppliers, sorted by the earliest due. Planned requests are reminders while ready requests go to Ramp."
 msgstr "Soldes restants dus aux fournisseurs, triés par échéance la plus proche. Les demandes planifiées sont des rappels, tandis que les demandes prêtes sont transmises à Ramp."
-
-msgid "Remarks"
-msgstr "Remarques"
 
 msgid "Remeasurement journal (the effective date and the classification are checked when you confirm):"
 msgstr "Journal de réévaluation (la date d'effet et la classification sont vérifiées quand vous confirmez) :"
@@ -32701,9 +32680,6 @@ msgstr "Tableau"
 msgid "Table actions"
 msgstr "Actions du tableau"
 
-msgid "Tag"
-msgstr "Étiquette"
-
 msgid "Tags"
 msgstr "Étiquettes"
 
@@ -37621,12 +37597,6 @@ msgstr "Invalidé <0/>"
 
 msgid "Voided <0/> by <1/>"
 msgstr "Invalidé <0/> par <1/>"
-
-msgid "Voided At"
-msgstr "Invalidé le"
-
-msgid "Voided By"
-msgstr "Invalidé par"
 
 msgid "Voiding reverses its postings and keeps it on record. That is usually all a mistake needs, and it needs no approval."
 msgstr "L'invalidation extourne ses comptabilisations et la conserve dans l'historique. C'est généralement tout ce qu'une erreur demande, et aucune approbation n'est nécessaire."

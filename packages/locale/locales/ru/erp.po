@@ -1311,9 +1311,6 @@ msgstr "{missingSupplier, plural, one {# отмеченная деталь тр�
 msgid "{more} more"
 msgstr "Еще {more}"
 
-msgid "{n} of {count}"
-msgstr "{n} из {count}"
-
 msgid "{name} at {station}"
 msgstr "{name} на {station}"
 
@@ -8793,9 +8790,6 @@ msgstr "Контактные лица"
 
 msgid "Contained"
 msgstr "Локализовано"
-
-msgid "Container"
-msgstr "Контейнер"
 
 msgid "Containment"
 msgstr "Локализация"
@@ -18127,12 +18121,6 @@ msgstr "Фамилия"
 msgid "Last Name"
 msgstr "Фамилия"
 
-msgid "Last Printed At"
-msgstr "Дата последней печати"
-
-msgid "Last Printed By"
-msgstr "Кто последним напечатал"
-
 #. placeholder {0}: record.error
 msgid "Last push {when} failed: {0}"
 msgstr "Последняя попытка отправки {when} не удалась: {0}"
@@ -24061,9 +24049,6 @@ msgstr "Поставщик детали создан"
 msgid "Partial"
 msgstr "Частично"
 
-msgid "Partial ID Tags"
-msgstr "Частичные ID-этикетки"
-
 msgid "Partial Lot"
 msgstr "Частичная партия"
 
@@ -25379,9 +25364,6 @@ msgstr "Принтеры"
 
 msgid "Printing"
 msgstr "Печать"
-
-msgid "Prints"
-msgstr "Печати"
 
 msgid "Prints as"
 msgstr "Печатается как"
@@ -27280,9 +27262,6 @@ msgstr "Остатки по поставщикам, отсортированны
 
 msgid "Remaining balances with suppliers, sorted by the earliest due. Planned requests are reminders while ready requests go to Ramp."
 msgstr "Остатки по поставщикам, отсортированные по ближайшему сроку оплаты. Запланированные запросы — это напоминания, готовые запросы передаются в Ramp."
-
-msgid "Remarks"
-msgstr "Примечания"
 
 msgid "Remeasurement journal (the effective date and the classification are checked when you confirm):"
 msgstr "Операция переоценки (дата вступления в силу и классификация проверяются при подтверждении):"
@@ -32701,9 +32680,6 @@ msgstr "Таблица"
 msgid "Table actions"
 msgstr "Действия таблицы"
 
-msgid "Tag"
-msgstr "Этикетка"
-
 msgid "Tags"
 msgstr "Теги"
 
@@ -37621,12 +37597,6 @@ msgstr "Аннулировано <0/>"
 
 msgid "Voided <0/> by <1/>"
 msgstr "Аннулировано <0/> пользователем <1/>"
-
-msgid "Voided At"
-msgstr "Дата аннулирования"
-
-msgid "Voided By"
-msgstr "Кем аннулировано"
 
 msgid "Voiding reverses its postings and keeps it on record. That is usually all a mistake needs, and it needs no approval."
 msgstr "Аннулирование сторнирует его проведения и сохраняет документ в учёте. Обычно при ошибке этого достаточно, и утверждение не требуется."

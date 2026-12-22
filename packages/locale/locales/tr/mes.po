@@ -211,12 +211,6 @@ msgstr "{completions} geçti birim(ler) tamamlanacak."
 msgid "{count, plural, one {# photo} other {# photos}}"
 msgstr "{count, plural, one {# fotoğraf} other {# fotoğraf}}"
 
-msgid "{count, plural, one {Saved # tag} other {Saved # tags}}"
-msgstr "{count, plural, one {# etiket kaydedildi} other {# etiket kaydedildi}}"
-
-msgid "{count, plural, one {Sent # tag to {printerName}} other {Sent # tags to {printerName}}}"
-msgstr "{count, plural, one {# etiket {printerName} yazıcısına gönderildi} other {# etiket {printerName} yazıcısına gönderildi}}"
-
 msgid "{days, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{days, plural, one {Hedeften # gün geride} other {Hedeften # gün geride}}"
 
@@ -264,9 +258,6 @@ msgstr "{lost} taranmış adet çıkış yapılmadı. Yeniden tarayın."
 
 msgid "{maxSizeMB}MB limit"
 msgstr "{maxSizeMB}MB sınırı"
-
-msgid "{n} of {count}"
-msgstr "{n} / {count}"
 
 msgid "{name} is already taken"
 msgstr "{name} zaten kullanılıyor"
@@ -317,9 +308,6 @@ msgstr "{serialNumber} askıda"
 
 msgid "{station} asked for it. Nothing is delivered, and the request leaves the board."
 msgstr "{station} bunu istedi. Hiçbir şey teslim edilmez ve talep panodan kaldırılır."
-
-msgid "{tagged} of {total}"
-msgstr "{tagged} / {total}"
 
 msgid "{unbinned} in stock, in no bin"
 msgstr "{unbinned} stokta, hiçbir gözde değil"
@@ -618,9 +606,6 @@ msgstr "Bana Atananlar"
 
 msgid "Assignee"
 msgstr "Atanan"
-
-msgid "At most {max} tags per log"
-msgstr "Kayıt başına en fazla {max} etiket"
 
 msgid "Attach file"
 msgstr "Dosya ekle"
@@ -1021,12 +1006,6 @@ msgstr "Tamamlandı"
 msgid "Completing"
 msgstr "Tamamlanıyor"
 
-msgid "Confirm void"
-msgstr "Hükümsüz kılmayı onayla"
-
-msgid "Confirm void of {tagNumber}"
-msgstr "{tagNumber} için hükümsüz kılmayı onayla"
-
 msgid "Connecting"
 msgstr "Bağlanıyor"
 
@@ -1210,9 +1189,6 @@ msgstr "Açıklama"
 msgid "Details"
 msgstr "Detaylar"
 
-msgid "Difference: {difference}"
-msgstr "Fark: {difference}"
-
 msgid "Discard"
 msgstr "Atıkla"
 
@@ -1265,18 +1241,6 @@ msgstr "{fileName} dosyasını indir"
 
 msgid "Download Labels"
 msgstr "Etiketleri İndir"
-
-msgid "Download PDF"
-msgstr "PDF'i İndir"
-
-msgid "Download ZPL"
-msgstr "ZPL'i İndir"
-
-msgid "Downloaded as PDF"
-msgstr "PDF olarak indirildi"
-
-msgid "Downloaded as ZPL"
-msgstr "ZPL olarak indirildi"
 
 msgid "Draft"
 msgstr "Taslak"
@@ -1493,9 +1457,6 @@ msgstr "Malzeme talepleri yüklenemedi"
 msgid "Failed to load the bins. Close this and try again."
 msgstr "Gözler yüklenemedi. Bunu kapatıp yeniden deneyin."
 
-msgid "Failed to load the partial ID tags. Close this and try again."
-msgstr "Kısmi ID etiketleri yüklenemedi. Bunu kapatıp tekrar deneyin."
-
 msgid "Failed to load the step records. Close this and try again."
 msgstr "Adım kayıtları yüklenemedi. Bunu kapatıp yeniden deneyin."
 
@@ -1538,9 +1499,6 @@ msgstr "Görsel yüklenemedi"
 
 msgid "Failed to upload signature"
 msgstr "İmzayı yüklemede başarısız oldu"
-
-msgid "Failed to void the tag"
-msgstr "Etiket hükümsüz kılınamadı"
 
 msgid "Failure Mode"
 msgstr "Arıza Modu"
@@ -1871,9 +1829,6 @@ msgstr "İş emirleri"
 
 msgid "Judged against the limits"
 msgstr "Sınırlara göre değerlendirildi"
-
-msgid "Keep"
-msgstr "Tut"
 
 msgid "Keep navigation open"
 msgstr "Gezinmeyi açık tut"
@@ -2409,9 +2364,6 @@ msgstr "Hiç seçenek bulunamadı."
 msgid "No options found."
 msgstr "Seçenek bulunamadı."
 
-msgid "No partial ID tags for this job"
-msgstr "Bu iş emri için kısmi ID etiketi yok"
-
 msgid "No parts added yet"
 msgstr "Henüz parça eklenmedi"
 
@@ -2573,9 +2525,6 @@ msgstr "Bu listede yok"
 
 msgid "Not picked"
 msgstr "Toplanmadı"
-
-msgid "Not printed yet"
-msgstr "Henüz yazdırılmadı"
 
 msgid "Not scheduled"
 msgstr "Planlanmamış"
@@ -2820,9 +2769,6 @@ msgstr "Kısmi"
 msgid "Partial Disposition"
 msgstr "Kısmi Karar"
 
-msgid "Partial ID Tags"
-msgstr "Kısmi ID Etiketleri"
-
 msgid "Parts"
 msgstr "Parçalar"
 
@@ -3034,17 +2980,8 @@ msgstr "Yazdır"
 msgid "Print batch list"
 msgstr "Yazdır parti listesini"
 
-msgid "Print partial ID tags"
-msgstr "Kısmi ID etiketlerini yazdır"
-
 msgid "Print travelers"
 msgstr "İş takip kartlarını yazdır"
-
-msgid "Printed"
-msgstr "Yazdırıldı"
-
-msgid "Printed on {printerName}"
-msgstr "{printerName} üzerinde yazdırıldı"
 
 msgid "Printed on the purchase orders you approve."
 msgstr "Onayladığınız satın alma siparişlerine yazdırılır."
@@ -3052,14 +2989,8 @@ msgstr "Onayladığınız satın alma siparişlerine yazdırılır."
 msgid "Printed on the purchase orders you approve. Only you can see it here."
 msgstr "Onayladığınız satın alma siparişlerine yazdırılır. Burada yalnızca siz görebilirsiniz."
 
-msgid "Printer"
-msgstr "Yazıcı"
-
 msgid "Printer Settings"
 msgstr "Yazıcı Ayarları"
-
-msgid "Prints of {tagNumber}"
-msgstr "{tagNumber} için yazdırmalar"
 
 msgid "Priority"
 msgstr "Öncelik"
@@ -3124,12 +3055,6 @@ msgstr "Miktar {0}"
 
 msgid "Quantity must be greater than 0"
 msgstr "Miktar 0'dan büyük olmalıdır"
-
-msgid "Quantity of tag {n}"
-msgstr "Etiket {n} miktarı"
-
-msgid "Quantity per container"
-msgstr "Kap başına miktar"
 
 msgid "Quantity to move"
 msgstr "Taşınacak miktar"
@@ -3256,12 +3181,6 @@ msgstr "Lotu Reddet"
 msgid "Released"
 msgstr "Serbest bırakıldı"
 
-msgid "Remarks"
-msgstr "Açıklamalar"
-
-msgid "Remarks of tag {n}"
-msgstr "Etiket {n} açıklamaları"
-
 msgid "Remove"
 msgstr "Kaldır"
 
@@ -3314,12 +3233,6 @@ msgstr "Yedek"
 
 msgid "Replacement requested: {requested}"
 msgstr "Yedek istendi: {requested}"
-
-msgid "Reprint"
-msgstr "Yeniden Yazdır"
-
-msgid "Reprint them later from the job's Partial ID Tags."
-msgstr "Bunları daha sonra iş emrinin Kısmi ID Etiketleri listesinden yeniden yazdırın."
 
 msgid "Request"
 msgstr "Talep"
@@ -3434,9 +3347,6 @@ msgstr "İmza kaydedildi"
 #. placeholder {1}: bulkProgress.total
 msgid "Saving {0}/{1}"
 msgstr "Kaydediliyor {0}/{1}"
-
-msgid "Saving the partial ID tags..."
-msgstr "Kısmi ID etiketleri kaydediliyor..."
 
 msgid "Say who gets the replacement"
 msgstr "Yedeği kimin alacağını belirtin"
@@ -4083,12 +3993,6 @@ msgstr "Sistem"
 msgid "Tag"
 msgstr "Etiket"
 
-msgid "Tag {n} of {count}"
-msgstr "Etiket {n} / {count}"
-
-msgid "Tag voided"
-msgstr "Etiket hükümsüz kılındı"
-
 msgid "Take {label} off"
 msgstr "{label} öğesini kaldır"
 
@@ -4199,9 +4103,6 @@ msgstr "İş emri kapatıldı"
 msgid "The job opens with your clock running."
 msgstr "İş emri açılırken saatin çalışmaya başlar."
 
-msgid "The job's partial ID tags, newest first"
-msgstr "İş emrinin kısmi ID etiketleri, en yeni önce"
-
 msgid "The jobs and parts that make up this run."
 msgstr "Bu çalıştırmayı oluşturan iş emirleri ve parçalar."
 
@@ -4220,20 +4121,11 @@ msgstr "Lot Geçti olarak işaretlenecek ve {remaining} kalan birim bu operasyon
 msgid "The lot will still be dispositioned, but an NCR cannot be created until at least one Issue Type is configured."
 msgstr "Lot yine de işleme tabi tutulacak, ancak en az bir Sorun Türü yapılandırılana kadar bir NCR oluşturulamaz."
 
-msgid "The quantity is logged. The tags were not saved."
-msgstr "Miktar kaydedildi. Etiketler kaydedilmedi."
-
-msgid "The quantity is not logged"
-msgstr "Miktar kaydedilmedi"
-
 msgid "The result shows here as soon as it is recorded."
 msgstr "Sonuç kaydedilir kaydedilmez burada görünür."
 
 msgid "The serial lookup failed. Try again."
 msgstr "Seri numarası sorgusu başarısız oldu. Tekrar deneyin."
-
-msgid "The tags are saved, but printing failed"
-msgstr "Etiketler kaydedildi ancak yazdırma başarısız oldu"
 
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
@@ -4671,15 +4563,6 @@ msgstr "Görüntüle veya aç"
 
 msgid "View Traceability"
 msgstr "İzlenebilirliği görüntüle"
-
-msgid "Void"
-msgstr "Hükümsüz kıl"
-
-msgid "Void {tagNumber}"
-msgstr "{tagNumber} hükümsüz kıl"
-
-msgid "Voided"
-msgstr "Hükümsüz"
 
 msgid "Wait for the files to upload"
 msgstr "Dosyaların yüklenmesini bekleyin"

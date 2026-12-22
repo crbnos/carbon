@@ -1311,9 +1311,6 @@ msgstr "{missingSupplier, plural, one {선택한 부품 #개에 공급업체가 
 msgid "{more} more"
 msgstr "{more}개 더"
 
-msgid "{n} of {count}"
-msgstr "{n} / {count}"
-
 msgid "{name} at {station}"
 msgstr "{name} {station}에서"
 
@@ -8793,9 +8790,6 @@ msgstr "담당자"
 
 msgid "Contained"
 msgstr "격리됨"
-
-msgid "Container"
-msgstr "용기"
 
 msgid "Containment"
 msgstr "격리"
@@ -18127,12 +18121,6 @@ msgstr "성"
 msgid "Last Name"
 msgstr "성"
 
-msgid "Last Printed At"
-msgstr "마지막 인쇄 시간"
-
-msgid "Last Printed By"
-msgstr "마지막 인쇄자"
-
 #. placeholder {0}: record.error
 msgid "Last push {when} failed: {0}"
 msgstr "마지막 전송 {when} 실패: {0}"
@@ -24061,9 +24049,6 @@ msgstr "부품 공급업체 생성"
 msgid "Partial"
 msgstr "부분"
 
-msgid "Partial ID Tags"
-msgstr "부분 ID 태그"
-
 msgid "Partial Lot"
 msgstr "부분 로트"
 
@@ -25379,9 +25364,6 @@ msgstr "프린터"
 
 msgid "Printing"
 msgstr "인쇄"
-
-msgid "Prints"
-msgstr "인쇄 횟수"
 
 msgid "Prints as"
 msgstr "인쇄 내용"
@@ -27280,9 +27262,6 @@ msgstr "공급업체별 잔액을 가장 빠른 만기순으로 정렬합니다.
 
 msgid "Remaining balances with suppliers, sorted by the earliest due. Planned requests are reminders while ready requests go to Ramp."
 msgstr "공급업체별 잔액을 가장 빠른 만기순으로 정렬합니다. 계획됨 요청은 알림이며, 준비됨 요청은 Ramp로 넘어갑니다."
-
-msgid "Remarks"
-msgstr "비고"
 
 msgid "Remeasurement journal (the effective date and the classification are checked when you confirm):"
 msgstr "재측정 전표 (유효 날짜 및 분류는 확인 시 검증됩니다):"
@@ -32701,9 +32680,6 @@ msgstr "테이블"
 msgid "Table actions"
 msgstr "테이블 작업"
 
-msgid "Tag"
-msgstr "태그"
-
 msgid "Tags"
 msgstr "태그"
 
@@ -37621,12 +37597,6 @@ msgstr "무효 처리됨 <0/>"
 
 msgid "Voided <0/> by <1/>"
 msgstr "무효 처리됨 <0/> - <1/>"
-
-msgid "Voided At"
-msgstr "무효 처리 일시"
-
-msgid "Voided By"
-msgstr "무효 처리자"
 
 msgid "Voiding reverses its postings and keeps it on record. That is usually all a mistake needs, and it needs no approval."
 msgstr "무효 처리하면 전기가 역분개되고 기록은 남습니다. 실수는 보통 이것으로 충분하며 승인도 필요 없습니다."

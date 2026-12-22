@@ -1311,9 +1311,6 @@ msgstr "{missingSupplier, plural, one {# zaznaczona część wymaga dostawcy. Wy
 msgid "{more} more"
 msgstr "{more} więcej"
 
-msgid "{n} of {count}"
-msgstr "{n} z {count}"
-
 msgid "{name} at {station}"
 msgstr "{name} na {station}"
 
@@ -8793,9 +8790,6 @@ msgstr "Kontakty"
 
 msgid "Contained"
 msgstr "Zawarte"
-
-msgid "Container"
-msgstr "Pojemnik"
 
 msgid "Containment"
 msgstr "Zabezpieczenie"
@@ -18127,12 +18121,6 @@ msgstr "Nazwisko"
 msgid "Last Name"
 msgstr "Nazwisko"
 
-msgid "Last Printed At"
-msgstr "Data ostatniego wydruku"
-
-msgid "Last Printed By"
-msgstr "Ostatnio drukowane przez"
-
 #. placeholder {0}: record.error
 msgid "Last push {when} failed: {0}"
 msgstr "Ostatnie wysłanie {when} nie powiodło się: {0}"
@@ -24061,9 +24049,6 @@ msgstr "Dostawca części utworzony"
 msgid "Partial"
 msgstr "Częściowa"
 
-msgid "Partial ID Tags"
-msgstr "Częściowe etykiety ID"
-
 msgid "Partial Lot"
 msgstr "Partia Częściowa"
 
@@ -25379,9 +25364,6 @@ msgstr "Drukarki"
 
 msgid "Printing"
 msgstr "Drukowanie"
-
-msgid "Prints"
-msgstr "Wydruki"
 
 msgid "Prints as"
 msgstr "Drukuje się jako"
@@ -27280,9 +27262,6 @@ msgstr "Pozostałe salda z dostawcami, posortowane według najwcześniejszego te
 
 msgid "Remaining balances with suppliers, sorted by the earliest due. Planned requests are reminders while ready requests go to Ramp."
 msgstr "Pozostałe salda z dostawcami, posortowane według najwcześniejszego terminu płatności. Zaplanowane żądania to przypomnienia, a gotowe żądania trafiają do Ramp."
-
-msgid "Remarks"
-msgstr "Uwagi"
 
 msgid "Remeasurement journal (the effective date and the classification are checked when you confirm):"
 msgstr "Dowód księgowy przeszacowania (data wejścia w życie i klasyfikacja są sprawdzane podczas potwierdzenia):"
@@ -32701,9 +32680,6 @@ msgstr "Tabela"
 msgid "Table actions"
 msgstr "Akcje tabeli"
 
-msgid "Tag"
-msgstr "Etykieta"
-
 msgid "Tags"
 msgstr "Tagi"
 
@@ -37621,12 +37597,6 @@ msgstr "Unieważniono <0/>"
 
 msgid "Voided <0/> by <1/>"
 msgstr "Unieważniono <0/> przez <1/>"
-
-msgid "Voided At"
-msgstr "Data unieważnienia"
-
-msgid "Voided By"
-msgstr "Unieważniono przez"
 
 msgid "Voiding reverses its postings and keeps it on record. That is usually all a mistake needs, and it needs no approval."
 msgstr "Unieważnienie wystornowuje jego księgowania i zachowuje dokument w rejestrze. Zwykle to wystarcza przy pomyłce i nie wymaga zatwierdzenia."

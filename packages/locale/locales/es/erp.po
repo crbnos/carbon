@@ -1311,9 +1311,6 @@ msgstr "{missingSupplier, plural, one {# pieza marcada necesita un proveedor. Se
 msgid "{more} more"
 msgstr "{more} más"
 
-msgid "{n} of {count}"
-msgstr "{n} de {count}"
-
 msgid "{name} at {station}"
 msgstr "{name} en {station}"
 
@@ -8793,9 +8790,6 @@ msgstr "Contactos"
 
 msgid "Contained"
 msgstr "Contenido"
-
-msgid "Container"
-msgstr "Contenedor"
 
 msgid "Containment"
 msgstr "Contención"
@@ -18127,12 +18121,6 @@ msgstr "Apellido"
 msgid "Last Name"
 msgstr "Apellido"
 
-msgid "Last Printed At"
-msgstr "Última impresión el"
-
-msgid "Last Printed By"
-msgstr "Última impresión por"
-
 #. placeholder {0}: record.error
 msgid "Last push {when} failed: {0}"
 msgstr "El último envío {when} falló: {0}"
@@ -24061,9 +24049,6 @@ msgstr "Proveedor de pieza creado"
 msgid "Partial"
 msgstr "Parcial"
 
-msgid "Partial ID Tags"
-msgstr "Etiquetas ID parciales"
-
 msgid "Partial Lot"
 msgstr "Lote Parcial"
 
@@ -25379,9 +25364,6 @@ msgstr "Impresoras"
 
 msgid "Printing"
 msgstr "Impresión"
-
-msgid "Prints"
-msgstr "Impresiones"
 
 msgid "Prints as"
 msgstr "Se imprime como"
@@ -27280,9 +27262,6 @@ msgstr "Saldos pendientes con proveedores, ordenados por la fecha de vencimiento
 
 msgid "Remaining balances with suppliers, sorted by the earliest due. Planned requests are reminders while ready requests go to Ramp."
 msgstr "Saldos pendientes con proveedores, ordenados por la fecha de vencimiento más próxima. Las solicitudes planificadas son recordatorios, mientras que las solicitudes listas se envían a Ramp."
-
-msgid "Remarks"
-msgstr "Observaciones"
 
 msgid "Remeasurement journal (the effective date and the classification are checked when you confirm):"
 msgstr "Asiento de revaluación (la fecha efectiva y la clasificación se verifican cuando confirma):"
@@ -32701,9 +32680,6 @@ msgstr "Tabla"
 msgid "Table actions"
 msgstr "Acciones de tabla"
 
-msgid "Tag"
-msgstr "Etiqueta"
-
 msgid "Tags"
 msgstr "Etiquetas"
 
@@ -37621,12 +37597,6 @@ msgstr "Anulado <0/>"
 
 msgid "Voided <0/> by <1/>"
 msgstr "Anulado <0/> por <1/>"
-
-msgid "Voided At"
-msgstr "Anulado el"
-
-msgid "Voided By"
-msgstr "Anulado por"
 
 msgid "Voiding reverses its postings and keeps it on record. That is usually all a mistake needs, and it needs no approval."
 msgstr "Anular revierte sus contabilizaciones y lo conserva en el registro. Suele bastar para corregir un error, y no requiere aprobación."

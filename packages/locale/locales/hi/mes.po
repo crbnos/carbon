@@ -211,12 +211,6 @@ msgstr "{completions} उत्तीर्ण इकाई(यों) को �
 msgid "{count, plural, one {# photo} other {# photos}}"
 msgstr "{count, plural, one {# फ़ोटो} other {# फ़ोटो}}"
 
-msgid "{count, plural, one {Saved # tag} other {Saved # tags}}"
-msgstr "{count, plural, one {# टैग सहेजा गया} other {# टैग सहेजे गए}}"
-
-msgid "{count, plural, one {Sent # tag to {printerName}} other {Sent # tags to {printerName}}}"
-msgstr "{count, plural, one {# टैग {printerName} को भेजा गया} other {# टैग {printerName} को भेजे गए}}"
-
 msgid "{days, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{days, plural, one {लक्ष्य से # दिन पीछे} other {लक्ष्य से # दिन पीछे}}"
 
@@ -264,9 +258,6 @@ msgstr "{lost} स्कैन की गई इकाइयाँ निर्�
 
 msgid "{maxSizeMB}MB limit"
 msgstr "{maxSizeMB}MB सीमा"
-
-msgid "{n} of {count}"
-msgstr "{count} में से {n}"
 
 msgid "{name} is already taken"
 msgstr "{name} पहले से मौजूद है"
@@ -317,9 +308,6 @@ msgstr "{serialNumber} होल्ड पर है"
 
 msgid "{station} asked for it. Nothing is delivered, and the request leaves the board."
 msgstr "{station} ने इसका अनुरोध किया था। कुछ भी पहुँचाया नहीं जाता, और अनुरोध बोर्ड से हट जाता है।"
-
-msgid "{tagged} of {total}"
-msgstr "{total} में से {tagged}"
 
 msgid "{unbinned} in stock, in no bin"
 msgstr "{unbinned} स्टॉक में, किसी बिन में नहीं"
@@ -618,9 +606,6 @@ msgstr "मुझे असाइन किया गया"
 
 msgid "Assignee"
 msgstr "असाइनी"
-
-msgid "At most {max} tags per log"
-msgstr "प्रति लॉग अधिकतम {max} टैग"
 
 msgid "Attach file"
 msgstr "फ़ाइल संलग्न करें"
@@ -1021,12 +1006,6 @@ msgstr "पूर्ण"
 msgid "Completing"
 msgstr "पूर्ण हो रहा है"
 
-msgid "Confirm void"
-msgstr "अमान्य करने की पुष्टि करें"
-
-msgid "Confirm void of {tagNumber}"
-msgstr "{tagNumber} को अमान्य करने की पुष्टि करें"
-
 msgid "Connecting"
 msgstr "जुड़ रहा है"
 
@@ -1210,9 +1189,6 @@ msgstr "विवरण"
 msgid "Details"
 msgstr "विवरण"
 
-msgid "Difference: {difference}"
-msgstr "अंतर: {difference}"
-
 msgid "Discard"
 msgstr "त्यागें"
 
@@ -1265,18 +1241,6 @@ msgstr "{fileName} डाउनलोड करें"
 
 msgid "Download Labels"
 msgstr "लेबल डाउनलोड करें"
-
-msgid "Download PDF"
-msgstr "PDF डाउनलोड करें"
-
-msgid "Download ZPL"
-msgstr "ZPL डाउनलोड करें"
-
-msgid "Downloaded as PDF"
-msgstr "PDF के रूप में डाउनलोड किया गया"
-
-msgid "Downloaded as ZPL"
-msgstr "ZPL के रूप में डाउनलोड किया गया"
 
 msgid "Draft"
 msgstr "ड्राफ्ट"
@@ -1493,9 +1457,6 @@ msgstr "सामग्री अनुरोध लोड नहीं हो �
 msgid "Failed to load the bins. Close this and try again."
 msgstr "बिन लोड करने में विफल। इसे बंद करें और फिर से कोशिश करें।"
 
-msgid "Failed to load the partial ID tags. Close this and try again."
-msgstr "आंशिक ID टैग लोड नहीं हो सके। इसे बंद करें और फिर से प्रयास करें।"
-
 msgid "Failed to load the step records. Close this and try again."
 msgstr "चरण रिकॉर्ड लोड करने में विफल। इसे बंद करें और फिर से कोशिश करें।"
 
@@ -1538,9 +1499,6 @@ msgstr "इमेज अपलोड करने में विफल"
 
 msgid "Failed to upload signature"
 msgstr "हस्ताक्षर अपलोड करने में विफल"
-
-msgid "Failed to void the tag"
-msgstr "टैग को अमान्य नहीं किया जा सका"
 
 msgid "Failure Mode"
 msgstr "विफलता मोड"
@@ -1871,9 +1829,6 @@ msgstr "जॉब"
 
 msgid "Judged against the limits"
 msgstr "सीमाओं के अनुसार जांचा गया"
-
-msgid "Keep"
-msgstr "रखें"
 
 msgid "Keep navigation open"
 msgstr "नेविगेशन खुला रखें"
@@ -2409,9 +2364,6 @@ msgstr "कोई विकल्प नहीं मिला।"
 msgid "No options found."
 msgstr "कोई विकल्प नहीं मिला।"
 
-msgid "No partial ID tags for this job"
-msgstr "इस जॉब के लिए कोई आंशिक ID टैग नहीं"
-
 msgid "No parts added yet"
 msgstr "अभी कोई पार्ट्स नहीं जोड़े गए"
 
@@ -2573,9 +2525,6 @@ msgstr "इस सूची में नहीं है"
 
 msgid "Not picked"
 msgstr "पिक नहीं किया गया"
-
-msgid "Not printed yet"
-msgstr "अभी तक प्रिंट नहीं हुआ"
 
 msgid "Not scheduled"
 msgstr "निर्धारित नहीं"
@@ -2820,9 +2769,6 @@ msgstr "आंशिक"
 msgid "Partial Disposition"
 msgstr "आंशिक निपटान"
 
-msgid "Partial ID Tags"
-msgstr "आंशिक ID टैग"
-
 msgid "Parts"
 msgstr "पार्ट्स"
 
@@ -3034,17 +2980,8 @@ msgstr "प्रिंट करें"
 msgid "Print batch list"
 msgstr "बैच सूची प्रिंट करें"
 
-msgid "Print partial ID tags"
-msgstr "आंशिक ID टैग प्रिंट करें"
-
 msgid "Print travelers"
 msgstr "ट्रैवलर प्रिंट करें"
-
-msgid "Printed"
-msgstr "प्रिंट हुआ"
-
-msgid "Printed on {printerName}"
-msgstr "{printerName} पर प्रिंट हुआ"
 
 msgid "Printed on the purchase orders you approve."
 msgstr "आप जिन क्रय आदेशों को अनुमोदित करते हैं उन पर प्रिंट किया गया।"
@@ -3052,14 +2989,8 @@ msgstr "आप जिन क्रय आदेशों को अनुमो�
 msgid "Printed on the purchase orders you approve. Only you can see it here."
 msgstr "आप जिन क्रय आदेशों को अनुमोदित करते हैं उन पर प्रिंट किया गया। केवल आप इसे यहाँ देख सकते हैं।"
 
-msgid "Printer"
-msgstr "प्रिंटर"
-
 msgid "Printer Settings"
 msgstr "प्रिंटर सेटिंग्स"
-
-msgid "Prints of {tagNumber}"
-msgstr "{tagNumber} के प्रिंट"
 
 msgid "Priority"
 msgstr "प्राथमिकता"
@@ -3124,12 +3055,6 @@ msgstr "मात्रा {0}"
 
 msgid "Quantity must be greater than 0"
 msgstr "मात्रा 0 से अधिक होनी चाहिए"
-
-msgid "Quantity of tag {n}"
-msgstr "टैग {n} की मात्रा"
-
-msgid "Quantity per container"
-msgstr "प्रति कंटेनर मात्रा"
 
 msgid "Quantity to move"
 msgstr "स्थानांतरित करने वाली मात्रा"
@@ -3256,12 +3181,6 @@ msgstr "लॉट अस्वीकार करें"
 msgid "Released"
 msgstr "जारी"
 
-msgid "Remarks"
-msgstr "टिप्पणियाँ"
-
-msgid "Remarks of tag {n}"
-msgstr "टैग {n} की टिप्पणियाँ"
-
 msgid "Remove"
 msgstr "निकालें"
 
@@ -3314,12 +3233,6 @@ msgstr "प्रतिस्थापन"
 
 msgid "Replacement requested: {requested}"
 msgstr "प्रतिस्थापन का अनुरोध: {requested}"
-
-msgid "Reprint"
-msgstr "दोबारा प्रिंट करें"
-
-msgid "Reprint them later from the job's Partial ID Tags."
-msgstr "इन्हें बाद में जॉब के आंशिक ID टैग से दोबारा प्रिंट करें।"
 
 msgid "Request"
 msgstr "अनुरोध"
@@ -3434,9 +3347,6 @@ msgstr "हस्ताक्षर सहेजा गया"
 #. placeholder {1}: bulkProgress.total
 msgid "Saving {0}/{1}"
 msgstr "सहेजा जा रहा है {0}/{1}"
-
-msgid "Saving the partial ID tags..."
-msgstr "आंशिक ID टैग सहेजे जा रहे हैं..."
 
 msgid "Say who gets the replacement"
 msgstr "बताएं कि प्रतिस्थापन कौन लेगा"
@@ -4083,12 +3993,6 @@ msgstr "सिस्टम"
 msgid "Tag"
 msgstr "टैग"
 
-msgid "Tag {n} of {count}"
-msgstr "{count} में से टैग {n}"
-
-msgid "Tag voided"
-msgstr "टैग अमान्य किया गया"
-
 msgid "Take {label} off"
 msgstr "{label} हटाएँ"
 
@@ -4199,9 +4103,6 @@ msgstr "जॉब बंद है"
 msgid "The job opens with your clock running."
 msgstr "जॉब खुलता है आपकी घड़ी चलते हुए।"
 
-msgid "The job's partial ID tags, newest first"
-msgstr "जॉब के आंशिक ID टैग, नवीनतम पहले"
-
 msgid "The jobs and parts that make up this run."
 msgstr "जॉब्स और पार्ट्स जो इस रन को बनाते हैं।"
 
@@ -4220,20 +4121,11 @@ msgstr "लॉट को उत्तीर्ण के रूप में च
 msgid "The lot will still be dispositioned, but an NCR cannot be created until at least one Issue Type is configured."
 msgstr "लॉट को अभी भी डिस्पोज़ किया जाएगा, लेकिन कम से कम एक Issue Type कॉन्फ़िगर होने तक NCR नहीं बनाया जा सकता।"
 
-msgid "The quantity is logged. The tags were not saved."
-msgstr "मात्रा लॉग हो गई है। टैग सहेजे नहीं गए।"
-
-msgid "The quantity is not logged"
-msgstr "मात्रा लॉग नहीं हुई है"
-
 msgid "The result shows here as soon as it is recorded."
 msgstr "परिणाम दर्ज होते ही यहां दिखेगा।"
 
 msgid "The serial lookup failed. Try again."
 msgstr "सीरियल खोज विफल रही। फिर से प्रयास करें।"
-
-msgid "The tags are saved, but printing failed"
-msgstr "टैग सहेजे गए हैं, लेकिन प्रिंट नहीं हो सके"
 
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
@@ -4671,15 +4563,6 @@ msgstr "देखें या खोलें"
 
 msgid "View Traceability"
 msgstr "ट्रेसेबिलिटी देखें"
-
-msgid "Void"
-msgstr "अमान्य करें"
-
-msgid "Void {tagNumber}"
-msgstr "{tagNumber} अमान्य करें"
-
-msgid "Voided"
-msgstr "अमान्य"
 
 msgid "Wait for the files to upload"
 msgstr "फ़ाइलें अपलोड होने तक प्रतीक्षा करें"

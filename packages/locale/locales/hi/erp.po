@@ -1311,9 +1311,6 @@ msgstr "{missingSupplier, plural, one {# चिह्नित पार्ट �
 msgid "{more} more"
 msgstr "{more} और"
 
-msgid "{n} of {count}"
-msgstr "{count} में से {n}"
-
 msgid "{name} at {station}"
 msgstr "{name} {station} पर"
 
@@ -8793,9 +8790,6 @@ msgstr "संपर्क"
 
 msgid "Contained"
 msgstr "नियंत्रित"
-
-msgid "Container"
-msgstr "कंटेनर"
 
 msgid "Containment"
 msgstr "नियंत्रण"
@@ -18127,12 +18121,6 @@ msgstr "अंतिम नाम"
 msgid "Last Name"
 msgstr "अंतिम नाम"
 
-msgid "Last Printed At"
-msgstr "अंतिम प्रिंट का समय"
-
-msgid "Last Printed By"
-msgstr "अंतिम प्रिंट करने वाला"
-
 #. placeholder {0}: record.error
 msgid "Last push {when} failed: {0}"
 msgstr "अंतिम पुश ({when}) विफल हुआ: {0}"
@@ -24061,9 +24049,6 @@ msgstr "पार्ट आपूर्तिकर्ता बनाया ग
 msgid "Partial"
 msgstr "आंशिक"
 
-msgid "Partial ID Tags"
-msgstr "आंशिक ID टैग"
-
 msgid "Partial Lot"
 msgstr "आंशिक लॉट"
 
@@ -25379,9 +25364,6 @@ msgstr "प्रिंटर"
 
 msgid "Printing"
 msgstr "मुद्रण"
-
-msgid "Prints"
-msgstr "प्रिंट"
 
 msgid "Prints as"
 msgstr "इस रूप में प्रिंट होगा"
@@ -27280,9 +27262,6 @@ msgstr "आपूर्तिकर्ताओं के साथ शेष �
 
 msgid "Remaining balances with suppliers, sorted by the earliest due. Planned requests are reminders while ready requests go to Ramp."
 msgstr "आपूर्तिकर्ताओं के साथ शेष राशियाँ, सबसे पहली देय तिथि के अनुसार क्रमबद्ध। योजनाबद्ध अनुरोध अनुस्मारक हैं, जबकि तैयार अनुरोध Ramp को भेजे जाते हैं।"
-
-msgid "Remarks"
-msgstr "टिप्पणियाँ"
 
 msgid "Remeasurement journal (the effective date and the classification are checked when you confirm):"
 msgstr "पुनर्मापन जर्नल (प्रभावी तारीख और वर्गीकरण की जांच की जाती है जब आप पुष्टि करते हैं):"
@@ -32701,9 +32680,6 @@ msgstr "तालिका"
 msgid "Table actions"
 msgstr "तालिका क्रियाएं"
 
-msgid "Tag"
-msgstr "टैग"
-
 msgid "Tags"
 msgstr "टैग"
 
@@ -37621,12 +37597,6 @@ msgstr "अमान्य <0/>"
 
 msgid "Voided <0/> by <1/>"
 msgstr "अमान्य <0/> द्वारा <1/>"
-
-msgid "Voided At"
-msgstr "अमान्य किया गया"
-
-msgid "Voided By"
-msgstr "द्वारा अमान्य किया गया"
 
 msgid "Voiding reverses its postings and keeps it on record. That is usually all a mistake needs, and it needs no approval."
 msgstr "अमान्य करने से इसकी पोस्टिंग प्रतिवर्तित हो जाती है और यह रिकॉर्ड में बना रहता है। किसी गलती के लिए आमतौर पर बस इतना ही चाहिए, और इसके लिए किसी अनुमोदन की ज़रूरत नहीं होती।"

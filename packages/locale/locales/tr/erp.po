@@ -1311,9 +1311,6 @@ msgstr "{missingSupplier, plural, one {# işaretli parça için tedarikçi gerek
 msgid "{more} more"
 msgstr "{more} daha"
 
-msgid "{n} of {count}"
-msgstr "{n} / {count}"
-
 msgid "{name} at {station}"
 msgstr "{name} adlı {station}"
 
@@ -8793,9 +8790,6 @@ msgstr "İlgili Kişiler"
 
 msgid "Contained"
 msgstr "İçlenmiş"
-
-msgid "Container"
-msgstr "Kap"
 
 msgid "Containment"
 msgstr "Çevreleme"
@@ -18127,12 +18121,6 @@ msgstr "Soyadı"
 msgid "Last Name"
 msgstr "Soyadı"
 
-msgid "Last Printed At"
-msgstr "Son Yazdırılma Tarihi"
-
-msgid "Last Printed By"
-msgstr "Son Yazdıran"
-
 #. placeholder {0}: record.error
 msgid "Last push {when} failed: {0}"
 msgstr "Son itme {when} başarısız oldu: {0}"
@@ -24061,9 +24049,6 @@ msgstr "Parça tedarikçisi oluşturuldu"
 msgid "Partial"
 msgstr "Kısmi"
 
-msgid "Partial ID Tags"
-msgstr "Kısmi ID Etiketleri"
-
 msgid "Partial Lot"
 msgstr "Kısmi Lot"
 
@@ -25379,9 +25364,6 @@ msgstr "Yazıcılar"
 
 msgid "Printing"
 msgstr "Baskı"
-
-msgid "Prints"
-msgstr "Yazdırmalar"
 
 msgid "Prints as"
 msgstr "Şu şekilde yazdırılır"
@@ -27280,9 +27262,6 @@ msgstr "Tedarikçilerle kalan bakiyeler, en erken vadeye göre sıralı. Planlan
 
 msgid "Remaining balances with suppliers, sorted by the earliest due. Planned requests are reminders while ready requests go to Ramp."
 msgstr "Tedarikçilerle kalan bakiyeler, en erken vadeye göre sıralı. Planlanan talepler hatırlatıcıdır, hazır talepler Ramp'a gönderilir."
-
-msgid "Remarks"
-msgstr "Açıklamalar"
 
 msgid "Remeasurement journal (the effective date and the classification are checked when you confirm):"
 msgstr "Yeniden ölçüm muhasebe fişi (etkinlik tarihi ve sınıflandırma onaylandığında kontrol edilir):"
@@ -32701,9 +32680,6 @@ msgstr "Tablo"
 msgid "Table actions"
 msgstr "Tablo işlemleri"
 
-msgid "Tag"
-msgstr "Etiket"
-
 msgid "Tags"
 msgstr "Etiketler"
 
@@ -37621,12 +37597,6 @@ msgstr "Hükümsüz <0/>"
 
 msgid "Voided <0/> by <1/>"
 msgstr "Hükümsüz <0/> (<1/> Tarafından)"
-
-msgid "Voided At"
-msgstr "Hükümsüz Kılınma Tarihi"
-
-msgid "Voided By"
-msgstr "Hükümsüz Kılan"
 
 msgid "Voiding reverses its postings and keeps it on record. That is usually all a mistake needs, and it needs no approval."
 msgstr "Hükümsüz kılmak muhasebeleştirmelerini ters çevirir ve kaydı kayıtta tutar. Bir hata için çoğu zaman bu yeterlidir ve onay gerektirmez."

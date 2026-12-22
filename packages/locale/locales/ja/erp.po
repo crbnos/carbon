@@ -1311,9 +1311,6 @@ msgstr "{missingSupplier, plural, one {#件のチェックした部品に仕入�
 msgid "{more} more"
 msgstr "他 {more} 件"
 
-msgid "{n} of {count}"
-msgstr "{n} / {count}"
-
 msgid "{name} at {station}"
 msgstr "{name}（{station}）"
 
@@ -8793,9 +8790,6 @@ msgstr "担当者"
 
 msgid "Contained"
 msgstr "含有"
-
-msgid "Container"
-msgstr "容器"
 
 msgid "Containment"
 msgstr "封じ込め"
@@ -18127,12 +18121,6 @@ msgstr "姓"
 msgid "Last Name"
 msgstr "姓"
 
-msgid "Last Printed At"
-msgstr "最終印刷日時"
-
-msgid "Last Printed By"
-msgstr "最終印刷者"
-
 #. placeholder {0}: record.error
 msgid "Last push {when} failed: {0}"
 msgstr "前回の{when}の送信は失敗しました: {0}"
@@ -24061,9 +24049,6 @@ msgstr "部品の仕入先が作成されました"
 msgid "Partial"
 msgstr "一部"
 
-msgid "Partial ID Tags"
-msgstr "一部IDタグ"
-
 msgid "Partial Lot"
 msgstr "一部ロット"
 
@@ -25379,9 +25364,6 @@ msgstr "プリンター"
 
 msgid "Printing"
 msgstr "印刷"
-
-msgid "Prints"
-msgstr "印刷回数"
 
 msgid "Prints as"
 msgstr "印刷内容"
@@ -27280,9 +27262,6 @@ msgstr "仕入先ごとの残高を、支払期限の早い順に並べて表示
 
 msgid "Remaining balances with suppliers, sorted by the earliest due. Planned requests are reminders while ready requests go to Ramp."
 msgstr "仕入先ごとの残高を、支払期限の早い順に並べて表示します。計画済の依頼はリマインダーで、準備完了の依頼は Ramp に送られます。"
-
-msgid "Remarks"
-msgstr "備考"
 
 msgid "Remeasurement journal (the effective date and the classification are checked when you confirm):"
 msgstr "再測定仕訳（有効日と分類は確認時にチェックされます）:"
@@ -32701,9 +32680,6 @@ msgstr "テーブル"
 msgid "Table actions"
 msgstr "テーブルアクション"
 
-msgid "Tag"
-msgstr "タグ"
-
 msgid "Tags"
 msgstr "タグ"
 
@@ -37621,12 +37597,6 @@ msgstr "取消済 <0/>"
 
 msgid "Voided <0/> by <1/>"
 msgstr "取消済 <0/>（<1/>による）"
-
-msgid "Voided At"
-msgstr "取消日時"
-
-msgid "Voided By"
-msgstr "取消者"
 
 msgid "Voiding reverses its postings and keeps it on record. That is usually all a mistake needs, and it needs no approval."
 msgstr "取消は転記を反対仕訳し、記録は残します。通常、誤りの修正はこれだけで足り、承認も不要です。"
