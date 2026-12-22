@@ -103,7 +103,7 @@ import { userMiddleware } from "#/middleware/user";
 import type { loader as systemStatusLoader } from "#/routes/api+/system-status";
 import {
   browserSession,
-  stationHasConsolePin
+  loadCanExitWithPin
 } from "#/services/console-pin.server";
 import {
   consoleTogglePermission,
@@ -191,9 +191,11 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
   const consoleMode = ctx?.consoleMode ?? false;
   const pinnedInUser = ctx?.pinnedInUser ?? null;
   const effectiveUserId = ctx?.effectiveUserId ?? userId;
-  const seesConsoleControls =
-    consoleMode ||
-    holdsGate(ctx?.permissions, consoleTogglePermission, companyId);
+  const hasConsoleTogglePermission = holdsGate(
+    ctx?.permissions,
+    consoleTogglePermission,
+    companyId
+  );
 
   const serviceRole = getCarbonServiceRole();
 
@@ -210,7 +212,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     printerRoutes,
     openServiceJobCount,
     openMaterialRequestCount,
-    stationHasPin
+    canExitWithPin
   ] = await Promise.all([
     getCompanies(client, userId),
     getUser(client, userId),
@@ -244,7 +246,9 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     locationId
       ? getOpenMaterialRequestCount(client, { companyId, locationId })
       : Promise.resolve({ count: 0 }),
-    seesConsoleControls ? stationHasConsolePin(companyId, userId) : false
+    consoleMode || hasConsoleTogglePermission
+      ? loadCanExitWithPin(companyId, userId)
+      : false
   ]);
 
   // A failed read is the database or the API being briefly away — a deploy
@@ -299,7 +303,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
   const canToggleConsoleMode =
     consoleEnabled &&
     !!ctx &&
-    holdsGate(ctx.permissions, consoleTogglePermission, ctx.companyId) &&
+    hasConsoleTogglePermission &&
     (consoleMode
       ? leaveConsoleRefusal({
           consoleMode,
@@ -371,7 +375,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     companies: companies.data ?? [],
     canToggleConsoleMode,
     consoleMode: consoleEnabled && consoleMode,
-    stationHasPin,
+    canExitWithPin,
     // A hint for `useAutoStartTimer`; the auto-start route decides. Without
     // the Start gate the route refuses, so the screen never asks.
     autoStartOperationTimer:
@@ -474,7 +478,7 @@ function AppShell({
     companies,
     canToggleConsoleMode,
     consoleMode,
-    stationHasPin,
+    canExitWithPin,
     location,
     locationEmployeeIds,
     locations,
@@ -807,7 +811,7 @@ function AppShell({
                         companyId={company.companyId!}
                         locationEmployeeIds={locationEmployeeIds}
                         sessionUserId={user?.id ?? ""}
-                        stationHasPin={stationHasPin}
+                        canExitWithPin={canExitWithPin}
                         hasPinnedUser={false}
                       />
                     )}
@@ -817,7 +821,7 @@ function AppShell({
                         companyId={company.companyId!}
                         locationEmployeeIds={locationEmployeeIds}
                         sessionUserId={user?.id ?? ""}
-                        stationHasPin={stationHasPin}
+                        canExitWithPin={canExitWithPin}
                       />
                     )}
                   </TooltipProvider>

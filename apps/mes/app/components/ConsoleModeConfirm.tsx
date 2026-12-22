@@ -25,13 +25,13 @@ export function ConsoleModeConfirm({
   onClose,
   onConfirm,
   isPending,
-  stationHasPin
+  canExitWithPin
 }: {
   open: boolean;
   onClose: () => void;
   onConfirm: () => void;
   isPending: boolean;
-  stationHasPin: boolean;
+  canExitWithPin: boolean;
 }) {
   return (
     <Modal open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
@@ -41,7 +41,7 @@ export function ConsoleModeConfirm({
             <Trans>Turn on console mode?</Trans>
           </ModalTitle>
           <ModalDescription>
-            {stationHasPin ? (
+            {canExitWithPin ? (
               <Trans>
                 Operators will pin in here with their own PIN. To leave console
                 mode later, enter your console PIN.
@@ -51,7 +51,7 @@ export function ConsoleModeConfirm({
             )}
           </ModalDescription>
         </ModalHeader>
-        {!stationHasPin && (
+        {!canExitWithPin && (
           <ModalBody>
             <Alert variant="warning">
               <LuKeyRound aria-hidden />
@@ -64,7 +64,7 @@ export function ConsoleModeConfirm({
                   mode.
                 </Trans>{" "}
                 <a
-                  href={path.to.erpAccounts}
+                  href={path.to.erpEmployeeAccounts}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-0.5 whitespace-nowrap font-medium underline underline-offset-4"

@@ -94,7 +94,7 @@ export function PinInOverlay({
   companyId,
   locationEmployeeIds,
   sessionUserId,
-  stationHasPin,
+  canExitWithPin,
   hasPinnedUser = false,
   dismissable = false,
   onDismiss
@@ -102,7 +102,7 @@ export function PinInOverlay({
   companyId: string;
   locationEmployeeIds: string[];
   sessionUserId?: string;
-  stationHasPin: boolean;
+  canExitWithPin: boolean;
   hasPinnedUser?: boolean;
   dismissable?: boolean;
   onDismiss?: () => void;
@@ -341,7 +341,7 @@ export function PinInOverlay({
           </div>
 
           {/* Station user option — for exiting console mode */}
-          {stationUser && stationHasPin && !search && (
+          {stationUser && canExitWithPin && !search && (
             <div className="border-t">
               <p className="px-4 pt-1.5 pb-1 text-[0.625rem] font-medium uppercase tracking-wider text-muted-foreground">
                 <Trans>Station User</Trans>
@@ -446,7 +446,7 @@ export function PinInOverlay({
               <Trans>Pin Out</Trans>
             </Button>
           )}
-          {stationHasPin && (
+          {canExitWithPin && (
             <Button
               variant="ghost"
               size="md"
@@ -478,7 +478,7 @@ export function PinInOverlay({
               <Trans>Sign out of this terminal</Trans>
             </Button>
           </Form>
-          {!stationHasPin && (
+          {!canExitWithPin && (
             <p className="px-4 pb-1 text-center text-xs text-muted-foreground text-balance">
               <Trans>
                 {stationName} has no console PIN to exit with. An admin can set

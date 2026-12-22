@@ -272,8 +272,8 @@ const PINNED_TOKEN_SECONDS = 15 * 60;
  * the terminal account's: the pinned operator's own, or none while nobody is
  * pinned in, so devtools at the kiosk reach no more than the PIN pad does.
  */
-/** Whether the station account has a console PIN. A failed read answers true: `console.toggle` checks the PIN itself. */
-export async function stationHasConsolePin(
+/** Whether the operator picker offers "Exit console mode": the station account has a console PIN. A failed read offers it, as `console.toggle` checks the PIN itself. */
+export async function loadCanExitWithPin(
   companyId: string,
   sessionUserId: string
 ): Promise<boolean> {
