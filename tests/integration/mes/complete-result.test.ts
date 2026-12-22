@@ -58,8 +58,14 @@ async function toast(response: unknown) {
 }
 
 /** A job of 5 assemblies; its one operation finishes at 5. A batch job's
- *  assembly is batch-tracked and has one open lot, as after its first log. */
-async function createOperation(f: Company, tracking: Tracking) {
+ *  assembly is batch-tracked and has one open lot, as after its first log.
+ *  `finishBlocked` puts an unfinished step before the operation, under a
+ *  step order that blocks: its finish is refused. */
+async function createOperation(
+  f: Company,
+  tracking: Tracking,
+  { finishBlocked = false } = {}
+) {
   const job = await createJob(f, tracking, 5);
   const makeMethod = await f.db
     .selectFrom("jobMakeMethod")
@@ -69,11 +75,40 @@ async function createOperation(f: Company, tracking: Tracking) {
     .executeTakeFirstOrThrow();
   const lotId = `${f.prefix}-lot`;
   await seedBatch(f, async (trx) => {
-    await trx
+    const operation = await trx
       .updateTable("jobOperation")
       .set({ operationQuantity: 5, targetQuantity: 5 })
       .where("id", "=", job.operationId)
-      .execute();
+      .returning("processId")
+      .executeTakeFirstOrThrow();
+    if (finishBlocked) {
+      await trx
+        .updateTable("companySettings")
+        .set({ stepOrderPolicy: "Block" })
+        .where("id", "=", f.companyId)
+        .execute();
+      const prior = await trx
+        .insertInto("jobOperation")
+        .values({
+          jobId: job.jobId,
+          jobMakeMethodId: makeMethod.id,
+          processId: operation.processId,
+          description: "Prepare",
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      await trx
+        .insertInto("jobOperationDependency")
+        .values({
+          jobId: job.jobId,
+          operationId: job.operationId,
+          dependsOnId: prior.id,
+          companyId: f.companyId
+        })
+        .execute();
+    }
     if (tracking === "untracked") return;
     await trx
       .updateTable("item")
@@ -126,8 +161,15 @@ async function setUp(
   client: Client,
   company: Company,
   tracking: Tracking,
-  /** The ERP refuses the operation's material issue with this message. */
-  { issueError }: { issueError?: string } = {}
+  {
+    issueError,
+    finishBlocked
+  }: {
+    /** The ERP refuses the operation's material issue with this message. */
+    issueError?: string;
+    /** The operation's finish is refused (`createOperation`). */
+    finishBlocked?: boolean;
+  } = {}
 ) {
   const posts: { name: string; input: Record<string, unknown> }[] = [];
   const post = async (
@@ -141,7 +183,9 @@ async function setUp(
     }
     return { data: {}, error: null };
   };
-  const operation = await createOperation(company, tracking);
+  const operation = await createOperation(company, tracking, {
+    finishBlocked
+  });
   return {
     ...operation,
     /** What the ERP was asked to post. */
@@ -232,6 +276,22 @@ test("without the flag, a refused log answers an empty body with its toast", asy
   expect(await toast(answer)).toBe("Job operation not found");
 });
 
+// The screens read an empty body as a refused log, as they always have.
+test("without the flag, a log whose material issue fails answers an empty body with its toast", async ({
+  client,
+  company
+}) => {
+  const { complete } = await setUp(client, company, "untracked", {
+    issueError: "No stock to issue"
+  });
+
+  const answer = await complete({ quantity: "1" });
+
+  expect(location(answer)).toBeNull();
+  expect(body(answer)).toEqual({});
+  expect(await toast(answer)).toBe("Units completed, but No stock to issue");
+});
+
 test.for(["untracked", "batch"] as const)(
   "with the flag, a log that does not finish stays on the operation (%s)",
   async (tracking, { client, company }) => {
@@ -313,6 +373,30 @@ test("with the flag, a log whose material issue fails answers logged, with the f
     .where("companyId", "=", company.companyId)
     .execute();
   expect(recorded.map((row) => Number(row.quantity))).toEqual([1]);
+});
+
+// The ERP posts a batch log's quantity before the finish runs. An untracked
+// log's finish cannot be refused this way: its record is refused out of order
+// first, and once recorded the database marks the operation Done.
+test("with the flag, a batch log whose finish is refused answers logged, with the refusal as its warning", async ({
+  client,
+  company
+}) => {
+  const { posts, complete } = await setUp(client, company, "batch", {
+    finishBlocked: true
+  });
+
+  const answer = await complete({ ...ON, quantity: "5", from: "/x/active" });
+
+  expect(location(answer)).toBeNull();
+  expect(body(answer)).toEqual({
+    completed: true,
+    redirectTo: null,
+    warning: 'Finish "Prepare" first'
+  });
+  expect(posts.map(({ input }) => input.type)).toEqual([
+    "jobOperationBatchComplete"
+  ]);
 });
 
 test("with the flag, a refused log answers success false with its message", async ({
