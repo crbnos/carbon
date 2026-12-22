@@ -19,8 +19,12 @@ import {
   type RampBill,
   type RampBillPayment
 } from "@carbon/ee/ramp.server";
+import { getLogger } from "@carbon/logger";
+import { datetime } from "@carbon/utils/datetime";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { type Kysely, sql } from "kysely";
+
+const logger = getLogger("jobs", "ramp-sync");
 
 type PaymentStatus = Database["public"]["Enums"]["paymentStatus"];
 
@@ -53,6 +57,11 @@ export type RampBillPaymentDependencies = {
     label: string
   ) => Promise<NormalizedAmount>;
   getExchangeRate: (currencyCode: string) => Promise<number>;
+  /** The day a paid bill's payment is booked on (`rampBillPaymentDay`). */
+  paymentDay: (
+    bill: Pick<RampBill, "paid_at">,
+    payment: RampBillPayment
+  ) => string | undefined;
   invoiceDeepLinkUrl: (invoiceRowId: string) => string;
   purchaseOrderDeepLinkUrl: (purchaseOrderId: string) => string;
 };
@@ -351,6 +360,40 @@ export async function createOrResumeRampPayment(
 }
 
 /**
+ * The day Ramp paid a bill: the day it started the payment (`effective_date`,
+ * else `payment_date`), or, given `completion`, the business day in the
+ * company's time zone on which a bank payment completed (the bill's
+ * `paid_at`). A card-paid bill keeps the start day: Ramp marks it paid when it
+ * matches a charge, which can be days after the charge the other ledger
+ * holds. A `paid_at` that is missing or not an instant leaves the start day.
+ */
+export function rampBillPaymentDay(
+  payment: Pick<
+    RampBillPayment,
+    "effective_date" | "payment_date" | "payment_method"
+  >,
+  completion?: { paidAt: string | null | undefined; timeZone: string }
+): string | undefined {
+  const started = (payment.effective_date ?? payment.payment_date)?.slice(
+    0,
+    10
+  );
+  if (!completion?.paidAt) return started;
+  if (rampBillPaymentRoute(payment.payment_method) !== "bank") return started;
+  try {
+    return datetime
+      .businessDay(completion.paidAt, completion.timeZone)
+      .toString();
+  } catch (error) {
+    logger.warning("Ramp sent a paid_at that is not an instant", {
+      paidAt: completion.paidAt,
+      error
+    });
+    return started;
+  }
+}
+
+/**
  * The date a Ramp bill payment posts on. A payment cannot predate the invoice
  * it settles, and a Ramp bill whose own date was refused posts in Carbon on
  * the day it syncs, which can be after Ramp paid it. So it is the later of the
@@ -528,10 +571,7 @@ export async function syncRampRequestPayment(
     return { fail: { id: paymentRampId, message: normalizedAmount.error } };
   }
   const amount = Math.abs(normalizedAmount.value);
-  const paidDate = (payment.effective_date ?? payment.payment_date)?.slice(
-    0,
-    10
-  );
+  const paidDate = deps.paymentDay(bill, payment);
   const reference = `Ramp bill payment ${paymentRampId}`;
 
   try {
@@ -875,10 +915,7 @@ export async function syncRampBillPayment(
   if (!normalizedAmount.ok) {
     return { fail: { id: paymentRampId, message: normalizedAmount.error } };
   }
-  const paidDate = (payment.effective_date ?? payment.payment_date)?.slice(
-    0,
-    10
-  );
+  const paidDate = deps.paymentDay(bill, payment);
   const paymentDate = rampPaymentDate(
     paidDate,
     invoice.data.postingDate?.slice(0, 10) ?? null
@@ -1118,8 +1155,19 @@ export async function syncRampBatchPayment(
     const latestPosting = invoices
       .map((invoice) => invoice.postingDate?.slice(0, 10) ?? "")
       .reduce((a, b) => (a > b ? a : b), "");
+    // The bills of one payment share its completion; the latest one stands
+    // in should Ramp ever list them apart.
+    const paidAt = (bill: RampBill) => {
+      const instant = Date.parse(bill.paid_at ?? "");
+      return Number.isNaN(instant) ? -Infinity : instant;
+    };
+    const lastPaid = group
+      .map(({ bill }) => bill)
+      .reduce((latest, bill) =>
+        paidAt(bill) > paidAt(latest) ? bill : latest
+      );
     const paymentDate = rampPaymentDate(
-      (payment.effective_date ?? payment.payment_date)?.slice(0, 10),
+      deps.paymentDay(lastPaid, payment),
       latestPosting || null
     );
     if (!paymentDate) return fail("Bill payment has no usable date");

@@ -7,6 +7,7 @@ import {
   rampBillPaymentAccounts,
   rampBillPaymentAccountsShown,
   rampBillPaymentFallbacksCleared,
+  rampBooksPaymentsOnCompletion,
   resolveRampCapabilities
 } from "../modes";
 
@@ -133,5 +134,16 @@ describe("bill payment accounts of an install that changed mode", () => {
         billPaymentCardAccountId: ""
       })
     ).toEqual([]);
+  });
+});
+
+// Where Ramp posts its payments to another ledger, Carbon must date them as
+// that ledger does, or payables and bank differ between the two at month end.
+describe("the day a Ramp bill payment is booked", () => {
+  it("is its completion day only where another system books Ramp's payables", () => {
+    expect(rampBooksPaymentsOnCompletion({ syncMode: "push-only" })).toBe(true);
+    expect(rampBooksPaymentsOnCompletion({ syncMode: "provider" })).toBe(false);
+    // An install that stored no mode keeps the day it always used.
+    expect(rampBooksPaymentsOnCompletion({})).toBe(false);
   });
 });

@@ -11,6 +11,7 @@ import {
   groupRampBillsByPayment,
   preserveStagedPaymentExchangeRate,
   rampBatchPaymentRefusal,
+  rampBillPaymentDay,
   rampPaymentDate,
   resolvePaymentSource,
   sortRampPaymentMappings,
@@ -177,6 +178,55 @@ describe("rampPaymentDate", () => {
 
   it("has no date without Ramp's", () => {
     expect(rampPaymentDate(null, "2026-11-18")).toBeNull();
+  });
+});
+
+// Ramp posts a payment to the ledger it feeds on the day it completed. A
+// payment started on 30 November and completed on 2 December is a December
+// payment there, so Carbon's must be too.
+describe("rampBillPaymentDay", () => {
+  const started = {
+    payment_method: "ACH",
+    effective_date: "2026-11-30T00:00:00+00:00",
+    payment_date: "2026-11-28T00:00:00+00:00"
+  };
+
+  it("is the day the payment started without a completion", () => {
+    expect(rampBillPaymentDay(started)).toBe("2026-11-30");
+    expect(
+      rampBillPaymentDay({ effective_date: null, payment_date: "2026-11-28" })
+    ).toBe("2026-11-28");
+  });
+
+  it("is the company's business day the payment completed on", () => {
+    // 03:00 UTC on 2 December is still 1 December in New York.
+    const paidAt = "2026-12-02T03:00:00+00:00";
+    expect(
+      rampBillPaymentDay(started, { paidAt, timeZone: "America/New_York" })
+    ).toBe("2026-12-01");
+    expect(rampBillPaymentDay(started, { paidAt, timeZone: "UTC" })).toBe(
+      "2026-12-02"
+    );
+  });
+
+  it.each([
+    ["missing", null],
+    ["not an instant", "2 December"]
+  ])("keeps the start day when the completion is %s", (_, paidAt) => {
+    expect(
+      rampBillPaymentDay(started, { paidAt, timeZone: "America/New_York" })
+    ).toBe("2026-11-30");
+  });
+
+  // Ramp marks a card-paid bill paid when it matches the charge, which the
+  // other ledger already holds on the day of the charge.
+  it("keeps the start day for a bill paid by card", () => {
+    expect(
+      rampBillPaymentDay(
+        { ...started, payment_method: "CARD" },
+        { paidAt: "2026-12-02T15:00:00+00:00", timeZone: "UTC" }
+      )
+    ).toBe("2026-11-30");
   });
 });
 

@@ -15,6 +15,7 @@ import {
   unlinkRampBillFromInvoice
 } from "@carbon/ee/ramp.server";
 import { buildIntegrationTopology } from "@carbon/ee/sync";
+import { datetime } from "@carbon/utils/datetime";
 import { drainSyncOperations } from "@packages/jobs/src/inngest/functions/integrations/accounting-sync-operations";
 import {
   syncRampBillPayments,
@@ -26,7 +27,12 @@ import {
 } from "@packages/jobs/src/inngest/functions/integrations/ramp-sync-bill-stage";
 import { resolveSyncProvider } from "@packages/jobs/src/inngest/functions/integrations/sync-provider";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { stampCutover, USER, seedBatch } from "@tests/helpers/company";
+import {
+  stampCutover,
+  TIME_ZONE,
+  USER,
+  seedBatch
+} from "@tests/helpers/company";
 import { type Db, withRefusedWrites } from "@tests/helpers/database";
 import { loseNextOutcome, rampApi, createRamp } from "@tests/helpers/ramp";
 import { expect, test } from "@tests/helpers/test";
@@ -121,10 +127,15 @@ async function createBill(db: Db, client: SupabaseClient<Database>) {
 type BillFixture = Awaited<ReturnType<typeof createBill>>;
 
 /** Ramp pays the bill in full by ACH on `paymentDate`, and its payments sync. */
-function syncPaidInRamp(t: BillFixture, paymentDate: string) {
+function syncPaidInRamp(
+  t: BillFixture,
+  paymentDate: string,
+  bill: Partial<RampBill> = {}
+) {
   api.bills = [
     {
       ...t.bill,
+      ...bill,
       status: "PAID",
       payment: {
         id: `payment-${t.bill.id}`,
@@ -925,6 +936,37 @@ describe("Ramp bills in Sync Activity", () => {
       .executeTakeFirstOrThrow();
     expect(Number(balance)).toBe(0);
   });
+
+  // Here Carbon posts the payment to the ledger itself, so the day Ramp
+  // started it stands; only an install where another system books Ramp's
+  // payables takes the day it completed. On the first of a month the two
+  // days would be the same.
+  test.skipIf(datetime.today(TIME_ZONE).day === 1)(
+    "a payment Carbon books itself keeps the day Ramp started it",
+    async ({ db, client }) => {
+      const t = await createBill(db, client);
+      await stampCutover(t);
+      await t.sync();
+      const [invoice] = await t.invoices();
+      if (!invoice) throw new Error("The bill staged no invoice");
+      await changePurchaseInvoicePostingDate(t.service, {
+        invoiceId: invoice.id,
+        postingDate: t.cutoverDate
+      });
+
+      expect(
+        await syncPaidInRamp(t, t.cutoverDate, {
+          paid_at: `${t.today}T15:00:00+00:00`
+        })
+      ).toMatchObject({ created: 1, failed: 0 });
+      const payments = await t.db
+        .selectFrom("payment")
+        .select("paymentDate")
+        .where("companyId", "=", t.companyId)
+        .execute();
+      expect(payments).toEqual([{ paymentDate: t.cutoverDate }]);
+    }
+  );
 });
 
 describe("A posted invoice linked by hand to its Ramp bill", () => {

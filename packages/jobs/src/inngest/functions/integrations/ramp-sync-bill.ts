@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { posting } from "@carbon/api/postings.server";
+import { getCompanyTimeZone } from "@carbon/database";
 import { purchaseInvoiceStatus } from "@carbon/database/lifecycle";
 import {
   findPaymentRequests,
@@ -18,6 +19,7 @@ import {
   type RampBill,
   type RampClient,
   rampBillPaymentAccounts,
+  rampBooksPaymentsOnCompletion,
   rampOwnsCodingSurface,
   resolveRampSupplier
 } from "@carbon/ee/ramp.server";
@@ -39,6 +41,7 @@ import {
   type RampBillPaymentDependencies,
   type RampCardPaymentAccount,
   type RampPaidBill,
+  rampBillPaymentDay,
   rampBillPaymentRoute,
   syncRampBatchPayment,
   syncRampBillPayment,
@@ -751,7 +754,10 @@ export async function syncRampBillPayments(
   const reversed: string[] = [];
   const settledOutside: string[] = [];
   const requestWarnings: FailItem[] = [];
-  const baseDeps: Omit<RampBillPaymentDependencies, "getMappedInvoiceId"> = {
+  const baseDeps: Omit<
+    RampBillPaymentDependencies,
+    "getMappedInvoiceId" | "paymentDay"
+  > = {
     companyId: ctx.companyId,
     baseCurrency: ctx.baseCurrency,
     statementBankAccountId: accounts.bankAccountId ?? null,
@@ -767,6 +773,9 @@ export async function syncRampBillPayments(
   };
 
   try {
+    const completionTimeZone = rampBooksPaymentsOnCompletion(metadata)
+      ? await getCompanyTimeZone(ctx.db, companyId)
+      : null;
     // Drain first: one Ramp payment can pay bills on different pages.
     const paid: RampBill[] = [];
     const paidBills = readPaidRampBills(ctx, ramp, entityId);
@@ -826,7 +835,14 @@ export async function syncRampBillPayments(
     const deps: RampBillPaymentDependencies = {
       ...baseDeps,
       getMappedInvoiceId: async (billRemoteId) =>
-        state.invoiceIds.get(billRemoteId) ?? null
+        state.invoiceIds.get(billRemoteId) ?? null,
+      paymentDay: (bill, payment) =>
+        rampBillPaymentDay(
+          payment,
+          completionTimeZone
+            ? { paidAt: bill.paid_at, timeZone: completionTimeZone }
+            : undefined
+        )
     };
     // A hand link is applied only after the bill sync compared the invoice
     // with Ramp's bill. The bill family runs first, so a link still
@@ -871,6 +887,11 @@ export async function syncRampBillPayments(
         continue;
       }
 
+      // A payment an earlier run posted is checked again, not created again:
+      // a batch always is, and so is a request's whose request is not Paid.
+      const postedBefore = Boolean(
+        payment.id && state.postedPaymentIds.has(payment.id)
+      );
       const outcome =
         group.length > 1
           ? await syncRampBatchPayment(deps, group)
@@ -885,7 +906,7 @@ export async function syncRampBillPayments(
       if (warnings) requestWarnings.push(...warnings);
       if ("ok" in outcome || "skip" in outcome) {
         const item = "ok" in outcome ? outcome.ok : outcome.skip;
-        if ("skip" in outcome) reconfirmed += 1;
+        if ("skip" in outcome || postedBefore) reconfirmed += 1;
         successful.push(item);
         confirmSuccessful.push(...perBill(item));
       } else {
