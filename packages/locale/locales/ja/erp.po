@@ -7885,16 +7885,16 @@ msgid "Clear value"
 msgstr "値をクリア"
 
 msgid "Cleared {cleared} account mappings"
-msgstr ""
+msgstr "{cleared}個の勘定科目マッピングを解除しました"
 
 msgid "Cleared account mapping"
-msgstr ""
+msgstr "勘定科目マッピングを解除しました"
 
 msgid "Cleared the mapping of a required account. Records that post to it wait until it is mapped again."
-msgstr ""
+msgstr "必須の勘定科目のマッピングを解除しました。この勘定科目に記帳するレコードは、再度マッピングされるまで待機します。"
 
 msgid "Cleared the mappings of {required} required accounts. Records that post to them wait until they are mapped again."
-msgstr ""
+msgstr "{required}個の必須の勘定科目のマッピングを解除しました。これらの勘定科目に記帳するレコードは、再度マッピングされるまで待機します。"
 
 msgid "Clearing account between goods receipt and supplier invoice; balances when both have posted."
 msgstr "商品受領と仕入先請求書間の相殺勘定; 両方が転記された場合に残高が取られます。"

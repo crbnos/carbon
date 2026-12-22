@@ -7885,16 +7885,16 @@ msgid "Clear value"
 msgstr "Effacer la valeur"
 
 msgid "Cleared {cleared} account mappings"
-msgstr ""
+msgstr "{cleared} mappages de comptes supprimés"
 
 msgid "Cleared account mapping"
-msgstr ""
+msgstr "Mappage de compte supprimé"
 
 msgid "Cleared the mapping of a required account. Records that post to it wait until it is mapped again."
-msgstr ""
+msgstr "Mappage d'un compte requis supprimé. Les enregistrements qui y sont comptabilisés attendent qu'il soit de nouveau mappé."
 
 msgid "Cleared the mappings of {required} required accounts. Records that post to them wait until they are mapped again."
-msgstr ""
+msgstr "Mappages de {required} comptes requis supprimés. Les enregistrements qui y sont comptabilisés attendent qu'ils soient de nouveau mappés."
 
 msgid "Clearing account between goods receipt and supplier invoice; balances when both have posted."
 msgstr "Compte de régularisation entre la réception de marchandises et la facture fournisseur ; équilibre quand les deux sont comptabilisées."

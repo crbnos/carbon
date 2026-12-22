@@ -7885,16 +7885,16 @@ msgid "Clear value"
 msgstr "Очистить значение"
 
 msgid "Cleared {cleared} account mappings"
-msgstr ""
+msgstr "Удалено сопоставлений счетов: {cleared}"
 
 msgid "Cleared account mapping"
-msgstr ""
+msgstr "Сопоставление счета удалено"
 
 msgid "Cleared the mapping of a required account. Records that post to it wait until it is mapped again."
-msgstr ""
+msgstr "Удалено сопоставление обязательного счета. Записи, проводимые на этот счет, ждут, пока он не будет сопоставлен снова."
 
 msgid "Cleared the mappings of {required} required accounts. Records that post to them wait until they are mapped again."
-msgstr ""
+msgstr "Удалены сопоставления обязательных счетов: {required}. Записи, проводимые на эти счета, ждут, пока они не будут сопоставлены снова."
 
 msgid "Clearing account between goods receipt and supplier invoice; balances when both have posted."
 msgstr "Счет учета между поступлением и счетом-фактурой полученным; уравниваются, когда оба проведены."
