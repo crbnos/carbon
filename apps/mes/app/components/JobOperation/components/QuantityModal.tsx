@@ -32,6 +32,7 @@ import { useNumberFormatter } from "@react-aria/i18n";
 import { type RefObject, useRef, useState } from "react";
 import { LuTriangleAlert } from "react-icons/lu";
 import { useNavigate } from "react-router";
+import { usePartialIdTagPageHold } from "#/components/JobOperation/hooks/usePartialIdTagPageHold";
 import { usePartialIdTagSave } from "#/components/JobOperation/hooks/usePartialIdTagSave";
 import {
   finishValidator,
@@ -45,7 +46,12 @@ import type {
   ProductionQuantity
 } from "#/services/types";
 import { OriginInput } from "#/utils/origin";
-import { afterLog, linesMatch, type PrinterPlace } from "#/utils/partialIdTags";
+import {
+  afterLog,
+  linesMatch,
+  mayCloseLogDialog,
+  type PrinterPlace
+} from "#/utils/partialIdTags";
 import { path } from "#/utils/path";
 import { PartialIdTagFields, usePartialIdTagDraft } from "./PartialIdTagFields";
 import { PartialIdTagsOutcome } from "./PartialIdTagsOutcome";
@@ -129,6 +135,16 @@ export function QuantityModal({
   const [logFailure, setLogFailure] = useState<string | null>(null);
   // The second request: only the tags, never the quantity.
   const tagSave = usePartialIdTagSave();
+  // Held from a log with tags until its result is shown and closed: a log
+  // that finishes the job would otherwise reload the page away from it.
+  const pageHold = usePartialIdTagPageHold();
+  // A log that failed or answered nothing readable leaves the dialog open: its
+  // totals read the operation as it is now, not as it was at submit.
+  const reopenLog = () => {
+    submitted.current = false;
+    setSubmittedBaseline(null);
+    pageHold.release();
+  };
   // The action's redirect keeps the page the operation was opened from. With
   // the tags switch on, the action answers its result instead and the dialog
   // stays open (`afterLog`).
@@ -142,23 +158,34 @@ export function QuantityModal({
           return;
         case "saveTags":
           setLogged({ redirectTo: next.redirectTo, warning: next.warning });
+          // A log that did not finish the operation cannot complete the job.
+          if (next.redirectTo === null) pageHold.release();
           tagSave.save();
           return;
         case "showFailure":
-          submitted.current = false;
+          reopenLog();
           setLogFailure(next.message);
           return;
         case "stay":
-          submitted.current = false;
+          reopenLog();
           return;
       }
     }
   });
+  // With tags on the dialog waits for the log and its tags (`mayCloseLogDialog`).
   // A log that finished the operation opens the next page on Close, as the
-  // action's redirect does with the switch off. While the tags are saving the
-  // dialog stays: closing it would cut off the save it reports.
+  // action's redirect does with the switch off.
   const closeDialog = () => {
-    if (!tagSave.isSettled()) return;
+    if (
+      !mayCloseLogDialog({
+        tagsOn,
+        logInFlight: submitted.current && logged === null,
+        tagsSaving: !tagSave.isSettled()
+      })
+    ) {
+      return;
+    }
+    pageHold.release();
     if (logged?.redirectTo) navigate(logged.redirectTo);
     onClose();
   };
@@ -306,6 +333,7 @@ export function QuantityModal({
                 },
                 printerName: draft.printerRoute?.name ?? null
               });
+              pageHold.hold();
             }
             setSubmittedBaseline({
               complete: operation.quantityComplete,
@@ -556,7 +584,7 @@ export function QuantityModal({
             <Button
               variant="secondary"
               size="lg"
-              isDisabled={tagSave.isSaving}
+              isDisabled={tagSave.isSaving || (tagsOn && isSubmitting)}
               onClick={closeDialog}
             >
               {logged ? <Trans>Close</Trans> : <Trans>Cancel</Trans>}

@@ -507,10 +507,7 @@ test("voids an Active tag and records who and when", async ({
 }) => {
   const { tag } = await savedTag(client, company);
 
-  expect(await voidAs(client, company, tag.id)).toEqual({
-    data: { id: tag.id },
-    error: null
-  });
+  expect(await voidAs(client, company, tag.id)).toBeOk({ id: tag.id });
 
   expect(await tagRow(company, tag.id)).toEqual({
     status: "Void",
@@ -527,7 +524,7 @@ test("refuses a second void", async ({ client, company }) => {
 
   const second = await voidAs(client, company, tag.id);
 
-  expect(second).toMatchObject({ data: null, status: 422 });
+  expect(second).toBeRefused({ category: "rule" });
   // The row keeps who voided it and when.
   expect(await tagRow(company, tag.id)).toEqual(voided);
 });
@@ -539,10 +536,9 @@ test("answers not found for another company's tag, to void or to open", async ({
 }) => {
   const { tag } = await savedTag(client, otherCompany);
 
-  expect(await voidAs(client, company, tag.id)).toEqual({
-    data: null,
-    error: "Partial ID tag not found",
-    status: 404
+  expect(await voidAs(client, company, tag.id)).toBeRefused({
+    category: "notFound",
+    message: "Partial ID tag not found"
   });
   expect(
     await getPartialIdTagJobId(client, {

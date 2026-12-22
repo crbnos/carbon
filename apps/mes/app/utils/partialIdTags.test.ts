@@ -8,8 +8,10 @@ import {
   containerCount,
   createTagSaveGate,
   fillRemarks,
+  holdPageForPartialIdTags,
   keepsPageForPartialIdTags,
   linesMatch,
+  mayCloseLogDialog,
   readCompletion,
   splitIntoContainers
 } from "./partialIdTags";
@@ -191,8 +193,39 @@ describe("keepsPageForPartialIdTags", () => {
       path.to.scrap,
       { completed: true, redirectTo: "/x/active" }
     ],
-    ["a navigation", undefined, undefined]
+    ["a realtime change", undefined, undefined]
   ])("reloads the page after %s", (_case, formAction, actionResult) => {
     expect(keepsPageForPartialIdTags({ formAction, actionResult })).toBe(false);
+  });
+
+  // The log completed the job: a realtime change to it would reload the page
+  // away from the tags' result before the operator reads it.
+  it("keeps the page after a realtime change while a dialog holds it, and reloads once it is released", () => {
+    const release = holdPageForPartialIdTags();
+    const held = keepsPageForPartialIdTags({ formAction: undefined });
+    release();
+    release();
+
+    expect([
+      held,
+      keepsPageForPartialIdTags({ formAction: undefined })
+    ]).toEqual([true, false]);
+  });
+});
+
+// Hidden but mounted, the dialog would still save and print the tags of a log
+// it no longer shows.
+describe("mayCloseLogDialog", () => {
+  it.each([
+    ["the log is in flight", { logInFlight: true, tagsSaving: false }],
+    ["the tags are saving", { logInFlight: false, tagsSaving: true }]
+  ])("with tags on, stays open while %s", (_case, state) => {
+    expect(mayCloseLogDialog({ tagsOn: true, ...state })).toBe(false);
+  });
+
+  it("with tags on, closes once the log and its tags have answered", () => {
+    expect(
+      mayCloseLogDialog({ tagsOn: true, logInFlight: false, tagsSaving: false })
+    ).toBe(true);
   });
 });

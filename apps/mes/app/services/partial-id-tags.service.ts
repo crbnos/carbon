@@ -8,6 +8,13 @@
 
 import type { Database } from "@carbon/database";
 import { partialIdTagStatus } from "@carbon/database/lifecycle";
+import { Result } from "@carbon/database/postgrest";
+import {
+  NotFoundError,
+  RuleError,
+  refusal,
+  type ServiceError
+} from "@carbon/errors";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 /** One statement, as the operator: RLS checks the author, the status and the references. */
@@ -21,14 +28,16 @@ export async function insertPartialIdTags(
     .select("id, partialIdTagId, containerNumber");
 }
 
-/** Voids an Active tag as the service role; no API caller may update a tag. */
+/**
+ * Voids an Active tag as the service role; no API caller may update a tag.
+ * Refuses an id that is no tag of the company (not found) and a tag that is
+ * no longer Active (a rule); a database failure is an internal refusal, its
+ * cause kept for the log.
+ */
 export async function voidPartialIdTag(
   serviceRole: SupabaseClient<Database>,
   args: { id: string; companyId: string; userId: string; at: string }
-): Promise<
-  | { data: { id: string }; error: null }
-  | { data: null; error: string; status: 404 | 422 | 500 }
-> {
+): Promise<Result<{ id: string }, ServiceError>> {
   const voided = await serviceRole
     .from("partialIdTag")
     .update({
@@ -44,10 +53,8 @@ export async function voidPartialIdTag(
     .in("status", partialIdTagStatus.from("Void", ["Active"]))
     .select("id")
     .maybeSingle();
-  if (voided.error) {
-    return { data: null, error: voided.error.message, status: 500 };
-  }
-  if (voided.data) return { data: voided.data, error: null };
+  if (voided.error) return Result.err(refusal(voided.error));
+  if (voided.data) return Result.ok(voided.data);
 
   // Nothing changed: say why.
   const current = await serviceRole
@@ -56,17 +63,17 @@ export async function voidPartialIdTag(
     .eq("id", args.id)
     .eq("companyId", args.companyId)
     .maybeSingle();
-  if (current.error) {
-    return { data: null, error: current.error.message, status: 500 };
-  }
+  if (current.error) return Result.err(refusal(current.error));
   if (!current.data) {
-    return { data: null, error: "Partial ID tag not found", status: 404 };
+    return Result.err(
+      new NotFoundError({ message: "Partial ID tag not found" })
+    );
   }
-  return {
-    data: null,
-    error: partialIdTagStatus.refusal(current.data.status, "Void"),
-    status: 422
-  };
+  return Result.err(
+    new RuleError({
+      message: partialIdTagStatus.refusal(current.data.status, "Void")
+    })
+  );
 }
 
 /** The job's tags, newest first, each with who printed it and how, for the MES list. */

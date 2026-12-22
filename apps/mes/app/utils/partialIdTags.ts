@@ -165,19 +165,61 @@ export function afterLog(
   }
 }
 
+// How many Log Completed dialogs hold their page (`holdPageForPartialIdTags`).
+// Read on the client only, by the pages' `shouldRevalidate`.
+let pageHolds = 0;
+
 /**
- * Whether the operation and assembly pages skip their reload after an action,
- * so the Log Completed dialog stays mounted to save its tags. A log that
- * finishes the job's last operation completes the job, and the reload's floor
- * rule would send the operator away before the tags are saved. Close opens the
- * next page instead. The tag save changes nothing those pages show.
+ * Holds the operation or assembly page while Log Completed sends a log with
+ * tags and shows its result. The log can finish the job's last operation, and
+ * a realtime change to the job then reloads the page, whose floor rule would
+ * leave it before the operator reads the tags' result. Answers the release;
+ * a second release does nothing.
+ */
+export function holdPageForPartialIdTags(): () => void {
+  pageHolds += 1;
+  let held = true;
+  return () => {
+    if (!held) return;
+    held = false;
+    pageHolds -= 1;
+  };
+}
+
+/**
+ * Whether the operation and assembly pages skip a reload, so the Log
+ * Completed dialog stays mounted to save its tags. A log that finishes the
+ * job's last operation completes the job, and the reload's floor rule would
+ * send the operator away before the tags are saved. Close opens the next page
+ * instead. The tag save changes nothing those pages show. While a dialog holds
+ * the page, a reload no action caused (a realtime change) is skipped too.
  */
 export function keepsPageForPartialIdTags({
   formAction,
   actionResult
 }: Pick<ShouldRevalidateFunctionArgs, "formAction" | "actionResult">): boolean {
+  if (formAction === undefined) return pageHolds > 0;
   if (formAction === path.to.partialIdTagsNew) return true;
   if (formAction !== path.to.complete) return false;
   const result = readCompletion(actionResult);
   return result.status === "logged" && result.redirectTo !== null;
+}
+
+/**
+ * Whether Log Completed may close now. With tags on, not while the log is in
+ * flight or its tags are saving: the dialog stays mounted when hidden, so the
+ * log's answer would save and print tags no one sees, and a log that finished
+ * the operation would leave the page stale. Without tags, it closes as it
+ * always has.
+ */
+export function mayCloseLogDialog({
+  tagsOn,
+  logInFlight,
+  tagsSaving
+}: {
+  tagsOn: boolean;
+  logInFlight: boolean;
+  tagsSaving: boolean;
+}): boolean {
+  return !tagsOn || (!logInFlight && !tagsSaving);
 }

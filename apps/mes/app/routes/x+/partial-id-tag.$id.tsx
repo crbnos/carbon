@@ -17,7 +17,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   // tag for any employee of its company).
   const { client, companyId } = await authorize(request, {});
   const { id } = params;
-  if (!id) throw new Response("Partial ID tag not found", { status: 404 });
+  if (!id) {
+    logger.warning("Partial ID tag link refused: no id", { companyId });
+    throw new Response("Partial ID tag not found", { status: 404 });
+  }
 
   const tag = await getPartialIdTagJobId(client, { id, companyId });
   if (tag.error) {
@@ -29,6 +32,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     throw new Response("Failed to read the partial ID tag", { status: 500 });
   }
   if (!tag.data) {
+    logger.warning("Partial ID tag link refused: not found", {
+      companyId,
+      partialIdTagId: id
+    });
     throw new Response("Partial ID tag not found", { status: 404 });
   }
   throw redirect(path.to.jobDag(tag.data.jobId));

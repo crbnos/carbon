@@ -224,6 +224,11 @@ export async function readPartialIdTagDownload(
     .filter((label) => label.status === "Active")
     .map(({ status: _status, ...label }) => label);
   if (labels.length === 0) {
+    logger.warning("Partial ID tag download refused: no Active tag", {
+      companyId,
+      output,
+      requested: ids.length
+    });
     return {
       refused: new Response("No partial ID tags found", { status: 404 })
     };

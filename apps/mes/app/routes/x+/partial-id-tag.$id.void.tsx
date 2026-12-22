@@ -38,15 +38,26 @@ export async function action({ request, params }: ActionFunctionArgs) {
     userId,
     at: datetime.timestamp()
   });
-  if (voided.error !== null) {
-    logger.warning("Partial ID tag void refused", {
-      companyId,
-      partialIdTagId: id,
-      error: voided.error
-    });
+  if (voided.isErr()) {
+    const refused = voided.error;
+    // A refusal the operator caused is a warning; a failure is an error, its
+    // cause logged and never sent (`refusal` answers its generic message).
+    if (refused.status >= 500) {
+      logger.error("Failed to void the partial ID tag", {
+        companyId,
+        partialIdTagId: id,
+        error: refused.cause ?? refused
+      });
+    } else {
+      logger.warning("Partial ID tag void refused: {message}", {
+        companyId,
+        partialIdTagId: id,
+        message: refused.message
+      });
+    }
     return data(
-      { success: false as const, message: voided.error },
-      { status: voided.status }
+      { success: false as const, message: refused.message },
+      { status: refused.status }
     );
   }
   return data({ success: true as const, message: "Tag voided" });
