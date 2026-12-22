@@ -1981,6 +1981,7 @@ export const path = {
       generatePath(`${x}/people/attributes/list/${id}/new`),
     newBatch: `${x}/inventory/batches/new`,
     newBulkJob: `${x}/job/bulk/new`,
+    newReworkJob: `${x}/job/rework/new`,
     // Create form lives at its own top-level route (like /x/part/new and
     // /x/sales-order/new) so it renders with the app sidebar rather than nested
     // under the Items module layout.

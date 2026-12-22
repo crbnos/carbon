@@ -18,6 +18,7 @@ import {
   jobFormRefusalField,
   jobValidator
 } from "~/modules/production/production.models";
+import { getReworkPrefill } from "~/modules/production/production.service";
 import { JobForm } from "~/modules/production/ui/Jobs";
 import type { MethodItemType } from "~/modules/shared/types";
 import { setCustomFields } from "~/utils/form";
@@ -36,6 +37,11 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const { client, companyId } = await authorize(
     request,
     Permissions.Production.Jobs.View
+  );
+  const rework = await getReworkPrefill(
+    client,
+    companyId,
+    new URL(request.url).searchParams
   );
   // The Complete To pickers. A CIP class is the holding account a job's cost
   // sits in, never a target, so it is filtered out here rather than by name.
@@ -60,6 +66,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   ]);
 
   return {
+    rework,
     fixedAssetClasses: (fixedAssetClasses.data ?? []).map((assetClass) => ({
       id: assetClass.id,
       name: assetClass.name
@@ -111,7 +118,7 @@ export async function action(args: ActionFunctionArgs) {
 }
 
 export default function JobNewRoute() {
-  const { fixedAssetClasses, underConstructionAssets } =
+  const { fixedAssetClasses, underConstructionAssets, rework } =
     useLoaderData<typeof loader>();
   const { defaults } = useUser();
   const [params] = useUrlParams();
@@ -146,6 +153,11 @@ export default function JobNewRoute() {
         initialValues={initialValues}
         fixedAssetClasses={fixedAssetClasses}
         underConstructionAssets={underConstructionAssets}
+        rework={{
+          itemId: rework.itemId,
+          locationId: rework.locationId || defaults?.locationId || "",
+          units: rework.units
+        }}
       />
     </NewRecordPage>
   );

@@ -37434,3 +37434,124 @@ export async function auditTraceabilityCorrection(
     });
   }
 }
+
+/** A unit the New Job form's Rework tab opens with. */
+export type ReworkPrefillUnit = {
+  trackedEntityId?: string;
+  quantity: number;
+  nonConformanceItemId?: string;
+  salesReturnOrderLineId?: string;
+};
+
+/**
+ * What the Rework tab opens with, from the search param that started it: a
+ * serial or lot (`trackedEntityId`), an NCR line with the Rework disposition
+ * (`nonConformanceItemId`) or a sales return line (`salesReturnOrderLineId`).
+ * Each names its item, its location and the units to take. An unknown or
+ * missing param opens an empty tab.
+ */
+export async function getReworkPrefill(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  params: URLSearchParams
+): Promise<{ itemId: string; locationId: string; units: ReworkPrefillUnit[] }> {
+  const empty = { itemId: "", locationId: "", units: [] };
+
+  const trackedEntityId = params.get("trackedEntityId");
+  if (trackedEntityId) {
+    const [entity, ledger] = await Promise.all([
+      client
+        .from("trackedEntity")
+        .select("itemId, quantity")
+        .eq("id", trackedEntityId)
+        .eq("companyId", companyId)
+        .maybeSingle(),
+      client
+        .from("itemLedger")
+        .select("locationId, quantity")
+        .eq("trackedEntityId", trackedEntityId)
+        .eq("companyId", companyId)
+    ]);
+    if (entity.error || ledger.error || !entity.data?.itemId) return empty;
+    // The location that still holds the unit.
+    const onHand = new Map<string, number>();
+    for (const row of ledger.data ?? []) {
+      if (!row.locationId) continue;
+      onHand.set(
+        row.locationId,
+        (onHand.get(row.locationId) ?? 0) + Number(row.quantity)
+      );
+    }
+    const locationId =
+      [...onHand.entries()].find(([, quantity]) => quantity > 0)?.[0] ?? "";
+    return {
+      itemId: entity.data.itemId,
+      locationId,
+      units: [{ trackedEntityId, quantity: Number(entity.data.quantity) }]
+    };
+  }
+
+  const nonConformanceItemId = params.get("nonConformanceItemId");
+  if (nonConformanceItemId) {
+    const [line, links] = await Promise.all([
+      client
+        .from("nonConformanceItem")
+        .select("itemId, quantity, nonConformance(locationId)")
+        .eq("id", nonConformanceItemId)
+        .eq("companyId", companyId)
+        .maybeSingle(),
+      client
+        .from("nonConformanceItemTrackedEntity")
+        .select("trackedEntityId, quantity")
+        .eq("nonConformanceItemId", nonConformanceItemId)
+        .eq("companyId", companyId)
+    ]);
+    if (line.error || links.error || !line.data) return empty;
+    const units: ReworkPrefillUnit[] =
+      (links.data ?? []).length > 0
+        ? (links.data ?? []).map((link) => ({
+            trackedEntityId: link.trackedEntityId,
+            quantity: Number(link.quantity),
+            nonConformanceItemId
+          }))
+        : [{ quantity: Number(line.data.quantity), nonConformanceItemId }];
+    return {
+      itemId: line.data.itemId,
+      locationId: line.data.nonConformance?.locationId ?? "",
+      units
+    };
+  }
+
+  const salesReturnOrderLineId = params.get("salesReturnOrderLineId");
+  if (salesReturnOrderLineId) {
+    const line = await client
+      .from("salesReturnOrderLine")
+      .select(
+        "itemId, quantityReceived, salesReturnOrder(locationId), item(itemTrackingType)"
+      )
+      .eq("id", salesReturnOrderLineId)
+      .eq("companyId", companyId)
+      .maybeSingle();
+    if (line.error || !line.data) return empty;
+    const received = Number(line.data.quantityReceived);
+    // A serial is one unit a row, and a serial quantity is whole; the user
+    // picks which serials came back.
+    const units: ReworkPrefillUnit[] =
+      line.data.item?.itemTrackingType === "Serial" &&
+      Number.isInteger(received)
+        ? Array.from({ length: Math.max(0, received) }, () => ({
+            quantity: 1,
+            salesReturnOrderLineId
+          }))
+        : received > 0
+          ? [{ quantity: received, salesReturnOrderLineId }]
+          : [];
+    return {
+      itemId: line.data.itemId,
+      locationId: line.data.salesReturnOrder?.locationId ?? "",
+      units
+    };
+  }
+
+  return empty;
+}
