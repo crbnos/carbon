@@ -6596,6 +6596,26 @@
       }
     },
     {
+      "term": "Correction",
+      "category": "methods",
+      "context": "In a make method, the rework path a unit takes after a failed step result (a failed inspection, a list option, a measurement out of range). It has its own operations, then re-inspects, goes back to an earlier operation, or continues. The path itself, not the work done on it (Rework) and not a CAPA (Corrective Action).",
+      "ambiguity": "Only the method rework-path sense. Do NOT apply to a timesheet correction (posted time moved to another charge number), a production record correction made as the next version, an inventory count or stock movement correction, or 'sent back for correction'.",
+      "translations": {
+        "fr": "Correction",
+        "de": "Korrektur",
+        "es": "Corrección",
+        "it": "Correzione",
+        "ja": "是正",
+        "pl": "Korekta",
+        "pt": "Correção",
+        "ru": "Корректировка",
+        "zh": "纠正",
+        "hi": "सुधार",
+        "tr": "Düzeltme",
+        "ko": "정정"
+      }
+    },
+    {
       "term": "Corrective Action",
       "category": "quality",
       "context": "The work done to stop a problem recurring.",
