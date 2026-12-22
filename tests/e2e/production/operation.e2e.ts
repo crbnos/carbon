@@ -55,7 +55,7 @@ test.describe("production.operation", () => {
     await reopenFromThisSite(carbon.page);
     // A machine has one machine time: the start ends what runs there.
     await carbon.ui.sees(
-      `Ends any Machine timer running on ${workCenter.name}`
+      `Ends any Machine timer running on ${workCenter.name}, and any Setup or Labor timer on this operation`
     );
     await carbon.ui.press("Start Machine", { saves: true });
 

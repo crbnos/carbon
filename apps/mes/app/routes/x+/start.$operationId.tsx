@@ -88,11 +88,15 @@ export default function ConfirmStartRoute() {
     Machine: t`Start Machine`
   }[type];
 
-  // A machine has one machine time: the start ends what runs there first.
+  // What `startOperationByScan` ends at a Machine start: the work center's
+  // Machine time (one machine time per machine), then this operation's Setup
+  // and Labor timers, whoever runs them.
   const note =
-    type === "Machine" && operation.workCenterName
-      ? t`Ends any Machine timer running on ${operation.workCenterName}`
-      : null;
+    type !== "Machine"
+      ? null
+      : operation.workCenterName
+        ? t`Ends any Machine timer running on ${operation.workCenterName}, and any Setup or Labor timer on this operation`
+        : t`Ends any Setup or Labor timer on this operation`;
 
   return (
     <ScannedOperationConfirmation
