@@ -15,7 +15,7 @@ import { useTw } from "./blocks/tw";
 import { getSafeFontFamily } from "./fonts";
 
 /** A tag with its QR code made: the PDF renders synchronously. */
-export type PartialIdTagPdfLabel = PartialIdTagLabelItem & {
+type PartialIdTagPdfLabel = PartialIdTagLabelItem & {
   /** The code that opens the tag in the MES, as a PNG data URL. */
   qrCode: string;
 };

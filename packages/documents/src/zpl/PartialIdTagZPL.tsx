@@ -41,7 +41,7 @@ export function partialIdTagUrl(
 }
 
 /** "TAG 2 OF 4". */
-export function partialIdTagContainerText(
+function partialIdTagContainerText(
   item: Pick<PartialIdTagLabelItem, "containerNumber" | "containerCount">
 ): string {
   return `TAG ${item.containerNumber} OF ${item.containerCount}`;
@@ -139,7 +139,7 @@ export const PARTIAL_ID_TAG_LAYOUT = {
 } as const;
 
 /** The fixed words a tag prints, the same in the ZPL and the PDF. */
-export const PARTIAL_ID_TAG_CAPTIONS = {
+const PARTIAL_ID_TAG_CAPTIONS = {
   title: "PARTIAL ID TAG",
   customer: "CUSTOMER",
   part: "PART",

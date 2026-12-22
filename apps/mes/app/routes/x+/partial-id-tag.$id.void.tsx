@@ -25,6 +25,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
   const { companyId, userId } = await authorize(request, {});
   const { id } = params;
   if (!id) {
+    logger.warning("Partial ID tag void refused: no id", { companyId });
     return data(
       { success: false as const, message: "Missing partial ID tag" },
       { status: 400 }

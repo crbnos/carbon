@@ -10,7 +10,7 @@ import { generateStorageUnitLabelZPL } from "./StorageUnitLabelZPL";
 export type { KanbanLabelAction, KanbanLabelItem } from "./KanbanLabelZPL";
 export { canHoldKanbanLabel, kanbanLabelCode } from "./KanbanLabelZPL";
 export type { PartialIdTagLabelItem } from "./PartialIdTagZPL";
-export { formatPartialIdTagStamp, partialIdTagUrl } from "./PartialIdTagZPL";
+export { formatPartialIdTagStamp } from "./PartialIdTagZPL";
 export type { StorageUnitLabelItem } from "./StorageUnitLabelZPL";
 export { generateTestLabelZPL } from "./TestLabelZPL";
 export type { ZplLabelGeometry } from "./utils";

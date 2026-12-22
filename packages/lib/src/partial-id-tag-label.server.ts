@@ -15,7 +15,7 @@ import {
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getCompanyFormats } from "./document-edit.server";
 
-export type LoadedPartialIdTagLabel = PartialIdTagLabelItem & {
+type LoadedPartialIdTagLabel = PartialIdTagLabelItem & {
   status: Database["public"]["Enums"]["partialIdTagStatus"];
 };
 

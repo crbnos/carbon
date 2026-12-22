@@ -8,6 +8,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { memo, useMemo } from "react";
 import { DateTime, EmployeeAvatar, Table } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
+import { useQuantityFormatter } from "~/hooks";
 import type { PartialIdTag } from "~/modules/production/types";
 import { usePeople } from "~/stores";
 
@@ -23,6 +24,7 @@ const PartialIdTagsTable = memo(
   ({ data, count, nextCursor }: PartialIdTagsTableProps) => {
     const { t } = useLingui();
     const [people] = usePeople();
+    const formatQuantity = useQuantityFormatter();
 
     const columns = useMemo<ColumnDef<PartialIdTag>[]>(() => {
       return [
@@ -47,8 +49,8 @@ const PartialIdTagsTable = memo(
           header: t`Quantity`,
           cell: ({ row }) =>
             row.original.unitOfMeasureCode
-              ? `${row.original.quantity} ${row.original.unitOfMeasureCode}`
-              : row.original.quantity,
+              ? `${formatQuantity(row.original.quantity)} ${row.original.unitOfMeasureCode}`
+              : formatQuantity(row.original.quantity),
           meta: { mobile: "P2" }
         },
         {
@@ -146,7 +148,7 @@ const PartialIdTagsTable = memo(
           )
         }
       ];
-    }, [people, t]);
+    }, [formatQuantity, people, t]);
 
     return (
       <Table<PartialIdTag>

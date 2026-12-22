@@ -14,9 +14,11 @@ cd tests && pnpm exec vitest list integration/settings/settings-operations
 # ZPL renderers; label sizes and dpi
 cd packages/documents && pnpm exec vitest list src/zpl
 cd packages/utils && pnpm exec vitest list src/labels
+# The generate function for a partial ID tag: what it resolves, and its print record
+cd tests && pnpm exec vitest list integration/mes/partial-id-tag-print
 ```
 
-The generate and deliver functions, the printer cache and routing have no tests.
+The generate function for every other document, the deliver function, the printer cache and routing have no tests.
 
 ## Rules no test proves yet
 
