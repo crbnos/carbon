@@ -88,11 +88,7 @@ import { useTravelerScan } from "#/components/JobOperation/hooks/useTravelerScan
 import { useWorkUnit } from "#/components/JobOperation/hooks/useWorkUnit";
 import { useMesBottomBar } from "#/components/MesBottomBar";
 import { MesHeaderBack } from "#/components/MesHeader";
-import {
-  MethodVersionBadge,
-  releasedMethodVersion,
-  withMethodVersion
-} from "#/components/MethodVersion";
+import { MethodVersionBadge } from "#/components/MethodVersion";
 import { ReworkBadge } from "#/components/ReworkBadge";
 import { UnitHoldBanner } from "#/components/UnitHoldBanner";
 import { useRealtime, useUser } from "#/hooks";
@@ -116,6 +112,8 @@ import {
   soleUnitId
 } from "#/utils/kanban";
 import { kitPartsByStep } from "#/utils/kitParts";
+import { releasedMethodVersion } from "#/utils/methodVersion";
+import { withMethodVersion } from "#/utils/methodVersionSubtitle";
 import { ORIGIN_PARAM, readOrigin, useOrigin } from "#/utils/origin";
 import { getPrivateUrl, path } from "#/utils/path";
 import {

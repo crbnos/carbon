@@ -92,6 +92,178 @@ export function referenceAnnotations(
 const MEDIA_BOX =
   "relative mx-auto h-[calc(var(--op-vh,1vh)*40)] max-h-[480px] min-h-[200px] w-full overflow-hidden rounded-lg border border-border bg-muted/40 op-max-md:h-[calc(var(--op-vh,1vh)*30)]";
 
+/** The picture with its pins; a tap opens it full screen. */
+function ReferencePicture({
+  src,
+  pinsKey,
+  annotations,
+  toolNameById,
+  showPins,
+  onShowPinsChange,
+  onOpenImage
+}: {
+  src: string;
+  /** A change of slide closes the open pin. */
+  pinsKey: string;
+  annotations: readonly SlideAnnotation[];
+  toolNameById?: ReadonlyMap<string, string>;
+  showPins: boolean;
+  onShowPinsChange: (show: boolean) => void;
+  onOpenImage?: () => void;
+}) {
+  const { t } = useLingui();
+  return (
+    <div className="relative mx-auto w-full max-w-full overflow-hidden rounded-lg border border-border bg-muted/40">
+      <img
+        src={src}
+        alt={t`Assembly reference`}
+        className="block h-auto max-h-[min(calc(var(--op-vh,1vh)*40),480px)] w-full object-contain op-max-md:max-h-[calc(var(--op-vh,1vh)*30)]"
+      />
+      {showPins && (
+        <SlidePins
+          key={pinsKey}
+          annotations={annotations}
+          toolNameById={toolNameById}
+        />
+      )}
+      <button
+        type="button"
+        aria-label={t`View image full screen`}
+        onClick={onOpenImage}
+        className="absolute inset-0"
+      />
+      {annotations.length > 0 && (
+        <Button
+          variant="secondary"
+          size="sm"
+          className="absolute left-2 top-2 z-10 gap-1.5"
+          leftIcon={
+            showPins ? (
+              <LuEye className="size-4" />
+            ) : (
+              <LuEyeOff className="size-4" />
+            )
+          }
+          onClick={(e) => {
+            e.stopPropagation();
+            onShowPinsChange(!showPins);
+          }}
+        >
+          {showPins ? t`Hide pins` : t`Show pins`}
+        </Button>
+      )}
+      <span className="pointer-events-none absolute right-2 top-2 z-10 flex items-center justify-center rounded-md bg-background/80 p-1.5 text-muted-foreground shadow-sm">
+        <LuExpand className="size-4" />
+      </span>
+    </div>
+  );
+}
+
+/** A model slide in the host's viewer, which has its own orbit and zoom: no full screen, no pins. */
+function ReferenceModel({
+  slide,
+  index,
+  renderModel
+}: {
+  slide: AssemblySlide;
+  index: number;
+  renderModel?: (slide: AssemblySlide, index: number) => ReactNode;
+}) {
+  const { t } = useLingui();
+  return (
+    <div className={MEDIA_BOX}>
+      {slide.url && renderModel ? (
+        renderModel(slide, index)
+      ) : (
+        <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-muted-foreground">
+          <LuBox className="size-8" />
+          <span className="text-xs">{t`Model unavailable`}</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ReferencePlayback({ playback }: { playback: () => ReactNode }) {
+  return (
+    <div className={MEDIA_BOX}>
+      <ClientOnly
+        fallback={
+          <div className="flex h-full w-full items-center justify-center">
+            <Spinner className="h-8 w-8" />
+          </div>
+        }
+      >
+        {playback}
+      </ClientOnly>
+    </div>
+  );
+}
+
+const THUMB =
+  "relative flex h-12 w-16 shrink-0 items-center justify-center overflow-hidden rounded-md border-2 bg-muted/40";
+
+/** The strip that picks the playback or a slide. */
+function ReferenceStrip({
+  selected,
+  onSelect,
+  slides,
+  hasPlayback
+}: {
+  selected: AssemblyReferenceSelection;
+  onSelect: (selected: AssemblyReferenceSelection) => void;
+  slides: readonly AssemblySlide[];
+  hasPlayback: boolean;
+}) {
+  const { t } = useLingui();
+  return (
+    <div className="flex shrink-0 items-center gap-2">
+      {hasPlayback && (
+        <button
+          type="button"
+          aria-label={t`Animated assembly step`}
+          title={t`Animated assembly step`}
+          onClick={() => onSelect("playback")}
+          className={cn(
+            THUMB,
+            selected === "playback" ? "border-foreground" : "border-transparent"
+          )}
+        >
+          <LuPlay className="size-5 text-muted-foreground" />
+          <ModelMark />
+        </button>
+      )}
+      {slides.map((slide, i) => {
+        const number = i + 1;
+        return (
+          <button
+            key={slide.id}
+            type="button"
+            aria-label={slide.caption || t`Slide ${number}`}
+            title={slide.caption ?? undefined}
+            onClick={() => onSelect(i)}
+            className={cn(
+              THUMB,
+              selected === i ? "border-foreground" : "border-transparent"
+            )}
+          >
+            {slide.thumbnail ? (
+              <img
+                src={slide.thumbnail}
+                alt=""
+                className="h-full w-full object-contain"
+              />
+            ) : (
+              <LuBox className="size-5 text-muted-foreground" />
+            )}
+            {slide.kind === "model" && <ModelMark />}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 /**
  * The step's reference: the animated playback, a model slide in the host's
  * viewer, or a picture with its pins (a tap opens it full screen), then a
@@ -125,86 +297,41 @@ export function AssemblyReference({
   /** Opens the shown picture full screen. */
   onOpenImage?: () => void;
 }) {
-  const { t } = useLingui();
   const mainImage = referenceImage(selected, slides, finishedImage);
-  const selectedSlide =
-    typeof selected === "number" ? (slides[selected] ?? null) : null;
-  const annotations = referenceAnnotations(selected, slides);
+  const selectedIndex = typeof selected === "number" ? selected : -1;
+  const selectedSlide = slides[selectedIndex] ?? null;
   const caption = selectedSlide?.caption ?? null;
 
   if (!playback && slides.length === 0 && !mainImage) return null;
 
+  let media: ReactNode = null;
+  if (selected === "playback" && playback) {
+    media = <ReferencePlayback playback={playback} />;
+  } else if (selectedSlide?.kind === "model") {
+    media = (
+      <ReferenceModel
+        slide={selectedSlide}
+        index={selectedIndex}
+        renderModel={renderModel}
+      />
+    );
+  } else if (mainImage) {
+    media = (
+      <ReferencePicture
+        src={mainImage}
+        pinsKey={String(selected)}
+        annotations={referenceAnnotations(selected, slides)}
+        toolNameById={toolNameById}
+        showPins={showPins}
+        onShowPinsChange={onShowPinsChange}
+        onOpenImage={onOpenImage}
+      />
+    );
+  }
+
   return (
     <div className="flex shrink-0 flex-col gap-2 border-b border-border p-4">
-      {selected === "playback" && playback ? (
-        <div className={MEDIA_BOX}>
-          <ClientOnly
-            fallback={
-              <div className="flex h-full w-full items-center justify-center">
-                <Spinner className="h-8 w-8" />
-              </div>
-            }
-          >
-            {playback}
-          </ClientOnly>
-        </div>
-      ) : selectedSlide?.kind === "model" ? (
-        // The viewer has its own orbit and zoom: no full screen, no pins.
-        <div className={MEDIA_BOX}>
-          {selectedSlide.url && renderModel ? (
-            renderModel(selectedSlide, selected as number)
-          ) : (
-            <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-muted-foreground">
-              <LuBox className="size-8" />
-              <span className="text-xs">{t`Model unavailable`}</span>
-            </div>
-          )}
-        </div>
-      ) : mainImage ? (
-        <div className="relative mx-auto w-full max-w-full overflow-hidden rounded-lg border border-border bg-muted/40">
-          <img
-            src={mainImage}
-            alt={t`Assembly reference`}
-            className="block h-auto max-h-[min(calc(var(--op-vh,1vh)*40),480px)] w-full object-contain op-max-md:max-h-[calc(var(--op-vh,1vh)*30)]"
-          />
-          {showPins && (
-            <SlidePins
-              key={String(selected)}
-              annotations={annotations}
-              toolNameById={toolNameById}
-            />
-          )}
-          <button
-            type="button"
-            aria-label={t`View image full screen`}
-            onClick={onOpenImage}
-            className="absolute inset-0"
-          />
-          {annotations.length > 0 && (
-            <Button
-              variant="secondary"
-              size="sm"
-              className="absolute left-2 top-2 z-10 gap-1.5"
-              leftIcon={
-                showPins ? (
-                  <LuEye className="size-4" />
-                ) : (
-                  <LuEyeOff className="size-4" />
-                )
-              }
-              onClick={(e) => {
-                e.stopPropagation();
-                onShowPinsChange(!showPins);
-              }}
-            >
-              {showPins ? t`Hide pins` : t`Show pins`}
-            </Button>
-          )}
-          <span className="pointer-events-none absolute right-2 top-2 z-10 flex items-center justify-center rounded-md bg-background/80 p-1.5 text-muted-foreground shadow-sm">
-            <LuExpand className="size-4" />
-          </span>
-        </div>
-      ) : null}
+      {media}
 
       {caption && (
         <p className="shrink-0 truncate text-center text-xs text-muted-foreground">
@@ -212,52 +339,12 @@ export function AssemblyReference({
         </p>
       )}
 
-      <div className="flex shrink-0 items-center gap-2">
-        {playback && (
-          <button
-            type="button"
-            aria-label={t`Animated assembly step`}
-            title={t`Animated assembly step`}
-            onClick={() => onSelect("playback")}
-            className={cn(
-              "relative flex h-12 w-16 shrink-0 items-center justify-center overflow-hidden rounded-md border-2 bg-muted/40",
-              selected === "playback"
-                ? "border-foreground"
-                : "border-transparent"
-            )}
-          >
-            <LuPlay className="size-5 text-muted-foreground" />
-            <ModelMark />
-          </button>
-        )}
-        {slides.map((slide, i) => {
-          const number = i + 1;
-          return (
-            <button
-              key={slide.id}
-              type="button"
-              aria-label={slide.caption || t`Slide ${number}`}
-              title={slide.caption ?? undefined}
-              onClick={() => onSelect(i)}
-              className={cn(
-                "relative flex h-12 w-16 shrink-0 items-center justify-center overflow-hidden rounded-md border-2 bg-muted/40",
-                selected === i ? "border-foreground" : "border-transparent"
-              )}
-            >
-              {slide.thumbnail ? (
-                <img
-                  src={slide.thumbnail}
-                  alt=""
-                  className="h-full w-full object-contain"
-                />
-              ) : (
-                <LuBox className="size-5 text-muted-foreground" />
-              )}
-              {slide.kind === "model" && <ModelMark />}
-            </button>
-          );
-        })}
-      </div>
+      <ReferenceStrip
+        selected={selected}
+        onSelect={onSelect}
+        slides={slides}
+        hasPlayback={!!playback}
+      />
     </div>
   );
 }

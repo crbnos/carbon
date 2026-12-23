@@ -33,6 +33,252 @@ export type RenderRecordedValue<TStep extends InstructionStep> = (
   className: string
 ) => ReactNode;
 
+type Mode = "focus" | "reader" | "single";
+
+type InstructionDoc = {
+  hasInstruction: boolean;
+  text: string;
+  /** Long or with images: it earns a pane, or folds on a phone. */
+  rich: boolean;
+  html: string;
+};
+
+type Fold = ReturnType<typeof useDisclosure>;
+
+function useInstructionDoc(instruction: JSONContent | null): InstructionDoc {
+  const hasInstruction = !isRichTextEmpty(instruction);
+  const text = richTextToPlainText(instruction);
+  const rich = documentHasImages(instruction) || text.length > 600;
+  const html = useMemo(
+    () => (hasInstruction ? generateHTML(instruction as JSONContent) : ""),
+    [hasInstruction, instruction]
+  );
+  return { hasInstruction, text, rich, html };
+}
+
+function procedureMode(steps: InstructionStep[], rich: boolean): Mode {
+  if (steps.some(stepHasMedia)) return "focus";
+  return rich ? "reader" : "single";
+}
+
+/** The step the main pane shows, and the one the screen leads with. */
+function useStepFocus(
+  steps: InstructionStep[],
+  records: ReadonlyMap<string, unknown>
+) {
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const nextIndex = steps.findIndex((step) => !records.has(step.id));
+  // The focus follows the next step until the operator picks one.
+  const selectedIndex = selectedId
+    ? steps.findIndex((step) => step.id === selectedId)
+    : -1;
+  const focusIndex =
+    selectedIndex >= 0 ? selectedIndex : Math.max(nextIndex, 0);
+  return { nextIndex, focusIndex, setSelectedId };
+}
+
+/** The operation's instruction; its part mentions open the part's card. */
+function InstructionView({
+  doc,
+  renderMention,
+  className
+}: {
+  doc: InstructionDoc;
+  renderMention?: RenderMention;
+  className?: string;
+}) {
+  if (!doc.hasInstruction) return null;
+  return (
+    <MentionLinks
+      html={doc.html}
+      renderMention={renderMention}
+      className={cn(
+        "prose dark:prose-invert [&_img]:w-full [&_img]:rounded-lg [&_img]:object-contain",
+        className
+      )}
+    />
+  );
+}
+
+/**
+ * One row that opens the instruction in place; the preview line says what is
+ * inside so the row earns its tap.
+ */
+function InstructionFold({
+  doc,
+  fold,
+  renderMention,
+  className
+}: {
+  doc: InstructionDoc;
+  fold: Fold;
+  renderMention?: RenderMention;
+  className?: string;
+}) {
+  if (!doc.hasInstruction) return null;
+  return (
+    <div className={cn("flex flex-col", className)}>
+      <button
+        type="button"
+        aria-expanded={fold.isOpen}
+        onClick={fold.onToggle}
+        className="flex min-h-12 w-full items-center gap-3 text-left text-sm font-medium"
+      >
+        <LuBookOpen className="size-4 shrink-0 text-muted-foreground" />
+        <span className="flex min-w-0 flex-1 flex-col py-2">
+          {fold.isOpen ? (
+            <Trans>Hide instructions</Trans>
+          ) : (
+            <>
+              <Trans>Show instructions</Trans>
+              <span className="truncate text-xs font-normal text-muted-foreground">
+                {doc.text}
+              </span>
+            </>
+          )}
+        </span>
+        <LuChevronDown
+          className={cn(
+            "size-4 shrink-0 text-muted-foreground transition-transform",
+            fold.isOpen && "rotate-180"
+          )}
+        />
+      </button>
+      {fold.isOpen && (
+        <InstructionView
+          doc={doc}
+          renderMention={renderMention}
+          className="pb-4 [&_img]:max-h-[50vh] op-md:[&_img]:max-h-[60vh]"
+        />
+      )}
+    </div>
+  );
+}
+
+function Checklist<TStep extends InstructionStep>({
+  steps,
+  header,
+  parameters,
+  focus,
+  nextIndex,
+  focusIndex,
+  onSelect,
+  renderRecordedValue
+}: {
+  steps: TStep[];
+  header: ReactNode;
+  parameters: ReactNode;
+  /** The rows select the main pane's step. */
+  focus: boolean;
+  nextIndex: number;
+  focusIndex: number;
+  onSelect: (stepId: string) => void;
+  renderRecordedValue?: RenderRecordedValue<TStep>;
+}) {
+  return (
+    <>
+      {steps.length > 0 && (
+        <section className="flex flex-col gap-3">
+          {header}
+          <div className="@container overflow-hidden rounded-xl border bg-card">
+            {steps.map((step, index) => (
+              <StepRow
+                key={step.id}
+                step={step}
+                stepNumber={index + 1}
+                isNext={index === nextIndex}
+                focusPane={focus}
+                isSelected={focus && index === focusIndex}
+                onSelect={focus ? () => onSelect(step.id) : undefined}
+                className={index === steps.length - 1 ? "border-none" : ""}
+              >
+                {/* What was recorded, under the step it answers. */}
+                {renderRecordedValue?.(
+                  step,
+                  "min-w-0 text-left text-foreground"
+                )}
+              </StepRow>
+            ))}
+          </div>
+        </section>
+      )}
+      {parameters}
+    </>
+  );
+}
+
+/** The selected step at full size, under the instruction. */
+function FocusPane<TStep extends InstructionStep>({
+  doc,
+  fold,
+  steps,
+  nextIndex,
+  focusIndex,
+  onSelect,
+  renderMention,
+  renderRecordedValue
+}: {
+  doc: InstructionDoc;
+  fold: Fold;
+  steps: TStep[];
+  nextIndex: number;
+  focusIndex: number;
+  onSelect: (stepId: string | null) => void;
+  renderMention?: RenderMention;
+  renderRecordedValue?: RenderRecordedValue<TStep>;
+}) {
+  const focusStep = steps[focusIndex];
+  return (
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-5 op-lg:px-8 op-lg:py-6">
+      {doc.rich ? (
+        <InstructionFold
+          doc={doc}
+          fold={fold}
+          renderMention={renderMention}
+          className="border-b"
+        />
+      ) : (
+        doc.hasInstruction && (
+          <div className="border-b pb-5">
+            <InstructionView doc={doc} renderMention={renderMention} />
+          </div>
+        )
+      )}
+      {focusStep && (
+        <>
+          <StepFocus
+            step={focusStep}
+            stepNumber={focusIndex + 1}
+            isNext={focusIndex === nextIndex}
+          >
+            {renderRecordedValue?.(focusStep, "min-w-0 text-left")}
+          </StepFocus>
+          <div className="flex justify-between gap-2 border-t pt-4">
+            <Button
+              variant="ghost"
+              size="lg"
+              leftIcon={<LuArrowLeft />}
+              isDisabled={focusIndex === 0}
+              onClick={() => onSelect(steps[focusIndex - 1]?.id ?? null)}
+            >
+              <Trans>Previous step</Trans>
+            </Button>
+            <Button
+              variant="ghost"
+              size="lg"
+              rightIcon={<LuArrowRight />}
+              isDisabled={focusIndex === steps.length - 1}
+              onClick={() => onSelect(steps[focusIndex + 1]?.id ?? null)}
+            >
+              <Trans>Next step</Trans>
+            </Button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 /**
  * The Instructions tab of a process. The layout follows the content:
  * - steps with images (focus): from `op-md` the selected step fills the main
@@ -64,122 +310,35 @@ export function ProcedureLayout<TStep extends InstructionStep>({
   renderMention?: RenderMention;
   renderRecordedValue?: RenderRecordedValue<TStep>;
 }) {
-  const [selectedId, setSelectedId] = useState<string | null>(null);
   const fold = useDisclosure();
-
-  const hasInstruction = !isRichTextEmpty(instruction);
-  const instructionText = richTextToPlainText(instruction);
-  const richInstruction =
-    documentHasImages(instruction) || instructionText.length > 600;
-  const instructionHtml = useMemo(
-    () => (hasInstruction ? generateHTML(instruction as JSONContent) : ""),
-    [hasInstruction, instruction]
-  );
-  const mode = steps.some(stepHasMedia)
-    ? "focus"
-    : richInstruction
-      ? "reader"
-      : "single";
-
-  const nextIndex = steps.findIndex((step) => !records.has(step.id));
-  // The focus follows the next step until the operator picks one.
-  const selectedIndex = selectedId
-    ? steps.findIndex((step) => step.id === selectedId)
-    : -1;
-  const focusIndex =
-    selectedIndex >= 0 ? selectedIndex : Math.max(nextIndex, 0);
-
-  // Its part mentions open the part's card (`renderMention`).
-  const instructionView = (className?: string) =>
-    hasInstruction ? (
-      <MentionLinks
-        html={instructionHtml}
-        renderMention={renderMention}
-        className={cn(
-          "prose dark:prose-invert [&_img]:w-full [&_img]:rounded-lg [&_img]:object-contain",
-          className
-        )}
-      />
-    ) : null;
-
-  // One row that opens the instruction in place; the preview line says what
-  // is inside so the row earns its tap.
-  const instructionFold = (className?: string) =>
-    hasInstruction ? (
-      <div className={cn("flex flex-col", className)}>
-        <button
-          type="button"
-          aria-expanded={fold.isOpen}
-          onClick={fold.onToggle}
-          className="flex min-h-12 w-full items-center gap-3 text-left text-sm font-medium"
-        >
-          <LuBookOpen className="size-4 shrink-0 text-muted-foreground" />
-          <span className="flex min-w-0 flex-1 flex-col py-2">
-            {fold.isOpen ? (
-              <Trans>Hide instructions</Trans>
-            ) : (
-              <>
-                <Trans>Show instructions</Trans>
-                <span className="truncate text-xs font-normal text-muted-foreground">
-                  {instructionText}
-                </span>
-              </>
-            )}
-          </span>
-          <LuChevronDown
-            className={cn(
-              "size-4 shrink-0 text-muted-foreground transition-transform",
-              fold.isOpen && "rotate-180"
-            )}
-          />
-        </button>
-        {fold.isOpen &&
-          instructionView(
-            "pb-4 [&_img]:max-h-[50vh] op-md:[&_img]:max-h-[60vh]"
-          )}
-      </div>
-    ) : null;
+  const doc = useInstructionDoc(instruction);
+  const mode = procedureMode(steps, doc.rich);
+  const { nextIndex, focusIndex, setSelectedId } = useStepFocus(steps, records);
 
   const checklist = (
-    <>
-      {steps.length > 0 && (
-        <section className="flex flex-col gap-3">
-          {header}
-          <div className="@container overflow-hidden rounded-xl border bg-card">
-            {steps.map((step, index) => (
-              <StepRow
-                key={step.id}
-                step={step}
-                stepNumber={index + 1}
-                isNext={index === nextIndex}
-                focusPane={mode === "focus"}
-                isSelected={mode === "focus" && index === focusIndex}
-                onSelect={
-                  mode === "focus" ? () => setSelectedId(step.id) : undefined
-                }
-                className={index === steps.length - 1 ? "border-none" : ""}
-              >
-                {/* What was recorded, under the step it answers. */}
-                {renderRecordedValue?.(
-                  step,
-                  "min-w-0 text-left text-foreground"
-                )}
-              </StepRow>
-            ))}
-          </div>
-        </section>
-      )}
-      {parameters}
-    </>
+    <Checklist
+      steps={steps}
+      header={header}
+      parameters={parameters}
+      focus={mode === "focus"}
+      nextIndex={nextIndex}
+      focusIndex={focusIndex}
+      onSelect={setSelectedId}
+      renderRecordedValue={renderRecordedValue}
+    />
   );
 
   if (mode === "single") {
     return (
       <div className={cn("h-full w-full overflow-y-auto", scroll)}>
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-5 op-lg:px-8 op-lg:py-8">
-          {hasInstruction && instructionView("[&_img]:max-h-[65vh]")}
+          <InstructionView
+            doc={doc}
+            renderMention={renderMention}
+            className="[&_img]:max-h-[65vh]"
+          />
           {checklist}
-          {!hasInstruction && steps.length === 0 && !parameters && (
+          {!doc.hasInstruction && steps.length === 0 && !parameters && (
             <p className="text-sm text-muted-foreground">
               <Trans>No instructions for this operation.</Trans>
             </p>
@@ -189,7 +348,6 @@ export function ProcedureLayout<TStep extends InstructionStep>({
     );
   }
 
-  const focusStep = steps[focusIndex];
   return (
     <div
       className={cn(
@@ -205,52 +363,22 @@ export function ProcedureLayout<TStep extends InstructionStep>({
         )}
       >
         {mode === "reader" ? (
-          instructionView(
-            "mx-auto w-full max-w-4xl px-4 py-5 op-lg:px-8 op-lg:py-8 [&_img]:max-h-[75vh]"
-          )
+          <InstructionView
+            doc={doc}
+            renderMention={renderMention}
+            className="mx-auto w-full max-w-4xl px-4 py-5 op-lg:px-8 op-lg:py-8 [&_img]:max-h-[75vh]"
+          />
         ) : (
-          <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-5 op-lg:px-8 op-lg:py-6">
-            {richInstruction
-              ? instructionFold("border-b")
-              : hasInstruction && (
-                  <div className="border-b pb-5">{instructionView()}</div>
-                )}
-            {focusStep && (
-              <>
-                <StepFocus
-                  step={focusStep}
-                  stepNumber={focusIndex + 1}
-                  isNext={focusIndex === nextIndex}
-                >
-                  {renderRecordedValue?.(focusStep, "min-w-0 text-left")}
-                </StepFocus>
-                <div className="flex justify-between gap-2 border-t pt-4">
-                  <Button
-                    variant="ghost"
-                    size="lg"
-                    leftIcon={<LuArrowLeft />}
-                    isDisabled={focusIndex === 0}
-                    onClick={() =>
-                      setSelectedId(steps[focusIndex - 1]?.id ?? null)
-                    }
-                  >
-                    <Trans>Previous step</Trans>
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="lg"
-                    rightIcon={<LuArrowRight />}
-                    isDisabled={focusIndex === steps.length - 1}
-                    onClick={() =>
-                      setSelectedId(steps[focusIndex + 1]?.id ?? null)
-                    }
-                  >
-                    <Trans>Next step</Trans>
-                  </Button>
-                </div>
-              </>
-            )}
-          </div>
+          <FocusPane
+            doc={doc}
+            fold={fold}
+            steps={steps}
+            nextIndex={nextIndex}
+            focusIndex={focusIndex}
+            onSelect={setSelectedId}
+            renderMention={renderMention}
+            renderRecordedValue={renderRecordedValue}
+          />
         )}
       </div>
 
@@ -262,10 +390,20 @@ export function ProcedureLayout<TStep extends InstructionStep>({
         )}
       >
         {/* Phones fold a rich instruction so the checklist leads. */}
-        {richInstruction
-          ? instructionFold("-mt-2 border-b op-md:hidden")
-          : hasInstruction &&
-            instructionView("op-md:hidden [&_img]:max-h-[50vh]")}
+        {doc.rich ? (
+          <InstructionFold
+            doc={doc}
+            fold={fold}
+            renderMention={renderMention}
+            className="-mt-2 border-b op-md:hidden"
+          />
+        ) : (
+          <InstructionView
+            doc={doc}
+            renderMention={renderMention}
+            className="op-md:hidden [&_img]:max-h-[50vh]"
+          />
+        )}
         {checklist}
       </div>
     </div>

@@ -126,6 +126,9 @@ type ReleaseResult =
   | { success: true; data?: unknown }
   | { success: false; message: string };
 
+const refusalMessage = (result: ReleaseResult | null) =>
+  result && !result.success ? result.message : null;
+
 /**
  * Requests, withdraws, approves or rejects a version's release. The route
  * answers a refusal with its status, so this posts with `fetch` and then reads
@@ -160,14 +163,18 @@ export function useReleaseAction({
         method: "POST",
         body
       });
+      const fallback = t`The release was not changed`;
+      if (!response.ok) {
+        // A refusal carries the server's own message: show it, not the fallback.
+        const refusal = (await response
+          .json()
+          .catch(() => null)) as ReleaseResult | null;
+        throw new Error(refusalMessage(refusal) ?? fallback);
+      }
       const result = (await response
         .json()
         .catch(() => null)) as ReleaseResult | null;
-      if (!response.ok || !result?.success)
-        throw new Error(
-          (result && !result.success ? result.message : null) ??
-            t`The release was not changed`
-        );
+      if (!result?.success) throw new Error(refusalMessage(result) ?? fallback);
       return intent;
     },
     onSuccess: (intent) => {

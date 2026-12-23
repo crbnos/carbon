@@ -10499,6 +10499,8 @@ export async function activateAssemblyInstructionVersion(
             WHERE o.id = ANY(${staleOpIds}) AND o."companyId" = ${companyId}
             ORDER BY r.id`.execute(trx);
           for (const root of roots) {
+            // In id order on the transaction, so two publishes never deadlock.
+            // react-doctor-disable-next-line react-doctor/async-await-in-loop
             await stampMethodRevision(trx, {
               root: { type: "job", id: root.id },
               source: "Sync",
@@ -17538,12 +17540,11 @@ export function methodRowFields(
   omit: readonly string[],
   { create = false }: { create?: boolean } = {}
 ): Record<string, unknown> {
+  const omitted = new Set(omit);
   return Object.fromEntries(
     Object.entries(input).filter(
       ([key, value]) =>
-        value !== undefined &&
-        !(create && value === null) &&
-        !omit.includes(key)
+        value !== undefined && !(create && value === null) && !omitted.has(key)
     )
   );
 }
@@ -20448,6 +20449,8 @@ async function saveBackTargets<N extends SaveBackNode<N>>(
         editable.get(source.id)
       );
       if (held) throw new RuleError({ message: held });
+      // One transaction connection: each Draft is written in turn.
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop
       const created = await createMakeMethodVersion(args.client, trx, {
         copyFromId: source.id,
         version: Number(newest(own)?.version ?? 0) + 1,
@@ -33295,6 +33298,8 @@ export async function insertReworkJobRouting(
     .where("parentMaterialId", "is", null)
     .where("companyId", "=", companyId)
     .executeTakeFirstOrThrow();
+  // One transaction connection: its queries run one at a time.
+  // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
   const [workCenters, supplierProcesses] = await Promise.all([
     trx
       .selectFrom("workCenters")

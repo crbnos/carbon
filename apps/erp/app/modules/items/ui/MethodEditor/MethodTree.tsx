@@ -78,7 +78,7 @@ import { POINTER_SENSOR_OPTIONS } from "~/utils/drag-sensors";
 import { path } from "~/utils/path";
 import { BomView } from "./BomView";
 import { correctionTriggers, uniqueCorrectionName } from "./corrections";
-import { RETURN_ICON, ReturnText, useResultText } from "./InspectorCorrection";
+import { ReturnText, useResultText } from "./InspectorCorrection";
 import {
   IssuedQuantity,
   MaterialFactsProvider,
@@ -86,9 +86,10 @@ import {
   OffOperationFix,
   useMaterialFacts
 } from "./MaterialFacts";
-import type { KitPart } from "./materials-list";
+import type { KitPart, MaterialRow } from "./materials-list";
 import { MethodFlow } from "./MethodFlow";
 import { MethodWarningsButton, RowWarningMark } from "./MethodWarnings";
+import { RETURN_ICON } from "./return-icon";
 import { nextSelection, useSelection } from "./selection";
 import {
   useChildren,
@@ -223,7 +224,7 @@ function ViewSwitch({
 }
 
 type RowHandlers = {
-  onSelect: (key: RowKey, event: MouseEvent) => void;
+  onSelect: (key: RowKey, event: MouseEvent | KeyboardEvent) => void;
   select: (keys: readonly RowKey[]) => void;
   onToggle: (key: RowKey) => void;
 };
@@ -713,6 +714,26 @@ function TreeDnd({
   );
 }
 
+/** The latest value, for a handler that reads it when it runs. */
+function useLatest<T>(value: T) {
+  const ref = useRef(value);
+  useEffect(() => {
+    ref.current = value;
+  }, [value]);
+  return ref;
+}
+
+/** The step of `parent` a part or tool is listed under (null: the operation itself), with that list. */
+function listOf(model: MethodModel, parent: RowKey, key: RowKey) {
+  const steps = model.children.get(groupKey(parent, "step")) ?? EMPTY_KEYS;
+  for (const step of [null, ...steps]) {
+    const shown = listedRows(model, parent, step);
+    const at = shown.indexOf(key);
+    if (at !== -1) return { step, shown, at };
+  }
+  return { step: null, shown: listedRows(model, parent, null), at: -1 };
+}
+
 /**
  * Operations with their numbered steps, each part and tool under the step
  * that uses it (or its operation, when no step does), then the parts issued
@@ -738,10 +759,8 @@ export function MethodTree({
   const operations = useChildren(null, "operation");
   const [closed, setClosed] = useState<ReadonlySet<RowKey>>(EMPTY_OPEN);
   // The handlers read the selection when they run, so rows keep their props.
-  const keysRef = useRef(keys);
-  keysRef.current = keys;
-  const selectRef = useRef(select);
-  selectRef.current = select;
+  const keysRef = useLatest(keys);
+  const selectRef = useLatest(select);
   const treeRef = useRef<HTMLDivElement>(null);
   const commands = useRowCommands();
 
@@ -772,12 +791,8 @@ export function MethodTree({
       const parent = model.parent.get(key) ?? null;
       // A part or tool moves in the list it is in, among parts and tools.
       if (isListed(key) && parent && !isCorrectionKey(parent)) {
-        const step =
-          [null, ...(model.children.get(groupKey(parent, "step")) ?? [])].find(
-            (s) => listedRows(model, parent, s).includes(key)
-          ) ?? null;
-        const shown = listedRows(model, parent, step);
-        const neighbour = shown[shown.indexOf(key) + by];
+        const { step, shown, at } = listOf(model, parent, key);
+        const neighbour = shown[at + by];
         if (neighbour)
           store
             .getState()
@@ -892,7 +907,7 @@ export function MethodTree({
       }
       event.preventDefault();
     },
-    [closed, handlers, nudge, select, isDisabled, commands]
+    [closed, handlers, nudge, select, isDisabled, commands, keysRef]
   );
 
   const tabStop = keys[0] ?? operations[0] ?? null;
@@ -1051,6 +1066,36 @@ function OperationVersion({ value }: { value: unknown }) {
   );
 }
 
+type RowValues = NonNullable<ReturnType<typeof useRow>>["values"];
+
+/** Where an operation runs: its outside supplier's process, or its work center. */
+function useOperationPlace(values: RowValues) {
+  const { t } = useLingui();
+  const labels = useLabels();
+  // A work center picked since the method was read has no label yet.
+  const workCenters = useWorkCenters({});
+  if (values.operationType === "Outside Processing")
+    return (
+      labels.supplierProcesses[text(values.operationSupplierProcessId)] ??
+      t`Outside supplier`
+    );
+  const workCenterId = text(values.workCenterId);
+  return (
+    labels.workCenters[workCenterId] ??
+    workCenters.options.find((option) => option.value === workCenterId)
+      ?.label ??
+    ""
+  );
+}
+
+/** An inside operation's labor time, when it has one. */
+const laborTimeOf = (values: RowValues) =>
+  values.operationType !== "Outside Processing" &&
+  values.laborTime != null &&
+  Number(values.laborTime) > 0
+    ? String(values.laborTime)
+    : null;
+
 const Operation = memo(function Operation({
   opKey,
   open,
@@ -1059,20 +1104,9 @@ const Operation = memo(function Operation({
   isDisabled,
   handlers
 }: BranchProps & { opKey: RowKey; open: boolean }) {
-  const { t } = useLingui();
   const row = useRow(opKey);
   const steps = useChildren(opKey, "step");
-  const labels = useLabels();
-  const create = useMethodEditor((s) => s.create);
   const number = useOperationNumber(opKey);
-  const sequence = useOperationSequence(opKey);
-  // A correction's own operation says which correction it is on.
-  const correction = useCorrectionNumber(useLevel(opKey));
-  // The operations this one runs alongside, by their labels ("3b").
-  const runsWith =
-    sequence?.groupLabels
-      .filter((label) => label !== sequence.label)
-      .join(", ") ?? "";
   const group = useDropPlace(
     `drop:group:${opKey}`,
     useMemo<DropTarget>(
@@ -1085,33 +1119,9 @@ const Operation = memo(function Operation({
       [opKey]
     )
   );
-  const end = useDropPlace(
-    `drop:steps-end:${opKey}`,
-    useMemo<DropTarget>(
-      () => ({ kind: "into", parent: opKey, at: { step: "last" } }),
-      [opKey]
-    )
-  );
   const dropInto = useContext(DropContext)?.operation === opKey;
-  // A work center picked since the method was read has no label yet.
-  const workCenters = useWorkCenters({});
   if (!row) return null;
   const v = row.values;
-  const outside = v.operationType === "Outside Processing";
-  const workCenterId = text(v.workCenterId);
-  const where = outside
-    ? (labels.supplierProcesses[text(v.operationSupplierProcessId)] ??
-      t`Outside supplier`)
-    : (labels.workCenters[workCenterId] ??
-      workCenters.options.find((option) => option.value === workCenterId)
-        ?.label ??
-      "");
-  const laborTime =
-    !outside && v.laborTime != null && Number(v.laborTime) > 0
-      ? String(v.laborTime)
-      : null;
-  const laborUnit = text(v.laborUnit);
-  const name = text(v.description);
   // Off: left off jobs and quotes, but kept in the list with its number.
   const off = v.active === false;
 
@@ -1149,93 +1159,18 @@ const Operation = memo(function Operation({
             off && "text-muted-foreground"
           )}
         >
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-label={open ? t`Hide steps` : t`Show steps`}
-            onClick={() => handlers.onToggle(opKey)}
-            className="grid size-5 shrink-0 place-items-center rounded text-muted-foreground hover:bg-muted"
-          >
-            <LuChevronRight
-              className={cn(
-                "size-4 transition-transform duration-200 ease-out motion-reduce:transition-none",
-                open && "rotate-90"
-              )}
-            />
-          </button>
+          <StepsToggle open={open} onToggle={() => handlers.onToggle(opKey)} />
           <span
             className={cn("flex min-w-0 flex-col gap-0.5", off && "opacity-60")}
           >
-            <span className="flex min-w-0 items-center gap-2 leading-6">
-              <span
-                className={cn(
-                  "shrink-0 rounded border px-1.5 font-mono text-[11px] font-semibold transition-colors duration-150",
-                  selected.has(opKey)
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "border-border bg-card text-muted-foreground"
-                )}
-              >
-                {correction ? (
-                  <Trans>
-                    C{correction} · Op {number}
-                  </Trans>
-                ) : (
-                  <Trans>Op {number}</Trans>
-                )}
-              </span>
-              <OperationVersion value={v.operationVersion} />
-              <span
-                className={cn("truncate font-semibold", off && "line-through")}
-                title={name}
-              >
-                {name}
-              </span>
-              {off && <OffBadge />}
-              <RowWarningMark rowKey={opKey} />
-            </span>
-            <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-              {runsWith && (
-                // Runs alongside: its lettered number says so, and this names its partners.
-                <>
-                  <span className="flex shrink-0 items-center gap-1 text-foreground">
-                    <LuGitFork aria-hidden className="size-3.5" />
-                    <Trans>Runs with Op {runsWith}</Trans>
-                  </span>
-                  <span aria-hidden>·</span>
-                </>
-              )}
-              {where && (
-                <>
-                  <span className="truncate" title={where}>
-                    {where}
-                  </span>
-                  <span aria-hidden>·</span>
-                </>
-              )}
-              {laborTime && (
-                <>
-                  {laborUnit ? (
-                    <span className="shrink-0 tabular-nums">
-                      {laborTime} {laborUnit}
-                    </span>
-                  ) : (
-                    // A time with no unit says so, rather than a bare number.
-                    <span className="shrink-0 tabular-nums">
-                      <Trans>
-                        {laborTime}{" "}
-                        <span className="text-muted-foreground/70 italic">
-                          no unit
-                        </span>
-                      </Trans>
-                    </span>
-                  )}
-                  <span aria-hidden>·</span>
-                </>
-              )}
-              <span className="shrink-0">
-                <Plural value={steps.length} one="# step" other="# steps" />
-              </span>
-            </span>
+            <OperationTitle
+              opKey={opKey}
+              number={number}
+              values={v}
+              selected={selected.has(opKey)}
+              off={off}
+            />
+            <OperationFacts opKey={opKey} values={v} stepCount={steps.length} />
           </span>
         </span>
         <ChangeMark rowKey={opKey} />
@@ -1260,43 +1195,228 @@ const Operation = memo(function Operation({
             onSelect={handlers.onSelect}
           />
         ))}
-        <button
-          ref={end.ref}
-          type="button"
-          disabled={isDisabled}
-          onClick={() => {
-            const key = create({
-              entity: "step",
-              parent: opKey,
-              fields: { name: t`New step`, type: "Task" }
-            });
-            if (key) handlers.select([key]);
-          }}
-          className="relative col-span-full flex h-8 w-full items-center gap-2 pl-[54px] text-left text-sm text-muted-foreground hover:text-foreground disabled:opacity-50"
-        >
-          <DropLine anchor={`end:${opKey}`} />
-          <span aria-hidden className={cn(RAIL, "top-0 bottom-1/2")} />
-          <span
-            aria-hidden
-            className={cn(
-              NODE,
-              "place-items-center rounded-full border border-dashed border-muted-foreground/50 bg-card"
-            )}
-          >
-            <LuPlus className="size-3" />
-          </span>
-          <Trans>
-            Add step {steps.length + 1} to Op {number}
-          </Trans>
-        </button>
+        <AddStep
+          opKey={opKey}
+          number={number}
+          stepCount={steps.length}
+          isDisabled={isDisabled}
+          select={handlers.select}
+        />
       </StepsReveal>
     </div>
   );
 });
 
+/** The chevron that shows or hides an operation's steps. */
+function StepsToggle({
+  open,
+  onToggle
+}: {
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const { t } = useLingui();
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      aria-label={open ? t`Hide steps` : t`Show steps`}
+      onClick={onToggle}
+      className="grid size-5 shrink-0 place-items-center rounded text-muted-foreground hover:bg-muted"
+    >
+      <LuChevronRight
+        className={cn(
+          "size-4 transition-transform duration-200 ease-out motion-reduce:transition-none",
+          open && "rotate-90"
+        )}
+      />
+    </button>
+  );
+}
+
+/** An operation's first line: its number, version, name and marks. */
+function OperationTitle({
+  opKey,
+  number,
+  values,
+  selected,
+  off
+}: {
+  opKey: RowKey;
+  number: string;
+  values: RowValues;
+  selected: boolean;
+  off: boolean;
+}) {
+  // A correction's own operation says which correction it is on.
+  const correction = useCorrectionNumber(useLevel(opKey));
+  const name = text(values.description);
+  return (
+    <span className="flex min-w-0 items-center gap-2 leading-6">
+      <span
+        className={cn(
+          "shrink-0 rounded border px-1.5 font-mono text-[11px] font-semibold transition-colors duration-150",
+          selected
+            ? "border-primary bg-primary text-primary-foreground"
+            : "border-border bg-card text-muted-foreground"
+        )}
+      >
+        {correction ? (
+          <Trans>
+            C{correction} · Op {number}
+          </Trans>
+        ) : (
+          <Trans>Op {number}</Trans>
+        )}
+      </span>
+      <OperationVersion value={values.operationVersion} />
+      <span
+        className={cn("truncate font-semibold", off && "line-through")}
+        title={name}
+      >
+        {name}
+      </span>
+      {off && <OffBadge />}
+      <RowWarningMark rowKey={opKey} />
+    </span>
+  );
+}
+
+/** An operation's second line: what it runs with, where, its labor time and its step count. */
+function OperationFacts({
+  opKey,
+  values,
+  stepCount
+}: {
+  opKey: RowKey;
+  values: RowValues;
+  stepCount: number;
+}) {
+  const sequence = useOperationSequence(opKey);
+  const where = useOperationPlace(values);
+  // The operations this one runs alongside, by their labels ("3b").
+  const runsWith =
+    sequence?.groupLabels
+      .filter((label) => label !== sequence.label)
+      .join(", ") ?? "";
+  const laborTime = laborTimeOf(values);
+  return (
+    <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+      {runsWith && (
+        // Runs alongside: its lettered number says so, and this names its partners.
+        <>
+          <span className="flex shrink-0 items-center gap-1 text-foreground">
+            <LuGitFork aria-hidden className="size-3.5" />
+            <Trans>Runs with Op {runsWith}</Trans>
+          </span>
+          <span aria-hidden>·</span>
+        </>
+      )}
+      {where && (
+        <>
+          <span className="truncate" title={where}>
+            {where}
+          </span>
+          <span aria-hidden>·</span>
+        </>
+      )}
+      {laborTime && (
+        <>
+          <LaborTime laborTime={laborTime} laborUnit={text(values.laborUnit)} />
+          <span aria-hidden>·</span>
+        </>
+      )}
+      <span className="shrink-0">
+        <Plural value={stepCount} one="# step" other="# steps" />
+      </span>
+    </span>
+  );
+}
+
+function LaborTime({
+  laborTime,
+  laborUnit
+}: {
+  laborTime: string;
+  laborUnit: string;
+}) {
+  if (laborUnit)
+    return (
+      <span className="shrink-0 tabular-nums">
+        {laborTime} {laborUnit}
+      </span>
+    );
+  // A time with no unit says so, rather than a bare number.
+  return (
+    <span className="shrink-0 tabular-nums">
+      <Trans>
+        {laborTime}{" "}
+        <span className="text-muted-foreground/70 italic">no unit</span>
+      </Trans>
+    </span>
+  );
+}
+
+/** The row that adds a step at the end of an operation, where a step dropped last also lands. */
+function AddStep({
+  opKey,
+  number,
+  stepCount,
+  isDisabled,
+  select
+}: {
+  opKey: RowKey;
+  number: string;
+  stepCount: number;
+  isDisabled: boolean;
+  select: RowHandlers["select"];
+}) {
+  const { t } = useLingui();
+  const create = useMethodEditor((s) => s.create);
+  const end = useDropPlace(
+    `drop:steps-end:${opKey}`,
+    useMemo<DropTarget>(
+      () => ({ kind: "into", parent: opKey, at: { step: "last" } }),
+      [opKey]
+    )
+  );
+  return (
+    <button
+      ref={end.ref}
+      type="button"
+      disabled={isDisabled}
+      onClick={() => {
+        const key = create({
+          entity: "step",
+          parent: opKey,
+          fields: { name: t`New step`, type: "Task" }
+        });
+        if (key) select([key]);
+      }}
+      className="relative col-span-full flex h-8 w-full items-center gap-2 pl-[54px] text-left text-sm text-muted-foreground hover:text-foreground disabled:opacity-50"
+    >
+      <DropLine anchor={`end:${opKey}`} />
+      <span aria-hidden className={cn(RAIL, "top-0 bottom-1/2")} />
+      <span
+        aria-hidden
+        className={cn(
+          NODE,
+          "place-items-center rounded-full border border-dashed border-muted-foreground/50 bg-card"
+        )}
+      >
+        <LuPlus className="size-3" />
+      </span>
+      <Trans>
+        Add step {stepCount + 1} to Op {number}
+      </Trans>
+    </button>
+  );
+}
+
 /**
- * An operation's steps, opened and closed by height so the rows under them
- * slide rather than jump. Nothing animates on load or with reduced motion.
+ * An operation's steps, opened and closed by the height of their one grid
+ * track so the rows under them slide rather than jump. Nothing animates on
+ * load or with reduced motion.
  */
 function StepsReveal({
   open,
@@ -1310,23 +1430,24 @@ function StepsReveal({
     <AnimatePresence initial={false}>
       {open && (
         <motion.div
-          className={ROW}
+          className="col-span-full grid grid-cols-subgrid"
           // Clipped only while it slides: open, the drop line and focus rings
           // on its edges must show.
-          initial={{ height: 0, opacity: 0, overflow: "hidden" }}
+          initial={{ gridTemplateRows: "0fr", opacity: 0, overflow: "hidden" }}
           animate={{
-            height: "auto",
+            gridTemplateRows: "1fr",
             opacity: 1,
             transitionEnd: { overflow: "visible" }
           }}
-          exit={{ height: 0, opacity: 0, overflow: "hidden" }}
+          exit={{ gridTemplateRows: "0fr", opacity: 0, overflow: "hidden" }}
           transition={
             reduce
               ? { duration: 0 }
               : { duration: 0.2, ease: [0.23, 1, 0.32, 1] }
           }
         >
-          {children}
+          {/* No minimum height, so the track can close over the rows. */}
+          <div className={cn(ROW, "min-h-0")}>{children}</div>
         </motion.div>
       )}
     </AnimatePresence>
@@ -1480,13 +1601,24 @@ function SubLine({
 }: {
   place: LinePlace;
   tone?: string;
-  onClick?: (event: MouseEvent) => void;
+  onClick?: (event: MouseEvent | KeyboardEvent) => void;
   children: ReactNode;
 }) {
+  // A shortcut to the kit row. The arrows reach that row in the tree, so this
+  // line takes the focus from a click only, and is no stop of its own.
+  const button = onClick && {
+    role: "button",
+    tabIndex: -1,
+    onClick,
+    onKeyDown: (event: KeyboardEvent) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      onClick(event);
+    }
+  };
   return (
-    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- a shortcut to the kit row, which the keyboard reaches in the tree
     <div
-      onClick={onClick}
+      {...button}
       className={cn(
         ROW,
         GUTTER,
@@ -1990,6 +2122,10 @@ function LineName({
 const PART_ICON = <LuPackage className="size-3.5 shrink-0" />;
 const TOOL_ICON = <LuHammer className="size-3.5 shrink-0" />;
 
+/** A kit line's parts, when it has any. */
+const kitPartsOf = (material: MaterialRow | undefined) =>
+  material?.kitParts?.length ? material.kitParts : null;
+
 const Material = memo(function Material({
   materialKey,
   step,
@@ -2014,9 +2150,7 @@ const Material = memo(function Material({
   if (!row) return null;
   const item = labels.items[text(row.values.itemId)];
   const id = item?.readableIdWithRevision ?? t`Choose a part`;
-  const kitParts = material?.kitParts?.length ? material.kitParts : null;
-  // A step's share of the line is its own; the job's issue is the line's.
-  const issued = !linked && material?.issued ? material : null;
+  const kitParts = kitPartsOf(material);
   return (
     <>
       <TreeRow
@@ -2038,21 +2172,10 @@ const Material = memo(function Material({
           selected={selected}
           toggle={
             kitParts && (
-              <button
-                type="button"
-                aria-expanded={kitOpen}
-                aria-label={kitOpen ? t`Hide kit parts` : t`Show kit parts`}
-                onClick={() => setKitOpen((open) => !open)}
-                className="-my-1 grid size-5 shrink-0 place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
-              >
-                <LuChevronRight
-                  aria-hidden
-                  className={cn(
-                    "size-4 transition-transform duration-200 ease-out motion-reduce:transition-none",
-                    kitOpen && "rotate-90"
-                  )}
-                />
-              </button>
+              <KitToggle
+                open={kitOpen}
+                onToggle={() => setKitOpen((open) => !open)}
+              />
             )
           }
         />
@@ -2069,14 +2192,11 @@ const Material = memo(function Material({
           )}
           {material && <MaterialMarks row={material} />}
           <span className="min-w-12 text-right tabular-nums text-foreground">
-            {issued ? (
-              <IssuedQuantity row={issued} />
-            ) : (
-              <>
-                {text(linked ?? row.values.quantity)}{" "}
-                {text(row.values.unitOfMeasureCode)}
-              </>
-            )}
+            <MaterialQuantity
+              values={row.values}
+              linked={linked}
+              material={material}
+            />
           </span>
         </span>
         <ChangeMark rowKey={materialKey} />
@@ -2085,6 +2205,53 @@ const Material = memo(function Material({
     </>
   );
 });
+
+/** The chevron that shows or hides a kit line's parts. */
+function KitToggle({
+  open,
+  onToggle
+}: {
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const { t } = useLingui();
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      aria-label={open ? t`Hide kit parts` : t`Show kit parts`}
+      onClick={onToggle}
+      className="-my-1 grid size-5 shrink-0 place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
+    >
+      <LuChevronRight
+        aria-hidden
+        className={cn(
+          "size-4 transition-transform duration-200 ease-out motion-reduce:transition-none",
+          open && "rotate-90"
+        )}
+      />
+    </button>
+  );
+}
+
+/** A part line's quantity: what the job has issued, else the step's share or the line's own. */
+function MaterialQuantity({
+  values,
+  linked,
+  material
+}: {
+  values: RowValues;
+  linked: number | null;
+  material: MaterialRow | undefined;
+}) {
+  // A step's share of the line is its own; the job's issue is the line's.
+  if (!linked && material?.issued) return <IssuedQuantity row={material} />;
+  return (
+    <>
+      {text(linked ?? values.quantity)} {text(values.unitOfMeasureCode)}
+    </>
+  );
+}
 
 /**
  * A kit's parts under it: each point of use in operation and step order, then
@@ -2645,14 +2812,6 @@ function OffBadge() {
 function ChangeMark({ rowKey }: { rowKey: RowKey }) {
   const change = useRowChange(rowKey);
   const issues = useRowIssues(rowKey);
-  const edited = useMethodEditor((s) => s.model.edits.get(rowKey)?.size ?? 0);
-  // A row reordered within its own operation is only Moved.
-  const movedFrom = useMethodEditor((s) => {
-    const base = s.model.rows.get(rowKey)?.baseParent;
-    return base && base !== s.model.parent.get(rowKey)
-      ? savedOperationLabel(s.model, base)
-      : null;
-  });
   const blocked = issues.refusals.length > 0;
   // Nothing to say takes no room: the column is as wide as its widest mark.
   if (!change.isNew && !change.moved && !change.edited && !blocked) return null;
@@ -2663,32 +2822,7 @@ function ChangeMark({ rowKey }: { rowKey: RowKey }) {
         "flex min-w-0 flex-col text-xs font-medium leading-tight"
       )}
     >
-      {change.isNew ? (
-        <Mark tone="text-emerald-600">
-          <Trans>New</Trans>
-        </Mark>
-      ) : change.moved ? (
-        <Mark tone="text-amber-600">
-          {movedFrom ? (
-            <Trans>Moved from Op {movedFrom}</Trans>
-          ) : (
-            <Trans>Moved</Trans>
-          )}
-        </Mark>
-      ) : change.edited ? (
-        <Mark tone="text-blue-600">
-          {/* A step whose only change is its tools and parts has no field edited. */}
-          {edited > 0 ? (
-            <Plural
-              value={edited}
-              one="# field edited"
-              other="# fields edited"
-            />
-          ) : (
-            <Trans>Edited</Trans>
-          )}
-        </Mark>
-      ) : null}
+      <ChangeWord rowKey={rowKey} change={change} />
       {blocked && (
         <span className="flex items-center gap-1 text-destructive">
           <LuTriangleAlert className="size-3.5 shrink-0" />
@@ -2696,6 +2830,58 @@ function ChangeMark({ rowKey }: { rowKey: RowKey }) {
         </span>
       )}
     </span>
+  );
+}
+
+/** The one word for a row's change: new wins over moved, moved over edited. */
+function ChangeWord({
+  rowKey,
+  change
+}: {
+  rowKey: RowKey;
+  change: ReturnType<typeof useRowChange>;
+}) {
+  if (change.isNew)
+    return (
+      <Mark tone="text-emerald-600">
+        <Trans>New</Trans>
+      </Mark>
+    );
+  if (change.moved) return <MovedMark rowKey={rowKey} />;
+  if (change.edited) return <EditedMark rowKey={rowKey} />;
+  return null;
+}
+
+function MovedMark({ rowKey }: { rowKey: RowKey }) {
+  // A row reordered within its own operation is only Moved.
+  const movedFrom = useMethodEditor((s) => {
+    const base = s.model.rows.get(rowKey)?.baseParent;
+    return base && base !== s.model.parent.get(rowKey)
+      ? savedOperationLabel(s.model, base)
+      : null;
+  });
+  return (
+    <Mark tone="text-amber-600">
+      {movedFrom ? (
+        <Trans>Moved from Op {movedFrom}</Trans>
+      ) : (
+        <Trans>Moved</Trans>
+      )}
+    </Mark>
+  );
+}
+
+function EditedMark({ rowKey }: { rowKey: RowKey }) {
+  const edited = useMethodEditor((s) => s.model.edits.get(rowKey)?.size ?? 0);
+  return (
+    <Mark tone="text-blue-600">
+      {/* A step whose only change is its tools and parts has no field edited. */}
+      {edited > 0 ? (
+        <Plural value={edited} one="# field edited" other="# fields edited" />
+      ) : (
+        <Trans>Edited</Trans>
+      )}
+    </Mark>
   );
 }
 
@@ -2717,14 +2903,18 @@ export function TreeSlice() {
       ? primary
       : (s.model.parent.get(primary) ?? null)
   );
-  return operations.map((opKey) => (
-    <SliceOperation
-      key={opKey}
-      opKey={opKey}
-      current={opKey === current}
-      onSelect={() => select([opKey])}
-    />
-  ));
+  return (
+    <>
+      {operations.map((opKey) => (
+        <SliceOperation
+          key={opKey}
+          opKey={opKey}
+          current={opKey === current}
+          onSelect={() => select([opKey])}
+        />
+      ))}
+    </>
+  );
 }
 
 function SliceOperation({

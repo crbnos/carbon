@@ -126,6 +126,13 @@ const ReworkJobForm = ({ initialValues }: ReworkJobFormProps) => {
   }, [carbon, company.id, itemId, t]);
 
   const onTotalChange = useCallback((total: number) => setQuantity(total), []);
+  // Another item or location starts the units again (`unitsKey`), with no
+  // total until one is picked.
+  const pickPlace = (nextItemId: string, nextLocationId: string) => {
+    if (nextItemId !== itemId || nextLocationId !== locationId) setQuantity(0);
+    setItemId(nextItemId);
+    setLocationId(nextLocationId);
+  };
 
   const defaultValues = {
     itemId: initialValues.itemId,
@@ -173,16 +180,18 @@ const ReworkJobForm = ({ initialValues }: ReworkJobFormProps) => {
                 type={type}
                 value={itemId}
                 validItemTypes={["Part", "Tool"]}
-                onChange={(value) => setItemId((value?.value as string) ?? "")}
+                onChange={(value) =>
+                  pickPlace((value?.value as string) ?? "", locationId)
+                }
                 onTypeChange={(next) => {
                   setType(next as MethodItemType);
-                  setItemId("");
+                  pickPlace("", locationId);
                 }}
               />
               <Location
                 name="locationId"
                 label={t`Location`}
-                onChange={(value) => setLocationId(value?.value ?? "")}
+                onChange={(value) => pickPlace(itemId, value?.value ?? "")}
               />
               <NumberControlled
                 name="quantity"

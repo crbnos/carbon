@@ -22,7 +22,13 @@ import {
   useShortcutKeyMap
 } from "@carbon/react";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useState,
+  useSyncExternalStore
+} from "react";
 import { LuListTree, LuMonitorPlay, LuRedo2, LuUndo2 } from "react-icons/lu";
 import { useBeforeUnload } from "react-router";
 import { METHOD_EDITOR_SHORTCUTS } from "~/shortcuts";
@@ -313,12 +319,12 @@ function ChangesBarReveal({
 }) {
   const open = total > 0;
   const [last, setLast] = useState(open ? { counts, total } : null);
+  const reducedMotion = usePrefersReducedMotion();
   useEffect(() => {
     if (open) setLast({ counts, total });
-    // No transition runs under reduced motion, so nothing would clear it.
-    else if (window.matchMedia("(prefers-reduced-motion: reduce)").matches)
-      setLast(null);
   }, [open, counts, total]);
+  // No transition runs under reduced motion, so nothing would clear it.
+  const shown = open ? { counts, total } : reducedMotion ? null : last;
   return (
     <div
       className={cn(
@@ -331,9 +337,25 @@ function ChangesBarReveal({
       }}
     >
       <div className="min-h-0 overflow-hidden">
-        {last && <ChangesBar counts={last.counts} total={last.total} />}
+        {shown && <ChangesBar counts={shown.counts} total={shown.total} />}
       </div>
     </div>
+  );
+}
+
+const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
+
+const subscribeReducedMotion = (onChange: () => void) => {
+  const query = window.matchMedia(REDUCED_MOTION);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+};
+
+function usePrefersReducedMotion(): boolean {
+  return useSyncExternalStore(
+    subscribeReducedMotion,
+    () => window.matchMedia(REDUCED_MOTION).matches,
+    () => false
   );
 }
 

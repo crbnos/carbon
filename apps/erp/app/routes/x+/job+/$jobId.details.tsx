@@ -215,6 +215,8 @@ export async function action(args: ActionFunctionArgs) {
   });
 }
 
+type JobDetailsData = ReturnType<typeof useLoaderData<typeof loader>>;
+
 export default function JobDetailsRoute() {
   const {
     notes,
@@ -231,6 +233,7 @@ export default function JobDetailsRoute() {
   const { jobId } = useParams();
   if (!jobId) throw new Error("Could not find jobId");
   const permissions = usePermissions();
+  const canEdit = permissions.has(Permissions.Production.Jobs.Edit);
 
   const { setIsExplorerCollapsed, isExplorerCollapsed } = usePanels();
 
@@ -243,8 +246,7 @@ export default function JobDetailsRoute() {
   const jobData = useRouteData<{ job: Job }>(path.to.job(jobId));
 
   if (!jobData) throw new Error("Could not find job data");
-
-  const methodId = makeMethod?.id;
+  const job = jobData.job;
 
   return (
     <div className="h-full w-full items-start overflow-y-auto scrollbar-hide">
@@ -253,43 +255,29 @@ export default function JobDetailsRoute() {
 
         <JobNotes
           id={jobId}
-          title={jobData?.job.jobId ?? ""}
-          subTitle={jobData?.job.itemReadableIdWithRevision ?? ""}
+          title={job.jobId ?? ""}
+          subTitle={job.itemReadableIdWithRevision ?? ""}
           notes={notes}
         />
 
         {reworkUnits && (
-          <JobReworkUnits
+          <JobReworkUnitsSection
             jobId={jobId}
-            itemId={jobData.job.itemId ?? ""}
-            locationId={jobData.job.locationId ?? ""}
-            trackingType={jobData.job.itemTrackingType ?? null}
-            status={jobData.job.status ?? ""}
+            job={job}
             units={reworkUnits}
-            canEdit={permissions.has(Permissions.Production.Jobs.Edit)}
+            canEdit={canEdit}
           />
         )}
 
-        {methodId && (
-          <>
-            {methodSummary && (
-              <JobLiveProvider operations={operations} job={jobData.job}>
-                <MethodSummary
-                  root={{ type: "job", id: methodId }}
-                  summary={methodSummary}
-                  operationSummary={JobOperationSummary}
-                  isDisabled={
-                    !permissions.has(Permissions.Production.Jobs.Edit) ||
-                    jobStatus.is("locked", methodSummary.status as never)
-                  }
-                />
-              </JobLiveProvider>
-            )}
-            <JobCorrections
-              key={`corrections:${methodId}`}
-              corrections={corrections}
-            />
-          </>
+        {makeMethod?.id && (
+          <JobMethodSection
+            methodId={makeMethod.id}
+            job={job}
+            operations={operations}
+            methodSummary={methodSummary}
+            corrections={corrections}
+            canEdit={canEdit}
+          />
         )}
         <Suspense>
           <Await resolve={purchaseOrderLines}>
@@ -327,28 +315,95 @@ export default function JobDetailsRoute() {
           {(resolvedFiles) => (
             <JobDocuments
               files={resolvedFiles}
-              jobId={jobData.job.id ?? ""}
+              jobId={job.id ?? ""}
               bucket="parts"
-              itemId={makeMethod?.itemId ?? jobData.job.itemId}
-              modelUpload={{ ...jobData.job }}
+              itemId={makeMethod?.itemId ?? job.itemId}
+              modelUpload={{ ...job }}
             />
           )}
         </DeferredFiles>
 
-        <CadModel
-          isReadOnly={!permissions.has(Permissions.Production.Jobs.Edit)}
-          metadata={{
-            jobId: jobData?.job?.id ?? undefined,
-            itemId: jobData?.job?.itemId ?? undefined
-          }}
-          modelUpload={jobData?.job ?? null}
-          title="CAD Model"
-          uploadClassName="aspect-square min-h-[420px] max-h-[70vh]"
-          viewerClassName="aspect-square min-h-[420px] max-h-[70vh]"
-        />
-        <JobRiskRegister jobId={jobId} itemId={jobData?.job?.itemId ?? ""} />
+        <JobCadModel job={job} isReadOnly={!canEdit} />
+        <JobRiskRegister jobId={jobId} itemId={job.itemId ?? ""} />
       </VStack>
     </div>
+  );
+}
+
+function JobReworkUnitsSection({
+  jobId,
+  job,
+  units,
+  canEdit
+}: {
+  jobId: string;
+  job: Job;
+  units: NonNullable<JobDetailsData["reworkUnits"]>;
+  canEdit: boolean;
+}) {
+  return (
+    <JobReworkUnits
+      jobId={jobId}
+      itemId={job.itemId ?? ""}
+      locationId={job.locationId ?? ""}
+      trackingType={job.itemTrackingType ?? null}
+      status={job.status ?? ""}
+      units={units}
+      canEdit={canEdit}
+    />
+  );
+}
+
+function JobMethodSection({
+  methodId,
+  job,
+  operations,
+  methodSummary,
+  corrections,
+  canEdit
+}: {
+  methodId: string;
+  job: Job;
+  operations: JobDetailsData["operations"];
+  methodSummary: JobDetailsData["methodSummary"];
+  corrections: JobDetailsData["corrections"];
+  canEdit: boolean;
+}) {
+  return (
+    <>
+      {methodSummary && (
+        <JobLiveProvider operations={operations} job={job}>
+          <MethodSummary
+            root={{ type: "job", id: methodId }}
+            summary={methodSummary}
+            operationSummary={JobOperationSummary}
+            isDisabled={
+              !canEdit || jobStatus.is("locked", methodSummary.status as never)
+            }
+          />
+        </JobLiveProvider>
+      )}
+      <JobCorrections
+        key={`corrections:${methodId}`}
+        corrections={corrections}
+      />
+    </>
+  );
+}
+
+function JobCadModel({ job, isReadOnly }: { job: Job; isReadOnly: boolean }) {
+  return (
+    <CadModel
+      isReadOnly={isReadOnly}
+      metadata={{
+        jobId: job.id ?? undefined,
+        itemId: job.itemId ?? undefined
+      }}
+      modelUpload={job}
+      title="CAD Model"
+      uploadClassName="aspect-square min-h-[420px] max-h-[70vh]"
+      viewerClassName="aspect-square min-h-[420px] max-h-[70vh]"
+    />
   );
 }
 

@@ -21,6 +21,7 @@ import { Boolean } from "~/components/Form";
 import { useImageUpload } from "~/hooks/useImageUpload";
 import { methodRowFieldsValidator } from "~/modules/items/items.models";
 import { canWriteField, type MethodLabels } from "~/modules/items/items.utils";
+import { text } from "./field-values";
 import { FieldRuleButton, useTakesRules } from "./InspectorRules";
 import {
   type RowView,
@@ -30,12 +31,6 @@ import {
   useMethodEditorStore
 } from "./state/hooks";
 import { useReportTyping } from "./state/typing";
-
-export const options = (values: readonly string[]) =>
-  values.map((value) => ({ value, label: value }));
-
-export const text = (value: unknown) =>
-  value === null || value === undefined ? "" : String(value);
 
 type RowFormApi = {
   row: RowView;

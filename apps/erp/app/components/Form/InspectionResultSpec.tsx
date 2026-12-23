@@ -28,7 +28,7 @@ import {
 } from "@carbon/utils/inspection-spec";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { nanoid } from "nanoid";
-import { useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import { LuCirclePlus, LuX } from "react-icons/lu";
 import { useCommit } from "./useCommit";
 
@@ -141,49 +141,25 @@ export function InspectionResultSpec({
   const isControlled = onChange !== undefined;
   // The add-step form and an edit form can be open at once.
   const id = useId();
-  const [initial] = useState(() => parseInspectionSpec(defaultSpec));
-  const [enabled, setEnabled] = useState(initial !== null);
-  const [source, setSource] = useState<InspectionSource>(
-    initial?.source ?? "either"
-  );
-  const [positionsText, setPositionsText] = useState(() =>
-    positionsToText(initial?.positions ?? [])
-  );
-  const [savedKey, setSavedKey] = useState(defaultKey?.trim() || null);
+  const draft = useSpecDraft(defaultSpec, onChange);
+  const { enabled, spec, commit, commitAfterRender } = draft;
+  const [savedKey, setSavedKey] = useState(() => defaultKey?.trim() || null);
   // Controlled, errors show once the user has left a field, not while typing
   // the first one.
   const [hasBlurred, setHasBlurred] = useState(false);
-  // The rows are built before the spec they feed, so they reach its commit
-  // through a ref; they only call it from an event.
-  const afterChange = useRef<(() => void) | null>(null);
-  const onRowsChanged = () => afterChange.current?.();
-  const metrics = useRows<InspectionMetric>(
-    initial?.metrics ?? [],
-    onRowsChanged
-  );
-  const files = useRows<InspectionFile>(initial?.files ?? [], onRowsChanged);
-
-  const spec: InspectionSpec = {
-    source,
-    positions: textToPositions(positionsText),
-    metrics: metrics.values(),
-    files: files.values()
+  const fieldErrors = shownErrors({
+    isControlled,
+    hasBlurred,
+    spec,
+    savedKey,
+    serverErrors
+  });
+  const errors = specErrors(fieldErrors);
+  const commitKey = (key: string | null) => {
+    if (key === savedKey) return;
+    setSavedKey(key);
+    onChange?.({ key });
   };
-  const { commit, commitAfterRender } = useCommit(
-    { inspectionSpec: enabled ? spec : null },
-    onChange
-  );
-  afterChange.current = commitAfterRender;
-  const fieldErrors = isControlled
-    ? hasBlurred
-      ? controlledErrors(enabled ? spec : null, savedKey)
-      : {}
-    : serverErrors;
-  const errors = Object.entries(fieldErrors)
-    .filter(
-      ([key]) => key === "inspectionSpec" || key.startsWith("inspectionSpec.")
-    )
-    .map(([, message]) => message);
 
   return (
     <VStack
@@ -200,37 +176,15 @@ export function InspectionResultSpec({
       }
     >
       {!isControlled && (
-        <Hidden
-          name="inspectionSpec"
-          value={enabled ? JSON.stringify(spec) : "null"}
-        />
+        <Hidden name="inspectionSpec" value={JSON.stringify(spec)} />
       )}
-      <div className="flex w-full flex-col gap-1">
-        <Label htmlFor={`${id}-key`}>
-          <Trans>Step key</Trans>
-        </Label>
-        <Input
-          id={`${id}-key`}
-          name={isControlled ? undefined : "key"}
-          defaultValue={defaultKey ?? ""}
-          placeholder="torque"
-          disabled={isDisabled}
-          onBlur={
-            isControlled
-              ? (e) => {
-                  const key = e.currentTarget.value.trim() || null;
-                  if (key === savedKey) return;
-                  setSavedKey(key);
-                  onChange?.({ key });
-                }
-              : undefined
-          }
-        />
-        <p className="text-xs text-muted-foreground">
-          {fieldErrors.key ??
-            t`What a device or script names this step by. Optional.`}
-        </p>
-      </div>
+      <StepKeyField
+        id={id}
+        defaultKey={defaultKey}
+        isDisabled={isDisabled}
+        error={fieldErrors.key}
+        onCommit={isControlled ? commitKey : undefined}
+      />
       <div className="flex w-full items-center justify-between gap-2">
         <VStack spacing={0}>
           <Label>
@@ -248,7 +202,7 @@ export function InspectionResultSpec({
           checked={enabled}
           disabled={isDisabled}
           onCheckedChange={(checked) => {
-            setEnabled(!!checked);
+            draft.setEnabled(!!checked);
             commitAfterRender();
           }}
         />
@@ -257,17 +211,17 @@ export function InspectionResultSpec({
         <>
           <SourceAndPositions
             id={id}
-            source={source}
+            source={draft.source}
             onSource={(next) => {
-              setSource(next);
+              draft.setSource(next);
               commitAfterRender();
             }}
-            positionsText={positionsText}
-            onPositions={setPositionsText}
+            positionsText={draft.positionsText}
+            onPositions={draft.setPositionsText}
             isDisabled={isDisabled}
           />
-          <MetricRows metrics={metrics} isDisabled={isDisabled} />
-          <FileRows files={files} isDisabled={isDisabled} />
+          <MetricRows metrics={draft.metrics} isDisabled={isDisabled} />
+          <FileRows files={draft.files} isDisabled={isDisabled} />
           {errors.length > 0 && (
             <ul className="text-xs text-destructive">
               {errors.map((message) => (
@@ -278,6 +232,125 @@ export function InspectionResultSpec({
         </>
       )}
     </VStack>
+  );
+}
+
+/**
+ * The spec being edited, `null` while results are off, and the commit that
+ * sends it. The defaults are read once.
+ */
+function useSpecDraft(
+  defaultSpec: unknown,
+  onChange:
+    | ((fields: { inspectionSpec: InspectionSpec | null }) => void)
+    | undefined
+) {
+  const [initial] = useState(() => parseInspectionSpec(defaultSpec));
+  const [enabled, setEnabled] = useState(initial !== null);
+  const [source, setSource] = useState<InspectionSource>(
+    initial?.source ?? "either"
+  );
+  const [positionsText, setPositionsText] = useState(() =>
+    positionsToText(initial?.positions ?? [])
+  );
+  // The rows are built before the commit they feed. They only call this from
+  // an event, by when the commit exists.
+  const onRowsChanged = () => commitAfterRender();
+  const metrics = useRows<InspectionMetric>(
+    initial?.metrics ?? [],
+    onRowsChanged
+  );
+  const files = useRows<InspectionFile>(initial?.files ?? [], onRowsChanged);
+
+  const spec: InspectionSpec | null = enabled
+    ? {
+        source,
+        positions: textToPositions(positionsText),
+        metrics: metrics.values(),
+        files: files.values()
+      }
+    : null;
+  const { commit, commitAfterRender } = useCommit(
+    { inspectionSpec: spec },
+    onChange
+  );
+  return {
+    enabled,
+    setEnabled,
+    source,
+    setSource,
+    positionsText,
+    setPositionsText,
+    metrics,
+    files,
+    spec,
+    commit,
+    commitAfterRender
+  };
+}
+
+// Uncontrolled, the server's errors; controlled, nothing posts, so the
+// schema's own.
+function shownErrors({
+  isControlled,
+  hasBlurred,
+  spec,
+  savedKey,
+  serverErrors
+}: {
+  isControlled: boolean;
+  hasBlurred: boolean;
+  spec: InspectionSpec | null;
+  savedKey: string | null;
+  serverErrors: Record<string, string>;
+}): Record<string, string> {
+  if (!isControlled) return serverErrors;
+  return hasBlurred ? controlledErrors(spec, savedKey) : {};
+}
+
+const specErrors = (fieldErrors: Record<string, string>) =>
+  Object.entries(fieldErrors)
+    .filter(
+      ([key]) => key === "inspectionSpec" || key.startsWith("inspectionSpec.")
+    )
+    .map(([, message]) => message);
+
+function StepKeyField({
+  id,
+  defaultKey,
+  isDisabled,
+  error,
+  onCommit
+}: {
+  id: string;
+  defaultKey: string | null | undefined;
+  isDisabled: boolean;
+  error: string | undefined;
+  /** Set when controlled: takes the trimmed key, `null` when empty, on blur. */
+  onCommit: ((key: string | null) => void) | undefined;
+}) {
+  const { t } = useLingui();
+  return (
+    <div className="flex w-full flex-col gap-1">
+      <Label htmlFor={`${id}-key`}>
+        <Trans>Step key</Trans>
+      </Label>
+      <Input
+        id={`${id}-key`}
+        name={onCommit ? undefined : "key"}
+        defaultValue={defaultKey ?? ""}
+        placeholder="torque"
+        disabled={isDisabled}
+        onBlur={
+          onCommit
+            ? (e) => onCommit(e.currentTarget.value.trim() || null)
+            : undefined
+        }
+      />
+      <p className="text-xs text-muted-foreground">
+        {error ?? t`What a device or script names this step by. Optional.`}
+      </p>
+    </div>
   );
 }
 

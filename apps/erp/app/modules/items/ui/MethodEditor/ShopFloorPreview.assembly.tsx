@@ -247,6 +247,174 @@ function SampleTimer({
 }
 
 /**
+ * The frame, not the browser, is the operator's viewport: the media's heights
+ * read it through `--op-vh`.
+ */
+function useOperatorViewport() {
+  const screenRef = useRef<HTMLDivElement>(null);
+  const screenHeight = useResizeObserver(screenRef)?.contentRect.height;
+  const frameStyle = screenHeight
+    ? ({ "--op-vh": `${screenHeight / 100}px` } as CSSProperties)
+    : undefined;
+  return { screenRef, frameStyle };
+}
+
+type ItemLabel = ReturnType<typeof useLabels>["items"][string];
+type StoreItem = ReturnType<typeof useItems>[0][number];
+
+/**
+ * PURE. The part and tool rows a step shows. Parts: the step's own first,
+ * then (first step only) those no step links to. `links` holds the step's
+ * targets with a part link's quantity.
+ */
+function stepRows(
+  operation: AssemblyOperation,
+  step: AssemblyStep | null,
+  currentStep: number
+) {
+  const linkedTargets = new Set(
+    operation.steps.flatMap((s) => s.links.map((link) => link.target))
+  );
+  const links = new Map<RowKey, number | null>(
+    step?.links.map((link) => [link.target, link.quantity] as const)
+  );
+  const materials = operation.materials
+    .filter(
+      (m) =>
+        links.has(m.key) || (currentStep === 0 && !linkedTargets.has(m.key))
+    )
+    .sort((a, b) => (links.has(a.key) ? 0 : 1) - (links.has(b.key) ? 0 : 1));
+  const tools = operation.tools.filter(
+    (tool) => !linkedTargets.has(tool.key) || links.has(tool.key)
+  );
+  return { links, materials, tools };
+}
+
+/** PURE. A part line as the screen lists it, and whether its issue is a scan. */
+function partOf(
+  material: AssemblyMaterial,
+  {
+    item,
+    label,
+    linkedQuantity,
+    isScanned
+  }: {
+    item: StoreItem | undefined;
+    label: ItemLabel | undefined;
+    linkedQuantity: number | null | undefined;
+    isScanned: boolean;
+  }
+) {
+  const quantity = linkedQuantity ?? material.quantity;
+  const requiresSerialTracking = item?.itemTrackingType === "Serial";
+  const requiresBatchTracking = item?.itemTrackingType === "Batch";
+  return {
+    tracked: requiresSerialTracking || requiresBatchTracking,
+    part: {
+      description: label?.name ?? item?.name ?? "",
+      itemReadableId:
+        label?.readableIdWithRevision ?? item?.readableIdWithRevision,
+      quantity,
+      quantityIssued: isScanned ? quantity : 0,
+      requiresSerialTracking,
+      requiresBatchTracking
+    }
+  };
+}
+
+/** PURE. A kit part as the screen lists it, named by the labels, else the item store. */
+function kitPartOf(
+  kitPart: SampleKitPart,
+  labels: Readonly<Record<string, ItemLabel | undefined>>,
+  itemOf: (id: string | null) => StoreItem | undefined
+) {
+  const label = labels[kitPart.itemId];
+  const kit = kitPart.kitItemId ? labels[kitPart.kitItemId] : undefined;
+  return {
+    key: kitPart.key,
+    name: label?.name ?? itemOf(kitPart.itemId)?.name,
+    readableId:
+      label?.readableIdWithRevision ??
+      itemOf(kitPart.itemId)?.readableIdWithRevision,
+    quantity: kitPart.quantity,
+    kitReadableId:
+      kit?.readableIdWithRevision ??
+      itemOf(kitPart.kitItemId)?.readableIdWithRevision ??
+      "",
+    kitOperationOrder: kitPart.kitOperationOrder
+  };
+}
+
+/** PURE. The step's tracked parts not yet scanned. */
+function countPendingScans(
+  parts: readonly {
+    usedHere: boolean;
+    part: ReturnType<typeof partOf>["part"];
+  }[]
+) {
+  return parts.filter(
+    ({ usedHere, part }) =>
+      usedHere &&
+      (part.requiresSerialTracking || part.requiresBatchTracking) &&
+      part.quantity > part.quantityIssued
+  ).length;
+}
+
+/** PURE. The value a step's record holds, as the screen shows it: none for a Task. */
+function recordedValue(
+  step: AssemblyStep | null,
+  record: SampleRecord | undefined
+) {
+  if (!step || !record || step.type === "Task") return null;
+  return record.numericValue != null
+    ? `${record.numericValue} ${step.unitOfMeasureCode ?? ""}`.trim()
+    : (record.value ?? null);
+}
+
+/** PURE. A measurement recorded out of its range. */
+const isBad = (step: RecordableStep, record: SampleRecord | undefined) =>
+  step.type === "Measurement" &&
+  record?.numericValue != null &&
+  !measurementInRange(record.numericValue, step);
+
+/** PURE. The work types the operation plans time for; with none the MES still offers a Labor timer. */
+function timerTypes(operation: AssemblyOperation): WorkType[] {
+  const timed = WORK_TYPES.filter((type) => operation.planned[type] > 0);
+  return timed.length > 0 ? timed : ["Labor"];
+}
+
+/** The step's button: done with its undo once recorded, else the press that records it. */
+function SampleStepAction({
+  step,
+  record,
+  hasValue,
+  isWaitingOnScan,
+  onUndo,
+  onPress
+}: {
+  step: AssemblyStep;
+  record: SampleRecord | undefined;
+  hasValue: boolean;
+  isWaitingOnScan: boolean;
+  onUndo: () => void;
+  onPress: () => void;
+}) {
+  return record ? (
+    <AssemblyStepDone
+      recordedValue={hasValue}
+      canUndo={record.createdBy === SAMPLE_JOB.operator.id}
+      onUndo={onUndo}
+    />
+  ) : (
+    <AssemblyStepPrimary
+      task={step.type === "Task"}
+      disabled={isWaitingOnScan}
+      onClick={onPress}
+    />
+  );
+}
+
+/**
  * The MES assembly screen for an operation of type Assembly: the package's
  * `AssemblyRun` on the sample job. The caller frames it (`DeviceStage`) and
  * keys it by run. Steps, slides, parts, tools and parameters follow the
@@ -285,13 +453,7 @@ export function SampleAssemblyRun({
   // The tracked parts the sample operator scanned, by unit and part line.
   const [scanned, setScanned] = useState<ReadonlySet<string>>(NO_SCANS);
 
-  // The frame, not the browser, is the operator's viewport: the media's
-  // heights read it through `--op-vh`.
-  const screenRef = useRef<HTMLDivElement>(null);
-  const screenHeight = useResizeObserver(screenRef)?.contentRect.height;
-  const frameStyle = screenHeight
-    ? ({ "--op-vh": `${screenHeight / 100}px` } as CSSProperties)
-    : undefined;
+  const { screenRef, frameStyle } = useOperatorViewport();
 
   const { steps } = operation;
   // A step deleted in the editor moves the screen to the last one left.
@@ -300,10 +462,6 @@ export function SampleAssemblyRun({
   const unitRecords = records.get(unit);
   const recordOf = (s: RecordableStep, u = unit) =>
     (u === unit ? unitRecords : records.get(u))?.get(s.id);
-  const isBad = (s: RecordableStep, record: SampleRecord | undefined) =>
-    s.type === "Measurement" &&
-    record?.numericValue != null &&
-    !measurementInRange(record.numericValue, s);
   const record = step ? recordOf(step) : undefined;
 
   const notInPreview = () =>
@@ -312,50 +470,25 @@ export function SampleAssemblyRun({
   const setRecord = (stepId: string, next: SampleRecord | null) =>
     setRecords((prev) => withRecord(prev, unit, stepId, next));
 
-  // Parts: this step's, then (first step only) those no step links to.
-  const linkedTargets = new Set(
-    steps.flatMap((s) => s.links.map((link) => link.target))
-  );
-  const stepLinks = new Map<RowKey, number | null>(
-    step?.links.map((link) => [link.target, link.quantity] as const)
-  );
-  const visibleMaterials = operation.materials
-    .filter(
-      (m) =>
-        stepLinks.has(m.key) || (currentStep === 0 && !linkedTargets.has(m.key))
-    )
-    .sort(
-      (a, b) => (stepLinks.has(a.key) ? 0 : 1) - (stepLinks.has(b.key) ? 0 : 1)
-    );
-  const stepTools = operation.tools.filter(
-    (tool) => !linkedTargets.has(tool.key) || stepLinks.has(tool.key)
-  );
   const itemOf = (id: string | null) =>
     id ? items.find((item) => item.id === id) : undefined;
-  const parts = visibleMaterials.map((m) => {
-    const item = itemOf(m.itemId);
-    const label = m.itemId ? labels.items[m.itemId] : undefined;
-    const quantity = stepLinks.get(m.key) ?? m.quantity;
-    const tracked =
-      item?.itemTrackingType === "Serial" || item?.itemTrackingType === "Batch";
-    const scanKey = `${unit}:${m.key}`;
+  const shown = stepRows(operation, step, currentStep);
+  const parts = shown.materials.map((m) => {
+    const view = partOf(m, {
+      item: itemOf(m.itemId),
+      label: m.itemId ? labels.items[m.itemId] : undefined,
+      linkedQuantity: shown.links.get(m.key),
+      isScanned: scanned.has(`${unit}:${m.key}`)
+    });
     return {
       key: m.key,
-      usedHere: stepLinks.has(m.key),
-      part: {
-        description: label?.name ?? item?.name ?? "",
-        itemReadableId:
-          label?.readableIdWithRevision ?? item?.readableIdWithRevision,
-        quantity,
-        quantityIssued: scanned.has(scanKey) ? quantity : 0,
-        requiresSerialTracking: item?.itemTrackingType === "Serial",
-        requiresBatchTracking: item?.itemTrackingType === "Batch"
-      },
+      usedHere: shown.links.has(m.key),
+      part: view.part,
       // A tracked part's scan is mocked: the sample unit takes it, so the
       // step can be finished as it is on the floor. Other issues are not.
-      onIssue: tracked
+      onIssue: view.tracked
         ? () => {
-            setScanned((prev) => new Set(prev).add(scanKey));
+            setScanned((prev) => new Set(prev).add(`${unit}:${m.key}`));
             toast.info(t`Sample scan: the part is issued to this unit.`);
           }
         : notInPreview,
@@ -363,43 +496,17 @@ export function SampleAssemblyRun({
     };
   });
   // The kit parts placed at this step: read only, as the kit line issued them.
-  const kitParts = (step?.kitParts ?? []).map((k) => {
-    const label = labels.items[k.itemId];
-    const kit = k.kitItemId ? labels.items[k.kitItemId] : undefined;
-    return {
-      key: k.key,
-      name: label?.name ?? itemOf(k.itemId)?.name,
-      readableId:
-        label?.readableIdWithRevision ??
-        itemOf(k.itemId)?.readableIdWithRevision,
-      quantity: k.quantity,
-      kitReadableId:
-        kit?.readableIdWithRevision ??
-        itemOf(k.kitItemId)?.readableIdWithRevision ??
-        "",
-      kitOperationOrder: k.kitOperationOrder
-    };
-  });
+  const kitParts = (step?.kitParts ?? []).map((k) =>
+    kitPartOf(k, labels.items, itemOf)
+  );
   // A tracked part of the step waits for its scan, until the sample scan issues it.
-  const pendingScans =
-    step && !record
-      ? parts.filter(
-          ({ usedHere, part }) =>
-            usedHere &&
-            (part.requiresSerialTracking || part.requiresBatchTracking) &&
-            part.quantity > part.quantityIssued
-        ).length
-      : 0;
+  const pendingScans = step && !record ? countPendingScans(parts) : 0;
 
   const workTypeLabels: Record<WorkType, string> = {
     Setup: t`Setup`,
     Labor: t`Labor`,
     Machine: t`Machine`
   };
-  const timedTypes = WORK_TYPES.filter((type) => operation.planned[type] > 0);
-  // With no planned time the MES still offers a Labor timer.
-  const headerWorkTypes: WorkType[] =
-    timedTypes.length > 0 ? timedTypes : ["Labor"];
 
   const units = Array.from({ length: SAMPLE_JOB.quantity }, (_, index) => ({
     index,
@@ -412,24 +519,16 @@ export function SampleAssemblyRun({
 
   const label = labels.items[itemId];
   const itemLabel = label?.readableIdWithRevision ?? SAMPLE_JOB.item;
-  const currentValue =
-    !step || !record || step.type === "Task"
-      ? null
-      : record.numericValue != null
-        ? `${record.numericValue} ${step.unitOfMeasureCode ?? ""}`.trim()
-        : (record.value ?? null);
+  const currentValue = recordedValue(step, record);
 
-  const stepAction = !step ? null : record ? (
-    <AssemblyStepDone
-      recordedValue={currentValue !== null}
-      canUndo={record.createdBy === SAMPLE_JOB.operator.id}
+  const stepAction = step && (
+    <SampleStepAction
+      step={step}
+      record={record}
+      hasValue={currentValue !== null}
+      isWaitingOnScan={pendingScans > 0}
       onUndo={() => setRecord(step.id, null)}
-    />
-  ) : (
-    <AssemblyStepPrimary
-      task={step.type === "Task"}
-      disabled={pendingScans > 0}
-      onClick={() => {
+      onPress={() => {
         if (step.type === "Task")
           setRecord(step.id, { createdBy: SAMPLE_JOB.operator.id });
         else if (renderRecord) setRecordOpen(true);
@@ -452,7 +551,7 @@ export function SampleAssemblyRun({
         // The MES chrome, inert: the preview has nowhere to go back to.
         back={<ScreenHeaderBack label={t`Schedule`} onClick={notInPreview} />}
         appBarBack={<ScreenAppBarBack onClick={notInPreview} />}
-        workTypes={headerWorkTypes}
+        workTypes={timerTypes(operation)}
         renderTimer={(type) => (
           <SampleTimer
             events={events}
@@ -520,7 +619,7 @@ export function SampleAssemblyRun({
         parts={parts}
         unitIndex={unit}
         issueOther={inert}
-        tools={stepTools.map((tool) => {
+        tools={shown.tools.map((tool) => {
           const item = tool.toolId ? labels.items[tool.toolId] : undefined;
           return {
             key: tool.key,

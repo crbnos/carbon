@@ -196,50 +196,13 @@ function clampPdfPaneHeight(
   return Math.min(maxPdf, Math.max(MIN_PDF_PANE_PX, pdfPx));
 }
 
-/**
- * The meta bar and the body of a lot view: the drawing (a PDF with balloons,
- * or the model of a PMI plan) over the measurement matrix, or the matrix
- * alone. On phones both scroll with the page.
- */
-export function InspectionLotBody({
-  inspection,
-  lot,
-  metaBar,
-  isSerial,
-  features,
-  samples,
-  measurements,
-  gauges,
-  recentGaugeIds,
-  parameters,
-  workInstruction,
-  drawing
-}: {
-  inspection: InspectionLot;
-  lot: InspectionLotState;
-  metaBar: ReactNode;
-  isSerial: boolean;
-  features: InspectionSamplingPlan[];
-  samples: InspectionSample[];
-  measurements: InspectionMeasurement[];
-  gauges: InspectionGauge[];
-  recentGaugeIds: string[];
-  parameters: InspectionParameter[];
-  workInstruction: JSONContent | null;
-  /**
-   * The drawing over the matrix while `lot.showDrawing`: the host's PDF with
-   * the lot's balloons, or a PMI plan's model, linked to `lot.activeFeatureId`.
-   */
-  drawing?: ReactNode;
-}) {
-  const { t } = useLingui();
-  const { showDrawing, hasDrawing, gridBusy, toggleDrawing } = lot;
-
+// The drawing's height over the matrix. Until the user drags the splitter,
+// the drawing takes ~45% of the measured stack (capped by the matrix's
+// half-stack minimum).
+function useDrawingSplit(showDrawing: boolean) {
   const [gridExpanded, setGridExpanded] = useState(true);
   const [pdfPaneHeightPx, setPdfPaneHeightPx] = useState(360);
   const [stackHeightPx, setStackHeightPx] = useState(0);
-  // Until the user drags the splitter, the drawing takes ~45% of the measured
-  // stack (capped by the matrix's half-stack minimum).
   const hasUserResizedRef = useRef(false);
   const stackRef = useRef<HTMLDivElement>(null);
 
@@ -271,7 +234,43 @@ export function InspectionLotBody({
     onCommit: setPdfPaneHeightPx
   });
 
-  const matrix = (toolbarActions?: ReactNode) => (
+  return {
+    gridExpanded,
+    toggleGrid: () => setGridExpanded((v) => !v),
+    pdfPaneHeightPx,
+    stackHeightPx,
+    stackRef,
+    splitResize
+  };
+}
+
+type LotMatrixProps = {
+  inspection: InspectionLot;
+  lot: InspectionLotState;
+  isSerial: boolean;
+  features: InspectionSamplingPlan[];
+  samples: InspectionSample[];
+  measurements: InspectionMeasurement[];
+  gauges: InspectionGauge[];
+  recentGaugeIds: string[];
+  parameters: InspectionParameter[];
+  workInstruction: JSONContent | null;
+};
+
+function LotMatrix({
+  inspection,
+  lot,
+  isSerial,
+  features,
+  samples,
+  measurements,
+  gauges,
+  recentGaugeIds,
+  parameters,
+  workInstruction,
+  toolbarActions
+}: LotMatrixProps & { toolbarActions?: ReactNode }) {
+  return (
     <InspectionMeasurementMatrix
       parameters={inspection.inspectionDocumentId ? parameters : undefined}
       workInstruction={workInstruction}
@@ -295,6 +294,151 @@ export function InspectionLotBody({
       toolbarActions={toolbarActions}
     />
   );
+}
+
+type DrawingSplit = ReturnType<typeof useDrawingSplit>;
+
+// The draggable splitter between the drawing and the matrix.
+function DrawingSplitter({ split }: { split: DrawingSplit }) {
+  const { t } = useLingui();
+  const { pdfPaneHeightPx, splitResize } = split;
+  return (
+    <div
+      role="separator"
+      aria-orientation="horizontal"
+      aria-label={t`Drag to resize drawing and characteristics`}
+      aria-valuenow={round(pdfPaneHeightPx, 0)}
+      className={cn(
+        "group flex h-2 shrink-0 cursor-row-resize touch-none items-center justify-center rounded-md px-2 hover:bg-muted/80 pointer-coarse:h-6 pointer-coarse:hit-area",
+        splitResize.isResizing && "bg-muted"
+      )}
+      {...splitResize.handleProps}
+    >
+      <span className="h-1 w-14 shrink-0 rounded-full bg-muted-foreground/40 group-hover:bg-muted-foreground/65" />
+    </div>
+  );
+}
+
+// The matrix toolbar's buttons while the drawing shows: hide it, and collapse
+// the matrix under it.
+function DrawingStackActions({
+  split,
+  gridBusy,
+  onHideDrawing
+}: {
+  split: DrawingSplit;
+  gridBusy: boolean;
+  onHideDrawing: () => void;
+}) {
+  const { t } = useLingui();
+  const { gridExpanded } = split;
+  return (
+    <>
+      <IconButton
+        type="button"
+        variant="ghost"
+        aria-label={t`Hide drawing`}
+        title={t`Hide drawing`}
+        icon={<LuEyeOff className="h-4 w-4" />}
+        isDisabled={gridBusy}
+        onClick={onHideDrawing}
+      />
+      <IconButton
+        type="button"
+        variant="ghost"
+        aria-expanded={gridExpanded}
+        aria-label={
+          gridExpanded
+            ? t`Collapse characteristics table`
+            : t`Expand characteristics table`
+        }
+        icon={
+          gridExpanded ? (
+            <LuChevronDown className="h-4 w-4" />
+          ) : (
+            <LuChevronUp className="h-4 w-4" />
+          )
+        }
+        onClick={split.toggleGrid}
+      />
+    </>
+  );
+}
+
+// The drawing over the matrix, with the splitter between them.
+function DrawingStack({
+  split,
+  drawing,
+  matrix
+}: {
+  split: DrawingSplit;
+  drawing: ReactNode;
+  matrix: ReactNode;
+}) {
+  const { gridExpanded, pdfPaneHeightPx, stackHeightPx } = split;
+  return (
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 pb-4 pt-2">
+      <div
+        ref={split.stackRef}
+        className="flex min-h-0 flex-1 flex-col gap-0 overflow-hidden"
+      >
+        {/* The drawing — pinned height while the matrix is expanded */}
+        <div
+          ref={split.splitResize.paneRef}
+          className={cn(
+            "flex min-h-0 min-w-full flex-col overflow-hidden rounded-lg border bg-muted",
+            gridExpanded ? "shrink-0" : "min-h-[220px] flex-1"
+          )}
+          style={{
+            ...(gridExpanded ? { height: pdfPaneHeightPx } : undefined),
+            minWidth: "100%"
+          }}
+        >
+          {drawing}
+        </div>
+
+        {gridExpanded ? <DrawingSplitter split={split} /> : null}
+
+        {/* The matrix — collapsible bottom panel */}
+        <div
+          className={cn(
+            "flex min-w-0 flex-col overflow-hidden rounded-lg border bg-card",
+            gridExpanded ? "min-h-0 flex-1" : "max-h-[14rem] shrink-0"
+          )}
+          style={
+            gridExpanded && stackHeightPx > 0
+              ? { minHeight: stackHeightPx * 0.5 }
+              : undefined
+          }
+        >
+          {matrix}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The meta bar and the body of a lot view: the drawing (a PDF with balloons,
+ * or the model of a PMI plan) over the measurement matrix, or the matrix
+ * alone. On phones both scroll with the page.
+ */
+export function InspectionLotBody({
+  metaBar,
+  drawing,
+  ...matrixProps
+}: LotMatrixProps & {
+  metaBar: ReactNode;
+  /**
+   * The drawing over the matrix while `lot.showDrawing`: the host's PDF with
+   * the lot's balloons, or a PMI plan's model, linked to `lot.activeFeatureId`.
+   */
+  drawing?: ReactNode;
+}) {
+  const { t } = useLingui();
+  const { showDrawing, hasDrawing, gridBusy, toggleDrawing } = matrixProps.lot;
+  // Kept here, not in the stack: the split outlives a hidden drawing.
+  const split = useDrawingSplit(showDrawing);
 
   return (
     // Phones: the meta bar scrolls away with the body.
@@ -302,105 +446,42 @@ export function InspectionLotBody({
       {metaBar}
 
       {showDrawing ? (
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 pb-4 pt-2">
-          <div
-            ref={stackRef}
-            className="flex min-h-0 flex-1 flex-col gap-0 overflow-hidden"
-          >
-            {/* The drawing — pinned height while the matrix is expanded */}
-            <div
-              ref={splitResize.paneRef}
-              className={cn(
-                "flex min-h-0 min-w-full flex-col overflow-hidden rounded-lg border bg-muted",
-                gridExpanded ? "shrink-0" : "min-h-[220px] flex-1"
-              )}
-              style={{
-                ...(gridExpanded ? { height: pdfPaneHeightPx } : undefined),
-                minWidth: "100%"
-              }}
-            >
-              {drawing}
-            </div>
-
-            {gridExpanded ? (
-              <div
-                role="separator"
-                aria-orientation="horizontal"
-                aria-label={t`Drag to resize drawing and characteristics`}
-                aria-valuenow={round(pdfPaneHeightPx, 0)}
-                className={cn(
-                  "group flex h-2 shrink-0 cursor-row-resize touch-none items-center justify-center rounded-md px-2 hover:bg-muted/80 pointer-coarse:h-6 pointer-coarse:hit-area",
-                  splitResize.isResizing && "bg-muted"
-                )}
-                {...splitResize.handleProps}
-              >
-                <span className="h-1 w-14 shrink-0 rounded-full bg-muted-foreground/40 group-hover:bg-muted-foreground/65" />
-              </div>
-            ) : null}
-
-            {/* The matrix — collapsible bottom panel */}
-            <div
-              className={cn(
-                "flex min-w-0 flex-col overflow-hidden rounded-lg border bg-card",
-                gridExpanded ? "min-h-0 flex-1" : "max-h-[14rem] shrink-0"
-              )}
-              style={
-                gridExpanded && stackHeightPx > 0
-                  ? { minHeight: stackHeightPx * 0.5 }
-                  : undefined
+        <DrawingStack
+          split={split}
+          drawing={drawing}
+          matrix={
+            <LotMatrix
+              {...matrixProps}
+              toolbarActions={
+                <DrawingStackActions
+                  split={split}
+                  gridBusy={gridBusy}
+                  onHideDrawing={toggleDrawing}
+                />
               }
-            >
-              {matrix(
-                <>
-                  <IconButton
-                    type="button"
-                    variant="ghost"
-                    aria-label={t`Hide drawing`}
-                    title={t`Hide drawing`}
-                    icon={<LuEyeOff className="h-4 w-4" />}
-                    isDisabled={gridBusy}
-                    onClick={toggleDrawing}
-                  />
-                  <IconButton
-                    type="button"
-                    variant="ghost"
-                    aria-expanded={gridExpanded}
-                    aria-label={
-                      gridExpanded
-                        ? t`Collapse characteristics table`
-                        : t`Expand characteristics table`
-                    }
-                    icon={
-                      gridExpanded ? (
-                        <LuChevronDown className="h-4 w-4" />
-                      ) : (
-                        <LuChevronUp className="h-4 w-4" />
-                      )
-                    }
-                    onClick={() => setGridExpanded((v) => !v)}
-                  />
-                </>
-              )}
-            </div>
-          </div>
-        </div>
+            />
+          }
+        />
       ) : (
         // No drawing: the matrix runs edge to edge, no inset card.
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden op-max-md:flex-none op-max-md:overflow-visible">
           <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-card op-max-md:flex-initial">
-            {matrix(
-              hasDrawing ? (
-                <IconButton
-                  type="button"
-                  variant="ghost"
-                  aria-label={t`Show drawing`}
-                  title={t`Show drawing`}
-                  icon={<LuEye className="h-4 w-4" />}
-                  isDisabled={gridBusy}
-                  onClick={toggleDrawing}
-                />
-              ) : undefined
-            )}
+            <LotMatrix
+              {...matrixProps}
+              toolbarActions={
+                hasDrawing ? (
+                  <IconButton
+                    type="button"
+                    variant="ghost"
+                    aria-label={t`Show drawing`}
+                    title={t`Show drawing`}
+                    icon={<LuEye className="h-4 w-4" />}
+                    isDisabled={gridBusy}
+                    onClick={toggleDrawing}
+                  />
+                ) : undefined
+              }
+            />
           </div>
         </div>
       )}

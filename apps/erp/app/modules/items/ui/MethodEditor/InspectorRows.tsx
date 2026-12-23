@@ -54,18 +54,18 @@ import {
 } from "~/modules/shared/shared.models";
 import { path } from "~/utils/path";
 import { useAddRow } from "./AddRowPicker";
+import { options, text } from "./field-values";
 import {
   Field,
-  options,
   RichTextField,
   Section,
   TitleField,
-  text,
   useRowForm
 } from "./InspectorForm";
 import { MaterialDescriptionRule } from "./InspectorRules";
 import { SequenceControl } from "./InspectorSequence";
-import { ItemSearchButton, PART_TYPES, TOOL_TYPES } from "./ItemSearch";
+import { PART_TYPES, TOOL_TYPES } from "./item-types";
+import { ItemSearchButton } from "./ItemSearch";
 import { buildMaterialsList, type MaterialRow } from "./materials-list";
 import { useWorkCenterProcesses } from "./MethodWarnings";
 import { useSelection } from "./selection";

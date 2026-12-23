@@ -25,12 +25,14 @@ import type { MethodChangeSize } from "~/modules/items/items.utils";
 import { ItemChangeNoticeLock } from "~/modules/items/ui/ChangeNotice";
 import MakeMethodVersionStatus from "~/modules/items/ui/Item/MakeMethodVersionStatus";
 import {
-  ActiveVersionLockReason,
   canRelease,
+  releasesFirstVersion
+} from "~/modules/items/ui/Item/method-release";
+import {
+  ActiveVersionLockReason,
   type ChangeNoticeLockState,
   MethodVersionActions,
   type MethodVersionRow,
-  releasesFirstVersion,
   useMethodVersions
 } from "~/modules/items/ui/Item/MethodVersionActions";
 import { ReleaseDialog } from "~/modules/items/ui/Item/ReleaseDialog";

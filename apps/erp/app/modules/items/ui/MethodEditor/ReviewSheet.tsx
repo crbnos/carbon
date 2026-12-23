@@ -26,13 +26,17 @@ import { formatRelativeTime } from "@carbon/utils/date";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { nanoid } from "nanoid";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { LuTriangleAlert } from "react-icons/lu";
 import { Submit, TextArea } from "~/components/Form";
-import { methodCommitMessageValidator } from "~/modules/items/items.models";
+import {
+  type MethodRoot,
+  methodCommitMessageValidator
+} from "~/modules/items/items.models";
 import {
   changeSizeOf,
   METHOD_ROW_ENTITIES,
+  type MethodChangeSize,
   type MethodCommitPreview,
   type MethodConflict,
   type MethodConflictValues,
@@ -140,6 +144,8 @@ export function useCommitPreview(enabled: boolean, proposal = false) {
   const baseRevision = useMethodEditor((s) => s.baseRevision);
   // The sheet's body mounts on each open: a new key, one dry run.
   const [opened] = useState(nanoid);
+  // A dry run: the POST carries the changes in its body and writes nothing.
+  // react-doctor-disable-next-line react-doctor/query-no-usequery-for-mutation
   return useQuery({
     queryKey: [
       "methodCommitPreview",
@@ -166,12 +172,16 @@ export function useCommitPreview(enabled: boolean, proposal = false) {
           signal
         }
       );
-      const body: unknown = await response.json().catch(() => null);
-      if (!response.ok)
+      if (!response.ok) {
+        // A refusal carries the server's own message: show it, not the fallback.
+        const refusal: unknown = await response.json().catch(() => null);
         throw new Error(
-          messageOf(body) ?? t`Your changes could not be checked`
+          messageOf(refusal) ?? t`Your changes could not be checked`
         );
-      const preview = body as MethodCommitPreview;
+      }
+      const preview = (await response
+        .json()
+        .catch(() => null)) as MethodCommitPreview;
       store.getState().setPreview(preview);
       return preview;
     }
@@ -361,6 +371,120 @@ function useMethodRequest({
   });
 }
 
+/**
+ * Whether the changes go to an approver, and what the button then does. A
+ * returned request stays a request, even when no rule covers it now: the
+ * server then refuses the resubmit and says to withdraw it. An item's method
+ * always saves: its rule gates Make Active, not each save.
+ */
+function sendModeOf(
+  rootType: MethodRoot["type"],
+  approval: MethodApproval | undefined
+): { viaRequest: boolean; after: StoryMode } {
+  const viaRequest =
+    rootType !== "make" &&
+    (approval?.required === true || approval?.resubmit !== undefined);
+  if (!viaRequest) return { viaRequest, after: "save" };
+  return {
+    viaRequest,
+    after: approval?.canApprove && !approval.resubmit ? "approve" : "submit"
+  };
+}
+
+/**
+ * Moves the editor's changes onto a newer save. When someone saved since this
+ * draft began and nothing overlaps, it does so at once; the dry run then runs
+ * again on the new base.
+ */
+function useRebase(preview: MethodCommitPreview | undefined) {
+  const { t } = useLingui();
+  const store = useMethodEditorStore();
+  const root = useMethodEditor((s) => s.root);
+  const baseRevision = useMethodEditor((s) => s.baseRevision);
+  const [caughtUp, setCaughtUp] = useState(false);
+  // Reads the head and moves the editor's own store: it writes nothing a
+  // cache holds, and the dry run's key holds the base revision it changes.
+  // react-doctor-disable-next-line react-doctor/query-mutation-missing-invalidation
+  const rebase = useMutation({
+    mutationFn: async (keepTheirs?: readonly MethodConflict[]) => {
+      const head = await fetchHead(root);
+      if (!head) throw new Error(t`The newer method could not be read`);
+      store.getState().rebase(head, keepTheirs);
+    },
+    // Only the catch-up sends no choices: a conflict's Continue sends a list.
+    onMutate: (keepTheirs) => {
+      if (keepTheirs === undefined) setCaughtUp(true);
+    }
+  });
+  const head = preview?.head;
+  const behind =
+    !!preview && preview.head > baseRevision && preview.conflicts.length === 0;
+  const { mutate: catchUp, isPending, isError } = rebase;
+  useEffect(() => {
+    if (!behind || isPending || isError) return;
+    // Sets no state: it starts the read of the newer head, once per answer of the dry run.
+    // react-doctor-disable-next-line react-doctor/no-adjust-state-on-prop-change
+    catchUp(undefined);
+  }, [behind, isPending, isError, head, catchUp]);
+  return { rebase, moving: isPending || behind, caughtUp };
+}
+
+/** The dry run's rows as the review tells them, and how many changes that is. */
+function useReviewedChanges(preview: MethodCommitPreview | undefined) {
+  const labels = useReviewLabels(useMethodEditor((s) => s.labels));
+  const model = useMethodEditor((s) => s.model);
+  // The model changes in place: `version` renders the rows again when it does.
+  useMethodEditor((s) => s.version);
+  // The editor's own changes: operations go by the labels it shows ("Op 1b").
+  const ctx = reviewContext(model, labels, preview?.diff, true);
+  const valueText = useValueText();
+  const groups = preview
+    ? reviewGroups(ctx, preview.diff, preview.refusals, valueText)
+    : [];
+  // The changes the counts by kind show, so the title and button agree with
+  // them; null until the dry run answers, or when it tells none.
+  const told = preview ? storyChangeCount(changeStory(groups)) : 0;
+  return { model, ctx, groups, shownCount: told > 0 ? told : null };
+}
+
+/** The save: a commit, or a request when the changes go to an approver. */
+function useSend({
+  approval,
+  onRejected,
+  onSaved
+}: {
+  approval: MethodApproval | undefined;
+  onRejected: () => void;
+  onSaved: () => void;
+}) {
+  const rootType = useMethodEditor((s) => s.root.type);
+  const commit = useMethodCommit({ onRejected, onSaved });
+  const request = useMethodRequest({
+    approval: approval ?? NO_APPROVAL,
+    onSaved
+  });
+  const { viaRequest, after } = sendModeOf(rootType, approval);
+  return {
+    after,
+    error: (viaRequest ? request : commit).error,
+    send: (message: string): Promise<unknown> =>
+      viaRequest ? request.mutateAsync(message) : commit.mutateAsync(message)
+  };
+}
+
+/** What the dry run says of the changes; nothing is ready before it answers. */
+function previewFacts(preview: MethodCommitPreview | undefined) {
+  const refused = preview?.refusals.length ?? 0;
+  const conflicts = preview?.conflicts ?? [];
+  return {
+    refused,
+    conflicts,
+    // The size the commit records: the dry run's rows, as the server sizes them.
+    size: preview ? changeSizeOf(preview.diff) : null,
+    ready: !!preview && refused === 0 && conflicts.length === 0
+  };
+}
+
 function ReviewBody({
   approval,
   firstVersion,
@@ -370,265 +494,373 @@ function ReviewBody({
   firstVersion: boolean;
   onClose: () => void;
 }) {
-  const { t } = useLingui();
   const store = useMethodEditorStore();
   const root = useMethodEditor((s) => s.root);
-  const labels = useReviewLabels(useMethodEditor((s) => s.labels));
-  const model = useMethodEditor((s) => s.model);
-  // The model changes in place: `version` renders the rows again when it does.
-  useMethodEditor((s) => s.version);
   const counts = useChangeCounts();
   // Whether there is anything to save; the number shown is the dry run's.
   const count = totalChanges(counts);
 
-  const unapplied = model.extra.length;
   const preview = useCommitPreview(
     count > 0,
     root.type !== "make" && approval?.required === true
   );
-  const commit = useMethodCommit({
+  const sending = useSend({
+    approval,
     onRejected: () => void preview.refetch(),
     onSaved: onClose
   });
-  const request = useMethodRequest({
-    approval: approval ?? NO_APPROVAL,
-    onSaved: onClose
-  });
-  // A returned request stays a request, even when no rule covers it now:
-  // the server then refuses the resubmit and says to withdraw it. An item's
-  // method always saves: its rule gates Make Active, not each save.
-  const viaRequest =
-    root.type !== "make" &&
-    (approval?.required === true || approval?.resubmit !== undefined);
-  const after: StoryMode = !viaRequest
-    ? "save"
-    : approval?.canApprove && !approval.resubmit
-      ? "approve"
-      : "submit";
-  const sending = viaRequest ? request : commit;
-  const rebase = useMutation({
-    mutationFn: async (keepTheirs?: readonly MethodConflict[]) => {
-      const head = await fetchHead(root);
-      if (!head) throw new Error(t`The newer method could not be read`);
-      store.getState().rebase(head, keepTheirs);
-    }
-  });
-
   const data = preview.data;
-  const baseRevision = useMethodEditor((s) => s.baseRevision);
-  // Someone saved since this draft began, and nothing overlaps: build on
-  // their save at once. The dry run then runs again on the new base.
-  const [caughtUp, setCaughtUp] = useState(false);
-  const behind =
-    !!data && data.head > baseRevision && data.conflicts.length === 0;
-  const {
-    mutate: catchUp,
-    isPending: catchingUp,
-    isError: catchUpFailed
-  } = rebase;
-  useEffect(() => {
-    if (!behind || catchingUp || catchUpFailed) return;
-    setCaughtUp(true);
-    catchUp(undefined);
-  }, [behind, catchingUp, catchUpFailed, data?.head, catchUp]);
-  // The editor's own changes: operations go by the labels it shows ("Op 1b").
-  const ctx = reviewContext(model, labels, data?.diff, true);
-  const valueText = useValueText();
-  const groups = data
-    ? reviewGroups(ctx, data.diff, data.refusals, valueText)
-    : [];
-  // The changes the counts by kind show, so the title and button agree with
-  // them; null until the dry run answers, or when it tells none.
-  const told = data ? storyChangeCount(changeStory(groups)) : 0;
-  const shownCount = told > 0 ? told : null;
-  const refused = data?.refusals.length ?? 0;
-  const conflicts = data?.conflicts ?? [];
-  // The size the commit records: the dry run's rows, as the server sizes them.
-  const size = data ? changeSizeOf(data.diff) : null;
-  const blocked =
-    !data || refused > 0 || conflicts.length > 0 || rebase.isPending || behind;
+  const { rebase, moving, caughtUp } = useRebase(data);
+  const { model, ctx, groups, shownCount } = useReviewedChanges(data);
+  const unapplied = model.extra.length;
+  const { refused, conflicts, size, ready } = previewFacts(data);
 
   return (
     <>
-      <DrawerHeader>
-        <DrawerTitle>
-          {shownCount === null ? (
-            <Trans>Review and save changes</Trans>
-          ) : (
-            <Trans>
-              Review and save{" "}
-              <Plural value={shownCount} one="# change" other="# changes" />
-            </Trans>
-          )}
-        </DrawerTitle>
-        <DrawerDescription>
-          {root.type === "make" ? (
-            <Trans>
-              Saving shares these changes with everyone. Jobs do not change
-              until this version is released.
-            </Trans>
-          ) : root.type === "quote" ? (
-            <Trans>Saving changes the method of this quote.</Trans>
-          ) : (
-            <Trans>Saving changes the method of this job.</Trans>
-          )}
-        </DrawerDescription>
-        {firstVersion ? (
-          // A div: the badge is a div, which a <p> may not hold.
-          <div className="flex items-center gap-1.5 text-sm">
-            <ChangeSizeBadge size="Major" firstVersion />
-          </div>
-        ) : (
-          size && (
-            <div className="flex items-center gap-1.5 text-sm">
-              <Trans>
-                This is a <ChangeSizeBadge size={size} /> change
-              </Trans>
-            </div>
-          )
-        )}
-      </DrawerHeader>
+      <ReviewHeader
+        rootType={root.type}
+        shownCount={shownCount}
+        firstVersion={firstVersion}
+        size={size}
+      />
       <DrawerBody className="gap-6">
         <FlowWarningsNote />
         {unapplied > 0 && (
-          <Alert variant="warning">
-            <AlertTitle>
-              <Plural
-                value={unapplied}
-                one="# change is to a row that was removed"
-                other="# changes are to rows that were removed"
-              />
-            </AlertTitle>
-            <AlertDescription className="flex flex-col items-start gap-2">
-              <Trans>
-                Another commit removed these rows, so these changes cannot be
-                saved.
-              </Trans>
-              <Button
-                type="button"
-                variant="secondary"
-                isDisabled={preview.isFetching}
-                onClick={() => {
-                  store.getState().dropUnapplied();
-                  if (count > 0) void preview.refetch();
-                }}
-              >
-                <Trans>Drop my changes to removed rows</Trans>
-              </Button>
-            </AlertDescription>
-          </Alert>
-        )}
-        {count === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            <Trans>There are no changes to save.</Trans>
-          </p>
-        ) : preview.isPending ? (
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Spinner className="size-4" />
-            <Trans>Checking your changes…</Trans>
-          </div>
-        ) : preview.error ? (
-          <Alert variant="destructive">
-            <AlertTitle>
-              <Trans>Your changes could not be checked</Trans>
-            </AlertTitle>
-            <AlertDescription>{preview.error.message}</AlertDescription>
-          </Alert>
-        ) : (
-          <>
-            {data?.warning && (
-              <Alert variant="warning">
-                <AlertDescription>{data.warning}</AlertDescription>
-              </Alert>
-            )}
-            {caughtUp && conflicts.length === 0 && (
-              <Alert>
-                <AlertDescription>
-                  <Trans>
-                    Someone saved this method while you worked. None of your
-                    changes touch theirs, so yours now build on their save.
-                  </Trans>
-                </AlertDescription>
-              </Alert>
-            )}
-            {conflicts.length > 0 && (
-              <Conflicts
-                ctx={ctx}
-                conflicts={conflicts}
-                isRebasing={rebase.isPending}
-                error={rebase.error?.message}
-                onContinue={(keepTheirs) => rebase.mutate(keepTheirs)}
-              />
-            )}
-            <ChangesAndFlow>
-              <ChangeStoryView groups={groups} rootType={root.type} />
-            </ChangesAndFlow>
-          </>
-        )}
-      </DrawerBody>
-      <DrawerFooter className="sm:flex-col sm:space-x-0">
-        <ValidatedForm
-          data-testid={getTestId("form", "method.commit")}
-          validator={methodCommitMessageValidator}
-          className="flex w-full flex-col gap-3"
-          onSubmit={async (values, event) => {
-            // The commit posts JSON with its idempotency key, not this form.
-            event.preventDefault();
-            try {
-              if (viaRequest) await request.mutateAsync(values.message);
-              else await commit.mutateAsync(values.message);
-            } catch {
-              // Shown below from `commit.error`; the changes stay in the draft.
-            }
-          }}
-        >
-          <TextArea
-            name="message"
-            label={t`What changed and why`}
-            placeholder={t`For example: inspect edges before welding`}
+          <UnappliedAlert
+            unapplied={unapplied}
+            isDisabled={preview.isFetching}
+            onDrop={() => {
+              store.getState().dropUnapplied();
+              if (count > 0) void preview.refetch();
+            }}
           />
-          {sending.error && (
-            <p role="alert" className="text-sm text-red-600 dark:text-red-400">
-              {sending.error.message}
-            </p>
-          )}
-          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
-            <p className="text-sm text-muted-foreground sm:mr-auto">
-              {refused > 0 ? (
-                <Trans>
-                  Fix or undo the{" "}
-                  <Plural
-                    value={refused}
-                    one="change marked in red"
-                    other="# changes marked in red"
-                  />{" "}
-                  before you save.
-                </Trans>
-              ) : conflicts.length > 0 ? (
-                <Trans>Choose a value for each conflict, then continue.</Trans>
-              ) : null}
-            </p>
-            <Button variant="secondary" type="button" onClick={onClose}>
-              <Trans>Keep editing</Trans>
-            </Button>
-            <Submit isDisabled={blocked || count === 0}>
-              {approval?.resubmit ? (
-                <Trans>Resubmit {approval.resubmit.readableId}</Trans>
-              ) : after === "submit" ? (
-                <Trans>Submit for approval</Trans>
-              ) : shownCount === null ? (
-                <Trans>Save changes</Trans>
-              ) : (
-                <Trans>
-                  Save{" "}
-                  <Plural value={shownCount} one="# change" other="# changes" />
-                </Trans>
-              )}
-            </Submit>
-          </div>
-        </ValidatedForm>
-      </DrawerFooter>
+        )}
+        <CheckedChanges
+          hasChanges={count > 0}
+          isPending={preview.isPending}
+          error={preview.error}
+        >
+          <ReviewedChanges
+            warning={data?.warning}
+            caughtUp={caughtUp}
+            conflicts={conflicts}
+            ctx={ctx}
+            rebase={rebase}
+          />
+          <ChangesAndFlow>
+            <ChangeStoryView groups={groups} rootType={root.type} />
+          </ChangesAndFlow>
+        </CheckedChanges>
+      </DrawerBody>
+      <ReviewFooter
+        onSend={sending.send}
+        error={sending.error}
+        refused={refused}
+        hasConflicts={conflicts.length > 0}
+        isDisabled={!ready || moving || count === 0}
+        onClose={onClose}
+      >
+        <SubmitLabel
+          resubmit={approval?.resubmit}
+          after={sending.after}
+          shownCount={shownCount}
+        />
+      </ReviewFooter>
     </>
+  );
+}
+
+/** What stands above the changes: the server's warning, a catch-up, the conflicts to settle. */
+function ReviewedChanges({
+  warning,
+  caughtUp,
+  conflicts,
+  ctx,
+  rebase
+}: {
+  warning: MethodCommitPreview["warning"] | undefined;
+  caughtUp: boolean;
+  conflicts: MethodConflictValues[];
+  ctx: ReviewContext;
+  rebase: ReturnType<typeof useRebase>["rebase"];
+}) {
+  return (
+    <>
+      {warning && (
+        <Alert variant="warning">
+          <AlertDescription>{warning}</AlertDescription>
+        </Alert>
+      )}
+      {caughtUp && conflicts.length === 0 && <CaughtUpNote />}
+      {conflicts.length > 0 && (
+        <Conflicts
+          ctx={ctx}
+          conflicts={conflicts}
+          isRebasing={rebase.isPending}
+          error={rebase.error?.message}
+          onContinue={(keepTheirs) => rebase.mutate(keepTheirs)}
+        />
+      )}
+    </>
+  );
+}
+
+function ReviewHeader({
+  rootType,
+  shownCount,
+  firstVersion,
+  size
+}: {
+  rootType: MethodRoot["type"];
+  shownCount: number | null;
+  firstVersion: boolean;
+  size: MethodChangeSize | null;
+}) {
+  return (
+    <DrawerHeader>
+      <DrawerTitle>
+        {shownCount === null ? (
+          <Trans>Review and save changes</Trans>
+        ) : (
+          <Trans>
+            Review and save{" "}
+            <Plural value={shownCount} one="# change" other="# changes" />
+          </Trans>
+        )}
+      </DrawerTitle>
+      <DrawerDescription>
+        <SaveEffect rootType={rootType} />
+      </DrawerDescription>
+      <SizeNote firstVersion={firstVersion} size={size} />
+    </DrawerHeader>
+  );
+}
+
+function SaveEffect({ rootType }: { rootType: MethodRoot["type"] }) {
+  if (rootType === "make")
+    return (
+      <Trans>
+        Saving shares these changes with everyone. Jobs do not change until this
+        version is released.
+      </Trans>
+    );
+  return rootType === "quote" ? (
+    <Trans>Saving changes the method of this quote.</Trans>
+  ) : (
+    <Trans>Saving changes the method of this job.</Trans>
+  );
+}
+
+function SizeNote({
+  firstVersion,
+  size
+}: {
+  firstVersion: boolean;
+  size: MethodChangeSize | null;
+}) {
+  if (firstVersion)
+    return (
+      // A div: the badge is a div, which a <p> may not hold.
+      <div className="flex items-center gap-1.5 text-sm">
+        <ChangeSizeBadge size="Major" firstVersion />
+      </div>
+    );
+  if (!size) return null;
+  return (
+    <div className="flex items-center gap-1.5 text-sm">
+      <Trans>
+        This is a <ChangeSizeBadge size={size} /> change
+      </Trans>
+    </div>
+  );
+}
+
+function UnappliedAlert({
+  unapplied,
+  isDisabled,
+  onDrop
+}: {
+  unapplied: number;
+  isDisabled: boolean;
+  onDrop: () => void;
+}) {
+  return (
+    <Alert variant="warning">
+      <AlertTitle>
+        <Plural
+          value={unapplied}
+          one="# change is to a row that was removed"
+          other="# changes are to rows that were removed"
+        />
+      </AlertTitle>
+      <AlertDescription className="flex flex-col items-start gap-2">
+        <Trans>
+          Another commit removed these rows, so these changes cannot be saved.
+        </Trans>
+        <Button
+          type="button"
+          variant="secondary"
+          isDisabled={isDisabled}
+          onClick={onDrop}
+        >
+          <Trans>Drop my changes to removed rows</Trans>
+        </Button>
+      </AlertDescription>
+    </Alert>
+  );
+}
+
+/** The dry run's answer, once it has one: until then that it runs, or why it failed. */
+function CheckedChanges({
+  hasChanges,
+  isPending,
+  error,
+  children
+}: {
+  hasChanges: boolean;
+  isPending: boolean;
+  error: Error | null;
+  children: ReactNode;
+}) {
+  if (!hasChanges)
+    return (
+      <p className="text-sm text-muted-foreground">
+        <Trans>There are no changes to save.</Trans>
+      </p>
+    );
+  if (isPending)
+    return (
+      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+        <Spinner className="size-4" />
+        <Trans>Checking your changes…</Trans>
+      </div>
+    );
+  if (error)
+    return (
+      <Alert variant="destructive">
+        <AlertTitle>
+          <Trans>Your changes could not be checked</Trans>
+        </AlertTitle>
+        <AlertDescription>{error.message}</AlertDescription>
+      </Alert>
+    );
+  return <>{children}</>;
+}
+
+function CaughtUpNote() {
+  return (
+    <Alert>
+      <AlertDescription>
+        <Trans>
+          Someone saved this method while you worked. None of your changes touch
+          theirs, so yours now build on their save.
+        </Trans>
+      </AlertDescription>
+    </Alert>
+  );
+}
+
+/** The message and the buttons; `children` is the save button's label. */
+function ReviewFooter({
+  onSend,
+  error,
+  refused,
+  hasConflicts,
+  isDisabled,
+  onClose,
+  children
+}: {
+  onSend: (message: string) => Promise<unknown>;
+  error: Error | null;
+  refused: number;
+  hasConflicts: boolean;
+  isDisabled: boolean;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const { t } = useLingui();
+  return (
+    <DrawerFooter className="sm:flex-col sm:space-x-0">
+      <ValidatedForm
+        data-testid={getTestId("form", "method.commit")}
+        validator={methodCommitMessageValidator}
+        className="flex w-full flex-col gap-3"
+        onSubmit={async (values, event) => {
+          // The commit posts JSON with its idempotency key, not this form.
+          event.preventDefault();
+          try {
+            await onSend(values.message);
+          } catch {
+            // Shown below from `error`; the changes stay in the draft.
+          }
+        }}
+      >
+        <TextArea
+          name="message"
+          label={t`What changed and why`}
+          placeholder={t`For example: inspect edges before welding`}
+        />
+        {error && (
+          <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+            {error.message}
+          </p>
+        )}
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
+          <p className="text-sm text-muted-foreground sm:mr-auto">
+            <BlockedNote refused={refused} hasConflicts={hasConflicts} />
+          </p>
+          <Button variant="secondary" type="button" onClick={onClose}>
+            <Trans>Keep editing</Trans>
+          </Button>
+          <Submit isDisabled={isDisabled}>{children}</Submit>
+        </div>
+      </ValidatedForm>
+    </DrawerFooter>
+  );
+}
+
+/** What stops the save, in words. */
+function BlockedNote({
+  refused,
+  hasConflicts
+}: {
+  refused: number;
+  hasConflicts: boolean;
+}) {
+  if (refused > 0)
+    return (
+      <Trans>
+        Fix or undo the{" "}
+        <Plural
+          value={refused}
+          one="change marked in red"
+          other="# changes marked in red"
+        />{" "}
+        before you save.
+      </Trans>
+    );
+  if (hasConflicts)
+    return <Trans>Choose a value for each conflict, then continue.</Trans>;
+  return null;
+}
+
+function SubmitLabel({
+  resubmit,
+  after,
+  shownCount
+}: {
+  resubmit: MethodApproval["resubmit"];
+  after: StoryMode;
+  shownCount: number | null;
+}) {
+  if (resubmit) return <Trans>Resubmit {resubmit.readableId}</Trans>;
+  if (after === "submit") return <Trans>Submit for approval</Trans>;
+  return shownCount === null ? (
+    <Trans>Save changes</Trans>
+  ) : (
+    <Trans>
+      Save <Plural value={shownCount} one="# change" other="# changes" />
+    </Trans>
   );
 }
 

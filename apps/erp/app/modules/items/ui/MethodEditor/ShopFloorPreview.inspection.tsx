@@ -150,9 +150,9 @@ function SampleLot({
 
   const [rows, setRows] = useState(NO_ROWS);
   const [verdict, setVerdict] = useState<"Passed" | "Failed" | null>(null);
-  // Saves can overlap (a pasted block): each one builds on the last.
+  // Saves can overlap (a pasted block): each one builds on the last, which
+  // `send`, the only writer of `rows`, keeps here.
   const rowsRef = useRef(rows);
-  rowsRef.current = rows;
 
   const features = useMemo(() => samplingPlans(planFeatures), [planFeatures]);
   const inspection = sampleLot({

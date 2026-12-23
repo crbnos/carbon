@@ -281,115 +281,195 @@ export type JobOperationRunProps<TStep extends InstructionStep> = {
   barRef?: Ref<HTMLDivElement>;
 };
 
+/** What the chrome reads: everything but the parts typed by the host's step. */
+type RunChrome = Omit<
+  JobOperationRunProps<InstructionStep>,
+  "procedure" | "renderRecordedValue"
+>;
+
+type SheetView = "problem" | "more";
+type SheetOpener = (event: { currentTarget: HTMLElement }) => void;
+
 /**
- * A job operation's whole screen: the header (the phone app bar below
- * `op-md`) with its timers and actions, the context row, the Instructions,
- * Model, Details and Notes tabs, the time and quantity meters, the phone
- * bottom bar, and the Report problem / More actions sheet. The MES and the
- * ERP preview both mount it, with their own data, handlers and slots.
+ * The action sheet: one sheet, two lists (what went wrong, and everything
+ * else). The host may hold its open state.
  */
-export function JobOperationRun<TStep extends InstructionStep>(
-  props: JobOperationRunProps<TStep>
-) {
-  const {
-    tab,
-    onTabChange,
-    phone,
-    className,
-    title,
-    subtitle,
-    phoneSubtitle,
-    badges,
-    leading,
-    back,
-    planned,
-    elapsed,
-    active,
-    renderTimer,
-    batch = false,
-    onLogCompleted,
-    logCompletedDisabled = false,
-    logCompletedTestId: testId,
-    onSelectUnit,
-    actions,
-    sheetOpen,
-    onSheetOpenChange,
-    sheetOpenerRef,
-    scope,
-    facts,
-    workInstruction,
-    procedure,
-    renderMention,
-    renderRecordedValue,
-    batchInstructions,
-    model,
-    notes,
-    barRef
-  } = props;
-  const { t } = useLingui();
-
-  // Which chrome mounts: the host's viewport when it knows it, else both
-  // (the `op-*` classes pick one).
-  const showPhone = phone !== false;
-  const showDesktop = phone !== true;
-
+function useActionSheet({
+  sheetOpen,
+  onSheetOpenChange,
+  sheetOpenerRef
+}: Pick<RunChrome, "sheetOpen" | "onSheetOpenChange" | "sheetOpenerRef">) {
   const [ownSheetOpen, setOwnSheetOpen] = useState(false);
-  const isSheetOpen = sheetOpen ?? ownSheetOpen;
-  const setSheetOpen = (open: boolean) => {
+  const [view, setView] = useState<SheetView>("more");
+  const setOpen = (open: boolean) => {
     setOwnSheetOpen(open);
     onSheetOpenChange?.(open);
   };
-  // One sheet, two lists: what went wrong, and everything else.
-  const [sheetView, setSheetView] = useState<"problem" | "more">("more");
-  const openSheet =
-    (view: "problem" | "more") => (event: { currentTarget: HTMLElement }) => {
+  const opener =
+    (next: SheetView): SheetOpener =>
+    (event) => {
       if (sheetOpenerRef) sheetOpenerRef.current = event.currentTarget;
-      setSheetView(view);
-      setSheetOpen(true);
+      setView(next);
+      setOpen(true);
     };
-  const openProblemSheet = openSheet("problem");
-  const openActionsSheet = openSheet("more");
-  // The sheet closes as its action's modal opens.
-  const runFromSheet = (open: () => void) => () => {
-    setSheetOpen(false);
-    open();
+  return {
+    isOpen: sheetOpen ?? ownSheetOpen,
+    view,
+    setOpen,
+    openProblem: opener("problem"),
+    openMore: opener("more")
   };
+}
 
-  const timerTypes = operationTimerTypes(planned);
-  const renderTimers = (chrome: JobOperationChrome) =>
-    timerTypes.map((type) => renderTimer(type, chrome));
+function renderTimers(run: RunChrome, chrome: JobOperationChrome) {
+  return operationTimerTypes(run.planned).map((type) =>
+    run.renderTimer(type, chrome)
+  );
+}
+
+function LogCompletedLabel({ batch }: { batch?: boolean }) {
+  return batch ? <Trans>Complete batch</Trans> : <Trans>Log completed</Trans>;
+}
+
+function logCompletedIcon(batch?: boolean) {
+  return batch ? <LuPackageCheck /> : <FaPlus />;
+}
+
+/** The phone app bar: the way back and the timers. */
+function RunAppBar({ run }: { run: RunChrome }) {
+  const { back } = run;
+  return (
+    <ScreenAppBar
+      title={run.title}
+      subtitle={run.phoneSubtitle ?? back?.label}
+      back={
+        back ? (
+          <ScreenAppBarBack onClick={back.onClick}>
+            {back.link}
+          </ScreenAppBarBack>
+        ) : undefined
+      }
+      actions={renderTimers(run, "appBar")}
+    />
+  );
+}
+
+/** The `op-md` header: the timers, the sheet's two openers and the completing action. */
+function RunHeader({
+  run,
+  onReportProblem,
+  onMoreActions
+}: {
+  run: RunChrome;
+  onReportProblem: SheetOpener;
+  onMoreActions: SheetOpener;
+}) {
+  const { t } = useLingui();
+  const { back, logCompletedTestId: testId } = run;
+  return (
+    <ScreenHeader
+      title={run.title}
+      subtitle={run.subtitle}
+      badges={run.badges}
+      leading={run.leading}
+      back={
+        back ? (
+          <ScreenHeaderBack label={back.label} onClick={back.onClick}>
+            {back.link}
+          </ScreenHeaderBack>
+        ) : null
+      }
+      timers={renderTimers(run, "header")}
+    >
+      <ScreenHeaderAction
+        // An icon beside ⋮: a secondary action, named for assistive tech.
+        aria-label={t`Report problem`}
+        title={t`Report problem`}
+        icon={<LuTriangleAlert />}
+        onClick={onReportProblem}
+      />
+      <ScreenHeaderAction
+        aria-label={t`More actions`}
+        title={t`More actions`}
+        icon={<LuEllipsisVertical />}
+        onClick={onMoreActions}
+      />
+      {run.onSelectUnit && (
+        <ScreenHeaderAction
+          tone="primary"
+          icon={<LuBarcode />}
+          onClick={run.onSelectUnit}
+        >
+          <Trans>Select a unit</Trans>
+        </ScreenHeaderAction>
+      )}
+      <ScreenHeaderAction
+        tone="complete"
+        icon={logCompletedIcon(run.batch)}
+        data-testid={testId}
+        disabled={run.logCompletedDisabled ?? false}
+        onClick={run.onLogCompleted}
+      >
+        <LogCompletedLabel batch={run.batch} />
+      </ScreenHeaderAction>
+    </ScreenHeader>
+  );
+}
+
+/**
+ * What is running, for assistive tech: the header timers name their type and
+ * time, but not as one live status.
+ */
+function RunningTimerStatus({
+  active,
+  elapsed
+}: Pick<RunChrome, "active" | "elapsed">) {
+  const { t } = useLingui();
   const workTypeLabels = {
     setup: t`Setup`,
     labor: t`Labor`,
     machine: t`Machine`
   } as const;
-  // The first running timer, announced to assistive tech.
+  // The first running timer.
   const runningType = (["setup", "labor", "machine"] as const).find(
     (type) => active[type]
   );
-
-  const logCompletedLabel = batch ? (
-    <Trans>Complete batch</Trans>
-  ) : (
-    <Trans>Log completed</Trans>
+  if (!runningType) return null;
+  return (
+    <span role="timer" className="sr-only">
+      {t`${workTypeLabels[runningType]} running: ${formatDurationMilliseconds(
+        elapsed[runningType],
+        { style: "short" }
+      )}`}
+    </span>
   );
-  const logCompletedIcon = batch ? <LuPackageCheck /> : <FaPlus />;
+}
 
-  const meters = <Meters {...props} />;
-
-  // The sections: in the context row from op-md, under the app bar on phones.
-  const tabsList = (
+/** The sections: in the context row from op-md, under the app bar on phones. */
+function RunTabsList({ run }: { run: RunChrome }) {
+  return (
     <OperatorScreenTabs
       className="ml-0"
-      modelDisabled={!model}
-      notesDisabled={notes?.disabled}
-      notesCount={notes?.count}
+      modelDisabled={!run.model}
+      notesDisabled={run.notes?.disabled}
+      notesCount={run.notes?.count}
     />
   );
+}
 
-  // The job, customer, status and due row. Phones on the Details tab render
-  // it inside the scrolling pane, so it scrolls away with the content.
-  const renderContextRow = (className: string) => (
+/**
+ * The job, customer, status and due row. Phones on the Details tab render it
+ * inside the scrolling pane, so it scrolls away with the content.
+ */
+function RunContextRow({
+  run,
+  className
+}: {
+  run: RunChrome;
+  className: string;
+}) {
+  const { scope } = run;
+  return (
     <OperationContext
       className={className}
       leading={
@@ -400,126 +480,353 @@ export function JobOperationRun<TStep extends InstructionStep>(
           )}
         >
           {scope}
-          {showDesktop && <div className="op-max-md:hidden">{tabsList}</div>}
+          {run.phone !== true && (
+            <div className="op-max-md:hidden">
+              <RunTabsList run={run} />
+            </div>
+          )}
         </HStack>
       }
     >
       {/* The job's facts are for Details; the work tabs keep to the work. */}
-      {tab === "details" && <ContextFacts facts={facts} />}
+      {run.tab === "details" && <ContextFacts facts={run.facts} />}
     </OperationContext>
   );
+}
 
-  // Phones on Details show the context row and meters in the scrolling
-  // pane; elsewhere the row has the grid's context area. A phone keeps it
-  // only for the batch's scope switch.
-  const isDetails = tab === "details";
-  const contextRowInGrid = phone === undefined || !phone || !isDetails;
-  const contextRowOnPhone = !!scope && !isDetails;
+/**
+ * The context row in the grid's context area. Phones on Details show it in
+ * the scrolling pane instead; elsewhere a phone keeps it only for the batch's
+ * scope switch.
+ */
+function RunGridContext({ run }: { run: RunChrome }) {
+  const isDetails = run.tab === "details";
+  if (run.phone && isDetails) return null;
+  const hidden = !(!!run.scope && !isDetails) && "op-max-md:hidden";
+  return (
+    <>
+      <RunContextRow run={run} className={cn("[grid-area:context]", hidden)} />
+      <Separator className={cn("[grid-area:sep]", hidden)} />
+    </>
+  );
+}
+
+/** The Instructions tab: the batch's instructions, else the operation's procedure once it arrives. */
+function RunProcedure<TStep extends InstructionStep>({
+  workInstruction,
+  procedure,
+  renderMention,
+  renderRecordedValue,
+  batchInstructions
+}: Pick<
+  JobOperationRunProps<TStep>,
+  | "workInstruction"
+  | "procedure"
+  | "renderMention"
+  | "renderRecordedValue"
+  | "batchInstructions"
+>) {
+  if (batchInstructions) {
+    return (
+      <div className="h-full w-full overflow-y-auto scroll-fade scrollbar-thin scrollbar-track-transparent scrollbar-thumb-accent">
+        {batchInstructions}
+      </div>
+    );
+  }
+  return procedure(
+    (resolved) => (
+      <InstructionsProvider {...resolved.instructions}>
+        <ProcedureLayout
+          instruction={workInstruction}
+          steps={resolved.steps}
+          records={resolved.instructions.records}
+          renderMention={renderMention}
+          renderRecordedValue={renderRecordedValue}
+          header={
+            <ProcedureHeader
+              recordSet={resolved.recordSet}
+              done={countDone(resolved)}
+              total={resolved.steps.length}
+            />
+          }
+          parameters={
+            resolved.parameters.length > 0 && (
+              <section className="flex flex-col gap-3">
+                <h2 className="text-base font-semibold">
+                  <Trans>Parameters</Trans>
+                </h2>
+                <ParameterList parameters={resolved.parameters} />
+              </section>
+            )
+          }
+        />
+      </InstructionsProvider>
+    ),
+    <ProcedureLayout
+      instruction={workInstruction}
+      steps={[]}
+      records={NO_RECORDS}
+      header={null}
+      parameters={null}
+      renderMention={renderMention}
+    />
+  );
+}
+
+/** Phones: the completing action in thumb reach. */
+function RunBottomBar({
+  run,
+  onReportProblem,
+  onMoreActions
+}: {
+  run: RunChrome;
+  onReportProblem: SheetOpener;
+  onMoreActions: SheetOpener;
+}) {
+  const { t } = useLingui();
+  return (
+    <ScreenBottomBar barRef={run.barRef} className="[grid-area:dock]">
+      {run.onSelectUnit ? (
+        <Button size="lg" leftIcon={<LuBarcode />} onClick={run.onSelectUnit}>
+          <Trans>Select a unit</Trans>
+        </Button>
+      ) : (
+        <Button
+          size="lg"
+          leftIcon={logCompletedIcon(run.batch)}
+          isDisabled={run.logCompletedDisabled ?? false}
+          onClick={run.onLogCompleted}
+          className={completeButtonClass}
+        >
+          <LogCompletedLabel batch={run.batch} />
+        </Button>
+      )}
+      <IconButton
+        size="lg"
+        variant="secondary"
+        aria-label={t`Report problem`}
+        icon={<LuTriangleAlert />}
+        onClick={onReportProblem}
+        className="!size-12 !flex-none"
+      />
+      <IconButton
+        size="lg"
+        variant="secondary"
+        aria-label={t`More actions`}
+        icon={<LuEllipsisVertical />}
+        onClick={onMoreActions}
+        className="!size-12 !flex-none"
+      />
+    </ScreenBottomBar>
+  );
+}
+
+/** Wraps a sheet action's handler: the sheet closes as the action's modal opens. */
+type RunFromSheet = (open: () => void) => () => void;
+
+/** The Report problem list. */
+function ProblemActions({
+  actions,
+  run
+}: {
+  actions: JobOperationSheetActions;
+  run: RunFromSheet;
+}) {
+  const writesDisabled = actions.blocked || actions.writesBlocked;
+  return (
+    <div className="flex flex-col gap-2 pb-2">
+      {actions.onScrap && (
+        <SheetAction
+          icon={<LuTrash />}
+          disabled={writesDisabled}
+          onClick={run(actions.onScrap)}
+        >
+          <Trans>Scrap</Trans>
+        </SheetAction>
+      )}
+      {actions.onRework && (
+        <SheetAction
+          icon={<LuGitPullRequest />}
+          disabled={writesDisabled}
+          onClick={run(actions.onRework)}
+        >
+          <Trans>Rework</Trans>
+        </SheetAction>
+      )}
+      <SheetAction
+        icon={<LuPackageX />}
+        disabled={actions.blocked}
+        onClick={run(actions.onScrapParts)}
+      >
+        <Trans>Scrap parts</Trans>
+      </SheetAction>
+      <SheetAction
+        icon={<LuTriangleAlert />}
+        onClick={run(actions.onQualityIssue)}
+      >
+        <Trans>Quality Issue</Trans>
+      </SheetAction>
+      <SheetAction
+        icon={<LuPackageSearch />}
+        onClick={run(actions.onNeedMaterial)}
+      >
+        <Trans>Need material</Trans>
+      </SheetAction>
+      {actions.onMaintenance && (
+        <SheetAction icon={<LuWrench />} onClick={run(actions.onMaintenance)}>
+          <Trans>Maintenance</Trans>
+        </SheetAction>
+      )}
+    </div>
+  );
+}
+
+/** The More actions list: finishing, the unit's records, then the job's pages. */
+function MoreActions({
+  actions,
+  batch,
+  run,
+  onNavigate
+}: {
+  actions: JobOperationSheetActions;
+  batch: boolean;
+  run: RunFromSheet;
+  onNavigate: () => void;
+}) {
+  const { t } = useLingui();
+  const { links } = actions;
+  return (
+    <>
+      <div className="flex flex-col gap-2 pb-2">
+        <SheetAction
+          icon={batch ? <LuLayers /> : <LuCheck />}
+          disabled={actions.blocked}
+          onClick={run(actions.onFinish)}
+        >
+          {batch ? <Trans>Complete Batch</Trans> : <Trans>Mark as Done</Trans>}
+        </SheetAction>
+        {actions.onStepRecords && (
+          <SheetAction
+            icon={<LuHistory />}
+            onClick={run(actions.onStepRecords)}
+          >
+            <Trans>Step Records</Trans>
+          </SheetAction>
+        )}
+      </div>
+      {links && links.length > 0 && (
+        <nav aria-label={t`Links`} className="border-t pt-3 pb-2">
+          <h3 className="px-1 pb-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+            <Trans>Links</Trans>
+          </h3>
+          {links.map((link) => (
+            <SheetLink key={link.key} link={link} onNavigate={onNavigate} />
+          ))}
+        </nav>
+      )}
+    </>
+  );
+}
+
+/** The Report problem / More actions sheet. */
+function RunActionSheet({
+  actions,
+  batch,
+  isOpen,
+  view,
+  setOpen
+}: {
+  actions: JobOperationSheetActions;
+  batch: boolean;
+  isOpen: boolean;
+  view: SheetView;
+  setOpen: (open: boolean) => void;
+}) {
+  const close = () => setOpen(false);
+  const runFromSheet: RunFromSheet = (open) => () => {
+    close();
+    open();
+  };
+  return (
+    <BottomSheet
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open) close();
+      }}
+    >
+      <BottomSheetContent className="max-w-md mx-auto">
+        <BottomSheetHeader className="op-md:sr-only">
+          <BottomSheetTitle>
+            {view === "problem" ? (
+              <Trans>Report a problem</Trans>
+            ) : (
+              <Trans>More actions</Trans>
+            )}
+          </BottomSheetTitle>
+        </BottomSheetHeader>
+        <BottomSheetBody>
+          {view === "problem" ? (
+            <ProblemActions actions={actions} run={runFromSheet} />
+          ) : (
+            <MoreActions
+              actions={actions}
+              batch={batch}
+              run={runFromSheet}
+              onNavigate={close}
+            />
+          )}
+        </BottomSheetBody>
+      </BottomSheetContent>
+    </BottomSheet>
+  );
+}
+
+/**
+ * A job operation's whole screen: the header (the phone app bar below
+ * `op-md`) with its timers and actions, the context row, the Instructions,
+ * Model, Details and Notes tabs, the time and quantity meters, the phone
+ * bottom bar, and the Report problem / More actions sheet. The MES and the
+ * ERP preview both mount it, with their own data, handlers and slots.
+ */
+export function JobOperationRun<TStep extends InstructionStep>(
+  props: JobOperationRunProps<TStep>
+) {
+  const { tab, phone, notes } = props;
+  // Which chrome mounts: the host's viewport when it knows it, else both
+  // (the `op-*` classes pick one).
+  const showPhone = phone !== false;
+  const showDesktop = phone !== true;
+  const sheet = useActionSheet(props);
+  const meters = <Meters {...props} />;
 
   return (
     <>
       <OperatorScreen
         value={tab}
-        onValueChange={onTabChange}
+        onValueChange={props.onTabChange}
         // The actions and timers are in the header; phones add a bottom bar
         // (the dock area).
-        className={className}
+        className={props.className}
       >
         <div className="[grid-area:header] flex min-w-0 flex-col">
-          {showPhone && (
-            <ScreenAppBar
-              title={title}
-              subtitle={phoneSubtitle ?? back?.label}
-              back={
-                back ? (
-                  <ScreenAppBarBack onClick={back.onClick}>
-                    {back.link}
-                  </ScreenAppBarBack>
-                ) : undefined
-              }
-              actions={renderTimers("appBar")}
+          {showPhone && <RunAppBar run={props} />}
+          {showDesktop && (
+            <RunHeader
+              run={props}
+              onReportProblem={sheet.openProblem}
+              onMoreActions={sheet.openMore}
             />
           )}
-          {showDesktop && (
-            <ScreenHeader
-              title={title}
-              subtitle={subtitle}
-              badges={badges}
-              leading={leading}
-              back={
-                back ? (
-                  <ScreenHeaderBack label={back.label} onClick={back.onClick}>
-                    {back.link}
-                  </ScreenHeaderBack>
-                ) : null
-              }
-              timers={renderTimers("header")}
-            >
-              <ScreenHeaderAction
-                // An icon beside ⋮: a secondary action, named for assistive tech.
-                aria-label={t`Report problem`}
-                title={t`Report problem`}
-                icon={<LuTriangleAlert />}
-                onClick={openProblemSheet}
-              />
-              <ScreenHeaderAction
-                aria-label={t`More actions`}
-                title={t`More actions`}
-                icon={<LuEllipsisVertical />}
-                onClick={openActionsSheet}
-              />
-              {onSelectUnit && (
-                <ScreenHeaderAction
-                  tone="primary"
-                  icon={<LuBarcode />}
-                  onClick={onSelectUnit}
-                >
-                  <Trans>Select a unit</Trans>
-                </ScreenHeaderAction>
-              )}
-              <ScreenHeaderAction
-                tone="complete"
-                icon={logCompletedIcon}
-                data-testid={testId}
-                disabled={logCompletedDisabled}
-                onClick={onLogCompleted}
-              >
-                {logCompletedLabel}
-              </ScreenHeaderAction>
-            </ScreenHeader>
-          )}
-          {/* What is running, for assistive tech: the header timers name
-              their type and time, but not as one live status. */}
-          {runningType && (
-            <span role="timer" className="sr-only">
-              {t`${workTypeLabels[runningType]} running: ${formatDurationMilliseconds(
-                elapsed[runningType],
-                { style: "short" }
-              )}`}
-            </span>
-          )}
+          <RunningTimerStatus active={props.active} elapsed={props.elapsed} />
           {/* Phones: the tabs on a row of their own, under the app bar. */}
           {showPhone && (
-            <div className="border-b px-2 op-md:hidden">{tabsList}</div>
+            <div className="border-b px-2 op-md:hidden">
+              <RunTabsList run={props} />
+            </div>
           )}
         </div>
 
-        {contextRowInGrid && (
-          <>
-            {renderContextRow(
-              cn(
-                "[grid-area:context]",
-                !contextRowOnPhone && "op-max-md:hidden"
-              )
-            )}
-            <Separator
-              className={cn(
-                "[grid-area:sep]",
-                !contextRowOnPhone && "op-max-md:hidden"
-              )}
-            />
-          </>
-        )}
+        <RunGridContext run={props} />
 
         {/* The scroll is on the inner div. */}
         <TabsContent
@@ -529,7 +836,7 @@ export function JobOperationRun<TStep extends InstructionStep>(
           <div className="h-full w-full min-w-0 overflow-y-auto scrollbar-thin scrollbar-track-transparent scrollbar-thumb-accent">
             {showPhone && (
               <div className="op-md:hidden">
-                {renderContextRow("border-b border-border")}
+                <RunContextRow run={props} className="border-b border-border" />
                 <div className="border-b border-border px-4 py-3">{meters}</div>
               </div>
             )}
@@ -540,56 +847,21 @@ export function JobOperationRun<TStep extends InstructionStep>(
           value="model"
           className="[grid-area:main] mt-0 h-full min-h-0"
         >
-          <div className="relative h-full w-full min-w-0 p-0">{model}</div>
+          <div className="relative h-full w-full min-w-0 p-0">
+            {props.model}
+          </div>
         </TabsContent>
         <TabsContent
           value="procedure"
           className="[grid-area:main] mt-0 flex h-full min-h-0"
         >
-          {batchInstructions ? (
-            <div className="h-full w-full overflow-y-auto scroll-fade scrollbar-thin scrollbar-track-transparent scrollbar-thumb-accent">
-              {batchInstructions}
-            </div>
-          ) : (
-            procedure(
-              (resolved) => (
-                <InstructionsProvider {...resolved.instructions}>
-                  <ProcedureLayout
-                    instruction={workInstruction}
-                    steps={resolved.steps}
-                    records={resolved.instructions.records}
-                    renderMention={renderMention}
-                    renderRecordedValue={renderRecordedValue}
-                    header={
-                      <ProcedureHeader
-                        recordSet={resolved.recordSet}
-                        done={countDone(resolved)}
-                        total={resolved.steps.length}
-                      />
-                    }
-                    parameters={
-                      resolved.parameters.length > 0 && (
-                        <section className="flex flex-col gap-3">
-                          <h2 className="text-base font-semibold">
-                            <Trans>Parameters</Trans>
-                          </h2>
-                          <ParameterList parameters={resolved.parameters} />
-                        </section>
-                      )
-                    }
-                  />
-                </InstructionsProvider>
-              ),
-              <ProcedureLayout
-                instruction={workInstruction}
-                steps={[]}
-                records={NO_RECORDS}
-                header={null}
-                parameters={null}
-                renderMention={renderMention}
-              />
-            )
-          )}
+          <RunProcedure
+            workInstruction={props.workInstruction}
+            procedure={props.procedure}
+            renderMention={props.renderMention}
+            renderRecordedValue={props.renderRecordedValue}
+            batchInstructions={props.batchInstructions}
+          />
         </TabsContent>
         <TabsContent
           value="chat"
@@ -603,43 +875,14 @@ export function JobOperationRun<TStep extends InstructionStep>(
             </div>
           )}
         </TabsContent>
-        {/* Phones: the completing action in thumb reach. */}
         {showPhone && (
-          <ScreenBottomBar barRef={barRef} className="[grid-area:dock]">
-            {onSelectUnit ? (
-              <Button size="lg" leftIcon={<LuBarcode />} onClick={onSelectUnit}>
-                <Trans>Select a unit</Trans>
-              </Button>
-            ) : (
-              <Button
-                size="lg"
-                leftIcon={logCompletedIcon}
-                isDisabled={logCompletedDisabled}
-                onClick={onLogCompleted}
-                className={completeButtonClass}
-              >
-                {logCompletedLabel}
-              </Button>
-            )}
-            <IconButton
-              size="lg"
-              variant="secondary"
-              aria-label={t`Report problem`}
-              icon={<LuTriangleAlert />}
-              onClick={openProblemSheet}
-              className="!size-12 !flex-none"
-            />
-            <IconButton
-              size="lg"
-              variant="secondary"
-              aria-label={t`More actions`}
-              icon={<LuEllipsisVertical />}
-              onClick={openActionsSheet}
-              className="!size-12 !flex-none"
-            />
-          </ScreenBottomBar>
+          <RunBottomBar
+            run={props}
+            onReportProblem={sheet.openProblem}
+            onMoreActions={sheet.openMore}
+          />
         )}
-        {isDetails && showDesktop && (
+        {tab === "details" && showDesktop && (
           <TooltipProvider>
             <div className="[grid-area:status] min-w-0 border-t bg-background/95 px-4 py-2.5 backdrop-blur supports-[backdrop-filter]:bg-background/60 op-max-md:hidden op-lg:px-6">
               {meters}
@@ -647,113 +890,13 @@ export function JobOperationRun<TStep extends InstructionStep>(
           </TooltipProvider>
         )}
       </OperatorScreen>
-      <BottomSheet
-        open={isSheetOpen}
-        onOpenChange={(open) => {
-          if (!open) setSheetOpen(false);
-        }}
-      >
-        <BottomSheetContent className="max-w-md mx-auto">
-          <BottomSheetHeader className="op-md:sr-only">
-            <BottomSheetTitle>
-              {sheetView === "problem" ? (
-                <Trans>Report a problem</Trans>
-              ) : (
-                <Trans>More actions</Trans>
-              )}
-            </BottomSheetTitle>
-          </BottomSheetHeader>
-          <BottomSheetBody>
-            {sheetView === "problem" ? (
-              <div className="flex flex-col gap-2 pb-2">
-                {actions.onScrap && (
-                  <SheetAction
-                    icon={<LuTrash />}
-                    disabled={actions.blocked || actions.writesBlocked}
-                    onClick={runFromSheet(actions.onScrap)}
-                  >
-                    <Trans>Scrap</Trans>
-                  </SheetAction>
-                )}
-                {actions.onRework && (
-                  <SheetAction
-                    icon={<LuGitPullRequest />}
-                    disabled={actions.blocked || actions.writesBlocked}
-                    onClick={runFromSheet(actions.onRework)}
-                  >
-                    <Trans>Rework</Trans>
-                  </SheetAction>
-                )}
-                <SheetAction
-                  icon={<LuPackageX />}
-                  disabled={actions.blocked}
-                  onClick={runFromSheet(actions.onScrapParts)}
-                >
-                  <Trans>Scrap parts</Trans>
-                </SheetAction>
-                <SheetAction
-                  icon={<LuTriangleAlert />}
-                  onClick={runFromSheet(actions.onQualityIssue)}
-                >
-                  <Trans>Quality Issue</Trans>
-                </SheetAction>
-                <SheetAction
-                  icon={<LuPackageSearch />}
-                  onClick={runFromSheet(actions.onNeedMaterial)}
-                >
-                  <Trans>Need material</Trans>
-                </SheetAction>
-                {actions.onMaintenance && (
-                  <SheetAction
-                    icon={<LuWrench />}
-                    onClick={runFromSheet(actions.onMaintenance)}
-                  >
-                    <Trans>Maintenance</Trans>
-                  </SheetAction>
-                )}
-              </div>
-            ) : (
-              <>
-                <div className="flex flex-col gap-2 pb-2">
-                  <SheetAction
-                    icon={batch ? <LuLayers /> : <LuCheck />}
-                    disabled={actions.blocked}
-                    onClick={runFromSheet(actions.onFinish)}
-                  >
-                    {batch ? (
-                      <Trans>Complete Batch</Trans>
-                    ) : (
-                      <Trans>Mark as Done</Trans>
-                    )}
-                  </SheetAction>
-                  {actions.onStepRecords && (
-                    <SheetAction
-                      icon={<LuHistory />}
-                      onClick={runFromSheet(actions.onStepRecords)}
-                    >
-                      <Trans>Step Records</Trans>
-                    </SheetAction>
-                  )}
-                </div>
-                {actions.links && actions.links.length > 0 && (
-                  <nav aria-label={t`Links`} className="border-t pt-3 pb-2">
-                    <h3 className="px-1 pb-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                      <Trans>Links</Trans>
-                    </h3>
-                    {actions.links.map((link) => (
-                      <SheetLink
-                        key={link.key}
-                        link={link}
-                        onNavigate={() => setSheetOpen(false)}
-                      />
-                    ))}
-                  </nav>
-                )}
-              </>
-            )}
-          </BottomSheetBody>
-        </BottomSheetContent>
-      </BottomSheet>
+      <RunActionSheet
+        actions={props.actions}
+        batch={props.batch ?? false}
+        isOpen={sheet.isOpen}
+        view={sheet.view}
+        setOpen={sheet.setOpen}
+      />
     </>
   );
 }

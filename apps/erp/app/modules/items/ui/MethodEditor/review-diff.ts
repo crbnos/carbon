@@ -364,6 +364,8 @@ export function placeOfRow(
   const step =
     listed && parent
       ? ([null, ...steps].find((s) =>
+          // Each step has its own list, read once: there is no one list to index.
+          // react-doctor-disable-next-line react-doctor/js-set-map-lookups
           listedRows(model, parent, s).includes(key)
         ) ?? null)
       : null;

@@ -66,6 +66,7 @@ import {
   AssemblyReference,
   type AssemblySlide,
   referenceAnnotations,
+  type SlideAnnotation,
   referenceImage,
   useAssemblyReference
 } from "./AssemblyReference";
@@ -299,84 +300,96 @@ export type AssemblyRunProps = {
   children?: ReactNode;
 };
 
-/**
- * The MES assembly screen, whole: the header with its timer pills (the app
- * bar on phones), the steps bar with time against standard, the job panel of
- * a multi-unit build, the step's reference media and instructions, its parts,
- * tools and actions, the phone's green bottom bar and the problem and more
- * sheets. The MES and the ERP preview both mount it, passing data, callbacks
- * and the slots only a host can fill.
- */
-export function AssemblyRun(props: AssemblyRunProps) {
-  const {
-    phone,
-    className,
-    title,
-    subtitle,
-    appBarSubtitle,
-    badges,
-    leading,
-    back,
-    appBarBack,
-    workTypes,
-    renderTimer,
-    onComplete,
-    completeDisabled = false,
-    onSelectUnit,
-    bottomBarRef,
-    banners,
-    actions,
-    steps,
-    barItems,
-    currentStep,
-    onGoToStep,
-    subAssemblies,
-    unitBadge,
-    timeBudget,
-    units,
-    containment = [],
-    phoneItemId,
-    model,
-    notes,
-    notesCount = 0,
-    reference,
-    step,
-    stepDone,
-    stepBad,
-    stepValue,
-    renderMention,
-    stepResults,
-    stepAction,
-    stepActionRef,
-    pendingScans,
-    parts,
-    kitParts = [],
-    unitIndex,
-    issueOther,
-    tools,
-    ncrs = [],
-    parameters,
-    children
-  } = props;
+const EMPTY_CONTAINMENT: readonly AssemblyContainmentAction[] = [];
+const EMPTY_KIT_PARTS: readonly AssemblyRunKitPart[] = [];
+const EMPTY_NCRS: NonNullable<AssemblyRunProps["ncrs"]> = [];
+
+type RunTab = "details" | "model" | "chat";
+type RunSheet = "problem" | "more";
+type SheetAction = {
+  key: string;
+  icon: ReactNode;
+  label: string;
+  action: AssemblyRunAction;
+};
+
+function sheetAction(
+  key: string,
+  icon: ReactNode,
+  label: string,
+  action: AssemblyRunAction | undefined
+): SheetAction | null {
+  return action ? { key, icon, label, action } : null;
+}
+
+/** The problem and more sheets' entries: only the actions the host gave. */
+function useSheetActions(actions: AssemblyRunProps["actions"]) {
   const { t } = useLingui();
-  const [tab, setTab] = useState<"details" | "model" | "chat">("details");
-  const [stepFilter, setStepFilter] = useState<AssemblyStepFilter>("all");
-  const [showPins, setShowPins] = useState(true);
-  const [imageOpen, setImageOpen] = useState(false);
-  const [sheet, setSheet] = useState<"problem" | "more" | null>(null);
-  const [selected, setSelected] = useAssemblyReference({
-    step: currentStep,
-    slideCount: reference.slides.length,
-    playbackAvailable: !!reference.playback
-  });
+  const icon = "size-4 shrink-0";
+  const problem = [
+    sheetAction("scrap", <LuTrash className={icon} />, t`Scrap`, actions.scrap),
+    sheetAction(
+      "rework",
+      <LuGitPullRequest className={icon} />,
+      t`Rework`,
+      actions.rework
+    ),
+    sheetAction(
+      "scrapParts",
+      <LuPackageX className={icon} />,
+      t`Scrap parts`,
+      actions.scrapParts
+    ),
+    sheetAction(
+      "qualityIssue",
+      <LuFlag className={icon} />,
+      t`Quality Issue`,
+      actions.qualityIssue
+    ),
+    sheetAction(
+      "needMaterial",
+      <LuPackageSearch className={icon} />,
+      t`Need material`,
+      actions.needMaterial
+    ),
+    sheetAction(
+      "maintenance",
+      <LuWrench className={icon} />,
+      t`Maintenance`,
+      actions.maintenance
+    )
+  ].filter((a) => !!a);
+  const more = [
+    sheetAction(
+      "markDone",
+      <LuCheck className={icon} />,
+      t`Mark as Done`,
+      actions.markDone
+    ),
+    sheetAction(
+      "stepRecords",
+      <LuHistory className={icon} />,
+      t`Step Records`,
+      actions.stepRecords
+    ),
+    sheetAction(
+      "completeAllSteps",
+      <LuListChecks className={icon} />,
+      t`Complete all steps`,
+      actions.completeAllSteps
+    )
+  ].filter((a) => !!a);
+  return { problem, more };
+}
 
-  const showHeader = phone !== true;
-  const showAppBar = phone !== false;
-  const isLastStep = steps.length === 0 || currentStep >= steps.length - 1;
-
-  // Smart hotspots: a pin's toolId names the step's tool on hover, and each
-  // tool shows the numbers of the pins that point at it.
-  const annotations = referenceAnnotations(selected, reference.slides);
+/**
+ * Smart hotspots: a pin's toolId names the step's tool on hover, and each
+ * tool shows the numbers of the pins that point at it.
+ */
+function toolPins(
+  tools: readonly AssemblyRunTool[],
+  annotations: readonly SlideAnnotation[]
+) {
   const toolNameById = new Map<string, string>();
   for (const tool of tools) {
     if (tool.itemId && tool.name) toolNameById.set(tool.itemId, tool.name);
@@ -389,91 +402,118 @@ export function AssemblyRun(props: AssemblyRunProps) {
       i + 1
     ]);
   });
+  return { toolNameById, pinsByToolId };
+}
 
-  const problemActions = [
-    actions.scrap && {
-      key: "scrap",
-      icon: <LuTrash className="size-4 shrink-0" />,
-      label: t`Scrap`,
-      action: actions.scrap
-    },
-    actions.rework && {
-      key: "rework",
-      icon: <LuGitPullRequest className="size-4 shrink-0" />,
-      label: t`Rework`,
-      action: actions.rework
-    },
-    actions.scrapParts && {
-      key: "scrapParts",
-      icon: <LuPackageX className="size-4 shrink-0" />,
-      label: t`Scrap parts`,
-      action: actions.scrapParts
-    },
-    actions.qualityIssue && {
-      key: "qualityIssue",
-      icon: <LuFlag className="size-4 shrink-0" />,
-      label: t`Quality Issue`,
-      action: actions.qualityIssue
-    },
-    actions.needMaterial && {
-      key: "needMaterial",
-      icon: <LuPackageSearch className="size-4 shrink-0" />,
-      label: t`Need material`,
-      action: actions.needMaterial
-    },
-    actions.maintenance && {
-      key: "maintenance",
-      icon: <LuWrench className="size-4 shrink-0" />,
-      label: t`Maintenance`,
-      action: actions.maintenance
-    }
-  ].filter((a) => !!a);
-  const moreActions = [
-    actions.markDone && {
-      key: "markDone",
-      icon: <LuCheck className="size-4 shrink-0" />,
-      label: t`Mark as Done`,
-      action: actions.markDone
-    },
-    actions.stepRecords && {
-      key: "stepRecords",
-      icon: <LuHistory className="size-4 shrink-0" />,
-      label: t`Step Records`,
-      action: actions.stepRecords
-    },
-    actions.completeAllSteps && {
-      key: "completeAllSteps",
-      icon: <LuListChecks className="size-4 shrink-0" />,
-      label: t`Complete all steps`,
-      action: actions.completeAllSteps
-    }
-  ].filter((a) => !!a);
-  const sheetActions = sheet === "problem" ? problemActions : moreActions;
+/** The tab whose content shows: Model and Notes fall back to Instructions when the host gave none. */
+function shownTab(tab: RunTab, run: AssemblyRunProps): RunTab {
+  if (tab === "model" && run.model) return "model";
+  if (tab === "chat" && run.notes) return "chat";
+  return "details";
+}
 
-  const moreButton =
-    moreActions.length > 0 ? (
+function RunTimers({
+  run,
+  chrome
+}: {
+  run: AssemblyRunProps;
+  chrome: AssemblyTimerChrome;
+}) {
+  return (
+    <>
+      {run.workTypes.map((type) => (
+        <Fragment key={type}>{run.renderTimer(type, chrome)}</Fragment>
+      ))}
+    </>
+  );
+}
+
+function MoreButton({ onClick }: { onClick: () => void }) {
+  const { t } = useLingui();
+  return (
+    <ScreenHeaderAction
+      aria-label={t`More actions`}
+      icon={<LuEllipsisVertical />}
+      onClick={onClick}
+    />
+  );
+}
+
+/** The `op-md` header: the timers, the problem and more sheets, and the completing action. */
+function RunHeader({
+  run,
+  hasMore,
+  onOpenSheet
+}: {
+  run: AssemblyRunProps;
+  hasMore: boolean;
+  onOpenSheet: (sheet: RunSheet) => void;
+}) {
+  const { t } = useLingui();
+  return (
+    <ScreenHeader
+      title={run.title}
+      subtitle={run.subtitle}
+      badges={run.badges}
+      leading={run.leading}
+      back={run.back}
+      timers={<RunTimers run={run} chrome="header" />}
+    >
       <ScreenHeaderAction
-        aria-label={t`More actions`}
-        icon={<LuEllipsisVertical />}
-        onClick={() => setSheet("more")}
+        // An icon beside ⋮: a secondary action, named for assistive tech.
+        aria-label={t`Report problem`}
+        title={t`Report problem`}
+        icon={<LuTriangleAlert />}
+        onClick={() => onOpenSheet("problem")}
       />
-    ) : null;
-  const timers = (chrome: AssemblyTimerChrome) =>
-    workTypes.map((type) => (
-      <Fragment key={type}>{renderTimer(type, chrome)}</Fragment>
-    ));
+      {hasMore ? <MoreButton onClick={() => onOpenSheet("more")} /> : null}
+      {run.onSelectUnit ? (
+        <ScreenHeaderAction
+          tone="primary"
+          icon={<LuBarcode />}
+          onClick={run.onSelectUnit}
+        >
+          <Trans>Select a unit</Trans>
+        </ScreenHeaderAction>
+      ) : null}
+      {run.onComplete ? (
+        <ScreenHeaderAction
+          tone="complete"
+          icon={<LuCheck />}
+          disabled={run.completeDisabled ?? false}
+          onClick={run.onComplete}
+        >
+          <Trans>Complete</Trans>
+        </ScreenHeaderAction>
+      ) : null}
+    </ScreenHeader>
+  );
+}
 
-  const renderStepsBar = (barClassName?: string) => (
+function RunStepsBar({
+  run,
+  className,
+  filter,
+  onFilterChange
+}: {
+  run: AssemblyRunProps;
+  className?: string;
+  filter: AssemblyStepFilter;
+  onFilterChange: (filter: AssemblyStepFilter) => void;
+}) {
+  const { t } = useLingui();
+  const { units, unitBadge, subAssemblies } = run;
+  return (
     <AssemblyStepsBar
-      className={barClassName}
-      steps={steps}
-      items={barItems}
-      currentStep={currentStep}
-      filter={stepFilter}
-      onFilterChange={setStepFilter}
+      className={className}
+      steps={run.steps}
+      items={run.barItems}
+      currentStep={run.currentStep}
+      filter={filter}
+      onFilterChange={onFilterChange}
       openSubAssembly={subAssemblies?.open ?? null}
       subAssembly={subAssemblies?.label}
-      onGoToStep={onGoToStep}
+      onGoToStep={run.onGoToStep}
       onOpenSubAssembly={subAssemblies?.onOpen}
       onCloseSubAssembly={subAssemblies?.onClose}
       // What a job panel would repeat, reduced to what nothing else shows:
@@ -488,7 +528,7 @@ export function AssemblyRun(props: AssemblyRunProps) {
               <span className="font-medium">{unitBadge.label}</span>
             </span>
           ) : null}
-          <TimeBudget {...timeBudget} />
+          <TimeBudget {...run.timeBudget} />
         </>
       }
       // Narrow screens hide the job panel's unit list: the bar pages units.
@@ -505,157 +545,438 @@ export function AssemblyRun(props: AssemblyRunProps) {
       }
     />
   );
+}
 
-  // Phones: the item ID and the steps bar scroll with the Details content,
-  // and sit over the tab content on Model and Notes. `op-md` keeps the bar above.
-  const detailsShown = !(
-    (tab === "model" && model) ||
-    (tab === "chat" && notes)
-  );
-  const renderPhoneContext = () => (
+/**
+ * Phones: the item ID and the steps bar scroll with the Details content, and
+ * sit over the tab content on Model and Notes. `op-md` keeps the bar above.
+ */
+function RunPhoneContext({
+  run,
+  filter,
+  onFilterChange
+}: {
+  run: AssemblyRunProps;
+  filter: AssemblyStepFilter;
+  onFilterChange: (filter: AssemblyStepFilter) => void;
+}) {
+  return (
     <AssemblyPhoneContext
-      itemId={phoneItemId}
-      stepsBar={steps.length > 0 ? renderStepsBar("border-b-0") : null}
+      itemId={run.phoneItemId}
+      stepsBar={
+        run.steps.length > 0 ? (
+          <RunStepsBar
+            run={run}
+            className="border-b-0"
+            filter={filter}
+            onFilterChange={onFilterChange}
+          />
+        ) : null
+      }
     />
   );
+}
 
-  // The job panel shows only what nothing else does: the units of a
-  // multi-unit build and containment.
-  const showJobPanel =
+function RunUnits({ units }: { units: AssemblyRunUnits }) {
+  return (
+    <>
+      <AssemblyProgress>
+        <AssemblyCount
+          label={<Trans>Quantity</Trans>}
+          done={Math.min(units.completed, units.total)}
+          total={units.total}
+          segments={[
+            {
+              value: Math.min(units.completed, units.total),
+              className: "bg-emerald-500"
+            },
+            { value: units.rework, className: "bg-yellow-500" },
+            { value: units.scrap, className: "bg-red-500" }
+          ]}
+        />
+      </AssemblyProgress>
+      <AssemblyUnitNavigator
+        units={units.list}
+        currentUnitIndex={units.noneHeld ? -1 : units.current}
+        maxNavigableIndex={units.maxIndex}
+        title={units.title}
+        labelByEntity={units.labelByEntity}
+        headerAction={units.headerAction}
+        unitHasBadResult={units.hasBadResult}
+        unitIsRecorded={units.isRecorded}
+        onSelectUnit={units.onGoTo}
+      />
+    </>
+  );
+}
+
+/**
+ * The job panel shows only what nothing else does: the units of a multi-unit
+ * build and containment.
+ */
+function RunJobPanel({ run }: { run: AssemblyRunProps }) {
+  const { units, containment = EMPTY_CONTAINMENT } = run;
+  const show =
     !!units ||
     containment.some(
       (a) => a.notes && Object.keys(a.notes as object).length > 0
     );
+  if (!show) return null;
+  return (
+    <AssemblyJobPanel>
+      {units ? <RunUnits units={units} /> : null}
+      <AssemblyContainment actions={containment} />
+    </AssemblyJobPanel>
+  );
+}
+
+function RunTabs({
+  run,
+  tab,
+  onTabChange
+}: {
+  run: AssemblyRunProps;
+  tab: RunTab;
+  onTabChange: (tab: RunTab) => void;
+}) {
+  const { t } = useLingui();
+  return (
+    <AssemblyTabs label={t`Assembly view`}>
+      <AssemblyTab
+        active={tab === "details"}
+        onClick={() => onTabChange("details")}
+      >
+        <Trans>Instructions</Trans>
+      </AssemblyTab>
+      {run.model ? (
+        <AssemblyTab
+          active={tab === "model"}
+          onClick={() => onTabChange("model")}
+        >
+          <Trans>Model</Trans>
+        </AssemblyTab>
+      ) : null}
+      <AssemblyTab active={tab === "chat"} onClick={() => onTabChange("chat")}>
+        <span className="flex items-center gap-1.5">
+          <Trans>Notes</Trans>
+          {(run.notesCount ?? 0) > 0 && <Count count={run.notesCount ?? 0} />}
+        </span>
+      </AssemblyTab>
+    </AssemblyTabs>
+  );
+}
+
+/** The step's parts and the general ones, then those that came with a kit. */
+function RunParts({ run }: { run: AssemblyRunProps }) {
+  const { t } = useLingui();
+  const { parts, kitParts = EMPTY_KIT_PARTS, issueOther } = run;
+  const scrapParts = run.actions.scrapParts;
+  const hasParts = parts.length + kitParts.length > 0;
+  return (
+    <AssemblySection
+      title={<Trans>Parts</Trans>}
+      scrollable={hasParts}
+      action={
+        issueOther ? (
+          <IconButton
+            aria-label={t`Issue another material`}
+            variant="ghost"
+            size="lg"
+            icon={<LuCirclePlus />}
+            isDisabled={issueOther.disabled}
+            onClick={issueOther.onSelect}
+          />
+        ) : null
+      }
+    >
+      {hasParts ? (
+        <div className="flex flex-col gap-1.5">
+          {parts.map((p) => (
+            <AssemblyPartRow
+              key={p.key}
+              part={p.part}
+              usedHere={p.usedHere}
+              unitIndex={run.unitIndex}
+              issuedIsPerUnit={p.issuedIsPerUnit}
+              issuedOverride={p.issuedOverride}
+              badges={p.badges}
+              onIssue={p.onIssue}
+              onScrap={p.onScrap}
+            />
+          ))}
+          {kitParts.length > 0 && (
+            // Issued with their kit at an earlier operation: shown so the
+            // operator reaches for them, never issued or counted here.
+            <>
+              <h4 className="pt-1.5 text-[0.625rem] font-semibold uppercase tracking-wider text-muted-foreground">
+                <Trans>From kit</Trans>
+              </h4>
+              {kitParts.map((k) => (
+                <AssemblyKitPartRow
+                  key={k.key}
+                  name={k.name}
+                  readableId={k.readableId}
+                  quantity={k.quantity}
+                  kitReadableId={k.kitReadableId}
+                  kitOperationOrder={k.kitOperationOrder}
+                />
+              ))}
+            </>
+          )}
+        </div>
+      ) : (
+        <div className="flex flex-col items-start gap-2">
+          <p className="text-xs text-muted-foreground">
+            <Trans>No materials assigned</Trans>
+          </p>
+          {scrapParts ? (
+            <Button
+              variant="secondary"
+              leftIcon={<LuPackageX />}
+              isDisabled={scrapParts.disabled}
+              onClick={scrapParts.onSelect}
+            >
+              <Trans>Scrap parts</Trans>
+            </Button>
+          ) : null}
+        </div>
+      )}
+    </AssemblySection>
+  );
+}
+
+/** The side column: the step's parts, tools, open NCRs and parameters over its actions. */
+function RunSidebar({
+  run,
+  pinsByToolId
+}: {
+  run: AssemblyRunProps;
+  /** The shown picture's pins that point at each tool. */
+  pinsByToolId: ReadonlyMap<string, number[]>;
+}) {
+  const { steps, currentStep, tools, ncrs = EMPTY_NCRS, parameters } = run;
+  const isLastStep = steps.length === 0 || currentStep >= steps.length - 1;
+  return (
+    <AssemblySidebar
+      footer={
+        // Tracked parts of this step must be scanned before it completes;
+        // Skip is the escape hatch when the operator can't finish it.
+        <AssemblyStepActions
+          ref={run.stepActionRef}
+          pendingScans={run.pendingScans}
+          isLastStep={isLastStep}
+          onSkip={() => run.onGoToStep(currentStep + 1)}
+        >
+          {run.stepAction}
+        </AssemblyStepActions>
+      }
+    >
+      {/* This step's parts and the general ones. Each part shows once, with
+          its quantity for the unit, so a requirement is never counted twice. */}
+      <RunParts run={run} />
+
+      {tools.length > 0 && (
+        <AssemblySection title={<Trans>Tools</Trans>} scrollable>
+          <div className="flex flex-col gap-1.5">
+            {tools.map((tool) => (
+              <AssemblyToolRow
+                key={tool.key}
+                name={tool.name}
+                readableId={tool.readableId}
+                quantity={tool.quantity}
+                pins={tool.itemId ? pinsByToolId.get(tool.itemId) : undefined}
+              />
+            ))}
+          </div>
+        </AssemblySection>
+      )}
+
+      {ncrs.length > 0 && (
+        <AssemblySection title={<Trans>Open NCRs</Trans>}>
+          {ncrs.map((ncr) => (
+            <div key={ncr.id} className="py-1">
+              <Status color={ncr.closed ? "green" : "red"}>
+                {ncr.readableId}
+              </Status>
+            </div>
+          ))}
+        </AssemblySection>
+      )}
+
+      {parameters.length > 0 ? (
+        <AssemblySection title={<Trans>Parameters</Trans>}>
+          {parameters.map((p) => (
+            <AssemblyParameterRow key={p.key} name={p.name} value={p.value} />
+          ))}
+        </AssemblySection>
+      ) : null}
+    </AssemblySidebar>
+  );
+}
+
+/** Phones: the completing action in thumb reach. */
+function RunBottomBar({
+  run,
+  onReportProblem
+}: {
+  run: AssemblyRunProps;
+  onReportProblem: () => void;
+}) {
+  const { t } = useLingui();
+  if (!run.onComplete) return null;
+  return (
+    <AssemblyBottomBar ref={run.bottomBarRef}>
+      {run.onSelectUnit ? (
+        <Button
+          size="lg"
+          leftIcon={<LuBarcode />}
+          onClick={run.onSelectUnit}
+          className="h-12 flex-1"
+        >
+          <Trans>Select a unit</Trans>
+        </Button>
+      ) : (
+        <Button
+          size="lg"
+          leftIcon={<LuCheck />}
+          isDisabled={run.completeDisabled ?? false}
+          onClick={run.onComplete}
+          className={cn("h-12 flex-1", completeButtonClass)}
+        >
+          <Trans>Complete</Trans>
+        </Button>
+      )}
+      <IconButton
+        size="lg"
+        variant="secondary"
+        aria-label={t`Report problem`}
+        icon={<LuTriangleAlert />}
+        onClick={onReportProblem}
+        className="!size-12 !flex-none"
+      />
+    </AssemblyBottomBar>
+  );
+}
+
+function RunActionSheet({
+  open,
+  actions,
+  onClose
+}: {
+  open: boolean;
+  actions: readonly SheetAction[];
+  onClose: () => void;
+}) {
+  return (
+    <BottomSheet
+      open={open}
+      onOpenChange={(isOpen) => {
+        if (!isOpen) onClose();
+      }}
+    >
+      <BottomSheetContent className="mx-auto max-w-md">
+        <BottomSheetBody>
+          <div className="flex flex-col gap-2 pb-2">
+            {actions.map(({ key, icon, label, action }) => (
+              <AssemblyActionSheetButton
+                key={key}
+                icon={icon}
+                label={label}
+                disabled={action.disabled}
+                onClick={() => {
+                  onClose();
+                  action.onSelect();
+                }}
+              />
+            ))}
+          </div>
+        </BottomSheetBody>
+      </BottomSheetContent>
+    </BottomSheet>
+  );
+}
+
+/**
+ * The MES assembly screen, whole: the header with its timer pills (the app
+ * bar on phones), the steps bar with time against standard, the job panel of
+ * a multi-unit build, the step's reference media and instructions, its parts,
+ * tools and actions, the phone's green bottom bar and the problem and more
+ * sheets. The MES and the ERP preview both mount it, passing data, callbacks
+ * and the slots only a host can fill.
+ */
+export function AssemblyRun(props: AssemblyRunProps) {
+  const { phone, reference, currentStep } = props;
+  const [tab, setTab] = useState<RunTab>("details");
+  const [stepFilter, setStepFilter] = useState<AssemblyStepFilter>("all");
+  const [showPins, setShowPins] = useState(true);
+  const [imageOpen, setImageOpen] = useState(false);
+  const [sheet, setSheet] = useState<RunSheet | null>(null);
+  const [selected, setSelected] = useAssemblyReference({
+    step: currentStep,
+    slideCount: reference.slides.length,
+    playbackAvailable: !!reference.playback
+  });
+  const sheetActions = useSheetActions(props.actions);
+  const hasMore = sheetActions.more.length > 0;
+
+  const annotations = referenceAnnotations(selected, reference.slides);
+  const { toolNameById, pinsByToolId } = toolPins(props.tools, annotations);
+  const selectedSlide =
+    typeof selected === "number" ? reference.slides[selected] : undefined;
+
+  const shown = shownTab(tab, props);
+  const phoneContext = (
+    <RunPhoneContext
+      run={props}
+      filter={stepFilter}
+      onFilterChange={setStepFilter}
+    />
+  );
 
   return (
-    <AssemblyScreen className={className}>
-      {showAppBar ? (
+    <AssemblyScreen className={props.className}>
+      {phone !== false ? (
         <ScreenAppBar
-          title={title}
-          subtitle={appBarSubtitle}
-          back={appBarBack}
+          title={props.title}
+          subtitle={props.appBarSubtitle}
+          back={props.appBarBack}
           actions={
             <>
-              {moreButton}
-              {timers("appBar")}
+              {hasMore ? <MoreButton onClick={() => setSheet("more")} /> : null}
+              <RunTimers run={props} chrome="appBar" />
             </>
           }
         />
       ) : null}
-      {showHeader ? (
-        <ScreenHeader
-          title={title}
-          subtitle={subtitle}
-          badges={badges}
-          leading={leading}
-          back={back}
-          timers={timers("header")}
-        >
-          <ScreenHeaderAction
-            // An icon beside ⋮: a secondary action, named for assistive tech.
-            aria-label={t`Report problem`}
-            title={t`Report problem`}
-            icon={<LuTriangleAlert />}
-            onClick={() => setSheet("problem")}
-          />
-          {moreButton}
-          {onSelectUnit ? (
-            <ScreenHeaderAction
-              tone="primary"
-              icon={<LuBarcode />}
-              onClick={onSelectUnit}
-            >
-              <Trans>Select a unit</Trans>
-            </ScreenHeaderAction>
-          ) : null}
-          {onComplete ? (
-            <ScreenHeaderAction
-              tone="complete"
-              icon={<LuCheck />}
-              disabled={completeDisabled}
-              onClick={onComplete}
-            >
-              <Trans>Complete</Trans>
-            </ScreenHeaderAction>
-          ) : null}
-        </ScreenHeader>
+      {phone !== true ? (
+        <RunHeader run={props} hasMore={hasMore} onOpenSheet={setSheet} />
       ) : null}
 
-      {renderStepsBar("op-max-md:hidden")}
-      {!detailsShown && renderPhoneContext()}
+      <RunStepsBar
+        run={props}
+        className="op-max-md:hidden"
+        filter={stepFilter}
+        onFilterChange={setStepFilter}
+      />
+      {shown !== "details" && phoneContext}
 
       <div className="flex shrink-0 flex-col gap-3 px-4 pt-3 empty:hidden">
-        {banners}
+        {props.banners}
       </div>
 
       <AssemblyBody>
-        {showJobPanel && (
-          <AssemblyJobPanel>
-            {units ? (
-              <>
-                <AssemblyProgress>
-                  <AssemblyCount
-                    label={<Trans>Quantity</Trans>}
-                    done={Math.min(units.completed, units.total)}
-                    total={units.total}
-                    segments={[
-                      {
-                        value: Math.min(units.completed, units.total),
-                        className: "bg-emerald-500"
-                      },
-                      { value: units.rework, className: "bg-yellow-500" },
-                      { value: units.scrap, className: "bg-red-500" }
-                    ]}
-                  />
-                </AssemblyProgress>
-                <AssemblyUnitNavigator
-                  units={units.list}
-                  currentUnitIndex={units.noneHeld ? -1 : units.current}
-                  maxNavigableIndex={units.maxIndex}
-                  title={units.title}
-                  labelByEntity={units.labelByEntity}
-                  headerAction={units.headerAction}
-                  unitHasBadResult={units.hasBadResult}
-                  unitIsRecorded={units.isRecorded}
-                  onSelectUnit={units.onGoTo}
-                />
-              </>
-            ) : null}
-            <AssemblyContainment actions={containment} />
-          </AssemblyJobPanel>
-        )}
+        <RunJobPanel run={props} />
 
         <AssemblyMain>
-          <AssemblyTabs label={t`Assembly view`}>
-            <AssemblyTab
-              active={tab === "details"}
-              onClick={() => setTab("details")}
-            >
-              <Trans>Instructions</Trans>
-            </AssemblyTab>
-            {model ? (
-              <AssemblyTab
-                active={tab === "model"}
-                onClick={() => setTab("model")}
-              >
-                <Trans>Model</Trans>
-              </AssemblyTab>
-            ) : null}
-            <AssemblyTab active={tab === "chat"} onClick={() => setTab("chat")}>
-              <span className="flex items-center gap-1.5">
-                <Trans>Notes</Trans>
-                {notesCount > 0 && <Count count={notesCount} />}
-              </span>
-            </AssemblyTab>
-          </AssemblyTabs>
+          <RunTabs run={props} tab={tab} onTabChange={setTab} />
 
-          {tab === "model" && model ? (
-            <div className="min-h-0 flex-1">{model}</div>
-          ) : tab === "chat" && notes ? (
-            <div className="min-h-0 flex-1 overflow-hidden">{notes}</div>
+          {shown === "model" ? (
+            <div className="min-h-0 flex-1">{props.model}</div>
+          ) : shown === "chat" ? (
+            <div className="min-h-0 flex-1 overflow-hidden">{props.notes}</div>
           ) : (
             <AssemblyDetails>
-              {renderPhoneContext()}
+              {phoneContext}
               <AssemblyReference
                 selected={selected}
                 onSelect={setSelected}
@@ -669,209 +990,29 @@ export function AssemblyRun(props: AssemblyRunProps) {
                 onOpenImage={() => setImageOpen(true)}
               />
               <AssemblyCurrentStep
-                step={step}
+                step={props.step}
                 number={currentStep + 1}
-                done={stepDone}
-                bad={stepBad}
-                value={stepValue}
-                renderMention={renderMention}
+                done={props.stepDone}
+                bad={props.stepBad}
+                value={props.stepValue}
+                renderMention={props.renderMention}
               >
-                {stepResults}
+                {props.stepResults}
               </AssemblyCurrentStep>
             </AssemblyDetails>
           )}
         </AssemblyMain>
 
-        <AssemblySidebar
-          footer={
-            // Tracked parts of this step must be scanned before it completes;
-            // Skip is the escape hatch when the operator can't finish it.
-            <AssemblyStepActions
-              ref={stepActionRef}
-              pendingScans={pendingScans}
-              isLastStep={isLastStep}
-              onSkip={() => onGoToStep(currentStep + 1)}
-            >
-              {stepAction}
-            </AssemblyStepActions>
-          }
-        >
-          {/* This step's parts and the general ones. Each part shows once, with
-              its quantity for the unit, so a requirement is never counted twice. */}
-          <AssemblySection
-            title={<Trans>Parts</Trans>}
-            scrollable={parts.length + kitParts.length > 0}
-            action={
-              issueOther ? (
-                <IconButton
-                  aria-label={t`Issue another material`}
-                  variant="ghost"
-                  size="lg"
-                  icon={<LuCirclePlus />}
-                  isDisabled={issueOther.disabled}
-                  onClick={issueOther.onSelect}
-                />
-              ) : null
-            }
-          >
-            {parts.length + kitParts.length > 0 ? (
-              <div className="flex flex-col gap-1.5">
-                {parts.map((p) => (
-                  <AssemblyPartRow
-                    key={p.key}
-                    part={p.part}
-                    usedHere={p.usedHere}
-                    unitIndex={unitIndex}
-                    issuedIsPerUnit={p.issuedIsPerUnit}
-                    issuedOverride={p.issuedOverride}
-                    badges={p.badges}
-                    onIssue={p.onIssue}
-                    onScrap={p.onScrap}
-                  />
-                ))}
-                {kitParts.length > 0 && (
-                  // Issued with their kit at an earlier operation: shown so the
-                  // operator reaches for them, never issued or counted here.
-                  <>
-                    <h4 className="pt-1.5 text-[0.625rem] font-semibold uppercase tracking-wider text-muted-foreground">
-                      <Trans>From kit</Trans>
-                    </h4>
-                    {kitParts.map((k) => (
-                      <AssemblyKitPartRow
-                        key={k.key}
-                        name={k.name}
-                        readableId={k.readableId}
-                        quantity={k.quantity}
-                        kitReadableId={k.kitReadableId}
-                        kitOperationOrder={k.kitOperationOrder}
-                      />
-                    ))}
-                  </>
-                )}
-              </div>
-            ) : (
-              <div className="flex flex-col items-start gap-2">
-                <p className="text-xs text-muted-foreground">
-                  <Trans>No materials assigned</Trans>
-                </p>
-                {actions.scrapParts ? (
-                  <Button
-                    variant="secondary"
-                    leftIcon={<LuPackageX />}
-                    isDisabled={actions.scrapParts.disabled}
-                    onClick={actions.scrapParts.onSelect}
-                  >
-                    <Trans>Scrap parts</Trans>
-                  </Button>
-                ) : null}
-              </div>
-            )}
-          </AssemblySection>
-
-          {tools.length > 0 && (
-            <AssemblySection title={<Trans>Tools</Trans>} scrollable>
-              <div className="flex flex-col gap-1.5">
-                {tools.map((tool) => (
-                  <AssemblyToolRow
-                    key={tool.key}
-                    name={tool.name}
-                    readableId={tool.readableId}
-                    quantity={tool.quantity}
-                    // The shown picture's pins that point at this tool.
-                    pins={
-                      tool.itemId ? pinsByToolId.get(tool.itemId) : undefined
-                    }
-                  />
-                ))}
-              </div>
-            </AssemblySection>
-          )}
-
-          {ncrs.length > 0 && (
-            <AssemblySection title={<Trans>Open NCRs</Trans>}>
-              {ncrs.map((ncr) => (
-                <div key={ncr.id} className="py-1">
-                  <Status color={ncr.closed ? "green" : "red"}>
-                    {ncr.readableId}
-                  </Status>
-                </div>
-              ))}
-            </AssemblySection>
-          )}
-
-          {parameters.length > 0 ? (
-            <AssemblySection title={<Trans>Parameters</Trans>}>
-              {parameters.map((p) => (
-                <AssemblyParameterRow
-                  key={p.key}
-                  name={p.name}
-                  value={p.value}
-                />
-              ))}
-            </AssemblySection>
-          ) : null}
-        </AssemblySidebar>
+        <RunSidebar run={props} pinsByToolId={pinsByToolId} />
       </AssemblyBody>
 
-      {/* Phones: the completing action in thumb reach. */}
-      {onComplete ? (
-        <AssemblyBottomBar ref={bottomBarRef}>
-          {onSelectUnit ? (
-            <Button
-              size="lg"
-              leftIcon={<LuBarcode />}
-              onClick={onSelectUnit}
-              className="h-12 flex-1"
-            >
-              <Trans>Select a unit</Trans>
-            </Button>
-          ) : (
-            <Button
-              size="lg"
-              leftIcon={<LuCheck />}
-              isDisabled={completeDisabled}
-              onClick={onComplete}
-              className={cn("h-12 flex-1", completeButtonClass)}
-            >
-              <Trans>Complete</Trans>
-            </Button>
-          )}
-          <IconButton
-            size="lg"
-            variant="secondary"
-            aria-label={t`Report problem`}
-            icon={<LuTriangleAlert />}
-            onClick={() => setSheet("problem")}
-            className="!size-12 !flex-none"
-          />
-        </AssemblyBottomBar>
-      ) : null}
+      <RunBottomBar run={props} onReportProblem={() => setSheet("problem")} />
 
-      <BottomSheet
+      <RunActionSheet
         open={sheet !== null}
-        onOpenChange={(open) => {
-          if (!open) setSheet(null);
-        }}
-      >
-        <BottomSheetContent className="mx-auto max-w-md">
-          <BottomSheetBody>
-            <div className="flex flex-col gap-2 pb-2">
-              {sheetActions.map(({ key, icon, label, action }) => (
-                <AssemblyActionSheetButton
-                  key={key}
-                  icon={icon}
-                  label={label}
-                  disabled={action.disabled}
-                  onClick={() => {
-                    setSheet(null);
-                    action.onSelect();
-                  }}
-                />
-              ))}
-            </div>
-          </BottomSheetBody>
-        </BottomSheetContent>
-      </BottomSheet>
+        actions={sheet === "problem" ? sheetActions.problem : sheetActions.more}
+        onClose={() => setSheet(null)}
+      />
 
       <ImageZoomViewer
         open={imageOpen}
@@ -880,17 +1021,13 @@ export function AssemblyRun(props: AssemblyRunProps) {
           reference.slides,
           reference.finishedImage
         )}
-        caption={
-          typeof selected === "number"
-            ? (reference.slides[selected]?.caption ?? null)
-            : null
-        }
+        caption={selectedSlide?.caption ?? null}
         annotations={[...annotations]}
         toolNameById={toolNameById}
         onClose={() => setImageOpen(false)}
       />
 
-      {children}
+      {props.children}
     </AssemblyScreen>
   );
 }

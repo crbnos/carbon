@@ -23,15 +23,7 @@ import {
   ToggleGroupItem
 } from "@carbon/react";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
-import { type ReactNode, useContext } from "react";
-import {
-  LuCornerDownLeft,
-  LuPlus,
-  LuRedo2,
-  LuRotateCcw,
-  LuTriangleAlert,
-  LuX
-} from "react-icons/lu";
+import { LuPlus, LuTriangleAlert, LuX } from "react-icons/lu";
 import { useShallow } from "zustand/react/shallow";
 import { Number as NumberField, TextArea } from "~/components/Form";
 import {
@@ -42,10 +34,12 @@ import {
   stepResultsOf,
   uniqueCorrectionName
 } from "./corrections";
-import { Field, Section, TitleField, text, useRowForm } from "./InspectorForm";
+import { text } from "./field-values";
+import { Field, Section, TitleField, useRowForm } from "./InspectorForm";
+import { RETURN_ICON } from "./return-icon";
 import { useSelection } from "./selection";
 import {
-  AddOperationContext,
+  useAddOperation,
   useChildren,
   useCorrectionNumber,
   useMethodEditor,
@@ -104,14 +98,6 @@ export function ReturnText({
   return <Trans>Then re-inspect</Trans>;
 }
 
-export const RETURN_ICON: Record<ReturnTo, ReactNode> = {
-  "Re-inspect": <LuRotateCcw aria-hidden className="size-3.5 shrink-0" />,
-  Continue: <LuRedo2 aria-hidden className="size-3.5 shrink-0" />,
-  "Earlier Operation": (
-    <LuCornerDownLeft aria-hidden className="size-3.5 shrink-0" />
-  )
-};
-
 /**
  * A correction's own fields: its name, what it asks of the operator, where
  * the unit goes when it is done, how often a unit may run it, and the step
@@ -120,29 +106,7 @@ export const RETURN_ICON: Record<ReturnTo, ReactNode> = {
 export function CorrectionFields() {
   const { t } = useLingui();
   const { row, set, isDisabled } = useRowForm();
-  const store = useMethodEditorStore();
   const v = row.values as unknown as CorrectionValues;
-  const options = useMethodEditor(
-    useShallow((s) => earlierOperations(s.model, row.key))
-  );
-  const target = v.targetOperation;
-  const targetGone = useMethodEditor((s) =>
-    target ? !s.model.rows.has(target) || isGone(s.model, target) : false
-  );
-  const targetLate = !!target && !targetGone && !options.includes(target);
-  const pick = (returnTo: ReturnTo) => {
-    if (returnTo === v.returnTo) return;
-    // Only a correction that goes back names an operation.
-    set(
-      returnTo === "Earlier Operation"
-        ? {
-            returnTo,
-            targetOperation:
-              target ?? likelyEarlierOperation(store.getState().model, row.key)
-          }
-        : { returnTo, targetOperation: null }
-    );
-  };
   return (
     <>
       <TitleField
@@ -165,143 +129,184 @@ export function CorrectionFields() {
         </Field>
       </Section>
 
-      <Section
-        title={t`When it is done`}
-        description={t`Where the unit goes after its last correction operation.`}
-        grid={false}
-      >
-        <ToggleGroup
-          type="single"
-          size="sm"
-          value={v.returnTo}
-          disabled={isDisabled}
-          onValueChange={(next) => next && pick(next as ReturnTo)}
-          aria-label={t`When it is done`}
-          // Wraps in a narrow pane rather than pushing "Continue" out of it.
-          className="w-full flex-wrap justify-start"
-        >
-          <ToggleGroupItem
-            value="Re-inspect"
-            className="gap-1.5 whitespace-nowrap"
-          >
-            {RETURN_ICON["Re-inspect"]}
-            <Trans>Re-inspect</Trans>
-          </ToggleGroupItem>
-          <ToggleGroupItem
-            value="Earlier Operation"
-            className="gap-1.5 whitespace-nowrap"
-          >
-            {RETURN_ICON["Earlier Operation"]}
-            <Trans>Earlier operation</Trans>
-          </ToggleGroupItem>
-          <ToggleGroupItem
-            value="Continue"
-            className="gap-1.5 whitespace-nowrap"
-          >
-            {RETURN_ICON.Continue}
-            <Trans>Continue</Trans>
-          </ToggleGroupItem>
-        </ToggleGroup>
-        <p className="text-xs text-muted-foreground text-pretty">
-          {v.returnTo === "Re-inspect" ? (
-            <Trans>
-              The unit goes back to the step that found the problem and is
-              checked again.
-            </Trans>
-          ) : v.returnTo === "Continue" ? (
-            <Trans>
-              The unit goes on to the operation after the one that found the
-              problem.
-            </Trans>
-          ) : (
-            <Trans>
-              The unit runs this operation and every one after it again, through
-              the one that found the problem.
-            </Trans>
-          )}
-        </p>
-        {v.returnTo === "Earlier Operation" && (
-          <div className="flex flex-col gap-1">
-            <Select
-              value={target ?? ""}
-              disabled={isDisabled}
-              onValueChange={(next) =>
-                set({ targetOperation: (next || null) as RowKey | null })
-              }
-            >
-              <SelectTrigger
-                aria-label={t`Operation to go back to`}
-                className={cn(
-                  (!target || targetGone || targetLate) && "border-destructive"
-                )}
-              >
-                <SelectValue
-                  placeholder={t`Choose the operation to go back to`}
-                />
-              </SelectTrigger>
-              <SelectContent>
-                {options.map((operation) => (
-                  <SelectItem key={operation} value={operation}>
-                    <OperationName operation={operation} />
-                  </SelectItem>
-                ))}
-                {targetLate && target && (
-                  <SelectItem value={target} disabled>
-                    <OperationName operation={target} />
-                  </SelectItem>
-                )}
-              </SelectContent>
-            </Select>
-            {(!target || targetGone || targetLate) && (
-              <p className="flex items-center gap-1.5 text-xs text-destructive">
-                <LuTriangleAlert aria-hidden className="size-3.5 shrink-0" />
-                {!target ? (
-                  <Trans>Choose the operation to go back to.</Trans>
-                ) : targetGone ? (
-                  <Trans>That operation is deleted. Choose another.</Trans>
-                ) : (
-                  <Trans>
-                    It must come before every operation whose result starts this
-                    correction.
-                  </Trans>
-                )}
-              </p>
-            )}
-          </div>
-        )}
-      </Section>
-
-      <Section>
-        <Field name="maxAttempts" label={t`Max per unit`}>
-          <NumberField
-            name="maxAttempts"
-            label={t`Max per unit`}
-            helperText={t`How many times one unit may run it. Empty: no limit.`}
-            placeholder={t`No limit`}
-            // Whole attempts: react-aria snaps a typed value to the step.
-            step={1}
-            // Controlled: the form's null default reads as 0 in the field, though the correction has no limit.
-            value={
-              typeof v.maxAttempts === "number" ? v.maxAttempts : Number.NaN
-            }
-            onChange={(value) =>
-              set({
-                maxAttempts:
-                  value === undefined ||
-                  value === null ||
-                  Number.isNaN(value) ||
-                  value < 1
-                    ? null
-                    : value
-              })
-            }
-          />
-        </Field>
-      </Section>
-
+      <ReturnToSection />
+      <MaxAttemptsSection />
       <TriggeredBy correction={row.key} isDisabled={isDisabled} />
       <OwnRows correction={row.key} isDisabled={isDisabled} />
     </>
+  );
+}
+
+/** Where the unit goes once the correction is done, and the operation it goes back to. */
+function ReturnToSection() {
+  const { t } = useLingui();
+  const { row, set, isDisabled } = useRowForm();
+  const store = useMethodEditorStore();
+  const v = row.values as unknown as CorrectionValues;
+  const target = v.targetOperation;
+  const pick = (returnTo: ReturnTo) => {
+    if (returnTo === v.returnTo) return;
+    // Only a correction that goes back names an operation.
+    set(
+      returnTo === "Earlier Operation"
+        ? {
+            returnTo,
+            targetOperation:
+              target ?? likelyEarlierOperation(store.getState().model, row.key)
+          }
+        : { returnTo, targetOperation: null }
+    );
+  };
+  return (
+    <Section
+      title={t`When it is done`}
+      description={t`Where the unit goes after its last correction operation.`}
+      grid={false}
+    >
+      <ToggleGroup
+        type="single"
+        size="sm"
+        value={v.returnTo}
+        disabled={isDisabled}
+        onValueChange={(next) => next && pick(next as ReturnTo)}
+        aria-label={t`When it is done`}
+        // Wraps in a narrow pane rather than pushing "Continue" out of it.
+        className="w-full flex-wrap justify-start"
+      >
+        <ToggleGroupItem
+          value="Re-inspect"
+          className="gap-1.5 whitespace-nowrap"
+        >
+          {RETURN_ICON["Re-inspect"]}
+          <Trans>Re-inspect</Trans>
+        </ToggleGroupItem>
+        <ToggleGroupItem
+          value="Earlier Operation"
+          className="gap-1.5 whitespace-nowrap"
+        >
+          {RETURN_ICON["Earlier Operation"]}
+          <Trans>Earlier operation</Trans>
+        </ToggleGroupItem>
+        <ToggleGroupItem value="Continue" className="gap-1.5 whitespace-nowrap">
+          {RETURN_ICON.Continue}
+          <Trans>Continue</Trans>
+        </ToggleGroupItem>
+      </ToggleGroup>
+      <p className="text-xs text-muted-foreground text-pretty">
+        {v.returnTo === "Re-inspect" ? (
+          <Trans>
+            The unit goes back to the step that found the problem and is checked
+            again.
+          </Trans>
+        ) : v.returnTo === "Continue" ? (
+          <Trans>
+            The unit goes on to the operation after the one that found the
+            problem.
+          </Trans>
+        ) : (
+          <Trans>
+            The unit runs this operation and every one after it again, through
+            the one that found the problem.
+          </Trans>
+        )}
+      </p>
+      {v.returnTo === "Earlier Operation" && <EarlierOperationSelect />}
+    </Section>
+  );
+}
+
+/** The operation a correction goes back to, and why the one chosen cannot stay. */
+function EarlierOperationSelect() {
+  const { t } = useLingui();
+  const { row, set, isDisabled } = useRowForm();
+  const target = (row.values as unknown as CorrectionValues).targetOperation;
+  const options = useMethodEditor(
+    useShallow((s) => earlierOperations(s.model, row.key))
+  );
+  const targetGone = useMethodEditor((s) =>
+    target ? !s.model.rows.has(target) || isGone(s.model, target) : false
+  );
+  const targetLate = !!target && !targetGone && !options.includes(target);
+  return (
+    <div className="flex flex-col gap-1">
+      <Select
+        value={target ?? ""}
+        disabled={isDisabled}
+        onValueChange={(next) =>
+          set({ targetOperation: (next || null) as RowKey | null })
+        }
+      >
+        <SelectTrigger
+          aria-label={t`Operation to go back to`}
+          className={cn(
+            (!target || targetGone || targetLate) && "border-destructive"
+          )}
+        >
+          <SelectValue placeholder={t`Choose the operation to go back to`} />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((operation) => (
+            <SelectItem key={operation} value={operation}>
+              <OperationName operation={operation} />
+            </SelectItem>
+          ))}
+          {targetLate && target && (
+            <SelectItem value={target} disabled>
+              <OperationName operation={target} />
+            </SelectItem>
+          )}
+        </SelectContent>
+      </Select>
+      {(!target || targetGone || targetLate) && (
+        <p className="flex items-center gap-1.5 text-xs text-destructive">
+          <LuTriangleAlert aria-hidden className="size-3.5 shrink-0" />
+          {!target ? (
+            <Trans>Choose the operation to go back to.</Trans>
+          ) : targetGone ? (
+            <Trans>That operation is deleted. Choose another.</Trans>
+          ) : (
+            <Trans>
+              It must come before every operation whose result starts this
+              correction.
+            </Trans>
+          )}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** How many times one unit may run the correction. */
+function MaxAttemptsSection() {
+  const { t } = useLingui();
+  const { row, set } = useRowForm();
+  const v = row.values as unknown as CorrectionValues;
+  return (
+    <Section>
+      <Field name="maxAttempts" label={t`Max per unit`}>
+        <NumberField
+          name="maxAttempts"
+          label={t`Max per unit`}
+          helperText={t`How many times one unit may run it. Empty: no limit.`}
+          placeholder={t`No limit`}
+          // Whole attempts: react-aria snaps a typed value to the step.
+          step={1}
+          // Controlled: the form's null default reads as 0 in the field, though the correction has no limit.
+          value={typeof v.maxAttempts === "number" ? v.maxAttempts : Number.NaN}
+          onChange={(value) =>
+            set({
+              maxAttempts:
+                value === undefined ||
+                value === null ||
+                Number.isNaN(value) ||
+                value < 1
+                  ? null
+                  : value
+            })
+          }
+        />
+      </Field>
+    </Section>
   );
 }
 
@@ -562,7 +567,7 @@ function OwnRows({
   isDisabled: boolean;
 }) {
   const { t } = useLingui();
-  const add = useContext(AddOperationContext);
+  const add = useAddOperation();
   const operations = useChildren(correction, "operation");
   const parts = useChildren(correction, "material");
   const { select } = useSelection();

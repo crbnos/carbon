@@ -60,6 +60,8 @@ export function PartMention(props: PartMentionProps) {
   );
 }
 
+type CardMaterial = JobMaterial | null | undefined;
+
 function PartCard({
   target,
   material,
@@ -69,7 +71,7 @@ function PartCard({
   disabled
 }: PartMentionProps & {
   /** Undefined while the job's materials load; null when not one of them. */
-  material: JobMaterial | null | undefined;
+  material: CardMaterial;
 }) {
   const [items] = useItems();
   const item = items.find((i) => i.id === target.itemId);
@@ -85,13 +87,7 @@ function PartCard({
       name={name}
       number={item?.readableIdWithRevision}
       type={item?.type}
-      tracking={
-        material?.requiresSerialTracking
-          ? "Serial"
-          : material?.requiresBatchTracking
-            ? "Batch"
-            : null
-      }
+      tracking={trackingOf(material)}
       imageUrl={item?.thumbnailPath ? getPrivateUrl(item.thumbnailPath) : null}
       fallbackIcon={
         <MethodItemTypeIcon
@@ -100,20 +96,7 @@ function PartCard({
         />
       }
     >
-      {material === undefined ? (
-        <MentionCardLoading />
-      ) : material === null ? (
-        <MentionCardNote>
-          <Trans>Not a material on this job.</Trans>
-        </MentionCardNote>
-      ) : (
-        <MentionCardFigures
-          required={material.estimatedQuantity ?? material.quantity ?? 0}
-          issued={material.quantityIssued ?? 0}
-          unit={material.unitOfMeasureCode}
-          bin={material.storageUnitName}
-        />
-      )}
+      <PartFigures material={material} />
       {target.mode === "peek" ? (
         material && (
           <MentionCardHint>
@@ -134,5 +117,30 @@ function PartCard({
         />
       )}
     </MentionCard>
+  );
+}
+
+function trackingOf(material: CardMaterial) {
+  if (material?.requiresSerialTracking) return "Serial";
+  if (material?.requiresBatchTracking) return "Batch";
+  return null;
+}
+
+function PartFigures({ material }: { material: CardMaterial }) {
+  if (material === undefined) return <MentionCardLoading />;
+  if (material === null) {
+    return (
+      <MentionCardNote>
+        <Trans>Not a material on this job.</Trans>
+      </MentionCardNote>
+    );
+  }
+  return (
+    <MentionCardFigures
+      required={material.estimatedQuantity ?? material.quantity ?? 0}
+      issued={material.quantityIssued ?? 0}
+      unit={material.unitOfMeasureCode}
+      bin={material.storageUnitName}
+    />
   );
 }

@@ -17,7 +17,7 @@ import {
 import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useMemo } from "react";
+import { type ReactNode, useMemo } from "react";
 import { LuArrowLeft } from "react-icons/lu";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { Link, useLoaderData } from "react-router";
@@ -38,7 +38,7 @@ import {
 } from "~/modules/items/items.utils";
 import type { ChangeNoticeStatus as ChangeNoticeStatusType } from "~/modules/items/types";
 import ChangeNoticeStatus from "~/modules/items/ui/ChangeNotice/ChangeNoticeStatus";
-import { releasesFirstVersion } from "~/modules/items/ui/Item/MethodVersionActions";
+import { releasesFirstVersion } from "~/modules/items/ui/Item/method-release";
 import { RequestsButton } from "~/modules/items/ui/MethodEditor/ChangeRequestsSheet";
 import { HistoryButton } from "~/modules/items/ui/MethodEditor/HistorySheet";
 import {
@@ -59,10 +59,8 @@ import {
   VersionPicker
 } from "~/modules/items/ui/MethodEditor/VersionPicker";
 import { Workspace } from "~/modules/items/ui/MethodEditor/Workspace";
-import {
-  JobLiveProvider,
-  jobMethodPanels
-} from "~/modules/production/ui/Jobs/JobMethodPanels";
+import { jobMethodPanels } from "~/modules/production/ui/Jobs/job-method-panels";
+import { JobLiveProvider } from "~/modules/production/ui/Jobs/JobMethodPanels";
 import type { ItemType } from "~/modules/shared/types";
 import type { Handle } from "~/utils/handle";
 import { recordMeta } from "~/utils/meta";
@@ -293,113 +291,269 @@ async function readConfiguration(
   };
 }
 
-export default function MethodRoute() {
-  const { t } = useLingui();
-  const {
-    root,
-    document,
-    correctionDocuments,
-    draft,
-    editability,
-    editabilityUnavailable,
-    affectedItemId,
-    openChangeNotices,
-    changeNoticesUnavailable,
-    jobLive,
-    approval,
-    versions,
-    configuration,
-    layout
-  } = useLoaderData<typeof loader>();
+type MethodData = ReturnType<typeof useLoaderData<typeof loader>>;
+type MethodHead = MethodData["document"]["root"];
+
+/** The page whose permission lets a user change the method. */
+function methodPage(root: MethodData["root"], head: MethodHead) {
+  if (root.type === "quote") return "sales.quotes";
+  if (root.type === "job") return "production.jobs";
+  return ITEM_TYPE_PAGES[head.itemType ?? ""] ?? "parts.parts";
+}
+
+const isNoticeLock = (lock: MethodLockReason | null) =>
+  lock === "changeNoticeApproval" ||
+  lock === "changeNoticeLocked" ||
+  lock === "changeNoticeUnreadable";
+
+/**
+ * Why the method is read only, or null: the user's permission, then the
+ * method's locks, then a release that waits on an approver.
+ */
+function useMethodLock({
+  root,
+  document,
+  editability,
+  editabilityUnavailable,
+  approval
+}: MethodData) {
   const permissions = usePermissions();
   const head = document.root;
-
-  const page =
-    root.type === "quote"
-      ? "sales.quotes"
-      : root.type === "job"
-        ? "production.jobs"
-        : (ITEM_TYPE_PAGES[head.itemType ?? ""] ?? "parts.parts");
   // An item's Draft waiting on release approval is locked, so the approver
   // approves what they saw. The read also says if a rule gates its release.
   const release = useMethodRelease(root.type === "make" ? root.id : null);
   const releasePending =
     head.status === "Draft" && release.data?.request?.status === "Pending";
-  const lockedStatus =
-    root.type === "job"
-      ? jobStatus.is("locked", head.status as never)
-      : head.status !== "Draft";
   const lock = editability?.reason ?? null;
   const owner = editability?.changeNotice ?? null;
-  const noticeLock =
-    owner &&
-    (lock === "changeNoticeApproval" ||
-      lock === "changeNoticeLocked" ||
-      lock === "changeNoticeUnreadable")
-      ? owner
-      : null;
+  const noticeLock = owner && isNoticeLock(lock) ? owner : null;
   // With a rule, a job's change is a proposal: viewing the method is enough to make one.
-  const reason = !permissions.has({
-    [page]: root.type === "job" && approval.required ? "View" : "Edit"
-  }) ? (
-    t`You can view this method but not change it.`
-  ) : editabilityUnavailable ? (
-    t`This method's locks could not be checked, so it is read only. Reload to try again.`
-  ) : noticeLock && lock ? (
-    <ChangeNoticeLock notice={noticeLock} reason={lock} />
-  ) : lock === "revisionLock" ? (
-    t`This revision is released to production. Make a new revision to change it.`
-  ) : lockedStatus ? (
-    root.type === "make" ? (
-      t`This version is ${head.status}, so it is read only. Make a new version to change it.`
-    ) : (
-      t`This method is ${head.status}, so it is read only.`
-    )
-  ) : releasePending && release.data ? (
-    <ReleaseLockBar makeMethodId={root.id} state={release.data} />
-  ) : lock === "releasePending" ? (
-    t`This version is waiting for release approval, so it is read only.`
-  ) : null;
+  const canChange = permissions.has({
+    [methodPage(root, head)]:
+      root.type === "job" && approval.required ? "View" : "Edit"
+  });
+  const reason = useLockReason({
+    root,
+    head,
+    canChange,
+    editabilityUnavailable,
+    lock,
+    noticeLock,
+    pendingRelease: releasePending ? release.data : undefined
+  });
+  return { release, releasePending, owner, noticeLock, reason };
+}
 
-  const changeNoticeLock = {
-    changeNotices: openChangeNotices,
-    isLocked: openChangeNotices.length > 0 || changeNoticesUnavailable
-  };
-  const ownerNotice =
-    owner && !noticeLock ? <ChangeNoticeOwner notice={owner} /> : null;
-  // A Draft's release is its own strip, but not while it waits on an approver:
-  // the lock says so, with the request.
-  const newJobsNotice =
-    root.type === "make" && versions.length > 0 && !releasePending ? (
-      <NewJobsNotice
+function useLockReason({
+  root,
+  head,
+  canChange,
+  editabilityUnavailable,
+  lock,
+  noticeLock,
+  pendingRelease
+}: {
+  root: MethodData["root"];
+  head: MethodHead;
+  canChange: boolean;
+  editabilityUnavailable: boolean;
+  lock: MethodLockReason | null;
+  noticeLock: OwningChangeNotice | null;
+  /** The release read of a Draft that waits on an approver. */
+  pendingRelease: ReturnType<typeof useMethodRelease>["data"];
+}): ReactNode {
+  const { t } = useLingui();
+  if (!canChange) return t`You can view this method but not change it.`;
+  if (editabilityUnavailable)
+    return t`This method's locks could not be checked, so it is read only. Reload to try again.`;
+  if (noticeLock && lock)
+    return <ChangeNoticeLock notice={noticeLock} reason={lock} />;
+  if (lock === "revisionLock")
+    return t`This revision is released to production. Make a new revision to change it.`;
+  if (isLockedStatus(root, head))
+    return root.type === "make"
+      ? t`This version is ${head.status}, so it is read only. Make a new version to change it.`
+      : t`This method is ${head.status}, so it is read only.`;
+  if (pendingRelease)
+    return <ReleaseLockBar makeMethodId={root.id} state={pendingRelease} />;
+  if (lock === "releasePending")
+    return t`This version is waiting for release approval, so it is read only.`;
+  return null;
+}
+
+const isLockedStatus = (root: MethodData["root"], head: MethodHead) =>
+  root.type === "job"
+    ? jobStatus.is("locked", head.status as never)
+    : head.status !== "Draft";
+
+/** Back to where the Draft is worked on: its change notice's affected item, else the record. */
+function backLink(
+  root: MethodData["root"],
+  head: MethodHead,
+  owner: OwningChangeNotice | null,
+  affectedItemId: MethodData["affectedItemId"]
+) {
+  return owner && affectedItemId
+    ? {
+        to: path.to.changeNoticeAffectedItem(owner.id, affectedItemId),
+        backLabel: owner.readableId ?? head.readableId
+      }
+    : { to: backTo(root, head), backLabel: head.readableId };
+}
+
+function BackButton({ to, backLabel }: { to: string; backLabel: string }) {
+  const { t } = useLingui();
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          variant="ghost"
+          isIcon
+          aria-label={t`Back to ${backLabel}`}
+          asChild
+        >
+          <Link to={to}>
+            <LuArrowLeft className="size-4" aria-hidden />
+          </Link>
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>
+        <Trans>Back to {backLabel}</Trans>
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+type ChangeNoticeLockState = {
+  changeNotices: MethodData["openChangeNotices"];
+  isLocked: boolean;
+};
+
+/** An item's versions with their actions; a quote's or job's method shows its status. */
+function VersionStatus({
+  root,
+  head,
+  versions,
+  changeNoticeLock
+}: {
+  root: MethodData["root"];
+  head: MethodHead;
+  versions: MethodData["versions"];
+  changeNoticeLock: ChangeNoticeLockState;
+}) {
+  if (versions.length === 0)
+    return <Badge variant="secondary">{head.status}</Badge>;
+  return (
+    <span className="flex items-center gap-1">
+      <VersionPicker versions={versions} current={root.id} />
+      <VersionActions
         itemId={head.itemId}
         type={head.itemType as ItemType}
         versions={versions}
         current={root.id}
         changeNoticeLock={changeNoticeLock}
-        ownedByChangeNotice={owner !== null}
       />
-    ) : null;
-  // Back to where the Draft is worked on: its change notice's affected item, else the record.
-  const back =
-    owner && affectedItemId
-      ? {
-          to: path.to.changeNoticeAffectedItem(owner.id, affectedItemId),
-          label: owner.readableId ?? head.readableId
-        }
-      : { to: backTo(root, head), label: head.readableId };
-  const backLabel = back.label;
+    </span>
+  );
+}
 
+/**
+ * The lines under the header: the change notice that owns the Draft and lets
+ * it be edited, and the version new jobs use.
+ */
+function methodNotice({
+  root,
+  head,
+  versions,
+  owner,
+  ownerLocks,
+  releasePending,
+  changeNoticeLock
+}: {
+  root: MethodData["root"];
+  head: MethodHead;
+  versions: MethodData["versions"];
+  owner: OwningChangeNotice | null;
+  /** The owner's lock already names it. */
+  ownerLocks: boolean;
+  releasePending: boolean;
+  changeNoticeLock: ChangeNoticeLockState;
+}): ReactNode {
+  const ownerNotice =
+    owner !== null && !ownerLocks ? <ChangeNoticeOwner notice={owner} /> : null;
+  // A Draft's release is its own strip, but not while it waits on an approver:
+  // the lock says so, with the request.
+  const showNewJobs =
+    root.type === "make" && versions.length > 0 && !releasePending;
+  if (!ownerNotice && !showNewJobs) return undefined;
+  return (
+    <>
+      {ownerNotice}
+      {showNewJobs && (
+        <NewJobsNotice
+          itemId={head.itemId}
+          type={head.itemType as ItemType}
+          versions={versions}
+          current={root.id}
+          changeNoticeLock={changeNoticeLock}
+          ownedByChangeNotice={owner !== null}
+        />
+      )}
+    </>
+  );
+}
+
+/** The header's buttons: the requests an approval rule brings, and History. */
+function MethodActions({
+  showReleaseRequests,
+  itemId,
+  approval
+}: {
+  /** An item's method whose release a rule gates, or that waits on one. */
+  showReleaseRequests: boolean;
+  itemId: string;
+  /** A quote's or job's approval rule, when it has one. */
+  approval: MethodData["approval"] | null;
+}) {
+  return (
+    <>
+      {showReleaseRequests && <ReleaseRequestsButton itemId={itemId} />}
+      {approval && <RequestsButton approval={approval} />}
+      <HistoryButton />
+    </>
+  );
+}
+
+/** The editor's store, a configurable part's rules and a job's live data, around the workspace. */
+function MethodProviders({
+  data: {
+    root,
+    document,
+    correctionDocuments,
+    draft,
+    approval,
+    configuration,
+    jobLive
+  },
+  changeNoticeId,
+  children
+}: {
+  data: MethodData;
+  /** The change notice that owns the Draft. */
+  changeNoticeId: string | null;
+  children: ReactNode;
+}) {
+  const permissions = usePermissions();
   const canEditRules = permissions.has(Permissions.Parts.Parts.Edit);
   const rules = useMemo(
     () => configuration && { ...configuration, canEdit: canEditRules },
     [configuration, canEditRules]
   );
-  const workspace = (
+  const editor = (
     <MethodEditorStoreProvider
       // A release raises its operations' versions, so the editor opens the
       // released document, not the Draft it was showing.
-      key={`${root.type}:${root.id}:${head.status}:${approval.resubmit?.requestId ?? ""}`}
+      key={`${root.type}:${root.id}:${document.root.status}:${approval.resubmit?.requestId ?? ""}`}
       root={root}
       head={{
         ...methodDocumentFromJson(document),
@@ -412,83 +566,79 @@ export default function MethodRoute() {
       persist={!approval.resubmit}
     >
       <MethodConfigurationProvider value={rules}>
-        <ItemSearchChangeNotice changeNoticeId={owner?.id ?? null}>
-          <Workspace
-            title={
-              head.itemName
-                ? `${head.readableId} · ${head.itemName}`
-                : head.readableId
-            }
-            status={
-              versions.length > 0 ? (
-                <span className="flex items-center gap-1">
-                  <VersionPicker versions={versions} current={root.id} />
-                  <VersionActions
-                    itemId={head.itemId}
-                    type={head.itemType as ItemType}
-                    versions={versions}
-                    current={root.id}
-                    changeNoticeLock={changeNoticeLock}
-                  />
-                </span>
-              ) : (
-                <Badge variant="secondary">{head.status}</Badge>
-              )
-            }
-            panels={jobLive ? jobMethodPanels : undefined}
-            firstVersion={versions.length > 0 && releasesFirstVersion(versions)}
-            isDisabled={reason !== null}
-            lockReason={reason ?? undefined}
-            notice={
-              ownerNotice || newJobsNotice ? (
-                <>
-                  {ownerNotice}
-                  {newJobsNotice}
-                </>
-              ) : undefined
-            }
-            layout={layout}
-            approval={approval.required ? approval : undefined}
-            actions={
-              <>
-                {root.type === "make"
-                  ? (release.data?.approval.required || releasePending) && (
-                      <ReleaseRequestsButton itemId={head.itemId} />
-                    )
-                  : approval.required && <RequestsButton approval={approval} />}
-                <HistoryButton />
-              </>
-            }
-            back={
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    isIcon
-                    aria-label={t`Back to ${backLabel}`}
-                    asChild
-                  >
-                    <Link to={back.to}>
-                      <LuArrowLeft className="size-4" aria-hidden />
-                    </Link>
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>
-                  <Trans>Back to {backLabel}</Trans>
-                </TooltipContent>
-              </Tooltip>
-            }
-          />
+        <ItemSearchChangeNotice changeNoticeId={changeNoticeId}>
+          {children}
         </ItemSearchChangeNotice>
       </MethodConfigurationProvider>
     </MethodEditorStoreProvider>
   );
   return jobLive ? (
     <JobLiveProvider operations={jobLive.operations} job={jobLive.job}>
-      {workspace}
+      {editor}
     </JobLiveProvider>
   ) : (
-    workspace
+    editor
+  );
+}
+
+export default function MethodRoute() {
+  const data = useLoaderData<typeof loader>();
+  const { root, approval, versions } = data;
+  const head = data.document.root;
+  const { release, releasePending, owner, noticeLock, reason } =
+    useMethodLock(data);
+  const changeNoticeLock = {
+    changeNotices: data.openChangeNotices,
+    isLocked: data.openChangeNotices.length > 0 || data.changeNoticesUnavailable
+  };
+  const isItemMethod = root.type === "make";
+
+  return (
+    <MethodProviders data={data} changeNoticeId={owner?.id ?? null}>
+      <Workspace
+        title={
+          head.itemName
+            ? `${head.readableId} · ${head.itemName}`
+            : head.readableId
+        }
+        status={
+          <VersionStatus
+            root={root}
+            head={head}
+            versions={versions}
+            changeNoticeLock={changeNoticeLock}
+          />
+        }
+        panels={data.jobLive ? jobMethodPanels : undefined}
+        firstVersion={versions.length > 0 && releasesFirstVersion(versions)}
+        isDisabled={reason !== null}
+        lockReason={reason ?? undefined}
+        notice={methodNotice({
+          root,
+          head,
+          versions,
+          owner,
+          ownerLocks: noticeLock !== null,
+          releasePending,
+          changeNoticeLock
+        })}
+        layout={data.layout}
+        approval={approval.required ? approval : undefined}
+        actions={
+          <MethodActions
+            showReleaseRequests={
+              isItemMethod &&
+              Boolean(release.data?.approval.required || releasePending)
+            }
+            itemId={head.itemId}
+            approval={!isItemMethod && approval.required ? approval : null}
+          />
+        }
+        back={
+          <BackButton {...backLink(root, head, owner, data.affectedItemId)} />
+        }
+      />
+    </MethodProviders>
   );
 }
 

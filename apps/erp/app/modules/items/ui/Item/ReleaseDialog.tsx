@@ -110,23 +110,6 @@ function ReleaseForm({
   const release = useMethodRelease(makeMethodId);
   const isPending = activate.isPending || request.isPending;
 
-  // Whole sentences per size, so each translates as one.
-  const sentence = !nextRelease
-    ? null
-    : firstVersion
-      ? t`Releases v${nextRelease.versionLabel}, the first version.`
-      : nextRelease.changeSize === "Major"
-        ? t`Releases v${nextRelease.versionLabel}, a Major change.`
-        : nextRelease.changeSize === "Minor"
-          ? t`Releases v${nextRelease.versionLabel}, a Minor change.`
-          : t`Releases v${nextRelease.versionLabel}, a Patch.`;
-
-  // What `releaseLockedMakeMethod` does: the Active version it replaces is
-  // archived, and the methods that use this item take this one.
-  const effect = name
-    ? t`Jobs and quotes made from now on use ${name}. It becomes read-only, and the methods that use this item switch to it.`
-    : t`Jobs and quotes made from now on use this version. It becomes read-only, and the methods that use this item switch to it.`;
-
   const submit = () => {
     const trimmed = note.trim();
     if (mode === "request") {
@@ -143,47 +126,16 @@ function ReleaseForm({
 
   return (
     <>
-      <ModalHeader>
-        <ModalTitle>
-          {mode === "request" ? (
-            name ? (
-              <Trans>Request release of {name}</Trans>
-            ) : (
-              <Trans>Request release</Trans>
-            )
-          ) : name ? (
-            <Trans>Make {name} Active?</Trans>
-          ) : (
-            <Trans>Make this version Active?</Trans>
-          )}
-        </ModalTitle>
-        <ModalDescription>
-          {[
-            sentence,
-            mode === "request"
-              ? t`An approver of this item decides. The Draft is read only until then.`
-              : effect
-          ]
-            .filter(Boolean)
-            .join(" ")}
-        </ModalDescription>
-      </ModalHeader>
+      <ReleaseHeading
+        mode={mode}
+        name={name}
+        nextRelease={nextRelease}
+        firstVersion={firstVersion}
+      />
       <ModalBody className="flex flex-col gap-4">
         {mode === "activate" &&
           release.data?.approval.required &&
-          release.data.approval.canApprove && (
-            // Without this, an approver sees no gate and takes it for none.
-            <p className="flex items-start gap-2 rounded-md bg-muted/50 px-3 py-2 text-xs text-muted-foreground text-pretty">
-              <LuShieldCheck className="mt-px size-3.5 shrink-0" />
-              <span>
-                <Trans>
-                  You approve releases of this item, so this releases it now,
-                  with no request. History records that you released it. Anyone
-                  else requests the release for an approver to decide.
-                </Trans>
-              </span>
-            </p>
-          )}
+          release.data.approval.canApprove && <ApproverNote />}
         {release.data && <JobImpactNote state={release.data} />}
         <div className="flex w-full flex-col gap-1.5">
           <Label htmlFor={noteId}>
@@ -219,5 +171,99 @@ function ReleaseForm({
         </Button>
       </ModalFooter>
     </>
+  );
+}
+
+type ReleaseHeadingProps = Pick<
+  Parameters<typeof ReleaseDialog>[0],
+  "mode" | "name" | "nextRelease" | "firstVersion"
+>;
+
+/** The dialog's title and what the release does. */
+function ReleaseHeading({
+  mode,
+  name,
+  nextRelease,
+  firstVersion
+}: ReleaseHeadingProps) {
+  const { t } = useLingui();
+  const sentence = useReleaseSentence(nextRelease, firstVersion);
+
+  // What `releaseLockedMakeMethod` does: the Active version it replaces is
+  // archived, and the methods that use this item take this one.
+  const effect = name
+    ? t`Jobs and quotes made from now on use ${name}. It becomes read-only, and the methods that use this item switch to it.`
+    : t`Jobs and quotes made from now on use this version. It becomes read-only, and the methods that use this item switch to it.`;
+
+  return (
+    <ModalHeader>
+      <ModalTitle>
+        <ReleaseTitle mode={mode} name={name} />
+      </ModalTitle>
+      <ModalDescription>
+        {[
+          sentence,
+          mode === "request"
+            ? t`An approver of this item decides. The Draft is read only until then.`
+            : effect
+        ]
+          .filter(Boolean)
+          .join(" ")}
+      </ModalDescription>
+    </ModalHeader>
+  );
+}
+
+function ReleaseTitle({
+  mode,
+  name
+}: Pick<ReleaseHeadingProps, "mode" | "name">) {
+  if (mode === "request") {
+    return name ? (
+      <Trans>Request release of {name}</Trans>
+    ) : (
+      <Trans>Request release</Trans>
+    );
+  }
+  return name ? (
+    <Trans>Make {name} Active?</Trans>
+  ) : (
+    <Trans>Make this version Active?</Trans>
+  );
+}
+
+/** The label the release takes and its size, or null when not known. */
+function useReleaseSentence(
+  nextRelease: ReleaseHeadingProps["nextRelease"],
+  firstVersion: boolean | undefined
+) {
+  const { t } = useLingui();
+  if (!nextRelease) return null;
+  // Whole sentences per size, so each translates as one.
+  if (firstVersion)
+    return t`Releases v${nextRelease.versionLabel}, the first version.`;
+  switch (nextRelease.changeSize) {
+    case "Major":
+      return t`Releases v${nextRelease.versionLabel}, a Major change.`;
+    case "Minor":
+      return t`Releases v${nextRelease.versionLabel}, a Minor change.`;
+    default:
+      return t`Releases v${nextRelease.versionLabel}, a Patch.`;
+  }
+}
+
+/** Without this, an approver sees no gate and takes it for none. */
+function ApproverNote() {
+  return (
+    <p className="flex items-start gap-2 rounded-md bg-muted/50 px-3 py-2 text-xs text-muted-foreground text-pretty">
+      <LuShieldCheck className="mt-px size-3.5 shrink-0" />
+      <span>
+        <Trans>
+          You approve releases of this item, so this releases it now, with no
+          request. History records that you released it. Anyone else requests
+          the release for an approver to decide.
+        </Trans>
+      </span>
+    </p>
   );
 }

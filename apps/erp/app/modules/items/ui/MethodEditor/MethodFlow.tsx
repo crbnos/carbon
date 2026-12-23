@@ -284,10 +284,16 @@ function toReactFlow(
       x: xOfNode(node, shift),
       y: (tops.get(node.lane) ?? 0) + node.slot * SLOT + yOffset(node)
     });
+  // Every node id was placed above; an edge that names another is a layout bug.
+  const positionOf = (id: string) => {
+    const placed = position.get(id);
+    if (!placed) throw new Error(`No position for flow node ${id}`);
+    return placed;
+  };
   const nodes: Node[] = layout.nodes.map((node) => ({
     id: node.id,
     type: node.kind,
-    position: position.get(node.id)!,
+    position: positionOf(node.id),
     data: {
       node,
       warnings: codesOfNode(node),
@@ -307,7 +313,7 @@ function toReactFlow(
   const lastInColumn = new Map<number, { id: string; y: number }>();
   for (const node of layout.nodes) {
     if (node.kind !== "correction") continue;
-    const y = position.get(node.id)!.y;
+    const y = positionOf(node.id).y;
     const first = firstInColumn.get(node.column);
     if (!first || y < first.y) {
       if (first) stacked.add(first.id);
@@ -325,15 +331,13 @@ function toReactFlow(
   // and never crosses it.
   let lowest = 0;
   for (const node of layout.nodes)
-    lowest = Math.max(lowest, position.get(node.id)!.y + heightOf(node));
+    lowest = Math.max(lowest, positionOf(node.id).y + heightOf(node));
   const backChannel = new Map(
     layout.edges
       .filter((edge) => edge.label && "back" in edge.label)
       .map((edge) => ({
         id: edge.id,
-        span: Math.abs(
-          position.get(edge.source)!.x - position.get(edge.target)!.x
-        )
+        span: Math.abs(positionOf(edge.source).x - positionOf(edge.target).x)
       }))
       .toSorted((a, b) => a.span - b.span || a.id.localeCompare(b.id))
       .map(({ id }, i) => [
@@ -348,7 +352,7 @@ function toReactFlow(
   const boxTop = new Map<string, number>();
   for (const node of layout.nodes)
     if (node.kind === "operation" && node.lane === 0)
-      boxTop.set(`${node.column}:${node.slot}`, position.get(node.id)!.y);
+      boxTop.set(`${node.column}:${node.slot}`, positionOf(node.id).y);
   const nextTopOf = (node: FlowNode) =>
     node.kind === "operation" && node.lane === 0
       ? boxTop.get(`${node.column}:${node.slot + 1}`)
@@ -364,7 +368,7 @@ function toReactFlow(
     .map((edge) => ({
       edge,
       column: byId.get(edge.target)!.column,
-      from: backChannel.get(edge.id) ?? position.get(edge.source)!.y
+      from: backChannel.get(edge.id) ?? positionOf(edge.source).y
     }))
     .toSorted((a, b) => a.from - b.from || a.edge.id.localeCompare(b.edge.id));
   const stepsUsed = new Map<number, number>();
@@ -396,7 +400,7 @@ function toReactFlow(
       route = {
         type: "back",
         channelY,
-        riseX: position.get(target.id)!.x + BACK_RISE,
+        riseX: positionOf(target.id).x + BACK_RISE,
         dropX,
         around
       };
@@ -409,7 +413,7 @@ function toReactFlow(
       route = {
         type: "trunk",
         trunkX: trunkXOf(target.column, shift),
-        channelY: position.get(target.id)!.y - 24
+        channelY: positionOf(target.id).y - 24
       };
     } else if (
       edge.kind === "return" &&

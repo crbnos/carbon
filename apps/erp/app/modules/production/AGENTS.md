@@ -36,7 +36,7 @@ cd apps/erp && pnpm exec vitest list app/modules/production
 - Rework from stock: `createReworkJob`; release `issueJobReworkUnits` (inventory); receipt `util.receive_job_output`.
 - A batch run from timers to GL: `completeBatch` (`production.service.ts`).
 - Planning's Apply and Order: `applyPlanningActions` (`production.server.ts`), `settleNewSupplyPlanningActions` (`production.service.ts`).
-- A job's method page: the method editor with `jobMethodPanels` and `JobLiveProvider` (`ui/Jobs/JobMethodPanels.tsx`): live state, events, chat, step records.
+- A job's method page: the method editor with `jobMethodPanels` (`ui/Jobs/job-method-panels.ts`) and `JobLiveProvider` (`JobMethodPanels.tsx` beside it).
 - Upgrading open jobs to a released method: `upgradeJobMethods`; see `apps/erp/app/modules/items/docs/method-commits.md`.
 - Shop-floor writes shared with the MES: `packages/lib/src/production/` (timer, completion, issue, step record). A key names its operator (`floorContext`); `floorError` names refusals.
 - A job's Production Record: `getProductionRecord`, `reviewProductionRecord`, `confirmProductionRecord` (`production.server.ts`); reads and builder in `@carbon/database/production-record-reads` and `production-record`; PDF `renderProductionRecordPdf` (`production.pdf.tsx`), a `productionRecord` template document. A job has one Edit document (keyed by its id, never locked); the live record and every version print with it.

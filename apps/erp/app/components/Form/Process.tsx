@@ -9,11 +9,11 @@ import { useLingui } from "@lingui/react/macro";
 import { useMemo, useRef } from "react";
 import { Enumerable } from "~/components/Enumerable";
 import { useDrawerItem } from "~/hooks";
-import { batchRuleInitialValues } from "~/modules/resources/resources.models";
 import type { getProcessesList } from "~/modules/resources/resources.service";
 import ProcessForm from "~/modules/resources/ui/Processes/ProcessForm";
 import { path } from "~/utils/path";
 import { useEmptyState } from "./emptyStates";
+import { newProcessValues } from "./processValues";
 
 type ProcessSelectProps = Omit<ComboboxProps, "options" | "inline"> & {
   isConfigured?: boolean;
@@ -86,19 +86,6 @@ const Process = ({
 };
 
 Process.displayName = "Process";
-
-/** A new process named `name`, as the create modal starts it. */
-export const newProcessValues = (name: string) => ({
-  name,
-  processType: "Process" as const,
-  defaultStandardFactor: "Minutes/Piece" as const,
-  completeAllOnScan: false,
-  batchable: false,
-  batchType: "Sequential" as const,
-  requiresAbility: false,
-  workCenters: [],
-  ...batchRuleInitialValues(null)
-});
 
 export default Process;
 

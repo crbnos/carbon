@@ -48,9 +48,12 @@ export async function postMethodJson<T>(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body)
   });
+  if (!response.ok) {
+    // A refusal carries the server's own message: show it, not the fallback.
+    const refusal: unknown = await response.json().catch(() => null);
+    throw new Error((refusal as ErrorBody)?.error?.message ?? fallback);
+  }
   const json: unknown = await response.json().catch(() => null);
-  if (!response.ok)
-    throw new Error((json as ErrorBody)?.error?.message ?? fallback);
   return json as T;
 }
 

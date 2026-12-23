@@ -48,11 +48,7 @@ import { useScrapParts } from "#/components/JobOperation/components/ScrapPartsMo
 import { StartGateBanners } from "#/components/JobOperation/components/StartGateBanners";
 import { TimerControl } from "#/components/JobOperation/components/TimerControl";
 import { useMesBottomBar } from "#/components/MesBottomBar";
-import {
-  MethodVersionBadge,
-  releasedMethodVersion,
-  withMethodVersion
-} from "#/components/MethodVersion";
+import { MethodVersionBadge } from "#/components/MethodVersion";
 import { ReworkBadge } from "#/components/ReworkBadge";
 import { useUser } from "#/hooks";
 import { useAutoStartTimer } from "#/hooks/useAutoStartTimer";
@@ -74,6 +70,8 @@ import {
   getSerialCompletionCandidates,
   inspectionEntityEligible
 } from "#/utils/inspectionOutcome";
+import { releasedMethodVersion } from "#/utils/methodVersion";
+import { withMethodVersion } from "#/utils/methodVersionSubtitle";
 import { OriginInput, useOrigin } from "#/utils/origin";
 import { path } from "#/utils/path";
 import {

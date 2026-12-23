@@ -59,6 +59,7 @@ export async function addInspectionSteps(
 
     // In id order, so two writers stamping the same jobs never deadlock.
     for (const { id } of roots) {
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop
       await stampMethodRevision(trx, {
         root: { type: "job", id },
         source: "Sync",

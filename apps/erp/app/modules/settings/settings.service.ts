@@ -5927,6 +5927,8 @@ export async function writeOnshapeMethodLines(
         makeMethodId,
         lines: claims
       });
+      // One transaction connection: its writes run one at a time.
+      // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
       const inserted = await insertOwnedMethodLines(trx, {
         companyId,
         userId,

@@ -307,25 +307,10 @@ function Row({
   onSelect: (key: RowKey) => void;
   onOpenChild: (childMethodId: string) => void;
 }) {
-  const { t } = useLingui();
-  const consumptionLabel = useConsumptionLabel();
-  const sourceLabel = useSourceLabel();
   const formatQuantity = useQuantityFormatter();
-  const item = useLabels().items[row.itemId];
-  const id = item?.readableIdWithRevision ?? t`Choose a part`;
   const unit = row.unit ?? "";
   const quantity = formatQuantity(row.quantity);
-  const opLabel = row.consumption.at
-    ? (labels.get(row.consumption.at.operationId) ?? "")
-    : null;
   const kitParts = row.kitParts?.length ? row.kitParts : null;
-  const source = sourceLabel(row.consumption.source);
-  const byDefault = row.consumption.at?.byDefault ?? false;
-  const consumed = consumptionLabel(
-    row.consumption.consumption.type,
-    opLabel,
-    isKitSource(row.consumption.source)
-  );
 
   return (
     <>
@@ -339,89 +324,19 @@ function Row({
       >
         <span className="flex min-w-0 items-start gap-1">
           {kitParts ? (
-            <button
-              type="button"
-              aria-expanded={open}
-              aria-label={open ? t`Hide kit parts` : t`Show kit parts`}
-              onClick={() => onToggle(row.key)}
-              className="relative z-10 -ml-1 flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-accent"
-            >
-              <LuChevronRight
-                aria-hidden
-                className={cn(
-                  "size-4 transition-transform duration-200 ease-out motion-reduce:transition-none",
-                  open && "rotate-90"
-                )}
-              />
-            </button>
+            <KitToggle open={open} onToggle={() => onToggle(row.key)} />
           ) : null}
-          {/* The name selects the line; its hit area stretches over the row. */}
-          <button
-            type="button"
-            onClick={() => onSelect(row.key)}
-            className="flex min-w-0 flex-col items-start text-left after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
-          >
-            <span className="flex max-w-full items-center gap-1.5">
-              <span
-                className={cn(
-                  "truncate font-medium",
-                  row.off && "line-through"
-                )}
-                title={id}
-              >
-                {id}
-              </span>
-              <RowWarningMark rowKey={row.key} />
-            </span>
-            {item?.name && (
-              <span
-                className="max-w-full truncate text-xs text-muted-foreground"
-                title={item.name}
-              >
-                {item.name}
-              </span>
-            )}
-          </button>
+          <RowName row={row} onSelect={onSelect} />
         </span>
         <span className="text-right tabular-nums">
           {quantity} {unit}
         </span>
-        <span className="flex min-w-0 items-center gap-1.5">
-          <span className="truncate">{source}</span>
-          {row.childMethodId && (
-            // Above the row's stretched select button, so it opens the flow instead.
-            <button
-              type="button"
-              onClick={() => onOpenChild(row.childMethodId!)}
-              aria-label={t`Open flow`}
-              title={t`Open flow`}
-              className="relative z-10 shrink-0 rounded-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <LuNetwork className="size-3.5" />
-            </button>
-          )}
-        </span>
+        <RowSource row={row} onOpenChild={onOpenChild} />
         <span>
           <Tracking tracking={row.consumption.tracking} />
         </span>
-        <span>
-          {consumed}
-          {byDefault && (
-            <span className="text-muted-foreground">
-              {" "}
-              <Trans>(first operation, none set)</Trans>
-            </span>
-          )}
-        </span>
-        <span className="text-muted-foreground">
-          {row.steps
-            .map(({ number, quantity: share }) =>
-              share == null
-                ? t`Step ${number}`
-                : t`Step ${number} ×${formatQuantity(share)}`
-            )
-            .join(", ")}
-        </span>
+        <RowConsumed row={row} labels={labels} />
+        <RowSteps steps={row.steps} />
         {row.issued && <Issued row={row} />}
       </div>
       {kitParts && open && (
@@ -437,6 +352,148 @@ function Row({
         </ul>
       )}
     </>
+  );
+}
+
+/** The chevron that shows or hides a kit line's parts. */
+function KitToggle({
+  open,
+  onToggle
+}: {
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const { t } = useLingui();
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      aria-label={open ? t`Hide kit parts` : t`Show kit parts`}
+      onClick={onToggle}
+      className="relative z-10 -ml-1 flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-accent"
+    >
+      <LuChevronRight
+        aria-hidden
+        className={cn(
+          "size-4 transition-transform duration-200 ease-out motion-reduce:transition-none",
+          open && "rotate-90"
+        )}
+      />
+    </button>
+  );
+}
+
+/** The name selects the line; its hit area stretches over the row. */
+function RowName({
+  row,
+  onSelect
+}: {
+  row: MaterialRow;
+  onSelect: (key: RowKey) => void;
+}) {
+  const { t } = useLingui();
+  const item = useLabels().items[row.itemId];
+  const id = item?.readableIdWithRevision ?? t`Choose a part`;
+  return (
+    <button
+      type="button"
+      onClick={() => onSelect(row.key)}
+      className="flex min-w-0 flex-col items-start text-left after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
+    >
+      <span className="flex max-w-full items-center gap-1.5">
+        <span
+          className={cn("truncate font-medium", row.off && "line-through")}
+          title={id}
+        >
+          {id}
+        </span>
+        <RowWarningMark rowKey={row.key} />
+      </span>
+      {item?.name && (
+        <span
+          className="max-w-full truncate text-xs text-muted-foreground"
+          title={item.name}
+        >
+          {item.name}
+        </span>
+      )}
+    </button>
+  );
+}
+
+/** Where the line comes from, with the way into a Make line's own flow. */
+function RowSource({
+  row,
+  onOpenChild
+}: {
+  row: MaterialRow;
+  onOpenChild: (childMethodId: string) => void;
+}) {
+  const { t } = useLingui();
+  const sourceLabel = useSourceLabel();
+  const source = sourceLabel(row.consumption.source);
+  return (
+    <span className="flex min-w-0 items-center gap-1.5">
+      <span className="truncate">{source}</span>
+      {row.childMethodId && (
+        // Above the row's stretched select button, so it opens the flow instead.
+        <button
+          type="button"
+          onClick={() => onOpenChild(row.childMethodId!)}
+          aria-label={t`Open flow`}
+          title={t`Open flow`}
+          className="relative z-10 shrink-0 rounded-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <LuNetwork className="size-3.5" />
+        </button>
+      )}
+    </span>
+  );
+}
+
+/** How the floor consumes the line, and at which operation. */
+function RowConsumed({
+  row,
+  labels
+}: {
+  row: MaterialRow;
+  labels: ReadonlyMap<RowKey, string>;
+}) {
+  const consumptionLabel = useConsumptionLabel();
+  const { at, consumption, source } = row.consumption;
+  const opLabel = at ? (labels.get(at.operationId) ?? "") : null;
+  const consumed = consumptionLabel(
+    consumption.type,
+    opLabel,
+    isKitSource(source)
+  );
+  return (
+    <span>
+      {consumed}
+      {at?.byDefault && (
+        <span className="text-muted-foreground">
+          {" "}
+          <Trans>(first operation, none set)</Trans>
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** The steps that use the line, each with its share when it has one. */
+function RowSteps({ steps }: { steps: MaterialRow["steps"] }) {
+  const { t } = useLingui();
+  const formatQuantity = useQuantityFormatter();
+  return (
+    <span className="text-muted-foreground">
+      {steps
+        .map(({ number, quantity: share }) =>
+          share == null
+            ? t`Step ${number}`
+            : t`Step ${number} ×${formatQuantity(share)}`
+        )
+        .join(", ")}
+    </span>
   );
 }
 

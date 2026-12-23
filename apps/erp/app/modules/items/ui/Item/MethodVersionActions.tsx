@@ -4,7 +4,6 @@
 
 import type { Database } from "@carbon/database";
 import { ITEM_TYPE_PAGES, Permissions } from "@carbon/database/access";
-import { makeMethodStatus } from "@carbon/database/lifecycle";
 import { Submit, ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -68,6 +67,7 @@ import { methodVersionName } from "~/modules/items/ui/MethodEditor/version-name"
 import type { ItemType } from "~/modules/shared/types";
 import { path } from "~/utils/path";
 import MakeMethodVersionStatus from "./MakeMethodVersionStatus";
+import { canRelease, releasesFirstVersion } from "./method-release";
 import { ReleaseDialog } from "./ReleaseDialog";
 import { RolloutDialog } from "./RolloutDialog";
 
@@ -167,34 +167,6 @@ export function useMethodVersions<T extends MethodVersionRow>({
 }
 
 /**
- * No version is Active, so a release would be the method's first: it is
- * labelled 1.0.0 and has nothing to be compared with (`previewVersionRelease`).
- */
-export function releasesFirstVersion(
-  versions: readonly { status: string | null }[]
-): boolean {
-  return !versions.some((version) => version.status === "Active");
-}
-
-/**
- * Whether the version may be made Active, or its release requested, by this
- * user: the menu's Set as Active and the editor's notice ask the same.
- */
-export function canRelease(
-  version: MethodVersionRow,
-  action: "activate" | "request" | null,
-  changeNoticeLocked: boolean,
-  canEdit: boolean
-): boolean {
-  return (
-    makeMethodStatus.next(version.status).includes("Active") &&
-    !changeNoticeLocked &&
-    action !== null &&
-    canEdit
-  );
-}
-
-/**
  * The version actions of an item's method, on the version shown: new and
  * duplicate versions, its release (Make Active, or a request under an approval
  * rule), rolling it out to open jobs, and a new change notice. A ⋯ menu with
@@ -224,7 +196,6 @@ export function MethodVersionActions({
 }) {
   const { t } = useLingui();
   const permissions = usePermissions();
-  const page = ITEM_TYPE_PAGES[type];
   const {
     current,
     nameOf,
@@ -248,30 +219,14 @@ export function MethodVersionActions({
   if (!current) return null;
 
   const { changeNotices, isLocked } = changeNoticeLock;
-  const canCreate = !!page && permissions.has({ [page]: "Create" });
-  const canEdit = !!page && permissions.has({ [page]: "Edit" });
-  const canCreateChangeNotice =
-    (type === "Part" || type === "Tool") &&
-    permissions.has(Permissions.Parts.ChangeNotices.Create);
-  const action = activeAction(current);
-  // The item's only version is released as its successor is drafted, unless
-  // it is Active already: then there is nothing to release or warn about.
-  const activatesSource =
-    makeMethods.length === 1 && makeMethods[0]?.status !== "Active";
-  // An item has one draft at a time.
-  const openDraft = openMethodDraft(
-    makeMethods.map((m) => ({
-      id: m.id,
-      status: m.status,
-      changeOrderId: m.changeOrderId ?? null
-    }))
+  const { canCreate, canEdit, canCreateChangeNotice } = versionPermissions(
+    type,
+    permissions
   );
-  const oneDraft = openDraft !== undefined && !activatesSource;
+  const action = activeAction(current);
+  const { activatesSource, oneDraft } = draftRules(makeMethods);
   const versionBlocked =
     !canCreate || isLocked || newVersionBlocked || oneDraft;
-  const oneDraftReason = oneDraft
-    ? t`Release or discard the draft first: an item has one draft at a time`
-    : null;
 
   const openWith = async (open: () => void) => {
     await beforeAction?.();
@@ -300,105 +255,34 @@ export function MethodVersionActions({
           />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="min-w-[240px]">
-          <ItemChangeNoticeLock
-            changeNotices={changeNotices}
-            isLocked={isLocked}
-          >
-            <DropdownMenuItem
-              disabled={versionBlocked}
-              onClick={() => openNewVersion(current)}
-            >
-              <DropdownMenuIcon icon={<LuCirclePlus />} />
-              <span className="flex flex-col">
-                <Trans>New Version</Trans>
-                <MenuNote>{oneDraftReason}</MenuNote>
-              </span>
-            </DropdownMenuItem>
-          </ItemChangeNoticeLock>
-          {current.status === "Archived" && (
-            <DropdownMenuItem
-              disabled={versionBlocked}
-              onClick={() => openNewVersion(current, "revert")}
-            >
-              <DropdownMenuIcon icon={<LuUndo2 />} />
-              <Trans>Revert to this version</Trans>
-            </DropdownMenuItem>
-          )}
-          {newestFirst.length > 1 && (
-            <ItemChangeNoticeLock
-              changeNotices={changeNotices}
-              isLocked={isLocked}
-            >
-              <DropdownMenuSub>
-                <DropdownMenuSubTrigger disabled={versionBlocked}>
-                  <DropdownMenuIcon icon={<LuCopy />} />
-                  <Trans>Duplicate Version</Trans>
-                </DropdownMenuSubTrigger>
-                <DropdownMenuPortal>
-                  <DropdownMenuSubContent>
-                    {newestFirst.map((method) => (
-                      <DropdownMenuItem
-                        key={method.id}
-                        onClick={() => openNewVersion(method)}
-                      >
-                        <span className="flex items-center gap-2">
-                          <VersionName name={nameOf(method)} />
-                          <MakeMethodVersionStatus status={method.status} />
-                        </span>
-                      </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuSubContent>
-                </DropdownMenuPortal>
-              </DropdownMenuSub>
-            </ItemChangeNoticeLock>
-          )}
-          {copyFromItem && (
-            <DropdownMenuItem
-              disabled={copyFromItem.disabledReason !== null}
-              onClick={copyFromItem.onSelect}
-            >
-              <DropdownMenuIcon icon={<LuImport />} />
-              <span className="flex flex-col">
-                <Trans>Copy from another item…</Trans>
-                {copyFromItem.disabledReason && (
-                  <span className="text-xs text-muted-foreground">
-                    {copyFromItem.disabledReason}
-                  </span>
-                )}
-              </span>
-            </DropdownMenuItem>
-          )}
+          <NewVersionMenuItems
+            current={current}
+            newestFirst={newestFirst}
+            nameOf={nameOf}
+            changeNoticeLock={changeNoticeLock}
+            isBlocked={versionBlocked}
+            oneDraft={oneDraft}
+            onNewVersion={openNewVersion}
+          />
+          {copyFromItem && <CopyFromItemMenuItem copyFromItem={copyFromItem} />}
           <DropdownMenuSeparator />
           <ItemChangeNoticeLock
             changeNotices={changeNotices}
             isLocked={isLocked}
             reason={<ActiveVersionLockReason changeNotices={changeNotices} />}
           >
-            <DropdownMenuItem
-              disabled={
+            <ReleaseMenuItem
+              isDisabled={
                 !canRelease(current, action, isLocked, canEdit) ||
                 releaseBlockedReason !== null
               }
-              onClick={() => openWith(activeMethodModal.onOpen)}
-            >
-              <DropdownMenuIcon icon={<LuStar />} />
-              <span className="flex flex-col">
-                {action === "request" ? (
-                  <Trans>Request Release</Trans>
-                ) : (
-                  <Trans>Set as Active Version</Trans>
-                )}
-                {releaseBlockedReason ? (
-                  <MenuNote>{releaseBlockedReason}</MenuNote>
-                ) : (
-                  <ActiveVersionNote
-                    notApprover={notApprover}
-                    isDraft={current.status === "Draft"}
-                    isPending={releasePending.has(current.id)}
-                  />
-                )}
-              </span>
-            </DropdownMenuItem>
+              isRequest={action === "request"}
+              blockedReason={releaseBlockedReason}
+              notApprover={notApprover}
+              isDraft={current.status === "Draft"}
+              isPending={releasePending.has(current.id)}
+              onSelect={() => openWith(activeMethodModal.onOpen)}
+            />
           </ItemChangeNoticeLock>
           {current.status === "Active" && (
             <DropdownMenuItem
@@ -419,23 +303,12 @@ export function MethodVersionActions({
             </>
           )}
           {current.status === "Draft" && makeMethods.length > 1 && (
-            <>
-              <DropdownMenuSeparator />
-              {/* A notice's draft is the notice's to discard: its lock says so. */}
-              <ItemChangeNoticeLock
-                changeNotices={changeNotices}
-                isLocked={Boolean(current.changeOrderId)}
-              >
-                <DropdownMenuItem
-                  destructive
-                  disabled={!canEdit || Boolean(current.changeOrderId)}
-                  onClick={discardModal.onOpen}
-                >
-                  <DropdownMenuIcon icon={<LuTrash2 />} />
-                  <Trans>Discard draft</Trans>
-                </DropdownMenuItem>
-              </ItemChangeNoticeLock>
-            </>
+            <DiscardDraftMenuItem
+              changeNotices={changeNotices}
+              ownedByNotice={Boolean(current.changeOrderId)}
+              canEdit={canEdit}
+              onSelect={discardModal.onOpen}
+            />
           )}
         </DropdownMenuContent>
       </DropdownMenu>
@@ -493,6 +366,211 @@ export function MethodVersionActions({
 
 /** What New Version makes: the item's draft, or a draft of an old version. */
 type NewVersionPurpose = "draft" | "revert";
+
+/** What the user may do to this type of item's versions. */
+function versionPermissions(
+  type: ItemType,
+  permissions: ReturnType<typeof usePermissions>
+) {
+  const page = ITEM_TYPE_PAGES[type];
+  return {
+    canCreate: !!page && permissions.has({ [page]: "Create" }),
+    canEdit: !!page && permissions.has({ [page]: "Edit" }),
+    canCreateChangeNotice:
+      (type === "Part" || type === "Tool") &&
+      permissions.has(Permissions.Parts.ChangeNotices.Create)
+  };
+}
+
+/** What the item's versions allow of a new Draft. */
+function draftRules(makeMethods: readonly MethodVersionRow[]) {
+  // The item's only version is released as its successor is drafted, unless
+  // it is Active already: then there is nothing to release or warn about.
+  const activatesSource =
+    makeMethods.length === 1 && makeMethods[0]?.status !== "Active";
+  // An item has one draft at a time.
+  const openDraft = openMethodDraft(
+    makeMethods.map((m) => ({
+      id: m.id,
+      status: m.status,
+      changeOrderId: m.changeOrderId ?? null
+    }))
+  );
+  return {
+    activatesSource,
+    oneDraft: openDraft !== undefined && !activatesSource
+  };
+}
+
+/** New Version, Revert on an Archived version, and Duplicate once there are two. */
+function NewVersionMenuItems({
+  current,
+  newestFirst,
+  nameOf,
+  changeNoticeLock: { changeNotices, isLocked },
+  isBlocked,
+  oneDraft,
+  onNewVersion
+}: {
+  current: MethodVersionRow;
+  newestFirst: readonly MethodVersionRow[];
+  nameOf: (method: MethodVersionRow) => string | null;
+  changeNoticeLock: ChangeNoticeLockState;
+  isBlocked: boolean;
+  oneDraft: boolean;
+  onNewVersion: (from: MethodVersionRow, as?: NewVersionPurpose) => void;
+}) {
+  const { t } = useLingui();
+  const oneDraftReason = oneDraft
+    ? t`Release or discard the draft first: an item has one draft at a time`
+    : null;
+  return (
+    <>
+      <ItemChangeNoticeLock changeNotices={changeNotices} isLocked={isLocked}>
+        <DropdownMenuItem
+          disabled={isBlocked}
+          onClick={() => onNewVersion(current)}
+        >
+          <DropdownMenuIcon icon={<LuCirclePlus />} />
+          <span className="flex flex-col">
+            <Trans>New Version</Trans>
+            <MenuNote>{oneDraftReason}</MenuNote>
+          </span>
+        </DropdownMenuItem>
+      </ItemChangeNoticeLock>
+      {current.status === "Archived" && (
+        <DropdownMenuItem
+          disabled={isBlocked}
+          onClick={() => onNewVersion(current, "revert")}
+        >
+          <DropdownMenuIcon icon={<LuUndo2 />} />
+          <Trans>Revert to this version</Trans>
+        </DropdownMenuItem>
+      )}
+      {newestFirst.length > 1 && (
+        <ItemChangeNoticeLock changeNotices={changeNotices} isLocked={isLocked}>
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger disabled={isBlocked}>
+              <DropdownMenuIcon icon={<LuCopy />} />
+              <Trans>Duplicate Version</Trans>
+            </DropdownMenuSubTrigger>
+            <DropdownMenuPortal>
+              <DropdownMenuSubContent>
+                {newestFirst.map((method) => (
+                  <DropdownMenuItem
+                    key={method.id}
+                    onClick={() => onNewVersion(method)}
+                  >
+                    <span className="flex items-center gap-2">
+                      <VersionName name={nameOf(method)} />
+                      <MakeMethodVersionStatus status={method.status} />
+                    </span>
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuSubContent>
+            </DropdownMenuPortal>
+          </DropdownMenuSub>
+        </ItemChangeNoticeLock>
+      )}
+    </>
+  );
+}
+
+function CopyFromItemMenuItem({
+  copyFromItem
+}: {
+  copyFromItem: { onSelect: () => void; disabledReason: string | null };
+}) {
+  return (
+    <DropdownMenuItem
+      disabled={copyFromItem.disabledReason !== null}
+      onClick={copyFromItem.onSelect}
+    >
+      <DropdownMenuIcon icon={<LuImport />} />
+      <span className="flex flex-col">
+        <Trans>Copy from another item…</Trans>
+        {copyFromItem.disabledReason && (
+          <span className="text-xs text-muted-foreground">
+            {copyFromItem.disabledReason}
+          </span>
+        )}
+      </span>
+    </DropdownMenuItem>
+  );
+}
+
+/** Set as Active, or Request Release under an approval rule. */
+function ReleaseMenuItem({
+  isDisabled,
+  isRequest,
+  blockedReason,
+  notApprover,
+  isDraft,
+  isPending,
+  onSelect
+}: {
+  isDisabled: boolean;
+  isRequest: boolean;
+  blockedReason: string | null;
+  notApprover: boolean;
+  isDraft: boolean;
+  isPending: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <DropdownMenuItem disabled={isDisabled} onClick={onSelect}>
+      <DropdownMenuIcon icon={<LuStar />} />
+      <span className="flex flex-col">
+        {isRequest ? (
+          <Trans>Request Release</Trans>
+        ) : (
+          <Trans>Set as Active Version</Trans>
+        )}
+        {blockedReason ? (
+          <MenuNote>{blockedReason}</MenuNote>
+        ) : (
+          <ActiveVersionNote
+            notApprover={notApprover}
+            isDraft={isDraft}
+            isPending={isPending}
+          />
+        )}
+      </span>
+    </DropdownMenuItem>
+  );
+}
+
+function DiscardDraftMenuItem({
+  changeNotices,
+  ownedByNotice,
+  canEdit,
+  onSelect
+}: {
+  changeNotices: ChangeNoticeLockState["changeNotices"];
+  ownedByNotice: boolean;
+  canEdit: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <>
+      <DropdownMenuSeparator />
+      {/* A notice's draft is the notice's to discard: its lock says so. */}
+      <ItemChangeNoticeLock
+        changeNotices={changeNotices}
+        isLocked={ownedByNotice}
+      >
+        <DropdownMenuItem
+          destructive
+          disabled={!canEdit || ownedByNotice}
+          onClick={onSelect}
+        >
+          <DropdownMenuIcon icon={<LuTrash2 />} />
+          <Trans>Discard draft</Trans>
+        </DropdownMenuItem>
+      </ItemChangeNoticeLock>
+    </>
+  );
+}
 
 /** Why a menu item is off, under its name. */
 function MenuNote({ children }: { children: string | null }) {

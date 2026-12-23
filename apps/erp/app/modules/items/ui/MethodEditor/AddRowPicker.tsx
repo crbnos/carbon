@@ -16,13 +16,10 @@ import {
   toast
 } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
-import { createContext, useContext, useState } from "react";
+import { createContext, type ReactNode, useContext, useState } from "react";
 import { LuCirclePlus } from "react-icons/lu";
-import {
-  newProcessValues,
-  useProcesses,
-  useProcessTypes
-} from "~/components/Form/Process";
+import { useProcesses, useProcessTypes } from "~/components/Form/Process";
+import { newProcessValues } from "~/components/Form/processValues";
 import { useWorkCenters } from "~/components/Form/WorkCenter";
 import { useDrawerItem, usePermissions } from "~/hooks";
 import {
@@ -32,12 +29,8 @@ import {
   workCenterRunsProcess
 } from "~/modules/items/items.utils";
 import ProcessForm from "~/modules/resources/ui/Processes/ProcessForm";
-import {
-  ItemResults,
-  PART_TYPES,
-  type SearchedItem,
-  TOOL_TYPES
-} from "./ItemSearch";
+import { PART_TYPES, TOOL_TYPES } from "./item-types";
+import { ItemResults, type SearchedItem } from "./ItemSearch";
 import { useWorkCenterProcesses } from "./MethodWarnings";
 import { useMethodEditor, useMethodEditorStore } from "./state/hooks";
 import {
@@ -69,7 +62,18 @@ export type AddRowTarget =
 export type OpenAddRow = (target: AddRowTarget) => void;
 
 const AddRowContext = createContext<OpenAddRow | null>(null);
-export const AddRowProvider = AddRowContext.Provider;
+
+export function AddRowProvider({
+  value,
+  children
+}: {
+  value: OpenAddRow;
+  children: ReactNode;
+}) {
+  return (
+    <AddRowContext.Provider value={value}>{children}</AddRowContext.Provider>
+  );
+}
 
 export function useAddRow(): OpenAddRow {
   const open = useContext(AddRowContext);

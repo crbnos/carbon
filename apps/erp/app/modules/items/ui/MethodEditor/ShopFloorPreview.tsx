@@ -298,39 +298,14 @@ function PreviewStage({
   className?: string;
 }) {
   const { t } = useLingui();
-  const allOperations = useChildren(null, "operation");
-  // An operation that is off is left off the job: the switcher skips it.
-  const operations = useMethodEditor(
-    useShallow((s) => allOperations.filter((key) => !isOff(s.model, key)))
+  const { operations, opKey, offSelected } = useShownOperation(
+    operation,
+    onOperation,
+    changed
   );
-  const offSelected =
-    operation !== null &&
-    allOperations.includes(operation) &&
-    !operations.includes(operation);
   const [device, setDevice] = useState<Device>("tablet");
   // Each run is a fresh sample job: its key drops what was recorded.
   const [run, setRun] = useState(0);
-  const typing = useTyping();
-
-  const opKey = offSelected
-    ? null
-    : ((operation && operations.includes(operation) ? operation : null) ??
-      operations.find((key) => changed?.has(key)) ??
-      operations[0] ??
-      null);
-  // The editor pane shows the operation on screen: when the preview chose it
-  // (nothing was selected, or the selection left it), select it. An operation
-  // that is off stays selected, so it can be turned back on.
-  useEffect(() => {
-    if (opKey && opKey !== operation) onOperation(opKey);
-  }, [opKey, operation, onOperation]);
-  // With unsaved edits: the screen follows a type changed in the editor.
-  const operationType = useMethodEditor((s) => {
-    const row = opKey ? s.model.rows.get(opKey) : undefined;
-    return row
-      ? text(rowValues(row, s.model.edits.get(opKey!)).operationType)
-      : "";
-  });
 
   return (
     <div className="@container flex h-full min-h-0 flex-col">
@@ -384,35 +359,90 @@ function PreviewStage({
       {opKey ? (
         <div className="grid min-h-0 flex-1">
           <DeviceStage device={device}>
-            {operationType === "Outside Processing" ? (
-              <AtTheSupplier />
-            ) : operationType === "Inspection" ? (
-              <SampleInspectionRun key={run} opKey={opKey} typing={typing} />
-            ) : operationType === "Assembly" ? (
-              <SampleAssemblyRun
-                key={run}
-                opKey={opKey}
-                typing={typing}
-                renderRecord={renderRecord}
-              />
-            ) : (
-              <SampleRun key={run} opKey={opKey} typing={typing} />
-            )}
+            <SampleScreen opKey={opKey} run={run} />
           </DeviceStage>
         </div>
-      ) : offSelected ? (
-        <p className="p-6 text-sm text-muted-foreground">
-          <Trans>
-            This operation is invisible. Jobs made from this method leave it
-            out, so the shop floor never shows it.
-          </Trans>
-        </p>
       ) : (
-        <p className="p-6 text-sm text-muted-foreground">
-          <Trans>Add an operation to see it on the shop floor.</Trans>
-        </p>
+        <NoOperationNote offSelected={offSelected} />
       )}
     </div>
+  );
+}
+
+/**
+ * The operation on screen: the one selected, else the first a change request
+ * changes, else the first. None while the one selected is off.
+ */
+function useShownOperation(
+  operation: RowKey | null,
+  onOperation: (operation: RowKey) => void,
+  changed: ReadonlySet<RowKey> | undefined
+) {
+  const allOperations = useChildren(null, "operation");
+  // An operation that is off is left off the job: the switcher skips it.
+  const operations = useMethodEditor(
+    useShallow((s) => allOperations.filter((key) => !isOff(s.model, key)))
+  );
+  const offSelected =
+    operation !== null &&
+    allOperations.includes(operation) &&
+    !operations.includes(operation);
+  const opKey = offSelected
+    ? null
+    : ((operation && operations.includes(operation) ? operation : null) ??
+      operations.find((key) => changed?.has(key)) ??
+      operations[0] ??
+      null);
+  // The editor pane shows the operation on screen: when the preview chose it
+  // (nothing was selected, or the selection left it), select it. An operation
+  // that is off stays selected, so it can be turned back on.
+  useEffect(() => {
+    if (opKey && opKey !== operation) onOperation(opKey);
+  }, [opKey, operation, onOperation]);
+  return { operations, opKey, offSelected };
+}
+
+/** The operator's screen for the operation's type, on run `run` of the sample job. */
+function SampleScreen({ opKey, run }: { opKey: RowKey; run: number }) {
+  const typing = useTyping();
+  // With unsaved edits: the screen follows a type changed in the editor.
+  const operationType = useMethodEditor((s) => {
+    const row = s.model.rows.get(opKey);
+    return row
+      ? text(rowValues(row, s.model.edits.get(opKey)).operationType)
+      : "";
+  });
+  switch (operationType) {
+    case "Outside Processing":
+      return <AtTheSupplier />;
+    case "Inspection":
+      return <SampleInspectionRun key={run} opKey={opKey} typing={typing} />;
+    case "Assembly":
+      return (
+        <SampleAssemblyRun
+          key={run}
+          opKey={opKey}
+          typing={typing}
+          renderRecord={renderRecord}
+        />
+      );
+    default:
+      return <SampleRun key={run} opKey={opKey} typing={typing} />;
+  }
+}
+
+function NoOperationNote({ offSelected }: { offSelected: boolean }) {
+  return (
+    <p className="p-6 text-sm text-muted-foreground">
+      {offSelected ? (
+        <Trans>
+          This operation is invisible. Jobs made from this method leave it out,
+          so the shop floor never shows it.
+        </Trans>
+      ) : (
+        <Trans>Add an operation to see it on the shop floor.</Trans>
+      )}
+    </p>
   );
 }
 

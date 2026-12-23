@@ -97,11 +97,7 @@ import {
 import { MethodItemTypeIcon } from "#/components/Icons";
 import ItemThumbnail from "#/components/ItemThumbnail";
 import { useMesBottomBar } from "#/components/MesBottomBar";
-import {
-  MethodVersionBadge,
-  releasedMethodVersion,
-  withMethodVersion
-} from "#/components/MethodVersion";
+import { MethodVersionBadge } from "#/components/MethodVersion";
 import { ReworkBadge } from "#/components/ReworkBadge";
 import { UnitHoldBanner } from "#/components/UnitHoldBanner";
 import { useDateFormatter, useUrlParams, useUser } from "#/hooks";
@@ -135,7 +131,11 @@ import {
   soleUnitId
 } from "#/utils/kanban";
 import { kitPartsByStep, withKitPartsUsedHere } from "#/utils/kitParts";
-import { formatMethodVersion } from "#/utils/methodVersion";
+import {
+  formatMethodVersion,
+  releasedMethodVersion
+} from "#/utils/methodVersion";
+import { withMethodVersion } from "#/utils/methodVersionSubtitle";
 import { useOrigin } from "#/utils/origin";
 import { getPrivateUrl, path } from "#/utils/path";
 import {
@@ -172,13 +172,15 @@ import { StartGateBanners } from "./components/StartGateBanners";
 import {
   DeleteStepRecordModal,
   PreviewStepRecord,
-  RecordModal,
-  recordsAtIndex,
-  renderStepMentions,
-  useCompleteTaskStep
+  RecordModal
 } from "./components/Step";
+import { renderStepMentions } from "./components/stepMentions";
 import { TableSkeleton } from "./components/TableSkeleton";
 import { UnitStepRecordsModal } from "./components/UnitStepRecordsModal";
+import {
+  recordsAtIndex,
+  useCompleteTaskStep
+} from "./hooks/useCompleteTaskStep";
 import { useFiles } from "./hooks/useFiles";
 import { useItemScan } from "./hooks/useItemScan";
 import { useOperation } from "./hooks/useOperation";

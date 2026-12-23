@@ -2,8 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { PropsWithChildren } from "react";
-import { createContext, useContext, useMemo, useRef } from "react";
+import type { PropsWithChildren, ReactNode } from "react";
+import { createContext, useContext, useMemo, useState } from "react";
 import type { StoreApi } from "zustand";
 import { useStore } from "zustand";
 import { useShallow } from "zustand/react/shallow";
@@ -41,17 +41,14 @@ import {
 
 const StoreContext = createContext<StoreApi<MethodEditorState> | null>(null);
 
-/** One store per editor, made on first render and kept in a ref. */
+/** One store per editor, made on first render and kept for the mount. */
 export function MethodEditorStoreProvider({
   children,
   ...props
 }: PropsWithChildren<Parameters<typeof createMethodEditorStore>[0]>) {
-  const ref = useRef<StoreApi<MethodEditorState> | null>(null);
-  if (!ref.current) ref.current = createMethodEditorStore(props);
+  const [store] = useState(() => createMethodEditorStore(props));
   return (
-    <StoreContext.Provider value={ref.current}>
-      {children}
-    </StoreContext.Provider>
+    <StoreContext.Provider value={store}>{children}</StoreContext.Provider>
   );
 }
 
@@ -137,8 +134,26 @@ export type AddOperation = (at?: {
   parent?: RowKey | null;
 }) => void;
 
-export const AddOperationContext = createContext<AddOperation | null>(null);
-export const AddOperationProvider = AddOperationContext.Provider;
+const AddOperationContext = createContext<AddOperation | null>(null);
+
+export function AddOperationProvider({
+  value,
+  children
+}: {
+  value: AddOperation;
+  children: ReactNode;
+}) {
+  return (
+    <AddOperationContext.Provider value={value}>
+      {children}
+    </AddOperationContext.Provider>
+  );
+}
+
+/** Opens the add-operation picker; null outside a workspace. */
+export function useAddOperation(): AddOperation | null {
+  return useContext(AddOperationContext);
+}
 
 /**
  * What can be done to how an operation runs, each one undo step:
@@ -152,7 +167,7 @@ export function useOperationSequenceActions(key: RowKey | null): {
   addAlongside: () => void;
 } {
   const store = useMethodEditorStore();
-  const add = useContext(AddOperationContext);
+  const add = useAddOperation();
   const isFirst = useMethodEditor((s) =>
     key ? (operationSequence(s.model, key)?.isFirst ?? true) : true
   );

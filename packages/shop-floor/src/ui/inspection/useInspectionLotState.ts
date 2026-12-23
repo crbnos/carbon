@@ -86,18 +86,17 @@ export function useInspectionLotState<
     }
   }, []);
   const toggleDrawing = useCallback(() => {
-    setDrawingHidden((hidden) => {
-      try {
-        window.localStorage.setItem(
-          INSPECTION_DRAWING_HIDDEN_STORAGE_KEY,
-          String(!hidden)
-        );
-      } catch {
-        // Storage unavailable: the choice lasts for this page only.
-      }
-      return !hidden;
-    });
-  }, []);
+    const hidden = !drawingHidden;
+    setDrawingHidden(hidden);
+    try {
+      window.localStorage.setItem(
+        INSPECTION_DRAWING_HIDDEN_STORAGE_KEY,
+        String(hidden)
+      );
+    } catch {
+      // Storage unavailable: the choice lasts for this page only.
+    }
+  }, [drawingHidden]);
   const showDrawing = hasDrawing && !drawingHidden;
 
   // Matrix position -> sample id, kept here so it survives the matrix

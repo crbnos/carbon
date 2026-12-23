@@ -42,14 +42,13 @@ import {
   type SlideAnnotation
 } from "~/modules/shared/shared.models";
 import { useAddRow } from "./AddRowPicker";
+import { options, text } from "./field-values";
 import { StepResultMap } from "./InspectorCorrection";
 import {
   Field,
-  options,
   RichTextField,
   Section,
   TitleField,
-  text,
   useRowForm
 } from "./InspectorForm";
 import {

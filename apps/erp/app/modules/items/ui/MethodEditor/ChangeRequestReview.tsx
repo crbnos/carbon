@@ -251,35 +251,8 @@ const requestRowKeys = (keys: ReadonlySet<string>) =>
       : [key]
   );
 
-function RequestBody({
-  request,
-  editor,
-  onClose
-}: {
-  request: ChangeRequestDetail;
-  editor: StoreApi<MethodEditorState>;
-  onClose: () => void;
-}) {
-  const root = useMethodEditor((s) => s.root);
-  const labels = useReviewLabels(useMethodEditor((s) => s.labels));
-  const model = useMethodEditor((s) => s.model);
-
-  // A decided request's changes are history: a dry run on today's method says nothing.
-  const pending = methodChangeRequestStatus.is("authorOwns", request.status);
-  const preview = useRequestPreview(request, pending);
-  const data = preview.data;
-  const ctx = reviewContext(model, labels, data?.diff);
-  const valueText = useValueText();
-  const groups = data
-    ? reviewGroups(ctx, data.diff, data.refusals, valueText)
-    : [];
-  const changedOperations: ReadonlySet<RowKey> = new Set(
-    groups.flatMap((g) => (g.operation ? [g.operation] : []))
-  );
-
-  const canDecide =
-    request.canApprove &&
-    methodChangeRequestStatus.next(request.status).includes("Approved");
+/** The rows an approver ticked to approve alone; none when they cannot decide. */
+function useTickedRows(canDecide: boolean) {
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const selection: RowSelection | undefined = canDecide
     ? {
@@ -293,10 +266,11 @@ function RequestBody({
           })
       }
     : undefined;
-  const [rejecting, setRejecting] = useState(false);
-  const [previewOpen, setPreviewOpen] = useState(false);
-  // The approver has the final say on what changed under the request.
-  const conflicts = data?.requestConflicts ?? [];
+  return { ticked, selection };
+}
+
+/** The approver's pick for each conflict: they have the final say on what changed under the request. */
+function useConflictPicks(conflicts: readonly RequestConflict[]) {
   const [picks, setPicks] = useState<Record<string, Resolution>>({});
   const resolutions: Record<string, Resolution> | undefined =
     conflicts.length === 0
@@ -311,73 +285,79 @@ function RequestBody({
   const unpicked = conflicts.filter(
     (c) => c.field && !picks[requestConflictKey(c)]
   ).length;
+  const onPick = (key: string, pick: Resolution) =>
+    setPicks((current) => ({ ...current, [key]: pick }));
+  return { picks, onPick, resolutions, unpicked };
+}
 
-  const approve = useApproveRequests(editor, onClose);
-  const { reject, withdraw, canWithdraw, canResubmit } = useRequestActions(
-    request,
-    onClose
+type ConflictPicks = ReturnType<typeof useConflictPicks>;
+type ApproveRequests = ReturnType<typeof useApproveRequests>;
+
+const resubmitPath = (root: MethodRoot, requestId: string) =>
+  `${path.to.method(root.type, root.id)}?${new URLSearchParams({ edit: requestId })}`;
+
+const canDecideOn = (request: ChangeRequestDetail) =>
+  request.canApprove &&
+  methodChangeRequestStatus.next(request.status).includes("Approved");
+
+/** The dry run of the request and its rows as the review tells them. */
+function useRequestChanges(request: ChangeRequestDetail, pending: boolean) {
+  const labels = useReviewLabels(useMethodEditor((s) => s.labels));
+  const model = useMethodEditor((s) => s.model);
+  const preview = useRequestPreview(request, pending);
+  const data = preview.data;
+  const ctx = reviewContext(model, labels, data?.diff);
+  const valueText = useValueText();
+  const groups = data
+    ? reviewGroups(ctx, data.diff, data.refusals, valueText)
+    : [];
+  const changedOperations: ReadonlySet<RowKey> = new Set(
+    groups.flatMap((g) => (g.operation ? [g.operation] : []))
   );
-  const tickedCount = ticked.size;
-  const busy = approve.isPending || reject.isPending || withdraw.isPending;
+  return {
+    preview,
+    groups,
+    changedOperations,
+    conflicts: data?.requestConflicts ?? []
+  };
+}
+
+function RequestBody({
+  request,
+  editor,
+  onClose
+}: {
+  request: ChangeRequestDetail;
+  editor: StoreApi<MethodEditorState>;
+  onClose: () => void;
+}) {
+  const root = useMethodEditor((s) => s.root);
+  // A decided request's changes are history: a dry run on today's method says nothing.
+  const pending = methodChangeRequestStatus.is("authorOwns", request.status);
+  const { preview, groups, changedOperations, conflicts } = useRequestChanges(
+    request,
+    pending
+  );
+  const canDecide = canDecideOn(request);
+  const { ticked, selection } = useTickedRows(canDecide);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const picking = useConflictPicks(conflicts);
+  const approve = useApproveRequests(editor, onClose);
+  const actions = useRequestActions(request, onClose);
 
   return (
     <>
       <RequestHeader request={request} />
       <FrameBody className="gap-6">
         <DecisionNotes request={request} />
-        {request.conflicts && request.conflicts.length > 0 && (
-          <RequestConflicts
-            conflicts={request.conflicts}
-            title={<Trans>The version changed under this request</Trans>}
-          />
-        )}
-        {!pending ? (
-          <p className="text-sm text-muted-foreground">
-            <Plural
-              value={request.changes.changes.length}
-              one="This request is decided. It held # change."
-              other="This request is decided. It held # changes."
-            />
-          </p>
-        ) : preview.isPending ? (
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Spinner className="size-4" />
-            <Trans>Checking the changes…</Trans>
-          </div>
-        ) : preview.error ? (
-          <Alert variant="destructive">
-            <AlertTitle>
-              <Trans>The changes could not be checked</Trans>
-            </AlertTitle>
-            <AlertDescription>{preview.error.message}</AlertDescription>
-          </Alert>
-        ) : (
-          <>
-            {data && data.requestConflicts.length > 0 && (
-              <RequestConflicts
-                conflicts={data.requestConflicts}
-                title={
-                  canDecide ? (
-                    <Trans>
-                      This version changed under the request. Choose what to
-                      keep, then approve.
-                    </Trans>
-                  ) : (
-                    <Trans>
-                      This version changed under the request. The approver
-                      chooses what to keep.
-                    </Trans>
-                  )
-                }
-                choose={
-                  canDecide
-                    ? {
-                        picks,
-                        onPick: (key, pick) =>
-                          setPicks((current) => ({ ...current, [key]: pick }))
-                      }
-                    : undefined
-                }
+        <ReturnedConflicts conflicts={request.conflicts} />
+        {pending ? (
+          <PreviewGate isPending={preview.isPending} error={preview.error}>
+            {conflicts.length > 0 && (
+              <PreviewConflicts
+                conflicts={conflicts}
+                canDecide={canDecide}
+                picking={picking}
               />
             )}
             <div>
@@ -396,7 +376,15 @@ function RequestBody({
                 selection={selection}
               />
             </ChangesAndFlow>
-          </>
+          </PreviewGate>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            <Plural
+              value={request.changes.changes.length}
+              one="This request is decided. It held # change."
+              other="This request is decided. It held # changes."
+            />
+          </p>
         )}
         <ShopFloorPreview
           open={previewOpen}
@@ -404,107 +392,250 @@ function RequestBody({
           changed={changedOperations}
         />
       </FrameBody>
-      {(canWithdraw || canResubmit) && !canDecide && (
-        <AuthorFooter
+      <RequestFooter
+        request={request}
+        root={root}
+        canDecide={canDecide}
+        approve={approve}
+        actions={actions}
+        isChecked={!!preview.data}
+        hasConflicts={conflicts.length > 0}
+        ticked={ticked}
+        picking={picking}
+      />
+    </>
+  );
+}
+
+/** The conflicts that sent the request back to its author. */
+function ReturnedConflicts({
+  conflicts
+}: {
+  conflicts: ChangeRequestDetail["conflicts"];
+}) {
+  if (!conflicts || conflicts.length === 0) return null;
+  return (
+    <RequestConflicts
+      conflicts={conflicts}
+      title={<Trans>The version changed under this request</Trans>}
+    />
+  );
+}
+
+/** The author's buttons, or the approver's: an approver's own request shows the approver's. */
+function RequestFooter({
+  request,
+  root,
+  canDecide,
+  approve,
+  actions,
+  isChecked,
+  hasConflicts,
+  ticked,
+  picking
+}: {
+  request: ChangeRequestDetail;
+  root: MethodRoot;
+  canDecide: boolean;
+  approve: ApproveRequests;
+  actions: RequestActions;
+  /** The dry run answered: without it nothing is approved. */
+  isChecked: boolean;
+  hasConflicts: boolean;
+  ticked: ReadonlySet<string>;
+  picking: ConflictPicks;
+}) {
+  const [rejecting, setRejecting] = useState(false);
+  const { reject, withdraw, canWithdraw, canResubmit } = actions;
+  if (!canDecide) {
+    if (!canWithdraw && !canResubmit) return null;
+    return (
+      <AuthorFooter
+        withdraw={withdraw}
+        canWithdraw={canWithdraw}
+        resubmitTo={canResubmit ? resubmitPath(root, request.id) : null}
+      />
+    );
+  }
+  const busy = approve.isPending || reject.isPending || withdraw.isPending;
+  return (
+    <FrameFooter>
+      {rejecting ? (
+        <RejectForm
+          request={request}
+          reject={reject}
+          isDisabled={busy}
+          onBack={() => setRejecting(false)}
+        />
+      ) : (
+        <DecideButtons
+          requestId={request.id}
+          approve={approve}
           withdraw={withdraw}
           canWithdraw={canWithdraw}
-          resubmitTo={
-            canResubmit
-              ? `${path.to.method(root.type, root.id)}?${new URLSearchParams({ edit: request.id })}`
-              : null
-          }
+          busy={busy}
+          isChecked={isChecked}
+          hasConflicts={hasConflicts}
+          ticked={ticked}
+          picking={picking}
+          onReject={() => setRejecting(true)}
         />
       )}
-      {canDecide && (
-        <FrameFooter>
-          {rejecting ? (
-            <RejectForm
-              request={request}
-              reject={reject}
-              isDisabled={busy}
-              onBack={() => setRejecting(false)}
-            />
-          ) : (
-            <div className="flex w-full flex-col gap-2">
-              {(approve.error ?? withdraw.error) && (
-                <p
-                  role="alert"
-                  className="text-sm text-red-600 dark:text-red-400"
-                >
-                  {(approve.error ?? withdraw.error)?.message}
-                </p>
-              )}
-              <div className="flex flex-wrap items-center justify-end gap-2">
-                <Button
-                  variant="destructive"
-                  className="sm:mr-auto"
-                  isDisabled={busy}
-                  onClick={() => setRejecting(true)}
-                >
-                  <Trans>Reject</Trans>
-                </Button>
-                {canWithdraw && (
-                  <Button
-                    variant="secondary"
-                    isDisabled={busy}
-                    isLoading={withdraw.isPending}
-                    onClick={() => withdraw.mutate()}
-                  >
-                    <Trans>Withdraw</Trans>
-                  </Button>
-                )}
-                {conflicts.length > 0 && (
-                  <Button
-                    variant="secondary"
-                    isDisabled={busy || !data}
-                    isLoading={
-                      approve.isPending && approve.variables?.sendBack === true
-                    }
-                    onClick={() =>
-                      approve.mutate({
-                        ids: [request.id],
-                        sendBack: true
-                      })
-                    }
-                  >
-                    <Trans>Send back to author</Trans>
-                  </Button>
-                )}
-                <Button
-                  variant="secondary"
-                  isDisabled={
-                    tickedCount === 0 || busy || !data || unpicked > 0
-                  }
-                  isLoading={approve.isPending && !!approve.variables?.rows}
-                  onClick={() =>
-                    approve.mutate({
-                      ids: [request.id],
-                      rows: requestRowKeys(ticked),
-                      resolutions
-                    })
-                  }
-                >
-                  <Trans>Approve ticked rows ({tickedCount})</Trans>
-                </Button>
-                <Button
-                  isDisabled={busy || !data || unpicked > 0}
-                  isLoading={
-                    approve.isPending &&
-                    !approve.variables?.rows &&
-                    !approve.variables?.sendBack
-                  }
-                  onClick={() =>
-                    approve.mutate({ ids: [request.id], resolutions })
-                  }
-                >
-                  <Trans>Approve</Trans>
-                </Button>
-              </div>
-            </div>
-          )}
-        </FrameFooter>
+    </FrameFooter>
+  );
+}
+
+/** The dry run's answer, once it has one: until then that it runs, or why it failed. */
+function PreviewGate({
+  isPending,
+  error,
+  children
+}: {
+  isPending: boolean;
+  error: Error | null;
+  children: ReactNode;
+}) {
+  if (isPending)
+    return (
+      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+        <Spinner className="size-4" />
+        <Trans>Checking the changes…</Trans>
+      </div>
+    );
+  if (error)
+    return (
+      <Alert variant="destructive">
+        <AlertTitle>
+          <Trans>The changes could not be checked</Trans>
+        </AlertTitle>
+        <AlertDescription>{error.message}</AlertDescription>
+      </Alert>
+    );
+  return <>{children}</>;
+}
+
+/** What the dry run found changed under the request; an approver picks what to keep. */
+function PreviewConflicts({
+  conflicts,
+  canDecide,
+  picking
+}: {
+  conflicts: readonly RequestConflict[];
+  canDecide: boolean;
+  picking: ConflictPicks;
+}) {
+  return (
+    <RequestConflicts
+      conflicts={conflicts}
+      title={
+        canDecide ? (
+          <Trans>
+            This version changed under the request. Choose what to keep, then
+            approve.
+          </Trans>
+        ) : (
+          <Trans>
+            This version changed under the request. The approver chooses what to
+            keep.
+          </Trans>
+        )
+      }
+      choose={
+        canDecide ? { picks: picking.picks, onPick: picking.onPick } : undefined
+      }
+    />
+  );
+}
+
+/** An approver's buttons: reject, withdraw their own, send back, or approve all or the ticked rows. */
+function DecideButtons({
+  requestId,
+  approve,
+  withdraw,
+  canWithdraw,
+  busy,
+  isChecked,
+  hasConflicts,
+  ticked,
+  picking,
+  onReject
+}: {
+  requestId: string;
+  approve: ApproveRequests;
+  withdraw: RequestActions["withdraw"];
+  canWithdraw: boolean;
+  busy: boolean;
+  /** The dry run answered: without it nothing is approved. */
+  isChecked: boolean;
+  hasConflicts: boolean;
+  ticked: ReadonlySet<string>;
+  picking: ConflictPicks;
+  onReject: () => void;
+}) {
+  const { resolutions, unpicked } = picking;
+  const tickedCount = ticked.size;
+  const error = approve.error ?? withdraw.error;
+  const blocked = busy || !isChecked;
+  const sent = approve.isPending ? approve.variables : undefined;
+  return (
+    <div className="flex w-full flex-col gap-2">
+      {error && (
+        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+          {error.message}
+        </p>
       )}
-    </>
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <Button
+          variant="destructive"
+          className="sm:mr-auto"
+          isDisabled={busy}
+          onClick={onReject}
+        >
+          <Trans>Reject</Trans>
+        </Button>
+        {canWithdraw && (
+          <Button
+            variant="secondary"
+            isDisabled={busy}
+            isLoading={withdraw.isPending}
+            onClick={() => withdraw.mutate()}
+          >
+            <Trans>Withdraw</Trans>
+          </Button>
+        )}
+        {hasConflicts && (
+          <Button
+            variant="secondary"
+            isDisabled={blocked}
+            isLoading={sent?.sendBack === true}
+            onClick={() => approve.mutate({ ids: [requestId], sendBack: true })}
+          >
+            <Trans>Send back to author</Trans>
+          </Button>
+        )}
+        <Button
+          variant="secondary"
+          isDisabled={tickedCount === 0 || blocked || unpicked > 0}
+          isLoading={!!sent?.rows}
+          onClick={() =>
+            approve.mutate({
+              ids: [requestId],
+              rows: requestRowKeys(ticked),
+              resolutions
+            })
+          }
+        >
+          <Trans>Approve ticked rows ({tickedCount})</Trans>
+        </Button>
+        <Button
+          isDisabled={blocked || unpicked > 0}
+          isLoading={approve.isPending && !sent?.rows && !sent?.sendBack}
+          onClick={() => approve.mutate({ ids: [requestId], resolutions })}
+        >
+          <Trans>Approve</Trans>
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -658,6 +789,9 @@ function useRequestActions(request: ChangeRequestDetail, onClose: () => void) {
   const { revalidate } = useRevalidator();
   const isAuthor = useUser().id === request.createdBy;
   const next = methodChangeRequestStatus.next(request.status);
+  // No cache to update: `revalidate` moves the route's open count, the queue
+  // reads its list again when that moves, and a review reads on each mount.
+  // react-doctor-disable-next-line react-doctor/query-mutation-missing-invalidation
   const reject = useMutation({
     mutationFn: (notes: string | undefined) =>
       postMethodJson(
@@ -671,6 +805,8 @@ function useRequestActions(request: ChangeRequestDetail, onClose: () => void) {
       onClose();
     }
   });
+  // The same refresh as `reject`.
+  // react-doctor-disable-next-line react-doctor/query-mutation-missing-invalidation
   const withdraw = useMutation({
     mutationFn: () =>
       postMethodJson(

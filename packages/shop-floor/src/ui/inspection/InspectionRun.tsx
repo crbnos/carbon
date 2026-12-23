@@ -124,15 +124,170 @@ export type InspectionRunProps = {
   className?: string;
 };
 
-/**
- * An inspection lot's whole screen: the header (the phone app bar below
- * `op-md`), the host's banners, the progress strip, the drawing over the
- * measurement matrix, and the phone bottom bar. The MES and the ERP preview
- * both mount it, with their own data, actions and overlays. Wrap it in
- * `InspectionScreenProvider`.
- */
-export function InspectionRun({
+// What only a job operation's lot has: its timers, the action sheet, the
+// partial verdict and Complete passed.
+function operationParts({
   mode,
+  timerTypes = [],
+  renderTimer,
+  partial = null,
+  onMore,
+  renderCompletePassed
+}: InspectionRunProps) {
+  if (mode !== "operation") {
+    return {
+      timers: null,
+      partial: null,
+      onMore: undefined,
+      renderCompletePassed: undefined
+    };
+  }
+  return {
+    timers: renderTimer ? { timerTypes, renderTimer } : null,
+    partial,
+    onMore,
+    renderCompletePassed
+  };
+}
+
+type RunTimers = NonNullable<ReturnType<typeof operationParts>["timers"]>;
+
+function Timers({
+  timers,
+  chrome
+}: {
+  timers: RunTimers;
+  chrome: ScreenChrome;
+}) {
+  return (
+    <>
+      {timers.timerTypes.map((type) => (
+        <Fragment key={type}>{timers.renderTimer(type, chrome)}</Fragment>
+      ))}
+    </>
+  );
+}
+
+function OperationAppBarActions({
+  timers,
+  onMore
+}: {
+  timers: RunTimers | null;
+  onMore?: () => void;
+}) {
+  const { t } = useLingui();
+  return (
+    <>
+      {timers ? <Timers timers={timers} chrome="appBar" /> : null}
+      {onMore ? (
+        <IconButton
+          aria-label={t`More actions`}
+          variant="ghost"
+          size="lg"
+          icon={<LuEllipsisVertical />}
+          onClick={onMore}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function AddSampleAction({ addSample }: { addSample: InspectionAddSample }) {
+  const { t } = useLingui();
+  return (
+    <IconButton
+      aria-label={t`Add Sample`}
+      variant="ghost"
+      size="lg"
+      icon={<LuScan />}
+      onClick={addSample.onPress}
+    />
+  );
+}
+
+// The phone app bar's end: an operation's timers and action sheet, else Add
+// Sample. Null when there is nothing: the bar draws a wrapper for any node.
+function appBarActions(props: InspectionRunProps) {
+  if (props.mode === "operation") {
+    const { timers, onMore } = operationParts(props);
+    return <OperationAppBarActions timers={timers} onMore={onMore} />;
+  }
+  return props.addSample ? (
+    <AddSampleAction addSample={props.addSample} />
+  ) : null;
+}
+
+// Below `op-md`: the lot's number, the way back and the actions.
+function RunAppBar(props: InspectionRunProps) {
+  const { inspection, back, phoneSubtitle } = props;
+  return (
+    <ScreenAppBar
+      title={inspection.inspectionId}
+      subtitle={phoneSubtitle ?? back?.label}
+      back={
+        back ? (
+          <ScreenAppBarBack onClick={back.onClick}>
+            {back.link}
+          </ScreenAppBarBack>
+        ) : undefined
+      }
+      actions={appBarActions(props)}
+    />
+  );
+}
+
+// From `op-md`: the lot, its status and timers, and the lot's actions.
+function RunHeader(props: InspectionRunProps) {
+  const { inspection, lot, back, itemLabel, detail, badges } = props;
+  const { headerStart } = useInspectionScreen();
+  const operation = operationParts(props);
+  return (
+    <ScreenHeader
+      leading={headerStart}
+      back={
+        back ? (
+          <ScreenHeaderBack label={back.label} onClick={back.onClick}>
+            {back.link}
+          </ScreenHeaderBack>
+        ) : undefined
+      }
+      title={inspection.inspectionId}
+      subtitle={joinDetails(itemLabel, detail)}
+      badges={
+        <>
+          {/* Below op-lg the status moves to the progress strip, so the
+              lot number keeps its room beside the labeled actions. */}
+          <Badge
+            variant={lot.statusVariant}
+            className="hidden shrink-0 op-lg:inline-flex"
+          >
+            {lot.statusLabel}
+          </Badge>
+          {badges}
+        </>
+      }
+      // The header draws the timers' wrapper for any node: none stays null.
+      timers={
+        operation.timers ? (
+          <Timers timers={operation.timers} chrome="header" />
+        ) : null
+      }
+    >
+      <InspectionLotActions
+        mode={props.mode}
+        addSample={props.addSample}
+        completePassed={operation.renderCompletePassed?.("header") ?? null}
+        reject={props.reject}
+        partial={operation.partial}
+        accept={props.accept}
+        onMore={operation.onMore}
+      />
+    </ScreenHeader>
+  );
+}
+
+// The progress strip, and the drawing over the measurement matrix.
+function RunBody({
   inspection,
   lot,
   isSerial,
@@ -145,40 +300,71 @@ export function InspectionRun({
   workInstruction,
   documentName,
   drawing,
-  itemLabel,
-  detail,
-  badges,
-  back,
-  phoneSubtitle,
-  phone,
-  timerTypes = [],
-  renderTimer,
-  addSample,
-  reject,
-  partial = null,
-  accept,
-  onMore,
-  renderCompletePassed,
   production,
   metaBadges,
-  metaNotes,
-  banners,
-  overlays,
-  barRef,
-  className
+  metaNotes
 }: InspectionRunProps) {
-  const { t } = useLingui();
-  const { headerStart } = useInspectionScreen();
-  const isOperation = mode === "operation";
+  return (
+    <InspectionLotBody
+      inspection={inspection}
+      lot={lot}
+      isSerial={isSerial}
+      features={features}
+      samples={samples}
+      measurements={measurements}
+      gauges={gauges}
+      recentGaugeIds={recentGaugeIds}
+      parameters={parameters}
+      workInstruction={workInstruction}
+      drawing={drawing}
+      metaBar={
+        <InspectionLotMetaBar
+          inspection={inspection}
+          lot={lot}
+          documentName={documentName}
+          badges={metaBadges}
+          details={
+            production ? (
+              <InspectionLotProduction quantities={production} />
+            ) : null
+          }
+        >
+          {metaNotes ? (
+            <span className="min-w-0 truncate text-xs text-muted-foreground">
+              {metaNotes}
+            </span>
+          ) : null}
+        </InspectionLotMetaBar>
+      }
+    />
+  );
+}
+
+// Below `op-md`: the verdict actions in thumb reach.
+function RunBottomBar(props: InspectionRunProps) {
+  const operation = operationParts(props);
+  return (
+    <InspectionLotBottomBar
+      barRef={props.barRef}
+      completePassed={operation.renderCompletePassed?.("bar") ?? null}
+      reject={props.reject}
+      partial={operation.partial}
+      accept={props.accept}
+    />
+  );
+}
+
+/**
+ * An inspection lot's whole screen: the header (the phone app bar below
+ * `op-md`), the host's banners, the progress strip, the drawing over the
+ * measurement matrix, and the phone bottom bar. The MES and the ERP preview
+ * both mount it, with their own data, actions and overlays. Wrap it in
+ * `InspectionScreenProvider`.
+ */
+export function InspectionRun(props: InspectionRunProps) {
+  const { phone, className, banners, overlays } = props;
   const showHeader = phone !== true;
   const showPhoneChrome = phone !== false;
-
-  const timers = (chrome: ScreenChrome) =>
-    isOperation && renderTimer
-      ? timerTypes.map((type) => (
-          <Fragment key={type}>{renderTimer(type, chrome)}</Fragment>
-        ))
-      : null;
 
   return (
     <div
@@ -187,130 +373,11 @@ export function InspectionRun({
         className
       )}
     >
-      {showPhoneChrome ? (
-        <ScreenAppBar
-          title={inspection.inspectionId}
-          subtitle={phoneSubtitle ?? back?.label}
-          back={
-            back ? (
-              <ScreenAppBarBack onClick={back.onClick}>
-                {back.link}
-              </ScreenAppBarBack>
-            ) : undefined
-          }
-          actions={
-            isOperation ? (
-              <>
-                {timers("appBar")}
-                {onMore ? (
-                  <IconButton
-                    aria-label={t`More actions`}
-                    variant="ghost"
-                    size="lg"
-                    icon={<LuEllipsisVertical />}
-                    onClick={onMore}
-                  />
-                ) : null}
-              </>
-            ) : addSample ? (
-              <IconButton
-                aria-label={t`Add Sample`}
-                variant="ghost"
-                size="lg"
-                icon={<LuScan />}
-                onClick={addSample.onPress}
-              />
-            ) : null
-          }
-        />
-      ) : null}
-
-      {showHeader ? (
-        <ScreenHeader
-          leading={headerStart}
-          back={
-            back ? (
-              <ScreenHeaderBack label={back.label} onClick={back.onClick}>
-                {back.link}
-              </ScreenHeaderBack>
-            ) : undefined
-          }
-          title={inspection.inspectionId}
-          subtitle={joinDetails(itemLabel, detail)}
-          badges={
-            <>
-              {/* Below op-lg the status moves to the progress strip, so the
-                  lot number keeps its room beside the labeled actions. */}
-              <Badge
-                variant={lot.statusVariant}
-                className="hidden shrink-0 op-lg:inline-flex"
-              >
-                {lot.statusLabel}
-              </Badge>
-              {badges}
-            </>
-          }
-          timers={timers("header")}
-        >
-          <InspectionLotActions
-            mode={mode}
-            addSample={addSample}
-            completePassed={
-              isOperation ? renderCompletePassed?.("header") : null
-            }
-            reject={reject}
-            partial={isOperation ? partial : null}
-            accept={accept}
-            onMore={isOperation ? onMore : undefined}
-          />
-        </ScreenHeader>
-      ) : null}
-
+      {showPhoneChrome ? <RunAppBar {...props} /> : null}
+      {showHeader ? <RunHeader {...props} /> : null}
       {banners}
-
-      <InspectionLotBody
-        inspection={inspection}
-        lot={lot}
-        isSerial={isSerial}
-        features={features}
-        samples={samples}
-        measurements={measurements}
-        gauges={gauges}
-        recentGaugeIds={recentGaugeIds}
-        parameters={parameters}
-        workInstruction={workInstruction}
-        drawing={drawing}
-        metaBar={
-          <InspectionLotMetaBar
-            inspection={inspection}
-            lot={lot}
-            documentName={documentName}
-            badges={metaBadges}
-            details={
-              production ? (
-                <InspectionLotProduction quantities={production} />
-              ) : null
-            }
-          >
-            {metaNotes ? (
-              <span className="min-w-0 truncate text-xs text-muted-foreground">
-                {metaNotes}
-              </span>
-            ) : null}
-          </InspectionLotMetaBar>
-        }
-      />
-
-      {showPhoneChrome ? (
-        <InspectionLotBottomBar
-          barRef={barRef}
-          completePassed={isOperation ? renderCompletePassed?.("bar") : null}
-          reject={reject}
-          partial={isOperation ? partial : null}
-          accept={accept}
-        />
-      ) : null}
-
+      <RunBody {...props} />
+      {showPhoneChrome ? <RunBottomBar {...props} /> : null}
       {overlays}
     </div>
   );

@@ -76,6 +76,143 @@ const COMPACT_BADGE = "min-h-5 px-2 text-xs";
 const SEGMENT_FOCUS =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
 
+type PartIssueState = "issued" | "partial" | "none";
+
+function partIssueState({
+  required,
+  issued,
+  fullyIssued
+}: {
+  required: number;
+  issued: number;
+  fullyIssued: boolean;
+}): PartIssueState {
+  // A part added on the floor has no requirement: once any is issued, nothing is outstanding.
+  const isExtra = required === 0;
+  if (fullyIssued || (isExtra && issued > 0)) return "issued";
+  return !isExtra && issued > 0 ? "partial" : "none";
+}
+
+function PartStatusIcon({ state }: { state: PartIssueState }) {
+  const { t } = useLingui();
+  const className = "mt-0.5 size-3.5 shrink-0";
+  if (state === "issued") {
+    return (
+      <LuCircleCheck
+        aria-label={t`Issued`}
+        className={cn(className, "text-emerald-500")}
+      />
+    );
+  }
+  if (state === "partial") {
+    return (
+      <LuCircleDot
+        aria-label={t`Partially issued`}
+        className={cn(className, "text-amber-500")}
+      />
+    );
+  }
+  return (
+    <LuCircle
+      aria-label={t`Not issued`}
+      className={cn(className, "text-muted-foreground/50")}
+    />
+  );
+}
+
+function PartBadges({
+  part,
+  badges,
+  isExtra,
+  needsScan
+}: {
+  part: AssemblyPart;
+  badges?: ReactNode;
+  isExtra: boolean;
+  needsScan: boolean;
+}) {
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-1">
+      {badges}
+      {isExtra && (
+        <Badge variant="outline" className={COMPACT_BADGE}>
+          <Trans>Added</Trans>
+        </Badge>
+      )}
+      {part.requiresSerialTracking && (
+        <Badge variant="secondary" className={COMPACT_BADGE}>
+          <LuBarcode className="shrink-0 text-foreground" />
+        </Badge>
+      )}
+      {part.requiresBatchTracking && (
+        <Badge variant="secondary" className={COMPACT_BADGE}>
+          <LuGroup className="shrink-0 text-emerald-500" />
+        </Badge>
+      )}
+      {needsScan && (
+        <Badge variant="orange" className={COMPACT_BADGE}>
+          <Trans>Requires Scan</Trans>
+        </Badge>
+      )}
+    </div>
+  );
+}
+
+function PartCount({
+  state,
+  issued,
+  required
+}: {
+  state: PartIssueState;
+  issued: number;
+  required: number;
+}) {
+  if (state === "issued") {
+    return (
+      <span className="flex items-center gap-1 text-[0.6875rem] font-medium tabular-nums text-emerald-500">
+        {issued}/{required}
+        <LuCheck className="size-3" />
+      </span>
+    );
+  }
+  if (state === "partial") {
+    return (
+      <span className="text-[0.6875rem] tabular-nums text-amber-500">
+        {issued}/{required}
+      </span>
+    );
+  }
+  return (
+    <span className="text-xs tabular-nums text-muted-foreground">
+      ×{required}
+    </span>
+  );
+}
+
+function PartScrapSegment({
+  partName,
+  onScrap
+}: {
+  partName: string;
+  onScrap: () => void;
+}) {
+  const { t } = useLingui();
+  return (
+    <button
+      type="button"
+      aria-label={t`Scrap parts of ${partName}`}
+      title={t`Scrap parts`}
+      onClick={onScrap}
+      className={cn(
+        "flex w-11 shrink-0 items-center justify-center border-l border-border text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive active:bg-destructive/20",
+        SEGMENT_FOCUS
+      )}
+    >
+      <LuPackageX className="size-4" />
+    </button>
+  );
+}
+
 /**
  * A part of the step: its issue state for this unit (a dot, then `issued /
  * required`), name, number and badges. The card issues or scans it on tap
@@ -116,26 +253,7 @@ export function AssemblyPartRow({
     issuedIsPerUnit,
     issuedOverride
   });
-  // A part added on the floor has no requirement: once any is issued, nothing is outstanding.
-  const isExtra = required === 0;
-  const extraIssued = isExtra && issued > 0;
-  const partiallyIssued = !isExtra && issued > 0 && !fullyIssued;
-
-  const status =
-    fullyIssued || extraIssued
-      ? { icon: LuCircleCheck, className: "text-emerald-500", label: t`Issued` }
-      : partiallyIssued
-        ? {
-            icon: LuCircleDot,
-            className: "text-amber-500",
-            label: t`Partially issued`
-          }
-        : {
-            icon: LuCircle,
-            className: "text-muted-foreground/50",
-            label: t`Not issued`
-          };
-  const StatusIcon = status.icon;
+  const state = partIssueState({ required, issued, fullyIssued });
 
   const interactive = !!onIssue && (isTracked || !fullyIssued);
   const Wrapper = interactive ? "button" : "div";
@@ -167,10 +285,7 @@ export function AssemblyPartRow({
             )
         )}
       >
-        <StatusIcon
-          aria-label={status.label}
-          className={cn("mt-0.5 size-3.5 shrink-0", status.className)}
-        />
+        <PartStatusIcon state={state} />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="truncate text-sm font-medium leading-snug text-foreground">
             {part.description}
@@ -178,61 +293,18 @@ export function AssemblyPartRow({
           <span className="truncate font-mono text-[0.625rem] text-muted-foreground">
             {part.itemReadableId}
           </span>
-          <div className="mt-1 flex flex-wrap items-center gap-1">
-            {badges}
-            {isExtra && (
-              <Badge variant="outline" className={COMPACT_BADGE}>
-                <Trans>Added</Trans>
-              </Badge>
-            )}
-            {part.requiresSerialTracking && (
-              <Badge variant="secondary" className={COMPACT_BADGE}>
-                <LuBarcode className="shrink-0 text-foreground" />
-              </Badge>
-            )}
-            {part.requiresBatchTracking && (
-              <Badge variant="secondary" className={COMPACT_BADGE}>
-                <LuGroup className="shrink-0 text-emerald-500" />
-              </Badge>
-            )}
-            {isTracked && !fullyIssued && (
-              <Badge variant="orange" className={COMPACT_BADGE}>
-                <Trans>Requires Scan</Trans>
-              </Badge>
-            )}
-          </div>
+          <PartBadges
+            part={part}
+            badges={badges}
+            isExtra={required === 0}
+            needsScan={isTracked && !fullyIssued}
+          />
         </div>
         <div className="flex h-5 shrink-0 items-center">
-          {fullyIssued || extraIssued ? (
-            <span className="flex items-center gap-1 text-[0.6875rem] font-medium tabular-nums text-emerald-500">
-              {issued}/{required}
-              <LuCheck className="size-3" />
-            </span>
-          ) : partiallyIssued ? (
-            <span className="text-[0.6875rem] tabular-nums text-amber-500">
-              {issued}/{required}
-            </span>
-          ) : (
-            <span className="text-xs tabular-nums text-muted-foreground">
-              ×{required}
-            </span>
-          )}
+          <PartCount state={state} issued={issued} required={required} />
         </div>
       </Wrapper>
-      {onScrap && (
-        <button
-          type="button"
-          aria-label={t`Scrap parts of ${partName}`}
-          title={t`Scrap parts`}
-          onClick={onScrap}
-          className={cn(
-            "flex w-11 shrink-0 items-center justify-center border-l border-border text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive active:bg-destructive/20",
-            SEGMENT_FOCUS
-          )}
-        >
-          <LuPackageX className="size-4" />
-        </button>
-      )}
+      {onScrap && <PartScrapSegment partName={partName} onScrap={onScrap} />}
     </div>
   );
 }

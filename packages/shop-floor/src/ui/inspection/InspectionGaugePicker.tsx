@@ -55,47 +55,53 @@ type InspectionGaugePickerProps = {
 const isOutOfCalibration = (gauge: GaugeOption) =>
   gauge.gaugeCalibrationStatusWithDueDate === "Out-of-Calibration";
 
-// The gauge cell of the inspection matrix: a button filling the whole cell that
-// opens a searchable list, with the gauges recently used at this work center
-// on top and the rest below. Touch-sized copy of the ERP quality module's
-// InspectionGaugePicker (MES cannot import ERP app code).
-const InspectionGaugePicker = ({
-  gauges,
-  characteristicLabel,
-  recentGaugeIds,
-  gaugeTypeId,
-  gaugeTypeName,
+// The gauges on offer: Active ones of the required type, those recently used
+// at this work center first.
+function gaugeChoices(
+  gauges: GaugeOption[],
+  recentGaugeIds: string[],
+  gaugeTypeId: string | null
+) {
+  const eligible = gauges.filter(
+    (g) =>
+      g.id &&
+      g.gaugeStatus === "Active" &&
+      (!gaugeTypeId || g.gaugeTypeId === gaugeTypeId)
+  );
+  const byId = new Map(eligible.map((g) => [g.id as string, g]));
+  const recent = recentGaugeIds
+    .map((id) => byId.get(id))
+    .filter((g): g is GaugeOption => g !== undefined);
+  const recentIds = new Set(recent.map((g) => g.id));
+  return {
+    recent,
+    rest: eligible.filter((g) => !recentIds.has(g.id))
+  };
+}
+
+function GaugeLabel({
+  selected,
   value,
-  isReadOnly,
-  onChange
-}: InspectionGaugePickerProps) => {
+  placeholder
+}: {
+  selected: GaugeOption | undefined;
+  value: string | null;
+  placeholder: string;
+}) {
   const { t } = useLingui();
-  const [open, setOpen] = useState(false);
-
-  const selected = value ? gauges.find((g) => g.id === value) : undefined;
-
-  const { recent, rest } = useMemo(() => {
-    const eligible = gauges.filter(
-      (g) =>
-        g.id &&
-        g.gaugeStatus === "Active" &&
-        (!gaugeTypeId || g.gaugeTypeId === gaugeTypeId)
+  if (!selected) {
+    return value ? (
+      <span className="truncate text-xs text-muted-foreground">
+        {t`Unknown gauge`}
+      </span>
+    ) : (
+      <span className="truncate text-sm text-muted-foreground">
+        {placeholder}
+      </span>
     );
-    const byId = new Map(eligible.map((g) => [g.id as string, g]));
-    const recent = recentGaugeIds
-      .map((id) => byId.get(id))
-      .filter((g): g is GaugeOption => g !== undefined);
-    const recentIds = new Set(recent.map((g) => g.id));
-    return {
-      recent,
-      rest: eligible.filter((g) => !recentIds.has(g.id))
-    };
-  }, [gauges, recentGaugeIds, gaugeTypeId]);
-
-  const placeholder = gaugeTypeName ?? t`Select gauge`;
-  const isInactive = selected?.gaugeStatus === "Inactive";
-
-  const label = selected ? (
+  }
+  const isInactive = selected.gaugeStatus === "Inactive";
+  return (
     <span className="flex min-w-0 items-center gap-1.5">
       {isOutOfCalibration(selected) && (
         <LuTriangleAlert
@@ -118,33 +124,24 @@ const InspectionGaugePicker = ({
         </span>
       )}
     </span>
-  ) : value ? (
-    <span className="truncate text-xs text-muted-foreground">
-      {t`Unknown gauge`}
-    </span>
-  ) : (
-    <span className="truncate text-sm text-muted-foreground">
-      {placeholder}
-    </span>
   );
+}
 
-  if (isReadOnly) {
-    return (
-      <div className="flex h-full min-h-12 min-w-[140px] items-center px-3">
-        {selected || value ? label : "—"}
-      </div>
-    );
-  }
-
-  const renderItem = (gauge: GaugeOption) => (
+function GaugeItem({
+  gauge,
+  isSelected,
+  onSelect
+}: {
+  gauge: GaugeOption;
+  isSelected: boolean;
+  onSelect: (gaugeId: string | null) => void;
+}) {
+  const { t } = useLingui();
+  return (
     <CommandItem
-      key={gauge.id}
       value={`${gauge.gaugeId ?? ""} ${gauge.description ?? ""} ${gauge.id}`}
       className="py-2.5"
-      onSelect={() => {
-        onChange(gauge.id);
-        setOpen(false);
-      }}
+      onSelect={() => onSelect(gauge.id)}
     >
       <div className="flex min-w-0 flex-1 flex-col">
         <span className="truncate font-mono text-sm">{gauge.gaugeId}</span>
@@ -165,17 +162,122 @@ const InspectionGaugePicker = ({
       <LuCheck
         className={cn(
           "ml-2 size-4 shrink-0",
-          gauge.id === value ? "opacity-100" : "opacity-0"
+          isSelected ? "opacity-100" : "opacity-0"
         )}
       />
     </CommandItem>
   );
+}
 
-  const currentGauge = selected
-    ? `${selected.gaugeId ?? ""}${isInactive ? ` ${t`(Inactive)`}` : ""}`
-    : value
-      ? t`Unknown gauge`
-      : t`None`;
+// The searchable list: recently used gauges, the rest, and Clear.
+function GaugeChoices({
+  recent,
+  rest,
+  value,
+  gaugeTypeName,
+  onSelect
+}: {
+  recent: GaugeOption[];
+  rest: GaugeOption[];
+  value: string | null;
+  gaugeTypeName: string | null;
+  onSelect: (gaugeId: string | null) => void;
+}) {
+  const { t } = useLingui();
+  const items = (gauges: GaugeOption[]) =>
+    gauges.map((gauge) => (
+      <GaugeItem
+        key={gauge.id}
+        gauge={gauge}
+        isSelected={gauge.id === value}
+        onSelect={onSelect}
+      />
+    ));
+  return (
+    <Command>
+      <CommandInput
+        aria-label={t`Search gauges`}
+        placeholder={
+          gaugeTypeName ? t`Search ${gaugeTypeName}...` : t`Search gauges...`
+        }
+        className="h-11"
+      />
+      <CommandList>
+        <CommandEmpty>{t`No gauges found.`}</CommandEmpty>
+        {recent.length > 0 && (
+          <CommandGroup heading={t`Recently used`}>
+            {items(recent)}
+          </CommandGroup>
+        )}
+        {rest.length > 0 && (
+          <CommandGroup heading={recent.length > 0 ? t`All gauges` : undefined}>
+            {items(rest)}
+          </CommandGroup>
+        )}
+        {value && (
+          <CommandGroup>
+            <CommandItem value="__clear__" onSelect={() => onSelect(null)}>
+              <LuX className="mr-2 size-4 shrink-0" />
+              {t`Clear gauge`}
+            </CommandItem>
+          </CommandGroup>
+        )}
+      </CommandList>
+    </Command>
+  );
+}
+
+// The trigger's accessible name says which gauge is recorded.
+function useCurrentGaugeName(
+  selected: GaugeOption | undefined,
+  value: string | null
+) {
+  const { t } = useLingui();
+  if (!selected) return value ? t`Unknown gauge` : t`None`;
+  const isInactive = selected.gaugeStatus === "Inactive";
+  return `${selected.gaugeId ?? ""}${isInactive ? ` ${t`(Inactive)`}` : ""}`;
+}
+
+// The gauge cell of the inspection matrix: a button filling the whole cell that
+// opens a searchable list, with the gauges recently used at this work center
+// on top and the rest below. Touch-sized copy of the ERP quality module's
+// InspectionGaugePicker (MES cannot import ERP app code).
+const InspectionGaugePicker = ({
+  gauges,
+  characteristicLabel,
+  recentGaugeIds,
+  gaugeTypeId,
+  gaugeTypeName,
+  value,
+  isReadOnly,
+  onChange
+}: InspectionGaugePickerProps) => {
+  const { t } = useLingui();
+  const [open, setOpen] = useState(false);
+
+  const selected = value ? gauges.find((g) => g.id === value) : undefined;
+
+  const { recent, rest } = useMemo(
+    () => gaugeChoices(gauges, recentGaugeIds, gaugeTypeId),
+    [gauges, recentGaugeIds, gaugeTypeId]
+  );
+
+  const currentGauge = useCurrentGaugeName(selected, value);
+  const label = (
+    <GaugeLabel
+      selected={selected}
+      value={value}
+      placeholder={gaugeTypeName ?? t`Select gauge`}
+    />
+  );
+
+  if (isReadOnly) {
+    return (
+      <div className="flex h-full min-h-12 min-w-[140px] items-center px-3">
+        {value ? label : "—"}
+      </div>
+    );
+  }
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -195,46 +297,16 @@ const InspectionGaugePicker = ({
         className="w-80 p-0"
         onClick={(e) => e.stopPropagation()}
       >
-        <Command>
-          <CommandInput
-            aria-label={t`Search gauges`}
-            placeholder={
-              gaugeTypeName
-                ? t`Search ${gaugeTypeName}...`
-                : t`Search gauges...`
-            }
-            className="h-11"
-          />
-          <CommandList>
-            <CommandEmpty>{t`No gauges found.`}</CommandEmpty>
-            {recent.length > 0 && (
-              <CommandGroup heading={t`Recently used`}>
-                {recent.map(renderItem)}
-              </CommandGroup>
-            )}
-            {rest.length > 0 && (
-              <CommandGroup
-                heading={recent.length > 0 ? t`All gauges` : undefined}
-              >
-                {rest.map(renderItem)}
-              </CommandGroup>
-            )}
-            {value && (
-              <CommandGroup>
-                <CommandItem
-                  value="__clear__"
-                  onSelect={() => {
-                    onChange(null);
-                    setOpen(false);
-                  }}
-                >
-                  <LuX className="mr-2 size-4 shrink-0" />
-                  {t`Clear gauge`}
-                </CommandItem>
-              </CommandGroup>
-            )}
-          </CommandList>
-        </Command>
+        <GaugeChoices
+          recent={recent}
+          rest={rest}
+          value={value}
+          gaugeTypeName={gaugeTypeName}
+          onSelect={(gaugeId) => {
+            onChange(gaugeId);
+            setOpen(false);
+          }}
+        />
       </PopoverContent>
     </Popover>
   );

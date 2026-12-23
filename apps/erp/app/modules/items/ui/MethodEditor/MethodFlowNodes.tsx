@@ -302,27 +302,84 @@ function ChangeMark({
 
 const MAX_PARTS = 4;
 
-function OperationNodeImpl(props: NodeProps) {
-  const { node, warnings, onSelect, onOpenChild } =
-    nodeData<"operation">(props);
+type OperationFlowNode = Extract<FlowNode, { kind: "operation" }>;
+type CorrectionFlowNode = Extract<FlowNode, { kind: "correction" }>;
+type FlowLabels = ReturnType<typeof useLabels>;
+
+const isOutsideOperation = (op: FlowOperation) =>
+  op.operationType === "Outside Processing";
+
+/** The name of the work center, or of the supplier process when outside. */
+function placeNameOf(op: FlowOperation, labels: FlowLabels) {
+  if (isOutsideOperation(op))
+    return op.operationSupplierProcessId
+      ? labels.supplierProcesses[op.operationSupplierProcessId]
+      : null;
+  return op.workCenterId ? labels.workCenters[op.workCenterId] : null;
+}
+
+/** Where an operation runs, and the words shown when nothing is set. */
+function useOperationPlace(op: FlowOperation) {
   const { t } = useLingui();
   const labels = useLabels();
-  const { selected } = useSelection();
-  const op = node.operation;
-  const isOutside = op.operationType === "Outside Processing";
-  const where = isOutside
-    ? op.operationSupplierProcessId
-      ? labels.supplierProcesses[op.operationSupplierProcessId]
-      : null
-    : op.workCenterId
-      ? labels.workCenters[op.workCenterId]
-      : null;
-  const shownParts = op.parts.slice(0, MAX_PARTS);
-  const moreParts = op.parts.length - shownParts.length;
-  const number = op.label;
+  const isOutside = isOutsideOperation(op);
+  const where = placeNameOf(op, labels);
+  const missing = isOutside ? t`No supplier process` : t`No work center`;
+  return { isOutside, where, shown: where ?? missing };
+}
 
+function PlaceLabel({ isOutside }: { isOutside: boolean }) {
+  return isOutside ? <Trans>Supplier</Trans> : <Trans>Where</Trans>;
+}
+
+function DetailSteps({ steps }: { steps: FlowOperation["steps"] }) {
+  if (steps.length === 0) return null;
+  return (
+    <Fact label={<Trans>Steps</Trans>}>
+      <ol className="space-y-0.5">
+        {steps.map((step, i) => (
+          <li key={step.key} className="flex min-w-0 gap-1.5">
+            <span className="tabular-nums text-muted-foreground">{i + 1}</span>
+            <span className="truncate">{step.name}</span>
+            <span className="shrink-0 text-muted-foreground">{step.type}</span>
+          </li>
+        ))}
+      </ol>
+    </Fact>
+  );
+}
+
+function DetailParts({ parts }: { parts: FlowOperation["parts"] }) {
+  const labels = useLabels();
+  if (parts.length === 0) return null;
+  return (
+    <Fact label={<Trans>Parts</Trans>}>
+      <ul className="space-y-0.5">
+        {parts.map((part) => (
+          <li key={part.key} className="flex min-w-0 gap-1.5">
+            <span className="truncate">
+              {labels.items[part.itemId]?.readableIdWithRevision ?? part.itemId}{" "}
+              <span className="text-muted-foreground">
+                {labels.items[part.itemId]?.name}
+              </span>
+            </span>
+            <span className="shrink-0 tabular-nums">×{part.quantity}</span>
+          </li>
+        ))}
+      </ul>
+    </Fact>
+  );
+}
+
+/** An operation's hover card. */
+function OperationDetails({ node }: { node: OperationFlowNode }) {
+  const { t } = useLingui();
+  const labels = useLabels();
+  const op = node.operation;
+  const number = op.label;
+  const { isOutside, shown } = useOperationPlace(op);
   const process = op.processId ? labels.processes[op.processId] : null;
-  const details = (
+  return (
     <>
       <div>
         <div className="text-muted-foreground">
@@ -335,44 +392,9 @@ function OperationNodeImpl(props: NodeProps) {
         </div>
       </div>
       {process && <Fact label={<Trans>Process</Trans>}>{process}</Fact>}
-      <Fact label={isOutside ? <Trans>Supplier</Trans> : <Trans>Where</Trans>}>
-        {where ?? (isOutside ? t`No supplier process` : t`No work center`)}
-      </Fact>
-      {op.steps.length > 0 && (
-        <Fact label={<Trans>Steps</Trans>}>
-          <ol className="space-y-0.5">
-            {op.steps.map((step, i) => (
-              <li key={step.key} className="flex min-w-0 gap-1.5">
-                <span className="tabular-nums text-muted-foreground">
-                  {i + 1}
-                </span>
-                <span className="truncate">{step.name}</span>
-                <span className="shrink-0 text-muted-foreground">
-                  {step.type}
-                </span>
-              </li>
-            ))}
-          </ol>
-        </Fact>
-      )}
-      {op.parts.length > 0 && (
-        <Fact label={<Trans>Parts</Trans>}>
-          <ul className="space-y-0.5">
-            {op.parts.map((part) => (
-              <li key={part.key} className="flex min-w-0 gap-1.5">
-                <span className="truncate">
-                  {labels.items[part.itemId]?.readableIdWithRevision ??
-                    part.itemId}{" "}
-                  <span className="text-muted-foreground">
-                    {labels.items[part.itemId]?.name}
-                  </span>
-                </span>
-                <span className="shrink-0 tabular-nums">×{part.quantity}</span>
-              </li>
-            ))}
-          </ul>
-        </Fact>
-      )}
+      <Fact label={<PlaceLabel isOutside={isOutside} />}>{shown}</Fact>
+      <DetailSteps steps={op.steps} />
+      <DetailParts parts={op.parts} />
       {op.toolCount > 0 && (
         <Fact label={<Trans>Tools</Trans>}>{op.toolCount}</Fact>
       )}
@@ -383,11 +405,199 @@ function OperationNodeImpl(props: NodeProps) {
       )}
     </>
   );
+}
 
+function OperationTitle({
+  node,
+  warnings
+}: {
+  node: OperationFlowNode;
+  warnings: FlowWarningCode[];
+}) {
+  const { t } = useLingui();
+  const op = node.operation;
+  const number = op.label;
+  return (
+    <div className="flex items-center gap-2 border-b border-border px-3 py-2">
+      <span className="shrink-0 rounded bg-muted px-1.5 text-xs font-medium tabular-nums leading-5">
+        <Trans>Op {number}</Trans>
+      </span>
+      <OperationTypeIcon
+        type={op.operationType}
+        className="size-4 shrink-0 text-muted-foreground"
+      />
+      <span
+        className={cn(
+          "min-w-0 flex-1 truncate text-sm font-medium",
+          node.ghost && "line-through"
+        )}
+      >
+        {op.description || t`Untitled operation`}
+      </span>
+      <ChangeMark ghost={node.ghost} change={op.change} />
+      <WarningMark codes={warnings} />
+    </div>
+  );
+}
+
+const hasControls = (op: FlowOperation) =>
+  op.steps.length > 0 || op.parameterCount > 0 || op.procedureId !== null;
+
+function OperationControls({
+  op,
+  onSelect
+}: {
+  op: FlowOperation;
+  onSelect: (key: RowKey) => void;
+}) {
+  const labels = useLabels();
+  if (!hasControls(op)) return null;
+  const procedure = op.procedureId ? labels.procedures[op.procedureId] : null;
+  return (
+    <Side label={<Trans>Controls</Trans>}>
+      {stepTypes(op).map(([type, { count, first }]) => (
+        <Chip key={type} title={type} onClick={() => onSelect(first)}>
+          <ProcedureStepTypeIcon type={type} className="size-3" />
+          {count}
+        </Chip>
+      ))}
+      {op.parameterCount > 0 && (
+        <Chip>
+          <Plural
+            value={op.parameterCount}
+            one="# parameter"
+            other="# parameters"
+          />
+        </Chip>
+      )}
+      {procedure && <Chip>{procedure}</Chip>}
+    </Side>
+  );
+}
+
+function PartChip({
+  part,
+  operation,
+  onOpenChild
+}: {
+  part: FlowOperation["parts"][number];
+  operation: string;
+  onOpenChild: (childMethodId: string) => void;
+}) {
+  const { t } = useLingui();
+  const item = useLabels().items[part.itemId];
+  const childMethodId = part.childMethodId;
+  return (
+    <Chip title={item?.name}>
+      <ConsumptionMark
+        type={part.consumption.consumption.type}
+        operation={operation}
+        className="nodrag [&>svg]:size-3"
+      />
+      <span className="truncate">
+        {item?.readableIdWithRevision ?? part.itemId}
+      </span>
+      <span className="text-muted-foreground">×{part.quantity}</span>
+      {childMethodId && (
+        <button
+          type="button"
+          className="nodrag text-primary hover:underline"
+          aria-label={t`Open flow`}
+          title={t`Open flow`}
+          onClick={(event) => {
+            event.stopPropagation();
+            onOpenChild(childMethodId);
+          }}
+        >
+          <LuNetwork className="size-3" />
+        </button>
+      )}
+    </Chip>
+  );
+}
+
+function OperationParts({
+  op,
+  onOpenChild
+}: {
+  op: FlowOperation;
+  onOpenChild: (childMethodId: string) => void;
+}) {
+  if (op.parts.length === 0) return null;
+  const shownParts = op.parts.slice(0, MAX_PARTS);
+  const moreParts = op.parts.length - shownParts.length;
+  return (
+    <Side label={<Trans>Parts</Trans>}>
+      {shownParts.map((part) => (
+        <PartChip
+          key={part.key}
+          part={part}
+          operation={op.label}
+          onOpenChild={onOpenChild}
+        />
+      ))}
+      {moreParts > 0 && (
+        <span className="text-muted-foreground">
+          <Trans>+{moreParts} more</Trans>
+        </span>
+      )}
+    </Side>
+  );
+}
+
+function OperationPlace({ op }: { op: FlowOperation }) {
+  const { isOutside, where, shown } = useOperationPlace(op);
+  return (
+    <div className="border-t border-border">
+      <Side label={<PlaceLabel isOutside={isOutside} />}>
+        {isOutside && <LuTruck className="size-3 text-muted-foreground" />}
+        <span className={cn("truncate", !where && "text-muted-foreground")}>
+          {shown}
+        </span>
+        {op.toolCount > 0 && (
+          <Chip>
+            <Plural value={op.toolCount} one="# tool" other="# tools" />
+          </Chip>
+        )}
+      </Side>
+    </div>
+  );
+}
+
+function OperationProcess({ op }: { op: FlowOperation }) {
+  const labels = useLabels();
+  const process = op.processId ? labels.processes[op.processId] : null;
+  if (!process) return null;
+  return (
+    <div className="truncate border-t border-border px-3 py-1 text-[0.6875rem] text-muted-foreground">
+      {process}
+    </div>
+  );
+}
+
+function operationBoxClass(node: OperationFlowNode, isSelected: boolean) {
+  if (node.ghost)
+    return cn(
+      "rounded-lg border bg-card text-left shadow-sm",
+      "border-dashed border-red-600/60 opacity-60"
+    );
+  return cn(
+    "rounded-lg border bg-card text-left shadow-sm",
+    "transition-shadow hover:shadow-md",
+    node.rework ? "border-dashed border-muted-foreground/60" : "border-border",
+    isSelected && "ring-2 ring-primary"
+  );
+}
+
+function OperationNodeImpl(props: NodeProps) {
+  const { node, warnings, onSelect, onOpenChild } =
+    nodeData<"operation">(props);
+  const { selected } = useSelection();
+  const op = node.operation;
   return (
     <>
       <OperationHandles />
-      <Hover content={details}>
+      <Hover content={<OperationDetails node={node} />}>
         <div
           // A deleted operation is shown where it was, but has no row to select.
           {...(node.ghost
@@ -401,151 +611,118 @@ function OperationNodeImpl(props: NodeProps) {
                 }
               })}
           style={{ width: BOX_WIDTH }}
-          className={cn(
-            "rounded-lg border bg-card text-left shadow-sm",
-            !node.ghost && "transition-shadow hover:shadow-md",
-            node.ghost
-              ? "border-dashed border-red-600/60 opacity-60"
-              : node.rework
-                ? "border-dashed border-muted-foreground/60"
-                : "border-border",
-            !node.ghost && selected.has(op.key) && "ring-2 ring-primary"
-          )}
+          className={operationBoxClass(node, selected.has(op.key))}
         >
-          <div className="flex items-center gap-2 border-b border-border px-3 py-2">
-            <span className="shrink-0 rounded bg-muted px-1.5 text-xs font-medium tabular-nums leading-5">
-              <Trans>Op {number}</Trans>
-            </span>
-            <OperationTypeIcon
-              type={op.operationType}
-              className="size-4 shrink-0 text-muted-foreground"
-            />
-            <span
-              className={cn(
-                "min-w-0 flex-1 truncate text-sm font-medium",
-                node.ghost && "line-through"
-              )}
-            >
-              {op.description || t`Untitled operation`}
-            </span>
-            <ChangeMark ghost={node.ghost} change={op.change} />
-            <WarningMark codes={warnings} />
-          </div>
-          {(op.steps.length > 0 ||
-            op.parameterCount > 0 ||
-            op.procedureId !== null) && (
-            <Side label={<Trans>Controls</Trans>}>
-              {stepTypes(op).map(([type, { count, first }]) => (
-                <Chip key={type} title={type} onClick={() => onSelect(first)}>
-                  <ProcedureStepTypeIcon type={type} className="size-3" />
-                  {count}
-                </Chip>
-              ))}
-              {op.parameterCount > 0 && (
-                <Chip>
-                  <Plural
-                    value={op.parameterCount}
-                    one="# parameter"
-                    other="# parameters"
-                  />
-                </Chip>
-              )}
-              {op.procedureId && labels.procedures[op.procedureId] && (
-                <Chip>{labels.procedures[op.procedureId]}</Chip>
-              )}
-            </Side>
-          )}
-          {op.parts.length > 0 && (
-            <Side label={<Trans>Parts</Trans>}>
-              {shownParts.map((part) => (
-                <Chip key={part.key} title={labels.items[part.itemId]?.name}>
-                  <ConsumptionMark
-                    type={part.consumption.consumption.type}
-                    operation={number}
-                    className="nodrag [&>svg]:size-3"
-                  />
-                  <span className="truncate">
-                    {labels.items[part.itemId]?.readableIdWithRevision ??
-                      part.itemId}
-                  </span>
-                  <span className="text-muted-foreground">
-                    ×{part.quantity}
-                  </span>
-                  {part.childMethodId && (
-                    <button
-                      type="button"
-                      className="nodrag text-primary hover:underline"
-                      aria-label={t`Open flow`}
-                      title={t`Open flow`}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        onOpenChild(part.childMethodId!);
-                      }}
-                    >
-                      <LuNetwork className="size-3" />
-                    </button>
-                  )}
-                </Chip>
-              ))}
-              {moreParts > 0 && (
-                <span className="text-muted-foreground">
-                  <Trans>+{moreParts} more</Trans>
-                </span>
-              )}
-            </Side>
-          )}
-          <div className="border-t border-border">
-            <Side
-              label={isOutside ? <Trans>Supplier</Trans> : <Trans>Where</Trans>}
-            >
-              {isOutside && (
-                <LuTruck className="size-3 text-muted-foreground" />
-              )}
-              <span
-                className={cn("truncate", !where && "text-muted-foreground")}
-              >
-                {where ??
-                  (isOutside ? t`No supplier process` : t`No work center`)}
-              </span>
-              {op.toolCount > 0 && (
-                <Chip>
-                  <Plural value={op.toolCount} one="# tool" other="# tools" />
-                </Chip>
-              )}
-            </Side>
-          </div>
-          {op.processId && labels.processes[op.processId] && (
-            <div className="truncate border-t border-border px-3 py-1 text-[0.6875rem] text-muted-foreground">
-              {labels.processes[op.processId]}
-            </div>
-          )}
+          <OperationTitle node={node} warnings={warnings} />
+          <OperationControls op={op} onSelect={onSelect} />
+          <OperationParts op={op} onOpenChild={onOpenChild} />
+          <OperationPlace op={op} />
+          <OperationProcess op={op} />
         </div>
       </Hover>
     </>
   );
 }
 
-/** A correction: its operations in order, under the operation it fixes. */
-function CorrectionNodeImpl(props: NodeProps) {
-  const { node, warnings, onSelect } = nodeData<"correction">(props);
-  const { t } = useLingui();
-  const { selected } = useSelection();
-  // An item method's correction is a row of the editor: a click opens it.
-  // A job's is the document's alone.
-  const rowKey = `correction:${node.correction.id}` as RowKey;
-  const editable = useMethodEditor((s) => s.model.rows.has(rowKey));
-  const labels = useLabels();
+const inOrder = (correction: CorrectionFlowNode["correction"]) =>
+  correction.operations.toSorted((a, b) => a.order - b.order);
+
+function CorrectionTriggers({
+  triggers
+}: {
+  triggers: CorrectionFlowNode["triggers"];
+}) {
   const labelOf = useFlowEdgeLabel();
-  const correction = node.correction;
-  const operations = correction.operations.toSorted(
-    (a, b) => a.order - b.order
+  if (triggers.length === 0) return null;
+  return (
+    <Fact label={<Trans>When</Trans>}>
+      <ul className="space-y-0.5">
+        {triggers.map(({ stepName, label }) => (
+          <li key={stepName}>
+            <Trans>
+              {stepName} is {labelOf(label)}
+            </Trans>
+          </li>
+        ))}
+      </ul>
+    </Fact>
   );
-  const shown = operations.slice(0, CARD_OPERATIONS);
-  const more = operations.length - shown.length;
-  const attempts = correction.maxAttempts;
+}
+
+function CorrectionSteps({
+  operations
+}: {
+  operations: CorrectionFlowNode["correction"]["operations"];
+}) {
+  const { t } = useLingui();
+  const labels = useLabels();
+  return (
+    <Fact label={<Trans>Then</Trans>}>
+      <ol className="space-y-1">
+        {operations.map((op, i) => (
+          <li key={op.key}>
+            <span className="tabular-nums text-muted-foreground">
+              {i + 1}.{" "}
+            </span>
+            {op.description || t`Untitled operation`}
+            <div className="text-muted-foreground">
+              {op.workCenterId
+                ? labels.workCenters[op.workCenterId]
+                : t`No work center`}
+              {op.steps.length > 0 && (
+                <>
+                  {" · "}
+                  <Plural
+                    value={op.steps.length}
+                    one="# step"
+                    other="# steps"
+                  />
+                </>
+              )}
+            </div>
+          </li>
+        ))}
+      </ol>
+    </Fact>
+  );
+}
+
+/** Where the unit goes after the correction, in a sentence. */
+function CorrectionAfter({ node }: { node: CorrectionFlowNode }) {
+  const { returnTo, maxAttempts: attempts } = node.correction;
   const backTo = node.back?.to;
   const backThrough = node.back?.through;
-  const details = (
+  if (returnTo === "Earlier Operation")
+    return node.back ? (
+      <Trans>
+        Back to Op {backTo}, then through to Op {backThrough} again.
+      </Trans>
+    ) : (
+      <Trans>Back to an earlier operation that is no longer set.</Trans>
+    );
+  if (returnTo === "Re-inspect")
+    return attempts === null ? (
+      <Trans>Back to be checked again, with no limit.</Trans>
+    ) : (
+      <Trans>
+        Back to be checked again. After {attempts} attempts: scrap or a quality
+        issue.
+      </Trans>
+    );
+  return <Trans>On to the next operation, without a second check.</Trans>;
+}
+
+/** A correction's hover card. */
+function CorrectionDetails({
+  node,
+  editable
+}: {
+  node: CorrectionFlowNode;
+  editable: boolean;
+}) {
+  const labels = useLabels();
+  const correction = node.correction;
+  return (
     <>
       <div>
         <div className="text-muted-foreground">
@@ -553,46 +730,8 @@ function CorrectionNodeImpl(props: NodeProps) {
         </div>
         <div className="text-sm font-medium">{correction.name}</div>
       </div>
-      {node.triggers.length > 0 && (
-        <Fact label={<Trans>When</Trans>}>
-          <ul className="space-y-0.5">
-            {node.triggers.map(({ stepName, label }) => (
-              <li key={stepName}>
-                <Trans>
-                  {stepName} is {labelOf(label)}
-                </Trans>
-              </li>
-            ))}
-          </ul>
-        </Fact>
-      )}
-      <Fact label={<Trans>Then</Trans>}>
-        <ol className="space-y-1">
-          {operations.map((op, i) => (
-            <li key={op.key}>
-              <span className="tabular-nums text-muted-foreground">
-                {i + 1}.{" "}
-              </span>
-              {op.description || t`Untitled operation`}
-              <div className="text-muted-foreground">
-                {op.workCenterId
-                  ? labels.workCenters[op.workCenterId]
-                  : t`No work center`}
-                {op.steps.length > 0 && (
-                  <>
-                    {" · "}
-                    <Plural
-                      value={op.steps.length}
-                      one="# step"
-                      other="# steps"
-                    />
-                  </>
-                )}
-              </div>
-            </li>
-          ))}
-        </ol>
-      </Fact>
+      <CorrectionTriggers triggers={node.triggers} />
+      <CorrectionSteps operations={inOrder(correction)} />
       {correction.materials.length > 0 && (
         <Fact label={<Trans>Parts</Trans>}>
           {correction.materials
@@ -604,26 +743,7 @@ function CorrectionNodeImpl(props: NodeProps) {
         </Fact>
       )}
       <Fact label={<Trans>After</Trans>}>
-        {correction.returnTo === "Earlier Operation" ? (
-          node.back ? (
-            <Trans>
-              Back to Op {backTo}, then through to Op {backThrough} again.
-            </Trans>
-          ) : (
-            <Trans>Back to an earlier operation that is no longer set.</Trans>
-          )
-        ) : correction.returnTo === "Re-inspect" ? (
-          attempts === null ? (
-            <Trans>Back to be checked again, with no limit.</Trans>
-          ) : (
-            <Trans>
-              Back to be checked again. After {attempts} attempts: scrap or a
-              quality issue.
-            </Trans>
-          )
-        ) : (
-          <Trans>On to the next operation, without a second check.</Trans>
-        )}
+        <CorrectionAfter node={node} />
       </Fact>
       {editable && (
         <div className="text-muted-foreground">
@@ -632,6 +752,9 @@ function CorrectionNodeImpl(props: NodeProps) {
       )}
     </>
   );
+}
+
+function CorrectionHandles() {
   return (
     <>
       <Handle
@@ -658,23 +781,81 @@ function CorrectionNodeImpl(props: NodeProps) {
         position={Position.Bottom}
         className={hidden}
       />
-      <Hover content={details}>
-        {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- a button when it opens the correction */}
+    </>
+  );
+}
+
+/** The card's first operations, and how many more it has. */
+function CorrectionOperations({
+  correction
+}: {
+  correction: CorrectionFlowNode["correction"];
+}) {
+  const { t } = useLingui();
+  const operations = inOrder(correction);
+  const shown = operations.slice(0, CARD_OPERATIONS);
+  const more = operations.length - shown.length;
+  return (
+    <ol className="mt-1.5">
+      {shown.map((op, i) => (
+        <li
+          key={op.key}
+          className="flex h-[22px] min-w-0 items-center gap-1.5 text-xs"
+        >
+          <span className="w-3 shrink-0 tabular-nums text-muted-foreground">
+            {i + 1}
+          </span>
+          <OperationTypeIcon
+            type={op.operationType}
+            className="size-3.5 shrink-0 text-muted-foreground"
+          />
+          <span className="truncate">
+            {op.description || t`Untitled operation`}
+          </span>
+        </li>
+      ))}
+      {more > 0 && (
+        <li className="h-[18px] pl-[1.125rem] text-[0.6875rem] text-muted-foreground">
+          <Trans>+{more} more</Trans>
+        </li>
+      )}
+    </ol>
+  );
+}
+
+/** What makes the card a button, when a click opens the correction. */
+function openProps(name: string, onOpen: () => void) {
+  return {
+    role: "button",
+    tabIndex: 0,
+    "aria-label": name,
+    onClick: onOpen,
+    onKeyDown: (event: KeyboardEvent) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        onOpen();
+      }
+    }
+  };
+}
+
+/** A correction: its operations in order, under the operation it fixes. */
+function CorrectionNodeImpl(props: NodeProps) {
+  const { node, warnings, onSelect } = nodeData<"correction">(props);
+  const { selected } = useSelection();
+  // An item method's correction is a row of the editor: a click opens it.
+  // A job's is the document's alone.
+  const rowKey = `correction:${node.correction.id}` as RowKey;
+  const editable = useMethodEditor((s) => s.model.rows.has(rowKey));
+  const correction = node.correction;
+  return (
+    <>
+      <CorrectionHandles />
+      <Hover content={<CorrectionDetails node={node} editable={editable} />}>
         <div
-          role={editable ? "button" : undefined}
-          tabIndex={editable ? 0 : undefined}
-          aria-label={editable ? correction.name : undefined}
-          onClick={editable ? () => onSelect(rowKey) : undefined}
-          onKeyDown={
-            editable
-              ? (event) => {
-                  if (event.key === "Enter" || event.key === " ") {
-                    event.preventDefault();
-                    onSelect(rowKey);
-                  }
-                }
-              : undefined
-          }
+          {...(editable
+            ? openProps(correction.name, () => onSelect(rowKey))
+            : {})}
           style={{ width: CORRECTION_WIDTH }}
           className={cn(
             "rounded-lg border border-dashed border-muted-foreground/60 bg-card px-3 py-2 shadow-sm",
@@ -689,30 +870,7 @@ function CorrectionNodeImpl(props: NodeProps) {
             <span className="min-w-0 flex-1 truncate">{correction.name}</span>
             <WarningMark codes={warnings} />
           </div>
-          <ol className="mt-1.5">
-            {shown.map((op, i) => (
-              <li
-                key={op.key}
-                className="flex h-[22px] min-w-0 items-center gap-1.5 text-xs"
-              >
-                <span className="w-3 shrink-0 tabular-nums text-muted-foreground">
-                  {i + 1}
-                </span>
-                <OperationTypeIcon
-                  type={op.operationType}
-                  className="size-3.5 shrink-0 text-muted-foreground"
-                />
-                <span className="truncate">
-                  {op.description || t`Untitled operation`}
-                </span>
-              </li>
-            ))}
-            {more > 0 && (
-              <li className="h-[18px] pl-[1.125rem] text-[0.6875rem] text-muted-foreground">
-                <Trans>+{more} more</Trans>
-              </li>
-            )}
-          </ol>
+          <CorrectionOperations correction={correction} />
         </div>
       </Hover>
     </>

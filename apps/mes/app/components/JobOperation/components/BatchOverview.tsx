@@ -64,7 +64,7 @@ import type {
 import { getFileType } from "#/utils/fileType";
 import { getPrivateUrl, path } from "#/utils/path";
 import { BatchRecordModal } from "./BatchRecordModal";
-import { renderStepMentions } from "./Step";
+import { renderStepMentions } from "./stepMentions";
 import { TableSkeleton } from "./TableSkeleton";
 
 type ItemType = Parameters<typeof ItemThumbnail>[0]["type"];

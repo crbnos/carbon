@@ -42,8 +42,9 @@ import {
 } from "react-icons/lu";
 import { useShallow } from "zustand/react/shallow";
 import { canWriteField } from "~/modules/items/items.utils";
+import { text } from "./field-values";
 import { CorrectionFields } from "./InspectorCorrection";
-import { RowForm, text } from "./InspectorForm";
+import { RowForm } from "./InspectorForm";
 import {
   OperationFields,
   ParameterFields,
@@ -71,7 +72,11 @@ import {
   useRowIssues
 } from "./state/hooks";
 import { groupKey, isGone, type RowKey } from "./state/model";
-import { isSaved, useMethodEditorPanels } from "./state/panels";
+import {
+  isSaved,
+  type MethodEditorPanels,
+  useMethodEditorPanels
+} from "./state/panels";
 import { CollapsePaneButton } from "./WorkspaceSplit";
 
 type InspectorProps = {
@@ -294,15 +299,7 @@ function RowPanel({
   const row = useRow(rowKey);
   const gone = useMethodEditor((s) => isGone(s.model, rowKey));
   const parent = useParent(rowKey);
-  const panels = useMethodEditorPanels();
   if (!row) return <Overview />;
-  const OperationSummary = panels.operationSummary;
-  const ShopFloor =
-    row.entity === "operation"
-      ? panels.operation
-      : row.entity === "step"
-        ? panels.step
-        : undefined;
   return (
     <Panel
       header={(scrolled) => (
@@ -310,15 +307,14 @@ function RowPanel({
       )}
       actions={
         <>
-          {!gone && <VisibleToggle row={row} isDisabled={isDisabled} />}
-          {!gone &&
-            row.level === null &&
-            (row.entity === "operation" || row.entity === "step") && (
-              <PreviewButton
-                operation={row.entity === "operation" ? row.key : parent}
-                onPreview={onPreview}
-              />
-            )}
+          {!gone && (
+            <LiveRowActions
+              row={row}
+              parent={parent}
+              isDisabled={isDisabled}
+              onPreview={onPreview}
+            />
+          )}
           <RowMenu row={row} parent={parent} isDisabled={isDisabled || gone} />
         </>
       }
@@ -331,31 +327,88 @@ function RowPanel({
           </Trans>
         </p>
       ) : (
-        <>
-          {isSaved(row) && row.entity === "operation" && OperationSummary && (
-            <OperationSummary row={row} />
-          )}
-          <Issues rowKey={rowKey} />
-          <RowForm row={row} isDisabled={isDisabled}>
-            {row.entity === "correction" ? (
-              <CorrectionFields />
-            ) : row.entity === "operation" ? (
-              <OperationFields />
-            ) : row.entity === "step" ? (
-              <StepFields operation={parent} />
-            ) : row.entity === "material" ? (
-              <PartFields />
-            ) : row.entity === "tool" ? (
-              <ToolFields />
-            ) : row.entity === "parameter" ? (
-              <ParameterFields />
-            ) : null}
-          </RowForm>
-          {isSaved(row) && ShopFloor && <ShopFloor row={row} />}
-        </>
+        <RowBody row={row} parent={parent} isDisabled={isDisabled} />
       )}
     </Panel>
   );
+}
+
+/** The header buttons of a row that is not deleted: its Visible switch and its preview. */
+function LiveRowActions({
+  row,
+  parent,
+  isDisabled,
+  onPreview
+}: InspectorProps & { row: RowView; parent: RowKey | null }) {
+  const previewable =
+    row.level === null && (row.entity === "operation" || row.entity === "step");
+  return (
+    <>
+      <VisibleToggle row={row} isDisabled={isDisabled} />
+      {previewable && (
+        <PreviewButton
+          operation={row.entity === "operation" ? row.key : parent}
+          onPreview={onPreview}
+        />
+      )}
+    </>
+  );
+}
+
+/** A live row's form, between the panels its root type adds to a saved row. */
+function RowBody({
+  row,
+  parent,
+  isDisabled
+}: {
+  row: RowView;
+  parent: RowKey | null;
+  isDisabled: boolean;
+}) {
+  const panels = useMethodEditorPanels();
+  const OperationSummary =
+    row.entity === "operation" ? panels.operationSummary : undefined;
+  const ShopFloor = shopFloorPanel(panels, row.entity);
+  return (
+    <>
+      {isSaved(row) && OperationSummary && <OperationSummary row={row} />}
+      <Issues rowKey={row.key} />
+      <RowForm row={row} isDisabled={isDisabled}>
+        <RowFields entity={row.entity} parent={parent} />
+      </RowForm>
+      {isSaved(row) && ShopFloor && <ShopFloor row={row} />}
+    </>
+  );
+}
+
+function shopFloorPanel(panels: MethodEditorPanels, entity: RowView["entity"]) {
+  if (entity === "operation") return panels.operation;
+  return entity === "step" ? panels.step : undefined;
+}
+
+function RowFields({
+  entity,
+  parent
+}: {
+  entity: RowView["entity"];
+  parent: RowKey | null;
+}) {
+  switch (entity) {
+    case "correction":
+      return <CorrectionFields />;
+    case "operation":
+      return <OperationFields />;
+    case "step":
+      return <StepFields operation={parent} />;
+    case "material":
+      return <PartFields />;
+    case "tool":
+      return <ToolFields />;
+    case "parameter":
+      return <ParameterFields />;
+    default:
+      return null;
+  }
 }
 
 /**
@@ -372,64 +425,9 @@ function Header({
   parent: RowKey | null;
   scrolled: boolean;
 }) {
-  const { t } = useLingui();
-  const labels = useLabels();
-  const v = row.values;
-  const op = useOperationNumber(row.entity === "operation" ? row.key : parent);
-  const correction = useCorrectionNumber(
-    row.entity === "correction" ? row.key : row.level
-  );
-  const stepNumber = useMethodEditor((s) =>
-    row.entity === "step" && parent
-      ? (s.model.children.get(groupKey(parent, "step")) ?? []).indexOf(
-          row.key
-        ) + 1
-      : 0
-  );
-  const off = useIsOff(
-    row.entity === "operation" || row.entity === "step" ? row.key : null
-  );
-  const item = labels.items[text(row.entity === "tool" ? v.toolId : v.itemId)];
-  const titled =
-    row.entity === "operation" ||
-    row.entity === "step" ||
-    row.entity === "correction";
-  const [own, kind, name] =
-    row.entity === "correction"
-      ? [
-          t`C${correction}`,
-          t`Correction`,
-          text(v.name) || t`Untitled correction`
-        ]
-      : row.entity === "operation"
-        ? [
-            t`Op ${op}`,
-            text(v.operationType),
-            text(v.description) || t`Untitled operation`
-          ]
-        : row.entity === "step"
-          ? [
-              t`Step ${stepNumber} · Op ${op}`,
-              text(v.type),
-              text(v.name) || t`Untitled step`
-            ]
-          : row.entity === "material"
-            ? [
-                t`Part`,
-                item?.name ?? "",
-                item?.readableIdWithRevision ??
-                  (text(v.description) || t`New part`)
-              ]
-            : row.entity === "tool"
-              ? [
-                  t`Tool`,
-                  item?.name ?? "",
-                  item?.readableIdWithRevision ?? t`New tool`
-                ]
-              : [t`Parameter`, "", text(v.key) || t`New parameter`];
-  // A correction's own row says which correction it is on.
-  const place =
-    row.level && row.entity !== "correction" ? t`C${correction} · ${own}` : own;
+  const { place, kind, name } = useHeaderLabels(row, parent);
+  const off = useIsOff(isTitled(row.entity) ? row.key : null);
+  const titled = isTitled(row.entity) || row.entity === "correction";
   const showName = !titled || scrolled;
   return (
     <>
@@ -470,6 +468,85 @@ function Header({
       <ChangeMark rowKey={row.key} />
     </>
   );
+}
+
+const isTitled = (entity: RowView["entity"]) =>
+  entity === "operation" || entity === "step";
+
+/** A header's three texts: the row's own place, its kind, and its name. */
+type HeaderTexts = [own: string, kind: string, name: string];
+
+/** The header's place ("C2 · Op 20"), kind and name for any row. */
+function useHeaderLabels(row: RowView, parent: RowKey | null) {
+  const { t } = useLingui();
+  const correction = useCorrectionNumber(
+    row.entity === "correction" ? row.key : row.level
+  );
+  const titled = useTitledTexts(row, parent, correction);
+  const listed = useListedTexts(row);
+  const [own, kind, name] = titled ?? listed;
+  // A correction's own row says which correction it is on.
+  const place =
+    row.level && row.entity !== "correction" ? t`C${correction} · ${own}` : own;
+  return { place, kind, name };
+}
+
+/** The texts of a row with a title field: a correction, operation or step. Null for the rest. */
+function useTitledTexts(
+  row: RowView,
+  parent: RowKey | null,
+  correction: number
+): HeaderTexts | null {
+  const { t } = useLingui();
+  const v = row.values;
+  const op = useOperationNumber(row.entity === "operation" ? row.key : parent);
+  const stepNumber = useMethodEditor((s) =>
+    row.entity === "step" && parent
+      ? (s.model.children.get(groupKey(parent, "step")) ?? []).indexOf(
+          row.key
+        ) + 1
+      : 0
+  );
+  if (row.entity === "correction")
+    return [
+      t`C${correction}`,
+      t`Correction`,
+      text(v.name) || t`Untitled correction`
+    ];
+  if (row.entity === "operation")
+    return [
+      t`Op ${op}`,
+      text(v.operationType),
+      text(v.description) || t`Untitled operation`
+    ];
+  if (row.entity === "step")
+    return [
+      t`Step ${stepNumber} · Op ${op}`,
+      text(v.type),
+      text(v.name) || t`Untitled step`
+    ];
+  return null;
+}
+
+/** The texts of a row named by what it lists: a part, a tool or a parameter. */
+function useListedTexts(row: RowView): HeaderTexts {
+  const { t } = useLingui();
+  const labels = useLabels();
+  const v = row.values;
+  const item = labels.items[text(row.entity === "tool" ? v.toolId : v.itemId)];
+  if (row.entity === "material")
+    return [
+      t`Part`,
+      item?.name ?? "",
+      item?.readableIdWithRevision ?? (text(v.description) || t`New part`)
+    ];
+  if (row.entity === "tool")
+    return [
+      t`Tool`,
+      item?.name ?? "",
+      item?.readableIdWithRevision ?? t`New tool`
+    ];
+  return [t`Parameter`, "", text(v.key) || t`New parameter`];
 }
 
 /**

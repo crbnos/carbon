@@ -19,11 +19,11 @@ const WRITTEN_BY_A_PERSON = new Set<MethodCommitEntry["source"]>([
 export function draftReleaseNote(
   commits: readonly Pick<MethodCommitEntry, "source" | "message">[]
 ): string {
-  const lines: string[] = [];
+  const lines = new Set<string>();
   for (const commit of commits.toReversed()) {
     const line = commit.message.trim();
     if (!line || !WRITTEN_BY_A_PERSON.has(commit.source)) continue;
-    if (!lines.includes(line)) lines.push(line);
+    lines.add(line);
   }
-  return lines.join("\n");
+  return [...lines].join("\n");
 }

@@ -84,7 +84,6 @@ function CopyFromItemBody({
 }) {
   const { t } = useLingui();
   const store = useMethodEditorStore();
-  const ids = useId();
   const [sourceItemId, setSourceItemId] = useState<string | null>(null);
   // The user's pick of a version; until then the item's Active one.
   const [pickedVersion, setPickedVersion] = useState<string | null>(null);
@@ -92,32 +91,10 @@ function CopyFromItemBody({
   const [billOfProcess, setBillOfProcess] = useState(true);
   const [copying, setCopying] = useState(false);
 
-  const versions = useLoaderQuery<typeof itemVersionsLoader>(
-    sourceItemId ? path.to.api.methodItemVersions(sourceItemId) : null
+  const { versions, list, versionId, source, sourceName } = useCopySource(
+    sourceItemId,
+    pickedVersion
   );
-  const list = versions.data ?? [];
-  const versionId =
-    pickedVersion ??
-    list.find((v) => v.status === "Active")?.id ??
-    list[0]?.id ??
-    null;
-  const source = useLoaderQuery<MethodDocumentJson>(
-    versionId ? path.to.api.methodDocument("make", versionId) : null
-  );
-
-  const operations = useMethodEditor((s) => methodSize(s.model).operations);
-  const parts = useMethodEditor((s) => methodSize(s.model).parts);
-  const counts = useChangeCounts();
-  const unsaved = totalChanges(counts) > 0;
-
-  const sourceOperations = source.data?.rows.operation.length ?? 0;
-  const sourceParts = source.data?.rows.material.length ?? 0;
-  const sourceName = (() => {
-    const version = list.find((v) => v.id === versionId);
-    const name = version ? methodVersionName(version) : null;
-    return [source.data?.root.readableId, name].filter(Boolean).join(" ");
-  })();
-  const pointsOfUse = (source.data?.materialUses.length ?? 0) > 0;
 
   const copy = async () => {
     if (!versionId) return;
@@ -160,40 +137,13 @@ function CopyFromItemBody({
               setPickedVersion(null);
             }}
           />
-          <FormControl isDisabled={!sourceItemId || list.length === 0}>
-            <FormLabel htmlFor={`${ids}-version`}>
-              <Trans>Source version</Trans>
-            </FormLabel>
-            <Select
-              value={versionId ?? undefined}
-              onValueChange={setPickedVersion}
-              disabled={!sourceItemId || list.length === 0}
-            >
-              <SelectTrigger id={`${ids}-version`}>
-                <SelectValue
-                  placeholder={
-                    !sourceItemId
-                      ? t`Choose an item first`
-                      : versions.isPending
-                        ? t`Loading…`
-                        : t`This item has no method`
-                  }
-                />
-              </SelectTrigger>
-              <SelectContent>
-                {list.map((v) => (
-                  <SelectItem key={v.id} value={v.id}>
-                    <span className="flex items-center gap-2">
-                      {methodVersionName(v)}
-                      <MakeMethodVersionStatus
-                        status={v.status as MakeMethodStatus}
-                      />
-                    </span>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </FormControl>
+          <SourceVersionSelect
+            hasItem={sourceItemId !== null}
+            isPending={versions.isPending}
+            list={list}
+            versionId={versionId}
+            onPick={setPickedVersion}
+          />
           <div className="flex flex-col gap-2">
             <label className="flex items-center gap-2 text-sm">
               <Checkbox
@@ -213,56 +163,12 @@ function CopyFromItemBody({
             </label>
           </div>
           {source.data && (billOfMaterial || billOfProcess) && (
-            <Alert>
-              <LuInfo className="h-4 w-4" aria-hidden />
-              <AlertDescription className="flex flex-col gap-1">
-                {billOfProcess && (
-                  <span>
-                    <Trans>
-                      {operations} operations of this Draft are replaced by{" "}
-                      {sourceOperations} from {sourceName}.
-                    </Trans>
-                  </span>
-                )}
-                {billOfMaterial && (
-                  <span>
-                    <Trans>
-                      {parts} parts of this Draft are replaced by {sourceParts}{" "}
-                      from {sourceName}.
-                    </Trans>
-                  </span>
-                )}
-                {billOfProcess && !billOfMaterial && (
-                  <span>
-                    <Trans>
-                      Parts on replaced operations stay, on no operation.
-                    </Trans>
-                  </span>
-                )}
-                {pointsOfUse && billOfMaterial && billOfProcess && (
-                  <span>
-                    <Trans>
-                      Points of use of kit parts are not copied: add them after
-                      you save.
-                    </Trans>
-                  </span>
-                )}
-                {unsaved && (
-                  <span>
-                    <Trans>
-                      Your unsaved changes to the rows it replaces are replaced
-                      too.
-                    </Trans>
-                  </span>
-                )}
-                <span>
-                  <Trans>
-                    Nothing is saved until you Review and save. Undo takes the
-                    copy back.
-                  </Trans>
-                </span>
-              </AlertDescription>
-            </Alert>
+            <CopyEffects
+              source={source.data}
+              sourceName={sourceName}
+              billOfMaterial={billOfMaterial}
+              billOfProcess={billOfProcess}
+            />
           )}
           {source.error && (
             <p className="text-sm text-destructive">
@@ -286,5 +192,156 @@ function CopyFromItemBody({
         </Button>
       </ModalFooter>
     </>
+  );
+}
+
+/**
+ * The version the copy reads: the user's pick, else the item's Active one,
+ * else its first; with its method and the name the dialog calls it by.
+ */
+function useCopySource(
+  sourceItemId: string | null,
+  pickedVersion: string | null
+) {
+  const versions = useLoaderQuery<typeof itemVersionsLoader>(
+    sourceItemId ? path.to.api.methodItemVersions(sourceItemId) : null
+  );
+  const list = versions.data ?? [];
+  const versionId =
+    pickedVersion ??
+    list.find((v) => v.status === "Active")?.id ??
+    list[0]?.id ??
+    null;
+  const source = useLoaderQuery<MethodDocumentJson>(
+    versionId ? path.to.api.methodDocument("make", versionId) : null
+  );
+  const version = list.find((v) => v.id === versionId);
+  const name = version ? methodVersionName(version) : null;
+  const sourceName = [source.data?.root.readableId, name]
+    .filter(Boolean)
+    .join(" ");
+  return { versions, list, versionId, source, sourceName };
+}
+
+function SourceVersionSelect({
+  hasItem,
+  isPending,
+  list,
+  versionId,
+  onPick
+}: {
+  hasItem: boolean;
+  isPending: boolean;
+  list: ReturnType<typeof useCopySource>["list"];
+  versionId: string | null;
+  onPick: (versionId: string) => void;
+}) {
+  const { t } = useLingui();
+  const ids = useId();
+  return (
+    <FormControl isDisabled={!hasItem || list.length === 0}>
+      <FormLabel htmlFor={`${ids}-version`}>
+        <Trans>Source version</Trans>
+      </FormLabel>
+      <Select
+        value={versionId ?? undefined}
+        onValueChange={onPick}
+        disabled={!hasItem || list.length === 0}
+      >
+        <SelectTrigger id={`${ids}-version`}>
+          <SelectValue
+            placeholder={
+              !hasItem
+                ? t`Choose an item first`
+                : isPending
+                  ? t`Loading…`
+                  : t`This item has no method`
+            }
+          />
+        </SelectTrigger>
+        <SelectContent>
+          {list.map((v) => (
+            <SelectItem key={v.id} value={v.id}>
+              <span className="flex items-center gap-2">
+                {methodVersionName(v)}
+                <MakeMethodVersionStatus
+                  status={v.status as MakeMethodStatus}
+                />
+              </span>
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </FormControl>
+  );
+}
+
+/** What the copy replaces in this Draft, in the user's words, before they confirm it. */
+function CopyEffects({
+  source,
+  sourceName,
+  billOfMaterial,
+  billOfProcess
+}: {
+  source: MethodDocumentJson;
+  sourceName: string;
+  billOfMaterial: boolean;
+  billOfProcess: boolean;
+}) {
+  const operations = useMethodEditor((s) => methodSize(s.model).operations);
+  const parts = useMethodEditor((s) => methodSize(s.model).parts);
+  const counts = useChangeCounts();
+  const unsaved = totalChanges(counts) > 0;
+  const sourceOperations = source.rows.operation.length;
+  const sourceParts = source.rows.material.length;
+  const pointsOfUse = source.materialUses.length > 0;
+  return (
+    <Alert>
+      <LuInfo className="h-4 w-4" aria-hidden />
+      <AlertDescription className="flex flex-col gap-1">
+        {billOfProcess && (
+          <span>
+            <Trans>
+              {operations} operations of this Draft are replaced by{" "}
+              {sourceOperations} from {sourceName}.
+            </Trans>
+          </span>
+        )}
+        {billOfMaterial && (
+          <span>
+            <Trans>
+              {parts} parts of this Draft are replaced by {sourceParts} from{" "}
+              {sourceName}.
+            </Trans>
+          </span>
+        )}
+        {billOfProcess && !billOfMaterial && (
+          <span>
+            <Trans>Parts on replaced operations stay, on no operation.</Trans>
+          </span>
+        )}
+        {pointsOfUse && billOfMaterial && billOfProcess && (
+          <span>
+            <Trans>
+              Points of use of kit parts are not copied: add them after you
+              save.
+            </Trans>
+          </span>
+        )}
+        {unsaved && (
+          <span>
+            <Trans>
+              Your unsaved changes to the rows it replaces are replaced too.
+            </Trans>
+          </span>
+        )}
+        <span>
+          <Trans>
+            Nothing is saved until you Review and save. Undo takes the copy
+            back.
+          </Trans>
+        </span>
+      </AlertDescription>
+    </Alert>
   );
 }

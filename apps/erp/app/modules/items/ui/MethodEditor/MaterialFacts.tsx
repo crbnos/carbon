@@ -177,6 +177,10 @@ export function ConsumptionMark({
   );
 }
 
+/** A Make line with a method of its own: its words open that method's flow. */
+const opensFlow = (row: MaterialRow) =>
+  row.consumption.source.type === "make" && !!row.childMethodId;
+
 /**
  * A part line's facts beside its quantity in the tree: where it comes from
  * (its bins, Buy, or its own method's flow), its tracking and how the floor
@@ -185,46 +189,18 @@ export function ConsumptionMark({
 export function MaterialMarks({ row }: { row: MaterialRow }) {
   const { t } = useLingui();
   const facts = useMaterialFacts();
-  const sourceLabel = useSourceLabel();
-  const binNames = useBinNames();
   const { source, tracking, consumption, at } = row.consumption;
   const operation = at ? (facts?.operations.get(at.operationId) ?? "") : null;
-  const sourceText = sourceLabel(source);
-  const consumptionLabel = useConsumptionLabel();
-  const bins =
-    source.type === "pick" ? binNames(source.storageUnitIds).join(", ") : "";
-  const flow = source.type === "make" && !!row.childMethodId;
+  const flow = opensFlow(row);
   const kit = isKitSource(source);
   return (
     <>
       {flow ? (
-        // A part made in this job: its words open its own method's flow.
-        <button
-          type="button"
-          onClick={() => facts?.onOpenChild(row.childMethodId!)}
-          aria-label={`${consumptionLabel(consumption.type, operation, kit)} · ${t`Open flow`}`}
-          title={`${sourceText} · ${t`Open flow`}`}
-          className="flex h-6 shrink-0 items-center gap-1 rounded px-1 text-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <LuNetwork className="size-3.5 shrink-0" />
-          <span aria-hidden className="text-xs @max-[44rem]:hidden">
-            {consumptionLabel(consumption.type, null, kit)}
-          </span>
-        </button>
-      ) : source.type === "buy" ? (
-        <span className="shrink-0 text-xs">
-          <Trans>Buy to order</Trans>
-        </span>
-      ) : bins ? (
-        <span className="max-w-32 truncate text-xs" title={sourceText}>
-          {bins}
-        </span>
-      ) : null}
-      {(tracking === "Batch" || tracking === "Serial") && (
-        <Badge variant="gray" className="shrink-0">
-          {tracking === "Batch" ? <Trans>Batch</Trans> : <Trans>Serial</Trans>}
-        </Badge>
+        <FlowMark row={row} operation={operation} />
+      ) : (
+        <SourceMark source={source} />
       )}
+      <TrackingMark tracking={tracking} />
       {!flow && (
         <ConsumptionMark
           type={consumption.type}
@@ -236,6 +212,70 @@ export function MaterialMarks({ row }: { row: MaterialRow }) {
         />
       )}
     </>
+  );
+}
+
+/** A part made in this job: its words open its own method's flow. */
+function FlowMark({
+  row,
+  operation
+}: {
+  row: MaterialRow;
+  operation: string | null;
+}) {
+  const { t } = useLingui();
+  const facts = useMaterialFacts();
+  const sourceLabel = useSourceLabel();
+  const consumptionLabel = useConsumptionLabel();
+  const { source, consumption } = row.consumption;
+  const sourceText = sourceLabel(source);
+  const kit = isKitSource(source);
+  return (
+    <button
+      type="button"
+      onClick={() => facts?.onOpenChild(row.childMethodId!)}
+      aria-label={`${consumptionLabel(consumption.type, operation, kit)} · ${t`Open flow`}`}
+      title={`${sourceText} · ${t`Open flow`}`}
+      className="flex h-6 shrink-0 items-center gap-1 rounded px-1 text-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <LuNetwork className="size-3.5 shrink-0" />
+      <span aria-hidden className="text-xs @max-[44rem]:hidden">
+        {consumptionLabel(consumption.type, null, kit)}
+      </span>
+    </button>
+  );
+}
+
+/** Where a part that opens no flow comes from: Buy, or the bins it is picked from. */
+function SourceMark({ source }: { source: MaterialConsumption["source"] }) {
+  const sourceLabel = useSourceLabel();
+  const binNames = useBinNames();
+  if (source.type === "buy")
+    return (
+      <span className="shrink-0 text-xs">
+        <Trans>Buy to order</Trans>
+      </span>
+    );
+  const bins =
+    source.type === "pick" ? binNames(source.storageUnitIds).join(", ") : "";
+  if (!bins) return null;
+  return (
+    <span className="max-w-32 truncate text-xs" title={sourceLabel(source)}>
+      {bins}
+    </span>
+  );
+}
+
+function TrackingMark({
+  tracking
+}: {
+  tracking: MaterialConsumption["tracking"];
+}) {
+  if (tracking !== "Batch" && tracking !== "Serial") return null;
+  return (
+    <Badge variant="gray" className="shrink-0">
+      {tracking === "Batch" ? <Trans>Batch</Trans> : <Trans>Serial</Trans>}
+    </Badge>
   );
 }
 

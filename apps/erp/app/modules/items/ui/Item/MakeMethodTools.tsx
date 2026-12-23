@@ -28,11 +28,8 @@ import { getPathToItemMethodVersion } from "~/modules/items/ui/Methods/utils";
 import type { ItemType } from "~/modules/shared/types";
 import { getLinkToItemDetails } from "./ItemForm";
 import MakeMethodVersionStatus from "./MakeMethodVersionStatus";
-import {
-  releasesFirstVersion,
-  useMethodVersions,
-  VersionName
-} from "./MethodVersionActions";
+import { releasesFirstVersion } from "./method-release";
+import { useMethodVersions, VersionName } from "./MethodVersionActions";
 
 /** A version, and for a Draft what making it Active would release (`getMakeMethods`). */
 type MakeMethod = MakeMethodRow & {

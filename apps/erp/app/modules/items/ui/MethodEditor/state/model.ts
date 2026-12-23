@@ -324,13 +324,15 @@ export function buildModel(
   }
 
   for (const list of lists.values()) {
-    const column = ORDER_COLUMN[rows.get(list[0]!)!.entity];
+    const first = list[0] === undefined ? undefined : rows.get(list[0]);
+    const column = first && ORDER_COLUMN[first.entity];
     if (!column) continue;
-    const at = (key: RowKey) => rows.get(key)!.data;
+    // A key with no row has no place of its own: it sorts by id alone.
+    const at = (key: RowKey) => rows.get(key)?.data;
     list.sort(
       (a, b) =>
-        Number(at(a)[column]) - Number(at(b)[column]) ||
-        String(at(a).id).localeCompare(String(at(b).id))
+        Number(at(a)?.[column]) - Number(at(b)?.[column]) ||
+        String(at(a)?.id).localeCompare(String(at(b)?.id))
     );
   }
   const children = new Map<Group, readonly RowKey[]>(lists);
@@ -988,9 +990,9 @@ function deleteIn(tx: Recorder, m: MethodModel, key: RowKey) {
 }
 
 /** A step's key names it in inspection results: a copy starts without one. A correction's order is set apart. */
-const NOT_COPIED: Partial<Record<ModelEntity, readonly string[]>> = {
-  step: ["key"],
-  correction: ["id", "order"]
+const NOT_COPIED: Partial<Record<ModelEntity, ReadonlySet<string>>> = {
+  step: new Set(["key"]),
+  correction: new Set(["id", "order"])
 };
 
 /**
@@ -1016,12 +1018,12 @@ export function duplicateRow(
 
   const copyOne = (from: RowKey, parent: RowKey | null, after: After) => {
     const row = m.rows.get(from)!;
-    const skip = NOT_COPIED[row.entity] ?? [];
+    const skip = NOT_COPIED[row.entity];
     const fields: Record<string, unknown> = Object.fromEntries(
       Object.entries(rowValues(row, m.edits.get(from))).filter(
         ([field, value]) =>
           value !== undefined &&
-          !skip.includes(field) &&
+          !skip?.has(field) &&
           (row.entity === "correction" ||
             canWriteField(m.root.type, row.entity, field))
       )
@@ -1159,12 +1161,12 @@ export function replaceMethod(
   const copies = new Map<RowKey, RowKey>();
   const copyRow = (from: RowKey, parent: RowKey | null, parts: boolean) => {
     const row = source.rows.get(from)!;
-    const skip = NOT_COPIED[row.entity] ?? [];
+    const skip = NOT_COPIED[row.entity];
     const fields = Object.fromEntries(
       Object.entries(row.data).filter(
         ([field, value]) =>
           value !== undefined &&
-          !skip.includes(field) &&
+          !skip?.has(field) &&
           canWriteField(m.root.type, row.entity as MethodRowEntity, field)
       )
     );

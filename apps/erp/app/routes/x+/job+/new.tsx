@@ -38,32 +38,29 @@ export async function loader({ request }: LoaderFunctionArgs) {
     request,
     Permissions.Production.Jobs.View
   );
-  const rework = await getReworkPrefill(
-    client,
-    companyId,
-    new URL(request.url).searchParams
-  );
   // The Complete To pickers. A CIP class is the holding account a job's cost
   // sits in, never a target, so it is filtered out here rather than by name.
-  const [fixedAssetClasses, underConstructionAssets] = await Promise.all([
-    client
-      .from("fixedAssetClass")
-      .select("id, name, isConstructionInProgress")
-      .eq("companyId", companyId)
-      .eq("isConstructionInProgress", false)
-      .order("name"),
-    // Not offered while construction in progress is hidden.
-    CONSTRUCTION_IN_PROGRESS_ENABLED
-      ? getFixedAssets(client, companyId, {
-          search: null,
-          status: "Under Construction",
-          limit: 100,
-          cursor: null,
-          sorts: [],
-          filters: []
-        })
-      : null
-  ]);
+  const [rework, fixedAssetClasses, underConstructionAssets] =
+    await Promise.all([
+      getReworkPrefill(client, companyId, new URL(request.url).searchParams),
+      client
+        .from("fixedAssetClass")
+        .select("id, name, isConstructionInProgress")
+        .eq("companyId", companyId)
+        .eq("isConstructionInProgress", false)
+        .order("name"),
+      // Not offered while construction in progress is hidden.
+      CONSTRUCTION_IN_PROGRESS_ENABLED
+        ? getFixedAssets(client, companyId, {
+            search: null,
+            status: "Under Construction",
+            limit: 100,
+            cursor: null,
+            sorts: [],
+            filters: []
+          })
+        : null
+    ]);
 
   return {
     rework,

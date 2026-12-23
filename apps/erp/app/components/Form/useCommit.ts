@@ -14,7 +14,10 @@ export function useCommit<T>(value: T, onChange?: (value: T) => void) {
   const sent = useRef(json);
   const pending = useRef(false);
   const latest = useRef({ value, json, onChange });
-  latest.current = { value, json, onChange };
+  // Declared before the effect below, which commits what this one stores.
+  useEffect(() => {
+    latest.current = { value, json, onChange };
+  });
   // Reads only refs, so one function serves every render.
   const commit = useCallback(() => {
     const { value, json, onChange } = latest.current;

@@ -25,6 +25,13 @@ export function formatMethodVersion(methodVersion: MethodVersion) {
     : method;
 }
 
+/** The subtitle part for an Active version; null otherwise. */
+export function releasedMethodVersion(methodVersion: MethodVersion | null) {
+  return methodVersion && !isUnreleasedMethod(methodVersion)
+    ? formatMethodVersion(methodVersion)
+    : null;
+}
+
 function methodVersionName(methodVersion: MethodVersion) {
   const name = methodVersion.versionLabel
     ? `v${methodVersion.versionLabel}`

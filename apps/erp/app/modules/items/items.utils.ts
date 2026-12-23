@@ -1363,6 +1363,8 @@ function sameContent(a: unknown, b: unknown): boolean {
 // Where an operation sits and whether it runs: neither is what it does.
 const OPERATION_PLACE_FIELDS = new Set(["lineage", "order", "active"]);
 
+const CORRECTION_RETURN_TO = new Set<string>(correctionReturnTo);
+
 /**
  * Everything each operation of one level holds, by the operation's lineage,
  * as text two versions compare: its own fields, and its steps, slides, tools,
@@ -3110,8 +3112,9 @@ export function planMethodChange(
       return;
     }
     if (change.op === "create" || change.op === "update") {
+      const editable = new Set<string>(EDITABLE_FIELDS[entity]);
       const unknown = Object.keys(change.fields).filter(
-        (field) => !EDITABLE_FIELDS[entity].includes(field)
+        (field) => !editable.has(field)
       );
       for (const field of unknown)
         refuse(
@@ -3348,7 +3351,7 @@ export function planMethodChange(
           `Another correction of this method is named "${row.name}"`
         );
       }
-      if (!(correctionReturnTo as readonly string[]).includes(row.returnTo)) {
+      if (!CORRECTION_RETURN_TO.has(row.returnTo)) {
         refuse(
           "invalid_value",
           "correction",

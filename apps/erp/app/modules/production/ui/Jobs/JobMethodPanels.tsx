@@ -67,17 +67,15 @@ import { Hidden, Input, Submit } from "~/components/Form";
 import { useUnitOfMeasure } from "~/components/Form/UnitOfMeasure";
 import { StepFileThumbnails } from "~/components/StepFileThumbnails";
 import { usePermissions, useUser } from "~/hooks";
-import { Section, text } from "~/modules/items/ui/MethodEditor/InspectorForm";
+import { text } from "~/modules/items/ui/MethodEditor/field-values";
+import { Section } from "~/modules/items/ui/MethodEditor/InspectorForm";
 import {
   useChangeCounts,
   useMethodEditor,
   useMethodEditorStore
 } from "~/modules/items/ui/MethodEditor/state/hooks";
 import { totalChanges } from "~/modules/items/ui/MethodEditor/state/model";
-import type {
-  MethodEditorPanels,
-  SavedRow
-} from "~/modules/items/ui/MethodEditor/state/panels";
+import type { SavedRow } from "~/modules/items/ui/MethodEditor/state/panels";
 import { reloadHead } from "~/modules/items/ui/MethodEditor/state/reload";
 import {
   jobOperationNoteValidator,
@@ -162,18 +160,9 @@ export function JobLiveProvider({
 
 /** A job operation's live status, assignee, dates and floor actions. Needs a `JobLiveProvider`. */
 export function JobOperationSummary({ operationId }: { operationId: string }) {
-  const { t } = useLingui();
-  const { locale } = useLocale();
   const live = useContext(JobLiveContext);
   const operation = live?.operations.get(operationId);
   if (!live || !operation) return null;
-  const projected = operation.projectedCompletionAt?.slice(0, 10) ?? null;
-  // Calendar days, compared as dates: positive is a projected finish that is late.
-  const behindDays =
-    projected && operation.dueDate
-      ? parseDate(projected).compare(parseDate(operation.dueDate))
-      : 0;
-  const batch = operation.jobOperationBatch;
   const issueUrl = `${path.to.newIssue}?${new URLSearchParams({
     jobOperationId: operation.id,
     operationSupplierProcessId: operation.operationSupplierProcessId ?? "",
@@ -195,86 +184,125 @@ export function JobOperationSummary({ operationId }: { operationId: string }) {
             value={operation.assignee ?? undefined}
           />
         </div>
-        {operation.reworkId && (
-          <Badge variant="red">
-            <Trans>Rework</Trans>
-          </Badge>
-        )}
-        {batch &&
-          (batch.status === "Active" || batch.status === "Completing") && (
-            <Badge
-              variant={batch.status === "Completing" ? "yellow" : "secondary"}
-            >
-              {batch.readableId}
-            </Badge>
-          )}
+        <OperationFlags operation={operation} />
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        {projected && (
-          <span
-            className={cn(
-              "inline-flex items-center gap-1 whitespace-nowrap text-xs",
-              behindDays > 0 ? "text-destructive" : "text-muted-foreground"
-            )}
-          >
-            <LuSquareChartGantt className="size-3 shrink-0" aria-hidden />
-            <span className="sr-only">
-              <Trans>Projected</Trans>{" "}
-            </span>
-            {formatDate(projected, undefined, locale)}
-            {behindDays > 0 && (
-              <span className="sr-only">
-                ,{" "}
-                <Plural
-                  value={behindDays}
-                  one="behind target by # day"
-                  other="behind target by # days"
-                />
-              </span>
-            )}
-          </span>
-        )}
+        <ProjectedFinish
+          projectedCompletionAt={operation.projectedCompletionAt}
+          dueDate={operation.dueDate}
+        />
         <OperationDueDatePicker
           operationId={operation.id}
           dueDate={operation.dueDate}
           manuallyScheduled={operation.manuallyScheduled}
         />
-        <Button asChild isIcon variant="secondary" size="sm">
-          <a
-            data-testid={getTestId("action", "operation.openInMes")}
-            href={path.to.external.mesJobOperation(operation.id)}
-            aria-label={t`Open in MES`}
-            title={t`Open in MES`}
-          >
-            <LuPlay aria-hidden />
-          </a>
-        </Button>
-        <Button asChild isIcon variant="secondary" size="sm">
-          <Link
-            to={issueUrl}
-            aria-label={t`Create Issue`}
-            title={t`Create Issue`}
-          >
-            <LuShieldX aria-hidden />
-          </Link>
-        </Button>
+        <OperationLinks operationId={operation.id} issueUrl={issueUrl} />
       </div>
     </div>
   );
 }
 
-/** A job's panels in the method editor's inspector, for saved rows. */
-export const jobMethodPanels: MethodEditorPanels = {
-  operationSummary: JobOperationRowSummary,
-  operation: JobOperationPanel,
-  step: JobStepRecords
-};
+function OperationFlags({ operation }: { operation: LiveOperation }) {
+  const batch = operation.jobOperationBatch;
+  return (
+    <>
+      {operation.reworkId && (
+        <Badge variant="red">
+          <Trans>Rework</Trans>
+        </Badge>
+      )}
+      {batch &&
+        (batch.status === "Active" || batch.status === "Completing") && (
+          <Badge
+            variant={batch.status === "Completing" ? "yellow" : "secondary"}
+          >
+            {batch.readableId}
+          </Badge>
+        )}
+    </>
+  );
+}
 
-function JobOperationRowSummary({ row }: { row: SavedRow }) {
+function ProjectedFinish({
+  projectedCompletionAt,
+  dueDate
+}: {
+  projectedCompletionAt: string | null;
+  dueDate: string | null;
+}) {
+  const { locale } = useLocale();
+  const projected = projectedCompletionAt?.slice(0, 10) ?? null;
+  if (!projected) return null;
+  // Calendar days, compared as dates: positive is a projected finish that is late.
+  const behindDays = dueDate
+    ? parseDate(projected).compare(parseDate(dueDate))
+    : 0;
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 whitespace-nowrap text-xs",
+        behindDays > 0 ? "text-destructive" : "text-muted-foreground"
+      )}
+    >
+      <LuSquareChartGantt className="size-3 shrink-0" aria-hidden />
+      <span className="sr-only">
+        <Trans>Projected</Trans>{" "}
+      </span>
+      {formatDate(projected, undefined, locale)}
+      {behindDays > 0 && (
+        <span className="sr-only">
+          ,{" "}
+          <Plural
+            value={behindDays}
+            one="behind target by # day"
+            other="behind target by # days"
+          />
+        </span>
+      )}
+    </span>
+  );
+}
+
+function OperationLinks({
+  operationId,
+  issueUrl
+}: {
+  operationId: string;
+  issueUrl: string;
+}) {
+  const { t } = useLingui();
+  return (
+    <>
+      <Button asChild isIcon variant="secondary" size="sm">
+        <a
+          data-testid={getTestId("action", "operation.openInMes")}
+          href={path.to.external.mesJobOperation(operationId)}
+          aria-label={t`Open in MES`}
+          title={t`Open in MES`}
+        >
+          <LuPlay aria-hidden />
+        </a>
+      </Button>
+      <Button asChild isIcon variant="secondary" size="sm">
+        <Link
+          to={issueUrl}
+          aria-label={t`Create Issue`}
+          title={t`Create Issue`}
+        >
+          <LuShieldX aria-hidden />
+        </Link>
+      </Button>
+    </>
+  );
+}
+
+/** A job operation row's live summary, for the method editor's inspector. */
+export function JobOperationRowSummary({ row }: { row: SavedRow }) {
   return <JobOperationSummary operationId={row.id} />;
 }
 
-function JobOperationPanel({ row }: { row: SavedRow }) {
+/** A job operation's shop floor syncs, events and chat, for the method editor's inspector. */
+export function JobOperationPanel({ row }: { row: SavedRow }) {
   if (row.values.operationType === "Outside Processing") return null;
   return (
     <Section title={<Trans>On the shop floor</Trans>} grid={false}>
@@ -564,24 +592,7 @@ function OperationEvents({ operationId }: { operationId: string }) {
 }
 
 function ProductionEventActivity({ event }: { event: ProductionEvent }) {
-  const { t } = useLingui();
-  const duration = event.duration
-    ? formatDurationMilliseconds(event.duration * 1000)
-    : null;
-  const message =
-    event.type === "Setup"
-      ? duration
-        ? t`did ${duration} of setup`
-        : t`started setup`
-      : event.type === "Labor"
-        ? duration
-          ? t`did ${duration} of labor`
-          : t`started labor`
-        : event.type === "Machine"
-          ? duration
-            ? t`did ${duration} of machine`
-            : t`started machine`
-          : "";
+  const message = useProductionEventMessage(event);
   return (
     <Activity
       employeeId={event.employeeId ?? event.createdBy}
@@ -591,18 +602,35 @@ function ProductionEventActivity({ event }: { event: ProductionEvent }) {
         event.type ? (
           <TimeTypeIcon
             type={event.type}
-            className={cn(
-              event.type === "Labor"
-                ? "text-emerald-500"
-                : event.type === "Machine"
-                  ? "text-blue-500"
-                  : "text-yellow-500"
-            )}
+            className={cn(eventIconClass(event.type))}
           />
         ) : null
       }
     />
   );
+}
+
+function useProductionEventMessage(event: ProductionEvent) {
+  const { t } = useLingui();
+  const duration = event.duration
+    ? formatDurationMilliseconds(event.duration * 1000)
+    : null;
+  if (event.type === "Setup") {
+    return duration ? t`did ${duration} of setup` : t`started setup`;
+  }
+  if (event.type === "Labor") {
+    return duration ? t`did ${duration} of labor` : t`started labor`;
+  }
+  if (event.type === "Machine") {
+    return duration ? t`did ${duration} of machine` : t`started machine`;
+  }
+  return "";
+}
+
+function eventIconClass(type: NonNullable<ProductionEvent["type"]>) {
+  if (type === "Labor") return "text-emerald-500";
+  if (type === "Machine") return "text-blue-500";
+  return "text-yellow-500";
 }
 
 function OperationChat({ operationId }: { operationId: string }) {
@@ -719,7 +747,7 @@ function OperationChat({ operationId }: { operationId: string }) {
 }
 
 /** What the shop floor recorded for a step. Read only for a step with records. */
-function JobStepRecords({ row }: { row: SavedRow }) {
+export function JobStepRecords({ row }: { row: SavedRow }) {
   const hasRecords = useMethodEditor(
     (s) => s.head.recorded?.stepIdsWithRecords.has(row.id) ?? false
   );
@@ -765,10 +793,6 @@ function StepRecordValue({
   step: SavedRow;
   record: StepRecord;
 }) {
-  const { t } = useLingui();
-  const units = useUnitOfMeasure();
-  const [people] = usePeople();
-  const numberFormatter = useNumberFormatter();
   const name = text(step.name);
   switch (step.type) {
     case "Task":
@@ -776,20 +800,8 @@ function StepRecordValue({
       return (
         <Checkbox checked={record.booleanValue ?? false} aria-label={name} />
       );
-    case "Measurement": {
-      if (typeof record.numericValue !== "number") return null;
-      const min = step.minValue as number | null;
-      const max = step.maxValue as number | null;
-      const outside =
-        (min !== null && record.numericValue < min) ||
-        (max !== null && record.numericValue > max);
-      return (
-        <p className={cn("text-sm", outside && "text-destructive")}>
-          {numberFormatter.format(record.numericValue)}{" "}
-          {units.find((u) => u.value === step.unitOfMeasureCode)?.label}
-        </p>
-      );
-    }
+    case "Measurement":
+      return <MeasurementRecordValue step={step} record={record} />;
     case "Timestamp":
       return (
         <p className="text-sm">
@@ -797,23 +809,9 @@ function StepRecordValue({
         </p>
       );
     case "Person":
-      return (
-        <p className="text-sm">
-          {people.find((p) => p.id === record.userValue)?.name}
-        </p>
-      );
+      return <PersonRecordValue userId={record.userValue} />;
     case "File":
-      return record.value ? (
-        <a
-          className="flex items-center gap-2 text-xs"
-          href={getPrivateUrl(record.value)}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <LuPaperclip className="size-4 text-muted-foreground" />
-          {t`View File`}
-        </a>
-      ) : null;
+      return <FileRecordValue value={record.value} />;
     case "Inspection":
       return (
         <div className="flex items-center gap-2 text-sm">
@@ -827,4 +825,48 @@ function StepRecordValue({
     default:
       return <p className="text-sm">{record.value}</p>;
   }
+}
+
+function MeasurementRecordValue({
+  step,
+  record
+}: {
+  step: SavedRow["values"];
+  record: StepRecord;
+}) {
+  const units = useUnitOfMeasure();
+  const numberFormatter = useNumberFormatter();
+  if (typeof record.numericValue !== "number") return null;
+  const min = step.minValue as number | null;
+  const max = step.maxValue as number | null;
+  const outside =
+    (min !== null && record.numericValue < min) ||
+    (max !== null && record.numericValue > max);
+  return (
+    <p className={cn("text-sm", outside && "text-destructive")}>
+      {numberFormatter.format(record.numericValue)}{" "}
+      {units.find((u) => u.value === step.unitOfMeasureCode)?.label}
+    </p>
+  );
+}
+
+function PersonRecordValue({ userId }: { userId: StepRecord["userValue"] }) {
+  const [people] = usePeople();
+  return <p className="text-sm">{people.find((p) => p.id === userId)?.name}</p>;
+}
+
+function FileRecordValue({ value }: { value: StepRecord["value"] }) {
+  const { t } = useLingui();
+  if (!value) return null;
+  return (
+    <a
+      className="flex items-center gap-2 text-xs"
+      href={getPrivateUrl(value)}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      <LuPaperclip className="size-4 text-muted-foreground" />
+      {t`View File`}
+    </a>
+  );
 }

@@ -546,7 +546,8 @@ export function layoutMethodFlow(input: FlowInput): MethodFlowLayout {
       const op = byId.get(id);
       return op ? [op] : [];
     });
-    const ordered = input.operations.filter((op) => operations.includes(op));
+    const inRun = new Set(operations);
+    const ordered = input.operations.filter((op) => inRun.has(op));
     ordered.forEach((op, i) => {
       nodes.push({
         kind: "operation",

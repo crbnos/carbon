@@ -11922,6 +11922,8 @@ export async function syncMakeMethod(
             // The methods are locked above (lockItemMakeMethods), or new in
             // this transaction, so the stamps can come last.
             for (const id of [...writtenMethodIds].sort()) {
+              // In id order on the transaction, so two syncs never deadlock.
+              // react-doctor-disable-next-line react-doctor/async-await-in-loop
               await stampMethodRevision(trx, {
                 root: { type: "make", id },
                 source: "Sync",
@@ -14831,6 +14833,8 @@ async function insertByShape(
     shapes.set(key, [...(shapes.get(key) ?? []), row]);
   }
   for (const group of shapes.values())
+    // One transaction connection: its writes run one at a time.
+    // react-doctor-disable-next-line react-doctor/async-await-in-loop
     await insertRows(tx, table, group as never);
 }
 
@@ -15025,6 +15029,8 @@ async function applyMethodWrites(
   ] as const) {
     const inserts = plan.rows[entity].inserts;
     if (inserts.length > 0)
+      // Parents first: a child row's foreign key names a row written before it.
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop
       await insertByShape(
         tx,
         t.rows[entity],
@@ -15071,6 +15077,8 @@ async function applyMethodWrites(
   for (const entity of METHOD_ROW_ENTITIES) {
     const updates = plan.rows[entity].updates;
     if (updates.length > 0) {
+      // One transaction connection: its writes run one at a time.
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop
       await updateRowsById(
         tx,
         t.rows[entity],

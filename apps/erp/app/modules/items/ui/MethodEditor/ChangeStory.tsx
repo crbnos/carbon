@@ -191,28 +191,33 @@ function KindBadge({ kind }: { kind: StoryKind }) {
   );
 }
 
+function KindCountWords({ kind, count }: { kind: StoryKind; count: number }) {
+  switch (kind) {
+    case "added":
+      return <Plural value={count} one="# added" other="# added" />;
+    case "removed":
+      return <Plural value={count} one="# removed" other="# removed" />;
+    case "swapped":
+      return <Plural value={count} one="# swapped" other="# swapped" />;
+    case "moved":
+      return <Plural value={count} one="# moved" other="# moved" />;
+    case "reordered":
+      return <Plural value={count} one="# reordered" other="# reordered" />;
+    case "linked":
+      return <Plural value={count} one="# linked" other="# linked" />;
+    case "unlinked":
+      return <Plural value={count} one="# unlinked" other="# unlinked" />;
+    case "edited":
+      return <Plural value={count} one="# edited" other="# edited" />;
+  }
+}
+
 function KindCount({ kind, count }: { kind: StoryKind; count: number }) {
   const { variant, icon: Icon } = KIND[kind];
   return (
     <Badge variant={variant} className="gap-1">
       <Icon aria-hidden className="size-3" />
-      {kind === "added" ? (
-        <Plural value={count} one="# added" other="# added" />
-      ) : kind === "removed" ? (
-        <Plural value={count} one="# removed" other="# removed" />
-      ) : kind === "swapped" ? (
-        <Plural value={count} one="# swapped" other="# swapped" />
-      ) : kind === "moved" ? (
-        <Plural value={count} one="# moved" other="# moved" />
-      ) : kind === "reordered" ? (
-        <Plural value={count} one="# reordered" other="# reordered" />
-      ) : kind === "linked" ? (
-        <Plural value={count} one="# linked" other="# linked" />
-      ) : kind === "unlinked" ? (
-        <Plural value={count} one="# unlinked" other="# unlinked" />
-      ) : (
-        <Plural value={count} one="# edited" other="# edited" />
-      )}
+      <KindCountWords kind={kind} count={count} />
     </Badge>
   );
 }
@@ -448,6 +453,80 @@ function Shifted({ shifted }: { shifted: readonly OperationNumber[] }) {
   );
 }
 
+/** A correction's own group, or one of its operations. */
+function CorrectionHeading({
+  correction,
+  order,
+  name
+}: {
+  correction: NonNullable<StoryGroup["correction"]>;
+  order: StoryGroup["order"];
+  name: StoryGroup["name"];
+}) {
+  const number = correction.number ?? "";
+  return (
+    <>
+      <span className="inline-flex h-5 shrink-0 items-center rounded border border-border bg-background px-1.5 font-mono text-xs whitespace-nowrap">
+        {order === null ? (
+          <Trans>C{number}</Trans>
+        ) : (
+          <Trans>
+            C{number} · Op {order}
+          </Trans>
+        )}
+      </span>
+      <span className="min-w-0 truncate">
+        {order === null ? name : (name ?? correction.name)}
+      </span>
+    </>
+  );
+}
+
+function OperationHeading({
+  order,
+  name,
+  was
+}: {
+  order: NonNullable<StoryGroup["order"]>;
+  name: StoryGroup["name"];
+  was: StoryGroup["was"];
+}) {
+  return (
+    <>
+      <OpChip order={order} />
+      <span className="min-w-0 truncate">{name}</span>
+      {was !== null && (
+        <span className="shrink-0 text-xs font-normal text-muted-foreground">
+          <Trans>was Op {was}</Trans>
+        </span>
+      )}
+    </>
+  );
+}
+
+function GroupHeading({
+  group,
+  rootType
+}: {
+  group: StoryGroup;
+  rootType: MethodRoot["type"];
+}) {
+  const { order, name, was, correction } = group;
+  if (correction)
+    return (
+      <CorrectionHeading correction={correction} order={order} name={name} />
+    );
+  if (order !== null)
+    return <OperationHeading order={order} name={name} was={was} />;
+  if (group.operation)
+    return <Trans>An operation no longer on the method</Trans>;
+  return rootType === "make" ? (
+    <Trans>Materials for the whole method</Trans>
+  ) : (
+    <Trans>Materials and other changes</Trans>
+  );
+}
+
 function GroupSection({
   group,
   rootType,
@@ -457,44 +536,10 @@ function GroupSection({
   rootType: MethodRoot["type"];
   selection?: RowSelection;
 }) {
-  const { order, name, was, correction } = group;
-  const number = correction?.number ?? "";
   return (
     <section className="flex flex-col gap-2">
       <h3 className="flex min-w-0 items-center gap-2 text-sm font-medium">
-        {correction ? (
-          // A correction's own group, or one of its operations.
-          <>
-            <span className="inline-flex h-5 shrink-0 items-center rounded border border-border bg-background px-1.5 font-mono text-xs whitespace-nowrap">
-              {order === null ? (
-                <Trans>C{number}</Trans>
-              ) : (
-                <Trans>
-                  C{number} · Op {order}
-                </Trans>
-              )}
-            </span>
-            <span className="min-w-0 truncate">
-              {order === null ? name : (name ?? correction.name)}
-            </span>
-          </>
-        ) : order !== null ? (
-          <>
-            <OpChip order={order} />
-            <span className="min-w-0 truncate">{name}</span>
-            {was !== null && (
-              <span className="shrink-0 text-xs font-normal text-muted-foreground">
-                <Trans>was Op {was}</Trans>
-              </span>
-            )}
-          </>
-        ) : group.operation ? (
-          <Trans>An operation no longer on the method</Trans>
-        ) : rootType === "make" ? (
-          <Trans>Materials for the whole method</Trans>
-        ) : (
-          <Trans>Materials and other changes</Trans>
-        )}
+        <GroupHeading group={group} rootType={rootType} />
       </h3>
       <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">
         {group.items.map((item) => (
@@ -775,17 +820,28 @@ function Added({ children }: { children: ReactNode }) {
   );
 }
 
+/** Each part with a key from its own text; a repeat counts up, so no two share one. */
+function keyedParts(parts: readonly WordPart[]) {
+  const seen = new Map<string, number>();
+  return parts.map((part) => {
+    const content = `${part.kind}:${part.text}`;
+    const nth = seen.get(content) ?? 0;
+    seen.set(content, nth + 1);
+    return { key: `${content}:${nth}`, part };
+  });
+}
+
 /** Text with the words struck out and the words written marked in place. */
 function WordDiff({ parts }: { parts: readonly WordPart[] }) {
   return (
     <p className="max-h-48 overflow-auto rounded-md border border-border bg-muted/30 px-2 py-1.5 leading-relaxed break-words whitespace-pre-wrap">
-      {parts.map((part, i) =>
+      {keyedParts(parts).map(({ key, part }) =>
         part.kind === "same" ? (
-          <span key={i}>{part.text}</span>
+          <span key={key}>{part.text}</span>
         ) : part.kind === "removed" ? (
-          <Removed key={i}>{part.text}</Removed>
+          <Removed key={key}>{part.text}</Removed>
         ) : (
-          <Added key={i}>{part.text}</Added>
+          <Added key={key}>{part.text}</Added>
         )
       )}
     </p>

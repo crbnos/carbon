@@ -35,7 +35,7 @@ cd tests && pnpm exec vitest list integration/items/method-write-locks integrati
 - Save Method from a job or quote: `saveBackMethod` (`production.service.ts`) writes into no version a commit could not change (`makeMethodsNotEditable`, under the row locks); nor does Get Method (`requireMethodCopyTarget`). A sub-assembly goes to its item's newest such Draft, else to a new Draft copied from its `activeMakeMethods` version (`saveBackTargets`); one a locked notice holds is refused by name. Rows keep the lineage of those they replace (`saveBackLineage`). Corrections keep triggers and targets.
 - Job upgrades: `mergeMethodUpgrade`, `methodRolloutState`, `getMethodRollout`, `upgradeJobMethod`, queued by `upgradeJobMethods` and run by `methodUpgradeFunction` (`utils/method-upgrade.server.ts`).
 - The editor: `routes/x+/method+/$rootType.$rootId.tsx` renders `ui/MethodEditor/Workspace.tsx`, its state in `state/` (`store.ts`, `model.ts`). It saves through `ReviewSheet.tsx`; `HistorySheet.tsx` lists commits; `WhereUsed.tsx` draws the Matrix view. Its lock: `getMethodEditability`, the commit's rule; a failed read locks.
-- Job-only editor panels: `state/panels.tsx`, filled by `jobMethodPanels` (`production/ui/Jobs/JobMethodPanels.tsx`).
+- Job-only editor panels: `state/panels.tsx`, filled by `jobMethodPanels` (`production/ui/Jobs/job-method-panels.ts`).
 - Read-only method card: `ui/MethodEditor/MethodSummary.tsx`, read by `getMethodSummary`.
 - Upgrades from a version: `ui/Item/RolloutDialog.tsx`.
 - The HTTP API: `apps/erp/app/routes/api+/methods+/`.

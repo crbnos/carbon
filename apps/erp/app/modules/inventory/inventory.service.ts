@@ -32329,6 +32329,8 @@ export async function scrapJobReworkUnit(
     trx,
     companyId
   );
+  // One transaction connection: its queries run one at a time.
+  // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
   const postingStatus = await journalPostingStatus(trx, companyId);
   const today = datetime
     .today(await getCompanyTimeZone(trx, companyId))
@@ -32535,6 +32537,8 @@ export async function issueJobReworkUnits(
     trx,
     companyId
   );
+  // One transaction connection: its queries run one at a time.
+  // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
   const postingStatus = await journalPostingStatus(trx, companyId);
   const companyToday = datetime
     .today(await getCompanyTimeZone(trx, companyId))

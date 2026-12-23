@@ -53,9 +53,6 @@ export type SearchedItem = {
 const SEARCHED_ITEM_COLUMNS =
   "id, readableIdWithRevision, name, type, unitOfMeasureCode, itemTrackingType, looseKit, defaultMethodType";
 
-export const PART_TYPES = ["Part", "Material", "Consumable"] as const;
-export const TOOL_TYPES = ["Tool"] as const;
-
 const ChangeNoticeContext = createContext<string | null>(null);
 
 /**
@@ -135,12 +132,10 @@ export function ItemResults({
   onPick: (item: SearchedItem) => void;
 }) {
   const { t } = useLingui();
-  const store = useMethodEditorStore();
   const changeNoticeId = useContext(ChangeNoticeContext);
-  const { carbon } = useCarbon();
-  const companyId = useUser().company.id;
   const permissions = usePermissions();
   const newPart = useDrawerItem<string>();
+  const { pick, pickCreated } = usePickItem(onPick);
   const [query, setQuery] = useState("");
   const q = useDeferredValue(query.trim());
   const result = useLoaderQuery<typeof itemSearchLoader>(
@@ -148,20 +143,16 @@ export function ItemResults({
     { keepPreviousData: true }
   );
   const found = result.data?.data ?? [];
-  const items = found.filter((item) => !excludeIds?.includes(item.id));
+  const excluded = new Set(excludeIds);
+  const items = found.filter((item) => !excluded.has(item.id));
   const name = query.trim();
   // The typed text is an item that exists: it is picked, not created again.
   const named = found.find(
     (item) => item.readableIdWithRevision?.toLowerCase() === name.toLowerCase()
   );
-  const namesExcluded = !!named && !!excludeIds?.includes(named.id);
+  const namesExcluded = !!named && excluded.has(named.id);
   const ownId = named?.readableIdWithRevision ?? name;
-  // A part search creates a part; a tool search, a tool.
-  const createType = types.includes("Part")
-    ? "Part"
-    : types.includes("Tool")
-      ? "Tool"
-      : null;
+  const createType = createTypeOf(types);
   const canCreate =
     !!name &&
     !named &&
@@ -169,51 +160,6 @@ export function ItemResults({
       ? permissions.has(Permissions.Parts.Parts.Create)
       : createType === "Tool" &&
         permissions.has(Permissions.Parts.Tools.Create));
-
-  const pick = (item: SearchedItem) => {
-    const label = {
-      readableIdWithRevision: item.readableIdWithRevision ?? item.name,
-      name: item.name,
-      unitOfMeasureCode: item.unitOfMeasureCode,
-      itemTrackingType: item.itemTrackingType,
-      looseKit: item.looseKit
-    };
-    store.getState().addLabels({ items: { [item.id]: label } });
-    onPick(item);
-    // The method a Make to Order line of the item opens, as the save links it.
-    if (carbon)
-      void carbon
-        .from("activeMakeMethods")
-        .select("id")
-        .eq("itemId", item.id)
-        .eq("companyId", companyId)
-        .limit(1)
-        .maybeSingle()
-        .then(({ data }) => {
-          if (data?.id)
-            store.getState().addLabels({
-              items: { [item.id]: { ...label, makeMethodId: data.id } }
-            });
-        });
-  };
-
-  /** The item just saved, read back and picked as a search result would be. */
-  const pickCreated = async (id: string) => {
-    if (!carbon) return;
-    const created = await carbon
-      .from("item")
-      .select(SEARCHED_ITEM_COLUMNS)
-      .eq("id", id)
-      .eq("companyId", companyId)
-      .maybeSingle();
-    if (created.error || !created.data) {
-      toast.error(
-        t`The new item was saved, but could not be added. Search for it.`
-      );
-      return;
-    }
-    pick(created.data);
-  };
 
   return (
     <>
@@ -275,61 +221,149 @@ export function ItemResults({
         </CommandList>
       </Command>
       {/* Outside the list, so the form's keys never reach it. */}
-      {newPart.item !== null && createType === "Tool" && (
-        <ToolForm
+      {newPart.item !== null && (
+        <NewItemForm
           key={newPart.key}
+          createType={createType}
+          name={newPart.item}
           open={newPart.isOpen}
-          type="modal"
           onCreated={(id) => void pickCreated(id)}
           onClose={() => {
             newPart.close();
             newPart.afterClose();
-          }}
-          initialValues={{
-            id: "",
-            revision: "0",
-            name: newPart.item,
-            description: "",
-            // The New Tool page's defaults: tools are kept in stock.
-            replenishmentSystem: "Buy",
-            defaultMethodType: "Pull from Inventory",
-            itemTrackingType: "Inventory",
-            unitOfMeasureCode: "EA",
-            unitCost: 0,
-            shelfLifeCalculateFromBom: false,
-            tags: []
-          }}
-        />
-      )}
-      {newPart.item !== null && createType === "Part" && (
-        <PartForm
-          key={newPart.key}
-          open={newPart.isOpen}
-          type="modal"
-          onCreated={(id) => void pickCreated(id)}
-          onClose={() => {
-            newPart.close();
-            newPart.afterClose();
-          }}
-          initialValues={{
-            id: "",
-            revision: "0",
-            name: newPart.item,
-            description: "",
-            itemTrackingType: "Inventory",
-            // The New Part page's defaults: most new lines are bought parts.
-            replenishmentSystem: "Buy",
-            unitOfMeasureCode: "EA",
-            defaultMethodType: "Pull from Inventory",
-            unitCost: 0,
-            lotSize: 0,
-            shelfLifeCalculateFromBom: false,
-            tags: []
           }}
         />
       )}
     </>
   );
+}
+
+/** What a search creates: a part search a part, a tool search a tool. */
+function createTypeOf(types: readonly string[]): "Part" | "Tool" | null {
+  if (types.includes("Part")) return "Part";
+  return types.includes("Tool") ? "Tool" : null;
+}
+
+/**
+ * Picks an item: records its label in the editor, then tells the caller.
+ * `pickCreated` reads an item just saved and picks it as a search result
+ * would be.
+ */
+function usePickItem(onPick: (item: SearchedItem) => void) {
+  const { t } = useLingui();
+  const store = useMethodEditorStore();
+  const { carbon } = useCarbon();
+  const companyId = useUser().company.id;
+
+  const pick = (item: SearchedItem) => {
+    const label = {
+      readableIdWithRevision: item.readableIdWithRevision ?? item.name,
+      name: item.name,
+      unitOfMeasureCode: item.unitOfMeasureCode,
+      itemTrackingType: item.itemTrackingType,
+      looseKit: item.looseKit
+    };
+    store.getState().addLabels({ items: { [item.id]: label } });
+    onPick(item);
+    // The method a Make to Order line of the item opens, as the save links it.
+    if (carbon)
+      void carbon
+        .from("activeMakeMethods")
+        .select("id")
+        .eq("itemId", item.id)
+        .eq("companyId", companyId)
+        .limit(1)
+        .maybeSingle()
+        .then(({ data }) => {
+          if (data?.id)
+            store.getState().addLabels({
+              items: { [item.id]: { ...label, makeMethodId: data.id } }
+            });
+        });
+  };
+
+  const pickCreated = async (id: string) => {
+    if (!carbon) return;
+    const created = await carbon
+      .from("item")
+      .select(SEARCHED_ITEM_COLUMNS)
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .maybeSingle();
+    if (created.error || !created.data) {
+      toast.error(
+        t`The new item was saved, but could not be added. Search for it.`
+      );
+      return;
+    }
+    pick(created.data);
+  };
+
+  return { pick, pickCreated };
+}
+
+/** The form for the part or tool the search offers to create, named by the typed text. */
+function NewItemForm({
+  createType,
+  name,
+  open,
+  onCreated,
+  onClose
+}: {
+  createType: "Part" | "Tool" | null;
+  name: string;
+  open: boolean;
+  onCreated: (id: string) => void;
+  onClose: () => void;
+}) {
+  if (createType === "Tool")
+    return (
+      <ToolForm
+        open={open}
+        type="modal"
+        onCreated={onCreated}
+        onClose={onClose}
+        initialValues={{
+          id: "",
+          revision: "0",
+          name,
+          description: "",
+          // The New Tool page's defaults: tools are kept in stock.
+          replenishmentSystem: "Buy",
+          defaultMethodType: "Pull from Inventory",
+          itemTrackingType: "Inventory",
+          unitOfMeasureCode: "EA",
+          unitCost: 0,
+          shelfLifeCalculateFromBom: false,
+          tags: []
+        }}
+      />
+    );
+  if (createType === "Part")
+    return (
+      <PartForm
+        open={open}
+        type="modal"
+        onCreated={onCreated}
+        onClose={onClose}
+        initialValues={{
+          id: "",
+          revision: "0",
+          name,
+          description: "",
+          itemTrackingType: "Inventory",
+          // The New Part page's defaults: most new lines are bought parts.
+          replenishmentSystem: "Buy",
+          unitOfMeasureCode: "EA",
+          defaultMethodType: "Pull from Inventory",
+          unitCost: 0,
+          lotSize: 0,
+          shelfLifeCalculateFromBom: false,
+          tags: []
+        }}
+      />
+    );
+  return null;
 }
 
 /** A field that shows the chosen item by its label and changes it through `ItemSearchDialog`. */
