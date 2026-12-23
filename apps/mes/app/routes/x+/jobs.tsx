@@ -159,9 +159,9 @@ export default function JobsRoute() {
   );
   const sort = isJobSort(storedSort) ? storedSort : defaultJobSort;
   const sortLabels: Record<JobSort, string> = {
-    due: t`Due first`,
+    newest: t`Newest first`,
     oldest: t`Oldest first`,
-    newest: t`Newest first`
+    due: t`Due first`
   };
 
   const workCenterOptions = useMemo(

@@ -15,7 +15,7 @@ const sorts = {
 
 export type JobSort = keyof typeof sorts;
 
-export const defaultJobSort: JobSort = "due";
+export const defaultJobSort: JobSort = "newest";
 
 export function isJobSort(value: unknown): value is JobSort {
   return typeof value === "string" && Object.hasOwn(sorts, value);
