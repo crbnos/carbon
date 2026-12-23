@@ -2199,7 +2199,8 @@ export const requestMethodRelease = defineServiceFn({
  * Cancels the version's waiting release request, so the version takes
  * changes again. The one who asked or an approver of the item withdraws it.
  * When no approval rule covers the item any more, no one can decide the
- * request: anyone who may edit the item's method withdraws it.
+ * request: anyone who may edit the item's method withdraws it. The caller
+ * must be able to see the item; an API key needs Edit on an item page.
  *
  * @param makeMethodId - The Draft make method version
  *
@@ -2207,8 +2208,17 @@ export const requestMethodRelease = defineServiceFn({
  */
 export const withdrawMethodRelease = defineServiceFn({
   input: z.object({ makeMethodId: z.string().min(1) }),
-  permission: makeMethodViewRule,
+  // A write: who may withdraw is decided below, so the gate is membership
+  // and the item's View rule is checked in the body.
+  permission: "employee",
   async run(ctx, { makeMethodId }) {
+    const keyRefused = refuseKeyWithout(
+      ctx,
+      service.methodRequestKeyGate("make")
+    );
+    if (keyRefused) return keyRefused;
+    const hidden = await ctx.check(makeMethodViewRule, { makeMethodId });
+    if (hidden) return hidden;
     const companyId = ctx.company.id;
     const pending = await service.pendingMethodRelease(
       ctx.asSystem.pg,
