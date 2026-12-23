@@ -73,6 +73,14 @@ export async function runCreateAction(params: {
 
   // An operation that does more than create says what it did.
   const summary = isRecord(payload) ? payload.summary : undefined;
+  if (isRecord(payload) && payload.skipped === true) {
+    return {
+      ok: true,
+      skipped: true,
+      outputs: {},
+      summary: typeof summary === "string" ? summary : "Nothing changed."
+    };
+  }
   return {
     ok: true,
     outputs: { record: entityValue(entity, id) },

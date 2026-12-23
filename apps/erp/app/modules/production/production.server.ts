@@ -58,8 +58,7 @@ import * as timer from "@carbon/lib/production/timer";
 import { readUnitHolds } from "@carbon/lib/production/unit-hold-read";
 import {
   getTrackedEntitiesForOperation,
-  readOperationUnitFacts,
-  resolveWorkUnit
+  readOperationUnitFacts
 } from "@carbon/lib/production/work-unit-resolve";
 import { trackWorkEvent } from "@carbon/lib/telemetry";
 import { getLogger } from "@carbon/logger";
@@ -4092,31 +4091,13 @@ export const issueItemToJob = defineServiceFn({
         });
       }
 
-      const work = await resolveWorkUnit({
-        client: ctx.asSystem.supabase,
-        companyId,
-        operationId: line.jobOperationId,
-        mode: "require"
+      const parentTrackedEntityId = await service.resolveIssueOutput(ctx, {
+        jobOperationId: line.jobOperationId,
+        jobMakeMethodId: line.jobMakeMethodId,
+        jobName
       });
-      if (work.kind === "refuse") {
-        return new RuleError({ message: work.message });
-      }
-      let parentTrackedEntityId = work.kind === "unit" ? work.unitId : null;
-      if (!parentTrackedEntityId) {
-        const units = await service.getLiveMakeMethodUnits(db, {
-          companyId,
-          jobMakeMethodId: line.jobMakeMethodId
-        });
-        if (units.length !== 1) {
-          return new RuleError({
-            message:
-              units.length === 0
-                ? `${jobName} has no unit to issue into.`
-                : `${jobName} has more than one unit to issue into. Issue it at the station.`
-          });
-        }
-        parentTrackedEntityId = units[0]!;
-      }
+      if (parentTrackedEntityId instanceof RuleError)
+        return parentTrackedEntityId;
 
       posting = {
         type: "trackedEntitiesToOperation",
@@ -4146,6 +4127,69 @@ export const issueItemToJob = defineServiceFn({
       id: job.id,
       summary: `Issued ${round(quantity)}${unit} of ${itemName}${batches} to ${jobName}.`
     };
+  }
+});
+
+const refillInputs = {
+  stockTransferId: z.string().min(1),
+  jobId: z.string().min(1),
+  itemId: z.string().min(1),
+  jobOperationId: z.string().min(1).optional()
+};
+const rateField = z.string().trim().min(1);
+const refillPermission = Permissions.all(
+  Permissions.Production.Jobs.Edit,
+  Permissions.Inventory.StockTransfers.View
+);
+
+/**
+ * Consume the previous batch after a refill.
+ *
+ * @remarks
+ * On a completed stock transfer to the job material's bin, issue the previous
+ * batch's full remainder to the job. The first fill and unrelated transfers
+ * issue nothing. An optional numeric job field saves usage per day.
+ *
+ * @param stockTransferId - The completed transfer that refilled the bin.
+ * @param jobId - The job using the batch.
+ * @param itemId - The batch-tracked material.
+ * @param jobOperationId - The operation when the item has several lines.
+ * @param rateField - ID of the active numeric Job custom field for the daily rate.
+ * @mcp
+ */
+export const consumePreviousBatch = defineServiceFn({
+  input: z.object({ ...refillInputs, rateField: rateField.optional() }),
+  permission: refillPermission,
+  async run(ctx, input) {
+    const result = await ctx.transaction((tx) =>
+      service.applyBatchRefill(tx, input, true)
+    );
+    return result.isErr() ? result.error : result.value;
+  }
+});
+
+/**
+ * Recalculate a job's consumption rate after a refill.
+ *
+ * @remarks
+ * Saves the previous load less its pre-refill balance, divided by elapsed days,
+ * in the named numeric Job custom field. Leaves stock unchanged.
+ *
+ * @param stockTransferId - The completed transfer that refilled the bin.
+ * @param jobId - The job using the batch.
+ * @param itemId - The batch-tracked material.
+ * @param jobOperationId - The operation when the item has several lines.
+ * @param rateField - ID of the active numeric Job custom field for the daily rate.
+ * @mcp
+ */
+export const recalculateConsumptionRate = defineServiceFn({
+  input: z.object({ ...refillInputs, rateField }),
+  permission: refillPermission,
+  async run(ctx, input) {
+    const result = await ctx.transaction((tx) =>
+      service.applyBatchRefill(tx, input, false)
+    );
+    return result.isErr() ? result.error : result.value;
   }
 });
 

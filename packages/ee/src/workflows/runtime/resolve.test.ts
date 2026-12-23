@@ -3,6 +3,8 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { describe, expect, it } from "vitest";
+import { createWorkflowCatalog } from "../catalog/catalog";
+import { buildCatalogOverlay } from "../catalog/custom-fields";
 import { createRuntimeContext } from "./fixtures";
 import { resolveItem, resolveRef, resolveValue } from "./resolve";
 import { entityValue, pairsValue, primitiveValue } from "./values";
@@ -10,6 +12,44 @@ import { entityValue, pairsValue, primitiveValue } from "./values";
 const po = entityValue("purchaseOrder", "po1");
 
 describe("resolveRef", () => {
+  it.each([
+    ["daily", 4, "4.25", primitiveValue("number", 4.25)],
+    ["daily", 4, 0, primitiveValue("number", 0)],
+    ["daily", 4, "", primitiveValue("null", null)],
+    ["daily", 4, undefined, primitiveValue("null", null)],
+    ["enabled", 1, "false", primitiveValue("boolean", false)]
+  ])(
+    "reads the job’s %s custom field (type %i) stored as %s for the next step",
+    async (id, dataTypeId, stored, expected) => {
+      const catalog = createWorkflowCatalog(
+        buildCatalogOverlay([
+          {
+            table: "job",
+            id,
+            name: id,
+            active: true,
+            listOptions: null,
+            dataTypeId
+          }
+        ])
+      );
+      const ctx = createRuntimeContext({
+        outputs: { refill: { record: entityValue("job", "j1") } },
+        rows: { "job:j1": { customFields: { [id]: stored } } }
+      });
+      const result = await resolveRef(
+        {
+          kind: "ref",
+          nodeId: "refill",
+          output: "record",
+          path: [`customFields.${id}`]
+        },
+        { ...ctx, catalog }
+      );
+      expect(result).toEqual({ ok: true, value: expected });
+    }
+  );
+
   it("stops at nothing rather than failing", async () => {
     const ctx = createRuntimeContext({
       outputs: { trigger: { record: po } },

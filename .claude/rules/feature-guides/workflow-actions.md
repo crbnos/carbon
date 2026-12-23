@@ -1,5 +1,6 @@
 ---
 paths:
+  - "apps/erp/app/utils/workflow-dispatch.server.ts"
   - "packages/ee/src/workflows/catalog/actions.ts"
   - "packages/ee/src/workflows/catalog/operations.ts"
 ---
