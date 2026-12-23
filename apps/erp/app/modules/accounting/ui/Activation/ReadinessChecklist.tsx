@@ -82,9 +82,7 @@ function ItemTypeLabel({ type }: { type: string }) {
   }
 }
 
-/** An account default that is empty or names an inactive account. The other
- *  kind is a Migration Clearing account that is not an Equity posting
- *  account (status `migration-clearing-wrong-kind`). */
+/** Empty or inactive defaults have a separate message from invalid Equity defaults. */
 function isUnsetDefault(item: ActivationCheckItem) {
   return item.status === null || item.status === "Inactive";
 }
@@ -275,6 +273,9 @@ function useCheckDetail(check: ActivationCheck): string | null {
       const wrongKind = check.reasons.includes("migration-clearing-wrong-kind");
       return [
         unset ? t`Set these account defaults to an active account.` : "",
+        check.reasons.includes("retained-earnings-not-equity")
+          ? t`Set Retained Earnings to an active Equity posting account.`
+          : "",
         wrongKind
           ? t`Set the Migration Clearing account to an active Equity account that is not a group.`
           : ""

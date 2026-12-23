@@ -31,6 +31,7 @@ cd packages/database && pnpm exec vitest list src/access
 
 - Previous load and daily usage: `src/refill-reads.ts`.
 - Which subpaths exist: `exports` in `package.json`. Each maps to one file.
+- GL code matching and consolidation rates live in `src/account-import.ts`.
 - A Postgres handle, the pool, a transaction: `getProcessPool`, `withTransaction` (`src/client.ts`).
 - PostgREST-shaped reads and writes over Kysely: `selectRows` (`src/rows.ts`).
 - A failed query from either client is a `DatabaseError`; `classify` gives its `kind` and `reason`, the one place a SQLSTATE is read (`src/database-error.ts`). From anything a caller holds: `describeCause` (`src/error-reason.ts`).

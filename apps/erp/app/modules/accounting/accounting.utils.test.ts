@@ -1349,7 +1349,7 @@ describe("closeBalanceSheetPriorFiscalYears", () => {
       retainedEarningsAccountId: "retained-earnings",
       closedAtEnd: { sales: 1000, rent: 600, cash: 1400 }
     });
-    const byId = Object.fromEntries(closed.map((row) => [row.id, row]));
+    const byId = Object.fromEntries(closed!.map((row) => [row.id, row]));
 
     expect(input).toEqual(snapshot);
     expect(byId["retained-earnings"]?.balanceAtDate).toBe(400);
@@ -1380,7 +1380,7 @@ describe("closeBalanceSheetPriorFiscalYears", () => {
       retainedEarningsAccountId: "retained-earnings",
       closedAtEnd: { sales: 200, rent: 550 }
     });
-    const byId = Object.fromEntries(closed.map((row) => [row.id, row]));
+    const byId = Object.fromEntries(closed!.map((row) => [row.id, row]));
     expect(byId["retained-earnings"]?.balanceAtDate).toBe(-350);
     expect(byId["reserves"]?.balanceAtDate).toBe(-350);
     expect(byId["equity"]?.balanceAtDate).toBe(650);
@@ -1388,6 +1388,7 @@ describe("closeBalanceSheetPriorFiscalYears", () => {
 
   it.each([
     ["missing target", undefined, {}],
+    ["inactive target", "retained-earnings", { active: false }],
     ["group target", "reserves", {}],
     [
       "non-equity target",
@@ -1399,16 +1400,29 @@ describe("closeBalanceSheetPriorFiscalYears", () => {
       "retained-earnings",
       { class: "Equity", incomeBalance: "Income Statement" }
     ]
-  ])("leaves balances unchanged for %s", (_label, targetId, patch) => {
-    const input = makeChart().map((row) =>
-      row.id === "retained-earnings" ? { ...row, ...patch } : row
-    );
+  ])(
+    "refuses to classify prior profit as current earnings for %s",
+    (_label, targetId, patch) => {
+      const input = makeChart().map((row) =>
+        row.id === "retained-earnings" ? { ...row, ...patch } : row
+      );
+      expect(
+        closeBalanceSheetPriorFiscalYears(input, {
+          retainedEarningsAccountId: targetId,
+          closedAtEnd: { sales: 1000, rent: 600 }
+        })
+      ).toBeNull();
+    }
+  );
+
+  it("needs no equity default before any income has accrued", () => {
+    const accounts = makeChart();
     expect(
-      closeBalanceSheetPriorFiscalYears(input, {
-        retainedEarningsAccountId: targetId,
-        closedAtEnd: { sales: 1000, rent: 600 }
+      closeBalanceSheetPriorFiscalYears(accounts, {
+        retainedEarningsAccountId: null,
+        closedAtEnd: { cash: 125 }
       })
-    ).toBe(input);
+    ).toBe(accounts);
   });
 });
 
@@ -1509,6 +1523,7 @@ describe("closeBalanceSheetSeriesPriorFiscalYears", () => {
     ];
 
     const closed = closeBalanceSheetSeriesPriorFiscalYears(series, {
+      includeLedgerClose: true,
       bucketKeys: keys,
       retainedEarningsAccountId: "retained-earnings",
       closedByBucketKey: {
@@ -1517,13 +1532,13 @@ describe("closeBalanceSheetSeriesPriorFiscalYears", () => {
         "2026-04": { sales: 2700, rent: 1700 }
       }
     });
-    const byId = Object.fromEntries(closed.map((row) => [row.id, row]));
+    const byId = Object.fromEntries(closed!.map((row) => [row.id, row]));
 
     // Retained Earnings absorbs strictly prior fiscal years per column
     expect(byId["retained-earnings"]?.periods).toEqual({
-      "2025-03": { balanceAtDate: 200, netChange: 0 },
-      "2026-03": { balanceAtDate: 600, netChange: 0 },
-      "2026-04": { balanceAtDate: 1000, netChange: 0 }
+      "2025-03": { balanceAtDate: 200, netChange: 0, yearEndClose: 200 },
+      "2026-03": { balanceAtDate: 600, netChange: 0, yearEndClose: 600 },
+      "2026-04": { balanceAtDate: 1000, netChange: 0, yearEndClose: 1000 }
     });
 
     // Income statement accounts hold strictly current-FYTD balanceAtDate,

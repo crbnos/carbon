@@ -9,6 +9,7 @@ import {
   type AccountType,
   type AccountUsage,
   assetClassKey,
+  consolidatedRateForClass,
   type ChartAccount,
   type ChartImportRow,
   type DefaultImportRow,
@@ -180,6 +181,7 @@ const NUMBER_BY_ROLE: Record<string, string> = {
   receivablesAccount: "11000",
   bankCashAccount: "10000",
   bankLocalCurrencyAccount: "10000",
+  bankForeignCurrencyAccount: "10000",
   rawMaterialsAccount: "12000",
   finishedGoodsAccount: "12000",
   retainedEarningsAccount: "39000",
@@ -222,10 +224,36 @@ function defaultsFile(
 }
 
 const NONE = { targets: {} };
+it.each([
+  ["Asset", "Current"],
+  ["Liability", "Current"],
+  ["Equity", "Historical"],
+  ["Revenue", "Average"],
+  ["Expense", "Average"]
+] as const)(
+  "defaults a new or reclassified %s account to the %s rate",
+  (cls, rate) => {
+    expect(consolidatedRateForClass(cls)).toBe(rate);
+  }
+);
 const lineOf = (rows: ChartImportRow[], number: string) =>
   rows.find((r) => r.number === number)!.line;
 
 describe("planAccountImport", () => {
+  it.each([
+    ["retainedEarningsAccount", "40000", "retained-earnings-not-equity"],
+    ["bankLocalCurrencyAccount", "11000", "invalid-bank-account"]
+  ])("refuses an incompatible posting account for %s", (role, number, code) => {
+    const chart = customerChart();
+    const plan = planAccountImport(
+      chart,
+      defaultsFile({ [role]: number }),
+      context(),
+      NONE
+    );
+    expect(plan.errors).toContainEqual({ code, line: lineOf(chart, number) });
+  });
+
   it("updates the accounts behind the defaults and deletes the rest", () => {
     const chart = customerChart();
     const plan = planAccountImport(chart, defaultsFile(), context(), NONE);

@@ -8,6 +8,7 @@
 // the enable transaction feeds these and writes what they return.
 
 import { parseDate } from "@internationalized/date";
+import { isBeforeCutover } from "./accounting-cutover-dates";
 import {
   type CostingMethod,
   type ReliefEvent,
@@ -322,8 +323,7 @@ export type HistoricalAccountBalance = {
  * - Each control account emits a `"Historical GL Reclassification"` line
  *   (`-historicalBalance`) paired against `Migration Clearing`, followed by
  *   every document-keyed `OpenItem` paired against `Migration Clearing`.
- * When Historical GL control balances equal Carbon's open sub-ledgers, the
- * handover nets to zero on every control account and `Migration Clearing === 0`.
+ * @throws If the historical ledger does not balance or the handover is invalid.
  */
 export function buildHistoricalHandoverLines(args: {
   items: readonly OpenItem[];
@@ -338,32 +338,40 @@ export function buildHistoricalHandoverLines(args: {
     );
   }
 
+  // The clearing account must also start at zero. No open item may use it.
+  const reconciliation = historicalMigrationClearingByAccount(
+    items,
+    historicalEnding,
+    new Set([...controlAccountIds, clearing.accountId])
+  );
+  assertBalanced(
+    reconciliation.historicalTrialBalanceImbalance,
+    0,
+    EPSILON,
+    "Historical trial balance"
+  );
+
   const lines: OpeningJournalLine[] = [];
   const classByAccount = new Map<string, AccountClass>([
     [clearing.accountId, clearing.accountClass]
   ]);
 
-  // 1. Reclassify staged Historical GL balances out of control accounts via Migration Clearing
-  const historicalDebitByControl = new Map<
-    string,
-    { accountClass: AccountClass; debit: number }
-  >();
   for (const row of historicalEnding) {
-    if (!controlAccountIds.has(row.accountId)) continue;
-    const debitValue = debitSigned(row.accountClass, row.balance);
-    const existing = historicalDebitByControl.get(row.accountId);
-    historicalDebitByControl.set(row.accountId, {
-      accountClass: row.accountClass,
-      debit: (existing?.debit ?? 0) + debitValue
-    });
+    classByAccount.set(row.accountId, row.accountClass);
   }
 
-  for (const [accountId, entry] of historicalDebitByControl) {
-    if (Math.abs(entry.debit) <= EPSILON) continue;
-    classByAccount.set(accountId, entry.accountClass);
+  // The handover must leave every control unchanged even if differences offset.
+  for (const { accountId, trialBalance, difference } of reconciliation.rows) {
+    if (!equals(difference, 0)) {
+      throw new Error(
+        `Historical control account ${accountId} differs from open items by ${difference}`
+      );
+    }
+    if (equals(trialBalance, 0)) continue;
+    const accountClass = classByAccount.get(accountId)!;
     lines.push({
       accountId,
-      amount: round(debitSigned(entry.accountClass, -entry.debit)),
+      amount: debitSigned(accountClass, -trialBalance),
       description: HISTORICAL_RECLASS_DESCRIPTION,
       documentType: null,
       documentId: null,
@@ -372,7 +380,7 @@ export function buildHistoricalHandoverLines(args: {
     });
     lines.push({
       accountId: clearing.accountId,
-      amount: round(debitSigned(clearing.accountClass, entry.debit)),
+      amount: debitSigned(clearing.accountClass, trialBalance),
       description: MIGRATION_CLEARING_DESCRIPTION,
       documentType: null,
       documentId: null,
@@ -381,7 +389,6 @@ export function buildHistoricalHandoverLines(args: {
     });
   }
 
-  // 2. Re-establish document-keyed open sub-ledger items against Migration Clearing
   appendOpenItemLines(
     items,
     controlAccountIds,
@@ -468,7 +475,7 @@ export type HistoricalTrialBalanceMismatch = {
 export function validateHistoricalTrialBalanceAssertion(
   historicalEnding: readonly HistoricalAccountBalance[],
   expectedTrialBalance: readonly TrialBalanceLine[],
-  tolerance: number = MIGRATION_CLEARING_TOLERANCE
+  tolerance: number = EPSILON
 ): HistoricalTrialBalanceMismatch[] {
   const historicalByAccount = new Map<string, number>();
   for (const row of historicalEnding) {
@@ -507,12 +514,17 @@ export function validateHistoricalTrialBalanceAssertion(
   return mismatches;
 }
 
-/** One staged pre-cutover uncleared check or deposit in transit. */
-export type OpeningUnclearedBankItem = {
-  id: string;
+type BankOpeningAccount = {
+  companyId: string;
   bankAccountId: string;
   glAccountId: string;
   glAccountClass: AccountClass;
+  currencyCode: string;
+};
+
+/** One staged pre-cutover uncleared check or deposit in transit. */
+export type OpeningUnclearedBankItem = BankOpeningAccount & {
+  id: string;
   transactionDate: string;
   /** Signed in bank-statement convention (+ debit/inflow to GL, - credit/outflow to GL). */
   amount: number;
@@ -532,24 +544,68 @@ export type BankOpeningTieOutResult = {
   balanced: boolean;
 };
 
-/**
- * Verifies `openingStatementBalance + SUM(unclearedItems.amount) === glBookBalance`
- * (all in debit-signed bank convention) within `MIGRATION_CLEARING_TOLERANCE`.
- */
-export function validateBankOpeningTieOut(args: {
-  bankAccountId: string;
-  glAccountId: string;
+type BankOpening = BankOpeningAccount & {
+  baseCurrencyCode: string;
+  cutoverDate: string;
+  openingStatementDate: string;
   openingStatementBalance: number;
   /** Debit-signed GL book balance on `D - 1`. */
   glBookBalance: number;
-  unclearedItems: readonly Pick<OpeningUnclearedBankItem, "amount">[];
-  tolerance?: number;
-}): BankOpeningTieOutResult {
-  const tolerance = args.tolerance ?? MIGRATION_CLEARING_TOLERANCE;
+  unclearedItems: readonly OpeningUnclearedBankItem[];
+};
+
+/**
+ * The adjusted statement must agree with the ledger to its stored precision.
+ * @throws If the statement or any staged item is invalid for this bank opening.
+ */
+export function validateBankOpeningTieOut(
+  args: BankOpening
+): BankOpeningTieOutResult {
+  if (args.openingStatementDate !== dayBeforeCutover(args.cutoverDate)) {
+    throw new Error("The opening statement must end the day before cutover");
+  }
+  if (!args.currencyCode || args.currencyCode !== args.baseCurrencyCode) {
+    throw new Error(
+      "Bank openings require a statement in the GL base currency"
+    );
+  }
+  if (args.glAccountClass !== "Asset" && args.glAccountClass !== "Liability") {
+    throw new Error("A bank opening requires an asset or liability account");
+  }
+  if (
+    !Number.isFinite(args.openingStatementBalance) ||
+    !Number.isFinite(args.glBookBalance)
+  ) {
+    throw new Error("Bank opening balances must be finite");
+  }
+  const seenIds = new Set<string>();
+  let total = 0;
+  for (const item of args.unclearedItems) {
+    if (
+      item.companyId !== args.companyId ||
+      item.bankAccountId !== args.bankAccountId ||
+      item.glAccountId !== args.glAccountId ||
+      item.glAccountClass !== args.glAccountClass ||
+      item.currencyCode !== args.currencyCode
+    ) {
+      throw new Error(
+        `Uncleared item ${item.id} does not belong to this bank opening`
+      );
+    }
+    if (seenIds.has(item.id)) {
+      throw new Error(`Duplicate uncleared item ${item.id}`);
+    }
+    seenIds.add(item.id);
+    if (!isBeforeCutover(item.transactionDate, args.cutoverDate)) {
+      throw new Error(`Uncleared item ${item.id} must predate the cutover`);
+    }
+    if (!Number.isFinite(item.amount) || equals(item.amount, 0)) {
+      throw new Error(`Invalid amount for uncleared item ${item.id}`);
+    }
+    total += item.amount;
+  }
   const openingStatementBalance = round(args.openingStatementBalance);
-  const unclearedTotal = round(
-    args.unclearedItems.reduce((sum, item) => sum + item.amount, 0)
-  );
+  const unclearedTotal = round(total);
   const impliedBookBalance = round(openingStatementBalance + unclearedTotal);
   const glBookBalance = round(args.glBookBalance);
   const varianceRaw = round(impliedBookBalance - glBookBalance);
@@ -563,7 +619,7 @@ export function validateBankOpeningTieOut(args: {
     impliedBookBalance,
     glBookBalance,
     variance,
-    balanced: equals(variance, 0, tolerance)
+    balanced: equals(variance, 0)
   };
 }
 
@@ -573,14 +629,15 @@ export function validateBankOpeningTieOut(args: {
  * - One `"Opening Statement Balance"` line (marked `PreCleared` during enable),
  * - One individual uncleared line per staged check or deposit in transit so
  *   post-cutover bank statements match them directly via `bankReconciliationMatchJournalLine`.
+ * @throws If the bank opening does not reconcile to its GL account.
  */
-export function buildBankOpeningOpenItems(args: {
-  bankAccountId: string;
-  glAccountId: string;
-  glAccountClass: AccountClass;
-  openingStatementBalance: number;
-  unclearedItems: readonly OpeningUnclearedBankItem[];
-}): OpenItem[] {
+export function buildBankOpeningOpenItems(args: BankOpening): OpenItem[] {
+  const tieOut = validateBankOpeningTieOut(args);
+  if (!tieOut.balanced) {
+    throw new Error(
+      `Bank opening for ${args.bankAccountId} differs from the ledger by ${tieOut.variance}`
+    );
+  }
   const items: OpenItem[] = [];
   const statementNatural = round(
     debitSigned(args.glAccountClass, args.openingStatementBalance)
@@ -900,6 +957,7 @@ export type PreservedInventoryCutoverPlan = {
  */
 export function planPreservedInventoryCutover(args: {
   onHandAtCutover: readonly { itemId: string; quantity: number }[];
+  /** Supply same-day layers in ledger order (createdAt, then entryNumber). */
   existingLayersBeforeCutover: readonly PreservedCostLayer[];
   overrideUnitCostByItem: ReadonlyMap<string, number>;
   fallbackUnitCostByItem: ReadonlyMap<string, number>;
@@ -918,12 +976,18 @@ export function planPreservedInventoryCutover(args: {
   const valuationByItem = new Map<string, number>();
   const mismatches: PreservedInventoryMismatch[] = [];
 
+  const onHand = new Map<string, number>();
   for (const { itemId, quantity } of args.onHandAtCutover) {
-    if (quantity <= EPSILON) continue;
+    onHand.set(itemId, (onHand.get(itemId) ?? 0) + quantity);
+  }
+  // A missing stock row is zero stock, even if cost layers remain open.
+  for (const itemId of new Set([...onHand.keys(), ...layersByItem.keys()])) {
+    const quantity = onHand.get(itemId) ?? 0;
     const overrideCost = args.overrideUnitCostByItem.get(itemId);
     const existing = layersByItem.get(itemId);
 
-    if (overrideCost !== undefined || !existing || existing.length === 0) {
+    if (!existing || (overrideCost !== undefined && quantity > EPSILON)) {
+      if (quantity <= EPSILON) continue;
       toReset.push({ itemId, quantity });
       const unitCost = overrideCost ?? args.fallbackUnitCostByItem.get(itemId);
       if (unitCost !== undefined) {
@@ -932,9 +996,9 @@ export function planPreservedInventoryCutover(args: {
       continue;
     }
 
-    const ordered = [...existing].sort(
-      (a, b) =>
-        a.postingDate.localeCompare(b.postingDate) || a.id.localeCompare(b.id)
+    // The stable sort preserves ledger order for ties. IDs do not encode it.
+    const ordered = existing.sort((a, b) =>
+      a.postingDate.localeCompare(b.postingDate)
     );
     let preservedQuantity = 0;
     let preservedCost = 0;

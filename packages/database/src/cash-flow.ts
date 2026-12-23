@@ -8,8 +8,8 @@
 // posted balances enter the calculation) and builds Operating, Investing,
 // Financing, FX Effect on Cash, and Cash Summary sections.
 
-import { type AccountClass, debitSigned, isAccountClass } from "./ledger";
-import { EPSILON, round } from "./precision";
+import { debitSigned, isAccountClass } from "./ledger";
+import { EPSILON, equals, round } from "./precision";
 
 export const CASH_FLOW_CATEGORIES = [
   "Operating",
@@ -91,6 +91,13 @@ export type CashFlowPeriodCell = {
   balanceAtDate: number;
   translatedNetChange?: number;
   translatedBalance?: number;
+  /**
+   * Natural-signed movement for the statement, in reporting currency at
+   * transaction rates. Derive it from postings. Exclude direct noncash
+   * acquisitions from both the asset and its financing, explicitly using
+   * zero when the entire movement was noncash.
+   */
+  cashFlowChange?: number;
 };
 
 export type CashFlowAccountInput = {
@@ -157,13 +164,8 @@ export type CashFlowStatementResult = {
   cashAccounts: CashFlowLineItem[];
 };
 
-const SYNTHETIC_NET_INCOME_ID = "__net_income__";
-
-function toDebitSigned(accountClass: string | null, amount: number): number {
-  return isAccountClass(accountClass)
-    ? debitSigned(accountClass as AccountClass, amount)
-    : amount;
-}
+/** Balance sheets inject this row into equity. Its income already comes from the posted accounts. */
+export const NET_INCOME_ACCOUNT_ID = "net-income";
 
 function zeroByBucket(bucketKeys: readonly string[]): Record<string, number> {
   return Object.fromEntries(bucketKeys.map((key) => [key, 0]));
@@ -212,22 +214,24 @@ function sumLineValues(
  * of accounts period series.
  *
  * Callers must fetch the series with `includeCurrentYearEarnings: false` so
- * only real posted balances participate. Synthetic `__net_income__` rows are
+ * only real posted balances participate. Synthetic Net Income rows are
  * defensively ignored.
  *
- * When `useTranslated` is true (consolidated or foreign-currency translated
- * views), consecutive buckets chain `beginningCash[i] = endingCash[i - 1]`
- * (and bucket 0 uses `openingCashAtStart` when provided) so `fxEffectOnCash`
- * captures the ASC 230 / IAS 7 effect of exchange rate changes on cash and
- * Ending Cash ties to the translated Balance Sheet to $0.00.
+ * Supply `cashFlowChange` for investing and financing movements and for
+ * translated cash. Also supply it for operating adjustments whose transaction
+ * rates differ from the balance sheet rates. The activity totals must
+ * reconcile to the cash postings independently of the exchange effect.
+ *
+ * @throws If a posting account lacks a valid class or amounts do not reconcile.
+ * @throws If balances, translations or required posting details are missing or invalid.
  */
 export function buildIndirectCashFlowSeries(
   accounts: readonly CashFlowAccountInput[],
   args: {
     bucketKeys: readonly string[];
     useTranslated?: boolean;
-    /** Optional translated opening cash before bucket 0 (closing rate on day before start). */
-    openingCashAtStart?: number;
+    /** Translated opening cash at the preceding close. Separate ranges need one value per key. */
+    openingCashAtStart?: number | Readonly<Record<string, number>>;
     /** Set false only when columns are non-contiguous ranges. Defaults to true. */
     contiguousBuckets?: boolean;
     /** Include Balance Sheet accounts with zero cash effect in every column. */
@@ -241,15 +245,43 @@ export function buildIndirectCashFlowSeries(
   const contiguousBuckets = args.contiguousBuckets ?? true;
   const includeZeroAccounts = Boolean(args.includeZeroAccounts);
 
-  const readFlow = (cell: CashFlowPeriodCell | undefined): number =>
-    useTranslated
-      ? (cell?.translatedNetChange ?? cell?.netChange ?? 0)
-      : (cell?.netChange ?? 0);
-
-  const readEnding = (cell: CashFlowPeriodCell | undefined): number =>
-    useTranslated
-      ? (cell?.translatedBalance ?? cell?.balanceAtDate ?? 0)
-      : (cell?.balanceAtDate ?? 0);
+  const readPeriod = (
+    account: CashFlowAccountInput,
+    key: string,
+    category: CashFlowCategory | null
+  ) => {
+    const cell = account.periods[key];
+    const flow = useTranslated ? cell?.translatedNetChange : cell?.netChange;
+    const ending = useTranslated
+      ? cell?.translatedBalance
+      : cell?.balanceAtDate;
+    if (
+      flow == null ||
+      !Number.isFinite(flow) ||
+      ending == null ||
+      !Number.isFinite(ending)
+    ) {
+      throw new Error(
+        `Incomplete ${useTranslated ? "translated " : ""}balances for account ${account.id} in ${key}`
+      );
+    }
+    if (category === null || (category === "Cash" && !useTranslated)) {
+      return { flow, ending };
+    }
+    // Balance changes alone cannot distinguish buying equipment for a
+    // note from borrowing cash and then spending it on the equipment.
+    const movement = cell?.cashFlowChange;
+    const needsDetail =
+      category === "Cash" ||
+      ((category === "Investing" || category === "Financing") &&
+        Math.abs(flow) > EPSILON);
+    if (movement === undefined ? needsDetail : !Number.isFinite(movement)) {
+      throw new Error(
+        `Missing or invalid cash flow detail for account ${account.id} in ${key}`
+      );
+    }
+    return { flow: movement ?? flow, ending };
+  };
 
   const netIncomeRaw = zeroByBucket(bucketKeys);
   const nonCashLines: CashFlowLineItem[] = [];
@@ -257,36 +289,38 @@ export function buildIndirectCashFlowSeries(
   const investingLines: CashFlowLineItem[] = [];
   const financingLines: CashFlowLineItem[] = [];
   const cashAccounts: CashFlowLineItem[] = [];
-  const rawBeginningCash = zeroByBucket(bucketKeys);
+  const cashMovements = zeroByBucket(bucketKeys);
   const endingCash = zeroByBucket(bucketKeys);
 
   for (const account of accounts) {
     if (account.isGroup) continue;
     if (account.isSystem) continue;
-    if (account.id === SYNTHETIC_NET_INCOME_ID) continue;
+    if (account.id === NET_INCOME_ACCOUNT_ID || account.id === "__net_income__")
+      continue;
     if (args.excludeAccountIds?.has(account.id)) continue;
+    if (!isAccountClass(account.class)) {
+      throw new Error(`Invalid class for account ${account.id}`);
+    }
 
-    if (account.incomeBalance === "Income Statement") {
+    const category = resolveCashFlowCategory(account);
+    if (category === null) {
       for (const key of bucketKeys) {
-        const flow = readFlow(account.periods[key]);
+        const { flow } = readPeriod(account, key, category);
         netIncomeRaw[key] =
-          (netIncomeRaw[key] ?? 0) - toDebitSigned(account.class, flow);
+          (netIncomeRaw[key] ?? 0) - debitSigned(account.class, flow);
       }
       continue;
     }
 
-    const category = resolveCashFlowCategory(account);
-    if (!category) continue;
-
     if (category === "Cash") {
       const cashEndingValues = zeroByBucket(bucketKeys);
       for (const key of bucketKeys) {
-        const cell = account.periods[key];
-        const ending = toDebitSigned(account.class, readEnding(cell));
-        const flow = toDebitSigned(account.class, readFlow(cell));
+        const period = readPeriod(account, key, category);
+        const ending = debitSigned(account.class, period.ending);
+        const flow = debitSigned(account.class, period.flow);
         cashEndingValues[key] = normalizeZero(ending);
         endingCash[key] = (endingCash[key] ?? 0) + ending;
-        rawBeginningCash[key] = (rawBeginningCash[key] ?? 0) + (ending - flow);
+        cashMovements[key] = (cashMovements[key] ?? 0) + flow;
       }
       if (
         includeZeroAccounts ||
@@ -307,8 +341,8 @@ export function buildIndirectCashFlowSeries(
 
     const values = zeroByBucket(bucketKeys);
     for (const key of bucketKeys) {
-      const flow = readFlow(account.periods[key]);
-      values[key] = normalizeZero(-toDebitSigned(account.class, flow));
+      const { flow } = readPeriod(account, key, category);
+      values[key] = normalizeZero(-debitSigned(account.class, flow));
     }
 
     if (!includeZeroAccounts && !hasNonZeroValue(values, bucketKeys)) {
@@ -372,14 +406,26 @@ export function buildIndirectCashFlowSeries(
     const key = bucketKeys[index]!;
     const ending = normalizeZero(endingCash[key] ?? 0);
     endingCash[key] = ending;
+    const movement = normalizeZero(cashMovements[key] ?? 0);
 
     let beginning: number;
-    if (useTranslated && index === 0 && args.openingCashAtStart !== undefined) {
-      beginning = normalizeZero(args.openingCashAtStart);
-    } else if (useTranslated && contiguousBuckets && index > 0) {
-      beginning = endingCash[bucketKeys[index - 1]!] ?? 0;
+    if (contiguousBuckets && index > 0) {
+      beginning = endingCash[bucketKeys[index - 1]!]!;
+    } else if (useTranslated) {
+      // The previous close can use a different rate from this period's cash postings.
+      const opening = args.openingCashAtStart;
+      const prior =
+        typeof opening === "number"
+          ? index === 0
+            ? opening
+            : undefined
+          : opening?.[key];
+      if (prior == null || !Number.isFinite(prior)) {
+        throw new Error(`Missing or invalid translated opening cash in ${key}`);
+      }
+      beginning = normalizeZero(prior);
     } else {
-      beginning = normalizeZero(rawBeginningCash[key] ?? 0);
+      beginning = normalizeZero(ending - movement);
     }
     beginningCash[key] = beginning;
 
@@ -393,15 +439,22 @@ export function buildIndirectCashFlowSeries(
     const netChange = normalizeZero(ending - beginning);
     netChangeInCash[key] = netChange;
 
-    const fxEffect = normalizeZero(
-      netChange -
-        (operating + (investingTotal[key] ?? 0) + (financingTotal[key] ?? 0))
-    );
-    fxEffectOnCash[key] = fxEffect;
+    if (!useTranslated && !equals(netChange, movement)) {
+      throw new Error(
+        `Cash postings do not reconcile to the closing balance in ${key}`
+      );
+    }
+    const activity =
+      operating + (investingTotal[key] ?? 0) + (financingTotal[key] ?? 0);
+    if (!equals(activity, movement)) {
+      throw new Error(
+        `Cash flow activities differ from cash postings by ${round(activity - movement)} in ${key}`
+      );
+    }
+    fxEffectOnCash[key] = useTranslated
+      ? normalizeZero(netChange - movement)
+      : 0;
   }
-
-  const showFxEffect =
-    useTranslated || hasNonZeroValue(fxEffectOnCash, bucketKeys);
 
   return {
     bucketKeys,
@@ -452,7 +505,7 @@ export function buildIndirectCashFlowSeries(
     investingTotal,
     financingTotal,
     fxEffectOnCash,
-    showFxEffect,
+    showFxEffect: useTranslated,
     netChangeInCash,
     beginningCash,
     endingCash,

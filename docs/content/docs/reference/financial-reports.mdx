@@ -40,9 +40,9 @@ Group (heading) accounts don't hold postings; their totals roll up from their ch
 That rule makes the accounting identities fall out cleanly. A Balance Sheet root nets Assets minus Liabilities minus Equity to roughly zero. The Income Statement root is Revenue minus Expense, which is net income.
 
 <Callout type="info" title="Net Income is computed, never posted">
-Undistributed profit lives in the Revenue and Expense accounts until a period close moves it. A Balance Sheet would otherwise be out of balance because that profit belongs in equity.
+Each Balance Sheet column shows **Net Income** from the start of that fiscal year through the column's end date. Carbon includes earlier years' profit or loss in **Retained Earnings**. For example, if the fiscal year starts in April, the April column includes profit through March in Retained Earnings.
 
-Carbon closes the gap by summing every Income Statement leaf account and showing it as a single **"Net Income"** line inside the Equity group. It is a calculated row, not an account you can post to. Don't create a "Net Income" account in the chart of accounts.
+The calculation leaves journal lines unchanged. Open Retained Earnings to see the **Year-End Close** adjustment in the ledger drawer through the last column. Choose an active Equity posting account for Retained Earnings in **Default Accounts**. Carbon calculates Net Income for you.
 </Callout>
 
 ## Period and date selection
@@ -55,6 +55,8 @@ All three reports use a start and end date and default to the trailing six month
 These pickers slice by **posting date**, not by the [accounting period](/docs/reference/period-close) a journal landed in, so a report window can span open and closed periods freely. Closing a period doesn't change what a report shows; it just snapshots balances so the reads stay fast.
 
 Alongside the date picker, a company selector lets you view a single company or roll several together (multi-company consolidation, with currency translation when a **"Show translated"** toggle is on), and an account search filters the accounts by name or number.
+
+The Balance Sheet uses the selected company's fiscal year. A consolidated Balance Sheet calculates each company's prior earnings before currency translation.
 
 ## What the reports do not slice
 

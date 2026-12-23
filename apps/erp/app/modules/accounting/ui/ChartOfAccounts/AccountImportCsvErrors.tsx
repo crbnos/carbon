@@ -61,6 +61,12 @@ function CsvErrorMessage({ error }: { error: AccountImportCsvError }) {
       return <Trans>Line {error.line} has no group.</Trans>;
     case "missing-key":
       return <Trans>Line {error.line} has no key.</Trans>;
+    case "invalid-inactive":
+      return (
+        <Trans>
+          Use True or False in the Inactive column on line {error.line}.
+        </Trans>
+      );
     case "invalid-class": {
       const value = error.value;
       return (

@@ -617,6 +617,62 @@ describe("buildHistoricalHandoverLines & historicalMigrationClearingByAccount", 
     ).toHaveLength(2);
   });
 
+  // Understated receivables and payables can cancel on Migration Clearing.
+  const understated = (amount: number) =>
+    openItems.map((item) => ({
+      ...item,
+      amount: item.amount - amount,
+      originalAmount: item.originalAmount - amount
+    }));
+
+  it.each([
+    [
+      "history does not balance",
+      historicalEnding.filter((row) => row.accountId !== CASH),
+      openItems
+    ],
+    [
+      "history carries a balance in Migration Clearing",
+      [
+        ...historicalEnding,
+        { accountId: CASH, accountClass: "Asset", balance: 1 },
+        { accountId: CLEARING, accountClass: "Equity", balance: 1 }
+      ],
+      openItems
+    ],
+    ["control differences offset", historicalEnding, understated(10)],
+    [
+      "control differences offset by one cent",
+      historicalEnding,
+      understated(0.01)
+    ]
+  ] as const)("refuses handover when %s", (_, history, items) => {
+    expect(() =>
+      buildHistoricalHandoverLines({
+        items,
+        historicalEnding: history,
+        controlAccountIds: new Set([AR, AP]),
+        clearing: CLEARING_ACCOUNT
+      })
+    ).toThrow();
+  });
+
+  it("reports a one-cent difference from the expected trial balance", () => {
+    expect(
+      validateHistoricalTrialBalanceAssertion(
+        [{ accountId: CASH, accountClass: "Asset", balance: 500 }],
+        [{ accountId: CASH, accountClass: "Asset", debit: 500.01, credit: 0 }]
+      )
+    ).toEqual([
+      {
+        accountId: CASH,
+        historicalDebit: 500,
+        expectedDebit: 500.01,
+        difference: -0.01
+      }
+    ]);
+  });
+
   it("detects mismatches against an optional expected trial balance assertion", () => {
     const mismatches = validateHistoricalTrialBalanceAssertion(
       historicalEnding,
@@ -645,33 +701,91 @@ describe("buildHistoricalHandoverLines & historicalMigrationClearingByAccount", 
 });
 
 describe("validateBankOpeningTieOut & buildBankOpeningOpenItems", () => {
+  const bank = {
+    companyId: "company",
+    bankAccountId: "bnk-1",
+    glAccountId: CASH,
+    glAccountClass: "Asset" as const,
+    currencyCode: "USD"
+  };
+  const check = {
+    ...bank,
+    id: "cbi-1",
+    transactionDate: "2026-09-28",
+    amount: -60,
+    checkNumber: "4001",
+    description: "Steel Vendor"
+  };
+  const opening = {
+    ...bank,
+    baseCurrencyCode: "USD",
+    cutoverDate: "2026-10-01",
+    openingStatementDate: "2026-09-30",
+    openingStatementBalance: 100,
+    glBookBalance: 40,
+    unclearedItems: [check]
+  };
+
+  it("blocks the opening journal when the bank differs by one cent", () => {
+    const input = { ...opening, glBookBalance: 39.99 };
+    expect(validateBankOpeningTieOut(input)).toMatchObject({
+      variance: 0.01,
+      balanced: false
+    });
+    expect(() => buildBankOpeningOpenItems(input)).toThrow();
+  });
+
+  // An unrelated or repeated check can still produce the expected balance.
+  it.each([
+    ["company", { ...check, companyId: "other-company" }],
+    ["bank", { ...check, bankAccountId: "bnk-2" }],
+    ["GL account", { ...check, glAccountId: AR }],
+    ["account class", { ...check, glAccountClass: "Liability" as const }],
+    ["currency", { ...check, currencyCode: "EUR" }],
+    ["cutover date", { ...check, transactionDate: "2026-10-01" }],
+    ["amount", { ...check, amount: NaN }]
+  ] as const)("refuses an uncleared item with the wrong %s", (_, item) => {
+    const input = { ...opening, unclearedItems: [item] };
+    expect(() => validateBankOpeningTieOut(input)).toThrow();
+    expect(() => buildBankOpeningOpenItems(input)).toThrow();
+  });
+
+  it.each([
+    [
+      "duplicate check",
+      { ...opening, unclearedItems: [check, check], glBookBalance: -20 }
+    ],
+    ["prior statement", { ...opening, openingStatementDate: "2026-09-29" }],
+    ["foreign statement", { ...opening, baseCurrencyCode: "EUR" }],
+    [
+      "revenue account",
+      {
+        ...opening,
+        glAccountClass: "Revenue",
+        unclearedItems: [],
+        glBookBalance: 100
+      }
+    ],
+    ["nonfinite statement", { ...opening, openingStatementBalance: Infinity }]
+  ] as const)("refuses a %s before calculating the opening", (_, input) => {
+    expect(() => validateBankOpeningTieOut(input)).toThrow();
+    expect(() => buildBankOpeningOpenItems(input)).toThrow();
+  });
+
   it("ties $100,000 opening statement + 2 checks (-$4,000, -$1,000) + 1 deposit (+$2,000) to $97,000 GL cash", () => {
     const unclearedItems = [
+      { ...check, amount: -4000 },
       {
-        id: "cbi-1",
-        bankAccountId: "bnk-1",
-        glAccountId: CASH,
-        glAccountClass: "Asset" as const,
-        transactionDate: "2026-09-28",
-        amount: -4000,
-        checkNumber: "4001",
-        description: "Steel Vendor"
-      },
-      {
+        ...bank,
         id: "cbi-2",
-        bankAccountId: "bnk-1",
-        glAccountId: CASH,
-        glAccountClass: "Asset" as const,
         transactionDate: "2026-09-29",
         amount: -1000,
         checkNumber: "4002",
         description: "Tooling Co"
       },
       {
+        ...bank,
         id: "cbi-3",
-        bankAccountId: "bnk-1",
-        glAccountId: CASH,
-        glAccountClass: "Asset" as const,
         transactionDate: "2026-09-30",
         amount: 2000,
         reference: "DEP-99",
@@ -679,13 +793,13 @@ describe("validateBankOpeningTieOut & buildBankOpeningOpenItems", () => {
       }
     ];
 
-    const tieOut = validateBankOpeningTieOut({
-      bankAccountId: "bnk-1",
-      glAccountId: CASH,
+    const input = {
+      ...opening,
       openingStatementBalance: 100000,
       glBookBalance: 97000,
       unclearedItems
-    });
+    };
+    const tieOut = validateBankOpeningTieOut(input);
     expect(tieOut).toEqual({
       bankAccountId: "bnk-1",
       glAccountId: CASH,
@@ -697,13 +811,7 @@ describe("validateBankOpeningTieOut & buildBankOpeningOpenItems", () => {
       balanced: true
     });
 
-    const bankOpenItems = buildBankOpeningOpenItems({
-      bankAccountId: "bnk-1",
-      glAccountId: CASH,
-      glAccountClass: "Asset",
-      openingStatementBalance: 100000,
-      unclearedItems
-    });
+    const bankOpenItems = buildBankOpeningOpenItems(input);
     expect(bankOpenItems).toHaveLength(4);
     expect(bankOpenItems[0]).toMatchObject({
       openItemType: "Bank Opening",
@@ -716,11 +824,8 @@ describe("validateBankOpeningTieOut & buildBankOpeningOpenItems", () => {
     );
 
     const outOfBalance = validateBankOpeningTieOut({
-      bankAccountId: "bnk-1",
-      glAccountId: CASH,
-      openingStatementBalance: 100000,
-      glBookBalance: 96500,
-      unclearedItems
+      ...input,
+      glBookBalance: 96500
     });
     expect(outOfBalance.balanced).toBe(false);
     expect(outOfBalance.variance).toBe(500);
@@ -728,6 +833,84 @@ describe("validateBankOpeningTieOut & buildBankOpeningOpenItems", () => {
 });
 
 describe("planPreservedInventoryCutover", () => {
+  const sameDayLayers = ["z", "a"].map((id, index) => ({
+    id,
+    itemId: "part",
+    projectId: null,
+    trackedEntityId: null,
+    postingDate: "2026-05-01",
+    quantity: 1,
+    cost: index === 0 ? 10 : 50
+  }));
+
+  it.each([
+    { onHandAtCutover: [] },
+    { onHandAtCutover: [{ itemId: "part", quantity: 0 }] }
+  ])(
+    "flags open layers with no stock in $onHandAtCutover",
+    ({ onHandAtCutover }) => {
+      const plan = planPreservedInventoryCutover({
+        onHandAtCutover,
+        existingLayersBeforeCutover: sameDayLayers,
+        overrideUnitCostByItem: new Map(),
+        fallbackUnitCostByItem: new Map()
+      });
+      expect(plan.mismatches).toEqual([
+        {
+          itemId: "part",
+          preservedQuantity: 2,
+          onHandQuantity: 0,
+          quantityDifference: 2
+        }
+      ]);
+    }
+  );
+
+  it.each([
+    ["FIFO", 2, 17],
+    ["LIFO", 1, 50]
+  ] as const)(
+    "relieves same-day layers in ledger order for %s",
+    (method, quantity, expected) => {
+      // An older $7 receipt precedes the two $10 and $50 receipts posted in that order.
+      const plan = planPreservedInventoryCutover({
+        onHandAtCutover: [{ itemId: "part", quantity: 3 }],
+        existingLayersBeforeCutover: [
+          ...sameDayLayers,
+          {
+            ...sameDayLayers[0]!,
+            id: "previous",
+            postingDate: "2026-04-30",
+            cost: 7
+          }
+        ],
+        overrideUnitCostByItem: new Map(),
+        fallbackUnitCostByItem: new Map()
+      });
+      const recosted = recostOutbound(
+        [
+          ...plan.preservedLayers.map((layer) => ({
+            layer: { ...layer, remainingQuantity: layer.quantity, children: [] }
+          })),
+          {
+            outbound: {
+              costLedgerId: "out",
+              itemId: "part",
+              quantity,
+              cost: 0,
+              trackedEntityIds: []
+            }
+          }
+        ],
+        new Map([["part", method]]),
+        new Map([["part", 0]])
+      );
+      expect(recosted.movements).toEqual([
+        { costLedgerId: "out", newCost: expected, delta: expected }
+      ]);
+    }
+  );
+
   it("preserves FIFO and serial layers for recostOutbound while collapsing items with explicit cost overrides", () => {
     const plan = planPreservedInventoryCutover({
       onHandAtCutover: [

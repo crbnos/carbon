@@ -23,6 +23,19 @@ describe("parseTrialBalanceAmount", () => {
 });
 
 describe("parseTrialBalanceCsv", () => {
+  it("refuses two spellings of the same GL code", () => {
+    expect(
+      parseTrialBalanceCsv(csv("01-AP.TX,5,", "01-ap.tx,,5")).errors
+    ).toEqual([
+      {
+        code: "duplicate-account",
+        line: 3,
+        firstLine: 2,
+        accountNumber: "01-ap.tx"
+      }
+    ]);
+  });
+
   it("reads every row", () => {
     expect(parseTrialBalanceCsv(csv("1000,500.25,", "2000,,500.25"))).toEqual({
       rows: [
@@ -97,6 +110,39 @@ describe("parseTrialBalanceCsv", () => {
 });
 
 describe("mapTrialBalanceAccounts", () => {
+  it("matches codes as the chart does and keeps leading zeros significant", () => {
+    const rows = parseTrialBalanceCsv(csv("0010,125,", "01-ap.tx,,125")).rows!;
+    expect(
+      mapTrialBalanceAccounts(
+        rows,
+        new Map([
+          ["10", "other"],
+          ["0010", "cash"],
+          ["01-AP.TX", "payable"]
+        ])
+      )
+    ).toEqual({
+      errors: null,
+      lines: [
+        { accountId: "cash", debit: 125, credit: 0 },
+        { accountId: "payable", debit: 0, credit: 125 }
+      ]
+    });
+  });
+
+  it("refuses case collisions in the destination chart", () => {
+    const rows = parseTrialBalanceCsv(csv("A-10,125,")).rows!;
+    expect(
+      mapTrialBalanceAccounts(
+        rows,
+        new Map([
+          ["A-10", "one"],
+          ["a-10", "two"]
+        ])
+      ).errors
+    ).toEqual([{ code: "ambiguous-account", accountNumber: "A-10" }]);
+  });
+
   const accounts = new Map([
     ["1000", "acct_cash"],
     ["2000", "acct_ap"]

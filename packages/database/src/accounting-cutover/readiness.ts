@@ -49,6 +49,7 @@ export type ActivationCheckReason =
   | "no-fiscal-year-settings"
   | "no-base-currency"
   | "migration-clearing-wrong-kind"
+  | "retained-earnings-not-equity"
   | CutoverDateReason;
 
 /** The status of a Migration Clearing default item of the wrong kind: not an
@@ -114,13 +115,13 @@ export async function getActivationReadiness(
   ]);
 
   // account-defaults: every account column set, to an active account; the
-  // Migration Clearing account an Equity posting account, since the opening
-  // journal signs its lines as equity. A default with a fallback
+  // Migration Clearing and Retained Earnings must be Equity posting accounts
+  // for opening journals and fiscal closes. A default with a fallback
   // (DEFAULT_FALLBACKS) may stay empty: every posting uses the fallback. A
   // feature default (FEATURE_ACCOUNT_DEFAULTS) may stay empty: its postings
   // refuse rather than write a stand-in line.
   const emptyDefaults: ActivationCheckItem[] = [];
-  let clearingIsWrongKind = false;
+  const defaultReasons: ActivationCheckReason[] = [];
   if (defaults) {
     const accounts = await getAccounts(
       db,
@@ -146,21 +147,26 @@ export async function getActivationReadiness(
           status: account ? "Inactive" : null
         });
       } else if (
-        column === "migrationClearingAccount" &&
+        (column === "migrationClearingAccount" ||
+          column === "retainedEarningsAccount") &&
         (account.class !== MIGRATION_CLEARING_ACCOUNT_CLASS || account.isGroup)
       ) {
-        clearingIsWrongKind = true;
+        const reason =
+          column === "migrationClearingAccount"
+            ? MIGRATION_CLEARING_WRONG_KIND
+            : "retained-earnings-not-equity";
+        defaultReasons.push(reason);
         emptyDefaults.push({
           type: "accountDefault",
           id: column,
           readableId: column,
-          status: MIGRATION_CLEARING_WRONG_KIND
+          status: reason
         });
       }
     }
   }
   const unsetDefaults = emptyDefaults.filter(
-    (item) => item.status !== MIGRATION_CLEARING_WRONG_KIND
+    (item) => item.status === null || item.status === "Inactive"
   );
   const accountDefaultsCheck: ActivationCheck = {
     key: "account-defaults",
@@ -175,14 +181,17 @@ export async function getActivationReadiness(
                   .map((item) => item.id)
                   .join(", ")}.`
               : null,
-            clearingIsWrongKind
+            defaultReasons.includes(MIGRATION_CLEARING_WRONG_KIND)
               ? `Set migrationClearingAccount to an active ${MIGRATION_CLEARING_ACCOUNT_CLASS} account that is not a group.`
+              : null,
+            defaultReasons.includes("retained-earnings-not-equity")
+              ? "Set Retained Earnings to an active Equity posting account."
               : null
           ]
             .filter(Boolean)
             .join(" ")
         : null,
-    reasons: clearingIsWrongKind ? ["migration-clearing-wrong-kind"] : [],
+    reasons: defaultReasons,
     items: emptyDefaults,
     count: emptyDefaults.length
   };

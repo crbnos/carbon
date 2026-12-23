@@ -39,6 +39,16 @@ const DEFAULT_ACCOUNT_TYPE_BY_CLASS: Record<AccountClass, AccountType> = {
   Expense: "Expense"
 };
 
+/** Match the seeded chart when creating an account or changing its class. */
+export function consolidatedRateForClass(
+  accountClass: AccountClass
+): "Historical" | "Average" | "Current" {
+  if (accountClass === "Equity") return "Historical";
+  return incomeBalanceOf(accountClass) === "Income Statement"
+    ? "Average"
+    : "Current";
+}
+
 export function incomeBalanceOf(
   accountClass: AccountClass
 ): "Balance Sheet" | "Income Statement" {
@@ -317,6 +327,9 @@ export function classOfAccountType(type: AccountType): AccountClass {
 
 const key = (value: string) => value.trim().toLowerCase();
 
+/** Use only for matching. Preserve the customer's original number in the chart. */
+export const accountNumberKey = key;
+
 /** One row of the customer's chart of accounts. Values are trimmed. */
 export type ChartImportRow = {
   /** The file line; the header is line 1. */
@@ -405,6 +418,8 @@ export type AccountImportError =
   | { code: "default-not-in-chart"; line: number; value: string }
   | { code: "default-missing"; key: string }
   | { code: "migration-clearing-not-equity"; line: number }
+  | { code: "retained-earnings-not-equity"; line: number }
+  | { code: "invalid-bank-account"; line: number }
   | { code: "account-has-history"; accountId: string }
   | { code: "target-not-in-chart"; accountId: string; line: number };
 
@@ -729,6 +744,11 @@ export function planAccountImport(
   }
 
   // 7. Kept rows update their account; the rest are created.
+  const bankLines = new Set([
+    targetByKey.get("bankCashAccount"),
+    targetByKey.get("bankLocalCurrencyAccount"),
+    targetByKey.get("bankForeignCurrencyAccount")
+  ]);
   for (const row of chartRows) {
     const rowClass = classByLine.get(row.line);
     if (!rowClass) continue;
@@ -742,6 +762,19 @@ export function planAccountImport(
       classOfAccountType(account.accountType) === rowClass
         ? account.accountType
         : DEFAULT_ACCOUNT_TYPE_BY_CLASS[rowClass]);
+    if (
+      bankLines.has(row.line) &&
+      accountType !== "Bank" &&
+      accountType !== "Cash"
+    ) {
+      errors.push({ code: "invalid-bank-account", line: row.line });
+    }
+    if (
+      row.line === targetByKey.get("retainedEarningsAccount") &&
+      rowClass !== "Equity"
+    ) {
+      errors.push({ code: "retained-earnings-not-equity", line: row.line });
+    }
     const change: ChartChange = {
       line: row.line,
       number: row.number,

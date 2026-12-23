@@ -12,7 +12,9 @@
 //              (bank withdrawal/check/fee, or credit-card charge)
 
 import { CalendarDate, parseDate } from "@internationalized/date";
-import { round } from "../precision";
+import { assertCurrencyDecimals } from "../accounting-currency";
+import { round, SCALE } from "../precision";
+import { currencies } from "../seed-data";
 
 export const BANK_STATEMENT_FORMATS = [
   "CSV",
@@ -70,6 +72,7 @@ export type CsvColumnMapping = {
   checkNumberColumn?: string | number | null;
   externalIdColumn?: string | number | null;
   currencyColumn?: string | number | null;
+  accountNumberColumn?: string | number | null;
   dateFormat?: CsvDateFormat;
   /**
    * `"standard"`: positive = inflow/debit to GL, negative = outflow/credit to GL.
@@ -182,23 +185,48 @@ function cleanOptional(value: string | null | undefined): string | null {
   return trimmed.length > 0 ? trimmed : null;
 }
 
-function canonicalAmountKey(amount: number): string {
-  const minorUnits = round(amount * 100, 0);
-  const normalized = Object.is(minorUnits, -0) ? 0 : minorUnits;
-  const sign = normalized < 0 ? "-" : "";
-  const abs = Math.abs(normalized);
-  const frac = abs % 100;
-  const whole = (abs - frac) / 100;
-  return `${sign}${whole}.${String(frac).padStart(2, "0")}`;
+type StatementOptions = {
+  defaultCurrencyCode?: string;
+  currencyDecimals?: number;
+  accountNumber?: string;
+};
+
+function statementCurrency(actual?: string | null, expected?: string): string {
+  const destination = cleanOptional(expected)?.toUpperCase();
+  const code = cleanOptional(actual)?.toUpperCase() ?? destination;
+  if (
+    !code ||
+    !/^[A-Z]{3}$/.test(code) ||
+    (destination && destination !== code)
+  ) {
+    throw new Error("Missing or conflicting bank statement currency");
+  }
+  return code;
 }
 
-/**
- * Deterministic deduplication hash for a normalized bank statement line.
- * When a bank supplies a stable transaction id (`externalId`), it dominates;
- * otherwise content + per-statement `occurrenceIndex` preserves legitimate
- * same-day identical fees while deduplicating overlapping statement uploads.
- */
-export function computeExternalLineHash(input: {
+function checkAccount(actual?: string | null, expected?: string) {
+  const normalize = (number?: string | null) =>
+    number?.replace(/\s+/g, "").toUpperCase();
+  if (expected && normalize(actual) !== normalize(expected)) {
+    throw new Error(
+      "The statement does not identify the selected bank account"
+    );
+  }
+}
+
+function requireSingleAccount(multiple: boolean) {
+  if (multiple)
+    throw new Error(
+      "Split multiple statements or bank accounts before importing"
+    );
+}
+
+function bankReference(value: string | null | undefined) {
+  const ref = cleanOptional(value);
+  return ref && !/^(NONREF|NOTPROVIDED|N\/A)$/i.test(ref) ? ref : null;
+}
+
+type LineIdentity = {
   transactionDate: string;
   amount: number;
   currencyCode: string;
@@ -208,30 +236,30 @@ export function computeExternalLineHash(input: {
   counterpartyName?: string | null;
   memo?: string | null;
   occurrenceIndex?: number;
-}): string {
-  const normalizedAmount = canonicalAmountKey(input.amount);
-  const currency = input.currencyCode.trim().toUpperCase();
-  const externalId = cleanOptional(input.externalId);
-  if (externalId) {
-    return sha256Hex(
-      `v1|id|${externalId}|${input.transactionDate}|${normalizedAmount}|${currency}`
-    );
-  }
-  const occurrence = input.occurrenceIndex ?? 0;
-  return sha256Hex(
-    [
-      "v1",
-      "line",
-      input.transactionDate,
-      normalizedAmount,
-      currency,
-      normalizeText(input.checkNumber),
-      normalizeText(input.reference),
-      normalizeText(input.counterpartyName),
-      normalizeText(input.memo),
-      String(occurrence)
-    ].join("|")
-  );
+};
+
+function lineContent(line: LineIdentity): string {
+  return JSON.stringify([
+    line.transactionDate,
+    line.amount,
+    line.currencyCode.trim().toUpperCase(),
+    normalizeText(bankReference(line.checkNumber)),
+    normalizeText(bankReference(line.reference)),
+    normalizeText(line.counterpartyName),
+    normalizeText(line.memo)
+  ]);
+}
+
+/**
+ * A stable transaction ID identifies corrections on the same bank account.
+ * Compare persisted contents before treating a repeated key as a replay.
+ * Without an ID, occurrence numbers distinguish identical fees in a file.
+ */
+export function computeExternalLineHash(input: LineIdentity): string {
+  const id = bankReference(input.externalId);
+  return id
+    ? sha256Hex(`v2|id|${id}`)
+    : sha256Hex(`v2|line|${lineContent(input)}|${input.occurrenceIndex ?? 0}`);
 }
 
 // -- Calendar date parsing via @internationalized/date (never JS Date) --
@@ -326,93 +354,109 @@ export function parseStatementDate(
   return null;
 }
 
+// A symbol can corroborate a bank's configured denomination, never select it.
+// For other currencies require a bare amount or the exact ISO code.
+const currenciesBySymbol = new Map<string, readonly string[]>([
+  ["$", ["USD", "CAD", "AUD", "NZD", "HKD", "SGD", "MXN"]],
+  ["€", ["EUR"]],
+  ["£", ["GBP"]],
+  ["¥", ["JPY", "CNY"]],
+  ["₹", ["INR"]]
+]);
+
+/** Parse unambiguous amounts without losing non-USD minor units. */
 export function parseStatementAmount(
-  raw: string | null | undefined
+  raw: string | null | undefined,
+  currencyDecimals = SCALE,
+  currencyCode?: string
 ): number | null {
-  const trimmed = (raw ?? "").trim();
-  if (!trimmed) return null;
-
+  assertCurrencyDecimals(currencyDecimals);
+  let value = raw?.trim();
+  if (!value) return null;
   let negative = false;
-  let cleaned = trimmed;
-  if (cleaned.startsWith("(") && cleaned.endsWith(")")) {
+  if (value.startsWith("(") && value.endsWith(")")) {
     negative = true;
-    cleaned = cleaned.slice(1, -1).trim();
-  }
-  if (cleaned.endsWith("-")) {
-    negative = !negative;
-    cleaned = cleaned.slice(0, -1).trim();
-  }
-  if (cleaned.startsWith("-")) {
-    negative = !negative;
-    cleaned = cleaned.slice(1).trim();
-  } else if (cleaned.startsWith("+")) {
-    cleaned = cleaned.slice(1).trim();
+    value = value.slice(1, -1).trim();
+  } else if (value.endsWith("-")) {
+    negative = true;
+    value = value.slice(0, -1).trim();
+  } else if (/^[+-]/.test(value)) {
+    negative = value.startsWith("-");
+    value = value.slice(1).trim();
   }
 
-  // Strip currency codes/symbols and whitespace
-  cleaned = cleaned.replace(/[A-Za-z$€£¥₹\s]/g, "");
-  if (!cleaned) return null;
-
-  // Handle European comma decimal ("1.234,56" or "123,45") vs US ("1,234.56")
-  const hasComma = cleaned.includes(",");
-  const hasDot = cleaned.includes(".");
-  if (hasComma && hasDot) {
-    if (cleaned.lastIndexOf(",") > cleaned.lastIndexOf(".")) {
-      cleaned = cleaned.replace(/\./g, "").replace(",", ".");
-    } else {
-      cleaned = cleaned.replace(/,/g, "");
+  // Allow currency labels only at the edges. Never strip an unknown sign or
+  // letters inside the amount (for example, "100 DR" or "12x34").
+  const label = /^([A-Z]{3}|[$€£¥₹])\s*|\s*([A-Z]{3}|[$€£¥₹])$/.exec(value);
+  if (label) {
+    const token = label[1] ?? label[2]!;
+    if (token.length === 3) {
+      if (
+        currencyCode
+          ? token !== currencyCode
+          : !currencies.some(({ code }) => code === token)
+      )
+        return null;
+    } else if (
+      currencyCode &&
+      !currenciesBySymbol.get(token)?.includes(currencyCode)
+    ) {
+      return null;
     }
-  } else if (hasComma) {
-    const parts = cleaned.split(",");
-    if (parts.length === 2 && parts[1]!.length <= 2) {
-      cleaned = `${parts[0]}.${parts[1]}`;
-    } else {
-      cleaned = cleaned.replace(/,/g, "");
-    }
+    value = value.replace(label[0], "");
   }
 
-  const parsed = Number(cleaned);
-  if (!Number.isFinite(parsed)) return null;
-  const signed = negative ? -Math.abs(parsed) : parsed;
-  const rounded = round(signed, 2);
-  return Object.is(rounded, -0) ? 0 : rounded;
+  if (
+    /^\d{1,3}(?:,\d{3})+\.\d+$/.test(value) ||
+    /^\d{1,3}(?:,\d{3}){2,}$/.test(value)
+  ) {
+    value = value.replace(/,/g, "");
+  } else if (/^\d{1,3}(?:\.\d{3})+,\d+$/.test(value)) {
+    value = value.replace(/\./g, "").replace(",", ".");
+  } else if (/^\d+,\d+$/.test(value)) {
+    // A single comma followed by three digits could denote a thousands group.
+    if (/^\d{1,3},\d{3}$/.test(value)) return null;
+    value = value.replace(",", ".");
+  }
+  if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(value)) return null;
+  const parsed = Number(value);
+  if (
+    !Number.isSafeInteger(Number(value.replace(".", ""))) ||
+    round(parsed, currencyDecimals) !== parsed
+  )
+    return null;
+  return negative && parsed !== 0 ? -parsed : parsed;
 }
 
 function finalizeLines(
   rawLines: Omit<ParsedBankStatementLine, "externalLineHash">[]
 ): ParsedBankStatementLine[] {
-  const seenCounts = new Map<string, number>();
-  return rawLines.map((line) => {
-    const amountKey = canonicalAmountKey(line.amount);
-    const baseKey = line.externalId
-      ? `id:${line.externalId}:${line.transactionDate}:${amountKey}`
-      : [
-          line.transactionDate,
-          amountKey,
-          line.currencyCode.toUpperCase(),
-          normalizeText(line.checkNumber),
-          normalizeText(line.reference),
-          normalizeText(line.counterpartyName),
-          normalizeText(line.memo)
-        ].join("|");
-    const occurrenceIndex = seenCounts.get(baseKey) ?? 0;
-    seenCounts.set(baseKey, occurrenceIndex + 1);
-
-    return {
+  const contentsById = new Map<string, string>();
+  const occurrences = new Map<string, number>();
+  const lines: ParsedBankStatementLine[] = [];
+  for (const line of rawLines) {
+    const externalId = bankReference(line.externalId);
+    const content = lineContent(line);
+    let occurrenceIndex = 0;
+    if (externalId) {
+      const previous = contentsById.get(externalId);
+      if (previous === content) continue;
+      if (previous !== undefined)
+        throw new Error("Conflicting transactions share the same bank ID");
+      contentsById.set(externalId, content);
+    } else {
+      occurrenceIndex = occurrences.get(content) ?? 0;
+      occurrences.set(content, occurrenceIndex + 1);
+    }
+    lines.push({
       ...line,
-      externalLineHash: computeExternalLineHash({
-        transactionDate: line.transactionDate,
-        amount: line.amount,
-        currencyCode: line.currencyCode,
-        externalId: line.externalId,
-        checkNumber: line.checkNumber,
-        reference: line.reference,
-        counterpartyName: line.counterpartyName,
-        memo: line.memo,
-        occurrenceIndex
-      })
-    };
-  });
+      externalId,
+      reference: bankReference(line.reference),
+      checkNumber: bankReference(line.checkNumber),
+      externalLineHash: computeExternalLineHash({ ...line, occurrenceIndex })
+    });
+  }
+  return lines;
 }
 
 function computeDateSpan(lines: readonly ParsedBankStatementLine[]): {
@@ -446,6 +490,9 @@ function splitCsvRows(content: string): string[][] {
           field += '"';
           i += 1;
         } else {
+          if (cleaned[i + 1] && !/[,\r\n]/.test(cleaned[i + 1]!)) {
+            throw new Error("Unexpected data after a quoted CSV field");
+          }
           inQuotes = false;
         }
       } else {
@@ -454,6 +501,7 @@ function splitCsvRows(content: string): string[][] {
       continue;
     }
     if (ch === '"') {
+      if (field) throw new Error("Unexpected quote inside a CSV field");
       inQuotes = true;
     } else if (ch === ",") {
       row.push(field);
@@ -473,6 +521,7 @@ function splitCsvRows(content: string): string[][] {
       field += ch;
     }
   }
+  if (inQuotes) throw new Error("Unclosed quoted CSV field");
   if (field.length > 0 || row.length > 0) {
     row.push(field);
     rows.push(row);
@@ -494,6 +543,8 @@ export function parseCsvStatement(
   content: string,
   options: {
     currencyCode: string;
+    currencyDecimals?: number;
+    accountNumber?: string;
     mapping: CsvColumnMapping;
   }
 ): ParsedBankStatement {
@@ -518,16 +569,16 @@ export function parseCsvStatement(
 
   const headers = hasHeader ? rows[0]! : [];
   const dataRows = hasHeader ? rows.slice(1) : rows;
-  const col = (spec: string | number | null | undefined) =>
-    resolveColumnIndex(spec, headers);
+  const col = (spec: string | number | null | undefined) => {
+    if (spec === null || spec === undefined) return -1;
+    const index = resolveColumnIndex(spec, headers);
+    if (!Number.isSafeInteger(index) || index < 0 || index >= rows[0]!.length) {
+      throw new Error(`CSV column "${spec}" was not found`);
+    }
+    return index;
+  };
 
   const dateIdx = col(options.mapping.dateColumn);
-  if (dateIdx < 0) {
-    throw new Error(
-      `CSV date column "${String(options.mapping.dateColumn)}" was not found`
-    );
-  }
-
   const valueDateIdx = col(options.mapping.valueDateColumn);
   const amountIdx = col(options.mapping.amountColumn);
   const debitIdx = col(options.mapping.debitColumn);
@@ -544,16 +595,33 @@ export function parseCsvStatement(
   const checkIdx = col(options.mapping.checkNumberColumn);
   const externalIdIdx = col(options.mapping.externalIdColumn);
   const currencyIdx = col(options.mapping.currencyColumn);
+  const accountIdx = col(options.mapping.accountNumberColumn);
+  if (options.accountNumber && accountIdx < 0) {
+    throw new Error("Map the CSV account number to verify the destination");
+  }
 
   const dateFormat = options.mapping.dateFormat ?? "MDY";
   const signMultiplier =
     options.mapping.amountSignConvention === "inverted" ? -1 : 1;
-  const defaultCurrency = options.currencyCode.trim().toUpperCase();
+  const defaultCurrency = statementCurrency(options.currencyCode);
+  const account =
+    options.accountNumber ??
+    (accountIdx >= 0 ? dataRows[0]?.[accountIdx] : undefined);
 
   const rawLines: Omit<ParsedBankStatementLine, "externalLineHash">[] = [];
   for (let rowIndex = 0; rowIndex < dataRows.length; rowIndex++) {
     const cells = dataRows[rowIndex]!;
     const rowNumber = rowIndex + (hasHeader ? 2 : 1) + skipRows;
+    if (cells.length !== rows[0]!.length) {
+      throw new Error(
+        `CSV row ${rowNumber} has an unexpected number of columns`
+      );
+    }
+    if (accountIdx >= 0) {
+      if (!account?.trim()) throw new Error("Missing CSV account number");
+      checkAccount(cells[accountIdx], account);
+    }
+    const currencyCode = statementCurrency(cells[currencyIdx], defaultCurrency);
     const rawDate = cells[dateIdx] ?? "";
     const transactionDate = parseStatementDate(rawDate, dateFormat);
     if (!transactionDate) {
@@ -561,35 +629,36 @@ export function parseCsvStatement(
       continue;
     }
 
+    const parseAmount = (index: number) =>
+      parseStatementAmount(
+        cells[index],
+        options.currencyDecimals,
+        defaultCurrency
+      );
     let amount: number | null = null;
     if (amountIdx >= 0) {
-      const parsed = parseStatementAmount(cells[amountIdx]);
-      if (parsed !== null) {
-        amount = round(parsed * signMultiplier, 2);
-      }
+      amount = parseAmount(amountIdx);
     } else {
-      const debit =
-        debitIdx >= 0 ? parseStatementAmount(cells[debitIdx]) : null;
-      const credit =
-        creditIdx >= 0 ? parseStatementAmount(cells[creditIdx]) : null;
-      if (debit !== null || credit !== null) {
-        // Bank statement convention: Credit column = inflow (+), Debit column = outflow (-).
-        // `inverted` flips both columns for statements whose columns reverse that convention.
-        const rawNet =
-          (credit ? Math.abs(credit) : 0) - (debit ? Math.abs(debit) : 0);
-        amount = round(rawNet * signMultiplier, 2);
+      const debit = parseAmount(debitIdx);
+      const credit = parseAmount(creditIdx);
+      const invalid =
+        (cells[debitIdx]?.trim() && debit === null) ||
+        (cells[creditIdx]?.trim() && credit === null);
+      if (
+        !invalid &&
+        (debit !== null || credit !== null) &&
+        !(debit && credit)
+      ) {
+        amount = Math.abs(credit ?? 0) - Math.abs(debit ?? 0);
       }
     }
+    if (amount !== null) amount *= signMultiplier;
 
     if (amount === null) {
       warnings.push(`Row ${rowNumber}: skipped missing or invalid amount`);
       continue;
     }
 
-    const currencyCode =
-      cleanOptional(
-        currencyIdx >= 0 ? cells[currencyIdx] : null
-      )?.toUpperCase() ?? defaultCurrency;
     const valueDate =
       valueDateIdx >= 0
         ? parseStatementDate(cells[valueDateIdx], dateFormat)
@@ -655,16 +724,26 @@ function decodeXmlEntities(value: string): string {
 
 export function parseOfxStatement(
   content: string,
-  options?: {
-    defaultCurrencyCode?: string;
-    invertSign?: boolean;
-  }
+  options?: StatementOptions & { invertSign?: boolean }
 ): ParsedBankStatement {
   const warnings: string[] = [];
-  const currencyCode =
-    cleanOptional(extractOfxTag(content, "CURDEF"))?.toUpperCase() ??
-    options?.defaultCurrencyCode?.toUpperCase() ??
-    "USD";
+  requireSingleAccount(
+    (content.match(/<(?:CC)?STMTRS>/gi)?.length ?? 0) > 1 ||
+      (content.match(/<(?:BANK|CC)ACCTFROM>/gi)?.length ?? 0) > 1 ||
+      (content.match(/<BANKTRANLIST>/gi)?.length ?? 0) > 1 ||
+      (content.match(/<CURDEF>/gi)?.length ?? 0) > 1
+  );
+  if (/<CORRECT(?:FITID|ACTION)>/i.test(content)) {
+    throw new Error("Review OFX corrections before importing the statement");
+  }
+  checkAccount(
+    extractOfxTag(content.split(/<BANKTRANLIST>/i)[0]!, "ACCTID"),
+    options?.accountNumber
+  );
+  const currencyCode = statementCurrency(
+    extractOfxTag(content, "CURDEF"),
+    options?.defaultCurrencyCode
+  );
   const signMultiplier = options?.invertSign ? -1 : 1;
 
   const dtStart = parseStatementDate(extractOfxTag(content, "DTSTART"));
@@ -674,10 +753,15 @@ export function parseOfxStatement(
       content
     )?.[1];
   const rawClosing = ledgerBlock
-    ? parseStatementAmount(extractOfxTag(ledgerBlock, "BALAMT"))
+    ? parseStatementAmount(
+        extractOfxTag(ledgerBlock, "BALAMT"),
+        options?.currencyDecimals
+      )
     : null;
+  if (ledgerBlock && rawClosing === null)
+    throw new Error("Invalid OFX ledger balance");
   const closingBalance =
-    rawClosing !== null ? round(rawClosing * signMultiplier, 2) : null;
+    rawClosing !== null ? rawClosing * signMultiplier : null;
 
   const rawLines: Omit<ParsedBankStatementLine, "externalLineHash">[] = [];
   const trnRegex =
@@ -687,13 +771,19 @@ export function parseOfxStatement(
     const block = match[1]!;
     const rawDate = extractOfxTag(block, "DTPOSTED");
     const transactionDate = parseStatementDate(rawDate);
-    const rawAmount = parseStatementAmount(extractOfxTag(block, "TRNAMT"));
+    const rawAmount = parseStatementAmount(
+      extractOfxTag(block, "TRNAMT"),
+      options?.currencyDecimals
+    );
+    const currencyBlock = /<CURRENCY>([\s\S]*?)<\/CURRENCY>/i.exec(block)?.[1];
+    if (currencyBlock)
+      statementCurrency(extractOfxTag(currencyBlock, "CURSYM"), currencyCode);
     if (!transactionDate || rawAmount === null) {
       warnings.push("Skipped OFX <STMTTRN> with missing date or amount");
       continue;
     }
 
-    const amount = round(rawAmount * signMultiplier, 2);
+    const amount = rawAmount * signMultiplier;
     const valueDate = parseStatementDate(extractOfxTag(block, "DTUSER"));
     const fitId = cleanOptional(extractOfxTag(block, "FITID"));
     const name = cleanOptional(extractOfxTag(block, "NAME"));
@@ -771,33 +861,52 @@ function extractXmlText(xml: string, localTag: string): string | null {
 }
 
 function camtSignedAmount(amount: number, indicator: string | null): number {
-  const abs = Math.abs(amount);
-  const signed = indicator?.toUpperCase() === "DBIT" ? -abs : abs;
-  const rounded = round(signed, 2);
-  return Object.is(rounded, -0) ? 0 : rounded;
+  const direction = indicator?.toUpperCase();
+  if (amount < 0 || (direction !== "DBIT" && direction !== "CRDT")) {
+    throw new Error("Invalid camt.053 debit or credit amount");
+  }
+  return direction === "DBIT" && amount !== 0 ? -amount : amount;
+}
+
+function camtCurrency(attributes?: string) {
+  return attributes && /\bCcy\s*=\s*["']([^"']+)["']/i.exec(attributes)?.[1];
 }
 
 export function parseCamt053Statement(
   content: string,
-  options?: { defaultCurrencyCode?: string }
+  options?: StatementOptions
 ): ParsedBankStatement {
   const warnings: string[] = [];
-  const acctBlock = extractXmlBlocks(content, "Acct")[0] ?? "";
-  const defaultCurrency =
-    extractXmlText(acctBlock, "Ccy")?.toUpperCase() ??
-    options?.defaultCurrencyCode?.toUpperCase() ??
-    "USD";
+  const accounts = extractXmlBlocks(content, "Acct");
+  requireSingleAccount(
+    accounts.length > 1 || extractXmlBlocks(content, "Stmt").length > 1
+  );
+  const acctBlock = accounts[0] ?? "";
+  const accountNumber =
+    extractXmlText(acctBlock, "IBAN") ??
+    extractXmlText(extractXmlBlocks(acctBlock, "Othr")[0] ?? "", "Id");
+  checkAccount(accountNumber, options?.accountNumber);
+  const defaultCurrency = statementCurrency(
+    extractXmlText(acctBlock, "Ccy") ??
+      camtCurrency(extractXmlTagWithAttrs(content, "Amt")?.attrs),
+    options?.defaultCurrencyCode
+  );
 
   let openingBalance: number | null = null;
   let closingBalance: number | null = null;
   for (const balBlock of extractXmlBlocks(content, "Bal")) {
     const code = extractXmlText(balBlock, "Cd")?.toUpperCase();
-    const amt = parseStatementAmount(extractXmlText(balBlock, "Amt"));
+    // Available funds (CLAV) can differ from the booked closing balance.
+    if (code !== "OPBD" && code !== "PRCD" && code !== "CLBD") continue;
+    const amtTag = extractXmlTagWithAttrs(balBlock, "Amt");
+    statementCurrency(camtCurrency(amtTag?.attrs), defaultCurrency);
+    const amt = parseStatementAmount(amtTag?.value, options?.currencyDecimals);
     const ind = extractXmlText(balBlock, "CdtDbtInd");
-    if (amt === null) continue;
-    if (code === "OPBD" || code === "PRCD") {
+    if (amt === null) throw new Error("Invalid camt.053 booked balance");
+    if (code === "OPBD" || (code === "PRCD" && openingBalance === null)) {
       openingBalance = camtSignedAmount(amt, ind);
-    } else if (code === "CLBD" || code === "CLAV") {
+    } else if (code === "CLBD") {
+      requireSingleAccount(closingBalance !== null);
       closingBalance = camtSignedAmount(amt, ind);
     }
   }
@@ -805,9 +914,14 @@ export function parseCamt053Statement(
   const rawLines: Omit<ParsedBankStatementLine, "externalLineHash">[] = [];
   for (const ntry of extractXmlBlocks(content, "Ntry")) {
     const amtTag = extractXmlTagWithAttrs(ntry, "Amt");
-    const rawAmount = amtTag ? parseStatementAmount(amtTag.value) : null;
-    const ccyMatch = amtTag ? /\bCcy="([^"]+)"/i.exec(amtTag.attrs) : null;
-    const currencyCode = (ccyMatch?.[1] ?? defaultCurrency).toUpperCase();
+    const rawAmount = parseStatementAmount(
+      amtTag?.value,
+      options?.currencyDecimals
+    );
+    const currencyCode = statementCurrency(
+      camtCurrency(amtTag?.attrs),
+      defaultCurrency
+    );
     const cdtDbtInd = extractXmlText(ntry, "CdtDbtInd");
 
     const bookgBlock = extractXmlBlocks(ntry, "BookgDt")[0] ?? "";
@@ -829,8 +943,8 @@ export function parseCamt053Statement(
     }
 
     const amount = camtSignedAmount(rawAmount, cdtDbtInd);
-    const acctSvcrRef = extractXmlText(ntry, "AcctSvcrRef");
-    const ntryRef = extractXmlText(ntry, "NtryRef");
+    const acctSvcrRef = bankReference(extractXmlText(ntry, "AcctSvcrRef"));
+    const ntryRef = bankReference(extractXmlText(ntry, "NtryRef"));
     const txBlock = extractXmlBlocks(ntry, "TxDtls")[0] ?? ntry;
     const endToEndId = extractXmlText(txBlock, "EndToEndId");
     const checkNumber = extractXmlText(txBlock, "ChqNb");
@@ -901,9 +1015,9 @@ function bai2Amount(
   impliedDecimals: number
 ): number | null {
   const trimmed = (raw ?? "").trim();
-  if (!trimmed) return null;
+  if (!/^[+-]?\d+$/.test(trimmed)) return null;
   const parsed = Number(trimmed);
-  if (!Number.isFinite(parsed)) return null;
+  if (!Number.isSafeInteger(parsed)) return null;
   return round(parsed / 10 ** impliedDecimals, impliedDecimals);
 }
 
@@ -913,11 +1027,9 @@ function stripBai2TrailingSlash(record: string): string {
 
 export function parseBai2Statement(
   content: string,
-  options?: { defaultCurrencyCode?: string; impliedDecimals?: number }
+  options?: StatementOptions & { impliedDecimals?: number }
 ): ParsedBankStatement {
   const warnings: string[] = [];
-  const impliedDecimals = options?.impliedDecimals ?? 2;
-  let currencyCode = options?.defaultCurrencyCode?.toUpperCase() ?? "USD";
   let asOfDate: string | null = null;
   let openingBalance: number | null = null;
   let closingBalance: number | null = null;
@@ -951,17 +1063,30 @@ export function parseBai2Statement(
     }
   }
 
+  const groups = logical.filter((rec) => rec.code === "02");
+  const accounts = logical.filter((rec) => rec.code === "03");
+  requireSingleAccount(groups.length > 1 || accounts.length > 1);
+  checkAccount(accounts[0]?.fields[1], options?.accountNumber);
+  const currencyCode = statementCurrency(
+    cleanOptional(accounts[0]?.fields[2]) ?? groups[0]?.fields[6],
+    options?.defaultCurrencyCode
+  );
+  const impliedDecimals =
+    options?.impliedDecimals ??
+    options?.currencyDecimals ??
+    currencies.find((currency) => currency.code === currencyCode)
+      ?.decimalPlaces;
+  if (impliedDecimals === undefined || impliedDecimals > SCALE)
+    throw new Error("Invalid BAI2 implied decimals");
+  assertCurrencyDecimals(impliedDecimals);
+
   const rawLines: Omit<ParsedBankStatementLine, "externalLineHash">[] = [];
   for (const rec of logical) {
     if (rec.code === "02") {
       // 02,receiver,originator,groupStatus,asOfDate(YYMMDD),asOfTime,currencyCode,...
       asOfDate = parseStatementDate(rec.fields[4]) ?? asOfDate;
-      currencyCode =
-        cleanOptional(rec.fields[6])?.toUpperCase() ?? currencyCode;
     } else if (rec.code === "03") {
       // 03,accountNumber,currencyCode,typeCode,amount,itemCount,fundsType,...
-      currencyCode =
-        cleanOptional(rec.fields[2])?.toUpperCase() ?? currencyCode;
       const summaryFields = [
         ...rec.fields.slice(3),
         ...rec.continuations.flatMap((c) => c.split(","))
@@ -978,7 +1103,13 @@ export function parseBai2Statement(
       // 16,typeCode,amount,fundsType,[funds fields...],bankRef,customerRef,text
       const typeCodeNum = Number(rec.fields[1]);
       const baseAmount = bai2Amount(rec.fields[2], impliedDecimals);
-      if (!Number.isFinite(typeCodeNum) || baseAmount === null) {
+      if (
+        !Number.isInteger(typeCodeNum) ||
+        typeCodeNum < 100 ||
+        typeCodeNum >= 700 ||
+        baseAmount === null ||
+        baseAmount < 0
+      ) {
         warnings.push(`Skipped invalid BAI2 16 record`);
         continue;
       }
@@ -997,8 +1128,8 @@ export function parseBai2Statement(
         idx += 1 + (Number.isFinite(distCount) ? distCount * 2 : 0);
       }
 
-      const bankRef = cleanOptional(rec.fields[idx]);
-      const customerRef = cleanOptional(rec.fields[idx + 1]);
+      const bankRef = bankReference(rec.fields[idx]);
+      const customerRef = bankReference(rec.fields[idx + 1]);
       const inlineText = rec.fields.slice(idx + 2).join(",");
       const fullMemo = cleanOptional(
         [inlineText, ...rec.continuations].filter(Boolean).join(" ")
@@ -1049,14 +1180,20 @@ export function parseBai2Statement(
 
 // -- 5. SWIFT MT940 Parser --
 
-function parseMt940BalanceTag(body: string): {
+function parseMt940BalanceTag(
+  body: string,
+  currencyDecimals?: number
+): {
   balance: number;
   date: string | null;
   currencyCode: string;
 } | null {
   const m = /^([CD])(\d{6})([A-Z]{3})([0-9,]+)$/.exec(body.trim());
   if (!m) return null;
-  const amount = parseStatementAmount(m[4]!.replace(",", "."));
+  const amount = parseStatementAmount(
+    m[4]!.replace(",", "."),
+    currencyDecimals
+  );
   if (amount === null) return null;
   const signed = m[1] === "D" ? -Math.abs(amount) : Math.abs(amount);
   return {
@@ -1094,14 +1231,9 @@ function parseMt940Subfields(text: string): {
 
 export function parseMt940Statement(
   content: string,
-  options?: { defaultCurrencyCode?: string }
+  options?: StatementOptions
 ): ParsedBankStatement {
   const warnings: string[] = [];
-  let currencyCode = options?.defaultCurrencyCode?.toUpperCase() ?? "EUR";
-  let openingBalance: number | null = null;
-  let closingBalance: number | null = null;
-  let startDate: string | null = null;
-  let endDate: string | null = null;
 
   // Tokenize SWIFT tags (:XX: or :XXY:) preserving multi-line bodies
   const normalized = content.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n");
@@ -1117,24 +1249,33 @@ export function parseMt940Statement(
     }
   }
 
+  const accounts = tags.filter(({ tag }) => tag === "25");
+  requireSingleAccount(accounts.length > 1);
+  checkAccount(accounts[0]?.body, options?.accountNumber);
+  const balance = (code: string) => {
+    const matches = tags.filter(
+      ({ tag }) => tag === code + "F" || tag === code + "M"
+    );
+    requireSingleAccount(matches.length > 1);
+    if (!matches[0]) return null;
+    const parsed = parseMt940BalanceTag(
+      matches[0].body,
+      options?.currencyDecimals
+    );
+    if (!parsed) throw new Error("Invalid MT940 balance");
+    return parsed;
+  };
+  const opening = balance("60");
+  const closing = balance("62");
+  const currencyCode = statementCurrency(
+    opening?.currencyCode ?? closing?.currencyCode,
+    options?.defaultCurrencyCode
+  );
+  statementCurrency(closing?.currencyCode, currencyCode);
   const rawLines: Omit<ParsedBankStatementLine, "externalLineHash">[] = [];
   for (let i = 0; i < tags.length; i++) {
     const current = tags[i]!;
-    if (current.tag === "60F" || current.tag === "60M") {
-      const bal = parseMt940BalanceTag(current.body);
-      if (bal) {
-        openingBalance = bal.balance;
-        currencyCode = bal.currencyCode;
-        startDate = bal.date ?? startDate;
-      }
-    } else if (current.tag === "62F" || current.tag === "62M") {
-      const bal = parseMt940BalanceTag(current.body);
-      if (bal) {
-        closingBalance = bal.balance;
-        currencyCode = bal.currencyCode;
-        endDate = bal.date ?? endDate;
-      }
-    } else if (current.tag === "61") {
+    if (current.tag === "61") {
       const firstLine = current.body.split("\n")[0]!.trim();
       const extraInfo = current.body.split("\n").slice(1).join(" ").trim();
       // :61:YYMMDD[MMDD](C|D|RC|RD)[fundsChar]amount(N|F|S)xxxReference[//BankRef]
@@ -1164,7 +1305,10 @@ export function parseMt940Statement(
           toValidCalendarDate(entryYear, entryMonth, entryDay) ?? valueDate;
       }
 
-      const rawAmount = parseStatementAmount(m[5]!.replace(",", "."));
+      const rawAmount = parseStatementAmount(
+        m[5]!.replace(",", "."),
+        options?.currencyDecimals
+      );
       if (rawAmount === null) {
         warnings.push(`Skipped MT940 :61: with invalid amount "${m[5]}"`);
         continue;
@@ -1218,10 +1362,10 @@ export function parseMt940Statement(
   return {
     format: "MT940",
     currencyCode,
-    startDate: startDate ?? span.startDate,
-    endDate: endDate ?? span.endDate,
-    openingBalance,
-    closingBalance,
+    startDate: opening?.date ?? span.startDate,
+    endDate: closing?.date ?? span.endDate,
+    openingBalance: opening?.balance ?? null,
+    closingBalance: closing?.balance ?? null,
     lines,
     warnings
   };
@@ -1231,10 +1375,18 @@ export function parseBankStatement(args: {
   format: Exclude<BankStatementFormat, "API">;
   content: string;
   currencyCode: string;
+  accountNumber?: string;
+  /** The destination bank currency's decimalPlaces. */
+  currencyDecimals?: number;
   csvMapping?: CsvColumnMapping;
   invertSign?: boolean;
   impliedDecimals?: number;
 }): ParsedBankStatement {
+  const options = {
+    defaultCurrencyCode: args.currencyCode,
+    currencyDecimals: args.currencyDecimals,
+    accountNumber: args.accountNumber
+  };
   switch (args.format) {
     case "CSV":
       if (!args.csvMapping) {
@@ -1242,25 +1394,23 @@ export function parseBankStatement(args: {
       }
       return parseCsvStatement(args.content, {
         currencyCode: args.currencyCode,
+        currencyDecimals: args.currencyDecimals,
+        accountNumber: args.accountNumber,
         mapping: args.csvMapping
       });
     case "OFX":
       return parseOfxStatement(args.content, {
-        defaultCurrencyCode: args.currencyCode,
+        ...options,
         invertSign: args.invertSign
       });
     case "CAMT053":
-      return parseCamt053Statement(args.content, {
-        defaultCurrencyCode: args.currencyCode
-      });
+      return parseCamt053Statement(args.content, options);
     case "BAI2":
       return parseBai2Statement(args.content, {
-        defaultCurrencyCode: args.currencyCode,
+        ...options,
         impliedDecimals: args.impliedDecimals
       });
     case "MT940":
-      return parseMt940Statement(args.content, {
-        defaultCurrencyCode: args.currencyCode
-      });
+      return parseMt940Statement(args.content, options);
   }
 }

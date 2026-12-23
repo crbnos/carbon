@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Permissions } from "@carbon/database/access";
+import { consolidatedRateForClass } from "@carbon/database/account-import";
 import { ValidatedForm } from "@carbon/form";
 import {
   Button,
@@ -75,7 +76,11 @@ const ChartOfAccountForm = ({
     initialValues.incomeBalance;
   const accountClass =
     (selectedGroup?.class as AccountClass) ?? initialValues.class;
-  const accountType = selectedGroup?.accountType ?? initialValues.accountType;
+  const sameGroup =
+    initialValues.id && selectedGroup?.id === initialValues.parentId;
+  const accountType = sameGroup
+    ? initialValues.accountType
+    : (selectedGroup?.accountType ?? undefined);
 
   const isGovernmentContracting = useGovernmentContracting();
   // Only the user's pick is state; until they pick, the saved value shows.
@@ -153,7 +158,14 @@ const ChartOfAccountForm = ({
               <Hidden name="incomeBalance" value={incomeBalance} />
               <Hidden name="class" value={accountClass} />
               <Hidden name="accountType" value={accountType} />
-              <Hidden name="consolidatedRate" value="Average" />
+              <Hidden
+                name="consolidatedRate"
+                value={
+                  isEditing && accountClass === initialValues.class
+                    ? initialValues.consolidatedRate
+                    : consolidatedRateForClass(accountClass)
+                }
+              />
 
               <VStack spacing={4}>
                 <Combobox

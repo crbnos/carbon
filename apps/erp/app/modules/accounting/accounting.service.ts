@@ -26,6 +26,7 @@ import {
   ACCOUNT_TYPES,
   type AccountImportPlan,
   type AccountType,
+  consolidatedRateForClass,
   FIXED_ASSET_CLASS_COLUMNS,
   incomeBalanceOf,
   isApplicable,
@@ -1146,13 +1147,21 @@ export async function getAccountLedgerSummary(
   }
 ) {
   // Same RPC the report pages use, so the drawer ties out by construction
-  const balances = await client.rpc("accountTreeBalancesByCompany", {
-    p_company_group_id: companyGroupId,
-    p_company_id: companyId ?? undefined,
-    from_date:
-      args.startDate ?? getDateNYearsAgo(50).toISOString().split("T")[0],
-    to_date: args.endDate ?? new Date().toISOString().split("T")[0]
-  });
+  const balances = await client
+    .rpc("accountTreeBalancesByCompany", {
+      p_company_group_id: companyGroupId,
+      p_company_id: companyId ?? undefined,
+      from_date:
+        args.startDate ?? getDateNYearsAgo(50).toISOString().split("T")[0],
+      to_date:
+        args.endDate ??
+        datetime
+          .today(
+            companyId ? await getCompanyTimeZone(client, companyId) : "UTC"
+          )
+          .toString()
+    })
+    .eq("accountId", args.accountId);
 
   if (balances.error) {
     return { data: null, error: balances.error };
@@ -1171,6 +1180,11 @@ export async function getAccountLedgerSummary(
     error: null
   };
 }
+
+const INVALID_RETAINED_EARNINGS = {
+  message:
+    "Set Retained Earnings to an active Equity posting account to report prior fiscal years."
+};
 
 export async function getFinancialStatementBalances(
   client: SupabaseClient<Database>,
@@ -1280,10 +1294,12 @@ export async function getFinancialStatementBalances(
     }));
 
   if (shouldClosePriorFy) {
-    mapped = closeBalanceSheetPriorFiscalYears(mapped, {
+    const closed = closeBalanceSheetPriorFiscalYears(mapped, {
       retainedEarningsAccountId: defaultsResponse.data?.retainedEarningsAccount,
       closedAtEnd: priorFyClosed.data
     });
+    if (!closed) return { data: null, error: INVALID_RETAINED_EARNINGS };
+    mapped = closed;
   }
 
   // Undistributed net income lives only in income-statement accounts until it is
@@ -1786,6 +1802,7 @@ export async function getFinancialStatementPeriodSeries(
     // appending the synthetic Net Income row (used by consolidation before
     // currency translation so each subsidiary closes on its own fiscal calendar).
     closePriorFiscalYears?: boolean;
+    includeLedgerClose?: boolean;
     // Optional 1-12 fiscal year start month (resolved from fiscalYearSettings if omitted).
     fiscalStartMonth?: number;
     // Fallback Retained Earnings account when the company itself has no
@@ -1820,18 +1837,16 @@ export async function getFinancialStatementPeriodSeries(
   }
 
   const priorFyEndByBucketKey = new Map<string, string>();
-  const externalPriorFyEnds: string[] = [];
+  const missingEnds = new Set<string>();
   if (shouldClosePriorFy && fiscalStartMonth != null) {
-    const seenExternal = new Set<string>();
     for (const bucket of args.buckets) {
       const priorFyEnd = priorFiscalYearEndDate(bucket.end, fiscalStartMonth);
       priorFyEndByBucketKey.set(bucket.key, priorFyEnd);
-      if (!keyByEnd.has(priorFyEnd) && !seenExternal.has(priorFyEnd)) {
-        seenExternal.add(priorFyEnd);
-        externalPriorFyEnds.push(priorFyEnd);
-      }
+      if (!keyByEnd.has(priorFyEnd)) missingEnds.add(priorFyEnd);
     }
   }
+  // Adding these dates to the main series would change its netChange boundaries.
+  const priorEnds = [...missingEnds].sort();
 
   const accountsQuery = client
     .from("accounts")
@@ -1852,44 +1867,41 @@ export async function getFinancialStatementPeriodSeries(
     }
   );
 
-  const [
-    accountsResponse,
-    seriesResponse,
-    defaultsResponse,
-    externalClosedResponses
-  ] = await Promise.all([
-    fetchAll<Database["public"]["Views"]["accounts"]["Row"]>(
-      () => accountsQuery
-    ),
-    fetchAll<
-      Database["public"]["Functions"]["accountTreeBalancePeriodSeries"]["Returns"][number]
-    >(() =>
-      seriesQuery
-        .order("accountId", { ascending: true })
-        .order("periodEnd", { ascending: true })
-    ),
-    shouldClosePriorFy
-      ? client
-          .from("accountDefault")
-          .select("retainedEarningsAccount")
-          .eq("companyId", companyId)
-          .maybeSingle()
-      : Promise.resolve({
-          data: null as { retainedEarningsAccount: string | null } | null,
-          error: null as { message: string } | null
-        }),
-    Promise.all(
-      externalPriorFyEnds.map(async (date) => ({
-        date,
-        result: await cumulativeBalancesAt(
-          client,
-          companyGroupId,
-          companyId,
-          date
-        )
-      }))
-    )
-  ]);
+  const [accountsResponse, seriesResponse, defaultsResponse, priorSeries] =
+    await Promise.all([
+      fetchAll<Database["public"]["Views"]["accounts"]["Row"]>(
+        () => accountsQuery
+      ),
+      fetchAll<
+        Database["public"]["Functions"]["accountTreeBalancePeriodSeries"]["Returns"][number]
+      >(() =>
+        seriesQuery
+          .order("accountId", { ascending: true })
+          .order("periodEnd", { ascending: true })
+      ),
+      shouldClosePriorFy
+        ? client
+            .from("accountDefault")
+            .select("retainedEarningsAccount")
+            .eq("companyId", companyId)
+            .maybeSingle()
+        : Promise.resolve({
+            data: null as { retainedEarningsAccount: string | null } | null,
+            error: null as { message: string } | null
+          }),
+      priorEnds.length
+        ? fetchAll<
+            Database["public"]["Functions"]["accountTreeBalancePeriodSeries"]["Returns"][number]
+          >(() =>
+            accountPeriodSeriesQuery(client, companyGroupId, companyId, {
+              start: priorEnds[0]!,
+              periodEnds: priorEnds
+            })
+              .order("accountId")
+              .order("periodEnd")
+          )
+        : null
+    ]);
 
   if (accountsResponse.error) {
     return {
@@ -1904,9 +1916,8 @@ export async function getFinancialStatementPeriodSeries(
   if (defaultsResponse.error) {
     return { data: null, ctaByBucket: {}, error: defaultsResponse.error };
   }
-  const failedPriorFy = externalClosedResponses.find((r) => r.result.error);
-  if (failedPriorFy?.result.error) {
-    return { data: null, ctaByBucket: {}, error: failedPriorFy.result.error };
+  if (priorSeries?.error) {
+    return { data: null, ctaByBucket: {}, error: priorSeries.error };
   }
 
   const periodsByAccountId = new Map<string, Record<string, PeriodCell>>();
@@ -1940,9 +1951,12 @@ export async function getFinancialStatementPeriodSeries(
     }));
 
   if (shouldClosePriorFy) {
-    const externalClosedByDate = new Map(
-      externalClosedResponses.map((entry) => [entry.date, entry.result.data])
-    );
+    const externalClosedByDate = new Map<string, Record<string, number>>();
+    for (const row of priorSeries?.data ?? []) {
+      const snapshot = externalClosedByDate.get(row.periodEnd) ?? {};
+      snapshot[row.accountId] = Number(row.balanceAtDate ?? 0);
+      externalClosedByDate.set(row.periodEnd, snapshot);
+    }
     const closedByBucketKey: Record<string, Record<string, number>> = {};
     for (const bucket of args.buckets) {
       const priorFyEnd = priorFyEndByBucketKey.get(bucket.key);
@@ -1964,13 +1978,17 @@ export async function getFinancialStatementPeriodSeries(
       closedByBucketKey[bucket.key] = snapshot;
     }
 
-    mapped = closeBalanceSheetSeriesPriorFiscalYears(mapped, {
+    const closed = closeBalanceSheetSeriesPriorFiscalYears(mapped, {
+      includeLedgerClose: args.includeLedgerClose,
       bucketKeys,
       retainedEarningsAccountId:
         defaultsResponse.data?.retainedEarningsAccount ??
         args.fallbackRetainedEarningsAccountId,
       closedByBucketKey
     });
+    if (!closed)
+      return { data: null, ctaByBucket: {}, error: INVALID_RETAINED_EARNINGS };
+    mapped = closed;
   }
 
   // Same Net Income equity line as getFinancialStatementBalances, computed per
@@ -2101,7 +2119,7 @@ export async function getConsolidatedPeriodSeries(
   // reversing entries and reporting un-eliminated intercompany balances as real.
   const { data: elimRows, error: elimError } = await eliminationClient
     .from("company")
-    .select("id")
+    .select("id, parentCompanyId")
     .eq("companyGroupId", companyGroupId)
     .eq("isEliminationEntity", true);
   if (elimError) {
@@ -2111,25 +2129,35 @@ export async function getConsolidatedPeriodSeries(
   }
   const elimIds = new Set((elimRows ?? []).map((c) => c.id));
 
-  let fallbackRetainedEarningsAccountId: string | null = null;
-  if (args.includeCurrentYearEarnings && elimIds.size > 0) {
-    const firstOperatingCompanyId = allIds.find((id) => !elimIds.has(id));
-    if (firstOperatingCompanyId) {
-      const { data: defaultRow, error: defaultError } = await client
+  // Each elimination entity inherits its parent's default regardless of selection order.
+  const parentByElimination = new Map(
+    (elimRows ?? [])
+      .filter((row) => allIds.includes(row.id))
+      .map((row) => [row.id, row.parentCompanyId])
+  );
+  const parentIds = [
+    ...new Set(
+      [...parentByElimination.values()].filter((id): id is string => !!id)
+    )
+  ];
+  const retainedByParent = new Map<string, string | null>();
+  if (args.includeCurrentYearEarnings && parentIds.length) {
+    const parentDefaults = await fetchAllByIds(parentIds, (batch) =>
+      client
         .from("accountDefault")
-        .select("retainedEarningsAccount")
-        .eq("companyId", firstOperatingCompanyId)
-        .maybeSingle();
-      if (defaultError) {
-        return {
-          data: null,
-          ctaByBucket: {},
-          error: defaultError.message
-        };
-      }
-      fallbackRetainedEarningsAccountId =
-        defaultRow?.retainedEarningsAccount ?? null;
+        .select("companyId, retainedEarningsAccount")
+        .in("companyId", batch)
+        .order("companyId")
+    );
+    if (parentDefaults.error) {
+      return {
+        data: null,
+        ctaByBucket: {},
+        error: parentDefaults.error.message
+      };
     }
+    for (const row of parentDefaults.data)
+      retainedByParent.set(row.companyId, row.retainedEarningsAccount);
   }
 
   const results = await Promise.all(
@@ -2144,7 +2172,10 @@ export async function getConsolidatedPeriodSeries(
           ...(args.includeCurrentYearEarnings
             ? {
                 closePriorFiscalYears: true,
-                fallbackRetainedEarningsAccountId
+                includeLedgerClose: true,
+                fallbackRetainedEarningsAccountId: retainedByParent.get(
+                  parentByElimination.get(id) ?? ""
+                )
               }
             : {})
         }
@@ -2188,7 +2219,14 @@ export async function getConsolidatedPeriodSeries(
         const agg = record[key] ?? { netChange: 0, balanceAtDate: 0 };
         record[key] = {
           netChange: agg.netChange + cell.netChange,
-          balanceAtDate: agg.balanceAtDate + cell.balanceAtDate
+          balanceAtDate: agg.balanceAtDate + cell.balanceAtDate,
+          ...(agg.yearEndClose || cell.yearEndClose
+            ? {
+                yearEndClose: round(
+                  (agg.yearEndClose ?? 0) + (cell.yearEndClose ?? 0)
+                )
+              }
+            : {})
         };
       }
     }
@@ -11659,6 +11697,7 @@ export async function getAccountLedgerPage(
         })
   ]);
 
+  if (summary?.error) throw summary.error;
   if (ledger.error) {
     logger.error("Failed to load an account ledger page", {
       accountId,
@@ -15909,6 +15948,7 @@ export async function applyAccountImport(
               number: null,
               isGroup: true,
               class: g.class,
+              consolidatedRate: consolidatedRateForClass(g.class),
               incomeBalance,
               parentId,
               companyGroupId: groupId,
@@ -15947,7 +15987,7 @@ export async function applyAccountImport(
       const values = sql.join(
         plan.updates.map(
           (u) =>
-            sql`(${u.accountId}, ${u.number}, ${u.name}, ${u.accountType}, ${u.class}, ${incomeBalanceOf(u.class)}, ${groupIdOf(u.group)})`
+            sql`(${u.accountId}, ${u.number}, ${u.name}, ${u.accountType}, ${u.class}, ${incomeBalanceOf(u.class)}, ${groupIdOf(u.group)}, ${consolidatedRateForClass(u.class)})`
         )
       );
       await sql`UPDATE "account" AS a SET
@@ -15955,12 +15995,14 @@ export async function applyAccountImport(
             "name" = v.name,
             "accountType" = v."accountType"::"accountType",
             "class" = v.class::"glAccountClass",
+            "consolidatedRate" = CASE WHEN a."class" IS DISTINCT FROM v.class::"glAccountClass"
+              THEN v.rate::"glConsolidatedRate" ELSE a."consolidatedRate" END,
             "incomeBalance" = v."incomeBalance"::"glIncomeBalance",
             "parentId" = v."parentId",
             "active" = true,
             "updatedBy" = ${userId},
             "updatedAt" = ${now}
-          FROM (VALUES ${values}) AS v(id, number, name, "accountType", class, "incomeBalance", "parentId")
+          FROM (VALUES ${values}) AS v(id, number, name, "accountType", class, "incomeBalance", "parentId", rate)
           WHERE a."id" = v.id AND a."companyGroupId" = ${groupId}`.execute(trx);
     }
 
@@ -15978,6 +16020,7 @@ export async function applyAccountImport(
             class: c.class,
             accountType: c.accountType,
             incomeBalance: incomeBalanceOf(c.class),
+            consolidatedRate: consolidatedRateForClass(c.class),
             parentId: groupIdOf(c.group),
             isGroup: false,
             companyGroupId: groupId,
@@ -16198,6 +16241,9 @@ async function assertPostcondition(
     const clearing = byId.get(row.migrationClearingAccount ?? "");
     if (clearing && clearing.class !== MIGRATION_CLEARING_ACCOUNT_CLASS) {
       failures.push(`${row.companyId}: Migration Clearing is not Equity`);
+    }
+    if (byId.get(row.retainedEarningsAccount ?? "")?.class !== "Equity") {
+      failures.push(`${row.companyId}: Retained Earnings is not Equity`);
     }
   }
   const classes = await trx

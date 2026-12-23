@@ -23,7 +23,8 @@ import { financialReportParamsValidator } from "~/modules/accounting/accounting.
 import {
   applyCtaToReportPeriodSeriesForReport,
   getConsolidatedPeriodSeriesForReport,
-  getFinancialStatementPeriodSeries
+  getFinancialStatementPeriodSeries,
+  getReportFiscalStartMonth
 } from "~/modules/accounting/accounting.service";
 import { selectReportCompanyIds } from "~/modules/accounting/accounting.utils";
 import {
@@ -33,7 +34,6 @@ import {
   ReportFilters,
   useLedgerPath
 } from "~/modules/accounting/ui/Reports";
-import { months } from "~/modules/shared/shared.models";
 import { getCompanyTimeZone } from "~/modules/shared/shared.service";
 import type { Handle } from "~/utils/handle";
 import { path } from "~/utils/path";
@@ -69,12 +69,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     ? parsed.data.showTranslated
     : false;
 
-  const [companies, fiscalYearSettings] = await Promise.all([
-    api.accounting.getCompaniesInGroup({}),
-    api.accounting.getFiscalYearSettings({})
-  ]);
-  const fiscalStartMonth =
-    months.indexOf(fiscalYearSettings.data?.startMonth ?? "January") + 1;
+  const companies = await api.accounting.getCompaniesInGroup({});
   if (companies.error) {
     throw redirect(
       path.to.accounting,
@@ -97,6 +92,20 @@ export async function loader({ request }: LoaderFunctionArgs) {
     throw new Response("Company not found", { status: 404 });
   }
   const isMultiCompany = selectedCompanyIds.length > 1;
+  const fiscalYear = await getReportFiscalStartMonth(
+    companyGroupId,
+    isMultiCompany ? companyId : selectedCompanyIds[0]!
+  );
+  if (fiscalYear.error) {
+    throw redirect(
+      path.to.accounting,
+      await flash(
+        request,
+        error(fiscalYear.error, "Failed to load fiscal year settings")
+      )
+    );
+  }
+  const fiscalStartMonth = fiscalYear.data;
 
   // Default range: last 6 months to date (in the company's business timezone) —
   // the current partial month plus the five preceding whole months.
@@ -188,6 +197,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     {
       buckets,
       includeCurrentYearEarnings: true,
+      includeLedgerClose: true,
       fiscalStartMonth,
       ...(showTranslated && parentCurrency
         ? { translate: { targetCurrency: parentCurrency } }

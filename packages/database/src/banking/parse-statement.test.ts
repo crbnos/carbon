@@ -11,10 +11,30 @@ import {
   parseCsvStatement,
   parseMt940Statement,
   parseOfxStatement,
+  parseStatementAmount,
   sha256Hex
 } from "./parse-statement";
 
 describe("sha256Hex & computeExternalLineHash", () => {
+  it("keeps a bank ID stable across corrections and distinguishes small amounts without an ID", () => {
+    const line = {
+      transactionDate: "2026-10-01",
+      currencyCode: "KWD",
+      amount: 1.234
+    };
+    const changed = { ...line, amount: 1.233 };
+    expect(computeExternalLineHash(line)).not.toBe(
+      computeExternalLineHash(changed)
+    );
+    expect(computeExternalLineHash({ ...line, externalId: "bank-55" })).toBe(
+      computeExternalLineHash({
+        ...changed,
+        transactionDate: "2026-10-02",
+        externalId: "bank-55"
+      })
+    );
+  });
+
   it("matches standard NIST SHA-256 vectors", () => {
     expect(sha256Hex("")).toBe(
       "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
@@ -51,7 +71,82 @@ describe("sha256Hex & computeExternalLineHash", () => {
   });
 });
 
+describe("parseStatementAmount", () => {
+  it("checks currency labels against the destination before accepting a number", () => {
+    expect(parseStatementAmount("USD 123.45", 2, "USD")).toBe(123.45);
+    expect(parseStatementAmount("123.45 CAD", 2, "USD")).toBeNull();
+    expect(parseStatementAmount("€123.45", 2, "USD")).toBeNull();
+    expect(parseStatementAmount("9007199254740993")).toBeNull();
+  });
+
+  it.each(["12x34", "100 DR", "(100)-", "2,30,00", "12 34", "1e3", "1,234"])(
+    "refuses a malformed or ambiguous amount %s",
+    (raw) => {
+      expect(parseStatementAmount(raw)).toBeNull();
+    }
+  );
+
+  it.each([
+    ["1,234.56", 1234.56],
+    ["(1.234,56)", -1234.56],
+    ["1.234", 1.234]
+  ] as const)("preserves the value of %s", (raw, expected) => {
+    expect(parseStatementAmount(raw)).toBe(expected);
+  });
+});
+
 describe("parseCsvStatement", () => {
+  it.each([
+    "Date,Value,Account\n2026-10-01,2,0010\n2026-10-01,3,0020",
+    "Date,Value,Account\n2026-10-01,1,200,0010",
+    'Date,Value,Account\n2026-10-01,2,"0010',
+    "Date,Value,Missing\n2026-10-01,2,0010"
+  ])("refuses unverified or shifted CSV account columns in %s", (content) => {
+    expect(() =>
+      parseCsvStatement(content, {
+        currencyCode: "USD",
+        accountNumber: "0010",
+        mapping: {
+          dateColumn: "Date",
+          amountColumn: "Value",
+          accountNumberColumn: "Account"
+        }
+      })
+    ).toThrow();
+  });
+
+  it("keeps three-place transactions distinct and reports rows outside the configured precision", () => {
+    const result = parseBankStatement({
+      format: "CSV",
+      currencyCode: "KWD",
+      currencyDecimals: 3,
+      content:
+        "Date,Value\n2026-10-01,1.234\n2026-10-01,1.233\n2026-10-02,1.2345",
+      csvMapping: { dateColumn: "Date", amountColumn: "Value" }
+    });
+    expect(result.lines.map((line) => line.amount)).toEqual([1.234, 1.233]);
+    expect(
+      new Set(result.lines.map((line) => line.externalLineHash)).size
+    ).toBe(2);
+    expect(result.warnings).toHaveLength(1);
+  });
+
+  it("does not turn a malformed or conflicting debit into a deposit", () => {
+    const result = parseCsvStatement(
+      "Date,Debit,Credit\n2026-10-01,12x34,100\n2026-10-02,10,20",
+      {
+        currencyCode: "USD",
+        mapping: {
+          dateColumn: "Date",
+          debitColumn: "Debit",
+          creditColumn: "Credit"
+        }
+      }
+    );
+    expect(result.lines).toEqual([]);
+    expect(result.warnings).toHaveLength(2);
+  });
+
   it("parses split debit/credit columns, quoted commas, and identical same-day fees with stable dedupe hashes", () => {
     const csv = [
       "Date,Description,Check #,Debit,Credit,Reference",
@@ -137,7 +232,97 @@ describe("parseCsvStatement", () => {
   });
 });
 
+describe("statement destination", () => {
+  it.each([
+    [
+      "OFX",
+      "<STMTRS><CURDEF>USD</CURDEF></STMTRS><STMTRS><CURDEF>EUR</CURDEF></STMTRS>"
+    ],
+    [
+      "CAMT053",
+      "<Stmt><Acct><Ccy>USD</Ccy></Acct></Stmt><Stmt><Acct><Ccy>USD</Ccy></Acct></Stmt>"
+    ],
+    ["BAI2", "03,123,USD,/\n03,456,USD,/"],
+    ["MT940", ":25:123\n:25:456"]
+  ] as const)(
+    "rejects a second statement or account in %s",
+    (format, content) => {
+      expect(() =>
+        parseBankStatement({ format, content, currencyCode: "USD" })
+      ).toThrow(/multiple/i);
+    }
+  );
+
+  it.each([
+    ["CSV", "Date,Amount,Currency\n2026-10-01,100,CAD"],
+    ["OFX", "<STMTRS><CURDEF>CAD</CURDEF></STMTRS>"],
+    [
+      "CAMT053",
+      "<Acct><Ccy>USD</Ccy></Acct><Ntry><Amt Ccy='CAD'>1</Amt><CdtDbtInd>DBIT</CdtDbtInd><BookgDt><Dt>2026-10-01</Dt></BookgDt></Ntry>"
+    ],
+    ["BAI2", "03,123,CAD,/"],
+    ["MT940", ":60F:C260101USD20000,00\n:62F:C260131CAD20000,00"]
+  ] as const)(
+    "rejects a %s amount in a different currency from the bank account",
+    (format, content) => {
+      expect(() =>
+        parseBankStatement({
+          format,
+          content,
+          currencyCode: "USD",
+          csvMapping: {
+            dateColumn: "Date",
+            amountColumn: "Amount",
+            currencyColumn: "Currency"
+          }
+        })
+      ).toThrow(/currency/i);
+    }
+  );
+
+  it("verifies the destination account without dropping leading zeros", () => {
+    const ofx =
+      "<STMTRS><CURDEF>USD<BANKACCTFROM><ACCTID>0010</BANKACCTFROM></STMTRS>";
+    const parse = (accountNumber: string) =>
+      parseBankStatement({
+        format: "OFX",
+        content: ofx,
+        currencyCode: "USD",
+        accountNumber
+      });
+    expect(parse("0010").currencyCode).toBe("USD");
+    expect(() => parse("10")).toThrow(/account/i);
+  });
+});
+
 describe("parseOfxStatement", () => {
+  it("routes explicit OFX corrections to review instead of importing replacements as new transactions", () => {
+    expect(() =>
+      parseOfxStatement(
+        "<STMTRS><CURDEF>USD<STMTTRN><DTPOSTED>20261005<TRNAMT>100<FITID>43<CORRECTFITID>42<CORRECTACTION>REPLACE</STMTTRN></STMTRS>"
+      )
+    ).toThrow(/correction/i);
+  });
+
+  it("keeps the full bank amount and ledger balance in a three-decimal currency", () => {
+    const statement = parseOfxStatement(
+      "<STMTRS><CURDEF>KWD<STMTTRN><DTPOSTED>20261005<TRNAMT>1.234<FITID>43</STMTTRN><LEDGERBAL><BALAMT>101.234</LEDGERBAL></STMTRS>"
+    );
+    expect(statement.lines[0]?.amount).toBe(1.234);
+    expect(statement.closingBalance).toBe(101.234);
+  });
+
+  it("refuses conflicting amounts under one transaction ID and collapses an identical replay", () => {
+    const entry = (amount: number) =>
+      `<STMTTRN><DTPOSTED>20261005<TRNAMT>${amount}<FITID>42</STMTTRN>`;
+    const parse = (amount: number) =>
+      parseOfxStatement(
+        `<STMTRS><CURDEF>USD<BANKTRANLIST>${entry(5)}${entry(amount)}</BANKTRANLIST></STMTRS>`
+      );
+    expect(() => parse(50)).toThrow(/conflict/i);
+    expect(parse(5).lines.map((line) => line.amount)).toEqual([5]);
+  });
+
   it("parses OFX 1.x SGML bank statements with FITID, check numbers, and closing balance", () => {
     const ofx = `OFXHEADER:100
 DATA:OFXSGML
@@ -199,6 +384,16 @@ DATA:OFXSGML
 });
 
 describe("parseCamt053Statement", () => {
+  it("uses the closing booked balance even when the available balance follows", () => {
+    const balance = (code: string, value: number) =>
+      `<Bal><Cd>${code}</Cd><Amt Ccy="EUR">${value}</Amt><CdtDbtInd>CRDT</CdtDbtInd></Bal>`;
+    const available = balance("CLAV", 90);
+    expect(
+      parseCamt053Statement(balance("CLBD", 150) + available).closingBalance
+    ).toBe(150);
+    expect(parseCamt053Statement(available).closingBalance).toBeNull();
+  });
+
   it("parses ISO 20022 camt.053 entries, balances, CRDT/DBIT indicators, and check numbers", () => {
     const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02">
@@ -267,6 +462,42 @@ describe("parseCamt053Statement", () => {
 });
 
 describe("parseBai2Statement", () => {
+  it.each([
+    ["KWD", undefined, 1.234],
+    ["JPY", undefined, 1234],
+    ["USD", 3, 1.234]
+  ] as const)(
+    "uses configured or seeded %s decimals for a BAI2 integer",
+    (currency, currencyDecimals, expected) => {
+      const parsed = parseBai2Statement(
+        [
+          `02,CORP,BANK,1,261031,0800,${currency},2/`,
+          `03,0010,${currency},/`,
+          "16,195,1234,0,A,B,WIRE/"
+        ].join("\n"),
+        { currencyDecimals }
+      );
+      expect(parsed.lines[0]?.amount).toBe(expected);
+    }
+  );
+
+  it("distinguishes BAI2 checks with placeholder bank references on partial replays", () => {
+    const parse = (...checks: string[]) =>
+      parseBai2Statement(
+        [
+          "02,CORP,BANK,1,261031,0800,USD,2/",
+          "03,123456789,USD,/",
+          ...checks.map(
+            (check) => `16,475,125000,0,NONREF,${check},CHECK PAID/`
+          )
+        ].join("\n")
+      ).lines;
+    const lines = parse("4012", "4013");
+    expect(lines.map((line) => line.externalId)).toEqual([null, null]);
+    expect(lines[0]!.externalLineHash).not.toBe(lines[1]!.externalLineHash);
+    expect(parse("4013")).toEqual([lines[1]]);
+  });
+
   it("parses BAI2 summary balances, credit/debit type codes, implied decimals, and 88 continuations", () => {
     const bai2 = [
       "01,BANK,CORP,261031,0800,1,,,2/",

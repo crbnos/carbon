@@ -169,7 +169,11 @@ describe("buildIndirectCashFlowSeries", () => {
       class: "Asset",
       accountType: "Fixed Asset",
       periods: {
-        "2026-01": { netChange: 4000, balanceAtDate: 4000 },
+        "2026-01": {
+          netChange: 4000,
+          balanceAtDate: 4000,
+          cashFlowChange: 4000
+        },
         "2026-02": { netChange: 0, balanceAtDate: 4000 }
       }
     }),
@@ -199,7 +203,11 @@ describe("buildIndirectCashFlowSeries", () => {
       class: "Liability",
       accountType: "Long Term Liability",
       periods: {
-        "2026-01": { netChange: 2500, balanceAtDate: 2500 },
+        "2026-01": {
+          netChange: 2500,
+          balanceAtDate: 2500,
+          cashFlowChange: 2500
+        },
         "2026-02": { netChange: 0, balanceAtDate: 2500 }
       }
     }),
@@ -220,11 +228,15 @@ describe("buildIndirectCashFlowSeries", () => {
       accountType: "Retained Earnings",
       periods: {
         "2026-01": { netChange: 0, balanceAtDate: 0 },
-        "2026-02": { netChange: -400, balanceAtDate: -400 }
+        "2026-02": {
+          netChange: -400,
+          balanceAtDate: -400,
+          cashFlowChange: -400
+        }
       }
     }),
     // Synthetic Net Income row defensively excluded even if caller passed it
-    bsAccount("__net_income__", {
+    bsAccount("net-income", {
       number: "",
       name: "Net Income",
       class: "Equity",
@@ -324,7 +336,13 @@ describe("buildIndirectCashFlowSeries", () => {
         class: "Liability",
         accountType: "Other Current Liability",
         cashFlowCategory: "Financing",
-        periods: { "2026-01": { netChange: 1000, balanceAtDate: 1000 } }
+        periods: {
+          "2026-01": {
+            netChange: 1000,
+            balanceAtDate: 1000,
+            cashFlowChange: 1000
+          }
+        }
       })
     ];
 
@@ -339,6 +357,174 @@ describe("buildIndirectCashFlowSeries", () => {
     ]);
     expect(result.netChangeInCash).toEqual({ "2026-01": 1000 });
     expect(result.endingCash).toEqual({ "2026-01": 1000 });
+  });
+
+  it("distinguishes equipment acquired for a note from two cash transactions with the same ending balances", () => {
+    const purchase = (cashFlowChange?: number) => {
+      const periods = {
+        july: { netChange: 10000, balanceAtDate: 10000, cashFlowChange }
+      };
+      return buildIndirectCashFlowSeries(
+        [
+          bsAccount("asset", {
+            number: "1300",
+            name: "Machine",
+            class: "Asset",
+            accountType: "Fixed Asset",
+            periods
+          }),
+          bsAccount("loan", {
+            number: "2500",
+            name: "Note",
+            class: "Liability",
+            accountType: "Long Term Liability",
+            periods
+          })
+        ],
+        { bucketKeys: ["july"] }
+      );
+    };
+    // The lender paid the vendor directly. The purchaser paid no cash.
+    expect(purchase(0)).toMatchObject({
+      investingTotal: { july: 0 },
+      financingTotal: { july: 0 }
+    });
+    expect(purchase(10000)).toMatchObject({
+      investingTotal: { july: -10000 },
+      financingTotal: { july: 10000 }
+    });
+    expect(() => purchase()).toThrow();
+  });
+
+  it("never reports a credit sale translation difference as FX on cash", () => {
+    // The sale translates at $1.10 per euro. At month end the receivable
+    // translates at $1.20. None of the $10 difference came from cash.
+    const creditSale = (cashFlowChange?: number) => {
+      const sale = {
+        netChange: 100,
+        balanceAtDate: 100,
+        translatedNetChange: 110,
+        translatedBalance: 110
+      };
+      return buildIndirectCashFlowSeries(
+        [
+          bsAccount("ar", {
+            number: "1100",
+            name: "Receivable",
+            class: "Asset",
+            accountType: "Accounts Receivable",
+            periods: {
+              july: {
+                ...sale,
+                translatedNetChange: 120,
+                translatedBalance: 120,
+                cashFlowChange
+              }
+            }
+          }),
+          isAccount("sales", {
+            number: "4000",
+            name: "Sales",
+            class: "Revenue",
+            accountType: "Income",
+            periods: { july: sale }
+          })
+        ],
+        { bucketKeys: ["july"], useTranslated: true, openingCashAtStart: 0 }
+      );
+    };
+    expect(creditSale(110)).toMatchObject({
+      operatingTotal: { july: 0 },
+      fxEffectOnCash: { july: 0 }
+    });
+    expect(() => creditSale()).toThrow();
+  });
+
+  const translatedBank = bsAccount("bank", {
+    number: "1010",
+    name: "EUR Bank",
+    class: "Asset",
+    accountType: "Bank",
+    periods: {
+      june: {
+        netChange: 0,
+        balanceAtDate: 100,
+        cashFlowChange: 0,
+        translatedBalance: 120,
+        translatedNetChange: 0
+      }
+    }
+  });
+  it.each([
+    { translatedBalance: undefined },
+    { translatedNetChange: undefined },
+    { translatedNetChange: NaN },
+    { cashFlowChange: undefined }
+  ])(
+    "refuses an incomplete cash translation %o before mixing currencies",
+    (translation) => {
+      const june = { ...translatedBank.periods.june!, ...translation };
+      expect(() =>
+        buildIndirectCashFlowSeries(
+          [{ ...translatedBank, periods: { june } }],
+          {
+            bucketKeys: ["june"],
+            useTranslated: true,
+            openingCashAtStart: 110
+          }
+        )
+      ).toThrow();
+    }
+  );
+
+  it("requires an opening translation for each separate range even when no cash changed hands", () => {
+    const bank = {
+      ...translatedBank,
+      periods: {
+        ...translatedBank.periods,
+        august: translatedBank.periods.june!
+      }
+    };
+    const ranges = {
+      bucketKeys: ["june", "august"],
+      useTranslated: true,
+      contiguousBuckets: false
+    };
+    expect(() => buildIndirectCashFlowSeries([bank], ranges)).toThrow();
+    expect(() =>
+      buildIndirectCashFlowSeries([bank], {
+        ...ranges,
+        openingCashAtStart: 110
+      })
+    ).toThrow();
+    // Both months close at $120. An intervening change in July belongs outside these columns.
+    expect(
+      buildIndirectCashFlowSeries([bank], {
+        ...ranges,
+        openingCashAtStart: { june: 110, august: 125 }
+      }).fxEffectOnCash
+    ).toEqual({ june: 10, august: -5 });
+  });
+
+  it("requires a valid account class before deciding the sign of cash", () => {
+    expect(() =>
+      buildIndirectCashFlowSeries([{ ...translatedBank, class: null }], {
+        bucketKeys: ["june"]
+      })
+    ).toThrow();
+  });
+
+  it("refuses a jump in cash between contiguous native periods", () => {
+    const bank = {
+      ...translatedBank,
+      periods: {
+        june: { netChange: 0, balanceAtDate: 100 },
+        july: { netChange: 0, balanceAtDate: 150 }
+      }
+    };
+    expect(() =>
+      buildIndirectCashFlowSeries([bank], { bucketKeys: ["june", "july"] })
+    ).toThrow();
   });
 
   it("reconciles Effect of Exchange Rate Changes on Cash on consolidated multi-currency series", () => {
@@ -360,12 +546,14 @@ describe("buildIndirectCashFlowSeries", () => {
             netChange: 100,
             balanceAtDate: 100,
             translatedNetChange: 110,
+            cashFlowChange: 105,
             translatedBalance: 110
           },
           "2026-07": {
             netChange: 50,
             balanceAtDate: 150,
             translatedNetChange: 60,
+            cashFlowChange: 57.5,
             translatedBalance: 180
           }
         }
@@ -380,6 +568,7 @@ describe("buildIndirectCashFlowSeries", () => {
             netChange: 100,
             balanceAtDate: 100,
             translatedNetChange: 105,
+            cashFlowChange: 105,
             translatedBalance: 105
           },
           "2026-07": {

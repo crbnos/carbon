@@ -51,7 +51,7 @@ export type Chart = Account & Transaction;
  * (undistributed current earnings rolled into equity — never a posted account).
  * Shared so the report tree can recognize and order/decorate the row.
  */
-export const NET_INCOME_ACCOUNT_ID = "net-income";
+export { NET_INCOME_ACCOUNT_ID } from "@carbon/database/cash-flow";
 
 export type CostCenter = NonNullable<
   Awaited<ReturnType<typeof getCostCenters>>["data"]
@@ -437,6 +437,8 @@ export type TranslatedTransaction = Transaction & {
 export type PeriodCell = {
   netChange: number;
   balanceAtDate: number;
+  /** Unposted prior earnings in the ledger's currency, for the balance sheet drawer. */
+  yearEndClose?: number;
   translatedBalance?: number;
   translatedNetChange?: number;
   exchangeRate?: number;
@@ -521,7 +523,7 @@ export type AccountLedgerLine = {
 export type AccountLedgerSummary = {
   opening: number;
   netChange: number;
-  /** The trial balance's unposted year-end close; no ledger line shows it. */
+  /** The unposted year-end close. No ledger line shows it. */
   close?: number;
   closing: number;
 };

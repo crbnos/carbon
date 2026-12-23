@@ -18,6 +18,50 @@ import {
 } from "./accounting.utils";
 
 describe("parseChartCsv", () => {
+  it("keeps Sage 50 US codes, maps numeric types and skips inactive accounts", () => {
+    const csv = [
+      "Account ID,Account Description,Account Type,Inactive",
+      "0010,Checking,0,False",
+      "01-AP.TX,Trade Payables,10,False",
+      "3900,Retained Earnings,18,False",
+      "OLD,Old Income,21,True"
+    ].join("\n");
+    expect(parseChartCsv(csv).rows).toEqual([
+      {
+        line: 2,
+        number: "0010",
+        name: "Checking",
+        class: "Asset",
+        accountType: "Cash",
+        group: "Cash & Bank"
+      },
+      {
+        line: 3,
+        number: "01-AP.TX",
+        name: "Trade Payables",
+        class: "Liability",
+        accountType: "Accounts Payable",
+        group: "Payables"
+      },
+      {
+        line: 4,
+        number: "3900",
+        name: "Retained Earnings",
+        class: "Equity",
+        accountType: "Retained Earnings",
+        group: "Equity"
+      }
+    ]);
+  });
+
+  it("reports an unknown Sage type instead of guessing a class", () => {
+    expect(
+      parseChartCsv(
+        "Account ID,Account Description,Account Type\n010,Unknown,99"
+      ).errors
+    ).toEqual([{ code: "invalid-class", line: 2, value: "99" }]);
+  });
+
   it("reads Carbon's own columns", () => {
     const csv = [
       "Number,Name,Class,Type,Group",

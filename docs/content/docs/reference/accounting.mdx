@@ -172,6 +172,8 @@ Until it is done, the **Reporting**, **Journal Entries**, **Intercompany**, **Ac
 <Step>
 **Trial balance.** Enter your prior system's trial balance as of the day before the cutover, for every account, or **Import CSV** with the columns `accountNumber`, `debit` and `credit`.
 
+Keep account numbers as text. Carbon treats `01-AP.TX` and `01-ap.tx` as the same code, while `0010` and `10` identify different accounts. Each code must match exactly one active posting account. Resolve duplicate or ambiguous codes before importing.
+
 An import replaces the whole trial balance and saves nothing when a row has an error. **Save Trial Balance** keeps it as a Draft Opening Balance journal, which the opening journal replaces when you enable.
 
 Accounts marked **Control** (receivables, payables, inventory, work in process and the others Carbon opens from its own records) are only compared: the **Migration Clearing** table shows, per control account, the trial balance amount, Carbon's opening total and the difference. Each supplier-prepayment control account must reconcile with the trial balance before you can enable accounting, even when Migration Clearing totals zero. If a difference remains, the **Enable** page links back to **Trial Balance**.
@@ -205,7 +207,9 @@ The cutover date never changes after you enable. The fiscal year start month loc
 
 ## Importing your chart of accounts
 
-Every company starts on Carbon's default chart of accounts. To use your own, open **Accounting → Chart of Accounts** and press **Import**. The button shows until accounting is set up in every company of the group, and needs permission to update accounting.
+Every company starts on Carbon's default chart of accounts. To use your own, open **Accounting → Chart of Accounts** and press **Import**. You need Edit access to Chart of Accounts, Default Accounts and Asset Classes.
+
+The import replaces the shared chart for the whole company group. Complete it before any company in the group activates accounting.
 
 The import needs two CSV files:
 
@@ -220,10 +224,14 @@ The import needs two CSV files:
 
 Carbon reads the column names most systems use: `Account Number`, `Code` or `GL Account` for the number; `Account Name` or `Name` for the name; `Class`, `Account Type` or `Category` for the class; `Subtype` or `Detail Type` for the type; and `Group` or `Parent Grouping` for the group. A class column that holds a type, such as `Bank`, is read as that type and its class. A row whose `Status` is `Inactive` is left out.
 
-To start from Carbon's chart instead, press **Download template**: it lists the current accounts in the columns the import reads.
+For a Sage 50 US chart export, include `Account ID`, `Account Description` and the numeric `Account Type`. Carbon keeps the account code and uses the type to choose a group when you omit one. For example, type `10` maps to Accounts Payable under Payables. If you include `Inactive`, use `True` to skip an account or `False` to keep it. The chart import leaves balances for the trial balance step.
+
+To start from Carbon's chart, press **Download template**. It lists the current accounts in the columns the import reads.
 </Step>
 <Step>
 **Download the default accounts template and fill it in.** It has one row per default account, with the account it uses now in `Current Account`. In `Account Number`, enter the number of the account in your chart that takes it. A row marked `Required` needs a number.
+
+Choose Bank or Cash accounts for the bank defaults. Choose Equity posting accounts for Retained Earnings and Migration Clearing.
 </Step>
 <Step>
 **Upload the default accounts.** The review lists what the import does, and every error with its file and line number. Fix errors in the files and upload them again.

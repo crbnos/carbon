@@ -34,6 +34,52 @@ describe("journalLineBankAmount & businessDaysBetween", () => {
 });
 
 describe("validateMatchGroup", () => {
+  it("never pre-clears a non-finite ledger amount", () => {
+    expect(
+      validateMatchGroup({
+        matchSource: "PreCleared",
+        statementLines: [],
+        journalLines: [{ id: "j", accountClass: "Asset", amount: Number.NaN }]
+      })
+    ).toMatchObject({ valid: false, code: "InvalidAmount" });
+  });
+
+  it("rounds the GL total once at the bank currency's precision", () => {
+    // Two allocations at 1.004 produce a single settlement of 2.01.
+    const match = (amount: number, currencyDecimals: number) =>
+      validateMatchGroup({
+        currencyDecimals,
+        matchSource: "Manual",
+        statementLines: [{ id: "s", amount, status: "Unmatched" }],
+        journalLines: [
+          { id: "a", accountClass: "Asset", amount: 1.004 },
+          { id: "b", accountClass: "Asset", amount: 1.004 }
+        ]
+      });
+    expect(match(2, 2)).toMatchObject({ valid: false, variance: -0.01 });
+    expect(match(2.01, 2)).toEqual({
+      valid: true,
+      statementTotal: 2.01,
+      journalTotal: 2.01,
+      variance: 0
+    });
+    expect(match(2.01, 3)).toMatchObject({ valid: false, variance: 0.002 });
+  });
+
+  it("refuses to net equal amounts in different currencies", () => {
+    expect(
+      validateMatchGroup({
+        matchSource: "Manual",
+        statementLines: [
+          { id: "s", amount: 100, currencyCode: "CAD", status: "Unmatched" }
+        ],
+        journalLines: [
+          { id: "j", accountClass: "Asset", currencyCode: "USD", amount: 100 }
+        ]
+      })
+    ).toMatchObject({ valid: false, code: "CurrencyMismatch" });
+  });
+
   it("accepts 1:N batch deposit and M:N credit card match groups when totals balance exactly", () => {
     // 1 deposit ($1,500) matching 2 GL customer receipts ($900 + $600)
     const oneToMany = validateMatchGroup({
@@ -105,6 +151,63 @@ describe("validateMatchGroup", () => {
 });
 
 describe("suggestExactMatches", () => {
+  const deposit: StatementLineCandidate = {
+    id: "s1",
+    transactionDate: "2026-10-05",
+    status: "Unmatched",
+    amount: 100
+  };
+  const receipt: JournalLineCandidate = {
+    id: "j1",
+    journalId: "je1",
+    postingDate: "2026-10-05",
+    accountClass: "Asset",
+    amount: 100
+  };
+
+  it.each([
+    [{ checkNumber: "4012" }, { checkNumber: "4013" }],
+    [
+      { checkNumber: "4012", reference: "batch" },
+      { checkNumber: "4013", reference: "batch" }
+    ],
+    [{ reference: "A" }, { reference: "B" }],
+    [{ currencyCode: "CAD" }, { currencyCode: "USD" }]
+  ])("keeps conflicting identifiers %o and %o for manual review", (a, b) => {
+    expect(
+      suggestExactMatches([{ ...deposit, ...a }], [{ ...receipt, ...b }])
+    ).toEqual([]);
+  });
+
+  it.each([{ checkNumber: "4012" }, { reference: "ACH-3" }, {}])(
+    "leaves %o unmatched when either side has a tie",
+    (fields) => {
+      const statement = { ...deposit, ...fields };
+      const journal = { ...receipt, ...fields };
+      expect(
+        suggestExactMatches([statement, { ...statement, id: "s2" }], [journal])
+      ).toEqual([]);
+      expect(
+        suggestExactMatches([statement], [journal, { ...journal, id: "j2" }])
+      ).toEqual([]);
+    }
+  );
+
+  it("uses the fifth business day as the last eligible date without a bank reference", () => {
+    const day = (postingDate: string) =>
+      suggestExactMatches([deposit], [{ ...receipt, postingDate }]);
+    expect(day("2026-10-12")).toEqual([
+      {
+        statementLineId: "s1",
+        journalLineId: "j1",
+        amount: 100,
+        dateGapBusinessDays: 5,
+        matchReason: "amount_date"
+      }
+    ]);
+    expect(day("2026-10-13")).toEqual([]);
+  });
+
   it("pairs check number, reference, and unambiguous 5-business-day matches without guessing on ties", () => {
     const statementLines: StatementLineCandidate[] = [
       {
@@ -210,6 +313,32 @@ describe("suggestExactMatches", () => {
 });
 
 describe("evaluateMatchingRules & computeReconciliationSummary", () => {
+  it.each([
+    { book: 400, unmatched: 0, variance: -300 },
+    { book: 100, unmatched: 2, variance: 0 },
+    { book: 100.001, unmatched: 0, variance: -0.001 }
+  ])(
+    "refuses completion with book balance $book and $unmatched unresolved lines",
+    ({ book, unmatched, variance }) => {
+      // Two offsetting unmatched lines can leave both totals apparently reconciled.
+      expect(
+        computeReconciliationSummary({
+          beginningBalance: 100,
+          endingStatementBalance: 100,
+          clearedStatementLines: [],
+          unmatchedStatementLineCount: unmatched,
+          unreconciledJournalLinesAtOrBeforeStatementDate: [],
+          glBookBalanceAtStatementDate: book,
+          currencyDecimals: 3
+        })
+      ).toMatchObject({
+        difference: 0,
+        bookVariance: variance,
+        isBalanced: false
+      });
+    }
+  );
+
   it("evaluates active matching rules in ascending priority order and renders templates", () => {
     const rules: BankMatchingRuleInput[] = [
       {

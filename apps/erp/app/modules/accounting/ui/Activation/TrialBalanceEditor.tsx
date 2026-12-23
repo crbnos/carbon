@@ -474,6 +474,15 @@ function TrialBalanceCsvErrorMessage({
         </Trans>
       );
     }
+    case "ambiguous-account": {
+      const { accountNumber } = error;
+      return (
+        <Trans>
+          More than one account matches {accountNumber}. Give each account a
+          unique number before importing.
+        </Trans>
+      );
+    }
     case "unknown-account": {
       const { accountNumber } = error;
       return (

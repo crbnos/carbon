@@ -2508,7 +2508,11 @@ export const getFinancialStatementBalances = defineServiceFn({
         ctx.asCaller.supabase,
         ctx.company.groupId,
         ctx.company.id,
-        payload(ctx, input).build()
+        {
+          startDate: input.startDate,
+          endDate: input.endDate,
+          includeCurrentYearEarnings: input.includeCurrentYearEarnings
+        }
       )
     );
   }
@@ -2552,7 +2556,11 @@ export const getFinancialStatementPeriodSeries = defineServiceFn({
         ctx.asCaller.supabase,
         ctx.company.groupId,
         ctx.company.id,
-        payload(ctx, input).build()
+        {
+          buckets: input.buckets,
+          includeCurrentYearEarnings: input.includeCurrentYearEarnings,
+          translate: input.translate
+        }
       )
     );
   }

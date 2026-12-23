@@ -10,8 +10,9 @@
 // - Computes reconciliation summary and Statement-to-GL tie-out math
 
 import { getDayOfWeek, parseDate } from "@internationalized/date";
+import { assertCurrencyDecimals } from "../accounting-currency";
 import { type AccountClass, debitSigned } from "../ledger";
-import { EPSILON, equals, round } from "../precision";
+import { EPSILON, equals, round, SCALE } from "../precision";
 
 export type BankMatchSource = "Manual" | "Exact" | "Rule" | "PreCleared";
 export type BankStatementLineStatus = "Unmatched" | "Matched" | "Excluded";
@@ -20,6 +21,7 @@ export type BankRuleActionType = "SuggestJournal" | "AutoMatch" | "Exclude";
 
 export type StatementLineCandidate = {
   id: string;
+  currencyCode?: string;
   transactionDate: string;
   amount: number;
   status: BankStatementLineStatus;
@@ -31,6 +33,7 @@ export type StatementLineCandidate = {
 
 export type JournalLineCandidate = {
   id: string;
+  currencyCode?: string;
   journalId: string;
   postingDate: string;
   accountClass: AccountClass;
@@ -74,6 +77,8 @@ export type MatchGroupValidationResult =
   | {
       valid: false;
       code:
+        | "CurrencyMismatch"
+        | "InvalidAmount"
         | "EmptyMatchGroup"
         | "DuplicateLine"
         | "StatementLineNotUnmatched"
@@ -118,19 +123,9 @@ export type ReconciliationSummary = {
   bookVariance: number;
 };
 
-function formatAmount(value: number): string {
-  const minorUnits = round(value * 100, 0);
-  const normalized = Object.is(minorUnits, -0) ? 0 : minorUnits;
-  const sign = normalized < 0 ? "-" : "";
-  const abs = Math.abs(normalized);
-  const frac = abs % 100;
-  const whole = (abs - frac) / 100;
-  return `${sign}${whole}.${String(frac).padStart(2, "0")}`;
-}
-
-function normalizeZero(value: number): number {
-  const rounded = round(value, 2);
-  return Math.abs(rounded) <= EPSILON ? 0 : rounded;
+function normalizeZero(value: number, decimals = SCALE): number {
+  const rounded = round(value, decimals);
+  return rounded === 0 ? 0 : rounded;
 }
 
 /**
@@ -143,7 +138,7 @@ export function journalLineBankAmount(
   accountClass: AccountClass,
   naturalAmount: number
 ): number {
-  return normalizeZero(debitSigned(accountClass, naturalAmount));
+  return naturalAmount === 0 ? 0 : debitSigned(accountClass, naturalAmount);
 }
 
 function normalizeCheckNumber(value: string | null | undefined): string | null {
@@ -155,29 +150,22 @@ function normalizeCheckNumber(value: string | null | undefined): string | null {
 
 function normalizeReference(value: string | null | undefined): string | null {
   const trimmed = (value ?? "").trim().replace(/\s+/g, " ");
+  if (/^(nonref|notprovided|n\/a)$/i.test(trimmed)) return null;
   return trimmed.length > 0 ? trimmed.toLowerCase() : null;
 }
 
-/**
- * Whole weekday (Monday–Friday) count between two YYYY-MM-DD calendar dates
- * using `@internationalized/date` (zero JS Date). Symmetric and non-negative.
- */
+const monday = parseDate("1970-01-05");
+
+function businessDay(date: string): number {
+  const day = parseDate(date);
+  const weekday = getDayOfWeek(day, "en-GB");
+  // Saturday and Sunday share Friday's index. Complete weeks contribute five days.
+  return ((day.compare(monday) - weekday) / 7) * 5 + Math.min(weekday, 4);
+}
+
+/** Number of weekdays between two dates, excluding the earlier date. */
 export function businessDaysBetween(dateA: string, dateB: string): number {
-  const a = parseDate(dateA);
-  const b = parseDate(dateB);
-  const cmp = a.compare(b);
-  if (cmp === 0) return 0;
-  const start = cmp < 0 ? a : b;
-  const end = cmp < 0 ? b : a;
-  let cursor = start;
-  let businessDays = 0;
-  while (cursor.compare(end) < 0) {
-    cursor = cursor.add({ days: 1 });
-    // en-GB: Mon=0..Fri=4, Sat=5, Sun=6
-    const dow = getDayOfWeek(cursor, "en-GB");
-    if (dow < 5) businessDays += 1;
-  }
-  return businessDays;
+  return Math.abs(businessDay(dateA) - businessDay(dateB));
 }
 
 /**
@@ -186,18 +174,37 @@ export function businessDaysBetween(dateA: string, dateB: string): number {
  * and `bankReconciliationMatchJournalLine`.
  */
 export function validateMatchGroup(args: {
+  /** Use the configured bank currency's decimalPlaces when comparing totals. */
+  currencyDecimals?: number;
   statementLines: readonly Pick<
     StatementLineCandidate,
-    "id" | "amount" | "status"
+    "id" | "amount" | "status" | "currencyCode"
   >[];
   journalLines: readonly Pick<
     JournalLineCandidate,
-    "id" | "accountClass" | "amount"
+    "id" | "accountClass" | "amount" | "currencyCode"
   >[];
   matchSource: BankMatchSource;
   tolerance?: number;
 }): MatchGroupValidationResult {
   const tolerance = args.tolerance ?? EPSILON;
+  const decimals = args.currencyDecimals ?? SCALE;
+  assertCurrencyDecimals(decimals);
+  const currencies = new Set(
+    [...args.statementLines, ...args.journalLines].map((line) =>
+      line.currencyCode?.trim().toUpperCase()
+    )
+  );
+  if (currencies.size > 1) {
+    return {
+      valid: false,
+      code: "CurrencyMismatch",
+      reason: "All lines must use the same bank currency",
+      statementTotal: 0,
+      journalTotal: 0,
+      variance: 0
+    };
+  }
 
   const statementIds = new Set<string>();
   for (const line of args.statementLines) {
@@ -240,16 +247,28 @@ export function validateMatchGroup(args: {
   }
 
   const statementTotal = normalizeZero(
-    args.statementLines.reduce((sum, line) => sum + line.amount, 0)
+    args.statementLines.reduce((sum, line) => sum + line.amount, 0),
+    decimals
   );
   const journalTotal = normalizeZero(
     args.journalLines.reduce(
       (sum, line) =>
         sum + journalLineBankAmount(line.accountClass, line.amount),
       0
-    )
+    ),
+    decimals
   );
 
+  if (!Number.isFinite(statementTotal) || !Number.isFinite(journalTotal)) {
+    return {
+      valid: false,
+      code: "InvalidAmount",
+      reason: "Match amounts must be finite",
+      statementTotal: 0,
+      journalTotal: 0,
+      variance: 0
+    };
+  }
   if (args.matchSource === "PreCleared") {
     if (args.journalLines.length === 0) {
       return {
@@ -290,7 +309,7 @@ export function validateMatchGroup(args: {
     return {
       valid: false,
       code: "MatchAmountMismatch",
-      reason: `Selected statement lines (${formatAmount(statementTotal)}) do not equal selected GL lines (${formatAmount(journalTotal)}); variance is ${formatAmount(variance)}`,
+      reason: `Selected statement lines (${statementTotal}) do not equal selected GL lines (${journalTotal}). The variance is ${variance}`,
       statementTotal,
       journalTotal,
       variance
@@ -305,142 +324,132 @@ export function validateMatchGroup(args: {
   };
 }
 
+type Candidate = {
+  id: string;
+  day: number;
+  amount: number;
+  currency: string | undefined;
+  check: string | null;
+  reference: string | null;
+};
+
+function compatible(a: Candidate, b: Candidate) {
+  return (
+    !(a.check && b.check && a.check !== b.check) &&
+    !(a.reference && b.reference && a.reference !== b.reference)
+  );
+}
+
+// Candidates stay in date order. Only the two dates around the insertion
+// point and any ties on those dates can be closest.
+function closest(group: Candidate[], day: number, maxDays: number) {
+  let low = 0;
+  let high = group.length;
+  while (low < high) {
+    const mid = low + ((high - low) >> 1);
+    if (group[mid]!.day < day) low = mid + 1;
+    else high = mid;
+  }
+  let best: Candidate | undefined;
+  let gap = Infinity;
+  for (let i = Math.max(low - 2, 0); i < Math.min(group.length, low + 2); i++) {
+    const candidate = group[i]!;
+    const distance = Math.abs(day - candidate.day);
+    if (distance > maxDays) continue;
+    if (distance === gap) {
+      best = undefined;
+    } else if (distance < gap) {
+      best = candidate;
+      gap = distance;
+    }
+  }
+  return best;
+}
+
 /**
- * Deterministic 1:1 exact matcher prioritizing:
- * 1. Exact check number (leading zeros normalized) + exact signed amount
- * 2. Exact non-empty reference + exact signed amount
- * 3. Exact signed amount within `maxBusinessDays` (default 5), only when
- *    strictly unambiguous (one unique closest candidate).
+ * Suggest only mutually unique pairs. A conflicting or ambiguous check or
+ * reference must stay unresolved even when dates and amounts happen to agree.
  */
 export function suggestExactMatches(
   statementLines: readonly StatementLineCandidate[],
   journalLines: readonly JournalLineCandidate[],
-  options?: { maxBusinessDays?: number }
+  options?: { maxBusinessDays?: number; currencyDecimals?: number }
 ): ExactMatchSuggestion[] {
-  const maxBusinessDays = options?.maxBusinessDays ?? 5;
-  const unmatched = statementLines
+  const maxDays = options?.maxBusinessDays ?? 5;
+  const decimals = options?.currencyDecimals ?? SCALE;
+  assertCurrencyDecimals(decimals);
+  const prepare = (
+    line: StatementLineCandidate | JournalLineCandidate
+  ): Candidate => ({
+    id: line.id,
+    day: businessDay(
+      "postingDate" in line ? line.postingDate : line.transactionDate
+    ),
+    amount: normalizeZero(
+      "accountClass" in line
+        ? journalLineBankAmount(line.accountClass, line.amount)
+        : line.amount,
+      decimals
+    ),
+    currency: line.currencyCode?.trim().toUpperCase(),
+    check: normalizeCheckNumber(line.checkNumber),
+    reference: normalizeReference(line.reference)
+  });
+  const byDate = (a: Candidate, b: Candidate) =>
+    a.day - b.day || a.id.localeCompare(b.id);
+  const statements = statementLines
     .filter((line) => line.status === "Unmatched")
-    .sort(
-      (a, b) =>
-        a.transactionDate.localeCompare(b.transactionDate) ||
-        a.id.localeCompare(b.id)
-    );
-
-  const normalizedJournals = journalLines
-    .map((line) => ({
-      line,
-      bankAmount: journalLineBankAmount(line.accountClass, line.amount),
-      checkNumber: normalizeCheckNumber(line.checkNumber),
-      reference: normalizeReference(line.reference)
-    }))
-    .sort(
-      (a, b) =>
-        a.line.postingDate.localeCompare(b.line.postingDate) ||
-        a.line.id.localeCompare(b.line.id)
-    );
-
-  const usedStatementIds = new Set<string>();
-  const usedJournalIds = new Set<string>();
+    .map(prepare)
+    .sort(byDate);
+  const journals = journalLines.map(prepare).sort(byDate);
   const suggestions: ExactMatchSuggestion[] = [];
+  const reserved = new Set<Candidate>();
 
-  const claim = (
-    stmt: StatementLineCandidate,
-    gl: (typeof normalizedJournals)[number],
-    matchReason: ExactMatchSuggestion["matchReason"]
-  ) => {
-    usedStatementIds.add(stmt.id);
-    usedJournalIds.add(gl.line.id);
-    suggestions.push({
-      statementLineId: stmt.id,
-      journalLineId: gl.line.id,
-      matchReason,
-      dateGapBusinessDays: businessDaysBetween(
-        gl.line.postingDate,
-        stmt.transactionDate
-      ),
-      amount: normalizeZero(stmt.amount)
-    });
-  };
+  for (const reason of ["check_number", "reference", "amount_date"] as const) {
+    const key = (line: Candidate) => {
+      const identifier =
+        reason === "check_number"
+          ? line.check
+          : reason === "reference"
+            ? line.reference
+            : "";
+      if (identifier === null || !Number.isFinite(line.amount)) return null;
+      return JSON.stringify([line.currency, line.amount, identifier]);
+    };
+    const available = (line: Candidate) => !reserved.has(line);
+    const bankGroups = Map.groupBy(statements.filter(available), key);
+    const bookGroups = Map.groupBy(journals.filter(available), key);
 
-  // Pass 1: Check number + exact signed amount
-  for (const stmt of unmatched) {
-    if (usedStatementIds.has(stmt.id)) continue;
-    const stmtCheck = normalizeCheckNumber(stmt.checkNumber);
-    if (!stmtCheck) continue;
-    const candidates = normalizedJournals.filter(
-      (gl) =>
-        !usedJournalIds.has(gl.line.id) &&
-        gl.checkNumber === stmtCheck &&
-        equals(gl.bankAmount, stmt.amount)
-    );
-    if (candidates.length === 1) {
-      claim(stmt, candidates[0]!, "check_number");
+    for (const [groupKey, bank] of bankGroups) {
+      if (groupKey === null) continue;
+      const book = bookGroups.get(groupKey);
+      if (!book) continue;
+      if (reason !== "amount_date") {
+        for (const line of bank) reserved.add(line);
+        for (const line of book) reserved.add(line);
+        if (bank.length !== 1 || book.length !== 1) continue;
+      }
+      for (const statement of bank) {
+        const journal =
+          reason === "amount_date"
+            ? closest(book, statement.day, maxDays)
+            : book[0];
+        if (!journal || !compatible(statement, journal)) continue;
+        if (
+          reason === "amount_date" &&
+          closest(bank, journal.day, maxDays) !== statement
+        )
+          continue;
+        suggestions.push({
+          statementLineId: statement.id,
+          journalLineId: journal.id,
+          matchReason: reason,
+          dateGapBusinessDays: Math.abs(statement.day - journal.day),
+          amount: statement.amount
+        });
+      }
     }
   }
-
-  // Pass 2: Reference + exact signed amount
-  for (const stmt of unmatched) {
-    if (usedStatementIds.has(stmt.id)) continue;
-    const stmtRef = normalizeReference(stmt.reference);
-    if (!stmtRef) continue;
-    const candidates = normalizedJournals
-      .filter(
-        (gl) =>
-          !usedJournalIds.has(gl.line.id) &&
-          gl.reference === stmtRef &&
-          equals(gl.bankAmount, stmt.amount)
-      )
-      .map((gl) => ({
-        gl,
-        gap: businessDaysBetween(gl.line.postingDate, stmt.transactionDate)
-      }))
-      .sort((a, b) => a.gap - b.gap);
-    if (
-      candidates.length === 1 ||
-      (candidates.length > 1 && candidates[0]!.gap < candidates[1]!.gap)
-    ) {
-      claim(stmt, candidates[0]!.gl, "reference");
-    }
-  }
-
-  // Pass 3: Exact signed amount within maxBusinessDays (unambiguous closest match)
-  for (const stmt of unmatched) {
-    if (usedStatementIds.has(stmt.id)) continue;
-    const candidates = normalizedJournals
-      .filter(
-        (gl) =>
-          !usedJournalIds.has(gl.line.id) && equals(gl.bankAmount, stmt.amount)
-      )
-      .map((gl) => ({
-        gl,
-        gap: businessDaysBetween(gl.line.postingDate, stmt.transactionDate)
-      }))
-      .filter((entry) => entry.gap <= maxBusinessDays)
-      .sort((a, b) => a.gap - b.gap);
-
-    if (candidates.length === 0) continue;
-    if (candidates.length > 1 && candidates[0]!.gap === candidates[1]!.gap) {
-      continue;
-    }
-
-    // Also guard against a second unmatched statement line competing with the
-    // exact same amount and gap for the same GL candidate.
-    const chosen = candidates[0]!;
-    const competingStatement = unmatched.some(
-      (other) =>
-        other.id !== stmt.id &&
-        !usedStatementIds.has(other.id) &&
-        equals(other.amount, stmt.amount) &&
-        businessDaysBetween(
-          chosen.gl.line.postingDate,
-          other.transactionDate
-        ) <= chosen.gap
-    );
-    if (competingStatement) continue;
-
-    claim(stmt, chosen.gl, "amount_date");
-  }
-
   return suggestions;
 }
 
@@ -556,6 +565,10 @@ export function evaluateMatchingRules(
  * 2. Book proof: `endingStatementBalance + depositsInTransit - outstandingChecks === glBookBalanceAtStatementDate`
  */
 export function computeReconciliationSummary(args: {
+  /** Bank currency's decimalPlaces. Without it retain full ledger precision. */
+  currencyDecimals?: number;
+  /** Unresolved lines block completion even when the amounts cancel. */
+  unmatchedStatementLineCount?: number;
   beginningBalance: number;
   endingStatementBalance: number;
   clearedStatementLines: readonly { amount: number }[];
@@ -566,51 +579,53 @@ export function computeReconciliationSummary(args: {
   /** Debit-signed GL book balance on `bankAccount.glAccountId` as of `statementDate`. */
   glBookBalanceAtStatementDate: number;
 }): ReconciliationSummary {
+  const decimals = args.currencyDecimals ?? SCALE;
+  assertCurrencyDecimals(decimals);
+  const settle = (value: number) => normalizeZero(value, decimals);
   let clearedDeposits = 0;
   let clearedWithdrawals = 0;
   for (const line of args.clearedStatementLines) {
+    if (!Number.isFinite(line.amount))
+      throw new Error("Invalid statement amount");
     if (line.amount > 0) clearedDeposits += line.amount;
     else if (line.amount < 0) clearedWithdrawals += Math.abs(line.amount);
   }
-  clearedDeposits = normalizeZero(clearedDeposits);
-  clearedWithdrawals = normalizeZero(clearedWithdrawals);
-  const clearedNet = normalizeZero(clearedDeposits - clearedWithdrawals);
-  const clearedBalance = normalizeZero(args.beginningBalance + clearedNet);
-  const difference = normalizeZero(
-    args.endingStatementBalance - clearedBalance
-  );
+  const clearedNet = settle(clearedDeposits - clearedWithdrawals);
+  const clearedBalance = settle(args.beginningBalance + clearedNet);
+  const difference = settle(args.endingStatementBalance - clearedBalance);
 
   let depositsInTransit = 0;
   let outstandingChecks = 0;
   for (const line of args.unreconciledJournalLinesAtOrBeforeStatementDate) {
     const bankAmt = journalLineBankAmount(line.accountClass, line.amount);
+    if (!Number.isFinite(bankAmt)) throw new Error("Invalid journal amount");
     if (bankAmt > 0) depositsInTransit += bankAmt;
     else if (bankAmt < 0) outstandingChecks += Math.abs(bankAmt);
   }
-  depositsInTransit = normalizeZero(depositsInTransit);
-  outstandingChecks = normalizeZero(outstandingChecks);
-
-  const adjustedStatementBalance = normalizeZero(
+  const adjustedStatementBalance = settle(
     args.endingStatementBalance + depositsInTransit - outstandingChecks
   );
-  const glBookBalanceAtStatementDate = normalizeZero(
+  const glBookBalanceAtStatementDate = settle(
     args.glBookBalanceAtStatementDate
   );
-  const bookVariance = normalizeZero(
+  const bookVariance = settle(
     adjustedStatementBalance - glBookBalanceAtStatementDate
   );
 
   return {
-    beginningBalance: normalizeZero(args.beginningBalance),
-    endingStatementBalance: normalizeZero(args.endingStatementBalance),
-    clearedDeposits,
-    clearedWithdrawals,
+    beginningBalance: settle(args.beginningBalance),
+    endingStatementBalance: settle(args.endingStatementBalance),
+    clearedDeposits: settle(clearedDeposits),
+    clearedWithdrawals: settle(clearedWithdrawals),
     clearedNet,
     clearedBalance,
     difference,
-    isBalanced: Math.abs(difference) <= EPSILON,
-    depositsInTransit,
-    outstandingChecks,
+    isBalanced:
+      equals(difference, 0) &&
+      equals(bookVariance, 0) &&
+      (args.unmatchedStatementLineCount ?? 0) === 0,
+    depositsInTransit: settle(depositsInTransit),
+    outstandingChecks: settle(outstandingChecks),
     adjustedStatementBalance,
     glBookBalanceAtStatementDate,
     bookVariance

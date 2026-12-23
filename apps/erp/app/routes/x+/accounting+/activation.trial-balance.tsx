@@ -18,6 +18,7 @@ import {
   saveOpeningTrialBalance,
   setCutoverInvoiceIgnored
 } from "@carbon/database/accounting-cutover-reads";
+import { fetchAll } from "@carbon/database/fetch-all";
 import { debitSigned } from "@carbon/database/ledger";
 import { getIntegrationIdsByRole, getIntegrationsByRole } from "@carbon/ee";
 import {
@@ -369,17 +370,16 @@ export async function action({ request }: ActionFunctionArgs) {
       );
     }
 
-    const numbers = [...new Set(parsed.rows.map((row) => row.accountNumber))];
-    const accounts =
-      numbers.length > 0
-        ? await client
-            .from("account")
-            .select("id, number")
-            .eq("companyGroupId", companyGroupId)
-            .eq("isGroup", false)
-            .eq("active", true)
-            .in("number", numbers)
-        : { data: [], error: null };
+    // An exact IN filter would hide case collisions and unmatched spellings.
+    const accounts = await fetchAll<{ id: string; number: string | null }>(() =>
+      client
+        .from("account")
+        .select("id, number")
+        .eq("companyGroupId", companyGroupId)
+        .eq("isGroup", false)
+        .eq("active", true)
+        .order("id")
+    );
     if (accounts.error) {
       return data<TrialBalanceImportResult>(
         {},

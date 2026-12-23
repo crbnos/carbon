@@ -101,6 +101,20 @@ function PlanErrorMessage({
         </Trans>
       );
     }
+    case "invalid-bank-account":
+      return (
+        <Trans>
+          Use a Bank or Cash account for the bank default on chart line{" "}
+          {error.line}.
+        </Trans>
+      );
+    case "retained-earnings-not-equity":
+      return (
+        <Trans>
+          Use an Equity account for Retained Earnings on chart line {error.line}
+          .
+        </Trans>
+      );
     case "migration-clearing-not-equity":
       return (
         <Trans>

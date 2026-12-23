@@ -264,7 +264,7 @@ describe("translateBalances", () => {
       }
     );
 
-    const result = translate(closed, [
+    const result = translate(closed!, [
       { ...rates, closingRate: 2, averageRate: 1.5, historicalRate: 1.2 }
     ]);
     expect(result.error).toBeNull();
