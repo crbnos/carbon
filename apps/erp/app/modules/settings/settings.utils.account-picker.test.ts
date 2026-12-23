@@ -226,17 +226,12 @@ describe("the order of a provider account picker", () => {
 });
 
 describe("how a provider account reads in the picker", () => {
-  it("shows the account number before the name, or the name alone", () => {
+  // QuickBooks accounts without a number were saved with their Id as code.
+  it("shows the account number before the name, or the name alone when there is none or it is the provider's own id", () => {
     expect([
       providerAccountLabel({ code: "6100", name: "Office Supplies" }),
-      providerAccountLabel({ code: null, name: "Utilities:Gas" })
-    ]).toEqual(["6100 - Office Supplies", "Utilities:Gas"]);
-  });
-
-  // QuickBooks accounts without a number were saved with their Id as code.
-  it("drops a saved code that is the provider's own id", () => {
-    expect(
+      providerAccountLabel({ code: null, name: "Utilities:Gas" }),
       providerAccountLabel({ code: "84", name: "Inventory Asset" }, "84")
-    ).toBe("Inventory Asset");
+    ]).toEqual(["6100 - Office Supplies", "Utilities:Gas", "Inventory Asset"]);
   });
 });
