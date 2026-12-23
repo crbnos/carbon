@@ -63,8 +63,22 @@ A pick is a **transfer**, never a consumption. Posting one writes two balanced <
 An **unpick** reverses the transfer, restores the warehouse source as the consumption point, and returns the line to **"Pending"**. And at job complete, any picked-but-unconsumed remainder is walked back from the lineside bin to the warehouse automatically, so leftover staged stock never gets stranded at the line.
 
 <Callout type="note">
-Because a pick only moves stock and never checks availability first, on-hand at a bin can go negative — the same way shipping and issuing do. Carbon lets the floor proceed and reconciles later rather than blocking the work. With [strict backflush](/docs/reference/strict-backflush) and **Prevent negative stock** on, a backflush is stopped instead when its storage unit is short.
+By default a pick of untracked material can take more than is in stock, and on-hand at the bin goes negative — the same way shipping and issuing do. Carbon lets the floor proceed and reconciles later rather than blocking the work. With [strict backflush](/docs/reference/strict-backflush) and **Prevent negative stock** on, a backflush is stopped instead when its storage unit is short.
 </Callout>
+
+### Block picks beyond stock
+
+To stop a pick instead, open **Settings → Inventory** and turn on **Block picks beyond stock** under Traceability. It is off by default. The rule applies to every pick of untracked material, in the ERP, on the shop floor and through the API. A scan that picks several lines at once is refused whole, and none of them is picked.
+
+A pick may take what the list's location has in stock for the line, in all its storage units together: a storage unit below zero cancels stock another unit holds, as it does in the location's on-hand. These do not count:
+
+- stock already picked to a lineside storage unit;
+- stock in an inactive or <Term id="non-nettable">non-nettable</Term> storage unit;
+- stock held for inspection by an open inspection lot;
+- stock that belongs to a project, for a line of a job outside it;
+- shared stock and other projects' stock, for a line of a project's job: it picks only its own project's stock.
+
+With the setting on, a pick never takes stock an inspection lot holds: it takes free stock from another storage unit instead. Putting a pick back is never blocked. The setting covers untracked material only.
 
 ## Related
 
@@ -96,6 +110,13 @@ The MES surface returns this when an operator tries to work a list that's alread
 
 ### "Tracked items must be picked via the scan flow"
 A serial- or batch-tracked line was picked through the plain quantity path. Tracked items are picked by scanning the specific lot, not by entering a number — use the scan flow on the line.
+
+### "Only 2 of ... is in stock to pick, and the pick needs 6."
+The company blocks [picks beyond stock](#block-picks-beyond-stock), and the location has less untracked stock than the pick needs. On a line already partly picked, the message names what this pick adds ("needs 4 more on top of the 2 already picked"); on a scan that picks several lines, what the scan needs.
+
+- "Not counted: …" names stock at the location the pick cannot take, and why. Move or release that stock, then pick again.
+- "Below zero: …" names each storage unit below zero, or stock recorded in no storage unit, and how much of the stock elsewhere it cancels. Count those and post an adjustment, then pick again.
+- Otherwise, if the parts are there, the count is wrong: receive them or post an adjustment, then pick again. If they are not, press **"Short"** and enter how many were pulled. Inside the Short dialog the message says how many you can enter; after a scan, how many a new scan can take. A scan whose lines draw on a project's stock and shared stock is checked for each, and the message names whose stock fell short, shared stock or a named project: pick those lines one at a time.
 
 ### "No lineside destination is set for this line"
 The line has no lineside bin to move stock into, so the transfer has nowhere to land. The operation's work center needs a lineside storage unit configured before the pick can post.

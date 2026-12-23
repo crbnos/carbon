@@ -15,7 +15,7 @@ import {
   ModalTitle
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { pickQuantityValidator } from "~/modules/inventory/inventory.models";
 import { path } from "~/utils/path";
 
@@ -54,18 +54,12 @@ function ShortPickBody({
   onClose
 }: Omit<ShortPickModalProps, "open">) {
   const { t } = useLingui();
-  const fetcher = useAction();
+  // A refused Short keeps the dialog and what was typed; useAction toasts why.
+  const fetcher = useAction({ onSuccess: onClose });
   const [quantity, setQuantity] = useState(
     quantityPicked > 0 ? quantityPicked : quantityToPick
   );
-  const submitted = useRef(false);
   const isSubmitting = fetcher.state !== "idle";
-
-  useEffect(() => {
-    if (submitted.current && fetcher.state === "idle") {
-      onClose();
-    }
-  }, [fetcher.state, onClose]);
 
   return (
     <ValidatedForm
@@ -78,9 +72,6 @@ function ShortPickBody({
         markShort: "true"
       }}
       fetcher={fetcher}
-      onSubmit={() => {
-        submitted.current = true;
-      }}
     >
       <ModalHeader>
         <ModalTitle>{t`Short pick ${itemName}`}</ModalTitle>

@@ -125145,6 +125145,9 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.defaultInvoiceBcc"
           },
           {
+            $ref: "#/parameters/rowFilter.companySettings.preventNegativePicking"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -125549,6 +125552,9 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.defaultInvoiceBcc"
           },
           {
+            $ref: "#/parameters/rowFilter.companySettings.preventNegativePicking"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -125905,6 +125911,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.companySettings.defaultInvoiceBcc"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.preventNegativePicking"
           },
           {
             $ref: "#/parameters/body.companySettings"
@@ -207906,7 +207915,8 @@ export default {
         "language",
         "dateFormat",
         "numberFormat",
-        "defaultInvoiceBcc"
+        "defaultInvoiceBcc",
+        "preventNegativePicking"
       ],
       properties: {
         id: {
@@ -208520,6 +208530,11 @@ export default {
             type: "string"
           },
           type: "array"
+        },
+        preventNegativePicking: {
+          default: false,
+          format: "boolean",
+          type: "boolean"
         }
       },
       type: "object"
@@ -276458,6 +276473,12 @@ export default {
     },
     "rowFilter.companySettings.defaultInvoiceBcc": {
       name: "defaultInvoiceBcc",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.companySettings.preventNegativePicking": {
+      name: "preventNegativePicking",
       required: false,
       in: "query",
       type: "string"

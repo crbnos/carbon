@@ -334,7 +334,9 @@ export const postPickingInput = z.discriminatedUnion("type", [
     pickingListId: z.string(),
     pickingListLineId: z.string(),
     quantity: z.number().positive(),
-    locationId: z.string()
+    locationId: z.string(),
+    // The pick marks the line Short: only the wording of a refusal changes.
+    markShort: z.boolean().optional()
   }),
   // One scan's split across the kits that need the item, posted together.
   // `expectedPicked` is what each line had picked when the split was planned:

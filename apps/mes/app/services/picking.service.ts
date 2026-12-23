@@ -322,7 +322,8 @@ export async function setPickingListLineQuantity(
   if (delta !== 0) {
     // A null source is allowed: the kitter can pick material the system shows no
     // stock for (counts are often wrong) — on-hand simply goes negative at the
-    // source until it's reconciled. post-picking resolves the destination.
+    // source until it's reconciled, or post-picking refuses it when the company
+    // prevents that. post-picking resolves the destination.
     const ids = {
       pickingListId: line.pickingListId,
       pickingListLineId: line.id,
@@ -330,7 +331,12 @@ export async function setPickingListLineQuantity(
     };
     const input: ErpPostingInput<"post-picking"> =
       delta > 0
-        ? { ...ids, type: "inventory", quantity: delta }
+        ? {
+            ...ids,
+            type: "inventory",
+            quantity: delta,
+            markShort: args.markShort
+          }
         : { ...ids, type: "unpickInventory", quantity: -delta };
 
     const result = await erpPosting(

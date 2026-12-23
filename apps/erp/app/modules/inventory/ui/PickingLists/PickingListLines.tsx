@@ -50,6 +50,7 @@ import { Await, useFetcher } from "react-router";
 import { Empty, ItemThumbnail } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
 import { usePercentFormatter, usePermissions } from "~/hooks";
+import { useCompanySettings } from "~/hooks/useCompanySettings";
 import { isPickingListLocked } from "~/modules/inventory/inventory.models";
 import type {
   getPickingList,
@@ -330,6 +331,7 @@ function PickingListLineItem({
   const permissions = usePermissions();
   const { t } = useLingui();
   const { isPhone } = useViewport();
+  const companySettings = useCompanySettings();
   const [items] = useItems();
   // A refused pick is toasted by useAction.
   const fetcher = useAction();
@@ -415,6 +417,9 @@ function PickingListLineItem({
   // Warehouse on-hand available (incl. the unassigned/null bin). A null source
   // bin is NOT a shortage if there's on-hand sitting in the unassigned bin.
   const isShortStock = liveBins.length === 0;
+  const preventsNegativePicking =
+    companySettings?.preventNegativePicking === true &&
+    item?.itemTrackingType !== "Non-Inventory";
   // Only lots that were actually PICKED (quantityPicked > 0) count as picked —
   // not mere allocations.
   const pickedLots = (
@@ -641,11 +646,18 @@ function PickingListLineItem({
               </Badge>
             </TooltipTrigger>
             <TooltipContent className="max-w-[240px]">
-              <Trans>
-                No warehouse stock is on record for this item. You can still
-                pick it — on-hand will go negative until the count is
-                reconciled.
-              </Trans>
+              {preventsNegativePicking ? (
+                <Trans>
+                  No stock this line can take is on record, and picks beyond
+                  stock are blocked.
+                </Trans>
+              ) : (
+                <Trans>
+                  No warehouse stock is on record for this item. You can still
+                  pick it — on-hand will go negative until the count is
+                  reconciled.
+                </Trans>
+              )}
             </TooltipContent>
           </Tooltip>
         )}

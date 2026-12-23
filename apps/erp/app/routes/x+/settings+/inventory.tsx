@@ -105,6 +105,7 @@ const inventorySettingsForm = z.discriminatedUnion("intent", [
   returnPickedMaterialTimingValidator.extend({
     intent: z.literal("returnPickedMaterialTiming")
   }),
+  settingsToggle("preventNegativePicking", "preventNegativePicking"),
   settingsToggle(
     "receiptQuantitiesStartAtZero",
     "receiptQuantitiesStartAtZero"
@@ -204,7 +205,7 @@ export default function InventorySettingsRoute() {
         </SettingsSectionHeader>
 
         <SettingToggleGroup>
-          <ReceivingToggle
+          <SavedToggleRow
             intent="receiptQuantitiesStartAtZero"
             saved={companySettings.receiptQuantitiesStartAtZero}
             label={t`Start received quantities at zero`}
@@ -212,7 +213,7 @@ export default function InventorySettingsRoute() {
             onSaved={t`Receipt quantities now start at zero`}
             offSaved={t`Receipt quantities now start at the quantity to receive`}
           />
-          <ReceivingToggle
+          <SavedToggleRow
             intent="receiptBatchNumbersFromPurchaseOrder"
             saved={companySettings.receiptBatchNumbersFromPurchaseOrder}
             label={t`Generate batch numbers`}
@@ -328,6 +329,17 @@ export default function InventorySettingsRoute() {
           </ValidatedForm>
         </Card>
 
+        <SettingToggleGroup>
+          <SavedToggleRow
+            intent="preventNegativePicking"
+            saved={companySettings.preventNegativePicking}
+            label={t`Block picks beyond stock`}
+            description={t`Picking more of an untracked item than the location has in stock is refused: the picker corrects the count, or marks the line Short. When off, on-hand goes below zero until the count is reconciled.`}
+            onSaved={t`Picks beyond stock are now blocked`}
+            offSaved={t`Picks beyond stock are now allowed`}
+          />
+        </SettingToggleGroup>
+
         <Card>
           <ValidatedForm
             method="post"
@@ -374,9 +386,9 @@ export default function InventorySettingsRoute() {
   );
 }
 
-// A receiving switch saved on change. Each has its own fetcher, so saving one
+// A switch saved on change. Each has its own fetcher, so saving one
 // never disables another.
-function ReceivingToggle({
+function SavedToggleRow({
   intent,
   saved,
   label,
@@ -385,6 +397,7 @@ function ReceivingToggle({
   offSaved
 }: {
   intent:
+    | "preventNegativePicking"
     | "receiptQuantitiesStartAtZero"
     | "receiptBatchNumbersFromPurchaseOrder";
   saved: boolean;

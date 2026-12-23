@@ -32,6 +32,7 @@ type CompanySettings = Partial<
     | "mrpRunTime"
     | "numberFormat"
     | "planningWeekStartDay"
+    | "preventNegativePicking"
     | "requireBackflushStorageUnit"
     | "requireCustomerContactEmail"
     | "requirePromisedDateToFinalizePurchaseOrder"

@@ -20115,6 +20115,7 @@ export async function getUntrackedBinStock(
         row.effectiveNettable === false &&
         row.active === true &&
         !row.workCenterId,
+      lineside: !!row.workCenterId,
       quantity: Number(row.quantity ?? 0)
     });
     bins.set(row.itemId, list);
@@ -20177,6 +20178,9 @@ async function deductInspectionHolds(
       if (excess <= 0) continue;
       const take = Math.min(excess, Math.max(0, bin.quantity));
       bin.quantity = round(bin.quantity - take);
+      bin.inspectionHeldQuantity = round(
+        (bin.inspectionHeldQuantity ?? 0) + take
+      );
       excess = round(excess - take);
     }
   }

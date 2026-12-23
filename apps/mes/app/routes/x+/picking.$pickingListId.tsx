@@ -42,6 +42,7 @@ import {
   TrackedEntityPicker,
   toast,
   useDisclosure,
+  useRouteData,
   useViewport,
   VStack
 } from "@carbon/react";
@@ -630,6 +631,9 @@ function PickLineItem({
   registerPicker: (lineId: string, open: (() => void) | null) => void;
 }) {
   const { t } = useLingui();
+  const shell = useRouteData<{ preventNegativePicking?: boolean }>(
+    path.to.authenticatedRoot
+  );
   const [items] = useItems();
   const fetcher = useFetcher<{ success: boolean; message?: string }>();
   const isSubmitting = fetcher.state !== "idle";
@@ -737,6 +741,9 @@ function PickLineItem({
     (unit) => unit.quantity > 0
   );
   const isShortStock = liveStorageUnits.length === 0;
+  const preventsNegativePicking =
+    shell?.preventNegativePicking === true &&
+    item?.itemTrackingType !== "Non-Inventory";
   const quantityToPick = Number(line.quantityToPick ?? 0);
   const quantityPicked = Number(line.quantityPicked ?? 0);
   const isTracked =
@@ -952,11 +959,18 @@ function PickLineItem({
               </Badge>
             </TooltipTrigger>
             <TooltipContent className="max-w-[260px]">
-              <Trans>
-                No warehouse stock is on record for this item. You can still
-                pick it — on-hand will go negative until the count is
-                reconciled.
-              </Trans>
+              {preventsNegativePicking ? (
+                <Trans>
+                  No stock this line can take is on record, and picks beyond
+                  stock are blocked.
+                </Trans>
+              ) : (
+                <Trans>
+                  No warehouse stock is on record for this item. You can still
+                  pick it — on-hand will go negative until the count is
+                  reconciled.
+                </Trans>
+              )}
             </TooltipContent>
           </Tooltip>
         ) : null}
