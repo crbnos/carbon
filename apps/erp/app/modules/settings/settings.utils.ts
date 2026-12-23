@@ -9,6 +9,7 @@ import type {
 } from "@carbon/documents/template";
 import type { PartNumberParty } from "@carbon/documents/utils";
 import { isJobLocked } from "@carbon/utils/job-status";
+import { isServiceJobLocked } from "@carbon/utils/service-job";
 import type { I18n, MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { isStockTransferLocked } from "~/modules/inventory/inventory.models";
@@ -57,7 +58,8 @@ export interface DocumentEditRecord {
     | "stockTransfer"
     | "job"
     | "nonConformance"
-    | "rentalAgreement";
+    | "rentalAgreement"
+    | "serviceJob";
   readableId: string;
   isLocked: (status: string | null | undefined) => boolean;
   notesColumn: "externalNotes" | "notes" | "content" | null;
@@ -202,6 +204,13 @@ export const DOCUMENT_EDIT_RECORDS: Record<
     table: "rentalAgreement",
     readableId: "rentalAgreementId",
     isLocked: isRentalAgreementLocked,
+    notesColumn: null
+  },
+  // The closing note is fixed text, not the job's notes.
+  serviceJobEstimate: {
+    table: "serviceJob",
+    readableId: "serviceJobId",
+    isLocked: isServiceJobLocked,
     notesColumn: null
   }
 };

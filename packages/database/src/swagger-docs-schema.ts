@@ -32421,6 +32421,12 @@ export default {
             $ref: "#/parameters/rowFilter.planningRunChange.updatedAt"
           },
           {
+            $ref: "#/parameters/rowFilter.planningRunChange.scrapQuantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.previousScrapQuantity"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -32543,6 +32549,12 @@ export default {
             $ref: "#/parameters/rowFilter.planningRunChange.updatedAt"
           },
           {
+            $ref: "#/parameters/rowFilter.planningRunChange.scrapQuantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.previousScrapQuantity"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -32617,6 +32629,12 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.planningRunChange.updatedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.scrapQuantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.previousScrapQuantity"
           },
           {
             $ref: "#/parameters/body.planningRunChange"
@@ -164249,7 +164267,8 @@ export default {
         "dueDate",
         "releaseDate",
         "createdBy",
-        "createdAt"
+        "createdAt",
+        "scrapQuantity"
       ],
       properties: {
         id: {
@@ -164355,6 +164374,15 @@ export default {
         updatedAt: {
           format: "timestamp with time zone",
           type: "string"
+        },
+        scrapQuantity: {
+          default: 0,
+          format: "numeric",
+          type: "number"
+        },
+        previousScrapQuantity: {
+          format: "numeric",
+          type: "number"
         }
       },
       type: "object"
@@ -227391,6 +227419,18 @@ export default {
     },
     "rowFilter.planningRunChange.updatedAt": {
       name: "updatedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRunChange.scrapQuantity": {
+      name: "scrapQuantity",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRunChange.previousScrapQuantity": {
+      name: "previousScrapQuantity",
       required: false,
       in: "query",
       type: "string"

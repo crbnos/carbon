@@ -61,6 +61,7 @@ export const DOCUMENT_NAMES = {
   salesOrder: msg`Sales Order`,
   salesInvoice: msg`Sales Invoice`,
   salesReturnOrder: msg`RMA`,
+  serviceJobEstimate: msg`Service Estimate`,
   purchasingRfq: msg`Request for Quote`,
   purchaseOrder: msg`Purchase Order`,
   purchaseReturnOrder: msg`Supplier Return`,

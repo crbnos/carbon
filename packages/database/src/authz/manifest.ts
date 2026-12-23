@@ -179,6 +179,12 @@ const documentEditReader = or(
       eb("documentType", "=", "rentalAgreementInvoice")
     ),
     inCompany("companyId", "sales.rentalAgreements_view")
+  ),
+  and(
+    where<"documentEdit">((eb) =>
+      eb("documentType", "=", "serviceJobEstimate")
+    ),
+    inCompany("companyId", anyPageOf("service"))
   )
 );
 

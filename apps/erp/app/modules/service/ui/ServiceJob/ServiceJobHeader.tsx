@@ -39,6 +39,10 @@ import {
   LuUndo2
 } from "react-icons/lu";
 import { Link, useParams } from "react-router";
+import {
+  EditDocumentMenuItem,
+  useDocumentEditModal
+} from "~/components/DocumentEditModal";
 import { RecordAction, RecordHeader } from "~/components/Layout/RecordHeader";
 import { usePermissions, useRouteData } from "~/hooks";
 import type { ServiceJobStatusAction } from "~/modules/service/service.models";
@@ -77,6 +81,8 @@ const ServiceJobHeader = () => {
   const returnLine = job?.salesReturnOrderLine;
   const returnOrder = returnLine?.salesReturnOrder;
   const hasEstimateLines = (routeData?.estimateLines.length ?? 0) > 0;
+  const hasEstimate = job?.coverage === "Billable" || hasEstimateLines;
+  const documentEdit = useDocumentEditModal("serviceJobEstimate", jobId);
   const time = routeData?.time ?? [];
   const hasRunningClock = time.some(
     (entry) => entry.startTime !== null && entry.endTime === null
@@ -262,6 +268,11 @@ const ServiceJobHeader = () => {
           <Trans>Open in MES</Trans>
         </a>
       </DropdownMenuItem>
+      {hasEstimate && documentEdit.canEdit && (
+        <EditDocumentMenuItem onSelect={documentEdit.openEditor}>
+          <Trans>Edit estimate document</Trans>
+        </EditDocumentMenuItem>
+      )}
       <DropdownMenuItem
         disabled={!isAllowed("Hold")}
         onClick={() => submitStatus("Hold")}
@@ -387,7 +398,7 @@ const ServiceJobHeader = () => {
                 </Button>
               </RecordAction>
             )}
-            {(job?.coverage === "Billable" || hasEstimateLines) && (
+            {hasEstimate && (
               <RecordAction slot="icon">
                 <Button
                   leftIcon={<LuEye />}
@@ -548,6 +559,7 @@ const ServiceJobHeader = () => {
           </ModalFooter>
         </ModalContent>
       </Modal>
+      {documentEdit.modal}
     </>
   );
 };
