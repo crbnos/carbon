@@ -57,6 +57,7 @@ import {
   qualityDocumentStatus,
   trackedEntityStatus
 } from "@carbon/database/lifecycle";
+import { stampMakeMethods } from "@carbon/database/method-revision";
 import {
   keepInspectionHeldStock,
   planHeldStockDraw
@@ -3472,6 +3473,14 @@ async function releaseAcceptedUnits(
       AND te.status IN ('On Hold', 'Rejected')
       AND i."itemTrackingType" = 'Serial'
       AND accepted.disposition IN ('Use As Is', 'Rework')
+      -- An open rework job holds the unit until its receipt.
+      AND NOT EXISTS (
+        SELECT 1 FROM "jobReworkUnit" rework
+        INNER JOIN "job" j ON j.id = rework."jobId" AND j."companyId" = rework."companyId"
+        WHERE rework."trackedEntityId" = te.id
+          AND rework."companyId" = te."companyId"
+          AND j.status NOT IN ('Completed', 'Closed', 'Cancelled')
+      )
       AND NOT EXISTS (
         SELECT 1 FROM "unitQualityHold" held
         WHERE held."trackedEntityId" = te.id
@@ -4223,6 +4232,25 @@ export async function activateInspectionDocumentVersion(
         .where("companyId", "=", companyId)
         .executeTakeFirst();
       assignments = Number(movedAssignments.numUpdatedRows);
+      // Stamp first: a commit locks the method before its rows.
+      const methods = await trx
+        .selectFrom("methodOperation")
+        .select("makeMethodId")
+        .distinct()
+        .where("inspectionDocumentId", "in", otherIds)
+        .where("companyId", "=", companyId)
+        .execute();
+      await stampMakeMethods(
+        trx,
+        methods.map((m) => m.makeMethodId),
+        {
+          source: "Sync",
+          message: "Updated to the inspection document's active version",
+          summary: { op: "sync", source: "inspectionDocument", id },
+          userId,
+          companyId
+        }
+      );
       const movedOperations = await trx
         .updateTable("methodOperation")
         .set({ inspectionDocumentId: id })
@@ -6692,6 +6720,36 @@ export async function closeIssue(
               .where("id", "in", idsToFlip)
               .where("companyId", "=", companyId)
               .where("status", "in", trackedEntityStatus.from("Available"))
+              // An open rework job holds the unit: its receipt releases it.
+              .where((eb) =>
+                eb.not(
+                  eb.exists(
+                    eb
+                      .selectFrom("jobReworkUnit as rework")
+                      .innerJoin("job", (join) =>
+                        join
+                          .onRef("job.id", "=", "rework.jobId")
+                          .onRef("job.companyId", "=", "rework.companyId")
+                      )
+                      .select("rework.id")
+                      .whereRef(
+                        "rework.trackedEntityId",
+                        "=",
+                        "trackedEntity.id"
+                      )
+                      .whereRef(
+                        "rework.companyId",
+                        "=",
+                        "trackedEntity.companyId"
+                      )
+                      .where("job.status", "not in", [
+                        "Completed",
+                        "Closed",
+                        "Cancelled"
+                      ])
+                  )
+                )
+              )
               .where((eb) =>
                 eb.not(
                   eb.exists(

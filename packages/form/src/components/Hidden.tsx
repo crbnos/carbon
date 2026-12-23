@@ -10,7 +10,7 @@ import {
 } from "@carbon/react";
 import { getTestId } from "@carbon/testing";
 import { forwardRef } from "react";
-import { useField } from "../hooks";
+import { useField, useFieldId } from "../hooks";
 
 type HiddenProps = InputProps & {
   name: string;
@@ -19,9 +19,10 @@ type HiddenProps = InputProps & {
 
 const Hidden = forwardRef<HTMLInputElement, HiddenProps>(
   ({ name, value, ...rest }, ref) => {
+    const fieldId = useFieldId(name);
     const { getInputProps, error } = useField(name);
     const { defaultValue, ...inputProps } = getInputProps({
-      id: name,
+      id: fieldId,
       ...rest
     });
 

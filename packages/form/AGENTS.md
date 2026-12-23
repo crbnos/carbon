@@ -33,6 +33,7 @@ cd packages/form && pnpm exec vitest list
 - Legacy action — an action that calls `assertIsPost`, checks permissions and then validates form data by hand. Many remain. Do not write new ones.
 - Controlled field — the `*Controlled` variant of a field takes its value from the caller. The plain one keeps its own.
 - Form barrel — the ERP imports fields from `~/components/Form`, which adds the domain selectors (customer, item, location). Other apps import from `@carbon/form`.
+- Field id — a field's element id is its name, after the form's `fieldIdPrefix` (`useFieldId`). A form that can render beside another with the same field names takes a prefix, so each label names its own input.
 - Edit form — carries a hidden `id` and `CustomFormFields` for its table.
 
 ## Never

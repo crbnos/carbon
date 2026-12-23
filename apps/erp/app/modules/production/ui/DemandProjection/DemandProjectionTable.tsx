@@ -15,7 +15,8 @@ import {
   MENU_ITEM_SHORTCUTS,
   useUrlParams,
   useViewport,
-  VStack
+  VStack,
+  EditIcon
 } from "@carbon/react";
 import { distinctItemText } from "@carbon/utils/items";
 import { getLocalTimeZone, parseDate } from "@internationalized/date";
@@ -23,12 +24,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useDateFormatter, useNumberFormatter } from "@react-aria/i18n";
 import type { ColumnDef } from "@tanstack/react-table";
 import { memo, useMemo } from "react";
-import {
-  LuBookMarked,
-  LuEllipsisVertical,
-  LuPencil,
-  LuTrash2
-} from "react-icons/lu";
+import { LuBookMarked, LuEllipsisVertical, LuTrash2 } from "react-icons/lu";
 import { Link } from "react-router";
 import { exportOnlyColumn, Hyperlink, New, Table } from "~/components";
 import { useLocations } from "~/components/Form/Location";
@@ -189,7 +185,7 @@ const DemandProjectionsTable = memo(
                           locationId
                         )}
                       >
-                        <DropdownMenuIcon icon={<LuPencil />} />
+                        <DropdownMenuIcon icon={<EditIcon />} />
                         Edit
                       </Link>
                     </DropdownMenuItem>

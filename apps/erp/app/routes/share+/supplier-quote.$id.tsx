@@ -39,7 +39,8 @@ import {
   TruncatedTooltipText,
   useDisclosure,
   useMode,
-  VStack
+  VStack,
+  EditIcon
 } from "@carbon/react";
 import { Editor } from "@carbon/react/Editor";
 import { async } from "@carbon/utils/async";
@@ -53,8 +54,7 @@ import {
   LuChevronRight,
   LuCirclePlus,
   LuImage,
-  LuPaperclip,
-  LuPencil
+  LuPaperclip
 } from "react-icons/lu";
 import type { LoaderFunctionArgs } from "react-router";
 import { useLoaderData, useParams } from "react-router";
@@ -306,7 +306,7 @@ const LineFiles = ({
 const EditableBadge = () => {
   return (
     <Badge variant="green">
-      <LuPencil className="w-3 h-3" />
+      <EditIcon className="w-3 h-3" />
     </Badge>
   );
 };
@@ -395,7 +395,7 @@ const NotesEditorModal = ({
       <>
         <Button
           className="mt-3"
-          leftIcon={hasNotes ? <LuPencil /> : <LuCirclePlus />}
+          leftIcon={hasNotes ? <EditIcon /> : <LuCirclePlus />}
           variant={hasNotes ? "secondary" : "primary"}
           onClick={(e) => {
             e.stopPropagation();

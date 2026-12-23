@@ -7,6 +7,8 @@ Item revisions (sibling `item` rows of one part number) and make method versions
 ```bash
 # Method versions: copy, activation, concurrency
 cd tests && pnpm exec vitest list integration/items/make-method-version
+# One draft, discard, revert, operation versions
+cd tests && pnpm exec vitest list integration/items/method-drafts
 # A material writes one revision per size
 cd tests && pnpm exec vitest list integration/items/item-write-transactions -t "creating a material"
 ```
@@ -19,12 +21,13 @@ cd tests && pnpm exec vitest list integration/items/item-write-transactions -t "
 - A caller without Create on the item type's page gets no revision (`requireCompanyPermission`).
 - A refused item delete keeps the inspection plans made from its model (`deleteItems`).
 - A change notice's drafts are discarded in one transaction, so a failure leaves every draft (`discardChangeNoticeDrafts`).
+- A second Draft made by a change notice, Save Method, a sync or an import is allowed; only a person's New Version is refused.
 
 ## Where to start reading
 
 - A new revision: `createRevision` (`items.service.ts`), called by `revisions.new.tsx`, `updateMaterial` (sizes) and `createChangeNoticeDraftMethod` (an inactive Revision draft).
 - What a revision inherits: `copyItemPlanningAndPurchasing`.
-- Activating a version: `activateMethodVersion`, then `lockItemMakeMethods` (`shared.service.ts`).
+- Activating a version: `activateMethodVersion`, then `lockItemMakeMethods` and `releaseLockedMakeMethod` (`shared.service.ts`). In the same transaction `snapshotMakeMethod` writes the version's `methodVersionSnapshot` and `labelReleasedVersion` its label. New Version releasing an only Draft (`createMakeMethodVersion`) writes through the same function (`apps/erp/app/modules/items/docs/method-commits.md`).
 - The display id: `getReadableIdWithRevision` (`packages/utils/src/items.ts`).
 - May a row of a released revision change: `checkRevisionLock`.
 
@@ -35,7 +38,11 @@ cd tests && pnpm exec vitest list integration/items/item-write-transactions -t "
 - Type row — `part`, `material`, `tool`, `consumable`, `service`. Its `id` is the item's `readableId`, so one type row serves every revision. Join on `readableId` and `companyId`.
 - Shown revision — no flag marks it. A list view row is one type row; it shows the latest item by: active first, a named revision over the initial one, newest `createdAt`, then `id`. A detail page routes by item id.
 - Make method version — `makeMethod.version` with status Draft, Active or Archived. Each revision has its own make method. `activeMakeMethods` picks Active first, then the highest version, never Archived. No index enforces one Active version; the activation lock does.
-- Version on a job or quote — `jobMakeMethod.version` and `quoteMakeMethod.version` copy the method version at creation.
+- Version on a job or quote — `jobMakeMethod.version` and `quoteMakeMethod.version` copy the method version at creation, and `sourceSnapshotId` names its snapshot. An upgrade moves both (`apps/erp/app/modules/items/docs/method-commits.md`).
+- One draft — an item has one Draft a person started at a time: `createMethodVersion` refuses a second (`newDraftRefusal`, `items.utils.ts`) until the first is released or discarded. A writer that makes a Draft of its own (a change notice, Save Method, a sync, an import) is not held to it.
+- Discard — `discardMethodVersion` deletes a Draft; lines of other methods that pull it are pointed at the item's Active version first, since the delete would take them.
+- Revert — an Archived version is never made Active again (`makeMethodStatus`): New Version copied from it brings its content back as the draft.
+- Operation version — `operationVersion` on `methodOperation`, `quoteOperation` and `jobOperation`: how many releases changed the operation. A release numbers its operations from the version it replaces: that version's number plus one for each operation of `changedOperationLineages`, the same number for the rest, 1 for an operation it did not have (`raiseChangedOperationVersions`). Every copy carries it and a job upgrade takes it from the released method. It is not snapshot content (`SNAPSHOT_DROPPED`), so it never counts as a change.
 
 ## Never
 

@@ -58,7 +58,8 @@ export async function getDocumentApprovalState(
       {
         amount: doc.amount ?? null,
         documentType: doc.documentType,
-        companyId: doc.companyId
+        companyId: doc.companyId,
+        documentId: doc.documentId
       },
       doc.userId
     )
@@ -241,7 +242,8 @@ export async function decideApprovalRequest(
     {
       amount: pending.data.amount,
       documentType: doc.documentType,
-      companyId: doc.companyId
+      companyId: doc.companyId,
+      documentId: doc.documentId
     },
     doc.userId
   );

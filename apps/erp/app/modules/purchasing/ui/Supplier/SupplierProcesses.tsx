@@ -17,13 +17,14 @@ import {
   DropdownMenuTrigger,
   HStack,
   IconButton,
-  MENU_ITEM_SHORTCUTS
+  MENU_ITEM_SHORTCUTS,
+  EditIcon
 } from "@carbon/react";
 import { INPUT_FORMAT } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useCallback, useMemo } from "react";
-import { LuEllipsisVertical, LuPencil, LuTrash } from "react-icons/lu";
+import { LuEllipsisVertical, LuTrash } from "react-icons/lu";
 import { useNavigate, useParams } from "react-router";
 import { New } from "~/components";
 import { EditableNumber } from "~/components/Editable";
@@ -107,7 +108,7 @@ const SupplierProccesses = ({ processes }: SupplierProccessesProps) => {
                     }
                     disabled={!canEdit}
                   >
-                    <DropdownMenuIcon icon={<LuPencil />} />
+                    <DropdownMenuIcon icon={<EditIcon />} />
                     <Trans>Edit Process</Trans>
                   </DropdownMenuItem>
                   <DropdownMenuItem

@@ -153,3 +153,14 @@ export const CREATE_SHORTCUTS = {
 
 /** Leaves the rail's Customize mode without saving. */
 export const navigationEditCancelShortcut: ShortcutInput = "escape";
+
+/** The method editor workspace. */
+export const METHOD_EDITOR_SHORTCUTS = {
+  /** Collapse or restore the operations list. */
+  toggleList: "bracketleft" as ShortcutInput,
+  /** Collapse or restore the editor. */
+  toggleEditor: "bracketright" as ShortcutInput,
+  undo: "mod+z" as ShortcutInput,
+  redo: "mod+shift+z" as ShortcutInput,
+  review: "mod+enter" as ShortcutInput
+} as const;

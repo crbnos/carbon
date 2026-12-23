@@ -25,16 +25,18 @@ cd packages/react && pnpm exec vitest list src/__tests__/useKeyboardWedge.test.t
 - A planned merge takes the lots from the batch's membership, never from the form (`getPlannedMergeLots`).
 - A line feed move re-reads the station's need and the source bin, and moves no more than the bin holds (`transferToStation`).
 - A traveler scan issues only an Available unit at the job's location, out of quarantine (`resolveTravelerMaterial`).
-- Only an inventory editor delivers, closes or dismisses a material request (a dismissal needs a reason); its requester may only cancel their own open one (`x+/line-feed.$materialRequestId.resolve.tsx`, `…dismiss.tsx`, `material-request.$materialRequestId.cancel.tsx`). Dismiss and cancel are the only check: they close it as the service role, since RLS refuses every API caller.
+- Who may close or cancel a material request: `apps/mes/app/components/JobOperation/docs/material-requests.md`.
 - A completion posts its backflush `issue` as the system once the Complete gate passed (`completeOperationQuantity`); every other write posts as the operator.
 
 ## Where to start reading
 
+- The screens are `JobOperationRun`, `AssemblyRun` and `InspectionRun` from `@carbon/shop-floor/ui`, shared with the ERP's shop floor preview (`packages/shop-floor/AGENTS.md`). `JobOperation.tsx`, `apps/mes/app/components/AssemblyView.tsx` and the inspection views (`apps/mes/app/components/Inspection/`, inside `MesInspectionScreen`, which posts the matrix's saves) keep the data, fetchers, realtime, scans, dialogs and business rules, and pass the screen data, handlers and slots. Change the look in the package, not here.
 - Which view an operation opens: `resolveOperationView`. The view's data: `apps/mes/app/routes/x+/operation.$operationId.tsx`. Writes are separate routes under `x+/`.
 - Timer Start and End, for the MES and the ERP's API alike: `startOperationTimer`, `endOperationTimer` (`packages/lib/src/production/timer.ts`); their only page check is `timerStartPermission`, `timerEndPermission`. Start gates: `apps/mes/app/components/JobOperation/docs/start-gates.md`.
-- Delivering a material request (issue to its line, add an extra part, only bring it, or close it): `materialRequestDelivery` (`packages/database/src/material-request.ts`), decided on the server and sent by the loaders as `delivery`. A serial or batch request names the operator's open unit (`parentTrackedEntityId`, from `resolveWorkUnit` in `material-request.new.tsx`; none on a batched run): the feeder scans its lots (`LotDelivery.tsx`) and delivering consumes them into it. A request with no unit stays bring. The dialogs live at page level (`MaterialRequestActions.tsx`), so one stays open and says what happened when realtime closes it.
+- What delivering a material request does: `materialRequestDelivery`; see `apps/mes/app/components/JobOperation/docs/material-requests.md`.
 - Which unit a write names: `resolveWorkUnit` (`packages/lib/src/production/work-unit-resolve.ts`) on the server, `useWorkUnit` (`hooks/useWorkUnit.ts`) on the screen.
 - One serial unit's records from every operation: `getUnitStepRecords` (`operations.service.ts`), shown by `UnitStepRecordsModal`.
+- A screen's method version and operation version: `getMethodVersion`, `formatMethodVersion` (`apps/mes/app/utils/methodVersion.ts`).
 - Scans: `useKeyboardWedge` (`packages/react/src/hooks/useKeyboardWedge.ts`), then `scanTraveler` (`apps/mes/app/services/traveler.server.ts`), `issueScannedItem` (`apps/mes/app/services/issue.server.ts`), `kanbanCompleteTarget` (`apps/mes/app/utils/kanban.ts`).
 - Issue lots: `getIssueLotsForItem`.
 - Unit holds: `readUnitHolds` (`packages/lib/src/production/unit-hold-read.ts`).
@@ -59,7 +61,8 @@ cd packages/react && pnpm exec vitest list src/__tests__/useKeyboardWedge.test.t
 - Write a serial unit from an MES route or service without `resolveWorkUnit`, unless the function is in `UNIT_WRITE_ALLOW_LIST` with its reason. The `mes-unit-write-resolves-unit` check fails it.
 - Gate a timer End on the floor rule. Closing a timer is never blocked.
 - Hand-write a posting's page gate in a route, or check it again in a service (`holdsGate`): take it from `postingGate`. A one-shot write (a disposition) pre-checks every posting it runs.
-- Render `Controls` twice. It owns the start/stop form; the layout moves it with CSS.
+- Mount a `StartStopButton` twice. It owns the start/stop form and the Space shortcut: `JobOperation` passes `phone` to `JobOperationRun`, so only the header or the phone app bar renders the timers.
+- Use `lg:` or `md:` in a class passed to a shared operator screen part: use `op-lg:` and `op-md:`, so the ERP preview's frame lays it out the same.
 - Change the step upload path without `parseJobFilePath`, which gates the customer portal's file route.
 - Redirect from `batch.$batchId.complete.tsx`. Its own writes revalidate the page mid-action and React Router drops the redirect; it returns `completed`, and `JobOperation` navigates when the fetcher settles.
 

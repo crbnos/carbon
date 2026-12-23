@@ -33,17 +33,13 @@ import {
   Th,
   Thead,
   Tr,
-  VStack
+  VStack,
+  EditIcon
 } from "@carbon/react";
 import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useMemo, useState } from "react";
-import {
-  LuCirclePlus,
-  LuEllipsisVertical,
-  LuPencil,
-  LuTrash
-} from "react-icons/lu";
+import { LuCirclePlus, LuEllipsisVertical, LuTrash } from "react-icons/lu";
 import { useFetcher } from "react-router";
 import { Empty } from "~/components";
 import {
@@ -433,7 +429,7 @@ export default function ProjectStockTransferLines({
                                 })
                               }
                             >
-                              <DropdownMenuIcon icon={<LuPencil />} />
+                              <DropdownMenuIcon icon={<EditIcon />} />
                               <Trans>Edit Line</Trans>
                             </DropdownMenuItem>
                             <DropdownMenuItem

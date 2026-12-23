@@ -3,9 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { slugifyNodeName } from "@carbon/ee/workflows";
+import { EditIcon } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
 import { useRef, useState } from "react";
-import { LuPencil } from "react-icons/lu";
+
 import { nodeNameLabel } from "~/modules/workflows/ui/Builder/labelKeys";
 
 type Props = {
@@ -101,7 +102,7 @@ export function InlineNodeName({ name, isReadOnly, isTaken, onCommit }: Props) {
         <span className="truncate text-xs font-semibold">
           {nodeNameLabel(name)}
         </span>
-        <LuPencil className="size-2.5 shrink-0 text-muted-foreground md:opacity-0 transition-opacity group-hover/name:opacity-100 group-focus-within/name:opacity-100 focus-visible:opacity-100" />
+        <EditIcon className="size-2.5 shrink-0 text-muted-foreground md:opacity-0 transition-opacity group-hover/name:opacity-100 group-focus-within/name:opacity-100 focus-visible:opacity-100" />
       </button>
     </div>
   );

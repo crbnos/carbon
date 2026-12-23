@@ -128,6 +128,11 @@ export async function runTier3(ctx: Ctx): Promise<void> {
         }
       );
       if (stock.shelf) {
+        // Where the lot sits, for a rework job that takes it (tier 06).
+        ctx.refs.misc[`teShelf:${entity.readableId}`] = need(
+          ctx.refs.shelves,
+          stock.shelf
+        );
         await insertRow(ctx, "itemLedger", {
           entryType: "Positive Adjmt.",
           documentType: "Inventory Receipt",

@@ -4,10 +4,13 @@
 
 import { anyOfRule } from "@carbon/api/permissions";
 import { defineServiceFn } from "@carbon/api/service-fn.server";
-import { paged, payload, unwrap } from "@carbon/api/service-tools.server";
+import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import { Permissions } from "@carbon/database/access";
 import { classify } from "@carbon/database/database-error";
-import { changeOrderStatus } from "@carbon/database/lifecycle";
+import {
+  changeOrderStatus,
+  methodChangeRequestStatus
+} from "@carbon/database/lifecycle";
 import { Result } from "@carbon/database/postgrest";
 import {
   activationRefusalMessage,
@@ -15,6 +18,7 @@ import {
   getStrictBackflushSettings
 } from "@carbon/database/strict-backflush";
 import { approvalDecisionValidator } from "@carbon/ee/approvals";
+import { canApproveMethodChanges } from "@carbon/ee/approvals.server";
 import {
   cancelPendingApprovals,
   decideApprovalRequest,
@@ -23,6 +27,7 @@ import {
 import { onShapeDataValidator } from "@carbon/ee/onshape";
 import {
   ConflictError,
+  ForbiddenError,
   InternalError,
   isServiceError,
   NotFoundError,
@@ -37,7 +42,11 @@ import { loadBuildable } from "@carbon/planning";
 import { chunkArray, pluckUnique } from "@carbon/utils/arrays";
 import { datetime } from "@carbon/utils/datetime";
 import { getErrorMessage } from "@carbon/utils/errors";
-import { requireAffected } from "@carbon/utils/require-affected";
+import {
+  inspectionSpecColumn,
+  stepKeyColumn
+} from "@carbon/utils/inspection-spec";
+import { photoCapturesColumn } from "@carbon/utils/photo-captures";
 import { z } from "zod";
 import { flattenTree } from "~/components/TreeView";
 import { signRecordFileUrl } from "~/modules/documents/documents.service";
@@ -49,7 +58,11 @@ import {
   itemDescriptionNote,
   itemNameNote,
   methodType,
+  newStepPartValidator,
+  newStepSlideValidator,
+  normalizeOperationSourceIds,
   optionalTiptapDoc,
+  workInstructionInput,
   requiredTiptapDoc,
   slideAnnotationValidator,
   sourcingType
@@ -61,11 +74,13 @@ import {
 import {
   getCompanyTimeZone,
   isActiveCompanyEmployee,
+  refuseKeyWithout,
   refuseUnlessOwned
 } from "~/modules/shared/shared.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import {
-  invokePosting,
-  setOperationWorkInstruction
+  withPartLinks,
+  workInstructionFromText
 } from "~/modules/shared/shared.service";
 import {
   type BomOperation,
@@ -73,6 +88,12 @@ import {
   resolveOperationRates,
   type WorkCenterRate
 } from "~/utils/bom";
+import {
+  cursorMatchesSorts,
+  decodeCursor,
+  encodeCursor,
+  keysetKeys
+} from "~/utils/cursor";
 import {
   applyStorageAndShelfLifeRefines,
   changeNoticeChangeTypes,
@@ -88,14 +109,26 @@ import {
   itemPageGate,
   itemPlanningValidator,
   itemReplenishmentSystems,
+  itemSearchValidator,
   itemSupersessionValidator,
   itemTrackingTypes,
   makeMethodVersionValidator,
+  methodCommitFieldsValidator,
+  methodCommitPreviewValidator,
+  methodCorrectionTriggerValidator,
+  methodCorrectionValidator,
   partFields,
   predecessorSupersessionValidator,
   supplierPartPriceBreaksValidator,
   supplierPartValidator,
-  toolFields
+  toolFields,
+  methodDraftValidator,
+  methodRootValidator,
+  methodChangeApproveValidator,
+  methodChangeDecisionValidator,
+  methodChangeRequestRootValidator,
+  methodChangeRequestSubmitValidator,
+  methodChangeResubmitValidator
 } from "./items.models";
 import * as service from "./items.service";
 import { newMaterialIdentity } from "./items.service";
@@ -216,7 +249,8 @@ export const setItemFields = defineServiceFn({
  * method type, a concrete method type sets the replenishment system, and a
  * sourcing type sets the method type. The item columns and their copies on
  * the items' Draft method materials change in one transaction
- * (`updateItemMethodAndSourcing`); Active and Archived methods are left alone.
+ * (`updateItemMethodAndSourcing`); Active and Archived methods, and a Draft
+ * waiting on its release, are left alone.
  *
  * @mcp
  */
@@ -1112,7 +1146,9 @@ export const updateSupplierPart = defineServiceFn({
  * each as its flag says (get-method). Refused when the target's revision is
  * released and release control enforces it, or a change notice holds it; with
  * release control on warn the copy goes ahead and `notice` says why it would
- * have been held.
+ * have been held. Refused, as a commit is, when the version it writes into
+ * is Active or Archived (make a new version) or a Draft waiting on its
+ * release (withdraw the request first).
  *
  * @mcp destructive
  */
@@ -1143,21 +1179,74 @@ export const copyMethod = defineServiceFn({
     if (!lock.ok) return new RuleError({ message: lock.message });
 
     const args = { ...input, companyId, userId: ctx.auditUserId };
-    const copy =
-      service.isMakeMethodId(input.sourceId) ||
-      service.isMakeMethodId(input.targetId)
-        ? await service.copyMakeMethod(system, ctx.asSystem.pg, args)
-        : await service.copyItem(system, ctx.asSystem.pg, args);
-    if (copy.error) {
-      return new InternalError({
-        message: "Failed to copy method",
-        cause: copy.error
-      });
-    }
-    return {
-      targetId: input.targetId,
-      notice: lock.warn ? lock.message : undefined
-    };
+    const copied = await ctx.transaction(async (tx) => {
+      const db = tx.asSystem.pg;
+      // A target a commit could not change, the copy does not change either.
+      const refusal = await service.methodCopyTargetRefusal(
+        db,
+        input.targetId,
+        companyId
+      );
+      if (refusal) return new RuleError({ message: refusal });
+      const copy =
+        service.isMakeMethodId(input.sourceId) ||
+        service.isMakeMethodId(input.targetId)
+          ? await service.copyMakeMethod(system, db, args)
+          : await service.copyItem(system, db, args);
+      if (copy.error) {
+        // The copy's own check under the version's lock refuses with why (an
+        // Active version, a release or change notice waiting): say that.
+        if (copy.error.category === "rule") return copy.error;
+        return new InternalError({
+          message: "Failed to copy method",
+          cause: copy.error
+        });
+      }
+      return {
+        targetId: input.targetId,
+        notice: lock.warn ? lock.message : undefined
+      };
+    });
+    if (copied.isErr()) return copied.error;
+    return copied.value;
+  }
+});
+
+/**
+ * Discard a Draft version of an item's make method.
+ *
+ * @remarks
+ * Deletes the version with its operations, parts and saved changes. Refused
+ * for a version that is not a Draft, for the item's only version, for a Draft
+ * a change notice owns, and while a release request waits on it. Lines of
+ * other methods that pull it as a sub-assembly are pointed at the item's
+ * Active version. Answers the discarded `id` and `fallbackId`, the version
+ * that stands in its place. Released versions and jobs already made are not
+ * changed.
+ *
+ * @mcp destructive
+ */
+export const discardMethodVersion = defineServiceFn({
+  input: z.object({ id: z.string().min(1) }),
+  permission: service.itemRule("Edit", {
+    id: "id",
+    from: "makeMethod",
+    path: [["itemId", "item"]]
+  }),
+  async run(ctx, { id }) {
+    const lock = await service.checkRevisionLocks(
+      ctx.asSystem.supabase,
+      ctx.company.id,
+      [{ kind: "makeMethod", id }]
+    );
+    if (!lock.ok) return new RuleError({ message: lock.message });
+    return run(ctx, "discard-method-version", () =>
+      service.discardMethodVersion(ctx.asSystem.pg, {
+        makeMethodId: id,
+        companyId: ctx.company.id,
+        userId: ctx.auditUserId
+      })
+    );
   }
 });
 
@@ -1168,10 +1257,21 @@ export const copyMethod = defineServiceFn({
  * @remarks
  * The new version takes `copyFromId`'s header and, through get-method, its
  * whole bill of materials and process. `activeVersionId` must be `copyFromId`:
- * a Draft source is made Active first (the item's only version, when its
- * successor is drafted). With strict backflush on, that activation is refused
- * while a pulled line has no Pull From storage unit, as `methodVersionToActive`
- * refuses it. A failed copy leaves no new version behind.
+ * a Draft source, while no other version is Active, is released first (the
+ * item's only version, when its successor is drafted), as Make Active
+ * releases it: it takes its snapshot and version label (`released.release`),
+ * and a release request waiting on it is approved (`released.approvedRequest`)
+ * and its author told. When an approval rule covers the item, only an approver
+ * of that rule may release it, signed in to the app; anyone else, an API or MCP
+ * caller included, is refused and nothing is written. A source with an Open
+ * change request is not released.
+ * With strict backflush on, the release is refused while a pulled line has no
+ * Pull From storage unit, as `methodVersionToActive` refuses it. A failed copy
+ * leaves no new version behind and the source unreleased.
+ *
+ * An item has one draft at a time: a second is refused until the first is
+ * released or discarded (`discardMethodVersion`). An Archived `copyFromId`
+ * reverts to that version: its content comes back as the draft.
  *
  * @mcp
  */
@@ -1212,22 +1312,39 @@ export const createMethodVersion = defineServiceFn({
         copyFromId,
         version,
         activate: Boolean(activeVersionId),
+        oneDraft: true,
+        inPerson: ctx.inPerson,
         companyId: ctx.company.id,
         createdBy: ctx.auditUserId
       }
     );
-    // The copy runs as the system, so its refusal is ours, as `copyMethod` reads it.
+    // Only an approver releases the source under a rule, and an item has one
+    // draft at a time: those refusals are the caller's. The copy runs as the
+    // system, so its refusal is ours.
     if (isServiceError(result.error)) {
-      return new InternalError({
-        message: "Failed to create new version",
-        cause: result.error
-      });
+      return result.error.category === "forbidden" ||
+        result.error.category === "rule"
+        ? result.error
+        : new InternalError({
+            message: "Failed to create new version",
+            cause: result.error
+          });
     }
     // `data` is set whenever `error` is not; the null is the union's, not a case.
-    return (
-      unwrap(ctx, result) ??
-      new InternalError({ message: "Failed to create new version" })
-    );
+    const created = unwrap(ctx, result);
+    if (!created) {
+      return new InternalError({ message: "Failed to create new version" });
+    }
+    if (isServiceError(created)) return created;
+    const approved = created.released?.approvedRequest;
+    if (approved) {
+      await service.notifyMethodRelease(ctx, {
+        event: NotificationEvent.ApprovalApproved,
+        makeMethodId: copyFromId,
+        userIds: [approved.requestedBy]
+      });
+    }
+    return created;
   }
 });
 
@@ -1343,30 +1460,14 @@ export const deleteMethodOperation = defineServiceFn({
   permission: service.itemRule("Full", { id: "id", from: "methodOperation" }),
 
   async run(ctx, { id }) {
-    const client = ctx.asCaller.supabase;
-    const companyId = ctx.company.id;
-    const lock = await service.checkRevisionLock(client, {
-      kind: "operation",
-      id,
-      companyId
+    const result = await service.commitMethodRows(ctx, {
+      type: "make",
+      on: { entity: "operation", id },
+      changes: [{ op: "delete", entity: "operation", id }],
+      message: "Delete operation"
     });
-    if (!lock.ok) return new RuleError({ message: lock.message });
-
-    const deleted = await requireAffected(
-      client
-        .from("methodOperation")
-        .delete()
-        .eq("id", id)
-        .eq("companyId", companyId)
-        .select("id")
-    );
-    if (deleted.error) {
-      return new InternalError({
-        message: deleted.error.message,
-        cause: deleted.error
-      });
-    }
-    return { id, notice: lock.warn ? lock.message : undefined };
+    if (isServiceError(result)) return result;
+    return { id, notice: result.warning };
   }
 });
 
@@ -1383,45 +1484,18 @@ export const deleteMethodOperations = defineServiceFn({
   permission: service.itemRule("Full", { id: "ids", from: "methodOperation" }),
 
   async run(ctx, { ids }) {
-    const client = ctx.asCaller.supabase;
-    const companyId = ctx.company.id;
-    const makeMethod = await service.getSingleMakeMethodId(
-      client,
-      companyId,
-      "methodOperation",
-      ids
-    );
-    if (makeMethod.error) {
-      return new InternalError({
-        message: "Failed to load the operations",
-        cause: makeMethod.error
-      });
-    }
-    if (!makeMethod.data) {
-      return new ValidationError({
-        message: "The operations must belong to one bill of process"
-      });
-    }
-    const lock = await service.checkRevisionLock(client, {
-      kind: "makeMethod",
-      id: makeMethod.data,
-      companyId
+    const result = await service.commitMethodRows(ctx, {
+      type: "make",
+      on: { entity: "operation", id: ids[0]! },
+      changes: ids.map((id) => ({
+        op: "delete" as const,
+        entity: "operation" as const,
+        id
+      })),
+      message: `Delete ${ids.length} operations`
     });
-    if (!lock.ok) return new RuleError({ message: lock.message });
-
-    const deleted = await client
-      .from("methodOperation")
-      .delete()
-      .in("id", ids)
-      .eq("makeMethodId", makeMethod.data)
-      .eq("companyId", companyId);
-    if (deleted.error) {
-      return new InternalError({
-        message: deleted.error.message,
-        cause: deleted.error
-      });
-    }
-    return { ids, notice: lock.warn ? lock.message : undefined };
+    if (isServiceError(result)) return result;
+    return { ids, notice: result.warning };
   }
 });
 
@@ -1634,6 +1708,7 @@ export const createChangeNotice = defineServiceFn({
         client,
         ctx.asSystem.pg,
         {
+          inPerson: ctx.inPerson,
           changeNoticeId: id,
           itemId,
           changeType: "Version",
@@ -1728,6 +1803,7 @@ export const createChangeNoticeForItem = defineServiceFn({
       client,
       ctx.asSystem.pg,
       {
+        inPerson: ctx.inPerson,
         changeNoticeId: id,
         itemId,
         changeType,
@@ -1763,7 +1839,10 @@ export const createChangeNoticeForItem = defineServiceFn({
  * (`approvalRequested`); approving it moves the notice. Implementation → Done
  * is the release (`applyChangeNotice`): it activates each affected item's
  * draft method, reveals new revisions and parts, and writes their
- * supersessions. Cancelling, or advancing past the gate after the rule was
+ * supersessions. When an approval rule covers a drafted method's item, the
+ * notice's own approval is the release's: without it, only an approver of
+ * that item's rule may release the notice, signed in to the app. A drafted
+ * method with an Open change request is not released. Cancelling, or advancing past the gate after the rule was
  * turned off, withdraws a pending request. Entering Start, Implementation or
  * Done notifies the assignee and the action-task assignees.
  *
@@ -1841,6 +1920,7 @@ export const setChangeNoticeStatus = defineServiceFn({
       const applied = await service.applyChangeNotice(client, ctx.asSystem.pg, {
         changeNoticeId: id,
         userId,
+        inPerson: ctx.inPerson,
         companyId
       });
       if (applied.error || !applied.data) {
@@ -1904,7 +1984,9 @@ export const setChangeNoticeStatus = defineServiceFn({
  * Approving moves the notice from Engineering Complete to Implementation, in
  * the decision's transaction, and notifies the notice's assignee and
  * action-task assignees as an advance would. Rejecting leaves the stage. The
- * requester is told either way, unless they decided it themselves.
+ * requester is told either way, unless they decided it themselves. A notice
+ * that drafts a method an approval rule covers is approved only by a person
+ * signed in to the app: its approval is that method's release approval.
  *
  * @mcp
  */
@@ -1919,6 +2001,10 @@ export const decideChangeNoticeApproval = defineServiceFn({
       id: changeNoticeId
     });
     if (owned) return owned;
+    if (decision === "Approved" && !ctx.inPerson) {
+      const refused = await service.noticeApprovalRefusal(ctx, changeNoticeId);
+      if (refused) return refused;
+    }
 
     const result = await decideApprovalRequest(
       ctx.asSystem.supabase,
@@ -1981,6 +2067,18 @@ export const decideChangeNoticeApproval = defineServiceFn({
     return { changeNoticeId, decision };
   }
 });
+const makeMethodEditRule = service.itemRule("Edit", {
+  id: "makeMethodId",
+  from: "makeMethod",
+  path: [["itemId", "item"]]
+});
+
+const makeMethodViewRule = service.itemRule("View", {
+  id: "makeMethodId",
+  from: "makeMethod",
+  path: [["itemId", "item"]]
+});
+
 /**
  * Make a make method version the item's Active version.
  *
@@ -1991,38 +2089,421 @@ export const decideChangeNoticeApproval = defineServiceFn({
  * Refused when the version's status cannot become Active, when the revision
  * is locked (with release control on warn, the call goes ahead and `notice`
  * says why), or, with strict backflush on, when a pulled line has no Pull
- * From storage unit.
+ * From storage unit. Refused while a change request on the version is Open.
+ * When an approval rule covers the item's method changes, only an approver of
+ * that rule, signed in to the app, may make a version active: an API or MCP
+ * caller and anyone else asks for its release (`requestMethodRelease`). A
+ * release request waiting on the version is approved by it.
+ *
+ * The version takes a label (`release.versionLabel`, such as 1.3.0): the
+ * replaced version's label bumped by the largest change between the two
+ * (`release.changeSize`: Patch, Minor or Major); the item's first release is
+ * 1.0.0. After a Patch release, the open jobs made from the replaced version
+ * that take it as it is are upgraded: `rollout` counts them, and the jobs
+ * that need review and are left for Roll Out to Jobs.
  *
  * @param id - The make method version to activate (`make_…`).
+ * @param releaseNote - What changed in the version and why; kept on the version
  *
  * @mcp
  */
 export const activateMethodVersion = defineServiceFn({
-  input: z.looseObject({ id: z.string() }),
+  input: z.looseObject({
+    id: z.string(),
+    releaseNote: z.string().trim().max(2000).optional()
+  }),
   permission: service.itemRule("Edit", {
     id: "id",
     from: "makeMethod",
     path: [["itemId", "item"]]
   }),
   async run(ctx, input) {
-    const lock = await service.checkRevisionLocks(
+    // Under an approval rule, the approver decides what the floor builds.
+    const covered = await service.methodReleaseRule(
       ctx.asSystem.supabase,
-      ctx.company.id,
-      [{ kind: "makeMethod", id: input.id }]
+      ctx.asSystem.pg,
+      input.id,
+      ctx.company.id
     );
-    if (!lock.ok) return new RuleError({ message: lock.message });
-    return service.withLockNotice(
-      lock,
-      unwrap(
-        ctx,
-        await service.activateMethodVersion(
-          ctx.asCaller.supabase,
-          ctx.asSystem.pg,
-          payload(ctx, input).withUser().build()
-        )
+    if (
+      covered &&
+      !(
+        ctx.inPerson &&
+        (await canApproveMethodChanges(
+          ctx.asSystem.supabase,
+          ctx.company.id,
+          covered.scope.itemId,
+          ctx.auditUserId
+        ))
       )
-    );
+    ) {
+      return new ForbiddenError({
+        message:
+          "Only an approver of this item's changes, signed in to Carbon, can make a version active. Request its release instead."
+      });
+    }
+    return service.releaseMethodVersion(ctx, {
+      id: input.id,
+      releaseNote: input.releaseNote
+    });
   }
+});
+
+/**
+ * Request the release of a Draft method version
+ *
+ * @remarks
+ * Under an approval rule on the item, making a version Active waits on an
+ * approver of that rule: this asks them, with `note` as the version's release
+ * note. Until they decide, or you withdraw the request, the version takes no
+ * changes. Refused for a version that is not a Draft, one already waiting,
+ * one with an Open change request, and an item no rule covers: make the version Active instead.
+ *
+ * @param makeMethodId - The Draft make method version
+ * @param note - What changed and why
+ *
+ * @mcp
+ */
+export const requestMethodRelease = defineServiceFn({
+  input: z.object({
+    makeMethodId: z.string().min(1),
+    note: z
+      .string()
+      .trim()
+      .min(1, { message: "Say what changed and why" })
+      .max(2000)
+  }),
+  permission: makeMethodEditRule,
+  async run(ctx, { makeMethodId, note }) {
+    const companyId = ctx.company.id;
+    const covered = await service.methodReleaseRule(
+      ctx.asSystem.supabase,
+      ctx.asSystem.pg,
+      makeMethodId,
+      companyId
+    );
+    if (!covered) {
+      return new RuleError({
+        message: "This method needs no approval. Make it Active instead."
+      });
+    }
+    const request = await service.inMethodRequestTransaction(ctx, (tx) =>
+      service.insertMethodReleaseRequest(tx, {
+        makeMethodId,
+        note,
+        userId: ctx.auditUserId,
+        companyId
+      })
+    );
+    if (isServiceError(request)) return request;
+    await service.notifyMethodRelease(ctx, {
+      event: NotificationEvent.ApprovalRequested,
+      makeMethodId,
+      userIds: await service.methodChangeApproverIds(
+        ctx.asSystem.supabase,
+        companyId,
+        covered.scope.itemId
+      )
+    });
+    return { requestId: request.id };
+  }
+});
+
+/**
+ * Withdraw a method version's release request
+ *
+ * @remarks
+ * Cancels the version's waiting release request, so the version takes
+ * changes again. The one who asked or an approver of the item withdraws it.
+ * When no approval rule covers the item any more, no one can decide the
+ * request: anyone who may edit the item's method withdraws it. The caller
+ * must be able to see the item; an API key needs Edit on an item page.
+ *
+ * @param makeMethodId - The Draft make method version
+ *
+ * @mcp
+ */
+export const withdrawMethodRelease = defineServiceFn({
+  input: z.object({ makeMethodId: z.string().min(1) }),
+  // A write: who may withdraw is decided below, so the gate is membership
+  // and the item's View rule is checked in the body.
+  permission: "employee",
+  async run(ctx, { makeMethodId }) {
+    const keyRefused = refuseKeyWithout(
+      ctx,
+      service.methodRequestKeyGate("make")
+    );
+    if (keyRefused) return keyRefused;
+    const hidden = await ctx.check(makeMethodViewRule, { makeMethodId });
+    if (hidden) return hidden;
+    const companyId = ctx.company.id;
+    const pending = await service.pendingMethodRelease(
+      ctx.asSystem.pg,
+      makeMethodId,
+      companyId
+    );
+    if (!pending) {
+      return new NotFoundError({
+        message: "This version has no release request waiting"
+      });
+    }
+    if (pending.requestedBy !== ctx.auditUserId) {
+      const covered = await service.methodReleaseRule(
+        ctx.asSystem.supabase,
+        ctx.asSystem.pg,
+        makeMethodId,
+        companyId
+      );
+      // With no rule left, no one can decide the request: an editor of the
+      // method withdraws it, so the Draft takes changes again.
+      const refused = covered
+        ? !(await canApproveMethodChanges(
+            ctx.asSystem.supabase,
+            companyId,
+            covered.scope.itemId,
+            ctx.auditUserId
+          ))
+        : !!(await ctx.check(makeMethodEditRule, { makeMethodId }));
+      if (refused) {
+        return new ForbiddenError({
+          message: covered
+            ? "Only the one who asked or an approver withdraws a request"
+            : "Only the one who asked or an editor of the method withdraws a request"
+        });
+      }
+    }
+    const closed = await service.closeMethodRelease(ctx.asSystem.pg, {
+      makeMethodId,
+      to: "Cancelled",
+      userId: ctx.auditUserId,
+      companyId
+    });
+    if (!closed) {
+      return new ConflictError({
+        message: "The release request was decided already"
+      });
+    }
+    return {};
+  }
+});
+
+/**
+ * Approve or reject a method version's release
+ *
+ * @remarks
+ * Only an approver of the rule on the item decides, and only a person in the
+ * app approves: not published. Approved makes the version Active, as
+ * `activateMethodVersion` does, and returns its result: `release` (label and
+ * size) and `rollout`. Rejected leaves it a Draft that takes changes again;
+ * `notes` tell the one who asked why.
+ */
+export const decideMethodRelease = defineServiceFn({
+  input: z.object({
+    makeMethodId: z.string().min(1),
+    decision: z.enum(["Approved", "Rejected"]),
+    notes: z.string().trim().max(2000).optional()
+  }),
+  permission: makeMethodEditRule,
+  async run(ctx, { makeMethodId, decision, notes }) {
+    const notInPerson =
+      decision === "Approved" ? service.refuseUnlessInPerson(ctx) : null;
+    if (notInPerson) return notInPerson;
+    const companyId = ctx.company.id;
+    const pending = await service.pendingMethodRelease(
+      ctx.asSystem.pg,
+      makeMethodId,
+      companyId
+    );
+    if (!pending) {
+      return new NotFoundError({
+        message: "This version has no release request waiting"
+      });
+    }
+    const covered = await service.methodReleaseRule(
+      ctx.asSystem.supabase,
+      ctx.asSystem.pg,
+      makeMethodId,
+      companyId
+    );
+    if (
+      !covered ||
+      !(await canApproveMethodChanges(
+        ctx.asSystem.supabase,
+        companyId,
+        covered.scope.itemId,
+        ctx.auditUserId
+      ))
+    ) {
+      return new ForbiddenError({
+        message: "You do not approve changes to this item"
+      });
+    }
+    if (decision === "Approved") {
+      return service.releaseMethodVersion(ctx, {
+        id: makeMethodId,
+        decisionNotes: notes
+      });
+    }
+    const rejected = await service.closeMethodRelease(ctx.asSystem.pg, {
+      makeMethodId,
+      to: "Rejected",
+      userId: ctx.auditUserId,
+      notes,
+      companyId
+    });
+    if (!rejected) {
+      return new ConflictError({
+        message: "The release request was decided already"
+      });
+    }
+    await service.notifyMethodRelease(ctx, {
+      event: NotificationEvent.ApprovalRejected,
+      makeMethodId,
+      userIds: [rejected.requestedBy]
+    });
+    return {};
+  }
+});
+
+/**
+ * Get a method version's release
+ *
+ * @remarks
+ * Whether the version's release needs approval, whether you approve it and
+ * who does, the label and size a Draft's release would have, and `diff`:
+ * each row the release changes from the item's Active version, as a
+ * commit's history names it (empty for the item's first release, or a
+ * version that is not a Draft). `requests` lists every release request on
+ * the version, newest first, with who decided it; `request` is the latest
+ * (null when none was made). `released` says who released a version and
+ * when, its label, release note and the approver who approved its request
+ * (null for a version never released). For a Draft, `jobImpact` counts the
+ * open jobs made from the item's Active version, the version its release
+ * replaces (null when the item has no Active version, or the version is not
+ * a Draft).
+ *
+ * @param makeMethodId - The make method version
+ *
+ * @mcp read
+ */
+export const getMethodRelease = defineServiceFn({
+  input: z.object({ makeMethodId: z.string().min(1) }),
+  permission: makeMethodViewRule,
+  async run(ctx, { makeMethodId }) {
+    const companyId = ctx.company.id;
+    const db = ctx.asSystem.pg;
+    const version = await db
+      .selectFrom("makeMethod as m")
+      .leftJoin("methodVersionSnapshot as s", (join) =>
+        join
+          .onRef("s.makeMethodId", "=", "m.id")
+          .onRef("s.companyId", "=", "m.companyId")
+      )
+      .leftJoin("user as u", "u.id", "s.createdBy")
+      .select([
+        "m.itemId",
+        "m.status",
+        "m.version",
+        "m.versionLabel",
+        "m.releaseNote",
+        "s.createdAt as releasedAt",
+        "s.createdBy as releasedBy",
+        "u.fullName as releasedByName"
+      ])
+      .where("m.id", "=", makeMethodId)
+      .where("m.companyId", "=", companyId)
+      .executeTakeFirst();
+    if (!version) return new NotFoundError({ message: "Method not found" });
+    const draft = version.status === "Draft";
+    const [requests, covered, preview, diff, jobImpact] = await Promise.all([
+      service.getMethodReleaseRequests(db, { makeMethodId }, companyId),
+      service.methodReleaseRule(
+        ctx.asSystem.supabase,
+        db,
+        makeMethodId,
+        companyId
+      ),
+      draft ? service.previewVersionRelease(db, makeMethodId, companyId) : null,
+      draft ? service.methodReleaseChanges(db, makeMethodId, companyId) : [],
+      draft ? service.draftJobImpact(db, version.itemId, companyId) : null
+    ]);
+    const [canApprove, approverNames] = covered
+      ? await Promise.all([
+          canApproveMethodChanges(
+            ctx.asSystem.supabase,
+            companyId,
+            covered.scope.itemId,
+            ctx.auditUserId
+          ),
+          service.methodReleaseApproverNames(
+            ctx.asSystem.supabase,
+            db,
+            companyId,
+            covered.scope.itemId
+          )
+        ])
+      : ([false, []] as [boolean, string[]]);
+    const releaseRequests = requests.map((request) => ({
+      id: request.id,
+      status: request.status,
+      requestedBy: request.requestedBy,
+      requestedByName: request.requestedByName,
+      requestedAt: request.requestedAt,
+      note: request.note,
+      decisionBy: request.decisionBy,
+      decisionByName: request.decisionByName,
+      decisionAt: request.decisionAt,
+      decisionNotes: request.decisionNotes
+    }));
+    const approved = releaseRequests.find((r) => r.status === "Approved");
+    return {
+      request: releaseRequests[0] ?? null,
+      requests: releaseRequests,
+      approval: { required: !!covered, canApprove, approverNames },
+      versionLabel:
+        preview?.versionLabel ??
+        version.versionLabel ??
+        `${Number(version.version)}.0.0`,
+      changeSize: preview?.changeSize ?? null,
+      diff,
+      released:
+        version.releasedAt !== null && version.releasedBy !== null
+          ? {
+              at: String(version.releasedAt),
+              by: version.releasedBy,
+              byName: version.releasedByName ?? null,
+              versionLabel: version.versionLabel,
+              note: version.releaseNote,
+              approvedBy: approved?.decisionBy ?? null,
+              approvedByName: approved?.decisionByName ?? null
+            }
+          : null,
+      jobImpact
+    };
+  }
+});
+
+/**
+ * Get an item's release requests
+ *
+ * @remarks
+ * Every release request on the item's method versions, newest first: the
+ * version, its label (the label a waiting Draft would take), the size of a
+ * waiting Draft's change, the status, who asked and when, and the note.
+ *
+ * @param itemId - The item
+ *
+ * @mcp read
+ */
+export const getMethodReleaseRequests = defineServiceFn({
+  input: z.object({ itemId: z.string().min(1) }),
+  permission: service.itemRule("View", { id: "itemId" }),
+  run: (ctx, { itemId }) =>
+    service.getMethodReleaseRequests(
+      ctx.asSystem.pg,
+      { itemId },
+      ctx.company.id
+    )
 });
 
 /**
@@ -2394,19 +2875,15 @@ export const deleteMaterialSubstance = defineServiceFn({
 export const deleteMethodMaterial = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
   permission: service.itemRule("Full", { id: "id", from: "methodMaterial" }),
-  async run(ctx, input) {
-    const lock = await service.checkRevisionLocks(
-      ctx.asCaller.supabase,
-      ctx.company.id,
-      [{ kind: "material", id: input.id }]
-    );
-    if (!lock.ok) return new RuleError({ message: lock.message });
-    return service.withLockNotice(
-      lock,
-      unwrap(
-        ctx,
-        await service.deleteMethodMaterial(ctx.asCaller.supabase, input.id)
-      )
+  async run(ctx, { id }) {
+    return service.commitItemMethodRows(
+      ctx,
+      {
+        on: { entity: "material", id },
+        changes: [{ op: "delete", entity: "material", id }],
+        message: "Delete material"
+      },
+      () => [{ id }]
     );
   }
 });
@@ -2424,45 +2901,18 @@ export const deleteMethodMaterials = defineServiceFn({
   permission: service.itemRule("Full", { id: "ids", from: "methodMaterial" }),
 
   async run(ctx, { ids }) {
-    const client = ctx.asCaller.supabase;
-    const companyId = ctx.company.id;
-    const makeMethod = await service.getSingleMakeMethodId(
-      client,
-      companyId,
-      "methodMaterial",
-      ids
-    );
-    if (makeMethod.error) {
-      return new InternalError({
-        message: "Failed to load the materials",
-        cause: makeMethod.error
-      });
-    }
-    if (!makeMethod.data) {
-      return new ValidationError({
-        message: "The materials must belong to one bill of material"
-      });
-    }
-    const lock = await service.checkRevisionLock(client, {
-      kind: "makeMethod",
-      id: makeMethod.data,
-      companyId
+    const result = await service.commitMethodRows(ctx, {
+      type: "make",
+      on: { entity: "material", id: ids[0]! },
+      changes: ids.map((id) => ({
+        op: "delete" as const,
+        entity: "material" as const,
+        id
+      })),
+      message: `Delete ${ids.length} materials`
     });
-    if (!lock.ok) return new RuleError({ message: lock.message });
-
-    const deleted = await client
-      .from("methodMaterial")
-      .delete()
-      .in("id", ids)
-      .eq("makeMethodId", makeMethod.data)
-      .eq("companyId", companyId);
-    if (deleted.error) {
-      return new InternalError({
-        message: "Failed to delete method material",
-        cause: deleted.error
-      });
-    }
-    return { ids, notice: lock.warn ? lock.message : undefined };
+    if (isServiceError(result)) return result;
+    return { ids, notice: result.warning };
   }
 });
 
@@ -2517,25 +2967,15 @@ export const deleteMethodOperationStep = defineServiceFn({
     id: "id",
     from: "methodOperationStep"
   }),
-  async run(ctx, input) {
-    const lock = await service.checkRevisionLock(ctx.asCaller.supabase, {
-      kind: "step",
-      id: input.id,
-      companyId: ctx.company.id
-    });
-    if (!lock.ok) return new RuleError({ message: lock.message });
-    const refusal = await service.methodStepRefusal(
-      ctx.asCaller.supabase,
-      ctx.company.id,
-      { stepId: input.id }
-    );
-    if (refusal) return new RuleError({ message: refusal });
-    return service.withLockNotice(
-      lock,
-      unwrap(
-        ctx,
-        await service.deleteMethodOperationStep(ctx.asCaller.supabase, input.id)
-      )
+  async run(ctx, { id }) {
+    return service.commitItemMethodRows(
+      ctx,
+      {
+        on: { entity: "step", id },
+        changes: [{ op: "delete", entity: "step", id }],
+        message: "Delete step"
+      },
+      () => [{ id }]
     );
   }
 });
@@ -2554,20 +2994,15 @@ export const deleteMethodOperationStepSlide = defineServiceFn({
     id: "id",
     from: "methodOperationStepSlide"
   }),
-  async run(ctx, input) {
-    const refusal = await service.methodStepRefusal(
-      ctx.asCaller.supabase,
-      ctx.company.id,
-      { slideId: input.id }
-    );
-    if (refusal) return new RuleError({ message: refusal });
-    return unwrap(
-      ctx,
-      await service.deleteMethodOperationStepSlide(
-        ctx.asCaller.supabase,
-        input.id
-      )
-    );
+  async run(ctx, { id }) {
+    const result = await service.commitMethodRows(ctx, {
+      type: "make",
+      on: { entity: "slide", id },
+      changes: [{ op: "delete", entity: "slide", id }],
+      message: "Delete slide"
+    });
+    if (isServiceError(result)) return result;
+    return [{ id }];
   }
 });
 
@@ -2587,22 +3022,15 @@ export const deleteMethodOperationParameter = defineServiceFn({
     id: "id",
     from: "methodOperationParameter"
   }),
-  async run(ctx, input) {
-    const lock = await service.checkRevisionLocks(
-      ctx.asCaller.supabase,
-      ctx.company.id,
-      [{ kind: "parameter", id: input.id }]
-    );
-    if (!lock.ok) return new RuleError({ message: lock.message });
-    return service.withLockNotice(
-      lock,
-      unwrap(
-        ctx,
-        await service.deleteMethodOperationParameter(
-          ctx.asCaller.supabase,
-          input.id
-        )
-      )
+  async run(ctx, { id }) {
+    return service.commitItemMethodRows(
+      ctx,
+      {
+        on: { entity: "parameter", id },
+        changes: [{ op: "delete", entity: "parameter", id }],
+        message: "Delete parameter"
+      },
+      () => [{ id }]
     );
   }
 });
@@ -2623,19 +3051,15 @@ export const deleteMethodOperationTool = defineServiceFn({
     id: "id",
     from: "methodOperationTool"
   }),
-  async run(ctx, input) {
-    const lock = await service.checkRevisionLocks(
-      ctx.asCaller.supabase,
-      ctx.company.id,
-      [{ kind: "tool", id: input.id }]
-    );
-    if (!lock.ok) return new RuleError({ message: lock.message });
-    return service.withLockNotice(
-      lock,
-      unwrap(
-        ctx,
-        await service.deleteMethodOperationTool(ctx.asCaller.supabase, input.id)
-      )
+  async run(ctx, { id }) {
+    return service.commitItemMethodRows(
+      ctx,
+      {
+        on: { entity: "tool", id },
+        changes: [{ op: "delete", entity: "tool", id }],
+        message: "Delete tool"
+      },
+      () => [{ id }]
     );
   }
 });
@@ -3259,13 +3683,18 @@ export const getMaterialUsedIn = defineServiceFn({
 /**
  * List every make method version of an item.
  *
+ * @remarks
+ * A released version has its label (`versionLabel`, such as 1.3.0). A Draft
+ * has `nextRelease`: the label and change size (Patch, Minor or Major) it
+ * would take if it were made Active now.
+ *
  * @mcp read
  */
 export const getMakeMethods = defineServiceFn({
   input: z.looseObject({ itemId: z.string() }),
   permission: service.itemRule("View", { id: "itemId" }),
   async run(ctx, input) {
-    return unwrap(
+    const methods = unwrap(
       ctx,
       await service.getMakeMethods(
         ctx.asCaller.supabase,
@@ -3273,6 +3702,23 @@ export const getMakeMethods = defineServiceFn({
         ctx.company.id
       )
     );
+    if (isServiceError(methods)) return methods;
+    // An item has a Draft or two: one read each.
+    const drafts = methods.filter((method) => method.status === "Draft");
+    const previews = await Promise.all(
+      drafts.map((method) =>
+        service.previewVersionRelease(
+          ctx.asSystem.pg,
+          method.id,
+          ctx.company.id
+        )
+      )
+    );
+    const nextOf = new Map(drafts.map((d, i) => [d.id, previews[i] ?? null]));
+    return methods.map((method) => ({
+      ...method,
+      nextRelease: nextOf.get(method.id) ?? null
+    }));
   }
 });
 
@@ -3297,6 +3743,42 @@ export const getMakeMethodById = defineServiceFn({
         ctx.company.id
       )
     );
+  }
+});
+
+/**
+ * Get whether a make method version takes changes
+ *
+ * @remarks
+ * The rule a commit enforces, read for the method editor: `editable`, and
+ * when not, `reason` (`status`, `releasePending`, `changeNoticeApproval`,
+ * `changeNoticeLocked`, `changeNoticeUnreadable`, `revisionLock`) and
+ * `message`. `warning` is set when release control only warns.
+ * `changeNotice` is the notice that owns the Draft (id, readable id,
+ * status), locked or not, else null. Read without the commit's locks: the
+ * commit decides.
+ *
+ * @param makeMethodId - The make method version
+ *
+ * @mcp read
+ */
+export const getMethodEditability = defineServiceFn({
+  input: z.object({ makeMethodId: z.string() }),
+  permission: service.itemRule("View", {
+    id: "makeMethodId",
+    from: "makeMethod",
+    path: [["itemId", "item"]]
+  }),
+  async run(ctx, { makeMethodId }) {
+    const editability = await service.getMakeMethodEditability(
+      ctx.asSystem.pg,
+      makeMethodId,
+      ctx.company.id
+    );
+    if (!editability) {
+      return new NotFoundError({ message: "Method not found" });
+    }
+    return editability;
   }
 });
 
@@ -3704,6 +4186,64 @@ export const getMaterialSubstancesList = defineServiceFn({
         ctx.company.id
       )
     );
+  }
+});
+
+/**
+ * Search items by ID or name
+ *
+ * @remarks
+ * The company's active items whose ID or name holds `q`, ordered by ID, one
+ * page at a time: pass the returned `next` as `after` for the next page; it
+ * is null on the last page. Only items of the types you may view are listed.
+ *
+ * @param q - Text to find in the item's ID or name. Empty: every item.
+ * @param types - Only items of these types. Empty: every type.
+ * @param limit - Items per page, from 1 to 50. Default 20.
+ * @param after - The `next` of the page before.
+ * @param changeNoticeId - A change notice whose Draft the item is picked for:
+ *   its affected items are listed even while inactive, as a new part is
+ *   until the notice is released.
+ *
+ * @mcp read
+ */
+export const searchItems = defineServiceFn({
+  input: itemSearchValidator,
+  permission: anyOfRule("item", "View"),
+  async run(ctx, { after, ...search }) {
+    const cursor = decodeCursor(after ?? null);
+    if (
+      after &&
+      !(cursor && cursorMatchesSorts(cursor, service.ITEM_SEARCH_ORDER))
+    ) {
+      return new ValidationError({
+        message: "`after` must be the `next` of a page this search returned"
+      });
+    }
+    const result = await service.searchItems(
+      ctx.asCaller.supabase,
+      ctx.company.id,
+      { ...search, after: cursor }
+    );
+    if (result.error) {
+      return new InternalError({
+        message: "Failed to search items",
+        cause: result.error
+      });
+    }
+    const data = result.data.slice(0, search.limit);
+    const last = data.at(-1);
+    return {
+      data,
+      next:
+        last && result.data.length > search.limit
+          ? encodeCursor({
+              values: [last.readableIdWithRevision],
+              id: last.id,
+              keys: keysetKeys(service.ITEM_SEARCH_ORDER)
+            })
+          : null
+    };
   }
 });
 
@@ -4381,10 +4921,11 @@ export const updateDefaultRevision = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.updateDefaultRevision(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate()
-      )
+      await service.updateDefaultRevision(ctx.asSystem.pg, {
+        id: input.id,
+        updatedBy: ctx.auditUserId,
+        companyId: ctx.company.id
+      })
     );
   }
 });
@@ -4486,7 +5027,24 @@ export const updateMaterialOrder = defineServiceFn({
       );
       if (refused) return refused;
     }
-    return service.reorderMethodRows(ctx, "methodMaterial", input.updates);
+    if (input.updates.length === 0)
+      return { ids: [] as string[], notice: undefined };
+    const result = await service.commitMethodRows(ctx, {
+      type: "make",
+      on: { entity: "material", id: input.updates[0]!.id },
+      changes: input.updates.map(({ id, order }) => ({
+        op: "update" as const,
+        entity: "material" as const,
+        id,
+        fields: { order }
+      })),
+      message: "Reorder materials"
+    });
+    if (isServiceError(result)) return result;
+    return {
+      ids: input.updates.map((update) => update.id),
+      notice: result.warning
+    };
   }
 });
 
@@ -4524,7 +5082,24 @@ export const updateOperationOrder = defineServiceFn({
       );
       if (refused) return refused;
     }
-    return service.reorderMethodRows(ctx, "methodOperation", input.updates);
+    if (input.updates.length === 0)
+      return { ids: [] as string[], notice: undefined };
+    const result = await service.commitMethodRows(ctx, {
+      type: "make",
+      on: { entity: "operation", id: input.updates[0]!.id },
+      changes: input.updates.map(({ id, order }) => ({
+        op: "update" as const,
+        entity: "operation" as const,
+        id,
+        fields: { order }
+      })),
+      message: "Reorder operations"
+    });
+    if (isServiceError(result)) return result;
+    return {
+      ids: input.updates.map((update) => update.id),
+      notice: result.warning
+    };
   }
 });
 
@@ -5284,21 +5859,47 @@ export const createMethodMaterial = defineServiceFn({
     from: "makeMethod"
   }),
   async run(ctx, input) {
-    const lock = await service.checkRevisionLocks(
+    const sourcing = await service.methodMaterialSourcing(
       ctx.asCaller.supabase,
       ctx.company.id,
-      [{ kind: "makeMethod", id: input.makeMethodId }]
+      input,
+      "create"
     );
-    if (!lock.ok) return new RuleError({ message: lock.message });
-    return service.withLockNotice(
-      lock,
-      unwrap(
-        ctx,
-        await service.upsertMethodMaterial(
-          ctx.asCaller.supabase,
-          payload(ctx, input).forCreate()
-        )
-      )
+    if (sourcing.error) {
+      return new InternalError({
+        message: "Failed to load the material's item",
+        cause: sourcing.error
+      });
+    }
+    const id = input.id?.trim() || undefined;
+    if (input.id !== undefined && !id) {
+      return new ValidationError({ message: "Material ID is required" });
+    }
+    return service.commitItemMethodRows(
+      ctx,
+      {
+        on: {
+          method: input.makeMethodId,
+          correctionId: (input.methodCorrectionId as string | null) || undefined
+        },
+        changes: [
+          {
+            op: "create",
+            entity: "material",
+            ref: "material",
+            id,
+            parent: input.methodOperationId
+              ? { id: input.methodOperationId }
+              : undefined,
+            fields: {
+              ...service.methodRowFields(input, "create"),
+              ...sourcing.data
+            }
+          }
+        ],
+        message: "Add material"
+      },
+      (commit) => ({ id: commit.created.material?.id ?? id! })
     );
   }
 });
@@ -5339,24 +5940,50 @@ export const updateMethodMaterial = defineServiceFn({
   // The route gated on create; the write runs under the update policy.
   permission: service.itemRule("Edit", { id: "id", from: "methodMaterial" }),
   async run(ctx, input) {
-    const lock = await service.checkRevisionLocks(
+    if (!input.id.trim())
+      return new ValidationError({ message: "Material ID is required" });
+    const sourcing = await service.methodMaterialSourcing(
       ctx.asCaller.supabase,
       ctx.company.id,
-      [
-        { kind: "material", id: input.id },
-        { kind: "makeMethod", id: input.makeMethodId }
-      ]
+      input,
+      "update"
     );
-    if (!lock.ok) return new RuleError({ message: lock.message });
-    return service.withLockNotice(
-      lock,
-      unwrap(
-        ctx,
-        await service.upsertMethodMaterial(
-          ctx.asCaller.supabase,
-          payload(ctx, input).forUpdate()
-        )
-      )
+    if (sourcing.error) {
+      return new InternalError({
+        message: "Failed to load the material's item",
+        cause: sourcing.error
+      });
+    }
+    const { storageUnitIds: _storage, ...fields } = service.methodRowFields(
+      input,
+      "update"
+    );
+    return service.commitItemMethodRows(
+      ctx,
+      {
+        on: { entity: "material", id: input.id },
+        changes: [
+          {
+            op: "update",
+            entity: "material",
+            id: input.id,
+            fields: { ...fields, ...sourcing.data }
+          },
+          // An empty operation takes the part off its operation, as before.
+          {
+            op: "move" as const,
+            entity: "material" as const,
+            id: input.id,
+            to: {
+              operation: input.methodOperationId
+                ? { id: input.methodOperationId }
+                : null
+            }
+          }
+        ],
+        message: "Update material"
+      },
+      () => ({ id: input.id })
     );
   }
 });
@@ -5452,21 +6079,28 @@ export const createMethodOperation = defineServiceFn({
     from: "makeMethod"
   }),
   async run(ctx, input) {
-    const lock = await service.checkRevisionLocks(
-      ctx.asCaller.supabase,
-      ctx.company.id,
-      [{ kind: "makeMethod", id: input.makeMethodId }]
-    );
-    if (!lock.ok) return new RuleError({ message: lock.message });
-    return service.withLockNotice(
-      lock,
-      unwrap(
-        ctx,
-        await service.upsertMethodOperation(
-          ctx.asCaller.supabase,
-          payload(ctx, input).forCreate()
-        )
-      )
+    return service.commitItemMethodRows(
+      ctx,
+      {
+        on: {
+          method: input.makeMethodId,
+          correctionId: (input.methodCorrectionId as string | null) || undefined
+        },
+        changes: [
+          {
+            op: "create",
+            entity: "operation",
+            ref: "operation",
+            id: input.id,
+            fields: service.methodRowFields(
+              normalizeOperationSourceIds(input),
+              "create"
+            )
+          }
+        ],
+        message: `Add operation ${input.description}`.trim()
+      },
+      (commit) => ({ id: commit.created.operation?.id ?? input.id! })
     );
   }
 });
@@ -5560,24 +6194,24 @@ export const updateMethodOperation = defineServiceFn({
   // The route gated on create; the write runs under the update policy.
   permission: service.itemRule("Edit", { id: "id", from: "methodOperation" }),
   async run(ctx, input) {
-    const lock = await service.checkRevisionLocks(
-      ctx.asCaller.supabase,
-      ctx.company.id,
-      [
-        { kind: "operation", id: input.id },
-        { kind: "makeMethod", id: input.makeMethodId }
-      ]
-    );
-    if (!lock.ok) return new RuleError({ message: lock.message });
-    return service.withLockNotice(
-      lock,
-      unwrap(
-        ctx,
-        await service.upsertMethodOperation(
-          ctx.asCaller.supabase,
-          payload(ctx, input).forUpdate()
-        )
-      )
+    return service.commitItemMethodRows(
+      ctx,
+      {
+        on: { entity: "operation", id: input.id },
+        changes: [
+          {
+            op: "update",
+            entity: "operation",
+            id: input.id,
+            fields: service.methodRowFields(
+              normalizeOperationSourceIds(input),
+              "update"
+            )
+          }
+        ],
+        message: `Update operation ${input.description}`.trim()
+      },
+      () => ({ id: input.id })
     );
   }
 });
@@ -5592,33 +6226,38 @@ export const updateMethodOperation = defineServiceFn({
  *
  * @param id - The method operation's id.
  * @param text - The work instruction as Markdown: headings, **bold**,
- *   _italic_, lists, links, quotes and code. `@[RW-010]` links the part with
- *   that number, as typing `@` in the editor does; `@[ST-050.B]` names a
- *   revision. An unknown number, or a bare number with several revisions, is
- *   refused. Empty text clears it.
+ *   _italic_, lists, links, quotes and code, or the editor's document.
+ *   `@[RW-010]` links the part with that number, as typing `@` in the editor
+ *   does; `@[ST-050.B]` names a revision. An unknown number, or a bare number
+ *   with several revisions, is refused. Empty text clears it.
  *
  * @mcp
  */
 export const setMethodOperationWorkInstruction = defineServiceFn({
-  input: z.object({ id: z.string().min(1), text: z.string() }),
+  input: z.object({ id: z.string().min(1), text: workInstructionInput }),
   permission: service.itemRule("Edit", { id: "id", from: "methodOperation" }),
 
   async run(ctx, { id, text }) {
-    const lock = await service.checkRevisionLocks(
-      ctx.asCaller.supabase,
-      ctx.company.id,
-      [{ kind: "operation", id }]
-    );
-    if (!lock.ok) return new RuleError({ message: lock.message });
-    const notDraft = await service.methodStepRefusal(
-      ctx.asCaller.supabase,
-      ctx.company.id,
-      { operationId: id }
-    );
-    if (notDraft) return new RuleError({ message: notDraft });
-    return service.withLockNotice(
-      lock,
-      await setOperationWorkInstruction(ctx, "methodOperation", id, text)
+    const workInstruction =
+      typeof text === "string"
+        ? await withPartLinks(ctx, workInstructionFromText(text))
+        : text;
+    if (isServiceError(workInstruction)) return workInstruction;
+    return service.commitItemMethodRows(
+      ctx,
+      {
+        on: { entity: "operation", id },
+        changes: [
+          {
+            op: "update",
+            entity: "workInstruction",
+            id,
+            fields: { workInstruction }
+          }
+        ],
+        message: "Update work instruction"
+      },
+      () => ({ id })
     );
   }
 });
@@ -5636,7 +6275,7 @@ export const setMethodOperationWorkInstruction = defineServiceFn({
  */
 export const createMethodOperationStep = defineServiceFn({
   input: z.looseObject({
-    operationId: z.string().min(1),
+    operationId: z.string().min(1).describe("See items_getMethodOperations."),
     name: z.string().min(1),
     description: requiredTiptapDoc,
     type: z.enum([
@@ -5656,6 +6295,8 @@ export const createMethodOperationStep = defineServiceFn({
     listValues: z.array(z.string()).optional(),
     ...stepResultSpecFields,
     sortOrder: z.number().min(0).optional(),
+    slides: z.array(newStepSlideValidator).max(50).optional(),
+    parts: z.array(newStepPartValidator).max(500).optional(),
     id: z
       .string()
       .describe("Leave out. The new step gets its own id.")
@@ -5666,28 +6307,33 @@ export const createMethodOperationStep = defineServiceFn({
     id: "operationId",
     from: "methodOperation"
   }),
-  async run(ctx, input) {
-    const lock = await service.checkRevisionLock(ctx.asCaller.supabase, {
-      kind: "operation",
-      id: input.operationId,
-      companyId: ctx.company.id
-    });
-    if (!lock.ok) return new RuleError({ message: lock.message });
-    const refusal = await service.methodStepRefusal(
-      ctx.asCaller.supabase,
-      ctx.company.id,
-      { operationId: input.operationId }
-    );
-    if (refusal) return new RuleError({ message: refusal });
-    return service.withLockNotice(
-      lock,
-      unwrap(
-        ctx,
-        await service.upsertMethodOperationStep(
-          ctx.asCaller.supabase,
-          payload(ctx, input).forCreate()
-        )
-      )
+  async run(
+    ctx,
+    { photoCaptures, inspectionSpec, key, slides, parts, ...input }
+  ) {
+    return service.commitItemMethodRows(
+      ctx,
+      {
+        on: { entity: "operation", id: input.operationId },
+        changes: [
+          {
+            op: "create",
+            entity: "step",
+            ref: "step",
+            id: input.id,
+            parent: { id: input.operationId },
+            fields: {
+              ...service.methodRowFields(input, "create"),
+              ...photoCapturesColumn(input.type, photoCaptures as never),
+              ...inspectionSpecColumn(input.type, inspectionSpec),
+              ...stepKeyColumn(key)
+            }
+          },
+          ...service.newStepChildChanges({ slides, parts })
+        ],
+        message: `Add step ${input.name}`
+      },
+      (commit) => ({ id: commit.created.step?.id ?? input.id! })
     );
   }
 });
@@ -5706,7 +6352,7 @@ export const createMethodOperationStep = defineServiceFn({
 export const updateMethodOperationStep = defineServiceFn({
   input: z
     .looseObject({
-      operationId: z.string().min(1),
+      operationId: z.string().min(1).describe("See items_getMethodOperations."),
       name: z.string().min(1),
       description: requiredTiptapDoc,
       type: z.enum([
@@ -5734,36 +6380,33 @@ export const updateMethodOperationStep = defineServiceFn({
     id: "id",
     from: "methodOperationStep"
   }),
-  async run(ctx, input) {
-    const lock = await service.checkRevisionLocks(
-      ctx.asCaller.supabase,
-      ctx.company.id,
-      [
-        { kind: "step", id: input.id },
-        { kind: "operation", id: input.operationId }
-      ]
-    );
-    if (!lock.ok) return new RuleError({ message: lock.message });
-    for (const ref of [
-      { stepId: input.id },
-      { operationId: input.operationId }
-    ]) {
-      const refusal = await service.methodStepRefusal(
-        ctx.asCaller.supabase,
-        ctx.company.id,
-        ref
-      );
-      if (refusal) return new RuleError({ message: refusal });
-    }
-    return service.withLockNotice(
-      lock,
-      unwrap(
-        ctx,
-        await service.upsertMethodOperationStep(
-          ctx.asCaller.supabase,
-          payload(ctx, input).forUpdate()
-        )
-      )
+  async run(ctx, { photoCaptures, inspectionSpec, key, ...input }) {
+    return service.commitItemMethodRows(
+      ctx,
+      {
+        on: { entity: "step", id: input.id },
+        changes: [
+          {
+            op: "update",
+            entity: "step",
+            id: input.id,
+            fields: {
+              ...service.methodRowFields(input, "update"),
+              ...photoCapturesColumn(input.type, photoCaptures as never),
+              ...inspectionSpecColumn(input.type, inspectionSpec),
+              ...stepKeyColumn(key)
+            }
+          },
+          {
+            op: "move",
+            entity: "step",
+            id: input.id,
+            to: { operation: { id: input.operationId } }
+          }
+        ],
+        message: `Update step ${input.name}`
+      },
+      () => ({ id: input.id })
     );
   }
 });
@@ -5785,20 +6428,28 @@ export const duplicateMethodOperationStep = defineServiceFn({
     id: "id",
     from: "methodOperationStep"
   }),
-  async run(ctx, input) {
-    const refusal = await service.methodStepRefusal(
+  async run(ctx, { id }) {
+    const copy = await service.methodStepCopy(
       ctx.asCaller.supabase,
       ctx.company.id,
-      { stepId: input.id }
+      id
     );
-    if (refusal) return new RuleError({ message: refusal });
-    return unwrap(
-      ctx,
-      await service.duplicateMethodOperationStep(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forUpsert()
-      )
-    );
+    if (copy.error) {
+      return new InternalError({
+        message: "Failed to load the step",
+        cause: copy.error
+      });
+    }
+    if (!copy.data)
+      return new NotFoundError({ message: "The step is not found" });
+    const result = await service.commitMethodRows(ctx, {
+      type: "make",
+      on: { entity: "step", id },
+      changes: copy.data.changes,
+      message: `Duplicate step ${copy.data.name}`
+    });
+    if (isServiceError(result)) return result;
+    return { id: result.created.step!.id };
   }
 });
 
@@ -5830,19 +6481,23 @@ export const createMethodOperationStepSlide = defineServiceFn({
     from: "methodOperationStep"
   }),
   async run(ctx, input) {
-    const refusal = await service.methodStepRefusal(
-      ctx.asCaller.supabase,
-      ctx.company.id,
-      { stepId: input.stepId }
-    );
-    if (refusal) return new RuleError({ message: refusal });
-    return unwrap(
-      ctx,
-      await service.upsertMethodOperationStepSlide(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forCreate()
-      )
-    );
+    const result = await service.commitMethodRows(ctx, {
+      type: "make",
+      on: { entity: "step", id: input.stepId },
+      changes: [
+        {
+          op: "create",
+          entity: "slide",
+          ref: "slide",
+          id: input.id,
+          parent: { id: input.stepId },
+          fields: service.methodRowFields(input, "create")
+        }
+      ],
+      message: "Add slide"
+    });
+    if (isServiceError(result)) return result;
+    return { id: result.created.slide?.id ?? input.id! };
   }
 });
 
@@ -5873,21 +6528,21 @@ export const updateMethodOperationStepSlide = defineServiceFn({
     from: "methodOperationStepSlide"
   }),
   async run(ctx, input) {
-    for (const ref of [{ slideId: input.id }, { stepId: input.stepId }]) {
-      const refusal = await service.methodStepRefusal(
-        ctx.asCaller.supabase,
-        ctx.company.id,
-        ref
-      );
-      if (refusal) return new RuleError({ message: refusal });
-    }
-    return unwrap(
-      ctx,
-      await service.upsertMethodOperationStepSlide(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate()
-      )
-    );
+    const result = await service.commitMethodRows(ctx, {
+      type: "make",
+      on: { entity: "slide", id: input.id },
+      changes: [
+        {
+          op: "update",
+          entity: "slide",
+          id: input.id,
+          fields: service.methodRowFields(input, "update")
+        }
+      ],
+      message: "Update slide"
+    });
+    if (isServiceError(result)) return result;
+    return { id: input.id };
   }
 });
 
@@ -5904,7 +6559,7 @@ export const updateMethodOperationStepSlide = defineServiceFn({
  */
 export const createMethodOperationParameter = defineServiceFn({
   input: z.looseObject({
-    operationId: z.string().min(1),
+    operationId: z.string().min(1).describe("See items_getMethodOperations."),
     key: z.string().min(1),
     value: z.string().min(1),
     id: z
@@ -5918,21 +6573,23 @@ export const createMethodOperationParameter = defineServiceFn({
     from: "methodOperation"
   }),
   async run(ctx, input) {
-    const lock = await service.checkRevisionLocks(
-      ctx.asCaller.supabase,
-      ctx.company.id,
-      [{ kind: "operation", id: input.operationId }]
-    );
-    if (!lock.ok) return new RuleError({ message: lock.message });
-    return service.withLockNotice(
-      lock,
-      unwrap(
-        ctx,
-        await service.upsertMethodOperationParameter(
-          ctx.asCaller.supabase,
-          payload(ctx, input).forCreate()
-        )
-      )
+    return service.commitItemMethodRows(
+      ctx,
+      {
+        on: { entity: "operation", id: input.operationId },
+        changes: [
+          {
+            op: "create",
+            entity: "parameter",
+            ref: "parameter",
+            id: input.id,
+            parent: { id: input.operationId },
+            fields: service.methodRowFields(input, "create")
+          }
+        ],
+        message: `Add parameter ${input.key}`
+      },
+      (commit) => ({ id: commit.created.parameter?.id ?? input.id! })
     );
   }
 });
@@ -5951,7 +6608,7 @@ export const createMethodOperationParameter = defineServiceFn({
 export const updateMethodOperationParameter = defineServiceFn({
   input: z
     .looseObject({
-      operationId: z.string().min(1),
+      operationId: z.string().min(1).describe("See items_getMethodOperations."),
       key: z.string().min(1),
       value: z.string().min(1),
       id: z.string().describe("The parameter to change.").optional(),
@@ -5963,24 +6620,21 @@ export const updateMethodOperationParameter = defineServiceFn({
     from: "methodOperationParameter"
   }),
   async run(ctx, input) {
-    const lock = await service.checkRevisionLocks(
-      ctx.asCaller.supabase,
-      ctx.company.id,
-      [
-        { kind: "parameter", id: input.id },
-        { kind: "operation", id: input.operationId }
-      ]
-    );
-    if (!lock.ok) return new RuleError({ message: lock.message });
-    return service.withLockNotice(
-      lock,
-      unwrap(
-        ctx,
-        await service.upsertMethodOperationParameter(
-          ctx.asCaller.supabase,
-          payload(ctx, input).forUpdate()
-        )
-      )
+    return service.commitItemMethodRows(
+      ctx,
+      {
+        on: { entity: "parameter", id: input.id },
+        changes: [
+          {
+            op: "update",
+            entity: "parameter",
+            id: input.id,
+            fields: service.methodRowFields(input, "update")
+          }
+        ],
+        message: `Update parameter ${input.key}`
+      },
+      () => ({ id: input.id })
     );
   }
 });
@@ -5998,7 +6652,7 @@ export const updateMethodOperationParameter = defineServiceFn({
  */
 export const createMethodOperationTool = defineServiceFn({
   input: z.looseObject({
-    operationId: z.string().min(1),
+    operationId: z.string().min(1).describe("See items_getMethodOperations."),
     toolId: z.string().min(1),
     quantity: z.number().min(0.000001),
     id: z
@@ -6012,21 +6666,23 @@ export const createMethodOperationTool = defineServiceFn({
     from: "methodOperation"
   }),
   async run(ctx, input) {
-    const lock = await service.checkRevisionLocks(
-      ctx.asCaller.supabase,
-      ctx.company.id,
-      [{ kind: "operation", id: input.operationId }]
-    );
-    if (!lock.ok) return new RuleError({ message: lock.message });
-    return service.withLockNotice(
-      lock,
-      unwrap(
-        ctx,
-        await service.upsertMethodOperationTool(
-          ctx.asCaller.supabase,
-          payload(ctx, input).forCreate()
-        )
-      )
+    return service.commitItemMethodRows(
+      ctx,
+      {
+        on: { entity: "operation", id: input.operationId },
+        changes: [
+          {
+            op: "create",
+            entity: "tool",
+            ref: "tool",
+            id: input.id,
+            parent: { id: input.operationId },
+            fields: service.methodRowFields(input, "create")
+          }
+        ],
+        message: "Add tool"
+      },
+      (commit) => ({ id: commit.created.tool?.id ?? input.id! })
     );
   }
 });
@@ -6045,7 +6701,7 @@ export const createMethodOperationTool = defineServiceFn({
 export const updateMethodOperationTool = defineServiceFn({
   input: z
     .looseObject({
-      operationId: z.string().min(1),
+      operationId: z.string().min(1).describe("See items_getMethodOperations."),
       toolId: z.string().min(1),
       quantity: z.number().min(0.000001),
       id: z.string().describe("The tool line to change.").optional(),
@@ -6057,24 +6713,27 @@ export const updateMethodOperationTool = defineServiceFn({
     from: "methodOperationTool"
   }),
   async run(ctx, input) {
-    const lock = await service.checkRevisionLocks(
-      ctx.asCaller.supabase,
-      ctx.company.id,
-      [
-        { kind: "tool", id: input.id },
-        { kind: "operation", id: input.operationId }
-      ]
-    );
-    if (!lock.ok) return new RuleError({ message: lock.message });
-    return service.withLockNotice(
-      lock,
-      unwrap(
-        ctx,
-        await service.upsertMethodOperationTool(
-          ctx.asCaller.supabase,
-          payload(ctx, input).forUpdate()
-        )
-      )
+    return service.commitItemMethodRows(
+      ctx,
+      {
+        on: { entity: "tool", id: input.id },
+        changes: [
+          {
+            op: "update",
+            entity: "tool",
+            id: input.id,
+            fields: service.methodRowFields(input, "update")
+          },
+          {
+            op: "move",
+            entity: "tool",
+            id: input.id,
+            to: { operation: { id: input.operationId } }
+          }
+        ],
+        message: "Update tool"
+      },
+      () => ({ id: input.id })
     );
   }
 });
@@ -6108,10 +6767,6 @@ export const setMethodMaterialStepLink = defineServiceFn({
   }),
   async run(ctx, input) {
     const client = ctx.asCaller.supabase;
-    const refusal = await service.methodStepRefusal(client, ctx.company.id, {
-      stepId: input.methodOperationStepId
-    });
-    if (refusal) return new RuleError({ message: refusal });
 
     // A step's share never exceeds the bill of materials line: the line is what
     // the method requires. A step that uses none of a part is unlinked instead.
@@ -6146,15 +6801,50 @@ export const setMethodMaterialStepLink = defineServiceFn({
       }
     }
 
-    return unwrap(
-      ctx,
-      await service.setMethodMaterialStepLink(client, {
-        methodMaterialId: input.methodMaterialId,
-        methodOperationStepId: input.methodOperationStepId,
-        linked: input.linked,
-        quantity: input.quantity
-      })
-    );
+    const link = await client
+      .from("methodMaterialStep")
+      .select("quantity")
+      .eq("methodMaterialId", input.methodMaterialId)
+      .eq("methodOperationStepId", input.methodOperationStepId)
+      .maybeSingle();
+    if (link.error) {
+      return new InternalError({
+        message: "Failed to load the step's part",
+        cause: link.error
+      });
+    }
+    const key = `${input.methodMaterialId}:${input.methodOperationStepId}`;
+    const quantity = input.quantity ?? undefined;
+    const change: service.MethodRowChange | null = !input.linked
+      ? link.data && { op: "delete", entity: "materialStep", id: key }
+      : !link.data
+        ? {
+            op: "create",
+            entity: "materialStep",
+            ref: "link",
+            parent: { id: input.methodOperationStepId },
+            fields: { material: { id: input.methodMaterialId }, quantity }
+          }
+        : quantity !== undefined && quantity !== link.data.quantity
+          ? {
+              op: "update",
+              entity: "materialStep",
+              id: key,
+              fields: { quantity }
+            }
+          : null;
+    // Linking a linked part or unlinking an unlinked one changes nothing.
+    if (!change) return null;
+    const result = await service.commitMethodRows(ctx, {
+      type: "make",
+      on: { entity: "material", id: input.methodMaterialId },
+      changes: [change],
+      message: input.linked
+        ? "Link a part to a step"
+        : "Unlink a part from a step"
+    });
+    if (isServiceError(result)) return result;
+    return null;
   }
 });
 
@@ -6204,22 +6894,62 @@ export const setMethodOperationToolStepLink = defineServiceFn({
         message: "The step is not on this operation"
       });
     }
-    const refusal = await service.methodStepRefusal(client, ctx.company.id, {
-      operationId: input.operationId
+    // `toolId` is the tool item: linking one the operation lacks adds it with
+    // quantity 1, as the operation's Tools tab would. Unlinking keeps the row.
+    const tool = await client
+      .from("methodOperationTool")
+      .select("id, methodOperationToolStep(methodOperationStepId)")
+      .eq("operationId", input.operationId)
+      .eq("toolId", input.toolId)
+      .eq("companyId", ctx.company.id)
+      .eq(
+        "methodOperationToolStep.methodOperationStepId",
+        input.methodOperationStepId
+      )
+      .order("createdAt", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    if (tool.error) {
+      return new InternalError({
+        message: "Failed to load the operation's tool",
+        cause: tool.error
+      });
+    }
+    const linked = (tool.data?.methodOperationToolStep.length ?? 0) > 0;
+    if (input.linked === linked) return null;
+    const stepId = input.methodOperationStepId;
+    const changes: service.MethodRowChange[] = !input.linked
+      ? [{ op: "delete", entity: "toolStep", id: `${tool.data!.id}:${stepId}` }]
+      : [
+          ...(tool.data
+            ? []
+            : [
+                {
+                  op: "create" as const,
+                  entity: "tool" as const,
+                  ref: "tool",
+                  parent: { id: input.operationId },
+                  fields: { toolId: input.toolId, quantity: 1 }
+                }
+              ]),
+          {
+            op: "create",
+            entity: "toolStep",
+            ref: "link",
+            parent: { id: stepId },
+            fields: { tool: tool.data ? { id: tool.data.id } : { ref: "tool" } }
+          }
+        ];
+    const result = await service.commitMethodRows(ctx, {
+      type: "make",
+      on: { entity: "operation", id: input.operationId },
+      changes,
+      message: input.linked
+        ? "Link a tool to a step"
+        : "Unlink a tool from a step"
     });
-    if (refusal) return new RuleError({ message: refusal });
-
-    return unwrap(
-      ctx,
-      await service.setMethodOperationToolStepLink(client, {
-        operationId: input.operationId,
-        toolId: input.toolId,
-        methodOperationStepId: input.methodOperationStepId,
-        linked: input.linked,
-        companyId: ctx.company.id,
-        createdBy: ctx.auditUserId
-      })
-    );
+    if (isServiceError(result)) return result;
+    return null;
   }
 });
 
@@ -7381,7 +8111,10 @@ export const addChangeNoticeAffectedItem = defineServiceFn({
       await service.addChangeNoticeAffectedItem(
         ctx.asCaller.supabase,
         ctx.asSystem.pg,
-        payload(ctx, input).withUser().forUpsert()
+        {
+          ...payload(ctx, input).withUser().forUpsert(),
+          inPerson: ctx.inPerson
+        }
       )
     );
   }
@@ -7436,7 +8169,7 @@ export const updateChangeNoticeAffectedItemChangeType = defineServiceFn({
     const switched = await service.updateChangeNoticeAffectedItemChangeType(
       ctx.asCaller.supabase,
       ctx.asSystem.pg,
-      payload(ctx, input).withUser().forUpdate()
+      { ...payload(ctx, input).withUser().forUpdate(), inPerson: ctx.inPerson }
     );
     if (switched.error?.message === service.changeNoticeUpdatedElsewhere) {
       return new ConflictError({ message: switched.error.message });
@@ -8151,5 +8884,1168 @@ export const getBuildableQuantity = defineServiceFn({
     });
     if (buildable.isErr()) return buildable.error;
     return buildable.value;
+  }
+});
+
+/**
+ * Commit a changeset to an item's make method
+ *
+ * @remarks
+ * Applies every change to a Draft make method version as one revision, or
+ * none. `baseRevision` is the revision the changes were made on: when another
+ * commit came first the call is refused as a conflict that names the later
+ * commits and the fields both changed. A refused change names its rule. The
+ * same `idempotencyKey` returns the first call's revision. The routing's
+ * corrections are the entities `correction` and `correctionTrigger`, named by
+ * id; a change with `level` edits a correction's own rows in the same
+ * revision.
+ *
+ * @param makeMethodId - The Draft make method version
+ * @param baseRevision - The revision the changes were made on
+ * @param changes - Creates, updates, moves and deletes, by lineage id
+ * @param idempotencyKey - A key the caller chooses, to retry safely
+ *
+ * @mcp
+ */
+export const commitItemMethod = defineServiceFn({
+  input: methodCommitFieldsValidator.extend({
+    makeMethodId: z.string().min(1)
+  }),
+  permission: service.itemRule("Edit", {
+    id: "makeMethodId",
+    from: "makeMethod",
+    path: [["itemId", "item"]]
+  }),
+  run: (ctx, { makeMethodId, ...input }) =>
+    service.runMethodCommit(ctx, { type: "make", id: makeMethodId }, input)
+});
+
+/**
+ * Add or change a correction of a make method.
+ *
+ * @remarks
+ * Commits through the method's history, as an editor's save of the
+ * correction does: a Draft version only, and refused as `commitItemMethod`
+ * refuses (`name_taken`, `invalid_value`, `correction_target`).
+ */
+export const upsertMethodCorrection = defineServiceFn({
+  input: methodCorrectionValidator,
+  permission: makeMethodEditRule,
+  async run(
+    ctx,
+    { id, makeMethodId, targetMethodOperationId, maxAttempts, order, ...rest }
+  ) {
+    const fields = {
+      name: rest.name,
+      description: rest.description ?? null,
+      returnTo: rest.returnTo,
+      targetOperation: targetMethodOperationId
+        ? { id: targetMethodOperationId }
+        : null,
+      maxAttempts: maxAttempts ?? null,
+      ...(order !== undefined && { order })
+    };
+    return service.commitItemMethodRows(
+      ctx,
+      {
+        on: { method: makeMethodId },
+        changes: [
+          id
+            ? { op: "update", entity: "correction", id, fields }
+            : { op: "create", entity: "correction", ref: "correction", fields }
+        ],
+        message: id ? "Change correction" : "Add correction"
+      },
+      (commit) => ({ id: id ?? commit.created.correction!.id })
+    );
+  }
+});
+
+/**
+ * Delete a correction of a make method.
+ *
+ * @remarks
+ * Its operations, parts and the step results that led to it go with it, each
+ * in the method's history.
+ */
+export const deleteMethodCorrection = defineServiceFn({
+  input: z.object({ id: z.string().min(1) }),
+  permission: service.itemRule("Full", { id: "id", from: "methodCorrection" }),
+  async run(ctx, { id }) {
+    const correction = await ctx.asSystem.pg
+      .selectFrom("methodCorrection")
+      .select("makeMethodId")
+      .where("id", "=", id)
+      .where("companyId", "=", ctx.company.id)
+      .executeTakeFirst();
+    if (!correction)
+      return new NotFoundError({ message: "Correction not found" });
+    return service.commitItemMethodRows(
+      ctx,
+      {
+        on: { method: correction.makeMethodId },
+        changes: [{ op: "delete", entity: "correction", id }],
+        message: "Delete correction"
+      },
+      () => ({ id })
+    );
+  }
+});
+
+/**
+ * Map one step result to a correction, or clear its mapping.
+ *
+ * @remarks
+ * A result that already leads to a correction is moved to this one; an empty
+ * `methodCorrectionId` clears it. Commits through the method's history.
+ */
+export const setMethodCorrectionTrigger = defineServiceFn({
+  input: methodCorrectionTriggerValidator,
+  permission: service.itemRule("Edit", {
+    id: "methodOperationStepId",
+    from: "methodOperationStep"
+  }),
+  async run(ctx, input) {
+    const db = ctx.asSystem.pg;
+    const companyId = ctx.company.id;
+    const listValue = input.listValue ?? null;
+    const measurementCondition = input.measurementCondition ?? null;
+    const [step, existing] = await Promise.all([
+      db
+        .selectFrom("methodOperationStep as s")
+        .innerJoin("methodOperation as o", (join) =>
+          join
+            .onRef("o.id", "=", "s.operationId")
+            .onRef("o.companyId", "=", "s.companyId")
+        )
+        .select(["o.makeMethodId", "o.methodCorrectionId"])
+        .where("s.id", "=", input.methodOperationStepId)
+        .where("s.companyId", "=", companyId)
+        .executeTakeFirst(),
+      db
+        .selectFrom("methodCorrectionTrigger")
+        .select("id")
+        .where("methodOperationStepId", "=", input.methodOperationStepId)
+        .where("companyId", "=", companyId)
+        .where((eb) =>
+          listValue !== null
+            ? eb("listValue", "=", listValue)
+            : eb("measurementCondition", "=", measurementCondition)
+        )
+        .executeTakeFirst()
+    ]);
+    if (!step) return new NotFoundError({ message: "Step not found" });
+    if (step.methodCorrectionId)
+      return new RuleError({
+        message: "A step inside a correction can't start another correction"
+      });
+    const correction = input.methodCorrectionId
+      ? { id: input.methodCorrectionId }
+      : null;
+    if (!existing && !correction) return { id: null };
+    const change: service.MethodRowChange = !correction
+      ? { op: "delete", entity: "correctionTrigger", id: existing!.id }
+      : existing
+        ? {
+            op: "update",
+            entity: "correctionTrigger",
+            id: existing.id,
+            fields: { correction }
+          }
+        : {
+            op: "create",
+            entity: "correctionTrigger",
+            ref: "trigger",
+            parent: { id: input.methodOperationStepId },
+            fields: { correction, listValue, measurementCondition }
+          };
+    return service.commitItemMethodRows(
+      ctx,
+      {
+        on: { method: step.makeMethodId },
+        changes: [change],
+        message: correction ? "Map a step result" : "Clear a step result"
+      },
+      (commit) =>
+        correction
+          ? { id: existing?.id ?? commit.created.trigger!.id }
+          : { id: null }
+    );
+  }
+});
+
+/**
+ * Get a method's rows, links and head revision
+ *
+ * @remarks
+ * One level of a method: its operations, steps, slides, parameters, tools and
+ * materials, with the step links and points of use. `root.revision` is the
+ * base a commit names. A job's document also holds the work the floor
+ * recorded. `corrections` are the make method's or the job's corrections,
+ * `rework` the rework a job ran, and `childMethods` the child level of each
+ * Make part.
+ *
+ * @param root - The method: `{ type: "make" | "quote" | "job", id }`
+ *
+ * @mcp read
+ */
+export const getMethodDocument = defineServiceFn({
+  input: z.object({ root: methodRootValidator }),
+  permission: "employee",
+  async run(ctx, { root }) {
+    const refused = await ctx.check(
+      service.methodRootRule("View", root.type),
+      root
+    );
+    if (refused) return refused;
+    const doc = await service.readMethodDocument(
+      ctx.asSystem.pg,
+      root,
+      ctx.company.id
+    );
+    return doc
+      ? utils.methodDocumentJson(doc)
+      : new NotFoundError({ message: "Method not found" });
+  }
+});
+
+/**
+ * Get the own rows of an item method's corrections
+ *
+ * @remarks
+ * Each correction's own operations, steps, slides, parameters, tools and
+ * parts, as one document per correction, keyed by correction id. A change
+ * with `level` edits these. A correction of another method is left out.
+ *
+ * @param makeMethodId - The item method
+ * @param correctionIds - Its corrections, from the routing's `correctionRows`
+ *
+ * @mcp read
+ */
+export const getMethodCorrectionDocuments = defineServiceFn({
+  input: z.object({
+    makeMethodId: z.string().min(1),
+    correctionIds: z.array(z.string().min(1)).max(200)
+  }),
+  permission: "employee",
+  async run(ctx, { makeMethodId, correctionIds }) {
+    const refused = await ctx.check(service.methodRootRule("View", "make"), {
+      type: "make",
+      id: makeMethodId
+    });
+    if (refused) return refused;
+    const docs = await service.readCorrectionDocuments(
+      ctx.asSystem.pg,
+      makeMethodId,
+      correctionIds,
+      ctx.company.id
+    );
+    return Object.fromEntries(
+      [...docs].map(([id, doc]) => [id, utils.methodDocumentJson(doc)])
+    );
+  }
+});
+
+/**
+ * Preview a commit to a method
+ *
+ * @remarks
+ * Plans the changes as a commit would, against the method's head revision,
+ * and writes nothing. `diff` is what the commit would write, row by row, in
+ * the shape its history keeps. `refusals` are the changes it would refuse:
+ * a commit applies none of them while one is refused. `conflicts` are the
+ * fields a commit after `baseRevision` also changed, each with its value at
+ * the base (`base`), after that commit (`theirs`) and in the changes
+ * (`yours`). A method that takes no commits is refused, as a commit is.
+ *
+ * @param root - The method: `{ type: "make" | "quote" | "job", id }`
+ * @param baseRevision - The revision the changes were made on
+ * @param changes - Creates, updates, moves and deletes, by lineage id
+ * @param proposal - Plan a change request: View is enough, and a rule must cover the method
+ * @param onWaiting - With `proposal`, plan on the method with your own open requests in place, as `getWaitingMethod` reads it
+ *
+ * @mcp read
+ */
+export const previewMethodCommit = defineServiceFn({
+  input: methodCommitPreviewValidator.extend({ root: methodRootValidator }),
+  permission: "employee",
+  async run(ctx, input) {
+    // A proposal needs only what submitting one needs: View and a rule that
+    // covers the method.
+    const refused = await ctx.check(
+      service.methodRootRule(input.proposal ? "View" : "Edit", input.root.type),
+      input.root
+    );
+    if (refused) return refused;
+    if (
+      input.proposal &&
+      !(await service.methodApprovalRule(
+        ctx.asSystem.supabase,
+        ctx.asSystem.pg,
+        input.root,
+        ctx.company.id
+      ))
+    ) {
+      return new RuleError({
+        message: "This method needs no approval. Save the change instead."
+      });
+    }
+    const { onWaiting, ...commit } = input;
+    const result = await service.previewMethodCommit(
+      ctx.asSystem.pg,
+      {
+        ...commit,
+        ...(input.proposal && onWaiting && { waitingOf: ctx.auditUserId })
+      },
+      ctx.company.id
+    );
+    if ("diff" in result) return result;
+    return result.error === "not_found"
+      ? new NotFoundError({ message: "The method is not found" })
+      : new RuleError({ message: result.message });
+  }
+});
+
+/**
+ * Get a summary of a method level
+ *
+ * @remarks
+ * One level of a method at a glance: its operations in order, each with its
+ * process, work center and number of steps, the number of materials, and how
+ * many changes your unsaved draft holds. `status` is the status that locks
+ * the method: the make method's, the quote's or the job's.
+ *
+ * @param root - The method: `{ type: "make" | "quote" | "job", id }`
+ *
+ * @mcp read
+ */
+export const getMethodSummary = defineServiceFn({
+  input: z.object({ root: methodRootValidator }),
+  permission: "employee",
+  async run(ctx, { root }) {
+    const refused = await ctx.check(
+      service.methodRootRule("View", root.type),
+      root
+    );
+    if (refused) return refused;
+    const summary = await service.getMethodSummary(
+      ctx.asSystem.pg,
+      root,
+      ctx.auditUserId,
+      ctx.company.id
+    );
+    return summary ?? new NotFoundError({ message: "Method not found" });
+  }
+});
+
+/**
+ * Get your unsaved draft of a method, and who else is editing it
+ *
+ * @remarks
+ * The draft is private to you. `editors` lists the other people who saved a
+ * draft of the method in the last 15 minutes.
+ *
+ * @param root - The method: `{ type: "make" | "quote" | "job", id }`
+ */
+export const getMethodDraft = defineServiceFn({
+  input: z.object({ root: methodRootValidator }),
+  permission: "employee",
+  async run(ctx, { root }) {
+    const refused = await ctx.check(
+      service.methodRootRule("View", root.type),
+      root
+    );
+    if (refused) return refused;
+    return service.getMethodDraft(
+      ctx.asSystem.pg,
+      root,
+      ctx.auditUserId,
+      ctx.company.id
+    );
+  }
+});
+
+/**
+ * Save your unsaved draft of a method
+ *
+ * @remarks
+ * Replaces your previous draft of the method. A draft is not a commit: it
+ * changes nothing others see.
+ */
+export const saveMethodDraft = defineServiceFn({
+  input: methodDraftValidator,
+  permission: "employee",
+  async run(ctx, input) {
+    const refused = await ctx.check(
+      service.methodRootRule("Edit", input.root.type),
+      input.root
+    );
+    if (refused) return refused;
+    return (
+      (await service.saveMethodDraft(
+        ctx.asSystem.pg,
+        input,
+        ctx.auditUserId,
+        ctx.company.id
+      )) ?? new NotFoundError({ message: "Method not found" })
+    );
+  }
+});
+
+/** Discard your unsaved draft of a method */
+export const discardMethodDraft = defineServiceFn({
+  input: z.object({ root: methodRootValidator }),
+  permission: "employee",
+  async run(ctx, { root }) {
+    const refused = await ctx.check(
+      service.methodRootRule("Edit", root.type),
+      root
+    );
+    if (refused) return refused;
+    return {
+      discarded: await service.discardMethodDraft(
+        ctx.asSystem.pg,
+        root,
+        ctx.auditUserId,
+        ctx.company.id
+      )
+    };
+  }
+});
+
+/**
+ * List the commits of an item's make method
+ *
+ * @remarks
+ * Newest first, without their changes. Pass the returned `nextBefore` as
+ * `before` for the next page; it is null on the last page.
+ *
+ * @param makeMethodId - The make method version
+ * @param before - Return commits older than this revision
+ *
+ * @mcp read
+ */
+export const getItemMethodCommits = defineServiceFn({
+  input: z.object({
+    makeMethodId: z.string().min(1),
+    before: z.number().int().min(1).optional(),
+    limit: z.number().int().min(1).max(100).default(25)
+  }),
+  permission: service.itemRule("View", {
+    id: "makeMethodId",
+    from: "makeMethod",
+    path: [["itemId", "item"]]
+  }),
+  run: async (ctx, { makeMethodId, ...page }) =>
+    (await service.getMethodCommits(
+      ctx.asSystem.pg,
+      { type: "make", id: makeMethodId },
+      ctx.company.id,
+      page
+    )) ?? new NotFoundError({ message: "Make method not found" })
+});
+
+/**
+ * Get one commit of an item's make method, with its changes
+ *
+ * @param makeMethodId - The make method version
+ * @param revision - The commit's revision
+ *
+ * @mcp read
+ */
+export const getItemMethodCommit = defineServiceFn({
+  input: z.object({
+    makeMethodId: z.string().min(1),
+    revision: z.number().int().min(1)
+  }),
+  permission: service.itemRule("View", {
+    id: "makeMethodId",
+    from: "makeMethod",
+    path: [["itemId", "item"]]
+  }),
+  run: async (ctx, { makeMethodId, revision }) =>
+    (await service.getMethodCommit(
+      ctx.asSystem.pg,
+      { type: "make", id: makeMethodId },
+      ctx.company.id,
+      revision
+    )) ?? new NotFoundError({ message: "Commit not found" })
+});
+
+/**
+ * Compare two released versions of an item's make method
+ *
+ * @remarks
+ * Rows pair by lineage, so a renamed step shows as changed, not as removed and
+ * added. Both versions must have been activated.
+ *
+ * @param fromMakeMethodId - The older version
+ * @param toMakeMethodId - The newer version
+ *
+ * @mcp read
+ */
+export const diffMethodVersions = defineServiceFn({
+  input: z.object({
+    fromMakeMethodId: z.string().min(1),
+    toMakeMethodId: z.string().min(1)
+  }),
+  permission: service.itemRule("View", {
+    id: "toMakeMethodId",
+    from: "makeMethod",
+    path: [["itemId", "item"]]
+  }),
+  run: async (ctx, input) =>
+    (await service.diffMethodVersions(
+      ctx.asSystem.pg,
+      ctx.company.id,
+      input
+    )) ??
+    new NotFoundError({
+      message: "Both versions of one item must be released"
+    })
+});
+
+/**
+ * Submit a method change for approval
+ *
+ * @remarks
+ * Opens a change request on an item's Draft version or a job's method that an
+ * approval rule covers. The changes stay on the request until an approver
+ * merges them in the app; an approver's own change waits too. A method no rule
+ * covers is refused: commit the change instead. A version that takes no
+ * changes (Active, waiting on its release, held by a locked change notice)
+ * takes no request. A change to a correction's own rows names it in `level`,
+ * or `root.correctionId` names it for every change. A retry with the same
+ * `idempotencyKey` returns the request the first call opened.
+ *
+ * @param root - The method: `{ type: "make" | "job", id }`
+ * @param baseRevision - The revision the changes were made on
+ * @param changes - Creates, updates, moves and deletes, by lineage id
+ * @param baseValues - Each updated field's value when the author started, by `"{entity}:{lineageId}:{field}"` (`"{entity}:{correction}/{lineageId}:{field}"` for a correction's own row); one for every updated field
+ * @param message - What the change is for
+ * @param idempotencyKey - Your key for this submit; a retry with it opens nothing new
+ *
+ * @mcp
+ */
+export const submitMethodChange = defineServiceFn({
+  input: methodChangeRequestSubmitValidator,
+  permission: "employee",
+  async run(
+    ctx,
+    { root, baseRevision, changes, baseValues, message, idempotencyKey }
+  ) {
+    const companyId = ctx.company.id;
+    const userId = ctx.auditUserId;
+    const refused =
+      (await ctx.check(service.methodRootRule("View", root.type), root)) ??
+      refuseKeyWithout(ctx, service.methodRequestKeyGate(root.type));
+    if (refused) return refused;
+
+    const covered = await service.methodApprovalRule(
+      ctx.asSystem.supabase,
+      ctx.asSystem.pg,
+      root,
+      companyId
+    );
+    if (!covered) {
+      return new RuleError({
+        message: "This method needs no approval. Save the change instead."
+      });
+    }
+
+    const requestRoot = { type: root.type, id: root.id };
+    const request = await service.inMethodRequestTransaction(
+      ctx,
+      async (tx) => {
+        const request = await service.insertMethodChangeRequest(tx, {
+          root: requestRoot,
+          scope: covered.scope,
+          baseRevision,
+          changes: { changes: service.onRootLevel(root, changes), baseValues },
+          message,
+          idempotencyKey,
+          userId,
+          companyId
+        });
+        // The changes live on the request now: the editor's draft of them goes,
+        // or they come back as unsaved changes on the author's next visit.
+        await service.discardMethodDraft(tx, requestRoot, userId, companyId);
+        return request;
+      }
+    );
+    if (isServiceError(request)) return request;
+
+    if (!request.replayed) {
+      await service.notifyMethodChangeRequest({
+        event: NotificationEvent.ApprovalRequested,
+        companyId,
+        root: requestRoot,
+        requestId: request.id,
+        userIds: await service.methodChangeApproverIds(
+          ctx.asSystem.supabase,
+          companyId,
+          covered.scope.itemId
+        ),
+        from: userId
+      });
+    }
+    return request;
+  }
+});
+
+/**
+ * Approve method change requests
+ *
+ * @remarks
+ * Merges requests of one item, oldest first, each in its own transaction,
+ * into the method each names. `rows` approves only those rows of one request;
+ * the rest go back to the author. A request that conflicts with the target
+ * goes back to its author with the conflicts, and approving stops there,
+ * unless `resolutions` picks, for each conflict of one request, the method's
+ * current value or the request's; a conflict without a pick is refused and
+ * the request stays open. A request that builds on an earlier open one of its
+ * author is refused until that one is approved.
+ *
+ * Only a person in the app approves: not published, and an API key or an AI
+ * connected as an approver is refused.
+ */
+export const approveMethodChanges = defineServiceFn({
+  input: methodChangeApproveValidator,
+  permission: "employee",
+  async run(ctx, { requestIds, rows, resolutions }) {
+    const notInPerson = service.refuseUnlessInPerson(ctx);
+    if (notInPerson) return notInPerson;
+    const companyId = ctx.company.id;
+    const userId = ctx.auditUserId;
+    const requests = await ctx.asSystem.pg
+      .selectFrom("methodChangeRequest")
+      .select([
+        "id",
+        "itemId",
+        "makeMethodId",
+        "jobMakeMethodId",
+        "createdBy",
+        "submittedAt"
+      ])
+      .where("id", "in", requestIds)
+      .where("companyId", "=", companyId)
+      .orderBy("submittedAt", "asc")
+      .orderBy("id", "asc")
+      .execute();
+    if (requests.length !== requestIds.length) {
+      return new NotFoundError({ message: "A change request is not found" });
+    }
+    const first = requests[0]!;
+    if (requests.some((r) => r.itemId !== first.itemId)) {
+      return new ValidationError({
+        message: "Approve the requests of one item at a time"
+      });
+    }
+    const keyRefused = refuseKeyWithout(
+      ctx,
+      service.methodRequestKeyGate(service.methodRequestRootOf(first).type)
+    );
+    if (keyRefused) return keyRefused;
+    if (
+      !(await service.canApproveMethodChange(
+        ctx.asSystem.supabase,
+        companyId,
+        first.id,
+        userId
+      ))
+    ) {
+      return new ForbiddenError({
+        message: "You do not approve changes to this item"
+      });
+    }
+    const approved: { requestId: string; revision: number }[] = [];
+    for (const request of requests) {
+      const result = await service.inMethodRequestTransaction(ctx, (tx) =>
+        service.approveMethodChangeRequest(tx, {
+          requestId: request.id,
+          rows,
+          resolutions,
+          approverId: userId,
+          companyId
+        })
+      );
+      if (isServiceError(result)) {
+        if (approved.length === 0) return result;
+        return {
+          approved,
+          stopped: { requestId: request.id, message: result.message }
+        };
+      }
+      const root = service.methodRequestRootOf(request);
+      if (result.outcome === "conflict") {
+        await service.notifyMethodChangeRequest({
+          event: NotificationEvent.ApprovalRejected,
+          companyId,
+          root,
+          requestId: request.id,
+          userIds: [request.createdBy],
+          from: userId
+        });
+        return {
+          approved,
+          returned: { requestId: request.id, conflicts: result.conflicts }
+        };
+      }
+      approved.push({ requestId: request.id, revision: result.revision });
+      await service.notifyMethodChangeRequest({
+        event: NotificationEvent.ApprovalApproved,
+        companyId,
+        root,
+        requestId: request.id,
+        userIds: [request.createdBy],
+        from: userId
+      });
+    }
+    return { approved };
+  }
+});
+
+/**
+ * Reject a method change request
+ *
+ * @remarks
+ * Nothing merges. The author is told, with the notes.
+ *
+ * @mcp
+ */
+export const rejectMethodChange = defineServiceFn({
+  input: methodChangeDecisionValidator,
+  permission: "employee",
+  async run(ctx, { requestId, notes }) {
+    const keyRefused = refuseKeyWithout(ctx, service.methodRequestKeyGate());
+    if (keyRefused) return keyRefused;
+    const companyId = ctx.company.id;
+    const userId = ctx.auditUserId;
+    const result = await service.inMethodRequestTransaction(ctx, (tx) =>
+      service.rejectMethodChangeRequest(tx, {
+        requestId,
+        notes,
+        approverId: userId,
+        companyId
+      })
+    );
+    if (isServiceError(result)) return result;
+    await service.notifyMethodChangeRequest({
+      event: NotificationEvent.ApprovalRejected,
+      companyId,
+      root: result.root,
+      requestId,
+      userIds: [result.requestedBy],
+      from: userId
+    });
+    return { requestId };
+  }
+});
+
+/**
+ * Withdraw your method change request
+ *
+ * @remarks
+ * Only the author withdraws a request. When no approval rule covers the
+ * method any more, no one can decide it: anyone who may edit the method
+ * withdraws it. Its pending approval is cancelled.
+ *
+ * @mcp
+ */
+export const withdrawMethodChange = defineServiceFn({
+  input: methodChangeDecisionValidator.pick({ requestId: true }),
+  permission: "employee",
+  async run(ctx, { requestId }) {
+    const keyRefused = refuseKeyWithout(ctx, service.methodRequestKeyGate());
+    if (keyRefused) return keyRefused;
+    const request = await service.getMethodChangeRequestById(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      requestId
+    });
+    if (!request) {
+      return new NotFoundError({ message: "The change request is not found" });
+    }
+    const othersMay = await service.mayWithdrawUndecidable(ctx, request);
+    const result = await service.inMethodRequestTransaction(ctx, (tx) =>
+      service.withdrawMethodChangeRequest(tx, {
+        requestId,
+        userId: ctx.auditUserId,
+        othersMay,
+        companyId: ctx.company.id
+      })
+    );
+    return isServiceError(result) ? result : { requestId };
+  }
+});
+
+/**
+ * Resubmit a returned method change request
+ *
+ * @remarks
+ * The author sends a returned request again, with its changes made against
+ * the method as it is now. The approvers are told again.
+ *
+ * @mcp
+ */
+export const resubmitMethodChange = defineServiceFn({
+  input: methodChangeResubmitValidator,
+  permission: "employee",
+  async run(ctx, { requestId, baseRevision, changes, baseValues, message }) {
+    const keyRefused = refuseKeyWithout(ctx, service.methodRequestKeyGate());
+    if (keyRefused) return keyRefused;
+    const companyId = ctx.company.id;
+    const userId = ctx.auditUserId;
+    const current = await service.getMethodChangeRequestById(ctx.asSystem.pg, {
+      companyId,
+      requestId
+    });
+    if (!current)
+      return new NotFoundError({ message: "Change request not found" });
+    const viewRefused = await service.methodRequestViewRefusal(ctx, current);
+    if (viewRefused) return viewRefused;
+    if (!current.jobMakeMethodId && !current.makeMethodId) {
+      return new RuleError({
+        message:
+          "The version this request names was deleted. Withdraw the request."
+      });
+    }
+    // The rule may be gone since the request was returned: a direct save
+    // is then the way, so a resubmit must not open a request no one decides.
+    const covered = await service.methodApprovalRule(
+      ctx.asSystem.supabase,
+      ctx.asSystem.pg,
+      service.methodRequestRootOf(current),
+      companyId
+    );
+    if (!covered) {
+      return new RuleError({
+        message:
+          "No approval rule covers this method now: withdraw the request and save directly."
+      });
+    }
+    const result = await service.inMethodRequestTransaction(ctx, async (tx) => {
+      const resubmitted = await service.resubmitMethodChangeRequest(tx, {
+        requestId,
+        baseRevision,
+        changes: { changes, baseValues },
+        message,
+        userId,
+        companyId
+      });
+      // The edited changes are on the request again: drop the editor's draft.
+      await service.discardMethodDraft(
+        tx,
+        service.methodRequestRootOf(current),
+        userId,
+        companyId
+      );
+      return resubmitted;
+    });
+    if (isServiceError(result)) return result;
+    await service.notifyMethodChangeRequest({
+      event: NotificationEvent.ApprovalRequested,
+      companyId,
+      root: result.root,
+      requestId,
+      userIds: await service.methodChangeApproverIds(
+        ctx.asSystem.supabase,
+        companyId,
+        result.itemId
+      ),
+      from: userId
+    });
+    return { requestId };
+  }
+});
+
+/**
+ * Get a method's change requests
+ *
+ * @remarks
+ * Oldest first. An item's make method lists the item's requests; a job's
+ * method lists the job's. A row carries the number of changes, not the
+ * changes. `after` is the last id of the previous page.
+ *
+ * @param root - The method: `{ type: "make" | "job", id }`
+ * @param statuses - The statuses to list; Open and Returned when absent
+ *
+ * @mcp read
+ */
+export const getMethodChangeRequests = defineServiceFn({
+  input: z.object({
+    root: methodChangeRequestRootValidator,
+    statuses: z
+      .array(z.enum(methodChangeRequestStatus.states))
+      .min(1)
+      .optional(),
+    after: z.string().min(1).optional(),
+    limit: z.number().int().min(1).max(100).default(50)
+  }),
+  permission: "employee",
+  async run(ctx, { root, statuses, after, limit }) {
+    const companyId = ctx.company.id;
+    const refused = await ctx.check(
+      service.methodRootRule("View", root.type),
+      root
+    );
+    if (refused) return refused;
+    let scope: { type: "make"; itemId: string } | { type: "job"; id: string } =
+      { type: "job", id: root.id };
+    if (root.type === "make") {
+      const item = await service.methodRequestScope(
+        ctx.asSystem.pg,
+        { type: "make", id: root.id },
+        companyId
+      );
+      if (!item) return new NotFoundError({ message: "Method not found" });
+      scope = { type: "make", itemId: item.itemId };
+    }
+    return service.getMethodChangeRequestPage(ctx.asSystem.pg, {
+      companyId,
+      root: scope,
+      statuses: statuses ?? methodChangeRequestStatus.sets.authorOwns,
+      after,
+      limit
+    });
+  }
+});
+
+/**
+ * Get a method change request
+ *
+ * @remarks
+ * The request with its changes, the values its author edited from, any
+ * conflicts it was returned with, whether you may approve it (never through
+ * the API: a person approves in the app), and whether you may withdraw it.
+ * With `root`, a request of another method is not found.
+ *
+ * @param root - The method the request must be on: `{ type: "make" | "job", id }`
+ *
+ * @mcp read
+ */
+export const getMethodChangeRequest = defineServiceFn({
+  input: z.object({
+    requestId: z.string().min(1),
+    root: methodChangeRequestRootValidator.optional()
+  }),
+  permission: "employee",
+  async run(ctx, { requestId, root }) {
+    const companyId = ctx.company.id;
+    const request = await service.getMethodChangeRequestById(ctx.asSystem.pg, {
+      companyId,
+      requestId
+    });
+    if (
+      !request ||
+      (root &&
+        (root.type === "job"
+          ? request.jobMakeMethodId
+          : request.makeMethodId) !== root.id)
+    ) {
+      return new NotFoundError({ message: "Change request not found" });
+    }
+    const refused = await service.methodRequestViewRefusal(ctx, request);
+    if (refused) return refused;
+    const canApprove =
+      ctx.inPerson &&
+      request.approvalRequestId !== null &&
+      (await service.canApproveMethodChange(
+        ctx.asSystem.supabase,
+        companyId,
+        requestId,
+        ctx.auditUserId
+      ));
+    const canWithdraw =
+      request.createdBy === ctx.auditUserId ||
+      (await service.mayWithdrawUndecidable(ctx, request));
+    return { ...request, canApprove, canWithdraw };
+  }
+});
+
+/**
+ * Preview approving a method change request
+ *
+ * @remarks
+ * Plans the request's changes, or the ticked `rows`, on the method it
+ * names, and writes nothing. `diff` and `refusals`
+ * are as a commit preview's. `requestConflicts` are the fields and places
+ * (`position`) the target changed under the request: approving returns it to
+ * its author unless the approver picks a value for each. `waitsFor` are the
+ * author's earlier open requests this one builds on: approve those first. The
+ * plan is then made with them in place.
+ *
+ * @param requestId - The request
+ * @param rows - Row keys of the request, as `approveMethodChanges` takes them
+ *
+ * @mcp read
+ */
+export const previewMethodChangeRequest = defineServiceFn({
+  input: z.object({
+    requestId: z.string().min(1),
+    rows: z.array(z.string().min(1)).min(1).max(2000).optional()
+  }),
+  permission: "employee",
+  async run(ctx, { requestId, rows }) {
+    const companyId = ctx.company.id;
+    const request = await service.getMethodChangeRequestById(ctx.asSystem.pg, {
+      companyId,
+      requestId
+    });
+    if (!request)
+      return new NotFoundError({ message: "Change request not found" });
+    const refused = await service.methodRequestViewRefusal(ctx, request);
+    if (refused) return refused;
+    const target = service.methodRequestRootOf(request);
+    if (!target.id) {
+      return new RuleError({
+        message: "The version this request names was deleted. Reject it."
+      });
+    }
+
+    const result = await service.previewMethodChangeRequest(
+      ctx.asSystem.pg,
+      {
+        target,
+        requestId,
+        createdBy: request.createdBy,
+        changes: request.changes as unknown as service.MethodRequestChanges,
+        rows
+      },
+      companyId
+    );
+    if ("diff" in result) return result;
+    return result.error === "not_found"
+      ? new NotFoundError({ message: "The method is not found" })
+      : new RuleError({ message: result.message });
+  }
+});
+
+/**
+ * Get a method with your waiting changes
+ *
+ * @remarks
+ * The method as it will be once your own open change requests on it are
+ * approved: make your next change on this, so it can build on one that still
+ * waits. Everyone else reads the saved method (`getMethodDocument`). A row only
+ * a request holds has an id that starts with `waiting_`; name it by its
+ * lineage id. A correction or trigger that waits has no other name, so it
+ * takes no change until it is approved. `requests` lists each with the rows it
+ * touches and its `problem`: `unplaced` when the method no longer has what it
+ * changes (it is then left out), `changed` when someone saved another value
+ * since. Null when none waits, or no rule covers the method.
+ *
+ * @param root - The method: `{ type: "make" | "job", id }`
+ * @param requestId - Read the method this request was made on instead: null unless it builds on an earlier request that still waits
+ *
+ * @mcp read
+ */
+export const getWaitingMethod = defineServiceFn({
+  input: z.object({
+    root: methodChangeRequestRootValidator,
+    requestId: z.string().min(1).optional()
+  }),
+  permission: "employee",
+  async run(ctx, { root, requestId }) {
+    const companyId = ctx.company.id;
+    const refused = await ctx.check(
+      service.methodRootRule("View", root.type),
+      root
+    );
+    if (refused) return refused;
+    if (requestId) {
+      const request = await service.getMethodChangeRequestById(
+        ctx.asSystem.pg,
+        { companyId, requestId }
+      );
+      if (!request || service.methodRequestRootOf(request).id !== root.id)
+        return new NotFoundError({ message: "Change request not found" });
+      return service.readWaitingMethod(ctx.asSystem.pg, {
+        root,
+        userId: ctx.auditUserId,
+        request: {
+          id: request.id,
+          createdBy: request.createdBy,
+          changes: request.changes as unknown as service.MethodRequestChanges
+        },
+        companyId
+      });
+    }
+    // With no rule the next change is a save: it is made on the saved method.
+    const covered = await service.methodApprovalRule(
+      ctx.asSystem.supabase,
+      ctx.asSystem.pg,
+      root,
+      companyId
+    );
+    if (!covered) return null;
+    return service.readWaitingMethod(ctx.asSystem.pg, {
+      root,
+      userId: ctx.auditUserId,
+      companyId
+    });
+  }
+});
+
+/**
+ * Get the approval a method's changes need
+ *
+ * @remarks
+ * `required` is true when an approval rule covers the method: a save becomes
+ * a change request, an approver's own too. `canApprove` says the caller may
+ * approve it (never through the API: a person approves in the app).
+ * `openCount` counts the item's, or the job method's, requests waiting on an
+ * approver or their author.
+ *
+ * @param root - The method: `{ type: "make" | "quote" | "job", id }`
+ *
+ * @mcp read
+ */
+export const getMethodApprovalState = defineServiceFn({
+  input: z.object({ root: methodRootValidator }),
+  permission: "employee",
+  async run(ctx, { root }) {
+    const companyId = ctx.company.id;
+    const refused = await ctx.check(
+      service.methodRootRule("View", root.type),
+      root
+    );
+    if (refused) return refused;
+    const covered = await service.methodApprovalRule(
+      ctx.asSystem.supabase,
+      ctx.asSystem.pg,
+      root,
+      companyId
+    );
+    if (root.type === "quote") {
+      return { required: false, canApprove: false, openCount: 0 };
+    }
+    const scope = covered
+      ? covered.scope
+      : await service.methodRequestScope(
+          ctx.asSystem.pg,
+          { type: root.type, id: root.id },
+          companyId
+        );
+    if (!scope) return new NotFoundError({ message: "Method not found" });
+    const [canApprove, summary] = await Promise.all([
+      covered !== null &&
+        ctx.inPerson &&
+        canApproveMethodChanges(
+          ctx.asSystem.supabase,
+          companyId,
+          scope.itemId,
+          ctx.auditUserId
+        ),
+      // Counted without a rule too: a request left Open when its rule went
+      // blocks the release until someone withdraws it.
+      service.getMethodRequestSummary(
+        ctx.asSystem.pg,
+        root.type === "make"
+          ? { type: "make", itemId: scope.itemId }
+          : { type: "job", id: root.id },
+        companyId
+      )
+    ]);
+    return { required: covered !== null, canApprove, ...summary };
   }
 });

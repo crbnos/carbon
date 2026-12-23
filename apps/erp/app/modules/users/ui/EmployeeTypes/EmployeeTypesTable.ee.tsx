@@ -3,12 +3,17 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { subjectGates } from "@carbon/ee/permission-grants";
-import { MENU_ITEM_SHORTCUTS, MenuIcon, MenuItem } from "@carbon/react";
+import {
+  MENU_ITEM_SHORTCUTS,
+  MenuIcon,
+  MenuItem,
+  EditIcon
+} from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { memo, useCallback, useMemo } from "react";
 import { BsPeopleFill } from "react-icons/bs";
-import { LuPencil, LuTrash, LuUserCog, LuUsers } from "react-icons/lu";
+import { LuTrash, LuUserCog, LuUsers } from "react-icons/lu";
 import { Link, useNavigate } from "react-router";
 import { Hyperlink, New, Table } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
@@ -96,7 +101,7 @@ const EmployeeTypesTable = memo((props: EmployeeTypesTableProps) => {
               navigate(`${path.to.employeeType(row.id)}?${params.toString()}`);
             }}
           >
-            <MenuIcon icon={<LuPencil />} />
+            <MenuIcon icon={<EditIcon />} />
             <Trans>Edit Employee Type</Trans>
           </MenuItem>
           <MenuItem

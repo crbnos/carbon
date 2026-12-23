@@ -3,7 +3,13 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Permissions } from "@carbon/database/access";
-import { Badge, MENU_ITEM_SHORTCUTS, MenuIcon, MenuItem } from "@carbon/react";
+import {
+  Badge,
+  MENU_ITEM_SHORTCUTS,
+  MenuIcon,
+  MenuItem,
+  EditIcon
+} from "@carbon/react";
 import { formatTimeOfDay } from "@carbon/utils/date";
 import {
   parseTime,
@@ -20,7 +26,6 @@ import {
   LuCalendarRange,
   LuClock,
   LuMapPin,
-  LuPencil,
   LuTrash
 } from "react-icons/lu";
 import { useNavigate } from "react-router";
@@ -205,7 +210,7 @@ const ShiftsTable = memo((props: ShiftsTableProps) => {
               navigate(`${path.to.shift(row.id!)}?${params.toString()}}`);
             }}
           >
-            <MenuIcon icon={<LuPencil />} />
+            <MenuIcon icon={<EditIcon />} />
             <Trans>Edit Shift</Trans>
           </MenuItem>
           <MenuItem

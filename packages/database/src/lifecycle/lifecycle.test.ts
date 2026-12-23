@@ -176,6 +176,10 @@ const columns = {
     "maintenanceDispatchStatus"
   ],
   "makeMethod.status": [lifecycle.makeMethodStatus, "makeMethodStatus"],
+  "methodChangeRequest.status": [
+    lifecycle.methodChangeRequestStatus,
+    "methodChangeRequestStatus"
+  ],
   "materialRequest.status": [
     lifecycle.materialRequestStatus,
     "materialRequestStatus"

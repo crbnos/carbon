@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { faker, unique } from "@carbon/testing/helpers";
+import type { MethodPart } from "../records/items/method.ts";
 import { type Carbon, test } from "../test.ts";
 
 test.describe("production.material-issue", () => {
@@ -208,7 +209,7 @@ test.describe("production.material-issue", () => {
 async function releasedJob(
   carbon: Carbon,
   quantity: number,
-  material: { readableId: string },
+  material: MethodPart,
   perUnit: number
 ) {
   const part = await carbon.part.create({ replenishmentSystem: "Make" });

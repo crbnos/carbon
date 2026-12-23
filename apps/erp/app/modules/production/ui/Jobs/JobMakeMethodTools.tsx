@@ -70,6 +70,7 @@ import type {
 } from "~/modules/items/types";
 import { getLinkToItemDetails } from "~/modules/items/ui/Item/ItemForm";
 import MakeMethodVersionStatus from "~/modules/items/ui/Item/MakeMethodVersionStatus";
+import { methodVersionName } from "~/modules/items/ui/MethodEditor/version-name";
 import { getJobMethodValidator } from "~/modules/production/production.models";
 import type { Job, JobMakeMethod, JobMethod } from "~/modules/production/types";
 import { QuoteLineMethodForm } from "~/modules/sales/ui/Quotes/QuoteLineMethodForm";
@@ -211,7 +212,7 @@ const JobMakeMethodTools = ({ makeMethod }: { makeMethod?: JobMakeMethod }) => {
     if (!carbon) return;
     const { data, error } = await carbon
       .from("makeMethod")
-      .select("id, version, status")
+      .select("id, version, versionLabel, status")
       .eq("itemId", itemId)
       .eq("companyId", companyId)
       .order("version", { ascending: false });
@@ -225,10 +226,10 @@ const JobMakeMethodTools = ({ makeMethod }: { makeMethod?: JobMakeMethod }) => {
       data?.filter(({ status }) => status === "Draft") ?? [];
 
     setMakeMethods(
-      availableVersions.map(({ id, version, status }) => ({
+      availableVersions.map(({ id, versionLabel, status }) => ({
         label: (
           <div className="flex items-center gap-2">
-            <Badge variant="outline">V{version}</Badge>{" "}
+            <VersionName name={methodVersionName({ status, versionLabel })} />
             <MakeMethodVersionStatus status={status} />
           </div>
         ),
@@ -261,7 +262,7 @@ const JobMakeMethodTools = ({ makeMethod }: { makeMethod?: JobMakeMethod }) => {
     const [versions, activeVersion] = await Promise.all([
       carbon
         .from("makeMethod")
-        .select("id, version, status")
+        .select("id, version, versionLabel, status")
         .eq("itemId", itemId)
         .eq("companyId", companyId)
         .order("version", { ascending: false }),
@@ -286,10 +287,10 @@ const JobMakeMethodTools = ({ makeMethod }: { makeMethod?: JobMakeMethod }) => {
     }
 
     setSourceMakeMethods(
-      (versions.data ?? []).map(({ id, version, status }) => ({
+      (versions.data ?? []).map(({ id, versionLabel, status }) => ({
         label: (
           <div className="flex items-center gap-2">
-            <Badge variant="outline">V{version}</Badge>{" "}
+            <VersionName name={methodVersionName({ status, versionLabel })} />
             <MakeMethodVersionStatus status={status} />
           </div>
         ),
@@ -334,17 +335,21 @@ const JobMakeMethodTools = ({ makeMethod }: { makeMethod?: JobMakeMethod }) => {
         <Menubar className={cn(!hasPrintLabel && "max-md:hidden")}>
           <HStack className="w-full justify-start">
             <HStack spacing={0}>
-              <RecordAction slot="overflow">
-                <MenubarItem
-                  className="rounded-md"
-                  isLoading={isGetMethodLoading}
-                  isDisabled={isDisabled || isGetMethodLoading}
-                  leftIcon={<LuGitBranch />}
-                  onClick={openGetMethod}
-                >
-                  <Trans>Get Method</Trans>
-                </MenubarItem>
-              </RecordAction>
+              {/* A rework job has no make method to get: its units come
+                  from stock and its routing from a correction. */}
+              {!routeData?.job?.reworkFromStock && (
+                <RecordAction slot="overflow">
+                  <MenubarItem
+                    className="rounded-md"
+                    isLoading={isGetMethodLoading}
+                    isDisabled={isDisabled || isGetMethodLoading}
+                    leftIcon={<LuGitBranch />}
+                    onClick={openGetMethod}
+                  >
+                    <Trans>Get Method</Trans>
+                  </MenubarItem>
+                </RecordAction>
+              )}
               <RecordAction slot="overflow">
                 <MenubarItem
                   className="rounded-md"
@@ -600,8 +605,8 @@ const JobMakeMethodTools = ({ makeMethod }: { makeMethod?: JobMakeMethod }) => {
                   <LuTriangleAlert className="h-4 w-4" />
                   <AlertTitle>
                     <Trans>
-                      This will overwrite the existing manufacturing method and
-                      the latest versions of all subassemblies.
+                      This will overwrite the target manufacturing method. Each
+                      subassembly is saved to a Draft version of its item.
                     </Trans>
                   </AlertTitle>
                 </Alert>
@@ -885,3 +890,10 @@ function AdvancedSection({
 }
 
 export default JobMakeMethodTools;
+
+// A version's name (`v1.1.0`). A Draft's next label is not read here, so a
+// Draft shows its status alone.
+function VersionName({ name }: { name: string | null }) {
+  if (!name) return null;
+  return <Badge variant="outline">{name}</Badge>;
+}

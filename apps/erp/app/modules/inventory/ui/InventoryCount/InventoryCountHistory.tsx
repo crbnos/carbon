@@ -12,11 +12,12 @@ import {
   DrawerTitle,
   HStack,
   NonNettableBadge,
-  VStack
+  VStack,
+  EditIcon
 } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
 import { useMemo } from "react";
-import { LuMoveDown, LuMoveUp, LuPencil, LuPlus } from "react-icons/lu";
+import { LuMoveDown, LuMoveUp, LuPlus } from "react-icons/lu";
 import { DateTime, EmployeeAvatar, Hyperlink } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
 import { useNonNettableStorageUnits } from "~/hooks/useNonNettableStorageUnits";
@@ -144,7 +145,7 @@ const InventoryCountHistory = ({
                       }
                     >
                       {version.isCorrection ? (
-                        <LuPencil className="size-4" />
+                        <EditIcon className="size-4" />
                       ) : (
                         <LuPlus className="size-4" />
                       )}

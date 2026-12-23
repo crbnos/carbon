@@ -34,13 +34,7 @@ const MethodOperationsTable = memo(
           header: t`Description`,
           cell: ({ row }) => (
             <Hyperlink
-              to={getPathToMakeMethod(
-                // @ts-expect-error
-                row.original.makeMethod?.item?.type,
-                row.original.makeMethod?.item?.id,
-                // @ts-expect-error
-                row.original.makeMethod?.id
-              )}
+              to={getPathToMakeMethod(row.original.makeMethodId)}
               className="max-w-[260px] truncate"
             >
               {row.original.description}

@@ -38,7 +38,9 @@ export function withTestApi<
         actor: { type: "system", onBehalfOf: auth.userId ?? "user" },
         company: { id: auth.companyId, groupId: auth.companyGroupId ?? "" },
         caller: auth.client,
-        system: auth.client
+        system: auth.client,
+        // The routes under test are the app's, called from a browser session.
+        inPerson: true
       })
     )
   };

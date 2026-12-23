@@ -36,7 +36,8 @@ import {
   ModalHeader,
   ModalTitle,
   toast,
-  useDisclosure
+  useDisclosure,
+  EditIcon
 } from "@carbon/react";
 import {
   DEFAULT_LABEL_DPI,
@@ -47,13 +48,7 @@ import {
 } from "@carbon/utils/labels";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMemo, useState } from "react";
-import {
-  LuEllipsisVertical,
-  LuPencil,
-  LuPlay,
-  LuPlus,
-  LuTrash
-} from "react-icons/lu";
+import { LuEllipsisVertical, LuPlay, LuPlus, LuTrash } from "react-icons/lu";
 import { Empty } from "~/components";
 import ConfirmDelete from "~/components/Modals/ConfirmDelete";
 import { path } from "~/utils/path";
@@ -186,7 +181,7 @@ export function PrintersCard({
                           printerDisclosure.onOpen();
                         }}
                       >
-                        <DropdownMenuIcon icon={<LuPencil />} />
+                        <DropdownMenuIcon icon={<EditIcon />} />
                         <Trans>Edit</Trans>
                       </DropdownMenuItem>
                       <DropdownMenuItem

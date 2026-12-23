@@ -24,7 +24,8 @@ import {
   MenuSubContent,
   MenuSubTrigger,
   useDisclosure,
-  VStack
+  VStack,
+  EditIcon
 } from "@carbon/react";
 import { distinctItemText } from "@carbon/utils/items";
 
@@ -43,7 +44,6 @@ import {
   LuGlassWater,
   LuGroup,
   LuPaintBucket,
-  LuPencil,
   LuPuzzle,
   LuRuler,
   LuShapes,
@@ -712,7 +712,7 @@ const MaterialsTable = memo((props: MaterialsTableProps) => {
             shortcut={MENU_ITEM_SHORTCUTS.edit}
             onClick={() => navigate(path.to.material(row.id!))}
           >
-            <MenuIcon icon={<LuPencil />} />
+            <MenuIcon icon={<EditIcon />} />
             <Trans>Edit Material</Trans>
           </MenuItem>
           {revisions && revisions.length > 1 && (

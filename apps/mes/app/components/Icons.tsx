@@ -2,7 +2,6 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { Database } from "@carbon/database";
 import { cn, Tooltip, TooltipContent, TooltipTrigger } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
@@ -26,22 +25,13 @@ import {
   LuBox,
   LuCircleCheck,
   LuCircleX,
-  LuClipboardCheck,
-  LuClock,
-  LuEye,
-  LuFlaskConical,
   LuGroup,
   LuHammer,
   LuHeadphones,
   LuHexagon,
-  LuImage,
-  LuList,
   LuPizza,
-  LuQrCode,
   LuShoppingCart,
-  LuSquare,
-  LuToggleLeft,
-  LuUser
+  LuSquare
 } from "react-icons/lu";
 import { RxCodesandboxLogo } from "react-icons/rx";
 import { TbTargetOff } from "react-icons/tb";
@@ -258,35 +248,6 @@ export function OperationStatusIcon({
     </Tooltip>
   );
 }
-
-export const ProcedureStepTypeIcon = ({
-  type,
-  className
-}: {
-  type: Database["public"]["Enums"]["procedureStepType"];
-  className?: string;
-}) => {
-  switch (type) {
-    case "Task":
-      return <LuClipboardCheck className={cn("text-amber-500", className)} />;
-    case "Value":
-      return <LuQrCode className={cn("text-foreground", className)} />;
-    case "Measurement":
-      return <LuFlaskConical className={cn("text-emerald-500", className)} />;
-    case "Checkbox":
-      return <LuToggleLeft className={cn("text-purple-600", className)} />;
-    case "Timestamp":
-      return <LuClock className={cn("text-blue-500", className)} />;
-    case "Person":
-      return <LuUser className={cn("text-yellow-600", className)} />;
-    case "List":
-      return <LuList className={cn("text-orange-600", className)} />;
-    case "File":
-      return <LuImage className={cn("text-purple-500", className)} />;
-    case "Inspection":
-      return <LuEye className={cn("text-indigo-500", className)} />;
-  }
-};
 
 export const TrackingTypeIcon = ({
   type,

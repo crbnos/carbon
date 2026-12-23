@@ -17,7 +17,7 @@ import {
 import { getTestId } from "@carbon/testing";
 import { forwardRef, useState } from "react";
 import { BiHide, BiShowAlt } from "react-icons/bi";
-import { useField } from "../hooks";
+import { useField, useFieldId } from "../hooks";
 import { useFormStateContext } from "../internal/formStateContext";
 
 type FormPasswordProps = InputProps & {
@@ -29,6 +29,7 @@ type FormPasswordProps = InputProps & {
 
 const Password = forwardRef<HTMLInputElement, FormPasswordProps>(
   ({ name, label, termId, isRequired, ...rest }, ref) => {
+    const fieldId = useFieldId(name);
     const {
       getInputProps,
       error,
@@ -47,14 +48,14 @@ const Password = forwardRef<HTMLInputElement, FormPasswordProps>(
         isRequired={isRequired}
       >
         {label && (
-          <FormLabel htmlFor={name} isOptional={resolvedIsOptional}>
+          <FormLabel htmlFor={fieldId} isOptional={resolvedIsOptional}>
             <LabelWithHelp termId={termId}>{label}</LabelWithHelp>
           </FormLabel>
         )}
         <InputGroup>
           <Input
             {...getInputProps({
-              id: name,
+              id: fieldId,
               ...rest
             })}
             ref={ref}

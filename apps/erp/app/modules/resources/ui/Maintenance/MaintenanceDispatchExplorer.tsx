@@ -30,7 +30,8 @@ import {
   Skeleton,
   toast,
   useDisclosure,
-  VStack
+  VStack,
+  EditIcon
 } from "@carbon/react";
 import { formatDate } from "@carbon/utils/date";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -44,7 +45,6 @@ import {
   LuCirclePlus,
   LuClock,
   LuEllipsisVertical,
-  LuPencil,
   LuSearch,
   LuTrash
 } from "react-icons/lu";
@@ -396,7 +396,7 @@ function MaintenanceExplorerChildItem({
                   onEdit(child);
                 }}
               >
-                <DropdownMenuIcon icon={<LuPencil />} />
+                <DropdownMenuIcon icon={<EditIcon />} />
                 <Trans>Edit</Trans>
               </DropdownMenuItem>
             )}

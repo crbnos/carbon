@@ -33,7 +33,7 @@ import { forwardRef, useCallback } from "react";
 import { RxCaretSort, RxCheck } from "react-icons/rx";
 import * as ReactPhoneInput from "react-phone-number-input";
 import flags from "react-phone-number-input/flags";
-import { useControlField, useField } from "../hooks";
+import { useControlField, useField, useFieldId } from "../hooks";
 import { useFormStateContext } from "../internal/formStateContext";
 
 const PhoneInputComponent = ReactPhoneInput.default;
@@ -53,6 +53,7 @@ const PhoneInput: ForwardRefExoticComponent<PhoneInputProps> = forwardRef<
   ElementRef<typeof ReactPhoneInput.default>,
   PhoneInputProps
 >(({ name, label, termId, isRequired, className, ...props }, ref) => {
+  const fieldId = useFieldId(name);
   const { getInputProps, error, isOptional: fieldIsOptional } = useField(name);
   const [value, setValue] = useControlField<string>(name);
   const formState = useFormStateContext();
@@ -73,7 +74,7 @@ const PhoneInput: ForwardRefExoticComponent<PhoneInputProps> = forwardRef<
       isRequired={isRequired}
     >
       {label && (
-        <FormLabel htmlFor={name} isOptional={resolvedIsOptional}>
+        <FormLabel htmlFor={fieldId} isOptional={resolvedIsOptional}>
           <LabelWithHelp termId={termId}>{label}</LabelWithHelp>
         </FormLabel>
       )}
@@ -87,7 +88,7 @@ const PhoneInput: ForwardRefExoticComponent<PhoneInputProps> = forwardRef<
         inputComponent={InputComponent}
         international
         {...getInputProps({
-          id: name,
+          id: fieldId,
           ...props
         })}
         // The visible input shows the number spaced out; the form posts the

@@ -12,7 +12,8 @@ import {
   Checkbox,
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
-  MenuItem
+  MenuItem,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -22,7 +23,6 @@ import {
   LuCheck,
   LuFolderKanban,
   LuListOrdered,
-  LuPencil,
   LuScale,
   LuTag,
   LuTrash
@@ -120,7 +120,7 @@ const IndirectPoolsTable = memo(({ data, count }: IndirectPoolsTableProps) => {
           disabled={!permissions.has(Permissions.Accounting.IndirectPools.Edit)}
           onClick={() => navigate(path.to.indirectPool(row.id))}
         >
-          <MenuIcon icon={<LuPencil />} />
+          <MenuIcon icon={<EditIcon />} />
           <Trans>Edit Pool</Trans>
         </MenuItem>
         <MenuItem

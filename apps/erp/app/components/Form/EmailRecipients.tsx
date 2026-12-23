@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { useField } from "@carbon/form";
+import { useField, useFieldId } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import { cachedApiQuery, RefreshRate, useLoaderQuery } from "@carbon/query";
 import {
@@ -194,6 +194,7 @@ export function RecipientsInput({
   "aria-label": ariaLabel
 }: RecipientsInputProps) {
   const { t } = useLingui();
+  const fieldId = useFieldId(name);
   const { defaultValue, validate } = useField(name);
   const [emails, setEmails] = useState<string[]>(defaultValue ?? []);
   const [inputValue, setInputValue] = useState("");
@@ -342,7 +343,7 @@ export function RecipientsInput({
               </Badge>
             ))}
             <input
-              id={name}
+              id={fieldId}
               aria-label={ariaLabel}
               ref={inputRef}
               value={inputValue}
@@ -471,11 +472,12 @@ export default function EmailRecipients({
   ...input
 }: EmailRecipientsProps) {
   const { t } = useLingui();
+  const fieldId = useFieldId(name);
   const { error, isOptional } = useField(name);
   return (
     <FormControl data-testid={getTestId("field", name)} isInvalid={!!error}>
       {label && (
-        <FormLabel htmlFor={name} isOptional={isOptional}>
+        <FormLabel htmlFor={fieldId} isOptional={isOptional}>
           {label}
         </FormLabel>
       )}

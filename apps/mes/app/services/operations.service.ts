@@ -288,25 +288,50 @@ export async function getTrackedEntitiesByJobMakeMethodIds(
   companyId: string
 ) {
   if (jobMakeMethodIds.length === 0) return {};
-  const result = await client
-    .from("trackedEntity")
-    .select("readableId, attributes")
-    .in("attributes->>Job Make Method", jobMakeMethodIds)
-    .eq("companyId", companyId);
+  const [result, rework] = await Promise.all([
+    client
+      .from("trackedEntity")
+      .select("readableId, attributes")
+      .in("attributes->>Job Make Method", jobMakeMethodIds)
+      .eq("companyId", companyId),
+    // A rework job's units are the ones it took from stock.
+    client
+      .from("jobMakeMethod")
+      .select(
+        "id, job!inner(reworkFromStock, jobReworkUnit(id, trackedEntity(readableId)))"
+      )
+      .in("id", jobMakeMethodIds)
+      .is("parentMaterialId", null)
+      .eq("job.reworkFromStock", true)
+      .eq("companyId", companyId)
+  ]);
 
-  if (!result.data) return {};
+  const reworkUnits: Record<string, string> = {};
+  for (const method of rework.data ?? []) {
+    const readableIds = [...(method.job?.jobReworkUnit ?? [])]
+      .sort((a, b) => a.id.localeCompare(b.id))
+      .flatMap((unit) =>
+        unit.trackedEntity?.readableId ? [unit.trackedEntity.readableId] : []
+      );
+    if (readableIds.length > 0) reworkUnits[method.id] = readableIds.join(", ");
+  }
 
-  return result.data.reduce<Record<string, string>>((acc, curr) => {
-    if (
-      curr.attributes !== null &&
-      typeof curr.attributes === "object" &&
-      "Job Make Method" in curr.attributes &&
-      curr.readableId
-    ) {
-      acc[curr.attributes["Job Make Method"] as string] = curr.readableId;
-    }
-    return acc;
-  }, {});
+  if (!result.data) return reworkUnits;
+
+  return result.data.reduce<Record<string, string>>(
+    (acc, curr) => {
+      if (
+        curr.attributes !== null &&
+        typeof curr.attributes === "object" &&
+        "Job Make Method" in curr.attributes &&
+        curr.readableId
+      ) {
+        acc[curr.attributes["Job Make Method"] as string] = curr.readableId;
+      }
+      return acc;
+    },
+    { ...reworkUnits }
+  );
 }
 
 export async function getJobOperations(
@@ -980,37 +1005,68 @@ export async function getJobMakeMethod(
 export type MethodVersion = {
   version: number;
   status: Database["public"]["Enums"]["makeMethodStatus"] | null;
+  /** Its release label (`1.2.0`); null before its first release. */
+  versionLabel?: string | null;
+  /** How many releases of the item's method have changed this operation. */
+  operationVersion?: number | null;
 };
 
 /**
  * The make method version a job method was copied from, with that version's
- * live status. The status is display-only, so a failed read is logged and the
- * version shown without it rather than failing the page.
+ * live status, and for `operationId` its operation version. All of it is
+ * display-only, so a failed read is logged and the version shown without it
+ * rather than failing the page.
  */
 export async function getMethodVersion(
   client: SupabaseClient<Database>,
   jobMakeMethod: { itemId: string; version: number } | null | undefined,
-  companyId: string
+  companyId: string,
+  operationId?: string
 ): Promise<MethodVersion | null> {
   if (!jobMakeMethod) return null;
   const version = Number(jobMakeMethod.version);
-  const { data, error } = await client
-    .from("makeMethod")
-    .select("status")
-    .eq("itemId", jobMakeMethod.itemId)
-    .eq("version", jobMakeMethod.version)
-    .eq("companyId", companyId)
-    .maybeSingle();
-  if (error) {
+  const [method, operation] = await Promise.all([
+    client
+      .from("makeMethod")
+      .select("status, versionLabel")
+      .eq("itemId", jobMakeMethod.itemId)
+      .eq("version", jobMakeMethod.version)
+      .eq("companyId", companyId)
+      .maybeSingle(),
+    operationId
+      ? client
+          .from("jobOperation")
+          .select("operationVersion")
+          .eq("id", operationId)
+          .eq("companyId", companyId)
+          .maybeSingle()
+      : null
+  ]);
+  if (operation?.error) {
+    log.warning("Could not read the operation's version", {
+      companyId,
+      operationId,
+      error: operation.error
+    });
+  }
+  const ofOperation = {
+    operationVersion: operation?.data?.operationVersion ?? null
+  };
+  if (method.error) {
     log.warning("Could not read the make method version's status", {
       companyId,
       itemId: jobMakeMethod.itemId,
       version,
-      error
+      error: method.error
     });
-    return { version, status: null };
+    return { version, status: null, ...ofOperation };
   }
-  return { version, status: data?.status ?? null };
+  return {
+    version,
+    status: method.data?.status ?? null,
+    versionLabel: method.data?.versionLabel ?? null,
+    ...ofOperation
+  };
 }
 
 /**
@@ -1343,6 +1399,85 @@ export async function getBatchWorkInstructions(
   };
 }
 
+/**
+ * A kit part used at the operation's steps, though the kit is issued on its
+ * own line: shown where it is used, never issued or counted again here.
+ */
+export type KitPartUsedHere = {
+  itemId: string;
+  /** Per kit at this operation's steps, times the kit line's planned kits. */
+  quantity: number;
+  jobOperationStepIds: string[];
+  /** The steps' 1-based numbers on this operation, as the screens count them. */
+  stepNumbers: number[];
+  /** By step: the quantity one unit of the parent uses (per kit × kits per unit). */
+  perStep: Record<string, number>;
+  via: {
+    kitMaterialId: string;
+    kitReadableId: string;
+    kitOperationId: string | null;
+    kitOperationOrder?: number;
+  };
+};
+
+/** One row per kit line and part, its uses on the operation's steps summed. */
+function kitPartsUsedAt(
+  uses: {
+    itemId: string;
+    quantity: number;
+    jobOperationStepId: string;
+    kit: {
+      id: string;
+      quantity: number | null;
+      estimatedQuantity: number | null;
+      jobOperationId: string | null;
+      item: { readableIdWithRevision: string | null } | null;
+      jobOperation: { order: number } | null;
+    } | null;
+  }[],
+  /** The operation's step ids in screen order (by sortOrder). */
+  stepIds: string[]
+): KitPartUsedHere[] {
+  const stepNumberById = new Map(stepIds.map((id, i) => [id, i + 1] as const));
+  const byKitPart = new Map<string, KitPartUsedHere>();
+  for (const use of uses) {
+    const kit = use.kit;
+    if (!kit) continue;
+    const key = `${kit.id}:${use.itemId}`;
+    const kits = Number(kit.estimatedQuantity ?? 0);
+    const perUnit = Number(use.quantity) * Number(kit.quantity ?? 0);
+    const stepNumber = stepNumberById.get(use.jobOperationStepId);
+    const row = byKitPart.get(key);
+    if (row) {
+      row.quantity += Number(use.quantity) * kits;
+      if (!row.jobOperationStepIds.includes(use.jobOperationStepId)) {
+        row.jobOperationStepIds.push(use.jobOperationStepId);
+      }
+      if (stepNumber !== undefined && !row.stepNumbers.includes(stepNumber)) {
+        row.stepNumbers.push(stepNumber);
+        row.stepNumbers.sort((a, b) => a - b);
+      }
+      row.perStep[use.jobOperationStepId] =
+        (row.perStep[use.jobOperationStepId] ?? 0) + perUnit;
+      continue;
+    }
+    byKitPart.set(key, {
+      itemId: use.itemId,
+      quantity: Number(use.quantity) * kits,
+      jobOperationStepIds: [use.jobOperationStepId],
+      stepNumbers: stepNumber === undefined ? [] : [stepNumber],
+      perStep: { [use.jobOperationStepId]: perUnit },
+      via: {
+        kitMaterialId: kit.id,
+        kitReadableId: kit.item?.readableIdWithRevision ?? "",
+        kitOperationId: kit.jobOperationId,
+        kitOperationOrder: kit.jobOperation?.order
+      }
+    });
+  }
+  return [...byKitPart.values()];
+}
+
 export async function getJobMaterialsByOperationId(
   client: SupabaseClient<Database>,
   args: {
@@ -1366,15 +1501,48 @@ export async function getJobMaterialsByOperationId(
     unitIndex = 0
   } = args;
 
-  const [materials, trackedInputs] = await Promise.all([
+  const [materials, trackedInputs, uses, steps] = await Promise.all([
     client
       .from("jobMaterialWithMakeMethodId")
       .select("*, storageUnit(effectiveNettable)")
       .eq("jobMakeMethodId", operation.jobMakeMethodId)
       .order("itemReadableId", { ascending: true })
       .order("id", { ascending: true }),
-    getTrackedInputs(client, trackedEntityId)
+    getTrackedInputs(client, trackedEntityId),
+    // Kit parts used at this operation's steps, wherever the kit is issued.
+    client
+      .from("jobMaterialUse")
+      .select(
+        "id, itemId, quantity, jobOperationStepId, jobOperationStep!inner(operationId), kit:jobMaterial!jobMaterialUse_kitMaterialId_fkey(id, quantity, estimatedQuantity, jobOperationId, item(readableIdWithRevision), jobOperation(order))"
+      )
+      .eq("jobOperationStep.operationId", operation.id),
+    // The operation's steps in screen order, to number the steps a kit part
+    // is used at.
+    client
+      .from("jobOperationStep")
+      .select("id")
+      .eq("operationId", operation.id)
+      .order("sortOrder", { ascending: true })
+      .order("id", { ascending: true })
   ]);
+  if (uses.error) {
+    // A display aid: the kit line still issues its parts.
+    log.error("Failed to read the kit parts used at an operation", {
+      operationId: operation.id,
+      error: uses.error
+    });
+  }
+  if (steps.error) {
+    // A display aid: the kit parts still list, without step numbers.
+    log.error("Failed to read the steps of an operation", {
+      operationId: operation.id,
+      error: steps.error
+    });
+  }
+  const kitPartsUsedHere = kitPartsUsedAt(
+    uses.data ?? [],
+    (steps.data ?? []).map((step) => step.id)
+  );
 
   const kittedMakeMethodIds = new Set(
     materials.data?.flatMap((m) =>
@@ -1631,7 +1799,8 @@ export async function getJobMaterialsByOperationId(
             ...picked
           };
         }) ?? [],
-      trackedInputs: trackedInputs.data ?? []
+      trackedInputs: trackedInputs.data ?? [],
+      kitPartsUsedHere
     };
   } else if (requiresBatchTracking) {
     // Batch parent: every unit shares one lot entity, so trackedInputs are ALL the
@@ -1683,7 +1852,8 @@ export async function getJobMaterialsByOperationId(
             ...picked
           };
         }) ?? [],
-      trackedInputs: trackedInputs.data ?? []
+      trackedInputs: trackedInputs.data ?? [],
+      kitPartsUsedHere
     };
   } else {
     return {
@@ -1692,7 +1862,8 @@ export async function getJobMaterialsByOperationId(
         hasExpiredConsumed: consumedExpiredFor(material.id),
         ...pickedFor(material.id)
       })),
-      trackedInputs: trackedInputs.data ?? []
+      trackedInputs: trackedInputs.data ?? [],
+      kitPartsUsedHere
     };
   }
 }

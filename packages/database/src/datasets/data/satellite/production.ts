@@ -75,6 +75,19 @@ export const JOBS: JobSpec[] = [
     priority: 12
   },
   {
+    // Re-lubricate the bearings of two stocked reaction wheels.
+    key: "rework-wheel",
+    item: "RW-010",
+    status: "Planned",
+    quantity: 2,
+    deadlineType: "Soft Deadline",
+    dueDateOffset: 14,
+    reworkUnits: [
+      { readableId: "RW010-SN-0053", quantity: 1 },
+      { readableId: "RW010-SN-0054", quantity: 1 }
+    ]
+  },
+  {
     key: "draft",
     item: "EPS-001",
     status: "Draft",

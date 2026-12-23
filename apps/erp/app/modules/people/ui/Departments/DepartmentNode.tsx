@@ -8,14 +8,14 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   MENU_ITEM_SHORTCUTS,
-  useViewport
+  useViewport,
+  EditIcon
 } from "@carbon/react";
 import { Handle, type NodeProps, Position } from "@xyflow/react";
 import { memo } from "react";
 import {
   LuBuilding,
   LuEllipsisVertical,
-  LuPencil,
   LuPlus,
   LuTrash2
 } from "react-icons/lu";
@@ -72,7 +72,7 @@ function DepartmentNodeComponent({
               shortcut={MENU_ITEM_SHORTCUTS.edit}
               onClick={() => onEdit(department.id!)}
             >
-              <LuPencil className="mr-2 size-4" />
+              <EditIcon className="mr-2 size-4" />
               Edit
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => onAddChild(department.id!)}>

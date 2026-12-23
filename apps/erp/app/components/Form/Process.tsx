@@ -5,14 +5,15 @@
 import type { ComboboxProps } from "@carbon/form";
 import { CreatableCombobox, useControlField } from "@carbon/form";
 import { useLoaderQuery } from "@carbon/query";
-import { useCallback, useMemo, useRef } from "react";
+import { useLingui } from "@lingui/react/macro";
+import { useMemo, useRef } from "react";
 import { Enumerable } from "~/components/Enumerable";
 import { useDrawerItem } from "~/hooks";
-import { batchRuleInitialValues } from "~/modules/resources/resources.models";
 import type { getProcessesList } from "~/modules/resources/resources.service";
 import ProcessForm from "~/modules/resources/ui/Processes/ProcessForm";
 import { path } from "~/utils/path";
 import { useEmptyState } from "./emptyStates";
+import { newProcessValues } from "./processValues";
 
 type ProcessSelectProps = Omit<ComboboxProps, "options" | "inline"> & {
   isConfigured?: boolean;
@@ -39,6 +40,7 @@ const Process = ({
   options: optionsOverride,
   ...props
 }: ProcessSelectProps) => {
+  const { t } = useLingui();
   const create = useDrawerItem<string>();
   const triggerRef = useRef<HTMLButtonElement>(null);
 
@@ -62,7 +64,7 @@ const Process = ({
         emptyMessage={emptyMessage}
         {...props}
         inline={props.inline ? ProcessPreview : undefined}
-        label={props?.label ?? "Work Center"}
+        label={props?.label ?? t`Process`}
         onCreateOption={(option) => {
           create.open(option);
         }}
@@ -76,17 +78,7 @@ const Process = ({
             create.close();
             create.afterClose(() => triggerRef.current?.click());
           }}
-          initialValues={{
-            name: create.item,
-            processType: "Process",
-            defaultStandardFactor: "Minutes/Piece",
-            completeAllOnScan: false,
-            batchable: false,
-            batchType: "Sequential" as const,
-            requiresAbility: false,
-            workCenters: [],
-            ...batchRuleInitialValues(null)
-          }}
+          initialValues={newProcessValues(create.item)}
         />
       )}
     </>
@@ -117,15 +109,17 @@ export const useProcesses = (keepId?: string | null) => {
   return options;
 };
 
-/**
- * A process pick replaces a description only while it is empty or a process's
- * name: text the person wrote stays.
- */
-export const useIsDefaultOperationDescription = () => {
-  const processes = useProcesses();
-  return useCallback(
-    (description?: string | null) =>
-      !description?.trim() || processes.some((p) => p.label === description),
-    [processes]
+/** Each process's type, by process id: an operation starts as the type of its process. */
+export const useProcessTypes = () => {
+  const fetcher = useLoaderQuery<Awaited<ReturnType<typeof getProcessesList>>>(
+    path.to.api.processes
+  );
+
+  return useMemo(
+    () =>
+      new Map<string, string | null>(
+        (fetcher.data?.data ?? []).map((c) => [c.id, c.processType])
+      ),
+    [fetcher.data]
   );
 };

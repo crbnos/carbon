@@ -3,12 +3,14 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import type { Database } from "@carbon/database";
+import { fetchAllFromTable } from "@carbon/database";
 import { isAdminType } from "@carbon/database/access";
 import {
   type Kysely,
   type KyselyDatabase,
   withTransaction
 } from "@carbon/database/client";
+import { classify } from "@carbon/database/database-error";
 import {
   approvalRequestStatus,
   changeOrderStatus,
@@ -31,6 +33,7 @@ import {
   adminApprovalApproverIds,
   adminApprovedDocumentTypes,
   type approvalDocumentType,
+  documentDecidedTypes,
   type RuleApprover,
   type RuleApproverField,
   ruleApproverFieldErrors
@@ -57,6 +60,10 @@ const logger = getLogger("ee", "approvals");
 /** Admin-approved types delete or change records the ERP owns: the ERP decides them. */
 const ADMIN_APPROVED_DECISION_ERROR =
   "This request is approved or rejected on its document, not here";
+
+/** A method release activates its version: the ERP's `decideMethodRelease` approves it. */
+const DOCUMENT_DECIDED_ERROR =
+  "Approve this release on the method's Requests, which makes the version Active";
 
 /**
  * The approvers of `adminApprovedDocumentTypes`, as user ids (one user when
@@ -172,6 +179,9 @@ export async function approveRequest(
   if (adminApprovedDocumentTypes.includes(documentType)) {
     return { error: { message: ADMIN_APPROVED_DECISION_ERROR }, data: null };
   }
+  if (documentDecidedTypes.includes(documentType)) {
+    return { error: { message: DOCUMENT_DECIDED_ERROR }, data: null };
+  }
   const now = new Date().toISOString();
 
   // The approver's signature on file now is the one the document prints from
@@ -203,7 +213,7 @@ export async function approveRequest(
   }
 
   try {
-    const result = await db.transaction().execute(async (trx) => {
+    const result = await withTransaction(db, async (trx) => {
       // 1. Update approval request to "Approved"
       const updatedApproval = await trx
         .updateTable("approvalRequest")
@@ -407,6 +417,12 @@ export async function canApproveRequest(
   userId: string,
   options: { failClosed?: boolean } = {}
 ): Promise<boolean> {
+  if (approvalRequest.documentType === "methodChangeRequest") {
+    return canApproveMethodChangeRequest(client, approvalRequest, userId);
+  }
+  if (approvalRequest.documentType === "methodRelease") {
+    return canApproveMethodRelease(client, approvalRequest, userId);
+  }
   if (adminApprovedDocumentTypes.includes(approvalRequest.documentType)) {
     return canApproveAdminRequest(
       client,
@@ -449,24 +465,133 @@ export async function canApproveRequest(
 
   return rules.data
     .filter((rule) => (rule.lowerBoundAmount ?? 0) >= tierFloor)
-    .some((rule) => {
-      if (rule.defaultApproverId === userId) {
-        return true;
-      }
+    .some((rule) => isRuleApprover(rule, userId, userGroupIds));
+}
 
-      const approverGroupIds = rule.approverGroupIds;
-      if (!approverGroupIds || approverGroupIds.length === 0) {
-        return false;
-      }
+/** Whether the user is a person the rule lists, or in a group it lists. */
+function isRuleApprover(
+  rule: Pick<ApprovalRule, "approverGroupIds">,
+  userId: string,
+  userGroupIds: string[]
+): boolean {
+  const approverGroupIds = rule.approverGroupIds;
+  if (!approverGroupIds || approverGroupIds.length === 0) {
+    return false;
+  }
 
-      // Direct individual approver
-      if (approverGroupIds.includes(userId)) {
-        return true;
-      }
+  // Direct individual approver
+  if (approverGroupIds.includes(userId)) {
+    return true;
+  }
 
-      // Member of an approver group
-      return approverGroupIds.some((groupId) => userGroupIds.includes(groupId));
+  // Member of an approver group
+  return approverGroupIds.some((groupId) => userGroupIds.includes(groupId));
+}
+
+async function canApproveMethodChangeRequest(
+  client: SupabaseClient<Database>,
+  approvalRequest: ApprovalRequestForApproveCheck,
+  userId: string
+): Promise<boolean> {
+  if (!approvalRequest.documentId) {
+    return false;
+  }
+
+  const request = await client
+    .from("methodChangeRequest")
+    .select("itemId")
+    .eq("id", approvalRequest.documentId)
+    .eq("companyId", approvalRequest.companyId)
+    .maybeSingle();
+  if (request.error) {
+    logger.error("canApproveMethodChangeRequest: request read failed", {
+      companyId: approvalRequest.companyId,
+      documentId: approvalRequest.documentId,
+      error: request.error
     });
+    return false;
+  }
+  if (!request.data) {
+    return false;
+  }
+
+  return canApproveMethodChanges(
+    client,
+    approvalRequest.companyId,
+    request.data.itemId,
+    userId
+  );
+}
+
+/** A release request names the version (`makeMethod`); the rule is its item's. */
+async function canApproveMethodRelease(
+  client: SupabaseClient<Database>,
+  approvalRequest: ApprovalRequestForApproveCheck,
+  userId: string
+): Promise<boolean> {
+  if (!approvalRequest.documentId) {
+    return false;
+  }
+
+  const version = await client
+    .from("makeMethod")
+    .select("itemId")
+    .eq("id", approvalRequest.documentId)
+    .eq("companyId", approvalRequest.companyId)
+    .maybeSingle();
+  if (version.error) {
+    logger.error("canApproveMethodRelease: version read failed", {
+      companyId: approvalRequest.companyId,
+      documentId: approvalRequest.documentId,
+      error: version.error
+    });
+    return false;
+  }
+  if (!version.data) {
+    return false;
+  }
+
+  return canApproveMethodChanges(
+    client,
+    approvalRequest.companyId,
+    version.data.itemId,
+    userId
+  );
+}
+
+/**
+ * Whether the user approves method changes to an item: they are on the rule
+ * that covers it. No amount tiers, and an author on the rule may approve
+ * their own change.
+ */
+export async function canApproveMethodChanges(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  itemId: string,
+  userId: string
+): Promise<boolean> {
+  const rule = await getMethodChangeRule(client, companyId, itemId);
+  if (rule.error) {
+    logger.error("canApproveMethodChanges: rule read failed", {
+      companyId,
+      itemId,
+      error: rule.error
+    });
+    return false;
+  }
+  if (!rule.data) {
+    return false;
+  }
+
+  const userGroups = await client.rpc("groups_for_user", { uid: userId });
+  if (userGroups.error) {
+    logger.error("canApproveMethodChanges: groups_for_user failed", {
+      userId,
+      error: userGroups.error
+    });
+    return false;
+  }
+  return isRuleApprover(rule.data, userId, userGroups.data ?? []);
 }
 
 /**
@@ -479,6 +604,13 @@ export async function canApproveRequestInWindow(
   approvalRequest: ApprovalRequestForApproveCheck,
   userId: string
 ): Promise<boolean> {
+  // A method change rule is matched by item, not amount.
+  if (approvalRequest.documentType === "methodChangeRequest") {
+    return canApproveMethodChangeRequest(client, approvalRequest, userId);
+  }
+  if (approvalRequest.documentType === "methodRelease") {
+    return canApproveMethodRelease(client, approvalRequest, userId);
+  }
   if (adminApprovedDocumentTypes.includes(approvalRequest.documentType)) {
     return canApproveAdminRequest(
       client,
@@ -497,10 +629,6 @@ export async function canApproveRequestInWindow(
 
   if (!rule.data) {
     return false;
-  }
-
-  if (rule.data.defaultApproverId === userId) {
-    return true;
   }
 
   const approverGroupIds = rule.data.approverGroupIds;
@@ -718,13 +846,88 @@ export async function getApprovalRuleByAmount(
     .maybeSingle();
 }
 
+/**
+ * The enabled method change rule for an item: the item's own rule, else the
+ * company's fallback rule (no item), else null. Null when the company lacks
+ * `APPROVAL_RULES`.
+ */
+export async function getMethodChangeRule(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  itemId: string
+): Promise<{
+  data: ApprovalRule | null;
+  error: { message: string } | null;
+}> {
+  if (!(await companyHasFeature(companyId, { feature: "APPROVAL_RULES" }))) {
+    return { data: null, error: null };
+  }
+
+  const [itemRule, fallbackRule] = await Promise.all([
+    client
+      .from("approvalRule")
+      .select("*")
+      .eq("documentType", "methodChangeRequest")
+      .eq("companyId", companyId)
+      .eq("enabled", true)
+      .eq("itemId", itemId)
+      .maybeSingle(),
+    client
+      .from("approvalRule")
+      .select("*")
+      .eq("documentType", "methodChangeRequest")
+      .eq("companyId", companyId)
+      .eq("enabled", true)
+      .is("itemId", null)
+      .maybeSingle()
+  ]);
+
+  if (itemRule.error) return { data: null, error: itemRule.error };
+  if (fallbackRule.error) return { data: null, error: fallbackRule.error };
+
+  return { data: itemRule.data ?? fallbackRule.data ?? null, error: null };
+}
+
+/** Of `itemIds`, the ones a method change rule covers (`getMethodChangeRule`), in one read. */
+export async function itemsUnderMethodChangeRule(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  itemIds: readonly string[]
+): Promise<{ data: Set<string>; error: { message: string } | null }> {
+  if (
+    itemIds.length === 0 ||
+    !(await companyHasFeature(companyId, { feature: "APPROVAL_RULES" }))
+  ) {
+    return { data: new Set(), error: null };
+  }
+  // One rule per item at most, and one for the company: a short list.
+  const rules = await fetchAllFromTable<{ id: string; itemId: string | null }>(
+    client,
+    "approvalRule",
+    "id, itemId",
+    (query) =>
+      query
+        .eq("documentType", "methodChangeRequest")
+        .eq("companyId", companyId)
+        .eq("enabled", true)
+        .order("id")
+  );
+  if (rules.error) return { data: new Set(), error: rules.error };
+  const ruled = new Set((rules.data ?? []).map((rule) => rule.itemId));
+  return {
+    data: new Set(
+      ruled.has(null) ? itemIds : itemIds.filter((id) => ruled.has(id))
+    ),
+    error: null
+  };
+}
+
 export async function getApproverUserIdsForRule(
   client: SupabaseClient<Database>,
-  rule: Pick<ApprovalRule, "approverGroupIds" | "defaultApproverId">,
+  rule: Pick<ApprovalRule, "approverGroupIds">,
   options: { failClosed?: boolean } = {}
 ): Promise<string[]> {
   const groupIds = rule.approverGroupIds?.filter(Boolean) ?? [];
-  const defaultId = rule.defaultApproverId ?? null;
 
   const fromGroups =
     groupIds.length > 0
@@ -736,16 +939,13 @@ export async function getApproverUserIdsForRule(
       error: fromGroups.error
     });
     if (options.failClosed) throw new Error("Failed to read approver groups");
-    return defaultId ? [defaultId] : [];
+    return [];
   }
 
   const ids = Array.isArray(fromGroups.data)
     ? (fromGroups.data as string[])
     : [];
-  const combined = defaultId
-    ? [...new Set([...ids, defaultId])]
-    : [...new Set(ids)];
-  return combined;
+  return [...new Set(ids)];
 }
 
 /**
@@ -772,7 +972,7 @@ export async function getLowerTierApproverUserIds(
 
   const lowerRules = await client
     .from("approvalRule")
-    .select("approverGroupIds, defaultApproverId")
+    .select("approverGroupIds")
     .eq("documentType", documentType)
     .eq("companyId", companyId)
     .eq("enabled", true)
@@ -1090,7 +1290,8 @@ export async function getPendingApprovalsForApprover(
       documentType: approval.documentType,
       companyId: approval.companyId,
       requestedBy: approval.requestedBy,
-      approverId: approval.approverId
+      approverId: approval.approverId,
+      documentId: approval.documentId ?? undefined
     };
     const canApprove = approvalRulesEnabled
       ? await canApproveRequestInWindow(client, approvalCheck, userId)
@@ -1218,6 +1419,9 @@ export async function rejectRequest(
   const { documentType, documentId, companyId } = approvalRequest;
   if (adminApprovedDocumentTypes.includes(documentType)) {
     return { error: { message: ADMIN_APPROVED_DECISION_ERROR }, data: null };
+  }
+  if (documentDecidedTypes.includes(documentType)) {
+    return { error: { message: DOCUMENT_DECIDED_ERROR }, data: null };
   }
   const now = new Date().toISOString();
 
@@ -1359,38 +1563,28 @@ type RuleApproverRefusal = {
 async function refuseRuleApprovers(
   client: SupabaseClient<Database>,
   companyId: string,
-  rule: {
-    approverGroupIds?: string[] | null;
-    defaultApproverId?: string | null;
-  }
+  rule: { approverGroupIds?: string[] | null }
 ): Promise<RuleApproverRefusal | null> {
-  const approverIds = [...new Set(rule.approverGroupIds ?? [])];
-  const userIds = [
-    ...new Set(
-      [...approverIds, rule.defaultApproverId].filter(
-        (id): id is string => typeof id === "string" && id.length > 0
-      )
-    )
+  const approverIds = [
+    ...new Set((rule.approverGroupIds ?? []).filter(Boolean))
   ];
-  if (userIds.length === 0) return null;
+  if (approverIds.length === 0) return null;
 
   const [groups, employees, users] = await Promise.all([
-    approverIds.length > 0
-      ? client
-          .from("group")
-          .select("id")
-          .in("id", approverIds)
-          .eq("companyId", companyId)
-      : Promise.resolve({ data: [] as { id: string }[], error: null }),
+    client
+      .from("group")
+      .select("id")
+      .in("id", approverIds)
+      .eq("companyId", companyId),
     client
       .from("employee")
       .select("id, active")
-      .in("id", userIds)
+      .in("id", approverIds)
       .eq("companyId", companyId),
     client
       .from("user")
       .select("id, fullName, email, active, isConsoleOperator")
-      .in("id", userIds)
+      .in("id", approverIds)
   ]);
   const readError = groups.error ?? employees.error ?? users.error;
   if (readError) {
@@ -1459,20 +1653,84 @@ export async function upsertApprovalRule(
       rule
     );
     if (refusal) return { data: null, error: refusal };
+    if (!(await ruleItemInCompany(client, existing.data.companyId, rule))) {
+      return { data: null, error: { message: "Item not found" } };
+    }
 
-    return client
+    const updated = await client
       .from("approvalRule")
-      .update(sanitize(rule))
+      .update(sanitize(withRuleItemScope(rule)))
       .eq("id", rule.id)
       .eq("companyId", existing.data.companyId)
       .select("id")
       .single();
+    return withMethodChangeRuleConflict(updated);
   }
 
   await requireEntitlement(rule.companyId, "APPROVAL_RULES");
 
   const refusal = await refuseRuleApprovers(client, rule.companyId, rule);
   if (refusal) return { data: null, error: refusal };
+  if (!(await ruleItemInCompany(client, rule.companyId, rule))) {
+    return { data: null, error: { message: "Item not found" } };
+  }
 
-  return client.from("approvalRule").insert([rule]).select("id").single();
+  const inserted = await client
+    .from("approvalRule")
+    .insert([withRuleItemScope(rule)])
+    .select("id")
+    .single();
+  return withMethodChangeRuleConflict(inserted);
+}
+
+/**
+ * A method change rule's item is the company's: the rule's item would
+ * otherwise scope approvals to a row no one in the company can see.
+ */
+async function ruleItemInCompany(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  rule: UpsertApprovalRuleInput
+): Promise<boolean> {
+  const { itemId } = withRuleItemScope(rule);
+  if (!itemId) return true;
+  const item = await client
+    .from("item")
+    .select("id")
+    .eq("id", itemId)
+    .eq("companyId", companyId)
+    .maybeSingle();
+  if (item.error) {
+    logger.error("Failed to read the approval rule's item", {
+      companyId,
+      itemId,
+      error: item.error
+    });
+    return false;
+  }
+  return item.data !== null;
+}
+
+// Only a method change rule is scoped to an item. Any other type clears it,
+// so a stray form value never narrows a purchase order rule.
+function withRuleItemScope<T extends UpsertApprovalRuleInput>(
+  rule: T
+): T & { itemId: string | null } {
+  return {
+    ...rule,
+    itemId:
+      rule.documentType === "methodChangeRequest" ? (rule.itemId ?? null) : null
+  };
+}
+
+function withMethodChangeRuleConflict<
+  R extends { data: unknown; error: unknown }
+>(result: R): R | { data: null; error: { message: string } } {
+  if (classify(result.error)?.kind === "duplicate") {
+    return {
+      data: null,
+      error: { message: "This item already has a method change rule" }
+    };
+  }
+  return result;
 }

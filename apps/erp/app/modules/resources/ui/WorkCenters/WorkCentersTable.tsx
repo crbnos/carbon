@@ -30,7 +30,8 @@ import {
   TooltipContent,
   TooltipTrigger,
   useDisclosure,
-  useMount
+  useMount,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -42,7 +43,6 @@ import {
   LuCheck,
   LuDollarSign,
   LuLocateFixed,
-  LuPencil,
   LuPower,
   LuRedoDot,
   LuTrash,
@@ -382,7 +382,7 @@ const WorkCentersTable = memo(
               navigate(`${path.to.workCenter(row.id!)}?${params?.toString()}`);
             }}
           >
-            <MenuIcon icon={<LuPencil />} />
+            <MenuIcon icon={<EditIcon />} />
             <Trans>Edit Work Center</Trans>
           </MenuItem>
           {row.active ? (

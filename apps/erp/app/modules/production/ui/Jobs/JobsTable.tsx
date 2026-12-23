@@ -6,6 +6,7 @@ import { Permissions } from "@carbon/database/access";
 import { toastServiceError, useAction } from "@carbon/query";
 import {
   Badge,
+  Checkbox,
   BarProgress,
   DropdownMenuContent,
   DropdownMenuGroup,
@@ -18,7 +19,8 @@ import {
   MenuItem,
   toast,
   useDisclosure,
-  VStack
+  VStack,
+  EditIcon
 } from "@carbon/react";
 import { distinctItemText } from "@carbon/utils/items";
 import {
@@ -40,8 +42,8 @@ import {
   LuHash,
   LuLayers,
   LuMapPin,
-  LuPencil,
   LuQrCode,
+  LuRotateCcw,
   LuSquareUser,
   LuTag,
   LuTrash,
@@ -119,7 +121,8 @@ const defaultColumnVisibility = {
   scrapQuantity: false,
   quantityComplete: false,
   quantityShipped: false,
-  quantityReceivedToInventory: false
+  quantityReceivedToInventory: false,
+  reworkFromStock: false
 };
 
 // A function declaration on purpose: `plural()` nested in `t` inside a
@@ -270,6 +273,26 @@ const JobsTable = memo((props: JobsTableProps) => {
         meta: {
           icon: <LuQrCode />,
           exportValue: JOB_LIST_EXPORT_VALUES.trackedEntityId
+        }
+      },
+      {
+        accessorKey: "reworkFromStock",
+        header: t`Rework`,
+        cell: (item) => (
+          <Checkbox
+            aria-label={t`Rework`}
+            isChecked={item.getValue<boolean>()}
+          />
+        ),
+        meta: {
+          filter: {
+            type: "static",
+            options: [
+              { value: "true", label: t`Yes` },
+              { value: "false", label: t`No` }
+            ]
+          },
+          icon: <LuRotateCcw />
         }
       },
       {
@@ -796,7 +819,7 @@ const JobsTable = memo((props: JobsTableProps) => {
             navigate(path.to.job(row.id!));
           }}
         >
-          <MenuIcon icon={<LuPencil />} />
+          <MenuIcon icon={<EditIcon />} />
           Edit Job
         </MenuItem>
         <MenuItem

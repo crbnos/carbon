@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="steel" x1="0.2" y1="0" x2="0.85" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.34" stop-color="#dfe6ea"/>
+      <stop offset="0.6" stop-color="#9aa2a9"/>
+      <stop offset="1" stop-color="#4e5459"/>
+    </linearGradient>
+    <linearGradient id="side" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#5b6167"/>
+      <stop offset="0.3" stop-color="#c3c9cd"/>
+      <stop offset="0.6" stop-color="#9aa2a9"/>
+      <stop offset="1" stop-color="#4e5459"/>
+    </linearGradient>
+    <linearGradient id="dark" x1="0.2" y1="0" x2="0.85" y2="1">
+      <stop offset="0" stop-color="#6e747a"/>
+      <stop offset="0.55" stop-color="#3b4044"/>
+      <stop offset="1" stop-color="#1a1e21"/>
+    </linearGradient>
+    <radialGradient id="shadow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#000" stop-opacity="0.30"/>
+      <stop offset="0.6" stop-color="#000" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <ellipse cx="520" cy="760" rx="330" ry="55" fill="url(#shadow)"/>
+
+  <path d="M640 470 L780 400 L780 650 L640 720 Z" fill="url(#side)" stroke="#41474c" stroke-width="3"/>
+  <path d="M260 470 L640 470 L640 720 L260 720 Z" fill="url(#steel)" stroke="#41474c" stroke-width="3"/>
+  <path d="M260 470 L400 400 L780 400 L640 470 Z" fill="url(#steel)" stroke="#41474c" stroke-width="3"/>
+  <path d="M300 462 L410 410 L740 410 L630 462 Z" fill="url(#dark)" stroke="#41474c" stroke-width="3"/>
+  <g stroke="#9aa2a9" stroke-width="2" fill="none"><path d="M340 448 L670 448"/><path d="M370 434 L700 434"/><path d="M400 420 L720 420"/><path d="M420 452 L520 414"/><path d="M500 452 L600 414"/><path d="M580 452 L680 414"/></g>
+  <path d="M380 440 Q380 380 430 380 L460 380 Q500 380 500 420" fill="none" stroke="#41474c" stroke-width="10" stroke-linecap="round"/>
+  <path d="M560 440 Q560 380 610 380 L640 380 Q680 380 680 420" fill="none" stroke="#41474c" stroke-width="10" stroke-linecap="round"/>
+  <path d="M300 600 L600 600 L600 690 L300 690 Z" fill="url(#dark)" stroke="#41474c" stroke-width="3"/>
+  <rect x="420" y="625" width="60" height="40" rx="4" fill="#c3c9cd" stroke="#1a1e21" stroke-width="3"/>
+  <circle cx="360" cy="645" r="22" fill="url(#steel)" stroke="#41474c" stroke-width="3"/>
+  <circle cx="540" cy="645" r="22" fill="url(#steel)" stroke="#41474c" stroke-width="3"/>
+  <path d="M360 645 L360 627 M540 645 L554 631" stroke="#41474c" stroke-width="4"/>
+  <path d="M276 486 L624 486" stroke="#ffffff" stroke-opacity="0.3" stroke-width="3"/>
+</svg>

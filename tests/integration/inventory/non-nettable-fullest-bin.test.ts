@@ -8,6 +8,7 @@
 // consumed silently.
 
 import { getNonNettableTrackedEntityIds } from "@carbon/database";
+import { callersOf } from "@tests/helpers/callers";
 import {
   createCompany,
   type Company,
@@ -25,7 +26,7 @@ import {
   issueMaterial as issue,
   postPicking
 } from "~/modules/inventory/inventory.service";
-import { upsertMethodMaterial } from "~/modules/items/items.service";
+import * as items from "~/modules/items/items.server";
 import {
   getStorageUnitId,
   getStorageUnitWithHighestQuantity,
@@ -516,20 +517,21 @@ describe("fullest bin guess", () => {
         .execute()
     );
     const addLine = async (itemId: string) => {
-      const line = await upsertMethodMaterial(client, {
-        makeMethodId,
-        order: 1,
-        itemType: "Part",
-        kit: false,
-        methodType: "Pull from Inventory",
-        sourcingType: "Purchased",
-        itemId,
-        quantity: 1,
-        unitOfMeasureCode: "EA",
-        companyId: f.companyId,
-        createdBy: USER
-      } as never);
-      expect(line.error).toBeNull();
+      const line = await items.createMethodMaterial(
+        callersOf(f, client).system(),
+        {
+          makeMethodId,
+          order: 1,
+          itemType: "Part",
+          kit: false,
+          methodType: "Pull from Inventory",
+          sourcingType: "Specified",
+          itemId,
+          quantity: 1,
+          unitOfMeasureCode: "EA"
+        }
+      );
+      unwrap(line);
       const row = await f.db
         .selectFrom("methodMaterial")
         .select("storageUnitIds")

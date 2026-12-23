@@ -27,7 +27,7 @@ import { useNumberFormatter } from "@react-aria/i18n";
 import type { ReactNode } from "react";
 import { forwardRef, useEffect, useRef, useState } from "react";
 import { LuChevronDown, LuChevronUp } from "react-icons/lu";
-import { useField } from "../hooks";
+import { useField, useFieldId } from "../hooks";
 import { useControlFieldWithValue } from "../internal/controlledValue";
 import { useFormStateContext } from "../internal/formStateContext";
 import { useInlineField } from "../internal/inlineField";
@@ -73,6 +73,7 @@ const Number = forwardRef<HTMLInputElement, FormNumberProps>(
     const isReadOnly = formState.isReadOnly || isReadOnlyProp;
     const isDisabled = formState.isDisabled || isDisabledProp;
     const { validate } = useFormContext();
+    const fieldId = useFieldId(name);
     const {
       getInputProps,
       error,
@@ -147,7 +148,7 @@ const Number = forwardRef<HTMLInputElement, FormNumberProps>(
       >
         {label && (
           <FormLabel
-            htmlFor={name}
+            htmlFor={fieldId}
             isOptional={resolvedIsOptional}
             isConfigured={isConfigured}
             onConfigure={onConfigure}
@@ -157,7 +158,7 @@ const Number = forwardRef<HTMLInputElement, FormNumberProps>(
         )}
         <NumberField
           {...getInputProps({
-            id: name,
+            id: fieldId,
             ...rest
           })}
           value={controlValue}

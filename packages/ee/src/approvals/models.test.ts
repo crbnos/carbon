@@ -74,8 +74,7 @@ describe("ruleApproverFieldErrors", () => {
     expect(
       ruleApproverFieldErrors(
         {
-          approverGroupIds: ["purchasing-managers", "dana"],
-          defaultApproverId: "dana"
+          approverGroupIds: ["purchasing-managers", "dana"]
         },
         groups,
         people
@@ -87,30 +86,26 @@ describe("ruleApproverFieldErrors", () => {
     expect(
       ruleApproverFieldErrors(
         {
-          approverGroupIds: ["purchasing-managers", "pat", "alex", "pat"],
-          defaultApproverId: "alex"
+          approverGroupIds: ["purchasing-managers", "pat", "alex", "pat"]
         },
         groups,
         people
       )
     ).toEqual({
-      approverGroupIds: "Not an active employee: Pat Invited, Alex Gone",
-      defaultApproverId: "Not an active employee: Alex Gone"
+      approverGroupIds: "Not an active employee: Pat Invited, Alex Gone"
     });
   });
 
   it("refuses a Console Operator account, which cannot sign in to approve", () => {
     expect(
       ruleApproverFieldErrors(
-        { approverGroupIds: ["casey", "pat"], defaultApproverId: "casey" },
+        { approverGroupIds: ["casey", "pat"] },
         groups,
         people
       )
     ).toEqual({
       approverGroupIds:
-        "Not an active employee: Pat Invited. Console Operator accounts cannot approve: Casey Morgan",
-      defaultApproverId:
-        "Console Operator accounts cannot approve: Casey Morgan"
+        "Not an active employee: Pat Invited. Console Operator accounts cannot approve: Casey Morgan"
     });
   });
 
@@ -118,15 +113,13 @@ describe("ruleApproverFieldErrors", () => {
     expect(
       ruleApproverFieldErrors(
         {
-          approverGroupIds: ["dana", "elsewhere"],
-          defaultApproverId: "elsewhere"
+          approverGroupIds: ["dana", "elsewhere"]
         },
         groups,
         people
       )
     ).toEqual({
-      approverGroupIds: "Approver not found",
-      defaultApproverId: "Approver not found"
+      approverGroupIds: "Approver not found"
     });
   });
 });

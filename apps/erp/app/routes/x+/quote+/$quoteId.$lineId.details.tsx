@@ -9,7 +9,7 @@ import { flash } from "@carbon/auth/session.server";
 import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import type { JSONContent } from "@carbon/react";
-import { RecordOutlet, VStack } from "@carbon/react";
+import { RecordOutlet } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
 import { useLingui } from "@lingui/react/macro";
 import { Fragment, Suspense, useMemo } from "react";
@@ -18,6 +18,7 @@ import { Await, useLoaderData, useParams } from "react-router";
 import { CadModel, DeferredFiles } from "~/components";
 import type { Tree } from "~/components/TreeView";
 import { usePermissions, useRealtime, useRouteData, useUser } from "~/hooks";
+import { MethodSummary } from "~/modules/items/ui/MethodEditor/MethodSummary";
 import { quoteLineValidator } from "~/modules/sales/sales.models";
 import {
   getConfigurationParametersByQuoteLineId,
@@ -25,9 +26,7 @@ import {
   getOpportunityLineDocuments,
   getQuoteLine,
   getQuoteLinePrices,
-  getQuoteMaterialsByMethodId,
   getQuoteOperationsByLine,
-  getQuoteOperationsByMethodId,
   getRelatedPricesForQuoteLine,
   getRootQuoteMakeMethod
 } from "~/modules/sales/sales.service";
@@ -42,8 +41,6 @@ import {
   OpportunityLineNotes
 } from "~/modules/sales/ui/Opportunity";
 import {
-  QuoteBillOfMaterial,
-  QuoteBillOfProcess,
   QuoteLineCosting,
   QuoteLineForm,
   QuoteLinePricing,
@@ -94,40 +91,26 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   const methodData = rootMethod.data
     ? await (async () => {
         const methodId = rootMethod.data.id;
-        const [materials, methodOperations, tags] = await Promise.all([
-          getQuoteMaterialsByMethodId(serviceRole, methodId),
-          getQuoteOperationsByMethodId(serviceRole, methodId),
-          api.shared.getTagsList({ table: "operation" })
-        ]);
+        const root = { type: "quote" as const, id: methodId };
+        const methodSummary = await api.items.getMethodSummary({ root });
+        if (methodSummary.error) {
+          throw redirect(
+            path.to.quote(quoteId),
+            await flash(
+              request,
+              error(methodSummary.error, "Failed to load method")
+            )
+          );
+        }
 
         return {
-          methodMaterials:
-            materials?.data?.map((m) => ({
-              ...m,
-              itemType: m.itemType as "Part",
-              unitOfMeasureCode: m.unitOfMeasureCode ?? "",
-              quoteOperationId: m.quoteOperationId ?? undefined
-            })) ?? [],
-          methodOperations:
-            methodOperations.data?.map((o) => ({
-              ...o,
-              description: o.description ?? "",
-              workCenterId: o.workCenterId ?? undefined,
-              laborRate: o.laborRate ?? 0,
-              machineRate: o.machineRate ?? 0,
-              operationSupplierProcessId:
-                o.operationSupplierProcessId ?? undefined,
-              quoteMakeMethodId: o.quoteMakeMethodId ?? methodId,
-              workInstruction: o.workInstruction as JSONContent,
-              tags: o.tags ?? []
-            })) ?? [],
+          methodSummary: methodSummary.data,
           configurationParameters: getConfigurationParametersByQuoteLineId(
             serviceRole,
             lineId,
             companyId
           ),
           model: getModelByQuoteLineId(serviceRole, lineId),
-          tags: tags.data ?? [],
           rootMethodId: methodId
         };
       })()
@@ -255,24 +238,14 @@ export default function QuoteLine() {
       />
 
       {methodData && (
-        <VStack spacing={4}>
-          <QuoteBillOfProcess
-            key={`bop:${methodData.rootMethodId}`}
-            quoteMakeMethodId={methodData.rootMethodId}
-            itemId={line?.itemId ?? ""}
-            // @ts-expect-error
-            operations={methodData.methodOperations}
-            tags={methodData.tags ?? []}
-          />
-          <QuoteBillOfMaterial
-            key={`bom:${methodData.rootMethodId}`}
-            quoteMakeMethodId={methodData.rootMethodId}
-            // @ts-expect-error
-            materials={methodData.methodMaterials}
-            // @ts-expect-error
-            operations={methodData.methodOperations}
-          />
-        </VStack>
+        <MethodSummary
+          root={{ type: "quote", id: methodData.rootMethodId }}
+          summary={methodData.methodSummary}
+          isDisabled={
+            !permissions.has(Permissions.Sales.Quotes.Edit) ||
+            methodData.methodSummary.status !== "Draft"
+          }
+        />
       )}
 
       {line.methodType === "Make to Order" &&

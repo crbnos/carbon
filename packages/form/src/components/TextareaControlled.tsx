@@ -15,7 +15,7 @@ import {
 import { getTestId } from "@carbon/testing";
 import type { ChangeEvent } from "react";
 import { forwardRef } from "react";
-import { useField } from "../hooks";
+import { useField, useFieldId } from "../hooks";
 import { useControlFieldWithValue } from "../internal/controlledValue";
 import { useFormStateContext } from "../internal/formStateContext";
 
@@ -53,6 +53,7 @@ const TextAreaControlled = forwardRef<
     },
     ref
   ) => {
+    const fieldId = useFieldId(name);
     const {
       getInputProps,
       error,
@@ -87,14 +88,14 @@ const TextAreaControlled = forwardRef<
         className={className}
       >
         {label && (
-          <FormLabel htmlFor={name} isOptional={resolvedIsOptional}>
+          <FormLabel htmlFor={fieldId} isOptional={resolvedIsOptional}>
             <LabelWithHelp termId={termId}>{label}</LabelWithHelp>
           </FormLabel>
         )}
         <TextAreaBase
           ref={ref}
           {...getInputProps({
-            id: name,
+            id: fieldId,
             ...rest
           })}
           value={controlValue}

@@ -10,7 +10,8 @@ import {
   IconButton,
   MenuIcon,
   MenuItem,
-  useDisclosure
+  useDisclosure,
+  EditIcon
 } from "@carbon/react";
 import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { timesheetCellReasons } from "@carbon/utils/timekeeping";
@@ -18,13 +19,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import type { PostgrestSingleResponse } from "@supabase/supabase-js";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useCallback, useMemo, useState } from "react";
-import {
-  LuChevronLeft,
-  LuChevronRight,
-  LuPencil,
-  LuPlus,
-  LuSend
-} from "react-icons/lu";
+import { LuChevronLeft, LuChevronRight, LuPlus, LuSend } from "react-icons/lu";
 import { Link, useFetcher, useNavigate } from "react-router";
 import { Table } from "~/components";
 import {
@@ -485,7 +480,7 @@ export default function TimesheetGrid({
                   })
                 }
               >
-                <MenuIcon icon={<LuPencil />} />
+                <MenuIcon icon={<EditIcon />} />
                 {t`Correct ${formatDate(day, { weekday: "short", day: "numeric" })}`}
               </MenuItem>
             );

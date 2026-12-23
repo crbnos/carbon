@@ -99,7 +99,7 @@ For a <Term id="serial">Serial</Term>- or <Term id="batch">Batch</Term>-tracked 
 Posting the receipt puts returned tracked stock of a Return to Stock line **On Hold**. Disposition, in the line's ⋯ menu, determines what happens next:
 
 - **Use As Is** releases held tracked stock to Available.
-- **Scrap** or **Rework** opens a linked <Term id="nonconformance">quality issue</Term>. Closing that issue performs the material disposition; Rework currently releases the tracked stock and does not create a production job.
+- **Scrap** or **Rework** opens a linked <Term id="nonconformance">quality issue</Term>. Closing that issue performs the material disposition. Rework releases the tracked stock, unless an open rework job holds it. To fix the unit on a job, use **Create Rework Job** in the line's menu: see [rework jobs](/docs/reference/rework-from-stock).
 - **Return to Customer** makes received quantity eligible for a no-revenue shipment back to the customer.
 
 <Callout type="warn">

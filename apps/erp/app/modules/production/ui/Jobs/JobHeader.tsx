@@ -382,6 +382,11 @@ const JobHeader = () => {
           )}
         </>
       )}
+      {routeData?.job?.reworkFromStock && (
+        <Badge variant="secondary">
+          <Trans>Rework</Trans>
+        </Badge>
+      )}
       {projectCharge?.consumeToProject && (
         <Badge variant="secondary">
           <Trans>Consumes to project</Trans>

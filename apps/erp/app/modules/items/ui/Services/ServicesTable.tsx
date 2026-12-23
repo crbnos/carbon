@@ -25,7 +25,8 @@ import {
   MenuSubContent,
   MenuSubTrigger,
   useDisclosure,
-  VStack
+  VStack,
+  EditIcon
 } from "@carbon/react";
 import { distinctItemText } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -39,7 +40,6 @@ import {
   LuGitPullRequestArrow,
   LuGroup,
   LuLoaderCircle,
-  LuPencil,
   LuTag,
   LuTrash,
   LuTruck,
@@ -514,7 +514,7 @@ const ServicesTable = memo((props: ServicesTableProps) => {
             shortcut={MENU_ITEM_SHORTCUTS.edit}
             onClick={() => navigate(path.to.service(row.id!))}
           >
-            <MenuIcon icon={<LuPencil />} />
+            <MenuIcon icon={<EditIcon />} />
             <Trans>Edit Service</Trans>
           </MenuItem>
           {revisions && revisions.length > 1 && (

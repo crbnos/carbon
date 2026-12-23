@@ -20,11 +20,12 @@ import {
   ScrollArea,
   toast,
   useDisclosure,
-  VStack
+  VStack,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
-import { LuArrowLeft, LuPencil, LuPlus, LuTrash2 } from "react-icons/lu";
+import { LuArrowLeft, LuPlus, LuTrash2 } from "react-icons/lu";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { Link, useLoaderData } from "react-router";
 import { z } from "zod";
@@ -158,7 +159,7 @@ export default function SharedSectionsRoute() {
                     size="sm"
                     variant="ghost"
                     aria-label={t`Edit section`}
-                    icon={<LuPencil />}
+                    icon={<EditIcon />}
                     onClick={() => openEdit(section)}
                   />
                   {!section.builtIn && (

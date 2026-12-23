@@ -82,7 +82,8 @@ export default function ToolsNewRoute() {
     name: "",
     description: "",
     replenishmentSystem: "Buy" as const,
-    defaultMethodType: "Purchase to Order" as const,
+    // Tools are kept in stock and checked out, not bought per order.
+    defaultMethodType: "Pull from Inventory" as const,
     itemTrackingType: "Inventory" as "Inventory",
     unitOfMeasureCode: "EA",
     unitCost: 0,

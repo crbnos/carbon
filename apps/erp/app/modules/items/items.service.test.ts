@@ -5,89 +5,12 @@
 import { describe, expect, it } from "vitest";
 import {
   chooseSyncMethod,
-  diffMethod,
   getLockVerdict,
+  hashMethodSnapshot,
   LOCKED_REVISION_MESSAGE,
   methodWriteRefusal,
   pickSyncDraft
 } from "./items.service";
-
-// A minimal live methodMaterial row (only the fields diffMethod compares + id).
-
-// A staged material pointing back at a live material via sourceMaterialId.
-
-const EMPTY = {
-  baseMaterials: [],
-  targetMaterials: [],
-  baseOperations: [],
-  targetOperations: []
-};
-
-// A supplierPart row as the diff reads it (every column, as `select("*")`).
-function supplierPart(over: Record<string, unknown> = {}) {
-  return {
-    id: "sp-1",
-    itemId: "item-a",
-    supplierId: "sup-1",
-    supplierPartId: "ACME-100",
-    supplierUnitOfMeasureCode: "BOX",
-    minimumOrderQuantity: 10,
-    orderMultiple: 5,
-    conversionFactor: 12,
-    currencyCode: "USD",
-    supplierUnitPrice: 4.5,
-    active: true,
-    customFields: null,
-    tags: null,
-    companyId: "c1",
-    createdBy: "u1",
-    createdAt: "2026-01-01T00:00:00Z",
-    updatedBy: null,
-    updatedAt: null,
-    ...over
-  };
-}
-
-describe("diffMethod — supplier parts", () => {
-  it("reads a revision's copied supplier parts as unchanged", () => {
-    const { supplierParts } = diffMethod({
-      ...EMPTY,
-      baseSupplierParts: [
-        supplierPart(),
-        supplierPart({ id: "sp-2", supplierId: "sup-2" })
-      ],
-      // The copy is a different row on a different item, created later.
-      targetSupplierParts: [
-        supplierPart({
-          id: "sp-9",
-          itemId: "item-b",
-          createdBy: "u2",
-          createdAt: "2026-02-01T00:00:00Z"
-        }),
-        supplierPart({ id: "sp-10", itemId: "item-b", supplierId: "sup-2" })
-      ]
-    });
-    expect(supplierParts.map((e) => e.status)).toEqual([
-      "unchanged",
-      "unchanged"
-    ]);
-  });
-});
-
-describe("diffMethod — attributes", () => {
-  it("reports one entry per changed attribute column", () => {
-    const { attributes } = diffMethod({
-      ...EMPTY,
-      baseAttributes: { name: "Widget", description: "old" },
-      targetAttributes: { name: "Widget", description: "new" }
-    });
-    expect(attributes).toHaveLength(1);
-    expect(attributes[0].status).toBe("modified");
-    expect(attributes[0].changedFields).toEqual({
-      description: { before: "old", after: "new" }
-    });
-  });
-});
 
 describe("getLockVerdict", () => {
   it.each([
@@ -130,6 +53,24 @@ describe("methodWriteRefusal", () => {
       "its make method is a Draft on a change notice. Change the BOM there."
     );
   });
+
+  it.each(["off", "warn", "enforce"] as const)(
+    "refuses a Draft waiting on its release under release control %s",
+    (releaseControl) => {
+      expect(
+        methodWriteRefusal(
+          {
+            changeOrderId: null,
+            revisionStatus: "Design",
+            releasePending: true
+          },
+          { releaseControl }
+        )
+      ).toBe(
+        "its make method is waiting for release approval. Withdraw the request to change it."
+      );
+    }
+  );
 
   it.each([
     ["enforce", LOCKED_REVISION_MESSAGE],
@@ -198,5 +139,41 @@ describe("pickSyncDraft", () => {
       pickSyncDraft([{ id: "v2", version: 2, changeOrderId: "co_1" }])
     ).toBeNull();
     expect(pickSyncDraft([])).toBeNull();
+  });
+});
+
+// -----------------------------------------------------------------------------
+// planMethodChange
+// -----------------------------------------------------------------------------
+
+/**
+ * An item method: op 10 (steps s1, s2; tool t1 linked to s1; part p1 linked
+ * to s1) and op 20 (step s3). A row's lineage id is `L-` and its id.
+ */
+
+describe("hashMethodSnapshot", () => {
+  // A snapshot read back from jsonb comes with its keys in another order.
+  it("hashes one snapshot the same whatever the order of its keys", () => {
+    const step = { lineage: "L-s1", name: "Saw", sortOrder: 1 };
+    const snapshot = (row: Record<string, unknown>) => ({
+      rows: {
+        operation: [],
+        step: [row],
+        slide: [],
+        parameter: [],
+        tool: [],
+        material: []
+      },
+      toolSteps: [],
+      materialSteps: [],
+      materialUses: []
+    });
+    const reordered = Object.fromEntries(Object.entries(step).toReversed());
+    expect(hashMethodSnapshot(snapshot(reordered))).toBe(
+      hashMethodSnapshot(snapshot(step))
+    );
+    expect(hashMethodSnapshot(snapshot({ ...step, name: "Grind" }))).not.toBe(
+      hashMethodSnapshot(snapshot(step))
+    );
   });
 });

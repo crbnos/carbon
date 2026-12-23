@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="steel" x1="0.2" y1="0" x2="0.85" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.34" stop-color="#dfe6ea"/>
+      <stop offset="0.6" stop-color="#9aa2a9"/>
+      <stop offset="1" stop-color="#4e5459"/>
+    </linearGradient>
+    <linearGradient id="side" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#5b6167"/>
+      <stop offset="0.3" stop-color="#c3c9cd"/>
+      <stop offset="0.6" stop-color="#9aa2a9"/>
+      <stop offset="1" stop-color="#4e5459"/>
+    </linearGradient>
+    <linearGradient id="dark" x1="0.2" y1="0" x2="0.85" y2="1">
+      <stop offset="0" stop-color="#6e747a"/>
+      <stop offset="0.55" stop-color="#3b4044"/>
+      <stop offset="1" stop-color="#1a1e21"/>
+    </linearGradient>
+    <radialGradient id="shadow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#000" stop-opacity="0.30"/>
+      <stop offset="0.6" stop-color="#000" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <ellipse cx="512" cy="730" rx="380" ry="60" fill="url(#shadow)"/>
+  <g transform="rotate(-18 330 420)">
+    <path d="M250 390 L410 390 A14 32 0 0 1 410 454 L250 454 A14 32 0 0 1 250 390 Z" fill="url(#steel)" stroke="#41474c" stroke-width="3"/>
+    <ellipse cx="410" cy="422" rx="14" ry="32" fill="#dfe6ea" stroke="#41474c" stroke-width="3"/>
+  </g>
+  <path d="M540 410 L540 426 A120 54 0 0 0 780 426 L780 410 Z" fill="#a9cbd6" stroke="#41474c" stroke-width="3"/>
+  <ellipse cx="660" cy="410" rx="120" ry="54" fill="#d8ecf2" stroke="#41474c" stroke-width="3"/>
+  <ellipse cx="660" cy="410" rx="74" ry="33" fill="#ffffff" stroke="#41474c" stroke-width="3"/>
+  <ellipse cx="360" cy="600" rx="110" ry="50" fill="none" stroke="#b9ad8c" stroke-width="14"/>
+  <ellipse cx="360" cy="584" rx="112" ry="50" fill="none" stroke="#d8cdab" stroke-width="14"/>
+  <ellipse cx="360" cy="568" rx="110" ry="50" fill="none" stroke="#efe7cd" stroke-width="14"/>
+  <path d="M560 590 L700 530 L800 590 L660 654 Z" fill="#f4f7f8" stroke="#41474c" stroke-width="3"/>
+  <path d="M612 590 L700 552 M640 606 L728 568" stroke="#9aa2a9" stroke-width="6"/>
+  <rect x="190" y="320" width="644" height="370" rx="8" fill="none" stroke="#41474c" stroke-width="5" stroke-dasharray="18 12"/>
+</svg>

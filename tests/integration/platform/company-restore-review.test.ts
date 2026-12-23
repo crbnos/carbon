@@ -181,3 +181,18 @@ test("a reverted restore puts back what was there before it, and a kept one stay
   expect(await pending(company)).toBe(false);
   expect(snapshotKept(company, second.snapshot)).toBe(false);
 });
+
+test("a restore that failed before its snapshot does not stop the next restore", async ({
+  company,
+  client
+}) => {
+  await rename(company, "Before the backup");
+  const backup = await backUp(company, client);
+  await rename(company, "After the backup");
+
+  await expect(restore(company, "no-such-backup")).rejects.toThrow();
+  expect(await pending(company)).toBe(true);
+
+  await restore(company, backup);
+  expect(await customerName(company)).toBe("Before the backup");
+});

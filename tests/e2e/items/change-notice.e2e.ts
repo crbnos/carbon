@@ -16,8 +16,7 @@ test.describe("items.changeNotice", () => {
       affectedId,
       "New",
       "Properties",
-      /^Bill of Material/,
-      /^Bill of Process/
+      "Edit method"
     );
     // A new part has no predecessor, so there is no cutover to set.
     await notice.assert.supersedesNothing(affectedId);

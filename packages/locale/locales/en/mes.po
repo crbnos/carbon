@@ -80,6 +80,7 @@ msgid "{0} customers"
 msgstr "{0} customers"
 
 #. placeholder {0}: counts.failed
+#. placeholder {0}: lot.fails
 msgid "{0} failed"
 msgstr "{0} failed"
 
@@ -110,10 +111,6 @@ msgstr "{0} is closed. Its time cannot change."
 msgid "{0} is not the expected kind of file"
 msgstr "{0} is not the expected kind of file"
 
-#. placeholder {0}: batchFacts.items.length
-msgid "{0} items"
-msgstr "{0} items"
-
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "{0} jobs"
 msgstr "{0} jobs"
@@ -124,24 +121,20 @@ msgstr "{0} maintenance display"
 
 #. placeholder {0}: counts.recorded
 #. placeholder {0}: issuedLines.length
-#. placeholder {0}: operation.quantityComplete
-#. placeholder {1}: Math.max( units.length, operation.operationQuantity ?? 0 )
 #. placeholder {1}: characteristic.sampleSize
-#. placeholder {1}: operation.operationQuantity
+#. placeholder {1}: trackedLines.length
 msgid "{0} of {1}"
 msgstr "{0} of {1}"
 
-#. placeholder {0}: attributes.filter((a) => a.jobOperationStepRecord.some( (r) => r.index === activeStep ) ).length
 #. placeholder {0}: item.quantityCompleted
-#. placeholder {1}: attributes.length
 #. placeholder {1}: item.targetQuantity
 msgid "{0} of {1} complete"
 msgstr "{0} of {1} complete"
 
-#. placeholder {0}: attributes.filter((a) => a.jobOperationStepRecord.some( (r) => r.index === activeStep ) ).length
-#. placeholder {1}: attributes.length
-msgid "{0} of {1} completed"
-msgstr "{0} of {1} completed"
+#. placeholder {0}: lot.inspected
+#. placeholder {1}: inspection.sampleSize
+msgid "{0} of {1} inspected"
+msgstr "{0} of {1} inspected"
 
 #. placeholder {0}: rows.length
 msgid "{0} queued"
@@ -156,7 +149,7 @@ msgid "{0} running"
 msgstr "{0} running"
 
 #. placeholder {0}: workTypeLabels[runningType]
-#. placeholder {1}: formatDurationMilliseconds( progress[runningType], { style: "short" } )
+#. placeholder {1}: formatDurationMilliseconds( elapsed[runningType], { style: "short" } )
 msgid "{0} running: {1}"
 msgstr "{0} running: {1}"
 
@@ -193,9 +186,6 @@ msgstr "{columns} does not match an existing \"{target}\"."
 msgid "{columns} does not match an existing record."
 msgstr "{columns} does not match an existing record."
 
-msgid "{companyName} logo"
-msgstr "{companyName} logo"
-
 msgid "{complete} complete"
 msgstr "{complete} complete"
 
@@ -204,6 +194,9 @@ msgstr "{complete} complete · target {target}"
 
 msgid "{completed} of {quantity}"
 msgstr "{completed} of {quantity}"
+
+msgid "{completed} of {target}"
+msgstr "{completed} of {target}"
 
 msgid "{completions} passed unit(s) will be completed."
 msgstr "{completions} passed unit(s) will be completed."
@@ -216,6 +209,18 @@ msgstr "{days, plural, one {Behind target by # day} other {Behind target by # da
 
 msgid "{done} of {total}"
 msgstr "{done} of {total}"
+
+msgid "{done} of {total} complete"
+msgstr "{done} of {total} complete"
+
+msgid "{done} of {total} done"
+msgstr "{done} of {total} done"
+
+msgid "{doneCount} / {total} done"
+msgstr "{doneCount} / {total} done"
+
+msgid "{doneCount} completed"
+msgstr "{doneCount} completed"
 
 msgid "{failedReadings} failed"
 msgstr "{failedReadings} failed"
@@ -293,12 +298,18 @@ msgstr "{parts} parts · {total} to scrap"
 msgid "{passed} of {total} passed"
 msgstr "{passed} of {total} passed"
 
+msgid "{pendingScans, plural, one {Scan # part to complete this step} other {Scan # parts to complete this step}}"
+msgstr "{pendingScans, plural, one {Scan # part to complete this step} other {Scan # parts to complete this step}}"
+
 msgid "{quantity} on this operation"
 msgstr "{quantity} on this operation"
 
 #. placeholder {0}: step.perMember.length
 msgid "{recorded}/{0} jobs"
 msgstr "{recorded}/{0} jobs"
+
+msgid "{remaining} incomplete"
+msgstr "{remaining} incomplete"
 
 msgid "{scrapped} scrapped"
 msgstr "{scrapped} scrapped"
@@ -312,6 +323,9 @@ msgstr "{station} asked for it. Nothing is delivered, and the request leaves the
 msgid "{stationName} has no console PIN to exit with. An admin can set one in <0>Users › Accounts</0>."
 msgstr "{stationName} has no console PIN to exit with. An admin can set one in <0>Users › Accounts</0>."
 
+msgid "{total} for {units}"
+msgstr "{total} for {units}"
+
 msgid "{unbinned} in stock, in no bin"
 msgstr "{unbinned} in stock, in no bin"
 
@@ -324,6 +338,9 @@ msgstr "+{hidden} more"
 
 msgid "+{overflow} more"
 msgstr "+{overflow} more"
+
+msgid "×{quantity} per unit"
+msgstr "×{quantity} per unit"
 
 #. placeholder {0}: formatDate(moveDate, { dateStyle: "long" }, locale)
 msgid "🚨 Heads up: on {0} your account will be moved to erp.try.carbon.ms"
@@ -362,11 +379,11 @@ msgstr "About this field"
 msgid "Above the upper limit"
 msgstr "Above the upper limit"
 
-msgid "Ac"
-msgstr "Ac"
-
 msgid "Accept"
 msgstr "Accept"
+
+msgid "Accept / reject at"
+msgstr "Accept / reject at"
 
 msgid "Accept inspection?"
 msgstr "Accept inspection?"
@@ -376,6 +393,9 @@ msgstr "Accept Lot"
 
 msgid "Accept lot?"
 msgstr "Accept lot?"
+
+msgid "Accept unlocks when every sample is recorded in spec."
+msgstr "Accept unlocks when every sample is recorded in spec."
 
 msgid "Account"
 msgstr "Account"
@@ -436,11 +456,17 @@ msgstr "Add filter"
 msgid "Add Inventory"
 msgstr "Add Inventory"
 
+msgid "Add new record set"
+msgstr "Add new record set"
+
 msgid "Add option"
 msgstr "Add option"
 
 msgid "Add Option"
 msgstr "Add Option"
+
+msgid "Add part"
+msgstr "Add part"
 
 msgid "Add Part"
 msgstr "Add Part"
@@ -520,6 +546,9 @@ msgstr "All scrap"
 msgid "All steps"
 msgstr "All steps"
 
+msgid "All steps done"
+msgstr "All steps done"
+
 msgid "All work centers"
 msgstr "All work centers"
 
@@ -531,6 +560,12 @@ msgstr "Allocate units"
 
 msgid "Already picked"
 msgstr "Already picked"
+
+msgid "Animated assembly step"
+msgstr "Animated assembly step"
+
+msgid "Annotation {number}"
+msgstr "Annotation {number}"
 
 msgid "Another app is using the camera. Close it and try again, or choose a file instead."
 msgstr "Another app is using the camera. Close it and try again, or choose a file instead."
@@ -610,6 +645,9 @@ msgstr "Ask a supervisor to add the {processName} ability to your profile."
 msgid "Asked"
 msgstr "Asked"
 
+msgid "Assembly reference"
+msgstr "Assembly reference"
+
 msgid "Assembly steps"
 msgstr "Assembly steps"
 
@@ -627,6 +665,9 @@ msgstr "Assigned to Me"
 
 msgid "Assignee"
 msgstr "Assignee"
+
+msgid "Attach a file"
+msgstr "Attach a file"
 
 msgid "Attach file"
 msgstr "Attach file"
@@ -664,6 +705,9 @@ msgstr "Awaiting Approval"
 
 msgid "Back"
 msgstr "Back"
+
+msgid "Back to a removed operation"
+msgstr "Back to a removed operation"
 
 msgid "Back to batch"
 msgstr "Back to batch"
@@ -780,6 +824,9 @@ msgstr "Bring only"
 msgid "Build kit"
 msgstr "Build kit"
 
+msgid "Built from a method version that is not released"
+msgstr "Built from a method version that is not released"
+
 msgid "Busy"
 msgstr "Busy"
 
@@ -860,6 +907,9 @@ msgstr "Chart"
 msgid "Chart of {series}"
 msgstr "Chart of {series}"
 
+msgid "Check off"
+msgstr "Check off"
+
 msgid "Check your email"
 msgstr "Check your email"
 
@@ -883,6 +933,9 @@ msgstr "Choose file"
 
 msgid "Choose how Carbon reaches you."
 msgstr "Choose how Carbon reaches you."
+
+msgid "Choose one"
+msgstr "Choose one"
 
 msgid "Choose Pass or Fail"
 msgstr "Choose Pass or Fail"
@@ -921,6 +974,9 @@ msgstr "Clear station default"
 msgid "Click or drop to replace"
 msgstr "Click or drop to replace"
 
+msgid "Click to issue or scrap"
+msgstr "Click to issue or scrap"
+
 msgid "Clock In"
 msgstr "Clock In"
 
@@ -956,9 +1012,6 @@ msgstr "Collapse characteristics table"
 
 msgid "Collapse navigation"
 msgstr "Collapse navigation"
-
-msgid "Collapse panel"
-msgstr "Collapse panel"
 
 msgid "Color"
 msgstr "Color"
@@ -1012,6 +1065,9 @@ msgstr "Complete {stepLabel}"
 msgid "Complete All"
 msgstr "Complete All"
 
+msgid "Complete all steps"
+msgstr "Complete all steps"
+
 msgid "Complete batch"
 msgstr "Complete batch"
 
@@ -1023,6 +1079,9 @@ msgstr "Complete the {trainingName} training to get the {processName} ability."
 
 msgid "Completed"
 msgstr "Completed"
+
+msgid "Completed · scrap · rework"
+msgstr "Completed · scrap · rework"
 
 msgid "Completing"
 msgstr "Completing"
@@ -1041,6 +1100,9 @@ msgstr "Consumed"
 
 msgid "Consumed expired"
 msgstr "Consumed expired"
+
+msgid "Containment"
+msgstr "Containment"
 
 msgid "Continue"
 msgstr "Continue"
@@ -1222,6 +1284,9 @@ msgstr "Discard"
 msgid "Dismiss"
 msgstr "Dismiss"
 
+msgid "Dismiss annotation"
+msgstr "Dismiss annotation"
+
 msgid "Dismiss the request for {what}"
 msgstr "Dismiss the request for {what}"
 
@@ -1288,6 +1353,9 @@ msgstr "Draw"
 msgid "Draw it, or upload an image of it."
 msgstr "Draw it, or upload an image of it."
 
+msgid "Drawing"
+msgstr "Drawing"
+
 msgid "Drop an image of your signature"
 msgstr "Drop an image of your signature"
 
@@ -1297,9 +1365,9 @@ msgstr "Drop one image file"
 msgid "Due"
 msgstr "Due"
 
-#. placeholder {0}: formatRelativeTime( convertDateStringToIsoString( operation.jobDueDate ) )
-#. placeholder {0}: formatRelativeTime( convertDateStringToIsoString( operation.jobDueDate ) )
 #. placeholder {0}: formatRelativeTime( convertDateStringToIsoString(item.dueDate) )
+#. placeholder {0}: formatRelativeTime( convertDateStringToIsoString(operation.jobDueDate) )
+#. placeholder {0}: formatRelativeTime( convertDateStringToIsoString(operation.jobDueDate) )
 msgid "Due {0}"
 msgstr "Due {0}"
 
@@ -1364,9 +1432,6 @@ msgstr "Email notifications are not included in your company's current plan; ema
 msgid "Emoji: {emoji}"
 msgstr "Emoji: {emoji}"
 
-msgid "Employee"
-msgstr "Employee"
-
 msgid "Empty"
 msgstr "Empty"
 
@@ -1378,6 +1443,9 @@ msgstr "End Operations"
 
 msgid "Enter a reason below to record the override."
 msgstr "Enter a reason below to record the override."
+
+msgid "Enter a value"
+msgstr "Enter a value"
 
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
@@ -1412,9 +1480,6 @@ msgstr "Exit console mode"
 
 msgid "Expand characteristics table"
 msgstr "Expand characteristics table"
-
-msgid "Expand panel"
-msgstr "Expand panel"
 
 msgid "Expired"
 msgstr "Expired"
@@ -1536,9 +1601,6 @@ msgstr "Failed to upload image"
 msgid "Failed to upload signature"
 msgstr "Failed to upload signature"
 
-msgid "Failure Mode"
-msgstr "Failure Mode"
-
 msgid "Fed directly"
 msgstr "Fed directly"
 
@@ -1600,9 +1662,6 @@ msgstr "Fit"
 msgid "Fix the highlighted quantities before completing."
 msgstr "Fix the highlighted quantities before completing."
 
-msgid "Flag issue"
-msgstr "Flag issue"
-
 msgid "Flow chart view"
 msgstr "Flow chart view"
 
@@ -1611,6 +1670,21 @@ msgstr "Forgot to Clock Out?"
 
 msgid "Free"
 msgstr "Free"
+
+msgid "From kit"
+msgstr "From kit"
+
+msgid "From kit {kit}"
+msgstr "From kit {kit}"
+
+msgid "From kit {kit}, issued at Op {op}"
+msgstr "From kit {kit}, issued at Op {op}"
+
+msgid "From kit {kitReadableId}"
+msgstr "From kit {kitReadableId}"
+
+msgid "From kit {kitReadableId} · issued at Op {kitOperationOrder}"
+msgstr "From kit {kitReadableId} · issued at Op {kitOperationOrder}"
 
 msgid "Gauge"
 msgstr "Gauge"
@@ -1633,15 +1707,11 @@ msgstr "Go back to operation, or run a correction"
 msgid "Go to onboarding"
 msgstr "Go to onboarding"
 
-#. placeholder {0}: i + 1
-#. placeholder {1}: s.name ?? ""
-msgid "Go to step {0}: {1}"
-msgstr "Go to step {0}: {1}"
+msgid "Go to step {number}: {name}"
+msgstr "Go to step {number}: {name}"
 
-#. placeholder {0}: i + 1
-#. placeholder {1}: s.name ?? ""
-msgid "Go to step {0}: {1} (done)"
-msgstr "Go to step {0}: {1} (done)"
+msgid "Go to step {number}: {name} (done)"
+msgstr "Go to step {number}: {name} (done)"
 
 msgid "goes to {feeds}"
 msgstr "goes to {feeds}"
@@ -1676,8 +1746,11 @@ msgstr "Hide description"
 msgid "Hide drawing"
 msgstr "Hide drawing"
 
-msgid "Hours"
-msgstr "Hours"
+msgid "Hide instructions"
+msgstr "Hide instructions"
+
+msgid "Hide pins"
+msgstr "Hide pins"
 
 msgid "How Carbon looks in this browser."
 msgstr "How Carbon looks in this browser."
@@ -1749,11 +1822,11 @@ msgstr "Incomplete"
 msgid "Increase {fieldLabel}"
 msgstr "Increase {fieldLabel}"
 
+msgid "Inspect"
+msgstr "Inspect"
+
 msgid "Inspect Item"
 msgstr "Inspect Item"
-
-msgid "inspected"
-msgstr "inspected"
 
 msgid "Inspections"
 msgstr "Inspections"
@@ -1917,9 +1990,6 @@ msgstr "Labor rates are not set. Time cannot be logged or billed until they are.
 msgid "Labor until <0/>"
 msgstr "Labor until <0/>"
 
-msgid "Labor, timer running"
-msgstr "Labor, timer running"
-
 msgid "Large"
 msgstr "Large"
 
@@ -1970,6 +2040,9 @@ msgstr "lines"
 
 msgid "Link URL"
 msgstr "Link URL"
+
+msgid "Links"
+msgstr "Links"
 
 msgid "List view"
 msgstr "List view"
@@ -2043,6 +2116,9 @@ msgstr "Lot"
 msgid "Lot numbers missing"
 msgstr "Lot numbers missing"
 
+msgid "Lot size"
+msgstr "Lot size"
+
 msgid "Lot tracked"
 msgstr "Lot tracked"
 
@@ -2066,9 +2142,6 @@ msgstr "Machine down for maintenance now?"
 
 msgid "Machine sensor"
 msgstr "Machine sensor"
-
-msgid "Machine, timer running"
-msgstr "Machine, timer running"
 
 msgid "Made here"
 msgstr "Made here"
@@ -2110,6 +2183,9 @@ msgstr "Mark as Done"
 msgid "Mark as Done Anyways"
 msgstr "Mark as Done Anyways"
 
+msgid "Mark done"
+msgstr "Mark done"
+
 msgid "Mark Short"
 msgstr "Mark Short"
 
@@ -2140,6 +2216,9 @@ msgstr "Materials issued"
 msgid "Maximum number of records reached"
 msgstr "Maximum number of records reached"
 
+msgid "Measure"
+msgstr "Measure"
+
 msgid "Message"
 msgstr "Message"
 
@@ -2158,6 +2237,9 @@ msgstr "Mode"
 msgid "Model"
 msgstr "Model"
 
+msgid "Model unavailable"
+msgstr "Model unavailable"
+
 msgid "More"
 msgstr "More"
 
@@ -2166,9 +2248,6 @@ msgstr "More {children} options"
 
 msgid "More actions"
 msgstr "More actions"
-
-msgid "More Actions"
-msgstr "More Actions"
 
 msgid "More options"
 msgstr "More options"
@@ -2239,8 +2318,17 @@ msgstr "Newest first"
 msgid "Next"
 msgstr "Next"
 
+msgid "Next record set"
+msgstr "Next record set"
+
+msgid "Next sample"
+msgstr "Next sample"
+
 msgid "Next step"
 msgstr "Next step"
+
+msgid "Next unit"
+msgstr "Next unit"
 
 msgid "Next up"
 msgstr "Next up"
@@ -2306,6 +2394,9 @@ msgstr "No certification text is set for you. Ask an administrator to set it in 
 msgid "No color"
 msgstr "No color"
 
+msgid "No completed steps yet"
+msgstr "No completed steps yet"
+
 msgid "No correction"
 msgstr "No correction"
 
@@ -2343,6 +2434,9 @@ msgstr "No inspection plan"
 msgid "No inspections assigned to you"
 msgstr "No inspections assigned to you"
 
+msgid "No instructions for this operation."
+msgstr "No instructions for this operation."
+
 msgid "No issue types configured"
 msgstr "No issue types configured"
 
@@ -2370,11 +2464,17 @@ msgstr "No matching time"
 msgid "No materials"
 msgstr "No materials"
 
+msgid "No materials assigned"
+msgstr "No materials assigned"
+
 msgid "No materials on this batch."
 msgstr "No materials on this batch."
 
 msgid "No MES screens are shared with you. Ask your admin for access."
 msgstr "No MES screens are shared with you. Ask your admin for access."
+
+msgid "No notes on this operation yet."
+msgstr "No notes on this operation yet."
 
 msgid "No one who can approve this scrap has a console PIN. Ask an admin to set one for an approver."
 msgstr "No one who can approve this scrap has a console PIN. Ask an admin to set one for an approver."
@@ -2487,6 +2587,9 @@ msgstr "No stations at this location"
 msgid "No stations match"
 msgstr "No stations match"
 
+msgid "No steps defined for this operation."
+msgstr "No steps defined for this operation."
+
 msgid "No steps recorded for this serial number"
 msgstr "No steps recorded for this serial number"
 
@@ -2559,6 +2662,9 @@ msgstr "Not finished: {steps}. You can still start, after you confirm."
 msgid "Not in this operation"
 msgstr "Not in this operation"
 
+msgid "Not issued"
+msgstr "Not issued"
+
 msgid "Not on the list: describe it below"
 msgstr "Not on the list: describe it below"
 
@@ -2571,8 +2677,8 @@ msgstr "Not picked"
 msgid "Not scheduled"
 msgstr "Not scheduled"
 
-msgid "Not set"
-msgstr "Not set"
+msgid "Not started yet"
+msgstr "Not started yet"
 
 msgid "Not the next job. Start is blocked."
 msgstr "Not the next job. Start is blocked."
@@ -2673,6 +2779,9 @@ msgstr "One pick covers the whole batch — it is shared out to the jobs automat
 msgid "Only {0} available"
 msgstr "Only {0} available"
 
+msgid "Only the operator who recorded this can undo it"
+msgstr "Only the operator who recorded this can undo it"
+
 msgid "Oops. You shouldn't see this page. Eventually it will be a landing page."
 msgstr "Oops. You shouldn't see this page. Eventually it will be a landing page."
 
@@ -2706,6 +2815,9 @@ msgstr "Open item image"
 msgid "Open Jobs"
 msgstr "Open Jobs"
 
+msgid "Open NCRs"
+msgstr "Open NCRs"
+
 #. placeholder {0}: file.label
 msgid "Open photo: {0}"
 msgstr "Open photo: {0}"
@@ -2713,10 +2825,8 @@ msgstr "Open photo: {0}"
 msgid "Open photo: {label}"
 msgstr "Open photo: {label}"
 
-#. placeholder {0}: subAssemblyNumber(item.headerId)
-#. placeholder {1}: subAssemblyTitle(item.headerId)
-msgid "Open sub-assembly {0}: {1}"
-msgstr "Open sub-assembly {0}: {1}"
+msgid "Open sub-assembly {number}: {title}"
+msgstr "Open sub-assembly {number}: {title}"
 
 msgid "Open the operation to pick the unit"
 msgstr "Open the operation to pick the unit"
@@ -2727,10 +2837,8 @@ msgstr "Operation"
 msgid "Operation due"
 msgstr "Operation due"
 
-#. placeholder {0}: formatDate( operation.operationDueDate )
-#. placeholder {0}: formatDate( operation.operationDueDate )
-msgid "Operation needed by {0}"
-msgstr "Operation needed by {0}"
+msgid "Operation needed by {neededBy}"
+msgstr "Operation needed by {neededBy}"
 
 msgid "Operation sections"
 msgstr "Operation sections"
@@ -2784,6 +2892,9 @@ msgstr "Out"
 msgid "Out of calibration"
 msgstr "Out of calibration"
 
+msgid "Out of spec"
+msgstr "Out of spec"
+
 msgid "Out of stock"
 msgstr "Out of stock"
 
@@ -2792,6 +2903,9 @@ msgstr "Output lot"
 
 msgid "Outside limits"
 msgstr "Outside limits"
+
+msgid "Over the reject limit: this lot can only be rejected."
+msgstr "Over the reject limit: this lot can only be rejected."
 
 msgid "Overall result"
 msgstr "Overall result"
@@ -2816,6 +2930,9 @@ msgstr "Partial"
 
 msgid "Partial Disposition"
 msgstr "Partial Disposition"
+
+msgid "Partially issued"
+msgstr "Partially issued"
 
 msgid "Parts"
 msgstr "Parts"
@@ -2852,14 +2969,8 @@ msgstr "Passkeys are disabled"
 msgid "Pause"
 msgstr "Pause"
 
-msgid "Pause {workType}"
-msgstr "Pause {workType}"
-
-msgid "Pause {workTypeLabel} timer"
-msgstr "Pause {workTypeLabel} timer"
-
-msgid "Pause maintenance"
-msgstr "Pause maintenance"
+msgid "Pause {label} timer"
+msgstr "Pause {label} timer"
 
 msgid "Pause reason"
 msgstr "Pause reason"
@@ -2986,6 +3097,9 @@ msgstr "Pin Out"
 msgid "Pinch or scroll to zoom · drag to pan · double-tap to reset"
 msgstr "Pinch or scroll to zoom · drag to pan · double-tap to reset"
 
+msgid "Plan"
+msgstr "Plan"
+
 msgid "Planned"
 msgstr "Planned"
 
@@ -3022,8 +3136,17 @@ msgstr "Prev"
 msgid "Preventive"
 msgstr "Preventive"
 
+msgid "Previous record set"
+msgstr "Previous record set"
+
+msgid "Previous sample"
+msgstr "Previous sample"
+
 msgid "Previous step"
 msgstr "Previous step"
+
+msgid "Previous unit"
+msgstr "Previous unit"
 
 msgid "Previous week"
 msgstr "Previous week"
@@ -3051,9 +3174,6 @@ msgstr "Priority"
 
 msgid "Problem"
 msgstr "Problem"
-
-msgid "Procedure"
-msgstr "Procedure"
 
 msgid "Process"
 msgstr "Process"
@@ -3134,9 +3254,6 @@ msgstr "Raw shelf"
 msgid "Raw short: {shortParts}"
 msgstr "Raw short: {shortParts}"
 
-msgid "Re"
-msgstr "Re"
-
 msgid "Ready"
 msgstr "Ready"
 
@@ -3179,13 +3296,12 @@ msgstr "Recently used"
 msgid "Record"
 msgstr "Record"
 
-#. placeholder {0}: activeStep + 1
-msgid "Record {0}"
-msgstr "Record {0}"
-
 #. placeholder {0}: changed.length
 msgid "Record {0} jobs"
 msgstr "Record {0} jobs"
+
+msgid "Record {recordNumber}"
+msgstr "Record {recordNumber}"
 
 msgid "Record {stepLabel}"
 msgstr "Record {stepLabel}"
@@ -3198,6 +3314,9 @@ msgstr "Record Partial"
 
 msgid "Record sections"
 msgstr "Record sections"
+
+msgid "Record the time"
+msgstr "Record the time"
 
 msgid "Record this step from each job"
 msgstr "Record this step from each job"
@@ -3288,6 +3407,12 @@ msgstr "Replacement"
 msgid "Replacement requested: {requested}"
 msgstr "Replacement requested: {requested}"
 
+msgid "Report a problem"
+msgstr "Report a problem"
+
+msgid "Report problem"
+msgstr "Report problem"
+
 msgid "Request"
 msgstr "Request"
 
@@ -3320,6 +3445,9 @@ msgstr "Required: {quantityToPick}{unitSuffix}"
 
 msgid "Required: {quantityToPick}{unitSuffix}, picked: {quantityPicked}{unitSuffix}"
 msgstr "Required: {quantityToPick}{unitSuffix}, picked: {quantityPicked}{unitSuffix}"
+
+msgid "Requires Scan"
+msgstr "Requires Scan"
 
 msgid "Resolution"
 msgstr "Resolution"
@@ -3369,9 +3497,12 @@ msgstr "Rich text"
 msgid "Running"
 msgstr "Running"
 
-#. placeholder {0}: runningClock.serviceJob?.serviceJobId
-msgid "Running on <0>{0}</0>"
-msgstr "Running on <0>{0}</0>"
+#. placeholder {0}: runningClock.serviceJob?.serviceJobId ?? ""
+msgid "Running on {0}"
+msgstr "Running on {0}"
+
+msgid "S/N"
+msgstr "S/N"
 
 msgid "Sales"
 msgstr "Sales"
@@ -3384,6 +3515,15 @@ msgstr "Same for every job"
 
 msgid "Sample"
 msgstr "Sample"
+
+msgid "Samples"
+msgstr "Samples"
+
+msgid "Samples inspected"
+msgstr "Samples inspected"
+
+msgid "Sampling plan"
+msgstr "Sampling plan"
 
 msgid "Save"
 msgstr "Save"
@@ -3401,6 +3541,9 @@ msgstr "Saved signature"
 #. placeholder {1}: bulkProgress.total
 msgid "Saving {0}/{1}"
 msgstr "Saving {0}/{1}"
+
+msgid "Saving readings…"
+msgstr "Saving readings…"
 
 msgid "Say who gets the replacement"
 msgstr "Say who gets the replacement"
@@ -3764,9 +3907,6 @@ msgstr "Set when the batch was planned."
 msgid "Setup"
 msgstr "Setup"
 
-msgid "Setup, timer running"
-msgstr "Setup, timer running"
-
 msgid "Shelf short"
 msgstr "Shelf short"
 
@@ -3785,11 +3925,23 @@ msgstr "Short pick {itemName}"
 msgid "Short: {available} of {needed}"
 msgstr "Short: {available} of {needed}"
 
+msgid "Show all"
+msgstr "Show all"
+
+msgid "Show completed"
+msgstr "Show completed"
+
 msgid "Show description"
 msgstr "Show description"
 
 msgid "Show drawing"
 msgstr "Show drawing"
+
+msgid "Show incomplete"
+msgstr "Show incomplete"
+
+msgid "Show instructions"
+msgstr "Show instructions"
 
 msgid "Show keyboard shortcuts"
 msgstr "Show keyboard shortcuts"
@@ -3800,6 +3952,9 @@ msgstr "Show legend"
 #. placeholder {0}: shown.length - limit
 msgid "Show more ({0} hidden)"
 msgstr "Show more ({0} hidden)"
+
+msgid "Show pins"
+msgstr "Show pins"
 
 msgid "Shuffle"
 msgstr "Shuffle"
@@ -3821,6 +3976,9 @@ msgstr "Sign in with Outlook"
 
 msgid "Sign in with Passkey"
 msgstr "Sign in with Passkey"
+
+msgid "Sign off"
+msgstr "Sign off"
 
 msgid "Sign out"
 msgstr "Sign out"
@@ -3852,14 +4010,17 @@ msgstr "Signed in as {stationName}"
 msgid "Signing in will no longer require a code. Enter the current 6-digit code from your authenticator app to confirm."
 msgstr "Signing in will no longer require a code. Enter the current 6-digit code from your authenticator app to confirm."
 
-msgid "since <0/>"
-msgstr "since <0/>"
-
 msgid "Size"
 msgstr "Size"
 
+msgid "Skip"
+msgstr "Skip"
+
 msgid "Slack"
 msgstr "Slack"
+
+msgid "Slide {number}"
+msgstr "Slide {number}"
 
 msgid "Small"
 msgstr "Small"
@@ -3892,15 +4053,11 @@ msgid "Start"
 msgstr "Start"
 
 #. placeholder {0}: selected.parentReadableId
-#. placeholder {0}: workTypeLabels[ eventType.toLowerCase() as keyof typeof workTypeLabels ].toLowerCase()
 msgid "Start {0}"
 msgstr "Start {0}"
 
-msgid "Start {workType}"
-msgstr "Start {workType}"
-
-msgid "Start {workTypeLabel} timer"
-msgstr "Start {workTypeLabel} timer"
+msgid "Start {label} timer"
+msgstr "Start {label} timer"
 
 msgid "Start a correction?"
 msgstr "Start a correction?"
@@ -3910,9 +4067,6 @@ msgstr "Start anyway"
 
 msgid "Start before earlier steps are finished?"
 msgstr "Start before earlier steps are finished?"
-
-msgid "Start clock"
-msgstr "Start clock"
 
 msgid "Start correction"
 msgstr "Start correction"
@@ -3926,17 +4080,11 @@ msgstr "Start Labor"
 msgid "Start Machine"
 msgstr "Start Machine"
 
-msgid "Start maintenance"
-msgstr "Start maintenance"
-
 msgid "Start or pause the operation"
 msgstr "Start or pause the operation"
 
 msgid "Start Setup"
 msgstr "Start Setup"
-
-msgid "Start work"
-msgstr "Start work"
 
 msgid "Starting camera"
 msgstr "Starting camera"
@@ -3969,8 +4117,12 @@ msgstr "Statuses"
 msgid "Stay on this page"
 msgstr "Stay on this page"
 
-msgid "step {stepNumber}: {name}"
-msgstr "step {stepNumber}: {name}"
+msgid "Step {number}"
+msgstr "Step {number}"
+
+#. placeholder {0}: step.name
+msgid "step {stepNumber}: {0}"
+msgstr "step {stepNumber}: {0}"
 
 msgid "Step Records"
 msgstr "Step Records"
@@ -3993,6 +4145,9 @@ msgstr "Stock at:"
 msgid "Stock that came by transfer, or was missing from the count. It is added to the bin, then delivered from there."
 msgstr "Stock that came by transfer, or was missing from the count. It is added to the bin, then delivered from there."
 
+msgid "Stop"
+msgstr "Stop"
+
 msgid "Storage Unit"
 msgstr "Storage Unit"
 
@@ -4008,17 +4163,13 @@ msgstr "Style default"
 msgid "Sub-Assembly"
 msgstr "Sub-Assembly"
 
-#. placeholder {0}: subAssemblyNumber(item.headerId)
-#. placeholder {0}: subAssemblyNumber(openSubAssemblyId)
-#. placeholder {1}: subAssemblyTitle(item.headerId)
-#. placeholder {1}: subAssemblyTitle(openSubAssemblyId)
-msgid "Sub-Assembly {0} · {1}"
-msgstr "Sub-Assembly {0} · {1}"
-
 #. placeholder {0}: subAssemblyNumber(playbackInfo.headerId)
 #. placeholder {1}: subAssemblyTitle( playbackInfo.headerId )
 msgid "Sub-Assembly {0} · {1} — shown on its own"
 msgstr "Sub-Assembly {0} · {1} — shown on its own"
+
+msgid "Sub-Assembly {number} · {title}"
+msgstr "Sub-Assembly {number} · {title}"
 
 msgid "Subassembly"
 msgstr "Subassembly"
@@ -4043,6 +4194,10 @@ msgstr "Support Required"
 
 msgid "Surprise me"
 msgstr "Surprise me"
+
+#. placeholder {0}: dispatch.suspectedFailureMode.name
+msgid "Suspected failure: <0>{0}</0>"
+msgstr "Suspected failure: <0>{0}</0>"
 
 msgid "Switch Operator"
 msgstr "Switch Operator"
@@ -4070,9 +4225,6 @@ msgstr "taken"
 
 msgid "Taken"
 msgstr "Taken"
-
-msgid "Takes the work center offline"
-msgstr "Takes the work center offline"
 
 msgid "Taking {total} {unit}"
 msgstr "Taking {total} {unit}"
@@ -4221,6 +4373,9 @@ msgstr "Themes"
 msgid "then"
 msgstr "then"
 
+msgid "Then back to Op {targetOperation}"
+msgstr "Then back to Op {targetOperation}"
+
 msgid "Then continues to the next operation"
 msgstr "Then continues to the next operation"
 
@@ -4320,6 +4475,9 @@ msgstr "This request was closed while you had it open."
 msgid "This sample was removed"
 msgstr "This sample was removed"
 
+msgid "This sample's part was removed."
+msgstr "This sample's part was removed."
+
 msgid "This scrap is worth about <0>{value}</0> in material. An approver must enter their PIN before it is recorded."
 msgstr "This scrap is worth about <0>{value}</0> in material. An approver must enter their PIN before it is recorded."
 
@@ -4344,6 +4502,9 @@ msgstr "This unit will be permanently scrapped and a replacement unit will be cr
 msgid "This week"
 msgstr "This week"
 
+msgid "This work takes the work center offline."
+msgstr "This work takes the work center offline."
+
 msgid "Thumbnail"
 msgstr "Thumbnail"
 
@@ -4365,18 +4526,15 @@ msgstr "Time and cost split across jobs proportionally to quantity."
 msgid "Time Entries"
 msgstr "Time Entries"
 
-#. placeholder {0}: operation.itemUnitOfMeasure
+#. placeholder {0}: summary.unitOfMeasure
 msgid "Time per {0}:"
 msgstr "Time per {0}:"
 
 msgid "Time per piece:"
 msgstr "Time per piece:"
 
-msgid "Time type"
-msgstr "Time type"
-
-msgid "Time Worked"
-msgstr "Time Worked"
+msgid "Time worked"
+msgstr "Time worked"
 
 msgid "to bring lineside"
 msgstr "to bring lineside"
@@ -4423,16 +4581,8 @@ msgstr "Total hours"
 msgid "Total Quantity"
 msgstr "Total Quantity"
 
-msgid "Total Time"
-msgstr "Total Time"
-
-#. placeholder {0}: formatDuration(totalDuration)
-msgid "Total time: {0}"
-msgstr "Total time: {0}"
-
-#. placeholder {0}: quantity(totalHours)
-msgid "Total time: {0} h"
-msgstr "Total time: {0} h"
+msgid "Total time"
+msgstr "Total time"
 
 #. placeholder {0}: formatTotalHours(entries)
 msgid "Total: {0}"
@@ -4489,9 +4639,6 @@ msgstr "Type a message..."
 msgid "Unable to unlock"
 msgstr "Unable to unlock"
 
-msgid "Unassigned"
-msgstr "Unassigned"
-
 msgid "Underline"
 msgstr "Underline"
 
@@ -4507,8 +4654,17 @@ msgstr "Unissued serial/batch materials"
 msgid "Unit"
 msgstr "Unit"
 
-msgid "Unknown"
-msgstr "Unknown"
+msgid "Unit {number}"
+msgstr "Unit {number}"
+
+msgid "Unit {position} / {count}"
+msgstr "Unit {position} / {count}"
+
+msgid "Unit {shown} of {count}"
+msgstr "Unit {shown} of {count}"
+
+msgid "Units"
+msgstr "Units"
 
 msgid "Unknown gauge"
 msgstr "Unknown gauge"
@@ -4518,6 +4674,9 @@ msgstr "Unknown part"
 
 msgid "Unknown requester"
 msgstr "Unknown requester"
+
+msgid "Unknown tool"
+msgstr "Unknown tool"
 
 msgid "Unlock"
 msgstr "Unlock"
@@ -4605,13 +4764,23 @@ msgstr "Uploading photo"
 msgid "Use a different account"
 msgstr "Use a different account"
 
-#. placeholder {0}: correction.uses
-#. placeholder {1}: correction.maxAttempts
-msgid "Used {0} of {1}"
-msgstr "Used {0} of {1}"
+msgid "Used {uses} of {maxAttempts}"
+msgstr "Used {uses} of {maxAttempts}"
+
+msgid "Used at step {steps}: {quantity}"
+msgstr "Used at step {steps}: {quantity}"
+
+msgid "Used at steps"
+msgstr "Used at steps"
+
+msgid "Used at steps {steps}: {quantity}"
+msgstr "Used at steps {steps}: {quantity}"
 
 msgid "Used automatically at completion"
 msgstr "Used automatically at completion"
+
+msgid "Used here: {quantity}"
+msgstr "Used here: {quantity}"
 
 #. placeholder {0}: subAssemblyNumber(headerId)
 #. placeholder {1}: subAssemblyTitle(headerId)
@@ -4632,6 +4801,9 @@ msgstr "View"
 
 msgid "View file"
 msgstr "View file"
+
+msgid "View image full screen"
+msgstr "View image full screen"
 
 msgid "View maintenance dispatch"
 msgstr "View maintenance dispatch"
@@ -4681,9 +4853,6 @@ msgstr "What failed, e.g. screw cross-threaded"
 msgid "What is {translatedTerm}?"
 msgstr "What is {translatedTerm}?"
 
-msgid "When"
-msgstr "When"
-
 msgid "Whole batch"
 msgstr "Whole batch"
 
@@ -4705,6 +4874,9 @@ msgstr "WIP"
 msgid "Without one, signing out is the only way to leave console mode."
 msgstr "Without one, signing out is the only way to leave console mode."
 
+msgid "Work"
+msgstr "Work"
+
 msgid "Work Center"
 msgstr "Work Center"
 
@@ -4719,9 +4891,6 @@ msgstr "Work on this unit waits until quality closes every issue below. Other un
 
 msgid "Work Site"
 msgstr "Work Site"
-
-msgid "Working"
-msgstr "Working"
 
 msgid "Write a note…"
 msgstr "Write a note…"

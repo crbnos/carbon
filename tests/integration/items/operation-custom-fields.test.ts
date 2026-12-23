@@ -7,10 +7,11 @@ import { USER } from "@tests/helpers/company";
 import { createMethodImport } from "@tests/helpers/method-import";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
-import { upsertMethodOperation } from "~/modules/items/items.service";
 import { setCustomFields } from "~/utils/form";
 
-// The operation editor doesn't show fields set in the properties panel.
+// A form that edits an operation sends only the custom fields it changed: the
+// row keeps the rest. The method editor writes through commits, so this saves
+// the row as a form request does.
 test("editing an operation preserves custom fields absent from its form", async ({
   db
 }) => {
@@ -33,22 +34,30 @@ test("editing an operation preserves custom fields absent from its form", async 
     machineUnit: "Minutes/Piece"
   } as const;
   const fields = { color: "red", count: 0, inspected: false };
-  const insert = await upsertMethodOperation(client, {
-    ...operation,
-    companyId: f.companyId,
-    createdBy: USER,
-    customFields: fields
-  });
+  const insert = await client
+    .from("methodOperation")
+    .insert({
+      ...operation,
+      companyId: f.companyId,
+      createdBy: USER,
+      customFields: fields
+    })
+    .select("id")
+    .single();
   expect(insert.error).toBeNull();
   const id = insert.data!.id;
   async function save(form: FormData) {
-    const result = await upsertMethodOperation(client, {
-      ...operation,
-      id,
-      description: "Drill and deburr",
-      updatedBy: USER,
-      customFields: setCustomFields(form)
-    });
+    const result = await client
+      .from("methodOperation")
+      .update({
+        description: "Drill and deburr",
+        updatedBy: USER,
+        customFields: setCustomFields(form)
+      })
+      .eq("id", id)
+      .eq("companyId", f.companyId)
+      .select("id")
+      .single();
     expect(result.error).toBeNull();
     return db
       .selectFrom("methodOperation")

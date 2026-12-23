@@ -47,6 +47,40 @@ describe("methodCorrectionValidator", () => {
       methodCorrectionValidator.safeParse({ ...base, name: "  " }).success
     ).toBe(false);
   });
+
+  it("accepts going back to an earlier operation it names", () => {
+    const result = methodCorrectionValidator.safeParse({
+      ...base,
+      returnTo: "Earlier Operation",
+      targetMethodOperationId: "mo_2"
+    });
+    expect(result.success).toBe(true);
+    expect(result.data?.targetMethodOperationId).toBe("mo_2");
+  });
+
+  it("refuses going back with no operation", () => {
+    const result = methodCorrectionValidator.safeParse({
+      ...base,
+      returnTo: "Earlier Operation",
+      targetMethodOperationId: ""
+    });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual(["targetMethodOperationId"]);
+  });
+
+  it("refuses an operation on a correction that re-inspects or continues", () => {
+    for (const returnTo of ["Re-inspect", "Continue"]) {
+      const result = methodCorrectionValidator.safeParse({
+        ...base,
+        returnTo,
+        targetMethodOperationId: "mo_2"
+      });
+      expect(result.success).toBe(false);
+      expect(result.error?.issues[0]?.path).toEqual([
+        "targetMethodOperationId"
+      ]);
+    }
+  });
 });
 
 describe("methodCorrectionTriggerValidator", () => {

@@ -7,7 +7,8 @@ import {
   Checkbox,
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
-  MenuItem
+  MenuItem,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -17,7 +18,6 @@ import {
   LuCheck,
   LuCoins,
   LuFlaskConical,
-  LuPencil,
   LuText
 } from "react-icons/lu";
 import { useNavigate } from "react-router";
@@ -161,7 +161,7 @@ const LaborCategoriesTable = memo(
           disabled={!permissions.has(Permissions.Projects.LaborCategories.Edit)}
           onClick={() => navigate(path.to.laborCategory(row.id))}
         >
-          <MenuIcon icon={<LuPencil />} />
+          <MenuIcon icon={<EditIcon />} />
           <Trans>Edit Labor Category</Trans>
         </MenuItem>
       ),

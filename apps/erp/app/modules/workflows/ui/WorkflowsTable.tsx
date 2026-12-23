@@ -12,7 +12,8 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-  useDisclosure
+  useDisclosure,
+  EditIcon
 } from "@carbon/react";
 import { formatDate, formatRelativeTime } from "@carbon/utils/date";
 import { useLingui } from "@lingui/react/macro";
@@ -25,7 +26,6 @@ import {
   LuCirclePlus,
   LuCircleStop,
   LuHistory,
-  LuPencil,
   LuTag,
   LuText,
   LuTrash,
@@ -220,7 +220,7 @@ const WorkflowsTable = memo(
               renameDisclosure.onOpen();
             }}
           >
-            <MenuIcon icon={<LuPencil />} />
+            <MenuIcon icon={<EditIcon />} />
             {t`Rename Workflow`}
           </MenuItem>
           <MenuItem

@@ -138,6 +138,16 @@ const OVERRIDES: Record<string, Tool["permission"]> = {
   purchasing_cancelPurchaseRequisition: { module: null, actions: [] },
   purchasing_createPurchaseRequisition: { module: null, actions: [] },
   purchasing_updatePurchaseRequisition: { module: null, actions: [] },
+  // A rule's approvers are users, not a page: `run` checks View on the method
+  // (submit, resubmit) or that the caller approves the rule or wrote the
+  // request, and refuses an API key without Edit (`refuseKeyWithout`).
+  items_submitMethodChange: { module: null, actions: [] },
+  items_resubmitMethodChange: { module: null, actions: [] },
+  items_withdrawMethodChange: { module: null, actions: [] },
+  items_rejectMethodChange: { module: null, actions: [] },
+  // Withdrawn by the one who asked, an approver, or an editor when no rule is
+  // left: `run` checks View on the method and refuses a key without Edit.
+  items_withdrawMethodRelease: { module: null, actions: [] },
   quality_createRisk: { module: null, actions: [] },
   settings_setRecordCustomFields: { module: null, actions: [] },
   projects_upsertIndirectPool: { module: null, actions: [] },
@@ -508,6 +518,9 @@ const OVERRIDES: Record<string, Tool["permission"]> = {
   // Anyone who can view an element may comment on it, so the gate is View;
   // the insert is still a write (`@mcp write`).
   projects_insertProjectElementComment: read("projects.projects"),
+  // Anyone who can view a job operation may post in its chat, as with an
+  // element's comments: the gate is View; the insert is still a write.
+  production_createJobOperationNote: read("production.jobs"),
   // An employee corrects their own posted time (the My Time route requires
   // the employee role); the function refuses an entry that is not the
   // caller's.

@@ -48,6 +48,7 @@ export { maintenanceDispatchStatus } from "./maintenanceDispatch";
 export { makeMethodStatus } from "./makeMethod";
 export { materialRequestStatus } from "./materialRequest";
 export { memoStatus } from "./memo";
+export { methodChangeRequestStatus } from "./methodChangeRequest";
 export { nonConformanceStatus } from "./nonConformance";
 export { nonConformanceActionTaskStatus } from "./nonConformanceActionTask";
 export { nonConformanceApprovalTaskStatus } from "./nonConformanceApprovalTask";

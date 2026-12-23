@@ -26,18 +26,14 @@ import {
   Subheading,
   toast,
   useDisclosure,
-  VStack
+  VStack,
+  EditIcon
 } from "@carbon/react";
 import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { PostgrestResponse } from "@supabase/supabase-js";
 import { useState } from "react";
-import {
-  LuCirclePlus,
-  LuEllipsisVertical,
-  LuPencil,
-  LuTrash
-} from "react-icons/lu";
+import { LuCirclePlus, LuEllipsisVertical, LuTrash } from "react-icons/lu";
 import { useNavigate } from "react-router";
 import type { z } from "zod";
 import { OperationTypeIcon, SupplierAvatar } from "~/components";
@@ -419,7 +415,7 @@ function SupplierProcesses({ processId }: { processId?: string }) {
                         !permissions.has(Permissions.Resources.Processes.Edit)
                       }
                     >
-                      <DropdownMenuIcon icon={<LuPencil />} />
+                      <DropdownMenuIcon icon={<EditIcon />} />
                       <Trans>Edit Process</Trans>
                     </DropdownMenuItem>
                     <DropdownMenuItem

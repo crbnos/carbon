@@ -87,7 +87,7 @@ Closing an issue is where the affected material gets resolved. Each `nonConforma
   <Field name="Use As Is">Accept the deviation and authorize use of the material as it is.</Field>
 </FieldTable>
 
-**When can the operator work on the serial again?** With **Settings → Quality → Issues: Hold Units** enabled, closing an issue as **Use As Is** or **Rework** clears that issue's hold. If another open issue holds the same serial, the shop-floor picker shows its issue number. Once Quality clears the last hold, refresh the station and select the serial. A serial marked **Scrap** or **Return to Supplier** stays blocked after the issue closes. [See how holds appear on the shop floor](/docs/reference/mes#units-on-hold-for-a-quality-issue).
+**When can the operator work on the serial again?** With **Settings → Quality → Issues: Hold Units** enabled, closing an issue as **Use As Is** or **Rework** clears that issue's hold. A unit on an open [rework job](/docs/reference/rework-from-stock) stays On Hold until the job receives it. If another open issue holds the same serial, the shop-floor picker shows its issue number. Once Quality clears the last hold, refresh the station and select the serial. A serial marked **Scrap** or **Return to Supplier** stays blocked after the issue closes. [See how holds appear on the shop floor](/docs/reference/mes#units-on-hold-for-a-quality-issue).
 
 **What happens to inventory?** If the serial never entered stock, closing the issue as **Scrap** or **Return to Supplier** records the rejection with zero stock movement. For a stocked serial, Carbon deducts the quantity still on hand. A quantity already shipped back to the supplier is deducted only once.
 

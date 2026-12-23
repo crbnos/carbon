@@ -23,7 +23,8 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-  VStack
+  VStack,
+  EditIcon
 } from "@carbon/react";
 import { distinctItemText } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -39,7 +40,6 @@ import {
   LuCircleOff,
   LuCopy,
   LuGroup,
-  LuPencil,
   LuPlus,
   LuTag,
   LuTrash
@@ -325,7 +325,7 @@ const PriceListTable = memo(
                 navigate(buildOverrideHref(row));
               }}
             >
-              <MenuIcon icon={row.overrideId ? <LuPencil /> : <LuPlus />} />
+              <MenuIcon icon={row.overrideId ? <EditIcon /> : <LuPlus />} />
               {row.overrideId ? t`Edit Pricing` : t`Set Pricing`}
             </MenuItem>
             {row.overrideId && (

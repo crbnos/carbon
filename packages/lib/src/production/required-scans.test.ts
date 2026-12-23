@@ -9,6 +9,7 @@ import {
   issuedByJobMaterial,
   jobCompletionScanShortfall,
   netTrackedInputs,
+  reworkCompletionRefusal,
   type RequiredScanMaterial,
   requiredScanMessage,
   requiredScanShortfall,
@@ -281,5 +282,47 @@ describe("jobCompletionScanShortfall", () => {
         quantityComplete: 1
       })
     ).toEqual([]);
+  });
+});
+
+describe("reworkCompletionRefusal", () => {
+  const unit = (
+    quantity: number,
+    quantityIssued: number,
+    quantityScrapped = 0
+  ) => ({
+    quantity,
+    quantityIssued,
+    quantityScrapped
+  });
+
+  it("refuses a rework job whose units are not issued", () => {
+    expect(
+      reworkCompletionRefusal({
+        units: [unit(1, 1), unit(1, 0)],
+        quantityComplete: 2
+      })
+    ).toBe("Release the rework job first: its units are not issued");
+  });
+
+  it("refuses more than the units the job still has", () => {
+    expect(
+      reworkCompletionRefusal({
+        units: [unit(1, 1), unit(1, 1, 1)],
+        quantityComplete: 2
+      })
+    ).toBe("The rework job has only 1 units to complete");
+  });
+
+  it("lets a settled rework job complete", () => {
+    expect(
+      reworkCompletionRefusal({
+        units: [unit(1, 1), unit(1, 1, 1)],
+        quantityComplete: 1
+      })
+    ).toBeNull();
+    expect(
+      reworkCompletionRefusal({ units: [unit(50, 50)], quantityComplete: 50 })
+    ).toBeNull();
   });
 });

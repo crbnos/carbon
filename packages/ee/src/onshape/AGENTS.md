@@ -20,7 +20,7 @@ cd tests && pnpm exec vitest list integration/integrations/onshape
 - A stored plan lives 15 minutes, bound to its company and user. APPLY takes it with GETDEL just before the first write (`PANEL_PLAN_TTL_SECONDS`, `packages/ee/src/onshape/lib/panel-plan-store.ts`).
 - A failed read of the release's open change notice refuses the plan or the push; it never opens a second notice (`findOpenReleaseNotice`).
 - A release item the notice cannot take is deleted again and reported (`stageChangeNoticeItem`).
-- A manual BOM line is taken over only when its item type matches (`claimManualMethodLine`).
+- A manual BOM line is taken over only when its item type matches (`pushOnshapeAssembly`).
 - The panel is framed only by onshape.com, or by exactly the `baseUrl` of an active Government connection on this instance (`getConfiguredOnshapePanelOrigin`).
 - A panel session never changes company in place: a switch mints a new token and deletes the old one (`switchPanelSessionCompany`).
 - Panel routes refuse a non-employee with 401 or 403, never a redirect (`authorizePanel`).

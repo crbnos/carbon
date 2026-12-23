@@ -7,7 +7,8 @@ import {
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
   MenuItem,
-  useDisclosure
+  useDisclosure,
+  EditIcon
 } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -23,7 +24,6 @@ import {
   LuFileText,
   LuHash,
   LuMap,
-  LuPencil,
   LuShapes,
   LuShield,
   LuTrash,
@@ -321,7 +321,7 @@ const GaugesTable = memo((props: GaugesTableProps) => {
               navigate(`${path.to.gauge(row.id!)}?${params?.toString()}`);
             }}
           >
-            <MenuIcon icon={<LuPencil />} />
+            <MenuIcon icon={<EditIcon />} />
             Edit Gauge
           </MenuItem>
           {row.gaugeStatus === "Active" ? (

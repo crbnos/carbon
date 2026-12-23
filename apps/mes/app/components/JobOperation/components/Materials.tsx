@@ -20,6 +20,7 @@ import {
   useViewport,
   VStack
 } from "@carbon/react";
+import { indexBy } from "@carbon/utils/arrays";
 import { getItemReadableId } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Fragment, type ReactElement } from "react";
@@ -27,6 +28,7 @@ import {
   LuGitBranchPlus,
   LuMapPin,
   LuPackageCheck,
+  LuPackageOpen,
   LuPackageX,
   LuPersonStanding,
   LuTriangleAlert
@@ -34,7 +36,10 @@ import {
 import { MethodIcon, TrackingTypeIcon } from "#/components/Icons";
 import ItemThumbnail from "#/components/ItemThumbnail";
 import type { JobMaterialPickedItem } from "#/services/inventory.service";
-import type { BatchMaterialTotal } from "#/services/operations.service";
+import type {
+  BatchMaterialTotal,
+  KitPartUsedHere
+} from "#/services/operations.service";
 import type { JobMaterial, LiveStorageUnit } from "#/services/types";
 import { useItems } from "#/stores";
 import {
@@ -88,7 +93,11 @@ function pickLocation(material: JobMaterial): string | null {
 }
 
 /** The part's photo, from the items list the app already holds. */
-function MaterialThumbnail({ material }: { material: JobMaterial }) {
+function MaterialThumbnail({
+  material
+}: {
+  material: Pick<JobMaterial, "itemId">;
+}) {
   const [items] = useItems();
   const item = items.find((i) => i.id === material.itemId);
   return (
@@ -481,8 +490,61 @@ export function MaterialSource({
   );
 }
 
+/**
+ * Where a kit part used here was issued (with its kit, at another operation)
+ * and the steps of this operation that use it.
+ */
+/**
+ * Where a kit part is used on this operation, and how many: a point of use,
+ * not a material to issue. Its kit line above issues it.
+ */
+function KitPartUsedAt({ part }: { part: KitPartUsedHere }) {
+  const kit = part.via.kitReadableId;
+  const op = part.via.kitOperationOrder;
+  const steps = part.stepNumbers.join(", ");
+  const quantity = part.quantity;
+  return (
+    <VStack spacing={0} className="min-w-0">
+      <span className="text-sm font-medium text-foreground">
+        {part.stepNumbers.length === 0 ? (
+          <Trans>Used here: {quantity}</Trans>
+        ) : part.stepNumbers.length === 1 ? (
+          <Trans>
+            Used at step {steps}: {quantity}
+          </Trans>
+        ) : (
+          <Trans>
+            Used at steps {steps}: {quantity}
+          </Trans>
+        )}
+      </span>
+      <span className="text-muted-foreground text-xs">
+        {op === undefined ? (
+          <Trans>From kit {kit}</Trans>
+        ) : (
+          <Trans>
+            From kit {kit}, issued at Op {op}
+          </Trans>
+        )}
+      </span>
+    </VStack>
+  );
+}
+
+/** The subheading over the kit parts used here: they are not issued here. */
+function UsedAtStepsHeading() {
+  return (
+    <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+      <LuPackageOpen aria-hidden className="size-3.5" />
+      <Trans>Used at steps</Trans>
+    </span>
+  );
+}
+
 type OperationMaterialsProps = {
   materials: JobMaterial[];
+  /** Kit parts used at this operation's steps; issued with their kit. */
+  kitPartsUsedHere?: KitPartUsedHere[];
   operationId: string;
   parentIsSerial: boolean;
   /** Only for batched operations. */
@@ -509,12 +571,14 @@ type LayoutProps = OperationMaterialsProps & { groups: MaterialGroup[] };
 
 function MaterialsTable({
   groups,
+  kitPartsUsedHere = [],
   parentIsSerial,
   onIssue,
   onScrap,
   disabled
 }: LayoutProps) {
   const [items] = useItems();
+  const itemById = indexBy(items, (item) => item.id);
   const issueButton = (row: MaterialRow) => (
     <IssueMaterialButton
       material={row.material}
@@ -547,7 +611,7 @@ function MaterialsTable({
           </Tr>
         </Thead>
         <Tbody className="[&>tr]:border-b [&>tr:last-child]:border-0">
-          {groups.length === 0 ? (
+          {groups.length === 0 && kitPartsUsedHere.length === 0 ? (
             <Tr>
               <Td
                 colSpan={24}
@@ -682,6 +746,36 @@ function MaterialsTable({
               );
             })
           )}
+          {kitPartsUsedHere.length > 0 && (
+            // Points of use, issued with their kit: no stock or issue here.
+            <>
+              <Tr className="bg-muted/40">
+                <Td colSpan={5} className="py-2">
+                  <UsedAtStepsHeading />
+                </Td>
+              </Tr>
+              {kitPartsUsedHere.map((part) => (
+                <Tr
+                  key={`kitPartUsedHere-${part.via.kitMaterialId}-${part.itemId}`}
+                  className="bg-muted/20 [&>td]:py-2"
+                >
+                  <Td className="pl-10 max-w-[20vw]">
+                    <VStack spacing={0} className="min-w-0">
+                      <span className="font-semibold truncate max-w-full">
+                        {getItemReadableId(items, part.itemId)}
+                      </span>
+                      <span className="text-muted-foreground text-xs truncate max-w-full">
+                        {itemById.get(part.itemId)?.name}
+                      </span>
+                    </VStack>
+                  </Td>
+                  <Td colSpan={4}>
+                    <KitPartUsedAt part={part} />
+                  </Td>
+                </Tr>
+              ))}
+            </>
+          )}
         </Tbody>
       </Table>
     </div>
@@ -690,12 +784,14 @@ function MaterialsTable({
 
 function MaterialsList({
   groups,
+  kitPartsUsedHere = [],
   parentIsSerial,
   onIssue,
   onScrap,
   disabled
 }: LayoutProps) {
   const [items] = useItems();
+  const itemById = indexBy(items, (item) => item.id);
 
   // Stacked, so the part, its bins and the Issue button each get the full width.
   const renderRow = (row: MaterialRow) => {
@@ -783,7 +879,7 @@ function MaterialsList({
 
   return (
     <ul className="-mx-4 w-[calc(100%+2rem)] divide-y divide-border border-y bg-card">
-      {groups.length === 0 ? (
+      {groups.length === 0 && kitPartsUsedHere.length === 0 ? (
         <li className="py-8 text-center text-muted-foreground">
           <Trans>No materials</Trans>
         </li>
@@ -793,6 +889,26 @@ function MaterialsList({
           ...kitChildren.map(renderRow)
         ])
       )}
+      {kitPartsUsedHere.length > 0 && (
+        // Points of use, issued with their kit: no stock or issue here.
+        <li className="bg-muted/40 px-4 py-2">
+          <UsedAtStepsHeading />
+        </li>
+      )}
+      {kitPartsUsedHere.map((part) => (
+        <li
+          key={`kitPartUsedHere-${part.via.kitMaterialId}-${part.itemId}`}
+          className="flex flex-col gap-1 bg-muted/20 px-4 py-3 pl-8"
+        >
+          <span className="break-words text-base font-semibold leading-tight">
+            {getItemReadableId(items, part.itemId)}
+            <span className="ml-2 text-sm font-normal text-muted-foreground">
+              {itemById.get(part.itemId)?.name}
+            </span>
+          </span>
+          <KitPartUsedAt part={part} />
+        </li>
+      ))}
     </ul>
   );
 }

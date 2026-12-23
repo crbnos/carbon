@@ -51,7 +51,12 @@ export const PROCESSES = [
     type: "Process"
   },
   { name: "Final Inspection", factor: "Hours/Piece", type: "Inspection" },
-  { name: "Outside Processing", factor: "Total Hours", type: "Process" }
+  { name: "Outside Processing", factor: "Total Hours", type: "Process" },
+  // The FS-1000 fidget spinner demo line (items fidget-spinner.ts).
+  { name: "Ultrasonic Cleaning", factor: "Minutes/Piece", type: "Process" },
+  { name: "Bearing Pressing", factor: "Minutes/Piece", type: "Assembly" },
+  { name: "Press Fitting", factor: "Minutes/Piece", type: "Assembly" },
+  { name: "Packing", factor: "Minutes/Piece", type: "Assembly" }
 ];
 
 export const WORK_CENTERS = [
@@ -125,7 +130,12 @@ export const WORK_CENTER_PROCESS_LINKS: Array<[string, string]> = [
   ["QC Bench", "Final Inspection"],
   ["QC Bench", "Thermal Vacuum Test"],
   ["Potting Station", "Potting & Conformal Coat"],
-  ["Potting Station", "Clean Room Assembly"]
+  ["Potting Station", "Clean Room Assembly"],
+  // The FS-1000 fidget spinner demo line.
+  ["PCB Lab", "Ultrasonic Cleaning"],
+  ["Clean Room Bay A", "Bearing Pressing"],
+  ["Clean Room Bay A", "Press Fitting"],
+  ["QC Bench", "Packing"]
 ];
 
 export const WORK_CENTER_SHIFTS: Array<[string, string]> = [

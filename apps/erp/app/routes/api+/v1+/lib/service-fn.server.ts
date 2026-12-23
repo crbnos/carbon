@@ -66,7 +66,7 @@ export function contextFromAuthed(context: AuthedContext): ServiceContext {
       role: context.role,
       origin: context.origin
     },
-    context.workflowRunId
+    { workflowRunId: context.workflowRunId }
   );
 }
 

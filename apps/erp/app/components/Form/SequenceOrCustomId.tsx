@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { TermId } from "@carbon/content/glossary";
-import { useField } from "@carbon/form";
+import { useField, useFieldId } from "@carbon/form";
 import type { InputProps } from "@carbon/react";
 import {
   Button,
@@ -50,6 +50,7 @@ const SequenceOrCustomId = forwardRef<
   ) => {
     const { t } = useLingui();
     const placeholder = placeholderProp ?? t`Next Sequence`;
+    const fieldId = useFieldId(name);
     const {
       getInputProps,
       error,
@@ -61,7 +62,7 @@ const SequenceOrCustomId = forwardRef<
     return (
       <FormControl data-testid={getTestId("field", name)} isInvalid={!!error}>
         {label && (
-          <FormLabel htmlFor={name} isOptional={resolvedIsOptional}>
+          <FormLabel htmlFor={fieldId} isOptional={resolvedIsOptional}>
             <LabelWithHelp termId={termId}>{label}</LabelWithHelp>
           </FormLabel>
         )}
@@ -70,7 +71,7 @@ const SequenceOrCustomId = forwardRef<
             <Input
               ref={ref}
               {...getInputProps({
-                id: name,
+                id: fieldId,
                 placeholder: t`Custom ${label}`,
                 ...rest
               })}

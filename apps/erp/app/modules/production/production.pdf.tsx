@@ -138,7 +138,8 @@ export async function renderJobTravelerPdf(
     methodTree,
     { template: templateConfig, formats },
     operations,
-    items
+    items,
+    sourceVersions
   ] = await Promise.all([
     getCompany(client, companyId),
     getCompanySettings(client, companyId),
@@ -159,8 +160,30 @@ export async function renderJobTravelerPdf(
       .from("item")
       .select("*, modelUpload(thumbnailPath)")
       .in("id", itemIds)
+      .eq("companyId", companyId),
+    // A job's method is the version it was made from: its label prints.
+    client
+      .from("makeMethod")
+      .select("itemId, version, versionLabel")
+      .in("itemId", itemIds)
+      .not("versionLabel", "is", null)
       .eq("companyId", companyId)
   ]);
+  const labelOf = new Map(
+    (sourceVersions.data ?? []).map((m) => [
+      `${m.itemId}:${Number(m.version)}`,
+      m.versionLabel
+    ])
+  );
+  // "v1.2.0": a version is named by its label. A Draft has none until it is
+  // made Active; its number is identity only, never printed.
+  const methodRevisionOf = (method: {
+    itemId: string | null;
+    version: number;
+  }) => {
+    const label = labelOf.get(`${method.itemId}:${Number(method.version)}`);
+    return label ? `v${label}` : "Draft";
+  };
   if (company.error) {
     logger.error("Failed to load company", { error: company.error });
     throw new Error("Failed to load company");
@@ -299,7 +322,7 @@ export async function renderJobTravelerPdf(
         company: company.data as any,
         jobOperations: data.operations,
         batchNumber: data.batchNumber,
-        methodRevision: data.makeMethod.version?.toString(),
+        methodRevision: methodRevisionOf(data.makeMethod),
         formats
       })
     );
@@ -346,7 +369,7 @@ export async function renderJobTravelerPdf(
             includeMaterials={includeMaterials}
             includeOperations={includeOperations}
             materials={data.materials}
-            methodRevision={data.makeMethod.version?.toString()}
+            methodRevision={methodRevisionOf(data.makeMethod)}
             template={templateConfig}
             sections={sections}
           />

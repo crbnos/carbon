@@ -66,7 +66,7 @@ import { Edition } from "@carbon/utils/types";
 import { useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import posthog from "posthog-js";
-import type { ComponentProps, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Suspense, useEffect } from "react";
 import type {
   LoaderFunctionArgs,
@@ -516,11 +516,6 @@ function AppShell({
   } = loaderData;
   // During render, not in an effect: clientLoaders and the first child read it.
   setClientCompanyId(company?.id ?? null, user?.id ?? null);
-  // Not data a save or a realtime change touches, so it refreshes on its own.
-  const systemStatus = useLoaderQuery<typeof systemStatusLoader>(
-    path.to.api.systemStatus,
-    { invalidate: false, refetchInterval: RefreshRate.Low }
-  );
   useEffect(() => {
     shellLoadedAt = Date.now();
   }, [loaderData]);
@@ -677,11 +672,7 @@ function AppShell({
                           module sidebar from any page, not only from a table. */}
                       <CollapsibleSidebarProvider>
                         <Topbar />
-                        <ShellAnnouncement
-                          moveDate={systemStatus.data?.accountMoveDate}
-                          announcement={systemStatus.data?.announcement}
-                          userId={user?.id ?? ""}
-                        />
+                        <ShellAnnouncement userId={user?.id ?? ""} />
                         <main className="flex-1 overflow-y-auto scrollbar-hide relative">
                           <ModuleSidebarLayout>{page}</ModuleSidebarLayout>
                           {/* Room to scroll a page's end out from under the
@@ -745,21 +736,21 @@ function AppShell({
 }
 
 // Its own component, not part of the layout: react-aria's useLocale reads
-// useIsSSR, which re-renders synchronously right after hydration. In the layout
-// that re-render reached every Suspense boundary still hydrating below it and
-// threw "This Suspense boundary received an update before it finished
-// hydrating" on every page load.
-function ShellAnnouncement({
-  moveDate,
-  announcement,
-  userId
-}: {
-  moveDate: string | null | undefined;
-  announcement: ComponentProps<typeof AnnouncementBar>["announcement"];
-  userId: string;
-}) {
+// useIsSSR, and the system status query notifies through
+// useSyncExternalStore. Both re-render synchronously right after hydration. In
+// the layout that re-render reached every Suspense boundary still hydrating
+// below it and threw "This Suspense boundary received an update before it
+// finished hydrating" on every page load.
+function ShellAnnouncement({ userId }: { userId: string }) {
   const { t } = useLingui();
   const { locale } = useLocale();
+  // Not data a save or a realtime change touches, so it refreshes on its own.
+  const systemStatus = useLoaderQuery<typeof systemStatusLoader>(
+    path.to.api.systemStatus,
+    { invalidate: false, refetchInterval: RefreshRate.Low }
+  );
+  const moveDate = systemStatus.data?.accountMoveDate;
+  const announcement = systemStatus.data?.announcement;
   // The account move outranks the deployment-wide announcement, and cannot
   // be dismissed: it stays until the date is cleared on the company.
   const shown = moveDate

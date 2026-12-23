@@ -46,6 +46,7 @@ export const SAMPLE_JOB_TRAVELER = {
     ]
   },
   jobMakeMethod: { id: "jmm-1", version: 2 },
+  methodVersionLabel: "1.1.0",
   jobOperations: [
     {
       id: "op-1",

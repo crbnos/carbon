@@ -4,7 +4,13 @@
 
 import { Permissions } from "@carbon/database/access";
 import type { ContractBillingBasis } from "@carbon/database/contract-schedule";
-import { BarProgress, MenuIcon, MenuItem, useDisclosure } from "@carbon/react";
+import {
+  BarProgress,
+  MenuIcon,
+  MenuItem,
+  useDisclosure,
+  EditIcon
+} from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { memo, useMemo, useState } from "react";
@@ -13,7 +19,6 @@ import {
   LuCalendar,
   LuCalendarClock,
   LuDollarSign,
-  LuPencil,
   LuSquareUser,
   LuStar,
   LuTag,
@@ -249,7 +254,7 @@ const ContractsTable = memo((props: ContractsTableProps) => {
             navigate(path.to.contract(row.id!));
           }}
         >
-          <MenuIcon icon={<LuPencil />} />
+          <MenuIcon icon={<EditIcon />} />
           <Trans>Edit</Trans>
         </MenuItem>
         <MenuItem

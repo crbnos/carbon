@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="steel" x1="0.2" y1="0" x2="0.85" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.34" stop-color="#dfe6ea"/>
+      <stop offset="0.6" stop-color="#9aa2a9"/>
+      <stop offset="1" stop-color="#4e5459"/>
+    </linearGradient>
+    <linearGradient id="side" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#5b6167"/>
+      <stop offset="0.3" stop-color="#c3c9cd"/>
+      <stop offset="0.6" stop-color="#9aa2a9"/>
+      <stop offset="1" stop-color="#4e5459"/>
+    </linearGradient>
+    <linearGradient id="dark" x1="0.2" y1="0" x2="0.85" y2="1">
+      <stop offset="0" stop-color="#6e747a"/>
+      <stop offset="0.55" stop-color="#3b4044"/>
+      <stop offset="1" stop-color="#1a1e21"/>
+    </linearGradient>
+    <radialGradient id="shadow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#000" stop-opacity="0.30"/>
+      <stop offset="0.6" stop-color="#000" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <ellipse cx="512" cy="770" rx="300" ry="50" fill="url(#shadow)"/>
+
+  <path d="M300 760 L300 700 L720 700 L720 760 Z" fill="url(#side)" stroke="#41474c" stroke-width="3"/>
+  <path d="M560 700 L560 220 L680 220 L680 700 Z" fill="url(#steel)" stroke="#41474c" stroke-width="3"/>
+  <path d="M380 220 L680 220 L680 330 L380 330 Z" fill="url(#steel)" stroke="#41474c" stroke-width="3"/>
+  <path d="M430 330 L490 330 L490 520 L430 520 Z" fill="url(#side)" stroke="#41474c" stroke-width="3"/>
+  <path d="M420 640 L500 640 L500 700 L420 700 Z" fill="url(#dark)" stroke="#41474c" stroke-width="3"/>
+  <path d="M460 270 L250 140" stroke="#41474c" stroke-width="22" stroke-linecap="round"/>
+  <path d="M460 270 L250 140" stroke="#c3c9cd" stroke-width="14" stroke-linecap="round"/>
+  <circle cx="460" cy="270" r="34" fill="url(#steel)" stroke="#41474c" stroke-width="3"/>
+  <circle cx="250" cy="140" r="26" fill="url(#dark)" stroke="#41474c" stroke-width="3"/>
+</svg>

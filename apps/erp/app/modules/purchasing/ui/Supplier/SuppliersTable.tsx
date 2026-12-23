@@ -21,7 +21,8 @@ import {
   MenuIcon,
   MenuItem,
   toast,
-  useDisclosure
+  useDisclosure,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -35,7 +36,6 @@ import {
   LuHash,
   LuMail,
   LuMapPin,
-  LuPencil,
   LuPhone,
   LuPrinter,
   LuShapes,
@@ -515,7 +515,7 @@ const SuppliersTable = memo(function SuppliersTable({
           shortcut={MENU_ITEM_SHORTCUTS.edit}
           onClick={() => navigate(path.to.supplier(row.id!))}
         >
-          <MenuIcon icon={<LuPencil />} />
+          <MenuIcon icon={<EditIcon />} />
           <Trans>Edit Supplier</Trans>
         </MenuItem>
         <MenuItem

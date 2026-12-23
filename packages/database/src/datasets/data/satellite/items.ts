@@ -18,6 +18,14 @@ import type {
   SupplierLinkSpec
 } from "../../types.ts";
 import { satelliteAssembly } from "./assembly.ts";
+import {
+  FS_BUY_PARTS,
+  FS_CONSUMABLES,
+  FS_MAKE_PARTS,
+  FS_METHODS,
+  FS_TOOLS
+} from "./fidget-spinner.ts";
+import { YO_BUY_PARTS, YO_MAKE_PARTS, YO_METHODS, YO_TOOLS } from "./yo-yo.ts";
 
 // ---------------------------------------------------------------------------
 // Satellite item catalog for Orbital Systems Inc.
@@ -27,6 +35,8 @@ import { satelliteAssembly } from "./assembly.ts";
 //   Buy Parts:  BAT- / RW- / ST- / TXRX- / THR- / TANK- / VLV- / FST- / BRG- /
 //               PCB-BARE-
 //   MAT- = Materials, TL- = Tools, CN- = Consumables; services are keyed by name
+//   FS- = the fidget spinner demo (fidget-spinner.ts), every type
+//   YO- = the yo-yo demo's parts, tools and kit (yo-yo.ts)
 // PCB- spans both: the bare board is bought, the populated assemblies are made.
 // ---------------------------------------------------------------------------
 
@@ -1134,18 +1144,21 @@ export const BATCH_PROPERTIES: BatchPropertySpec[] = [
     listOptions: ["A", "B"]
   },
   { item: "MAT-AL7075-PLT", label: "Heat number", dataType: "text" },
-  { item: "MAT-AL7075-PLT", label: "Mill cert received", dataType: "boolean" }
+  { item: "MAT-AL7075-PLT", label: "Mill cert received", dataType: "boolean" },
+  // The FS-1000 spinner's retaining compound: shelf-life limited.
+  { item: "FS-3001", label: "Expiry date", dataType: "date" },
+  { item: "YO-2002", label: "Supplier lot", dataType: "text" }
 ];
 
 export const satelliteItems: ItemsData = {
   assembly: satelliteAssembly,
-  buyParts: BUY_PARTS,
+  buyParts: [...BUY_PARTS, ...FS_BUY_PARTS, ...YO_BUY_PARTS],
   materials: MATERIALS,
-  consumables: CONSUMABLES,
-  tools: TOOLS,
+  consumables: [...CONSUMABLES, ...FS_CONSUMABLES],
+  tools: [...TOOLS, ...FS_TOOLS, ...YO_TOOLS],
   services: SERVICES,
-  makeParts: MAKE_PARTS,
-  methods: METHODS,
+  makeParts: [...MAKE_PARTS, ...FS_MAKE_PARTS, ...YO_MAKE_PARTS],
+  methods: [...METHODS, ...FS_METHODS, ...YO_METHODS],
   supplierLinks: SUPPLIER_LINKS,
   supersessions: SUPERSESSIONS,
   customerParts: CUSTOMER_PARTS,

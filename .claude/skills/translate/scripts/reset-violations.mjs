@@ -5,6 +5,13 @@
 //   node .claude/skills/translate/scripts/reset-violations.mjs --locale zh --dry-run
 //   node .claude/skills/translate/scripts/reset-violations.mjs --locale zh
 //   node .claude/skills/translate/scripts/reset-violations.mjs --locale zh --include-advisory
+//   node .claude/skills/translate/scripts/reset-violations.mjs --locale zh --term Correction \
+//     --include-advisory --except "timesheet|charge number"
+//
+// --term limits the reset to one glossary term: a newly added term must not drag
+// in the locale's whole backlog for every other term. --except is a msgid regex
+// (case-insensitive) left untouched — the non-domain senses an `ambiguity` note
+// names, which --include-advisory would otherwise blank too.
 //
 // Enforced-only by default: blanking advisory hits would re-translate strings
 // that were probably right. Always records what it cleared (and the old values)
@@ -33,6 +40,8 @@ const flag = (n) => {
 const dryRun = argv.includes("--dry-run");
 const includeAdvisory = argv.includes("--include-advisory");
 const locale = flag("locale");
+const onlyTerm = flag("term");
+const except = flag("except") ? new RegExp(flag("except"), "i") : null;
 
 const doc = loadGlossary();
 if (!locale) {
@@ -49,6 +58,11 @@ if (coverage.filled === 0) {
   console.error(
     `${locale} has no approved terms in the glossary — there is nothing to reset against. Fill packages/locale/locales/glossary.json first.`,
   );
+  process.exit(1);
+}
+
+if (onlyTerm && !doc.terms.some((e) => e.term === onlyTerm)) {
+  console.error(`Unknown term "${onlyTerm}" — it must match a glossary entry's \`term\` exactly.`);
   process.exit(1);
 }
 
@@ -71,9 +85,11 @@ for (const catalog of CATALOGS) {
 
   for (const entry of entries) {
     if (!entry.msgid || !entry.msgstr) continue;
+    if (except?.test(entry.msgid)) continue;
     const hits = termsInString(entry.msgid, matcher);
     const bad = [];
     for (const hit of hits) {
+      if (onlyTerm && hit.term !== onlyTerm) continue;
       const want = approved.get(hit.term);
       if (!want) continue;
       if (usesApprovedTerm(entry.msgstr, want)) continue;
@@ -97,7 +113,9 @@ for (const catalog of CATALOGS) {
 
 console.log(`${locale}: ${coverage.filled}/${coverage.total} approved terms`);
 for (const s of summary) console.log(`  ${s.catalog}: ${s.cleared} translation(s) ${dryRun ? "would be" : ""} cleared`);
-console.log(`Total: ${totalCleared}${includeAdvisory ? " (including advisory)" : " (enforced only)"}`);
+console.log(
+  `Total: ${totalCleared}${includeAdvisory ? " (including advisory)" : " (enforced only)"}${onlyTerm ? `, term "${onlyTerm}" only` : ""}`,
+);
 
 if (dryRun) {
   console.log(`\nDRY RUN — nothing written. Sample:`);
@@ -113,8 +131,8 @@ if (dryRun) {
 
 if (totalCleared) {
   mkdirSync(RECORD_DIR, { recursive: true });
-  const path = `${RECORD_DIR}/reset-${locale}.json`;
-  writeFileSync(path, JSON.stringify({ locale, includeAdvisory, coverage, summary }, null, 2));
+  const path = `${RECORD_DIR}/reset-${locale}${onlyTerm ? `-${onlyTerm.toLowerCase().replace(/\W+/g, "-")}` : ""}.json`;
+  writeFileSync(path, JSON.stringify({ locale, term: onlyTerm ?? null, except: except?.source ?? null, includeAdvisory, coverage, summary }, null, 2));
   console.log(`\nRecord written: ${path}`);
   console.log(`The old values are in that file — recoverable if a re-translation goes wrong.`);
   console.log(`Next: run the /translate skill to refill the ${totalCleared} now-empty entries.`);

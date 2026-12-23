@@ -30,21 +30,9 @@ import type {
 } from "~/modules/settings/types";
 import { path } from "~/utils/path";
 
-export function makeMethodPath(method: {
-  itemId: string;
-  itemType: string;
-  makeMethodId: string;
-}): string | null {
-  switch (method.itemType) {
-    case "Part":
-      return path.to.partMake(method.itemId, method.makeMethodId);
-    case "Tool":
-      return path.to.toolMake(method.itemId, method.makeMethodId);
-    case "Service":
-      return path.to.serviceMake(method.itemId, method.makeMethodId);
-    default:
-      return null;
-  }
+/** The method editor of the make method a row names. */
+export function makeMethodPath(method: { makeMethodId: string }): string {
+  return path.to.method("make", method.makeMethodId);
 }
 
 const PARTS_SHOWN = 3;
@@ -120,16 +108,11 @@ export const MethodsMissingPullFromTable = memo(
         {
           accessorKey: "readableId",
           header: t`Part`,
-          cell: ({ row }) => {
-            const to = makeMethodPath(row.original);
-            return to ? (
-              <Hyperlink to={to}>{row.original.readableId}</Hyperlink>
-            ) : (
-              <span className="whitespace-nowrap">
-                {row.original.readableId}
-              </span>
-            );
-          },
+          cell: ({ row }) => (
+            <Hyperlink to={makeMethodPath(row.original)}>
+              {row.original.readableId}
+            </Hyperlink>
+          ),
           meta: { mobile: "P1", icon: <LuBookMarked /> }
         },
         {

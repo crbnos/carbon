@@ -718,6 +718,28 @@ export type Events = {
     };
   };
 
+  // Brings one job's method up to a released version
+  // (`methodUpgradeFunction`, in the ERP).
+  "carbon/method-upgrade": {
+    data: {
+      jobId: string;
+      makeMethodId: string;
+      expectedRevision: number;
+      keepJobOnConflict: boolean;
+      userId: string;
+      companyId: string;
+    };
+  };
+  // Snapshots the Active make method versions that have none. Without a
+  // company, fans out one event per company with work
+  // (`methodSnapshotBackfillFunction`, in the ERP).
+  "carbon/method-snapshot-backfill": {
+    data: {
+      companyId?: string;
+      userId: string;
+    };
+  };
+
   // Sent by pg_cron when there is work (`util.sweep_notification_digest`,
   // `util.sweep_workflow_run_retention`), never by app code.
   "carbon/notification-digest.process": {

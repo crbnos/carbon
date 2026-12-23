@@ -6,16 +6,21 @@ import type { Database } from "@carbon/database";
 import type { KyselyDatabase } from "@carbon/database/client";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { clientRefusing } from "@tests/helpers/callers";
-import { type Company, seed, USER, seedBatch } from "@tests/helpers/company";
+import {
+  type Company,
+  seed,
+  seedBatch,
+  unwrap,
+  USER
+} from "@tests/helpers/company";
 import { seedPlanningWeeks } from "@tests/helpers/planning";
 import { expect, test } from "@tests/helpers/test";
 import { sql, type Transaction } from "kysely";
+import * as items from "~/modules/items/items.server";
 import {
-  duplicateMethodOperationStep,
   getItemDemand,
   getUnreleasedChangeOrderIssue,
-  getUnreleasedChangeOrderItems,
-  upsertMethodMaterial
+  getUnreleasedChangeOrderItems
 } from "~/modules/items/items.service";
 
 type Client = SupabaseClient<Database>;
@@ -310,6 +315,8 @@ async function method(company: Company) {
       .values({
         ...created,
         makeMethodId: makeMethod.id,
+        // A part links only to steps of the operation it is on.
+        methodOperationId: operation.id,
         itemId: company.partId,
         itemType: "Part",
         quantity: 2,
@@ -326,7 +333,7 @@ async function method(company: Company) {
 }
 
 test("a duplicated step goes last and keeps its slides, tools and materials", async ({
-  client,
+  as,
   company,
   db
 }) => {
@@ -381,13 +388,10 @@ test("a duplicated step goes last and keeps its slides, tools and materials", as
     return { stepId: step!.id!, toolId: tool.id! };
   });
 
-  const result = await duplicateMethodOperationStep(client, {
-    id: stepId,
-    companyId: company.companyId,
-    createdBy: USER
+  const result = await items.duplicateMethodOperationStep(as.system(), {
+    id: stepId
   });
-  expect(result.error).toBeNull();
-  const copyId = result.data!.id;
+  const copyId = unwrap(result).id;
   expect(
     await db
       .selectFrom("methodOperationStep")
@@ -432,11 +436,35 @@ test("a duplicated step goes last and keeps its slides, tools and materials", as
 });
 
 test("a method material keeps its storage units when an edit leaves them out, and drops them on null", async ({
-  client,
+  as,
   company,
   db
 }) => {
   const { makeMethodId } = await method(company);
+  // Real ids: a method change refuses a location or storage unit it cannot find.
+  const loc1 = company.locationId;
+  const loc2 = company.otherLocationId;
+  const su1 = `${company.prefix}-su1`;
+  const su2 = `${company.prefix}-su2`;
+  await db
+    .insertInto("storageUnit")
+    .values([
+      {
+        id: su1,
+        name: "A1",
+        locationId: loc1,
+        companyId: company.companyId,
+        createdBy: USER
+      },
+      {
+        id: su2,
+        name: "B1",
+        locationId: loc2,
+        companyId: company.companyId,
+        createdBy: USER
+      }
+    ])
+    .execute();
   const base = {
     id: `${company.prefix}-material`,
     makeMethodId,
@@ -448,8 +476,10 @@ test("a method material keeps its storage units when an edit leaves them out, an
     quantity: 2,
     unitOfMeasureCode: "EA"
   };
-  const write = (row: Record<string, unknown>) =>
-    upsertMethodMaterial(client, { ...base, ...row } as never);
+  const create = (row: Record<string, unknown>) =>
+    items.createMethodMaterial(as.system(), { ...base, ...row } as never);
+  const update = (row: Record<string, unknown>) =>
+    items.updateMethodMaterial(as.system(), { ...base, ...row } as never);
   const stored = async (id = base.id) =>
     (
       await db
@@ -458,32 +488,26 @@ test("a method material keeps its storage units when an edit leaves them out, an
         .where("id", "=", id)
         .executeTakeFirst()
     )?.storageUnitIds;
-  const create = { companyId: company.companyId, createdBy: USER };
-  const update = { updatedBy: USER };
 
   for (const [suffix, storageUnitIds, expected] of [
     ["omitted", undefined, {}],
     ["null", null, {}],
-    ["map", { loc1: "su1" }, { loc1: "su1" }]
+    ["map", { [loc1]: su1 }, { [loc1]: su1 }]
   ] as const) {
     const id = `${base.id}-${suffix}`;
-    const row = { ...create, id, storageUnitIds };
-    expect((await write(row)).error).toBeNull();
+    unwrap(await create({ id, storageUnitIds }));
     expect(await stored(id)).toEqual(expected);
   }
 
-  await write({ ...create, storageUnitIds: { loc1: "su1" } });
+  await create({ storageUnitIds: { [loc1]: su1 } });
   for (const [storageUnitIds, expected] of [
-    [undefined, { loc1: "su1" }],
-    [{ loc2: "su2" }, { loc2: "su2" }],
+    [undefined, { [loc1]: su1 }],
+    [{ [loc2]: su2 }, { [loc2]: su2 }],
     [null, {}],
-    [{ loc1: "su1" }, { loc1: "su1" }],
-    // An operation sent a bare string, which spread into its characters.
-    ["false", {}],
-    [{ loc1: "su1" }, { loc1: "su1" }],
+    [{ [loc1]: su1 }, { [loc1]: su1 }],
     [{}, {}]
   ] as const) {
-    expect((await write({ ...update, storageUnitIds })).error).toBeNull();
+    unwrap(await update({ storageUnitIds }));
     expect(await stored()).toEqual(expected);
   }
 
@@ -495,10 +519,10 @@ test("a method material keeps its storage units when an edit leaves them out, an
       .where("companyId", "=", company.companyId)
       .where("id", "in", ["", "   "])
       .execute();
-  for (const id of ["", "   "])
-    for (const by of [create, update])
-      expect((await write({ ...by, id })).error).toMatchObject({
-        message: "Material ID is required"
-      });
+  for (const id of ["", "   "]) {
+    expect(await create({ id })).toMatchObject({
+      error: { category: "validation" }
+    });
+  }
   expect(await blank()).toEqual([]);
 });

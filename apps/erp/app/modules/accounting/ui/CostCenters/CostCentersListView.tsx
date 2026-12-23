@@ -8,14 +8,14 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   IconButton,
-  MENU_ITEM_SHORTCUTS
+  MENU_ITEM_SHORTCUTS,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import {
   LuChevronRight,
   LuCircleDollarSign,
   LuEllipsisVertical,
-  LuPencil,
   LuPlus,
   LuTrash2
 } from "react-icons/lu";
@@ -90,7 +90,7 @@ function CostCentersRow({
                 shortcut={MENU_ITEM_SHORTCUTS.edit}
                 onClick={() => onEdit(costCenter.id!)}
               >
-                <LuPencil className="mr-2 size-4" />
+                <EditIcon className="mr-2 size-4" />
                 <Trans>Edit</Trans>
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => onAddChild(costCenter.id!)}>

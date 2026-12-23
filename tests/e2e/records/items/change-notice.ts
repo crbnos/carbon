@@ -15,11 +15,11 @@ import {
 import type {
   changeNoticeAffectedItemValidator,
   changeNoticeNewPartValidator,
-  changeNoticeValidator,
-  methodMaterialValidator
+  changeNoticeValidator
 } from "~/modules/items/items.models";
 import type { Context } from "../../context.ts";
 import { laterDate } from "../made-up.ts";
+import { addMethodPart, type MethodPart, openMethod } from "./method.ts";
 import { Part } from "./part.ts";
 
 type ChangeNoticeInput = TestFormInput<typeof changeNoticeValidator>;
@@ -31,8 +31,6 @@ const newPart = form<NewPartInput>("changeNotice.affectedItem");
 const existingItem = form<
   TestFormInput<typeof changeNoticeAffectedItemValidator>
 >("changeNotice.affectedItem");
-const material =
-  form<TestFormInput<typeof methodMaterialValidator>>("method.material");
 
 /** The stages a notice is advanced through before it can be released. */
 const stagesBeforeRelease = [
@@ -72,7 +70,7 @@ export class ChangeNotice extends TestRecord<Made<typeof create>, Context> {
   /** The affected item the modal opened once it was added. */
   private async openedItem() {
     // Only an affected item's own page has its method.
-    await this.ui.sees(/^Bill of Process/);
+    await this.ui.sees("Edit method");
     return this.ui.recordId(`items/change-notice/${this.made.id}`);
   }
 
@@ -121,12 +119,12 @@ export class ChangeNotice extends TestRecord<Made<typeof create>, Context> {
     return { affectedId: await this.openedItem() };
   }
 
-  /** Puts `component` on the bill of material the affected item drafts. */
-  async addMaterial(affectedId: string, component: { readableId: string }) {
+  /** Puts `component` on the bill of material the affected item drafts,
+   *  in the method editor. */
+  async addMaterial(affectedId: string, component: MethodPart) {
     await this.app.goto(this.affected(affectedId));
-    await this.ui.press("Add Item");
-    await this.ui.save(material, {
-      itemId: component.readableId,
+    await addMethodPart(this.ui, {
+      part: component,
       quantity: faker.number.int({ min: 1, max: 10 })
     });
   }
@@ -169,7 +167,8 @@ export class ChangeNotice extends TestRecord<Made<typeof create>, Context> {
       component: { readableId: string }
     ) => {
       await this.app.goto(this.affected(affectedId));
-      await this.ui.sees(component.readableId);
+      await openMethod(this.ui);
+      await this.ui.in("tree").sees(component.readableId);
     }
   };
 }

@@ -119,9 +119,9 @@ async function createOrder(db: Db, setup: Setup = {}) {
     `.execute(trx);
     if (setup.ruleFrom !== undefined) {
       await sql`
-        INSERT INTO "approvalRule" ("documentType", "defaultApproverId", "lowerBoundAmount",
+        INSERT INTO "approvalRule" ("documentType", "approverGroupIds", "lowerBoundAmount",
           "companyId", "createdBy")
-        VALUES ('purchaseOrder', 'system', ${setup.ruleFrom}, ${companyId}, 'system')
+        VALUES ('purchaseOrder', ARRAY['system']::text[], ${setup.ruleFrom}, ${companyId}, 'system')
       `.execute(trx);
     }
     if (setup.approvedAmount !== undefined) {

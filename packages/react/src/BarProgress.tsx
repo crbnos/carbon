@@ -41,7 +41,11 @@ interface BarProgressProps {
   activeClassName?: string;
   /** Class name for the inactive (unfilled) bars */
   inactiveClassName?: string;
-  /** Phones: label above the bar, value under it, value not truncated. */
+  /**
+   * Phones: label above the bar, value under it, value not truncated. Uses the
+   * operator screen's `op-*` breakpoints: the viewport, or the ERP preview's
+   * device frame.
+   */
   stackOnPhone?: boolean;
 }
 
@@ -106,7 +110,8 @@ export function BarProgress({
             <span
               className={cn(
                 "shrink-0 text-sm font-medium text-foreground",
-                stackOnPhone && "max-md:min-w-0 max-md:truncate max-md:text-xs"
+                stackOnPhone &&
+                  "op-max-md:min-w-0 op-max-md:truncate op-max-md:text-xs"
               )}
             >
               {label}
@@ -119,7 +124,7 @@ export function BarProgress({
               title={valueText}
               className={cn(
                 "min-w-0 truncate text-xs font-mono tabular-nums text-muted-foreground",
-                stackOnPhone && "max-md:hidden"
+                stackOnPhone && "op-max-md:hidden"
               )}
             >
               {value}
@@ -155,7 +160,7 @@ export function BarProgress({
         <span className="sr-only">{Math.round(percentage)}%</span>
       </div>
       {stackOnPhone && value ? (
-        <span className="mt-1 hidden break-words text-xs font-mono tabular-nums text-muted-foreground max-md:block">
+        <span className="mt-1 hidden break-words text-xs font-mono tabular-nums text-muted-foreground op-max-md:block">
           {value}
         </span>
       ) : null}

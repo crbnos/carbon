@@ -957,6 +957,7 @@ export const manifest = {
   }),
   jobMakeMethod: company({ read: "employee" }),
   jobMaterial: company({ read: "employee" }),
+  jobReworkUnit: company({ read: "employee" }),
   // Written only by the scrapJobPart posting (system connection).
   jobMaterialScrap: company({ create: false, update: false, delete: false }),
   jobMaterialStep: policies({
@@ -964,6 +965,12 @@ export const manifest = {
     insert: exists("jobMaterial", "jobMaterialId", "create"),
     update: exists("jobMaterial", "jobMaterialId", "update"),
     delete: exists("jobMaterial", "jobMaterialId", "delete")
+  }),
+  jobMaterialUse: policies({
+    select: exists("jobMaterial", "kitMaterialId", "employee"),
+    insert: exists("jobMaterial", "kitMaterialId", "create"),
+    update: exists("jobMaterial", "kitMaterialId", "update"),
+    delete: exists("jobMaterial", "kitMaterialId", "delete")
   }),
   jobOperation: company({ read: "employee" }),
   jobOperationBatch: company({ read: "employee" }),
@@ -1196,14 +1203,25 @@ export const manifest = {
       inCompany("companyId", "delete")
     )
   }),
+  methodChangeRequest: serviceOnly(),
   methodCorrection: company(),
   methodCorrectionTrigger: company(),
+  // A draft is private to the user who writes it.
+  methodDraft: policies({
+    all: and(owner("userId"), inCompany("companyId", "employee"))
+  }),
   methodMaterial: company(),
   methodMaterialStep: policies({
     select: exists("methodMaterial", "methodMaterialId", "employee"),
     insert: exists("methodMaterial", "methodMaterialId", "create"),
     update: exists("methodMaterial", "methodMaterialId", "update"),
     delete: exists("methodMaterial", "methodMaterialId", "delete")
+  }),
+  methodMaterialUse: policies({
+    select: exists("methodMaterial", "kitMaterialId", "employee"),
+    insert: exists("methodMaterial", "kitMaterialId", "create"),
+    update: exists("methodMaterial", "kitMaterialId", "update"),
+    delete: exists("methodMaterial", "kitMaterialId", "delete")
   }),
   methodOperation: company(),
   methodOperationParameter: company({ read: "employee" }),
@@ -1215,6 +1233,25 @@ export const manifest = {
     insert: exists("methodOperationTool", "methodOperationToolId", "create"),
     update: exists("methodOperationTool", "methodOperationToolId", "update"),
     delete: exists("methodOperationTool", "methodOperationToolId", "delete")
+  }),
+  // A commit is append-only: the commit engine inserts it, nothing changes it.
+  // Each row belongs to one method root, whose page gates it.
+  methodRevision: policies({
+    select: or(
+      exists("makeMethod", "makeMethodId", "view"),
+      exists("quoteMakeMethod", "quoteMakeMethodId", "view"),
+      exists("jobMakeMethod", "jobMakeMethodId", "employee")
+    ),
+    insert: or(
+      exists("makeMethod", "makeMethodId", "update"),
+      exists("quoteMakeMethod", "quoteMakeMethodId", "update"),
+      exists("jobMakeMethod", "jobMakeMethodId", "update")
+    )
+  }),
+  // A released version's content: written once on activation, never changed.
+  methodVersionSnapshot: policies({
+    select: exists("makeMethod", "makeMethodId", "view"),
+    insert: exists("makeMethod", "makeMethodId", "update")
   }),
   // Every item page writes it (the registry: Parts, alsoWrittenBy).
   modelUpload: company({ read: "employee" }),
@@ -1549,6 +1586,12 @@ export const manifest = {
     insert: exists("quoteMaterial", "quoteMaterialId", "create"),
     update: exists("quoteMaterial", "quoteMaterialId", "update"),
     delete: exists("quoteMaterial", "quoteMaterialId", "delete")
+  }),
+  quoteMaterialUse: policies({
+    select: exists("quoteMaterial", "kitMaterialId", "employee"),
+    insert: exists("quoteMaterial", "kitMaterialId", "create"),
+    update: exists("quoteMaterial", "kitMaterialId", "update"),
+    delete: exists("quoteMaterial", "kitMaterialId", "delete")
   }),
   quoteOperation: company(),
   quoteOperationParameter: company({ read: "employee" }),

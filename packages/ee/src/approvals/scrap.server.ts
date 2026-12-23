@@ -510,7 +510,7 @@ export async function getScrapApprovalRequirement(
 
   const rules = await serviceRole
     .from("approvalRule")
-    .select("approverGroupIds, defaultApproverId")
+    .select("approverGroupIds")
     .eq("documentType", "scrap")
     .eq("companyId", args.companyId)
     .eq("enabled", true)
@@ -535,10 +535,7 @@ export async function getScrapApprovalRequirement(
   const candidateIds = [
     ...new Set([
       ...expanded.flat(),
-      ...rules.data.flatMap((rule) => [
-        ...(rule.approverGroupIds ?? []),
-        ...(rule.defaultApproverId ? [rule.defaultApproverId] : [])
-      ])
+      ...rules.data.flatMap((rule) => rule.approverGroupIds ?? [])
     ])
   ].filter((id) => id !== args.recordedBy);
 

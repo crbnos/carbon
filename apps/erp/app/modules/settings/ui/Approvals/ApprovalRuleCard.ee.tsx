@@ -26,11 +26,12 @@ import {
   MENU_ITEM_SHORTCUTS,
   Status,
   useDisclosure,
-  MoneyText
+  MoneyText,
+  EditIcon
 } from "@carbon/react";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { memo, useCallback, useId, useMemo } from "react";
-import { LuEllipsisVertical, LuPencil, LuTrash } from "react-icons/lu";
+import { LuEllipsisVertical, LuTrash } from "react-icons/lu";
 import { useNavigate } from "react-router";
 import ConfirmDelete from "~/components/Modals/ConfirmDelete";
 import { useCurrencyFormatter, usePermissions, useUrlParams } from "~/hooks";
@@ -41,21 +42,16 @@ import ApprovalRuleDetails, {
 } from "./ApprovalRuleDetails.ee";
 
 /**
- * The people a rule names, as an approver or its default approver, who cannot
+ * The people a rule names, who cannot
  * approve today (`listedPersonCanApprove`): a rule saved before they were
  * deactivated, or before the save refused them, still names them.
  */
 function useApproversWhoCannotApprove({
-  approverGroupIds,
-  defaultApproverId
-}: Pick<
-  ApprovalRule,
-  "approverGroupIds" | "defaultApproverId"
->): ApproversWhoCannotApprove {
+  approverGroupIds
+}: Pick<ApprovalRule, "approverGroupIds">): ApproversWhoCannotApprove {
   const [people] = usePeople();
   return useMemo(() => {
     const named = new Set(approverGroupIds ?? []);
-    if (defaultApproverId) named.add(defaultApproverId);
     const inactive: string[] = [];
     const consoleOperators: string[] = [];
     for (const person of people) {
@@ -64,17 +60,24 @@ function useApproversWhoCannotApprove({
       else consoleOperators.push(person.name);
     }
     return { inactive, consoleOperators };
-  }, [people, approverGroupIds, defaultApproverId]);
+  }, [people, approverGroupIds]);
 }
 
 type ApprovalRuleCardProps = {
   rule: ApprovalRule & { approverGroupNames?: string[] };
   documentType: ApprovalDocumentType;
   upperBound?: number | null;
+  /** What the rule covers, after its type ("Method change · P-100"). */
+  scopeLabel?: string;
 };
 
 const ApprovalRuleCard = memo(
-  ({ rule, documentType, upperBound = null }: ApprovalRuleCardProps) => {
+  ({
+    rule,
+    documentType,
+    upperBound = null,
+    scopeLabel
+  }: ApprovalRuleCardProps) => {
     const { t } = useLingui();
     const [params] = useUrlParams();
     const navigate = useNavigate();
@@ -94,6 +97,8 @@ const ApprovalRuleCard = memo(
       projectChangeRequest: t`Project Change Request`,
       purchaseOrderForceDelete: t`Purchase Order Force Delete`,
       documentForceDelete: t`Force Delete`,
+      methodChangeRequest: t`Method change`,
+      methodRelease: t`Method release`,
       scrap: t`Scrap`
     };
     const documentTypeLabel = documentTypeLabels[documentType];
@@ -134,6 +139,7 @@ const ApprovalRuleCard = memo(
                       className="max-md:text-left max-md:min-w-0"
                     >
                       {documentTypeLabel}
+                      {scopeLabel && ` · ${scopeLabel}`}
                       {approvalDocumentTypesWithAmounts.includes(
                         documentType
                       ) &&
@@ -215,7 +221,7 @@ const ApprovalRuleCard = memo(
                           handleEdit();
                         }}
                       >
-                        <LuPencil className="mr-2 h-4 w-4" />
+                        <EditIcon className="mr-2 h-4 w-4" />
                         <Trans>Edit Rule</Trans>
                       </DropdownMenuItem>
                       <DropdownMenuSeparator />

@@ -18,6 +18,7 @@ import { routeGateNamesPage } from "./conformance/authz/route-gate-names-page";
 import { routeMapsToPage } from "./conformance/authz/route-maps-to-page";
 import { counterWriteRelative } from "./conformance/data-access/counter-write-relative";
 import { mesUnitWriteResolvesUnit } from "./conformance/data-access/mes-unit-write-resolves-unit";
+import { methodWritesThroughCommit } from "./conformance/data-access/method-writes-through-commit";
 import { noDiscardedQueryError } from "./conformance/data-access/no-discarded-query-error";
 import { noMissingAuditColumn } from "./conformance/data-access/no-missing-audit-column";
 import { noQueryInLoop } from "./conformance/data-access/no-query-in-loop";
@@ -54,6 +55,7 @@ import { moduleShape } from "./conformance/modules/module-shape";
 import { noDuplicatedAppFile } from "./conformance/modules/no-duplicated-app-file";
 import { noParentImport } from "./conformance/modules/no-parent-import";
 import { noServerCodeInClient } from "./conformance/modules/no-server-code-in-client";
+import { shopFloorUiSurface } from "./conformance/modules/shop-floor-ui-surface";
 import { sideEffectImportDeclared } from "./conformance/modules/side-effect-import-declared";
 import { noInlineFractionDigits } from "./conformance/numbers/no-inline-fraction-digits";
 import { noRawRounding } from "./conformance/numbers/no-raw-rounding";
@@ -89,6 +91,7 @@ export const CHECKS: Check[] = [
   routeGateNamesPage,
   journalReadsReviewed,
   noQueryInLoop,
+  methodWritesThroughCommit,
   noUnscopedKyselyWrite,
   noMissingAuditColumn,
   stampMatchesColumns,
@@ -126,6 +129,7 @@ export const CHECKS: Check[] = [
   noDuplicatedAppFile,
   noServerCodeInClient,
   sideEffectImportDeclared,
+  shopFloorUiSurface,
   noRawRounding,
   noInlineFractionDigits,
   noStateCopyOfLoaderData,

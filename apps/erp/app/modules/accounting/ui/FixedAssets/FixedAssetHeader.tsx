@@ -9,7 +9,8 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   MENU_ITEM_SHORTCUTS,
-  useDisclosure
+  useDisclosure,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import {
@@ -20,7 +21,6 @@ import {
   LuCoins,
   LuLink,
   LuPackageCheck,
-  LuPencil,
   LuPlay,
   LuShoppingCart,
   LuStore,
@@ -144,7 +144,7 @@ const FixedAssetHeader = () => {
               disabled={!canUpdate}
               onClick={() => navigate(path.to.fixedAssetDetails(fixedAssetId))}
             >
-              <DropdownMenuIcon icon={<LuPencil />} />
+              <DropdownMenuIcon icon={<EditIcon />} />
               <Trans>Edit</Trans>
             </DropdownMenuItem>
             {isActive && !isOutOfService && (

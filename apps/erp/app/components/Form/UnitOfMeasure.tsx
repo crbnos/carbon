@@ -31,7 +31,9 @@ const UnitOfMeasurePreview = (
 
 const UnitOfMeasure = (props: UnitOfMeasureSelectProps) => {
   const units = useUnitOfMeasure();
-  const [fieldValue] = useControlField<string | undefined>(props.name);
+  const [fieldValue, setFieldValue] = useControlField<string | undefined>(
+    props.name
+  );
   const selected = props.value ?? fieldValue;
   const options = useMemo(
     () => selectableUnitsOfMeasure(units, selected),
@@ -63,9 +65,15 @@ const UnitOfMeasure = (props: UnitOfMeasureSelectProps) => {
           key={create.key}
           open={create.isOpen}
           type="modal"
-          onClose={() => {
+          onCreated={(unit) => {
+            // The new unit is the choice: select it, as a pick would.
+            setFieldValue(unit.code);
+            props.onChange?.({ value: unit.code, label: unit.name });
+          }}
+          onClose={(created) => {
             create.close();
-            create.afterClose(() => triggerRef.current?.click());
+            // Cancelled: back to the list to pick another.
+            if (!created) create.afterClose(() => triggerRef.current?.click());
           }}
           initialValues={{
             name: create.item,

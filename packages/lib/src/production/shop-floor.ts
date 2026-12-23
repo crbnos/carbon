@@ -25,7 +25,19 @@ export type UnitLike = {
   completedOperationId?: string;
   attributes?: unknown;
   status?: string | null;
+  heldByJob?: boolean;
 };
+
+/**
+ * A unit no operation works again: scrapped, or consumed. A rework job's
+ * unit is Consumed while the job holds it (`heldByJob`), and is worked.
+ */
+export function isSpentUnit(
+  unit: Pick<UnitLike, "status" | "heldByJob">
+): boolean {
+  if (unit.status === "Scrapped") return true;
+  return unit.status === "Consumed" && !unit.heldByJob;
+}
 
 /** The marker records the unit index, including index zero. Legacy scalar
  * attributes carry no operation marker. */
@@ -65,8 +77,7 @@ export function operationUnits<T extends UnitLike>(
     if (
       completedHere(unit) ||
       isUnitOnHold(quality.holds, unit.id) ||
-      unit.status === "Consumed" ||
-      unit.status === "Scrapped"
+      isSpentUnit(unit)
     )
       return true;
     if (remaining <= 0) return false;
@@ -86,6 +97,8 @@ export type SerialEntityForSelection = Pick<
    */
   inOperationScope?: boolean;
   completedOperationId?: string;
+  /** A rework job's unit the job still holds: Consumed, and still worked. */
+  heldByJob?: boolean;
 };
 
 /**
@@ -103,8 +116,7 @@ export function isSerialEntityIncompleteForOperation(
   return (
     entity.inOperationScope !== false &&
     !completedAtOperation(entity, jobOperationId) &&
-    entity.status !== "Consumed" &&
-    entity.status !== "Scrapped"
+    !isSpentUnit(entity)
   );
 }
 

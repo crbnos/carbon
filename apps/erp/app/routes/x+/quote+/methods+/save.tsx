@@ -17,6 +17,14 @@ import {
 import { getDatabaseClient } from "~/services/database.server";
 import { path, requestReferrer } from "~/utils/path";
 
+// A refusal says why (a version a commit could not change); a failure does not.
+function saveError(error: { message: string; category?: string } | null) {
+  if (!error) return null;
+  return error.category && error.category !== "internal"
+    ? error.message
+    : "Failed to save quote method to make method";
+}
+
 export async function action({ request }: ActionFunctionArgs) {
   const { companyId, userId } = await authorize(
     request,
@@ -57,11 +65,7 @@ export async function action({ request }: ActionFunctionArgs) {
       }
     );
 
-    return {
-      error: lineMethod.error
-        ? "Failed to save quote method to make method"
-        : null
-    };
+    return { error: saveError(lineMethod.error) };
   }
 
   if (type === "method") {
@@ -89,11 +93,7 @@ export async function action({ request }: ActionFunctionArgs) {
     );
 
     if (makeMethod.error) {
-      return {
-        error: makeMethod.error
-          ? "Failed to save quote method to make method"
-          : null
-      };
+      return { error: saveError(makeMethod.error) };
     }
 
     throw redirect(requestReferrer(request) ?? path.to.quotes);

@@ -5,7 +5,13 @@
 import type { ItemType } from "~/modules/shared/types";
 import { path } from "~/utils/path";
 
-export function getPathToMakeMethod(
+/** The method editor of one make method version. */
+export function getPathToMakeMethod(methodId: string | null | undefined) {
+  return methodId ? path.to.method("make", methodId) : "#";
+}
+
+/** The item's page, showing one of its method versions. */
+export function getPathToItemMethodVersion(
   type: ItemType,
   id: string,
   methodId: string

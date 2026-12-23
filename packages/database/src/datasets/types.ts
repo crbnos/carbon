@@ -384,6 +384,8 @@ export type ItemSpec = {
   unitSalePrice?: number;
   leadTime?: number;
   description?: string;
+  /** A kit of loose parts: a Make to Order line of it is a kit. */
+  looseKit?: boolean;
   /** Revision ladders seed inactive rungs. */
   active?: boolean;
   material?: MaterialClassificationSpec;
@@ -427,6 +429,49 @@ export type BomLineSpec = {
   kit?: boolean;
   /** The `order` of a bop operation in the same method; written as `methodOperationId`. */
   operation?: number;
+  /**
+   * Names of steps of `operation` that use the whole line (methodMaterialStep).
+   * Not on a kit line: a kit's parts go to their steps through `uses`.
+   */
+  steps?: string[];
+  /**
+   * A kit line's parts, each at one step (methodMaterialUse): a step of
+   * `operation`, or of a later operation `use.operation` names. `item` is a
+   * line of the kit item's own method.
+   */
+  uses?: { item: string; quantity: number; step: string; operation?: number }[];
+};
+
+/** A step of a method operation (methodOperationStep), recorded in the MES. */
+export type MethodStepSpec = {
+  name: string;
+  type:
+    | "Task"
+    | "Checkbox"
+    | "Measurement"
+    | "Value"
+    | "List"
+    | "Person"
+    | "Timestamp"
+    | "File";
+  /** The step's rich-text description. */
+  instruction?: string;
+  required?: boolean;
+  /** False: the step stays on the method and is left off jobs and quotes. Default true. */
+  active?: boolean;
+  unitOfMeasureCode?: string;
+  minValue?: number;
+  maxValue?: number;
+  listValues?: string[];
+};
+
+export type OperationToolSpec = {
+  tool: string;
+  quantity: number;
+  /** The tool's place among the operation's parts and tools (a BOM line's `order`). */
+  order?: number;
+  /** Names of steps of the operation that use the tool (methodOperationToolStep). */
+  steps?: string[];
 };
 
 /**
@@ -442,10 +487,16 @@ export type BopOperationSpec = {
   workCenter?: string;
   description: string;
   order: number;
+  /** "With Previous" runs it alongside the operation before it. Default "After Previous". */
+  operationOrder?: "After Previous" | "With Previous";
   laborTime?: number;
   laborUnit?: string;
   setupTime?: number;
+  /** Default "Total Hours". */
+  setupUnit?: string;
   machineTime?: number;
+  /** Default "Hours/Piece". */
+  machineUnit?: string;
   operationType?: OperationType;
   /** key into ctx.refs.misc, e.g. "sp:AstroMill Machining:Outside Processing" */
   supplierProcess?: string;
@@ -458,10 +509,48 @@ export type BopOperationSpec = {
    * instruction would never show.
    */
   workInstruction?: WorkInstructionSpec;
-  tools?: { tool: string; quantity: number }[];
+  tools?: OperationToolSpec[];
   parameters?: { key: string; value: string }[];
   /** Required on (and only on) an "Inspection" operation. */
   inspectionPlan?: string;
+  /** In run order; a step's name is unique on its operation. */
+  steps?: MethodStepSpec[];
+};
+
+/**
+ * A step result that suggests a correction (methodCorrectionTrigger): a List
+ * step's value, or a Measurement step outside the limit it tests.
+ */
+export type CorrectionTriggerSpec = {
+  /** The `order` of a bop operation of the method. */
+  operation: number;
+  /** The name of a step of that operation. */
+  step: string;
+} & (
+  | { listValue: string }
+  | { measurementCondition: "Below Minimum" | "Above Maximum" }
+);
+
+/**
+ * A rework routing of a make method (methodCorrection). Its operations are
+ * methodOperation rows with methodCorrectionId set, which normal units never
+ * run and a job's routing never copies.
+ */
+export type CorrectionSpec = {
+  /** Unique on the method. */
+  name: string;
+  description?: string;
+  returnTo: "Re-inspect" | "Continue" | "Earlier Operation";
+  /** How many times one unit may take it; omitted = no limit. */
+  maxAttempts?: number;
+  /**
+   * With (and only with) returnTo "Earlier Operation": the `order` of the bop
+   * operation the unit goes back to, before every trigger's operation.
+   */
+  backTo?: number;
+  triggers: CorrectionTriggerSpec[];
+  /** The rework itself, numbered from 1. */
+  operations: BopOperationSpec[];
 };
 
 export type MakeMethodSpec = {
@@ -469,6 +558,12 @@ export type MakeMethodSpec = {
   readableId: string;
   bom: BomLineSpec[];
   bop: BopOperationSpec[];
+  corrections?: CorrectionSpec[];
+  /**
+   * Release the version: Active, labelled 1.0.0 and read-only. Default false,
+   * a Draft a demo user can edit.
+   */
+  released?: boolean;
 };
 
 /**
@@ -1412,21 +1507,62 @@ export type PurchaseReturnSpec = {
   credit?: ReturnCreditSpec;
 };
 
-/** Approvers are the company's Admin employee-type group plus the applying user as default approver. */
-export type ApprovalRuleSpec = {
-  documentType: "purchaseOrder" | "supplier";
-  /** A supplier rule is amount-less, so 0. */
-  lowerBoundAmount: number;
-  escalationDays?: number;
+/** Approvers are the company's Admin employee-type group, which the applying user is in. */
+export type ApprovalRuleSpec =
+  | {
+      documentType: "purchaseOrder" | "supplier";
+      /** A supplier rule is amount-less, so 0. */
+      lowerBoundAmount: number;
+      escalationDays?: number;
+    }
+  | {
+      /**
+       * Covers one made part. No dataset seeds the item-less fallback: it
+       * would turn every method save in the demo into a request.
+       */
+      documentType: "methodChangeRequest";
+      /** ctx.refs.items key of a made part. */
+      item: string;
+      escalationDays?: number;
+    };
+
+/**
+ * An Open method change request on a made part's Draft make method, as
+ * "Submit for approval" in the method editor leaves it: one update to an
+ * operation's description. A version with one is not released, so its item has
+ * no release request.
+ */
+export type MethodChangeRequestSpec = {
+  /** ctx.refs.items key of a made part a methodChangeRequest rule covers. */
+  item: string;
+  /** The `order` of a bop operation of the part's method. */
+  operation: number;
+  /** The operation's new description. */
+  description: string;
+  message: string;
 };
 
 /**
- * A Pending `approvalRequest`, as PO finalize / supplier "Request approval"
- * write it. A PO request's amount is the order total (purchaseOrders view).
+ * A Pending release request on a made part's Draft make method, as "Request
+ * release" in the method's version menu leaves it.
+ */
+export type MethodReleaseRequestSpec = {
+  /** ctx.refs.items key of a made part a methodChangeRequest rule covers. */
+  item: string;
+  /** What changed and why: the version's release note. */
+  note: string;
+};
+
+/**
+ * A Pending `approvalRequest`, as PO finalize / supplier "Request approval" /
+ * a method release request write it. A PO request's amount is the order total
+ * (purchaseOrders view).
  */
 export type ApprovalRequestSpec = { requestedOffset: DayOffset } & (
   | { purchaseOrder: string /** a direct PO's ref, status "Needs Approval" */ }
   | { supplier: string /** status "Pending" */ }
+  | { methodChange: MethodChangeRequestSpec }
+  | { methodRelease: MethodReleaseRequestSpec }
 );
 
 export type PurchasingData = {
@@ -1525,6 +1661,14 @@ export type JobSpec = {
   loggedTime?: { startOffset: DayOffset; efficiency: number };
   /** Serial items only: one readableId per unit, as `assignSerialNumbers` numbers them. */
   serials?: string[];
+  /**
+   * Makes this a rework-from-stock job (`job.reworkFromStock`): the units in
+   * stock it reworks, each a lot or serial of the job's item that an earlier
+   * tier published as `te:<readableId>` with its shelf. Their quantities add
+   * up to the job quantity. Planned jobs only, and like the app's rework job
+   * it gets no copy of the item's method.
+   */
+  reworkUnits?: { readableId: string; quantity: number }[];
 };
 
 export type ShiftEventSpec = {

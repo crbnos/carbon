@@ -244,6 +244,18 @@ export const PROJECT_CHANGE_REQUEST_STATUS_COLOR_MAP = {
 } as const satisfies Record<string, StatusColor>;
 
 /**
+ * A method change request: Open waits on an approver, Returned waits on its
+ * author, Approved merged, Rejected and Withdrawn are closed.
+ */
+export const METHOD_CHANGE_REQUEST_STATUS_COLOR_MAP = {
+  Open: "yellow",
+  Returned: "orange",
+  Approved: "green",
+  Rejected: "red",
+  Withdrawn: "gray"
+} as const satisfies Record<string, StatusColor>;
+
+/**
  * A project stock transfer: Draft is open, Approved waits on posting, Posted
  * is done and Cancelled is closed without a move.
  */
@@ -560,6 +572,7 @@ export const statusColorMaps = {
   productionRecord: PRODUCTION_RECORD_STATUS_COLOR_MAP,
   jobOperationBatch: BATCH_STATUS_COLOR_MAP,
   project: PROJECT_STATUS_COLOR_MAP,
+  methodChangeRequest: METHOD_CHANGE_REQUEST_STATUS_COLOR_MAP,
   projectStockTransfer: PROJECT_STOCK_TRANSFER_STATUS_COLOR_MAP,
   projectBorrow: PROJECT_BORROW_STATUS_COLOR_MAP,
   projectPeg: PROJECT_PEG_STATE_COLOR_MAP,

@@ -176,7 +176,10 @@ export const attachments = {
   },
   itemUnitSalePrice: { events: true },
   job: {
-    before: ["sync_job_complete_or_canceled"],
+    before: [
+      "sync_check_job_rework_from_stock",
+      "sync_job_complete_or_canceled"
+    ],
     after: [
       "sync_insert_job_make_method",
       "sync_job_recompute_service_line",
@@ -191,6 +194,11 @@ export const attachments = {
       "sync_update_tracked_entity_on_job_make_method",
       "sync_delete_tracked_entity_on_job_make_method"
     ],
+    events: true,
+    statement: ["broadcast_table_changes"]
+  },
+  jobReworkUnit: {
+    before: ["sync_check_job_rework_unit"],
     events: true,
     statement: ["broadcast_table_changes"]
   },

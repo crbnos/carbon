@@ -62,6 +62,7 @@ export async function createItem(ctx: Ctx, spec: ItemSpec): Promise<ItemRef> {
     itemTrackingType: spec.trackingType ?? "Inventory",
     unitOfMeasureCode: uom,
     description: spec.description ?? null,
+    looseKit: spec.looseKit ?? false,
     thumbnailPath:
       (ctx.dataset.assetIndustryId ?? ctx.dataset.industryId)
         ? `_templates/${ctx.dataset.assetIndustryId ?? ctx.dataset.industryId}/${spec.thumbnail ?? spec.readableId}.svg`
@@ -130,7 +131,7 @@ export async function createItem(ctx: Ctx, spec: ItemSpec): Promise<ItemRef> {
   }
 
   // For Part / Tool / Service the interceptor created a Draft makeMethod; tier 02
-  // releases the authored ones (Active) once their BOM and BOP are written.
+  // releases the ones marked `released` once their BOM and BOP are written.
   let makeMethodId: string | null = null;
   if (["Part", "Tool", "Service"].includes(spec.type)) {
     const mmRow = await maybeOne<{ id: string }>(
@@ -205,7 +206,9 @@ export async function addBopOperation(
     laborTime?: number;
     laborUnit?: string;
     setupTime?: number;
+    setupUnit?: string;
     machineTime?: number;
+    machineUnit?: string;
     operationType?: OperationType;
     // Required by the UI for an Outside Processing step — without it the job
     // cannot be released and no supplier name renders on the operation.
@@ -216,6 +219,9 @@ export async function addBopOperation(
     inspectionDocumentId?: string;
     /** A TipTap document (`RICH`, `richWithMentions`). */
     workInstruction?: string;
+    /** Set on a correction's operation, which the routing never runs. */
+    methodCorrectionId?: string;
+    operationOrder?: "After Previous" | "With Previous";
   } = {}
 ): Promise<string> {
   return insertId(ctx, "methodOperation", {
@@ -224,16 +230,24 @@ export async function addBopOperation(
     workCenterId: workCenterId ?? null,
     description,
     order,
+    // undefined keeps the column default, "After Previous".
+    operationOrder: opts.operationOrder,
     laborTime: opts.laborTime ?? 0.5,
     laborUnit: opts.laborUnit ?? "Hours/Piece",
     setupTime: opts.setupTime ?? 0,
     machineTime: opts.machineTime ?? 0,
+    // undefined keeps the column default.
+    setupUnit: opts.setupUnit,
+    machineUnit: opts.machineUnit,
     operationType: opts.operationType ?? "Process",
     operationSupplierProcessId: opts.operationSupplierProcessId ?? null,
     operationLeadTime: opts.operationLeadTime ?? 0,
     operationUnitCost: opts.operationUnitCost ?? 0,
     procedureId: opts.procedureId ?? null,
     inspectionDocumentId: opts.inspectionDocumentId ?? null,
-    ...(opts.workInstruction ? { workInstruction: opts.workInstruction } : {})
+    ...(opts.workInstruction ? { workInstruction: opts.workInstruction } : {}),
+    ...(opts.methodCorrectionId
+      ? { methodCorrectionId: opts.methodCorrectionId }
+      : {})
   });
 }

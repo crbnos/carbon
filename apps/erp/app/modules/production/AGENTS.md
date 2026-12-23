@@ -12,11 +12,10 @@ cd tests && pnpm exec vitest list integration/planning integration/mes
 cd apps/erp && pnpm exec vitest list app/modules/production
 ```
 
-- Browser flows: `tests/e2e/production/`. They run in CI only on demand (a `/e2e` comment), not on every pull request, so a rule proven only there can break unseen.
-- What a test can make and do (a job, an operation): `tests/e2e/records/production/`. These are the module's verbs.
+- Browser flows: `tests/e2e/production/`; what a test can make and do: `tests/e2e/records/production/`. They run in CI only on demand (a `/e2e` comment), not on every pull request, so a rule proven only there can break unseen.
 - Planned orders, planning's Apply and the MRP run: `tests/integration/planning/`.
 - The shop floor's writes on jobs (the MES services): `tests/integration/mes/`. The shared timer: `packages/lib/src/production/timer.test.ts`.
-- Job completion, backflush and the loaded operation in SQL: `tests/integration/sql/` (the files named job-completion, backflush and work-center-loaded-operation).
+- Job completion, backflush and the loaded operation in SQL: `tests/integration/sql/`.
 - Outside processing cost and guards: `tests/integration/inventory/post-receipt/`. Production GL postings: `tests/integration/accounting/always-post-production.test.ts`.
 
 ## Rules no test proves yet
@@ -35,14 +34,18 @@ cd apps/erp && pnpm exec vitest list app/modules/production
 - Every path to Ready: `releaseJobs`, which ends in `releaseCheckedJobs` (`production.server.ts`).
 - Receipt of finished units: `completeJob`, then SQL `complete_job_to_inventory` (`production.server.ts`).
 - Copying an item's method onto a job (Get Method): `getMethod` (`production.service.ts`).
+- Rework from stock: `createReworkJob`; release `issueJobReworkUnits` (inventory); receipt `util.receive_job_output`.
 - A batch run from timers to GL: `completeBatch` (`production.service.ts`).
 - Planning's Apply and Order: `applyPlanningActions` (`production.server.ts`), `settleNewSupplyPlanningActions` (`production.service.ts`).
+- A job's method page: the method editor with `jobMethodPanels` (`ui/Jobs/job-method-panels.ts`) and `JobLiveProvider`.
+- Upgrading open jobs to a released method: `upgradeJobMethods`; see `apps/erp/app/modules/items/docs/method-commits.md`.
 - Shop-floor writes shared with the MES: `packages/lib/src/production/` (timer, completion, issue, step record). A key names its operator (`floorContext`); `floorError` names refusals.
-- A job's Production Record: `getProductionRecord`, `reviewProductionRecord`, `confirmProductionRecord` (`production.server.ts`); the reads and the pure builder in `@carbon/database/production-record-reads` and `production-record`. Its PDF is `renderProductionRecordPdf` (`production.pdf.tsx`), a `productionRecord` template document. A job has one Edit document (keyed by the job's id, never locked); the live record and every version print with it.
+- A job's Production Record: `getProductionRecord`, `reviewProductionRecord`, `confirmProductionRecord` (`production.server.ts`); reads and builder in `@carbon/database/production-record-reads` and `production-record`; PDF `renderProductionRecordPdf` (`production.pdf.tsx`), a `productionRecord` template document. A job has one Edit document (keyed by its id, never locked); the live record and every version print with it.
 
 ## Domain terms
 
-- Job — Draft → Planned → Ready → In Progress → Paused → Completed → Closed, plus Cancelled (`jobStatus`). Ready is shown as "Released". Completed, Closed and Cancelled are locked (`isJobLocked`). Overdue and Due Today are deprecated values of the enum.
+- Job — Draft → Planned → Ready → In Progress → Paused → Completed → Closed, plus Cancelled (`jobStatus`). Ready is shown as "Released". Completed, Closed and Cancelled are locked (`isJobLocked`). Overdue and Due Today are deprecated.
+- Rework job — `reworkFromStock`, fixed at create: units are `jobReworkUnit` rows, not materials. Not supply.
 - Planned, not Draft, is supply. MRP counts a Planned job. The scheduler places only Ready, In Progress and Paused jobs (`activeJobStatuses`).
 - Operation batch — several job operations in one run on a batchable process (`jobOperationBatchStatus`; Active is shown as "Released"). Each member stays its own job's operation, and time is split by `operationQuantity`. It is not a batch (lot) number.
 - Floor rule — a batched operation is on the floor when its batch is released, whatever its job's status; an unbatched one follows its job (`floorRule`).
@@ -53,7 +56,6 @@ cd apps/erp && pnpm exec vitest list app/modules/production
 - Strict backflush — with `requireBackflushStorageUnit` on, a stocked material is consumed only from its own Pull From bin.
 - Loaded operation — the operation a work center runs now: its open `workCenterLoad` row. Machine time from a device goes to it.
 - Pause reason — a `pauseReason` row. `requirePauseReason` applies only while one exists (`pauseReasonRequiredFor`).
-- `completeOperation` refuses like the MES while a tracked material is not issued (`getRequiredScanShortfall`, `required-scans-read`).
 - Production Record — a job's frozen, numbered history (`productionRecord`): Reviewed → Confirmed → Superseded. A Confirmed or Superseded version never changes (`check_production_record_lock`); "the Job changed" compares `factsHash`, which holds only what the job owns, by id.
 
 ## Never
@@ -73,14 +75,7 @@ cd apps/erp && pnpm exec vitest list app/modules/production
 - accounting — `closeJob` writes the remaining WIP off as variance; a job with a fixed asset target completes to an asset, not to stock.
 - resources — work centers, shifts, abilities and maintenance.
 - `@carbon/planning` — `runLocationSchedule` and `runMrp` run in process.
-- MES — `apps/mes` records time and quantities on the same tables.
 - `@carbon/ee` — machine time from OEE devices (`postEndedMachineEvents`).
-
-## Typecheck
-
-```bash
-pnpm exec turbo run typecheck --filter=erp
-```
 
 ## Design records
 

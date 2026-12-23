@@ -28,7 +28,7 @@ import { forwardRef, useId, useRef } from "react";
 import { flushSync } from "react-dom";
 import { IoMdAdd, IoMdClose } from "react-icons/io";
 import { LuChevronDown, LuChevronUp } from "react-icons/lu";
-import { useControlField, useField } from "../hooks";
+import { useControlField, useField, useFieldId } from "../hooks";
 import { useFormStateContext } from "../internal/formStateContext";
 import { useFieldArray } from "../internal/state/fieldArray";
 
@@ -170,6 +170,7 @@ const ArrayNumericInput = ({
   isReadOnly,
   ...rest
 }: ArrayNumericInputProps) => {
+  const fieldId = useFieldId(name);
   const { getInputProps, error } = useField(name);
   // Adding, removing or submitting can mount the entries again, and a mounted
   // entry starts from the form's store: a value kept only in the input is lost.
@@ -185,7 +186,7 @@ const ArrayNumericInput = ({
         <NumberField
           // @ts-expect-error
           {...getInputProps({
-            id: name,
+            id: fieldId,
             ...rest,
             value,
             onChange: setValue

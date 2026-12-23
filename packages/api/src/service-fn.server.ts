@@ -93,6 +93,13 @@ export type ServiceContext = {
    */
   origin: RequestOrigin;
   /**
+   * Whether a person made the call in the app, from their own browser
+   * session. False for an API key, an MCP client or the in-app agent (which
+   * act as their user, with that user's permissions), a workflow and a job:
+   * a decision a person must make themselves asks this, not `actor`.
+   */
+  inPerson: boolean;
+  /**
    * Runs as the caller: row-level security applies. Not part of a
    * transaction: inside `ctx.transaction` reading it throws.
    */
@@ -167,6 +174,8 @@ type Handles = {
   actor: Actor;
   company: { id: string; groupId: string };
   origin?: RequestOrigin;
+  /** Absent: not a person in the app. */
+  inPerson?: boolean;
   workflowRunId?: string;
   caller: SupabaseClient<Database>;
   system: () => SupabaseClient<Database>;
@@ -251,6 +260,7 @@ class Context implements ServiceContext {
   readonly actor: Actor;
   readonly company: { id: string; groupId: string };
   readonly origin: RequestOrigin;
+  readonly inPerson: boolean;
   readonly asCaller: CallerHandles;
   readonly asSystem: SystemHandles;
   readonly auditUserId: string;
@@ -273,6 +283,7 @@ class Context implements ServiceContext {
     this.actor = handles.actor;
     this.company = handles.company;
     this.origin = handles.origin ?? NO_ORIGIN;
+    this.inPerson = handles.inPerson ?? false;
     this.asCaller = new CallerHandles(handles.caller, inTransaction);
     this.asSystem = new SystemHandles(handles);
     this.auditUserId = auditUserId;
@@ -758,6 +769,9 @@ export type SerializedError<E> = E extends {
       /** The operation's own message, when `reason` says why it failed. */
       title?: string;
       reason?: FailureReason;
+      /** The refusal's own fields, for the caller to act on: a conflict's
+       *  later commits, a rule's refused changes. Never its cause. */
+      details?: E extends { fields(): infer F } ? F : never;
     }
   : never;
 
@@ -782,6 +796,8 @@ export function toResult<T, E extends ServiceError>(
     return { data: result.value, error: null } as RouteResult<Result<T, E>>;
   }
   const { _tag, category, message, status, title, reason } = result.error;
+  const fields = result.error.fields();
+  const details = Object.keys(fields).length > 0 ? fields : undefined;
   return {
     data: null,
     error: {
@@ -790,7 +806,8 @@ export function toResult<T, E extends ServiceError>(
       status,
       code: _tag,
       ...(title && { title }),
-      ...(reason && { reason })
+      ...(reason && { reason }),
+      ...(details !== undefined && { details })
     }
   } as RouteResult<Result<T, E>>;
 }

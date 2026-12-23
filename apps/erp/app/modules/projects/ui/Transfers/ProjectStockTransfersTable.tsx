@@ -3,7 +3,12 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Permissions } from "@carbon/database/access";
-import { MENU_ITEM_SHORTCUTS, MenuIcon, MenuItem } from "@carbon/react";
+import {
+  MENU_ITEM_SHORTCUTS,
+  MenuIcon,
+  MenuItem,
+  EditIcon
+} from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { memo, useCallback, useMemo } from "react";
@@ -15,7 +20,6 @@ import {
   LuFolderInput,
   LuFolderOutput,
   LuMapPin,
-  LuPencil,
   LuText,
   LuUser
 } from "react-icons/lu";
@@ -205,7 +209,7 @@ const ProjectStockTransfersTable = memo(
           }
           onClick={() => navigate(path.to.projectStockTransfer(row.id))}
         >
-          <MenuIcon icon={<LuPencil />} />
+          <MenuIcon icon={<EditIcon />} />
           {row.status === "Draft" ? (
             <Trans>Edit Transfer</Trans>
           ) : (

@@ -27,7 +27,6 @@ paths:
   - "apps/mes/app/utils/unitHold.ts"
   - "apps/mes/app/utils/startGates.ts"
   - "apps/mes/app/utils/startGates.test.ts"
-  - "apps/mes/app/utils/eventTime.ts"
   - "apps/mes/app/hooks/useEventTotals.ts"
   - "apps/mes/app/services/kanban-scan.server.ts"
   - "apps/mes/app/services/production-event.server.ts"

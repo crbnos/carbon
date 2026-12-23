@@ -12,6 +12,7 @@ import useHydrated from "./useHydrated";
 import { useIdle } from "./useIdle";
 import useInitialDimensions from "./useInitialDimenions";
 import { useInterval } from "./useInterval";
+import { useHydratedValue, useIsHydrating } from "./useIsHydrating";
 import { useIsomorphicLayoutEffect } from "./useIsomorphicLayoutEffect";
 import { useKeyboardWedge, useScanPending } from "./useKeyboardWedge";
 import useLocalStorage from "./useLocalStorage";
@@ -61,6 +62,8 @@ export {
   useEscape,
   useFeatureFlags,
   useHydrated,
+  useHydratedValue,
+  useIsHydrating,
   useIdle,
   useInitialDimensions,
   useInterval,

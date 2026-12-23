@@ -2,6 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import type { QueryClient } from "@tanstack/react-query";
+
 // The pure half of the live lists: how a list is brought up to date from the
 // change log (`table_changes_since`) or a broadcast. No React, no network.
 
@@ -15,6 +17,25 @@ export type LoggedChanges = Cursor & {
   /** Changed row ids per table. `null`: too many to list, read the table again. */
   changes: Record<string, string[] | null>;
 };
+
+const LIVE_LIST_PREFIX = ["live"];
+
+/**
+ * Makes the cache keep every live list: one is read with no observer, so the
+ * app's default `gcTime` would otherwise collect it. Setting it again changes
+ * nothing.
+ */
+export function keepLiveLists(queryClient: QueryClient) {
+  queryClient.setQueryDefaults(LIVE_LIST_PREFIX, {
+    gcTime: Number.POSITIVE_INFINITY
+  });
+}
+
+export const liveListKey = (companyId: string, name: string) => [
+  ...LIVE_LIST_PREFIX,
+  companyId,
+  name
+];
 
 // Past this many changed rows, one full fetch is cheaper than the re-reads.
 const MAX_ROWS_TO_REREAD = 500;

@@ -8,7 +8,8 @@ import {
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
   MenuItem,
-  Status
+  Status,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -20,7 +21,6 @@ import {
   LuCircleGauge,
   LuFileText,
   LuOctagonX,
-  LuPencil,
   LuUser
 } from "react-icons/lu";
 import { useNavigate } from "react-router";
@@ -253,7 +253,7 @@ const ActionsTable = memo(
                 navigate(`${path.to.issue(row.nonConformanceId!)}`);
               }}
             >
-              <MenuIcon icon={<LuPencil />} />
+              <MenuIcon icon={<EditIcon />} />
               <Trans>View Issue</Trans>
             </MenuItem>
           </>

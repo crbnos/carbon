@@ -8,13 +8,14 @@ import {
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
   MenuItem,
-  useDisclosure
+  useDisclosure,
+  EditIcon
 } from "@carbon/react";
 import { formatDurationMilliseconds } from "@carbon/utils/duration";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { memo, useCallback, useMemo, useState } from "react";
-import { LuPencil, LuTimer, LuTrash } from "react-icons/lu";
+import { LuTimer, LuTrash } from "react-icons/lu";
 import { useNavigate, useParams } from "react-router";
 import {
   DateTime,
@@ -231,7 +232,7 @@ const ProductionEventsTable = memo(
             disabled={!permissions.has(Permissions.Production.Jobs.Edit)}
             onClick={() => navigate(row.id)}
           >
-            <MenuIcon icon={<LuPencil />} />
+            <MenuIcon icon={<EditIcon />} />
             Edit Event
           </MenuItem>
           <MenuItem

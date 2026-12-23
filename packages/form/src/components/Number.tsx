@@ -22,7 +22,7 @@ import { SCALE_FORMAT } from "@carbon/utils/format";
 
 import { forwardRef } from "react";
 import { LuChevronDown, LuChevronUp } from "react-icons/lu";
-import { useField } from "../hooks";
+import { useField, useFieldId } from "../hooks";
 import { useFormStateContext } from "../internal/formStateContext";
 
 type FormNumberProps = NumberFieldProps & {
@@ -57,6 +57,7 @@ const Number = forwardRef<HTMLInputElement, FormNumberProps>(
     },
     ref
   ) => {
+    const fieldId = useFieldId(name);
     const {
       getInputProps,
       error,
@@ -83,7 +84,7 @@ const Number = forwardRef<HTMLInputElement, FormNumberProps>(
       >
         {label && (
           <FormLabel
-            htmlFor={name}
+            htmlFor={fieldId}
             isOptional={resolvedIsOptional}
             isConfigured={isConfigured}
             onConfigure={onConfigure}
@@ -93,7 +94,7 @@ const Number = forwardRef<HTMLInputElement, FormNumberProps>(
         )}
         <NumberField
           {...getInputProps({
-            id: name,
+            id: fieldId,
             ...rest
           })}
           formatOptions={formatOptions}

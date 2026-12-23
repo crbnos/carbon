@@ -22,6 +22,7 @@ import { workCenterMaterialBlock } from "@carbon/ee/rules.server";
 import { ASSEMBLER_SERVICE_API_KEY, ASSEMBLER_SERVICE_URL } from "@carbon/env";
 import {
   ConflictError,
+  ForbiddenError,
   InternalError,
   isServiceError,
   NotFoundError,
@@ -45,6 +46,7 @@ import {
   quantityStepOrderRefusal,
   setJobOperationStatus as setOperationStatus
 } from "@carbon/lib/production/operation-status";
+import { reworkCompletionRefusal } from "@carbon/lib/production/required-scans";
 import {
   getJobCompletionScanShortfall,
   getRequiredScanShortfall
@@ -67,8 +69,15 @@ import { chunkArray } from "@carbon/utils/arrays";
 import { async } from "@carbon/utils/async";
 import { datetime } from "@carbon/utils/datetime";
 import { getErrorMessage } from "@carbon/utils/errors";
+import {
+  inspectionSpecColumn,
+  stepKeyColumn
+} from "@carbon/utils/inspection-spec";
 import { groupBy } from "@carbon/utils/object";
-import { MAX_PHOTO_CAPTURES } from "@carbon/utils/photo-captures";
+import {
+  MAX_PHOTO_CAPTURES,
+  photoCapturesColumn
+} from "@carbon/utils/photo-captures";
 import { requireAffected } from "@carbon/utils/require-affected";
 import { sql } from "kysely";
 import { nanoid } from "nanoid";
@@ -84,18 +93,26 @@ import {
   linkPartToUnitInput,
   mergeTrackedEntities,
   reassignTrackedPart as postPartReassignment,
-  reassignTrackedPartInput
+  reassignTrackedPartInput,
+  scrapJobReworkUnit
 } from "~/modules/inventory/inventory.service";
 import { getDefaultStorageUnitForJob } from "~/modules/inventory/inventory.utils";
+import { methodCommitFieldsValidator } from "~/modules/items/items.models";
 import {
-  checkRevisionLock,
+  commitItemMethodRows,
+  commitMethodRows,
+  getMethodCommit,
+  getMethodCommits,
+  getMethodRollout as readMethodRollout,
+  queueJobMethodUpgrades,
+  runMethodCommit,
   getUnreleasedChangeOrderItems,
   itemRule,
   jobCreationRefusal,
-  methodStepRefusal,
+  type MethodRowChange,
+  newStepChildChanges,
   saveMethodRefusal,
-  unreleasedChangeOrderItemsMessage,
-  withLockNotice
+  unreleasedChangeOrderItemsMessage
 } from "~/modules/items/items.service";
 import { applyTransferPlanningActions } from "~/modules/projects/projects.service";
 import { isSalesOrderClosed } from "~/modules/sales/sales.models";
@@ -105,7 +122,11 @@ import {
   jobOperationDescriptionNote,
   methodItemType,
   methodType,
+  newStepPartValidator,
+  newStepSlideValidator,
+  normalizeOperationSourceIds,
   optionalTiptapDoc,
+  workInstructionInput,
   requiredTiptapDoc,
   slideAnnotationValidator
 } from "~/modules/shared/shared.models";
@@ -118,11 +139,11 @@ import {
   isActiveCompanyEmployee,
   invokeCreate,
   invokePosting,
-  outsideProcessingTargetsRefusal,
   refuseUnlessOwned,
-  setOperationWorkInstruction,
   withOperationStandards,
-  updateSortOrder
+  withPartLinks,
+  workInstructionFromText,
+  outsideProcessingTargetsRefusal
 } from "~/modules/shared/shared.service";
 import { decodeCursor } from "~/utils/cursor";
 import {
@@ -149,6 +170,8 @@ import {
   jobStatus,
   jobValidator,
   makeToAssetItemError,
+  reworkJobValidator,
+  reworkUnitsInput,
   PLANNING_EDITABLE_JOB_STATUSES,
   peopleAbsenceRangeValidator,
   peopleAbsenceValidator,
@@ -346,7 +369,9 @@ export const releaseCheckedJobs = defineServiceFn({
     const purchaseOrders = { ...purchaseOrdersBySupplierId };
     const releasedJobIds: string[] = [];
     const warnings: { jobId: string; message: string }[] = [];
-    const report = (failure: (InternalError | ConflictError) | null) => ({
+    const report = (
+      failure: (InternalError | ConflictError | ValidationError) | null
+    ) => ({
       purchaseOrdersBySupplierId: purchaseOrders,
       releasedJobIds,
       warnings,
@@ -361,6 +386,20 @@ export const releaseCheckedJobs = defineServiceFn({
       purchaseOrders
     );
     if (targetRefusal) return new RuleError({ message: targetRefusal });
+
+    const reworkJobIds = new Set(
+      jobIds.length > 0
+        ? (
+            await ctx.asSystem.pg
+              .selectFrom("job")
+              .select("id")
+              .where("id", "in", jobIds)
+              .where("companyId", "=", companyId)
+              .where("reworkFromStock", "=", true)
+              .execute()
+          ).map((job) => job.id)
+        : []
+    );
 
     for (const id of jobIds) {
       const recalc = await service.recalculateJobRequirements(
@@ -393,20 +432,66 @@ export const releaseCheckedJobs = defineServiceFn({
         });
       }
 
+      // A rework job takes its units from stock in the transaction that sets
+      // it Ready: a unit no longer in stock leaves the job unreleased.
+      if (reworkJobIds.has(id)) {
+        const released = await Result.tryPromise({
+          try: () =>
+            service.releaseReworkJob(ctx.asSystem.pg, {
+              id,
+              companyId,
+              userId
+            }),
+          catch: (error) => error
+        });
+        if (released.isErr()) {
+          const error = released.error;
+          if (error instanceof ValidationError) return report(error);
+          const refused = service.ruleRefusal(error);
+          if (refused) return report(refused);
+          return report(
+            new InternalError({
+              message: "The job could not be released",
+              cause: error
+            })
+          );
+        }
+        if (released.value.priorStatus) {
+          await service.raiseJobStatusMoment({
+            id,
+            companyId,
+            updatedBy: userId,
+            source,
+            updated: released.value.updated,
+            priorStatus: released.value.priorStatus,
+            status: "Ready"
+          });
+        }
+        if (!released.value.updated) {
+          return report(
+            new ConflictError({
+              message: "The job is no longer Draft or Planned"
+            })
+          );
+        }
+      }
+
       // Only a job still waiting for release flips: the caller checked the
       // status before the recalculation and MRP above, and someone may have
       // cancelled or released it since.
-      const update = await service.updateJobStatus(
-        ctx.asCaller.supabase,
-        {
-          id,
-          companyId,
-          status: "Ready",
-          updatedBy: userId,
-          fromStatuses: ["Draft", "Planned"]
-        },
-        { source }
-      );
+      const update = reworkJobIds.has(id)
+        ? { error: null, updated: true }
+        : await service.updateJobStatus(
+            ctx.asCaller.supabase,
+            {
+              id,
+              companyId,
+              status: "Ready",
+              updatedBy: userId,
+              fromStatuses: ["Draft", "Planned"]
+            },
+            { source }
+          );
       if (update.error) {
         return report(
           new InternalError({
@@ -1244,6 +1329,44 @@ export const completeJob = defineServiceFn({
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
 
+    // A rework job completes the units it issued and still holds. Read as the
+    // caller, like the rest of the completion: the Kysely handle is used only
+    // after the job is complete, so its failure never stops a completion.
+    const reworkJob = await ctx.asCaller.supabase
+      .from("job")
+      .select("reworkFromStock")
+      .eq("id", jobId)
+      .eq("companyId", companyId)
+      .maybeSingle();
+    if (reworkJob.error) {
+      return new InternalError({
+        message: "Failed to read the job",
+        cause: reworkJob.error
+      });
+    }
+    if (reworkJob.data?.reworkFromStock) {
+      const reworkUnits = await ctx.asCaller.supabase
+        .from("jobReworkUnit")
+        .select("quantity, quantityIssued, quantityScrapped")
+        .eq("jobId", jobId)
+        .eq("companyId", companyId);
+      if (reworkUnits.error) {
+        return new InternalError({
+          message: "Failed to read the job's rework units",
+          cause: reworkUnits.error
+        });
+      }
+      const refusal = reworkCompletionRefusal({
+        units: reworkUnits.data.map((unit) => ({
+          quantity: Number(unit.quantity),
+          quantityIssued: Number(unit.quantityIssued),
+          quantityScrapped: Number(unit.quantityScrapped)
+        })),
+        quantityComplete
+      });
+      if (refusal) return new RuleError({ message: refusal });
+    }
+
     const scans = await getJobCompletionScanShortfall(ctx.asCaller.supabase, {
       companyId,
       jobId,
@@ -1675,6 +1798,7 @@ export const reorderScheduleOperations = defineServiceFn({
         return new ConflictError({ message: "Job unavailable" });
       }
 
+      // execution-state write
       const rows = await sql<{ id: string }>`
         UPDATE "jobOperation" AS o
         SET "workCenterId" = ${destination.id},
@@ -3017,6 +3141,191 @@ export const createJob = defineServiceFn({
   }
 });
 
+/**
+ * Create a job that reworks units already in stock.
+ *
+ * @remarks
+ * The job takes the serials, lot quantities or untracked quantities in
+ * `units`, all of its item, and returns them to stock when it completes. With
+ * `methodCorrectionId` its routing is that correction of the item's method;
+ * otherwise it starts with none. It never gets the item's make method.
+ */
+export const createReworkJob = defineServiceFn({
+  input: reworkJobValidator.safeExtend({ customFields: customFieldsInput }),
+  permission: Permissions.Production.Jobs.Create,
+
+  async run(
+    ctx,
+    {
+      id: _id,
+      configuration: _configuration,
+      units,
+      methodCorrectionId,
+      ...job
+    }
+  ) {
+    const companyId = ctx.company.id;
+
+    const refusal = await jobCreationRefusal(ctx, job);
+    if (refusal) return refusal;
+
+    const created = await service.insertJob(
+      ctx.asSystem.supabase,
+      ctx.asSystem.pg,
+      {
+        ...job,
+        jobId: job.jobId || undefined,
+        fixedAssetClassId: null,
+        fixedAssetId: null,
+        projectId: job.projectId || null,
+        projectElementId: job.projectElementId || null,
+        consumeToProject: false,
+        receiveToProjectStock: false,
+        reworkFromStock: true,
+        companyId,
+        createdBy: ctx.auditUserId
+      },
+      { source: "erp", skipMethod: true }
+    );
+    if (created.error || !created.data) {
+      return new InternalError({
+        message: "Failed to insert job",
+        cause: created.error
+      });
+    }
+    const jobId = created.data.id;
+
+    const saved = await Result.tryPromise({
+      try: () =>
+        ctx.asSystem.pg.transaction().execute(async (trx) => {
+          await service.replaceReworkUnits(trx, {
+            jobId,
+            itemId: job.itemId,
+            units,
+            companyId,
+            userId: ctx.auditUserId
+          });
+          if (methodCorrectionId) {
+            await service.insertReworkJobRouting(trx, {
+              jobId,
+              itemId: job.itemId,
+              methodCorrectionId,
+              quantity: job.quantity,
+              companyId,
+              userId: ctx.auditUserId
+            });
+          }
+        }),
+      catch: (error) => error
+    });
+    if (saved.isErr()) {
+      // The job and its units are one record: a refused unit takes back the job.
+      await ctx.asSystem.pg
+        .deleteFrom("job")
+        .where("id", "=", jobId)
+        .where("companyId", "=", companyId)
+        .where("status", "in", ["Draft", "Planned"])
+        .execute();
+      const error = saved.error;
+      if (error instanceof ValidationError) return error;
+      const refused = service.ruleRefusal(error);
+      if (refused) return refused;
+      throw error;
+    }
+    return { jobId };
+  }
+});
+
+/**
+ * Scrap a unit a rework job holds, when its rework failed. Its issued cost
+ * leaves WIP for scrap; the rework spent on it stays for the units received.
+ */
+export const scrapReworkUnit = defineServiceFn({
+  input: z.object({
+    jobReworkUnitId: z.string().min(1),
+    quantity: z.number().positive()
+  }),
+  permission: Permissions.Production.Jobs.Edit,
+
+  async run(ctx, { jobReworkUnitId, quantity }) {
+    const companyId = ctx.company.id;
+    const scrapped = await Result.tryPromise({
+      try: () =>
+        ctx.asSystem.pg.transaction().execute((trx) =>
+          scrapJobReworkUnit(trx, {
+            jobReworkUnitId,
+            quantity,
+            companyId,
+            userId: ctx.auditUserId
+          })
+        ),
+      catch: (error) => error
+    });
+    if (scrapped.isErr()) {
+      const error = scrapped.error;
+      if (error instanceof ValidationError || error instanceof NotFoundError) {
+        return error;
+      }
+      const refused = service.ruleRefusal(error);
+      if (refused) return refused;
+      throw error;
+    }
+    return scrapped.value;
+  }
+});
+
+/** Replace the units of a rework job that is not released yet. */
+export const setJobReworkUnits = defineServiceFn({
+  input: z.object({ jobId: z.string().min(1), units: reworkUnitsInput }),
+  permission: Permissions.Production.Jobs.Edit,
+
+  async run(ctx, { jobId, units }) {
+    const companyId = ctx.company.id;
+    const job = await ctx.asSystem.pg
+      .selectFrom("job")
+      .select(["itemId", "reworkFromStock"])
+      .where("id", "=", jobId)
+      .where("companyId", "=", companyId)
+      .executeTakeFirst();
+    if (!job) return new NotFoundError({ message: "Job not found" });
+    if (!job.reworkFromStock) {
+      return new ValidationError({
+        message: "Only a rework job takes rework units"
+      });
+    }
+    const saved = await Result.tryPromise({
+      try: () =>
+        ctx.asSystem.pg.transaction().execute(async (trx) => {
+          await service.replaceReworkUnits(trx, {
+            jobId,
+            itemId: job.itemId,
+            units,
+            companyId,
+            userId: ctx.auditUserId
+          });
+          // A rework job's quantity is its units' total.
+          await trx
+            .updateTable("job")
+            .set({
+              quantity: units.reduce((sum, unit) => sum + unit.quantity, 0),
+              updatedBy: ctx.auditUserId,
+              updatedAt: sql`now()`
+            })
+            .where("id", "=", jobId)
+            .where("companyId", "=", companyId)
+            .execute();
+        }),
+      catch: (error) => error
+    });
+    if (saved.isErr()) {
+      const refused = service.ruleRefusal(saved.error);
+      if (refused) return refused;
+      throw saved.error;
+    }
+    return { jobId };
+  }
+});
+
 /** Which parts of a method a Get Method copies. */
 const methodPartsInput = z.object({
   billOfMaterial: z.boolean(),
@@ -3189,39 +3498,40 @@ export const createJobMaterial = defineServiceFn({
   input: jobMaterialInput.extend({ id: z.string().min(1).optional() }),
   permission: Permissions.Production.Jobs.Create,
 
-  async run(ctx, material) {
+  async run(ctx, { id, jobId, jobMakeMethodId, jobOperationId, ...material }) {
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
-    const system = ctx.asSystem.supabase;
     const [job, parents] = await Promise.all([
-      service.requireJob(ctx, material.jobId),
-      service.requireJobChildren(ctx, material.jobId, {
-        jobMakeMethodId: material.jobMakeMethodId,
-        jobOperationId: material.jobOperationId
-      })
+      service.requireJob(ctx, jobId),
+      service.requireJobChildren(ctx, jobId, { jobMakeMethodId })
     ]);
     if (isServiceError(job)) return job;
     if (parents) return parents;
 
-    const insert = await service.upsertJobMaterial(system, {
-      ...material,
-      companyId,
-      createdBy: userId
+    const committed = await commitMethodRows(ctx, {
+      type: "job",
+      on: { method: jobMakeMethodId },
+      changes: [
+        {
+          op: "create",
+          entity: "material",
+          ref: "material",
+          ...(id ? { id } : {}),
+          ...(jobOperationId ? { parent: { id: jobOperationId } } : {}),
+          fields: service.methodRowFields(material, [], { create: !id })
+        }
+      ],
+      message: `Add material ${material.description}`
     });
-    if (insert.error || !insert.data?.id) {
-      return new InternalError({
-        message: "Failed to insert job material",
-        cause: insert.error
-      });
-    }
-    const id = insert.data.id;
+    if (isServiceError(committed)) return committed;
+    const materialId = committed.created.material?.id ?? id!;
 
     if (material.methodType === "Make to Order") {
       const pulled = await service.pullJobMaterialMakeMethod(
-        system,
+        ctx.asSystem.supabase,
         ctx.asSystem.pg,
         {
-          jobMaterialId: id,
+          jobMaterialId: materialId,
           itemId: material.itemId,
           companyId,
           userId
@@ -3237,13 +3547,13 @@ export const createJobMaterial = defineServiceFn({
 
     if (!["Draft", "Planned"].includes(job.status ?? "")) {
       const recalculated = await service.recalculateMaterialMethod(ctx, {
-        jobId: material.jobId,
-        jobMakeMethodId: material.jobMakeMethodId,
+        jobId,
+        jobMakeMethodId,
         dependencies: true
       });
       if (recalculated) return recalculated;
     }
-    return { id };
+    return { id: materialId };
   }
 });
 
@@ -3264,25 +3574,18 @@ export const updateJobMaterial = defineServiceFn({
   input: jobMaterialInput.extend({ id: z.string() }),
   permission: Permissions.Production.Jobs.Create,
 
-  async run(ctx, { id, ...material }) {
+  async run(ctx, { id, jobId, jobMakeMethodId, jobOperationId, ...material }) {
     const companyId = ctx.company.id;
-    const userId = ctx.auditUserId;
-    const system = ctx.asSystem.supabase;
-    const job = await service.requireJob(ctx, material.jobId);
+    const job = await service.requireJob(ctx, jobId);
     if (isServiceError(job)) return job;
-    const [existing, parents] = await Promise.all([
-      system
-        .from("jobMaterial")
-        .select("methodType")
-        .eq("id", id)
-        .eq("jobId", material.jobId)
-        .eq("jobMakeMethodId", material.jobMakeMethodId)
-        .eq("companyId", companyId)
-        .maybeSingle(),
-      service.requireJobChildren(ctx, material.jobId, {
-        jobOperationId: material.jobOperationId
-      })
-    ]);
+    const existing = await ctx.asSystem.supabase
+      .from("jobMaterial")
+      .select("methodType, jobOperationId")
+      .eq("id", id)
+      .eq("jobId", jobId)
+      .eq("jobMakeMethodId", jobMakeMethodId)
+      .eq("companyId", companyId)
+      .maybeSingle();
     if (existing.error) {
       return new InternalError({
         message: "Failed to load job material",
@@ -3291,32 +3594,42 @@ export const updateJobMaterial = defineServiceFn({
     }
     if (!existing.data)
       return new NotFoundError({ message: "Job material not found" });
-    if (parents) return parents;
     const wasMakeToOrder = existing.data.methodType === "Make to Order";
 
-    const update = await service.upsertJobMaterial(system, {
-      ...material,
-      id,
-      companyId,
-      updatedBy: userId
-    });
-    if (update.error || !update.data?.id) {
-      return new InternalError({
-        message: "Failed to update job material",
-        cause: update.error
+    const changes: MethodRowChange[] = [
+      {
+        op: "update",
+        entity: "material",
+        id,
+        fields: service.methodRowFields(material, [])
+      }
+    ];
+    if ((jobOperationId ?? null) !== existing.data.jobOperationId) {
+      changes.push({
+        op: "move",
+        entity: "material",
+        id,
+        to: { operation: jobOperationId ? { id: jobOperationId } : null }
       });
     }
+    const committed = await commitMethodRows(ctx, {
+      type: "job",
+      on: { method: jobMakeMethodId },
+      changes,
+      message: `Update material ${material.description}`
+    });
+    if (isServiceError(committed)) return committed;
 
     const makeToOrder = material.methodType === "Make to Order";
     if (makeToOrder && !wasMakeToOrder) {
       const pulled = await service.pullJobMaterialMakeMethod(
-        system,
+        ctx.asSystem.supabase,
         ctx.asSystem.pg,
         {
           jobMaterialId: id,
           itemId: material.itemId,
           companyId,
-          userId
+          userId: ctx.auditUserId
         }
       );
       if (pulled.error) {
@@ -3328,12 +3641,12 @@ export const updateJobMaterial = defineServiceFn({
     }
 
     const recalculated = await service.recalculateMaterialMethod(ctx, {
-      jobId: material.jobId,
-      jobMakeMethodId: material.jobMakeMethodId,
-      dependencies: makeToOrder && !!material.jobOperationId
+      jobId,
+      jobMakeMethodId,
+      dependencies: makeToOrder && !!jobOperationId
     });
     if (recalculated) return recalculated;
-    return { id, methodType: update.data.methodType };
+    return { id, methodType: material.methodType };
   }
 });
 /**
@@ -3352,21 +3665,28 @@ export const deleteJobMaterial = defineServiceFn({
   async run(ctx, { jobId, id }) {
     const job = await service.requireJob(ctx, jobId);
     if (isServiceError(job)) return job;
-    const deleted = await requireAffected(
-      ctx.asCaller.supabase
-        .from("jobMaterial")
-        .delete()
-        .eq("id", id)
-        .eq("jobId", jobId)
-        .eq("companyId", ctx.company.id)
-        .select("id")
-    );
-    if (deleted.error) {
+    const material = await ctx.asCaller.supabase
+      .from("jobMaterial")
+      .select("jobMakeMethodId")
+      .eq("id", id)
+      .eq("jobId", jobId)
+      .eq("companyId", ctx.company.id)
+      .maybeSingle();
+    if (material.error) {
       return new InternalError({
         message: "Failed to delete job material",
-        cause: deleted.error
+        cause: material.error
       });
     }
+    if (!material.data)
+      return new NotFoundError({ message: "Job material not found" });
+    const committed = await commitMethodRows(ctx, {
+      type: "job",
+      on: { method: material.data.jobMakeMethodId },
+      changes: [{ op: "delete", entity: "material", id }],
+      message: "Delete material"
+    });
+    if (isServiceError(committed)) return committed;
     const recalculated = await service.recalculateJob(ctx, jobId, {
       requirements: false
     });
@@ -3389,18 +3709,25 @@ export const deleteJobMaterials = defineServiceFn({
   async run(ctx, { jobId, ids }) {
     const job = await service.requireJob(ctx, jobId);
     if (isServiceError(job)) return job;
-    const deleted = await ctx.asCaller.supabase
+    const materials = await ctx.asCaller.supabase
       .from("jobMaterial")
-      .delete()
+      .select("id, jobMakeMethodId")
       .in("id", ids)
       .eq("jobId", jobId)
       .eq("companyId", ctx.company.id);
-    if (deleted.error) {
+    if (materials.error) {
       return new InternalError({
         message: "Failed to delete job materials",
-        cause: deleted.error
+        cause: materials.error
       });
     }
+    const committed = await service.commitJobMethodLevels(
+      ctx,
+      materials.data,
+      (id) => ({ op: "delete", entity: "material", id }),
+      "Delete materials"
+    );
+    if (committed) return committed;
     const recalculated = await service.recalculateJob(ctx, jobId, {
       requirements: false
     });
@@ -3447,30 +3774,69 @@ export const createJobOperation = defineServiceFn({
   async run(ctx, input) {
     const operation = await withOperationStandards(ctx, input);
     if (isServiceError(operation)) return operation;
-    const job = await service.requireJob(ctx, operation.jobId);
+    const { id, jobId, jobMakeMethodId, ...fields } =
+      normalizeOperationSourceIds(operation);
+    const job = await service.requireJob(ctx, jobId);
     if (isServiceError(job)) return job;
-    const parents = await service.requireJobChildren(ctx, operation.jobId, {
-      jobMakeMethodId: operation.jobMakeMethodId
+    const parents = await service.requireJobChildren(ctx, jobId, {
+      jobMakeMethodId
     });
     if (parents) return parents;
+    // Copying a procedure into the operation is a method copy: it needs Edit.
+    if (fields.procedureId && !ctx.can(service.getMethodPermission)) {
+      return new ForbiddenError({
+        message: "Adding an operation from a procedure needs Edit on Jobs"
+      });
+    }
 
-    const insert = await service.upsertJobOperation(
-      ctx.asSystem.supabase,
-      ctx.asSystem.pg,
-      { ...operation, companyId: ctx.company.id, createdBy: ctx.auditUserId }
-    );
-    const inserted = unwrap(ctx, insert);
-    if (isServiceError(inserted)) return inserted;
-    if (!inserted)
-      return new InternalError({ message: "Failed to insert job operation" });
+    // The operation and its procedure's steps commit together: a failed copy
+    // leaves no operation behind.
+    const created = await ctx.transaction(async (tx) => {
+      const committed = await commitMethodRows(tx, {
+        type: "job",
+        on: { method: jobMakeMethodId },
+        changes: [
+          {
+            op: "create",
+            entity: "operation",
+            ref: "operation",
+            ...(id ? { id } : {}),
+            fields: service.methodRowFields(fields, [], { create: !id })
+          }
+        ],
+        message: `Add operation ${fields.description ?? ""}`.trim()
+      });
+      if (isServiceError(committed)) return committed;
+      const operationId = committed.created.operation?.id ?? id!;
+      if (!fields.procedureId) return { operationId };
+      const procedure = await invokePosting(
+        tx,
+        "get-method",
+        {
+          type: "procedureToOperation",
+          sourceId: fields.procedureId,
+          targetId: operationId
+        },
+        service.getMethod
+      );
+      if (procedure.error) {
+        return new InternalError({
+          message: "Failed to get procedure",
+          cause: procedure.error
+        });
+      }
+      return { operationId };
+    });
+    if (created.isErr()) return created.error;
+    const { operationId } = created.value;
 
     const recalculated = await service.recalculateMaterialMethod(ctx, {
-      jobId: operation.jobId,
-      jobMakeMethodId: operation.jobMakeMethodId,
+      jobId,
+      jobMakeMethodId,
       dependencies: true
     });
     if (recalculated) return recalculated;
-    return { id: inserted.id };
+    return { id: operationId };
   }
 });
 
@@ -3491,18 +3857,84 @@ export const updateJobOperation = defineServiceFn({
   async run(ctx, operation) {
     const job = await service.requireJob(ctx, operation.jobId);
     if (isServiceError(job)) return job;
-    const update = await service.upsertJobOperation(
-      ctx.asCaller.supabase,
-      ctx.asSystem.pg,
-      { ...operation, companyId: ctx.company.id, updatedBy: ctx.auditUserId }
-    );
-    if (update.error || !update.data?.id) {
+    const {
+      id,
+      jobId: _jobId,
+      jobMakeMethodId,
+      ...fields
+    } = normalizeOperationSourceIds(operation);
+    const committed = await commitMethodRows(ctx, {
+      type: "job",
+      on: { method: jobMakeMethodId },
+      changes: [
+        {
+          op: "update",
+          entity: "operation",
+          id,
+          fields: service.methodRowFields(fields, [])
+        }
+      ],
+      message: `Update operation ${fields.description ?? ""}`.trim()
+    });
+    if (isServiceError(committed)) return committed;
+    return { id };
+  }
+});
+
+/**
+ * Set one quantity of a job operation.
+ *
+ * @remarks
+ * The planned `operationQuantity` is a change to the job's method and makes a
+ * method revision. The completed, scrapped and reworked counts are what the
+ * floor recorded, set as a correction.
+ *
+ * @mcp
+ */
+export const setJobOperationQuantity = defineServiceFn({
+  input: z.object({
+    id: z.string().min(1).describe("See production_getJobOperationsList."),
+    column: z.enum([
+      "operationQuantity",
+      "quantityComplete",
+      "quantityScrapped",
+      "quantityReworked"
+    ]),
+    value: z.number().min(0)
+  }),
+  permission: Permissions.Production.Jobs.Edit,
+
+  async run(ctx, { id, column, value }) {
+    if (column === "operationQuantity") {
+      const committed = await commitMethodRows(ctx, {
+        type: "job",
+        on: { entity: "operation", id },
+        changes: [
+          { op: "update", entity: "operation", id, fields: { [column]: value } }
+        ],
+        message: "Set operation quantity"
+      });
+      if (isServiceError(committed)) return committed;
+      return { id };
+    }
+    const count: Partial<Record<typeof column, number>> = { [column]: value };
+    // execution-state write
+    const updated = await ctx.asCaller.supabase
+      .from("jobOperation")
+      .update({ ...count, updatedBy: ctx.auditUserId })
+      .eq("id", id)
+      .eq("companyId", ctx.company.id)
+      .select("id")
+      .maybeSingle();
+    if (updated.error) {
       return new InternalError({
-        message: "Failed to update job operation",
-        cause: update.error
+        message: "Failed to update the operation",
+        cause: updated.error
       });
     }
-    return { id: update.data.id };
+    if (!updated.data)
+      return new NotFoundError({ message: "Job operation not found" });
+    return { id };
   }
 });
 
@@ -3516,35 +3948,38 @@ export const updateJobOperation = defineServiceFn({
  *
  * @param id - The job operation's id.
  * @param text - The work instruction as Markdown: headings, **bold**,
- *   _italic_, lists, links, quotes and code. `@[RW-010]` links the part with
- *   that number, as typing `@` in the editor does; `@[ST-050.B]` names a
- *   revision. An unknown number, or a bare number with several revisions, is
- *   refused. Empty text clears it.
+ *   _italic_, lists, links, quotes and code, or the editor's document.
+ *   `@[RW-010]` links the part with that number, as typing `@` in the
+ *   editor does; `@[ST-050.B]` names a revision. An unknown number, or a
+ *   bare number with several revisions, is refused. Empty text clears it.
  *
  * @mcp
  */
 export const setJobOperationWorkInstruction = defineServiceFn({
-  input: z.object({ id: z.string().min(1), text: z.string() }),
+  input: z.object({ id: z.string().min(1), text: workInstructionInput }),
   permission: Permissions.Production.Jobs.Edit,
 
   async run(ctx, { id, text }) {
-    const operation = await ctx.asCaller.supabase
-      .from("jobOperation")
-      .select("jobId")
-      .eq("id", id)
-      .eq("companyId", ctx.company.id)
-      .maybeSingle();
-    if (operation.error) {
-      return new InternalError({
-        message: "Failed to read the job operation",
-        cause: operation.error
-      });
-    }
-    if (!operation.data)
-      return new NotFoundError({ message: "Operation not found" });
-    const job = await service.requireJob(ctx, operation.data.jobId);
-    if (isServiceError(job)) return job;
-    return setOperationWorkInstruction(ctx, "jobOperation", id, text);
+    const workInstruction =
+      typeof text === "string"
+        ? await withPartLinks(ctx, workInstructionFromText(text))
+        : text;
+    if (isServiceError(workInstruction)) return workInstruction;
+    const committed = await commitMethodRows(ctx, {
+      type: "job",
+      on: { entity: "operation", id },
+      changes: [
+        {
+          op: "update",
+          entity: "operation",
+          id,
+          fields: { workInstruction }
+        }
+      ],
+      message: "Set work instruction"
+    });
+    if (isServiceError(committed)) return committed;
+    return { id };
   }
 });
 
@@ -3564,40 +3999,28 @@ export const deleteJobOperation = defineServiceFn({
   async run(ctx, { jobId, id }) {
     const job = await service.requireJob(ctx, jobId);
     if (isServiceError(job)) return job;
-    const client = ctx.asCaller.supabase;
-    const events = await client
-      .from("productionEvent")
-      .select("id", { count: "exact", head: true })
-      .eq("jobOperationId", id)
-      .eq("companyId", ctx.company.id);
-    if (events.error) {
+    const operation = await ctx.asCaller.supabase
+      .from("jobOperation")
+      .select("jobMakeMethodId")
+      .eq("id", id)
+      .eq("jobId", jobId)
+      .eq("companyId", ctx.company.id)
+      .maybeSingle();
+    if (operation.error) {
       return new InternalError({
-        message: "Failed to check for recorded production events",
-        cause: events.error
+        message: operation.error.message,
+        cause: operation.error
       });
     }
-    if ((events.count ?? 0) > 0) {
-      return new RuleError({
-        message:
-          "Cannot delete an operation that has recorded production events"
-      });
-    }
-
-    const deleted = await requireAffected(
-      client
-        .from("jobOperation")
-        .delete()
-        .eq("id", id)
-        .eq("jobId", jobId)
-        .eq("companyId", ctx.company.id)
-        .select("id")
-    );
-    if (deleted.error) {
-      return new InternalError({
-        message: deleted.error.message,
-        cause: deleted.error
-      });
-    }
+    if (!operation.data)
+      return new NotFoundError({ message: "Operation not found" });
+    const committed = await commitMethodRows(ctx, {
+      type: "job",
+      on: { entity: "operation", id },
+      changes: [{ op: "delete", entity: "operation", id }],
+      message: "Delete operation"
+    });
+    if (isServiceError(committed)) return committed;
     const recalculated = await service.recalculateJob(ctx, jobId, {
       requirements: false
     });
@@ -3621,37 +4044,25 @@ export const deleteJobOperations = defineServiceFn({
   async run(ctx, { jobId, ids }) {
     const job = await service.requireJob(ctx, jobId);
     if (isServiceError(job)) return job;
-    const client = ctx.asCaller.supabase;
-    const events = await client
-      .from("productionEvent")
-      .select("id", { count: "exact", head: true })
-      .in("jobOperationId", ids)
-      .eq("companyId", ctx.company.id);
-    if (events.error) {
-      return new InternalError({
-        message: "Failed to check for recorded production events",
-        cause: events.error
-      });
-    }
-    if ((events.count ?? 0) > 0) {
-      return new RuleError({
-        message:
-          "Cannot delete an operation that has recorded production events"
-      });
-    }
-
-    const deleted = await client
+    const operations = await ctx.asCaller.supabase
       .from("jobOperation")
-      .delete()
+      .select("id, jobMakeMethodId")
       .in("id", ids)
       .eq("jobId", jobId)
       .eq("companyId", ctx.company.id);
-    if (deleted.error) {
+    if (operations.error) {
       return new InternalError({
-        message: deleted.error.message,
-        cause: deleted.error
+        message: operations.error.message,
+        cause: operations.error
       });
     }
+    const committed = await service.commitJobMethodLevels(
+      ctx,
+      operations.data,
+      (id) => ({ op: "delete", entity: "operation", id }),
+      "Delete operations"
+    );
+    if (committed) return committed;
     const recalculated = await service.recalculateJob(ctx, jobId, {
       requirements: false
     });
@@ -3683,19 +4094,36 @@ export const reorderJobOperations = defineServiceFn({
   async run(ctx, { jobId, orders }) {
     const job = await service.requireJob(ctx, jobId);
     if (isServiceError(job)) return job;
-    const reordered = await Result.tryPromise({
-      try: () =>
-        service.updateJobOperationOrder(
-          ctx.asSystem.pg,
-          ctx.company.id,
-          ctx.auditUserId,
-          jobId,
-          Object.entries(orders).map(([id, sortOrder]) => ({ id, sortOrder }))
-        ),
-      catch: (cause) =>
-        new InternalError({ message: "Failed to update sort order", cause })
-    });
-    if (reordered.isErr()) return reordered.error;
+    const ids = Object.keys(orders);
+    const operations = await ctx.asSystem.supabase
+      .from("jobOperation")
+      .select("id, jobMakeMethodId")
+      .in("id", ids)
+      .eq("jobId", jobId)
+      .eq("companyId", ctx.company.id);
+    if (operations.error) {
+      return new InternalError({
+        message: "Failed to update sort order",
+        cause: operations.error
+      });
+    }
+    if (operations.data.length !== ids.length) {
+      return new InternalError({
+        message: `Failed to update sort order: ${ids.length - operations.data.length} of ${ids.length} rows are not on this document`
+      });
+    }
+    const committed = await service.commitJobMethodLevels(
+      ctx,
+      operations.data,
+      (id) => ({
+        op: "update",
+        entity: "operation",
+        id,
+        fields: { order: orders[id] }
+      }),
+      "Reorder operations"
+    );
+    if (committed) return committed;
     const recalculated = await service.recalculateJob(ctx, jobId, {
       requirements: false
     });
@@ -4573,6 +5001,7 @@ export const setJobOperationDueDate = defineServiceFn({
 
   async run(ctx, { id, dueDate }) {
     const update = await ctx.asCaller.supabase
+      // execution-state write
       .from("jobOperation")
       .update({
         dueDate,
@@ -4694,6 +5123,7 @@ export const reprioritizeBatch = defineServiceFn({
     // Production → Jobs owns the operations; this page's permission is the
     // gate. Written as the system, for this company's batch only.
     const { data, error } = await ctx.asSystem.supabase
+      // execution-state write
       .from("jobOperation")
       .update({
         priority,
@@ -7701,11 +8131,15 @@ export const createSalesOrderLineJob = defineServiceFn({
 export const deleteJobOperationStep = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
   permission: Permissions.Production.Jobs.Full,
-  async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.deleteJobOperationStep(ctx.asCaller.supabase, input.id)
-    );
+  async run(ctx, { id }) {
+    const committed = await commitMethodRows(ctx, {
+      type: "job",
+      on: { entity: "step", id },
+      changes: [{ op: "delete", entity: "step", id }],
+      message: "Delete step"
+    });
+    if (isServiceError(committed)) return committed;
+    return [{ id }];
   }
 });
 
@@ -7721,11 +8155,15 @@ export const deleteJobOperationStep = defineServiceFn({
 export const deleteJobOperationStepSlide = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
   permission: Permissions.Production.Jobs.Full,
-  async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.deleteJobOperationStepSlide(ctx.asCaller.supabase, input.id)
-    );
+  async run(ctx, { id }) {
+    const committed = await commitMethodRows(ctx, {
+      type: "job",
+      on: { entity: "slide", id },
+      changes: [{ op: "delete", entity: "slide", id }],
+      message: "Delete slide"
+    });
+    if (isServiceError(committed)) return committed;
+    return [{ id }];
   }
 });
 
@@ -7741,11 +8179,15 @@ export const deleteJobOperationStepSlide = defineServiceFn({
 export const deleteJobOperationParameter = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
   permission: Permissions.Production.Jobs.Full,
-  async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.deleteJobOperationParameter(ctx.asCaller.supabase, input.id)
-    );
+  async run(ctx, { id }) {
+    const committed = await commitMethodRows(ctx, {
+      type: "job",
+      on: { entity: "parameter", id },
+      changes: [{ op: "delete", entity: "parameter", id }],
+      message: "Delete parameter"
+    });
+    if (isServiceError(committed)) return committed;
+    return [{ id }];
   }
 });
 
@@ -7761,11 +8203,15 @@ export const deleteJobOperationParameter = defineServiceFn({
 export const deleteJobOperationTool = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
   permission: Permissions.Production.Jobs.Full,
-  async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.deleteJobOperationTool(ctx.asCaller.supabase, input.id)
-    );
+  async run(ctx, { id }) {
+    const committed = await commitMethodRows(ctx, {
+      type: "job",
+      on: { entity: "tool", id },
+      changes: [{ op: "delete", entity: "tool", id }],
+      message: "Delete tool"
+    });
+    if (isServiceError(committed)) return committed;
+    return [{ id }];
   }
 });
 
@@ -8884,6 +9330,35 @@ export const getJobOperationsList = defineServiceFn({
       ctx,
       await service.getJobOperationsList(ctx.asCaller.supabase, input.jobId)
     );
+  }
+});
+
+/**
+ * Get a job method's live operations and job
+ *
+ * @remarks
+ * The execution state the method editor shows beside a job method's rows:
+ * each operation's status, assignee, dates and batch, and the job's item,
+ * sales order line, customer and status.
+ *
+ * @param jobMakeMethodId - The job make method whose operations to read.
+ */
+export const getJobMethodLive = defineServiceFn({
+  input: z.object({ jobMakeMethodId: z.string() }),
+  permission: Permissions.Production.Jobs.View,
+  async run(ctx, input) {
+    const { data, error } = await service.getJobMethodLive(
+      ctx.asCaller.supabase,
+      input.jobMakeMethodId,
+      ctx.company.id
+    );
+    if (error)
+      return new InternalError({
+        message: "The job's operations could not be read",
+        cause: error
+      });
+    const operations = data.map(({ job: _job, ...operation }) => operation);
+    return { operations, job: data[0]?.job ?? null };
   }
 });
 
@@ -10148,14 +10623,21 @@ export const updateJobMaterialOrder = defineServiceFn({
     updates: z.array(z.looseObject({ id: z.string(), order: z.number() }))
   }),
   permission: Permissions.Production.Jobs.Edit,
-  async run(ctx, input) {
-    return unwrap(
-      ctx,
-      ...(await service.updateJobMaterialOrder(
-        ctx.asCaller.supabase,
-        input.updates.map((row) => ({ ...row, updatedBy: ctx.auditUserId }))
-      ))
-    );
+  async run(ctx, { updates }) {
+    if (updates.length === 0) return [];
+    const committed = await commitMethodRows(ctx, {
+      type: "job",
+      on: { entity: "material", id: updates[0]!.id },
+      changes: updates.map(({ id, order }) => ({
+        op: "update" as const,
+        entity: "material" as const,
+        id,
+        fields: { order }
+      })),
+      message: "Reorder materials"
+    });
+    if (isServiceError(committed)) return committed;
+    return updates.map(() => null);
   }
 });
 
@@ -10176,14 +10658,21 @@ export const updateJobOperationStepOrder = defineServiceFn({
     updates: z.array(z.looseObject({ id: z.string(), sortOrder: z.number() }))
   }),
   permission: Permissions.Production.Jobs.Edit,
-  async run(ctx, input) {
-    return unwrap(
-      ctx,
-      ...(await service.updateJobOperationStepOrder(
-        ctx.asCaller.supabase,
-        input.updates.map((row) => ({ ...row, updatedBy: ctx.auditUserId }))
-      ))
-    );
+  async run(ctx, { updates }) {
+    if (updates.length === 0) return [];
+    const committed = await commitMethodRows(ctx, {
+      type: "job",
+      on: { entity: "step", id: updates[0]!.id },
+      changes: updates.map(({ id, sortOrder }) => ({
+        op: "update" as const,
+        entity: "step" as const,
+        id,
+        fields: { sortOrder }
+      })),
+      message: "Reorder steps"
+    });
+    if (isServiceError(committed)) return committed;
+    return updates.map(() => null);
   }
 });
 
@@ -10235,14 +10724,36 @@ export const updateQuoteOperationStepOrder = defineServiceFn({
     Permissions.Production.Jobs.Edit
   ),
   async run(ctx, { operationId, updates }) {
-    await updateSortOrder(ctx.asSystem.pg, {
-      table: "quoteOperationStep",
-      column: "sortOrder",
-      companyId: ctx.company.id,
-      userId: ctx.auditUserId,
-      parent: { column: "operationId", id: operationId },
-      updates
+    const ids = updates.map((update) => update.id);
+    const steps = await ctx.asSystem.supabase
+      .from("quoteOperationStep")
+      .select("id")
+      .in("id", ids)
+      .eq("operationId", operationId)
+      .eq("companyId", ctx.company.id);
+    if (steps.error) {
+      return new InternalError({
+        message: "Failed to update sort order",
+        cause: steps.error
+      });
+    }
+    if (steps.data.length !== new Set(ids).size) {
+      return new InternalError({
+        message: `quoteOperationStep: ${new Set(ids).size - steps.data.length} of ${new Set(ids).size} rows are not on this document`
+      });
+    }
+    const committed = await commitMethodRows(ctx, {
+      type: "quote",
+      on: { entity: "operation", id: operationId },
+      changes: updates.map(({ id, sortOrder }) => ({
+        op: "update" as const,
+        entity: "step" as const,
+        id,
+        fields: { sortOrder }
+      })),
+      message: "Reorder steps"
     });
+    if (isServiceError(committed)) return committed;
     return { operationId };
   }
 });
@@ -10263,27 +10774,38 @@ export const updateMethodOperationStepOrder = defineServiceFn({
   input: stepOrderInput,
   permission: itemRule("Edit", { id: "operationId", from: "methodOperation" }),
   async run(ctx, { operationId, updates }) {
-    const lock = await checkRevisionLock(ctx.asCaller.supabase, {
-      kind: "operation",
-      id: operationId,
-      companyId: ctx.company.id
-    });
-    if (!lock.ok) return new RuleError({ message: lock.message });
-    const refusal = await methodStepRefusal(
-      ctx.asCaller.supabase,
-      ctx.company.id,
-      { operationId }
+    const ids = [...new Set(updates.map((update) => update.id))];
+    const steps = await ctx.asSystem.supabase
+      .from("methodOperationStep")
+      .select("id")
+      .in("id", ids)
+      .eq("operationId", operationId)
+      .eq("companyId", ctx.company.id);
+    if (steps.error) {
+      return new InternalError({
+        message: "Failed to update sort order",
+        cause: steps.error
+      });
+    }
+    if (steps.data.length !== ids.length) {
+      return new ValidationError({
+        message: "Every step must be on the operation"
+      });
+    }
+    return commitItemMethodRows(
+      ctx,
+      {
+        on: { entity: "operation", id: operationId },
+        changes: updates.map(({ id, sortOrder }) => ({
+          op: "update" as const,
+          entity: "step" as const,
+          id,
+          fields: { sortOrder }
+        })),
+        message: "Reorder steps"
+      },
+      () => ({ operationId })
     );
-    if (refusal) return new RuleError({ message: refusal });
-    await updateSortOrder(ctx.asSystem.pg, {
-      table: "methodOperationStep",
-      column: "sortOrder",
-      companyId: ctx.company.id,
-      userId: ctx.auditUserId,
-      parent: { column: "operationId", id: operationId },
-      updates
-    });
-    return withLockNotice(lock, { operationId });
   }
 });
 
@@ -10410,6 +10932,8 @@ export const insertJob = defineServiceFn({
  * @param listValues - The choices of a List step.
  * @param sortOrder - The step's position among the operation's steps.
  *
+ * @param operationId - See production_getJobOperationsList.
+ *
  * @mcp
  */
 export const createJobOperationStep = defineServiceFn({
@@ -10434,6 +10958,8 @@ export const createJobOperationStep = defineServiceFn({
     listValues: z.array(z.string()).optional(),
     ...stepResultSpecFields,
     sortOrder: z.number().min(0).optional(),
+    slides: z.array(newStepSlideValidator).max(50).optional(),
+    parts: z.array(newStepPartValidator).max(500).optional(),
     id: z
       .string()
       .describe("Leave out. The new record gets its own id.")
@@ -10441,14 +10967,47 @@ export const createJobOperationStep = defineServiceFn({
     updatedAt: z.string().optional()
   }),
   permission: Permissions.Production.Jobs.Create,
-  async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.upsertJobOperationStep(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forCreate()
-      )
-    );
+  async run(
+    ctx,
+    {
+      id,
+      operationId,
+      updatedAt: _,
+      photoCaptures,
+      inspectionSpec,
+      key,
+      slides,
+      parts,
+      ...step
+    }
+  ) {
+    const committed = await commitMethodRows(ctx, {
+      type: "job",
+      on: { entity: "operation", id: operationId },
+      changes: [
+        {
+          op: "create",
+          entity: "step",
+          ref: "step",
+          ...(id && { id }),
+          parent: { id: operationId },
+          fields: service.methodRowFields(
+            {
+              ...step,
+              ...photoCapturesColumn(step.type, photoCaptures as never),
+              ...inspectionSpecColumn(step.type, inspectionSpec),
+              ...stepKeyColumn(key)
+            },
+            [],
+            { create: !id }
+          )
+        },
+        ...newStepChildChanges({ slides, parts })
+      ],
+      message: `Add step ${step.name}`
+    });
+    if (isServiceError(committed)) return committed;
+    return { id: committed.created.step?.id ?? id! };
   }
 });
 
@@ -10458,6 +11017,8 @@ export const createJobOperationStep = defineServiceFn({
  * @remarks
  * Changes the step with `id`. `operationId`, `name`, `description` and `type`
  * must be sent; other fields left out keep their value.
+ *
+ * @param operationId - See production_getJobOperationsList.
  *
  * @mcp
  */
@@ -10489,13 +11050,32 @@ export const updateJobOperationStep = defineServiceFn({
     })
     .required({ id: true }),
   permission: Permissions.Production.Jobs.Edit,
-  async run(ctx, input) {
-    return unwrap(
+  async run(
+    ctx,
+    {
+      id,
+      operationId,
+      updatedAt: _,
+      photoCaptures,
+      inspectionSpec,
+      key,
+      ...step
+    }
+  ) {
+    return service.upsertJobMethodRow(
       ctx,
-      await service.upsertJobOperationStep(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate()
-      )
+      "step",
+      {
+        id,
+        parentId: operationId,
+        fields: {
+          ...step,
+          ...photoCapturesColumn(step.type, photoCaptures as never),
+          ...inspectionSpecColumn(step.type, inspectionSpec),
+          ...stepKeyColumn(key)
+        }
+      },
+      { update: true }
     );
   }
 });
@@ -10514,14 +11094,8 @@ export const updateJobOperationStep = defineServiceFn({
 export const duplicateJobOperationStep = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
   permission: Permissions.Production.Jobs.Create,
-  async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.duplicateJobOperationStep(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forUpsert()
-      )
-    );
+  async run(ctx, { id }) {
+    return service.duplicateJobOperationStep(ctx, id);
   }
 });
 
@@ -10550,14 +11124,12 @@ export const createJobOperationStepSlide = defineServiceFn({
     updatedAt: z.string().optional()
   }),
   permission: Permissions.Production.Jobs.Create,
-  async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.upsertJobOperationStepSlide(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forCreate()
-      )
-    );
+  async run(ctx, { id, stepId, updatedAt: _, ...slide }) {
+    return service.upsertJobMethodRow(ctx, "slide", {
+      id,
+      parentId: stepId,
+      fields: slide
+    });
   }
 });
 
@@ -10587,13 +11159,16 @@ export const updateJobOperationStepSlide = defineServiceFn({
     })
     .required({ id: true }),
   permission: Permissions.Production.Jobs.Edit,
-  async run(ctx, input) {
-    return unwrap(
+  async run(ctx, { id, stepId, updatedAt: _, ...slide }) {
+    return service.upsertJobMethodRow(
       ctx,
-      await service.upsertJobOperationStepSlide(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate()
-      )
+      "slide",
+      {
+        id,
+        parentId: stepId,
+        fields: slide
+      },
+      { update: true }
     );
   }
 });
@@ -10602,6 +11177,8 @@ export const updateJobOperationStepSlide = defineServiceFn({
  * Add a key and value parameter to a job operation.
  *
  * @param operationId - The job operation the parameter belongs to.
+ *
+ * @param operationId - See production_getJobOperationsList.
  *
  * @mcp
  */
@@ -10617,14 +11194,12 @@ export const createJobOperationParameter = defineServiceFn({
     updatedAt: z.string().optional()
   }),
   permission: Permissions.Production.Jobs.Create,
-  async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.upsertJobOperationParameter(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forCreate()
-      )
-    );
+  async run(ctx, { id, operationId, updatedAt: _, ...fields }) {
+    return service.upsertJobMethodRow(ctx, "parameter", {
+      id,
+      parentId: operationId,
+      fields
+    });
   }
 });
 
@@ -10633,6 +11208,8 @@ export const createJobOperationParameter = defineServiceFn({
  *
  * @remarks
  * Changes the parameter with `id`: its key and value.
+ *
+ * @param operationId - See production_getJobOperationsList.
  *
  * @mcp
  */
@@ -10647,13 +11224,16 @@ export const updateJobOperationParameter = defineServiceFn({
     })
     .required({ id: true }),
   permission: Permissions.Production.Jobs.Edit,
-  async run(ctx, input) {
-    return unwrap(
+  async run(ctx, { id, operationId, updatedAt: _, ...fields }) {
+    return service.upsertJobMethodRow(
       ctx,
-      await service.upsertJobOperationParameter(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate()
-      )
+      "parameter",
+      {
+        id,
+        parentId: operationId,
+        fields
+      },
+      { update: true }
     );
   }
 });
@@ -10663,6 +11243,8 @@ export const updateJobOperationParameter = defineServiceFn({
  *
  * @param operationId - The job operation the tool is used on.
  * @param toolId - The tool's item id.
+ *
+ * @param operationId - See production_getJobOperationsList.
  *
  * @mcp
  */
@@ -10678,14 +11260,12 @@ export const createJobOperationTool = defineServiceFn({
     updatedAt: z.string().optional()
   }),
   permission: Permissions.Production.Jobs.Create,
-  async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.upsertJobOperationTool(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forCreate()
-      )
-    );
+  async run(ctx, { id, operationId, updatedAt: _, ...fields }) {
+    return service.upsertJobMethodRow(ctx, "tool", {
+      id,
+      parentId: operationId,
+      fields
+    });
   }
 });
 
@@ -10696,6 +11276,8 @@ export const createJobOperationTool = defineServiceFn({
  * Changes the tool row with `id`.
  *
  * @param toolId - The tool's item id.
+ *
+ * @param operationId - See production_getJobOperationsList.
  *
  * @mcp
  */
@@ -10710,13 +11292,16 @@ export const updateJobOperationTool = defineServiceFn({
     })
     .required({ id: true }),
   permission: Permissions.Production.Jobs.Edit,
-  async run(ctx, input) {
-    return unwrap(
+  async run(ctx, { id, operationId, updatedAt: _, ...fields }) {
+    return service.upsertJobMethodRow(
       ctx,
-      await service.upsertJobOperationTool(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate()
-      )
+      "tool",
+      {
+        id,
+        parentId: operationId,
+        fields
+      },
+      { update: true }
     );
   }
 });
@@ -10745,14 +11330,13 @@ export const setJobMaterialStepLink = defineServiceFn({
     quantity: z.number().nullable().optional()
   }),
   permission: Permissions.Production.Jobs.Edit,
-  async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.setJobMaterialStepLink(
-        ctx.asCaller.supabase,
-        payload(ctx, input).build()
-      )
-    );
+  async run(ctx, { jobMaterialId, jobOperationStepId, linked, quantity }) {
+    return service.setJobMaterialStepLink(ctx, {
+      jobMaterialId,
+      jobOperationStepId,
+      linked,
+      quantity
+    });
   }
 });
 
@@ -10779,14 +11363,13 @@ export const setJobOperationToolStepLink = defineServiceFn({
     linked: z.boolean()
   }),
   permission: Permissions.Production.Jobs.Edit,
-  async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.setJobOperationToolStepLink(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forCreate()
-      )
-    );
+  async run(ctx, { operationId, toolId, jobOperationStepId, linked }) {
+    return service.setJobOperationToolStepLink(ctx, {
+      operationId,
+      toolId,
+      jobOperationStepId,
+      linked
+    });
   }
 });
 
@@ -10802,8 +11385,12 @@ const saveMethodInput = z.object({
  * @remarks
  * Overwrites make method `targetId` with job `sourceId`'s root method, the
  * parts `parts` names. Needs Edit on the page of the item's type, since it
- * rewrites the item's bill of material and process, and Edit on Jobs. It is
- * refused under the same revision lock.
+ * rewrites the item's bill of material and process, and Edit on Jobs. The
+ * target takes it only while a commit could change it: a Draft version, not
+ * waiting on its release, outside a locked change notice and the release
+ * control. Each sub-assembly is saved to a Draft of its item: its newest one
+ * a commit could change, else a new one copied from its Active version. No
+ * Active version changes.
  *
  * @mcp destructive
  */
@@ -10832,7 +11419,8 @@ export const upsertMakeMethodFromJob = defineServiceFn({
  * @remarks
  * Overwrites make method `targetId` with job make method `sourceId`, the
  * parts `parts` names. Needs Edit on the page of the item's type and on Jobs,
- * and is refused under the same revision lock as `upsertMakeMethodFromJob`.
+ * is refused where `upsertMakeMethodFromJob` is, and saves sub-assemblies as
+ * it does.
  *
  * @mcp destructive
  */
@@ -13048,5 +13636,215 @@ export const getJobDocumentDownloadUrl = defineServiceFn({
       entityId: jobId,
       name
     });
+  }
+});
+
+/**
+ * Commit a changeset to a job's method
+ *
+ * @remarks
+ * Applies every change to one level of an open job's method as one revision,
+ * or none, with the conflict and refusal rules of `items_commitItemMethod`. Work
+ * the floor recorded is refused: an operation with production, a step with
+ * results, an issued material.
+ *
+ * @param jobMakeMethodId - The job make method the changes are on
+ * @param baseRevision - The job's method revision the changes were made on
+ *
+ * @mcp
+ */
+export const commitJobMethod = defineServiceFn({
+  input: methodCommitFieldsValidator.extend({
+    jobMakeMethodId: z.string().min(1)
+  }),
+  permission: Permissions.Production.Jobs.Edit,
+  run: (ctx, { jobMakeMethodId, ...input }) =>
+    runMethodCommit(ctx, { type: "job", id: jobMakeMethodId }, input)
+});
+
+/**
+ * List the commits of a job's method
+ *
+ * @remarks
+ * Newest first, without their changes, as `items_getItemMethodCommits`.
+ *
+ * @param jobMakeMethodId - Any level of the job's method
+ * @param before - Return commits older than this revision
+ *
+ * @mcp read
+ */
+export const getJobMethodCommits = defineServiceFn({
+  input: z.object({
+    jobMakeMethodId: z.string().min(1),
+    before: z.number().int().min(1).optional(),
+    limit: z.number().int().min(1).max(100).default(25)
+  }),
+  permission: Permissions.Production.Jobs.View,
+  run: async (ctx, { jobMakeMethodId, ...page }) =>
+    (await getMethodCommits(
+      ctx.asSystem.pg,
+      { type: "job", id: jobMakeMethodId },
+      ctx.company.id,
+      page
+    )) ?? new NotFoundError({ message: "Method not found" })
+});
+
+/**
+ * List the open jobs a released method version can upgrade
+ *
+ * @remarks
+ * The open jobs of the version's item that were copied from an older version,
+ * or from none, by job method id. Each carries its state (`ready_unstarted`,
+ * `ready`, `needs_review`, `no_base`), the number of changes an upgrade
+ * applies and the conflicts it cannot apply. `nextAfter` reads the next page.
+ *
+ * @param makeMethodId - The released (Active) version
+ * @param after - Return jobs after this job method id
+ *
+ * @mcp read
+ */
+export const getMethodRollout = defineServiceFn({
+  input: z.object({
+    makeMethodId: z.string().min(1),
+    after: z.string().min(1).optional(),
+    limit: z.number().int().min(1).max(100).default(25)
+  }),
+  permission: Permissions.Production.Jobs.View,
+  run: async (ctx, input) =>
+    (await readMethodRollout(ctx.asSystem.pg, ctx.company.id, input)) ??
+    new NotFoundError({ message: "That version has no released snapshot" })
+});
+
+/**
+ * Upgrade jobs' methods to a released version
+ *
+ * @remarks
+ * Queues one upgrade per job and returns at once; `production_getMethodRollout`
+ * then shows each job's state. An upgrade merges the version into the job from
+ * the version the job was copied from, keeps every row the two share, and
+ * commits one `Upgrade` revision. It is refused when the job moved past its
+ * `expectedRevision`, or when the job changed what the version changed, unless
+ * `keepJobOnConflict` keeps the job's side of each conflict. A job that is not
+ * of the version's item is returned in `notFound` and not queued.
+ *
+ * @param makeMethodId - The released (Active) version
+ * @param jobs - Each job, with the job method's revision the rollout showed
+ * @param keepJobOnConflict - Keep each job's side of a conflict and upgrade the rest
+ *
+ * @mcp
+ */
+export const upgradeJobMethods = defineServiceFn({
+  input: z.object({
+    makeMethodId: z.string().min(1),
+    jobs: z
+      .array(
+        z.object({
+          jobId: z.string().min(1),
+          expectedRevision: z.number().int().min(0)
+        })
+      )
+      .min(1)
+      .max(100)
+      .refine(
+        (jobs) => new Set(jobs.map((j) => j.jobId)).size === jobs.length,
+        {
+          message: "Name each job once"
+        }
+      ),
+    keepJobOnConflict: z.boolean().default(false)
+  }),
+  permission: Permissions.Production.Jobs.Edit,
+  run: (ctx, input) =>
+    queueJobMethodUpgrades(ctx.asSystem.pg, {
+      ...input,
+      userId: ctx.auditUserId,
+      companyId: ctx.company.id
+    })
+});
+
+/**
+ * Get one commit of a job's method, with its changes
+ *
+ * @param jobMakeMethodId - Any level of the job's method
+ * @param revision - The commit's revision
+ *
+ * @mcp read
+ */
+export const getJobMethodCommit = defineServiceFn({
+  input: z.object({
+    jobMakeMethodId: z.string().min(1),
+    revision: z.number().int().min(1)
+  }),
+  permission: Permissions.Production.Jobs.View,
+  run: async (ctx, { jobMakeMethodId, revision }) =>
+    (await getMethodCommit(
+      ctx.asSystem.pg,
+      { type: "job", id: jobMakeMethodId },
+      ctx.company.id,
+      revision
+    )) ?? new NotFoundError({ message: "Commit not found" })
+});
+
+/**
+ * Get the records of one job step
+ *
+ * @mcp read
+ */
+export const getJobStepRecords = defineServiceFn({
+  input: z.object({ stepId: z.string().min(1) }),
+  permission: Permissions.Production.Jobs.View,
+  async run(ctx, { stepId }) {
+    return unwrap(
+      ctx,
+      await service.getJobStepRecords(
+        ctx.asCaller.supabase,
+        ctx.company.id,
+        stepId
+      )
+    );
+  }
+});
+
+/**
+ * Get the messages on a job operation
+ *
+ * @mcp read
+ */
+export const getJobOperationNotes = defineServiceFn({
+  input: z.object({ jobOperationId: z.string().min(1) }),
+  permission: Permissions.Production.Jobs.View,
+  async run(ctx, { jobOperationId }) {
+    return unwrap(
+      ctx,
+      await service.getJobOperationNotes(
+        ctx.asCaller.supabase,
+        ctx.company.id,
+        jobOperationId
+      )
+    );
+  }
+});
+
+/**
+ * Post a message on a job operation
+ *
+ * @mcp
+ */
+export const createJobOperationNote = defineServiceFn({
+  input: z.object({
+    jobOperationId: z.string().min(1),
+    note: z.string().trim().min(1).max(2000)
+  }),
+  permission: Permissions.Production.Jobs.View,
+  async run(ctx, { jobOperationId, note }) {
+    return unwrap(
+      ctx,
+      await service.insertJobOperationNote(ctx.asCaller.supabase, {
+        jobOperationId,
+        note,
+        companyId: ctx.company.id,
+        createdBy: ctx.auditUserId
+      })
+    );
   }
 });

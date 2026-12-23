@@ -10,12 +10,13 @@ import {
   CardHeader,
   CardTitle,
   HStack,
-  useDisclosure
+  useDisclosure,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useCallback, useState } from "react";
 import { IoMdAdd } from "react-icons/io";
-import { LuPencil, LuTrash } from "react-icons/lu";
+import { LuTrash } from "react-icons/lu";
 import { Outlet, useNavigate, useParams } from "react-router";
 import { Contact, New } from "~/components";
 import { ConfirmDelete } from "~/components/Modals";
@@ -46,7 +47,7 @@ const SupplierContacts = ({ contacts }: SupplierContactsProps) => {
         label: permissions.has(Permissions.Purchasing.Suppliers.Edit)
           ? t`Edit Contact`
           : t`View Contact`,
-        icon: <LuPencil />,
+        icon: <EditIcon />,
         onClick: () => {
           navigate(contact.id);
         }

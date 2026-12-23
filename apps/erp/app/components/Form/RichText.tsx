@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { useControlField, useField } from "@carbon/form";
+import { useControlField, useField, useFieldId } from "@carbon/form";
 import { FormControl, FormErrorMessage } from "@carbon/react";
 import { RichText as RichTextBase, useRichText } from "@carbon/react/RichText";
 import { getTestId } from "@carbon/testing";
@@ -15,6 +15,7 @@ type RichTextProps = Omit<ComponentProps<typeof RichTextBase>, "editor"> & {
 };
 
 const RichText = ({ name, output = "html", ...props }: RichTextProps) => {
+  const fieldId = useFieldId(name);
   const { getInputProps, error, defaultValue } = useField(name);
   const [value, setValue] = useControlField<string>(name);
   const richText = useRichText(defaultValue);
@@ -57,7 +58,7 @@ const RichText = ({ name, output = "html", ...props }: RichTextProps) => {
       <RichTextBase {...props} editor={richText} />
       <input
         {...getInputProps({
-          id: name
+          id: fieldId
         })}
         value={value}
         type="hidden"

@@ -112,6 +112,7 @@ export const COVERAGE_FLOORS: Record<string, number> = {
   jobOperationStep: 35, // min 44
   jobOperationStepRecord: 10,
   jobOperationTool: 4,
+  jobReworkUnit: 1,
   journal: 29, // min 37
   journalLine: 64, // min 80
   journalLineDimension: 2,
@@ -321,6 +322,16 @@ export const DATASET_COVERAGE_FLOORS: Record<string, Record<string, number>> = {
     indirectPool: 3,
     indirectPoolAccount: 7,
     indirectRate: 72,
+    // The FS-1000 fidget spinner: steps on every operation (20 on the routing,
+    // 2 on FS-1100, 11 on the corrections), the parts and tools linked to
+    // them (a tool on every step that needs one, rework included), the kit's
+    // seven placed parts, and five corrections with a trigger each.
+    methodCorrection: 5,
+    methodCorrectionTrigger: 5,
+    methodMaterialStep: 5,
+    methodMaterialUse: 7,
+    methodOperationStep: 33,
+    methodOperationToolStep: 30,
     planningGroup: 1,
     // The ORBSEC Block 2 earned value baseline.
     projectBaseline: 1,
@@ -349,6 +360,8 @@ export const COVERAGE_SCOPES: Record<string, string> = {
   dimension: `"companyGroupId" = (SELECT "companyGroupId" FROM company WHERE id = $1)`,
   dimensionValue: `"companyGroupId" = (SELECT "companyGroupId" FROM company WHERE id = $1)`,
   jobFavorite: `"jobId" IN (SELECT id FROM job WHERE "companyId" = $1)`,
+  methodMaterialStep: `"methodMaterialId" IN (SELECT id FROM "methodMaterial" WHERE "companyId" = $1)`,
+  methodOperationToolStep: `"methodOperationToolId" IN (SELECT id FROM "methodOperationTool" WHERE "companyId" = $1)`,
   quoteFavorite: `"quoteId" IN (SELECT id FROM quote WHERE "companyId" = $1)`,
   salesOrderFavorite: `"salesOrderId" IN (SELECT id FROM "salesOrder" WHERE "companyId" = $1)`,
   userAttribute: `"userAttributeCategoryId" IN (SELECT id FROM "userAttributeCategory" WHERE "companyId" = $1)`,

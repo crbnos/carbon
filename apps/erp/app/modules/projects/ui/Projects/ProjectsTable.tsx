@@ -8,7 +8,8 @@ import {
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
   MenuItem,
-  Progress
+  Progress,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -21,7 +22,6 @@ import {
   LuFolderKanban,
   LuGauge,
   LuHandCoins,
-  LuPencil,
   LuReceipt,
   LuStar,
   LuUser,
@@ -273,7 +273,7 @@ const ProjectsTable = memo(({ data, count, infinite }: ProjectsTableProps) => {
             navigate(path.to.project(row.id));
           }}
         >
-          <MenuIcon icon={<LuPencil />} />
+          <MenuIcon icon={<EditIcon />} />
           <Trans>Edit Project</Trans>
         </MenuItem>
       </>

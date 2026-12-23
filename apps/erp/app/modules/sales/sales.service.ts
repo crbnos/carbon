@@ -168,10 +168,6 @@ import {
   formatPercent,
   moneyFormatOptions
 } from "@carbon/utils/format";
-import {
-  inspectionSpecColumn,
-  stepKeyColumn
-} from "@carbon/utils/inspection-spec";
 import { buildJournalLineDimensionInserts } from "@carbon/utils/journal-dimensions";
 import {
   buildLessorSchedule,
@@ -186,7 +182,6 @@ import {
   salesTypeRequirementError
 } from "@carbon/utils/lessor-lease";
 import { pick } from "@carbon/utils/object";
-import { photoCapturesColumn } from "@carbon/utils/photo-captures";
 import {
   BILLABLE_REASON_FUNDING_LIMIT,
   type ProjectInvoicePlanItem,
@@ -255,7 +250,11 @@ import {
   upsertDocument
 } from "~/modules/documents/documents.service";
 import { isSalesInvoiceLocked } from "~/modules/invoicing/invoicing.models";
-import { getItemFlags, upsertPart } from "~/modules/items/items.service";
+import {
+  getItemFlags,
+  methodSaveRefusal,
+  upsertPart
+} from "~/modules/items/items.service";
 import { getSupplierPriceBreaksForItems } from "~/modules/items/items.utils";
 import { getEmployeeJob } from "~/modules/people/people.service";
 import { ACTIVE_JOB_STATUSES } from "~/modules/production/production.models";
@@ -267,12 +266,6 @@ import {
   getCompanySettings
 } from "~/modules/settings/settings.service";
 import { itemType as sellableItemTypes } from "~/modules/shared/shared.models";
-import type {
-  operationParameterValidator,
-  operationStepValidator,
-  operationToolValidator
-} from "~/modules/shared/shared.models";
-import { normalizeOperationSourceIds } from "~/modules/shared/shared.models";
 import {
   bookAdjustment,
   createAdjustmentJournal,
@@ -335,8 +328,6 @@ import type {
   quoteDeliveryDateCheckValidator,
   quoteLineAdditionalChargesValidator,
   quoteLineValidator,
-  quoteMaterialValidator,
-  quoteOperationValidator,
   quotePaymentValidator,
   quoteShipmentValidator,
   quoteStatusType,
@@ -852,15 +843,6 @@ export async function deleteQuoteLine(
   );
 }
 
-export async function deleteQuoteMaterial(
-  client: SupabaseClient<Database>,
-  quoteMaterialId: string
-) {
-  return requireAffected(
-    client.from("quoteMaterial").delete().eq("id", quoteMaterialId).select("id")
-  );
-}
-
 /** Sets the unit cost of each of a quote line's materials in one statement. */
 export async function updateQuoteMaterialUnitCosts(
   db: Kysely<KyselyDatabase>,
@@ -872,6 +854,7 @@ export async function updateQuoteMaterialUnitCosts(
   const values = costs.map(
     (cost) => sql`(${cost.id}::text, ${cost.unitCost}::numeric)`
   );
+  // execution-state write (a derived cost, not planning)
   await sql`
     UPDATE "quoteMaterial" AS m
     SET "unitCost" = v."unitCost"
@@ -880,33 +863,6 @@ export async function updateQuoteMaterialUnitCosts(
       AND m."companyId" = ${companyId}
       AND m."quoteLineId" = ${quoteLineId}
   `.execute(db);
-}
-
-export async function deleteQuoteOperationStep(
-  client: SupabaseClient<Database>,
-  id: string
-) {
-  return requireAffected(
-    client.from("quoteOperationStep").delete().eq("id", id).select("id")
-  );
-}
-
-export async function deleteQuoteOperationParameter(
-  client: SupabaseClient<Database>,
-  id: string
-) {
-  return requireAffected(
-    client.from("quoteOperationParameter").delete().eq("id", id).select("id")
-  );
-}
-
-export async function deleteQuoteOperationTool(
-  client: SupabaseClient<Database>,
-  id: string
-) {
-  return requireAffected(
-    client.from("quoteOperationTool").delete().eq("id", id).select("id")
-  );
 }
 
 export async function deleteSalesOrder(
@@ -4273,34 +4229,6 @@ export async function updateSalesRFQStatus(
     .select("id");
 }
 
-export async function updateQuoteMaterialOrder(
-  client: SupabaseClient<Database>,
-  updates: {
-    id: string;
-    order: number;
-    updatedBy: string;
-  }[]
-) {
-  const updatePromises = updates.map(({ id, order, updatedBy }) =>
-    client.from("quoteMaterial").update({ order, updatedBy }).eq("id", id)
-  );
-  return Promise.all(updatePromises);
-}
-
-export async function updateQuoteOperationOrder(
-  client: SupabaseClient<Database>,
-  updates: {
-    id: string;
-    order: number;
-    updatedBy: string;
-  }[]
-) {
-  const updatePromises = updates.map(({ id, order, updatedBy }) =>
-    client.from("quoteOperation").update({ order, updatedBy }).eq("id", id)
-  );
-  return Promise.all(updatePromises);
-}
-
 export async function updateQuoteStatus(
   client: SupabaseClient<Database>,
   update: {
@@ -4345,6 +4273,13 @@ export async function upsertMakeMethodFromQuoteLine(
     };
   }
 ) {
+  // A version a commit could not change takes no save either.
+  const refusal = await methodSaveRefusal(
+    db,
+    lineMethod.itemId,
+    lineMethod.companyId
+  );
+  if (refusal) return { data: null, error: refusal };
   return invokePosting(
     {
       client,
@@ -4382,6 +4317,13 @@ export async function upsertMakeMethodFromQuoteMethod(
     };
   }
 ) {
+  // A version a commit could not change takes no save either.
+  const refusal = await methodSaveRefusal(
+    db,
+    quoteMethod.targetId,
+    quoteMethod.companyId
+  );
+  if (refusal) return { data: null, error: refusal };
   const { error } = await invokePosting(
     {
       client,
@@ -4400,10 +4342,14 @@ export async function upsertMakeMethodFromQuoteMethod(
     { as: productionPostings.getMethodPermission }
   );
 
+  // A refusal (a locked or waiting version) says why; anything else failed.
   if (error) {
     return {
       data: null,
-      error: { message: "Failed to save method" } as PostgrestError
+      error:
+        error.category === "internal"
+          ? ({ message: "Failed to save method" } as PostgrestError)
+          : error
     };
   }
 
@@ -6090,54 +6036,6 @@ export async function upsertQuoteLineMethod(
   );
 }
 
-export async function upsertQuoteMaterial(
-  client: SupabaseClient<Database>,
-  quoteMaterial:
-    | (Omit<z.infer<typeof quoteMaterialValidator>, "id"> & {
-        id?: string;
-        quoteId: string;
-        quoteLineId: string;
-        quoteOperationId?: string;
-        companyId: string;
-        createdBy: string;
-        customFields?: NonNullable<Json>;
-      })
-    | (z.infer<typeof quoteMaterialValidator> & {
-        quoteId: string;
-        quoteLineId: string;
-        quoteOperationId?: string;
-        companyId: string;
-        updatedBy: string;
-        customFields?: NonNullable<Json>;
-      })
-) {
-  if ("updatedBy" in quoteMaterial) {
-    // A material never moves between quotes, lines, make methods or tenants —
-    // strip the parent columns so an update cannot re-parent the row, and
-    // scope it to the caller's company (callers may pass a service-role client).
-    const {
-      id,
-      companyId,
-      quoteId: _quoteId,
-      quoteLineId: _quoteLineId,
-      quoteMakeMethodId: _quoteMakeMethodId,
-      ...update
-    } = quoteMaterial;
-    return client
-      .from("quoteMaterial")
-      .update(sanitize(update))
-      .eq("id", id)
-      .eq("companyId", companyId)
-      .select("id, methodType")
-      .single();
-  }
-  return client
-    .from("quoteMaterial")
-    .insert([quoteMaterial])
-    .select("id, methodType")
-    .single();
-}
-
 export async function upsertQuoteMaterialMakeMethod(
   client: SupabaseClient<Database>,
   db: Kysely<KyselyDatabase>,
@@ -6206,169 +6104,6 @@ export async function upsertQuoteMaterialMakeMethod(
   }
 
   return { data: null, error: null };
-}
-
-export async function upsertQuoteOperation(
-  client: SupabaseClient<Database>,
-  operation:
-    | (Omit<z.infer<typeof quoteOperationValidator>, "id"> & {
-        quoteId: string;
-        quoteLineId: string;
-        companyId: string;
-        createdBy: string;
-        customFields?: NonNullable<Json>;
-      })
-    | (z.infer<typeof quoteOperationValidator> & {
-        quoteId: string;
-        quoteLineId: string;
-        companyId: string;
-        createdBy: string;
-        customFields?: NonNullable<Json>;
-      })
-    | (Omit<z.infer<typeof quoteOperationValidator>, "id"> & {
-        id: string;
-        quoteId: string;
-        quoteLineId: string;
-        companyId: string;
-        updatedBy: string;
-        customFields?: NonNullable<Json>;
-      })
-) {
-  if ("createdBy" in operation) {
-    return client
-      .from("quoteOperation")
-      .insert([normalizeOperationSourceIds(operation)])
-      .select("id")
-      .single();
-  }
-  // An operation never moves between quotes, lines, make methods or tenants —
-  // strip the parent columns so an update cannot re-parent the row.
-  const {
-    id,
-    companyId,
-    quoteId: _quoteId,
-    quoteLineId: _quoteLineId,
-    quoteMakeMethodId: _quoteMakeMethodId,
-    ...update
-  } = operation;
-  return client
-    .from("quoteOperation")
-    .update(sanitize(normalizeOperationSourceIds(update)))
-    .eq("id", id)
-    .eq("companyId", companyId)
-    .select("id")
-    .single();
-}
-
-export async function upsertQuoteOperationStep(
-  client: SupabaseClient<Database>,
-  quoteOperationStep:
-    | (Omit<
-        z.infer<typeof operationStepValidator>,
-        "id" | "minValue" | "maxValue"
-      > & {
-        minValue?: number | null;
-        maxValue?: number | null;
-        companyId: string;
-        createdBy: string;
-      })
-    | (Omit<
-        z.infer<typeof operationStepValidator>,
-        "id" | "minValue" | "maxValue"
-      > & {
-        id: string;
-        minValue?: number | null;
-        maxValue?: number | null;
-        updatedBy: string;
-        updatedAt?: string;
-      })
-) {
-  if ("createdBy" in quoteOperationStep) {
-    const { photoCaptures, inspectionSpec, key, ...step } = quoteOperationStep;
-    return client
-      .from("quoteOperationStep")
-      .insert({
-        ...step,
-        ...photoCapturesColumn(step.type, photoCaptures),
-        ...inspectionSpecColumn(step.type, inspectionSpec),
-        ...stepKeyColumn(key)
-      })
-      .select("id")
-      .single();
-  }
-
-  const { photoCaptures, inspectionSpec, key, ...step } = quoteOperationStep;
-  return client
-    .from("quoteOperationStep")
-    .update(
-      sanitize({
-        ...step,
-        ...photoCapturesColumn(step.type, photoCaptures),
-        ...inspectionSpecColumn(step.type, inspectionSpec),
-        ...stepKeyColumn(key)
-      })
-    )
-    .eq("id", step.id)
-    .select("id")
-    .single();
-}
-
-export async function upsertQuoteOperationParameter(
-  client: SupabaseClient<Database>,
-  quoteOperationParameter:
-    | (Omit<z.infer<typeof operationParameterValidator>, "id"> & {
-        companyId: string;
-        createdBy: string;
-      })
-    | (Omit<z.infer<typeof operationParameterValidator>, "id"> & {
-        id: string;
-        updatedBy: string;
-        updatedAt?: string;
-      })
-) {
-  if ("createdBy" in quoteOperationParameter) {
-    return client
-      .from("quoteOperationParameter")
-      .insert(quoteOperationParameter)
-      .select("id")
-      .single();
-  }
-
-  return client
-    .from("quoteOperationParameter")
-    .update(sanitize(quoteOperationParameter))
-    .eq("id", quoteOperationParameter.id)
-    .select("id")
-    .single();
-}
-
-export async function upsertQuoteOperationTool(
-  client: SupabaseClient<Database>,
-  quoteOperationTool:
-    | (Omit<z.infer<typeof operationToolValidator>, "id"> & {
-        companyId: string;
-        createdBy: string;
-      })
-    | (Omit<z.infer<typeof operationToolValidator>, "id"> & {
-        id: string;
-        updatedBy: string;
-        updatedAt?: string;
-      })
-) {
-  if ("createdBy" in quoteOperationTool) {
-    return client
-      .from("quoteOperationTool")
-      .insert(quoteOperationTool)
-      .select("id")
-      .single();
-  }
-
-  return client
-    .from("quoteOperationTool")
-    .update(sanitize(quoteOperationTool))
-    .eq("id", quoteOperationTool.id)
-    .select("id")
-    .single();
 }
 
 export async function upsertQuotePayment(
@@ -17424,6 +17159,13 @@ export async function refuseUnlessQuoteMethodRows(
       : null
   ]);
   return refusals.find((refusal) => refusal !== null) ?? null;
+}
+
+/** A method change's fields without the keys the caller left out, so an update keeps their values. */
+export function definedFields<T extends Record<string, unknown>>(fields: T) {
+  return Object.fromEntries(
+    Object.entries(fields).filter(([, value]) => value !== undefined)
+  );
 }
 
 // --- Contracts --------------------------------------------------------------

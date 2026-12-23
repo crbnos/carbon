@@ -14,7 +14,6 @@ import CustomerAvatar from "./CustomerAvatar";
 import { DateSelect } from "./DateSelect";
 import { DateTime } from "./DateTime";
 import { DeferredFiles } from "./DeferredFiles";
-import { DirectionAwareTabs } from "./DirectionAwareTabs";
 import DocumentPreview from "./DocumentPreview";
 import Documents from "./Documents";
 import EmployeeAvatar from "./EmployeeAvatar";
@@ -77,7 +76,6 @@ export {
   DateSelect,
   DateTime,
   DeferredFiles,
-  DirectionAwareTabs,
   DocumentPreview,
   Documents,
   EmployeeAvatar,

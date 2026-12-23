@@ -88,6 +88,7 @@ type SourceOperation = Row & {
 };
 
 type SourceMaterial = Row & {
+  lineageId: string;
   itemId: string;
   methodType: string;
   materialMakeMethodId: string | null;
@@ -296,6 +297,7 @@ function pick(row: Row, columns: string[]): Row {
 
 function materialCore(material: SourceMaterial): Row {
   return {
+    lineageId: material.lineageId,
     itemId: material.itemId,
     itemType: material.itemType,
     methodType: material.methodType,
@@ -334,8 +336,38 @@ async function copyLevel(
        ON pm."itemId" = mm."itemId" AND pm."locationId" = $3
       AND pm."companyId" = mm."companyId"
      WHERE mm."makeMethodId" = $1 AND mm."companyId" = $2
+       -- A correction's rows are rework, never the bill of materials.
+       AND mm."methodCorrectionId" IS NULL
+       -- A job or quote leaves off a part on an operation that is off, or
+       -- linked only to steps that are off; a method copy keeps it.
+       AND ($4::boolean OR NOT (
+         EXISTS (
+           SELECT 1 FROM "methodOperation" oo
+           WHERE oo.id = mm."methodOperationId" AND NOT oo."active"
+         )
+         OR (
+           EXISTS (
+             SELECT 1 FROM "methodMaterialStep" l WHERE l."methodMaterialId" = mm.id
+             UNION ALL
+             SELECT 1 FROM "methodMaterialUse" u WHERE u."kitMaterialId" = mm.id
+           )
+           AND NOT EXISTS (
+             SELECT 1
+             FROM (
+               SELECT l."methodOperationStepId" AS "stepId" FROM "methodMaterialStep" l
+               WHERE l."methodMaterialId" = mm.id
+               UNION ALL
+               SELECT u."methodOperationStepId" FROM "methodMaterialUse" u
+               WHERE u."kitMaterialId" = mm.id
+             ) k
+             JOIN "methodOperationStep" s ON s.id = k."stepId"
+             JOIN "methodOperation" o ON o.id = s."operationId"
+             WHERE s."active" AND o."active"
+           )
+         )
+       ))
      ORDER BY mm."order"`,
-    [makeMethodId, ctx.companyId, target.locationId]
+    [makeMethodId, ctx.companyId, target.locationId, target.kind === "method"]
   );
 
   for (const material of materials) {
@@ -410,8 +442,12 @@ async function copyOperations(
      LEFT JOIN "workCenter" wc
        ON wc.id = mo."workCenterId" AND wc."companyId" = mo."companyId"
      WHERE mo."makeMethodId" = $1 AND mo."companyId" = $2
+       -- A correction's rows are rework, never the routing.
+       AND mo."methodCorrectionId" IS NULL
+       -- An operation that is off stays on a method copy, off a job or quote.
+       AND ($3::boolean OR mo."active")
      ORDER BY mo."order"`,
-    [makeMethodId, ctx.companyId]
+    [makeMethodId, ctx.companyId, target.kind === "method"]
   );
 
   const operationIds: Record<string, string> = {};
@@ -452,18 +488,27 @@ async function copyOperationChildren(
   const params = [op.id, operationId, ctx.companyId, ctx.userId];
   await ctx.client.query(
     `INSERT INTO "${tables.tool}"
-       ("operationId", "toolId", "quantity", "companyId", "createdBy")
-     SELECT $2, t."toolId", t."quantity", $3, $4
+       ("operationId", "toolId", "quantity", "order", "lineageId", "companyId", "createdBy")
+     SELECT $2, t."toolId", t."quantity", t."order", t."lineageId", $3, $4
      FROM "methodOperationTool" t
-     WHERE t."operationId" = $1 AND t."companyId" = $3`,
-    params
+     WHERE t."operationId" = $1 AND t."companyId" = $3
+       -- A job or quote leaves off a tool linked only to steps that are off.
+       AND ($5::boolean OR NOT EXISTS (
+         SELECT 1 FROM "methodOperationToolStep" l
+         WHERE l."methodOperationToolId" = t.id
+       ) OR EXISTS (
+         SELECT 1 FROM "methodOperationToolStep" l
+         JOIN "methodOperationStep" s ON s.id = l."methodOperationStepId"
+         WHERE l."methodOperationToolId" = t.id AND s."active"
+       ))`,
+    [...params, kind === "method"]
   );
 
   if (!op.procedureId) {
     await ctx.client.query(
       `INSERT INTO "${tables.parameter}"
-         ("operationId", "key", "value", "companyId", "createdBy")
-       SELECT $2, p."key", p."value", $3, $4
+         ("operationId", "key", "value", "lineageId", "companyId", "createdBy")
+       SELECT $2, p."key", p."value", p."lineageId", $3, $4
        FROM "methodOperationParameter" p
        WHERE p."operationId" = $1 AND p."companyId" = $3`,
       params
