@@ -59,6 +59,7 @@ import {
   negatePosition,
   normalizePosition
 } from "@carbon/database/contract-position";
+import { isCostLayer } from "@carbon/database/cost-relief";
 import {
   loadDepositScope,
   loadPurchaseInvoiceDocumentIds,
@@ -23934,45 +23935,70 @@ async function closeUnreceivedLayers(
   invoiceId: string
 ): Promise<void> {
   const unreceived = await tx
-    .selectFrom("purchaseInvoiceLine")
-    .select(["itemId", "quantity", "conversionFactor"])
-    .where("companyId", "=", companyId)
-    .where("invoiceId", "=", invoiceId)
-    .where("id", "in", (eb) =>
-      eb
-        .selectFrom("receiptLine")
-        .innerJoin("receipt", (join) =>
-          join
-            .onRef("receipt.id", "=", "receiptLine.receiptId")
-            .onRef("receipt.companyId", "=", "receiptLine.companyId")
-        )
-        .select("receiptLine.lineId")
-        .where("receipt.companyId", "=", companyId)
-        .where("receipt.sourceDocument", "=", "Purchase Invoice")
-        .where("receipt.sourceDocumentId", "=", invoiceId)
-        .where("receipt.status", "in", ["Draft", "Pending"])
+    .selectFrom("purchaseInvoiceLine as line")
+    .innerJoin("receiptLine", (join) =>
+      join
+        .onRef("receiptLine.lineId", "=", "line.id")
+        .onRef("receiptLine.companyId", "=", "line.companyId")
     )
+    .innerJoin("receipt", (join) =>
+      join
+        .onRef("receipt.id", "=", "receiptLine.receiptId")
+        .onRef("receipt.companyId", "=", "receiptLine.companyId")
+    )
+    // A receipt line can be split: each invoice line once.
+    .distinctOn("line.id")
+    .select([
+      "line.itemId",
+      "line.quantity",
+      "line.conversionFactor",
+      "receiptLine.unitPrice"
+    ])
+    .where("line.companyId", "=", companyId)
+    .where("line.invoiceId", "=", invoiceId)
+    .where("receipt.sourceDocument", "=", "Purchase Invoice")
+    .where("receipt.sourceDocumentId", "=", invoiceId)
+    .where("receipt.status", "in", ["Draft", "Pending"])
+    .orderBy("line.id")
     .execute();
   if (unreceived.length === 0) return;
   const layers = await tx
     .selectFrom("costLedger")
-    .select(["id", "itemId", "remainingQuantity"])
+    .select(["id", "itemId", "quantity", "cost", "remainingQuantity"])
     .where("companyId", "=", companyId)
     .where("documentType", "=", "Purchase Invoice")
     .where("documentId", "=", invoiceId)
     .where("remainingQuantity", ">", 0)
+    // Not the price adjustments of the invoice's order lines.
+    .where(isCostLayer)
     .orderBy("id")
     .forUpdate()
     .execute();
   const taken = new Map<string, number>();
   const openIn = (layer: (typeof layers)[number]) =>
-    round(Number(layer.remainingQuantity) - (taken.get(layer.id) ?? 0));
+    round(layer.remainingQuantity - (taken.get(layer.id) ?? 0));
   for (const line of unreceived) {
-    let left = round(line.quantity * (line.conversionFactor ?? 1));
-    const ofItem = layers.filter((layer) => layer.itemId === line.itemId);
-    // The layer the line opened first, if it is still whole.
-    const own = ofItem.find((layer) => openIn(layer) === left);
-    for (const layer of own ? [own] : ofItem) {
+    const billed = round(line.quantity * (line.conversionFactor ?? 1));
+    const cost = round(billed * line.unitPrice);
+    // The line's own layer first: its quantity, then its cost. Then what else
+    // the invoice still holds of the item, for units taken from it since.
+    const distance = (layer: (typeof layers)[number]) => [
+      Number(!equals(layer.quantity, billed)),
+      Math.abs(layer.cost - cost),
+      -openIn(layer)
+    ];
+    const candidates = layers
+      .filter((layer) => layer.itemId === line.itemId)
+      .map((layer) => ({ layer, distance: distance(layer) }))
+      .sort(
+        (a, b) =>
+          a.distance
+            .map((value, key) => value - b.distance[key]!)
+            .find(Boolean) ?? 0
+      )
+      .map(({ layer }) => layer);
+    let left = billed;
+    for (const layer of candidates) {
       const quantity = Math.min(left, openIn(layer));
       if (quantity <= 0) continue;
       taken.set(layer.id, (taken.get(layer.id) ?? 0) + quantity);

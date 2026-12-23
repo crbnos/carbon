@@ -17432,7 +17432,7 @@ export async function invoicedReceiptRefusal(
   ) {
     return null;
   }
-  return `This receipt brings in goods billed on purchase invoice ${invoice.invoiceId}. Void the invoice first.`;
+  return `This receipt brings in goods billed on purchase invoice ${invoice.invoiceId}. Post it, or void the invoice first.`;
 }
 
 /** The Posted receipts a purchase invoice created, locked. Their open Put

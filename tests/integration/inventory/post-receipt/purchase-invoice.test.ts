@@ -650,17 +650,16 @@ test("an Average item's cost and WIP come out exact when the price does not divi
   expect(cost.unitCost).toBeCloseTo(3.66666, 4);
 });
 
-/** Bills 4 of a batch at one location and 6 at another, and receives the 4. */
-async function receiveOneOfTwo(setup: Setup) {
+/** Bills 4 of a batch at 5 at one location and more at another (6 at 5), and
+ *  receives the 4. */
+async function receiveOneOfTwo(
+  setup: Setup,
+  other = { quantity: 6, price: 5 }
+) {
   const { f, items } = setup;
   const { invoiceId } = await postInvoice(setup, [
     { itemId: items.batch, quantity: 4, price: 5 },
-    {
-      itemId: items.batch,
-      quantity: 6,
-      price: 5,
-      locationId: f.otherLocationId
-    }
+    { itemId: items.batch, ...other, locationId: f.otherLocationId }
   ]);
   const receipts = await f.db
     .selectFrom("receipt")
@@ -714,6 +713,94 @@ test("force deleting an invoice with a receipt still in Draft leaves no cost lay
   });
 });
 
+/** Names a cost row so that it is read before or after the others. */
+const renameLayer = ({ f }: Setup, where: { cost: number }, id: string) =>
+  f.db
+    .updateTable("costLedger")
+    .set({ id: `${id}-${f.prefix}` })
+    .where("companyId", "=", f.companyId)
+    .where("cost", "=", where.cost)
+    .execute();
+
+test("force deleting closes the layer of the goods still in Draft, not one of the same quantity at another price", async ({
+  db,
+  client
+}) => {
+  const setup = await setUp(db, client);
+  const { invoiceId, posted } = await receiveOneOfTwo(setup, {
+    quantity: 4,
+    price: 9
+  });
+  // The received goods' layer (4 at 5) is read first.
+  await renameLayer(setup, { cost: 20 }, "0");
+  await useStock(setup, setup.items.batch, "LOT-1");
+
+  await forceDeleteInvoice(setup, invoiceId);
+
+  // Taking the 4 at 9 for the received ones would leave 16 here.
+  expect(await stateOf(setup, posted)).toMatchObject({
+    gl: { inventory: 0, wip: 0, payables: 0 },
+    variance: 0,
+    open: 0
+  });
+});
+
+test("force deleting leaves an order line's price adjustment out of the goods still in Draft", async ({
+  db,
+  client
+}) => {
+  const setup = await setUp(db, client);
+  const { f, items } = setup;
+  const { invoiceId } = await receiveOneOfTwo(setup);
+  // What billing 6 received on an order at 2 more than the order adds to
+  // their layer.
+  const layer = {
+    itemId: items.batch,
+    itemLedgerType: "Purchase",
+    costLedgerType: "Direct Cost",
+    quantity: 6,
+    remainingQuantity: 6,
+    postingDate: f.today,
+    companyId: f.companyId
+  } as const;
+  await seedBatch(f, async (trx) => {
+    await trx
+      .insertInto("costLedger")
+      .values([
+        {
+          ...layer,
+          id: `1-${f.prefix}`,
+          adjustment: false,
+          documentType: "Purchase Receipt",
+          documentId: `${f.prefix}-order-receipt`,
+          cost: 48
+        },
+        {
+          ...layer,
+          id: `0-${f.prefix}`,
+          adjustment: true,
+          appliesToCostLedgerId: `1-${f.prefix}`,
+          documentType: "Purchase Invoice",
+          documentId: invoiceId,
+          cost: 12
+        }
+      ])
+      .execute();
+  });
+  await useStock(setup, items.batch, "LOT-1");
+
+  await forceDeleteInvoice(setup, invoiceId);
+
+  const draftLayer = await f.db
+    .selectFrom("costLedger")
+    .select("remainingQuantity")
+    .where("companyId", "=", f.companyId)
+    .where("documentId", "=", invoiceId)
+    .where("cost", "=", 30)
+    .executeTakeFirstOrThrow();
+  expect(draftLayer.remainingQuantity).toBe(0);
+});
+
 test("while its invoice stands, the Draft receipt keeps its lines, source and location", async ({
   db,
   client
@@ -727,13 +814,13 @@ test("while its invoice stands, the Draft receipt keeps its lines, source and lo
 
   const deleted = await deleteReceipt(inventory, { receiptId });
   expect(deleted.isErr() && deleted.error.message).toBe(
-    "This receipt brings in goods billed on purchase invoice INV-1. Void the invoice first."
+    "This receipt brings in goods billed on purchase invoice INV-1. Post it, or void the invoice first."
   );
   const lineDeleted = await deleteReceiptLine(inventory, {
     receiptLineId: line.id
   });
   expect(lineDeleted.isErr() && lineDeleted.error.message).toBe(
-    "This receipt brings in goods billed on purchase invoice INV-1. Void the invoice first."
+    "This receipt brings in goods billed on purchase invoice INV-1. Post it, or void the invoice first."
   );
   const moved = await updateReceipt(inventory, {
     id: receiptId,
@@ -743,7 +830,7 @@ test("while its invoice stands, the Draft receipt keeps its lines, source and lo
     locationId: f.otherLocationId
   });
   expect(moved.isErr() && moved.error.message).toBe(
-    "This receipt brings in goods billed on purchase invoice INV-1. Void the invoice first."
+    "This receipt brings in goods billed on purchase invoice INV-1. Post it, or void the invoice first."
   );
 
   await enterBatch(setup, receiptId, 4);
