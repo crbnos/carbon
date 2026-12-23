@@ -25,6 +25,7 @@ import { formatRelativeTime } from "@carbon/utils/date";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useId, useMemo, useState } from "react";
 import { LuChevronRight, LuFactory, LuInbox } from "react-icons/lu";
+import { useNavigate, useParams } from "react-router";
 import { EmployeeAvatar } from "~/components";
 import { useUser } from "~/hooks";
 import {
@@ -323,7 +324,21 @@ function ReleaseDecision({
   const { t } = useLingui();
   const userId = useUser().id;
   const notesId = useId();
-  const action = useReleaseAction({ onDone });
+  const navigate = useNavigate();
+  const params = useParams();
+  const action = useReleaseAction({
+    onDone: (intent) => {
+      onDone();
+      // Approved from another version's page: that version is now Archived,
+      // so go to the one just made Active.
+      if (
+        intent === "approve" &&
+        params.rootType === "make" &&
+        params.rootId !== makeMethodId
+      )
+        navigate(path.to.method("make", makeMethodId));
+    }
+  });
   const [rejecting, setRejecting] = useState(false);
   const [notes, setNotes] = useState("");
   const canApprove = state.approval.canApprove;

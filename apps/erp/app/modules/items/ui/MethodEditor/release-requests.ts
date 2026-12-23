@@ -132,7 +132,12 @@ type ReleaseResult =
  * again what it changed: every cached read (the version list, the lock, the
  * queue) and the page's loaders.
  */
-export function useReleaseAction({ onDone }: { onDone?: () => void } = {}) {
+export function useReleaseAction({
+  onDone
+}: {
+  /** After the release changed; `intent` is what was done. */
+  onDone?: (intent: ReleaseIntent) => void;
+} = {}) {
   const { t } = useLingui();
   const { revalidate } = useRevalidator();
   const mutation = useMutation({
@@ -171,7 +176,7 @@ export function useReleaseAction({ onDone }: { onDone?: () => void } = {}) {
         toast.success(t`Release request withdrawn`);
       else if (intent === "approve") toast.success(t`Release approved`);
       else toast.success(t`Release request rejected`);
-      onDone?.();
+      onDone?.(intent);
     },
     onError: (error) => toast.error(error.message),
     onSettled: () => {
