@@ -324,6 +324,14 @@ services:
       GOTRUE_SAML_PRIVATE_KEY: __SAML_PRIVATE_KEY__
       GOTRUE_MAILER_TEMPLATES_MAGIC_LINK: ${ERP_URL}/templates/magic-link.html
       GOTRUE_MAILER_TEMPLATES_INVITE: ${ERP_URL}/templates/invite.html
+      GOTRUE_MAILER_TEMPLATES_CONFIRMATION: ${ERP_URL}/templates/confirmation.html
+      GOTRUE_MAILER_TEMPLATES_RECOVERY: ${ERP_URL}/templates/recovery.html
+      GOTRUE_MAILER_TEMPLATES_EMAIL_CHANGE: ${ERP_URL}/templates/email-change.html
+      GOTRUE_MAILER_SUBJECTS_MAGIC_LINK: "Your Carbon sign-in code"
+      GOTRUE_MAILER_SUBJECTS_INVITE: "You have been invited to Carbon"
+      GOTRUE_MAILER_SUBJECTS_CONFIRMATION: "Confirm your email for Carbon"
+      GOTRUE_MAILER_SUBJECTS_RECOVERY: "Reset your Carbon password"
+      GOTRUE_MAILER_SUBJECTS_EMAIL_CHANGE: "Confirm your new email for Carbon"
       GOTRUE_MFA_TOTP_ENROLL_ENABLED: "true"
       GOTRUE_MFA_TOTP_VERIFY_ENABLED: "true"
       GOTRUE_MFA_MAX_ENROLLED_FACTORS: 10

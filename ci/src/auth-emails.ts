@@ -16,7 +16,7 @@
  * Not reauthentication: Carbon has no screen for its code, so Auth keeps
  * its own (packages/documents/src/email/auth/index.tsx).
  */
-const AUTH_EMAILS = [
+export const AUTH_EMAILS = [
   { file: "magic-link.html", name: "magic_link", subject: "Your Carbon sign-in code" },
   { file: "invite.html", name: "invite", subject: "You have been invited to Carbon" },
   { file: "confirmation.html", name: "confirmation", subject: "Confirm your email for Carbon" },

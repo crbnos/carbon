@@ -3,8 +3,9 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { authEmailSettings, pushAuthEmails } from "./auth-emails";
+import { AUTH_EMAILS, authEmailSettings, pushAuthEmails } from "./auth-emails";
 
 const template = (file: string) =>
   `<html>${file} <a href="{{ .SiteURL }}/x?token={{ .TokenHash }}">{{ .Token }}</a></html>`;
@@ -56,3 +57,33 @@ test("waits out a release that is not serving yet, then gives up", async () => {
   const down = fakeFetch(() => new Response("", { status: 502 }));
   await assert.rejects(authEmailSettings("https://app.example.com", down.impl, 0), /answered 502/);
 });
+
+// Self-hosted Auth reads the same emails from the ERP at send time, so its
+// compose files must name every one, with the subject Carbon Cloud gets.
+// A template left out falls back to Auth's stock email; a subject left out
+// sends Auth's ("Your sign-in link") above Carbon's sign-in code.
+const SELF_HOSTED_AUTH = [
+  "contrib/deploying/simple-docker-caddy/docker-compose.prod.yml",
+  "packages/dev/docker/docker-compose.dev.yml"
+];
+
+for (const file of SELF_HOSTED_AUTH) {
+  test(`${file} gives Auth every email the ERP serves, with its subject`, () => {
+    const env = new Map(
+      [
+        ...readFileSync(new URL(`../../${file}`, import.meta.url), "utf8").matchAll(
+          /^\s+(GOTRUE_MAILER_(?:TEMPLATES|SUBJECTS)_\w+):\s*(.+?)\s*$/gm
+        )
+      ].map(([, key, value]) => [key!, value!.replace(/^"(.*)"$/, "$1")])
+    );
+    for (const { file: template, name, subject } of AUTH_EMAILS) {
+      const key = name.toUpperCase();
+      assert.equal(
+        env.get(`GOTRUE_MAILER_TEMPLATES_${key}`),
+        `\${ERP_URL}/templates/${template}`,
+        `GOTRUE_MAILER_TEMPLATES_${key}`
+      );
+      assert.equal(env.get(`GOTRUE_MAILER_SUBJECTS_${key}`), subject, `GOTRUE_MAILER_SUBJECTS_${key}`);
+    }
+  });
+}
