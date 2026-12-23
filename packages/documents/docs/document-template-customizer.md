@@ -16,6 +16,7 @@ cd tests && pnpm exec vitest list integration/platform/document-edit
 
 - Who may read an edit, and that no role can write one or a template: `tests/integration/sql/document-edit-authz.test.sql`.
 - A production record's edit: one per job, saved on any status and after Confirm, printed by every version, deleted with the job: `tests/integration/production/production-record-document-edit.test.ts`.
+- A service job's estimate edit: printed over the company template, deleted with the job: `tests/integration/service/service-job-estimate-document-edit.test.ts`.
 - A rental agreement's invoice edit: the sample invoice, the copy onto each drafted invoice (every saved row value on each rent line, a user's Line Details kept, charge lines unchanged, no saved Issue Date or Due Date), a later change leaving drafted invoices as they were, deleted with the agreement: `tests/integration/sales/rental-agreement-invoice-edit.test.ts`.
 - Every word each sample document prints: `packages/documents/src/pdf/preview-documents.test.ts` (snapshots).
 - The tracking label in ZPL: `packages/documents/src/zpl/productLabelZPL.test.ts`.

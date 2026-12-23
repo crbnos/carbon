@@ -48,11 +48,14 @@ describe("DOCUMENT_PDFS", () => {
   );
 
   // A date or an amount a document formats by itself would stay in US form. The
-  // production record's values arrive as text; its renderer formats them. A
-  // tracking label does not use the formats.
+  // production record's and the service estimate's values arrive as text; their
+  // renderers format them. A tracking label does not use the formats.
   it.each(
     documentTypes.filter(
-      (type) => type !== "productionRecord" && type !== "trackingLabel"
+      (type) =>
+        type !== "productionRecord" &&
+        type !== "serviceJobEstimate" &&
+        type !== "trackingLabel"
     )
   )(
     "prints every date, amount and quantity of the %s in the given formats",
@@ -257,6 +260,14 @@ describe("DOCUMENT_PDFS", () => {
       },
       { superseded: { version: null, date: null } }
     ],
+    // The sample's unit has a labor warranty and no parts warranty.
+    serviceJobEstimate: (sample) => ({
+      estimate: {
+        ...sample.estimate,
+        laborWarranty: null,
+        partsWarranty: "Jun 30, 2027"
+      }
+    }),
     // Neither the initiator nor the inspector is a known user.
     issue: (sample) => ({
       nonConformance: { ...sample.nonConformance, createdBy: null },
