@@ -36,7 +36,7 @@ cd tests && pnpm exec vitest list integration/planning
 
 ## Domain terms
 
-- Run — one MRP or scheduling pass. The newest run wins: a run that started before the last saved one saves nothing and returns `skipped` (`newestRunSaves`). A skipped run is a success. Every MRP run writes one `planningRun` row, Skipped and Failed too.
+- Run — one MRP or scheduling pass. The newest run wins: a run that started before the last saved one saves nothing and returns `skipped` (`newestRunSaves`). A skipped run is a success. Every MRP run writes one `planningRun` row, Skipped and Failed too, and a Succeeded one its first `PLANNING_RUN_CHANGE_LIMIT` planned-order changes (`planningRunChange`).
 - Planning lock — the one advisory lock per company (`lockCompanyPlanning`). Every writer of a planned order or a planning action takes it first, the ERP's convert, firm, edit and apply included. Nothing locks a whole run.
 - Snapshot — the Planned and Firm orders a run read first (`readPlannedOrderSnapshot`). Each write checks them again under the lock. A change means the attempt plans again.
 - Held planned order — a Firm order, or one inside the time fence. A run never rewrites it; it counts as supply.
@@ -57,7 +57,7 @@ cd tests && pnpm exec vitest list integration/planning
 ## How it connects
 
 - @carbon/jobs — the MRP cron and the schedule recalculation call `runMrp` and `runLocationSchedule`.
-- apps/erp — `runMRP` in `production.service.ts` is the one way the ERP reaches MRP. Sales, items, inventory and the schedule routes call the promising reads and the scheduler. The item planning chart reads `freeStockByWeek` through `loadSupplyAndDemand`, the flows and rule of the delivery date check, over every charted week where the check looks only to the item's lead time. The MRP Runs page reads `planningRun` (`getPlanningRuns`).
+- apps/erp — `runMRP` in `production.service.ts` is the one way the ERP reaches MRP. Sales, items, inventory and the schedule routes call the promising reads and the scheduler. The item planning chart reads `freeStockByWeek` through `loadSupplyAndDemand`, the flows and rule of the delivery date check, over every charted week where the check looks only to the item's lead time. The MRP Runs page reads `planningRun` (`getPlanningRuns`), and its drawer a run's `planningRunChange` rows (`getPlanningRunChanges`).
 - @carbon/database — the shared engine code (`explodeBom`, the planning lock, precision). Import its subpaths, never a file path.
 - @carbon/utils — date maths, planning sizing and the time fence (`isPlannedOrderHeld`), shared with the planning drawers.
 - @carbon/ee — depends on nothing here at run time except types; this package imports only its pure `pegging` module.

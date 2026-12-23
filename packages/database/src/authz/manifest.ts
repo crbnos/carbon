@@ -1321,6 +1321,12 @@ export const manifest = {
     update: false,
     delete: false
   }),
+  // The planned orders each logged run changed; written with its run's row.
+  planningRunChange: company({
+    create: false,
+    update: false,
+    delete: false
+  }),
   // Read-only through the API. MRP writes it (Kysely) and the planning routes
   // change it with the service role after their own checks; an API write could
   // point an action's jobId / purchaseOrderLineId at another company's row

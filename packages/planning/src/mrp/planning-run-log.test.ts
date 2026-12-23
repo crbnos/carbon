@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
+import type { PlannedOrderChange } from "./planned-order-write.ts";
 import {
   addPlannedOrderWrites,
   countPlanItems,
@@ -10,6 +11,26 @@ import {
   failedPlanningRunOutcome,
   planningRunOutcome
 } from "./planning-run-log.ts";
+
+const change = (
+  plannedOrderId: string,
+  change: PlannedOrderChange["change"]
+): PlannedOrderChange => ({
+  change,
+  plannedOrderId,
+  itemId: "item",
+  locationId: "location",
+  planningSegmentId: "",
+  orderType: "Make",
+  quantity: 5,
+  dueDate: "2289-01-08",
+  releaseDate: "2289-01-01",
+  supplierId: null,
+  previousQuantity: null,
+  previousDueDate: null,
+  previousReleaseDate: null,
+  previousSupplierId: null
+});
 
 const ZERO = {
   itemCount: 0,
@@ -27,7 +48,8 @@ describe("planningRunOutcome", () => {
       ...ZERO,
       status: "Skipped",
       errorMessage: null,
-      worklistSaved: false
+      worklistSaved: false,
+      plannedOrderChanges: []
     });
   });
 
@@ -36,13 +58,19 @@ describe("planningRunOutcome", () => {
       planningRunOutcome({
         skipped: false,
         itemCount: 3,
-        plannedOrders: { created: 2, updated: 1, deleted: 0 },
+        plannedOrders: {
+          created: 2,
+          updated: 1,
+          deleted: 0,
+          changes: [change("a", "Created")]
+        },
         actions: { inserted: 4, updated: 0, deleted: 1 }
       })
     ).toEqual({
       status: "Succeeded",
       errorMessage: null,
       worklistSaved: true,
+      plannedOrderChanges: [change("a", "Created")],
       itemCount: 3,
       plannedOrdersCreated: 2,
       plannedOrdersUpdated: 1,
@@ -60,7 +88,7 @@ describe("planningRunOutcome", () => {
       planningRunOutcome({
         skipped: false,
         itemCount: 3,
-        plannedOrders: { created: 2, updated: 1, deleted: 0 },
+        plannedOrders: { created: 2, updated: 1, deleted: 0, changes: [] },
         actions: null
       })
     ).toMatchObject({
@@ -80,7 +108,8 @@ describe("failedPlanningRunOutcome", () => {
       ...ZERO,
       status: "Failed",
       errorMessage: "lock timeout",
-      worklistSaved: false
+      worklistSaved: false,
+      plannedOrderChanges: []
     });
   });
 });
@@ -88,13 +117,28 @@ describe("failedPlanningRunOutcome", () => {
 describe("addPlannedOrderWrites", () => {
   // attempt 1 inserted the orders and lost the worklist write; attempt 2
   // found them present and changed one
-  it("sums two attempts' counts", () => {
+  it("sums two attempts' counts and keeps the earlier attempt's changes first", () => {
     expect(
       addPlannedOrderWrites(
-        { created: 40, updated: 0, deleted: 0 },
-        { created: 0, updated: 1, deleted: 0 }
+        {
+          created: 1,
+          updated: 0,
+          deleted: 0,
+          changes: [change("a", "Created")]
+        },
+        {
+          created: 0,
+          updated: 1,
+          deleted: 0,
+          changes: [change("a", "Updated")]
+        }
       )
-    ).toEqual({ created: 40, updated: 1, deleted: 0 });
+    ).toEqual({
+      created: 1,
+      updated: 1,
+      deleted: 0,
+      changes: [change("a", "Created"), change("a", "Updated")]
+    });
   });
 });
 

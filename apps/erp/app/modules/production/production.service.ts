@@ -210,6 +210,7 @@ import {
   closeHolidays,
   downtimeOutages,
   type LadderShiftRow,
+  PLANNING_RUN_CHANGE_LIMIT,
   type PlanningRunTrigger,
   remainingWorkHours,
   resolveLocationWindows,
@@ -3344,6 +3345,44 @@ export async function getPlanningRuns(
   }
 
   return query;
+}
+
+/** One MRP run of the log. */
+export async function getPlanningRun(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  planningRunId: string
+) {
+  return client
+    .from("planningRun")
+    .select(
+      "id, trigger, triggerReason, status, startedAt, completedAt, itemCount, plannedOrdersCreated, plannedOrdersUpdated, plannedOrdersDeleted, planningActionsCreated, planningActionsUpdated, planningActionsDeleted, openActionCount, errorMessage, createdBy"
+    )
+    .eq("companyId", companyId)
+    .eq("id", planningRunId)
+    .single();
+}
+
+/**
+ * The planned orders one MRP run changed, by item and due date. A run keeps at
+ * most PLANNING_RUN_CHANGE_LIMIT of them, so one read has them all.
+ */
+export async function getPlanningRunChanges(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  planningRunId: string
+) {
+  return client
+    .from("planningRunChange")
+    .select(
+      "id, change, plannedOrderId, orderType, planningSegmentId, quantity, previousQuantity, dueDate, previousDueDate, releaseDate, previousReleaseDate, itemId, item(readableIdWithRevision, name), location(name), supplier:supplier!planningRunChange_supplierId_fkey(name), previousSupplier:supplier!planningRunChange_previousSupplierId_fkey(name)"
+    )
+    .eq("companyId", companyId)
+    .eq("planningRunId", planningRunId)
+    .order("itemId")
+    .order("dueDate")
+    .order("id")
+    .limit(PLANNING_RUN_CHANGE_LIMIT);
 }
 
 export async function getProductionPlanning(

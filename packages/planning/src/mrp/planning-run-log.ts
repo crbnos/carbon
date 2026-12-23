@@ -7,7 +7,10 @@
 
 import type { DB } from "@carbon/database/client";
 import { type Kysely, sql } from "kysely";
-import type { PlannedOrderWriteCounts } from "./planned-order-write.ts";
+import type {
+  PlannedOrderChange,
+  PlannedOrderWriteCounts
+} from "./planned-order-write.ts";
 
 /** What started an MRP run. */
 export const PLANNING_RUN_TRIGGERS = [
@@ -20,6 +23,12 @@ export type PlanningRunTrigger = (typeof PLANNING_RUN_TRIGGERS)[number];
 
 /** How many rows the log keeps per company. The write prunes the rest. */
 export const PLANNING_RUN_RETENTION = 200;
+
+/**
+ * How many planned-order changes one run's row keeps (`planningRunChange`).
+ * A run past it keeps the first ones written; its counts stay exact.
+ */
+export const PLANNING_RUN_CHANGE_LIMIT = 1000;
 
 export type PlanningRunStatus = "Succeeded" | "Skipped" | "Failed";
 
@@ -59,6 +68,8 @@ export type PlanningRunRow = PlanningRunCounts & {
   /** `databaseNow` text, read before any other work of the run. */
   startedAt: string;
   errorMessage: string | null;
+  /** The planned orders the run changed; the write keeps the first PLANNING_RUN_CHANGE_LIMIT. */
+  plannedOrderChanges: PlannedOrderChange[];
   /**
    * Whether this run's own worklist write committed. A Skipped or Failed run
    * did not write one; nor did a Succeeded run whose planned orders saved
@@ -73,6 +84,7 @@ export type PlanningRunOutcome = PlanningRunCounts & {
   status: PlanningRunStatus;
   errorMessage: string | null;
   worklistSaved: boolean;
+  plannedOrderChanges: PlannedOrderChange[];
 };
 
 /** The counts of a run's planning-action diff. */
@@ -89,25 +101,35 @@ export type PlanningRunAttempt =
       skipped: false;
       itemCount: number;
       /** Summed over every attempt: what the run changed in the database. */
-      plannedOrders: PlannedOrderWriteCounts;
+      plannedOrders: PlannedOrderWrites;
       actions: PlanningActionWriteCounts | null;
     };
 
-export const NO_PLANNED_ORDER_WRITES: PlannedOrderWriteCounts = {
-  created: 0,
-  updated: 0,
-  deleted: 0
+/** What one or more attempts' planned-order writes did: counts and rows. */
+export type PlannedOrderWrites = PlannedOrderWriteCounts & {
+  changes: PlannedOrderChange[];
 };
 
-/** The sum of two attempts' planned-order write counts. */
+export const NO_PLANNED_ORDER_WRITES: PlannedOrderWrites = {
+  created: 0,
+  updated: 0,
+  deleted: 0,
+  changes: []
+};
+
+/**
+ * Two attempts' planned-order writes together: the counts summed, the
+ * changes of the earlier attempt first. Each attempt committed its own.
+ */
 export function addPlannedOrderWrites(
-  a: PlannedOrderWriteCounts,
-  b: PlannedOrderWriteCounts
-): PlannedOrderWriteCounts {
+  a: PlannedOrderWrites,
+  b: PlannedOrderWrites
+): PlannedOrderWrites {
   return {
     created: a.created + b.created,
     updated: a.updated + b.updated,
-    deleted: a.deleted + b.deleted
+    deleted: a.deleted + b.deleted,
+    changes: a.changes.concat(b.changes)
   };
 }
 
@@ -120,13 +142,15 @@ export function planningRunOutcome(
       ...ZERO_PLANNING_RUN_COUNTS,
       status: "Skipped",
       errorMessage: null,
-      worklistSaved: false
+      worklistSaved: false,
+      plannedOrderChanges: []
     };
   }
   return {
     status: "Succeeded",
     errorMessage: null,
     worklistSaved: attempt.actions !== null,
+    plannedOrderChanges: attempt.plannedOrders.changes,
     itemCount: attempt.itemCount,
     plannedOrdersCreated: attempt.plannedOrders.created,
     plannedOrdersUpdated: attempt.plannedOrders.updated,
@@ -143,7 +167,8 @@ export function failedPlanningRunOutcome(err: unknown): PlanningRunOutcome {
     ...ZERO_PLANNING_RUN_COUNTS,
     status: "Failed",
     errorMessage: errorMessageOf(err),
-    worklistSaved: false
+    worklistSaved: false,
+    plannedOrderChanges: []
   };
 }
 
@@ -164,17 +189,21 @@ export function errorMessageOf(err: unknown): string {
 }
 
 /**
- * Inserts the run's row and, in the same transaction, deletes the company's
- * rows beyond the newest PLANNING_RUN_RETENTION by `startedAt`. Never call it
- * inside the plan transaction: the row must outlive a rolled-back plan.
+ * Inserts the run's row and the first PLANNING_RUN_CHANGE_LIMIT of its
+ * planned-order changes, then, in the same transaction, deletes the company's
+ * rows beyond the newest PLANNING_RUN_RETENTION by `startedAt` (their changes
+ * go with them). Never call it inside the plan transaction: the row must
+ * outlive a rolled-back plan.
  * @throws on a failed write; the caller decides whether that masks anything.
  */
+const CHANGE_BATCH_SIZE = 500;
+
 export async function writePlanningRun(
   db: Kysely<DB>,
   row: PlanningRunRow
 ): Promise<void> {
   await db.transaction().execute(async (trx) => {
-    await trx
+    const run = await trx
       .insertInto("planningRun")
       .values({
         companyId: row.companyId,
@@ -198,7 +227,22 @@ export async function writePlanningRun(
         errorMessage: row.errorMessage,
         createdBy: row.createdBy
       })
-      .execute();
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    const changes = row.plannedOrderChanges.slice(0, PLANNING_RUN_CHANGE_LIMIT);
+    for (let i = 0; i < changes.length; i += CHANGE_BATCH_SIZE) {
+      await trx
+        .insertInto("planningRunChange")
+        .values(
+          changes.slice(i, i + CHANGE_BATCH_SIZE).map((change) => ({
+            ...change,
+            companyId: row.companyId,
+            planningRunId: run.id,
+            createdBy: row.createdBy
+          }))
+        )
+        .execute();
+    }
     await trx
       .deleteFrom("planningRun")
       .where("companyId", "=", row.companyId)

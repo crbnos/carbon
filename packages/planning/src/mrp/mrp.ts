@@ -35,6 +35,7 @@ import {
 } from "./plan-company.ts";
 import { loadPlannedOrderInputs } from "./planned-order-inputs.ts";
 import {
+  type PlannedOrderChange,
   type PlannedOrderSnapshot,
   type PlannedOrderWriteCounts,
   PlannedOrdersChangedError,
@@ -264,7 +265,7 @@ async function planAndWriteCompany(
         weekStartDay,
         plannedOrderIdByKey,
         plannedOrderSnapshot,
-        plannedOrderCounts,
+        plannedOrderWrites: attemptWrites,
         itemCount,
         commonSurplusDraws,
         groupPegInputs,
@@ -280,7 +281,7 @@ async function planAndWriteCompany(
       } = written;
       plannedOrderWrites = addPlannedOrderWrites(
         plannedOrderWrites,
-        plannedOrderCounts
+        attemptWrites
       );
       // Each new Order / Make names its planned order's id once it has one.
       const newSupplyByRow = withPlannedOrderIds(
@@ -457,7 +458,7 @@ async function loadPlanAndWrite(
       weekStartDay,
       plannedOrderIdByKey: written.idByKey,
       plannedOrderSnapshot: written.committedSnapshot,
-      plannedOrderCounts: written.counts,
+      plannedOrderWrites: { ...written.counts, changes: written.changes },
       itemCount: countPlanItems(plan),
       commonSurplusDraws: plan.commonSurplusDraws,
       groupPegInputs: plan.groupPegInputs,
@@ -917,6 +918,7 @@ async function writeMrpPlan(
   idByKey: Map<string, string>;
   committedSnapshot: PlannedOrderSnapshot;
   counts: PlannedOrderWriteCounts;
+  changes: PlannedOrderChange[];
 } | null> {
   const { companyId, userId, runStartedAt, locationIds, plan } = args;
   const {
@@ -957,7 +959,7 @@ async function writeMrpPlan(
   // changed them, which rolls this transaction back before any write.
   // `generatePlanningActions` takes the same lock in its own
   // transaction, after this one commits and releases it.
-  const { idByKey, counts } = await writePlannedOrderDiff(trx, {
+  const { idByKey, counts, changes } = await writePlannedOrderDiff(trx, {
     companyId,
     userId,
     locationIds,
@@ -1111,7 +1113,7 @@ async function writeMrpPlan(
   // worklist write to check against after the commit.
   const committedSnapshot = await readPlannedOrderSnapshot(trx, companyId);
 
-  return { idByKey, committedSnapshot, counts };
+  return { idByKey, committedSnapshot, counts, changes };
 }
 
 // ──────────────────────────────────────────────────────────────

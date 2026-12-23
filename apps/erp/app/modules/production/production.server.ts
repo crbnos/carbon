@@ -9966,6 +9966,56 @@ export const recalculateJobRequirements = defineServiceFn({
 });
 
 /**
+ * Get one MRP run of the run log: its trigger, outcome, timing and counts.
+ *
+ * @param planningRunId - The run's id, from the MRP Runs list.
+ *
+ * @mcp read
+ */
+export const getPlanningRun = defineServiceFn({
+  input: z.looseObject({ planningRunId: z.string() }),
+  permission: Permissions.Production.MaterialPlanning.View,
+  async run(ctx, input) {
+    return unwrap(
+      ctx,
+      await service.getPlanningRun(
+        ctx.asCaller.supabase,
+        ctx.company.id,
+        input.planningRunId
+      )
+    );
+  }
+});
+
+/**
+ * List the planned orders one MRP run created, updated or deleted, by item
+ * and due date.
+ *
+ * @remarks
+ * Each row holds the order as the run left it, or as it was when the run
+ * deleted it; an update also holds the quantity and dates it had before. A run
+ * keeps its first 1,000 changes; its counts (`getPlanningRun`) stay exact.
+ *
+ * @param planningRunId - The run's id, from the MRP Runs list.
+ *
+ * @mcp read
+ */
+export const getPlanningRunChanges = defineServiceFn({
+  input: z.looseObject({ planningRunId: z.string() }),
+  permission: Permissions.Production.MaterialPlanning.View,
+  async run(ctx, input) {
+    return unwrap(
+      ctx,
+      await service.getPlanningRunChanges(
+        ctx.asCaller.supabase,
+        ctx.company.id,
+        input.planningRunId
+      )
+    );
+  }
+});
+
+/**
  * Run material requirements planning (MRP) for the whole company.
  *
  * @remarks

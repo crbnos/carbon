@@ -9,8 +9,11 @@
 import type { KyselyDatabase } from "@carbon/database/client";
 import { lockCompanyPlanning } from "@carbon/database/planning-lock";
 import { runMrp } from "@packages/planning/src/mrp/mrp";
+import type { PlannedOrderChange } from "@packages/planning/src/mrp/planned-order-write";
 import {
+  PLANNING_RUN_CHANGE_LIMIT,
   PLANNING_RUN_RETENTION,
+  type PlanningRunRow,
   writePlanningRun,
   ZERO_PLANNING_RUN_COUNTS
 } from "@packages/planning/src/mrp/planning-run-log";
@@ -58,6 +61,52 @@ async function rowsOf(db: Kysely<KyselyDatabase>, companyId: string) {
     .orderBy("startedAt")
     .execute();
 }
+
+/** A Skipped row to write, with `changes` as its planned-order changes. */
+const skippedRow = (
+  company: Company,
+  startedAt: string,
+  plannedOrderChanges: PlannedOrderChange[] = []
+): PlanningRunRow => ({
+  companyId: company.companyId,
+  createdBy: USER,
+  trigger: "Manual",
+  triggerReason: null,
+  status: "Skipped",
+  startedAt,
+  errorMessage: null,
+  worklistSaved: false,
+  plannedOrderChanges,
+  ...ZERO_PLANNING_RUN_COUNTS
+});
+
+const createdOrder = (
+  company: Company,
+  plannedOrderId: string
+): PlannedOrderChange => ({
+  change: "Created",
+  plannedOrderId,
+  itemId: company.partId,
+  locationId: company.locationId,
+  planningSegmentId: "",
+  orderType: "Make",
+  quantity: 5,
+  dueDate: "2290-01-08",
+  releaseDate: "2290-01-01",
+  supplierId: null,
+  previousQuantity: null,
+  previousDueDate: null,
+  previousReleaseDate: null,
+  previousSupplierId: null
+});
+
+const changesOf = (db: Kysely<KyselyDatabase>, companyId: string) =>
+  db
+    .selectFrom("planningRunChange")
+    .select(["planningRunId", "plannedOrderId", "change", "quantity"])
+    .where("companyId", "=", companyId)
+    .orderBy("plannedOrderId")
+    .execute();
 
 const ZERO_COUNTERS = {
   itemCount: 0,
@@ -172,21 +221,50 @@ describe("the MRP run log", () => {
       )
       .execute();
 
-    await writePlanningRun(db, {
-      companyId: company.companyId,
-      createdBy: USER,
-      trigger: "Manual",
-      triggerReason: null,
-      status: "Skipped",
-      startedAt: "2290-02-01T00:00:00Z",
-      errorMessage: null,
-      worklistSaved: false,
-      ...ZERO_PLANNING_RUN_COUNTS
-    });
+    // the oldest run's change goes with it
+    await db
+      .insertInto("planningRunChange")
+      .values({
+        ...createdOrder(company, "order-of-run-000"),
+        companyId: company.companyId,
+        planningRunId: `${company.prefix}-run-000`,
+        createdBy: USER
+      })
+      .execute();
+
+    await writePlanningRun(db, skippedRow(company, "2290-02-01T00:00:00Z"));
 
     const ids = (await rowsOf(db, company.companyId)).map((r) => r.id);
     expect(ids).toHaveLength(PLANNING_RUN_RETENTION);
     expect(ids[0]).toBe(`${company.prefix}-run-001`);
     expect(ids).not.toContain(`${company.prefix}-run-000`);
+    expect(await changesOf(db, company.companyId)).toEqual([]);
+  });
+
+  test("the row keeps its run's planned-order changes, the first PLANNING_RUN_CHANGE_LIMIT of them", async ({
+    company,
+    db
+  }) => {
+    const changes = Array.from(
+      { length: PLANNING_RUN_CHANGE_LIMIT + 1 },
+      (_, i) => createdOrder(company, `order-${String(i).padStart(4, "0")}`)
+    );
+    await writePlanningRun(
+      db,
+      skippedRow(company, "2290-02-01T00:00:00Z", changes)
+    );
+
+    const [run] = await rowsOf(db, company.companyId);
+    const stored = await changesOf(db, company.companyId);
+    expect(stored).toHaveLength(PLANNING_RUN_CHANGE_LIMIT);
+    expect(stored[0]).toEqual({
+      planningRunId: run?.id,
+      plannedOrderId: "order-0000",
+      change: "Created",
+      quantity: 5
+    });
+    expect(stored.map((row) => row.plannedOrderId)).not.toContain(
+      `order-${PLANNING_RUN_CHANGE_LIMIT}`
+    );
   });
 });

@@ -18,11 +18,12 @@ import {
   LuUser,
   LuZap
 } from "react-icons/lu";
-import { EmployeeAvatar, Table } from "~/components";
+import { EmployeeAvatar, Hyperlink, Table } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
 import type { InfiniteOptions } from "~/components/Table";
 import type { PlanningRunListItem } from "~/modules/production/types";
 import { usePeople } from "~/stores/people";
+import { path } from "~/utils/path";
 import { PLANNING_RUN_LIST_EXPORT_VALUES } from "./planning-run-list-export";
 import { PlanningRunStatus } from "./PlanningRunStatus";
 
@@ -42,7 +43,12 @@ const PlanningRunsTable = memo((props: PlanningRunsTableProps) => {
       {
         accessorKey: "startedAt",
         header: t`Started`,
-        cell: ({ row }) => formatDateTime(row.original.startedAt),
+        // opens the run's drawer: the planned orders it changed
+        cell: ({ row }) => (
+          <Hyperlink to={path.to.planningRun(row.original.id)}>
+            {formatDateTime(row.original.startedAt)}
+          </Hyperlink>
+        ),
         meta: { mobile: "P1", icon: <LuCalendar /> }
       },
       {

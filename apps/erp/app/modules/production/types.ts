@@ -38,6 +38,8 @@ import type {
   getPauseReasons,
   getPlanningActions,
   getProcedure,
+  getPlanningRun,
+  getPlanningRunChanges,
   getPlanningRuns,
   getProcedureParameters,
   getProcedureSteps,
@@ -411,4 +413,14 @@ export type { ProductionRecordV1 } from "@carbon/database/production-record";
 /** One row of the MRP run log, as the MRP Runs list reads it. */
 export type PlanningRunListItem = NonNullable<
   Awaited<ReturnType<typeof getPlanningRuns>>["data"]
+>[number];
+
+/** One MRP run, as its drawer reads it. */
+export type PlanningRunDetail = NonNullable<
+  Awaited<ReturnType<typeof getPlanningRun>>["data"]
+>;
+
+/** One planned order an MRP run changed, as its drawer lists it. */
+export type PlanningRunChange = NonNullable<
+  Awaited<ReturnType<typeof getPlanningRunChanges>>["data"]
 >[number];
