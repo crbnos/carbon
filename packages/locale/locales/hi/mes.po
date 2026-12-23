@@ -324,7 +324,6 @@ msgid "{stationName} has no console PIN to exit with. An admin can set one in <0
 msgstr "{stationName} के पास बाहर निकलने के लिए कोई कंसोल PIN नहीं है। कोई एडमिन <0>उपयोगकर्ता › खाते</0> में एक सेट कर सकता है।"
 
 msgid "{total} for {units}"
-msgstr "{units} के लिए {total}"
 msgstr "{stationName} के पास कंसोल से बाहर निकलने के लिए कोई PIN नहीं है। कोई व्यवस्थापक <0>उपयोगकर्ता › खाते</0> में एक PIN सेट कर सकता है।"
 
 msgid "{unbinned} in stock, in no bin"
@@ -593,7 +592,6 @@ msgid "Apply link"
 msgstr "लिंक लागू करें"
 
 msgid "Approval needed"
-msgstr "अनुमोदन आवश्यक"
 msgstr "अनुमोदन आवश्यक है"
 
 msgid "Approvals"
@@ -2358,7 +2356,6 @@ msgid "No active work centers at this location."
 msgstr "इस स्थान पर कोई कार्यशील वर्क सेंटर नहीं हैं।"
 
 msgid "No approver available"
-msgstr "कोई अनुमोदक उपलब्ध नहीं"
 msgstr "कोई अनुमोदक उपलब्ध नहीं है"
 
 msgid "No assigned operations"
@@ -2476,8 +2473,6 @@ msgstr "आपके साथ कोई MES स्क्रीन साझा 
 msgid "No notes on this operation yet."
 msgstr "इस ऑपरेशन पर अभी कोई नोट नहीं।"
 
-msgid "No one who can approve this scrap has a console PIN. Ask an admin to set one for an approver."
-msgstr "इस स्क्रैप को अनुमोदित कर सकने वाले किसी भी व्यक्ति के पास कंसोल PIN नहीं है। किसी एडमिन से अनुमोदक के लिए एक सेट करने को कहें।"
 msgid "No one who can approve this scrap has a console PIN. Ask an admin to set one for an approver."
 msgstr "इस स्क्रैप को अनुमोदित कर सकने वाले किसी भी व्यक्ति के पास कंसोल PIN नहीं है। किसी अनुमोदक के लिए PIN सेट करने हेतु व्यवस्थापक से कहें।"
 
@@ -2861,10 +2856,6 @@ msgid "Operators will pin in here with their own PIN."
 msgstr "ऑपरेटर यहाँ अपने PIN से पिन इन करेंगे।"
 
 msgid "Operators will pin in here with their own PIN. To leave console mode later, enter your console PIN."
-msgstr "ऑपरेटर यहाँ अपने PIN से पिन इन करेंगे। बाद में कंसोल मोड से बाहर निकलने के लिए, अपना कंसोल PIN दर्ज करें।"
-msgstr "ऑपरेटर यहाँ अपने PIN से लॉग इन करेंगे।"
-
-msgid "Operators will pin in here with their own PIN. To leave console mode later, enter your console PIN."
 msgstr "ऑपरेटर यहाँ अपने PIN से लॉग इन करेंगे। बाद में कंसोल मोड से बाहर निकलने के लिए अपना कंसोल PIN दर्ज करें।"
 
 msgid "Optional"
@@ -3092,7 +3083,6 @@ msgid "PIN"
 msgstr "PIN"
 
 msgid "Pin in to continue."
-msgstr "जारी रखने के लिए पिन इन करें।"
 msgstr "जारी रखने के लिए PIN से लॉग इन करें।"
 
 msgid "Pin or unpin"
@@ -4377,9 +4367,8 @@ msgstr "थीम"
 msgid "then"
 msgstr "फिर"
 
-#. placeholder {0}: correction.targetOperationPosition
-msgid "Then back to Op {0}"
-msgstr "फिर ऑप {0} पर वापस"
+msgid "Then back to Op {targetOperation}"
+msgstr "फिर ऑप {targetOperation} पर वापस"
 
 msgid "Then continues to the next operation"
 msgstr "इसके बाद अगले ऑपरेशन पर जारी रहेगा"
@@ -4483,8 +4472,6 @@ msgstr "यह नमूना हटा दिया गया था"
 msgid "This sample's part was removed."
 msgstr "इस नमूने का पार्ट हटा दिया गया है।"
 
-msgid "This scrap is worth about <0>{value}</0> in material. An approver must enter their PIN before it is recorded."
-msgstr "इस स्क्रैप की सामग्री का मूल्य लगभग <0>{value}</0> है। रिकॉर्ड होने से पहले एक अनुमोदक को अपना PIN दर्ज करना होगा।"
 msgid "This scrap is worth about <0>{value}</0> in material. An approver must enter their PIN before it is recorded."
 msgstr "इस स्क्रैप की सामग्री का मूल्य लगभग <0>{value}</0> है। दर्ज होने से पहले एक अनुमोदक को अपना PIN दर्ज करना होगा।"
 
@@ -4771,10 +4758,8 @@ msgstr "फ़ोटो अपलोड हो रही है"
 msgid "Use a different account"
 msgstr "एक अलग खाता उपयोग करें"
 
-#. placeholder {0}: correction.uses
-#. placeholder {1}: correction.maxAttempts
-msgid "Used {0} of {1}"
-msgstr "{1} में से {0} उपयोग हुए"
+msgid "Used {uses} of {maxAttempts}"
+msgstr "{maxAttempts} में से {uses} उपयोग किया गया"
 
 msgid "Used at step {steps}: {quantity}"
 msgstr "चरण {steps} पर उपयोग: {quantity}"
@@ -4884,7 +4869,6 @@ msgid "Without one, signing out is the only way to leave console mode."
 msgstr "एक के बिना, साइन आउट करना ही कंसोल मोड से बाहर निकलने का एकमात्र तरीका है।"
 
 msgid "Work"
-msgstr "कार्य"
 msgstr "इसके बिना, कंसोल मोड से बाहर निकलने का एकमात्र तरीका साइन आउट करना है।"
 
 msgid "Work Center"

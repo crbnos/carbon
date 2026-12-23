@@ -94,7 +94,11 @@ export function VersionPicker({
             mount on the client, so the server would render it blank. */}
         <SelectValue>
           {shown && (
-            <VersionLabel version={shown} firstVersion={firstVersion} />
+            <VersionLabel
+              version={shown}
+              firstVersion={firstVersion}
+              sizeClassName="hidden @min-[60rem]:inline-flex"
+            />
           )}
         </SelectValue>
       </SelectTrigger>
@@ -112,11 +116,14 @@ export function VersionPicker({
 /** A version as the picker names it: its label, status and change size. */
 function VersionLabel({
   version,
-  firstVersion
+  firstVersion,
+  sizeClassName
 }: {
   version: MethodVersion;
   /** No version is Active: a Draft's release would be the first. */
   firstVersion: boolean;
+  /** The header's trigger hides the size in a narrow pane; the list keeps it. */
+  sizeClassName?: string;
 }) {
   return (
     <span className="flex items-center gap-2">
@@ -126,6 +133,7 @@ function VersionLabel({
         <ChangeSizeBadge
           size={version.nextRelease.changeSize}
           firstVersion={firstVersion}
+          className={sizeClassName}
         />
       )}
     </span>

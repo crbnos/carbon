@@ -186,7 +186,7 @@ function Overview() {
         <p>
           <Trans>
             Select an operation or step to edit it. Changes stay in this draft
-            until you review and save them.
+            until you review them.
           </Trans>
         </p>
         <p className="text-xs">

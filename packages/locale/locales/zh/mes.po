@@ -324,7 +324,6 @@ msgid "{stationName} has no console PIN to exit with. An admin can set one in <0
 msgstr "{stationName} 没有可用于退出的控制台 PIN。管理员可以在 <0>用户 › 账户</0> 中设置。"
 
 msgid "{total} for {units}"
-msgstr "{units} 的 {total}"
 msgstr "{stationName} 没有可用于退出的控制台 PIN码。管理员可以在 <0>用户 › 账户</0> 中为其设置。"
 
 msgid "{unbinned} in stock, in no bin"
@@ -1453,7 +1452,6 @@ msgid "Enter PIN for {0}"
 msgstr "输入 {0} 的 PIN 码"
 
 msgid "Enter PIN for {selectedName}"
-msgstr "输入 {selectedName} 的 PIN"
 msgstr "输入 {selectedName} 的 PIN码"
 
 msgid "Enter the 6-digit code from your authenticator app"
@@ -1463,7 +1461,6 @@ msgid "Enter the 6-digit code from your authenticator app to resume."
 msgstr "请输入身份验证器应用中的 6 位代码以继续。"
 
 msgid "Enter the PIN for {selectedName} to exit console mode"
-msgstr "输入 {selectedName} 的 PIN 以退出控制台模式"
 msgstr "输入 {selectedName} 的 PIN码以退出控制台模式"
 
 msgid "Error"
@@ -2477,8 +2474,6 @@ msgid "No notes on this operation yet."
 msgstr "此工序暂无备注。"
 
 msgid "No one who can approve this scrap has a console PIN. Ask an admin to set one for an approver."
-msgstr "能审批此报废的人员都没有控制台 PIN。请让管理员为审批人设置一个。"
-msgid "No one who can approve this scrap has a console PIN. Ask an admin to set one for an approver."
 msgstr "没有可审批此报废的人员设置了控制台 PIN码。请让管理员为审批人设置一个。"
 
 msgid "No open inspections"
@@ -2861,10 +2856,6 @@ msgid "Operators will pin in here with their own PIN."
 msgstr "操作员将在此使用各自的 PIN 登录。"
 
 msgid "Operators will pin in here with their own PIN. To leave console mode later, enter your console PIN."
-msgstr "操作员将在此使用各自的 PIN 登录。之后要退出控制台模式，请输入你的控制台 PIN。"
-msgstr "操作员将在此使用各自的 PIN码登录。"
-
-msgid "Operators will pin in here with their own PIN. To leave console mode later, enter your console PIN."
 msgstr "操作员将在此使用各自的 PIN码登录。稍后退出控制台模式时，请输入您的控制台 PIN码。"
 
 msgid "Optional"
@@ -3090,10 +3081,6 @@ msgstr "拣货替代{substitutedFrom}（工单上的物料），{substitutedAsse
 
 msgid "PIN"
 msgstr "PIN"
-
-msgid "Pin in to continue."
-msgstr "输入 PIN 以继续。"
-msgstr "PIN码"
 
 msgid "Pin in to continue."
 msgstr "请使用 PIN码登录以继续。"
@@ -3897,7 +3884,6 @@ msgid "Set Clock Out"
 msgstr "设置收工"
 
 msgid "Set one in Users › Accounts"
-msgstr "请在 用户 › 账户 中设置"
 msgstr "请在 用户 › 账户 中设置一个"
 
 msgid "Set rates"
@@ -4381,9 +4367,8 @@ msgstr "主题"
 msgid "then"
 msgstr "然后"
 
-#. placeholder {0}: correction.targetOperationPosition
-msgid "Then back to Op {0}"
-msgstr "然后返回工序 {0}"
+msgid "Then back to Op {targetOperation}"
+msgstr "然后返回工序 {targetOperation}"
 
 msgid "Then continues to the next operation"
 msgstr "然后继续到下一道工序"
@@ -4487,8 +4472,6 @@ msgstr "此样本已被删除"
 msgid "This sample's part was removed."
 msgstr "此样本所属零件已被删除。"
 
-msgid "This scrap is worth about <0>{value}</0> in material. An approver must enter their PIN before it is recorded."
-msgstr "此报废物料价值约为 <0>{value}</0>。记录前，审批人必须输入其 PIN。"
 msgid "This scrap is worth about <0>{value}</0> in material. An approver must enter their PIN before it is recorded."
 msgstr "此报废物料价值约 <0>{value}</0>。审批人必须输入其 PIN码后方可记录。"
 
@@ -4775,10 +4758,8 @@ msgstr "正在上传照片"
 msgid "Use a different account"
 msgstr "使用不同的帐户"
 
-#. placeholder {0}: correction.uses
-#. placeholder {1}: correction.maxAttempts
-msgid "Used {0} of {1}"
-msgstr "已使用 {0} / {1}"
+msgid "Used {uses} of {maxAttempts}"
+msgstr "已使用 {uses} / {maxAttempts} 次"
 
 msgid "Used at step {steps}: {quantity}"
 msgstr "用于步骤 {steps}：{quantity}"
@@ -4888,7 +4869,6 @@ msgid "Without one, signing out is the only way to leave console mode."
 msgstr "没有 PIN 的话，退出登录是离开控制台模式的唯一方式。"
 
 msgid "Work"
-msgstr "工作"
 msgstr "若无控制台 PIN码，退出登录是离开控制台模式的唯一方式。"
 
 msgid "Work Center"
@@ -4932,16 +4912,6 @@ msgstr "您没有{processName}技能"
 
 msgid "You have no console PIN"
 msgstr "你没有控制台 PIN"
-
-msgid "You need {pageList}"
-msgstr "你需要 {pageList}"
-
-msgid "You need {pageList}: {levelName}"
-msgstr "你需要 {pageList}：{levelName}"
-
-msgid "You need access to {pageList}"
-msgstr "你需要访问 {pageList} 的权限"
-msgstr "您没有控制台 PIN码"
 
 msgid "You need {pageList}"
 msgstr "您需要 {pageList} 的权限"

@@ -101,14 +101,19 @@ function useEnvelope<T>(
     error:
       query.error ?? (body && !body.success ? new Error(body.message) : null),
     isPending: query.isPending,
+    isFetching: query.isFetching,
     refetch: query.refetch
   };
 }
 
 /** One version's release state. Null waits (not an item's method). */
-export function useMethodRelease(makeMethodId: string | null) {
+export function useMethodRelease(
+  makeMethodId: string | null,
+  options?: { refetchOnMount?: "always" }
+) {
   return useEnvelope<MethodReleaseState>(
-    makeMethodId ? path.to.api.methodRelease(makeMethodId) : null
+    makeMethodId ? path.to.api.methodRelease(makeMethodId) : null,
+    options
   );
 }
 

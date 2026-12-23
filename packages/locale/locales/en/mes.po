@@ -4367,9 +4367,8 @@ msgstr "Themes"
 msgid "then"
 msgstr "then"
 
-#. placeholder {0}: correction.targetOperationPosition
-msgid "Then back to Op {0}"
-msgstr "Then back to Op {0}"
+msgid "Then back to Op {targetOperation}"
+msgstr "Then back to Op {targetOperation}"
 
 msgid "Then continues to the next operation"
 msgstr "Then continues to the next operation"
@@ -4759,10 +4758,8 @@ msgstr "Uploading photo"
 msgid "Use a different account"
 msgstr "Use a different account"
 
-#. placeholder {0}: correction.uses
-#. placeholder {1}: correction.maxAttempts
-msgid "Used {0} of {1}"
-msgstr "Used {0} of {1}"
+msgid "Used {uses} of {maxAttempts}"
+msgstr "Used {uses} of {maxAttempts}"
 
 msgid "Used at step {steps}: {quantity}"
 msgstr "Used at step {steps}: {quantity}"

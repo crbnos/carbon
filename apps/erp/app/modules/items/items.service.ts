@@ -58,12 +58,12 @@ import {
   updateRowsById
 } from "@carbon/database/rows";
 import {
-  approveRequest,
   canApproveMethodChanges,
   canApproveRequest,
   getApproverUserIdsForRule,
   getMethodChangeRule,
   hasPendingApproval,
+  itemsUnderMethodChangeRule,
   pendingApprovalDocumentIds
 } from "@carbon/ee/approvals.server";
 import { decideApprovalRequest } from "@carbon/ee/approvals/document.server";
@@ -256,6 +256,7 @@ import {
   type Row,
   resolveCreatedRefs,
   selectRequestRows,
+  withCreatedLineages,
   snapshotChanges
 } from "./items.utils";
 
@@ -5168,8 +5169,8 @@ export async function upsertItemUnitSalePrice(
  * other version is Active is released first, so the new Draft never outranks
  * it: as any release, through `releaseLockedMakeMethod` (snapshot, label),
  * and a release request waiting on it is approved by it. Under an approval
- * rule on the item only an approver of the rule (`createdBy`) releases it;
- * anyone else is refused before anything is written. The insert, the release
+ * rule on the item only an approver of the rule (`createdBy`) releases it, in
+ * person; anyone else is refused before anything is written. The insert, the release
  * and the copy run in one transaction, or in the one `db` already is: a failed
  * copy leaves no empty version and no source released. Kysely bypasses RLS, so
  * the caller's client is checked for what the makeMethod policies ask; the
@@ -5193,6 +5194,8 @@ export async function createMakeMethodVersion(
      * sync) leaves it unset.
      */
     oneDraft?: boolean;
+    /** `ctx.inPerson`: a release an approval rule covers needs it. */
+    inPerson?: boolean;
     companyId: string;
     createdBy: string;
   }
@@ -5248,7 +5251,8 @@ export async function createMakeMethodVersion(
       itemId: source.data.itemId,
       version: source.data.version,
       companyId,
-      userId: createdBy
+      userId: createdBy,
+      inPerson: args.inPerson === true
     });
     if (refused) return { data: null, error: refused };
   }
@@ -5475,8 +5479,8 @@ async function lockVersionsOf(
 
 /**
  * Why `userId` may not release a Draft version on the way to a new one, or
- * null. Under an approval rule on the item, only an approver of the rule
- * releases a version (`activateMethodVersion`); no rule, or another version
+ * null. Under an approval rule on the item, only an approver of the rule, in
+ * person, releases a version (`activateMethodVersion`); no rule, or another version
  * already Active (nothing is released), and anyone may.
  */
 async function sourceReleaseRefusal(
@@ -5487,6 +5491,7 @@ async function sourceReleaseRefusal(
     version: number;
     companyId: string;
     userId: string;
+    inPerson: boolean;
   }
 ): Promise<ServiceError | null> {
   const { makeMethodId, itemId, companyId, userId } = input;
@@ -5502,7 +5507,8 @@ async function sourceReleaseRefusal(
   const covered = await methodReleaseRule(system, db, makeMethodId, companyId);
   if (
     !covered ||
-    (await canApproveMethodChanges(system, companyId, itemId, userId))
+    (input.inPerson &&
+      (await canApproveMethodChanges(system, companyId, itemId, userId)))
   ) {
     return null;
   }
@@ -7513,6 +7519,8 @@ export async function createChangeNoticeDraftMethod(
     // knows the target revision (e.g. the value typed in the new-revision
     // modal). Omitted → the next revision is auto-computed.
     revision?: string;
+    /** `ctx.inPerson`: releasing a covered base Draft needs it. */
+    inPerson: boolean;
     companyId: string;
     userId: string;
   }
@@ -7550,6 +7558,7 @@ export async function createChangeNoticeDraftMethod(
       const res = await createMakeMethodVersion(client, db, {
         copyFromId: base.id,
         activate: true,
+        inPerson: input.inPerson,
         changeOrderId: changeNoticeId,
         version: nextVersion,
         companyId,
@@ -7927,6 +7936,8 @@ export async function addChangeNoticeAffectedItem(
       replenishmentSystem: "Buy" | "Make" | "Buy and Make";
       itemTrackingType?: (typeof itemTrackingTypes)[number];
     };
+    /** `ctx.inPerson`: releasing a covered base Draft needs it. */
+    inPerson: boolean;
     companyId: string;
     userId: string;
   }
@@ -8039,6 +8050,7 @@ export async function addChangeNoticeAffectedItem(
     itemId,
     changeType: effectiveChangeType,
     revision,
+    inPerson: input.inPerson,
     companyId,
     userId
   });
@@ -8081,6 +8093,8 @@ export async function updateChangeNoticeAffectedItemChangeType(
   input: {
     id: string;
     changeType: ChangeNoticeChangeType;
+    /** `ctx.inPerson`: releasing a covered base Draft needs it. */
+    inPerson: boolean;
     companyId: string;
     userId: string;
   }
@@ -8129,6 +8143,7 @@ export async function updateChangeNoticeAffectedItemChangeType(
     changeNoticeId: previous.changeOrderId,
     itemId: previous.itemId,
     changeType,
+    inPerson: input.inPerson,
     companyId,
     userId
   });
@@ -9771,14 +9786,16 @@ export function getLockVerdict(lock: {
 
 /**
  * Why a CAD sync must not write this BOM, or null: a change notice's Draft at
- * any stage, a Draft waiting on its release (`methodNotEditable`), or a
- * Production revision under `enforce` (`checkRevisionLock`).
+ * any stage, a Draft waiting on its release (`methodNotEditable`), a method
+ * whose changes need approval, or a Production revision under `enforce` (`checkRevisionLock`).
  */
 export function methodWriteRefusal(
   target: {
     changeOrderId: string | null | undefined;
     revisionStatus: ItemRevisionStatus | null | undefined;
     releasePending?: boolean;
+    /** An approval rule covers it and it has content (`approvalGuardedMethods`). */
+    needsApproval?: boolean;
   },
   context: { noticeNumber?: string | null; releaseControl: ReleaseControl }
 ): string | null {
@@ -9787,6 +9804,9 @@ export function methodWriteRefusal(
   }
   if (target.releasePending) {
     return "its make method is waiting for release approval. Withdraw the request to change it.";
+  }
+  if (target.needsApproval) {
+    return "changes to its make method need approval. Change the BOM in the method editor and submit it for approval.";
   }
   const verdict = getLockVerdict({
     isLocked: target.revisionStatus === "Production",
@@ -10358,6 +10378,8 @@ export async function applyChangeNotice(
   args: {
     changeNoticeId: string;
     userId: string;
+    /** `ctx.inPerson`: a release only an approver may make needs it. */
+    inPerson: boolean;
     companyId: string;
   }
 ): Promise<{ data: { id: string } | null; error: { message: string } | null }> {
@@ -10379,7 +10401,8 @@ export async function applyChangeNotice(
   const unapproved = await changeNoticeReleaseRefusal(db, {
     changeNoticeId,
     companyId,
-    userId
+    userId,
+    inPerson: args.inPerson
   });
   if (unapproved) return { data: null, error: ruleError(unapproved) };
 
@@ -10454,11 +10477,16 @@ export async function applyChangeNotice(
  * an approval rule on a drafted method's item, the notice's own approval is
  * the release's: its latest decided request is Approved. A notice no rule
  * gated (none was asked) releases such a method only in the hands of an
- * approver of the item's rule, as Make Active does.
+ * approver of the item's rule, in person, as Make Active does.
  */
 export async function changeNoticeReleaseRefusal(
   db: Kysely<KyselyDatabase>,
-  input: { changeNoticeId: string; companyId: string; userId: string }
+  input: {
+    changeNoticeId: string;
+    companyId: string;
+    userId: string;
+    inPerson: boolean;
+  }
 ): Promise<string | null> {
   const { changeNoticeId, companyId, userId } = input;
   // The Drafts the notice still holds: a released one has its id cleared.
@@ -10501,18 +10529,44 @@ export async function changeNoticeReleaseRefusal(
         });
       }
       if (!rule.data) return null;
-      const approves = await canApproveMethodChanges(
-        system,
-        companyId,
-        draft.itemId,
-        userId
-      );
+      const approves =
+        input.inPerson &&
+        (await canApproveMethodChanges(
+          system,
+          companyId,
+          draft.itemId,
+          userId
+        ));
       return approves ? null : (draft.readableIdWithRevision ?? draft.itemId);
     })
   );
   const items = unapproved.filter((id): id is string => id !== null);
   if (items.length === 0) return null;
   return `The release of ${items.join(", ")} needs approval: approve this change notice, or ask an approver of ${items.length === 1 ? "that item" : "those items"} to release it.`;
+}
+
+/**
+ * Why a caller that is not a person in the app may not approve a change
+ * notice, or null: its approval releases the methods it drafts, so where a
+ * rule covers one of them a person decides.
+ */
+export async function noticeApprovalRefusal(
+  ctx: ServiceContext,
+  changeNoticeId: string
+): Promise<ForbiddenError | null> {
+  const drafts = await ctx.asSystem.pg
+    .selectFrom("makeMethod")
+    .select("id")
+    .where("changeOrderId", "=", changeNoticeId)
+    .where("companyId", "=", ctx.company.id)
+    .where("status", "=", "Draft")
+    .execute();
+  const guarded = await approvalGuardedMethods(
+    ctx.asSystem.pg,
+    drafts.map((draft) => draft.id),
+    ctx.company.id
+  );
+  return guarded.length > 0 ? refuseUnlessInPerson(ctx) : null;
 }
 
 // -----------------------------------------------------------------------------
@@ -11293,6 +11347,7 @@ export async function syncMakeMethod(
       // Refused as the Onshape panel refuses them (`methodWriteRefusal`).
       const refusalByItemId = await loadMethodWriteRefusals(
         ctx.asSystem.supabase,
+        db,
         companyId,
         [
           {
@@ -12036,9 +12091,9 @@ export async function jobCreationRefusal(
 
 /**
  * Why a job's or quote's method cannot be saved onto `targetId`, or null: what
- * a commit to that version refuses (`methodNotEditable`). Only a Draft takes
- * it, outside a locked change notice, a waiting release request and the
- * release control. `targetId` is a make method, or an item whose
+ * a commit to that version refuses (`methodNotEditable`), and any version of
+ * an item an approval rule covers. Only a Draft takes it, outside a locked
+ * change notice, a waiting release request and the release control. `targetId` is a make method, or an item whose
  * `activeMakeMethods` version the save writes. `saveBackMethod` checks the
  * release request again under the version's row lock.
  */
@@ -12055,6 +12110,18 @@ export async function methodSaveRefusal(
   const makeMethodId = await methodTargetId(db, targetId, companyId);
   // No version to write into: the save itself says so.
   if (!makeMethodId) return null;
+  const refusal = await versionStateRefusal(db, makeMethodId, companyId);
+  if (refusal) return refusal;
+  const guarded = await approvalGuardedMethods(db, [makeMethodId], companyId);
+  return guarded.length > 0 ? approvalSkippedRefusal(guarded) : null;
+}
+
+/** Why an item's version takes no change at all, approved or not, or null (`methodNotEditable`). */
+async function versionStateRefusal(
+  db: Kysely<KyselyDatabase>,
+  makeMethodId: string,
+  companyId: string
+): Promise<ServiceError | null> {
   const editable = await methodNotEditable(
     db,
     { type: "make", id: makeMethodId },
@@ -14695,7 +14762,8 @@ export async function getMakeMethodEditability(
  * The backstop of a get-method into an item make method version, whoever
  * calls it: under the version's row lock, an Active or Archived version, a
  * Draft waiting on its release and a Draft its change notice locks take no
- * copy (`makeMethodsNotEditable`). The revision lock stays the operation's
+ * copy (`makeMethodsNotEditable`), nor does one with content whose item an
+ * approval rule covers: a new version and an empty one take it. The revision lock stays the operation's
  * (`checkRevisionLock` in `copyMethod`): release control `warn` lets a copy
  * through with a notice, and a new version is drafted from a released one.
  */
@@ -14715,7 +14783,16 @@ export async function requireMethodCopyTarget(
     await makeMethodsNotEditable(trx, [makeMethodId], companyId)
   ).get(makeMethodId);
   if (!verdict) throw new NotFoundError({ message: "Method not found" });
-  if (!verdict.refusal || verdict.reason === "revisionLock") return;
+  if (!verdict.refusal || verdict.reason === "revisionLock") {
+    const guarded = await approvalGuardedMethods(
+      trx,
+      [makeMethodId],
+      companyId,
+      { withContent: true }
+    );
+    if (guarded.length > 0) throw approvalSkippedRefusal(guarded);
+    return;
+  }
   if (verdict.releasePending) {
     throw new MethodReleasePending({
       message: verdict.refusal,
@@ -14724,6 +14801,68 @@ export async function requireMethodCopyTarget(
   }
   throw new RuleError({ message: verdict.refusal });
 }
+
+/**
+ * Of item make methods, the ones whose item an approval rule covers, with the
+ * item's part number: no write reaches them but an approved request. With
+ * `withContent`, only those that hold an operation or a part: a copy or an
+ * import may fill an empty version, whose release is still approved. Read it
+ * under the versions' row locks, so the content is what the write would meet.
+ */
+export async function approvalGuardedMethods(
+  db: Kysely<KyselyDatabase>,
+  makeMethodIds: readonly string[],
+  companyId: string,
+  { withContent = false }: { withContent?: boolean } = {}
+): Promise<{ makeMethodId: string; itemId: string; readableId: string }[]> {
+  if (makeMethodIds.length === 0) return [];
+  const { rows } = await sql<{
+    makeMethodId: string;
+    itemId: string;
+    readableId: string;
+    hasContent: boolean;
+  }>`
+    SELECT m.id AS "makeMethodId", m."itemId",
+      coalesce(i."readableIdWithRevision", i."readableId") AS "readableId",
+      (EXISTS (SELECT 1 FROM "methodOperation" o
+         WHERE o."makeMethodId" = m.id AND o."companyId" = m."companyId")
+       OR EXISTS (SELECT 1 FROM "methodMaterial" l
+         WHERE l."makeMethodId" = m.id AND l."companyId" = m."companyId")) AS "hasContent"
+    FROM "makeMethod" m
+    JOIN item i ON i.id = m."itemId" AND i."companyId" = m."companyId"
+    WHERE m.id = ANY(${[...new Set(makeMethodIds)]}::text[])
+      AND m."companyId" = ${companyId}
+    ORDER BY m.id`.execute(db);
+  const candidates = withContent ? rows.filter((m) => m.hasContent) : rows;
+  const covered = await itemsUnderMethodChangeRule(
+    getCarbonServiceRole(),
+    companyId,
+    candidates.map((method) => method.itemId)
+  );
+  if (covered.error) {
+    throw new InternalError({
+      message: "Failed to read the method approval rule",
+      cause: covered.error
+    });
+  }
+  return candidates
+    .filter((method) => covered.data.has(method.itemId))
+    .map(({ hasContent: _, ...method }) => method);
+}
+
+/** Why a write that would skip a change request is refused: the items it meets, and the way to do it. */
+export const approvalSkippedMessage = (
+  guarded: readonly { readableId: string }[]
+) =>
+  `Changes to ${[...new Set(guarded.map((m) => m.readableId))].join(", ")} need approval. Make the change in the method editor and submit it for approval.`;
+
+export const approvalSkippedRefusal = (
+  guarded: readonly { readableId: string }[]
+) =>
+  new MethodApprovalRequired({
+    message: approvalSkippedMessage(guarded),
+    error: "approval_required"
+  });
 
 /** The (entity, lineage, field) each change writes, to match against later commits. */
 function touchedFields(changes: readonly MethodChange[]) {
@@ -15647,8 +15786,9 @@ export async function previewMethodChangeRequest(
     const doc = await readMethodDocument(tx, input.target, companyId);
     if (!doc) return { ok: false, error: "not_found" } as const;
     const { changes, baseValues } = input.changes;
+    const levels = await readLevelDocuments(tx, doc, changes, companyId);
     const { approved } = input.rows
-      ? selectRequestRows(doc, changes, new Set(input.rows))
+      ? selectRequestRows(doc, changes, new Set(input.rows), levels)
       : { approved: changes };
     const preview = await previewMethodCommit(
       tx,
@@ -15663,7 +15803,7 @@ export async function previewMethodChangeRequest(
     if (!("diff" in preview)) return preview;
     return {
       ...preview,
-      requestConflicts: requestConflicts(doc, approved, baseValues)
+      requestConflicts: requestConflicts(doc, approved, baseValues, levels)
     };
   };
   return db
@@ -15703,12 +15843,19 @@ async function approvalRequiredRefusal(
     root,
     ctx.company.id
   );
-  return covered
-    ? new MethodApprovalRequired({
-        message: "This method needs approval. Submit the change for approval.",
-        error: "approval_required"
-      })
-    : null;
+  if (!covered) return null;
+  // A version that takes no change takes no request either: say that instead.
+  const state =
+    root.type === "make"
+      ? await versionStateRefusal(ctx.asSystem.pg, root.id, ctx.company.id)
+      : null;
+  return (
+    state ??
+    new MethodApprovalRequired({
+      message: "This method needs approval. Submit the change for approval.",
+      error: "approval_required"
+    })
+  );
 }
 
 /** Commit through the engine as a service function: the caller's user, a generated key when none is sent. */
@@ -15912,8 +16059,9 @@ export async function methodRequestScope(
 
 /**
  * The rule a change to a method waits on, with its item; null when it saves
- * directly. Only a job's method: an item's Draft saves directly, and its
- * release is what a rule approves (`methodReleaseRule`).
+ * directly. It covers an item's Draft, its corrections too, and a job's
+ * method; an approver's own change waits as anyone's does. A quote's method
+ * takes no rule.
  */
 export async function methodApprovalRule(
   client: SupabaseClient<Database>,
@@ -15921,8 +16069,24 @@ export async function methodApprovalRule(
   root: MethodRoot,
   companyId: string
 ) {
-  if (root.type !== "job" || root.correctionId) return null;
-  return methodRuleOf(client, db, { type: "job", id: root.id }, companyId);
+  if (root.type === "quote") return null;
+  return methodRuleOf(client, db, { type: root.type, id: root.id }, companyId);
+}
+
+/**
+ * The refusal of a decision only a person makes, for a caller that is not one
+ * in the app: an AI connected as an approver drafts and submits, and the
+ * person approves.
+ */
+export function refuseUnlessInPerson(
+  ctx: Pick<ServiceContext, "inPerson">
+): ForbiddenError | null {
+  return ctx.inPerson
+    ? null
+    : new ForbiddenError({
+        message:
+          "Only a person signed in to Carbon approves this. Ask an approver to decide it in the app."
+      });
 }
 
 /** The rule that approves making a version of an item Active, with its item; null when anyone with Edit may. */
@@ -15960,6 +16124,69 @@ async function methodRuleOf(
 }
 
 /**
+ * Lock the item version a request names, before anything reads it: a release
+ * reads the version's Open requests under the same lock, so a request lands
+ * before the release sees it or is refused after. A job's method has none.
+ */
+async function lockRequestVersion(
+  tx: Kysely<KyselyDatabase>,
+  root: MethodRequestRoot,
+  companyId: string
+) {
+  if (root.type !== "make") return;
+  await tx
+    .selectFrom("makeMethod")
+    .select("id")
+    .where("id", "=", root.id)
+    .where("companyId", "=", companyId)
+    .forUpdate()
+    .execute();
+}
+
+/** Refuse a request on an item version that takes no commits: no approval could merge it. */
+async function requireRequestVersion(
+  tx: Kysely<KyselyDatabase>,
+  root: MethodRequestRoot,
+  companyId: string
+) {
+  if (root.type !== "make") return;
+  const verdict = (await makeMethodsNotEditable(tx, [root.id], companyId)).get(
+    root.id
+  );
+  if (!verdict) throw new NotFoundError({ message: "Method not found" });
+  if (verdict.releasePending) {
+    throw new MethodReleasePending({
+      message: RELEASE_PENDING_MESSAGE,
+      error: "release_pending"
+    });
+  }
+  if (verdict.refusal) throw new RuleError({ message: verdict.refusal });
+}
+
+/** A request's changes to one correction's own rows, each naming it: the request keeps no level of its own. */
+export const onRootLevel = (
+  root: { correctionId?: string },
+  changes: MethodChange[]
+): MethodChange[] => {
+  const { correctionId } = root;
+  return correctionId
+    ? changes.map((change) => ({
+        ...change,
+        level: { lineageId: correctionId }
+      }))
+    : changes;
+};
+
+/** A request's changes as it keeps them: each new row has its lineage from here on. */
+const requestChanges = (input: MethodRequestChanges): MethodRequestChanges => ({
+  ...input,
+  changes: withCreatedLineages(
+    input.changes,
+    () => `lin_${crypto.randomUUID().replaceAll("-", "")}`
+  )
+});
+
+/**
  * Insert an Open request and its Pending approval request. The readable id
  * `<item>-CR-<n>` counts across every item that shares the item's readable id
  * (its revisions, another type), as the unique index does, under a lock on
@@ -15980,6 +16207,7 @@ export async function insertMethodChangeRequest(
   }
 ): Promise<{ id: string; readableId: string; replayed: boolean }> {
   const { scope, companyId } = input;
+  await lockRequestVersion(tx, input.root, companyId);
   await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`mcr:${companyId}:${scope.itemReadableId}`}, 0))`.execute(
     tx
   );
@@ -15993,6 +16221,7 @@ export async function insertMethodChangeRequest(
       .executeTakeFirst();
     if (first) return { ...first, replayed: true };
   }
+  await requireRequestVersion(tx, input.root, companyId);
   const last = await tx
     .selectFrom("methodChangeRequest")
     .select(
@@ -16018,7 +16247,7 @@ export async function insertMethodChangeRequest(
       makeMethodId: input.root.type === "make" ? input.root.id : null,
       jobMakeMethodId: input.root.type === "job" ? input.root.id : null,
       baseRevision: input.baseRevision,
-      changes: toJson(input.changes),
+      changes: toJson(requestChanges(input.changes)),
       message: input.message,
       idempotencyKey: input.idempotencyKey ?? null,
       createdBy: input.userId
@@ -16146,20 +16375,14 @@ async function decideMethodChangeApproval(
  * conflict with the method returns the request to its author and commits
  * nothing, unless the approver picked, per conflict, the method's value or
  * the request's (`resolutions`). Rows not ticked go back to the author too.
- * The revision is the author's, with the approver on it. Only a job's method
- * takes new requests; an item request opened before item Drafts saved
- * directly merges into the version it names, while that is a Draft.
+ * The revision is the author's, with the approver on it. An item request
+ * merges into the version it names, while that is a Draft.
  */
 export async function approveMethodChangeRequest(
   tx: Kysely<KyselyDatabase>,
   input: {
     requestId: string;
     rows?: readonly string[];
-    /**
-     * The caller checked the approver on the rule already: the decision is
-     * written in this transaction, which may hold the request uncommitted.
-     */
-    approverChecked?: true;
     /**
      * The approver's pick for each conflict, by `requestConflictKey`. Absent:
      * a conflict returns the request to its author.
@@ -16198,8 +16421,9 @@ export async function approveMethodChangeRequest(
   if (!doc) throw new NotFoundError({ message: "The method is not found" });
 
   const { changes, baseValues } = request.changes;
+  const levels = await readLevelDocuments(tx, doc, changes, companyId);
   const { approved, remaining } = input.rows
-    ? selectRequestRows(doc, changes, new Set(input.rows))
+    ? selectRequestRows(doc, changes, new Set(input.rows), levels)
     : { approved: changes, remaining: [] };
   if (approved.length === 0) {
     throw new ValidationError({
@@ -16213,7 +16437,8 @@ export async function approveMethodChangeRequest(
       doc,
       approved,
       baseValues,
-      input.resolutions
+      input.resolutions,
+      levels
     );
     if ("error" in resolved) {
       throw new ValidationError({ message: resolved.error });
@@ -16229,7 +16454,7 @@ export async function approveMethodChangeRequest(
 
   const conflicts = input.resolutions
     ? []
-    : requestConflicts(doc, approved, baseValues);
+    : requestConflicts(doc, approved, baseValues, levels);
   if (conflicts.length > 0) {
     await tx
       .updateTable("methodChangeRequest")
@@ -16310,27 +16535,13 @@ export async function approveMethodChangeRequest(
     .where("companyId", "=", companyId)
     .where("status", "in", methodChangeRequestStatus.from(to))
     .execute();
-  if (input.approverChecked) {
-    const decided = await approveRequest(
-      tx,
-      approvalRequestId,
-      input.approverId
-    );
-    if (decided.error) {
-      throw new InternalError({
-        message: decided.error.message,
-        cause: decided.error
-      });
-    }
-  } else {
-    await decideMethodChangeApproval(tx, {
-      requestId,
-      approvalRequestId,
-      approverId: input.approverId,
-      companyId,
-      decision: "Approved"
-    });
-  }
+  await decideMethodChangeApproval(tx, {
+    requestId,
+    approvalRequestId,
+    approverId: input.approverId,
+    companyId,
+    decision: "Approved"
+  });
   return {
     outcome: remaining.length > 0 ? "partial" : "approved",
     revision: result.revision,
@@ -16381,10 +16592,37 @@ export async function rejectMethodChangeRequest(
   return { requestedBy: request.createdBy, root: methodRequestRootOf(request) };
 }
 
-/** The author takes their request back; its pending approval is cancelled. */
+/**
+ * Whether the caller may withdraw another person's request because no one can
+ * decide it: no rule covers its method any more, and they may edit the method.
+ * An Open request would else block the version's release for good.
+ */
+export async function mayWithdrawUndecidable(
+  ctx: ServiceContext,
+  request: { makeMethodId: string | null; jobMakeMethodId: string | null }
+): Promise<boolean> {
+  const root = methodRequestRootOf(request);
+  if (!root.id) return false;
+  const covered = await methodApprovalRule(
+    ctx.asSystem.supabase,
+    ctx.asSystem.pg,
+    root,
+    ctx.company.id
+  );
+  if (covered) return false;
+  return !(await ctx.check(methodRootRule("Edit", root.type), root));
+}
+
+/** The author, or one who may (`othersMay`), takes a request back; its pending approval is cancelled. */
 export async function withdrawMethodChangeRequest(
   tx: Kysely<KyselyDatabase>,
-  input: { requestId: string; userId: string; companyId: string }
+  input: {
+    requestId: string;
+    userId: string;
+    /** No rule covers the method any more, and the caller may edit it. */
+    othersMay?: boolean;
+    companyId: string;
+  }
 ): Promise<void> {
   const { requestId, companyId, userId } = input;
   const request = await lockMethodChangeRequest(
@@ -16393,7 +16631,7 @@ export async function withdrawMethodChangeRequest(
     companyId,
     "Withdrawn"
   );
-  if (request.createdBy !== userId) {
+  if (request.createdBy !== userId && !input.othersMay) {
     throw new ForbiddenError({ message: "Only the author can withdraw it" });
   }
   await tx
@@ -16435,12 +16673,15 @@ export async function resubmitMethodChangeRequest(
   if (request.createdBy !== userId) {
     throw new ForbiddenError({ message: "Only the author can resubmit it" });
   }
+  const root = methodRequestRootOf(request);
+  await lockRequestVersion(tx, root, companyId);
+  await requireRequestVersion(tx, root, companyId);
   await tx
     .updateTable("methodChangeRequest")
     .set({
       status: "Open",
       baseRevision: input.baseRevision,
-      changes: toJson(input.changes),
+      changes: toJson(requestChanges(input.changes)),
       message: input.message,
       conflicts: null,
       submittedAt: sql`now()`,
@@ -16452,7 +16693,7 @@ export async function resubmitMethodChangeRequest(
     .where("status", "in", methodChangeRequestStatus.from("Open"))
     .execute();
   await openMethodChangeApproval(tx, { requestId, userId, companyId });
-  return { itemId: request.itemId, root: methodRequestRootOf(request) };
+  return { itemId: request.itemId, root };
 }
 
 /**
@@ -17382,10 +17623,10 @@ export async function methodStepCopy(
   return { data: { name, changes }, error: null };
 }
 
-/** How many of a job method's change requests wait on an approver or their author. */
+/** How many of a method's change requests wait on an approver or their author: an item's, or a job method's. */
 export async function getMethodRequestSummary(
   db: Kysely<KyselyDatabase>,
-  jobMakeMethodId: string,
+  scope: { type: "make"; itemId: string } | { type: "job"; id: string },
   companyId: string
 ): Promise<{ openCount: number }> {
   const count = await db
@@ -17393,7 +17634,14 @@ export async function getMethodRequestSummary(
     .select((eb) => eb.fn.countAll<string>().as("count"))
     .where("companyId", "=", companyId)
     .where("status", "in", [...methodChangeRequestStatus.sets.authorOwns])
-    .where("jobMakeMethodId", "=", jobMakeMethodId)
+    .where((eb) =>
+      scope.type === "make"
+        ? eb.and([
+            eb("itemId", "=", scope.itemId),
+            eb("jobMakeMethodId", "is", null)
+          ])
+        : eb("jobMakeMethodId", "=", scope.id)
+    )
     .executeTakeFirstOrThrow();
   return { openCount: Number(count.count) };
 }
@@ -17478,6 +17726,33 @@ export async function pendingMethodReleases(
 }
 
 /**
+ * Refuse a release while change requests on the version are Open: it would
+ * go out without them, and an Active version takes none. Call it under the
+ * version's row lock, which a new request takes first.
+ */
+export async function requireNoOpenRequests(
+  tx: Kysely<KyselyDatabase>,
+  makeMethodId: string,
+  companyId: string
+) {
+  const { count } = await tx
+    .selectFrom("methodChangeRequest")
+    .select((eb) => eb.fn.countAll<string>().as("count"))
+    .where("companyId", "=", companyId)
+    .where("makeMethodId", "=", makeMethodId)
+    .where("status", "=", "Open")
+    .executeTakeFirstOrThrow();
+  const open = Number(count);
+  if (open === 0) return;
+  throw new RuleError({
+    message:
+      open === 1
+        ? "1 change request is open on this version. Decide it before the release."
+        : `${open} change requests are open on this version. Decide them before the release.`
+  });
+}
+
+/**
  * Ask for a Draft version's release: write its release note and a Pending
  * request, under the version's row lock. A commit bumps the same row, so it
  * lands before the request or sees it and is refused.
@@ -17508,6 +17783,7 @@ export async function insertMethodReleaseRequest(
       message: "This version is already waiting for release approval"
     });
   }
+  await requireNoOpenRequests(tx, makeMethodId, companyId);
   await setMethodReleaseNote(tx, input);
   return tx
     .insertInto("approvalRequest")

@@ -16,10 +16,15 @@ import { getDatabaseClient } from "~/services/database.server";
  * The context a service function runs with for a caller `authorize` resolved
  * (or the v1 API, the same way): the user with their claims and role, or the
  * API key with its grants and its creator as the audit user, and the request
- * origin its entry point read.
+ * origin its entry point read. An MCP client and the in-app agent resolve to
+ * their user too, so `inPerson` is the entry point's to state.
  */
-export function serviceContext(auth: CallerAuth): ServiceContext {
+export function serviceContext(
+  auth: CallerAuth,
+  { inPerson = false }: { inPerson?: boolean } = {}
+): ServiceContext {
   return createServiceContext({
+    inPerson,
     actor:
       auth.caller === "apiKey"
         ? {
@@ -40,6 +45,11 @@ export function serviceContext(auth: CallerAuth): ServiceContext {
     pg: getDatabaseClient,
     kv: () => redis
   });
+}
+
+/** The context of a route's own operations (`authorize`): a browser session is a person in the app. */
+export function appContext(auth: CallerAuth): ServiceContext {
+  return serviceContext(auth, { inPerson: auth.caller === "session" });
 }
 
 /**

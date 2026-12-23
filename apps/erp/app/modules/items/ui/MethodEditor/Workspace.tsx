@@ -67,7 +67,7 @@ const NO_PANELS: MethodEditorPanels = {};
 /**
  * The method editor page: what the method is and its state on top, unsaved
  * changes under it, then the operations list beside the editor for the
- * selected row. Every edit stays in the draft until Review and save.
+ * selected row. Every edit stays in the draft until it is saved or submitted.
  */
 export function Workspace({
   title,
@@ -99,7 +99,7 @@ export function Workspace({
   actions?: ReactNode;
   /** What the root type adds under saved rows: a job's shop floor. */
   panels?: MethodEditorPanels;
-  /** When a rule covers the method, a save goes to an approver. */
+  /** Set when the changes go to an approver: a rule covers the method, or a returned request is open. */
   approval?: MethodApproval;
   /** No version of the item is Active: the review names no change size. */
   firstVersion?: boolean;
@@ -168,50 +168,59 @@ export function Workspace({
       <AddOperationProvider value={addOperation}>
         <AddRowProvider value={setAdding}>
           <div className="flex h-full min-h-0 flex-col bg-card">
-            {/* One row: the title truncates, and below a wide pane the secondary actions drop their labels. */}
-            <header className="@container flex items-center gap-3 border-b border-border py-2.5 pr-4 pl-3.5">
-              <div className="flex min-w-0 flex-1 items-center gap-x-2">
-                {back}
-                <Heading
-                  size="h3"
-                  className="min-w-0 truncate whitespace-nowrap"
-                >
-                  {title}
-                </Heading>
-                <span className="shrink-0">{status}</span>
-              </div>
-              <div className="flex shrink-0 items-center gap-2">
-                {actions}
-                <Button
-                  variant={previewing ? "active" : "secondary"}
-                  leftIcon={<LuMonitorPlay />}
-                  aria-label={t`Shop floor preview`}
-                  aria-pressed={previewing}
-                  isDisabled={operations.length === 0}
-                  onClick={() => setPreviewing(!previewing)}
-                >
-                  <span className="hidden @min-[72rem]:inline">
-                    <Trans>Shop floor preview</Trans>
-                  </span>
-                </Button>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      isDisabled={isDisabled || changes === 0}
-                      onClick={() => setReviewing(true)}
-                    >
-                      {changes === 0 ? (
-                        <Trans>No changes</Trans>
-                      ) : (
-                        <Trans>Review and save</Trans>
-                      )}
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    <Kbd>⌘</Kbd>
-                    <Kbd>↵</Kbd>
-                  </TooltipContent>
-                </Tooltip>
+            {/* One row in a wide pane, where the title truncates; in a narrow one the actions take a second row. */}
+            <header className="@container border-b border-border py-2.5 pr-4 pl-3.5">
+              <div className="flex flex-col gap-2 @min-[44rem]:flex-row @min-[44rem]:items-center @min-[44rem]:gap-3">
+                <div className="flex min-w-0 flex-1 items-center gap-x-2">
+                  {back}
+                  <Heading
+                    size="h3"
+                    className="min-w-0 truncate whitespace-nowrap"
+                    title={title}
+                  >
+                    {title}
+                  </Heading>
+                  <span className="shrink-0">{status}</span>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  {actions}
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <IconButton
+                        variant={previewing ? "active" : "secondary"}
+                        icon={<LuMonitorPlay />}
+                        aria-label={t`Shop floor preview`}
+                        aria-pressed={previewing}
+                        isDisabled={operations.length === 0}
+                        onClick={() => setPreviewing(!previewing)}
+                      />
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      <Trans>Shop floor preview</Trans>
+                    </TooltipContent>
+                  </Tooltip>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        className="ml-auto"
+                        isDisabled={isDisabled || changes === 0}
+                        onClick={() => setReviewing(true)}
+                      >
+                        {changes === 0 ? (
+                          <Trans>No changes</Trans>
+                        ) : approval ? (
+                          <Trans>Review and submit</Trans>
+                        ) : (
+                          <Trans>Review and save</Trans>
+                        )}
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      <Kbd>⌘</Kbd>
+                      <Kbd>↵</Kbd>
+                    </TooltipContent>
+                  </Tooltip>
+                </div>
               </div>
             </header>
 

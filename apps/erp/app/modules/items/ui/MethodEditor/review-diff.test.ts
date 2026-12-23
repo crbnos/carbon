@@ -699,6 +699,8 @@ describe("reviewGroups: corrections", () => {
         .find((r) => r.entity === "correctionTrigger")!;
 
     const atRevision = named([stepChange, trigger]);
+    // The dry run's id is not the commit's: the key is the one a tick approves.
+    expect(atRevision.key).toBe("correctionTrigger:s2|Above Maximum");
     expect(atRevision.name).toBe("Inspect · Above 22.02 mm → Rework");
     expect(
       atRevision.fields.find((f) => f.field === "measurementCondition")!.after

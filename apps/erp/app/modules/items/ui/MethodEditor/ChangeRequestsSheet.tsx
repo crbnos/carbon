@@ -14,13 +14,18 @@ import {
   DrawerFooter,
   DrawerHeader,
   DrawerTitle,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuIcon,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
   Spinner,
   cn
 } from "@carbon/react";
 import { formatRelativeTime } from "@carbon/utils/date";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useRef, useState } from "react";
-import { LuChevronRight, LuInbox } from "react-icons/lu";
+import { LuChevronDown, LuChevronRight, LuInbox, LuTag } from "react-icons/lu";
 import { useSearchParams } from "react-router";
 import { EmployeeAvatar } from "~/components";
 import { path } from "~/utils/path";
@@ -31,6 +36,8 @@ import {
 } from "./ChangeRequestReview";
 import { ChangeRequestStatus } from "./ChangeRequestStatus";
 import { ChangeSizeBadge } from "./ChangeSizeBadge";
+import { useMethodReleases } from "./release-requests";
+import { ReleaseRequestsSheet } from "./ReleaseRequestsSheet";
 import type { MethodApproval } from "./ReviewSheet";
 import { useMethodEditor, useMethodEditorStore } from "./state/hooks";
 
@@ -38,14 +45,24 @@ import { useMethodEditor, useMethodEditorStore } from "./state/hooks";
 const PAGE_LIMIT = 100;
 
 /**
- * A job method's header button with the count of open requests (an item's
- * method has release requests instead: `ReleaseRequestsButton`). It opens the queue,
- * where a request's review drops down under its row; `?request=<id>` (a
- * link or notification) opens one review in its own drawer.
+ * The header's one button for what waits on an approver, with the count of
+ * both: a version's change requests and its item's release requests. With
+ * both it opens a menu, with one the queue itself. In the queue a request's
+ * review drops down under its row; `?request=<id>` (a link or notification)
+ * opens one review in its own drawer.
  */
-export function RequestsButton({ approval }: { approval: MethodApproval }) {
+export function RequestsButton({
+  approval,
+  releasesOf
+}: {
+  /** Null when no rule covers the method and no change request waits. */
+  approval: MethodApproval | null;
+  /** The item whose releases a rule gates, else null. */
+  releasesOf: string | null;
+}) {
   const { t } = useLingui();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<"changes" | "releases" | null>(null);
+  const releases = useMethodReleases(releasesOf);
   const [searchParams, setSearchParams] = useSearchParams();
   const requestId = searchParams.get("request");
   const showRequest = (id: string | null) =>
@@ -58,34 +75,89 @@ export function RequestsButton({ approval }: { approval: MethodApproval }) {
       },
       { replace: true, preventScrollReset: true }
     );
+  if (!approval && !releasesOf) return null;
+
+  const changeCount = approval?.openCount ?? 0;
+  const releaseCount = (releases.data ?? []).filter(
+    (r) => r.status === "Pending"
+  ).length;
+  const hasBoth = approval !== null && releasesOf !== null;
+  const button = (
+    <Button
+      aria-label={t`Requests`}
+      variant="secondary"
+      leftIcon={<LuInbox />}
+      rightIcon={hasBoth ? <LuChevronDown /> : undefined}
+      onClick={
+        hasBoth ? undefined : () => setOpen(approval ? "changes" : "releases")
+      }
+    >
+      <span className="hidden @min-[60rem]:inline">
+        <Trans>Requests</Trans>
+      </span>
+      <RequestCount
+        count={changeCount + releaseCount}
+        className="@min-[60rem]:ml-1.5"
+      />
+    </Button>
+  );
 
   return (
     <>
-      <Button
-        aria-label={t`Requests`}
-        variant="secondary"
-        leftIcon={<LuInbox />}
-        onClick={() => setOpen(true)}
-      >
-        <span className="hidden @min-[72rem]:inline">
-          <Trans>Requests</Trans>
-        </span>
-        {approval.openCount > 0 && (
-          <Badge variant="secondary" className="ml-1 tabular-nums">
-            {approval.openCount}
-          </Badge>
-        )}
-      </Button>
-      <ChangeRequestsSheet
-        open={open}
-        onOpenChange={setOpen}
-        approval={approval}
-      />
+      {hasBoth ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>{button}</DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="min-w-[220px]">
+            <DropdownMenuItem onClick={() => setOpen("changes")}>
+              <DropdownMenuIcon icon={<LuInbox />} />
+              <Trans>Change requests</Trans>
+              <RequestCount count={changeCount} className="ml-auto" />
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => setOpen("releases")}>
+              <DropdownMenuIcon icon={<LuTag />} />
+              <Trans>Release requests</Trans>
+              <RequestCount count={releaseCount} className="ml-auto" />
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : (
+        button
+      )}
+      {approval && (
+        <ChangeRequestsSheet
+          open={open === "changes"}
+          onOpenChange={(next) => setOpen(next ? "changes" : null)}
+          approval={approval}
+        />
+      )}
+      {releasesOf && (
+        <ReleaseRequestsSheet
+          itemId={releasesOf}
+          open={open === "releases"}
+          onOpenChange={(next) => setOpen(next ? "releases" : null)}
+        />
+      )}
       <ChangeRequestReview
         requestId={requestId}
         onClose={() => showRequest(null)}
       />
     </>
+  );
+}
+
+/** How many wait; nothing at zero. */
+function RequestCount({
+  count,
+  className
+}: {
+  count: number;
+  className?: string;
+}) {
+  if (count === 0) return null;
+  return (
+    <Badge variant="secondary" className={cn("tabular-nums", className)}>
+      {count}
+    </Badge>
   );
 }
 

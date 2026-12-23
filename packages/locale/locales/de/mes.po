@@ -604,14 +604,12 @@ msgid "Approve and Log Scrap"
 msgstr "Genehmigen und Ausschuss erfassen"
 
 msgid "Approve and Record Partial"
-msgstr "Genehmigen und Teilmenge erfassen"
 msgstr "Genehmigen und teilweise erfassen"
 
 msgid "Approve and Reject Lot"
 msgstr "Genehmigen und Charge ablehnen"
 
 msgid "Approve and Scrap"
-msgstr "Genehmigen und Ausschuss buchen"
 msgstr "Genehmigen und als Ausschuss buchen"
 
 msgid "AQL"
@@ -1463,7 +1461,6 @@ msgid "Enter the 6-digit code from your authenticator app to resume."
 msgstr "Geben Sie den 6-stelligen Code aus Ihrer Authenticator-App ein, um fortzufahren."
 
 msgid "Enter the PIN for {selectedName} to exit console mode"
-msgstr "PIN für {selectedName} eingeben, um den Konsolenmodus zu beenden"
 msgstr "Geben Sie die PIN für {selectedName} ein, um den Konsolenmodus zu beenden"
 
 msgid "Error"
@@ -3887,7 +3884,6 @@ msgid "Set Clock Out"
 msgstr "Ausstempelzeit setzen"
 
 msgid "Set one in Users › Accounts"
-msgstr "In Benutzer › Konten festlegen"
 msgstr "Legen Sie eine unter Benutzer › Konten fest"
 
 msgid "Set rates"
@@ -4371,9 +4367,8 @@ msgstr "Designs"
 msgid "then"
 msgstr "dann"
 
-#. placeholder {0}: correction.targetOperationPosition
-msgid "Then back to Op {0}"
-msgstr "Dann zurück zu AG {0}"
+msgid "Then back to Op {targetOperation}"
+msgstr "Dann zurück zu Arbeitsgang {targetOperation}"
 
 msgid "Then continues to the next operation"
 msgstr "Danach weiter zum nächsten Arbeitsgang"
@@ -4477,8 +4472,6 @@ msgstr "Diese Probe wurde entfernt"
 msgid "This sample's part was removed."
 msgstr "Das Teil dieser Probe wurde entfernt."
 
-msgid "This scrap is worth about <0>{value}</0> in material. An approver must enter their PIN before it is recorded."
-msgstr "Dieser Ausschuss hat einen Materialwert von etwa <0>{value}</0>. Ein Genehmiger muss seine PIN eingeben, bevor er erfasst wird."
 msgid "This scrap is worth about <0>{value}</0> in material. An approver must enter their PIN before it is recorded."
 msgstr "Der Materialwert dieses Ausschusses liegt bei etwa <0>{value}</0. Ein Genehmiger muss seine PIN eingeben, bevor der Ausschuss erfasst wird."
 
@@ -4615,10 +4608,6 @@ msgstr "Erneut versuchen"
 
 msgid "Turn on console mode"
 msgstr "Konsolenmodus einschalten"
-
-msgid "Turn on console mode?"
-msgstr "Konsolenmodus einschalten?"
-msgstr "Konsolenmodus aktivieren"
 
 msgid "Turn on console mode?"
 msgstr "Konsolenmodus aktivieren?"
@@ -4769,10 +4758,8 @@ msgstr "Foto wird hochgeladen"
 msgid "Use a different account"
 msgstr "Verwenden Sie ein anderes Konto"
 
-#. placeholder {0}: correction.uses
-#. placeholder {1}: correction.maxAttempts
-msgid "Used {0} of {1}"
-msgstr "{0} von {1} verwendet"
+msgid "Used {uses} of {maxAttempts}"
+msgstr "Verwendet {uses} von {maxAttempts}"
 
 msgid "Used at step {steps}: {quantity}"
 msgstr "Verwendet bei Schritt {steps}: {quantity}"
@@ -4882,7 +4869,6 @@ msgid "Without one, signing out is the only way to leave console mode."
 msgstr "Ohne eine ist Abmelden der einzige Weg, den Konsolenmodus zu verlassen."
 
 msgid "Work"
-msgstr "Arbeit"
 msgstr "Ohne eine Konsolen-PIN ist das Abmelden der einzige Weg, den Konsolenmodus zu verlassen."
 
 msgid "Work Center"

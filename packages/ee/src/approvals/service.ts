@@ -3,6 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import type { Database } from "@carbon/database";
+import { fetchAllFromTable } from "@carbon/database";
 import { isAdminType } from "@carbon/database/access";
 import {
   type Kysely,
@@ -893,6 +894,40 @@ export async function getMethodChangeRule(
   if (fallbackRule.error) return { data: null, error: fallbackRule.error };
 
   return { data: itemRule.data ?? fallbackRule.data ?? null, error: null };
+}
+
+/** Of `itemIds`, the ones a method change rule covers (`getMethodChangeRule`), in one read. */
+export async function itemsUnderMethodChangeRule(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  itemIds: readonly string[]
+): Promise<{ data: Set<string>; error: { message: string } | null }> {
+  if (
+    itemIds.length === 0 ||
+    !(await companyHasFeature(companyId, { feature: "APPROVAL_RULES" }))
+  ) {
+    return { data: new Set(), error: null };
+  }
+  // One rule per item at most, and one for the company: a short list.
+  const rules = await fetchAllFromTable<{ id: string; itemId: string | null }>(
+    client,
+    "approvalRule",
+    "id, itemId",
+    (query) =>
+      query
+        .eq("documentType", "methodChangeRequest")
+        .eq("companyId", companyId)
+        .eq("enabled", true)
+        .order("id")
+  );
+  if (rules.error) return { data: new Set(), error: rules.error };
+  const ruled = new Set((rules.data ?? []).map((rule) => rule.itemId));
+  return {
+    data: new Set(
+      ruled.has(null) ? itemIds : itemIds.filter((id) => ruled.has(id))
+    ),
+    error: null
+  };
 }
 
 export async function getApproverUserIdsForRule(

@@ -1262,7 +1262,9 @@ export const discardMethodVersion = defineServiceFn({
  * releases it: it takes its snapshot and version label (`released.release`),
  * and a release request waiting on it is approved (`released.approvedRequest`)
  * and its author told. When an approval rule covers the item, only an approver
- * of that rule may release it; anyone else is refused and nothing is written.
+ * of that rule may release it, signed in to the app; anyone else, an API or MCP
+ * caller included, is refused and nothing is written. A source with an Open
+ * change request is not released.
  * With strict backflush on, the release is refused while a pulled line has no
  * Pull From storage unit, as `methodVersionToActive` refuses it. A failed copy
  * leaves no new version behind and the source unreleased.
@@ -1311,6 +1313,7 @@ export const createMethodVersion = defineServiceFn({
         version,
         activate: Boolean(activeVersionId),
         oneDraft: true,
+        inPerson: ctx.inPerson,
         companyId: ctx.company.id,
         createdBy: ctx.auditUserId
       }
@@ -1705,6 +1708,7 @@ export const createChangeNotice = defineServiceFn({
         client,
         ctx.asSystem.pg,
         {
+          inPerson: ctx.inPerson,
           changeNoticeId: id,
           itemId,
           changeType: "Version",
@@ -1799,6 +1803,7 @@ export const createChangeNoticeForItem = defineServiceFn({
       client,
       ctx.asSystem.pg,
       {
+        inPerson: ctx.inPerson,
         changeNoticeId: id,
         itemId,
         changeType,
@@ -1836,7 +1841,8 @@ export const createChangeNoticeForItem = defineServiceFn({
  * draft method, reveals new revisions and parts, and writes their
  * supersessions. When an approval rule covers a drafted method's item, the
  * notice's own approval is the release's: without it, only an approver of
- * that item's rule may release the notice. Cancelling, or advancing past the gate after the rule was
+ * that item's rule may release the notice, signed in to the app. A drafted
+ * method with an Open change request is not released. Cancelling, or advancing past the gate after the rule was
  * turned off, withdraws a pending request. Entering Start, Implementation or
  * Done notifies the assignee and the action-task assignees.
  *
@@ -1914,6 +1920,7 @@ export const setChangeNoticeStatus = defineServiceFn({
       const applied = await service.applyChangeNotice(client, ctx.asSystem.pg, {
         changeNoticeId: id,
         userId,
+        inPerson: ctx.inPerson,
         companyId
       });
       if (applied.error || !applied.data) {
@@ -1977,7 +1984,9 @@ export const setChangeNoticeStatus = defineServiceFn({
  * Approving moves the notice from Engineering Complete to Implementation, in
  * the decision's transaction, and notifies the notice's assignee and
  * action-task assignees as an advance would. Rejecting leaves the stage. The
- * requester is told either way, unless they decided it themselves.
+ * requester is told either way, unless they decided it themselves. A notice
+ * that drafts a method an approval rule covers is approved only by a person
+ * signed in to the app: its approval is that method's release approval.
  *
  * @mcp
  */
@@ -1992,6 +2001,10 @@ export const decideChangeNoticeApproval = defineServiceFn({
       id: changeNoticeId
     });
     if (owned) return owned;
+    if (decision === "Approved" && !ctx.inPerson) {
+      const refused = await service.noticeApprovalRefusal(ctx, changeNoticeId);
+      if (refused) return refused;
+    }
 
     const result = await decideApprovalRequest(
       ctx.asSystem.supabase,
@@ -2076,10 +2089,11 @@ const makeMethodViewRule = service.itemRule("View", {
  * Refused when the version's status cannot become Active, when the revision
  * is locked (with release control on warn, the call goes ahead and `notice`
  * says why), or, with strict backflush on, when a pulled line has no Pull
- * From storage unit. When an approval rule covers the item's method changes,
- * only an approver of that rule may make a version active; anyone else asks
- * for its release (`requestMethodRelease`). A release request waiting on the
- * version is approved by it.
+ * From storage unit. Refused while a change request on the version is Open.
+ * When an approval rule covers the item's method changes, only an approver of
+ * that rule, signed in to the app, may make a version active: an API or MCP
+ * caller and anyone else asks for its release (`requestMethodRelease`). A
+ * release request waiting on the version is approved by it.
  *
  * The version takes a label (`release.versionLabel`, such as 1.3.0): the
  * replaced version's label bumped by the largest change between the two
@@ -2113,16 +2127,19 @@ export const activateMethodVersion = defineServiceFn({
     );
     if (
       covered &&
-      !(await canApproveMethodChanges(
-        ctx.asSystem.supabase,
-        ctx.company.id,
-        covered.scope.itemId,
-        ctx.auditUserId
-      ))
+      !(
+        ctx.inPerson &&
+        (await canApproveMethodChanges(
+          ctx.asSystem.supabase,
+          ctx.company.id,
+          covered.scope.itemId,
+          ctx.auditUserId
+        ))
+      )
     ) {
       return new ForbiddenError({
         message:
-          "Only an approver of this item's changes can make a version active. Request its release instead."
+          "Only an approver of this item's changes, signed in to Carbon, can make a version active. Request its release instead."
       });
     }
     return service.releaseMethodVersion(ctx, {
@@ -2140,7 +2157,7 @@ export const activateMethodVersion = defineServiceFn({
  * approver of that rule: this asks them, with `note` as the version's release
  * note. Until they decide, or you withdraw the request, the version takes no
  * changes. Refused for a version that is not a Draft, one already waiting,
- * and an item no rule covers: make the version Active instead.
+ * one with an Open change request, and an item no rule covers: make the version Active instead.
  *
  * @param makeMethodId - The Draft make method version
  * @param note - What changed and why
@@ -2274,16 +2291,11 @@ export const withdrawMethodRelease = defineServiceFn({
  * Approve or reject a method version's release
  *
  * @remarks
- * Only an approver of the rule on the item decides. Approved makes the
- * version Active, as `activateMethodVersion` does, and returns its result:
- * `release` (label and size) and `rollout`. Rejected leaves it a Draft that
- * takes changes again; `notes` tell the one who asked why.
- *
- * @param makeMethodId - The Draft make method version
- * @param decision - Approved or Rejected
- * @param notes - Why, for the one who asked
- *
- * @mcp
+ * Only an approver of the rule on the item decides, and only a person in the
+ * app approves: not published. Approved makes the version Active, as
+ * `activateMethodVersion` does, and returns its result: `release` (label and
+ * size) and `rollout`. Rejected leaves it a Draft that takes changes again;
+ * `notes` tell the one who asked why.
  */
 export const decideMethodRelease = defineServiceFn({
   input: z.object({
@@ -2293,6 +2305,9 @@ export const decideMethodRelease = defineServiceFn({
   }),
   permission: makeMethodEditRule,
   async run(ctx, { makeMethodId, decision, notes }) {
+    const notInPerson =
+      decision === "Approved" ? service.refuseUnlessInPerson(ctx) : null;
+    if (notInPerson) return notInPerson;
     const companyId = ctx.company.id;
     const pending = await service.pendingMethodRelease(
       ctx.asSystem.pg,
@@ -8096,7 +8111,10 @@ export const addChangeNoticeAffectedItem = defineServiceFn({
       await service.addChangeNoticeAffectedItem(
         ctx.asCaller.supabase,
         ctx.asSystem.pg,
-        payload(ctx, input).withUser().forUpsert()
+        {
+          ...payload(ctx, input).withUser().forUpsert(),
+          inPerson: ctx.inPerson
+        }
       )
     );
   }
@@ -8151,7 +8169,7 @@ export const updateChangeNoticeAffectedItemChangeType = defineServiceFn({
     const switched = await service.updateChangeNoticeAffectedItemChangeType(
       ctx.asCaller.supabase,
       ctx.asSystem.pg,
-      payload(ctx, input).withUser().forUpdate()
+      { ...payload(ctx, input).withUser().forUpdate(), inPerson: ctx.inPerson }
     );
     if (switched.error?.message === service.changeNoticeUpdatedElsewhere) {
       return new ConflictError({ message: switched.error.message });
@@ -9386,19 +9404,19 @@ export const diffMethodVersions = defineServiceFn({
  * Submit a method change for approval
  *
  * @remarks
- * Opens a change request on a job's method that an approval rule covers.
- * The changes stay on the request until an approver merges them. With
- * `approve`, an approver's own change merges at once, in the same
- * transaction; a change that cannot merge refuses the whole submit. A method
- * no rule covers is refused: commit the change instead. An item's Draft
- * version saves directly; its release is what a rule approves
- * (`requestMethodRelease`). A retry with the same
+ * Opens a change request on an item's Draft version or a job's method that an
+ * approval rule covers. The changes stay on the request until an approver
+ * merges them in the app; an approver's own change waits too. A method no rule
+ * covers is refused: commit the change instead. A version that takes no
+ * changes (Active, waiting on its release, held by a locked change notice)
+ * takes no request. A change to a correction's own rows names it in `level`,
+ * or `root.correctionId` names it for every change. A retry with the same
  * `idempotencyKey` returns the request the first call opened.
  *
- * @param root - The method: `{ type: "job", id }`
+ * @param root - The method: `{ type: "make" | "job", id }`
  * @param baseRevision - The revision the changes were made on
  * @param changes - Creates, updates, moves and deletes, by lineage id
- * @param baseValues - Each updated field's value when the author started, by `"{entity}:{lineageId}:{field}"`; one for every updated field
+ * @param baseValues - Each updated field's value when the author started, by `"{entity}:{lineageId}:{field}"` (`"{entity}:{correction}/{lineageId}:{field}"` for a correction's own row); one for every updated field
  * @param message - What the change is for
  * @param idempotencyKey - Your key for this submit; a retry with it opens nothing new
  *
@@ -9409,15 +9427,7 @@ export const submitMethodChange = defineServiceFn({
   permission: "employee",
   async run(
     ctx,
-    {
-      root,
-      baseRevision,
-      changes,
-      baseValues,
-      message,
-      approve,
-      idempotencyKey
-    }
+    { root, baseRevision, changes, baseValues, message, idempotencyKey }
   ) {
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
@@ -9437,66 +9447,30 @@ export const submitMethodChange = defineServiceFn({
         message: "This method needs no approval. Save the change instead."
       });
     }
-    if (approve) {
-      if (
-        !(await canApproveMethodChanges(
-          ctx.asSystem.supabase,
-          companyId,
-          covered.scope.itemId,
-          userId
-        ))
-      ) {
-        return new ForbiddenError({
-          message: "You do not approve changes to this item"
-        });
-      }
-    }
 
     const requestRoot = { type: root.type, id: root.id };
-    const result = await service.inMethodRequestTransaction(ctx, async (tx) => {
-      const request = await service.insertMethodChangeRequest(tx, {
-        root: requestRoot,
-        scope: covered.scope,
-        baseRevision,
-        changes: { changes, baseValues },
-        message,
-        idempotencyKey,
-        userId,
-        companyId
-      });
-      // The changes live on the request now: the editor's draft of them goes,
-      // or they come back as unsaved changes on the author's next visit.
-      await service.discardMethodDraft(tx, requestRoot, userId, companyId);
-      if (!approve || request.replayed) return { request, approved: null };
-      const approved = await service.approveMethodChangeRequest(tx, {
-        requestId: request.id,
-        // Checked above; the request is not committed yet.
-        approverChecked: true,
-        approverId: userId,
-        companyId
-      });
-      return { request, approved };
-    });
-    if (isServiceError(result)) return result;
-    const { request, approved } = result;
-    const replayed = request.replayed;
-    if (approved) {
-      return {
-        id: request.id,
-        readableId: request.readableId,
-        replayed,
-        approval:
-          approved.outcome === "conflict"
-            ? { outcome: approved.outcome, conflicts: approved.conflicts }
-            : {
-                outcome: approved.outcome,
-                revision: approved.revision,
-                makeMethodId: approved.makeMethodId
-              }
-      };
-    }
+    const request = await service.inMethodRequestTransaction(
+      ctx,
+      async (tx) => {
+        const request = await service.insertMethodChangeRequest(tx, {
+          root: requestRoot,
+          scope: covered.scope,
+          baseRevision,
+          changes: { changes: service.onRootLevel(root, changes), baseValues },
+          message,
+          idempotencyKey,
+          userId,
+          companyId
+        });
+        // The changes live on the request now: the editor's draft of them goes,
+        // or they come back as unsaved changes on the author's next visit.
+        await service.discardMethodDraft(tx, requestRoot, userId, companyId);
+        return request;
+      }
+    );
+    if (isServiceError(request)) return request;
 
-    if (!replayed) {
+    if (!request.replayed) {
       await service.notifyMethodChangeRequest({
         event: NotificationEvent.ApprovalRequested,
         companyId,
@@ -9510,12 +9484,7 @@ export const submitMethodChange = defineServiceFn({
         from: userId
       });
     }
-    return {
-      id: request.id,
-      readableId: request.readableId,
-      replayed,
-      approval: null
-    };
+    return request;
   }
 });
 
@@ -9531,16 +9500,15 @@ export const submitMethodChange = defineServiceFn({
  * current value or the request's; a conflict without a pick is refused and
  * the request stays open.
  *
- * @param requestIds - The requests, of one item
- * @param rows - Row keys `"{entity}:{lineageId}"` (`"{entity}:{ref}"` for a new row) of one request
- * @param resolutions - Per conflict key `"{entity}:{lineageId}:{field}"`, `current` or `request`; one request only
- *
- * @mcp
+ * Only a person in the app approves: not published, and an API key or an AI
+ * connected as an approver is refused.
  */
 export const approveMethodChanges = defineServiceFn({
   input: methodChangeApproveValidator,
   permission: "employee",
   async run(ctx, { requestIds, rows, resolutions }) {
+    const notInPerson = service.refuseUnlessInPerson(ctx);
+    if (notInPerson) return notInPerson;
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
     const requests = await ctx.asSystem.pg
@@ -9672,7 +9640,9 @@ export const rejectMethodChange = defineServiceFn({
  * Withdraw your method change request
  *
  * @remarks
- * Only the author withdraws a request. Its pending approval is cancelled.
+ * Only the author withdraws a request. When no approval rule covers the
+ * method any more, no one can decide it: anyone who may edit the method
+ * withdraws it. Its pending approval is cancelled.
  *
  * @mcp
  */
@@ -9682,10 +9652,19 @@ export const withdrawMethodChange = defineServiceFn({
   async run(ctx, { requestId }) {
     const keyRefused = refuseKeyWithout(ctx, service.methodRequestKeyGate());
     if (keyRefused) return keyRefused;
+    const request = await service.getMethodChangeRequestById(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      requestId
+    });
+    if (!request) {
+      return new NotFoundError({ message: "The change request is not found" });
+    }
+    const othersMay = await service.mayWithdrawUndecidable(ctx, request);
     const result = await service.inMethodRequestTransaction(ctx, (tx) =>
       service.withdrawMethodChangeRequest(tx, {
         requestId,
         userId: ctx.auditUserId,
+        othersMay,
         companyId: ctx.company.id
       })
     );
@@ -9830,8 +9809,9 @@ export const getMethodChangeRequests = defineServiceFn({
  *
  * @remarks
  * The request with its changes, the values its author edited from, any
- * conflicts it was returned with, and whether you may approve it. With
- * `root`, a request of another method is not found.
+ * conflicts it was returned with, whether you may approve it (never through
+ * the API: a person approves in the app), and whether you may withdraw it.
+ * With `root`, a request of another method is not found.
  *
  * @param root - The method the request must be on: `{ type: "make" | "job", id }`
  *
@@ -9861,6 +9841,7 @@ export const getMethodChangeRequest = defineServiceFn({
     const refused = await service.methodRequestViewRefusal(ctx, request);
     if (refused) return refused;
     const canApprove =
+      ctx.inPerson &&
       request.approvalRequestId !== null &&
       (await service.canApproveMethodChange(
         ctx.asSystem.supabase,
@@ -9868,7 +9849,10 @@ export const getMethodChangeRequest = defineServiceFn({
         requestId,
         ctx.auditUserId
       ));
-    return { ...request, canApprove };
+    const canWithdraw =
+      request.createdBy === ctx.auditUserId ||
+      (await service.mayWithdrawUndecidable(ctx, request));
+    return { ...request, canApprove, canWithdraw };
   }
 });
 
@@ -9931,10 +9915,10 @@ export const previewMethodChangeRequest = defineServiceFn({
  *
  * @remarks
  * `required` is true when an approval rule covers the method: a save becomes
- * a change request. Only a job's method: an item's Draft saves directly, and
- * its release is approved instead (`getMethodRelease`). `canApprove` says the
- * caller approves it, so their own save merges at once. `openCount` counts
- * the requests waiting on an approver or their author.
+ * a change request, an approver's own too. `canApprove` says the caller may
+ * approve it (never through the API: a person approves in the app).
+ * `openCount` counts the item's, or the job method's, requests waiting on an
+ * approver or their author.
  *
  * @param root - The method: `{ type: "make" | "quote" | "job", id }`
  *
@@ -9956,18 +9940,36 @@ export const getMethodApprovalState = defineServiceFn({
       root,
       companyId
     );
-    if (!covered || root.type !== "job") {
+    if (root.type === "quote") {
       return { required: false, canApprove: false, openCount: 0 };
     }
+    const scope = covered
+      ? covered.scope
+      : await service.methodRequestScope(
+          ctx.asSystem.pg,
+          { type: root.type, id: root.id },
+          companyId
+        );
+    if (!scope) return new NotFoundError({ message: "Method not found" });
     const [canApprove, summary] = await Promise.all([
-      canApproveMethodChanges(
-        ctx.asSystem.supabase,
-        companyId,
-        covered.scope.itemId,
-        ctx.auditUserId
-      ),
-      service.getMethodRequestSummary(ctx.asSystem.pg, root.id, companyId)
+      covered !== null &&
+        ctx.inPerson &&
+        canApproveMethodChanges(
+          ctx.asSystem.supabase,
+          companyId,
+          scope.itemId,
+          ctx.auditUserId
+        ),
+      // Counted without a rule too: a request left Open when its rule went
+      // blocks the release until someone withdraws it.
+      service.getMethodRequestSummary(
+        ctx.asSystem.pg,
+        root.type === "make"
+          ? { type: "make", itemId: scope.itemId }
+          : { type: "job", id: root.id },
+        companyId
+      )
     ]);
-    return { required: true, canApprove, ...summary };
+    return { required: covered !== null, canApprove, ...summary };
   }
 });

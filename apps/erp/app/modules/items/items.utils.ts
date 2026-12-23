@@ -33,7 +33,8 @@ import type {
 import {
   correctionMeasurementConditions,
   correctionReturnTo,
-  inspectionFailedResult
+  inspectionFailedResult,
+  methodRowKey
 } from "~/modules/items/items.models";
 import type {
   SupplierPartPricing,
@@ -4175,6 +4176,8 @@ export type RequestPosition = {
 export type RequestConflict = {
   entity: MethodEntity;
   lineageId: string;
+  /** The correction whose own row it is; absent on the routing. */
+  correctionId?: string;
   /** The field whose value changed (`position` for a row's place); absent when the row is not on the target. */
   field?: string;
   /** The field when the author started the request. */
@@ -4188,74 +4191,197 @@ export type RequestConflict = {
 /** An approver's pick for one conflict: keep the target's value, or take the request's. */
 export type ConflictResolution = "current" | "request";
 
-/** A conflict's key, as an approver's `resolutions` name it: `"{entity}:{lineageId}:{field}"`. */
+/** A conflict's key, as an approver's `resolutions` name it: its row (`methodRowKey`) and field. */
 export const requestConflictKey = (conflict: RequestConflict) =>
-  `${conflict.entity}:${conflict.lineageId}:${conflict.field ?? ""}`;
+  `${methodRowKey(
+    conflict.entity,
+    conflict.lineageId,
+    conflict.correctionId ? { lineageId: conflict.correctionId } : undefined
+  )}:${conflict.field ?? ""}`;
 
 type SnapshotEntry = {
   values: Record<string, unknown>;
-  /** The rows it hangs from, as `"{entity}:{lineageId}"`. */
+  /** The rows it hangs from, by `methodRowKey`. */
   parents: string[];
 };
 
+type RowIndex = ReadonlyMap<string, SnapshotEntry>;
+
 /**
- * Every row and link of a snapshot by `"{row entity}:{lineage}"`, built once.
- * A link's lineage is the lineages it joins, `"{tool or material}:{step}"`
- * (a use also names its item), as history and the editor name it.
+ * Every row and link of a method by `methodRowKey`, built once: the
+ * routing's, its corrections and their triggers, and each correction's own
+ * rows from `levels`. A link's lineage is the lineages it joins, `"{tool or
+ * material}:{step}"` (a use also names its item), as history and the editor
+ * name it.
  */
-function snapshotIndex(snapshot: MethodSnapshot): Map<string, SnapshotEntry> {
+function requestIndex(
+  doc: MethodDocument,
+  levels?: ReadonlyMap<string, MethodDocument>
+): RowIndex {
   const index = new Map<string, SnapshotEntry>();
+  indexSnapshot(index, buildMethodSnapshot(doc));
+  const lineageOf = new Map<string, string>();
+  for (const rows of [doc.rows.operation, doc.rows.step])
+    for (const row of rows) lineageOf.set(row.id, row.lineageId);
+  for (const c of doc.correctionRows?.correction ?? []) {
+    const target = c.targetMethodOperationId
+      ? lineageOf.get(c.targetMethodOperationId)
+      : undefined;
+    index.set(methodRowKey("correction", c.id), {
+      values: {
+        name: c.name,
+        description: c.description,
+        returnTo: c.returnTo,
+        maxAttempts: c.maxAttempts,
+        order: c.order,
+        targetOperation: target ? { lineageId: target } : null
+      },
+      parents: []
+    });
+  }
+  for (const t of doc.correctionRows?.correctionTrigger ?? []) {
+    const step = lineageOf.get(t.methodOperationStepId);
+    index.set(methodRowKey("correctionTrigger", t.id), {
+      values: {
+        correction: { lineageId: t.methodCorrectionId },
+        listValue: t.listValue,
+        measurementCondition: t.measurementCondition
+      },
+      parents: [
+        methodRowKey("correction", t.methodCorrectionId),
+        ...(step ? [methodRowKey("step", step)] : [])
+      ]
+    });
+  }
+  for (const [id, own] of levels ?? [])
+    indexSnapshot(index, buildMethodSnapshot(own), { lineageId: id });
+  return index;
+}
+
+function indexSnapshot(
+  index: Map<string, SnapshotEntry>,
+  snapshot: MethodSnapshot,
+  level?: { lineageId: string }
+) {
+  const key = (entity: MethodEntity, lineageId: string) =>
+    methodRowKey(entity, lineageId, level);
   for (const l of snapshot.toolSteps) {
-    index.set(`toolStep:${l.tool}:${l.step}`, {
+    index.set(key("toolStep", `${l.tool}:${l.step}`), {
       values: {},
-      parents: [`tool:${l.tool}`, `step:${l.step}`]
+      parents: [key("tool", l.tool), key("step", l.step)]
     });
   }
   for (const l of snapshot.materialSteps) {
-    index.set(`materialStep:${l.material}:${l.step}`, {
+    index.set(key("materialStep", `${l.material}:${l.step}`), {
       values: { quantity: l.quantity },
-      parents: [`material:${l.material}`, `step:${l.step}`]
+      parents: [key("material", l.material), key("step", l.step)]
     });
   }
   for (const u of snapshot.materialUses) {
-    index.set(`materialUse:${u.kitMaterial}:${u.itemId}:${u.step}`, {
+    index.set(key("materialUse", `${u.kitMaterial}:${u.itemId}:${u.step}`), {
       values: { quantity: u.quantity },
-      parents: [`material:${u.kitMaterial}`, `step:${u.step}`]
+      parents: [key("material", u.kitMaterial), key("step", u.step)]
     });
   }
   for (const rowType of METHOD_ROW_ENTITIES) {
     const parent = SNAPSHOT_PARENT[rowType];
     for (const row of snapshot.rows[rowType]) {
-      index.set(`${rowType}:${row.lineage}`, {
+      const above = parent ? row[parent] : null;
+      index.set(key(rowType, String(row.lineage)), {
         values: row,
-        parents: parent && row[parent] ? [`${parent}:${row[parent]}`] : []
+        parents:
+          parent && above
+            ? [key(parent, String(above))]
+            : level
+              ? [methodRowKey("correction", level.lineageId)]
+              : []
       });
     }
   }
-  return index;
 }
 
-/** The index key of a change's entity and lineage; null for an entity with no row. */
-function entryKey(entity: MethodEntity, lineageId: string): string | null {
-  if (
-    entity === "toolStep" ||
-    entity === "materialStep" ||
-    entity === "materialUse"
-  ) {
-    return `${entity}:${lineageId}`;
-  }
-  const rowType = rowEntity(entity);
-  return rowType ? `${rowType}:${lineageId}` : null;
-}
+/** The index key of a saved row or link; a work instruction is its operation's. */
+const entryKey = (
+  entity: MethodEntity,
+  lineageId: string,
+  level?: EntityRef
+): string => methodRowKey(rowEntity(entity) ?? entity, lineageId, level);
 
-/** The entity a create hangs from: a slide and a link from a step, the rest from an operation. */
+/** The entity a create hangs from: a slide, a link and a trigger from a step, the rest from an operation. */
 const createParentEntity = (entity: MethodEntity): MethodRowEntity =>
   entity === "slide" ||
   entity === "toolStep" ||
   entity === "materialStep" ||
-  entity === "materialUse"
+  entity === "materialUse" ||
+  entity === "correctionTrigger"
     ? "step"
     : "operation";
+
+/** The entity each field that points at a row names. */
+const REF_FIELD_ENTITY: Readonly<Record<string, MethodEntity>> = {
+  tool: "tool",
+  material: "material",
+  kitMaterial: "material",
+  correction: "correction",
+  targetOperation: "operation"
+};
+
+const isEntityRef = (value: unknown): value is EntityRef =>
+  !!value &&
+  typeof value === "object" &&
+  (("ref" in value && typeof value.ref === "string") ||
+    ("lineageId" in value && typeof value.lineageId === "string"));
+
+/**
+ * The creates of a changeset, found as a change names them: by `ref`, or by
+ * the lineage the create chose, which is how the editor names every row.
+ */
+function createdRows(changes: readonly MethodChange[]) {
+  const byRef = new Map<string, MethodChange>();
+  const byKey = new Map<string, MethodChange>();
+  for (const change of changes) {
+    if (change.op !== "create") continue;
+    byRef.set(change.ref, change);
+    if (change.lineageId)
+      byKey.set(
+        entryKey(change.entity, change.lineageId, change.level),
+        change
+      );
+  }
+  const find = (
+    entity: MethodEntity,
+    ref: EntityRef | null | undefined,
+    level?: EntityRef
+  ) =>
+    !ref
+      ? undefined
+      : "ref" in ref
+        ? byRef.get(ref.ref)
+        : byKey.get(entryKey(entity, ref.lineageId, level));
+  /** The creates a change needs: its correction, its parent, the row it goes after, a link's target. */
+  const neededBy = (change: MethodChange): MethodChange[] => {
+    const { level } = change;
+    const needed = [find("correction", level)];
+    if (change.op === "create")
+      needed.push(
+        find(createParentEntity(change.entity), change.parent, level)
+      );
+    if (change.op === "move")
+      needed.push(find("operation", change.to.operation, level));
+    if (change.op === "create" || change.op === "move")
+      needed.push(find(change.entity, change.position?.after, level));
+    if (change.op === "create" || change.op === "update")
+      for (const [field, value] of Object.entries(change.fields))
+        if (isEntityRef(value))
+          needed.push(
+            find(REF_FIELD_ENTITY[field] ?? change.entity, value, level)
+          );
+    return needed.filter((c) => c !== undefined);
+  };
+  return { find, neededBy };
+}
+
+type CreatedRows = ReturnType<typeof createdRows>;
 
 /** A row's place on a snapshot: its operation's lineage (none for an operation or a whole-method part) and its order. */
 function snapshotPosition(
@@ -4294,36 +4420,41 @@ const samePosition = (a: RequestPosition, b: RequestPosition) =>
  * conflict.
  */
 function changeConflicts(
-  index: Map<string, SnapshotEntry>,
+  index: RowIndex,
+  created: CreatedRows,
   change: MethodChange,
   baseValues: Readonly<Record<string, unknown>>
 ): RequestConflict[] {
-  const entry = (entity: MethodEntity, lineageId: string) => {
-    const key = entryKey(entity, lineageId);
-    return key ? index.get(key) : undefined;
-  };
+  const { level } = change;
+  const correctionId = level && "lineageId" in level ? level.lineageId : null;
+  if (correctionId && !index.has(methodRowKey("correction", correctionId)))
+    return [{ entity: "correction", lineageId: correctionId }];
+  const on = correctionId ? { correctionId } : {};
   if (change.op === "create") {
     const parent = createParentEntity(change.entity);
     return change.parent &&
       "lineageId" in change.parent &&
-      !entry(parent, change.parent.lineageId)
-      ? [{ entity: parent, lineageId: change.parent.lineageId }]
+      !index.has(entryKey(parent, change.parent.lineageId, level)) &&
+      !created.find(parent, change.parent, level)
+      ? [{ entity: parent, lineageId: change.parent.lineageId, ...on }]
       : [];
   }
   const { entity, lineageId } = change;
-  const row = entry(entity, lineageId);
-  if (!row) return [{ entity, lineageId }];
+  const row = index.get(entryKey(entity, lineageId, level));
+  if (!row) return [{ entity, lineageId, ...on }];
+  const baseOf = (field: string) =>
+    baseValues[`${methodRowKey(entity, lineageId, level)}:${field}`];
   if (change.op === "move") {
-    const base = basePosition(baseValues[`${entity}:${lineageId}:position`]);
+    const base = basePosition(baseOf("position"));
     const theirs = snapshotPosition(entity, row.values);
     return base && !samePosition(theirs, base)
-      ? [{ entity, lineageId, field: "position", base, theirs }]
+      ? [{ entity, lineageId, ...on, field: "position", base, theirs }]
       : [];
   }
   if (change.op !== "update") return [];
   const conflicts: RequestConflict[] = [];
   for (const [field, yours] of Object.entries(change.fields)) {
-    const base = baseValues[`${entity}:${lineageId}:${field}`];
+    const base = baseOf(field);
     const theirs = row.values[field];
     if (valuesEqual(theirs, base) || valuesEqual(theirs, yours)) continue;
     if (conflictField(entity, field) === "position") {
@@ -4335,13 +4466,14 @@ function changeConflicts(
       conflicts.push({
         entity,
         lineageId,
+        ...on,
         field: "position",
         base: at(base),
         theirs: place,
         yours: at(yours)
       });
     } else {
-      conflicts.push({ entity, lineageId, field, base, theirs, yours });
+      conflicts.push({ entity, lineageId, ...on, field, base, theirs, yours });
     }
   }
   return conflicts;
@@ -4353,17 +4485,25 @@ function changeConflicts(
  * target may be another version than the one the author edited. A field
  * conflicts when the target's value differs from the author's base value and
  * from the request's value; a row's place (`position`) when the target placed
- * it elsewhere since the base.
+ * it elsewhere since the base. `levels` holds the own rows of each correction
+ * the request edits or deletes (`correctionLevelIds`).
  */
 export function requestConflicts(
   target: MethodDocument,
   changes: readonly MethodChange[],
-  baseValues: Readonly<Record<string, unknown>>
+  baseValues: Readonly<Record<string, unknown>>,
+  levels?: ReadonlyMap<string, MethodDocument>
 ): RequestConflict[] {
-  const index = snapshotIndex(buildMethodSnapshot(target));
+  const index = requestIndex(target, levels);
+  const created = createdRows(changes);
   const conflicts = new Map<string, RequestConflict>();
   for (const change of changes) {
-    for (const conflict of changeConflicts(index, change, baseValues)) {
+    for (const conflict of changeConflicts(
+      index,
+      created,
+      change,
+      baseValues
+    )) {
       const key = requestConflictKey(conflict);
       if (!conflicts.has(key)) conflicts.set(key, conflict);
     }
@@ -4382,11 +4522,13 @@ export function resolveRequestConflicts(
   target: MethodDocument,
   changes: readonly MethodChange[],
   baseValues: Readonly<Record<string, unknown>>,
-  resolutions: Readonly<Record<string, ConflictResolution>>
+  resolutions: Readonly<Record<string, ConflictResolution>>,
+  levels?: ReadonlyMap<string, MethodDocument>
 ): { changes: MethodChange[] } | { error: string } {
-  const index = snapshotIndex(buildMethodSnapshot(target));
+  const index = requestIndex(target, levels);
+  const created = createdRows(changes);
   const perChange = changes.map((change) =>
-    changeConflicts(index, change, baseValues)
+    changeConflicts(index, created, change, baseValues)
   );
   for (const conflict of perChange.flat()) {
     const pick = resolutions[requestConflictKey(conflict)];
@@ -4401,28 +4543,28 @@ export function resolveRequestConflicts(
     }
   }
 
-  const droppedRefs = new Set<string>();
+  const dropped = new Set<MethodChange>();
   const kept: MethodChange[] = [];
   for (const [i, change] of changes.entries()) {
     const current = perChange[i]!.filter(
       (c) => resolutions[requestConflictKey(c)] === "current"
     );
     const gone =
-      namedRefs(change).some((ref) => droppedRefs.has(ref)) ||
+      created.neededBy(change).some((row) => dropped.has(row)) ||
       current.some((c) => !c.field) ||
       (change.op === "move" && current.length > 0);
     if (gone) {
-      if (change.op === "create") droppedRefs.add(change.ref);
+      dropped.add(change);
       continue;
     }
     if (current.length === 0 || change.op !== "update") {
       kept.push(change);
       continue;
     }
-    const dropped = new Set(current.map((c) => c.field));
+    const fieldsDropped = new Set(current.map((c) => c.field));
     const fields = Object.fromEntries(
       Object.entries(change.fields).filter(
-        ([field]) => !dropped.has(conflictField(change.entity, field))
+        ([field]) => !fieldsDropped.has(conflictField(change.entity, field))
       )
     );
     if (Object.keys(fields).length > 0) kept.push({ ...change, fields });
@@ -4430,28 +4572,58 @@ export function resolveRequestConflicts(
   return { changes: kept };
 }
 
-/** A change's row key: `"{entity}:{lineageId}"`, or `"{entity}:{ref}"` for a create. */
-const requestRowKey = (change: MethodChange) =>
-  `${change.entity}:${change.op === "create" ? change.ref : change.lineageId}`;
+/**
+ * The key an approver ticks a change by: its row's `methodRowKey`. A new link
+ * is named by the rows it joins and a new trigger by its step and result, as
+ * the review names them, whatever `ref` the author gave.
+ */
+function requestRowKey(change: MethodChange, created: CreatedRows): string {
+  if (change.op !== "create")
+    return methodRowKey(change.entity, change.lineageId, change.level);
+  const lineage = (entity: MethodEntity, ref: unknown) => {
+    if (!isEntityRef(ref)) return "";
+    if ("lineageId" in ref) return ref.lineageId;
+    const row = created.find(entity, ref, change.level);
+    return (row?.op === "create" && row.lineageId) || ref.ref;
+  };
+  const { entity, fields } = change;
+  const step = () => lineage("step", change.parent);
+  const name =
+    entity === "toolStep"
+      ? `${lineage("tool", fields.tool)}:${step()}`
+      : entity === "materialStep"
+        ? `${lineage("material", fields.material)}:${step()}`
+        : entity === "materialUse"
+          ? `${lineage("material", fields.kitMaterial)}:${fields.itemId}:${step()}`
+          : entity === "correctionTrigger"
+            ? newTriggerName(step(), fields)
+            : (change.lineageId ?? change.ref);
+  return methodRowKey(
+    entity,
+    name,
+    // A correction the request also makes goes by its lineage, as its own key does.
+    change.level && { lineageId: lineage("correction", change.level) }
+  );
+}
 
-/** The refs to rows the same changeset creates that a change names. */
-function namedRefs(change: MethodChange): string[] {
-  const refs: unknown[] = [];
-  if (change.op === "create") {
-    refs.push(change.parent, change.position?.after);
-    refs.push(...Object.values(change.fields));
-  } else if (change.op === "move") {
-    refs.push(change.to.operation, change.position?.after);
-  } else if (change.op === "update") {
-    refs.push(...Object.values(change.fields));
-  }
-  return refs.flatMap((ref) =>
-    ref &&
-    typeof ref === "object" &&
-    "ref" in ref &&
-    typeof ref.ref === "string"
-      ? [ref.ref]
-      : []
+/** A new trigger's name in a review: its step's lineage and the result it starts from. */
+export const newTriggerName = (
+  step: string,
+  trigger: { listValue?: unknown; measurementCondition?: unknown }
+) => `${step}|${trigger.listValue ?? trigger.measurementCondition}`;
+
+/**
+ * PURE. A request's changes with a lineage on each row it creates, so the
+ * review, the approver's ticks and the commit name one new row the same way.
+ */
+export function withCreatedLineages(
+  changes: readonly MethodChange[],
+  newLineageId: () => string
+): MethodChange[] {
+  return changes.map((change) =>
+    change.op === "create" && rowEntity(change.entity) && !change.lineageId
+      ? { ...change, lineageId: newLineageId() }
+      : change
   );
 }
 
@@ -4489,20 +4661,19 @@ export function resolveCreatedRefs(
 export function selectRequestRows(
   doc: MethodDocument,
   changes: readonly MethodChange[],
-  keys: ReadonlySet<string>
+  keys: ReadonlySet<string>,
+  levels?: ReadonlyMap<string, MethodDocument>
 ): { approved: MethodChange[]; remaining: MethodChange[] } {
-  const index = snapshotIndex(buildMethodSnapshot(doc));
-  const createsByRef = new Map<string, MethodChange>();
-  for (const change of changes) {
-    if (change.op === "create") createsByRef.set(change.ref, change);
-  }
+  const index = requestIndex(doc, levels);
+  const created = createdRows(changes);
+  const keyOf = (change: Extract<MethodChange, { op: "delete" }>) =>
+    entryKey(change.entity, change.lineageId, change.level);
   // Each delete under its ancestors' index keys, walked once per delete.
   const deletesUnder = new Map<string, MethodChange[]>();
   for (const change of changes) {
     if (change.op !== "delete") continue;
-    const start = entryKey(change.entity, change.lineageId);
     const seen = new Set<string>();
-    const stack = start ? [...(index.get(start)?.parents ?? [])] : [];
+    const stack = [...(index.get(keyOf(change))?.parents ?? [])];
     while (stack.length > 0) {
       const key = stack.pop()!;
       if (seen.has(key)) continue;
@@ -4516,20 +4687,19 @@ export function selectRequestRows(
 
   const selected = new Set<MethodChange>();
   const queue: MethodChange[] = [];
-  const add = (change: MethodChange | undefined) => {
-    if (!change || selected.has(change)) return;
+  const add = (change: MethodChange) => {
+    if (selected.has(change)) return;
     selected.add(change);
     queue.push(change);
   };
   for (const change of changes) {
-    if (keys.has(requestRowKey(change))) add(change);
+    if (keys.has(requestRowKey(change, created))) add(change);
   }
   while (queue.length > 0) {
     const change = queue.pop()!;
-    for (const ref of namedRefs(change)) add(createsByRef.get(ref));
+    for (const row of created.neededBy(change)) add(row);
     if (change.op !== "delete") continue;
-    const key = entryKey(change.entity, change.lineageId);
-    for (const under of (key && deletesUnder.get(key)) || []) add(under);
+    for (const under of deletesUnder.get(keyOf(change)) ?? []) add(under);
   }
 
   return {

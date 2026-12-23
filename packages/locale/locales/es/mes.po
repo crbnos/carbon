@@ -592,7 +592,6 @@ msgid "Apply link"
 msgstr "Aplicar enlace"
 
 msgid "Approval needed"
-msgstr "Se requiere aprobación"
 msgstr "Aprobación necesaria"
 
 msgid "Approvals"
@@ -1094,7 +1093,6 @@ msgid "Console Mode"
 msgstr "Modo consola"
 
 msgid "Console mode was not changed"
-msgstr "El modo consola no cambió"
 msgstr "El modo consola no se cambió"
 
 msgid "Consumed"
@@ -1454,7 +1452,6 @@ msgid "Enter PIN for {0}"
 msgstr "Ingrese el PIN para {0}"
 
 msgid "Enter PIN for {selectedName}"
-msgstr "Ingrese el PIN de {selectedName}"
 msgstr "Introduzca el PIN de {selectedName}"
 
 msgid "Enter the 6-digit code from your authenticator app"
@@ -1464,7 +1461,6 @@ msgid "Enter the 6-digit code from your authenticator app to resume."
 msgstr "Ingrese el código de 6 dígitos de su aplicación de autenticador para reanudar."
 
 msgid "Enter the PIN for {selectedName} to exit console mode"
-msgstr "Ingrese el PIN de {selectedName} para salir del modo consola"
 msgstr "Introduzca el PIN de {selectedName} para salir del modo consola"
 
 msgid "Error"
@@ -2478,8 +2474,6 @@ msgid "No notes on this operation yet."
 msgstr "Aún no hay notas en esta operación."
 
 msgid "No one who can approve this scrap has a console PIN. Ask an admin to set one for an approver."
-msgstr "Nadie que pueda aprobar este desperdicio tiene un PIN de consola. Pida a un administrador que configure uno para un aprobador."
-msgid "No one who can approve this scrap has a console PIN. Ask an admin to set one for an approver."
 msgstr "Ninguna persona que pueda aprobar este desperdicio tiene un PIN de consola. Pida a un administrador que configure uno para un aprobador."
 
 msgid "No open inspections"
@@ -2862,10 +2856,6 @@ msgid "Operators will pin in here with their own PIN."
 msgstr "Los operarios ingresarán aquí con su propio PIN."
 
 msgid "Operators will pin in here with their own PIN. To leave console mode later, enter your console PIN."
-msgstr "Los operarios ingresarán aquí con su propio PIN. Para salir del modo consola más adelante, ingrese su PIN de consola."
-msgstr "Los operarios introducirán su propio PIN para entrar aquí."
-
-msgid "Operators will pin in here with their own PIN. To leave console mode later, enter your console PIN."
 msgstr "Los operarios introducirán su propio PIN para entrar aquí. Para salir del modo consola más adelante, introduzca su PIN de consola."
 
 msgid "Optional"
@@ -3093,7 +3083,6 @@ msgid "PIN"
 msgstr "PIN"
 
 msgid "Pin in to continue."
-msgstr "Ingrese con su PIN para continuar."
 msgstr "Introduzca su PIN para continuar."
 
 msgid "Pin or unpin"
@@ -4378,9 +4367,8 @@ msgstr "Temas"
 msgid "then"
 msgstr "luego"
 
-#. placeholder {0}: correction.targetOperationPosition
-msgid "Then back to Op {0}"
-msgstr "Luego volver a Op {0}"
+msgid "Then back to Op {targetOperation}"
+msgstr "Luego vuelve a la operación {targetOperation}"
 
 msgid "Then continues to the next operation"
 msgstr "Luego continúa a la siguiente operación"
@@ -4484,8 +4472,6 @@ msgstr "Esta muestra se eliminó"
 msgid "This sample's part was removed."
 msgstr "La pieza de esta muestra fue eliminada."
 
-msgid "This scrap is worth about <0>{value}</0> in material. An approver must enter their PIN before it is recorded."
-msgstr "Este desperdicio equivale aproximadamente a <0>{value}</0> en material. Un aprobador debe ingresar su PIN antes de registrarlo."
 msgid "This scrap is worth about <0>{value}</0> in material. An approver must enter their PIN before it is recorded."
 msgstr "Este desperdicio tiene un valor aproximado de <0>{value}</0> en material. Un aprobador debe introducir su PIN antes de registrarlo."
 
@@ -4772,10 +4758,8 @@ msgstr "Subiendo foto"
 msgid "Use a different account"
 msgstr "Usar una cuenta diferente"
 
-#. placeholder {0}: correction.uses
-#. placeholder {1}: correction.maxAttempts
-msgid "Used {0} of {1}"
-msgstr "Usado {0} de {1}"
+msgid "Used {uses} of {maxAttempts}"
+msgstr "Usada {uses} de {maxAttempts}"
 
 msgid "Used at step {steps}: {quantity}"
 msgstr "Usado en el paso {steps}: {quantity}"

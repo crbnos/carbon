@@ -1706,6 +1706,21 @@ export const methodChangeValidator = z.discriminatedUnion("op", [
   })
 ]);
 
+/**
+ * How a request's base values, conflicts and ticked rows name a row:
+ * `"{entity}:{lineageId}"`, or `"{entity}:{correction}/{lineageId}"` for a
+ * correction's own row, which may share its lineage with a routing row.
+ */
+export function methodRowKey(
+  entity: string,
+  lineageId: string,
+  level?: z.infer<typeof entityRefValidator>
+): string {
+  if (!level) return `${entity}:${lineageId}`;
+  const correction = "lineageId" in level ? level.lineageId : level.ref;
+  return `${entity}:${correction}/${lineageId}`;
+}
+
 export const methodCommitValidator = z.object({
   root: methodRootValidator,
   baseRevision: z.number().int().min(0),
@@ -1717,7 +1732,7 @@ export const methodCommitValidator = z.object({
   changes: z.array(methodChangeValidator).min(1).max(2000)
 });
 
-/** A user's unsaved changeset; `baseValues` is keyed `"{entity}:{lineageId}:{field}"`. */
+/** A user's unsaved changeset; `baseValues` is keyed `"{row}:{field}"` (`methodRowKey`). */
 export const methodDraftValidator = z.object({
   root: methodRootValidator,
   baseRevision: z.number().int().min(0),
@@ -1748,7 +1763,7 @@ function requireBaseValues(
   for (const change of v.changes) {
     if (change.op !== "update") continue;
     for (const field of Object.keys(change.fields)) {
-      const key = `${change.entity}:${change.lineageId}:${field}`;
+      const key = `${methodRowKey(change.entity, change.lineageId, change.level)}:${field}`;
       if (!(key in v.baseValues)) {
         ctx.addIssue({
           code: "custom",
@@ -1768,8 +1783,6 @@ export const methodChangeRequestSubmitValidator = methodDraftValidator
       .trim()
       .min(1, { message: "Say what changed and why" })
       .max(500),
-    /** An approver's save: approve at once. */
-    approve: z.object({}).optional(),
     /** A retry with the same key returns the request the first call opened. */
     idempotencyKey: z.string().min(1).max(200).optional()
   })
@@ -1783,11 +1796,11 @@ export const methodChangeApproveValidator = z
       .min(1)
       .max(100)
       .transform((ids) => [...new Set(ids)]),
-    /** Row keys `"{entity}:{lineageId or ref}"` of one request; absent means every row. */
+    /** Row keys (`methodRowKey`) of one request; absent means every row. */
     rows: z.array(z.string().min(1)).min(1).max(2000).optional(),
     /**
      * The approver's pick for each conflict of one request, keyed
-     * `"{entity}:{lineageId}:{field}"`: keep the method's `current` value or
+     * `"{row}:{field}"`: keep the method's `current` value or
      * take the `request`'s. Absent: a conflict returns the request to its author.
      */
     resolutions: z
@@ -1833,7 +1846,7 @@ export const methodCommitFieldsValidator = z.object({
 export const methodCommitPreviewValidator = methodCommitFieldsValidator
   .pick({ baseRevision: true, changes: true })
   .extend({
-    /** A job method change request's dry run. */
+    /** A change request's dry run. */
     proposal: z.boolean().default(false)
   });
 

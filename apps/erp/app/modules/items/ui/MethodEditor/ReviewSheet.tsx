@@ -50,7 +50,6 @@ import { changeStory, storyChangeCount } from "./change-story";
 import { ChangeSizeBadge } from "./ChangeSizeBadge";
 import {
   ChangeStoryView,
-  type StoryMode,
   usePlaceText,
   useReviewLabels,
   useValueText
@@ -269,15 +268,11 @@ function useMethodCommit({
   });
 }
 
-/**
- * What the route knows about the approval a job method's changes need. An
- * item's method has none: its Draft saves directly, and the rule gates Make
- * Active instead (a release request).
- */
+/** What the route knows about the approval a method's changes need. */
 export type MethodApproval = {
   /** A rule covers the method: a save becomes a change request. */
   required: boolean;
-  /** The user approves this method's changes; their own save merges at once. */
+  /** The user approves this method's changes: their own too, as a second step. */
   canApprove: boolean;
   /** Requests waiting on an approver or their author. */
   openCount: number;
@@ -285,22 +280,12 @@ export type MethodApproval = {
   resubmit?: { requestId: string; readableId: string };
 };
 
-type SubmitResult = {
-  approval:
-    | {
-        outcome: "approved" | "partial";
-        revision: number;
-      }
-    | { outcome: "conflict"; conflicts: unknown[] }
-    | null;
-} | null;
-
 /**
- * Sends a job method's changes to an approver: a new request, the author's
- * resubmit of a returned one, or an approver's own change that merges at
- * once. One idempotency key per open of the sheet, so a submit whose answer
- * was lost opens no second request. The editor's changes then leave the
- * draft: they live on the request.
+ * Sends the changes to an approver: a new request, or the author's resubmit
+ * of a returned one. An approver's own changes wait too: they approve them
+ * from Requests. One idempotency key per open of the sheet, so a submit whose
+ * answer was lost opens no second request. The editor's changes then leave
+ * the draft: they live on the request.
  */
 function useMethodRequest({
   approval,
@@ -314,9 +299,7 @@ function useMethodRequest({
   const { revalidate } = useRevalidator();
   const [idempotencyKey] = useState(nanoid);
   return useMutation({
-    mutationFn: async (
-      message: string
-    ): Promise<"submitted" | "saved" | "returned"> => {
+    mutationFn: async (message: string) => {
       await store.getState().hold();
       const { root } = store.getState();
       const { baseRevision, changes, baseValues } = store
@@ -324,7 +307,6 @@ function useMethodRequest({
         .changeset();
       const fallback = t`The change was not sent`;
 
-      let outcome: "submitted" | "saved" | "returned" = "submitted";
       if (approval.resubmit) {
         await postMethodJson(
           path.to.api.methodChangeRequestAction(
@@ -335,35 +317,20 @@ function useMethodRequest({
           fallback
         );
       } else {
-        const result = await postMethodJson<SubmitResult>(
+        await postMethodJson(
           path.to.api.methodChangeRequests(root.type, root.id),
-          {
-            baseRevision,
-            changes,
-            baseValues,
-            message,
-            idempotencyKey,
-            approve: approval.canApprove ? {} : undefined
-          },
+          { baseRevision, changes, baseValues, message, idempotencyKey },
           fallback
         );
-        if (result?.approval?.outcome === "conflict") outcome = "returned";
-        else if (result?.approval) outcome = "saved";
       }
 
       // The changes are on the request now: never send them again as a draft.
       const head = await fetchHead(root);
       if (head) store.getState().committed(head);
       else store.getState().discard();
-      return outcome;
     },
-    onSuccess: (outcome) => {
-      if (outcome === "saved") toast.success(t`Method saved`);
-      else if (outcome === "returned")
-        toast.warning(
-          t`The version changed under your change. It is a request now, returned to you with the conflicts.`
-        );
-      else toast.success(t`Submitted for approval`);
+    onSuccess: () => {
+      toast.success(t`Submitted for approval`);
       void revalidate();
       onSaved();
     },
@@ -374,22 +341,10 @@ function useMethodRequest({
 /**
  * Whether the changes go to an approver, and what the button then does. A
  * returned request stays a request, even when no rule covers it now: the
- * server then refuses the resubmit and says to withdraw it. An item's method
- * always saves: its rule gates Make Active, not each save.
+ * server then refuses the resubmit and says to withdraw it.
  */
-function sendModeOf(
-  rootType: MethodRoot["type"],
-  approval: MethodApproval | undefined
-): { viaRequest: boolean; after: StoryMode } {
-  const viaRequest =
-    rootType !== "make" &&
-    (approval?.required === true || approval?.resubmit !== undefined);
-  if (!viaRequest) return { viaRequest, after: "save" };
-  return {
-    viaRequest,
-    after: approval?.canApprove && !approval.resubmit ? "approve" : "submit"
-  };
-}
+const goesToApprover = (approval: MethodApproval | undefined) =>
+  approval?.required === true || approval?.resubmit !== undefined;
 
 /**
  * Moves the editor's changes onto a newer save. When someone saved since this
@@ -457,15 +412,14 @@ function useSend({
   onRejected: () => void;
   onSaved: () => void;
 }) {
-  const rootType = useMethodEditor((s) => s.root.type);
   const commit = useMethodCommit({ onRejected, onSaved });
   const request = useMethodRequest({
     approval: approval ?? NO_APPROVAL,
     onSaved
   });
-  const { viaRequest, after } = sendModeOf(rootType, approval);
+  const viaRequest = goesToApprover(approval);
   return {
-    after,
+    viaRequest,
     error: (viaRequest ? request : commit).error,
     send: (message: string): Promise<unknown> =>
       viaRequest ? request.mutateAsync(message) : commit.mutateAsync(message)
@@ -500,10 +454,7 @@ function ReviewBody({
   // Whether there is anything to save; the number shown is the dry run's.
   const count = totalChanges(counts);
 
-  const preview = useCommitPreview(
-    count > 0,
-    root.type !== "make" && approval?.required === true
-  );
+  const preview = useCommitPreview(count > 0, approval?.required === true);
   const sending = useSend({
     approval,
     onRejected: () => void preview.refetch(),
@@ -519,6 +470,7 @@ function ReviewBody({
     <>
       <ReviewHeader
         rootType={root.type}
+        viaRequest={sending.viaRequest}
         shownCount={shownCount}
         firstVersion={firstVersion}
         size={size}
@@ -562,7 +514,7 @@ function ReviewBody({
       >
         <SubmitLabel
           resubmit={approval?.resubmit}
-          after={sending.after}
+          viaRequest={sending.viaRequest}
           shownCount={shownCount}
         />
       </ReviewFooter>
@@ -607,11 +559,13 @@ function ReviewedChanges({
 
 function ReviewHeader({
   rootType,
+  viaRequest,
   shownCount,
   firstVersion,
   size
 }: {
   rootType: MethodRoot["type"];
+  viaRequest: boolean;
   shownCount: number | null;
   firstVersion: boolean;
   size: MethodChangeSize | null;
@@ -619,7 +573,16 @@ function ReviewHeader({
   return (
     <DrawerHeader>
       <DrawerTitle>
-        {shownCount === null ? (
+        {viaRequest ? (
+          shownCount === null ? (
+            <Trans>Review and submit changes</Trans>
+          ) : (
+            <Trans>
+              Review and submit{" "}
+              <Plural value={shownCount} one="# change" other="# changes" />
+            </Trans>
+          )
+        ) : shownCount === null ? (
           <Trans>Review and save changes</Trans>
         ) : (
           <Trans>
@@ -629,7 +592,14 @@ function ReviewHeader({
         )}
       </DrawerTitle>
       <DrawerDescription>
-        <SaveEffect rootType={rootType} />
+        {viaRequest ? (
+          <Trans>
+            An approver reviews these changes. The method changes when they
+            approve them.
+          </Trans>
+        ) : (
+          <SaveEffect rootType={rootType} />
+        )}
       </DrawerDescription>
       <SizeNote firstVersion={firstVersion} size={size} />
     </DrawerHeader>
@@ -846,15 +816,15 @@ function BlockedNote({
 
 function SubmitLabel({
   resubmit,
-  after,
+  viaRequest,
   shownCount
 }: {
   resubmit: MethodApproval["resubmit"];
-  after: StoryMode;
+  viaRequest: boolean;
   shownCount: number | null;
 }) {
   if (resubmit) return <Trans>Resubmit {resubmit.readableId}</Trans>;
-  if (after === "submit") return <Trans>Submit for approval</Trans>;
+  if (viaRequest) return <Trans>Submit for approval</Trans>;
   return shownCount === null ? (
     <Trans>Save changes</Trans>
   ) : (

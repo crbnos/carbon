@@ -309,6 +309,7 @@ import { extract as tarExtract } from "tar-stream";
 import { z } from "zod";
 import { canEditChangeNoticeEngineering } from "~/modules/items/items.models";
 import {
+  approvalGuardedMethods,
   createMakeMethodVersion,
   createRevision,
   deleteChangeNotice,
@@ -5282,13 +5283,16 @@ const onshapeDraftMethodLogger = getLogger(
  * must not write a parent's BOM, per item id: `methodWriteRefusal`. A Draft a
  * change notice holds is the notice's to change, whatever its stage. A Draft
  * waiting on its release holds still for the approver, as a commit does. A
+ * method an approval rule covers changes by an approved request only: a sync
+ * fills an empty one, the first of a new item, and writes no other. A
  * released (Production) revision follows `plmReleaseControl` through
  * `getLockVerdict`, as the BOM editor's `checkRevisionLock` does: `enforce`
- * refuses, `warn` and `off` write. Three reads in all, not one per method.
+ * refuses, `warn` and `off` write. A fixed number of reads, not one per method.
  * `serviceRole`: release requests are service-only.
  */
 export async function loadMethodWriteRefusals(
   serviceRole: Client,
+  db: Kysely<KyselyDatabase>,
   companyId: string,
   targets: Array<{
     itemId: string;
@@ -5322,7 +5326,13 @@ export async function loadMethodWriteRefusals(
     (target) =>
       !target.method.changeOrderId && target.revisionStatus === "Production"
   );
-  const [notices, pending, settings] = await Promise.all([
+  const [guarded, notices, pending, settings] = await Promise.all([
+    approvalGuardedMethods(
+      db,
+      targets.flatMap((target) => target.method.id ?? []),
+      companyId,
+      { withContent: true }
+    ),
     selectInBatches(changeOrderIds, (batch) =>
       serviceRole
         .from("changeOrder")
@@ -5351,6 +5361,7 @@ export async function loadMethodWriteRefusals(
   const releasePending = new Set(
     (pending.data ?? []).map((request) => request.documentId)
   );
+  const needsApproval = new Set(guarded.map((method) => method.makeMethodId));
   // The notice's number is for the message only; the refusal stands without it.
   const noticeNumber = new Map(
     (notices.data ?? []).map((notice) => [notice.id, notice.changeOrderId])
@@ -5366,7 +5377,8 @@ export async function loadMethodWriteRefusals(
         releasePending:
           !!target.method.id &&
           target.method.status !== "Active" &&
-          releasePending.has(target.method.id)
+          releasePending.has(target.method.id),
+        needsApproval: !!target.method.id && needsApproval.has(target.method.id)
       },
       {
         noticeNumber: changeOrderId ? noticeNumber.get(changeOrderId) : null,
@@ -7643,6 +7655,7 @@ export async function pushOnshapeAssembly(
   // them.
   const refusalByItemId = await loadMethodWriteRefusals(
     serviceRole,
+    ctx.asSystem.pg,
     companyId,
     plan.methods.flatMap((planned) => {
       const parentItem = itemByReadableId.get(planned.parentPartNumber);
@@ -9258,6 +9271,27 @@ export async function pushOnshapeRelease(
     baseMethodId: string | null;
   };
   const bomTargets: BomTarget[] = [];
+  const isCreated = (item: { partNumber: string; revision: string }) =>
+    created.some(
+      (entry) =>
+        entry.partNumber === item.partNumber && entry.revision === item.revision
+    );
+  // A revision that was there before the push changes by an approved request
+  // only, once it has content; one this push made is filled.
+  const guardedMethodIds = new Set(
+    (
+      await approvalGuardedMethods(
+        db,
+        modelItems.flatMap((item) => {
+          const target = revisionItemByPartNumber.get(item.partNumber);
+          const method = target && methodByItemId.get(target.id);
+          return method && !isCreated(item) ? [method.id] : [];
+        }),
+        companyId,
+        { withContent: true }
+      )
+    ).map((method) => method.makeMethodId)
+  );
   for (const item of bomReadFailure
     ? []
     : modelItems.filter((candidate) => candidate.elementType === 1)) {
@@ -9273,6 +9307,12 @@ export async function pushOnshapeRelease(
     if (method.status === "Active") {
       summary.skipped.push(
         `${label}: make method is released in Carbon, so its BOM was left as it is`
+      );
+      continue;
+    }
+    if (guardedMethodIds.has(method.id)) {
+      summary.skipped.push(
+        `${label}: changes to its make method need approval, so its BOM was left as it is`
       );
       continue;
     }

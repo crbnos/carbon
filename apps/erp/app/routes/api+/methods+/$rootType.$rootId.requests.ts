@@ -42,9 +42,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 }
 
 /**
- * POST `{ baseRevision, changes, baseValues, message, approve? }` — submit
- * the changes for approval. With `approve`, an approver's change merges at
- * once.
+ * POST `{ baseRevision, changes, baseValues, message }` — submit the changes
+ * for approval, an approver's own too.
  */
 export async function action({ request, params }: ActionFunctionArgs) {
   const type = rootTypeValidator.safeParse(params.rootType);

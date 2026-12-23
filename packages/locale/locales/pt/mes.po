@@ -2474,8 +2474,6 @@ msgid "No notes on this operation yet."
 msgstr "Nenhuma observação nesta operação ainda."
 
 msgid "No one who can approve this scrap has a console PIN. Ask an admin to set one for an approver."
-msgstr "Ninguém que possa aprovar este refugo tem um PIN de console. Peça a um administrador para definir um para um aprovador."
-msgid "No one who can approve this scrap has a console PIN. Ask an admin to set one for an approver."
 msgstr "Nenhum dos usuários que podem aprovar este refugo tem um PIN de console. Peça a um administrador que defina um para um aprovador."
 
 msgid "No open inspections"
@@ -2858,10 +2856,6 @@ msgid "Operators will pin in here with their own PIN."
 msgstr "Os operadores farão login aqui com o próprio PIN."
 
 msgid "Operators will pin in here with their own PIN. To leave console mode later, enter your console PIN."
-msgstr "Os operadores farão login aqui com o próprio PIN. Para sair do modo console depois, digite seu PIN de console."
-msgstr "Os operadores entrarão aqui com o próprio PIN."
-
-msgid "Operators will pin in here with their own PIN. To leave console mode later, enter your console PIN."
 msgstr "Os operadores entrarão aqui com o próprio PIN. Para sair do modo console depois, digite seu PIN de console."
 
 msgid "Optional"
@@ -3089,7 +3083,6 @@ msgid "PIN"
 msgstr "PIN"
 
 msgid "Pin in to continue."
-msgstr "Faça login com o PIN para continuar."
 msgstr "Entre com o PIN para continuar."
 
 msgid "Pin or unpin"
@@ -3994,7 +3987,6 @@ msgid "Sign out instead"
 msgstr "Sair da sessão em vez disso"
 
 msgid "Sign out of this terminal"
-msgstr "Desconectar deste terminal"
 msgstr "Sair deste terminal"
 
 msgid "Sign-in code"
@@ -4375,9 +4367,8 @@ msgstr "Temas"
 msgid "then"
 msgstr "depois"
 
-#. placeholder {0}: correction.targetOperationPosition
-msgid "Then back to Op {0}"
-msgstr "Depois, voltar para a Op {0}"
+msgid "Then back to Op {targetOperation}"
+msgstr "Depois, volte para a Op {targetOperation}"
 
 msgid "Then continues to the next operation"
 msgstr "Depois, segue para a próxima operação"
@@ -4481,8 +4472,6 @@ msgstr "Esta amostra foi removida"
 msgid "This sample's part was removed."
 msgstr "A peça desta amostra foi removida."
 
-msgid "This scrap is worth about <0>{value}</0> in material. An approver must enter their PIN before it is recorded."
-msgstr "Este refugo vale cerca de <0>{value}</0> em material. Um aprovador deve digitar o PIN antes que seja registrado."
 msgid "This scrap is worth about <0>{value}</0> in material. An approver must enter their PIN before it is recorded."
 msgstr "Este refugo vale cerca de <0>{value}</0> em material. Um aprovador deve digitar o próprio PIN antes que seja registrado."
 
@@ -4621,7 +4610,6 @@ msgid "Turn on console mode"
 msgstr "Ativar modo console"
 
 msgid "Turn on console mode?"
-msgstr "Ativar modo console?"
 msgstr "Ativar o modo console?"
 
 msgid "Two-factor authentication"
@@ -4770,10 +4758,8 @@ msgstr "Enviando foto"
 msgid "Use a different account"
 msgstr "Usar uma conta diferente"
 
-#. placeholder {0}: correction.uses
-#. placeholder {1}: correction.maxAttempts
-msgid "Used {0} of {1}"
-msgstr "{0} de {1} usos"
+msgid "Used {uses} of {maxAttempts}"
+msgstr "Usado {uses} de {maxAttempts}"
 
 msgid "Used at step {steps}: {quantity}"
 msgstr "Usado na etapa {steps}: {quantity}"
@@ -4883,7 +4869,6 @@ msgid "Without one, signing out is the only way to leave console mode."
 msgstr "Sem um, desconectar é a única forma de sair do modo console."
 
 msgid "Work"
-msgstr "Trabalho"
 msgstr "Sem um, encerrar a sessão é a única forma de sair do modo console."
 
 msgid "Work Center"

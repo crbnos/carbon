@@ -144,7 +144,6 @@ const OVERRIDES: Record<string, Tool["permission"]> = {
   items_submitMethodChange: { module: null, actions: [] },
   items_resubmitMethodChange: { module: null, actions: [] },
   items_withdrawMethodChange: { module: null, actions: [] },
-  items_approveMethodChanges: { module: null, actions: [] },
   items_rejectMethodChange: { module: null, actions: [] },
   // Withdrawn by the one who asked, an approver, or an editor when no rule is
   // left: `run` checks View on the method and refuses a key without Edit.

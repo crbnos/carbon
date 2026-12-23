@@ -5,8 +5,7 @@
 // @vitest-environment-options {"CARBON_EDITION":"community"}
 
 // Approval rules are a commercial feature: without it, a method change rule
-// in the database matches nothing, so saves stay direct
-// (.ai/specs/implemented/2026-12-10-method-change-requests.md).
+// in the database matches nothing, so saves stay direct.
 
 import { seed, unwrap, USER } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";

@@ -396,6 +396,7 @@ test("a Version change notice activates a Draft base and owns its new Draft", as
     changeNoticeId: notice.id,
     itemId: company.assemblyId,
     changeType: "Version",
+    inPerson: true,
     companyId: company.companyId,
     userId: USER
   });
@@ -433,6 +434,7 @@ test("a failed copy leaves a Version change notice no Draft and the base a Draft
       changeNoticeId: notice.id,
       itemId: company.assemblyId,
       changeType: "Version",
+      inPerson: true,
       companyId: company.companyId,
       userId: USER
     });

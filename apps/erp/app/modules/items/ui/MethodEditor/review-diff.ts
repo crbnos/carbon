@@ -10,6 +10,7 @@ import {
   type MethodLabels,
   type MethodRefusal,
   type MethodRowEntity,
+  newTriggerName,
   type RevisionChange
 } from "~/modules/items/items.utils";
 import {
@@ -647,9 +648,21 @@ export function reviewGroups(
   const keyOf = (
     entity: ReviewRow["entity"],
     lineageId: string,
-    level: RowKey | null
+    level: RowKey | null,
+    fields?: RevisionChange["fields"]
   ): string => {
     if (entity === "correction") return correctionKey(lineageId);
+    // Only a new trigger's entry holds its step. The dry run's id for it is
+    // not the commit's, so it goes by its step and result, as a tick names it.
+    const step = fields?.step?.after;
+    if (entity === "correctionTrigger" && typeof step === "string")
+      return issueKey(
+        entity,
+        newTriggerName(step, {
+          listValue: fields?.listValue?.after,
+          measurementCondition: fields?.measurementCondition?.after
+        })
+      );
     if (!level) return issueKey(entity, lineageId);
     return `${entity}:${levelLineage(level)}/${lineageId}`;
   };
@@ -848,7 +861,7 @@ export function reviewGroups(
     auto: boolean,
     level: RowKey | null = null
   ) => {
-    const key = keyOf(entity, lineageId, level);
+    const key = keyOf(entity, lineageId, level, fields);
     const found = rows.get(key);
     if (found) {
       found.auto &&= auto;

@@ -47,10 +47,9 @@ import {
 } from "~/modules/items/items.models";
 import {
   type MethodCommitPreview,
-  type MethodDocumentJson,
   type MethodRowEntity,
-  methodDocumentFromJson,
-  type RequestConflict
+  type RequestConflict,
+  requestConflictKey
 } from "~/modules/items/items.utils";
 import { path } from "~/utils/path";
 import { postMethodJson, useApproveRequests } from "./change-requests";
@@ -82,6 +81,7 @@ import {
   useMethodEditorStore
 } from "./state/hooks";
 import { buildModel, type RowKey, rowKey } from "./state/model";
+import { fetchHead } from "./state/reload";
 import type { MethodEditorState } from "./state/store";
 
 type RequestRow = Database["public"]["Tables"]["methodChangeRequest"]["Row"];
@@ -94,6 +94,8 @@ export type ChangeRequestDetail = Omit<RequestRow, "changes" | "conflicts"> & {
   decidedByName: string | null;
   approvalRequestId: string | null;
   canApprove: boolean;
+  /** Its author, or anyone who may once no rule covers it: no approver can then decide. */
+  canWithdraw: boolean;
 };
 
 /**
@@ -176,6 +178,22 @@ const requestRoot = (request: ChangeRequestDetail): MethodRoot | null =>
       ? { type: "make", id: request.makeMethodId }
       : null;
 
+/**
+ * The method a request changes, with each correction's own rows on an item's
+ * method: a request may change them. Null when it cannot be read.
+ */
+function useRequestHead(root: MethodRoot | null) {
+  const { data, isPending } = useQuery({
+    queryKey: ["methodChangeRequestHead", root?.type, root?.id],
+    enabled: root !== null,
+    // Read again on each open: an approval before this one moved the method.
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    queryFn: () => fetchHead(root!)
+  });
+  return { head: data ?? null, isPending };
+}
+
 function RequestLoader({
   requestId,
   onClose
@@ -190,16 +208,9 @@ function RequestLoader({
     { refetchOnMount: "always" }
   );
   const root = request.data ? requestRoot(request.data) : null;
-  const document = useLoaderQuery<MethodDocumentJson>(
-    root ? path.to.api.methodDocument(root.type, root.id) : null,
-    { refetchOnMount: "always" }
-  );
-  const head = useMemo(
-    () => (document.data ? methodDocumentFromJson(document.data) : null),
-    [document.data]
-  );
+  const { head, isPending } = useRequestHead(root);
 
-  if (request.isPending || (root && document.isPending)) {
+  if (request.isPending || (root && isPending)) {
     return (
       <FrameBody>
         <Spinner className="m-4 size-4" />
@@ -338,6 +349,9 @@ function RequestBody({
     request,
     pending
   );
+  const awaitsApprover = methodChangeRequestStatus
+    .next(request.status)
+    .includes("Approved");
   const canDecide = canDecideOn(request);
   const { ticked, selection } = useTickedRows(canDecide);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -353,7 +367,8 @@ function RequestBody({
         <ReturnedConflicts conflicts={request.conflicts} />
         {pending ? (
           <PreviewGate isPending={preview.isPending} error={preview.error}>
-            {conflicts.length > 0 && (
+            {/* Back with its author, the conflicts above say why. */}
+            {conflicts.length > 0 && awaitsApprover && (
               <PreviewConflicts
                 conflicts={conflicts}
                 canDecide={canDecide}
@@ -641,10 +656,6 @@ function DecideButtons({
 
 type Resolution = "current" | "request";
 
-/** A conflict's key, as the server matches the approver's picks. */
-const requestConflictKey = (c: RequestConflict) =>
-  `${c.entity}:${c.lineageId}:${c.field ?? ""}`;
-
 /**
  * What changed on the version under a request: each field or place, with the
  * value on the version now and the request's. With `choose`, the approver
@@ -670,7 +681,7 @@ function RequestConflicts({
   const placeText = usePlaceText();
   const ctx: ReviewContext = reviewContext(model, labels);
   // The version as it is now, for where a moved row sits on it.
-  const current = useMemo(() => buildModel(head), [head]);
+  const current = useMemo(() => buildModel(head, head.levels), [head]);
   return (
     <Alert variant="warning">
       <AlertTitle>{title}</AlertTitle>
@@ -691,7 +702,13 @@ function RequestConflicts({
               </p>
             );
           const field = conflict.field;
-          const row = rowKey(entity as MethodRowEntity, conflict.lineageId);
+          const row = rowKey(
+            entity as MethodRowEntity,
+            conflict.lineageId,
+            conflict.correctionId
+              ? rowKey("correction", conflict.correctionId)
+              : null
+          );
           const isPlace = field === "position";
           const spec = isPlace ? null : fieldSpec(entity, field);
           const show = (value: unknown) =>
@@ -823,7 +840,7 @@ function useRequestActions(request: ChangeRequestDetail, onClose: () => void) {
   return {
     reject,
     withdraw,
-    canWithdraw: isAuthor && next.includes("Withdrawn"),
+    canWithdraw: request.canWithdraw && next.includes("Withdrawn"),
     canResubmit: isAuthor && next.includes("Open")
   };
 }

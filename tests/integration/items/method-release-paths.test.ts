@@ -9,15 +9,24 @@
 // Each writes the version's snapshot and label, approves a release request
 // waiting on it, and under an approval rule on the item waits on an approver
 // (or, for a change notice, on the notice's own approval). Get Method writes
-// into no version a commit could not change.
+// into no version a commit could not change. Under a rule, a write that is no
+// change request fills an empty version and changes no other.
 
 import type { TwoCompanies } from "@tests/helpers/callers";
-import { type Company, seed, unwrap, USER } from "@tests/helpers/company";
+import {
+  type Company,
+  createJob,
+  seed,
+  unwrap,
+  USER
+} from "@tests/helpers/company";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 import * as items from "~/modules/items/items.server";
 import { createMakeMethodVersion } from "~/modules/items/items.service";
+import * as production from "~/modules/production/production.server";
+import { loadMethodWriteRefusals } from "~/modules/settings/settings.service";
 
 type As = TwoCompanies["as"];
 
@@ -309,6 +318,92 @@ test("Get Method writes into no Active version and no Draft waiting on its relea
   expect(await f.operations()).toEqual(before);
 });
 
+test("under a rule, Get Method, a job's Save Method and a CAD sync change no version with content", async ({
+  as,
+  company
+}) => {
+  const f = await assembly(company, as);
+  const { jobId } = await createJob(company, "save-back");
+  const before = await f.operations();
+  const needsApproval = {
+    category: "rule",
+    error: "approval_required",
+    message: `Changes to ${company.prefix}-ASSY need approval. Make the change in the method editor and submit it for approval.`
+  };
+
+  const copied = await items.copyMethod(f.employee(f.approver), {
+    sourceId: f.twin,
+    targetId: f.v1,
+    ...ALL_PARTS
+  });
+  const savedBack = await production.upsertMakeMethodFromJob(
+    f.employee(f.approver),
+    { sourceId: jobId, targetId: f.v1 }
+  );
+  const refusals = await loadMethodWriteRefusals(
+    getTestServiceRoleClient(),
+    company.db,
+    company.companyId,
+    [f.v1, f.twin].map((id) => ({
+      itemId: id === f.v1 ? company.assemblyId : `${company.prefix}-twin`,
+      method: { id, status: "Draft", changeOrderId: null },
+      revisionStatus: null
+    }))
+  );
+
+  expect(copied.isErr() && copied.error).toMatchObject(needsApproval);
+  expect(savedBack.isErr() && savedBack.error).toMatchObject(needsApproval);
+  expect([...refusals]).toEqual([
+    [
+      company.assemblyId,
+      "changes to its make method need approval. Change the BOM in the method editor and submit it for approval."
+    ]
+  ]);
+  expect(await f.operations()).toEqual(before);
+});
+
+test("under a rule, Get Method fills an empty Draft", async ({
+  as,
+  company
+}) => {
+  const f = await assembly(company, as);
+  await company.db
+    .deleteFrom("methodOperation")
+    .where("makeMethodId", "=", f.v1)
+    .where("companyId", "=", company.companyId)
+    .execute();
+
+  unwrap(
+    await items.copyMethod(f.employee(f.author), {
+      sourceId: f.twin,
+      targetId: f.v1,
+      ...ALL_PARTS
+    })
+  );
+
+  expect(await f.operations()).toEqual([[1, "Turn"]]);
+});
+
+test("an approver's AI client releases a covered Draft by no New Version and no change notice", async ({
+  as,
+  company
+}) => {
+  const f = await assembly(company, as);
+  const client = as.employee(HELD, { userId: f.approver, inPerson: false });
+  const id = await changeNotice(company);
+
+  const versioned = await items.createMethodVersion(client, newVersionOf(f.v1));
+  const noticed = await items.addChangeNoticeAffectedItem(client, {
+    changeNoticeId: id,
+    itemId: company.assemblyId,
+    changeType: "Version"
+  });
+
+  expect(versioned.isErr()).toBe(true);
+  expect(noticed.isErr()).toBe(true);
+  expect(await f.versions()).toEqual([[1, "Draft", null]]);
+});
+
 // ---------------------------------------------------------------------------
 // A change notice's release of a method a rule covers.
 
@@ -416,8 +511,8 @@ async function implementedNotice(
   }
   return {
     id,
-    release: (userId: string) =>
-      items.setChangeNoticeStatus(as.employee(NOTICES, { userId }), {
+    release: (userId: string, inPerson = true) =>
+      items.setChangeNoticeStatus(as.employee(NOTICES, { userId, inPerson }), {
         id,
         fromStatus: "Implementation",
         status: "Done"
@@ -441,7 +536,9 @@ test("a change notice no one approved releases a method a rule covers only in an
   const notice = await implementedNotice(company, as, f, { gated: false });
 
   const refused = await notice.release(f.author);
+  const client = await notice.release(f.approver, false);
 
+  expect(client.isErr()).toBe(true);
   expect(refused).toBeRefused({
     category: "rule",
     message: `The release of ${company.prefix}-ASSY needs approval: approve this change notice, or ask an approver of that item to release it.`

@@ -292,6 +292,8 @@ import {
   commitMethodRows,
   getUnreleasedChangeOrderItems,
   createMakeMethodVersion,
+  approvalGuardedMethods,
+  approvalSkippedRefusal,
   MethodReleasePending,
   type MethodRowChange,
   makeMethodsNotEditable,
@@ -20525,6 +20527,10 @@ async function saveBackTargets<N extends SaveBackNode<N>>(
       }
       throw new RuleError({ message });
     }
+    // A save-back is no change request: it writes no item an approval rule
+    // covers, its sub-assemblies included.
+    const guarded = await approvalGuardedMethods(trx, written, companyId);
+    if (guarded.length > 0) throw approvalSkippedRefusal(guarded);
   }
 
   return {

@@ -58,9 +58,9 @@ export async function postMethodJson<T>(
 }
 
 /**
- * Approves a job method's requests, oldest first, in one call. A merge changes the method on
- * screen, so `editor` (the page's store, not a review's copy) reads its head
- * again and the route its counts.
+ * Approves a method's requests, oldest first, in one call. A merge changes
+ * the method on screen, so `editor` (the page's store, not a review's copy)
+ * reads its head again and the route its counts.
  */
 export function useApproveRequests(
   editor: StoreApi<MethodEditorState>,

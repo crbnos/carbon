@@ -225,8 +225,10 @@ describe("toChangeset levels", () => {
         fields: { description: "Saw" }
       }
     ]);
-    // Only the routing's base: an approval reads a job's.
-    expect(baseValues).toEqual({ "operation:o1:description": "Cut" });
+    expect(baseValues).toEqual({
+      "operation:mcor_a/o1:description": "Grind",
+      "operation:o1:description": "Cut"
+    });
   });
 
   it("makes a new correction, its own operation by ref, and a trigger naming it", () => {

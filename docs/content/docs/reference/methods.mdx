@@ -149,24 +149,38 @@ An item's method is a line of releases. A released version does not change, and 
 
 Each operation also has its own version, shown beside its number as **"v1"**, **"v2"** and so on. A release raises it by one for each operation it changed: the operation itself, or its steps, tools, parameters, parts or points of use. An operation that only moved, or was switched on or off, keeps its number. Jobs and quotes carry the number, and the shop floor shows it beside the method version.
 
+## Changes that need approval
+
+An approval rule for **"Method Changes"** puts a person between an edit and the method. A rule can name one item, or leave the item empty to cover every item. A rule on the item wins over the rule for every item. Without a rule, anyone who can edit the item saves to its Draft directly.
+
+Under a rule, each edit to a Draft is a **change request** named after the item, such as **"BRK-100-CR-3"**. The Draft does not change until an approver approves it.
+
+1. Edit the method, then press **"Review and submit"**. Say what changed and why, and press **"Submit for approval"**. Anyone who can view the item can do this.
+2. An approver opens **"Requests"** in the method header. They see each change with the value before and after, and approve the request, approve only the rows they tick, or reject it with a note.
+3. The approved change goes into the Draft. **"History"** shows who wrote it and who approved it.
+
+An approver's own edits go through the same steps: they submit, read the request, and approve it. So an approver can let an AI assistant draft changes and still read each one before it counts. An API key or a connected AI assistant can submit a change, but only a person signed in to Carbon can approve one.
+
+Two people can have requests open on different operations of the same Draft, and both can be approved. If a request changes a value that someone else changed first, the approver picks which value to keep, or sends the request back to its author.
+
+A rule also covers the methods of jobs made from the item. A quote's method never needs approval.
+
+<Callout type="warn" title="Other ways to change a method">
+Under a rule, **"Get Method"**, **"Save Method"** from a job or quote, an import and a CAD sync can fill a version that is still empty. They cannot change a version that already has operations or parts. Make that change in the method editor and submit it.
+</Callout>
+
 ## Releases that need approval
 
-A Draft version is a work copy: anyone who can edit the item saves changes to it directly, and **"History"** lists each save. Nothing on the shop floor changes until the version is made Active.
-
-An approval rule for **"Method Changes"** gates that step. A rule can name one item, or leave the item empty to cover every item. A rule on the item wins over the rule for every item.
+The same rule gates making a version Active. A version with an open change request cannot be released: approve, reject or withdraw the request first.
 
 - **An approver** chooses **"Set as Active Version"** in the version actions (the ⋯ beside the version in the method editor), as without a rule.
 - **Anyone else** chooses **"Request Release"** there. The dialog says which label the version takes and how big the change is, such as **"Releases v1.1.0, a Minor change"**, and asks what changed and why. The approvers are notified.
 
 While a release is waiting, the Draft is locked, so the approver approves exactly what was asked for. The person who asked can **"Withdraw"** the request to edit again.
 
-<Screenshot label="Requests sheet on a part's method, with a release request open to its changes and the Approve and Reject buttons" ratio="wide" />
+<Screenshot label="Release requests sheet on a part's method, with a release request open to its changes and the Approve and Reject buttons" ratio="wide" />
 
-**"Requests"** in the method header lists the item's release requests. Open one to see every change from the Active version, with the value before and after, and the flow. An approver presses **"Approve"** to make the version Active, or **"Reject"** with a note for the person who asked; rejecting unlocks the Draft. The note written with the request stays on the version as its release note.
-
-<Callout type="info" title="A job's method keeps change requests">
-A rule also covers the methods of jobs made from the item, because a job's method is live work with no release step. There, each change is a **change request** named after the item, such as **"BRK-100-CR-3"**, which an approver approves from **"Requests"** on the job's method. A quote's method never needs approval.
-</Callout>
+**"Requests"** in the method header, then **"Release requests"**, lists the item's release requests. Open one to see every change from the Active version, with the value before and after, and the flow. An approver presses **"Approve"** to make the version Active, or **"Reject"** with a note for the person who asked; rejecting unlocks the Draft. The note written with the request stays on the version as its release note.
 
 ## Change sizes and version labels
 
@@ -228,7 +242,13 @@ The source item for a method copy has no make method to copy from. Create and ac
 A release request is open for this Draft, so it is locked until an approver decides (`release_pending`). Withdraw the request to edit, or wait for the decision.
 
 ### "This method needs approval. Submit the change for approval."
-On a job's method: an approval rule for method changes covers the job's item, so a direct save is refused (`approval_required`). Submit the change from the review, or send it as a change request (`submitMethodChange`). An approver can submit with `approve` to merge it at once.
+An approval rule for method changes covers the item, or the job's item, so a direct save is refused (`approval_required`). Submit the change from the review, or send it as a change request (`submitMethodChange`). An approver then approves it in the app; no API call can.
+
+### "1 change request is open on this version. Decide it before the release."
+A version is not released while a change request on it is open. Approve or reject the request in **"Requests"**, or ask its author to withdraw it.
+
+### "Only a person signed in to Carbon approves this. Ask an approver to decide it in the app."
+An API key or a connected AI assistant tried to approve. It can submit changes and ask for a release, but an approver decides in the app.
 
 ### "This method needs no approval. Save the change instead."
 No method change rule covers the item, so there is nothing to approve. Save the change directly.

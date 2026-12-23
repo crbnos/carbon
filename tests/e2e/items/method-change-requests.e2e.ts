@@ -33,9 +33,9 @@ const pixel = {
 };
 
 test.describe("items.method-change-requests", () => {
-  // A Draft is a work copy: under an approval rule its edits save directly,
-  // and making it Active is the one request an approver decides.
-  test("an edit to a Draft saves under a rule, and its release waits for the approver", async ({
+  // Under an approval rule an edit to a Draft is a request, and making the
+  // Draft Active is another: an approver decides both.
+  test("an edit to a Draft and its release each wait for the approver under a rule", async ({
     carbon
   }) => {
     const { app, ui, page } = carbon;
@@ -45,15 +45,7 @@ test.describe("items.method-change-requests", () => {
     const step = unique(faker.commerce.productAdjective());
     const renamed = unique(faker.commerce.productAdjective());
 
-    // A rule names only people who can approve: an invitee joins first.
-    const approver = await carbon.employee.create({ employeeType: "Admin" });
-    const them = await approver.join();
-    await requireMethodChangeApproval(carbon, {
-      item: part.readableId,
-      approver: approver.name
-    });
-
-    // Under the rule, the part's first Draft has one operation with one step.
+    // The part's first Draft has one operation with one step.
     await app.goto(`/x/part/${part.id}/details`);
     await openMethod(ui);
     await addMethodOperation(ui, process);
@@ -68,13 +60,37 @@ test.describe("items.method-change-requests", () => {
     });
     const draft = new URL(page.url()).pathname;
 
-    // The Admin is not on the rule, and still saves the Draft directly.
+    // A rule names only people who can approve: an invitee joins first.
+    const approver = await carbon.employee.create({ employeeType: "Admin" });
+    const them = await approver.join();
+    await requireMethodChangeApproval(carbon, {
+      item: part.readableId,
+      approver: approver.name
+    });
+
+    // The edit goes to the approver, and the Draft stays as it was.
     await app.goto(draft);
     await selectRow(ui, step);
     await ui.type("Step name", renamed);
-    await ui.press("Review and save");
-    await ui.save(commit, { message: faker.lorem.sentence() });
-    await ui.sees("Method saved");
+    await ui.press("Review and submit");
+    const message = faker.lorem.sentence();
+    await ui.save(commit, { message });
+    await ui.sees("Submitted for approval");
+    await app.goto(draft);
+    await ui.in("tree").sees(step);
+
+    await them.app.goto(draft);
+    await them.page.getByRole("button", { name: /^Requests/ }).click();
+    await them.page.getByRole("menuitem", { name: /^Change requests/ }).click();
+    await them.page
+      .getByRole("dialog", { name: "Change requests" })
+      .getByRole("button", { name: message })
+      .click();
+    await them.page
+      .getByRole("dialog", { name: "Change requests" })
+      .getByRole("button", { name: "Approve", exact: true })
+      .click();
+    await them.ui.sees("1 request approved");
 
     // Making it Active is a request, and the Draft locks until it is decided.
     // The version actions live in the method editor's ⋯ menu.
@@ -92,6 +108,9 @@ test.describe("items.method-change-requests", () => {
 
     await them.app.goto(draft);
     await them.page.getByRole("button", { name: /^Requests/ }).click();
+    await them.page
+      .getByRole("menuitem", { name: /^Release requests/ })
+      .click();
     const queue = them.ui.in("dialog", "Release requests");
     // A request's row reads its label, size and note: open it by the note.
     await them.page

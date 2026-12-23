@@ -4,10 +4,10 @@
 
 // @vitest-environment-options {"CARBON_EDITION":"enterprise"}
 
-// Under an approval rule on an item, a Draft version of its method saves
-// directly and its release waits on an approver (a `methodRelease` approval
-// request); a job's method still turns each change into a change request an
-// approver merges (.ai/specs/implemented/2026-12-10-method-change-requests.md).
+// Under an approval rule on an item, each change to a Draft version of its
+// method, or to the method of a job for it, is a change request an approver
+// merges, the approver's own too. Making the version Active is approved apart
+// (a `methodRelease` approval request). Only a person in the app approves.
 
 import { withTransaction } from "@carbon/database/client";
 import { approveRequest } from "@carbon/ee/approvals.server";
@@ -119,7 +119,7 @@ async function people(company: Company, as: As) {
 }
 
 // ---------------------------------------------------------------------------
-// An item's method: Draft saves are direct, the release is approved.
+// An item's method: each change is approved, then the release.
 
 /**
  * The assembly's version 1 (operation "Cut" with step "Saw"), made Active by
@@ -190,6 +190,31 @@ async function itemMethod(company: Company, as: As) {
         .executeTakeFirstOrThrow()
     ).revision;
 
+  const renameStep = (name: string): MethodChange => ({
+    op: "update",
+    entity: "step",
+    lineageId: lineage.step,
+    fields: { name }
+  });
+  /** A request on version 2, made on its head. */
+  const submit = async (
+    changes: MethodChange[],
+    {
+      context = p.employee(p.author),
+      baseValues = { [`step:${lineage.step}:name`]: "Saw" }
+    }: {
+      context?: ReturnType<As["employee"]>;
+      baseValues?: Record<string, unknown>;
+    } = {}
+  ) =>
+    items.submitMethodChange(context, {
+      root: { type: "make", id: v2 },
+      baseRevision: await head(v2),
+      message: "Change",
+      changes,
+      baseValues
+    });
+
   return {
     ...p,
     v1,
@@ -199,7 +224,7 @@ async function itemMethod(company: Company, as: As) {
     lineage,
     head,
     /** A direct save of the step's name, on the version's head. */
-    async rename(makeMethodId: string, name: string, by = p.author) {
+    async save(makeMethodId: string, name: string, by = p.author) {
       return items.commitItemMethod(p.employee(by), {
         makeMethodId,
         baseRevision: await head(makeMethodId),
@@ -215,6 +240,41 @@ async function itemMethod(company: Company, as: As) {
         ]
       });
     },
+    submit,
+    approve: (requestIds: string[], by = p.approver) =>
+      items.approveMethodChanges(p.employee(by), { requestIds }),
+    /** The author's request to rename the step on version 2, merged by the approver. */
+    async rename(name: string) {
+      const { id } = unwrap(await submit([renameStep(name)]));
+      return unwrap(
+        await items.approveMethodChanges(p.employee(p.approver), {
+          requestIds: [id]
+        })
+      );
+    },
+    renameStep,
+    /** What version 2 holds: its operations and steps, by name. */
+    async content() {
+      const rows = await db
+        .selectFrom("methodOperation as o")
+        .leftJoin("methodOperationStep as s", "s.operationId", "o.id")
+        .select(["o.description", "s.name"])
+        .where("o.makeMethodId", "=", v2)
+        .where("o.methodCorrectionId", "is", null)
+        .where("o.companyId", "=", companyId)
+        .orderBy("o.order")
+        .execute();
+      return rows.map((row) => [row.description, row.name]);
+    },
+    statusOf: async (requestId: string) =>
+      (
+        await db
+          .selectFrom("methodChangeRequest")
+          .select("status")
+          .where("id", "=", requestId)
+          .where("companyId", "=", companyId)
+          .executeTakeFirstOrThrow()
+      ).status,
     request: (by = p.author, note = "Saw the long way") =>
       items.requestMethodRelease(p.employee(by), {
         makeMethodId: v2,
@@ -250,30 +310,9 @@ async function itemMethod(company: Company, as: As) {
   };
 }
 
-test("with a rule on the item, a Draft save commits directly", async ({
-  as,
-  company
-}) => {
-  const f = await itemMethod(company, as);
-  const head = await f.head(f.v2);
+const NEEDS_APPROVAL = { category: "rule", error: "approval_required" };
 
-  const result = await f.rename(f.v2, "Saw slowly");
-
-  unwrap(result);
-  expect(result.isOk() && result.value).toMatchObject({
-    ok: true,
-    revision: head + 1
-  });
-  const open = await company.db
-    .selectFrom("methodChangeRequest")
-    .select("id")
-    .where("companyId", "=", company.companyId)
-    .execute();
-  expect(open).toEqual([]);
-});
-
-// The per-row operations (the API, MCP) commit too.
-test("with a rule on the item, a per-row change to a Draft commits directly", async ({
+test("with a rule on the item, a direct save to its Draft is refused, an approver's too", async ({
   as,
   company
 }) => {
@@ -285,16 +324,248 @@ test("with a rule on the item, a per-row change to a Draft commits directly", as
     .where("companyId", "=", company.companyId)
     .executeTakeFirstOrThrow();
 
-  unwrap(await items.deleteMethodOperation(f.employee(f.author), { id }));
+  const authors = await f.save(f.v2, "Saw slowly");
+  const approvers = await f.save(f.v2, "Saw slowly", f.approver);
+  // The per-row operations (the API, MCP) commit too.
+  const perRow = await items.deleteMethodOperation(f.employee(f.approver), {
+    id
+  });
+
+  for (const result of [authors, approvers, perRow])
+    expect(result.isErr() && result.error).toMatchObject(NEEDS_APPROVAL);
+  expect(await f.content()).toEqual([["Cut", "Saw"]]);
+});
+
+test("a change to a covered Draft waits as a request, and an approver merges it", async ({
+  as,
+  company
+}) => {
+  const f = await itemMethod(company, as);
+
+  const { id } = unwrap(await f.submit([f.renameStep("Saw slowly")]));
+
+  expect(await f.content()).toEqual([["Cut", "Saw"]]);
+  expect(await f.statusOf(id)).toBe("Open");
+  expect((await f.approve([id], f.author)).isErr()).toBe(true);
+  expect(unwrap(await f.approve([id]))).toMatchObject({
+    approved: [{ requestId: id }]
+  });
+  expect(await f.content()).toEqual([["Cut", "Saw slowly"]]);
+});
+
+test("an approver's own change waits too, and they approve it as a second step", async ({
+  as,
+  company
+}) => {
+  const f = await itemMethod(company, as);
+
+  const { id } = unwrap(
+    await f.submit([f.renameStep("Saw slowly")], {
+      context: f.employee(f.approver)
+    })
+  );
+  expect(await f.content()).toEqual([["Cut", "Saw"]]);
+  expect(await f.statusOf(id)).toBe("Open");
+
+  unwrap(await f.approve([id]));
+
+  expect(await f.content()).toEqual([["Cut", "Saw slowly"]]);
+});
+
+test("an AI client or API key of an approver submits a change but approves and activates nothing", async ({
+  as,
+  company
+}) => {
+  const f = await itemMethod(company, as);
+  const client = as.employee(HELD, { userId: f.approver, inPerson: false });
+  const { id } = unwrap(
+    await f.submit([f.renameStep("Saw slowly")], { context: client })
+  );
+  const read = await items.getMethodChangeRequest(client, { requestId: id });
+
+  const refused = {
+    category: "forbidden",
+    message:
+      "Only a person signed in to Carbon approves this. Ask an approver to decide it in the app."
+  };
+  expect(read.isOk() && read.value.canApprove).toBe(false);
+  for (const caller of [client, as.apiKey(HELD)])
+    expect(
+      await items.approveMethodChanges(caller, { requestIds: [id] })
+    ).toBeRefused(refused);
+  expect(await f.statusOf(id)).toBe("Open");
+
+  unwrap(await f.approve([id]));
+  const activated = await items.activateMethodVersion(client, { id: f.v2 });
+  unwrap(await f.request());
+  const released = await items.decideMethodRelease(client, {
+    makeMethodId: f.v2,
+    decision: "Approved"
+  });
+  expect(activated.isErr() && activated.error.category).toBe("forbidden");
+  expect(released).toBeRefused(refused);
+  expect(await f.versions()).toEqual([
+    [1, "Active", "1.0.0"],
+    [2, "Draft", null]
+  ]);
+});
+
+test("requests on two operations of one Draft both merge", async ({
+  as,
+  company
+}) => {
+  const f = await itemMethod(company, as);
+  const rename = unwrap(await f.submit([f.renameStep("Saw slowly")]));
+  const add = unwrap(
+    await f.submit(
+      [
+        {
+          op: "create",
+          entity: "operation",
+          ref: "deburr",
+          fields: { processId: f.processId, description: "Deburr" }
+        },
+        {
+          op: "create",
+          entity: "step",
+          ref: "edges",
+          parent: { ref: "deburr" },
+          fields: { name: "Edges", type: "Task" }
+        }
+      ],
+      { baseValues: {} }
+    )
+  );
+
+  const result = unwrap(await f.approve([rename.id, add.id]));
+
+  expect(result.approved.map((a) => a.requestId)).toEqual([rename.id, add.id]);
+  expect(await f.content()).toEqual([
+    ["Cut", "Saw slowly"],
+    ["Deburr", "Edges"]
+  ]);
+});
+
+test("a correction added in a request arrives with its own operation and trigger", async ({
+  as,
+  company
+}) => {
+  const f = await itemMethod(company, as);
+  const { db, companyId } = company;
+  const { id } = unwrap(
+    await f.submit(
+      [
+        {
+          op: "update",
+          entity: "step",
+          lineageId: f.lineage.step,
+          fields: {
+            type: "Measurement",
+            minValue: 1,
+            maxValue: 2,
+            unitOfMeasureCode: "EA"
+          }
+        },
+        {
+          op: "create",
+          entity: "correction",
+          ref: "recut",
+          fields: { name: "Re-cut" }
+        },
+        {
+          op: "create",
+          entity: "operation",
+          ref: "grind",
+          level: { ref: "recut" },
+          fields: { processId: f.processId, description: "Grind" }
+        },
+        {
+          op: "create",
+          entity: "correctionTrigger",
+          ref: "high",
+          parent: { lineageId: f.lineage.step },
+          fields: {
+            correction: { ref: "recut" },
+            measurementCondition: "Above Maximum"
+          }
+        }
+      ],
+      {
+        baseValues: Object.fromEntries(
+          Object.entries({
+            type: "Task",
+            minValue: null,
+            maxValue: null,
+            unitOfMeasureCode: null
+          }).map(([field, value]) => [`step:${f.lineage.step}:${field}`, value])
+        )
+      }
+    )
+  );
+
+  unwrap(await f.approve([id]));
 
   expect(
-    await company.db
-      .selectFrom("methodOperation")
-      .select("id")
-      .where("makeMethodId", "=", f.v2)
-      .where("companyId", "=", company.companyId)
+    await db
+      .selectFrom("methodCorrection as c")
+      .innerJoin("methodOperation as o", "o.methodCorrectionId", "c.id")
+      .select(["c.name", "o.description"])
+      .where("c.makeMethodId", "=", f.v2)
+      .where("c.companyId", "=", companyId)
       .execute()
-  ).toEqual([]);
+  ).toEqual([{ name: "Re-cut", description: "Grind" }]);
+  expect(
+    await db
+      .selectFrom("methodCorrectionTrigger as t")
+      .innerJoin("methodCorrection as c", "c.id", "t.methodCorrectionId")
+      .select("c.name")
+      .where("c.makeMethodId", "=", f.v2)
+      .where("c.companyId", "=", companyId)
+      .execute()
+  ).toEqual([{ name: "Re-cut" }]);
+});
+
+test("a version with an Open change request is not released, by request or at once", async ({
+  as,
+  company
+}) => {
+  const f = await itemMethod(company, as);
+  const { id } = unwrap(await f.submit([f.renameStep("Saw slowly")]));
+  const open = {
+    category: "rule",
+    message:
+      "1 change request is open on this version. Decide it before the release."
+  };
+
+  expect(await f.request()).toBeRefused(open);
+  expect(
+    await items.activateMethodVersion(f.employee(f.approver), { id: f.v2 })
+  ).toBeRefused(open);
+
+  unwrap(await f.approve([id]));
+  unwrap(await f.request());
+});
+
+test("once no rule covers the item, an editor withdraws another's request, which else blocks the release", async ({
+  as,
+  company
+}) => {
+  const f = await itemMethod(company, as);
+  const { id } = unwrap(await f.submit([f.renameStep("Saw slowly")]));
+  const withdraw = () =>
+    items.withdrawMethodChange(f.employee(f.other), { requestId: id });
+  expect((await withdraw()).isErr()).toBe(true);
+  await company.db
+    .deleteFrom("approvalRule")
+    .where("itemId", "=", company.assemblyId)
+    .where("companyId", "=", company.companyId)
+    .execute();
+
+  unwrap(await withdraw());
+
+  expect(await f.statusOf(id)).toBe("Withdrawn");
+  unwrap(await f.save(f.v2, "Saw slowly"));
+  unwrap(await items.activateMethodVersion(f.employee(f.other), { id: f.v2 }));
 });
 
 test("an Active version refuses edits, even under a rule", async ({
@@ -303,7 +574,7 @@ test("an Active version refuses edits, even under a rule", async ({
 }) => {
   const f = await itemMethod(company, as);
 
-  const result = await f.rename(f.v1, "Saw slowly", f.approver);
+  const result = await f.save(f.v1, "Saw slowly", f.approver);
 
   expect(result.isErr() && result.error).toMatchObject({
     category: "rule",
@@ -311,39 +582,58 @@ test("an Active version refuses edits, even under a rule", async ({
   });
 });
 
-test("an item's method takes no change requests and needs no approval to save", async ({
+test("a Draft whose item no rule covers saves directly and takes no request", async ({
   as,
   company
 }) => {
   const f = await itemMethod(company, as);
-
-  const submitted = await items.submitMethodChange(f.employee(f.author), {
-    root: { type: "make", id: f.v2 },
-    baseRevision: await f.head(f.v2),
+  const root = { type: "make", id: f.twin } as const;
+  const change = {
+    baseRevision: await f.head(f.twin),
     message: "Change",
     changes: [
       {
-        op: "update",
-        entity: "step",
-        lineageId: f.lineage.step,
+        op: "update" as const,
+        entity: "step" as const,
+        lineageId: f.twinLineage.step,
         fields: { name: "Saw slowly" }
       }
-    ],
-    baseValues: { [`step:${f.lineage.step}:name`]: "Saw" }
+    ]
+  };
+
+  const submitted = await items.submitMethodChange(f.employee(f.author), {
+    root,
+    ...change,
+    baseValues: { [`step:${f.twinLineage.step}:name`]: "Saw" }
   });
-  const state = await items.getMethodApprovalState(f.employee(f.author), {
+  const uncovered = await items.getMethodApprovalState(f.employee(f.author), {
+    root
+  });
+  const covered = await items.getMethodApprovalState(f.employee(f.approver), {
     root: { type: "make", id: f.v2 }
   });
 
-  expect(submitted.isErr() && submitted.error).toMatchObject({
+  expect(submitted).toBeRefused({
     category: "rule",
     message: "This method needs no approval. Save the change instead."
   });
-  expect(state.isOk() && state.value).toEqual({
+  expect(unwrap(uncovered)).toEqual({
     required: false,
     canApprove: false,
     openCount: 0
   });
+  expect(unwrap(covered)).toEqual({
+    required: true,
+    canApprove: true,
+    openCount: 0
+  });
+  unwrap(
+    await items.commitItemMethod(f.employee(f.author), {
+      makeMethodId: f.twin,
+      source: "API",
+      ...change
+    })
+  );
 });
 
 // The approver decides on the Draft as it was requested: it cannot vanish first.
@@ -370,16 +660,19 @@ test("a Draft waiting on its release is not discarded until the request is withd
   expect(unwrap(await discard())).toEqual({ id: f.v2, fallbackId: f.v1 });
 });
 
-test("requesting a release locks the Draft: every commit is refused as release pending", async ({
+test("requesting a release locks the Draft: every commit and change request is refused as release pending", async ({
   as,
   company
 }) => {
   const f = await itemMethod(company, as);
-  unwrap(await f.rename(f.v2, "Saw slowly"));
+  await f.rename("Saw slowly");
 
   const requested = await f.request();
   unwrap(requested);
-  const saved = await f.rename(f.v2, "Saw again");
+  const saved = await f.save(f.v2, "Saw again");
+  const submitted = await f.submit([f.renameStep("Saw again")], {
+    baseValues: { [`step:${f.lineage.step}:name`]: "Saw slowly" }
+  });
   const { id } = await company.db
     .selectFrom("methodOperation")
     .select("id")
@@ -397,6 +690,7 @@ test("requesting a release locks the Draft: every commit is refused as release p
       "This version is waiting for release approval. Withdraw the request to change it."
   };
   expect(saved.isErr() && saved.error).toMatchObject(pending);
+  expect(submitted.isErr() && submitted.error).toMatchObject(pending);
   expect(perRow.isErr() && perRow.error).toMatchObject(pending);
   expect(await f.releases()).toEqual([
     {
@@ -413,7 +707,7 @@ test("a release shows its label, size, note and the changes from the Active vers
   company
 }) => {
   const f = await itemMethod(company, as);
-  unwrap(await f.rename(f.v2, "Saw slowly"));
+  await f.rename("Saw slowly");
   unwrap(await f.request());
 
   const release = await items.getMethodRelease(f.employee(f.approver), {
@@ -461,7 +755,7 @@ test("approving a release makes the version Active with the bumped label and run
       workInstructions: true
     }
   });
-  unwrap(await f.rename(f.v2, "Saw slowly"));
+  await f.rename("Saw slowly");
   unwrap(await f.request());
 
   const approved = await f.decide("Approved");
@@ -511,7 +805,7 @@ test("rejecting a release keeps the version a Draft that takes changes again", a
     [1, "Active", "1.0.0"],
     [2, "Draft", null]
   ]);
-  unwrap(await f.rename(f.v2, "Saw slowly"));
+  await f.rename("Saw slowly");
 });
 
 test("the one who asked or an approver withdraws a release, which unlocks the Draft", async ({
@@ -529,7 +823,7 @@ test("the one who asked or an approver withdraws a release, which unlocks the Dr
   unwrap(await withdraw(f.author));
 
   expect((await f.releases()).map((r) => r.status)).toEqual(["Cancelled"]);
-  unwrap(await f.rename(f.v2, "Saw slowly"));
+  await f.rename("Saw slowly");
 
   unwrap(await f.request());
   unwrap(await withdraw(f.approver2));
@@ -558,7 +852,7 @@ test("with no rule left on the item, an editor of the method withdraws a release
   );
 
   expect((await f.releases()).map((r) => r.status)).toEqual(["Cancelled"]);
-  unwrap(await f.rename(f.v2, "Saw slowly"));
+  unwrap(await f.save(f.v2, "Saw slowly"));
 });
 
 test("a Draft's release counts the open jobs on the Active version; a released version names who released and approved it", async ({
@@ -606,7 +900,7 @@ test("a Draft's release counts the open jobs on the Active version; a released v
     jobImpact: null
   });
 
-  unwrap(await f.rename(f.v2, "Saw slowly"));
+  await f.rename("Saw slowly");
   unwrap(await f.request());
   unwrap(await f.decide("Approved"));
 
@@ -735,7 +1029,7 @@ test("an item's release requests list newest first, a waiting one with the label
   const f = await itemMethod(company, as);
   unwrap(await f.request(f.author, "First"));
   unwrap(await f.decide("Rejected"));
-  unwrap(await f.rename(f.v2, "Saw slowly"));
+  await f.rename("Saw slowly");
   unwrap(await f.request(f.author, "Second"));
 
   const listed = await items.getMethodReleaseRequests(f.employee(f.other), {
@@ -1054,38 +1348,27 @@ test("the history of an approved revision names its approver and its request", a
   });
 });
 
-test("an approver's own save is approved at once and leaves no open request", async ({
+test("an approver's own change to a job's method waits as a request", async ({
   as,
   company
 }) => {
   const f = await jobMethod(company, as);
 
-  const result = await items.submitMethodChange(f.employee(f.approver), {
-    root: { type: "job", id: f.method },
-    baseRevision: 0,
-    message: "Mine",
-    ...f.describe("Assemble fast"),
-    approve: {}
-  });
+  const id = await f.submit(f.describe("Assemble fast"), "Mine", f.approver);
+  expect(await f.revisions()).toEqual([]);
+  expect(await f.status(id)).toBe("Open");
 
-  expect(result.isOk() && result.value.approval).toEqual({
-    outcome: "approved",
-    revision: 1,
-    makeMethodId: f.method
-  });
+  unwrap(await f.approve([id]));
+
   expect(await f.revisions()).toEqual([
     {
       revision: 1,
       source: "Approval",
-      changeRequestId: result.unwrap().id,
+      changeRequestId: id,
       approvedBy: f.approver,
       createdBy: f.approver
     }
   ]);
-  const open = await items.getMethodChangeRequests(as.system(), {
-    root: { type: "job", id: f.method }
-  });
-  expect(open.isOk() && open.value).toEqual([]);
 });
 
 test("submitting a request removes the author's draft of those changes", async ({
@@ -1338,7 +1621,22 @@ test("approving some rows returns the rest pointing at the rows it made, so they
     baseValues: {}
   });
 
-  const result = await f.approve([requestId], { rows: ["step:tack"] });
+  // The review ticks a new row by the lineage the request gave it.
+  const stored = await company.db
+    .selectFrom("methodChangeRequest")
+    .select("changes")
+    .where("id", "=", requestId)
+    .where("companyId", "=", company.companyId)
+    .executeTakeFirstOrThrow();
+  const { changes } = stored.changes as unknown as {
+    changes: { ref: string; lineageId: string }[];
+  };
+  const lineageOf = (ref: string) =>
+    changes.find((change) => change.ref === ref)!.lineageId;
+
+  const result = await f.approve([requestId], {
+    rows: [`step:${lineageOf("tack")}`]
+  });
 
   expect(result.isOk() && result.value).toEqual({
     approved: [{ requestId, revision: 1 }]
@@ -1366,7 +1664,11 @@ test("approving some rows returns the rest pointing at the rows it made, so they
     .where("companyId", "=", company.companyId)
     .$narrowType<{ lineageId: string }>()
     .executeTakeFirstOrThrow();
-  const left = { ...seam, parent: { lineageId: weldLineage } };
+  const left = {
+    ...seam,
+    lineageId: lineageOf("seam"),
+    parent: { lineageId: weldLineage }
+  };
   expect(
     await company.db
       .selectFrom("methodChangeRequest")

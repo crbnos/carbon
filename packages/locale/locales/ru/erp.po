@@ -47,6 +47,9 @@ msgstr "\"{0}\" недоступно на выбранной поверхнос�
 msgid "\"{column}\" is required."
 msgstr "«{column}» является обязательным."
 
+msgid "\"{reason}\" calls for a correction on this unit."
+msgstr "«{reason}» требует корректировки для этой единицы."
+
 msgid "\"{storageUnitName}\" has {childCount} direct nested storage units. Deleting it will also delete them and anything underneath them. This cannot be undone."
 msgstr "\"{storageUnitName}\" содержит {childCount} прямо вложенных единиц хранения. При удалении также будут удалены они и всё находящееся под ними. Это невозможно отменить."
 
@@ -64,7 +67,6 @@ msgid "\"{taskName}\" is done — all {0} of its Setup Map items are configured.
 msgstr "«{taskName}» готово — все {0} позиций графика наладки настроены."
 
 msgid "({issued} of {required} issued)"
-msgstr "({issued} из {required} выдано)"
 msgstr "(выдано {issued} из {required})"
 
 msgid "(excluded for this customer)"
@@ -237,8 +239,8 @@ msgid "{0, plural, one {# parameter} other {# parameters}}"
 msgstr "{0, plural, one {# параметр} other {# параметры}}"
 
 #. placeholder {0}: unused.length
-msgid "{0, plural, one {# part not placed: issued with the kit, used at no step} other {# parts not placed: issued with the kit, used at no step}}"
-msgstr "{0, plural, one {# деталь не размещена: выдана с комплектом, не используется ни на одном шаге} other {# деталей не размещено: выданы с комплектом, не используются ни на одном шаге}}"
+msgid "{0, plural, one {# part not placed at any step: issued with the kit} other {# parts not placed at any step: issued with the kit}}"
+msgstr "{0, plural, one {# деталь не размещена ни на одном шаге: выдана вместе с комплектом} few {# детали не размещены ни на одном шаге: выданы вместе с комплектом} many {# деталей не размещены ни на одном шаге: выданы вместе с комплектом} other {# детали не размещены ни на одном шаге: выданы вместе с комплектом}}"
 
 #. placeholder {0}: parts.length
 msgid "{0, plural, one {# part on no operation} other {# parts on no operation}}"
@@ -274,7 +276,6 @@ msgstr "{0, plural, one {# строка связана с данными вне 
 
 #. placeholder {0}: added.steps
 #. placeholder {0}: op.steps.length
-#. placeholder {0}: steps.length
 msgid "{0, plural, one {# step} other {# steps}}"
 msgstr "{0, plural, one {# шаг} other {# шагов}}"
 
@@ -1201,14 +1202,14 @@ msgstr "Выдано: {count}"
 msgid "{count} items"
 msgstr "{count} номенклатур"
 
+msgid "{count} kit parts are not placed at any step."
+msgstr "Детали комплекта не размещены ни на одном шаге: {count}."
+
 msgid "{count} linked elements changed. Review the links."
 msgstr "{count} связанных элементов изменено. Пересмотрите связи."
 
 msgid "{count} of {total} units"
 msgstr "{count} из {total} единиц"
-
-msgid "{count} parts of this kit are used at no step."
-msgstr "Деталей этого комплекта не используется ни на одном шаге: {count}."
 
 msgid "{count} results"
 msgstr "{count} результатов"
@@ -1643,7 +1644,6 @@ msgid "{overInvoiced, plural, one {# line bills more than its order has left to 
 msgstr "{overInvoiced, plural, one {# строка выставляет счет-фактуру на сумму больше остатка по заказу} few {# строки выставляют счета-фактуры на сумму больше остатка по заказу} many {# строк выставляют счета-фактуры на сумму больше остатка по заказу} other {# строки выставляют счета-фактуры на сумму больше остатка по заказу}}"
 
 msgid "{overrides, plural, one {# person has their own settings} other {# people have their own settings}}"
-msgstr "{overrides, plural, one {# человек имеет собственные настройки} other {# человек имеют собственные настройки}}"
 msgstr "{overrides, plural, one {# сотрудник имеет собственные настройки} few {# сотрудника имеют собственные настройки} many {# сотрудников имеют собственные настройки} other {# сотрудника имеют собственные настройки}}"
 
 msgid "{overrides} overridden"
@@ -1888,8 +1888,8 @@ msgstr "{unmappedRequiredCount, plural, one {Сначала сопоставьт
 msgid "{unmappedTaxCodeCount, plural, one {Map the # remaining tax code first.} other {Map the # remaining tax codes first.}}"
 msgstr "{unmappedTaxCodeCount, plural, one {Сначала отобразите # оставшийся код налога.} other {Сначала отобразите # оставшихся кодов налога.}}"
 
-msgid "{unplaced} not placed: issued with the kit, used at no step"
-msgstr "{unplaced} не размещено: выдано с комплектом, не используется ни на одном шаге"
+msgid "{unplaced} not placed at any step: issued with the kit"
+msgstr "{unplaced} не размещено ни на одном шаге: выдано вместе с комплектом"
 
 msgid "{unread} unread"
 msgstr "{unread} непрочитанных"
@@ -1977,9 +1977,6 @@ msgstr "<0/> и выше"
 msgid "<0>↑</0> <1>↓</1> move through the rows · <2>⌘D</2> copies a row · <3>⌫</3> deletes it · <4>⌘Z</4> undoes a change"
 msgstr "<0>↑</0> <1>↓</1> перемещение по строкам · <2>⌘D</2> копирует строку · <3>⌫</3> удаляет её · <4>⌘Z</4> отменяет изменение"
 
-msgid "<0/> and above"
-msgstr "<0/> и выше"
-
 msgid "<0>Add a supplier part</0> for this item to set a preferred supplier."
 msgstr "<0>Добавить поставщика деталей</0> для этой номенклатуры, чтобы установить основного поставщика."
 
@@ -2051,11 +2048,11 @@ msgstr "1 позиция отмечена как отобрана"
 msgid "1 job created"
 msgstr "1 задание создано"
 
+msgid "1 kit part is not placed at any step."
+msgstr "Одна деталь комплекта не размещена ни на одном шаге."
+
 msgid "1 line"
 msgstr "1 строка"
-
-msgid "1 part of this kit is used at no step."
-msgstr "1 деталь этого комплекта не используется ни на одном шаге."
 
 msgid "1 part skipped — it already has an open job"
 msgstr "1 деталь пропущена — у неё уже есть открытое задание"
@@ -4200,7 +4197,7 @@ msgstr "Добавить шаг"
 msgid "Add Step"
 msgstr "Добавить шаг"
 
-#. placeholder {0}: steps.length + 1
+#. placeholder {0}: stepCount + 1
 msgid "Add step {0} to Op {number}"
 msgstr "Добавить шаг {0} в оп. {number}"
 
@@ -4224,6 +4221,9 @@ msgstr "Добавьте арендованные активы, чтобы ув�
 
 msgid "Add the next capability on the same system instead of buying another tool."
 msgstr "Добавьте следующую возможность в ту же систему вместо покупки другого инструмента."
+
+msgid "Add the process to a work center, or create a work center that runs it."
+msgstr "Добавьте процесс в рабочий центр или создайте рабочий центр, который его выполняет."
 
 msgid "Add the rates before the first request."
 msgstr "Добавьте ставки перед первым запросом."
@@ -4784,6 +4784,9 @@ msgstr "Решение принимает утверждающий по этой
 msgid "An approver of this item decides. The Draft is read only until then."
 msgstr "Решение принимает утверждающий по этой номенклатуре. До этого Черновик доступен только для чтения."
 
+msgid "An approver reviews these changes. The method changes when they approve them."
+msgstr "Утверждающий проверяет эти изменения. Метод изменится после того, как они будут утверждены."
+
 msgid "An asset is a finance lease when any of these is true, and an operating lease when none is."
 msgstr "Актив является финансовой арендой, если справедливо любое из этих условий, и операционной арендой, если ни одно не справедливо."
 
@@ -5284,7 +5287,6 @@ msgid "Approval Date"
 msgstr "Дата утверждения"
 
 msgid "Approval is required at or above this amount, and below the next enabled rule's minimum"
-msgstr "Утверждение требуется при этой сумме и выше, но ниже минимума следующего включенного правила"
 msgstr "Утверждение требуется от этой суммы и выше, но ниже минимума следующего включённого правила"
 
 msgid "Approval Rejected"
@@ -5362,7 +5364,6 @@ msgid "Approved <0/> by <1/>"
 msgstr "Утверждено <0/> пользователем <1/>"
 
 msgid "Approved At"
-msgstr "Дата утверждения"
 msgstr "Утверждено (дата)"
 
 msgid "Approved By"
@@ -7163,7 +7164,6 @@ msgid "Both finishes compared against a date you choose."
 msgstr "Оба варианта завершения сравниваются с выбранной вами датой"
 
 msgid "Both lines' issued quantities change. Stock and cost do not."
-msgstr "Выданные количества обеих строк изменятся. Запас и себестоимость — нет."
 msgstr "Меняются выданные количества обеих строк. Запас и себестоимость не меняются."
 
 msgid "Both tests pass; consider Not funded (§41(d)(4)(H))"
@@ -9417,7 +9417,6 @@ msgstr "Режим консоли"
 
 #. placeholder {0}: data.pinError.toLowerCase()
 msgid "Console mode enabled, but {0}. Set one from Users → Accounts → Set Console PIN."
-msgstr "Режим консоли включен, но {0}. Задайте PIN-код консоли в разделе Пользователи → Учетные записи → Задать PIN-код консоли."
 msgstr "Режим консоли включён, но {0}. Задайте PIN консоли: Пользователи → Учётные записи → Задать PIN консоли."
 
 msgid "Console mode has been enabled. Use this PIN to identify yourself at MES terminals."
@@ -9436,7 +9435,6 @@ msgid "Console Operator Created"
 msgstr "Оператор консоли создан"
 
 msgid "Console PIN"
-msgstr "PIN-код консоли"
 msgstr "PIN консоли"
 
 msgid "Construction in Progress"
@@ -10020,7 +10018,6 @@ msgid "Correct traceability of {trackingNumber}"
 msgstr "Исправить прослеживаемость {trackingNumber}"
 
 msgid "Correct which parts are recorded in this unit. Corrections are added to its history with your name and reason. Nothing is erased."
-msgstr "Исправьте, какие детали записаны в этой единице. Исправления добавляются в её историю с вашим именем и причиной. Ничего не стирается."
 msgstr "Исправьте, какие детали учтены в этой единице. Исправления добавляются в её историю с вашим именем и причиной. Ничего не удаляется."
 
 msgid "Corrected Quantity"
@@ -10454,7 +10451,6 @@ msgid "Create a new production job to fulfill the sales order"
 msgstr "Создать новый производственный заказ для выполнения заказа покупателя"
 
 msgid "Create a new role for different access."
-msgstr "Создайте новую роль для другого доступа."
 msgstr "Создайте новую роль для других прав доступа."
 
 msgid "Create a new Stripe customer instead"
@@ -10480,6 +10476,9 @@ msgstr "Создать заказ покупателя"
 
 msgid "Create a shared section"
 msgstr "Создать общую секцию"
+
+msgid "Create a work center at this location."
+msgstr "Создайте рабочий центр на этой площадке."
 
 msgid "Create Account"
 msgstr "Создать учетную запись"
@@ -14639,7 +14638,6 @@ msgid "Every part file, such as a drawing, starts ticked when you send an RFQ or
 msgstr "Все файлы деталей, например чертежи, при отправке запроса цен или коммерческого предложения сразу отмечены. Снимите отметку с тех, что не нужно отправлять."
 
 msgid "Every person on this type loses their own settings and gets the type's access. It runs in the background, and you get a notification when it ends."
-msgstr "Каждый сотрудник этого типа теряет собственные настройки и получает доступ по типу. Процесс выполняется в фоне, по его завершении вы получите уведомление."
 msgstr "Каждый сотрудник этого типа теряет собственные настройки и получает доступ, заданный для типа. Операция выполняется в фоне, по её завершении вы получите уведомление."
 
 msgid "Every posted journal line in a period"
@@ -16095,6 +16093,9 @@ msgstr "Из комплекта"
 
 msgid "from kit {kit}"
 msgstr "из комплекта {kit}"
+
+msgid "from kit {kitId} · {name}"
+msgstr "из комплекта {kitId} · {name}"
 
 msgid "From kit {kitReadableId}"
 msgstr "Из комплекта {kitReadableId}"
@@ -19090,9 +19091,6 @@ msgstr "Передачи труда"
 msgid "Labor unit"
 msgstr "Единица труда"
 
-msgid "Labor Unit"
-msgstr "Единица труда"
-
 msgid "Labor Warranty"
 msgstr "Гарантия на труд"
 
@@ -19727,7 +19725,6 @@ msgid "link outside company"
 msgstr "связь вне организации"
 
 msgid "Link part"
-msgstr "Привязать деталь"
 msgstr "Связать деталь"
 
 msgid "Link this Carbon customer to one of them, or create a separate Stripe customer."
@@ -21542,7 +21539,6 @@ msgid "Needed {0}"
 msgstr "Требуется {0}"
 
 msgid "Needed by"
-msgstr "Требуется к"
 msgstr "Нужно к"
 
 msgid "Needed By"
@@ -22266,7 +22262,6 @@ msgid "No {departmentName} work is scheduled at this location."
 msgstr "Работа отдела {departmentName} не запланирована на этой площадке."
 
 msgid "No {statusName} requisitions"
-msgstr "Нет заявок со статусом {statusName}"
 msgstr "Нет заявок на закупку в статусе «{statusName}»"
 
 msgid "No {title} yet"
@@ -23045,7 +23040,6 @@ msgid "No parts"
 msgstr "Нет деталей"
 
 msgid "No parts are recorded in this unit."
-msgstr "В этой единице не записаны детали."
 msgstr "В этой единице не учтено ни одной детали."
 
 msgid "No parts changed."
@@ -23519,8 +23513,14 @@ msgstr "На складе нет записей о наличии этого т�
 msgid "No work center"
 msgstr "Нет рабочего центра"
 
+msgid "No work center at this location"
+msgstr "На этой площадке нет рабочего центра"
+
 msgid "No work center at this location can run this operation, so it isn't on the schedule. Give it a work center that runs its process, or add its process to a work center at this location."
 msgstr "На этой площадке ни один рабочий центр не может выполнить эту операцию, поэтому она не попадает в график. Назначьте ей рабочий центр, который выполняет её процесс, или добавьте процесс в рабочий центр на этой площадке."
+
+msgid "No work center runs this process"
+msgstr "Ни один рабочий центр не выполняет этот процесс"
 
 msgid "No work center utilization data within range"
 msgstr "Нет данных об использовании рабочего центра в указанном диапазоне"
@@ -23566,7 +23566,6 @@ msgid "Nobody is qualified. Add someone to the process's ability."
 msgstr "Никто не имеет требуемого навыка. Добавьте сотрудника к этому навыку процесса."
 
 msgid "Nobody on this type has their own settings."
-msgstr "Ни у кого из сотрудников этого типа нет собственных настроек."
 msgstr "Ни у одного сотрудника этого типа нет собственных настроек."
 
 msgid "Nobody staffed"
@@ -23746,8 +23745,8 @@ msgstr "Не по производственному заказу"
 msgid "Not on the page"
 msgstr "Нет на странице"
 
-msgid "not placed: issued with the kit, used at no step"
-msgstr "не размещено: выдано с комплектом, не используется ни на одном шаге"
+msgid "not placed at any step: issued with the kit"
+msgstr "не размещено ни на одном шаге: выдано вместе с комплектом"
 
 msgid "Not posted"
 msgstr "Не проведено"
@@ -24141,6 +24140,9 @@ msgstr "На {sentDate}"
 
 msgid "On a control account, Carbon opens the balance from its own open items, inventory and fixed assets. The trial balance must agree: every difference stays on Migration Clearing, which must total zero. Open an account to see its items, and ignore an invoice the prior system already settled. Apply to Trial Balance sets each control account to Carbon's total and puts what is left on Retained Earnings."
 msgstr "На счёте управления Carbon открывает остаток со своих собственных открытых номенклатур, запасов и основных средств. Пробный баланс должен совпадать: каждое расхождение остаётся на Миграционном клиринге, который должен в итоге равняться нулю. Откройте счёт, чтобы увидеть его номенклатуру, и проигнорируйте счёт-фактуру, которую предыдущая система уже оплатила. Применение к Пробному балансу устанавливает каждый счёт управления на итого Carbon и помещает остаток на Нераспределенную прибыль."
+
+msgid "On a job, the unit now runs this correction."
+msgstr "В производственном заказе единица теперь проходит эту корректировку."
 
 msgid "On a transfer kanban, the minimum quantity for the To storage unit. When on-hand plus open inbound transfers drops below it, Carbon creates a Released stock transfer for the kanban quantity."
 msgstr "На канбане перемещения минимальное количество для целевой единицы хранения. Когда наличие плюс открытые входящие перемещения упадут ниже этого значения, Carbon создает перемещение запаса в объеме канбана."
@@ -26220,7 +26222,6 @@ msgid "Pin {label}"
 msgstr "Закрепить {label}"
 
 msgid "Pin in to continue."
-msgstr "Введите PIN-код, чтобы продолжить."
 msgstr "Введите PIN, чтобы продолжить."
 
 msgid "Pin or unpin"
@@ -28514,7 +28515,6 @@ msgid "Record type"
 msgstr "Тип записи"
 
 msgid "Recorded"
-msgstr "Записано"
 msgstr "Учтено"
 
 msgid "Recorded At"
@@ -29005,8 +29005,6 @@ msgstr "Убрать {name}"
 msgid "Remove {part}"
 msgstr "Убрать {part}"
 
-msgid "Remove a setting to give this person the type's access there again. Raising or adding access needs an upgrade."
-msgstr "Уберите настройку, чтобы вернуть этому сотруднику доступ по типу учётной записи. Повышение или добавление доступа требует обновления."
 msgid "Remove a setting to give this person the type's access there again. Raising or adding access needs an upgrade."
 msgstr "Удалите настройку, чтобы этому пользователю снова вернулся доступ его типа на этих страницах. Повышение или добавление доступа требует обновления."
 
@@ -29585,7 +29583,6 @@ msgid "Require a signature to approve"
 msgstr "Требовать подпись для утверждения"
 
 msgid "Require an approver's PIN on the shop floor before scrap at or above an estimated material value is recorded"
-msgstr "Требовать PIN-код утверждающего в цехе перед регистрацией брака на сумму материалов от оценочной стоимости и выше"
 msgstr "Требовать PIN утверждающего в цехе перед регистрацией брака, если расчётная стоимость материала равна или выше указанной"
 
 msgid "Require an assigned operator before the scheduler places work at a location. When on, unstaffed work centers get no work and an operation with no manned coverage shows as unschedulable. Lights-out (24×7) work centers are exempt."
@@ -29752,7 +29749,6 @@ msgid "Reset all overrides"
 msgstr "Сбросить все переопределения"
 
 msgid "Reset all to role"
-msgstr "Сбросить всё к роли"
 msgstr "Сбросить все до роли"
 
 msgid "Reset PIN"
@@ -29883,7 +29879,7 @@ msgstr "восстановление…"
 msgid "Restrict charging to members"
 msgstr "Ограничить начисление членам"
 
-#. placeholder {0}: approval.resubmit.readableId
+#. placeholder {0}: resubmit.readableId
 msgid "Resubmit {0}"
 msgstr "Отправить {0} повторно"
 
@@ -30263,6 +30259,15 @@ msgstr "Проверить и сохранить {shownCount, plural, one {# и�
 
 msgid "Review and save changes"
 msgstr "Проверить и сохранить изменения"
+
+msgid "Review and submit"
+msgstr "Проверить и отправить"
+
+msgid "Review and submit {shownCount, plural, one {# change} other {# changes}}"
+msgstr "Проверить и отправить {shownCount, plural, one {# изменение} few {# изменения} many {# изменений} other {# изменения}}"
+
+msgid "Review and submit changes"
+msgstr "Проверить и отправить изменения"
 
 msgid "Review Date"
 msgstr "Дата проверки"
@@ -30863,6 +30868,9 @@ msgstr "Примерные данные"
 msgid "Sample job · nothing is recorded"
 msgstr "Тестовый производственный заказ · ничего не записывается"
 
+msgid "Sample scan: the part is issued to this unit."
+msgstr "Пробное сканирование: деталь выдана этой единице."
+
 msgid "Sample Size"
 msgstr "Объем выборки"
 
@@ -31279,7 +31287,6 @@ msgid "Scrap Unit"
 msgstr "Единица брака"
 
 msgid "Scrap whose estimated material value is at or above this, and below the next enabled rule's minimum, needs an approver's PIN at the tablet. 0 means every scrap; it does not let this rule's approvers sign higher tiers."
-msgstr "Брак, оценочная стоимость материалов которого не ниже этого значения и ниже минимума следующего включённого правила, требует PIN-кода утверждающего на планшете. 0 означает любой брак; это не позволяет утверждающим этого правила подписывать более высокие уровни."
 msgstr "Брак, расчётная стоимость материала которого равна этому значению или выше и ниже минимума следующего включённого правила, требует PIN утверждающего на планшете. 0 означает весь брак; это не позволяет утверждающим этого правила подписывать более высокие уровни."
 
 msgid "Scrapped"
@@ -31704,8 +31711,8 @@ msgstr "Выберите номенклатуру, чтобы сравнить �
 msgid "Select an item to configure"
 msgstr "Выберите элемент для настройки"
 
-msgid "Select an operation or step to edit it. Changes stay in this draft until you review and save them."
-msgstr "Выберите операцию или шаг для изменения. Изменения остаются в этом черновике, пока вы не рассмотрите и не сохраните их."
+msgid "Select an operation or step to edit it. Changes stay in this draft until you review them."
+msgstr "Выберите операцию или шаг для изменения. Изменения остаются в этом черновике, пока вы не рассмотрите их."
 
 msgid "Select an operation…"
 msgstr "Выберите операцию…"
@@ -32339,7 +32346,6 @@ msgid "Set every page of {0} to {1}"
 msgstr "Установить для каждой страницы {0} значение {1}"
 
 msgid "Set module-level access, then expand a module to fine-tune each of its pages. A change reaches everyone with this type on their next request, except <0>{overrides, plural, one {# person} other {# people}}</0> with their own settings."
-msgstr "Задайте доступ на уровне модуля, затем раскройте модуль, чтобы точно настроить каждую его страницу. Изменение применяется ко всем с этим типом при их следующем запросе, кроме <0>{overrides, plural, one {# сотрудник} few {# сотрудника} many {# сотрудников} other {# сотрудников}}</0> с собственными настройками."
 msgstr "Задайте доступ на уровне модуля, затем раскройте модуль, чтобы точно настроить каждую его страницу. Изменение при следующем запросе применится ко всем с этим типом, кроме имеющих собственные настройки: <0>{overrides, plural, one {# сотрудник} few {# сотрудника} many {# сотрудников} other {# сотрудника}}</0>."
 
 msgid "Set module-level access, then expand a module to fine-tune each of its pages. A change reaches everyone with this type on their next request."
@@ -32540,7 +32546,6 @@ msgid "Share this PIN with {name} so they can pin in at MES terminals."
 msgstr "Поделитесь этим PIN с {name}, чтобы они смогли войти на терминалы MES."
 
 msgid "Share this PIN with them. They enter it at the MES to pin in, or to approve scrap."
-msgstr "Передайте этот PIN-код им. Они вводят его в MES для входа по PIN-коду или для утверждения брака."
 msgstr "Передайте этот PIN им. Они вводят его в MES, чтобы войти по нему на терминале или утвердить брак."
 
 msgid "Shared"
@@ -33572,11 +33577,17 @@ msgstr "Начать {0}-дневный бесплатный пробный пе
 msgid "Start {label} timer"
 msgstr "Запустить таймер {label}"
 
+msgid "Start a correction?"
+msgstr "Начать корректировку?"
+
 msgid "Start again"
 msgstr "Начать снова"
 
 msgid "Start By"
 msgstr "Начать с"
+
+msgid "Start correction"
+msgstr "Начать корректировку"
 
 msgid "Start counting"
 msgstr "Начать подсчёт"
@@ -35621,7 +35632,6 @@ msgid "The dashed threshold you don't want inventory to fall below."
 msgstr "Пунктирный порог, ниже которого вы не хотите, чтобы опускался инвентарь."
 
 msgid "The database API reads these records only with this page, and each person reads their own."
-msgstr "API базы данных читает эти записи только через эту страницу, а каждый пользователь — только свои."
 msgstr "API базы данных читает эти записи только через эту страницу, а каждый сотрудник — только свои."
 
 msgid "The database API reads these records only with this page."
@@ -36355,7 +36365,6 @@ msgid "The part is taken from existing stock when its parent is built — no new
 msgstr "Деталь берется из существующего запаса при производстве ее родительского элемента — без создания нового производственного заказа или заказа поставщику."
 
 msgid "The part is taken from stock and recorded as consumed in this unit."
-msgstr "Деталь берётся со склада и записывается как израсходованная в этой единице."
 msgstr "Деталь берётся из запаса и учитывается как израсходованная в этой единице."
 
 msgid "The part numbers of this document cannot change now."
@@ -36690,6 +36699,12 @@ msgstr "Полки и ячейки, где физически располага
 msgid "The shop cannot finish this by {promised}."
 msgstr "Цех не сможет завершить это к {promised}."
 
+msgid "The shop floor runs an Inspection operation's inspection plan, not its steps: these {count} steps are not shown, and their results start no correction. Make it a Process or Assembly operation to run them."
+msgstr "Цех выполняет план контроля операции контроля, а не её шаги. Эти шаги ({count}) не показаны, и их результаты не запускают корректировку. Чтобы выполнять их, сделайте операцию «Процесс» или «Сборка»."
+
+msgid "The shop floor runs an Inspection operation's inspection plan, not its steps: this step is not shown, and its results start no correction. Make it a Process or Assembly operation to run the step."
+msgstr "Цех выполняет план контроля операции контроля, а не её шаги. Этот шаг не показан, и его результаты не запускают корректировку. Чтобы выполнить шаг, сделайте операцию «Процесс» или «Сборка»."
+
 msgid "The shop supplies and consumables you keep on hand"
 msgstr "Расходные материалы и товары, которые вы держите под рукой"
 
@@ -36951,9 +36966,6 @@ msgstr "Значения нарушают правило «{constraint}»."
 msgid "The version changed under this request"
 msgstr "Версия изменилась после этого запроса"
 
-msgid "The version changed under your change. It is a request now, returned to you with the conflicts."
-msgstr "Версия изменилась, пока вы вносили изменения. Теперь это запрос, который возвращён вам с конфликтами."
-
 msgid "The version changes a {entity} the job removed"
 msgstr "Версия меняет {entity}, который производственный заказ убрал"
 
@@ -37012,7 +37024,6 @@ msgid "Their next backflush will be refused until each material has a storage un
 msgstr "Следующее ретроградное списание будет отклонено, пока каждый материал не будет иметь единицу хранения."
 
 msgid "Their own settings win over this type on the pages they cover, so a change to the type does not reach them there."
-msgstr "На страницах, которые они охватывают, их собственные настройки важнее настроек этого типа, поэтому изменение типа туда не распространяется."
 msgstr "Их собственные настройки имеют приоритет над этим типом на охваченных ими страницах, поэтому изменение типа до них там не дойдёт."
 
 msgid "Theme"
@@ -37030,14 +37041,23 @@ msgstr "Затем"
 msgid "Then adjusted for"
 msgstr "Затем отрегулировано для"
 
+msgid "Then back to Op {targetOperation}"
+msgstr "Затем возврат к операции {targetOperation}"
+
 msgid "Then by"
 msgstr "Затем по"
 
 msgid "Then continue"
 msgstr "Затем продолжить"
 
+msgid "Then continues to the next operation"
+msgstr "Затем переход к следующей операции"
+
 msgid "Then re-inspect"
 msgstr "Затем повторно проконтролировать"
+
+msgid "Then re-inspects here"
+msgstr "Затем повторный контроль здесь"
 
 msgid "There are more received than ordered"
 msgstr "Получено больше, чем было заказано"
@@ -37300,6 +37320,9 @@ msgstr "Эта информация будет видна всем пользо�
 msgid "this inspection"
 msgstr "этот контроль"
 
+msgid "This Inspection operation has no inspection plan, so the shop floor records only an overall pass or fail."
+msgstr "У этой операции контроля нет плана контроля, поэтому цех фиксирует только общий результат: годен или не годен."
+
 msgid "this inspection plan"
 msgstr "этот план контроля"
 
@@ -37489,6 +37512,9 @@ msgstr "Эта страница вашего центра внедрения р�
 msgid "This part has {quantityOnHand} on hand at this location. No Stock means it will be neither planned nor consumed."
 msgstr "Эта деталь имеет {quantityOnHand} на складе в этом месте. Режим \"No Stock\" означает, что она не будет ни планироваться, ни использоваться."
 
+msgid "This part is a loose kit, so its parts are issued into this job and used at this method's steps."
+msgstr "Эта деталь — россыпной комплект, поэтому её детали выдаются в этот производственный заказ и используются на шагах этого метода."
+
 msgid "This part is activated when change notice {activationLockId} is released."
 msgstr "Эта деталь активизируется при запуске извещения об изменении {activationLockId}."
 
@@ -37523,7 +37549,6 @@ msgid "This period is closed, so its checklist is read-only."
 msgstr "Этот период закрыт, поэтому его чек-лист доступен только для чтения."
 
 msgid "This person has no own settings. They have the type's access."
-msgstr "У этого пользователя нет собственных настроек. Действуют права его типа."
 msgstr "У этого пользователя нет собственных настроек. Доступ соответствует его типу."
 
 msgid "This PIN will not be shown again."
@@ -39467,6 +39492,9 @@ msgstr "Использовать значение из запроса"
 msgid "Use this when the invoice was entered in Carbon and the same bill is in Ramp. At the next sync Carbon checks the bill against this invoice and marks it synced in Ramp without posting anything. Ramp's payment then pays this invoice."
 msgstr "Используйте, когда счет-фактура внесена в Carbon, а тот же счет есть в Ramp. При следующей синхронизации Carbon сверит счет в Ramp с этой счет-фактурой и отметит его как синхронизированный в Ramp, ничего не проводя. Платеж в Ramp затем оплатит эту счет-фактуру."
 
+msgid "Used {uses} of {maxAttempts}"
+msgstr "Использовано {uses} из {maxAttempts}"
+
 msgid "Used at"
 msgstr "Используется в"
 
@@ -41325,7 +41353,6 @@ msgid "You name a project owner with decision authority"
 msgstr "Вы назначаете ответственного проекта с правом принятия решений"
 
 msgid "You need {pageList}"
-msgstr "Вам нужно: {pageList}"
 msgstr "Требуется {pageList}"
 
 msgid "You need {pageList}: {levelName}"

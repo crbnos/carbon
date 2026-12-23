@@ -52,9 +52,6 @@ export type RowSelection = {
   onToggle: (key: string) => void;
 };
 
-/** When the "after" side lands: on save, on approval, if approved, or already (History). */
-export type StoryMode = "save" | "approve" | "submit" | "history";
-
 const namesOf = (
   rows: readonly { id: string | null; name: string | null }[] | null | undefined
 ): Record<string, string> =>

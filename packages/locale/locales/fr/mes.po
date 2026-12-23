@@ -324,7 +324,6 @@ msgid "{stationName} has no console PIN to exit with. An admin can set one in <0
 msgstr "{stationName} n'a pas de code PIN de console pour quitter le mode console. Un administrateur peut en définir un dans <0>Utilisateurs › Comptes</0>."
 
 msgid "{total} for {units}"
-msgstr "{total} pour {units}"
 msgstr "{stationName} n'a pas de PIN de console pour quitter. Un administrateur peut en définir un dans <0>Utilisateurs › Comptes</0>."
 
 msgid "{unbinned} in stock, in no bin"
@@ -605,14 +604,12 @@ msgid "Approve and Log Scrap"
 msgstr "Approuver et enregistrer le rebut"
 
 msgid "Approve and Record Partial"
-msgstr "Approuver et enregistrer le partiel"
 msgstr "Approuver et enregistrer la quantité partielle"
 
 msgid "Approve and Reject Lot"
 msgstr "Approuver et rejeter le lot"
 
 msgid "Approve and Scrap"
-msgstr "Approuver et mettre au rebut"
 msgstr "Approuver et rebuter"
 
 msgid "AQL"
@@ -1455,7 +1452,6 @@ msgid "Enter PIN for {0}"
 msgstr "Saisir le NIP pour {0}"
 
 msgid "Enter PIN for {selectedName}"
-msgstr "Saisir le code PIN de {selectedName}"
 msgstr "Saisir le PIN de {selectedName}"
 
 msgid "Enter the 6-digit code from your authenticator app"
@@ -1465,7 +1461,6 @@ msgid "Enter the 6-digit code from your authenticator app to resume."
 msgstr "Entrez le code à 6 chiffres de votre application d'authentification pour continuer."
 
 msgid "Enter the PIN for {selectedName} to exit console mode"
-msgstr "Saisir le code PIN de {selectedName} pour quitter le mode console"
 msgstr "Saisissez le PIN de {selectedName} pour quitter le mode console"
 
 msgid "Error"
@@ -2479,8 +2474,6 @@ msgid "No notes on this operation yet."
 msgstr "Aucune note sur cette opération pour l'instant."
 
 msgid "No one who can approve this scrap has a console PIN. Ask an admin to set one for an approver."
-msgstr "Aucune personne pouvant approuver ce rebut ne dispose d'un code PIN de console. Demandez à un administrateur d'en définir un pour un approbateur."
-msgid "No one who can approve this scrap has a console PIN. Ask an admin to set one for an approver."
 msgstr "Aucune personne pouvant approuver ce rebut n'a de PIN de console. Demandez à un administrateur d'en définir un pour un approbateur."
 
 msgid "No open inspections"
@@ -2863,10 +2856,6 @@ msgid "Operators will pin in here with their own PIN."
 msgstr "Les opérateurs se connecteront ici avec leur propre code PIN."
 
 msgid "Operators will pin in here with their own PIN. To leave console mode later, enter your console PIN."
-msgstr "Les opérateurs se connecteront ici avec leur propre code PIN. Pour quitter le mode console plus tard, saisissez votre code PIN de console."
-msgstr "Les opérateurs s'identifieront ici avec leur propre PIN."
-
-msgid "Operators will pin in here with their own PIN. To leave console mode later, enter your console PIN."
 msgstr "Les opérateurs s'identifieront ici avec leur propre PIN. Pour quitter le mode console plus tard, saisissez votre PIN de console."
 
 msgid "Optional"
@@ -3092,10 +3081,6 @@ msgstr "Prélèvement à la place de {substitutedFrom}, l'article de l'ordre de 
 
 msgid "PIN"
 msgstr "Code PIN"
-
-msgid "Pin in to continue."
-msgstr "Connectez-vous avec votre code PIN pour continuer."
-msgstr "PIN"
 
 msgid "Pin in to continue."
 msgstr "Saisissez votre PIN pour continuer."
@@ -4382,9 +4367,8 @@ msgstr "Thèmes"
 msgid "then"
 msgstr "puis"
 
-#. placeholder {0}: correction.targetOperationPosition
-msgid "Then back to Op {0}"
-msgstr "Puis retour à l'Op {0}"
+msgid "Then back to Op {targetOperation}"
+msgstr "Puis retour à l'opération {targetOperation}"
 
 msgid "Then continues to the next operation"
 msgstr "Puis passe à l'opération suivante"
@@ -4488,8 +4472,6 @@ msgstr "Cet échantillon a été supprimé"
 msgid "This sample's part was removed."
 msgstr "La pièce de cet échantillon a été retirée."
 
-msgid "This scrap is worth about <0>{value}</0> in material. An approver must enter their PIN before it is recorded."
-msgstr "Ce rebut vaut environ <0>{value}</0> en matière première. Un approbateur doit saisir son code PIN avant l'enregistrement."
 msgid "This scrap is worth about <0>{value}</0> in material. An approver must enter their PIN before it is recorded."
 msgstr "Ce rebut vaut environ <0>{value}</0> en matière. Un approbateur doit saisir son PIN avant son enregistrement."
 
@@ -4776,10 +4758,8 @@ msgstr "Téléversement de la photo"
 msgid "Use a different account"
 msgstr "Utiliser un compte différent"
 
-#. placeholder {0}: correction.uses
-#. placeholder {1}: correction.maxAttempts
-msgid "Used {0} of {1}"
-msgstr "Utilisé {0} sur {1}"
+msgid "Used {uses} of {maxAttempts}"
+msgstr "Utilisée {uses} sur {maxAttempts}"
 
 msgid "Used at step {steps}: {quantity}"
 msgstr "Utilisé à l'étape {steps} : {quantity}"
@@ -4889,7 +4869,6 @@ msgid "Without one, signing out is the only way to leave console mode."
 msgstr "Sans code PIN, la déconnexion est le seul moyen de quitter le mode console."
 
 msgid "Work"
-msgstr "Travail"
 msgstr "Sans PIN, la déconnexion est le seul moyen de quitter le mode console."
 
 msgid "Work Center"
@@ -4932,7 +4911,6 @@ msgid "You don't have the {processName} ability"
 msgstr "Vous n'avez pas la compétence {processName}"
 
 msgid "You have no console PIN"
-msgstr "Vous n'avez pas de code PIN de console"
 msgstr "Vous n'avez pas de PIN de console"
 
 msgid "You need {pageList}"
@@ -4942,7 +4920,6 @@ msgid "You need {pageList}: {levelName}"
 msgstr "Vous avez besoin de {pageList} : {levelName}"
 
 msgid "You need access to {pageList}"
-msgstr "Vous avez besoin d'un accès à {pageList}"
 msgstr "Vous devez avoir accès à {pageList}"
 
 msgid "You've been clocked in for {hoursElapsed} hours. Did you forget to clock out?"

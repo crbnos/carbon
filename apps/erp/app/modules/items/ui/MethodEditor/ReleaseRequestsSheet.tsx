@@ -7,7 +7,6 @@ import {
   Alert,
   AlertDescription,
   AlertTitle,
-  Badge,
   Button,
   cn,
   Drawer,
@@ -24,7 +23,7 @@ import {
 import { formatRelativeTime } from "@carbon/utils/date";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useId, useMemo, useState } from "react";
-import { LuChevronRight, LuFactory, LuInbox } from "react-icons/lu";
+import { LuChevronRight, LuFactory } from "react-icons/lu";
 import { useNavigate, useParams } from "react-router";
 import { EmployeeAvatar } from "~/components";
 import { useUser } from "~/hooks";
@@ -72,51 +71,36 @@ export function ReleaseRequestStatusPill({
 }
 
 /**
- * An item method's Requests button: the item's release requests, with the
- * count of those waiting on an approver.
+ * An item's release requests, newest first. `RequestsButton` opens it and
+ * counts those that wait.
  */
-export function ReleaseRequestsButton({ itemId }: { itemId: string }) {
-  const { t } = useLingui();
-  const [open, setOpen] = useState(false);
-  const releases = useMethodReleases(itemId);
-  const pending = (releases.data ?? []).filter(
-    (r) => r.status === "Pending"
-  ).length;
+export function ReleaseRequestsSheet({
+  itemId,
+  open,
+  onOpenChange
+}: {
+  itemId: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   return (
-    <>
-      <Button
-        aria-label={t`Requests`}
-        variant="secondary"
-        leftIcon={<LuInbox />}
-        onClick={() => setOpen(true)}
-      >
-        <span className="hidden @min-[72rem]:inline">
-          <Trans>Requests</Trans>
-        </span>
-        {pending > 0 && (
-          <Badge variant="secondary" className="ml-1 tabular-nums">
-            {pending}
-          </Badge>
-        )}
-      </Button>
-      <Drawer open={open} onOpenChange={setOpen}>
-        <DrawerContent size="xl">
-          <DrawerHeader>
-            <DrawerTitle>
-              <Trans>Release requests</Trans>
-            </DrawerTitle>
-            <DrawerDescription>
-              <Trans>
-                Requests to make a Draft version Active, newest first.
-              </Trans>
-            </DrawerDescription>
-          </DrawerHeader>
-          <DrawerBody>
-            <ReleaseQueue itemId={itemId} />
-          </DrawerBody>
-        </DrawerContent>
-      </Drawer>
-    </>
+    <Drawer open={open} onOpenChange={onOpenChange}>
+      <DrawerContent size="xl">
+        <DrawerHeader>
+          <DrawerTitle>
+            <Trans>Release requests</Trans>
+          </DrawerTitle>
+          <DrawerDescription>
+            <Trans>
+              Requests to make a Draft version Active, newest first.
+            </Trans>
+          </DrawerDescription>
+        </DrawerHeader>
+        <DrawerBody>
+          <ReleaseQueue itemId={itemId} />
+        </DrawerBody>
+      </DrawerContent>
+    </Drawer>
   );
 }
 
@@ -216,7 +200,11 @@ function ReleaseReview({
   row: MethodReleaseRow;
   onDone: () => void;
 }) {
-  const release = useMethodRelease(row.makeMethodId);
+  // Read again on each open: an approver who had the Draft open before the
+  // request was made holds a read that has none.
+  const release = useMethodRelease(row.makeMethodId, {
+    refetchOnMount: "always"
+  });
   const document = useLoaderQuery<MethodDocumentJson>(
     row.status === "Pending"
       ? path.to.api.methodDocument("make", row.makeMethodId)
@@ -239,6 +227,8 @@ function ReleaseReview({
   // The read names the version's latest request: an older row is history.
   const current =
     state.request?.requestedAt === row.requestedAt ? state.request : null;
+  if (row.status === "Pending" && !current && release.isFetching)
+    return <Spinner className="size-4" />;
 
   return (
     <div className="flex w-full flex-col gap-4">

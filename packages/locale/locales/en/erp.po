@@ -47,6 +47,9 @@ msgstr "\"{0}\" isn't available on the selected surface(s). Pick another field."
 msgid "\"{column}\" is required."
 msgstr "\"{column}\" is required."
 
+msgid "\"{reason}\" calls for a correction on this unit."
+msgstr "\"{reason}\" calls for a correction on this unit."
+
 msgid "\"{storageUnitName}\" has {childCount} direct nested storage units. Deleting it will also delete them and anything underneath them. This cannot be undone."
 msgstr "\"{storageUnitName}\" has {childCount} direct nested storage units. Deleting it will also delete them and anything underneath them. This cannot be undone."
 
@@ -236,8 +239,8 @@ msgid "{0, plural, one {# parameter} other {# parameters}}"
 msgstr "{0, plural, one {# parameter} other {# parameters}}"
 
 #. placeholder {0}: unused.length
-msgid "{0, plural, one {# part not placed: issued with the kit, used at no step} other {# parts not placed: issued with the kit, used at no step}}"
-msgstr "{0, plural, one {# part not placed: issued with the kit, used at no step} other {# parts not placed: issued with the kit, used at no step}}"
+msgid "{0, plural, one {# part not placed at any step: issued with the kit} other {# parts not placed at any step: issued with the kit}}"
+msgstr "{0, plural, one {# part not placed at any step: issued with the kit} other {# parts not placed at any step: issued with the kit}}"
 
 #. placeholder {0}: parts.length
 msgid "{0, plural, one {# part on no operation} other {# parts on no operation}}"
@@ -273,7 +276,6 @@ msgstr "{0, plural, one {# row links to data outside this company, so it can't b
 
 #. placeholder {0}: added.steps
 #. placeholder {0}: op.steps.length
-#. placeholder {0}: steps.length
 msgid "{0, plural, one {# step} other {# steps}}"
 msgstr "{0, plural, one {# step} other {# steps}}"
 
@@ -1200,14 +1202,14 @@ msgstr "{count} grants"
 msgid "{count} items"
 msgstr "{count} items"
 
+msgid "{count} kit parts are not placed at any step."
+msgstr "{count} kit parts are not placed at any step."
+
 msgid "{count} linked elements changed. Review the links."
 msgstr "{count} linked elements changed. Review the links."
 
 msgid "{count} of {total} units"
 msgstr "{count} of {total} units"
-
-msgid "{count} parts of this kit are used at no step."
-msgstr "{count} parts of this kit are used at no step."
 
 msgid "{count} results"
 msgstr "{count} results"
@@ -1886,8 +1888,8 @@ msgstr "{unmappedRequiredCount, plural, one {Map the # remaining required accoun
 msgid "{unmappedTaxCodeCount, plural, one {Map the # remaining tax code first.} other {Map the # remaining tax codes first.}}"
 msgstr "{unmappedTaxCodeCount, plural, one {Map the # remaining tax code first.} other {Map the # remaining tax codes first.}}"
 
-msgid "{unplaced} not placed: issued with the kit, used at no step"
-msgstr "{unplaced} not placed: issued with the kit, used at no step"
+msgid "{unplaced} not placed at any step: issued with the kit"
+msgstr "{unplaced} not placed at any step: issued with the kit"
 
 msgid "{unread} unread"
 msgstr "{unread} unread"
@@ -1975,9 +1977,6 @@ msgstr "<0/> and above"
 msgid "<0>↑</0> <1>↓</1> move through the rows · <2>⌘D</2> copies a row · <3>⌫</3> deletes it · <4>⌘Z</4> undoes a change"
 msgstr "<0>↑</0> <1>↓</1> move through the rows · <2>⌘D</2> copies a row · <3>⌫</3> deletes it · <4>⌘Z</4> undoes a change"
 
-msgid "<0/> and above"
-msgstr "<0/> and above"
-
 msgid "<0>Add a supplier part</0> for this item to set a preferred supplier."
 msgstr "<0>Add a supplier part</0> for this item to set a preferred supplier."
 
@@ -2049,11 +2048,11 @@ msgstr "1 item marked as picked"
 msgid "1 job created"
 msgstr "1 job created"
 
+msgid "1 kit part is not placed at any step."
+msgstr "1 kit part is not placed at any step."
+
 msgid "1 line"
 msgstr "1 line"
-
-msgid "1 part of this kit is used at no step."
-msgstr "1 part of this kit is used at no step."
 
 msgid "1 part skipped — it already has an open job"
 msgstr "1 part skipped — it already has an open job"
@@ -4198,7 +4197,7 @@ msgstr "Add step"
 msgid "Add Step"
 msgstr "Add Step"
 
-#. placeholder {0}: steps.length + 1
+#. placeholder {0}: stepCount + 1
 msgid "Add step {0} to Op {number}"
 msgstr "Add step {0} to Op {number}"
 
@@ -4222,6 +4221,9 @@ msgstr "Add the leased assets to see how each one is accounted for."
 
 msgid "Add the next capability on the same system instead of buying another tool."
 msgstr "Add the next capability on the same system instead of buying another tool."
+
+msgid "Add the process to a work center, or create a work center that runs it."
+msgstr "Add the process to a work center, or create a work center that runs it."
 
 msgid "Add the rates before the first request."
 msgstr "Add the rates before the first request."
@@ -4781,6 +4783,9 @@ msgstr "An approver of this item decides."
 
 msgid "An approver of this item decides. The Draft is read only until then."
 msgstr "An approver of this item decides. The Draft is read only until then."
+
+msgid "An approver reviews these changes. The method changes when they approve them."
+msgstr "An approver reviews these changes. The method changes when they approve them."
 
 msgid "An asset is a finance lease when any of these is true, and an operating lease when none is."
 msgstr "An asset is a finance lease when any of these is true, and an operating lease when none is."
@@ -10472,6 +10477,9 @@ msgstr "Create a sales order"
 msgid "Create a shared section"
 msgstr "Create a shared section"
 
+msgid "Create a work center at this location."
+msgstr "Create a work center at this location."
+
 msgid "Create Account"
 msgstr "Create Account"
 
@@ -16086,6 +16094,9 @@ msgstr "From kit"
 msgid "from kit {kit}"
 msgstr "from kit {kit}"
 
+msgid "from kit {kitId} · {name}"
+msgstr "from kit {kitId} · {name}"
+
 msgid "From kit {kitReadableId}"
 msgstr "From kit {kitReadableId}"
 
@@ -19079,9 +19090,6 @@ msgstr "Labor Transfers"
 
 msgid "Labor unit"
 msgstr "Labor unit"
-
-msgid "Labor Unit"
-msgstr "Labor Unit"
 
 msgid "Labor Warranty"
 msgstr "Labor Warranty"
@@ -23505,8 +23513,14 @@ msgstr "No warehouse stock is on record for this item. You can still pick it —
 msgid "No work center"
 msgstr "No work center"
 
+msgid "No work center at this location"
+msgstr "No work center at this location"
+
 msgid "No work center at this location can run this operation, so it isn't on the schedule. Give it a work center that runs its process, or add its process to a work center at this location."
 msgstr "No work center at this location can run this operation, so it isn't on the schedule. Give it a work center that runs its process, or add its process to a work center at this location."
+
+msgid "No work center runs this process"
+msgstr "No work center runs this process"
 
 msgid "No work center utilization data within range"
 msgstr "No work center utilization data within range"
@@ -23731,8 +23745,8 @@ msgstr "Not on a Job"
 msgid "Not on the page"
 msgstr "Not on the page"
 
-msgid "not placed: issued with the kit, used at no step"
-msgstr "not placed: issued with the kit, used at no step"
+msgid "not placed at any step: issued with the kit"
+msgstr "not placed at any step: issued with the kit"
 
 msgid "Not posted"
 msgstr "Not posted"
@@ -24126,6 +24140,9 @@ msgstr "On {sentDate}"
 
 msgid "On a control account, Carbon opens the balance from its own open items, inventory and fixed assets. The trial balance must agree: every difference stays on Migration Clearing, which must total zero. Open an account to see its items, and ignore an invoice the prior system already settled. Apply to Trial Balance sets each control account to Carbon's total and puts what is left on Retained Earnings."
 msgstr "On a control account, Carbon opens the balance from its own open items, inventory and fixed assets. The trial balance must agree: every difference stays on Migration Clearing, which must total zero. Open an account to see its items, and ignore an invoice the prior system already settled. Apply to Trial Balance sets each control account to Carbon's total and puts what is left on Retained Earnings."
+
+msgid "On a job, the unit now runs this correction."
+msgstr "On a job, the unit now runs this correction."
 
 msgid "On a transfer kanban, the minimum quantity for the To storage unit. When on-hand plus open inbound transfers drops below it, Carbon creates a Released stock transfer for the kanban quantity."
 msgstr "On a transfer kanban, the minimum quantity for the To storage unit. When on-hand plus open inbound transfers drops below it, Carbon creates a Released stock transfer for the kanban quantity."
@@ -29862,7 +29879,7 @@ msgstr "restoring…"
 msgid "Restrict charging to members"
 msgstr "Restrict charging to members"
 
-#. placeholder {0}: approval.resubmit.readableId
+#. placeholder {0}: resubmit.readableId
 msgid "Resubmit {0}"
 msgstr "Resubmit {0}"
 
@@ -30242,6 +30259,15 @@ msgstr "Review and save {shownCount, plural, one {# change} other {# changes}}"
 
 msgid "Review and save changes"
 msgstr "Review and save changes"
+
+msgid "Review and submit"
+msgstr "Review and submit"
+
+msgid "Review and submit {shownCount, plural, one {# change} other {# changes}}"
+msgstr "Review and submit {shownCount, plural, one {# change} other {# changes}}"
+
+msgid "Review and submit changes"
+msgstr "Review and submit changes"
 
 msgid "Review Date"
 msgstr "Review Date"
@@ -30841,6 +30867,9 @@ msgstr "Sample data"
 
 msgid "Sample job · nothing is recorded"
 msgstr "Sample job · nothing is recorded"
+
+msgid "Sample scan: the part is issued to this unit."
+msgstr "Sample scan: the part is issued to this unit."
 
 msgid "Sample Size"
 msgstr "Sample Size"
@@ -31682,8 +31711,8 @@ msgstr "Select an item to compare its operation times"
 msgid "Select an item to configure"
 msgstr "Select an item to configure"
 
-msgid "Select an operation or step to edit it. Changes stay in this draft until you review and save them."
-msgstr "Select an operation or step to edit it. Changes stay in this draft until you review and save them."
+msgid "Select an operation or step to edit it. Changes stay in this draft until you review them."
+msgstr "Select an operation or step to edit it. Changes stay in this draft until you review them."
 
 msgid "Select an operation…"
 msgstr "Select an operation…"
@@ -33548,11 +33577,17 @@ msgstr "Start {0} Day Free Trial"
 msgid "Start {label} timer"
 msgstr "Start {label} timer"
 
+msgid "Start a correction?"
+msgstr "Start a correction?"
+
 msgid "Start again"
 msgstr "Start again"
 
 msgid "Start By"
 msgstr "Start By"
+
+msgid "Start correction"
+msgstr "Start correction"
 
 msgid "Start counting"
 msgstr "Start counting"
@@ -36664,6 +36699,12 @@ msgstr "The shelves and bins where stock physically sits"
 msgid "The shop cannot finish this by {promised}."
 msgstr "The shop cannot finish this by {promised}."
 
+msgid "The shop floor runs an Inspection operation's inspection plan, not its steps: these {count} steps are not shown, and their results start no correction. Make it a Process or Assembly operation to run them."
+msgstr "The shop floor runs an Inspection operation's inspection plan, not its steps: these {count} steps are not shown, and their results start no correction. Make it a Process or Assembly operation to run them."
+
+msgid "The shop floor runs an Inspection operation's inspection plan, not its steps: this step is not shown, and its results start no correction. Make it a Process or Assembly operation to run the step."
+msgstr "The shop floor runs an Inspection operation's inspection plan, not its steps: this step is not shown, and its results start no correction. Make it a Process or Assembly operation to run the step."
+
 msgid "The shop supplies and consumables you keep on hand"
 msgstr "The shop supplies and consumables you keep on hand"
 
@@ -36925,9 +36966,6 @@ msgstr "The values break the rule \"{constraint}\"."
 msgid "The version changed under this request"
 msgstr "The version changed under this request"
 
-msgid "The version changed under your change. It is a request now, returned to you with the conflicts."
-msgstr "The version changed under your change. It is a request now, returned to you with the conflicts."
-
 msgid "The version changes a {entity} the job removed"
 msgstr "The version changes a {entity} the job removed"
 
@@ -37003,14 +37041,23 @@ msgstr "Then"
 msgid "Then adjusted for"
 msgstr "Then adjusted for"
 
+msgid "Then back to Op {targetOperation}"
+msgstr "Then back to Op {targetOperation}"
+
 msgid "Then by"
 msgstr "Then by"
 
 msgid "Then continue"
 msgstr "Then continue"
 
+msgid "Then continues to the next operation"
+msgstr "Then continues to the next operation"
+
 msgid "Then re-inspect"
 msgstr "Then re-inspect"
+
+msgid "Then re-inspects here"
+msgstr "Then re-inspects here"
 
 msgid "There are more received than ordered"
 msgstr "There are more received than ordered"
@@ -37273,6 +37320,9 @@ msgstr "This information will be visible to all users, so be careful what you sh
 msgid "this inspection"
 msgstr "this inspection"
 
+msgid "This Inspection operation has no inspection plan, so the shop floor records only an overall pass or fail."
+msgstr "This Inspection operation has no inspection plan, so the shop floor records only an overall pass or fail."
+
 msgid "this inspection plan"
 msgstr "this inspection plan"
 
@@ -37461,6 +37511,9 @@ msgstr "This page of your Implementation Hub is being built. Start from the comm
 
 msgid "This part has {quantityOnHand} on hand at this location. No Stock means it will be neither planned nor consumed."
 msgstr "This part has {quantityOnHand} on hand at this location. No Stock means it will be neither planned nor consumed."
+
+msgid "This part is a loose kit, so its parts are issued into this job and used at this method's steps."
+msgstr "This part is a loose kit, so its parts are issued into this job and used at this method's steps."
 
 msgid "This part is activated when change notice {activationLockId} is released."
 msgstr "This part is activated when change notice {activationLockId} is released."
@@ -39438,6 +39491,9 @@ msgstr "Use the request's value"
 
 msgid "Use this when the invoice was entered in Carbon and the same bill is in Ramp. At the next sync Carbon checks the bill against this invoice and marks it synced in Ramp without posting anything. Ramp's payment then pays this invoice."
 msgstr "Use this when the invoice was entered in Carbon and the same bill is in Ramp. At the next sync Carbon checks the bill against this invoice and marks it synced in Ramp without posting anything. Ramp's payment then pays this invoice."
+
+msgid "Used {uses} of {maxAttempts}"
+msgstr "Used {uses} of {maxAttempts}"
 
 msgid "Used at"
 msgstr "Used at"

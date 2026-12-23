@@ -2,18 +2,20 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type {
-  correctionMeasurementConditions,
-  EntityRef,
-  MethodChange,
-  MethodEntity
+import {
+  type correctionMeasurementConditions,
+  type EntityRef,
+  type MethodChange,
+  type MethodEntity,
+  methodRowKey
 } from "~/modules/items/items.models";
 import {
   canWriteField,
   METHOD_ROOT_TABLES,
   METHOD_ROW_ENTITIES,
   type MethodDocument,
-  type MethodRowEntity
+  type MethodRowEntity,
+  newTriggerName
 } from "~/modules/items/items.utils";
 import { valuesEqual } from "~/modules/shared/shared.utils";
 
@@ -1800,8 +1802,8 @@ function correctionFields(
 
 /**
  * PURE. The changeset the server's `methodChangeValidator` takes, and the
- * saved value of each field it updates (`baseValues`, keyed
- * `"{entity}:{lineageId}:{field}"`).
+ * saved value of each field it updates (`baseValues`, keyed by the row's
+ * `methodRowKey` and the field).
  *
  * Creates and moves walk the tree parents first, each row placed after its
  * sibling before it, so the server ends with the same order: the routing,
@@ -1891,14 +1893,13 @@ export function toChangeset(m: MethodModel): {
   // Where each moved row sat at the base, so an approval can see a newer
   // move of it: its operation's lineage and its order.
   for (const change of changes) {
-    // An approval reads the base of a job's rows: a correction's need none.
-    if (change.op !== "move" || change.level) continue;
-    const row = m.rows.get(
-      rowKey(change.entity as MethodRowEntity, change.lineageId)
-    );
+    if (change.op !== "move") continue;
+    // The editor keys a row as `baseValues` do.
+    const key = methodRowKey(change.entity, change.lineageId, change.level);
+    const row = m.rows.get(key as RowKey);
     const column = ORDER_COLUMN[change.entity as MethodRowEntity];
     if (!row || !column) continue;
-    const k = `${change.entity}:${change.lineageId}:position`;
+    const k = `${key}:position`;
     const parent = row.baseParent ? m.rows.get(row.baseParent) : undefined;
     baseValues[k] =
       k in m.baseValues
@@ -1934,10 +1935,8 @@ export function toChangeset(m: MethodModel): {
         fields: Object.fromEntries(fields)
       })
     );
-    // Base values name routing rows: a correction's row needs none to commit.
-    if (row.level) continue;
     for (const field of fields.keys()) {
-      const k = `${row.entity}:${row.lineageId}:${field}`;
+      const k = `${key}:${field}`;
       baseValues[k] =
         k in m.baseValues ? m.baseValues[k] : (row.data[field] ?? null);
     }
@@ -1948,6 +1947,7 @@ export function toChangeset(m: MethodModel): {
   for (const step of new Set([...m.links.keys(), ...m.baseLinks.keys()])) {
     if (isGone(m, step) || !linksChanged(m, step)) continue;
     const level = m.rows.get(step)!.level;
+    const levelOn = level ? levelRef(m, level) : undefined;
     const now = m.links.get(step) ?? EMPTY_LINKS;
     const was = m.baseLinks.get(step) ?? EMPTY_LINKS;
     const id = (l: StepLink) =>
@@ -1982,8 +1982,7 @@ export function toChangeset(m: MethodModel): {
             fields: { quantity: l.quantity }
           })
         );
-        if (level) continue;
-        const k = `${l.entity}:${id(l)}:quantity`;
+        const k = `${methodRowKey(l.entity, id(l), levelOn)}:quantity`;
         baseValues[k] = k in m.baseValues ? m.baseValues[k] : saved.quantity;
       }
     }
@@ -1994,6 +1993,7 @@ export function toChangeset(m: MethodModel): {
   for (const step of new Set([...m.uses.keys(), ...m.baseUses.keys()])) {
     if (isGone(m, step) || !usesChanged(m, step)) continue;
     const level = m.rows.get(step)!.level;
+    const levelOn = level ? levelRef(m, level) : undefined;
     const now = liveUses(m, m.uses.get(step) ?? EMPTY_USES);
     const was = liveUses(m, m.baseUses.get(step) ?? EMPTY_USES);
     // As the server names a use: `{kitLineage}:{itemId}:{stepLineage}`.
@@ -2029,8 +2029,7 @@ export function toChangeset(m: MethodModel): {
             fields: { quantity: u.quantity }
           })
         );
-        if (level) continue;
-        const k = `materialUse:${id(u)}:quantity`;
+        const k = `${methodRowKey("materialUse", id(u), levelOn)}:quantity`;
         baseValues[k] = k in m.baseValues ? m.baseValues[k] : saved.quantity;
       }
     }
@@ -2063,7 +2062,7 @@ export function toChangeset(m: MethodModel): {
         changes.push({
           op: "create",
           entity: "correctionTrigger",
-          ref: `${stepLineage}|${t.listValue ?? t.measurementCondition}`,
+          ref: newTriggerName(stepLineage, t),
           parent: { lineageId: stepLineage },
           fields: {
             correction: correctionRef(t.correction),

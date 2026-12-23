@@ -754,6 +754,7 @@ export function MethodTree({
   onAddMaterial: (parent?: RowKey | null) => void;
   toolbar: ReactNode;
 }) {
+  const { t } = useLingui();
   const store = useMethodEditorStore();
   const { keys, selected, select } = useSelection();
   const operations = useChildren(null, "operation");
@@ -972,7 +973,7 @@ export function MethodTree({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex items-center gap-2 py-2 pr-3 pl-3.5">
+      <div className="@container flex items-center gap-2 py-2 pr-3 pl-3.5">
         {toolbar}
         <ViewSwitch view={view} onChange={setView} />
         {/* Held at the right with the warnings, so it does not move when they come and go. */}
@@ -982,10 +983,13 @@ export function MethodTree({
             type="button"
             disabled={isDisabled}
             onClick={() => onAddOperation()}
+            aria-label={t`Add operation`}
             className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-border px-3 text-sm font-medium hover:bg-accent disabled:opacity-50"
           >
             <LuPlus className="size-4" />
-            <Trans>Add operation</Trans>
+            <span className="hidden @min-[38rem]:inline">
+              <Trans>Add operation</Trans>
+            </span>
           </button>
         </div>
       </div>

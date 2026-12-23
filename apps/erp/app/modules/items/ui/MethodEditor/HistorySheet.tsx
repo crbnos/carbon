@@ -12,7 +12,11 @@ import {
   DrawerDescription,
   DrawerHeader,
   DrawerTitle,
-  Spinner
+  IconButton,
+  Spinner,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger
 } from "@carbon/react";
 import { formatRelativeTime } from "@carbon/utils/date";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -50,16 +54,19 @@ export function HistoryButton() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button
-        aria-label={t`History`}
-        variant="secondary"
-        leftIcon={<LuHistory />}
-        onClick={() => setOpen(true)}
-      >
-        <span className="hidden @min-[72rem]:inline">
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <IconButton
+            aria-label={t`History`}
+            variant="secondary"
+            icon={<LuHistory />}
+            onClick={() => setOpen(true)}
+          />
+        </TooltipTrigger>
+        <TooltipContent>
           <Trans>History</Trans>
-        </span>
-      </Button>
+        </TooltipContent>
+      </Tooltip>
       <HistorySheet open={open} onOpenChange={setOpen} />
     </>
   );

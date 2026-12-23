@@ -304,6 +304,9 @@ import {
   getLockVerdict,
   labelReleasedVersion,
   raiseChangedOperationVersions,
+  requireNoOpenRequests,
+  approvalGuardedMethods,
+  approvalSkippedMessage,
   type LockCheck,
   type MethodRelease,
   type ReleaseControl,
@@ -5135,6 +5138,9 @@ async function writeGroup(
     // Versions this file creates. A blank version still resolves against the
     // versions that existed before the import, whatever the row order.
     const createdIds = new Map<number, string>();
+    // Versions this import may fill, once checked: its own rows are not
+    // content the approval rule guards.
+    const fillable = new Set<string>();
 
     for (const [version, bucket] of g.versions) {
       const target = pickMethodImportTarget(methods, version);
@@ -5188,6 +5194,21 @@ async function writeGroup(
         });
         continue;
       }
+      // An import is no change request: under an approval rule it fills an
+      // empty version only.
+      const guarded = fillable.has(makeMethodId)
+        ? []
+        : await approvalGuardedMethods(trx, [makeMethodId], companyId, {
+            withContent: true
+          });
+      if (guarded.length > 0) {
+        issues.push({
+          row: rowOf(firstIndexOf(bucket)),
+          reason: approvalSkippedMessage(guarded)
+        });
+        continue;
+      }
+      fillable.add(makeMethodId);
       const addedBefore = totalMethodRows(added);
 
       // The import appends to the routing and the bill of materials. A
@@ -10091,7 +10112,7 @@ export async function lockItemMakeMethods(
  * replaces, records its snapshot and label, and points the lines that pull
  * another Draft or Active version of the item at it. Every release of a
  * version writes through here, so none goes Active without a snapshot and a
- * label.
+ * label, or while a change request on it is Open.
  */
 export async function releaseLockedMakeMethod(
   trx: Kysely<DB>,
@@ -10110,6 +10131,7 @@ export async function releaseLockedMakeMethod(
       message: makeMethodStatus.refusal(current.status, "Active")
     });
   }
+  await requireNoOpenRequests(trx, makeMethodId, companyId);
   const others = versions.filter((version) => version.id !== makeMethodId);
   const activeMakeMethodIds = others
     .filter((version) => version.status === "Active")

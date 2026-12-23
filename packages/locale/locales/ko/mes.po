@@ -324,7 +324,6 @@ msgid "{stationName} has no console PIN to exit with. An admin can set one in <0
 msgstr "{stationName}에 콘솔 모드를 종료할 PIN이 없습니다. 관리자가 <0>사용자 › 계정</0>에서 PIN을 설정할 수 있습니다."
 
 msgid "{total} for {units}"
-msgstr "{units} 기준 {total}"
 msgstr "{stationName}에는 종료에 사용할 콘솔 PIN이 없습니다. 관리자가 <0>사용자 › 계정</0>에서 설정할 수 있습니다."
 
 msgid "{unbinned} in stock, in no bin"
@@ -605,14 +604,12 @@ msgid "Approve and Log Scrap"
 msgstr "승인 후 스크랩 기록"
 
 msgid "Approve and Record Partial"
-msgstr "승인 후 부분 완료 기록"
 msgstr "승인 후 부분 수량 기록"
 
 msgid "Approve and Reject Lot"
 msgstr "승인 후 로트 거부"
 
 msgid "Approve and Scrap"
-msgstr "승인 후 스크랩"
 msgstr "승인 후 스크랩 처리"
 
 msgid "AQL"
@@ -1455,7 +1452,6 @@ msgid "Enter PIN for {0}"
 msgstr "{0}의 PIN 입력"
 
 msgid "Enter PIN for {selectedName}"
-msgstr "{selectedName}의 PIN을 입력하세요"
 msgstr "{selectedName} PIN 입력"
 
 msgid "Enter the 6-digit code from your authenticator app"
@@ -1465,7 +1461,6 @@ msgid "Enter the 6-digit code from your authenticator app to resume."
 msgstr "인증 앱에서 6자리 코드를 입력하여 계속하세요."
 
 msgid "Enter the PIN for {selectedName} to exit console mode"
-msgstr "콘솔 모드를 종료하려면 {selectedName}의 PIN을 입력하세요"
 msgstr "콘솔 모드를 종료하려면 {selectedName} PIN을 입력하세요"
 
 msgid "Error"
@@ -2478,8 +2473,6 @@ msgstr "공유된 MES 화면이 없습니다. 관리자에게 액세스를 요�
 msgid "No notes on this operation yet."
 msgstr "이 공정에 아직 메모가 없습니다."
 
-msgid "No one who can approve this scrap has a console PIN. Ask an admin to set one for an approver."
-msgstr "이 스크랩을 승인할 수 있는 사람 중 콘솔 PIN이 있는 사람이 없습니다. 관리자에게 승인자의 PIN 설정을 요청하세요."
 msgid "No one who can approve this scrap has a console PIN. Ask an admin to set one for an approver."
 msgstr "이 스크랩을 승인할 수 있는 사용자 중 콘솔 PIN이 있는 사람이 없습니다. 관리자에게 승인자용 PIN 설정을 요청하세요."
 
@@ -3891,7 +3884,6 @@ msgid "Set Clock Out"
 msgstr "작업 종료 설정"
 
 msgid "Set one in Users › Accounts"
-msgstr "사용자 › 계정에서 설정"
 msgstr "사용자 › 계정에서 설정하세요"
 
 msgid "Set rates"
@@ -4375,9 +4367,8 @@ msgstr "테마"
 msgid "then"
 msgstr "그 다음"
 
-#. placeholder {0}: correction.targetOperationPosition
-msgid "Then back to Op {0}"
-msgstr "그다음 공정 {0}(으)로 돌아가기"
+msgid "Then back to Op {targetOperation}"
+msgstr "공정 {targetOperation}(으)로 돌아감"
 
 msgid "Then continues to the next operation"
 msgstr "이후 다음 공정으로 진행"
@@ -4481,8 +4472,6 @@ msgstr "이 샘플은 삭제되었습니다"
 msgid "This sample's part was removed."
 msgstr "이 샘플의 부품이 삭제되었습니다."
 
-msgid "This scrap is worth about <0>{value}</0> in material. An approver must enter their PIN before it is recorded."
-msgstr "이 스크랩의 자재 가치는 약 <0>{value}</0>입니다. 기록하기 전에 승인자가 PIN을 입력해야 합니다."
 msgid "This scrap is worth about <0>{value}</0> in material. An approver must enter their PIN before it is recorded."
 msgstr "이 스크랩의 자재 가치는 약 <0>{value}</0>입니다. 기록되기 전에 승인자가 PIN을 입력해야 합니다."
 
@@ -4769,10 +4758,8 @@ msgstr "사진 업로드 중"
 msgid "Use a different account"
 msgstr "다른 계정 사용"
 
-#. placeholder {0}: correction.uses
-#. placeholder {1}: correction.maxAttempts
-msgid "Used {0} of {1}"
-msgstr "{1}회 중 {0}회 사용"
+msgid "Used {uses} of {maxAttempts}"
+msgstr "{uses}/{maxAttempts} 회 사용"
 
 msgid "Used at step {steps}: {quantity}"
 msgstr "단계 {steps}에서 사용: {quantity}"
@@ -4882,7 +4869,6 @@ msgid "Without one, signing out is the only way to leave console mode."
 msgstr "PIN이 없으면 로그아웃이 콘솔 모드를 나가는 유일한 방법입니다."
 
 msgid "Work"
-msgstr "작업"
 msgstr "PIN이 없으면 로그아웃만이 콘솔 모드를 종료하는 방법입니다."
 
 msgid "Work Center"
@@ -4932,10 +4918,6 @@ msgstr "{pageList} 권한이 필요합니다"
 
 msgid "You need {pageList}: {levelName}"
 msgstr "{pageList}: {levelName} 권한이 필요합니다"
-
-msgid "You need access to {pageList}"
-msgstr "{pageList}에 대한 액세스 권한이 필요합니다"
-msgstr "{pageList} 권한이 필요합니다: {levelName}"
 
 msgid "You need access to {pageList}"
 msgstr "{pageList} 접근 권한이 필요합니다"

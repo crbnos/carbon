@@ -47,10 +47,7 @@ import {
 } from "~/modules/items/ui/MethodEditor/InspectorRules";
 import { ItemSearchChangeNotice } from "~/modules/items/ui/MethodEditor/ItemSearch";
 import { useMethodRelease } from "~/modules/items/ui/MethodEditor/release-requests";
-import {
-  ReleaseLockBar,
-  ReleaseRequestsButton
-} from "~/modules/items/ui/MethodEditor/ReleaseRequestsSheet";
+import { ReleaseLockBar } from "~/modules/items/ui/MethodEditor/ReleaseRequestsSheet";
 import { MethodEditorStoreProvider } from "~/modules/items/ui/MethodEditor/state/hooks";
 import { correctionLevels } from "~/modules/items/ui/MethodEditor/state/reload";
 import {
@@ -97,8 +94,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   // The operations gate by the root: the item's page, the quote's or the job's.
   const { api, client, companyId, userId } = await authorize(request);
-  // `?edit=` reopens the author's returned request in the editor. Only a
-  // job's method has change requests: an item's Draft saves directly.
+  // `?edit=` reopens the author's returned request in the editor.
   const editId = new URL(request.url).searchParams.get("edit");
   const [document, draft, jobLive, approval, editing] = await Promise.all([
     api.items.getMethodDocument({ root }),
@@ -107,7 +103,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       ? api.production.getJobMethodLive({ jobMakeMethodId: root.id })
       : null,
     api.items.getMethodApprovalState({ root }),
-    editId && root.type === "job"
+    editId && root.type !== "quote"
       ? api.items.getMethodChangeRequest({
           requestId: editId,
           root: { type: root.type, id: root.id }
@@ -327,10 +323,9 @@ function useMethodLock({
   const lock = editability?.reason ?? null;
   const owner = editability?.changeNotice ?? null;
   const noticeLock = owner && isNoticeLock(lock) ? owner : null;
-  // With a rule, a job's change is a proposal: viewing the method is enough to make one.
+  // With a rule, a change is a proposal: viewing the method is enough to make one.
   const canChange = permissions.has({
-    [methodPage(root, head)]:
-      root.type === "job" && approval.required ? "View" : "Edit"
+    [methodPage(root, head)]: approval.required ? "View" : "Edit"
   });
   const reason = useLockReason({
     root,
@@ -341,7 +336,7 @@ function useMethodLock({
     noticeLock,
     pendingRelease: releasePending ? release.data : undefined
   });
-  return { release, releasePending, owner, noticeLock, reason };
+  return { releasePending, owner, noticeLock, reason };
 }
 
 function useLockReason({
@@ -512,13 +507,15 @@ function MethodActions({
   /** An item's method whose release a rule gates, or that waits on one. */
   showReleaseRequests: boolean;
   itemId: string;
-  /** A quote's or job's approval rule, when it has one. */
+  /** The approval its changes need, or that still has requests waiting; else null. */
   approval: MethodData["approval"] | null;
 }) {
   return (
     <>
-      {showReleaseRequests && <ReleaseRequestsButton itemId={itemId} />}
-      {approval && <RequestsButton approval={approval} />}
+      <RequestsButton
+        approval={approval}
+        releasesOf={showReleaseRequests ? itemId : null}
+      />
       <HistoryButton />
     </>
   );
@@ -585,8 +582,7 @@ export default function MethodRoute() {
   const data = useLoaderData<typeof loader>();
   const { root, approval, versions } = data;
   const head = data.document.root;
-  const { release, releasePending, owner, noticeLock, reason } =
-    useMethodLock(data);
+  const { releasePending, owner, noticeLock, reason } = useMethodLock(data);
   const changeNoticeLock = {
     changeNotices: data.openChangeNotices,
     isLocked: data.openChangeNotices.length > 0 || data.changeNoticesUnavailable
@@ -623,15 +619,16 @@ export default function MethodRoute() {
           changeNoticeLock
         })}
         layout={data.layout}
-        approval={approval.required ? approval : undefined}
+        approval={approval.required || approval.resubmit ? approval : undefined}
         actions={
           <MethodActions
             showReleaseRequests={
-              isItemMethod &&
-              Boolean(release.data?.approval.required || releasePending)
+              isItemMethod && (approval.required || releasePending)
             }
             itemId={head.itemId}
-            approval={!isItemMethod && approval.required ? approval : null}
+            approval={
+              approval.required || approval.openCount > 0 ? approval : null
+            }
           />
         }
         back={

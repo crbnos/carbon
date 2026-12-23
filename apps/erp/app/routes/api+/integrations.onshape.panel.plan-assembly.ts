@@ -407,6 +407,7 @@ export async function action({ request }: ActionFunctionArgs) {
   // a locked released revision. Apply checks again.
   const refusals = await loadMethodWriteRefusals(
     serviceRole,
+    getDatabaseClient(),
     companyId,
     [...methodByItemId.entries()].map(([itemId, method]) => ({
       itemId,

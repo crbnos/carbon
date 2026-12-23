@@ -290,6 +290,7 @@ test("a switch is refused when the item has another draft of the type it read", 
     changeNoticeId: id,
     itemId: company.assemblyId,
     changeType: "Revision",
+    inPerson: true,
     companyId: company.companyId,
     userId: USER
   });

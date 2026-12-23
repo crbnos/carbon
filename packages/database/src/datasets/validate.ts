@@ -68,6 +68,7 @@ import type {
   JournalEntrySpec,
   JournalLineSpec,
   MakeMethodSpec,
+  MethodChangeRequestSpec,
   MethodReleaseRequestSpec,
   MethodStepSpec,
   ProjectElementLinkSpec,
@@ -288,7 +289,7 @@ export const COVERAGE = {
       documentForceDelete:
         "the seed does not create document force delete requests",
       methodChangeRequest:
-        "an item method's Draft saves without approval; the seed edits no job method",
+        "one dataset shows an open change request; it blocks its version's release, so the others show the release",
       scrap:
         "a scrap approval is signed at the tablet and the seed posts no shop-floor scrap through it"
     }),
@@ -4106,6 +4107,14 @@ export function commercial(ctx: ValidationCtx): void {
           `${where}: order total ${po.total} is below the lowest approval tier ${lowestPoFloor}, so finalize would not have asked for approval`
         );
       }
+    } else if ("methodChange" in request) {
+      requestTypes.add("methodChangeRequest");
+      methodChangeRequest(
+        ctx,
+        request.methodChange,
+        methodRuleItems,
+        requested
+      );
     } else if ("methodRelease" in request) {
       requestTypes.add("methodRelease");
       methodReleaseRequest(
@@ -4139,30 +4148,62 @@ export function commercial(ctx: ValidationCtx): void {
   checkCoverage(fail, { approvalRequestType: requestTypes });
 }
 
-// The request must open where "Request release" would: on the Draft make
-// method of a part a rule covers, with a note.
+// The request must open where "Submit for approval" would: at an operation
+// that exists, with a real change.
+function methodChangeRequest(
+  ctx: ValidationCtx,
+  spec: MethodChangeRequestSpec,
+  ruleItems: Set<string>,
+  requested: Set<string>
+): void {
+  const { dataset, fail } = ctx;
+  const where = `purchasing.approvalRequests methodChange "${spec.item}"`;
+  methodRequestItem(ctx, where, spec.item, ruleItems, requested);
+  if (spec.message.trim() === "") fail(`${where}: message is empty`);
+  const operations = dataset.items.methods
+    .find((m) => m.readableId === spec.item)
+    ?.bop.filter((op) => op.order === spec.operation);
+  if (operations?.length !== 1) {
+    fail(`${where}: no single bop operation with order ${spec.operation}`);
+  } else if (operations[0]?.description === spec.description) {
+    fail(`${where}: the description is unchanged`);
+  }
+}
+
+// The request must open where "Request release" would, with a note.
 function methodReleaseRequest(
   ctx: ValidationCtx,
   spec: MethodReleaseRequestSpec,
   ruleItems: Set<string>,
   requested: Set<string>
 ): void {
-  const { dataset, fail } = ctx;
   const where = `purchasing.approvalRequests methodRelease "${spec.item}"`;
-  if (!ruleItems.has(spec.item)) {
+  methodRequestItem(ctx, where, spec.item, ruleItems, requested);
+  if (spec.note.trim() === "") ctx.fail(`${where}: note is empty`);
+}
+
+// Both requests need the Draft make method of a part a rule covers. An item
+// has one: a version with an open change request is not released.
+function methodRequestItem(
+  { dataset, fail }: ValidationCtx,
+  where: string,
+  item: string,
+  ruleItems: Set<string>,
+  requested: Set<string>
+): void {
+  if (!ruleItems.has(item)) {
     fail(`${where}: no methodChangeRequest rule covers the item`);
   }
-  if (requested.has(`release:${spec.item}`)) {
+  if (requested.has(`method:${item}`)) {
     fail(`${where}: one request per item`);
   }
-  requested.add(`release:${spec.item}`);
-  if (spec.note.trim() === "") fail(`${where}: note is empty`);
+  requested.add(`method:${item}`);
   // A change notice versions or releases its items' methods itself.
   const noticed = dataset.changeOrders.changeOrders.some((co) =>
-    co.affectedItems.some((affected) => affected.item === spec.item)
+    co.affectedItems.some((affected) => affected.item === item)
   );
   if (noticed) fail(`${where}: the item is a change notice's affected item`);
-  if (!dataset.items.methods.some((m) => m.readableId === spec.item)) {
+  if (!dataset.items.methods.some((m) => m.readableId === item)) {
     fail(`${where}: the item has no make method`);
   }
 }

@@ -1527,6 +1527,22 @@ export type ApprovalRuleSpec =
     };
 
 /**
+ * An Open method change request on a made part's Draft make method, as
+ * "Submit for approval" in the method editor leaves it: one update to an
+ * operation's description. A version with one is not released, so its item has
+ * no release request.
+ */
+export type MethodChangeRequestSpec = {
+  /** ctx.refs.items key of a made part a methodChangeRequest rule covers. */
+  item: string;
+  /** The `order` of a bop operation of the part's method. */
+  operation: number;
+  /** The operation's new description. */
+  description: string;
+  message: string;
+};
+
+/**
  * A Pending release request on a made part's Draft make method, as "Request
  * release" in the method's version menu leaves it.
  */
@@ -1545,6 +1561,7 @@ export type MethodReleaseRequestSpec = {
 export type ApprovalRequestSpec = { requestedOffset: DayOffset } & (
   | { purchaseOrder: string /** a direct PO's ref, status "Needs Approval" */ }
   | { supplier: string /** status "Pending" */ }
+  | { methodChange: MethodChangeRequestSpec }
   | { methodRelease: MethodReleaseRequestSpec }
 );
 

@@ -324,7 +324,6 @@ msgid "{stationName} has no console PIN to exit with. An admin can set one in <0
 msgstr "{stationName} nie ma kodu PIN konsoli, którym można by wyjść. Administrator może go ustawić w <0>Użytkownicy › Konta</0>."
 
 msgid "{total} for {units}"
-msgstr "{total} za {units}"
 msgstr "{stationName} nie ma PIN-u konsoli, którym można wyjść z trybu. Administrator może go ustawić w <0>Użytkownicy › Konta</0>."
 
 msgid "{unbinned} in stock, in no bin"
@@ -605,7 +604,6 @@ msgid "Approve and Log Scrap"
 msgstr "Zatwierdź i zarejestruj braki"
 
 msgid "Approve and Record Partial"
-msgstr "Zatwierdź i zapisz częściowe wykonanie"
 msgstr "Zatwierdź i zapisz wykonanie częściowe"
 
 msgid "Approve and Reject Lot"
@@ -1454,7 +1452,6 @@ msgid "Enter PIN for {0}"
 msgstr "Wprowadź PIN dla {0}"
 
 msgid "Enter PIN for {selectedName}"
-msgstr "Wpisz kod PIN dla: {selectedName}"
 msgstr "Wpisz PIN dla {selectedName}"
 
 msgid "Enter the 6-digit code from your authenticator app"
@@ -1464,7 +1461,6 @@ msgid "Enter the 6-digit code from your authenticator app to resume."
 msgstr "Wpisz 6-cyfrowy kod z twojej aplikacji autoryzacyjnej, aby wznowić."
 
 msgid "Enter the PIN for {selectedName} to exit console mode"
-msgstr "Wpisz kod PIN użytkownika {selectedName}, aby wyjść z trybu konsoli"
 msgstr "Wpisz PIN dla {selectedName}, aby wyjść z trybu konsoli"
 
 msgid "Error"
@@ -2478,8 +2474,6 @@ msgid "No notes on this operation yet."
 msgstr "Brak notatek do tej operacji."
 
 msgid "No one who can approve this scrap has a console PIN. Ask an admin to set one for an approver."
-msgstr "Nikt, kto może zatwierdzić te braki, nie ma kodu PIN konsoli. Poproś administratora o ustawienie kodu dla zatwierdzającego."
-msgid "No one who can approve this scrap has a console PIN. Ask an admin to set one for an approver."
 msgstr "Nikt z uprawnieniami do zatwierdzenia tych braków nie ma PIN-u konsoli. Poproś administratora o ustawienie PIN-u dla osoby zatwierdzającej."
 
 msgid "No open inspections"
@@ -2862,10 +2856,6 @@ msgid "Operators will pin in here with their own PIN."
 msgstr "Operatorzy zalogują się tutaj swoim kodem PIN."
 
 msgid "Operators will pin in here with their own PIN. To leave console mode later, enter your console PIN."
-msgstr "Operatorzy zalogują się tutaj swoim kodem PIN. Aby później wyjść z trybu konsoli, wpisz swój kod PIN konsoli."
-msgstr "Operatorzy będą logować się tutaj swoim PIN-em."
-
-msgid "Operators will pin in here with their own PIN. To leave console mode later, enter your console PIN."
 msgstr "Operatorzy będą logować się tutaj swoim PIN-em. Aby później wyjść z trybu konsoli, wpisz swój PIN konsoli."
 
 msgid "Optional"
@@ -3093,7 +3083,6 @@ msgid "PIN"
 msgstr "PIN"
 
 msgid "Pin in to continue."
-msgstr "Zaloguj się kodem PIN, aby kontynuować."
 msgstr "Zaloguj się PIN-em, aby kontynuować."
 
 msgid "Pin or unpin"
@@ -3895,7 +3884,6 @@ msgid "Set Clock Out"
 msgstr "Ustaw zakończenie pracy"
 
 msgid "Set one in Users › Accounts"
-msgstr "Ustaw go w Użytkownicy › Konta"
 msgstr "Ustaw go w sekcji Użytkownicy › Konta"
 
 msgid "Set rates"
@@ -4379,9 +4367,8 @@ msgstr "Motywy"
 msgid "then"
 msgstr "następnie"
 
-#. placeholder {0}: correction.targetOperationPosition
-msgid "Then back to Op {0}"
-msgstr "Następnie powrót do Op {0}"
+msgid "Then back to Op {targetOperation}"
+msgstr "Następnie wróć do Op {targetOperation}"
 
 msgid "Then continues to the next operation"
 msgstr "Następnie przechodzi do następnej operacji"
@@ -4485,8 +4472,6 @@ msgstr "Ta próbka została usunięta"
 msgid "This sample's part was removed."
 msgstr "Część tej próbki została usunięta."
 
-msgid "This scrap is worth about <0>{value}</0> in material. An approver must enter their PIN before it is recorded."
-msgstr "Te braki są warte około <0>{value}</0> w materiale. Zatwierdzający musi wpisać swój kod PIN, zanim zostaną zapisane."
 msgid "This scrap is worth about <0>{value}</0> in material. An approver must enter their PIN before it is recorded."
 msgstr "Te braki są warte około <0>{value}</0> w materiale. Osoba zatwierdzająca musi wpisać swój PIN, zanim zapis zostanie dokonany."
 
@@ -4773,10 +4758,8 @@ msgstr "Przesyłanie zdjęcia"
 msgid "Use a different account"
 msgstr "Użyj innego konta"
 
-#. placeholder {0}: correction.uses
-#. placeholder {1}: correction.maxAttempts
-msgid "Used {0} of {1}"
-msgstr "Użyto {0} z {1}"
+msgid "Used {uses} of {maxAttempts}"
+msgstr "Użyto {uses} z {maxAttempts}"
 
 msgid "Used at step {steps}: {quantity}"
 msgstr "Użyto w kroku {steps}: {quantity}"
@@ -4886,7 +4869,6 @@ msgid "Without one, signing out is the only way to leave console mode."
 msgstr "Bez niego jedyną drogą wyjścia z trybu konsoli jest wylogowanie."
 
 msgid "Work"
-msgstr "Praca"
 msgstr "Bez niego jedynym sposobem wyjścia z trybu konsoli jest wylogowanie."
 
 msgid "Work Center"
@@ -4930,16 +4912,6 @@ msgstr "Nie masz umiejętności {processName}"
 
 msgid "You have no console PIN"
 msgstr "Nie masz kodu PIN konsoli"
-
-msgid "You need {pageList}"
-msgstr "Wymagane: {pageList}"
-
-msgid "You need {pageList}: {levelName}"
-msgstr "Potrzebujesz dostępu do {pageList}: {levelName}"
-
-msgid "You need access to {pageList}"
-msgstr "Potrzebujesz dostępu do {pageList}"
-msgstr "Nie masz PIN-u konsoli"
 
 msgid "You need {pageList}"
 msgstr "Potrzebujesz: {pageList}"

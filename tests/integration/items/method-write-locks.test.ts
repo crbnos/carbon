@@ -197,6 +197,7 @@ test("a CAD sync writes no Draft waiting on its release", async ({
 
   const refusals = await loadMethodWriteRefusals(
     getTestServiceRoleClient(),
+    company.db,
     company.companyId,
     [pending, open].map(({ id, makeMethodId }) => ({
       itemId: id,
