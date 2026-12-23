@@ -2,6 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { runInRequestContext } from "@carbon/logger/context.server";
+import { RouterContextProvider } from "react-router";
 import { beforeEach, describe, expect, it } from "vitest";
 import { recordedLogs, recordLogs } from "../../../logger/src/log-test-fixture";
 import {
@@ -10,6 +12,7 @@ import {
   logAuthEvent,
   logOwnershipTransfer,
   logPermissionChange,
+  logPermissionDenied,
   logRoleAccessChange,
   logRoleChange
 } from "./auth-events.server";
@@ -44,6 +47,33 @@ describe("logAuthEvent", () => {
       ip: "203.0.113.7"
     });
     expect(recordedLogs()[0]?.level).toBe(level);
+  });
+});
+
+describe("logPermissionDenied", () => {
+  const denial = (reason: string) => ({
+    actor: "a@x.com",
+    userId: "usr_1",
+    companyId: COMPANY,
+    reason
+  });
+  const inOneRequest = (fn: () => void) =>
+    runInRequestContext(new RouterContextProvider(), fn);
+
+  // An index route's loader runs once in middleware and again in the loader
+  // phase when it is refused (`redirectBeforeLoaders`).
+  it("records each refusal once per request, however often it is checked", () => {
+    const orders = denial('{"gate":{"sales.orders":"View"}}');
+    const quotes = denial('{"gate":{"sales.quotes":"View"}}');
+    inOneRequest(() => {
+      logPermissionDenied(orders);
+      logPermissionDenied(orders);
+      logPermissionDenied(quotes);
+    });
+    expect(recordedLogs().map((line) => line.properties)).toEqual([
+      { authEvent: "permission_denied", outcome: "failure", ...orders },
+      { authEvent: "permission_denied", outcome: "failure", ...quotes }
+    ]);
   });
 });
 
