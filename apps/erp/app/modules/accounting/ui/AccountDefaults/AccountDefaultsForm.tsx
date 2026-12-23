@@ -6,7 +6,8 @@ import type { TermId } from "@carbon/content/glossary";
 import { Permissions } from "@carbon/database/access";
 import {
   BANK_AND_EQUITY_DEFAULTS,
-  defaultAccountError
+  defaultAccountError,
+  isFeatureAccountDefault
 } from "@carbon/database/account-import";
 import { downloadCsv } from "@carbon/files/csv";
 import { ValidatedForm } from "@carbon/form";
@@ -811,7 +812,7 @@ const AccountDefaultsForm = ({
                   >
                     <div className="flex items-start justify-between gap-4 max-md:flex-col max-md:items-stretch max-md:gap-2">
                       <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 mb-1">
+                        <div className="flex flex-wrap items-center gap-2 mb-1">
                           <h3 className="text-sm font-medium text-foreground">
                             {field.termId ? (
                               <LabelWithHelp
@@ -827,6 +828,11 @@ const AccountDefaultsForm = ({
                           <Badge variant={badgeColors[field.badgeType]}>
                             {field.badgeType}
                           </Badge>
+                          {isFeatureAccountDefault(field.name) && (
+                            <Badge variant="secondary">
+                              <Trans>Optional until used</Trans>
+                            </Badge>
+                          )}
                         </div>
                         <p className="text-xs text-muted-foreground">
                           {field.description}

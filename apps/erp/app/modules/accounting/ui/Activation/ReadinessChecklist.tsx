@@ -188,7 +188,7 @@ function ReadinessCheckRow({
   const label = (() => {
     switch (check.key) {
       case "account-defaults":
-        return t`Every account default is set`;
+        return t`Required account defaults are set`;
       case "fiscal-settings":
         return t`Fiscal year and base currency are set`;
       case "cutover-date":

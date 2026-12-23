@@ -21,6 +21,7 @@ import {
   requiredRoles
 } from "./account-import";
 import { ACCOUNT_DEFAULT_COLUMNS } from "./accounting-cutover/shared";
+import { DEFAULT_FALLBACKS } from "./journal-posting-status";
 
 const group = (
   id: string,
@@ -418,11 +419,24 @@ describe("planAccountImport", () => {
     expect(plan.updates).toEqual([]);
   });
 
-  it("refuses a required default left blank, and allows a fallback one", () => {
-    expect(requiredRoles()).not.toContain("scrapAccount");
+  it("only requires defaults without a fallback or a feature posting check", () => {
+    // Projects and Field Service refuse a charge that needs an unset default.
+    const optional = [
+      ...Object.keys(DEFAULT_FALLBACKS),
+      "projectWorkInProgressAccount",
+      "projectExpenseAccount",
+      "warrantyExpenseAccount",
+      "contractLossProvisionAccount"
+    ];
+    expect(requiredRoles()).toEqual(
+      ACCOUNT_DEFAULT_COLUMNS.filter((role) => !optional.includes(role))
+    );
     const plan = planAccountImport(
       customerChart(),
-      defaultsFile({ receivablesAccount: null, scrapAccount: null }),
+      defaultsFile({
+        receivablesAccount: null,
+        ...Object.fromEntries(optional.map((role) => [role, null]))
+      }),
       context(),
       NONE
     );

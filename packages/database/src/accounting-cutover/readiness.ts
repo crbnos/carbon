@@ -8,11 +8,11 @@ import { parseDate, startOfMonth, today } from "@internationalized/date";
 import { sql } from "kysely";
 import {
   BANK_AND_EQUITY_DEFAULTS,
-  defaultAccountError
+  defaultAccountError,
+  isRequiredDefault
 } from "../account-import";
 import { MIGRATION_CLEARING_ACCOUNT_CLASS } from "../accounting-cutover";
 import { PRE_CUTOVER_JOURNAL_STATUSES } from "../accounting-posting";
-import { hasDefaultFallback } from "../journal-posting-status";
 import { getCompanyTimeZone } from "../timezone";
 import {
   ACCOUNT_DEFAULT_COLUMNS,
@@ -20,7 +20,6 @@ import {
   type CutoverDb,
   getAccounts,
   getCompany,
-  isFeatureAccountDefault,
   OPENING_BALANCE_SOURCE
 } from "./shared";
 
@@ -119,11 +118,7 @@ export async function getActivationReadiness(
       .execute()
   ]);
 
-  // account-defaults: every account column set, to an active account; the
-  // bank and Equity defaults must also fit their roles. A default with a fallback
-  // (DEFAULT_FALLBACKS) may stay empty: every posting uses the fallback. A
-  // feature default (FEATURE_ACCOUNT_DEFAULTS) may stay empty: its postings
-  // refuse rather than write a stand-in line.
+  // A company may leave an optional role empty. A supplied target must still be valid.
   const emptyDefaults: ActivationCheckItem[] = [];
   const defaultReasons = new Set<ActivationCheckReason>();
   if (defaults) {
@@ -136,10 +131,7 @@ export async function getActivationReadiness(
     );
     for (const column of ACCOUNT_DEFAULT_COLUMNS) {
       const accountId = defaults[column];
-      if (
-        !accountId &&
-        (hasDefaultFallback(column) || isFeatureAccountDefault(column))
-      ) {
+      if (!accountId && !isRequiredDefault(column)) {
         continue;
       }
       const account = accountId ? accounts.get(accountId) : undefined;
@@ -174,7 +166,7 @@ export async function getActivationReadiness(
   );
   const accountDefaultsCheck: ActivationCheck = {
     key: "account-defaults",
-    label: "Every account default is set",
+    label: "Required account defaults are set",
     passed: Boolean(defaults) && emptyDefaults.length === 0,
     detail: !defaults
       ? "The company has no account defaults."

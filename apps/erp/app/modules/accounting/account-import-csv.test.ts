@@ -269,6 +269,20 @@ describe("defaultAccountsTemplate", () => {
     });
   });
 
+  it("marks project and warranty defaults optional while keeping both revenue accounts required", () => {
+    const roles = Object.fromEntries(
+      defaultAccountsTemplate(ctx).map((row) => [row.Key, row.Required])
+    );
+    expect(roles).toMatchObject({
+      projectWorkInProgressAccount: "No",
+      projectExpenseAccount: "No",
+      warrantyExpenseAccount: "No",
+      contractLossProvisionAccount: "No",
+      salesAccount: "Yes",
+      salesShippingRevenueAccount: "Yes"
+    });
+  });
+
   it("lists each class name once, with the importing company's accounts", () => {
     const classRows = defaultAccountsTemplate(ctx).filter((row) =>
       row.Key.startsWith("asset-class:")

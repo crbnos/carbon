@@ -16,13 +16,16 @@
 
 import { MIGRATION_CLEARING_ACCOUNT_CLASS } from "./accounting-cutover.ts";
 import type { AccountDefaultColumn } from "./accounting-cutover/shared.ts";
-import { ACCOUNT_DEFAULT_COLUMNS } from "./accounting-cutover/shared.ts";
+import {
+  ACCOUNT_DEFAULT_COLUMNS,
+  isFeatureAccountDefault
+} from "./accounting-cutover/shared.ts";
 import { Constants } from "./constants.ts";
 import { hasDefaultFallback } from "./journal-posting-status.ts";
 import type { AccountClass } from "./ledger.ts";
 
 export type { AccountDefaultColumn };
-export { ACCOUNT_DEFAULT_COLUMNS };
+export { ACCOUNT_DEFAULT_COLUMNS, isFeatureAccountDefault };
 
 export type AccountType =
   (typeof Constants)["public"]["Enums"]["accountType"][number];
@@ -172,9 +175,14 @@ export const ROLE_NAMES = {
   realizedExchangeLossAccount: "Realized Exchange Loss"
 } as const satisfies Record<AccountDefaultColumn, string>;
 
-/** The roles activation readiness demands: every default with no fallback. */
+/** A feature posting checks its own account, and fallback roles can post without one. */
+export function isRequiredDefault(role: AccountDefaultColumn): boolean {
+  return !hasDefaultFallback(role) && !isFeatureAccountDefault(role);
+}
+
+/** Chart imports require the same default roles as activation. */
 export function requiredRoles(): AccountDefaultColumn[] {
-  return ACCOUNT_DEFAULT_COLUMNS.filter((role) => !hasDefaultFallback(role));
+  return ACCOUNT_DEFAULT_COLUMNS.filter(isRequiredDefault);
 }
 
 /**
