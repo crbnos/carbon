@@ -5442,13 +5442,16 @@ export const previewPurchaseInvoiceLedgerPosting = defineServiceFn({
  * inventory with a write-up of their cost layers, the rest to purchase price
  * variance, a fixed asset's cost to its class's asset account, and value the
  * opening balance already holds to the offset account. It credits Accounts
- * Payable keyed to the invoice. The invoice itself does not change.
+ * Payable keyed to the invoice. A line with no quantity and no amount is left
+ * out. The invoice itself does not change.
  *
  * Needs Edit on Journal Entries. Refused for an invoice with a payment
  * applied, one after the cutover, one the cutover recorded as settled, one
- * whose payable is already in the GL, and for lines it does not handle: a
- * tax code, a lease, a project charge, outside processing, a line with no
- * purchase order, or an asset received before the cutover.
+ * whose payable is already in the GL (the void of its payment from before the
+ * cutover puts it back there), and for lines it does not handle: a tax code, a
+ * lease, a project charge, outside processing, an asset received before the
+ * cutover, goods on no purchase order that never came into stock, or two lines
+ * on one purchase order line.
  *
  * @param postingDate - The journal's date, on or after the accounting cutover.
  * @param openingOffsetAccountId - The account for value the opening balance

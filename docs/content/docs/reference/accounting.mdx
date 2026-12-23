@@ -250,7 +250,8 @@ Until accounting is set up, Carbon refuses manual journal entries, depreciation 
 After the cutover, a document dated before it keeps its status, with some limits:
 
 - Pay an invoice from before the cutover as usual. The payment settles its opening line.
-- Void a payment or a memo from before the cutover as usual, except the credit memo below. Carbon posts the reversal today.
+- A purchase invoice from before the cutover that you priced after it has no payable in the ledger, so Carbon refuses its payment. Choose **Post to GL** in the invoice's menu first. Carbon posts what the invoice bills on the date you choose, and leaves out a line with no quantity and no amount.
+- Void a payment or a memo from before the cutover as usual, except the credit memo below. Carbon posts the reversal today. The invoice the payment settled is open again, and you can pay it again.
 - A sales invoice from before the cutover cannot be voided: issue a credit memo instead. A purchase invoice: record a debit memo instead.
 - A receipt or a shipment from before the cutover cannot be voided: record a return or an inventory adjustment instead.
 - A charge or a reimbursement from before the cutover cannot be voided: record a journal entry to correct it instead.
@@ -322,7 +323,16 @@ After the cutover, a posting needed a default account that is empty. Set it unde
 A production event or a maintenance time entry whose journal became Before cutover cannot be posted again. For a production event, setting up accounting opened the job's work in process with its cost, so a re-post would add the cost twice. `TIME_ENTRY_BEFORE_CUTOVER_ERROR`, from `post-production-event` and `post-maintenance-event`.
 
 ### "Target is missing its original control account"
-A payment applied to a document posted before Carbon kept journals, dated on or after the cutover. Press **Write missing journals** on Settings → Accounting (the `journal-legacy-documents` posting), then apply the payment again.
+The payment settles a document with no receivable or payable in the ledger.
+
+- A document posted before Carbon kept journals, dated on or after the cutover: press **Write missing journals** on Settings → Accounting (the `journal-legacy-documents` posting), then apply the payment again.
+- A purchase invoice from before the cutover that you priced after it: choose **Post to GL** in the invoice's menu, then apply the payment again.
+
+### "The goods of a line with no purchase order never came into stock. …" / "Two lines bill the same purchase order line. …" / "A Tool line bills a Fixed Asset purchase order line. …"
+**Post to GL** cannot post the invoice as it was entered, and the lines of a posted invoice cannot change. Ask an Admin to choose **Force Delete (Admin)** on the invoice, then enter it again. If you enter it on a purchase order line received before the cutover, the difference from the received cost goes to Purchase Price Variance, not to inventory.
+
+### "The invoice's payable is already in the GL."
+**Post to GL** is only for an invoice with no payable in the ledger. This one has it, from the opening journal, an earlier **Post to GL**, or the void of a payment from before the cutover. Pay the invoice.
 
 ### "Set the Migration Clearing account to an active Equity account that is not a group." / "Migration Clearing must be an Equity account, not …"
 The Migration Clearing default names an account of another class, or a group account. The opening journal signs its lines as equity.
