@@ -4,6 +4,8 @@
 
 import type { Database } from "@carbon/database";
 import {
+  Button,
+  cn,
   Drawer,
   DrawerBody,
   DrawerContent,
@@ -33,9 +35,9 @@ import { formatDurationMilliseconds } from "@carbon/utils/duration";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useLocale } from "@react-aria/i18n";
+import { useLocale, useNumberFormatter } from "@react-aria/i18n";
 import type { ReactNode } from "react";
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useDeferredValue, useMemo, useState } from "react";
 import { LuChevronDown, LuChevronRight, LuSearch } from "react-icons/lu";
 import { Link } from "react-router";
 import { EmployeeAvatar, Enumerable } from "~/components";
@@ -69,6 +71,13 @@ const CHANGE_LABEL: Record<ChangeType, MessageDescriptor> = {
   Created: msg`Created`,
   Updated: msg`Updated`,
   Deleted: msg`Deleted`
+};
+
+/** A count's word: "3 created". */
+const CHANGE_COUNT_LABEL: Record<ChangeType, MessageDescriptor> = {
+  Created: msg`created`,
+  Updated: msg`updated`,
+  Deleted: msg`deleted`
 };
 
 const CHANGE_TYPES: ChangeType[] = ["Created", "Updated", "Deleted"];
@@ -130,16 +139,28 @@ export function PlanningRunDrawer({
     return counts;
   }, [changes]);
 
+  // a run keeps up to 1,000 changes: typing stays quick while the table
+  // catches up
+  const deferredSearch = useDeferredValue(search);
   const visible = useMemo(
     () =>
       changes.filter(
         (change) =>
           (shown === "All" || change.change === shown) &&
-          matchesItemSearch(change, search)
+          matchesItemSearch(change, deferredSearch)
       ),
-    [changes, shown, search]
+    [changes, shown, deferredSearch]
   );
   const groups = useMemo(() => groupChangesByItem(visible), [visible]);
+  const formatCount = useNumberFormatter();
+
+  // Most companies plan one location: then it is said once, not on every row.
+  const locations = useMemo(
+    () => [...new Set(changes.map((change) => change.locationId))],
+    [changes]
+  );
+  const oneLocation =
+    locations.length === 1 ? (changes[0]?.location?.name ?? null) : null;
 
   const changedCount =
     run.plannedOrdersCreated +
@@ -167,9 +188,19 @@ export function PlanningRunDrawer({
             <RunSummary run={run} />
 
             <VStack spacing={3} className="w-full">
-              <h3 className="text-sm font-medium">
-                <Trans>Planned orders changed</Trans>
-              </h3>
+              <div className="flex w-full min-w-0 flex-wrap items-baseline gap-x-2">
+                <h3 className="text-sm font-medium">
+                  <Trans>Planned orders changed</Trans>
+                </h3>
+                {oneLocation && (
+                  <span
+                    className="min-w-0 truncate text-sm text-muted-foreground"
+                    title={oneLocation}
+                  >
+                    <Trans>at {oneLocation}</Trans>
+                  </span>
+                )}
+              </div>
 
               {changes.length > 0 && (
                 <div className="flex w-full flex-wrap items-center gap-3">
@@ -211,7 +242,7 @@ export function PlanningRunDrawer({
                     }}
                   >
                     <ToggleGroupItem value="All">
-                      <Trans>All ({changes.length})</Trans>
+                      <Trans>All ({formatCount.format(changes.length)})</Trans>
                     </ToggleGroupItem>
                     {CHANGE_TYPES.map((type) => (
                       <ToggleGroupItem
@@ -219,7 +250,8 @@ export function PlanningRunDrawer({
                         value={type}
                         disabled={countByType[type] === 0}
                       >
-                        {t(CHANGE_LABEL[type])} ({countByType[type]})
+                        {t(CHANGE_LABEL[type])} (
+                        {formatCount.format(countByType[type])})
                       </ToggleGroupItem>
                     ))}
                   </ToggleGroup>
@@ -229,15 +261,25 @@ export function PlanningRunDrawer({
               {changedCount > changes.length && changes.length > 0 && (
                 <p className="text-sm text-muted-foreground">
                   <Trans>
-                    Showing the first {changes.length} of {changedCount}{" "}
-                    planned-order changes. The counts above are complete.
+                    Showing the first {formatCount.format(changes.length)} of{" "}
+                    {formatCount.format(changedCount)} planned-order changes.
+                    The counts above are complete.
                   </Trans>
                 </p>
               )}
 
               {changes.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
-                  {changedCount > 0 ? (
+                  {run.status === "Failed" ? (
+                    <Trans>
+                      The run failed, so it saved no planned orders.
+                    </Trans>
+                  ) : run.status === "Skipped" ? (
+                    <Trans>
+                      A newer run saved first, so this one saved no planned
+                      orders.
+                    </Trans>
+                  ) : changedCount > 0 ? (
                     <Trans>
                       No planned-order changes were kept for this run.
                     </Trans>
@@ -251,12 +293,19 @@ export function PlanningRunDrawer({
                 </p>
               ) : view === "items" ? (
                 <ItemsTable
+                  // a new search or filter starts at the top of the list
+                  key={`${shown}|${deferredSearch}`}
                   groups={groups}
+                  showLocation={!oneLocation}
                   // one item found: open it, so its orders show at once
                   expandAll={groups.length === 1}
                 />
               ) : (
-                <OrdersTable changes={visible} />
+                <OrdersTable
+                  key={`${shown}|${deferredSearch}`}
+                  changes={visible}
+                  showLocation={!oneLocation}
+                />
               )}
             </VStack>
           </VStack>
@@ -268,9 +317,21 @@ export function PlanningRunDrawer({
 
 function RunSummary({ run }: { run: PlanningRunDetail }) {
   const { t } = useLingui();
-  const facts: { label: string; value: ReactNode }[] = [
+  const count = useNumberFormatter();
+  const n = (value: number) => count.format(value);
+  const facts: { label: string; value: ReactNode; wide?: boolean }[] = [
     { label: t`Trigger`, value: <Enumerable value={run.trigger} /> },
-    { label: t`Reason`, value: run.triggerReason ?? "—" },
+    {
+      label: t`Reason`,
+      value: run.triggerReason ? (
+        <span className="line-clamp-3" title={run.triggerReason}>
+          {run.triggerReason}
+        </span>
+      ) : (
+        "—"
+      ),
+      wide: true
+    },
     {
       label: t`Started by`,
       value: <EmployeeAvatar employeeId={run.createdBy} />
@@ -279,24 +340,53 @@ function RunSummary({ run }: { run: PlanningRunDetail }) {
       label: t`Duration`,
       value: formatDurationMilliseconds(planningRunDurationMs(run))
     },
-    { label: t`Items`, value: run.itemCount },
+    { label: t`Items`, value: n(run.itemCount) },
     {
       label: t`Planned orders`,
-      value: t`${run.plannedOrdersCreated} created, ${run.plannedOrdersUpdated} updated, ${run.plannedOrdersDeleted} deleted`
+      value: (
+        <ChangeCounts
+          counts={{
+            Created: run.plannedOrdersCreated,
+            Updated: run.plannedOrdersUpdated,
+            Deleted: run.plannedOrdersDeleted
+          }}
+          zeros
+        />
+      ),
+      wide: true
     },
     {
       label: t`Actions`,
-      value: t`${run.planningActionsCreated} created, ${run.planningActionsUpdated} updated, ${run.planningActionsDeleted} deleted`
+      value: (
+        <ChangeCounts
+          counts={{
+            Created: run.planningActionsCreated,
+            Updated: run.planningActionsUpdated,
+            Deleted: run.planningActionsDeleted
+          }}
+          zeros
+        />
+      ),
+      wide: true
     },
     // null: the run did not write the worklist, so the open count is not its own
-    { label: t`Open actions`, value: run.openActionCount ?? "—" }
+    {
+      label: t`Open actions`,
+      value: run.openActionCount === null ? "—" : n(run.openActionCount)
+    }
   ];
 
   return (
     <VStack spacing={3} className="w-full">
-      <dl className="grid w-full grid-cols-1 gap-x-8 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+      <dl className="grid w-full grid-cols-2 gap-x-8 gap-y-3 text-sm lg:grid-cols-4">
         {facts.map((fact) => (
-          <div key={fact.label} className="flex flex-col gap-1">
+          <div
+            key={fact.label}
+            className={cn(
+              "flex min-w-0 flex-col gap-1",
+              fact.wide && "col-span-2 lg:col-span-1"
+            )}
+          >
             <dt className="text-muted-foreground">{fact.label}</dt>
             <dd className="[overflow-wrap:anywhere]">{fact.value}</dd>
           </div>
@@ -319,13 +409,15 @@ function ItemLink({ change }: { change: PlanningRunChange }) {
   const { t } = useLingui();
   const planning = planningLinkOf(change);
   return (
-    <VStack spacing={0} className="min-w-40">
+    // a long number or name, even one with no spaces, wraps inside the cell
+    // rather than widening the table past the drawer
+    <VStack spacing={0} className="w-auto min-w-40 max-w-72">
       {planning ? (
         <Tooltip>
           <TooltipTrigger asChild>
             <Link
               to={planning}
-              className="font-medium whitespace-nowrap hover:underline"
+              className="max-w-full truncate font-medium hover:underline"
             >
               {itemNumberOf(change)}
             </Link>
@@ -333,12 +425,18 @@ function ItemLink({ change }: { change: PlanningRunChange }) {
           <TooltipContent>{t`Open in Material Planning`}</TooltipContent>
         </Tooltip>
       ) : (
-        <span className="font-medium whitespace-nowrap">
+        <span
+          className="max-w-full truncate font-medium"
+          title={itemNumberOf(change)}
+        >
           {itemNumberOf(change)}
         </span>
       )}
       {change.item?.name && (
-        <span className="text-xs text-muted-foreground">
+        <span
+          className="line-clamp-2 text-xs text-muted-foreground [overflow-wrap:anywhere]"
+          title={change.item.name}
+        >
           {change.item.name}
         </span>
       )}
@@ -348,15 +446,19 @@ function ItemLink({ change }: { change: PlanningRunChange }) {
 
 function ItemsTable({
   groups,
+  showLocation,
   expandAll
 }: {
   groups: RunItemGroup<PlanningRunChange>[];
+  showLocation: boolean;
   expandAll: boolean;
 }) {
   const { t } = useLingui();
   const { locale } = useLocale();
   const formatQuantity = useQuantityFormatter();
+  const [limit, setLimit] = useState(PAGE);
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  const columns = showLocation ? 7 : 6;
   const toggle = (key: string) =>
     setExpanded((current) => {
       const next = new Set(current);
@@ -366,17 +468,19 @@ function ItemsTable({
     });
 
   return (
-    <div className="w-full overflow-x-auto">
-      <Table className="min-w-[860px] [&_td]:px-4 [&_th]:px-4 [&_th]:whitespace-nowrap">
+    <VStack spacing={2} className="w-full">
+      <Table className="min-w-[760px] [&_td]:px-4 [&_th]:px-4 [&_th]:whitespace-nowrap">
         <Thead>
           <Tr>
             <Th className="w-px" />
             <Th>
               <Trans>Item</Trans>
             </Th>
-            <Th>
-              <Trans>Location</Trans>
-            </Th>
+            {showLocation && (
+              <Th>
+                <Trans>Location</Trans>
+              </Th>
+            )}
             <Th>
               <Trans>Type</Trans>
             </Th>
@@ -384,15 +488,15 @@ function ItemsTable({
               <Trans>Changes</Trans>
             </Th>
             <Th className="text-right">
-              <Trans>Net quantity</Trans>
+              <Trans>Quantity change</Trans>
             </Th>
             <Th>
-              <Trans>First due</Trans>
+              <Trans>Earliest due</Trans>
             </Th>
           </Tr>
         </Thead>
         <Tbody>
-          {groups.map((group) => {
+          {groups.slice(0, limit).map((group) => {
             const first = group.changes[0]!;
             const isOpen = expandAll || expanded.has(group.key);
             return (
@@ -412,20 +516,16 @@ function ItemsTable({
                   <Td>
                     <ItemLink change={first} />
                   </Td>
-                  <Td>{first.location?.name ?? "—"}</Td>
+                  {showLocation && (
+                    <Td>
+                      <LocationName name={first.location?.name} />
+                    </Td>
+                  )}
                   <Td>
                     <Enumerable value={group.orderType} />
                   </Td>
                   <Td>
-                    <HStack spacing={1} className="flex-wrap">
-                      {CHANGE_TYPES.filter(
-                        (type) => group.counts[type] > 0
-                      ).map((type) => (
-                        <Status key={type} color={CHANGE_COLOR[type]}>
-                          {group.counts[type]} {t(CHANGE_LABEL[type])}
-                        </Status>
-                      ))}
-                    </HStack>
+                    <ChangeCounts counts={group.counts} />
                   </Td>
                   <Td className="text-right tabular-nums whitespace-nowrap">
                     {group.netQuantity > 0 ? "+" : ""}
@@ -439,9 +539,13 @@ function ItemsTable({
                 </Tr>
                 {isOpen && (
                   <Tr>
-                    <Td colSpan={7} className="bg-muted/30 !p-0">
+                    <Td colSpan={columns} className="bg-muted/30 !p-0">
                       <div className="py-2 pl-12 pr-4">
-                        <OrdersTable changes={group.changes} nested />
+                        <OrdersTable
+                          changes={group.changes}
+                          showLocation={false}
+                          nested
+                        />
                       </div>
                     </Td>
                   </Tr>
@@ -451,7 +555,12 @@ function ItemsTable({
           })}
         </Tbody>
       </Table>
-    </div>
+      <ShowMore
+        shown={Math.min(limit, groups.length)}
+        total={groups.length}
+        onMore={() => setLimit((current) => current + PAGE)}
+      />
+    </VStack>
   );
 }
 
@@ -461,33 +570,41 @@ function ItemsTable({
  */
 function OrdersTable({
   changes,
+  showLocation,
   nested = false
 }: {
   changes: PlanningRunChange[];
+  showLocation: boolean;
   nested?: boolean;
 }) {
   const { t } = useLingui();
   const { locale } = useLocale();
   const formatQuantity = useQuantityFormatter();
+  const [limit, setLimit] = useState(PAGE);
   const date = (value: string | null) =>
     value ? formatDate(value, undefined, locale) : null;
   // only a company that plans projects on their own sees the column
   const showProject = changes.some((change) => change.planningSegmentId);
-  const rows = nested
-    ? changes
-    : changes.toSorted(
-        (a, b) =>
-          itemNumberOf(a).localeCompare(itemNumberOf(b)) ||
-          a.dueDate.localeCompare(b.dueDate)
-      );
+  const sorted = useMemo(
+    () =>
+      nested
+        ? changes
+        : changes.toSorted(
+            (a, b) =>
+              itemNumberOf(a).localeCompare(itemNumberOf(b)) ||
+              a.dueDate.localeCompare(b.dueDate)
+          ),
+    [changes, nested]
+  );
+  const rows = nested ? sorted : sorted.slice(0, limit);
 
   return (
-    <div className="w-full overflow-x-auto">
+    <VStack spacing={2} className="w-full">
       <Table
         className={
           nested
             ? "min-w-[760px] [&_td]:px-3 [&_th]:px-3 [&_th]:whitespace-nowrap"
-            : "min-w-[1180px] [&_td]:px-4 [&_th]:px-4 [&_th]:whitespace-nowrap"
+            : "min-w-[960px] [&_td]:px-4 [&_th]:px-4 [&_th]:whitespace-nowrap"
         }
       >
         <Thead>
@@ -500,9 +617,11 @@ function OrdersTable({
                 <Th>
                   <Trans>Item</Trans>
                 </Th>
-                <Th>
-                  <Trans>Location</Trans>
-                </Th>
+                {showLocation && (
+                  <Th>
+                    <Trans>Location</Trans>
+                  </Th>
+                )}
               </>
             )}
             {showProject && (
@@ -522,13 +641,10 @@ function OrdersTable({
               <Trans>Due date</Trans>
             </Th>
             <Th>
-              <Trans>Release date</Trans>
-            </Th>
-            <Th>
               <Trans>Supplier</Trans>
             </Th>
             <Th>
-              <Trans>Now</Trans>
+              <Trans>Status now</Trans>
             </Th>
           </Tr>
         </Thead>
@@ -544,8 +660,11 @@ function OrdersTable({
                     // the run rewrote what the drawer does not show: the
                     // order's level in the bill of materials or how its
                     // quantity was worked out
-                    <span className="text-xs text-muted-foreground">
-                      <Trans>No change to quantity, dates or supplier</Trans>
+                    <span
+                      className="whitespace-nowrap text-xs text-muted-foreground"
+                      title={t`Quantity, dates and supplier are the same; MRP rewrote how it worked the order out.`}
+                    >
+                      <Trans>No visible change</Trans>
                     </span>
                   )}
                 </VStack>
@@ -555,18 +674,26 @@ function OrdersTable({
                   <Td>
                     <ItemLink change={change} />
                   </Td>
-                  <Td>{change.location?.name ?? "—"}</Td>
+                  {showLocation && (
+                    <Td>
+                      <LocationName name={change.location?.name} />
+                    </Td>
+                  )}
                 </>
               )}
               {showProject && (
                 <Td>
-                  {change.planningSegmentId
-                    ? change.project
-                      ? [change.project.identifier, change.project.name]
-                          .filter(Boolean)
-                          .join(" ")
-                      : change.planningSegmentId
-                    : t`Common`}
+                  <ClampedText
+                    text={
+                      change.planningSegmentId
+                        ? change.project
+                          ? [change.project.identifier, change.project.name]
+                              .filter(Boolean)
+                              .join(" ")
+                          : change.planningSegmentId
+                        : t`Common`
+                    }
+                  />
                 </Td>
               )}
               {!nested && (
@@ -591,30 +718,35 @@ function OrdersTable({
                         previous={
                           change.previousScrapQuantity === null
                             ? null
-                            : t`+${formatQuantity(change.previousScrapQuantity)} scrap`
+                            : t`${formatQuantity(change.previousScrapQuantity)} scrap`
                         }
-                        current={t`+${formatQuantity(change.scrapQuantity)} scrap`}
+                        current={t`${formatQuantity(change.scrapQuantity)} scrap`}
                       />
                     </span>
                   )}
                 </VStack>
               </Td>
               <Td className="whitespace-nowrap">
-                <Before
-                  previous={date(change.previousDueDate)}
-                  current={date(change.dueDate)}
-                />
-              </Td>
-              <Td className="whitespace-nowrap">
-                <Before
-                  previous={date(change.previousReleaseDate)}
-                  current={date(change.releaseDate)}
-                />
+                {/* the release date follows the due date by the lead time,
+                    so it is read under it rather than in a column of its own */}
+                <VStack spacing={0}>
+                  <Before
+                    previous={date(change.previousDueDate)}
+                    current={date(change.dueDate)}
+                  />
+                  <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                    {t`Release`}
+                    <Before
+                      previous={date(change.previousReleaseDate)}
+                      current={date(change.releaseDate)}
+                    />
+                  </span>
+                </VStack>
               </Td>
               <Td>
                 <Before
                   previous={change.previousSupplier?.name ?? null}
-                  current={change.supplier?.name ?? "—"}
+                  current={change.supplier?.name ?? null}
                   // an update sets every previous* column, so a null
                   // previous supplier on one is "had none"
                   changed={
@@ -630,8 +762,100 @@ function OrdersTable({
           ))}
         </Tbody>
       </Table>
-    </div>
+      {!nested && (
+        <ShowMore
+          shown={rows.length}
+          total={sorted.length}
+          onMore={() => setLimit((current) => current + PAGE)}
+        />
+      )}
+    </VStack>
   );
+}
+
+/** Rows drawn at first, and added by each Show more: a run keeps up to 1,000. */
+const PAGE = 100;
+
+function ShowMore({
+  shown,
+  total,
+  onMore
+}: {
+  shown: number;
+  total: number;
+  onMore: () => void;
+}) {
+  const count = useNumberFormatter();
+  if (shown >= total) return null;
+  return (
+    <HStack spacing={3} className="w-full justify-center py-2">
+      <span className="text-sm text-muted-foreground">
+        <Trans>
+          Showing {count.format(shown)} of {count.format(total)}
+        </Trans>
+      </span>
+      <Button variant="secondary" size="sm" onClick={onMore}>
+        <Trans>Show more</Trans>
+      </Button>
+    </HStack>
+  );
+}
+
+/**
+ * A run's counts on one line, colored as the change badges: "2 created · 1
+ * deleted". `zeros` keeps the types at 0, for the run's own totals.
+ */
+function ChangeCounts({
+  counts,
+  zeros = false
+}: {
+  counts: Record<ChangeType, number>;
+  zeros?: boolean;
+}) {
+  const { t } = useLingui();
+  const count = useNumberFormatter();
+  const shown = CHANGE_TYPES.filter((type) => zeros || counts[type] > 0);
+  return (
+    <span className="inline-flex flex-wrap items-center gap-x-1.5 whitespace-nowrap">
+      {shown.map((type, i) => (
+        <Fragment key={type}>
+          {i > 0 && <span className="text-muted-foreground">·</span>}
+          <span
+            className={cn(
+              "tabular-nums",
+              counts[type] === 0
+                ? "text-muted-foreground"
+                : COUNT_COLOR[CHANGE_COLOR[type]]
+            )}
+          >
+            {count.format(counts[type])} {t(CHANGE_COUNT_LABEL[type])}
+          </span>
+        </Fragment>
+      ))}
+    </span>
+  );
+}
+
+const COUNT_COLOR: Record<"green" | "blue" | "red", string> = {
+  green: "text-green-500",
+  blue: "text-blue-500",
+  red: "text-red-500"
+};
+
+/** A name that may be long: two lines at most, the whole of it on hover. */
+function ClampedText({ text }: { text: string }) {
+  return (
+    <span
+      className="line-clamp-2 min-w-24 max-w-56 [overflow-wrap:anywhere]"
+      title={text}
+    >
+      {text}
+    </span>
+  );
+}
+
+function LocationName({ name }: { name: string | null | undefined }) {
+  return name ? <ClampedText text={name} /> : <>—</>;
 }
 
 /** What became of the order since the run: its status, and its job or PO. */
@@ -681,17 +905,26 @@ function Before({
   current: string | null;
   changed?: boolean;
 }) {
+  const { t } = useLingui();
   const isChanged = changed ?? (previous !== null && previous !== current);
-  if (!isChanged) return <>{current ?? "—"}</>;
+  if (!isChanged) {
+    return current === null ? <>—</> : <ClampedText text={current} />;
+  }
+  // a supplier set where there was none, or taken away: the empty side
+  // reads "none" rather than a colored dash
+  const side = (value: string | null, variant: "old" | "new") =>
+    value === null ? (
+      <span className="text-xs text-muted-foreground">{t`none`}</span>
+    ) : (
+      <Pill variant={variant} title={value}>
+        {value}
+      </Pill>
+    );
   return (
     <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-      <Pill variant="old" title={previous ?? "—"}>
-        {previous ?? "—"}
-      </Pill>
+      {side(previous, "old")}
       <span className="text-muted-foreground">→</span>
-      <Pill variant="new" title={current ?? "—"}>
-        {current ?? "—"}
-      </Pill>
+      {side(current, "new")}
     </span>
   );
 }
