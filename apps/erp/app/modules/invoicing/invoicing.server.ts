@@ -5450,8 +5450,8 @@ export const previewPurchaseInvoiceLedgerPosting = defineServiceFn({
  * whose payable is already in the GL (also once what settled it before the
  * cutover is reversed), and for lines it does not handle: a tax code, a lease,
  * a project charge, outside processing, an asset received before the cutover,
- * goods on no purchase order that never came into stock, or two lines on one
- * purchase order line.
+ * goods on no purchase order of an item with no stock at the cutover, unless
+ * the invoice brought them in, or two lines on one purchase order line.
  *
  * @param postingDate - The journal's date, on or after the accounting cutover.
  * @param openingOffsetAccountId - The account for value the opening balance

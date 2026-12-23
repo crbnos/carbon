@@ -525,6 +525,22 @@ async function journalAmounts(f: Fixture, journalId: string) {
   );
 }
 
+/** The journal's debits less its credits, to the last decimal kept. */
+async function outOfBalance(f: Fixture, journalId: string) {
+  const row = await f.db
+    .selectFrom("journalLine as line")
+    .innerJoin("account", "account.id", "line.accountId")
+    .select(
+      sql<number>`sum(case when "account"."class" in ('Asset', 'Expense') then "line"."amount" else -"line"."amount" end)`.as(
+        "difference"
+      )
+    )
+    .where("line.companyId", "=", f.companyId)
+    .where("line.journalId", "=", journalId)
+    .executeTakeFirstOrThrow();
+  return Number(row.difference);
+}
+
 /** The inventory ledger's value: open layers and their write-ups. */
 async function inventoryLedgerValue(f: Fixture) {
   const row = await f.db
@@ -1209,24 +1225,29 @@ test("waits for the rest of a partly received line", async ({ db }) => {
   expect(await glBalance(f, "inventory")).toBeCloseTo(90, 6);
 });
 
-test("takes a received line as received at the ledger's precision", async ({
-  db
-}) => {
-  const f = await createUnbookedCompany(db);
-  // 2 of 4 boxes received and invoiced: 2 x 0.453592 = 0.907184 units, held
-  // as 0.90718.
-  const order = await orderParts(f, 4, 0, { conversionFactor: 0.453592 });
-  await receive(f, order, 0.90718);
-  const invoiceId = await invoiceAtNoPrice(f, order, { quantity: 2 });
-  await enable(f, []);
-  await priceAfterCutover(f, invoiceId, 50);
+// Boxes of 0.453592 units: the receipts and the item ledger hold 5 decimals.
+test.for([
+  { boxes: 2, receipts: [0.90718] }, // 0.907184 billed
+  { boxes: 3, receipts: [1.36078] }, // 1.360776 billed
+  { boxes: 3, receipts: [0.45359, 0.45359, 0.45359] } // 1.36077 received
+])(
+  "takes $boxes boxes as received by receipts of $receipts",
+  async ({ boxes, receipts }, { db }) => {
+    const f = await createUnbookedCompany(db);
+    const order = await orderParts(f, 6, 0, { conversionFactor: 0.453592 });
+    for (const quantity of receipts) await receive(f, order, quantity);
+    const invoiceId = await invoiceAtNoPrice(f, order, { quantity: boxes });
+    await enable(f, []);
+    await priceAfterCutover(f, invoiceId, 1200 / boxes);
 
-  const posted = unwrap(await postToLedger(f, invoiceId));
+    const posted = unwrap(await postToLedger(f, invoiceId));
 
-  expect(await journalAmounts(f, posted.journalId)).toMatchObject({
-    [f.account("payables")]: 100
-  });
-});
+    expect(await journalAmounts(f, posted.journalId)).toMatchObject({
+      [f.account("payables")]: 1200
+    });
+    expect(await outOfBalance(f, posted.journalId)).toBe(0);
+  }
+);
 
 test("accrues the units a line closed short will never receive", async ({
   db
@@ -1759,24 +1780,27 @@ describe("goods received with the invoice, on no purchase order", () => {
     expect(await inventoryLedgerValue(f)).toBe(400);
   });
 
-  test("came into stock at the ledger's precision, not the conversion's", async ({
-    db
-  }) => {
-    const f = await createUnbookedCompany(db);
-    // 2 x 0.453592 = 0.907184; the item ledger holds 0.90718.
-    const invoiceId = await enterInvoice(f, "direct", [
-      { ...parts(f, 2, 0), conversionFactor: 0.453592 }
-    ]);
-    await enable(f, []);
-    await priceAfterCutover(f, invoiceId, 50);
+  // 2 x 0.453592 = 0.907184 and 3 x 0.453592 = 1.360776: the item ledger holds
+  // 0.90718 and 1.36078.
+  test.for([2, 3])(
+    "came into stock at the ledger's precision, not the conversion's (%i boxes)",
+    async (boxes, { db }) => {
+      const f = await createUnbookedCompany(db);
+      const invoiceId = await enterInvoice(f, "direct", [
+        { ...parts(f, boxes, 0), conversionFactor: 0.453592 }
+      ]);
+      await enable(f, []);
+      await priceAfterCutover(f, invoiceId, 1200 / boxes);
 
-    const posted = unwrap(await postToLedger(f, invoiceId));
+      const posted = unwrap(await postToLedger(f, invoiceId));
 
-    expect(await journalAmounts(f, posted.journalId)).toMatchObject({
-      [f.account("payables")]: 100,
-      [f.account("inventory")]: 100
-    });
-  });
+      expect(await journalAmounts(f, posted.journalId)).toMatchObject({
+        [f.account("payables")]: 1200,
+        [f.account("inventory")]: 1200
+      });
+      expect(await outOfBalance(f, posted.journalId)).toBe(0);
+    }
+  );
 
   test("come back out of inventory at their value when the invoice is force deleted after", async ({
     db,
@@ -2021,6 +2045,25 @@ describe("an invoice paid in full before the cutover, whose payment is reversed 
     expect((await paySupplier(f, invoiceId, 60, "fourth")).error).toBeNull();
     expect(await glBalance(f, "payables")).toBeCloseTo(0, 6);
   });
+
+  // The line's price went from 100 to 150 after the cutover: the payable of
+  // the other 50 never reached the GL.
+  test.for([{ reversed: false }, { reversed: true }])(
+    "refuses a payment of what was priced since (its payment voided: $reversed)",
+    async ({ reversed }, { db }) => {
+      const f = await createUnbookedCompany(db);
+      const invoiceId = await paidInvoice(f, { first: 100 });
+      if (reversed) await voidPayment(f, "first");
+      await priceAfterCutover(f, invoiceId, 150);
+      const payables = await glBalance(f, "payables");
+
+      expect(
+        (await paySupplier(f, invoiceId, reversed ? 150 : 50, "rest")).error
+          ?.message
+      ).toBe("Target is missing its original control account");
+      expect(await glBalance(f, "payables")).toBeCloseTo(payables, 6);
+    }
+  );
 });
 
 describe("an invoice a debit memo settled before the cutover", () => {

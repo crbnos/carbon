@@ -15594,11 +15594,19 @@ export function foldTargetControls(
  *  each line they negate. */
 const PAYMENT_REVERSAL_PREFIXES = ["VOID: ", "FORCE DELETE: "];
 
+/** A target the opening journal has no line for, since it was settled. */
+type ReopenedControl = {
+  /** Where a reversed payment put the balance back, or null for the
+   *  company's default. */
+  accountId: string | null;
+  /** What was settled before the cutover, in the base currency: a target
+   *  priced again since holds no more than this in the GL. */
+  settled: number;
+};
+
 /**
  * The targets settled before the cutover: the opening journal has no line
- * for one settled in full, so `readTargetControlLines` finds none. Each has
- * the control account a reversed payment put its balance back on, or null
- * where the company's default holds it.
+ * for one settled in full, so `readTargetControlLines` finds none.
  *
  * Three reads, since no one of them finds every target. A payment's reversal
  * names the document as its lines' reference. A memo's application books
@@ -15617,9 +15625,9 @@ async function readReopenedControls(
     cutoverDate,
     targetIds
   }: { companyId: string; cutoverDate: string | null; targetIds: string[] }
-): Promise<Map<string, string | null>> {
+): Promise<Map<string, ReopenedControl>> {
   if (!cutoverDate || targetIds.length === 0) return new Map();
-  const [reversed, applied, booked] = await Promise.all([
+  const [paymentLines, settlements, booked] = await Promise.all([
     trx
       .selectFrom("journalLine as line")
       .innerJoin("journal as journal", (join) =>
@@ -15628,7 +15636,8 @@ async function readReopenedControls(
           .onRef("journal.companyId", "=", "line.companyId")
       )
       .select((eb) => [
-        "line.documentLineReference",
+        "line.documentLineReference as targetId",
+        "line.documentId as paymentId",
         "line.accountId",
         eb.fn.sum<number>("line.amount").as("amount")
       ])
@@ -15648,16 +15657,24 @@ async function readReopenedControls(
       )
       .where("journal.sourceType", "=", "Payment")
       .where("journal.status", "in", [...OPEN_ITEM_JOURNAL_STATUSES])
-      .groupBy(["line.documentLineReference", "line.accountId"])
+      .groupBy([
+        "line.documentLineReference",
+        "line.documentId",
+        "line.accountId"
+      ])
       .execute(),
     settlementQuery(trx, companyId)
+      .select(
+        sql<boolean>`"s"."appliedDate" < ${cutoverDate}::date`.as(
+          "beforeCutover"
+        )
+      )
       .where((eb) =>
         eb.or([
           eb(`s.${kind.targetColumn}`, "in", targetIds),
           ...(kind.isRefund ? [eb("s.memoId", "in", targetIds)] : [])
         ])
       )
-      .where("s.appliedDate", "<", cutoverDate)
       .execute(),
     trx
       .selectFrom("journalLine as line")
@@ -15666,33 +15683,62 @@ async function readReopenedControls(
           .onRef("journal.id", "=", "line.journalId")
           .onRef("journal.companyId", "=", "line.companyId")
       )
-      .select("line.documentId")
-      .distinct()
+      .select((eb) => [
+        "line.documentId as targetId",
+        eb.fn.sum<number>("line.amount").as("amount")
+      ])
       .where("line.companyId", "=", companyId)
       .where("line.documentType", "=", kind.targetDocumentType)
       .where("line.documentId", "in", targetIds)
       .where("line.description", "in", [...kind.targetDescriptions])
-      .where("line.amount", "!=", 0)
       .where("journal.status", "=", "Superseded")
+      .groupBy("line.documentId")
       .execute()
   ]);
-  const targets = new Set(targetIds);
-  const reopened = new Map<string, string | null>();
-  for (const id of [
+
+  const reopened = new Map<string, ReopenedControl>();
+  for (const targetId of targetIds) {
+    const rows = settlements.filter(
+      (row) => row[kind.targetColumn] === targetId || row.memoId === targetId
+    );
     // A draft settled nothing, whatever its date.
-    ...applied.flatMap((row) =>
-      (row.viaStatus ?? row.paymentStatus ?? row.memoStatus) === "Draft"
-        ? []
-        : [row[kind.targetColumn], row.memoId]
-    ),
-    ...booked.map((row) => row.documentId)
-  ]) {
-    if (id && targets.has(id)) reopened.set(id, null);
-  }
-  for (const row of reversed) {
-    if (row.documentLineReference && Math.abs(row.amount) > EPSILON) {
-      reopened.set(row.documentLineReference, row.accountId);
+    const settledByRows = rows
+      .filter(
+        (row) =>
+          row.beforeCutover &&
+          (row.viaStatus ?? row.paymentStatus ?? row.memoStatus) !== "Draft"
+      )
+      .reduce(
+        (total, row) =>
+          total +
+          Number(row.appliedAmount) +
+          Number(row.discountAmount) +
+          Number(row.writeOffAmount),
+        0
+      );
+    const lines = paymentLines.filter((line) => line.targetId === targetId);
+    // A force deleted payment left its journal and no row. One from after
+    // the cutover comes to zero.
+    const settledByDeleted = lines
+      .filter((line) => !rows.some((row) => row.paymentId === line.paymentId))
+      .reduce((total, line) => total + Math.abs(line.amount), 0);
+    const own = booked.find((row) => row.targetId === targetId);
+    const settled = Math.max(
+      settledByRows + settledByDeleted,
+      Math.abs(own?.amount ?? 0)
+    );
+    if (settled <= EPSILON) continue;
+    const amountByAccount = new Map<string | null, number>();
+    for (const line of lines) {
+      amountByAccount.set(
+        line.accountId,
+        (amountByAccount.get(line.accountId) ?? 0) + line.amount
+      );
     }
+    const [accountId] =
+      [...amountByAccount].find(([, amount]) => Math.abs(amount) > EPSILON) ??
+      [];
+    reopened.set(targetId, { accountId: accountId ?? null, settled });
   }
   return reopened;
 }
@@ -16902,7 +16948,7 @@ export function postPaymentTransaction(
       cutoverDate,
       targetIds: targetIds.filter((id) => !targetControlById.has(id))
     });
-    for (const [id, accountId] of reopened) {
+    for (const [id, { accountId }] of reopened) {
       if (accountId) targetControlById.set(id, accountId);
     }
     // The reimbursement row's `payableAccountId` is checked AGAINST the booked
@@ -16993,11 +17039,12 @@ export function postPaymentTransaction(
       }
       // Before the cutover an invoice posted with no journal has no control
       // line; the payment then books the default control account.
-      if (
-        postingStatus === "Posted" &&
-        !targetControlById.has(invoice.id) &&
-        !reopened.has(invoice.id)
-      ) {
+      const settledBefore = reopened.get(invoice.id)?.settled;
+      const isHeld =
+        settledBefore === undefined
+          ? targetControlById.has(invoice.id)
+          : toDocumentAmount(total - settledBefore, rate, decimals) <= 0;
+      if (postingStatus === "Posted" && !isHeld) {
         throw new Error("Target is missing its original control account");
       }
       targets.set(invoice.id, { rate, remainingDocument, remainingBase });
@@ -26667,6 +26714,10 @@ export async function purchaseInvoiceLedgerGap(
  *  of an item that had none left at it. */
 const NO_OPENING_LAYER = "no-opening-layer";
 
+/** Less than this is not a unit still to come: each receipt of a converted
+ *  quantity rounds to 5 decimals, so several fall short of the invoice. */
+const ROUNDED_QUANTITY = 0.0001;
+
 type LedgerOffsetAccount = { id: string; name: string; class: AccountClass };
 
 type PurchaseInvoiceLedgerPlan = {
@@ -26830,12 +26881,27 @@ async function planPurchaseInvoiceLedgerPosting(
   }
 
   // No line has a tax code (refused above), so there is no tax to split.
+  // Each bills its units at the precision the receipts and the item ledger
+  // hold, so a converted quantity finds all of its units received.
   const amountsByLineId = new Map(
     calculatePurchasePostingAmounts({
       lines,
       exchangeRate: Number(invoice.exchangeRate ?? 1),
       supplierShippingCost: Number(invoice.supplierShippingCost ?? 0)
-    }).map((amounts) => [amounts.id, amounts])
+    }).map((amounts) => {
+      const inventoryQuantity = round(amounts.inventoryQuantity);
+      const perUnit = (cost: number) =>
+        inventoryQuantity === 0 ? 0 : cost / inventoryQuantity;
+      return [
+        amounts.id,
+        {
+          ...amounts,
+          inventoryQuantity,
+          inventoryUnitCost: perUnit(amounts.totalBaseCost),
+          payableUnitCost: perUnit(amounts.payableBaseCost)
+        }
+      ];
+    })
   );
   // The builder posts nothing for a line of no quantity, or a negative one,
   // and comment lines take no amount: Payables would not hold what is owed,
@@ -27307,23 +27373,22 @@ async function planPurchaseInvoiceLedgerPosting(
       // the builder would bring them into stock again.
       const purchaseOrderLineId = line.purchaseOrderLineId ?? line.id;
       const itemOpening = openingLayersByItem.get(line.itemId ?? "") ?? [];
-      // At the precision the item ledger and the receipts hold.
-      const quantity = round(amounts.inventoryQuantity);
+      const quantity = amounts.inventoryQuantity;
       if (isDirect) {
         const left = broughtInLeft.get(line.itemId ?? "") ?? 0;
         // With stock at the cutover, goods the invoice did not bring in came
         // in some other way (an adjustment): entering the invoice again
         // would bring them in twice.
-        if (quantity - left > EPSILON && itemOpening.length === 0) {
+        if (quantity - left > ROUNDED_QUANTITY && itemOpening.length === 0) {
           refuse(
-            `The goods of a line with no purchase order never came into stock. ${ENTER_AGAIN_INSTEAD}`
+            `The goods of a line with no purchase order never came into stock. If you adjusted them in since, reverse that first. ${ENTER_AGAIN_INSTEAD}`
           );
         }
         broughtInLeft.set(line.itemId!, left - quantity);
       }
       const before = invoicedBefore.get(purchaseOrderLineId) ?? 0;
       const receipt = received.get(purchaseOrderLineId) ?? {
-        before: isDirect ? amounts.inventoryQuantity : 0,
+        before: isDirect ? quantity : 0,
         after: 0,
         afterReceiptIds: new Set<string>()
       };
@@ -27356,7 +27421,7 @@ async function planPurchaseInvoiceLedgerPosting(
         line.invoiceLineType !== "Service" &&
         !neverReceived &&
         !purchaseOrderLineOf(purchaseOrderLineId)?.receivedComplete &&
-        round(before) + quantity - receipt.before - receipt.after > EPSILON
+        before + quantity - receipt.before - receipt.after > ROUNDED_QUANTITY
       ) {
         refuse("Part of a line has not been received yet. Receive it first.");
       }
