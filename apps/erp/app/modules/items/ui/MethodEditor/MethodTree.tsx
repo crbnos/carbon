@@ -154,10 +154,34 @@ const META =
   "flex items-center justify-end gap-3 pl-3 text-sm text-muted-foreground @max-[30rem]:hidden transition-[padding] duration-150 ease-out motion-reduce:transition-none group-hover/row:pr-24 group-focus-within/row:pr-24";
 /** Each row's left: the drag grip's own space, clear of the selection bar and the rails. */
 const GUTTER = "pl-5 pr-3";
-/** An operation's rail, through its chevron, its steps and its add row. */
+/**
+ * The rail: from under an operation's chevron it slants at 45° (`Jog`) into
+ * the first row the operation holds, and runs straight from there
+ * (`RAIL_STEP`) past each step and the lines a step lists. That level starts
+ * on the left edge of the operation's chip, so chip, step numbers and part
+ * marks share one line, and what a step lists starts under the step's name.
+ */
 const RAIL = "absolute left-[29.5px] w-px bg-muted-foreground/30";
-/** A step's circle or a part's mark, centred on the rail. */
-const NODE = "absolute top-1/2 left-5 grid size-5 -translate-y-1/2";
+const RAIL_STEP = "absolute left-[63.5px] w-px bg-muted-foreground/30";
+/** A step's circle or an operation's part mark, centred on its rail and over the slant that ends behind it. */
+const NODE = "absolute top-1/2 left-[54px] z-[1] grid size-5 -translate-y-1/2";
+
+/**
+ * The rail's slant from under an operation's chevron to the centre of the
+ * first row's mark. It is drawn over the rows, so a row's hover never hides
+ * it, and under the marks (`NODE`).
+ */
+function Jog() {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 35 36"
+      className="pointer-events-none absolute -top-[18px] left-[29.5px] h-9 w-[35px] text-muted-foreground/30"
+    >
+      <line x1={0.5} y1={0} x2={34.5} y2={36} stroke="currentColor" />
+    </svg>
+  );
+}
 const EMPTY_OPEN = new Set<RowKey>();
 
 const VIEW = "view";
@@ -464,8 +488,8 @@ const DragContext = createContext(false);
 /** Where a line starts at each depth: under the content it would join. */
 const LINE_START: Record<DropLevel, string> = {
   operation: "left-2",
-  step: "left-5",
-  underStep: "left-[54px]",
+  step: "left-[54px]",
+  underStep: "left-[88px]",
   method: "left-5"
 };
 
@@ -1154,13 +1178,6 @@ const Operation = memo(function Operation({
         className="min-h-14 border-t border-border bg-muted/30 py-2"
         expanded={open}
       >
-        {open && (
-          // Starts under the chevron, which is centred on the row.
-          <span
-            aria-hidden
-            className={cn(RAIL, "top-[calc(50%+0.625rem)] bottom-0")}
-          />
-        )}
         {/* The text starts on the line the header's and toolbar's text start on. */}
         <span
           className={cn(
@@ -1185,7 +1202,7 @@ const Operation = memo(function Operation({
         </span>
         <ChangeMark rowKey={opKey} />
       </TreeRow>
-      <StepsReveal open={open}>
+      <StepsReveal open={open} jog>
         <Listed
           opKey={opKey}
           step={null}
@@ -1403,10 +1420,14 @@ function AddStep({
         });
         if (key) select([key]);
       }}
-      className="relative col-span-full flex h-8 w-full items-center gap-2 pl-[54px] text-left text-sm text-muted-foreground hover:text-foreground disabled:opacity-50"
+      className="relative col-span-full flex h-8 w-full items-center gap-2 pl-[88px] text-left text-sm text-muted-foreground hover:text-foreground disabled:opacity-50"
     >
       <DropLine anchor={`end:${opKey}`} />
-      <span aria-hidden className={cn(RAIL, "top-0 bottom-1/2")} />
+      <span
+        aria-hidden
+        data-rail
+        className={cn(RAIL_STEP, "top-0 bottom-1/2")}
+      />
       <span
         aria-hidden
         className={cn(
@@ -1430,9 +1451,12 @@ function AddStep({
  */
 function StepsReveal({
   open,
+  jog,
   children
 }: {
   open: boolean;
+  /** An operation's rows: the rail slants in from its chevron. */
+  jog?: boolean;
   children: ReactNode;
 }) {
   const reduce = useReducedMotion();
@@ -1457,7 +1481,17 @@ function StepsReveal({
           }
         >
           {/* No minimum height, so the track can close over the rows. */}
-          <div className={cn(ROW, "min-h-0")}>{children}</div>
+          <div
+            className={cn(
+              ROW,
+              "min-h-0",
+              // The slant ends at the first row's mark: that row's rail starts there.
+              jog && "relative [&>:first-child_[data-rail]]:top-1/2"
+            )}
+          >
+            {children}
+            {jog && <Jog />}
+          </div>
         </motion.div>
       )}
     </AnimatePresence>
@@ -1499,7 +1533,11 @@ const Step = memo(function Step({
         className="h-9"
         takes={STEP_TAKES}
       >
-        <span aria-hidden className={cn(RAIL, "top-0 bottom-0")} />
+        <span
+          aria-hidden
+          data-rail
+          className={cn(RAIL_STEP, "top-0 bottom-0")}
+        />
         <span
           aria-hidden
           className={cn(
@@ -1516,7 +1554,7 @@ const Step = memo(function Step({
         <span
           className={cn(
             NAME,
-            "flex items-center gap-2 pl-[34px]",
+            "flex items-center gap-2 pl-[68px]",
             off && "text-muted-foreground"
           )}
         >
@@ -1638,13 +1676,17 @@ function SubLine({
       )}
     >
       {place !== "method" && (
-        <span aria-hidden className={cn(RAIL, "top-0 bottom-0")} />
+        <span
+          aria-hidden
+          data-rail
+          className={cn(RAIL_STEP, "top-0 bottom-0")}
+        />
       )}
       <span
         className={cn(
           NAME,
           "flex min-w-0 items-center gap-1.5",
-          place === "method" ? "pl-7" : "pl-[60px]"
+          place === "method" ? "pl-7" : "pl-[94px]"
         )}
       >
         {children}
@@ -1721,6 +1763,7 @@ function WholeMethod({
   onSelect: RowHandlers["onSelect"];
 }) {
   const unplaced = useChildren(level, "material");
+  const empty = unplaced.length === 0;
   const heading = useDropPlace(
     `drop:${materialsAnchor(level)}`,
     useMemo<DropTarget>(
@@ -1730,28 +1773,38 @@ function WholeMethod({
   );
   return (
     <section
-      className={cn(ROW, level ? "pt-1" : "mt-4 border-t border-border pt-2")}
+      className={cn(
+        ROW,
+        level ? "pt-1" : "mt-4 border-t border-border pt-2",
+        // Empty, the heading sits evenly between its line and the next
+        // section's, whose own top margin is taken back.
+        !level && empty && "-mb-4 pt-3"
+      )}
     >
       <div
         ref={heading.ref}
         className={cn(
           GUTTER,
-          "relative col-span-full flex items-center gap-2 pb-1"
+          "relative col-span-full flex items-center gap-2",
+          !level && empty ? "pb-3" : "pb-1"
         )}
       >
         <DropLine anchor={materialsAnchor(level)} />
-        <h3
-          className={cn(
-            "text-sm font-semibold",
-            level && "font-normal text-muted-foreground"
-          )}
-        >
-          {level ? (
+        <div className="flex min-w-0 flex-col">
+          <h3
+            className={cn(
+              "text-sm font-semibold",
+              level && "font-normal text-muted-foreground"
+            )}
+          >
             <Trans>Parts on no operation</Trans>
-          ) : (
-            <Trans>Whole method</Trans>
+          </h3>
+          {!level && (
+            <span className="truncate text-xs text-muted-foreground">
+              <Trans>Issued once for the job, like a kit</Trans>
+            </span>
           )}
-        </h3>
+        </div>
         <span className="flex-1" />
         <button
           type="button"
@@ -2081,7 +2134,11 @@ function LineName({
   return (
     <>
       {place !== "method" && (
-        <span aria-hidden className={cn(RAIL, "top-0 bottom-0")} />
+        <span
+          aria-hidden
+          data-rail
+          className={cn(RAIL_STEP, "top-0 bottom-0")}
+        />
       )}
       {place === "operation" && (
         <span
@@ -2100,7 +2157,8 @@ function LineName({
       <span
         className={cn(
           "flex min-w-0 items-center gap-2",
-          place !== "method" && "pl-[34px]"
+          // Under a step, a line starts where the step's name starts.
+          place !== "method" && "pl-[68px]"
         )}
       >
         {toggle}
@@ -2737,11 +2795,7 @@ function LineMenu({
                 disabled={parent === null || parent === level}
                 onClick={() => move(null)}
               >
-                {level ? (
-                  <Trans>No operation</Trans>
-                ) : (
-                  <Trans>Whole method</Trans>
-                )}
+                <Trans>No operation</Trans>
               </DropdownMenuItem>
             )}
           </DropdownMenuSubContent>

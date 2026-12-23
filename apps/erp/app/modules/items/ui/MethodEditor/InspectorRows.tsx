@@ -882,11 +882,7 @@ function PartOperation() {
               </SelectItem>
             ))}
             <SelectItem value={NO_OPERATION}>
-              {level ? (
-                <Trans>No operation</Trans>
-              ) : (
-                <Trans>Whole method</Trans>
-              )}
+              <Trans>No operation</Trans>
             </SelectItem>
           </SelectContent>
         </Picker>

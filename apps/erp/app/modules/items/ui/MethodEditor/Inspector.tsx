@@ -757,11 +757,7 @@ function RowMenu({
                     disabled={parent === null || parent === level}
                     onClick={() => move(null)}
                   >
-                    {level ? (
-                      <Trans>No operation</Trans>
-                    ) : (
-                      <Trans>Whole method</Trans>
-                    )}
+                    <Trans>No operation</Trans>
                   </DropdownMenuItem>
                 )}
               </DropdownMenuSubContent>

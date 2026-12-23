@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useLoaderQuery } from "@carbon/query";
-import { Badge, Checkbox, cn } from "@carbon/react";
+import { Badge, Checkbox, cn, EditIcon } from "@carbon/react";
 import { SCALE_FORMAT } from "@carbon/utils/format";
 import { plural } from "@lingui/core/macro";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
@@ -16,7 +16,6 @@ import {
   LuArrowUpDown,
   LuLink,
   LuMinus,
-  LuPencil,
   LuPlus,
   LuUnlink
 } from "react-icons/lu";
@@ -106,7 +105,7 @@ export function useValueText() {
           return value.value ? t`Yes` : t`No`;
         case "operation": {
           const order = value.order;
-          return order === null ? t`Whole method` : t`Op ${order}`;
+          return order === null ? t`No operation` : t`Op ${order}`;
         }
         case "count":
           return t`${plural(value.value, { one: "# entry", other: "# entries" })}`;
@@ -143,7 +142,7 @@ const KIND: Record<StoryKind, KindLook> = {
   reordered: { variant: "blue", icon: LuArrowUpDown },
   linked: { variant: "green", icon: LuLink },
   unlinked: { variant: "orange", icon: LuUnlink },
-  edited: { variant: "yellow", icon: LuPencil }
+  edited: { variant: "yellow", icon: EditIcon }
 };
 
 const KIND_ORDER: StoryKind[] = [
@@ -269,7 +268,7 @@ function StorySummary({ story }: { story: ChangeStory }) {
 function OpChip({ order }: { order: string | null }) {
   return (
     <span className="inline-flex h-5 shrink-0 items-center rounded border border-border bg-background px-1.5 font-mono text-xs whitespace-nowrap">
-      {order === null ? <Trans>Whole method</Trans> : <Trans>Op {order}</Trans>}
+      {order === null ? <Trans>No operation</Trans> : <Trans>Op {order}</Trans>}
     </span>
   );
 }
@@ -518,7 +517,7 @@ function GroupHeading({
   if (group.operation)
     return <Trans>An operation no longer on the method</Trans>;
   return rootType === "make" ? (
-    <Trans>Materials for the whole method</Trans>
+    <Trans>Parts on no operation</Trans>
   ) : (
     <Trans>Materials and other changes</Trans>
   );
@@ -854,7 +853,7 @@ export function usePlaceText() {
       ? t`Under ${place.step}`
       : place.operation
         ? t`Op ${place.operation}`
-        : t`Whole method`;
+        : t`No operation`;
     const at = t`${place.at} of ${place.of}`;
     const above = place.above ? t`above ${place.above}` : t`last`;
     return `${where} · ${at}, ${above}`;

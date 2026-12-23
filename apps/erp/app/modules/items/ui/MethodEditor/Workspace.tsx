@@ -267,7 +267,7 @@ export function Workspace({
                     <MethodTree
                       isDisabled={isDisabled}
                       onAddOperation={(parent) => addOperation({ parent })}
-                      // No parent: the Whole method section's own add. An
+                      // No parent: the add of the "Parts on no operation" section. An
                       // operation's part is added from the operation.
                       onAddMaterial={(parent) =>
                         setAdding({

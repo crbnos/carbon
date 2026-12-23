@@ -326,7 +326,7 @@ export function MethodWarningsButton({
               ) : operation ? (
                 <Trans>Op {opLabels.get(operation) ?? ""}</Trans>
               ) : (
-                <Trans>Whole method</Trans>
+                <Trans>No operation</Trans>
               )}
             </h3>
             <ul className="pb-1.5">
