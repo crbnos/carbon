@@ -155,33 +155,47 @@ const META =
 /** Each row's left: the drag grip's own space, clear of the selection bar and the rails. */
 const GUTTER = "pl-5 pr-3";
 /**
- * The rail: from under an operation's chevron it slants at 45° (`Jog`) into
- * the first row the operation holds, and runs straight from there
+ * The rail: from under an operation's chevron it turns (`Jog`) into the first
+ * row the operation holds, and runs straight from there
  * (`RAIL_STEP`) past each step and the lines a step lists. That level starts
  * on the left edge of the operation's chip, so chip, step numbers and part
  * marks share one line, and what a step lists starts under the step's name.
  */
 const RAIL = "absolute left-[29.5px] w-px bg-muted-foreground/30";
 const RAIL_STEP = "absolute left-[63.5px] w-px bg-muted-foreground/30";
-/** A step's circle or an operation's part mark, centred on its rail and over the slant that ends behind it. */
+/** A step's circle or an operation's part mark, centred on its rail and over the turn that ends at it. */
 const NODE = "absolute top-1/2 left-[54px] z-[1] grid size-5 -translate-y-1/2";
 
 /**
- * The rail's slant from under an operation's chevron to the centre of the
- * first row's mark. It is drawn over the rows, so a row's hover never hides
- * it, and under the marks (`NODE`).
+ * The rail's turn from under an operation's chevron to the side of the first
+ * row's mark: straight down, a short 45° slant, straight in, so the slant
+ * never stands alone. It is drawn over the rows, so a row's hover never hides
+ * it. `to` is the first row's middle, where the mark is.
  */
-function Jog() {
+function Jog({ to }: { to: number }) {
+  const end = JOG_RISE + to;
   return (
     <svg
       aria-hidden
-      viewBox="0 0 35 36"
-      className="pointer-events-none absolute -top-[18px] left-[29.5px] h-9 w-[35px] text-muted-foreground/30"
+      width={25}
+      height={end + 1}
+      className="pointer-events-none absolute left-[29.5px] text-muted-foreground/30"
+      style={{ top: -JOG_RISE }}
     >
-      <line x1={0.5} y1={0} x2={34.5} y2={36} stroke="currentColor" />
+      <path
+        d={`M0.5 0V${end - 10}L10.5 ${end}H25`}
+        fill="none"
+        stroke="currentColor"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }
+/** From the bottom of an operation's row up to just under its chevron. */
+const JOG_RISE = 18;
+/** The middle of a step's row (`h-9`), and of a part's or the add row (`h-8`). */
+const STEP_MIDDLE = 18;
+const LINE_MIDDLE = 16;
 const EMPTY_OPEN = new Set<RowKey>();
 
 const VIEW = "view";
@@ -1140,6 +1154,8 @@ const Operation = memo(function Operation({
 }: BranchProps & { opKey: RowKey; open: boolean }) {
   const row = useRow(opKey);
   const steps = useChildren(opKey, "step");
+  const ownLines = useListedAll(opKey, null).length;
+  const firstIsStep = ownLines === 0 && steps.length > 0;
   const number = useOperationNumber(opKey);
   const group = useDropPlace(
     `drop:group:${opKey}`,
@@ -1202,7 +1218,7 @@ const Operation = memo(function Operation({
         </span>
         <ChangeMark rowKey={opKey} />
       </TreeRow>
-      <StepsReveal open={open} jog>
+      <StepsReveal open={open} jog={firstIsStep ? STEP_MIDDLE : LINE_MIDDLE}>
         <Listed
           opKey={opKey}
           step={null}
@@ -1455,8 +1471,8 @@ function StepsReveal({
   children
 }: {
   open: boolean;
-  /** An operation's rows: the rail slants in from its chevron. */
-  jog?: boolean;
+  /** An operation's rows: the rail turns in from its chevron to the first one, whose middle this is. */
+  jog?: number;
   children: ReactNode;
 }) {
   const reduce = useReducedMotion();
@@ -1485,12 +1501,13 @@ function StepsReveal({
             className={cn(
               ROW,
               "min-h-0",
-              // The slant ends at the first row's mark: that row's rail starts there.
-              jog && "relative [&>:first-child_[data-rail]]:top-1/2"
+              // The turn ends at the first row's mark: that row's rail starts there.
+              jog !== undefined &&
+                "relative [&>:first-child_[data-rail]]:top-1/2"
             )}
           >
             {children}
-            {jog && <Jog />}
+            {jog !== undefined && <Jog to={jog} />}
           </div>
         </motion.div>
       )}
