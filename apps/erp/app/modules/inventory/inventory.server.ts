@@ -425,7 +425,9 @@ export const updateReceipt = defineServiceFn({
  *      posting refuses when another post has claimed the receipt since, or
  *      an order line is no longer as the posting read it. A failed post sets
  *      the receipt back to Draft, unless another post claimed it since, and
- *      keeps them.
+ *      keeps them. The receipt a purchase invoice left in Draft brings its
+ *      units into stock and moves their cost from work in process to
+ *      inventory; it must receive exactly what the invoice bills.
  *   6. Supplier lead times are refreshed when the company setting is on,
  *      labels print when the receiving printer auto-prints, and the
  *      receipt-posted workflow moment is raised.

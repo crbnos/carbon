@@ -1524,8 +1524,10 @@ export const postPurchaseInvoice = defineServiceFn({
  * @remarks
  * Refused for an invoice that was never posted, is already voided, or has a
  * payment applied (reverse the payment first). The `post-purchase-invoice`
- * server function reverses its journal and its receipts; its refusal is
- * returned as it is.
+ * server function reverses its journal and its receipts, those posted later
+ * on their own included; it refuses when the stock of such a receipt has left
+ * where it was received. Its refusal is returned as it is. A Draft receipt of
+ * the invoice stays, and can only be deleted.
  *
  * @mcp destructive
  */

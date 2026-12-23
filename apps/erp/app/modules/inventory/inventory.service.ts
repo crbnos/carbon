@@ -275,6 +275,7 @@ import {
   chunked,
   clearShipmentTags,
   confirmInvoicePostingPeriod,
+  copyJournalLineDimensions,
   createAdjustmentJournal,
   documentJournalLines,
   type ExpiredEntityPolicy,
@@ -16717,6 +16718,842 @@ export function toReversingRow(row: {
   };
 }
 
+/** A stocked line of a receipt its purchase invoice left in Draft. */
+export type InvoicedReceiptLine = {
+  /** The purchase invoice line. */
+  invoiceLineId: string;
+  itemId: string;
+  quantity: number;
+  /** What the invoice debited to work in process for these units. */
+  cost: number;
+  replenishmentSystem: Enums["itemReplenishmentSystem"] | null | undefined;
+  itemPostingGroupId: string | null;
+  locationId: string | null;
+};
+
+/**
+ * The journal lines of a receipt its purchase invoice left in Draft. The
+ * invoice held the cost in work in process until the units came in, so each
+ * line moves it to inventory. A line with no cost books nothing.
+ */
+export function buildInvoicedReceiptJournalLines({
+  documentId,
+  externalDocumentId,
+  supplierId,
+  supplierTypeId,
+  accounts,
+  lines
+}: {
+  documentId: string;
+  externalDocumentId: string | null;
+  supplierId: string | null;
+  supplierTypeId: string | null;
+  accounts: Pick<
+    AccountDefaults,
+    "workInProgressAccount" | "rawMaterialsAccount" | "finishedGoodsAccount"
+  >;
+  lines: InvoicedReceiptLine[];
+}): ReceiptJournalLine[] {
+  return lines.flatMap((line) => {
+    if (equals(line.cost, 0)) return [];
+    const inventory = resolveInventoryAccount(
+      line.replenishmentSystem ?? null,
+      accounts
+    );
+    const keys = {
+      quantity: round(line.quantity),
+      documentType: "Receipt" as const,
+      documentId,
+      externalDocumentId: externalDocumentId ?? undefined,
+      documentLineReference: journalReference.to.receipt(line.invoiceLineId),
+      journalLineReference: nanoid(),
+      dimensions: {
+        SupplierType: supplierTypeId,
+        Supplier: supplierId,
+        ItemPostingGroup: line.itemPostingGroupId,
+        Item: line.itemId,
+        Location: line.locationId
+      }
+    };
+    return [
+      {
+        accountId: inventory.account,
+        description: inventory.description,
+        ...keys,
+        amount: round(debit("asset", line.cost))
+      },
+      {
+        accountId: accounts.workInProgressAccount,
+        description: "WIP Account",
+        ...keys,
+        amount: round(credit("asset", line.cost))
+      }
+    ];
+  });
+}
+
+/** The cost of a receipt line its invoice priced: `unitPrice` is the
+ *  invoice's landed cost per inventory unit, unrounded. */
+const invoicedReceiptLineCost = (line: {
+  receivedQuantity: number | null;
+  unitPrice: number;
+}): number => round((line.receivedQuantity ?? 0) * line.unitPrice);
+
+/**
+ * Posts a receipt its purchase invoice left in Draft, for the serial and
+ * batch numbers its lines need. The invoice already booked the payable and
+ * wrote the cost layers, so this brings the units into stock and moves their
+ * cost from work in process to inventory. It writes no layer.
+ *
+ * Refused when the invoice is voided or gone, when it is from before the
+ * accounting cutover (the opening balances replaced its work in process
+ * debit), and when a line does not receive exactly what the invoice billed:
+ * the rest of the cost would stay in work in process with no document left
+ * to clear it.
+ */
+async function postInvoicedReceipt(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    userId: string;
+    today: string;
+    receipt: Tables["receipt"]["Row"];
+    receiptLines: Tables["receiptLine"]["Row"][];
+    trackedEntities: Tables["trackedEntity"]["Row"][];
+    items: Pick<
+      Tables["item"]["Row"],
+      | "id"
+      | "readableIdWithRevision"
+      | "itemTrackingType"
+      | "replenishmentSystem"
+    >[];
+    itemPostingGroupByItem: Map<string, string | null>;
+    dimensionIdByEntity: Map<string, string>;
+    postingStatus: AutomaticJournalStatus;
+    /** As `postReceipt`'s: refused when no longer the receipt's. */
+    claim?: string;
+    /** Serial units past a quantity, released as the receipt posts. */
+    surplusEntityIds: string[];
+  }
+): Promise<void> {
+  const { companyId, userId, today, receipt, postingStatus } = args;
+  const invoiceId = receipt.sourceDocumentId;
+  if (!invoiceId) throw new Error("Receipt has no sourceDocumentId");
+
+  const [invoice, invoiceLines, invoiceLayers, invoiceReceiptLines] =
+    await inOrder([
+      () =>
+        db
+          .selectFrom("purchaseInvoice")
+          .select(["id", "invoiceId", "status", "postingDate"])
+          .where("id", "=", invoiceId)
+          .where("companyId", "=", companyId)
+          .executeTakeFirst(),
+      () =>
+        db
+          .selectFrom("purchaseInvoiceLine")
+          .innerJoin("item", (join) =>
+            join
+              .onRef("item.id", "=", "purchaseInvoiceLine.itemId")
+              .onRef("item.companyId", "=", "purchaseInvoiceLine.companyId")
+          )
+          .select([
+            "purchaseInvoiceLine.id",
+            "purchaseInvoiceLine.projectId",
+            "purchaseInvoiceLine.quantity",
+            "purchaseInvoiceLine.conversionFactor",
+            "item.readableIdWithRevision",
+            "item.itemTrackingType"
+          ])
+          .where("purchaseInvoiceLine.invoiceId", "=", invoiceId)
+          .where("purchaseInvoiceLine.companyId", "=", companyId)
+          .where("purchaseInvoiceLine.purchaseOrderLineId", "is", null)
+          .where("purchaseInvoiceLine.invoiceLineType", "!=", "Service")
+          .orderBy("purchaseInvoiceLine.createdAt")
+          .orderBy("purchaseInvoiceLine.id")
+          .execute(),
+      () =>
+        db
+          .selectFrom("costLedger")
+          .select(["itemId", "projectId"])
+          .where("documentId", "=", invoiceId)
+          .where("documentType", "=", "Purchase Invoice")
+          .where("companyId", "=", companyId)
+          .where("projectId", "is not", null)
+          .execute(),
+      () =>
+        db
+          .selectFrom("receiptLine")
+          .innerJoin("receipt", (join) =>
+            join
+              .onRef("receipt.id", "=", "receiptLine.receiptId")
+              .onRef("receipt.companyId", "=", "receiptLine.companyId")
+          )
+          .select("receiptLine.lineId")
+          .where("receipt.sourceDocument", "=", "Purchase Invoice")
+          .where("receipt.sourceDocumentId", "=", invoiceId)
+          .where("receiptLine.companyId", "=", companyId)
+          .execute()
+    ]);
+  if (!invoice) throw new ValidationError({ message: INVOICE_OF_RECEIPT_GONE });
+  if (invoice.status === "Voided") {
+    throw new ValidationError({
+      message: invoiceOfReceiptVoided(invoice.invoiceId)
+    });
+  }
+  await refuseVoidBeforeCutover(
+    db,
+    companyId,
+    invoice.postingDate,
+    INVOICED_RECEIPT_BEFORE_CUTOVER_ERROR
+  );
+
+  const receivedByInvoiceLine = new Map<string, number>();
+  for (const line of args.receiptLines) {
+    if (!line.lineId) continue;
+    receivedByInvoiceLine.set(
+      line.lineId,
+      (receivedByInvoiceLine.get(line.lineId) ?? 0) +
+        (line.receivedQuantity ?? 0)
+    );
+  }
+  // A line on another receipt of the invoice (one per location) is that
+  // receipt's to check. A line on none was deleted from its draft.
+  const linesOnAReceipt = new Set(invoiceReceiptLines.map((row) => row.lineId));
+  for (const line of invoiceLines) {
+    if (line.itemTrackingType === "Non-Inventory") continue;
+    const isOurs =
+      receivedByInvoiceLine.has(line.id) || !linesOnAReceipt.has(line.id);
+    if (!isOurs) continue;
+    const invoiced = round(line.quantity * (line.conversionFactor ?? 1));
+    const received = round(receivedByInvoiceLine.get(line.id) ?? 0);
+    if (!equals(invoiced, received)) {
+      throw new ValidationError({
+        message: `${line.readableIdWithRevision}: the invoice bills ${invoiced} and this receipt receives ${received}. Receive the invoiced quantity, or void the invoice and enter what arrived.`
+      });
+    }
+  }
+
+  // The invoice striped a layer with its project only when that project
+  // holds its own stock. The units enter the stock their layer is in.
+  const projectStock = new Set(
+    invoiceLayers.map((layer) => `${layer.itemId}|${layer.projectId}`)
+  );
+  const projectByInvoiceLine = new Map(
+    invoiceLines.map((line) => [line.id, line.projectId])
+  );
+  const itemById = new Map(args.items.map((item) => [item.id, item]));
+
+  const itemLedgerInserts: ItemLedgerInsert[] = [];
+  const stockedLines: InvoicedReceiptLine[] = [];
+  const receivedUnits: { id: string; quantity: number }[] = [];
+  for (const line of args.receiptLines) {
+    const item = line.itemId ? itemById.get(line.itemId) : undefined;
+    const quantity = line.receivedQuantity ?? 0;
+    if (!line.itemId || !line.lineId || !item || equals(quantity, 0)) continue;
+    const tracking = line.requiresSerialTracking
+      ? "Serial"
+      : line.requiresBatchTracking
+        ? "Batch"
+        : item.itemTrackingType;
+    if (tracking === "Non-Inventory") continue;
+    if (quantity < 0 && tracking !== "Inventory") {
+      throw new ValidationError({
+        message: `${item.readableIdWithRevision}: a serial or batch item is returned to its supplier on a purchase return, not received at a negative quantity.`
+      });
+    }
+
+    const projectId = projectByInvoiceLine.get(line.lineId) ?? null;
+    const stock = {
+      postingDate: today,
+      itemId: line.itemId,
+      locationId: line.locationId,
+      storageUnitId: line.storageUnitId,
+      entryType: "Positive Adjmt." as const,
+      documentType: "Purchase Receipt" as const,
+      documentId: receipt.id,
+      externalDocumentId: receipt.externalDocumentId ?? undefined,
+      projectId:
+        projectId && projectStock.has(`${line.itemId}|${projectId}`)
+          ? projectId
+          : null,
+      createdBy: userId,
+      companyId
+    };
+    if (tracking === "Inventory") {
+      itemLedgerInserts.push({ ...stock, quantity: round(quantity) });
+    } else {
+      const units = args.trackedEntities.filter(
+        (entity) =>
+          (entity.attributes as TrackedEntityAttributes | undefined)?.[
+            "Receipt Line"
+          ] === line.id && entity.readableId
+      );
+      const received: { unit?: { id: string }; quantity: number }[] = [];
+      if (tracking === "Batch") {
+        received.push({ unit: units[0], quantity });
+      } else {
+        for (let index = 0; index < quantity; index++) {
+          const unit = units.find(
+            (entity) =>
+              (entity.attributes as TrackedEntityAttributes | undefined)?.[
+                "Receipt Line Index"
+              ] === index
+          );
+          received.push({ unit, quantity: 1 });
+        }
+      }
+      for (const { unit, quantity: unitQuantity } of received) {
+        if (!unit) {
+          throw new ValidationError({
+            message: `Enter the ${tracking === "Batch" ? "batch number" : "serial numbers"} of ${item.readableIdWithRevision}`
+          });
+        }
+        itemLedgerInserts.push({
+          ...stock,
+          quantity: round(unitQuantity),
+          trackedEntityId: unit.id
+        });
+        receivedUnits.push({ id: unit.id, quantity: round(unitQuantity) });
+      }
+    }
+    stockedLines.push({
+      invoiceLineId: line.lineId,
+      itemId: line.itemId,
+      quantity,
+      cost: invoicedReceiptLineCost(line),
+      replenishmentSystem: item.replenishmentSystem,
+      itemPostingGroupId: args.itemPostingGroupByItem.get(line.itemId) ?? null,
+      locationId: line.locationId
+    });
+  }
+
+  const [accountDefaults, supplier] = await inOrder([
+    () => getDefaultPostingGroup(db, companyId),
+    () =>
+      receipt.supplierId
+        ? db
+            .selectFrom("supplier")
+            .select("supplierTypeId")
+            .where("id", "=", receipt.supplierId)
+            .where("companyId", "=", companyId)
+            .executeTakeFirst()
+        : Promise.resolve(undefined)
+  ]);
+  if (accountDefaults.error || !accountDefaults.data) {
+    throw new Error("Error getting account defaults");
+  }
+  const journalLines = buildInvoicedReceiptJournalLines({
+    documentId: receipt.id,
+    externalDocumentId: receipt.externalDocumentId,
+    supplierId: receipt.supplierId,
+    supplierTypeId: supplier?.supplierTypeId ?? null,
+    accounts: accountDefaults.data,
+    lines: stockedLines
+  });
+  // A Provisional journal has no accounting period.
+  const accountingPeriodId =
+    postingStatus === "Posted" && journalLines.length > 0
+      ? await getCurrentAccountingPeriod(companyId, db, today)
+      : null;
+
+  await db.transaction().execute(async (trx) => {
+    // The invoice before its receipt, as its void takes them: the void then
+    // either reverses this receipt or this post finds the invoice Voided.
+    const lockedInvoice = await trx
+      .selectFrom("purchaseInvoice")
+      .select("status")
+      .where("id", "=", invoiceId)
+      .where("companyId", "=", companyId)
+      .forShare()
+      .executeTakeFirst();
+    if (!lockedInvoice) {
+      throw new ValidationError({ message: INVOICE_OF_RECEIPT_GONE });
+    }
+    if (lockedInvoice.status === "Voided") {
+      throw new ValidationError({
+        message: invoiceOfReceiptVoided(invoice.invoiceId)
+      });
+    }
+    await lockPostable(trx, "receipt", receipt.id, companyId);
+    await refuseLostReceiptClaim(trx, companyId, receipt.id, args.claim);
+    await releaseReceiptSerialEntities(trx, companyId, args.surplusEntityIds);
+    await assertPostingStatusUnchanged(trx, companyId, postingStatus);
+
+    if (journalLines.length > 0) {
+      const journal = await trx
+        .insertInto("journal")
+        .values({
+          journalEntryId: await sequence.getNextSequence(
+            trx,
+            "journalEntry",
+            companyId
+          ),
+          accountingPeriodId,
+          description: `Purchase Receipt ${receipt.receiptId}`,
+          postingDate: today,
+          companyId,
+          sourceType: "Purchase Receipt",
+          status: postingStatus,
+          postedAt: datetime.timestamp(),
+          postedBy: userId,
+          createdBy: userId
+        })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      const inserted = await trx
+        .insertInto("journalLine")
+        .values(
+          journalLines.map(({ dimensions: _, ...line }) => ({
+            ...line,
+            journalId: journal.id,
+            companyId
+          }))
+        )
+        .returning("id")
+        .execute();
+      const dimensionRows = journalLineDimensionRows({
+        journalLineIds: inserted.map((line) => line.id),
+        lines: journalLines,
+        dimensionIdByEntity: args.dimensionIdByEntity,
+        companyId
+      });
+      if (dimensionRows.length > 0) {
+        await trx
+          .insertInto("journalLineDimension")
+          .values(dimensionRows)
+          .execute();
+      }
+    }
+
+    await applyAverageCostChanges(trx, {
+      companyId,
+      changes: stockedLines.map((line) => ({
+        itemId: line.itemId,
+        quantity: line.quantity,
+        value: line.cost
+      }))
+    });
+    for (const rows of chunked(itemLedgerInserts)) {
+      await trx.insertInto("itemLedger").values(rows).execute();
+    }
+
+    const posted = await trx
+      .updateTable("receipt")
+      .set({ status: "Posted", postingDate: today, postedBy: userId })
+      .where("id", "=", receipt.id)
+      .where("companyId", "=", companyId)
+      .where("status", "in", receiptStatus.from("Posted"))
+      .returning("id")
+      .executeTakeFirst();
+    if (!posted) {
+      throw new ValidationError({
+        message: receiptStatus.refusal(receipt.status, "Posted")
+      });
+    }
+
+    if (receivedUnits.length > 0) {
+      const activity = await trx
+        .insertInto("trackedActivity")
+        .values({
+          type: "Receive",
+          sourceDocument: "Receipt",
+          sourceDocumentId: receipt.id,
+          sourceDocumentReadableId: receipt.receiptId,
+          attributes: {
+            "Purchase Invoice": invoiceId,
+            Receipt: receipt.id,
+            Employee: userId
+          },
+          companyId,
+          createdBy: userId,
+          createdAt: today
+        })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      await updateRowsById(
+        trx,
+        "trackedEntity",
+        companyId,
+        receivedUnits.map((unit) => ({
+          id: unit.id,
+          data: { status: "Available", quantity: unit.quantity }
+        })),
+        trackedEntityStatus
+      );
+      for (const units of chunked(receivedUnits)) {
+        await trx
+          .insertInto("trackedActivityOutput")
+          .values(
+            units.map((unit) => ({
+              trackedActivityId: activity.id,
+              trackedEntityId: unit.id,
+              quantity: unit.quantity,
+              companyId,
+              createdBy: userId,
+              createdAt: today
+            }))
+          )
+          .execute();
+      }
+    }
+  });
+}
+
+/**
+ * Takes back the receipts a purchase invoice created, inside the invoice's
+ * void and under its lock. A receipt posted on its own (it was left in Draft
+ * for its serial and batch numbers) has its stock, journal and average cost
+ * reversed and its units drained, under the receipt's own id. The stock of a
+ * receipt posted with the invoice is the invoice's to reverse. Every Posted
+ * receipt becomes Voided; a Draft one stays, and can only be deleted.
+ *
+ * @throws ValidationError when stock a receipt brought in on its own has left
+ * where it was received.
+ */
+export async function voidInvoicedReceipts(
+  trx: Transaction<KyselyDatabase>,
+  args: {
+    companyId: string;
+    userId: string;
+    invoiceId: string;
+    today: string;
+    postingStatus: AutomaticJournalStatus;
+    accountingPeriodId: string | null;
+  }
+): Promise<void> {
+  const { companyId, userId, invoiceId, today } = args;
+  const receipts = await postedReceiptsOfInvoice(trx, companyId, invoiceId);
+  if (receipts.length === 0) return;
+  const receiptIds = receipts.map((receipt) => receipt.id);
+
+  const stock = await trx
+    .selectFrom("itemLedger")
+    .selectAll()
+    .where("companyId", "=", companyId)
+    .where("documentType", "=", "Purchase Receipt")
+    .where("documentId", "in", receiptIds)
+    .execute();
+  const ownPostings = receipts.filter((receipt) =>
+    stock.some((entry) => entry.documentId === receipt.id)
+  );
+
+  if (ownPostings.length > 0) {
+    const reversingStock = stock.map((entry) => ({
+      postingDate: today,
+      itemId: entry.itemId,
+      quantity: -entry.quantity,
+      locationId: entry.locationId,
+      storageUnitId: entry.storageUnitId,
+      trackedEntityId: entry.trackedEntityId,
+      entryType:
+        entry.entryType === "Positive Adjmt."
+          ? ("Negative Adjmt." as const)
+          : ("Positive Adjmt." as const),
+      documentType: entry.documentType,
+      documentId: entry.documentId,
+      externalDocumentId: entry.externalDocumentId,
+      projectId: entry.projectId,
+      createdBy: userId,
+      companyId
+    }));
+    const received = await trx
+      .selectFrom("receiptLine")
+      .select(["itemId", "receivedQuantity", "unitPrice"])
+      .where("companyId", "=", companyId)
+      .where(
+        "receiptId",
+        "in",
+        ownPostings.map((receipt) => receipt.id)
+      )
+      .execute();
+    const stockedItems = new Set(stock.map((entry) => entry.itemId));
+
+    await refusingHeldStock(async () => {
+      for (const receipt of ownPostings) {
+        await removeUnpickedPutAways(trx, companyId, receipt.id);
+      }
+      await assertReceivedStockOnHand(
+        trx,
+        companyId,
+        reversingStock.map(toReversingRow)
+      );
+      await applyAverageCostChanges(trx, {
+        companyId,
+        changes: received.flatMap((line) =>
+          line.itemId && stockedItems.has(line.itemId)
+            ? [
+                {
+                  itemId: line.itemId,
+                  quantity: -(line.receivedQuantity ?? 0),
+                  value: -invoicedReceiptLineCost(line)
+                }
+              ]
+            : []
+        )
+      });
+      for (const rows of chunked(reversingStock)) {
+        await trx.insertInto("itemLedger").values(rows).execute();
+      }
+    });
+    for (const receipt of ownPostings) {
+      await reverseInvoicedReceiptJournal(trx, { ...args, receipt });
+      await drainVoidedReceiptUnits(trx, {
+        companyId,
+        userId,
+        invoiceId,
+        today,
+        receipt,
+        trackedEntityIds: [
+          ...new Set(
+            stock.flatMap((entry) =>
+              entry.documentId === receipt.id && entry.trackedEntityId
+                ? [entry.trackedEntityId]
+                : []
+            )
+          )
+        ]
+      });
+    }
+  }
+
+  await trx
+    .updateTable("receipt")
+    .set({
+      status: "Voided",
+      updatedBy: userId,
+      updatedAt: datetime.timestamp()
+    })
+    .where("id", "in", receiptIds)
+    .where("companyId", "=", companyId)
+    .where("status", "in", receiptStatus.from("Voided"))
+    .execute();
+}
+
+/** What receipts an invoice left in Draft moved from work in process to
+ *  inventory, per item. */
+export async function receivedValueOfInvoicedReceipts(
+  trx: VoidGuardDb,
+  companyId: string,
+  receiptIds: string[]
+): Promise<{ itemId: string; cost: number }[]> {
+  const lines = await trx
+    .selectFrom("receiptLine")
+    .innerJoin("item", (join) =>
+      join
+        .onRef("item.id", "=", "receiptLine.itemId")
+        .onRef("item.companyId", "=", "receiptLine.companyId")
+    )
+    .select([
+      "item.id as itemId",
+      "receiptLine.receivedQuantity",
+      "receiptLine.unitPrice"
+    ])
+    .where("receiptLine.companyId", "=", companyId)
+    .where("receiptLine.receiptId", "in", receiptIds)
+    .where("item.itemTrackingType", "!=", "Non-Inventory")
+    .execute();
+  const byItem = new Map<string, number>();
+  for (const line of lines) {
+    byItem.set(
+      line.itemId,
+      (byItem.get(line.itemId) ?? 0) + invoicedReceiptLineCost(line)
+    );
+  }
+  return [...byItem].map(([itemId, cost]) => ({ itemId, cost }));
+}
+
+/** The Posted receipts a purchase invoice created, locked. Their open Put
+ *  Aways are locked first, the order a pick takes them in. */
+export async function postedReceiptsOfInvoice(
+  trx: VoidGuardDb,
+  companyId: string,
+  invoiceId: string
+): Promise<{ id: string; receiptId: string }[]> {
+  await trx
+    .selectFrom("stockTransfer")
+    .select("id")
+    .where("companyId", "=", companyId)
+    .where("receiptId", "in", (eb) =>
+      eb
+        .selectFrom("receipt")
+        .select("receipt.id")
+        .where("receipt.companyId", "=", companyId)
+        .where("receipt.sourceDocument", "=", "Purchase Invoice")
+        .where("receipt.sourceDocumentId", "=", invoiceId)
+    )
+    .where("status", "!=", "Completed")
+    .orderBy("id")
+    .forUpdate()
+    .execute();
+  return trx
+    .selectFrom("receipt")
+    .select(["id", "receiptId"])
+    .where("companyId", "=", companyId)
+    .where("sourceDocument", "=", "Purchase Invoice")
+    .where("sourceDocumentId", "=", invoiceId)
+    .where("status", "=", "Posted")
+    .orderBy("id")
+    .forUpdate()
+    .execute();
+}
+
+async function reverseInvoicedReceiptJournal(
+  trx: Transaction<KyselyDatabase>,
+  args: {
+    companyId: string;
+    userId: string;
+    today: string;
+    postingStatus: AutomaticJournalStatus;
+    accountingPeriodId: string | null;
+    receipt: { id: string; receiptId: string };
+  }
+): Promise<void> {
+  const { companyId, userId, receipt } = args;
+  const originals = await documentJournalLines(trx, companyId, {
+    documentId: receipt.id,
+    documentType: "Receipt"
+  });
+  if (originals.length === 0) return;
+  const journal = await trx
+    .insertInto("journal")
+    .values({
+      journalEntryId: await sequence.getNextSequence(
+        trx,
+        "journalEntry",
+        companyId
+      ),
+      accountingPeriodId: args.accountingPeriodId,
+      description: `VOID Purchase Receipt ${receipt.receiptId}`,
+      postingDate: args.today,
+      companyId,
+      sourceType: "Purchase Receipt",
+      status: args.postingStatus,
+      postedAt: datetime.timestamp(),
+      postedBy: userId,
+      createdBy: userId
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  const ids = await allocateJournalLineIds(trx, originals.length);
+  await trx
+    .insertInto("journalLine")
+    .values(
+      originals.map((line, index) => ({
+        id: ids[index]!,
+        journalId: journal.id,
+        accountId: line.accountId,
+        accountDefaultRole: line.accountDefaultRole,
+        accrual: line.accrual,
+        description: `VOID: ${line.description ?? ""}`,
+        amount: -line.amount,
+        quantity: -line.quantity,
+        documentType: line.documentType,
+        documentId: line.documentId,
+        externalDocumentId: line.externalDocumentId,
+        documentLineReference: line.documentLineReference,
+        journalLineReference: line.journalLineReference,
+        companyId
+      }))
+    )
+    .execute();
+  await copyJournalLineDimensions(trx, {
+    companyId,
+    reversals: originals.map((line, index) => ({
+      originalLineId: line.id,
+      reversingLineId: ids[index]!
+    }))
+  });
+}
+
+/** Drains units a void un-received. Scrapped and Rejected are quality
+ *  markers already off on-hand, so they keep their status at zero. */
+async function drainVoidedReceiptUnits(
+  trx: Transaction<KyselyDatabase>,
+  args: {
+    companyId: string;
+    userId: string;
+    invoiceId: string;
+    today: string;
+    receipt: { id: string; receiptId: string };
+    trackedEntityIds: string[];
+  }
+): Promise<void> {
+  const { companyId, userId, today, receipt, trackedEntityIds } = args;
+  if (trackedEntityIds.length === 0) return;
+  const units = await trx
+    .selectFrom("trackedEntity")
+    .select(["id", "quantity", "status"])
+    .where("companyId", "=", companyId)
+    .where("id", "in", trackedEntityIds)
+    .forUpdate()
+    .execute();
+  const activity = await trx
+    .insertInto("trackedActivity")
+    .values({
+      type: "Void Receipt",
+      sourceDocument: "Receipt",
+      sourceDocumentId: receipt.id,
+      sourceDocumentReadableId: receipt.receiptId,
+      attributes: {
+        "Purchase Invoice": args.invoiceId,
+        Receipt: receipt.id,
+        Employee: userId
+      },
+      companyId,
+      createdBy: userId,
+      createdAt: today
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  for (const rows of chunked(units)) {
+    await trx
+      .insertInto("trackedActivityInput")
+      .values(
+        rows.map((unit) => ({
+          trackedActivityId: activity.id,
+          trackedEntityId: unit.id,
+          quantity: unit.quantity,
+          companyId,
+          createdBy: userId,
+          createdAt: today
+        }))
+      )
+      .execute();
+  }
+  const isQualityMarker = (status: string) =>
+    status === "Scrapped" || status === "Rejected";
+  await updateRowsById(
+    trx,
+    "trackedEntity",
+    companyId,
+    units
+      .filter((unit) => !isQualityMarker(unit.status))
+      .map((unit) => ({
+        id: unit.id,
+        data: { quantity: 0, status: "Consumed" }
+      })),
+    trackedEntityStatus
+  );
+  await updateRowsById(
+    trx,
+    "trackedEntity",
+    companyId,
+    units
+      .filter((unit) => isQualityMarker(unit.status))
+      .map((unit) => ({ id: unit.id, data: { quantity: 0 } }))
+  );
+}
+
+const INVOICE_OF_RECEIPT_GONE =
+  "This receipt's invoice no longer exists. Delete this receipt.";
+
+const invoiceOfReceiptVoided = (invoiceId: string) =>
+  `Invoice ${invoiceId} is voided. Delete this receipt.`;
+
+const INVOICED_RECEIPT_BEFORE_CUTOVER_ERROR =
+  "This receipt's invoice is from before your accounting cutover. Bring the stock in with an inventory adjustment, then delete this receipt.";
+
 export const postReceiptInput = z.object({
   type: z.enum(["post", "void"]).default("post"),
   receiptId: z.string(),
@@ -16957,7 +17794,14 @@ export async function postReceipt(
           db,
           "item",
           { id: itemIds, companyId },
-          { columns: ["id", "itemTrackingType", "replenishmentSystem"] }
+          {
+            columns: [
+              "id",
+              "readableIdWithRevision",
+              "itemTrackingType",
+              "replenishmentSystem"
+            ]
+          }
         ),
       () =>
         many(
@@ -20924,8 +21768,31 @@ export async function postReceipt(
         });
         break;
       }
-      default: {
+      case "Purchase Invoice": {
+        await postInvoicedReceipt(db, {
+          companyId,
+          userId,
+          today,
+          receipt: receiptHeader,
+          receiptLines: receiptLines.data,
+          trackedEntities: receiptLineTracking.data ?? [],
+          items: items.data,
+          itemPostingGroupByItem: new Map(
+            itemCosts.data.map((cost) => [cost.itemId, cost.itemPostingGroupId])
+          ),
+          dimensionIdByEntity: dimensionMap,
+          postingStatus,
+          claim,
+          surplusEntityIds
+        });
         break;
+      }
+      default: {
+        // Reporting success here would leave the receipt Pending with no
+        // stock and nobody told.
+        throw new ValidationError({
+          message: `A receipt from ${receiptHeader.sourceDocument ?? "no source document"} cannot be posted`
+        });
       }
     }
 

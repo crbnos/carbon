@@ -281,8 +281,11 @@ import { toTaxCodeInput } from "~/modules/accounting/accounting.utils";
 import { upsertDocument } from "~/modules/documents/documents.service";
 import {
   postReceipt,
+  postedReceiptsOfInvoice,
   RECEIPT_VOID_STOCK_MOVED_ERROR,
-  removeUnpickedPutAways
+  receivedValueOfInvoicedReceipts,
+  removeUnpickedPutAways,
+  voidInvoicedReceipts
 } from "~/modules/inventory/inventory.service";
 import { getEmployeeJob } from "~/modules/people/people.service";
 import {
@@ -20664,6 +20667,15 @@ export async function postPurchaseInvoice(
           });
         }
 
+        await voidInvoicedReceipts(trx, {
+          companyId,
+          userId,
+          invoiceId,
+          today: voidDate,
+          postingStatus,
+          accountingPeriodId: accountingPeriodIdVoid
+        });
+
         // Before the reversing item ledger rows: on-hand as it stood.
         await applyAverageCostChanges(trx, {
           companyId,
@@ -23417,7 +23429,7 @@ const FORCE_DELETE_OWN_SOURCE_TYPES: Record<
   ForceDeleteDocumentType,
   Database["public"]["Enums"]["journalEntrySourceType"][]
 > = {
-  purchaseInvoice: ["Purchase Invoice"],
+  purchaseInvoice: ["Purchase Invoice", "Purchase Receipt"],
   salesInvoice: ["Sales Invoice"],
   receipt: ["Purchase Receipt", "Sales Return Receipt"],
   payment: ["Payment"]
@@ -23428,7 +23440,7 @@ const FORCE_DELETE_JOURNAL_DOCUMENT_TYPES: Record<
   ForceDeleteDocumentType,
   Database["public"]["Enums"]["journalLineDocumentType"][]
 > = {
-  purchaseInvoice: ["Invoice", "Purchase Invoice"],
+  purchaseInvoice: ["Invoice", "Purchase Invoice", "Receipt"],
   salesInvoice: ["Invoice"],
   receipt: ["Receipt", "Purchase Receipt"],
   payment: ["Payment"]
@@ -23506,6 +23518,15 @@ export async function reverseDocumentByJournal(
       !!document.postingDate &&
       isBeforeCutover(document.postingDate, cutoverDate);
 
+    // The receipts a purchase invoice created post stock and a journal of
+    // their own when they were left in Draft for serial or batch numbers.
+    const receiptIds =
+      document.documentType === "purchaseInvoice"
+        ? (await postedReceiptsOfInvoice(tx, companyId, document.id)).map(
+            (receipt) => receipt.id
+          )
+        : [];
+
     // 1. The document's postings, negated. A payment from before the cutover
     // is negated from its posting built again (`reverseBeforeCutover`), which
     // already reflects any unapply since, so its journals are not read.
@@ -23532,7 +23553,7 @@ export async function reverseDocumentByJournal(
                 .selectFrom("journalLine as own")
                 .select("own.journalId")
                 .where("own.companyId", "=", companyId)
-                .where("own.documentId", "=", document.id)
+                .where("own.documentId", "in", [document.id, ...receiptIds])
                 .where(
                   "own.documentType",
                   "in",
@@ -23608,6 +23629,7 @@ export async function reverseDocumentByJournal(
       companyId,
       userId,
       document,
+      receiptIds,
       reversal,
       description,
       getJournalId,
@@ -23870,6 +23892,7 @@ async function reverseDocumentStock(
     companyId,
     userId,
     document,
+    receiptIds,
     reversal,
     description,
     getJournalId,
@@ -23878,6 +23901,8 @@ async function reverseDocumentStock(
     companyId: string;
     userId: string;
     document: ForceDeleteDocument;
+    /** The Posted receipts a purchase invoice created. */
+    receiptIds: string[];
     reversal: ForceDeleteReversalAccounting;
     description: string;
     getJournalId: () => Promise<string>;
@@ -23895,7 +23920,11 @@ async function reverseDocumentStock(
           .where("sourceDocumentId", "=", document.id)
           .execute()
       : [];
-  const ledgerDocumentIds = [document.id, ...inspections.map((row) => row.id)];
+  const ledgerDocumentIds = [
+    document.id,
+    ...receiptIds,
+    ...inspections.map((row) => row.id)
+  ];
   const rows = await tx
     .selectFrom("itemLedger")
     .select([
@@ -23905,6 +23934,7 @@ async function reverseDocumentStock(
       "trackedEntityId",
       "projectId",
       "documentType",
+      "documentId",
       "quantity"
     ])
     .where("companyId", "=", companyId)
@@ -23926,6 +23956,12 @@ async function reverseDocumentStock(
         .where("sourceDocumentId", "=", document.id)
         .where("status", "in", inspectionStatus.from("Cancelled"))
         .execute();
+    }
+    const receiptsWithStock = receiptIds.filter((id) =>
+      rows.some((row) => row.documentId === id)
+    );
+    for (const receiptId of receiptsWithStock) {
+      await removeUnpickedPutAways(tx as Trx, companyId, receiptId);
     }
     if (rows.length === 0) return;
 
@@ -24081,15 +24117,25 @@ async function reverseDocumentStock(
     // The negated posting took the stock's original value off inventory; the
     // adjustments took its carrying value off again. Add the original back.
     if (addBackOriginalValue) {
-      const costs = await tx
-        .selectFrom("costLedger")
-        .select(["itemId", (eb) => eb.fn.sum<number>("cost").as("cost")])
-        .where("companyId", "=", companyId)
-        .where("documentId", "=", document.id)
-        .where("itemLedgerType", "<>", "Negative Adjmt.")
-        .where("itemLedgerType", "<>", "Positive Adjmt.")
-        .groupBy("itemId")
-        .execute();
+      // An invoice whose receipts posted on their own holds the layers of
+      // every receipt, posted or still in Draft: only what was received ever
+      // reached inventory.
+      const costs =
+        receiptsWithStock.length > 0
+          ? await receivedValueOfInvoicedReceipts(
+              tx as Trx,
+              companyId,
+              receiptsWithStock
+            )
+          : await tx
+              .selectFrom("costLedger")
+              .select(["itemId", (eb) => eb.fn.sum<number>("cost").as("cost")])
+              .where("companyId", "=", companyId)
+              .where("documentId", "=", document.id)
+              .where("itemLedgerType", "<>", "Negative Adjmt.")
+              .where("itemLedgerType", "<>", "Positive Adjmt.")
+              .groupBy("itemId")
+              .execute();
       const lines = costs.flatMap((row) => {
         const value = toBaseAmount(Number(row.cost ?? 0), 1);
         if (value === 0) return [];
