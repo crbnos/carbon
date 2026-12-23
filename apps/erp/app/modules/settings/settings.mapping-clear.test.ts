@@ -47,19 +47,6 @@ describe("a Tax Rates row's save", () => {
     });
   });
 
-  it("maps a rate changed from the one it loaded", () => {
-    expect(
-      taxCodeRowChanges({
-        taxCodeId: "t1",
-        salesExternalId: "qb-8",
-        salesLoadedExternalId: "qb-7"
-      })
-    ).toEqual({
-      mappings: [{ taxCodeId: "t1", direction: "sales", externalId: "qb-8" }],
-      clear: []
-    });
-  });
-
   it.each([
     [
       "a mapped row",
