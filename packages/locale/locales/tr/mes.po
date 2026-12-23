@@ -1306,6 +1306,9 @@ msgstr "Süresi dolacak {0}"
 msgid "Due Date"
 msgstr "Son Kullanma Tarihi"
 
+msgid "Due first"
+msgstr "Önce termini yakın olanlar"
+
 #. placeholder {0}: board.dueSoon.days
 msgid "Due in the next {0} days?"
 msgstr "Sonraki {0} gün içinde vade bitecek mi?"
@@ -3872,6 +3875,9 @@ msgstr "Düz"
 
 msgid "Something else"
 msgstr "Başka bir şey"
+
+msgid "Sort jobs"
+msgstr "İş emirlerini sırala"
 
 msgid "Source"
 msgstr "Kaynak"
