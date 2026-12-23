@@ -40,6 +40,7 @@ import {
 import { hasStepDescription, measurementInRange } from "@carbon/shop-floor";
 import { useMeasurementLimits } from "@carbon/shop-floor/ui";
 import { PassFailButtons } from "@carbon/shop-floor/ui";
+import { MEASUREMENT_FORMAT } from "@carbon/utils/format";
 import { recordsResults } from "@carbon/utils/inspection-spec";
 import {
   isCurrentStepFile,
@@ -205,7 +206,7 @@ export function StepRecordValue({
   >;
 }) {
   const [employees] = usePeople();
-  const numberFormatter = useNumberFormatter();
+  const numberFormatter = useNumberFormatter(MEASUREMENT_FORMAT);
 
   switch (step.type) {
     case "Task":

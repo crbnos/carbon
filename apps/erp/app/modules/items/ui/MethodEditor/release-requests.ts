@@ -73,7 +73,8 @@ export type MethodReleaseState = {
 export type MethodReleaseRow = {
   makeMethodId: string;
   version: number;
-  versionLabel: string;
+  /** Null for a decided request on a Draft: it has no label until its release. */
+  versionLabel: string | null;
   changeSize: MethodChangeSize | null;
   status: ReleaseRequestStatus;
   requestedBy: string;

@@ -172,9 +172,11 @@ function ReleaseQueue({ itemId }: { itemId: string }) {
               <EmployeeAvatar employeeId={row.requestedBy} withName={false} />
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="flex min-w-0 items-center gap-2 text-sm">
-                  <span className="whitespace-nowrap font-medium">
-                    v{row.versionLabel}
-                  </span>
+                  {row.versionLabel && (
+                    <span className="whitespace-nowrap font-medium">
+                      v{row.versionLabel}
+                    </span>
+                  )}
                   <ChangeSizeBadge size={row.changeSize} />
                   {row.note && (
                     <span className="min-w-0 truncate">{row.note}</span>
