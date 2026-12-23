@@ -78,16 +78,11 @@ describe("the provider account a row shows", () => {
     expect(shownAccountPick({ externalId: "", from: "qb-1" }, "qb-1")).toBe("");
   });
 
-  it("shows the saved mapping once it changed after the pick", () => {
-    expect(shownAccountPick({ externalId: "", from: null }, "qb-1")).toBe(
-      "qb-1"
-    );
-  });
-
-  it("shows the saved mapping, or nothing, without a pick", () => {
+  it("shows the saved mapping, or nothing, once it changed after the pick or without one", () => {
     expect([
+      shownAccountPick({ externalId: "", from: null }, "qb-1"),
       shownAccountPick(undefined, "qb-1"),
       shownAccountPick(undefined, null)
-    ]).toEqual(["qb-1", ""]);
+    ]).toEqual(["qb-1", "qb-1", ""]);
   });
 });
