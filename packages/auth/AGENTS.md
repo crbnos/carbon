@@ -30,6 +30,7 @@ cd packages/auth && pnpm exec vitest list
 - The claims cache: `getUserClaims`, `clearClaims` in `src/services/users.server.ts`.
 - Session and MFA re-check: `requireAuthSession`, `completeMfaChallenge` (`packages/auth/src/services/session.server.ts`).
 - CSRF, CSP and headers: `securityMiddleware`; its pure decisions are in `src/lib/security.ts`.
+- Auth events for the SIEM (`authEvent` field): `logAuthEvent` in `src/services/auth-events.server.ts`. A refusal logs through `logPermissionDenied`, once per request.
 
 ## Domain terms
 

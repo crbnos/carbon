@@ -18,8 +18,12 @@ import { getDatabaseClient } from "~/services/database.server";
  * API key with its grants and its creator as the audit user, and the request
  * origin its entry point read.
  */
-export function serviceContext(auth: CallerAuth): ServiceContext {
+export function serviceContext(
+  auth: CallerAuth,
+  workflowRunId?: string
+): ServiceContext {
   return createServiceContext({
+    workflowRunId,
     actor:
       auth.caller === "apiKey"
         ? {

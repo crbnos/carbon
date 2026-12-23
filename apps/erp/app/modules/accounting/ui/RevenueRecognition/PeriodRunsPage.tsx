@@ -5,7 +5,6 @@
 import type { RunType } from "@carbon/database/run-type";
 import {
   Button,
-  DatePicker,
   RecordOutlet,
   Tooltip,
   TooltipContent,
@@ -15,7 +14,6 @@ import {
   VStack
 } from "@carbon/react";
 import { formatDate } from "@carbon/utils/date";
-import { endOfMonth, parseDate } from "@internationalized/date";
 import { useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { LuCirclePlus } from "react-icons/lu";
@@ -23,6 +21,7 @@ import { useNavigate } from "react-router";
 import { Confirm } from "~/components/Modals";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions } from "~/hooks";
+import { PeriodEndPicker } from "~/modules/accounting/ui/PeriodEndPicker";
 import RevenueRecognitionRunsTable, {
   type RevenueRecognitionRunListItem
 } from "./RevenueRecognitionRunsTable";
@@ -112,18 +111,7 @@ export default function PeriodRunsPage({
           confirmModal.onClose();
           navigate(listPath);
         }}
-        details={
-          <div className="flex flex-col gap-2 pt-4">
-            <span className="text-sm font-medium">{t`Period end`}</span>
-            <DatePicker
-              aria-label={t`Period end`}
-              value={parseDate(periodEnd)}
-              onChange={(value) => {
-                if (value) setPeriodEnd(endOfMonth(value).toString());
-              }}
-            />
-          </div>
-        }
+        details={<PeriodEndPicker value={periodEnd} onChange={setPeriodEnd} />}
       >
         <input type="hidden" name="periodEnd" value={periodEnd} />
       </Confirm>
