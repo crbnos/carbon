@@ -3397,7 +3397,7 @@ export async function getPlanningRunChanges(
   return client
     .from("planningRunChange")
     .select(
-      "id, change, plannedOrderId, orderType, planningSegmentId, quantity, previousQuantity, scrapQuantity, previousScrapQuantity, dueDate, previousDueDate, releaseDate, previousReleaseDate, supplierId, previousSupplierId, itemId, locationId, item(readableIdWithRevision, name, type), location(name), supplier:supplier!planningRunChange_supplierId_fkey(name), previousSupplier:supplier!planningRunChange_previousSupplierId_fkey(name)"
+      "id, change, plannedOrderId, orderType, planningSegmentId, quantity, previousQuantity, scrapQuantity, previousScrapQuantity, dueDate, previousDueDate, releaseDate, previousReleaseDate, supplierId, previousSupplierId, itemId, locationId, item(readableIdWithRevision, name), location(name), supplier:supplier!planningRunChange_supplierId_fkey(name), previousSupplier:supplier!planningRunChange_previousSupplierId_fkey(name)"
     )
     .eq("companyId", companyId)
     .eq("planningRunId", planningRunId)

@@ -36,16 +36,11 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import type { ReactNode } from "react";
 import { Fragment, useMemo, useState } from "react";
-import {
-  LuChevronDown,
-  LuChevronRight,
-  LuSearch,
-  LuSquareArrowOutUpRight
-} from "react-icons/lu";
+import { LuChevronDown, LuChevronRight, LuSearch } from "react-icons/lu";
 import { Link } from "react-router";
 import { EmployeeAvatar, Enumerable } from "~/components";
+import { Pill } from "~/components/Diff";
 import { useQuantityFormatter } from "~/hooks";
-import { getLinkToItemDetails } from "~/modules/items/ui/Item/ItemForm";
 import type {
   PlanningRunChange,
   PlanningRunDetail
@@ -62,7 +57,6 @@ import { planningRunDurationMs } from "./planning-run-list-export";
 import { PlanningRunStatus } from "./PlanningRunStatus";
 
 type ChangeType = Database["public"]["Enums"]["planningRunChangeType"];
-type ItemType = Database["public"]["Enums"]["itemType"];
 type View = "items" | "orders";
 
 const CHANGE_COLOR: Record<ChangeType, "green" | "blue" | "red"> = {
@@ -319,70 +313,37 @@ function RunSummary({ run }: { run: PlanningRunDetail }) {
 
 /**
  * The item's number opens its order drawer in Material Planning at the
- * order's location; the icon opens the item's record.
+ * order's location.
  */
 function ItemLink({ change }: { change: PlanningRunChange }) {
   const { t } = useLingui();
-  const record = itemRecordLink(change.item?.type ?? null, change.itemId);
   const planning = planningLinkOf(change);
   return (
-    <HStack spacing={1} className="items-start">
-      <VStack spacing={0} className="w-auto min-w-0">
-        {planning ? (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Link
-                to={planning}
-                className="font-medium whitespace-nowrap hover:underline"
-              >
-                {itemNumberOf(change)}
-              </Link>
-            </TooltipTrigger>
-            <TooltipContent>{t`Open in Material Planning`}</TooltipContent>
-          </Tooltip>
-        ) : (
-          <span className="font-medium whitespace-nowrap">
-            {itemNumberOf(change)}
-          </span>
-        )}
-        {change.item?.name && (
-          <span className="text-xs text-muted-foreground">
-            {change.item.name}
-          </span>
-        )}
-      </VStack>
-      {record && (
+    <VStack spacing={0} className="min-w-40">
+      {planning ? (
         <Tooltip>
           <TooltipTrigger asChild>
-            <IconButton
-              asChild
-              aria-label={t`Open item`}
-              variant="ghost"
-              size="sm"
-              icon={<LuSquareArrowOutUpRight />}
+            <Link
+              to={planning}
+              className="font-medium whitespace-nowrap hover:underline"
             >
-              <Link to={record} />
-            </IconButton>
+              {itemNumberOf(change)}
+            </Link>
           </TooltipTrigger>
-          <TooltipContent>{t`Open item`}</TooltipContent>
+          <TooltipContent>{t`Open in Material Planning`}</TooltipContent>
         </Tooltip>
+      ) : (
+        <span className="font-medium whitespace-nowrap">
+          {itemNumberOf(change)}
+        </span>
       )}
-    </HStack>
+      {change.item?.name && (
+        <span className="text-xs text-muted-foreground">
+          {change.item.name}
+        </span>
+      )}
+    </VStack>
   );
-}
-
-/** The item's record by its type; null for a type with no record page here. */
-function itemRecordLink(type: ItemType | null, itemId: string) {
-  switch (type) {
-    case "Part":
-    case "Material":
-    case "Tool":
-    case "Consumable":
-    case "Service":
-      return getLinkToItemDetails(type, itemId);
-    default:
-      return null;
-  }
 }
 
 function ItemsTable({
@@ -526,7 +487,7 @@ function OrdersTable({
         className={
           nested
             ? "min-w-[760px] [&_td]:px-3 [&_th]:px-3 [&_th]:whitespace-nowrap"
-            : "min-w-[1080px] [&_td]:px-4 [&_th]:px-4 [&_th]:whitespace-nowrap"
+            : "min-w-[1180px] [&_td]:px-4 [&_th]:px-4 [&_th]:whitespace-nowrap"
         }
       >
         <Thead>
@@ -707,7 +668,10 @@ function showsAChange(change: PlanningRunChange) {
   );
 }
 
-/** A value an update changed, as "before → after"; else the value alone. */
+/**
+ * A value an update changed, as the audit log shows one: the old value red,
+ * the new green; else the value alone.
+ */
 function Before({
   previous,
   current,
@@ -720,11 +684,14 @@ function Before({
   const isChanged = changed ?? (previous !== null && previous !== current);
   if (!isChanged) return <>{current ?? "—"}</>;
   return (
-    <span className="whitespace-nowrap">
-      <span className="text-muted-foreground line-through">
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+      <Pill variant="old" title={previous ?? "—"}>
         {previous ?? "—"}
-      </span>{" "}
-      → {current ?? "—"}
+      </Pill>
+      <span className="text-muted-foreground">→</span>
+      <Pill variant="new" title={current ?? "—"}>
+        {current ?? "—"}
+      </Pill>
     </span>
   );
 }
