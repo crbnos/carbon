@@ -57,6 +57,9 @@ msgstr "\"{taskName}\" si spunta automaticamente una volta che i suoi {0} elemen
 msgid "\"{taskName}\" is done — all {0} of its Setup Map items are configured."
 msgstr "\"{taskName}\" è completato — tutti i {0} articoli della sua Mappa di attrezzaggio sono configurati."
 
+msgid "({issued} of {required} issued)"
+msgstr "({issued} di {required} prelevate)"
+
 msgid "(excluded for this customer)"
 msgstr "(escluso per questo cliente)"
 
@@ -1415,6 +1418,9 @@ msgstr "{overdueBorrowCount, plural, one {# il prestito ha superato la data di r
 msgid "{overInvoiced, plural, one {# line bills more than its order has left to invoice} other {# lines bill more than their order has left to invoice}}"
 msgstr "{overInvoiced, plural, one {# riga fattura più del residuo da fatturare sull'ordine} other {# righe fatturano più del residuo da fatturare sui rispettivi ordini}}"
 
+msgid "{overrides, plural, one {# person has their own settings} other {# people have their own settings}}"
+msgstr "{overrides, plural, one {# persona ha impostazioni proprie} other {# persone hanno impostazioni proprie}}"
+
 msgid "{overrides} overridden"
 msgstr "{overrides} sovrascritti"
 
@@ -1674,6 +1680,9 @@ msgstr "+{more} altri"
 
 msgid "+{quantity} on order"
 msgstr "+{quantity} in ordine"
+
+msgid "<0/> and above"
+msgstr "<0/> e oltre"
 
 msgid "<0>Add a supplier part</0> for this item to set a preferred supplier."
 msgstr "<0>Aggiungi un componente fornitore</0> per questo articolo per impostare un fornitore preferenziale."
@@ -2431,10 +2440,10 @@ msgid "A purchase order's type changes"
 msgstr "Il tipo di ordine di acquisto cambia"
 
 msgid "A purchase requisition is ordered"
-msgstr ""
+msgstr "Una richiesta di acquisto è ordinata"
 
 msgid "A purchase requisition is received"
-msgstr ""
+msgstr "Una richiesta di acquisto è ricevuta"
 
 msgid "A quality issue — a logged deviation or defect with a configurable workflow of investigation and action tasks."
 msgstr "Un problema di qualità — una deroga o un difetto registrati con un flusso di lavoro configurabile di indagine e attività di intervento."
@@ -4782,8 +4791,8 @@ msgstr "Approvazione"
 msgid "Approval Date"
 msgstr "Data di approvazione"
 
-msgid "Approval is required at or above this amount, up to the next rule's minimum"
-msgstr "L'approvazione è richiesta a questo importo o superiore, fino al minimo della regola successiva"
+msgid "Approval is required at or above this amount, and below the next enabled rule's minimum"
+msgstr "È richiesta l'approvazione per importi pari o superiori a questo valore e inferiori al minimo della regola abilitata successiva"
 
 msgid "Approval Rejected"
 msgstr "Approvazione rifiutata"
@@ -4845,6 +4854,9 @@ msgstr "Approvato"
 
 msgid "Approved <0/> by <1/>"
 msgstr "Approvato <0/> da <1/>"
+
+msgid "Approved At"
+msgstr "Approvato il"
 
 msgid "Approved By"
 msgstr "Approvato da"
@@ -6578,6 +6590,9 @@ msgstr "Entrambi"
 msgid "Both finishes compared against a date you choose."
 msgstr "Entrambi i tempi di fine confrontati con una data a tua scelta."
 
+msgid "Both lines' issued quantities change. Stock and cost do not."
+msgstr "Cambiano le quantità prelevate di entrambe le righe. Giacenza e costo restano invariati."
+
 msgid "Both tests pass; consider Not funded (§41(d)(4)(H))"
 msgstr "Entrambi i test passano; considerare Non finanziato (§41(d)(4)(H))"
 
@@ -7337,6 +7352,12 @@ msgstr "Modifica Piano di controllo"
 
 msgid "Change labels"
 msgstr "Cambia etichette"
+
+msgid "Change line"
+msgstr "Modifica riga"
+
+msgid "Change line of {part}"
+msgstr "Modifica riga di {part}"
 
 msgid "Change lines with Amend."
 msgstr "Modifica le righe con Amend."
@@ -8713,8 +8734,8 @@ msgid "Console Mode"
 msgstr "Modalità Console"
 
 #. placeholder {0}: data.pinError.toLowerCase()
-msgid "Console mode enabled, but {0}. Set one from Users → Employees → Set Console PIN."
-msgstr "Modalità console abilitata, ma {0}. Imposta una da Utenti → Dipendenti → Imposta PIN Console."
+msgid "Console mode enabled, but {0}. Set one from Users → Accounts → Set Console PIN."
+msgstr "Modalità console abilitata, ma {0}. Impostane uno da Utenti → Account → Imposta PIN console."
 
 msgid "Console mode has been enabled. Use this PIN to identify yourself at MES terminals."
 msgstr "La modalità console è stata abilitata. Usa questo PIN per identificarti ai terminali MES."
@@ -8730,6 +8751,9 @@ msgstr "Gli account Operatore console non possono approvare: {consoleOperatorNam
 
 msgid "Console Operator Created"
 msgstr "Operatore console creato"
+
+msgid "Console PIN"
+msgstr "PIN console"
 
 msgid "Construction in Progress"
 msgstr "Costruzione in corso"
@@ -9296,6 +9320,15 @@ msgstr "Correggi Quantità"
 msgid "Correct Stock Movement"
 msgstr "Correggi Movimento di Magazzino"
 
+msgid "Correct this unit's parts"
+msgstr "Correggi i componenti di questa unità"
+
+msgid "Correct traceability of {trackingNumber}"
+msgstr "Correggi la tracciabilità di {trackingNumber}"
+
+msgid "Correct which parts are recorded in this unit. Corrections are added to its history with your name and reason. Nothing is erased."
+msgstr "Correggi quali componenti sono registrati in questa unità. Le correzioni vengono aggiunte alla cronologia con il tuo nome e il motivo. Nulla viene cancellato."
+
 msgid "Corrected Quantity"
 msgstr "Quantità Corretta"
 
@@ -9309,6 +9342,7 @@ msgid "Correction reason"
 msgstr "Motivo della correzione"
 
 #. placeholder {0}: entry.correctionReason
+#. placeholder {0}: event.reason
 msgid "Correction: {0}"
 msgstr "Correzione: {0}"
 
@@ -9711,6 +9745,9 @@ msgstr "Crea un nuovo intervento di manutenzione per tracciare le riparazioni de
 
 msgid "Create a new production job to fulfill the sales order"
 msgstr "Crea un nuovo ordine di produzione per evadere l'ordine di vendita"
+
+msgid "Create a new role for different access."
+msgstr "Definisci un nuovo ruolo per accessi diversi."
 
 msgid "Create a new Stripe customer instead"
 msgstr "Crea un nuovo cliente Stripe invece"
@@ -12773,6 +12810,9 @@ msgstr "Modifica competenza dipendente"
 msgid "Edit Employee Type"
 msgstr "Modifica Tipo di Dipendente"
 
+msgid "Edit estimate document"
+msgstr "Modifica documento di preventivo"
+
 msgid "Edit Estimate Line"
 msgstr "Modifica Riga Preventivo"
 
@@ -13679,6 +13719,9 @@ msgstr "Quantità di scarto stimata applicata a ogni lavoro nel lotto."
 msgid "Estimated time"
 msgstr "Tempo stimato"
 
+msgid "Estimated Value"
+msgstr "Valore stimato"
+
 msgid "Estimated versus actual time by job"
 msgstr "Tempo stimato rispetto a quello effettivo per ordine di produzione"
 
@@ -13793,6 +13836,9 @@ msgstr "Tutti gli altri codici imposta. Scegli un'altra aliquota del provider pe
 
 msgid "Every part file, such as a drawing, starts ticked when you send an RFQ or quote. Untick the ones you don't want to send."
 msgstr "Ogni file del componente, ad esempio un disegno, è selezionato per impostazione predefinita quando invii una RdO o un'offerta. Deseleziona quelli che non vuoi inviare."
+
+msgid "Every person on this type loses their own settings and gets the type's access. It runs in the background, and you get a notification when it ends."
+msgstr "Ogni persona di questo tipo perde le proprie impostazioni e ottiene l'accesso del tipo. L'operazione viene eseguita in background e riceverai una notifica al termine."
 
 msgid "Every posted journal line in a period"
 msgstr "Ogni riga di registrazione contabilizzata in un periodo"
@@ -15737,9 +15783,6 @@ msgstr "Gradi"
 
 msgid "Gradient"
 msgstr "Sfumatura"
-
-msgid "Grant each user fine-grained, per-module permissions instead of giving everyone full access."
-msgstr "Concedi a ogni utente autorizzazioni granulari per modulo invece di dare l'accesso completo a tutti."
 
 msgid "Grants Ability"
 msgstr "Assegna Competenza"
@@ -18061,6 +18104,9 @@ msgstr "Unità manodopera"
 msgid "Labor Unit"
 msgstr "Unità di manodopera"
 
+msgid "Labor Warranty"
+msgstr "Garanzia manodopera"
+
 msgid "Labor Warranty (months)"
 msgstr "Garanzia di manodopera (mesi)"
 
@@ -18544,6 +18590,9 @@ msgstr "riga {position}"
 msgid "Line Add-On"
 msgstr "Componente aggiuntivo di Riga"
 
+msgid "Line changed"
+msgstr "Riga modificata"
+
 msgid "Line Customer Part ID"
 msgstr "ID parte cliente della riga"
 
@@ -18675,6 +18724,9 @@ msgstr "Collegamento necessita revisione"
 
 msgid "link outside company"
 msgstr "collegamento esterno all'Azienda"
+
+msgid "Link part"
+msgstr "Collega componente"
 
 msgid "Link this Carbon customer to one of them, or create a separate Stripe customer."
 msgstr "Collega questo cliente Carbon a uno di loro, oppure crea un cliente Stripe separato."
@@ -18975,6 +19027,9 @@ msgstr "Numero di lotto per {0}"
 
 msgid "Lot or Serial"
 msgstr "Lotto o numero seriale"
+
+msgid "Lot or serial number"
+msgstr "Lotto o numero di serie"
 
 msgid "Lot size"
 msgstr "Dimensione del lotto"
@@ -19853,6 +19908,9 @@ msgstr "Ordine Minimo:"
 msgid "Minimum Reserve Quantity"
 msgstr "Quantità Minima di Riserva"
 
+msgid "Minimum Scrap Value"
+msgstr "Valore minimo di scarto"
+
 msgid "Minute"
 msgstr "Minuto"
 
@@ -20369,7 +20427,7 @@ msgid "Needed {0}"
 msgstr "Necessario entro {0}"
 
 msgid "Needed by"
-msgstr ""
+msgstr "Necessario entro"
 
 msgid "Needed By"
 msgstr "Necessario entro"
@@ -21062,7 +21120,7 @@ msgid "No {departmentName} work is scheduled at this location."
 msgstr "Nessun lavoro di {departmentName} è programmato in questa ubicazione."
 
 msgid "No {statusName} requisitions"
-msgstr ""
+msgstr "Nessuna richiesta di acquisto {statusName}"
 
 msgid "No {title} yet"
 msgstr "Nessun {title} ancora"
@@ -21797,6 +21855,9 @@ msgstr "Nessun ID parte"
 msgid "No parts"
 msgstr "Nessun componente"
 
+msgid "No parts are recorded in this unit."
+msgstr "Nessun componente è registrato in questa unità."
+
 msgid "No parts changed."
 msgstr "Nessun componente modificato."
 
@@ -22257,6 +22318,9 @@ msgstr "Nessuno è qualificato per {0}"
 msgid "Nobody is qualified. Add someone to the process's ability."
 msgstr "Nessuno è qualificato. Aggiungi qualcuno alla competenza del processo."
 
+msgid "Nobody on this type has their own settings."
+msgstr "Nessuna persona di questo tipo ha impostazioni proprie."
+
 msgid "Nobody staffed"
 msgstr "Nessun personale assegnato"
 
@@ -22359,6 +22423,9 @@ msgstr "Non configurato"
 
 msgid "Not Configured"
 msgstr "Non Configurato"
+
+msgid "Not confirmed"
+msgstr "Non confermato"
 
 msgid "Not delivered"
 msgstr "Non consegnato"
@@ -22710,6 +22777,9 @@ msgstr "di {0}h"
 
 msgid "of {budgetText}"
 msgstr "di {budgetText}"
+
+msgid "of any value"
+msgstr "di qualsiasi valore"
 
 msgid "Of the funded cost, from 75% to 85%"
 msgstr "Del costo finanziato, dal 75% all'85%"
@@ -23337,6 +23407,9 @@ msgstr "Aliquote Fiscali Aperte"
 msgid "Open the books at a cutover date. Enabling accounting is one-way."
 msgstr "Apri i registri contabili a una data di cambio. L'abilitazione della contabilità è a senso unico."
 
+msgid "Open the MES"
+msgstr "Apri il MES"
+
 msgid "Open the Onshape Government integration and save its settings to connect again."
 msgstr "Apri l'integrazione Onshape Government e salva le sue impostazioni per connettersi di nuovo."
 
@@ -23743,9 +23816,6 @@ msgstr "Conto lavoro"
 msgid "Outstanding"
 msgstr "In sospeso"
 
-msgid "over <0/>"
-msgstr "oltre <0/>"
-
 msgid "Over estimate first"
 msgstr "Sovrastima prima"
 
@@ -23852,6 +23922,9 @@ msgstr "Sovrascrivi il metodo di produzione target con il metodo di quotazione"
 
 msgid "owes"
 msgstr "deve"
+
+msgid "Own settings"
+msgstr "Impostazioni proprie"
 
 msgid "Owner"
 msgstr "Responsabile"
@@ -24022,6 +24095,9 @@ msgstr "La parte è configurata per la produzione"
 msgid "Part issued"
 msgstr "Componente scaricato"
 
+msgid "Part linked"
+msgstr "Componente collegato"
+
 msgid "Part Number"
 msgstr "Numero componente"
 
@@ -24096,6 +24172,9 @@ msgstr "I componenti vengono eseguiti uno dopo l'altro — ad esempio, una sega 
 
 msgid "Parts run together in one load — e.g. a furnace, oven, or plating bath."
 msgstr "I componenti vengono eseguiti insieme in un unico carico — ad esempio, un forno, una stufa o un bagno di galvanica."
+
+msgid "Parts Warranty"
+msgstr "Garanzia componenti"
 
 msgid "Parts Warranty (months)"
 msgstr "Garanzia componenti (mesi)"
@@ -24361,6 +24440,12 @@ msgstr "Pagamento in attesa, non registrato"
 
 msgid "People"
 msgstr "Persone"
+
+msgid "People with own settings"
+msgstr "Personale con impostazioni proprie"
+
+msgid "People with their own settings"
+msgstr "Personale con impostazioni proprie"
 
 msgid "Per"
 msgstr "Per"
@@ -24659,6 +24744,9 @@ msgstr "Fissa {0}"
 
 msgid "Pin {label}"
 msgstr "Fissa {label}"
+
+msgid "Pin in to continue."
+msgstr "Inserisci il PIN per continuare."
 
 msgid "Pin or unpin"
 msgstr "Fissa o scollega"
@@ -25893,7 +25981,7 @@ msgid "Purchase Order ID"
 msgstr "ID Ordine di Acquisto"
 
 msgid "Purchase order line"
-msgstr ""
+msgstr "Riga dell'ordine di acquisto"
 
 msgid "Purchase Order Line"
 msgstr "Riga di Ordine di Acquisto"
@@ -25947,7 +26035,7 @@ msgid "Purchase receipts"
 msgstr "Entrate merci"
 
 msgid "Purchase requisition"
-msgstr ""
+msgstr "Richiesta di acquisto"
 
 msgid "Purchase Return"
 msgstr "Reso di acquisto"
@@ -26903,6 +26991,9 @@ msgstr "Registra il pagamento di {displayId} al dipendente. Paga meno del totale
 msgid "Record type"
 msgstr "Tipo di record"
 
+msgid "Recorded"
+msgstr "Registrato"
+
 msgid "Recorded At"
 msgstr "Registrato a"
 
@@ -27327,6 +27418,9 @@ msgstr "Rimuovi {label}"
 
 msgid "Remove {name}"
 msgstr "Rimuovi {name}"
+
+msgid "Remove a setting to give this person the type's access there again. Raising or adding access needs an upgrade."
+msgstr "Rimuovi un'impostazione per ridare a questa persona l'accesso del tipo in quella pagina. Aumentare o aggiungere accessi richiede un upgrade."
 
 msgid "Remove API key"
 msgstr "Rimuovi chiave API"
@@ -27858,6 +27952,9 @@ msgstr "Richiedi una data promessa"
 msgid "Require a signature to approve"
 msgstr "Richiedi una firma per approvare"
 
+msgid "Require an approver's PIN on the shop floor before scrap at or above an estimated material value is recorded"
+msgstr "Richiedi il PIN di un approvatore in officina prima di registrare uno scarto con valore stimato del materiale pari o superiore a questa soglia"
+
 msgid "Require an assigned operator before the scheduler places work at a location. When on, unstaffed work centers get no work and an operation with no manned coverage shows as unschedulable. Lights-out (24×7) work centers are exempt."
 msgstr "Richiedi un operatore assegnato prima che lo scheduler assegni il lavoro a un'ubicazione. Quando attivato, i centri di lavoro non staffati non ricevono lavoro e un'operazione senza copertura di manodopera appare come non programmabile. I centri di lavoro lights-out (24×7) sono esentati."
 
@@ -28014,6 +28111,9 @@ msgstr "Ripristina"
 
 msgid "Reset all overrides"
 msgstr "Ripristina tutte le forzature"
+
+msgid "Reset all to role"
+msgstr "Ripristina tutto al ruolo"
 
 msgid "Reset PIN"
 msgstr "Ripristina PIN"
@@ -29369,6 +29469,9 @@ msgstr "Scarto / Costo della Qualità"
 msgid "scrap +{scrap}"
 msgstr "scarto +{scrap}"
 
+msgid "Scrap Approvals"
+msgstr "Approvazioni scarti"
+
 msgid "Scrap Not Posted"
 msgstr "Scarto non registrato"
 
@@ -29410,6 +29513,9 @@ msgstr "Scartare l'unità"
 
 msgid "Scrap Unit"
 msgstr "Unità da scartare"
+
+msgid "Scrap whose estimated material value is at or above this, and below the next enabled rule's minimum, needs an approver's PIN at the tablet. 0 means every scrap; it does not let this rule's approvers sign higher tiers."
+msgstr "Lo scarto il cui valore stimato del materiale è pari o superiore a questo valore e inferiore al minimo della regola abilitata successiva richiede il PIN di un approvatore al tablet. 0 significa ogni scarto; non consente agli approvatori di questa regola di firmare i livelli superiori."
 
 msgid "Scrapped"
 msgstr "Scartato"
@@ -30330,6 +30436,9 @@ msgstr "Dettagli Servizio"
 msgid "Service end"
 msgstr "Fine servizio"
 
+msgid "Service Estimate"
+msgstr "Preventivo di servizio"
+
 msgid "Service ID"
 msgstr "ID Servizio"
 
@@ -30421,6 +30530,9 @@ msgstr "Imposta data di scadenza"
 #. placeholder {1}: stepLabel(step)
 msgid "Set every page of {0} to {1}"
 msgstr "Imposta ogni pagina di {0} su {1}"
+
+msgid "Set module-level access, then expand a module to fine-tune each of its pages. A change reaches everyone with this type on their next request, except <0>{overrides, plural, one {# person} other {# people}}</0> with their own settings."
+msgstr "Imposta l'accesso a livello di modulo, poi espandi un modulo per modificare nel dettaglio ciascuna delle sue pagine. Una modifica raggiunge tutti quelli con questo tipo alla loro prossima richiesta, eccetto <0>{overrides, plural, one {# persona} other {# persone}}</0> con le proprie impostazioni."
 
 msgid "Set module-level access, then expand a module to fine-tune each of its pages. A change reaches everyone with this type on their next request."
 msgstr "Imposta l'accesso a livello di modulo, poi espandi un modulo per regolare ogni sua pagina. Una modifica si applica a tutti quelli con questo tipo alla loro richiesta successiva."
@@ -30620,8 +30732,8 @@ msgstr "Condividi Preventivo"
 msgid "Share this PIN with {name} so they can pin in at MES terminals."
 msgstr "Condividi questo PIN con {name} affinché possano accedere ai terminali MES."
 
-msgid "Share this PIN with the operator so they can pin in at MES terminals."
-msgstr "Condividi questo PIN con l'operatore affinché possa accedere ai terminali MES."
+msgid "Share this PIN with them. They enter it at the MES to pin in, or to approve scrap."
+msgstr "Condividi questo PIN con loro. Lo inseriscono nel MES per accedere al terminale, oppure per approvare uno scarto."
 
 msgid "Shared"
 msgstr "Condiviso"
@@ -31227,6 +31339,12 @@ msgstr "Single sign-on (SSO)"
 
 msgid "Site"
 msgstr "Ubicazione"
+
+msgid "Site Address"
+msgstr "Indirizzo sede"
+
+msgid "Site Name"
+msgstr "Nome sede"
 
 msgid "Sites & locations"
 msgstr "Siti e ubicazioni"
@@ -32393,6 +32511,9 @@ msgstr "Parte Fornitore"
 msgid "Supplier part actions"
 msgstr "Azioni componenti fornitore"
 
+msgid "Supplier part created"
+msgstr "Componente del fornitore creato"
+
 msgid "Supplier Part ID"
 msgstr "Codice articolo fornitore"
 
@@ -33553,6 +33674,15 @@ msgstr "L'esecuzione giornaliera fattura solo le unità trattate come vendita. U
 msgid "The dashed threshold you don't want inventory to fall below."
 msgstr "La soglia tratteggiata al di sotto della quale non si desidera che l'inventario scenda."
 
+msgid "The database API reads these records only with this page, and each person reads their own."
+msgstr "L'API del database legge questi record solo con questa pagina, e ogni persona legge i propri."
+
+msgid "The database API reads these records only with this page."
+msgstr "L'API del database legge questi record solo con questa pagina."
+
+msgid "The database API still reads these records with any page of the module."
+msgstr "L'API del database legge comunque questi record con qualsiasi pagina del modulo."
+
 msgid "The database is not available right now. Try again in a moment."
 msgstr "Il database non è disponibile al momento. Riprova tra poco."
 
@@ -34202,6 +34332,9 @@ msgstr "La parte viene fabbricata come suo proprio lavoro quando il genitore che
 msgid "The part is taken from existing stock when its parent is built — no new job or purchase order."
 msgstr "La parte viene presa da scorte esistenti quando il suo genitore viene costruito - nessun nuovo lavoro o ordine di acquisto."
 
+msgid "The part is taken from stock and recorded as consumed in this unit."
+msgstr "Il componente viene prelevato dalla giacenza e registrato come consumato in questa unità."
+
 msgid "The part numbers of this document cannot change now."
 msgstr "I codici parte di questo documento non possono cambiare ora."
 
@@ -34783,6 +34916,9 @@ msgstr "Le loro date e suddivisioni vengono pianificate di nuovo dalle righe."
 msgid "Their next backflush will be refused until each material has a storage unit."
 msgstr "Il loro prossimo backflush sarà rifiutato finché ogni materiale non avrà un'unità di stoccaggio."
 
+msgid "Their own settings win over this type on the pages they cover, so a change to the type does not reach them there."
+msgstr "Le loro impostazioni prevalgono su questo tipo nelle pagine che coprono, quindi una modifica al tipo non le raggiunge lì."
+
 msgid "Theme"
 msgstr "Tema"
 
@@ -34934,6 +35070,9 @@ msgstr "Questo backup non è stato ancora verificato. Le eventuali differenze ve
 
 msgid "This browser does not support push notifications. On iPhone or iPad, add Carbon to the Home Screen first."
 msgstr "Questo browser non supporta le notifiche push. Su iPhone o iPad, aggiungi prima Carbon alla schermata Home."
+
+msgid "This browser is a console terminal"
+msgstr "Questo browser è un terminale console"
 
 msgid "This cannot be changed later — {integrationName} allows only one connected accounting system, so the choice decides what Carbon is permitted to do. To switch, you would uninstall and reconnect."
 msgstr "Non può essere modificato in seguito — {integrationName} consente un solo sistema contabile connesso, quindi la scelta determina cosa Carbon è autorizzato a fare. Per cambiare, dovresti disinstallare e riconnettere."
@@ -35225,6 +35364,9 @@ msgstr "Questo periodo non ha voci di prima nota registrate e può essere elimin
 
 msgid "This period is closed, so its checklist is read-only."
 msgstr "Questo periodo è chiuso, quindi la sua checklist è di sola lettura."
+
+msgid "This person has no own settings. They have the type's access."
+msgstr "Questa persona non ha impostazioni proprie. Ha l'accesso del tipo."
 
 msgid "This PIN will not be shown again."
 msgstr "Questo PIN non verrà più visualizzato."
@@ -35930,6 +36072,10 @@ msgstr "Collegamenti di tracciamento"
 
 msgid "Traceability"
 msgstr "Tracciabilità"
+
+#. placeholder {0}: unit.readableId ?? unit.id
+msgid "Traceability of {0}"
+msgstr "Tracciabilità di {0}"
 
 msgid "Track every change to your orders, invoices, customers, and more."
 msgstr "Traccia ogni modifica ai tuoi ordini, fatture, clienti e altro ancora."
@@ -37024,6 +37170,9 @@ msgstr "Usa la Distinta base"
 msgid "Use the calculated cost for {0}"
 msgstr "Usa il costo calcolato per {0}"
 
+msgid "Use the MES on this browser."
+msgstr "Usa il MES in questo browser."
+
 msgid "Use the record's value"
 msgstr "Usa il valore del record"
 
@@ -37078,9 +37227,6 @@ msgstr "Vita Utile (Mesi)"
 
 msgid "User"
 msgstr "Utente"
-
-msgid "User Permissions"
-msgstr "Autorizzazioni utente"
 
 msgid "User roles"
 msgstr "Ruoli utente"
@@ -38785,7 +38931,7 @@ msgid "You haven't created any contacts yet."
 msgstr "Non hai ancora creato alcun contatto."
 
 msgid "You haven't requested anything yet"
-msgstr ""
+msgstr "Non hai ancora richiesto nulla"
 
 msgid "You keep the unit on your books and depreciate it. Rent is revenue as it is earned."
 msgstr "Mantieni l'unità nei tuoi registri e la ammortizzi. L'affitto è ricavi man mano che vengono guadagnati."
@@ -38798,6 +38944,15 @@ msgstr "Tu guidi"
 
 msgid "You name a project owner with decision authority"
 msgstr "Nomina un responsabile del progetto con autorità decisionale"
+
+msgid "You need {pageList}"
+msgstr "Ti serve {pageList}"
+
+msgid "You need {pageList}: {levelName}"
+msgstr "Ti serve {pageList}: {levelName}"
+
+msgid "You need access to {pageList}"
+msgstr "Ti serve l'accesso a {pageList}"
 
 msgid "You need permission to edit workflows to load these choices."
 msgstr "Serve l'autorizzazione a modificare i flussi di lavoro per caricare queste opzioni."

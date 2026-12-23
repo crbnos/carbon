@@ -309,6 +309,9 @@ msgstr "{serialNumber} è in sospeso"
 msgid "{station} asked for it. Nothing is delivered, and the request leaves the board."
 msgstr "{station} l'ha richiesto. Nulla viene consegnato, e la richiesta esce dalla bacheca."
 
+msgid "{stationName} has no console PIN to exit with. An admin can set one in <0>Users › Accounts</0>."
+msgstr "{stationName} non ha un PIN di console con cui uscire. Un amministratore può impostarne uno in <0>Utenti › Account</0>."
+
 msgid "{unbinned} in stock, in no bin"
 msgstr "{unbinned} in giacenza, senza contenitore"
 
@@ -553,8 +556,26 @@ msgstr "Aspetto"
 msgid "Apply link"
 msgstr "Applica collegamento"
 
+msgid "Approval needed"
+msgstr "Approvazione richiesta"
+
 msgid "Approvals"
 msgstr "Approvazioni"
+
+msgid "Approve and Complete"
+msgstr "Approva e completa"
+
+msgid "Approve and Log Scrap"
+msgstr "Approva e registra lo scarto"
+
+msgid "Approve and Record Partial"
+msgstr "Approva e registra parziale"
+
+msgid "Approve and Reject Lot"
+msgstr "Approva e rifiuta lotto"
+
+msgid "Approve and Scrap"
+msgstr "Approva e scarta"
 
 msgid "AQL"
 msgstr "AQL"
@@ -1012,6 +1033,9 @@ msgstr "Collegamento in corso"
 msgid "Console Mode"
 msgstr "Modalità Console"
 
+msgid "Console mode was not changed"
+msgstr "La modalità console non è stata modificata"
+
 msgid "Consumed"
 msgstr "Consumato"
 
@@ -1079,6 +1103,9 @@ msgstr "Prefisso internazionale"
 
 msgid "Coverage"
 msgstr "Copertura"
+
+msgid "Create"
+msgstr "Crea"
 
 #. placeholder {0}: search.trim() === "" ? createLabel : search
 msgid "Create {0}"
@@ -1352,15 +1379,21 @@ msgstr "Inserisci un motivo qui sotto per registrare la forzatura."
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "Inserisci il valore di ogni ordine di produzione, o compila ogni ordine di produzione tutto insieme dalla prima riga. Le righe vuote vengono saltate."
 
-#. placeholder {0}: selectedPerson.name
+#. placeholder {0}: approver.name
 msgid "Enter PIN for {0}"
 msgstr "Inserisci il PIN per {0}"
+
+msgid "Enter PIN for {selectedName}"
+msgstr "Inserisci il PIN per {selectedName}"
 
 msgid "Enter the 6-digit code from your authenticator app"
 msgstr "Inserisci il codice a 6 cifre dalla tua app di autenticazione"
 
 msgid "Enter the 6-digit code from your authenticator app to resume."
 msgstr "Inserisci il codice a 6 cifre dalla tua app di autenticazione per riprendere."
+
+msgid "Enter the PIN for {selectedName} to exit console mode"
+msgstr "Inserisci il PIN di {selectedName} per uscire dalla modalità console"
 
 msgid "Error"
 msgstr "Errore"
@@ -2234,6 +2267,9 @@ msgstr "Nessuna operazione attiva"
 msgid "No active work centers at this location."
 msgstr "Nessun centro di lavoro attivo in questa posizione."
 
+msgid "No approver available"
+msgstr "Nessun approvatore disponibile"
+
 msgid "No assigned operations"
 msgstr "Nessuna operazione assegnata"
 
@@ -2336,6 +2372,9 @@ msgstr "Nessun materiale in questo Lotto di produzione."
 
 msgid "No MES screens are shared with you. Ask your admin for access."
 msgstr "Nessuna schermata MES è condivisa con te. Chiedi l'accesso al tuo amministratore."
+
+msgid "No one who can approve this scrap has a console PIN. Ask an admin to set one for an approver."
+msgstr "Nessuno tra chi può approvare questo scarto ha un PIN di console. Chiedi a un amministratore di impostarne uno per un approvatore."
 
 msgid "No open inspections"
 msgstr "Nessun controllo Aperto"
@@ -2705,6 +2744,12 @@ msgstr "Operatore"
 msgid "Operator Performed"
 msgstr "Eseguito dall'Operatore"
 
+msgid "Operators will pin in here with their own PIN."
+msgstr "Gli operatori accederanno qui con il proprio PIN."
+
+msgid "Operators will pin in here with their own PIN. To leave console mode later, enter your console PIN."
+msgstr "Gli operatori accederanno qui con il proprio PIN. Per uscire in seguito dalla modalità console, inserisci il tuo PIN di console."
+
 msgid "Optional"
 msgstr "Facoltativo"
 
@@ -2922,6 +2967,12 @@ msgstr "Prelievo in luogo di {substitutedFrom}, l'articolo dell'ordine di produz
 
 msgid "picking in place of {substitutedFrom}, the item on the job, for {substitutedAssemblies} assemblies"
 msgstr "Prelievo in luogo di {substitutedFrom}, l'articolo dell'ordine di produzione, per {substitutedAssemblies} assiemi"
+
+msgid "PIN"
+msgstr "PIN"
+
+msgid "Pin in to continue."
+msgstr "Accedi con il PIN per continuare."
 
 msgid "Pin or unpin"
 msgstr "Fissa o scollega"
@@ -3689,6 +3740,9 @@ msgstr "Imposta {typed}"
 msgid "Set Clock Out"
 msgstr "Registra timbra fine"
 
+msgid "Set one in Users › Accounts"
+msgstr "Impostane uno in Utenti › Account"
+
 msgid "Set rates"
 msgstr "Imposta tariffe"
 
@@ -3773,6 +3827,9 @@ msgstr "Esci"
 
 msgid "Sign out instead"
 msgstr "Esci invece"
+
+msgid "Sign out of this terminal"
+msgstr "Esci da questo terminale"
 
 msgid "Sign-in code"
 msgstr "Codice di accesso"
@@ -4127,6 +4184,12 @@ msgstr "Il risultato appare qui non appena viene registrato."
 msgid "The serial lookup failed. Try again."
 msgstr "La ricerca del numero di serie non è riuscita. Riprova."
 
+msgid "the station account"
+msgstr "l'account della postazione"
+
+msgid "The station account"
+msgstr "L'account della postazione"
+
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
 msgstr "Il timer e il completamento sono condivisi da tutti gli {0} ordini di produzione. I passi, i materiali e i file qui sono di questo ordine di produzione."
@@ -4250,6 +4313,9 @@ msgstr "Questa richiesta è stata chiusa mentre la avevi aperta."
 
 msgid "This sample was removed"
 msgstr "Questo campione è stato rimosso"
+
+msgid "This scrap is worth about <0>{value}</0> in material. An approver must enter their PIN before it is recorded."
+msgstr "Questo scarto vale circa <0>{value}</0> in materiale. Un approvatore deve inserire il proprio PIN prima che venga registrato."
 
 msgid "This stops your clock and posts the job's time. The job can no longer change."
 msgstr "Questo ferma il tuo orologio e registra il tempo dell'ordine di produzione. L'ordine non può più cambiare."
@@ -4389,6 +4455,12 @@ msgstr "Cartellino di produzione"
 
 msgid "Try again"
 msgstr "Riprova"
+
+msgid "Turn on console mode"
+msgstr "Attiva la modalità console"
+
+msgid "Turn on console mode?"
+msgstr "Attivare la modalità console?"
 
 msgid "Two-factor authentication"
 msgstr "Autenticazione a due fattori"
@@ -4624,6 +4696,9 @@ msgstr "Serpeggiante"
 msgid "WIP"
 msgstr "WIP"
 
+msgid "Without one, signing out is the only way to leave console mode."
+msgstr "Senza un PIN di console, disconnettersi è l'unico modo per uscire dalla modalità console."
+
 msgid "Work Center"
 msgstr "Centro di Lavoro"
 
@@ -4665,6 +4740,18 @@ msgstr "Non hai l'autorizzazione per modificare questo record, o non esiste più
 
 msgid "You don't have the {processName} ability"
 msgstr "Non hai la competenza {processName}"
+
+msgid "You have no console PIN"
+msgstr "Non hai un PIN di console"
+
+msgid "You need {pageList}"
+msgstr "Ti serve {pageList}"
+
+msgid "You need {pageList}: {levelName}"
+msgstr "Ti serve {pageList}: {levelName}"
+
+msgid "You need access to {pageList}"
+msgstr "Ti serve l'accesso a {pageList}"
 
 msgid "You've been clocked in for {hoursElapsed} hours. Did you forget to clock out?"
 msgstr "Sei timbrato da {hoursElapsed} ore. Hai dimenticato di timbra fine?"

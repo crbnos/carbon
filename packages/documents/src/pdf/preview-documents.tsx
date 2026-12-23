@@ -27,6 +27,8 @@ import SalesOrderPDF from "./SalesOrderPDF";
 import { SAMPLE_SALES_RETURN_ORDER } from "./salesReturnOrder.samples";
 import SalesReturnOrderPDF from "./SalesReturnOrderPDF";
 import { SAMPLE_SALES_INVOICE } from "./samples";
+import { SAMPLE_SERVICE_JOB_ESTIMATE } from "./serviceJobEstimate.samples";
+import ServiceJobEstimatePDF from "./ServiceJobEstimatePDF";
 import { SAMPLE_STOCK_TRANSFER } from "./stockTransfer.samples";
 import StockTransferPDF from "./StockTransferPDF";
 import { SAMPLE_TRACKING_LABEL } from "./trackingLabel.samples";
@@ -44,6 +46,10 @@ export const DOCUMENT_PDFS: Record<DocumentTemplateType, PreviewEntry> = {
   salesReturnOrder: {
     Component: SalesReturnOrderPDF,
     sample: SAMPLE_SALES_RETURN_ORDER
+  },
+  serviceJobEstimate: {
+    Component: ServiceJobEstimatePDF,
+    sample: SAMPLE_SERVICE_JOB_ESTIMATE
   },
   purchaseOrder: {
     Component: PurchaseOrderPDF,
