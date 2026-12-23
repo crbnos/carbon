@@ -6124,11 +6124,7 @@ export async function getPaymentTermsList(
  */
 export async function updateDefaultAccounts(
   client: SupabaseClient<Database>,
-  defaultAccounts: Omit<
-    z.infer<typeof defaultAccountValidator>,
-    "warrantyExpenseAccount"
-  > & {
-    warrantyExpenseAccount?: string;
+  defaultAccounts: z.infer<typeof defaultAccountValidator> & {
     companyId: string;
     updatedBy: string;
   }

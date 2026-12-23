@@ -707,9 +707,7 @@ export const defaultIncomeAcountValidator = z.object({
     message: "Maintenance account is required"
   }),
   projectExpenseAccount: z.string().optional(),
-  warrantyExpenseAccount: z.string().min(1, {
-    message: "Warranty expense account is required"
-  }),
+  warrantyExpenseAccount: z.string().optional(),
   costOfServiceAccount: z.string().optional(),
   serviceRevenueAccount: z.string().optional(),
   assetDepreciationExpenseAccount: z.string().min(1, {

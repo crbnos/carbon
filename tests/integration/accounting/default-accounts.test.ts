@@ -206,7 +206,7 @@ test("editing other defaults preserves legacy mappings but bank and equity repla
   });
 });
 
-test("a blank optional default account is saved as no account", async ({
+test("an omitted warranty account stays set and blank optional accounts clear", async ({
   client,
   db
 }) => {
@@ -227,36 +227,48 @@ test("a blank optional default account is saved as no account", async ({
     .updateTable("accountDefault")
     .set({
       salesShippingRevenueAccount: shipping,
+      warrantyExpenseAccount: company.account("loss"),
       serviceRevenueAccount: company.account("control")
     })
     .where("companyId", "=", company.companyId)
     .execute();
   const before = (await getDefaultAccounts(client, company.companyId))
     .data as Record<string, string | null>;
-  const accounts = Object.fromEntries(
+  const { warrantyExpenseAccount: _, ...accounts } = Object.fromEntries(
     Object.keys(defaultAccountValidator.shape).map((key) => [
       key,
       before[key] ?? company.account("control")
     ])
   );
 
+  const save = (changes: Record<string, string>) =>
+    updateDefaultAccounts(client, {
+      ...defaultAccountValidator.parse({
+        ...accounts,
+        migrationClearingAccount: "",
+        ...changes
+      }),
+      companyId: company.companyId,
+      updatedBy: "system"
+    });
+  expect((await save({})).error).toBeNull();
+  expect(
+    (await getDefaultAccounts(client, company.companyId)).data
+      ?.warrantyExpenseAccount
+  ).toBe(company.account("loss"));
+
   // The defaults form posts a cleared optional field as "", and each
   // column is a foreign key to an account.
-  const { error } = await updateDefaultAccounts(client, {
-    ...defaultAccountValidator.parse({
-      ...accounts,
-      migrationClearingAccount: "",
-      serviceRevenueAccount: "",
-      costOfServiceAccount: ""
-    }),
-    companyId: company.companyId,
-    updatedBy: "system"
+  const cleared = await save({
+    warrantyExpenseAccount: "",
+    serviceRevenueAccount: "",
+    costOfServiceAccount: ""
   });
-
-  expect(error).toBeNull();
+  expect(cleared.error).toBeNull();
   const after = (await getDefaultAccounts(client, company.companyId)).data;
-  expect([after?.serviceRevenueAccount, after?.costOfServiceAccount]).toEqual([
-    null,
-    null
-  ]);
+  expect(after).toMatchObject({
+    warrantyExpenseAccount: null,
+    serviceRevenueAccount: null,
+    costOfServiceAccount: null
+  });
 });
