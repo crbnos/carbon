@@ -947,6 +947,8 @@ function RecordedValue({
 /** The assembly screen records a step's value in the same dialog. */
 const renderRecord = (props: AssemblyRecordProps) => <RecordModal {...props} />;
 
+const NO_OPTIONS: readonly string[] = [];
+
 function RecordModal({
   open,
   step,
@@ -989,6 +991,21 @@ function RecordForm({
   const { t } = useLingui();
   const limits = useMeasurementLimits(step);
   const isMeasurement = step.type === "Measurement";
+  // A List step's options, as the editor holds them: the operator picks one,
+  // and the pick is what can start a correction. The step's id is its row key.
+  const options = useMethodEditor(
+    useShallow((s) => {
+      if (step.type !== "List") return NO_OPTIONS;
+      const row = s.model.rows.get(step.id as RowKey);
+      const listValues = row
+        ? rowValues(row, s.model.edits.get(step.id as RowKey)).listValues
+        : null;
+      return Array.isArray(listValues)
+        ? listValues.filter((v): v is string => typeof v === "string")
+        : NO_OPTIONS;
+    })
+  );
+  const isList = options.length > 0;
   // Empty until recorded: a prefilled 0 could be recorded as a real value.
   const [numeric, setNumeric] = useState(record?.numericValue ?? Number.NaN);
   const [value, setValue] = useState(record?.value ?? "");
@@ -996,7 +1013,11 @@ function RecordForm({
     isMeasurement &&
     !Number.isNaN(numeric) &&
     !measurementInRange(numeric, step);
-  const canRecord = isMeasurement ? !Number.isNaN(numeric) : true;
+  const canRecord = isMeasurement
+    ? !Number.isNaN(numeric)
+    : isList
+      ? value !== ""
+      : true;
 
   // The sample records in memory: nothing is posted, so Enter and the button share one handler.
   const save = () => {
@@ -1031,6 +1052,19 @@ function RecordForm({
           >
             <NumberInput size="lg" className="tabular-nums" />
           </NumberField>
+        ) : isList ? (
+          <Select value={value || undefined} onValueChange={setValue}>
+            <SelectTrigger size="lg" aria-label={step.name}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {options.map((option) => (
+                <SelectItem key={option} value={option}>
+                  {option}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         ) : (
           <Input
             size="lg"

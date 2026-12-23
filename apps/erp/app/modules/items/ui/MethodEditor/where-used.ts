@@ -7,7 +7,7 @@ import {
   EMPTY_KEYS,
   groupKey,
   isGone,
-  operationNumbers,
+  operationLabels,
   type MethodModel,
   type RowKey,
   rowValues
@@ -66,12 +66,13 @@ export function buildWhereUsed(
   const values = (key: RowKey) =>
     rowValues(model.rows.get(key)!, model.edits.get(key));
   const opKeys = model.children.get(groupKey(null, "operation")) ?? EMPTY_KEYS;
-  const numbers = operationNumbers(model);
+  // The routing's own labels: operations that run together share a number (3a, 3b).
+  const labels = operationLabels(model);
   const operations = opKeys.map((key) => {
     const v = values(key);
     return {
       key,
-      order: String(numbers.get(key) ?? ""),
+      order: labels.get(key) ?? "",
       description: text(v.description)
     };
   });

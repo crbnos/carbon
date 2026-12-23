@@ -119,6 +119,22 @@ describe("buildWhereUsed", () => {
     expect(glue.cells.get(null)?.quantity).toBe(2);
   });
 
+  it("numbers the columns as the routing does: operations that run together share a number", () => {
+    expect(whereUsed().operations.map((op) => op.order)).toEqual([
+      "1",
+      "2",
+      "3"
+    ]);
+    const together = whereUsed((m) =>
+      setFields(m, OP30, { operationOrder: "With Previous" })
+    );
+    expect(together.operations.map((op) => op.order)).toEqual([
+      "1",
+      "2a",
+      "2b"
+    ]);
+  });
+
   it("shows a kit part at each point of use and totals it at the quantity per kit", () => {
     const bolt = whereUsed().rows.find((r) => r.itemId === "BOLT")!;
     expect(bolt.via).toEqual({ kit: "material:L-kit", kitItemId: "KIT-1" });

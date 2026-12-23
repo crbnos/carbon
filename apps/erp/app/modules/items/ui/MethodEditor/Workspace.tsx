@@ -211,7 +211,8 @@ export function Workspace({
 
             {notice && (
               // One line per notice (the owning change notice, the version new jobs use).
-              <div className="flex flex-col gap-1 border-b border-border bg-muted/50 px-4 py-2 text-sm text-muted-foreground">
+              // A notice may render nothing (the new-jobs line, off a Draft): no empty strip then.
+              <div className="flex flex-col gap-1 border-b border-border bg-muted/50 px-4 py-2 text-sm text-muted-foreground empty:hidden">
                 {notice}
               </div>
             )}

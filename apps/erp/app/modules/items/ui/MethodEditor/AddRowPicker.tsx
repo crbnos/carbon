@@ -18,7 +18,11 @@ import {
 import { useLingui } from "@lingui/react/macro";
 import { createContext, useContext, useState } from "react";
 import { LuCirclePlus } from "react-icons/lu";
-import { newProcessValues, useProcesses } from "~/components/Form/Process";
+import {
+  newProcessValues,
+  useProcesses,
+  useProcessTypes
+} from "~/components/Form/Process";
 import { useWorkCenters } from "~/components/Form/WorkCenter";
 import { useDrawerItem, usePermissions } from "~/hooks";
 import {
@@ -38,6 +42,7 @@ import { useMethodEditor, useMethodEditorStore } from "./state/hooks";
 import {
   newOperationFields,
   onlyWorkCenterFor,
+  operationTypeFor,
   type OperationOrder,
   type RowKey
 } from "./state/model";
@@ -124,6 +129,7 @@ function ProcessResults({
   const [query, setQuery] = useState("");
   // The company's process list is a cached reference list every process picker shares.
   const processes = useProcesses();
+  const processTypes = useProcessTypes();
   const workCenterProcesses = useWorkCenterProcesses();
   const { options: workCenters } = useWorkCenters({});
   const add = (processId: string, name: string) => {
@@ -162,7 +168,8 @@ function ProcessResults({
         processId,
         ...(workCenterId && { workCenterId }),
         description: name,
-        operationType: "Process",
+        // Its type is its process's: an Inspection process makes an Inspection operation.
+        operationType: operationTypeFor(processId, processTypes) ?? "Process",
         ...(target.operationOrder && { operationOrder: target.operationOrder })
       }
     });

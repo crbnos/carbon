@@ -35,7 +35,7 @@ import {
   UnitOfMeasure,
   WorkCenter
 } from "~/components/Form";
-import { useProcesses } from "~/components/Form/Process";
+import { useProcesses, useProcessTypes } from "~/components/Form/Process";
 import { useUnitOfMeasure } from "~/components/Form/UnitOfMeasure";
 import { useWorkCenters } from "~/components/Form/WorkCenter";
 import { useUser } from "~/hooks";
@@ -78,7 +78,11 @@ import {
   useParent,
   useRow
 } from "./state/hooks";
-import { onlyWorkCenterFor, type RowKey } from "./state/model";
+import {
+  onlyWorkCenterFor,
+  operationTypeFor,
+  type RowKey
+} from "./state/model";
 import {
   isKitSource,
   useConsumptionLabel,
@@ -110,6 +114,7 @@ export function OperationFields() {
   // The pickers' options label with a ReactNode: the names come from their lists.
   const { options: workCenterNames } = useWorkCenters({});
   const processNames = useProcesses(text(row.values.processId) || null);
+  const processTypes = useProcessTypes();
   const procedures = useLoaderQuery<
     Awaited<ReturnType<typeof getProceduresList>>
   >(path.to.api.procedures);
@@ -169,6 +174,10 @@ export function OperationFields() {
                   ? process.label
                   : null;
               const processId = id(picked);
+              // The operation takes the new process's type, as a new one does.
+              const operationType =
+                operationTypeFor(processId, processTypes) ?? type;
+              const changeType = operationType !== type;
               const workCenterId = text(v.workCenterId) || null;
               // A work center that does not run the new process goes in the
               // same change: the picker would show it empty, yet it would save.
@@ -179,7 +188,8 @@ export function OperationFields() {
               );
               // With none left, the one work center that runs it is the choice.
               const suggested =
-                !outside && (!workCenterId || clearWorkCenter)
+                operationType !== "Outside Processing" &&
+                (!workCenterId || clearWorkCenter)
                   ? onlyWorkCenterFor(processId, workCenters)
                   : null;
               if (suggested)
@@ -191,9 +201,10 @@ export function OperationFields() {
               set({
                 processId,
                 ...(name !== null && { description: name }),
+                ...(changeType && { operationType }),
                 ...(changeWorkCenter && { workCenterId: suggested })
               });
-              if (name !== null || changeWorkCenter) reload();
+              if (name !== null || changeType || changeWorkCenter) reload();
             }}
           />
         </Field>

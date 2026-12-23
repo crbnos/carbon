@@ -121,3 +121,18 @@ export const useProcesses = (keepId?: string | null) => {
 
   return options;
 };
+
+/** Each process's type, by process id: an operation starts as the type of its process. */
+export const useProcessTypes = () => {
+  const fetcher = useLoaderQuery<Awaited<ReturnType<typeof getProcessesList>>>(
+    path.to.api.processes
+  );
+
+  return useMemo(
+    () =>
+      new Map<string, string | null>(
+        (fetcher.data?.data ?? []).map((c) => [c.id, c.processType])
+      ),
+    [fetcher.data]
+  );
+};

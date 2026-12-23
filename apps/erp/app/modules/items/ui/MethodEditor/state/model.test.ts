@@ -26,6 +26,7 @@ import {
   operationLabels,
   operationNumbers,
   operationSequences,
+  operationTypeFor,
   partsOffOperation,
   placeRow,
   redoCommand,
@@ -1520,5 +1521,25 @@ describe("onlyWorkCenterFor", () => {
     expect(onlyWorkCenterFor("paint", workCenters)).toBeNull();
     expect(onlyWorkCenterFor(null, workCenters)).toBeNull();
     expect(onlyWorkCenterFor("weld", new Map())).toBeNull();
+  });
+});
+
+describe("operationTypeFor", () => {
+  const processTypes = new Map<string, string | null>([
+    ["final-inspection", "Inspection"],
+    ["assembly", "Assembly"],
+    ["untyped", null]
+  ]);
+  it("gives an operation the type of its process", () => {
+    expect(operationTypeFor("final-inspection", processTypes)).toBe(
+      "Inspection"
+    );
+    expect(operationTypeFor("assembly", processTypes)).toBe("Assembly");
+  });
+  it("gives none for a process with no type, an unknown process or no process", () => {
+    expect(operationTypeFor("untyped", processTypes)).toBeNull();
+    expect(operationTypeFor("paint", processTypes)).toBeNull();
+    expect(operationTypeFor(null, processTypes)).toBeNull();
+    expect(operationTypeFor("assembly", new Map())).toBeNull();
   });
 });

@@ -2691,6 +2691,19 @@ export function newOperationFields(
 }
 
 /**
+ * PURE. The type an operation takes from its process: a process's type and an
+ * operation's share one enum. Null when the process is not in the list, or
+ * before the list has loaded.
+ */
+export function operationTypeFor(
+  processId: string | null | undefined,
+  processTypes: ReadonlyMap<string, string | null>
+): string | null {
+  if (!processId) return null;
+  return processTypes.get(processId) ?? null;
+}
+
+/**
  * PURE. The one work center that runs `processId`, to suggest for an
  * operation that has none; null when none or several do, or before the work
  * centers have loaded.

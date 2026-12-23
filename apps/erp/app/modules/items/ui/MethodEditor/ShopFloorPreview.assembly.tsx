@@ -36,10 +36,13 @@ import {
 } from "react";
 import { useResizeObserver } from "~/hooks/useResizeObserver";
 import { useItems } from "~/stores";
+import { makeDurations } from "~/utils/duration";
 import { getPrivateUrl } from "~/utils/path";
 import {
+  kitPartsOfStep,
   NO_UNIT_RECORDS,
   pressTimer,
+  type SampleKitPart,
   type UnitRecords,
   withRecord
 } from "./ShopFloorPreview.assembly.sample";
@@ -75,6 +78,8 @@ type AssemblyStep = RecordableStep & {
   slides: AssemblySlide[];
   /** The operation's part and tool rows this step links to, with a part link's quantity. */
   links: readonly { target: RowKey; quantity: number | null }[];
+  /** The kit parts placed at this step, issued earlier with their kit. */
+  kitParts: readonly SampleKitPart[];
 };
 
 type AssemblyMaterial = {
@@ -120,13 +125,23 @@ function readAssemblyOperation(
   ) => model.children.get(groupKey(parent, entity)) ?? EMPTY_KEYS;
 
   const op = values(opKey);
+  const durations = makeDurations({
+    setupTime: Number(op.setupTime ?? 0) || 0,
+    setupUnit: text(op.setupUnit) || undefined,
+    laborTime: Number(op.laborTime ?? 0) || 0,
+    laborUnit: text(op.laborUnit) || undefined,
+    machineTime: Number(op.machineTime ?? 0) || 0,
+    machineUnit: text(op.machineUnit) || undefined,
+    operationQuantity: SAMPLE_JOB.quantity
+  });
   return {
     description: text(op.description),
     workCenter: workCenters[text(op.workCenterId)] ?? null,
+    // In milliseconds for the sample job's quantity, by each time's unit.
     planned: {
-      Setup: Number(op.setupTime ?? 0) || 0,
-      Labor: Number(op.laborTime ?? 0) || 0,
-      Machine: Number(op.machineTime ?? 0) || 0
+      Setup: durations.setupDuration,
+      Labor: durations.laborDuration,
+      Machine: durations.machineDuration
     },
     // The row key is the id: a row added here has no database id yet.
     // A step that is off is left off the job, so the operator never sees it.
@@ -170,7 +185,8 @@ function readAssemblyOperation(
           links: (model.links.get(key) ?? EMPTY_LINKS).map((link) => ({
             target: link.target,
             quantity: link.quantity
-          }))
+          })),
+          kitParts: kitPartsOfStep(model, key)
         };
       }),
     materials: children(opKey, "material").map((key) => {
@@ -331,6 +347,24 @@ export function SampleAssemblyRun({
       onScrap: m.methodType === "Pull from Inventory" ? notInPreview : undefined
     };
   });
+  // The kit parts placed at this step: read only, as the kit line issued them.
+  const kitParts = (step?.kitParts ?? []).map((k) => {
+    const label = labels.items[k.itemId];
+    const kit = k.kitItemId ? labels.items[k.kitItemId] : undefined;
+    return {
+      key: k.key,
+      name: label?.name ?? itemOf(k.itemId)?.name,
+      readableId:
+        label?.readableIdWithRevision ??
+        itemOf(k.itemId)?.readableIdWithRevision,
+      quantity: k.quantity,
+      kitReadableId:
+        kit?.readableIdWithRevision ??
+        itemOf(k.kitItemId)?.readableIdWithRevision ??
+        "",
+      kitOperationOrder: k.kitOperationOrder
+    };
+  });
   // Nothing is ever issued on the sample job: a tracked part of the step waits for its scan.
   const pendingScans =
     step && !record
@@ -467,6 +501,7 @@ export function SampleAssemblyRun({
         stepValue={currentValue}
         stepAction={stepAction}
         pendingScans={pendingScans}
+        kitParts={kitParts}
         parts={parts}
         unitIndex={unit}
         issueOther={inert}
