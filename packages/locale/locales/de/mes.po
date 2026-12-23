@@ -605,12 +605,14 @@ msgstr "Genehmigen und Ausschuss erfassen"
 
 msgid "Approve and Record Partial"
 msgstr "Genehmigen und Teilmenge erfassen"
+msgstr "Genehmigen und teilweise erfassen"
 
 msgid "Approve and Reject Lot"
 msgstr "Genehmigen und Charge ablehnen"
 
 msgid "Approve and Scrap"
 msgstr "Genehmigen und Ausschuss buchen"
+msgstr "Genehmigen und als Ausschuss buchen"
 
 msgid "AQL"
 msgstr "AQL"
@@ -1462,6 +1464,7 @@ msgstr "Geben Sie den 6-stelligen Code aus Ihrer Authenticator-App ein, um fortz
 
 msgid "Enter the PIN for {selectedName} to exit console mode"
 msgstr "PIN für {selectedName} eingeben, um den Konsolenmodus zu beenden"
+msgstr "Geben Sie die PIN für {selectedName} ein, um den Konsolenmodus zu beenden"
 
 msgid "Error"
 msgstr "Fehler"
@@ -3885,6 +3888,7 @@ msgstr "Ausstempelzeit setzen"
 
 msgid "Set one in Users › Accounts"
 msgstr "In Benutzer › Konten festlegen"
+msgstr "Legen Sie eine unter Benutzer › Konten fest"
 
 msgid "Set rates"
 msgstr "Sätze festlegen"
@@ -4475,6 +4479,8 @@ msgstr "Das Teil dieser Probe wurde entfernt."
 
 msgid "This scrap is worth about <0>{value}</0> in material. An approver must enter their PIN before it is recorded."
 msgstr "Dieser Ausschuss hat einen Materialwert von etwa <0>{value}</0>. Ein Genehmiger muss seine PIN eingeben, bevor er erfasst wird."
+msgid "This scrap is worth about <0>{value}</0> in material. An approver must enter their PIN before it is recorded."
+msgstr "Der Materialwert dieses Ausschusses liegt bei etwa <0>{value}</0. Ein Genehmiger muss seine PIN eingeben, bevor der Ausschuss erfasst wird."
 
 msgid "This stops your clock and posts the job's time. The job can no longer change."
 msgstr "Dies stoppt Ihre Uhr und bucht die Zeit des Fertigungsauftrags. Der Fertigungsauftrag kann sich nicht mehr ändern."
@@ -4612,6 +4618,10 @@ msgstr "Konsolenmodus einschalten"
 
 msgid "Turn on console mode?"
 msgstr "Konsolenmodus einschalten?"
+msgstr "Konsolenmodus aktivieren"
+
+msgid "Turn on console mode?"
+msgstr "Konsolenmodus aktivieren?"
 
 msgid "Two-factor authentication"
 msgstr "Zwei-Faktor-Authentifizierung"
@@ -4873,6 +4883,7 @@ msgstr "Ohne eine ist Abmelden der einzige Weg, den Konsolenmodus zu verlassen."
 
 msgid "Work"
 msgstr "Arbeit"
+msgstr "Ohne eine Konsolen-PIN ist das Abmelden der einzige Weg, den Konsolenmodus zu verlassen."
 
 msgid "Work Center"
 msgstr "Arbeitsplatz"

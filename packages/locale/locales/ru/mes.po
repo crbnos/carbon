@@ -325,6 +325,7 @@ msgstr "У {stationName} нет PIN-кода консоли для выхода.
 
 msgid "{total} for {units}"
 msgstr "{total} за {units}"
+msgstr "У {stationName} нет консольного PIN-кода для выхода. Администратор может задать его в <0>Пользователи › Учетные записи</0>."
 
 msgid "{unbinned} in stock, in no bin"
 msgstr "{unbinned} на складе, без ячейки"
@@ -602,6 +603,7 @@ msgstr "Утвердить и завершить"
 
 msgid "Approve and Log Scrap"
 msgstr "Утвердить и зафиксировать брак"
+msgstr "Утвердить и зарегистрировать брак"
 
 msgid "Approve and Record Partial"
 msgstr "Утвердить и записать частично"
@@ -1094,6 +1096,7 @@ msgstr "Режим консоли"
 
 msgid "Console mode was not changed"
 msgstr "Режим консоли не изменён"
+msgstr "Консольный режим не изменен"
 
 msgid "Consumed"
 msgstr "Использовано"
@@ -1462,6 +1465,7 @@ msgstr "Введите 6-значный код из приложения аут�
 
 msgid "Enter the PIN for {selectedName} to exit console mode"
 msgstr "Введите PIN-код {selectedName}, чтобы выйти из режима консоли"
+msgstr "Введите PIN-код для {selectedName}, чтобы выйти из консольного режима"
 
 msgid "Error"
 msgstr "Ошибка"
@@ -2475,6 +2479,8 @@ msgstr "К этой операции примечаний пока нет."
 
 msgid "No one who can approve this scrap has a console PIN. Ask an admin to set one for an approver."
 msgstr "Ни у одного пользователя, который может утвердить этот брак, нет PIN-кода консоли. Попросите администратора задать PIN-код утверждающему."
+msgid "No one who can approve this scrap has a console PIN. Ask an admin to set one for an approver."
+msgstr "Никто из тех, кто может утвердить этот брак, не имеет консольного PIN-кода. Попросите администратора задать PIN-код утверждающему."
 
 msgid "No open inspections"
 msgstr "Нет открытых контролей"
@@ -2857,6 +2863,7 @@ msgstr "Операторы будут входить сюда по своему 
 
 msgid "Operators will pin in here with their own PIN. To leave console mode later, enter your console PIN."
 msgstr "Операторы будут входить сюда по своему PIN-коду. Чтобы позже выйти из режима консоли, введите свой PIN-код консоли."
+msgstr "Операторы будут входить сюда по своему PIN-коду. Чтобы позже выйти из консольного режима, введите свой консольный PIN-код."
 
 msgid "Optional"
 msgstr "Опционально"
@@ -3885,6 +3892,7 @@ msgstr "Установить окончание работы"
 
 msgid "Set one in Users › Accounts"
 msgstr "Задайте его в Пользователи › Учётные записи"
+msgstr "Задайте его в разделе Пользователи › Учетные записи"
 
 msgid "Set rates"
 msgstr "Установить ставки"
@@ -4341,6 +4349,10 @@ msgstr "учётная запись станции"
 
 msgid "The station account"
 msgstr "Учётная запись станции"
+msgstr "учетная запись станции"
+
+msgid "The station account"
+msgstr "Учетная запись станции"
 
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
@@ -4475,6 +4487,8 @@ msgstr "Деталь этого образца удалена."
 
 msgid "This scrap is worth about <0>{value}</0> in material. An approver must enter their PIN before it is recorded."
 msgstr "Стоимость этого брака по материалу примерно <0>{value}</0>. Утверждающий должен ввести свой PIN-код, прежде чем брак будет записан."
+msgid "This scrap is worth about <0>{value}</0> in material. An approver must enter their PIN before it is recorded."
+msgstr "Стоимость этого брака по материалу составляет около <0>{value}</0>. Утверждающий должен ввести свой PIN-код, прежде чем брак будет записан."
 
 msgid "This stops your clock and posts the job's time. The job can no longer change."
 msgstr "Это останавливает ваш таймер и проводит рабочее время производственного заказа. Производственный заказ больше не может изменяться."
@@ -4612,6 +4626,10 @@ msgstr "Включить режим консоли"
 
 msgid "Turn on console mode?"
 msgstr "Включить режим консоли?"
+msgstr "Включить консольный режим"
+
+msgid "Turn on console mode?"
+msgstr "Включить консольный режим?"
 
 msgid "Two-factor authentication"
 msgstr "Двухфакторная аутентификация"
@@ -4873,6 +4891,7 @@ msgstr "Без него выйти из режима консоли можно �
 
 msgid "Work"
 msgstr "Работа"
+msgstr "Без него выйти из консольного режима можно только выйдя из системы."
 
 msgid "Work Center"
 msgstr "Рабочий центр"
@@ -4924,6 +4943,16 @@ msgstr "Требуется доступ: {pageList}: {levelName}"
 
 msgid "You need access to {pageList}"
 msgstr "Требуется доступ к {pageList}"
+msgstr "У вас нет консольного PIN-кода"
+
+msgid "You need {pageList}"
+msgstr "Нужны права на {pageList}"
+
+msgid "You need {pageList}: {levelName}"
+msgstr "Нужны права на {pageList}: {levelName}"
+
+msgid "You need access to {pageList}"
+msgstr "Нужен доступ к {pageList}"
 
 msgid "You've been clocked in for {hoursElapsed} hours. Did you forget to clock out?"
 msgstr "Вы находились на работе {hoursElapsed} часов. Вы забыли записать окончание работы?"

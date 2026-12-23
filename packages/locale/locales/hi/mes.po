@@ -325,6 +325,7 @@ msgstr "{stationName} के पास बाहर निकलने के �
 
 msgid "{total} for {units}"
 msgstr "{units} के लिए {total}"
+msgstr "{stationName} के पास कंसोल से बाहर निकलने के लिए कोई PIN नहीं है। कोई व्यवस्थापक <0>उपयोगकर्ता › खाते</0> में एक PIN सेट कर सकता है।"
 
 msgid "{unbinned} in stock, in no bin"
 msgstr "{unbinned} स्टॉक में, किसी बिन में नहीं"
@@ -593,6 +594,7 @@ msgstr "लिंक लागू करें"
 
 msgid "Approval needed"
 msgstr "अनुमोदन आवश्यक"
+msgstr "अनुमोदन आवश्यक है"
 
 msgid "Approvals"
 msgstr "अनुमोदन"
@@ -2357,6 +2359,7 @@ msgstr "इस स्थान पर कोई कार्यशील वर�
 
 msgid "No approver available"
 msgstr "कोई अनुमोदक उपलब्ध नहीं"
+msgstr "कोई अनुमोदक उपलब्ध नहीं है"
 
 msgid "No assigned operations"
 msgstr "कोई नियुक्त ऑपरेशन नहीं"
@@ -2475,6 +2478,8 @@ msgstr "इस ऑपरेशन पर अभी कोई नोट नही
 
 msgid "No one who can approve this scrap has a console PIN. Ask an admin to set one for an approver."
 msgstr "इस स्क्रैप को अनुमोदित कर सकने वाले किसी भी व्यक्ति के पास कंसोल PIN नहीं है। किसी एडमिन से अनुमोदक के लिए एक सेट करने को कहें।"
+msgid "No one who can approve this scrap has a console PIN. Ask an admin to set one for an approver."
+msgstr "इस स्क्रैप को अनुमोदित कर सकने वाले किसी भी व्यक्ति के पास कंसोल PIN नहीं है। किसी अनुमोदक के लिए PIN सेट करने हेतु व्यवस्थापक से कहें।"
 
 msgid "No open inspections"
 msgstr "कोई खुला निरीक्षण नहीं"
@@ -2857,6 +2862,10 @@ msgstr "ऑपरेटर यहाँ अपने PIN से पिन इन
 
 msgid "Operators will pin in here with their own PIN. To leave console mode later, enter your console PIN."
 msgstr "ऑपरेटर यहाँ अपने PIN से पिन इन करेंगे। बाद में कंसोल मोड से बाहर निकलने के लिए, अपना कंसोल PIN दर्ज करें।"
+msgstr "ऑपरेटर यहाँ अपने PIN से लॉग इन करेंगे।"
+
+msgid "Operators will pin in here with their own PIN. To leave console mode later, enter your console PIN."
+msgstr "ऑपरेटर यहाँ अपने PIN से लॉग इन करेंगे। बाद में कंसोल मोड से बाहर निकलने के लिए अपना कंसोल PIN दर्ज करें।"
 
 msgid "Optional"
 msgstr "वैकल्पिक"
@@ -3084,6 +3093,7 @@ msgstr "PIN"
 
 msgid "Pin in to continue."
 msgstr "जारी रखने के लिए पिन इन करें।"
+msgstr "जारी रखने के लिए PIN से लॉग इन करें।"
 
 msgid "Pin or unpin"
 msgstr "पिन करें या अनपिन करें"
@@ -4475,6 +4485,8 @@ msgstr "इस नमूने का पार्ट हटा दिया ग
 
 msgid "This scrap is worth about <0>{value}</0> in material. An approver must enter their PIN before it is recorded."
 msgstr "इस स्क्रैप की सामग्री का मूल्य लगभग <0>{value}</0> है। रिकॉर्ड होने से पहले एक अनुमोदक को अपना PIN दर्ज करना होगा।"
+msgid "This scrap is worth about <0>{value}</0> in material. An approver must enter their PIN before it is recorded."
+msgstr "इस स्क्रैप की सामग्री का मूल्य लगभग <0>{value}</0> है। दर्ज होने से पहले एक अनुमोदक को अपना PIN दर्ज करना होगा।"
 
 msgid "This stops your clock and posts the job's time. The job can no longer change."
 msgstr "यह आपकी घड़ी को रोकता है और जॉब के समय को पोस्ट करता है। जॉब अब बदल नहीं सकता।"
@@ -4873,6 +4885,7 @@ msgstr "एक के बिना, साइन आउट करना ही �
 
 msgid "Work"
 msgstr "कार्य"
+msgstr "इसके बिना, कंसोल मोड से बाहर निकलने का एकमात्र तरीका साइन आउट करना है।"
 
 msgid "Work Center"
 msgstr "वर्क सेंटर"

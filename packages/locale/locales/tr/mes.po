@@ -325,6 +325,7 @@ msgstr "{stationName} konsol modundan çıkmak için bir PIN'e sahip değil. Bir
 
 msgid "{total} for {units}"
 msgstr "{units} için {total}"
+msgstr "{stationName} için konsol modundan çıkmak üzere tanımlı bir PIN yok. Bir yönetici <0>Kullanıcılar › Hesaplar</0> bölümünden bir PIN tanımlayabilir."
 
 msgid "{unbinned} in stock, in no bin"
 msgstr "{unbinned} stokta, hiçbir gözde değil"
@@ -605,12 +606,17 @@ msgstr "Onayla ve Fireyi Kaydet"
 
 msgid "Approve and Record Partial"
 msgstr "Onayla ve Kısmi Kaydı Oluştur"
+msgstr "Onayla ve Fire Kaydet"
+
+msgid "Approve and Record Partial"
+msgstr "Onayla ve Kısmi Kaydet"
 
 msgid "Approve and Reject Lot"
 msgstr "Onayla ve Lot'u Reddet"
 
 msgid "Approve and Scrap"
 msgstr "Onayla ve Fire Ver"
+msgstr "Onayla ve Fire Olarak İşaretle"
 
 msgid "AQL"
 msgstr "AQL"
@@ -2357,6 +2363,7 @@ msgstr "Bu konumda etkin iş merkezi yok."
 
 msgid "No approver available"
 msgstr "Kullanılabilir onaylayıcı yok"
+msgstr "Onaylayabilecek kimse yok"
 
 msgid "No assigned operations"
 msgstr "Atanmış operasyon yok"
@@ -2475,6 +2482,8 @@ msgstr "Bu operasyon için henüz not yok."
 
 msgid "No one who can approve this scrap has a console PIN. Ask an admin to set one for an approver."
 msgstr "Bu fireyi onaylayabilecek kimsenin konsol PIN'i yok. Bir yöneticiden onaylayıcı için bir PIN ayarlamasını isteyin."
+msgid "No one who can approve this scrap has a console PIN. Ask an admin to set one for an approver."
+msgstr "Bu fireyi onaylayabilecek kimsenin konsol PIN'i yok. Bir onaylayıcı için yöneticiden PIN tanımlamasını isteyin."
 
 msgid "No open inspections"
 msgstr "Açık muayene yok"
@@ -2857,6 +2866,10 @@ msgstr "Operatörler buraya kendi PIN'leriyle giriş yapacak."
 
 msgid "Operators will pin in here with their own PIN. To leave console mode later, enter your console PIN."
 msgstr "Operatörler buraya kendi PIN'leriyle giriş yapacak. Konsol modundan daha sonra çıkmak için konsol PIN'inizi girin."
+msgstr "Operatörler burada kendi PIN'leriyle giriş yapar."
+
+msgid "Operators will pin in here with their own PIN. To leave console mode later, enter your console PIN."
+msgstr "Operatörler burada kendi PIN'leriyle giriş yapar. Konsol modundan daha sonra çıkmak için konsol PIN'inizi girin."
 
 msgid "Optional"
 msgstr "İsteğe bağlı"
@@ -3885,6 +3898,7 @@ msgstr "İş bitişini ayarla"
 
 msgid "Set one in Users › Accounts"
 msgstr "Kullanıcılar › Hesaplar bölümünde bir tane ayarlayın"
+msgstr "Kullanıcılar › Hesaplar bölümünden tanımlayın"
 
 msgid "Set rates"
 msgstr "Oranları Ayarla"
@@ -4924,6 +4938,13 @@ msgstr "Şunlara ihtiyacınız var: {pageList}: {levelName}"
 
 msgid "You need access to {pageList}"
 msgstr "{pageList} için erişime ihtiyacınız var"
+msgstr "{pageList} iznine ihtiyacınız var"
+
+msgid "You need {pageList}: {levelName}"
+msgstr "{pageList} iznine ihtiyacınız var: {levelName}"
+
+msgid "You need access to {pageList}"
+msgstr "{pageList} sayfalarına erişim gerekli"
 
 msgid "You've been clocked in for {hoursElapsed} hours. Did you forget to clock out?"
 msgstr "{hoursElapsed} saattir zaman kaydı yapıyorsunuz. İş bitişini yapmayı unuttunuz mu?"

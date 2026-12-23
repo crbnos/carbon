@@ -73,6 +73,7 @@ import { listSelectCoversColumns } from "./conformance/ui/list-select-covers-col
 import { noSiblingSubtreeHas } from "./conformance/ui/no-sibling-subtree-has";
 import { noUnguardedSubmit } from "./conformance/ui/no-unguarded-submit";
 import { noUnmountingDialog } from "./conformance/ui/no-unmounting-dialog";
+import { pdfResolvesTemplate } from "./conformance/ui/pdf-resolves-template";
 import { unusedTestId } from "./conformance/ui/unused-test-id";
 
 /** Every conformance check, by subject. A new check is one import and one line here. */
@@ -142,6 +143,7 @@ export const CHECKS: Check[] = [
   testMocksOwnModule,
   testReadsSource,
   noUnmountingDialog,
+  pdfResolvesTemplate,
   noSiblingSubtreeHas,
   noUnguardedSubmit,
   formFieldBudget,

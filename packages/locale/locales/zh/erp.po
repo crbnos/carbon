@@ -65,6 +65,7 @@ msgstr "\"{taskName}\"已完成——其所有{0}个设置映射项都已配置�
 
 msgid "({issued} of {required} issued)"
 msgstr "（已领 {issued}，共需 {required}）"
+msgstr "（已发 {issued}，共需 {required}）"
 
 msgid "(excluded for this customer)"
 msgstr "(已为此客户排除)"
@@ -1643,6 +1644,7 @@ msgstr "{overInvoiced, plural, one {# 行开票量超过订单剩余可开票量
 
 msgid "{overrides, plural, one {# person has their own settings} other {# people have their own settings}}"
 msgstr "{overrides, plural, one {# 人有自己的设置} other {# 人有自己的设置}}"
+msgstr "{overrides, plural, one {# 人有各自的设置} other {# 人有各自的设置}}"
 
 msgid "{overrides} overridden"
 msgstr "已覆盖 {overrides} 项"
@@ -1974,6 +1976,9 @@ msgstr "<0/> 及以上"
 
 msgid "<0>↑</0> <1>↓</1> move through the rows · <2>⌘D</2> copies a row · <3>⌫</3> deletes it · <4>⌘Z</4> undoes a change"
 msgstr "<0>↑</0> <1>↓</1> 上下移动行 · <2>⌘D</2> 复制行 · <3>⌫</3> 删除行 · <4>⌘Z</4> 撤销更改"
+
+msgid "<0/> and above"
+msgstr "<0/> 及以上"
 
 msgid "<0>Add a supplier part</0> for this item to set a preferred supplier."
 msgstr "<0>为此项目添加供应商零件</0>以设置首选供应商。"
@@ -5280,6 +5285,7 @@ msgstr "审批日期"
 
 msgid "Approval is required at or above this amount, and below the next enabled rule's minimum"
 msgstr "达到或超过此金额且低于下一个已启用规则的最低金额时需要审批"
+msgstr "达到或超过此金额且低于下一条已启用规则的最低金额时，需要审批"
 
 msgid "Approval Rejected"
 msgstr "审批已拒绝"
@@ -5357,6 +5363,7 @@ msgstr "由<1/>审批的<0/>"
 
 msgid "Approved At"
 msgstr "审批时间"
+msgstr "已审批于"
 
 msgid "Approved By"
 msgstr "批准人"
@@ -7157,6 +7164,7 @@ msgstr "将两个交期与您选择的日期进行对比。"
 
 msgid "Both lines' issued quantities change. Stock and cost do not."
 msgstr "两行的已领数量都会变化。库存和成本不变。"
+msgstr "两行的已发数量都会变化，库存和成本不变。"
 
 msgid "Both tests pass; consider Not funded (§41(d)(4)(H))"
 msgstr "两项测试都通过；考虑未资助 (§41(d)(4)(H))"
@@ -7960,6 +7968,10 @@ msgstr "修改行"
 
 msgid "Change line of {part}"
 msgstr "修改 {part} 的行"
+msgstr "编辑行"
+
+msgid "Change line of {part}"
+msgstr "编辑 {part} 的行"
 
 msgid "Change lines with Amend."
 msgstr "通过修订更改行"
@@ -9410,6 +9422,7 @@ msgstr "控制台模式"
 #. placeholder {0}: data.pinError.toLowerCase()
 msgid "Console mode enabled, but {0}. Set one from Users → Accounts → Set Console PIN."
 msgstr "已启用控制台模式，但{0}。请在 用户 → 账户 → 设置控制台 PIN 中设置。"
+msgstr "已启用控制台模式，但{0}。请在 用户 → 账户 → 设置控制台 PIN 中进行设置。"
 
 msgid "Console mode has been enabled. Use this PIN to identify yourself at MES terminals."
 msgstr "控制台模式已启用。使用此 PIN 在 MES 终端上识别自己。"
@@ -10011,6 +10024,7 @@ msgstr "更正 {trackingNumber} 的可追溯性"
 
 msgid "Correct which parts are recorded in this unit. Corrections are added to its history with your name and reason. Nothing is erased."
 msgstr "更正此件记录的零件。更正会连同您的姓名和原因添加到其历史记录中。不会删除任何内容。"
+msgstr "更正此件记录的零件。更正内容会连同您的姓名和原因添加到历史记录中，不会删除任何内容。"
 
 msgid "Corrected Quantity"
 msgstr "已修正数量"
@@ -10444,6 +10458,7 @@ msgstr "创建新的生产工作以完成销售订单"
 
 msgid "Create a new role for different access."
 msgstr "创建新角色，以设置不同的访问权限。"
+msgstr "创建新角色，以授予不同的访问权限。"
 
 msgid "Create a new Stripe customer instead"
 msgstr "改为创建新的Stripe客户"
@@ -13572,6 +13587,9 @@ msgstr "编辑员工能力"
 msgid "Edit Employee Type"
 msgstr "编辑员工类型"
 
+msgid "Edit estimate document"
+msgstr "编辑估价文件"
+
 msgid "Edit Estimate Line"
 msgstr "编辑预估行"
 
@@ -14501,6 +14519,7 @@ msgstr "预计时间"
 
 msgid "Estimated Value"
 msgstr "估计价值"
+msgstr "估算价值"
 
 msgid "Estimated versus actual time by job"
 msgstr "按工单统计的预估与实际工时"
@@ -14625,6 +14644,7 @@ msgstr "发送询价单或报价单时，每个零件文件（如图纸）默认
 
 msgid "Every person on this type loses their own settings and gets the type's access. It runs in the background, and you get a notification when it ends."
 msgstr "该类型下的每位人员都会失去各自的设置，并获得该类型的访问权限。此操作在后台运行，结束时您会收到通知。"
+msgstr "此类型下的每人都会失去各自的设置，并获得该类型的访问权限。此操作在后台运行，结束时您会收到通知。"
 
 msgid "Every posted journal line in a period"
 msgstr "某一期间内的所有已过账日记账明细"
@@ -19074,6 +19094,12 @@ msgstr "人工转移"
 msgid "Labor unit"
 msgstr "人工单位"
 
+msgid "Labor Unit"
+msgstr "人工单位"
+
+msgid "Labor Warranty"
+msgstr "人工质保"
+
 msgid "Labor Warranty (months)"
 msgstr "人工保修（月）"
 
@@ -19568,6 +19594,7 @@ msgstr "行附加费"
 
 msgid "Line changed"
 msgstr "行已更改"
+msgstr "行已变更"
 
 msgid "Line Customer Part ID"
 msgstr "行客户零件 ID"
@@ -22243,6 +22270,7 @@ msgstr "此地点没有安排{departmentName}工作。"
 
 msgid "No {statusName} requisitions"
 msgstr "没有{statusName}的请购单"
+msgstr "没有{statusName}的采购申请"
 
 msgid "No {title} yet"
 msgstr "暂无 {title}"
@@ -23021,6 +23049,7 @@ msgstr "没有零件"
 
 msgid "No parts are recorded in this unit."
 msgstr "此件中未记录任何零件。"
+msgstr "此件未记录任何零件。"
 
 msgid "No parts changed."
 msgstr "没有零件改变。"
@@ -23541,6 +23570,7 @@ msgstr "没有人有资质。向工艺的技能添加人员。"
 
 msgid "Nobody on this type has their own settings."
 msgstr "该类型下没有人拥有各自的设置。"
+msgstr "此类型下没有人拥有各自的设置。"
 
 msgid "Nobody staffed"
 msgstr "无人排班"
@@ -24053,6 +24083,7 @@ msgstr "共{budgetText}"
 
 msgid "of any value"
 msgstr "任意价值"
+msgstr "任意价值的"
 
 msgid "Of the funded cost, from 75% to 85%"
 msgstr "在拨款成本中，从75%到85%"
@@ -25320,6 +25351,7 @@ msgstr "欠"
 
 msgid "Own settings"
 msgstr "单独设置"
+msgstr "专属设置"
 
 msgid "Owner"
 msgstr "负责人"
@@ -25495,6 +25527,7 @@ msgstr "已领料零件"
 
 msgid "Part linked"
 msgstr "已关联零件"
+msgstr "零件已关联"
 
 msgid "Part Number"
 msgstr "零件编号"
@@ -25585,6 +25618,9 @@ msgstr "零件逐一运行 — 例如锯床或激光台。"
 
 msgid "Parts run together in one load — e.g. a furnace, oven, or plating bath."
 msgstr "零件在一个负荷中一起运行 — 例如炉、烤箱或电镀槽。"
+
+msgid "Parts Warranty"
+msgstr "零件质保"
 
 msgid "Parts Warranty (months)"
 msgstr "零件保修期（月）"
@@ -25868,6 +25904,10 @@ msgstr "拥有单独设置的人员"
 
 msgid "People with their own settings"
 msgstr "拥有其自身单独设置的人员"
+msgstr "拥有专属设置的人员"
+
+msgid "People with their own settings"
+msgstr "拥有各自设置的人员"
 
 msgid "Per"
 msgstr "每"
@@ -26191,6 +26231,7 @@ msgstr "固定{label}"
 
 msgid "Pin in to continue."
 msgstr "输入 PIN 码以继续。"
+msgstr "请输入 PIN 以继续。"
 
 msgid "Pin or unpin"
 msgstr "固定或取消固定"
@@ -28975,6 +29016,8 @@ msgstr "移除 {part}"
 
 msgid "Remove a setting to give this person the type's access there again. Raising or adding access needs an upgrade."
 msgstr "移除某项设置，使该人员在此处重新获得该类型的权限。提高或新增权限需要升级。"
+msgid "Remove a setting to give this person the type's access there again. Raising or adding access needs an upgrade."
+msgstr "移除某项设置，即可让此人员在该处重新获得该类型的访问权限。提高或新增访问权限需要升级。"
 
 msgid "Remove API key"
 msgstr "移除API密钥"
@@ -29552,6 +29595,7 @@ msgstr "审批时要求签名"
 
 msgid "Require an approver's PIN on the shop floor before scrap at or above an estimated material value is recorded"
 msgstr "在车间记录估算物料价值达到或超过该值的报废前，需要审批人输入 PIN 码"
+msgstr "在车间记录估算材料价值达到或超过设定值的报废之前，要求输入审批人的 PIN 码"
 
 msgid "Require an assigned operator before the scheduler places work at a location. When on, unstaffed work centers get no work and an operation with no manned coverage shows as unschedulable. Lights-out (24×7) work centers are exempt."
 msgstr "排程前需要已分配的操作员才能在地点安排工作。启用时，无人工作中心不会分配工作，且无人工覆盖的工序显示为无法排程。熄灯（24×7）工作中心豁免。"
@@ -29718,6 +29762,7 @@ msgstr "重置所有覆盖"
 
 msgid "Reset all to role"
 msgstr "全部重置为角色设置"
+msgstr "全部重置为角色默认值"
 
 msgid "Reset PIN"
 msgstr "重置PIN"
@@ -31244,6 +31289,7 @@ msgstr "报废件"
 
 msgid "Scrap whose estimated material value is at or above this, and below the next enabled rule's minimum, needs an approver's PIN at the tablet. 0 means every scrap; it does not let this rule's approvers sign higher tiers."
 msgstr "估算物料价值达到或超过此值、但低于下一条启用规则最低值的报废，需在平板上由审批人输入 PIN 码。0 表示所有报废；此规则的审批人不得批准更高层级。"
+msgstr "估算材料价值达到或超过此值、且低于下一条已启用规则的最低值的报废，需要审批人在平板上输入 PIN 码。0 表示所有报废；但本规则的审批人不得审批更高级别的报废。"
 
 msgid "Scrapped"
 msgstr "已报废"
@@ -32197,6 +32243,9 @@ msgstr "服务详情"
 msgid "Service end"
 msgstr "服务结束"
 
+msgid "Service Estimate"
+msgstr "服务估价"
+
 msgid "Service ID"
 msgstr "服务ID"
 
@@ -32300,6 +32349,7 @@ msgstr "将 {0} 的每个页面设为 {1}"
 
 msgid "Set module-level access, then expand a module to fine-tune each of its pages. A change reaches everyone with this type on their next request, except <0>{overrides, plural, one {# person} other {# people}}</0> with their own settings."
 msgstr "设置模块级权限，然后展开模块以微调其每个页面。更改将在该类型用户的下一次请求时生效，但拥有单独设置的 <0>{overrides, plural, one {# 人} other {# 人}}</0> 除外。"
+msgstr "先设置模块级访问权限，然后展开某个模块，逐页微调。更改会在该类型的所有人员下次请求时生效，但拥有自身设置的 <0>{overrides, plural, one {# 人} other {# 人}}</0> 除外。"
 
 msgid "Set module-level access, then expand a module to fine-tune each of its pages. A change reaches everyone with this type on their next request."
 msgstr "设置模块级访问权限，然后展开某个模块，逐一微调其各个页面。更改将在该类型用户的下一次请求时对其全部生效。"
@@ -32500,6 +32550,7 @@ msgstr "将此PIN与 {name} 分享，以便他们可以在MES终端登入。"
 
 msgid "Share this PIN with them. They enter it at the MES to pin in, or to approve scrap."
 msgstr "将此 PIN 码告知其本人。其在 MES 中输入该码以登录，或用于批准报废。"
+msgstr "将此 PIN 码告知对方。对方在 MES 中输入该码以登录终端，或用于审批报废。"
 
 msgid "Shared"
 msgstr "共享"
@@ -33153,6 +33204,12 @@ msgstr "单点登录 (SSO)"
 
 msgid "Site"
 msgstr "场所"
+
+msgid "Site Address"
+msgstr "站点地址"
+
+msgid "Site Name"
+msgstr "站点名称"
 
 msgid "Sites & locations"
 msgstr "站点和位置"
@@ -34376,6 +34433,7 @@ msgstr "供应商零件操作"
 
 msgid "Supplier part created"
 msgstr "供应商零件已创建"
+msgstr "已创建供应商零件"
 
 msgid "Supplier Part ID"
 msgstr "供应商料号"
@@ -35574,6 +35632,7 @@ msgstr "你不希望库存跌破的虚线阈值。"
 
 msgid "The database API reads these records only with this page, and each person reads their own."
 msgstr "数据库 API 仅通过此页面读取这些记录，且每个人只读取自己的记录。"
+msgstr "数据库 API 仅通过此页面读取这些记录，且每人只能读取自己的记录。"
 
 msgid "The database API reads these records only with this page."
 msgstr "数据库 API 仅通过此页面读取这些记录。"
@@ -36307,6 +36366,7 @@ msgstr "构建其父级时，从现有库存中获取该零件 - 无新工作或
 
 msgid "The part is taken from stock and recorded as consumed in this unit."
 msgstr "该零件从库存中取出，并记为在此件中已消耗。"
+msgstr "零件从库存中取出，并记为此件已消耗。"
 
 msgid "The part numbers of this document cannot change now."
 msgstr "此单据的零件号现在不能更改。"
@@ -36963,6 +37023,7 @@ msgstr "下一次倒冲将被拒绝,直到每个物料都有存储单元。"
 
 msgid "Their own settings win over this type on the pages they cover, so a change to the type does not reach them there."
 msgstr "其自身设置在所涵盖的页面上优先于此类型，因此对类型的更改不会影响这些页面。"
+msgstr "在其涵盖的页面上，其自身设置优先于该类型的设置，因此对类型的更改不会在这些页面上对其生效。"
 
 msgid "Theme"
 msgstr "主题"
@@ -37473,6 +37534,7 @@ msgstr "此会计期间已关闭，因此其检查清单为只读。"
 
 msgid "This person has no own settings. They have the type's access."
 msgstr "此人没有自己的设置，其访问权限来自该类型。"
+msgstr "此人员没有自身设置，其拥有该类型的访问权限。"
 
 msgid "This PIN will not be shown again."
 msgstr "此PIN将不再显示。"
@@ -41260,6 +41322,7 @@ msgstr "你还没有创建任何联系人。"
 
 msgid "You haven't requested anything yet"
 msgstr "您还没有提交任何请求"
+msgstr "您尚未提出任何请求"
 
 msgid "You keep the unit on your books and depreciate it. Rent is revenue as it is earned."
 msgstr "您将该件保留在账簿中并对其进行折旧。租金作为收入按应计基础确认。"

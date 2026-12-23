@@ -65,6 +65,7 @@ msgstr "\"{taskName}\" è completato — tutti i {0} articoli della sua Mappa di
 
 msgid "({issued} of {required} issued)"
 msgstr "({issued} di {required} scaricati)"
+msgstr "({issued} di {required} prelevate)"
 
 msgid "(excluded for this customer)"
 msgstr "(escluso per questo cliente)"
@@ -1643,6 +1644,7 @@ msgstr "{overInvoiced, plural, one {# riga fattura più del residuo da fatturare
 
 msgid "{overrides, plural, one {# person has their own settings} other {# people have their own settings}}"
 msgstr "{overrides, plural, one {# persona ha le proprie impostazioni} other {# persone hanno le proprie impostazioni}}"
+msgstr "{overrides, plural, one {# persona ha impostazioni proprie} other {# persone hanno impostazioni proprie}}"
 
 msgid "{overrides} overridden"
 msgstr "{overrides} sovrascritti"
@@ -1974,6 +1976,8 @@ msgstr "<0/> e superiori"
 
 msgid "<0>↑</0> <1>↓</1> move through the rows · <2>⌘D</2> copies a row · <3>⌫</3> deletes it · <4>⌘Z</4> undoes a change"
 msgstr "<0>↑</0> <1>↓</1> per muoversi tra le righe · <2>⌘D</2> copia una riga · <3>⌫</3> la elimina · <4>⌘Z</4> annulla una modifica"
+msgid "<0/> and above"
+msgstr "<0/> e oltre"
 
 msgid "<0>Add a supplier part</0> for this item to set a preferred supplier."
 msgstr "<0>Aggiungi un componente fornitore</0> per questo articolo per impostare un fornitore preferenziale."
@@ -2771,6 +2775,10 @@ msgstr "Una richiesta d'acquisto è ordinata"
 
 msgid "A purchase requisition is received"
 msgstr "Una richiesta d'acquisto è ricevuta"
+msgstr "Una richiesta di acquisto è ordinata"
+
+msgid "A purchase requisition is received"
+msgstr "Una richiesta di acquisto è ricevuta"
 
 msgid "A quality issue — a logged deviation or defect with a configurable workflow of investigation and action tasks."
 msgstr "Un problema di qualità — una deroga o un difetto registrati con un flusso di lavoro configurabile di indagine e attività di intervento."
@@ -7157,6 +7165,7 @@ msgstr "Entrambi i tempi di fine confrontati con una data a tua scelta."
 
 msgid "Both lines' issued quantities change. Stock and cost do not."
 msgstr "Cambiano le quantità scaricate di entrambe le righe. Giacenza e costo non cambiano."
+msgstr "Cambiano le quantità prelevate di entrambe le righe. Giacenza e costo restano invariati."
 
 msgid "Both tests pass; consider Not funded (§41(d)(4)(H))"
 msgstr "Entrambi i test passano; considerare Non finanziato (§41(d)(4)(H))"
@@ -9410,6 +9419,7 @@ msgstr "Modalità Console"
 #. placeholder {0}: data.pinError.toLowerCase()
 msgid "Console mode enabled, but {0}. Set one from Users → Accounts → Set Console PIN."
 msgstr "Modalità console abilitata, ma {0}. Imposta un PIN da Utenti → Account → Imposta PIN console."
+msgstr "Modalità console abilitata, ma {0}. Impostane uno da Utenti → Account → Imposta PIN console."
 
 msgid "Console mode has been enabled. Use this PIN to identify yourself at MES terminals."
 msgstr "La modalità console è stata abilitata. Usa questo PIN per identificarti ai terminali MES."
@@ -10011,6 +10021,7 @@ msgstr "Correggi la tracciabilità di {trackingNumber}"
 
 msgid "Correct which parts are recorded in this unit. Corrections are added to its history with your name and reason. Nothing is erased."
 msgstr "Correggi i componenti registrati in questa unità. Le correzioni vengono aggiunte alla cronologia con il tuo nome e il motivo. Nulla viene cancellato."
+msgstr "Correggi quali componenti sono registrati in questa unità. Le correzioni vengono aggiunte alla cronologia con il tuo nome e il motivo. Nulla viene cancellato."
 
 msgid "Corrected Quantity"
 msgstr "Quantità Corretta"
@@ -10444,6 +10455,7 @@ msgstr "Crea un nuovo ordine di produzione per evadere l'ordine di vendita"
 
 msgid "Create a new role for different access."
 msgstr "Crea un nuovo ruolo per accessi diversi."
+msgstr "Definisci un nuovo ruolo per accessi diversi."
 
 msgid "Create a new Stripe customer instead"
 msgstr "Crea un nuovo cliente Stripe invece"
@@ -13572,6 +13584,9 @@ msgstr "Modifica competenza dipendente"
 msgid "Edit Employee Type"
 msgstr "Modifica Tipo di Dipendente"
 
+msgid "Edit estimate document"
+msgstr "Modifica documento di preventivo"
+
 msgid "Edit Estimate Line"
 msgstr "Modifica Riga Preventivo"
 
@@ -14625,6 +14640,7 @@ msgstr "Ogni file del componente, ad esempio un disegno, è selezionato per impo
 
 msgid "Every person on this type loses their own settings and gets the type's access. It runs in the background, and you get a notification when it ends."
 msgstr "Ogni persona di questo tipo perde le proprie impostazioni e riceve l'accesso del tipo. Viene eseguito in background e riceverai una notifica al termine."
+msgstr "Ogni persona di questo tipo perde le proprie impostazioni e ottiene l'accesso del tipo. L'operazione viene eseguita in background e riceverai una notifica al termine."
 
 msgid "Every posted journal line in a period"
 msgstr "Ogni riga di registrazione contabilizzata in un periodo"
@@ -19074,6 +19090,12 @@ msgstr "Trasferimenti di manodopera"
 msgid "Labor unit"
 msgstr "Unità manodopera"
 
+msgid "Labor Unit"
+msgstr "Unità di manodopera"
+
+msgid "Labor Warranty"
+msgstr "Garanzia manodopera"
+
 msgid "Labor Warranty (months)"
 msgstr "Garanzia di manodopera (mesi)"
 
@@ -22243,6 +22265,7 @@ msgstr "Nessun lavoro di {departmentName} è programmato in questa ubicazione."
 
 msgid "No {statusName} requisitions"
 msgstr "Nessuna richiesta {statusName}"
+msgstr "Nessuna richiesta di acquisto {statusName}"
 
 msgid "No {title} yet"
 msgstr "Nessun {title} ancora"
@@ -25320,6 +25343,7 @@ msgstr "deve"
 
 msgid "Own settings"
 msgstr "Impostazioni personali"
+msgstr "Impostazioni proprie"
 
 msgid "Owner"
 msgstr "Responsabile"
@@ -25585,6 +25609,9 @@ msgstr "I componenti vengono eseguiti uno dopo l'altro — ad esempio, una sega 
 
 msgid "Parts run together in one load — e.g. a furnace, oven, or plating bath."
 msgstr "I componenti vengono eseguiti insieme in un unico carico — ad esempio, un forno, una stufa o un bagno di galvanica."
+
+msgid "Parts Warranty"
+msgstr "Garanzia componenti"
 
 msgid "Parts Warranty (months)"
 msgstr "Garanzia componenti (mesi)"
@@ -25868,6 +25895,7 @@ msgstr "Personale con impostazioni proprie"
 
 msgid "People with their own settings"
 msgstr "Personale con le proprie impostazioni"
+msgstr "Personale con impostazioni proprie"
 
 msgid "Per"
 msgstr "Per"
@@ -28975,6 +29003,8 @@ msgstr "Rimuovi {part}"
 
 msgid "Remove a setting to give this person the type's access there again. Raising or adding access needs an upgrade."
 msgstr "Rimuovi un'impostazione per ridare a questa persona l'accesso del tipo lì. Aumentare o aggiungere accessi richiede un upgrade."
+msgid "Remove a setting to give this person the type's access there again. Raising or adding access needs an upgrade."
+msgstr "Rimuovi un'impostazione per ridare a questa persona l'accesso del tipo in quella pagina. Aumentare o aggiungere accessi richiede un upgrade."
 
 msgid "Remove API key"
 msgstr "Rimuovi chiave API"
@@ -29552,6 +29582,7 @@ msgstr "Richiedi una firma per approvare"
 
 msgid "Require an approver's PIN on the shop floor before scrap at or above an estimated material value is recorded"
 msgstr "Richiedi il PIN di un approvatore in officina prima di registrare uno scarto il cui valore stimato del materiale è pari o superiore a un determinato importo"
+msgstr "Richiedi il PIN di un approvatore in officina prima di registrare uno scarto con valore stimato del materiale pari o superiore a questa soglia"
 
 msgid "Require an assigned operator before the scheduler places work at a location. When on, unstaffed work centers get no work and an operation with no manned coverage shows as unschedulable. Lights-out (24×7) work centers are exempt."
 msgstr "Richiedi un operatore assegnato prima che lo scheduler assegni il lavoro a un'ubicazione. Quando attivato, i centri di lavoro non staffati non ricevono lavoro e un'operazione senza copertura di manodopera appare come non programmabile. I centri di lavoro lights-out (24×7) sono esentati."
@@ -29718,6 +29749,7 @@ msgstr "Ripristina tutte le forzature"
 
 msgid "Reset all to role"
 msgstr "Ripristina tutti al ruolo"
+msgstr "Ripristina tutto al ruolo"
 
 msgid "Reset PIN"
 msgstr "Ripristina PIN"
@@ -31190,6 +31222,7 @@ msgstr "scarto +{scrap}"
 
 msgid "Scrap Approvals"
 msgstr "Approvazioni scarto"
+msgstr "Approvazioni scarti"
 
 msgid "Scrap Not Posted"
 msgstr "Scarto non registrato"
@@ -31244,6 +31277,7 @@ msgstr "Unità da scartare"
 
 msgid "Scrap whose estimated material value is at or above this, and below the next enabled rule's minimum, needs an approver's PIN at the tablet. 0 means every scrap; it does not let this rule's approvers sign higher tiers."
 msgstr "Lo scarto il cui valore stimato del materiale è pari o superiore a questo valore, e inferiore al minimo della regola abilitata successiva, richiede il PIN di un approvatore sul tablet. 0 significa ogni scarto; non consente agli approvatori di questa regola di approvare livelli superiori."
+msgstr "Lo scarto il cui valore stimato del materiale è pari o superiore a questo valore e inferiore al minimo della regola abilitata successiva richiede il PIN di un approvatore al tablet. 0 significa ogni scarto; non consente agli approvatori di questa regola di firmare i livelli superiori."
 
 msgid "Scrapped"
 msgstr "Scartato"
@@ -32197,6 +32231,9 @@ msgstr "Dettagli Servizio"
 msgid "Service end"
 msgstr "Fine servizio"
 
+msgid "Service Estimate"
+msgstr "Preventivo di servizio"
+
 msgid "Service ID"
 msgstr "ID Servizio"
 
@@ -32300,6 +32337,7 @@ msgstr "Imposta ogni pagina di {0} su {1}"
 
 msgid "Set module-level access, then expand a module to fine-tune each of its pages. A change reaches everyone with this type on their next request, except <0>{overrides, plural, one {# person} other {# people}}</0> with their own settings."
 msgstr "Imposta l'accesso a livello di modulo, poi espandi un modulo per mettere a punto ciascuna delle sue pagine. Una modifica raggiunge tutti con questo tipo alla loro prossima richiesta, eccetto <0>{overrides, plural, one {# persona} other {# persone}}</0> con impostazioni proprie."
+msgstr "Imposta l'accesso a livello di modulo, poi espandi un modulo per modificare nel dettaglio ciascuna delle sue pagine. Una modifica raggiunge tutti quelli con questo tipo alla loro prossima richiesta, eccetto <0>{overrides, plural, one {# persona} other {# persone}}</0> con le proprie impostazioni."
 
 msgid "Set module-level access, then expand a module to fine-tune each of its pages. A change reaches everyone with this type on their next request."
 msgstr "Imposta l'accesso a livello di modulo, poi espandi un modulo per regolare ogni sua pagina. Una modifica si applica a tutti quelli con questo tipo alla loro richiesta successiva."
@@ -32500,6 +32538,7 @@ msgstr "Condividi questo PIN con {name} affinché possano accedere ai terminali 
 
 msgid "Share this PIN with them. They enter it at the MES to pin in, or to approve scrap."
 msgstr "Condividi questo PIN con loro. Lo inseriscono nel MES per accedere, o per approvare lo scarto."
+msgstr "Condividi questo PIN con loro. Lo inseriscono nel MES per accedere al terminale, oppure per approvare uno scarto."
 
 msgid "Shared"
 msgstr "Condiviso"
@@ -33153,6 +33192,12 @@ msgstr "Single sign-on (SSO)"
 
 msgid "Site"
 msgstr "Ubicazione"
+
+msgid "Site Address"
+msgstr "Indirizzo sede"
+
+msgid "Site Name"
+msgstr "Nome sede"
 
 msgid "Sites & locations"
 msgstr "Siti e ubicazioni"
@@ -36963,6 +37008,7 @@ msgstr "Il loro prossimo backflush sarà rifiutato finché ogni materiale non av
 
 msgid "Their own settings win over this type on the pages they cover, so a change to the type does not reach them there."
 msgstr "Le loro impostazioni prevalgono su questo tipo nelle pagine che coprono, quindi una modifica al tipo non le raggiunge in quelle pagine."
+msgstr "Le loro impostazioni prevalgono su questo tipo nelle pagine che coprono, quindi una modifica al tipo non le raggiunge lì."
 
 msgid "Theme"
 msgstr "Tema"
@@ -39405,6 +39451,7 @@ msgstr "Usa il costo calcolato per {0}"
 
 msgid "Use the MES on this browser."
 msgstr "Usa il MES su questo browser."
+msgstr "Usa il MES in questo browser."
 
 msgid "Use the record's value"
 msgstr "Usa il valore del record"
@@ -41279,6 +41326,10 @@ msgstr "Ti servono {pageList}"
 
 msgid "You need {pageList}: {levelName}"
 msgstr "Ti servono {pageList}: {levelName}"
+msgstr "Ti serve {pageList}"
+
+msgid "You need {pageList}: {levelName}"
+msgstr "Ti serve {pageList}: {levelName}"
 
 msgid "You need access to {pageList}"
 msgstr "Ti serve l'accesso a {pageList}"

@@ -1975,6 +1975,9 @@ msgstr "<0/> and above"
 msgid "<0>↑</0> <1>↓</1> move through the rows · <2>⌘D</2> copies a row · <3>⌫</3> deletes it · <4>⌘Z</4> undoes a change"
 msgstr "<0>↑</0> <1>↓</1> move through the rows · <2>⌘D</2> copies a row · <3>⌫</3> deletes it · <4>⌘Z</4> undoes a change"
 
+msgid "<0/> and above"
+msgstr "<0/> and above"
+
 msgid "<0>Add a supplier part</0> for this item to set a preferred supplier."
 msgstr "<0>Add a supplier part</0> for this item to set a preferred supplier."
 
@@ -13572,6 +13575,9 @@ msgstr "Edit Employee Ability"
 msgid "Edit Employee Type"
 msgstr "Edit Employee Type"
 
+msgid "Edit estimate document"
+msgstr "Edit estimate document"
+
 msgid "Edit Estimate Line"
 msgstr "Edit Estimate Line"
 
@@ -19073,6 +19079,12 @@ msgstr "Labor Transfers"
 
 msgid "Labor unit"
 msgstr "Labor unit"
+
+msgid "Labor Unit"
+msgstr "Labor Unit"
+
+msgid "Labor Warranty"
+msgstr "Labor Warranty"
 
 msgid "Labor Warranty (months)"
 msgstr "Labor Warranty (months)"
@@ -25585,6 +25597,9 @@ msgstr "Parts run one after another — e.g. a saw or laser table."
 
 msgid "Parts run together in one load — e.g. a furnace, oven, or plating bath."
 msgstr "Parts run together in one load — e.g. a furnace, oven, or plating bath."
+
+msgid "Parts Warranty"
+msgstr "Parts Warranty"
 
 msgid "Parts Warranty (months)"
 msgstr "Parts Warranty (months)"
@@ -32197,6 +32212,9 @@ msgstr "Service Details"
 msgid "Service end"
 msgstr "Service end"
 
+msgid "Service Estimate"
+msgstr "Service Estimate"
+
 msgid "Service ID"
 msgstr "Service ID"
 
@@ -33153,6 +33171,12 @@ msgstr "Single sign-on (SSO)"
 
 msgid "Site"
 msgstr "Site"
+
+msgid "Site Address"
+msgstr "Site Address"
+
+msgid "Site Name"
+msgstr "Site Name"
 
 msgid "Sites & locations"
 msgstr "Sites & locations"

@@ -65,6 +65,7 @@ msgstr "\"{taskName}\" bitti — tüm {0} Kurulum Haritası öğesi yapılandır
 
 msgid "({issued} of {required} issued)"
 msgstr "({required} adetten {issued} adedi çıkarıldı)"
+msgstr "({required} içinden {issued} çıkış yapıldı)"
 
 msgid "(excluded for this customer)"
 msgstr "(bu müşteri için hariç tutulmuş)"
@@ -1975,6 +1976,9 @@ msgstr "<0/> ve üzeri"
 msgid "<0>↑</0> <1>↓</1> move through the rows · <2>⌘D</2> copies a row · <3>⌫</3> deletes it · <4>⌘Z</4> undoes a change"
 msgstr "<0>↑</0> <1>↓</1> satırlar arasında gezin · <2>⌘D</2> bir satırı kopyalar · <3>⌫</3> siler · <4>⌘Z</4> bir değişikliği geri alır"
 
+msgid "<0/> and above"
+msgstr "<0/> ve üzeri"
+
 msgid "<0>Add a supplier part</0> for this item to set a preferred supplier."
 msgstr "<0>Bu ürün için bir tedarikçi parçası ekleyin</0> tercih edilen tedarikçi ayarlamak için."
 
@@ -2771,6 +2775,10 @@ msgstr "Satınalma talebi sipariş edildi"
 
 msgid "A purchase requisition is received"
 msgstr "Satınalma talebi teslim alındı"
+msgstr "Bir satın alma talebi sipariş edildi"
+
+msgid "A purchase requisition is received"
+msgstr "Bir satın alma talebi teslim alındı"
 
 msgid "A quality issue — a logged deviation or defect with a configurable workflow of investigation and action tasks."
 msgstr "Bir kalite sorunu — kaydedilen bir sapma izni veya kusur, yapılandırılabilir araştırma ve eylem görevleri iş akışı ile."
@@ -5280,6 +5288,7 @@ msgstr "Onay Tarihi"
 
 msgid "Approval is required at or above this amount, and below the next enabled rule's minimum"
 msgstr "Bu tutar ve üzerinde, ancak etkin bir sonraki kuralın alt sınırının altında onay gerekir"
+msgstr "Bu tutarda ve üzerinde, ancak bir sonraki etkin kuralın minimum tutarının altında onay gereklidir"
 
 msgid "Approval Rejected"
 msgstr "Onay Reddedildi"
@@ -7157,6 +7166,7 @@ msgstr "Her iki bitişin seçtiğiniz tarihle karşılaştırılması."
 
 msgid "Both lines' issued quantities change. Stock and cost do not."
 msgstr "Her iki satırın çıkarılan miktarları değişir. Stok ve maliyet değişmez."
+msgstr "Her iki satırın çıkış yapılan miktarları değişir. Stok ve maliyet değişmez."
 
 msgid "Both tests pass; consider Not funded (§41(d)(4)(H))"
 msgstr "Her iki test geçti; Finansman sağlanmamış olduğunu düşünün (§41(d)(4)(H))"
@@ -9410,6 +9420,7 @@ msgstr "Konsol Modu"
 #. placeholder {0}: data.pinError.toLowerCase()
 msgid "Console mode enabled, but {0}. Set one from Users → Accounts → Set Console PIN."
 msgstr "Konsol modu etkinleştirildi, ancak {0}. Kullanıcılar → Hesaplar → Konsol PIN'i Ayarla bölümünden bir PIN belirleyin."
+msgstr "Konsol modu etkinleştirildi, ancak {0}. Kullanıcılar → Hesaplar → Konsol PIN kodu ayarla bölümünden bir tane belirleyin."
 
 msgid "Console mode has been enabled. Use this PIN to identify yourself at MES terminals."
 msgstr "Konsol modu etkinleştirildi. Kendinizi MES terminallerinde tanımlamak için bu PIN'i kullanın."
@@ -9428,6 +9439,7 @@ msgstr "Konsol operatörü oluşturuldu"
 
 msgid "Console PIN"
 msgstr "Konsol PIN'i"
+msgstr "Konsol PIN kodu"
 
 msgid "Construction in Progress"
 msgstr "İnşaat Halinde"
@@ -10011,6 +10023,13 @@ msgstr "{trackingNumber} izlenebilirliğini düzelt"
 
 msgid "Correct which parts are recorded in this unit. Corrections are added to its history with your name and reason. Nothing is erased."
 msgstr "Bu birimde kayıtlı parçaları düzeltin. Düzeltmeler adınız ve gerekçenizle birlikte geçmişe eklenir. Hiçbir kayıt silinmez."
+msgstr "Bu adedin parçalarını düzeltin"
+
+msgid "Correct traceability of {trackingNumber}"
+msgstr "{trackingNumber} izlenebilirliğini düzeltin"
+
+msgid "Correct which parts are recorded in this unit. Corrections are added to its history with your name and reason. Nothing is erased."
+msgstr "Bu adette kayıtlı olan parçaları düzeltin. Düzeltmeler, adınız ve gerekçenizle birlikte geçmişe eklenir. Hiçbir kayıt silinmez."
 
 msgid "Corrected Quantity"
 msgstr "Düzeltilen Miktar"
@@ -10444,6 +10463,7 @@ msgstr "Satış siparişini yerine getirmek için yeni bir üretim işi oluştur
 
 msgid "Create a new role for different access."
 msgstr "Farklı erişim için yeni bir rol oluşturun."
+msgstr "Farklı erişimler için yeni bir rol oluşturun."
 
 msgid "Create a new Stripe customer instead"
 msgstr "Bunun yerine yeni bir Stripe müşterisi oluşturun"
@@ -13572,6 +13592,9 @@ msgstr "Çalışan Yetkinliğini Düzenle"
 msgid "Edit Employee Type"
 msgstr "Çalışan Türünü Düzenle"
 
+msgid "Edit estimate document"
+msgstr "Tahmin belgesini düzenle"
+
 msgid "Edit Estimate Line"
 msgstr "Tahmin Satırını Düzenle"
 
@@ -14501,6 +14524,7 @@ msgstr "Tahmini zaman"
 
 msgid "Estimated Value"
 msgstr "Tahmini değer"
+msgstr "Tahmini Değer"
 
 msgid "Estimated versus actual time by job"
 msgstr "İş emrine göre tahmini ve gerçek süre"
@@ -14625,6 +14649,7 @@ msgstr "Bir teklif talebi veya teklif gönderdiğinizde, çizim gibi her parça 
 
 msgid "Every person on this type loses their own settings and gets the type's access. It runs in the background, and you get a notification when it ends."
 msgstr "Bu türdeki her kişi kendi ayarlarını kaybeder ve türün erişimini alır. İşlem arka planda çalışır ve bittiğinde bir bildirim alırsınız."
+msgstr "Bu türdeki her kişi kendi ayarlarını kaybeder ve türün erişim yetkilerini alır. İşlem arka planda çalışır ve bittiğinde bir bildirim alırsınız."
 
 msgid "Every posted journal line in a period"
 msgstr "Bir dönemdeki tüm kayıtlı yevmiye satırları"
@@ -19074,6 +19099,12 @@ msgstr "İşçilik Transferleri"
 msgid "Labor unit"
 msgstr "İşçilik birimi"
 
+msgid "Labor Unit"
+msgstr "İşçilik Birimi"
+
+msgid "Labor Warranty"
+msgstr "İşçilik Garantisi"
+
 msgid "Labor Warranty (months)"
 msgstr "İşçilik Garantisi (ay)"
 
@@ -19568,6 +19599,7 @@ msgstr "Satır Eki"
 
 msgid "Line changed"
 msgstr "Satır değişti"
+msgstr "Satır değiştirildi"
 
 msgid "Line Customer Part ID"
 msgstr "Satır müşteri parça kimliği"
@@ -19706,6 +19738,7 @@ msgstr "şirket dışı bağlantı"
 
 msgid "Link part"
 msgstr "Parça bağla"
+msgstr "Parçayı bağla"
 
 msgid "Link this Carbon customer to one of them, or create a separate Stripe customer."
 msgstr "Bu Carbon müşterisini bunlardan birine bağlayın veya ayrı bir Stripe müşterisi oluşturun."
@@ -20959,6 +20992,7 @@ msgstr "Küçük"
 
 msgid "Minor: values, settings, parts or tools changed."
 msgstr "Küçük: değerler, ayarlar, parçalar veya takımlar değişti."
+msgstr "Minimum Fire Değeri"
 
 msgid "Minute"
 msgstr "Dakika"
@@ -22243,6 +22277,7 @@ msgstr "Bu lokasyonda {departmentName} departmanı için planlanan iş yok."
 
 msgid "No {statusName} requisitions"
 msgstr "{statusName} durumunda talep yok"
+msgstr "{statusName} durumunda satın alma talebi yok"
 
 msgid "No {title} yet"
 msgstr "Henüz {title} yok"
@@ -23541,6 +23576,7 @@ msgstr "Yeterli nitelikli kimse yok. Bu prosesin yetkinliğine birisi ekleyin."
 
 msgid "Nobody on this type has their own settings."
 msgstr "Bu türdeki hiç kimsenin kendine ait ayarı yok."
+msgstr "Bu türdeki hiç kimsenin kendi ayarları yok."
 
 msgid "Nobody staffed"
 msgstr "Personel atanmadı"
@@ -25586,6 +25622,9 @@ msgstr "Parçalar birbir ardına çalışır — örneğin testere veya lazer ma
 msgid "Parts run together in one load — e.g. a furnace, oven, or plating bath."
 msgstr "Parçalar tek bir yükte birlikte çalışır — örneğin fırın, fırın veya elektroliz banyosu."
 
+msgid "Parts Warranty"
+msgstr "Parçalar Garantisi"
+
 msgid "Parts Warranty (months)"
 msgstr "Parçalar Garantisi (ay)"
 
@@ -26191,6 +26230,7 @@ msgstr "{label} öğesini sabitle"
 
 msgid "Pin in to continue."
 msgstr "Devam etmek için PIN ile giriş yapın."
+msgstr "Devam etmek için PIN girin."
 
 msgid "Pin or unpin"
 msgstr "Sabitle veya kaldır"
@@ -28975,6 +29015,8 @@ msgstr "{part} kaldır"
 
 msgid "Remove a setting to give this person the type's access there again. Raising or adding access needs an upgrade."
 msgstr "Bu kişiye türün oradaki erişimini yeniden vermek için bir ayarı kaldırın. Erişimi yükseltmek veya eklemek için bir yükseltme gerekir."
+msgid "Remove a setting to give this person the type's access there again. Raising or adding access needs an upgrade."
+msgstr "Bu kişiye türün erişimini orada yeniden vermek için bir ayarı kaldırın. Erişimi yükseltmek veya yeni erişim eklemek bir yükseltme gerektirir."
 
 msgid "Remove API key"
 msgstr "API anahtarını kaldır"
@@ -29552,6 +29594,7 @@ msgstr "Onaylamak için imza zorunlu olsun"
 
 msgid "Require an approver's PIN on the shop floor before scrap at or above an estimated material value is recorded"
 msgstr "Tahmini malzeme değeri bu tutarda veya üzerinde olan fire kaydedilmeden önce atölyede onaylayıcının PIN'i istensin"
+msgstr "Tahmini malzeme değeri bu tutara eşit veya üzerinde olan fire kaydedilmeden önce atölyede bir onaylayıcının PIN'i istensin"
 
 msgid "Require an assigned operator before the scheduler places work at a location. When on, unstaffed work centers get no work and an operation with no manned coverage shows as unschedulable. Lights-out (24×7) work centers are exempt."
 msgstr "Çizelgeleme sistemi bir lokasyon'da iş yerleştirmeden önce atanmış bir operatör gerekli kılın. Etkinleştirildiğinde, personel olmayan iş merkezleri iş almaz ve uygun personel olmayan bir operasyon zamanlanmaz olarak görünür. Tam otomasyonlu (24×7) iş merkezleri muaftır."
@@ -29718,6 +29761,7 @@ msgstr "Tüm geçersiz kılmaları sıfırla"
 
 msgid "Reset all to role"
 msgstr "Tümünü role göre sıfırla"
+msgstr "Tümünü role sıfırla"
 
 msgid "Reset PIN"
 msgstr "PIN'i Sıfırla"
@@ -31244,6 +31288,7 @@ msgstr "Fire Adet"
 
 msgid "Scrap whose estimated material value is at or above this, and below the next enabled rule's minimum, needs an approver's PIN at the tablet. 0 means every scrap; it does not let this rule's approvers sign higher tiers."
 msgstr "Tahmini malzeme değeri bunun üzerinde ve sonraki etkin kuralın alt sınırının altında olan fire, tablette onaylayıcının PIN'ini gerektirir. 0, her fireyi ifade eder; bu kuralın onaylayıcılarının daha yüksek kademeleri onaylamasına izin vermez."
+msgstr "Tahmini malzeme değeri bu tutara eşit veya üzerinde, ancak bir sonraki etkin kuralın alt sınırının altında kalan fireler, tablette bir onaylayıcının PIN'ini gerektirir. 0, her fireyi kapsar; bu kuralın onaylayıcılarının daha yüksek kademeleri onaylamasına izin vermez."
 
 msgid "Scrapped"
 msgstr "Çıkartıldı"
@@ -32197,6 +32242,9 @@ msgstr "Hizmet Detayları"
 msgid "Service end"
 msgstr "Hizmet Bitiş Tarihi"
 
+msgid "Service Estimate"
+msgstr "Hizmet Teklifi"
+
 msgid "Service ID"
 msgstr "Hizmet Kimliği"
 
@@ -32300,6 +32348,7 @@ msgstr "{0} modülünün her sayfasını {1} olarak ayarla"
 
 msgid "Set module-level access, then expand a module to fine-tune each of its pages. A change reaches everyone with this type on their next request, except <0>{overrides, plural, one {# person} other {# people}}</0> with their own settings."
 msgstr "Modül düzeyinde erişimi ayarlayın, ardından her sayfayı ince ayarlamak için bir modülü genişletin. Yapılan bir değişiklik, bu türe sahip herkese bir sonraki isteğinde yansır; ancak kendi ayarları olan <0>{overrides, plural, one {# kişi} other {# kişi}}</0> hariç."
+msgstr "Modül düzeyinde erişimi ayarlayın, ardından her sayfayı ince ayarlamak için bir modülü genişletin. Yapılan bir değişiklik, bu türe sahip herkese bir sonraki isteğinde uygulanır; ancak kendi ayarları olan <0>{overrides, plural, one {# kişi} other {# kişi}}</0> hariç."
 
 msgid "Set module-level access, then expand a module to fine-tune each of its pages. A change reaches everyone with this type on their next request."
 msgstr "Modül düzeyinde erişimi ayarlayın, ardından her sayfayı ince ayarlamak için bir modülü genişletin. Yapılan değişiklik, bu türe sahip herkese bir sonraki isteklerinde yansır."
@@ -32500,6 +32549,7 @@ msgstr "Bu PIN'i {name} ile paylaş, böylece MES terminal'lerine PIN ile giriş
 
 msgid "Share this PIN with them. They enter it at the MES to pin in, or to approve scrap."
 msgstr "Bu PIN'i onlarla paylaşın. MES'te giriş yapmak veya fire onaylamak için bunu girerler."
+msgstr "Bu PIN'i onlarla paylaşın. MES'te terminale PIN ile giriş yapmak veya fireyi onaylamak için bu PIN'i girerler."
 
 msgid "Shared"
 msgstr "Paylaşılan"
@@ -33153,6 +33203,12 @@ msgstr "Tekli oturum açma (SSO)"
 
 msgid "Site"
 msgstr "Site"
+
+msgid "Site Address"
+msgstr "Tesis Adresi"
+
+msgid "Site Name"
+msgstr "Tesis Adı"
 
 msgid "Sites & locations"
 msgstr "Siteler & konumlar"
@@ -35580,6 +35636,13 @@ msgstr "Veritabanı API’si bu kayıtları yalnızca bu sayfayla okur."
 
 msgid "The database API still reads these records with any page of the module."
 msgstr "Veritabanı API’si bu kayıtları hâlâ modülün herhangi bir sayfasıyla okur."
+msgstr "Veritabanı API'si bu kayıtları yalnızca bu sayfa ile okur ve her kişi yalnızca kendi kayıtlarını okur."
+
+msgid "The database API reads these records only with this page."
+msgstr "Veritabanı API'si bu kayıtları yalnızca bu sayfa ile okur."
+
+msgid "The database API still reads these records with any page of the module."
+msgstr "Veritabanı API'si bu kayıtları yine de modülün herhangi bir sayfasıyla okur."
 
 msgid "The database is not available right now. Try again in a moment."
 msgstr "Veritabanı şu anda kullanılabilir değil. Birazdan tekrar deneyin."
@@ -36307,6 +36370,7 @@ msgstr "Parça, ebeveyninin inşa edildiğinde mevcut stoktan alınır - yeni i�
 
 msgid "The part is taken from stock and recorded as consumed in this unit."
 msgstr "Parça stoktan alınır ve bu adette tüketildi olarak kaydedilir."
+msgstr "Parça stoktan alınır ve bu adet için tüketildi olarak kaydedilir."
 
 msgid "The part numbers of this document cannot change now."
 msgstr "Bu belgenin parça numaraları şu anda değiştirilemez."
@@ -36963,6 +37027,7 @@ msgstr "Her malzeme bir depolama birimine sahip olana kadar sonraki geriye dön�
 
 msgid "Their own settings win over this type on the pages they cover, so a change to the type does not reach them there."
 msgstr "Kendi ayarları, kapsadıkları sayfalarda bu türe üstün gelir; bu nedenle türdeki bir değişiklik o sayfalara ulaşmaz."
+msgstr "Kendi ayarları, kapsadıkları sayfalarda bu türün önüne geçer; bu nedenle türdeki bir değişiklik o sayfalarda onlara uygulanmaz."
 
 msgid "Theme"
 msgstr "Tema"
@@ -37124,6 +37189,7 @@ msgstr "Bu tarayıcı push bildirimleri desteklemez. iPhone veya iPad'de, Carbon
 
 msgid "This browser is a console terminal"
 msgstr "Bu tarayıcı bir konsol terminalidir"
+msgstr "Bu tarayıcı bir konsol Terminal'idir"
 
 msgid "This cannot be changed later — {integrationName} allows only one connected accounting system, so the choice decides what Carbon is permitted to do. To switch, you would uninstall and reconnect."
 msgstr "Bu daha sonra değiştirilemez — {integrationName} yalnızca bir bağlı muhasebe sistemine izin verir, bu nedenle seçim Carbon'un ne yapmasına izin verildiğini belirler. Geçiş yapmak için kaldırıp yeniden bağlanmanız gerekir."
@@ -37473,6 +37539,7 @@ msgstr "Bu dönem kapatıldı, bu nedenle kontrol listesi salt okunurdur."
 
 msgid "This person has no own settings. They have the type's access."
 msgstr "Bu kişinin kendi ayarı yok. Türün erişimine sahip."
+msgstr "Bu kişinin kendi ayarları yok; türün erişimine sahip."
 
 msgid "This PIN will not be shown again."
 msgstr "Bu PIN bir daha gösterilmeyecek."
@@ -38244,6 +38311,7 @@ msgstr "İzlenebilirlik"
 #. placeholder {0}: unit.readableId ?? unit.id
 msgid "Traceability of {0}"
 msgstr "{0} izlenebilirliği"
+msgstr "{0} için izlenebilirlik"
 
 msgid "Track every change to your orders, invoices, customers, and more."
 msgstr "Siparişlerinizden, faturalarınızdan, müşterilerinizden ve daha fazlasından her değişikliği izleyin."
@@ -39405,6 +39473,7 @@ msgstr "{0} için hesaplanan maliyeti kullan"
 
 msgid "Use the MES on this browser."
 msgstr "Bu tarayıcıda MES’i kullanın."
+msgstr "Bu tarayıcıda MES'i kullanın."
 
 msgid "Use the record's value"
 msgstr "Kaydın değerini kullan"
@@ -41281,6 +41350,13 @@ msgstr "{pageList} gerekir: {levelName}"
 
 msgid "You need access to {pageList}"
 msgstr "{pageList} sayfalarına erişim gerekir"
+msgstr "İhtiyacınız olan: {pageList}"
+
+msgid "You need {pageList}: {levelName}"
+msgstr "İhtiyacınız olan: {pageList}: {levelName}"
+
+msgid "You need access to {pageList}"
+msgstr "{pageList} için erişime ihtiyacınız var"
 
 msgid "You need permission to edit workflows to load these choices."
 msgstr "Bu seçenekleri yüklemek için iş akışlarını düzenleme izniniz olmalı."

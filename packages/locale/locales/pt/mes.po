@@ -2475,6 +2475,8 @@ msgstr "Nenhuma observação nesta operação ainda."
 
 msgid "No one who can approve this scrap has a console PIN. Ask an admin to set one for an approver."
 msgstr "Ninguém que possa aprovar este refugo tem um PIN de console. Peça a um administrador para definir um para um aprovador."
+msgid "No one who can approve this scrap has a console PIN. Ask an admin to set one for an approver."
+msgstr "Nenhum dos usuários que podem aprovar este refugo tem um PIN de console. Peça a um administrador que defina um para um aprovador."
 
 msgid "No open inspections"
 msgstr "Nenhuma inspeção aberta"
@@ -2857,6 +2859,10 @@ msgstr "Os operadores farão login aqui com o próprio PIN."
 
 msgid "Operators will pin in here with their own PIN. To leave console mode later, enter your console PIN."
 msgstr "Os operadores farão login aqui com o próprio PIN. Para sair do modo console depois, digite seu PIN de console."
+msgstr "Os operadores entrarão aqui com o próprio PIN."
+
+msgid "Operators will pin in here with their own PIN. To leave console mode later, enter your console PIN."
+msgstr "Os operadores entrarão aqui com o próprio PIN. Para sair do modo console depois, digite seu PIN de console."
 
 msgid "Optional"
 msgstr "Opcional"
@@ -3084,6 +3090,7 @@ msgstr "PIN"
 
 msgid "Pin in to continue."
 msgstr "Faça login com o PIN para continuar."
+msgstr "Entre com o PIN para continuar."
 
 msgid "Pin or unpin"
 msgstr "Fixar ou desafixar"
@@ -3988,6 +3995,7 @@ msgstr "Sair da sessão em vez disso"
 
 msgid "Sign out of this terminal"
 msgstr "Desconectar deste terminal"
+msgstr "Sair deste terminal"
 
 msgid "Sign-in code"
 msgstr "Código de login"
@@ -4475,6 +4483,8 @@ msgstr "A peça desta amostra foi removida."
 
 msgid "This scrap is worth about <0>{value}</0> in material. An approver must enter their PIN before it is recorded."
 msgstr "Este refugo vale cerca de <0>{value}</0> em material. Um aprovador deve digitar o PIN antes que seja registrado."
+msgid "This scrap is worth about <0>{value}</0> in material. An approver must enter their PIN before it is recorded."
+msgstr "Este refugo vale cerca de <0>{value}</0> em material. Um aprovador deve digitar o próprio PIN antes que seja registrado."
 
 msgid "This stops your clock and posts the job's time. The job can no longer change."
 msgstr "Isto interrompe seu relógio e contabiliza o tempo da ordem de produção. A ordem de produção não pode mais mudar."
@@ -4612,6 +4622,7 @@ msgstr "Ativar modo console"
 
 msgid "Turn on console mode?"
 msgstr "Ativar modo console?"
+msgstr "Ativar o modo console?"
 
 msgid "Two-factor authentication"
 msgstr "Autenticação de dois fatores"
@@ -4873,6 +4884,7 @@ msgstr "Sem um, desconectar é a única forma de sair do modo console."
 
 msgid "Work"
 msgstr "Trabalho"
+msgstr "Sem um, encerrar a sessão é a única forma de sair do modo console."
 
 msgid "Work Center"
 msgstr "Centro de Trabalho"

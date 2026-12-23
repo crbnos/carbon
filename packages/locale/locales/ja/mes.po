@@ -325,6 +325,7 @@ msgstr "{stationName}にはコンソールを終了するためのPINが設定�
 
 msgid "{total} for {units}"
 msgstr "{units}につき{total}"
+msgstr "{stationName} にはコンソールを終了するための PIN が設定されていません。管理者が <0>ユーザー › アカウント</0> で設定できます。"
 
 msgid "{unbinned} in stock, in no bin"
 msgstr "在庫 {unbinned}、ビンなし"
@@ -593,24 +594,28 @@ msgstr "リンクを適用"
 
 msgid "Approval needed"
 msgstr "承認が必要"
+msgstr "承認が必要です"
 
 msgid "Approvals"
 msgstr "承認"
 
 msgid "Approve and Complete"
 msgstr "承認して完了"
+msgstr "承認して完了する"
 
 msgid "Approve and Log Scrap"
 msgstr "承認してスクラップを記録"
 
 msgid "Approve and Record Partial"
 msgstr "承認して一部完了を記録"
+msgstr "承認して一部を記録"
 
 msgid "Approve and Reject Lot"
 msgstr "承認してロットを却下"
 
 msgid "Approve and Scrap"
 msgstr "承認してスクラップ"
+msgstr "承認してスクラップにする"
 
 msgid "AQL"
 msgstr "AQL"
@@ -1453,6 +1458,7 @@ msgstr "{0} のPINを入力"
 
 msgid "Enter PIN for {selectedName}"
 msgstr "{selectedName}のPINを入力"
+msgstr "{selectedName} の PIN を入力"
 
 msgid "Enter the 6-digit code from your authenticator app"
 msgstr "認証器アプリから6桁のコードを入力してください"
@@ -1462,6 +1468,7 @@ msgstr "認証アプリから6桁のコードを入力して再開してくだ�
 
 msgid "Enter the PIN for {selectedName} to exit console mode"
 msgstr "コンソールモードを終了するには、{selectedName}のPINを入力してください"
+msgstr "コンソールモードを終了するには、{selectedName} の PIN を入力してください"
 
 msgid "Error"
 msgstr "エラー"
@@ -2475,6 +2482,8 @@ msgstr "この工程のメモはまだありません。"
 
 msgid "No one who can approve this scrap has a console PIN. Ask an admin to set one for an approver."
 msgstr "このスクラップを承認できる人にコンソールPINが設定されていません。管理者に承認者用のPINを設定するよう依頼してください。"
+msgid "No one who can approve this scrap has a console PIN. Ask an admin to set one for an approver."
+msgstr "このスクラップを承認できるユーザーの中に、コンソール PIN が設定されている人がいません。管理者に承認者用の PIN を設定するよう依頼してください。"
 
 msgid "No open inspections"
 msgstr "オープン中の検査はありません"
@@ -2857,6 +2866,10 @@ msgstr "作業者はここで自分のPINを入力してログインします。
 
 msgid "Operators will pin in here with their own PIN. To leave console mode later, enter your console PIN."
 msgstr "作業者はここで自分のPINを入力してログインします。後でコンソールモードを終了するには、コンソールPINを入力してください。"
+msgstr "作業者はそれぞれの PIN でここにサインインします。"
+
+msgid "Operators will pin in here with their own PIN. To leave console mode later, enter your console PIN."
+msgstr "作業者はそれぞれの PIN でここにサインインします。後でコンソールモードを終了するには、コンソール PIN を入力してください。"
 
 msgid "Optional"
 msgstr "オプション"
@@ -3084,6 +3097,7 @@ msgstr "PIN"
 
 msgid "Pin in to continue."
 msgstr "続けるにはPINを入力してください。"
+msgstr "続行するには PIN を入力してサインインしてください。"
 
 msgid "Pin or unpin"
 msgstr "ピン留めまたはピン留め解除"
@@ -3885,6 +3899,7 @@ msgstr "作業終了を設定"
 
 msgid "Set one in Users › Accounts"
 msgstr "ユーザー › アカウントで設定"
+msgstr "ユーザー › アカウントで設定してください"
 
 msgid "Set rates"
 msgstr "単価を設定"
@@ -4341,6 +4356,10 @@ msgstr "ステーションアカウント"
 
 msgid "The station account"
 msgstr "ステーションアカウント"
+msgstr "端末アカウント"
+
+msgid "The station account"
+msgstr "端末アカウント"
 
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
@@ -4475,6 +4494,8 @@ msgstr "このサンプルの部品は削除されました。"
 
 msgid "This scrap is worth about <0>{value}</0> in material. An approver must enter their PIN before it is recorded."
 msgstr "このスクラップの材料価値は約<0>{value}</0>です。記録される前に承認者がPINを入力する必要があります。"
+msgid "This scrap is worth about <0>{value}</0> in material. An approver must enter their PIN before it is recorded."
+msgstr "このスクラップの材料価値は約 <0>{value}</0> です。記録する前に承認者が PIN を入力する必要があります。"
 
 msgid "This stops your clock and posts the job's time. The job can no longer change."
 msgstr "これはクロックを停止して、製造指図の時間を転記します。製造指図は変更できなくなります。"
@@ -4612,6 +4633,10 @@ msgstr "コンソールモードをオンにする"
 
 msgid "Turn on console mode?"
 msgstr "コンソールモードをオンにしますか？"
+msgstr "コンソールモードを有効にする"
+
+msgid "Turn on console mode?"
+msgstr "コンソールモードを有効にしますか？"
 
 msgid "Two-factor authentication"
 msgstr "二要素認証"
@@ -4873,6 +4898,7 @@ msgstr "PINがない場合、コンソールモードを終了する方法はサ
 
 msgid "Work"
 msgstr "作業"
+msgstr "PIN がない場合、コンソールモードを終了する方法はサインアウトのみです。"
 
 msgid "Work Center"
 msgstr "作業区"
@@ -4924,6 +4950,16 @@ msgstr "{pageList}が必要です: {levelName}"
 
 msgid "You need access to {pageList}"
 msgstr "{pageList}へのアクセス権が必要です"
+msgstr "コンソール PIN が設定されていません"
+
+msgid "You need {pageList}"
+msgstr "{pageList} の権限が必要です"
+
+msgid "You need {pageList}: {levelName}"
+msgstr "{pageList}: {levelName} の権限が必要です"
+
+msgid "You need access to {pageList}"
+msgstr "{pageList} へのアクセス権が必要です"
 
 msgid "You've been clocked in for {hoursElapsed} hours. Did you forget to clock out?"
 msgstr "作業開始から{hoursElapsed}時間が経過しています。作業終了を忘れていませんか？"

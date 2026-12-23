@@ -325,6 +325,7 @@ msgstr "{stationName} non ha un PIN console per uscire. Un amministratore può i
 
 msgid "{total} for {units}"
 msgstr "{total} per {units}"
+msgstr "{stationName} non ha un PIN di console con cui uscire. Un amministratore può impostarne uno in <0>Utenti › Account</0>."
 
 msgid "{unbinned} in stock, in no bin"
 msgstr "{unbinned} in giacenza, senza contenitore"
@@ -602,6 +603,7 @@ msgstr "Approva e completa"
 
 msgid "Approve and Log Scrap"
 msgstr "Approva e registra scarto"
+msgstr "Approva e registra lo scarto"
 
 msgid "Approve and Record Partial"
 msgstr "Approva e registra parziale"
@@ -2475,6 +2477,8 @@ msgstr "Nessuna nota su questa operazione."
 
 msgid "No one who can approve this scrap has a console PIN. Ask an admin to set one for an approver."
 msgstr "Nessuno tra chi può approvare questo scarto ha un PIN console. Chiedi a un amministratore di impostarne uno per un approvatore."
+msgid "No one who can approve this scrap has a console PIN. Ask an admin to set one for an approver."
+msgstr "Nessuno tra chi può approvare questo scarto ha un PIN di console. Chiedi a un amministratore di impostarne uno per un approvatore."
 
 msgid "No open inspections"
 msgstr "Nessun controllo Aperto"
@@ -2857,6 +2861,7 @@ msgstr "Gli operatori accederanno qui con il proprio PIN."
 
 msgid "Operators will pin in here with their own PIN. To leave console mode later, enter your console PIN."
 msgstr "Gli operatori accederanno qui con il proprio PIN. Per uscire in seguito dalla modalità console, inserisci il tuo PIN console."
+msgstr "Gli operatori accederanno qui con il proprio PIN. Per uscire in seguito dalla modalità console, inserisci il tuo PIN di console."
 
 msgid "Optional"
 msgstr "Facoltativo"
@@ -4873,6 +4878,7 @@ msgstr "Senza un PIN, l'unico modo per uscire dalla modalità console è disconn
 
 msgid "Work"
 msgstr "Lavoro"
+msgstr "Senza un PIN di console, disconnettersi è l'unico modo per uscire dalla modalità console."
 
 msgid "Work Center"
 msgstr "Centro di Lavoro"
@@ -4915,6 +4921,7 @@ msgstr "Non hai la competenza {processName}"
 
 msgid "You have no console PIN"
 msgstr "Non hai un PIN console"
+msgstr "Non hai un PIN di console"
 
 msgid "You need {pageList}"
 msgstr "Ti serve {pageList}"

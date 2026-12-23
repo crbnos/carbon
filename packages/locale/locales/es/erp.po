@@ -1974,6 +1974,8 @@ msgstr "<0/> y superior"
 
 msgid "<0>↑</0> <1>↓</1> move through the rows · <2>⌘D</2> copies a row · <3>⌫</3> deletes it · <4>⌘Z</4> undoes a change"
 msgstr "<0>↑</0> <1>↓</1> moverse por las filas · <2>⌘D</2> copia una fila · <3>⌫</3> la elimina · <4>⌘Z</4> deshace un cambio"
+msgid "<0/> and above"
+msgstr "<0/> o más"
 
 msgid "<0>Add a supplier part</0> for this item to set a preferred supplier."
 msgstr "<0>Agregue una parte de proveedor</0> para este artículo para establecer un proveedor preferido."
@@ -5280,6 +5282,7 @@ msgstr "Fecha de Aprobación"
 
 msgid "Approval is required at or above this amount, and below the next enabled rule's minimum"
 msgstr "Se requiere aprobación a partir de este monto y por debajo del mínimo de la siguiente regla habilitada"
+msgstr "Se requiere aprobación para este importe o superior, y por debajo del mínimo de la siguiente regla habilitada"
 
 msgid "Approval Rejected"
 msgstr "Aprobación rechazada"
@@ -7157,6 +7160,7 @@ msgstr "Ambas fechas de finalización comparadas con la fecha que elijas."
 
 msgid "Both lines' issued quantities change. Stock and cost do not."
 msgstr "Cambian las cantidades emitidas de ambas líneas. Las existencias y el costo no cambian."
+msgstr "Las cantidades emitidas de ambas líneas cambian. Las existencias y el costo no."
 
 msgid "Both tests pass; consider Not funded (§41(d)(4)(H))"
 msgstr "Ambas pruebas pasan; considera No financiado (§41(d)(4)(H))"
@@ -10444,6 +10448,7 @@ msgstr "Crear un nuevo trabajo de producción para cumplir con el pedido de vent
 
 msgid "Create a new role for different access."
 msgstr "Crear un nuevo rol para un acceso distinto."
+msgstr "Cree un nuevo rol para distintos accesos."
 
 msgid "Create a new Stripe customer instead"
 msgstr "Crear un nuevo cliente de Stripe en su lugar"
@@ -13572,6 +13577,9 @@ msgstr "Editar Habilidad de Empleado"
 msgid "Edit Employee Type"
 msgstr "Editar Tipo de Empleado"
 
+msgid "Edit estimate document"
+msgstr "Editar documento de estimación"
+
 msgid "Edit Estimate Line"
 msgstr "Editar línea de presupuesto"
 
@@ -14625,6 +14633,7 @@ msgstr "Cada archivo de pieza, como un plano, aparece marcado al enviar una RFQ 
 
 msgid "Every person on this type loses their own settings and gets the type's access. It runs in the background, and you get a notification when it ends."
 msgstr "Cada persona de este tipo pierde su propia configuración y recibe el acceso del tipo. Se ejecuta en segundo plano y recibirás una notificación cuando termine."
+msgstr "Cada persona de este tipo pierde su configuración propia y obtiene el acceso del tipo. Se ejecuta en segundo plano y recibirá una notificación cuando termine."
 
 msgid "Every posted journal line in a period"
 msgstr "Cada línea de asiento contabilizada en un período"
@@ -19074,6 +19083,12 @@ msgstr "Transferencias de mano de obra"
 msgid "Labor unit"
 msgstr "Unidad de mano de obra"
 
+msgid "Labor Unit"
+msgstr "Unidad de mano de obra"
+
+msgid "Labor Warranty"
+msgstr "Garantía de mano de obra"
+
 msgid "Labor Warranty (months)"
 msgstr "Garantía de mano de obra (meses)"
 
@@ -22243,6 +22258,7 @@ msgstr "No hay trabajo de {departmentName} programado en esta ubicación"
 
 msgid "No {statusName} requisitions"
 msgstr "No hay requisiciones en estado {statusName}"
+msgstr "No hay requisiciones {statusName}"
 
 msgid "No {title} yet"
 msgstr "Sin {title} aún"
@@ -23541,6 +23557,7 @@ msgstr "Nadie está calificado. Agrega a alguien a la habilidad del proceso."
 
 msgid "Nobody on this type has their own settings."
 msgstr "Nadie de este tipo tiene su propia configuración."
+msgstr "Ninguna persona de este tipo tiene configuración propia."
 
 msgid "Nobody staffed"
 msgstr "Sin personal asignado"
@@ -25586,6 +25603,9 @@ msgstr "Las piezas se ejecutan una tras otra, por ejemplo en una sierra o mesa l
 msgid "Parts run together in one load — e.g. a furnace, oven, or plating bath."
 msgstr "Las piezas se ejecutan juntas en una sola carga, por ejemplo en un horno, estufa o baño de chapado."
 
+msgid "Parts Warranty"
+msgstr "Garantía de piezas"
+
 msgid "Parts Warranty (months)"
 msgstr "Garantía de piezas (meses)"
 
@@ -25868,6 +25888,7 @@ msgstr "Personal con configuración propia"
 
 msgid "People with their own settings"
 msgstr "Personal con su propia configuración"
+msgstr "Personal con configuración propia"
 
 msgid "Per"
 msgstr "Por"
@@ -26191,6 +26212,7 @@ msgstr "Fijar {label}"
 
 msgid "Pin in to continue."
 msgstr "Introduzca el PIN para continuar."
+msgstr "Introduzca su PIN para continuar."
 
 msgid "Pin or unpin"
 msgstr "Fijar o desfijar"
@@ -27498,6 +27520,7 @@ msgstr "Recepciones de compra"
 
 msgid "Purchase requisition"
 msgstr "Solicitud de compra"
+msgstr "Requisición de compra"
 
 msgid "Purchase Return"
 msgstr "Devolución de compra"
@@ -28975,6 +28998,8 @@ msgstr "Quitar {part}"
 
 msgid "Remove a setting to give this person the type's access there again. Raising or adding access needs an upgrade."
 msgstr "Quite una configuración para devolverle a esta persona el acceso del tipo en esa área. Ampliar o añadir acceso requiere una actualización."
+msgid "Remove a setting to give this person the type's access there again. Raising or adding access needs an upgrade."
+msgstr "Quite una configuración para devolverle a esta persona el acceso del tipo en esa página. Aumentar o añadir acceso requiere una actualización."
 
 msgid "Remove API key"
 msgstr "Quitar clave de API"
@@ -31244,6 +31269,7 @@ msgstr "Unidad de Desperdicio"
 
 msgid "Scrap whose estimated material value is at or above this, and below the next enabled rule's minimum, needs an approver's PIN at the tablet. 0 means every scrap; it does not let this rule's approvers sign higher tiers."
 msgstr "El desperdicio cuyo valor estimado de material sea igual o superior a este valor, e inferior al mínimo de la siguiente regla habilitada, requiere el PIN de un aprobador en la tableta. 0 significa todo desperdicio; no permite que los aprobadores de esta regla firmen niveles superiores."
+msgstr "El desperdicio cuyo valor estimado de material sea igual o superior a este, y inferior al mínimo de la siguiente regla habilitada, requiere el PIN de un aprobador en la tableta. 0 significa todo el desperdicio; no permite que los aprobadores de esta regla firmen niveles superiores."
 
 msgid "Scrapped"
 msgstr "Descartada"
@@ -32197,6 +32223,9 @@ msgstr "Detalles del servicio"
 msgid "Service end"
 msgstr "Fin de Servicio"
 
+msgid "Service Estimate"
+msgstr "Estimación de servicio"
+
 msgid "Service ID"
 msgstr "ID del Servicio"
 
@@ -32300,6 +32329,7 @@ msgstr "Configurar todas las páginas de {0} en {1}"
 
 msgid "Set module-level access, then expand a module to fine-tune each of its pages. A change reaches everyone with this type on their next request, except <0>{overrides, plural, one {# person} other {# people}}</0> with their own settings."
 msgstr "Defina el acceso a nivel de módulo, luego expanda un módulo para ajustar cada una de sus páginas. Un cambio llega a todos con este tipo en su siguiente solicitud, excepto <0>{overrides, plural, one {# persona} other {# personas}}</0> con configuración propia."
+msgstr "Configure el acceso a nivel de módulo y luego expanda un módulo para ajustar cada una de sus páginas. Un cambio llega a todas las personas con este tipo en su próxima solicitud, excepto <0>{overrides, plural, one {# persona} other {# personas}}</0> con configuración propia."
 
 msgid "Set module-level access, then expand a module to fine-tune each of its pages. A change reaches everyone with this type on their next request."
 msgstr "Configure el acceso a nivel de módulo y luego despliegue un módulo para ajustar cada una de sus páginas. Un cambio llega a todos los que tengan este tipo en su próxima solicitud."
@@ -32500,6 +32530,7 @@ msgstr "Comparta este PIN con {name} para que pueda acceder en terminales MES."
 
 msgid "Share this PIN with them. They enter it at the MES to pin in, or to approve scrap."
 msgstr "Comparta este PIN con ellos. Lo introducen en el MES para identificarse o para aprobar desperdicios."
+msgstr "Comparta este PIN con ellos. Lo introducen en el MES para iniciar sesión, o para aprobar desperdicio."
 
 msgid "Shared"
 msgstr "Compartido"
@@ -33153,6 +33184,12 @@ msgstr "Inicio de sesión único (SSO)"
 
 msgid "Site"
 msgstr "Sitio"
+
+msgid "Site Address"
+msgstr "Dirección del sitio"
+
+msgid "Site Name"
+msgstr "Nombre del sitio"
 
 msgid "Sites & locations"
 msgstr "Sitios y ubicaciones"
@@ -36307,6 +36344,7 @@ msgstr "La parte se toma del inventario existente cuando se construye su padre -
 
 msgid "The part is taken from stock and recorded as consumed in this unit."
 msgstr "La pieza se toma de las existencias y se registra como consumida en esta unidad."
+msgstr "La pieza se toma de existencias y se registra como consumida en esta unidad."
 
 msgid "The part numbers of this document cannot change now."
 msgstr "Los números de pieza de este documento no pueden cambiar ahora."
@@ -36963,6 +37001,7 @@ msgstr "Su próximo consumo retroactivo será rechazado hasta que cada material 
 
 msgid "Their own settings win over this type on the pages they cover, so a change to the type does not reach them there."
 msgstr "Sus propias configuraciones prevalecen sobre este tipo en las páginas que cubren, por lo que un cambio en el tipo no les llega allí."
+msgstr "Su propia configuración prevalece sobre este tipo en las páginas que cubre, por lo que un cambio en el tipo no les llega allí."
 
 msgid "Theme"
 msgstr "Tema"
@@ -37124,6 +37163,7 @@ msgstr "Este navegador no es compatible con notificaciones push. En iPhone o iPa
 
 msgid "This browser is a console terminal"
 msgstr "Este navegador es una terminal de consola"
+msgstr "Este navegador es un terminal de consola"
 
 msgid "This cannot be changed later — {integrationName} allows only one connected accounting system, so the choice decides what Carbon is permitted to do. To switch, you would uninstall and reconnect."
 msgstr "Esto no se puede cambiar más tarde — {integrationName} permite solo un sistema contable conectado, por lo que la opción decide qué puede hacer Carbon. Para cambiar, tendrías que desinstalar y reconectar."

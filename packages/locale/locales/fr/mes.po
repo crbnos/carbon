@@ -325,6 +325,7 @@ msgstr "{stationName} n'a pas de code PIN de console pour quitter le mode consol
 
 msgid "{total} for {units}"
 msgstr "{total} pour {units}"
+msgstr "{stationName} n'a pas de PIN de console pour quitter. Un administrateur peut en définir un dans <0>Utilisateurs › Comptes</0>."
 
 msgid "{unbinned} in stock, in no bin"
 msgstr "{unbinned} en stock, sans casier"
@@ -605,12 +606,14 @@ msgstr "Approuver et enregistrer le rebut"
 
 msgid "Approve and Record Partial"
 msgstr "Approuver et enregistrer le partiel"
+msgstr "Approuver et enregistrer la quantité partielle"
 
 msgid "Approve and Reject Lot"
 msgstr "Approuver et rejeter le lot"
 
 msgid "Approve and Scrap"
 msgstr "Approuver et mettre au rebut"
+msgstr "Approuver et rebuter"
 
 msgid "AQL"
 msgstr "AQL"
@@ -1453,6 +1456,7 @@ msgstr "Saisir le NIP pour {0}"
 
 msgid "Enter PIN for {selectedName}"
 msgstr "Saisir le code PIN de {selectedName}"
+msgstr "Saisir le PIN de {selectedName}"
 
 msgid "Enter the 6-digit code from your authenticator app"
 msgstr "Entrez le code à 6 chiffres de votre application d'authentification"
@@ -1462,6 +1466,7 @@ msgstr "Entrez le code à 6 chiffres de votre application d'authentification pou
 
 msgid "Enter the PIN for {selectedName} to exit console mode"
 msgstr "Saisir le code PIN de {selectedName} pour quitter le mode console"
+msgstr "Saisissez le PIN de {selectedName} pour quitter le mode console"
 
 msgid "Error"
 msgstr "Erreur"
@@ -2475,6 +2480,8 @@ msgstr "Aucune note sur cette opération pour l'instant."
 
 msgid "No one who can approve this scrap has a console PIN. Ask an admin to set one for an approver."
 msgstr "Aucune personne pouvant approuver ce rebut ne dispose d'un code PIN de console. Demandez à un administrateur d'en définir un pour un approbateur."
+msgid "No one who can approve this scrap has a console PIN. Ask an admin to set one for an approver."
+msgstr "Aucune personne pouvant approuver ce rebut n'a de PIN de console. Demandez à un administrateur d'en définir un pour un approbateur."
 
 msgid "No open inspections"
 msgstr "Aucun contrôle ouvert"
@@ -2857,6 +2864,10 @@ msgstr "Les opérateurs se connecteront ici avec leur propre code PIN."
 
 msgid "Operators will pin in here with their own PIN. To leave console mode later, enter your console PIN."
 msgstr "Les opérateurs se connecteront ici avec leur propre code PIN. Pour quitter le mode console plus tard, saisissez votre code PIN de console."
+msgstr "Les opérateurs s'identifieront ici avec leur propre PIN."
+
+msgid "Operators will pin in here with their own PIN. To leave console mode later, enter your console PIN."
+msgstr "Les opérateurs s'identifieront ici avec leur propre PIN. Pour quitter le mode console plus tard, saisissez votre PIN de console."
 
 msgid "Optional"
 msgstr "Optionnel"
@@ -3084,6 +3095,10 @@ msgstr "Code PIN"
 
 msgid "Pin in to continue."
 msgstr "Connectez-vous avec votre code PIN pour continuer."
+msgstr "PIN"
+
+msgid "Pin in to continue."
+msgstr "Saisissez votre PIN pour continuer."
 
 msgid "Pin or unpin"
 msgstr "Épingler ou dépingler"
@@ -4475,6 +4490,8 @@ msgstr "La pièce de cet échantillon a été retirée."
 
 msgid "This scrap is worth about <0>{value}</0> in material. An approver must enter their PIN before it is recorded."
 msgstr "Ce rebut vaut environ <0>{value}</0> en matière première. Un approbateur doit saisir son code PIN avant l'enregistrement."
+msgid "This scrap is worth about <0>{value}</0> in material. An approver must enter their PIN before it is recorded."
+msgstr "Ce rebut vaut environ <0>{value}</0> en matière. Un approbateur doit saisir son PIN avant son enregistrement."
 
 msgid "This stops your clock and posts the job's time. The job can no longer change."
 msgstr "Cela arrête votre chronomètre et comptabilise le temps de l'ordre. L'ordre ne peut plus être modifié."
@@ -4873,6 +4890,7 @@ msgstr "Sans code PIN, la déconnexion est le seul moyen de quitter le mode cons
 
 msgid "Work"
 msgstr "Travail"
+msgstr "Sans PIN, la déconnexion est le seul moyen de quitter le mode console."
 
 msgid "Work Center"
 msgstr "Poste de travail"
@@ -4915,6 +4933,7 @@ msgstr "Vous n'avez pas la compétence {processName}"
 
 msgid "You have no console PIN"
 msgstr "Vous n'avez pas de code PIN de console"
+msgstr "Vous n'avez pas de PIN de console"
 
 msgid "You need {pageList}"
 msgstr "Vous avez besoin de {pageList}"
@@ -4924,6 +4943,7 @@ msgstr "Vous avez besoin de {pageList} : {levelName}"
 
 msgid "You need access to {pageList}"
 msgstr "Vous avez besoin d'un accès à {pageList}"
+msgstr "Vous devez avoir accès à {pageList}"
 
 msgid "You've been clocked in for {hoursElapsed} hours. Did you forget to clock out?"
 msgstr "Vous êtes pointé(e) depuis {hoursElapsed} heures. Avez-vous oublié le pointage fin ?"
