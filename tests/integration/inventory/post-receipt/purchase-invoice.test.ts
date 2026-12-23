@@ -713,37 +713,49 @@ test("force deleting an invoice with a receipt still in Draft leaves no cost lay
   });
 });
 
-/** Names a cost row so that it is read before or after the others. */
-const renameLayer = ({ f }: Setup, where: { cost: number }, id: string) =>
-  f.db
-    .updateTable("costLedger")
-    .set({ id: `${id}-${f.prefix}` })
-    .where("companyId", "=", f.companyId)
-    .where("cost", "=", where.cost)
-    .execute();
+test.for([
+  { draft: "the same quantity at another price", quantity: 4, price: 9 },
+  { draft: "another quantity at the same cost", quantity: 2, price: 10 },
+  { draft: "a line split in two", quantity: 6, price: 5, split: 1 }
+])(
+  "force deleting closes the layer of the goods still in Draft, not the received one: $draft",
+  async ({ quantity, price, split }, { db, client }) => {
+    const setup = await setUp(db, client);
+    const { f, items, inventory } = setup;
+    const { invoiceId, posted, draft } = await receiveOneOfTwo(setup, {
+      quantity,
+      price
+    });
+    if (split) {
+      const line = await lineOf(f, draft, items.batch);
+      unwrap(
+        await splitReceiptLine(inventory, {
+          receiptId: draft,
+          receiptLineId: line.id,
+          locationId: f.otherLocationId,
+          quantity: split
+        })
+      );
+    }
+    // Layers are read by id, which is random: the received one (4 at 5) first.
+    await f.db
+      .updateTable("costLedger")
+      .set({ id: `0-${f.prefix}` })
+      .where("companyId", "=", f.companyId)
+      .where("quantity", "=", 4)
+      .where("cost", "=", 20)
+      .execute();
+    await useStock(setup, items.batch, "LOT-1");
 
-test("force deleting closes the layer of the goods still in Draft, not one of the same quantity at another price", async ({
-  db,
-  client
-}) => {
-  const setup = await setUp(db, client);
-  const { invoiceId, posted } = await receiveOneOfTwo(setup, {
-    quantity: 4,
-    price: 9
-  });
-  // The received goods' layer (4 at 5) is read first.
-  await renameLayer(setup, { cost: 20 }, "0");
-  await useStock(setup, setup.items.batch, "LOT-1");
+    await forceDeleteInvoice(setup, invoiceId);
 
-  await forceDeleteInvoice(setup, invoiceId);
-
-  // Taking the 4 at 9 for the received ones would leave 16 here.
-  expect(await stateOf(setup, posted)).toMatchObject({
-    gl: { inventory: 0, wip: 0, payables: 0 },
-    variance: 0,
-    open: 0
-  });
-});
+    expect(await stateOf(setup, posted)).toMatchObject({
+      gl: { inventory: 0, wip: 0, payables: 0 },
+      variance: 0,
+      open: 0
+    });
+  }
+);
 
 test("force deleting leaves an order line's price adjustment out of the goods still in Draft", async ({
   db,
@@ -752,8 +764,8 @@ test("force deleting leaves an order line's price adjustment out of the goods st
   const setup = await setUp(db, client);
   const { f, items } = setup;
   const { invoiceId } = await receiveOneOfTwo(setup);
-  // What billing 6 received on an order at 2 more than the order adds to
-  // their layer.
+  // What billing 6 received on an order at 5 more than the order adds to
+  // their layer: the quantity and cost of the 6 still in Draft.
   const layer = {
     itemId: items.batch,
     itemLedgerType: "Purchase",
@@ -782,7 +794,7 @@ test("force deleting leaves an order line's price adjustment out of the goods st
           appliesToCostLedgerId: `1-${f.prefix}`,
           documentType: "Purchase Invoice",
           documentId: invoiceId,
-          cost: 12
+          cost: 30
         }
       ])
       .execute();
@@ -796,6 +808,7 @@ test("force deleting leaves an order line's price adjustment out of the goods st
     .select("remainingQuantity")
     .where("companyId", "=", f.companyId)
     .where("documentId", "=", invoiceId)
+    .where("adjustment", "=", false)
     .where("cost", "=", 30)
     .executeTakeFirstOrThrow();
   expect(draftLayer.remainingQuantity).toBe(0);
