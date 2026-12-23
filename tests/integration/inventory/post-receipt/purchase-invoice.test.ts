@@ -29,6 +29,8 @@ import {
   postReceipt,
   setReceiptLineBatch,
   setReceiptLineSerial,
+  splitReceiptLine,
+  updateReceipt,
   updateReceiptLines
 } from "~/modules/inventory/inventory.server";
 import {
@@ -81,16 +83,10 @@ type Line = {
   itemId: string;
   quantity: number;
   price: number;
-  locationId?: string;
+  locationId?: string | null;
 };
 
-/** Posts an invoice as the post dialog does for tracked items, and returns it
- *  with the receipt it left in Draft. */
-async function postInvoice(
-  { f, invoicing }: Setup,
-  lines: Line[],
-  { shipping = 0, skipReceiptPost = true } = {}
-) {
+async function draftInvoice({ f }: Setup, lines: Line[], shipping = 0) {
   const invoiceId = `${f.prefix}-invoice`;
   await seedBatch(f, async (trx) => {
     const interaction = await trx
@@ -134,15 +130,27 @@ async function postInvoice(
           conversionFactor: 1,
           inventoryUnitOfMeasureCode: "EA",
           purchaseUnitOfMeasureCode: "EA",
-          locationId: line.locationId ?? f.locationId,
+          locationId:
+            line.locationId === undefined ? f.locationId : line.locationId,
           companyId: f.companyId,
           createdBy: USER
         }))
       )
       .execute();
   });
+  return invoiceId;
+}
+
+/** Posts an invoice as the post dialog does for tracked items, and returns it
+ *  with the receipt it left in Draft. */
+async function postInvoice(
+  setup: Setup,
+  lines: Line[],
+  { shipping = 0, skipReceiptPost = true } = {}
+) {
+  const invoiceId = await draftInvoice(setup, lines, shipping);
   const posted = unwrap(
-    await postPurchaseInvoice(invoicing, { invoiceId, skipReceiptPost })
+    await postPurchaseInvoice(setup.invoicing, { invoiceId, skipReceiptPost })
   );
   return { invoiceId, receiptId: posted.receiptId! };
 }
@@ -226,7 +234,10 @@ async function stateOf({ f, items }: Setup, receiptId: string) {
       .execute(),
     f.db
       .selectFrom("costLedger")
-      .select(sql<number>`count(*)::int`.as("count"))
+      .select([
+        sql<number>`count(*)::int`.as("count"),
+        sql<number>`sum("remainingQuantity")::float`.as("open")
+      ])
       .where("companyId", "=", f.companyId)
       .where("quantity", ">", 0)
       .executeTakeFirstOrThrow(),
@@ -254,6 +265,9 @@ async function stateOf({ f, items }: Setup, receiptId: string) {
     },
     units: units.map((unit) => `${unit.readableId} ${unit.status} ${unit.qty}`),
     layers: layers.count,
+    /** Units a cost layer still holds. */
+    open: layers.open,
+    variance: balance("adjustment-variance"),
     receipt: receipt.status
   };
 }
@@ -270,6 +284,8 @@ const RECEIVED = {
   onHand: { stock: 3, batch: 4, serial: 2 },
   units: ["LOT-1 Available 4", "SN-1 Available 1", "SN-2 Available 1"],
   layers: 3,
+  open: 9,
+  variance: 0,
   receipt: "Posted"
 };
 
@@ -292,6 +308,8 @@ test("a receipt an invoice left in Draft brings in its units and moves their cos
     onHand: { stock: 0, batch: 0, serial: 0 },
     units: [],
     layers: 3,
+    open: 9,
+    variance: 0,
     receipt: "Draft"
   });
 
@@ -406,38 +424,47 @@ test("voiding the invoice takes its posted receipt back", async ({
   });
 });
 
-test("voiding the invoice is refused once a received unit has left", async ({
-  db,
-  client
-}) => {
-  const setup = await setUp(db, client);
-  const { f, items } = setup;
-  const { invoiceId, receiptId } = await receiveMixed(setup);
-  const unit = await f.db
-    .selectFrom("trackedEntity")
-    .select("id")
-    .where("companyId", "=", f.companyId)
-    .where("readableId", "=", "SN-1")
-    .executeTakeFirstOrThrow();
+/** Takes one out with no journal, of the batch or serial `number` if given, so
+ *  voiding its receipt is refused. */
+async function useStock({ f }: Setup, itemId: string, number?: string) {
+  const unit = number
+    ? await f.db
+        .selectFrom("trackedEntity")
+        .select("id")
+        .where("companyId", "=", f.companyId)
+        .where("readableId", "=", number)
+        .executeTakeFirstOrThrow()
+    : null;
   await seedBatch(f, async (trx) => {
     await trx
       .insertInto("itemLedger")
       .values({
-        itemId: items.serial,
+        itemId,
         quantity: -1,
         locationId: f.locationId,
         entryType: "Negative Adjmt.",
-        trackedEntityId: unit.id,
+        trackedEntityId: unit?.id ?? null,
         postingDate: f.today,
         companyId: f.companyId,
         createdBy: USER
       })
       .execute();
   });
+}
+
+test("voiding the invoice is refused once a received unit has left", async ({
+  db,
+  client
+}) => {
+  const setup = await setUp(db, client);
+  const { invoiceId, receiptId } = await receiveMixed(setup);
+  await useStock(setup, setup.items.serial, "SN-1");
 
   const voided = await voidPurchaseInvoice(setup.invoicing, { invoiceId });
 
-  expect(voided.isErr()).toBe(true);
+  expect(voided.isErr() && voided.error.message).toBe(
+    "Cannot void: stock received for this invoice was moved, picked or shipped since. Move it back to where it was received, or ask an Admin to Force Delete the invoice."
+  );
   expect(await stateOf(setup, receiptId)).toMatchObject({
     gl: RECEIVED.gl,
     receipt: "Posted"
@@ -483,63 +510,82 @@ async function admins({ f }: Setup) {
   return { requester, approver };
 }
 
+async function requestForceDelete(
+  setup: Setup,
+  document: {
+    documentType: "purchaseInvoice" | "receipt";
+    documentId: string;
+    confirmation: string;
+  }
+) {
+  const admin = await admins(setup);
+  const access = { invoicing: "all", inventory: "all" } as const;
+  const requested = await requestDocumentForceDelete(
+    setup.as.employee(access, { userId: admin.requester }),
+    { ...document, reason: "Entered twice", approverId: admin.approver }
+  );
+  return {
+    requested,
+    approver: setup.as.employee(access, { userId: admin.approver })
+  };
+}
+
+async function forceDeleteInvoice(setup: Setup, invoiceId: string) {
+  const { requested, approver } = await requestForceDelete(setup, {
+    documentType: "purchaseInvoice",
+    documentId: invoiceId,
+    confirmation: "INV-1"
+  });
+  unwrap(
+    await decideDocumentForceDelete(approver, {
+      documentType: "purchaseInvoice",
+      requestId: unwrap(requested).requestId,
+      decision: "approve"
+    })
+  );
+}
+
 test("force deleting the invoice after a unit has left still takes every unit out", async ({
   db,
   client
 }) => {
   const setup = await setUp(db, client);
-  const { f, items, as } = setup;
   const { invoiceId, receiptId } = await receiveMixed(setup);
-  // One stocked part is used, so the void refuses and the force delete
-  // reverses by journal.
-  await seedBatch(f, async (trx) => {
-    await trx
-      .insertInto("itemLedger")
-      .values({
-        itemId: items.stock,
-        quantity: -1,
-        locationId: f.locationId,
-        entryType: "Negative Adjmt.",
-        postingDate: f.today,
-        companyId: f.companyId,
-        createdBy: USER
-      })
-      .execute();
-  });
-  const admin = await admins(setup);
-  const requested = unwrap(
-    await requestDocumentForceDelete(
-      as.employee({ invoicing: "all" }, { userId: admin.requester }),
-      {
-        documentType: "purchaseInvoice",
-        documentId: invoiceId,
-        reason: "Entered twice",
-        confirmation: "INV-1",
-        approverId: admin.approver
-      }
-    )
-  );
-  unwrap(
-    await decideDocumentForceDelete(
-      as.employee({ invoicing: "all" }, { userId: admin.approver }),
-      {
-        documentType: "purchaseInvoice",
-        requestId: requested.requestId,
-        decision: "approve"
-      }
-    )
-  );
+  await useStock(setup, setup.items.stock);
 
-  const state = await stateOf(setup, receiptId);
-  expect(state.gl.wip).toBe(0);
-  expect(state.gl.payables).toBe(0);
-  expect(state.onHand).toEqual({ stock: -1, batch: 0, serial: 0 });
-  expect(state.units).toEqual([
-    "LOT-1 Consumed 0",
-    "SN-1 Consumed 0",
-    "SN-2 Consumed 0"
-  ]);
-  expect(state.receipt).toBe("Voided");
+  await forceDeleteInvoice(setup, invoiceId);
+
+  expect(await stateOf(setup, receiptId)).toMatchObject({
+    gl: { inventory: 0, wip: 0, payables: 0 },
+    variance: 0,
+    onHand: { stock: -1, batch: 0, serial: 0 },
+    units: ["LOT-1 Consumed 0", "SN-1 Consumed 0", "SN-2 Consumed 0"],
+    receipt: "Voided"
+  });
+});
+
+test("force deleting the receipt is refused: its cost is its invoice's", async ({
+  db,
+  client
+}) => {
+  const setup = await setUp(db, client);
+  const { receiptId } = await receiveMixed(setup);
+  const { receiptId: number } = await setup.f.db
+    .selectFrom("receipt")
+    .select("receiptId")
+    .where("id", "=", receiptId)
+    .where("companyId", "=", setup.f.companyId)
+    .executeTakeFirstOrThrow();
+
+  const { requested } = await requestForceDelete(setup, {
+    documentType: "receipt",
+    documentId: receiptId,
+    confirmation: number
+  });
+
+  expect(requested.isErr() && requested.error.message).toBe(
+    `${number} received the goods of purchase invoice INV-1. Void or Force Delete the invoice instead: its receipts go with it.`
+  );
 });
 
 test("after the cutover, the receipt of an invoice from before it is refused", async ({
@@ -604,12 +650,9 @@ test("an Average item's cost and WIP come out exact when the price does not divi
   expect(cost.unitCost).toBeCloseTo(3.66666, 4);
 });
 
-test("with one receipt per location, voiding takes back the posted one and leaves the other to delete", async ({
-  db,
-  client
-}) => {
-  const setup = await setUp(db, client);
-  const { f, items, inventory, invoicing } = setup;
+/** Bills 4 of a batch at one location and 6 at another, and receives the 4. */
+async function receiveOneOfTwo(setup: Setup) {
+  const { f, items } = setup;
   const { invoiceId } = await postInvoice(setup, [
     { itemId: items.batch, quantity: 4, price: 5 },
     {
@@ -626,25 +669,110 @@ test("with one receipt per location, voiding takes back the posted one and leave
     .execute();
   const at = (locationId: string) =>
     receipts.find((receipt) => receipt.locationId === locationId)!.id;
-  await enterBatch(setup, at(f.locationId), 4);
-  unwrap(await postReceipt(inventory, { receiptId: at(f.locationId) }));
-  expect(await stateOf(setup, at(f.locationId))).toMatchObject({
+  const posted = at(f.locationId);
+  await enterBatch(setup, posted, 4);
+  unwrap(await postReceipt(setup.inventory, { receiptId: posted }));
+  return { invoiceId, posted, draft: at(f.otherLocationId) };
+}
+
+test("with one receipt per location, voiding takes back the posted one and leaves the other to delete", async ({
+  db,
+  client
+}) => {
+  const setup = await setUp(db, client);
+  const { invoiceId, posted, draft } = await receiveOneOfTwo(setup);
+  expect(await stateOf(setup, posted)).toMatchObject({
     gl: { inventory: 20, wip: 30, payables: 50 },
     onHand: { batch: 4 },
     receipt: "Posted"
   });
 
-  unwrap(await voidPurchaseInvoice(invoicing, { invoiceId }));
+  unwrap(await voidPurchaseInvoice(setup.invoicing, { invoiceId }));
 
-  expect(await stateOf(setup, at(f.locationId))).toMatchObject({
+  expect(await stateOf(setup, posted)).toMatchObject({
     gl: { inventory: 0, wip: 0, payables: 0 },
     onHand: { batch: 0 },
     receipt: "Voided"
   });
-  expect((await stateOf(setup, at(f.otherLocationId))).receipt).toBe("Draft");
+  expect((await stateOf(setup, draft)).receipt).toBe("Draft");
 });
 
-test("a receipt line deleted from the draft is refused, not left in WIP", async ({
+test("force deleting an invoice with a receipt still in Draft leaves no cost layer open for its goods", async ({
+  db,
+  client
+}) => {
+  const setup = await setUp(db, client);
+  const { invoiceId, posted } = await receiveOneOfTwo(setup);
+  await useStock(setup, setup.items.batch, "LOT-1");
+
+  await forceDeleteInvoice(setup, invoiceId);
+
+  expect(await stateOf(setup, posted)).toMatchObject({
+    gl: { inventory: 0, wip: 0, payables: 0 },
+    variance: 0,
+    open: 0
+  });
+});
+
+test("while its invoice stands, the Draft receipt keeps its lines, source and location", async ({
+  db,
+  client
+}) => {
+  const setup = await setUp(db, client);
+  const { f, items, inventory } = setup;
+  const { invoiceId, receiptId } = await postInvoice(setup, [
+    { itemId: items.batch, quantity: 4, price: 5 }
+  ]);
+  const line = await lineOf(f, receiptId, items.batch);
+
+  const deleted = await deleteReceipt(inventory, { receiptId });
+  expect(deleted.isErr() && deleted.error.message).toBe(
+    "This receipt brings in goods billed on purchase invoice INV-1. Void the invoice first."
+  );
+  const lineDeleted = await deleteReceiptLine(inventory, {
+    receiptLineId: line.id
+  });
+  expect(lineDeleted.isErr() && lineDeleted.error.message).toBe(
+    "This receipt brings in goods billed on purchase invoice INV-1. Void the invoice first."
+  );
+  const moved = await updateReceipt(inventory, {
+    id: receiptId,
+    receiptId: "RE-1",
+    sourceDocument: "Purchase Invoice",
+    sourceDocumentId: invoiceId,
+    locationId: f.otherLocationId
+  });
+  expect(moved.isErr() && moved.error.message).toBe(
+    "This receipt brings in goods billed on purchase invoice INV-1. Void the invoice first."
+  );
+
+  await enterBatch(setup, receiptId, 4);
+  unwrap(await postReceipt(inventory, { receiptId }));
+});
+
+test("a line split off a Draft receipt line can be deleted again", async ({
+  db,
+  client
+}) => {
+  const setup = await setUp(db, client);
+  const { f, items, inventory } = setup;
+  const { receiptId } = await postInvoice(setup, [
+    { itemId: items.batch, quantity: 4, price: 5 }
+  ]);
+  const line = await lineOf(f, receiptId, items.batch);
+  unwrap(
+    await splitReceiptLine(inventory, {
+      receiptId,
+      receiptLineId: line.id,
+      locationId: f.locationId,
+      quantity: 1
+    })
+  );
+
+  unwrap(await deleteReceiptLine(inventory, { receiptLineId: line.id }));
+});
+
+test("a receipt line that is gone is refused, not left in WIP", async ({
   db,
   client
 }) => {
@@ -656,13 +784,76 @@ test("a receipt line deleted from the draft is refused, not left in WIP", async 
   ]);
   await enterBatch(setup, receiptId, 4);
   const line = await lineOf(f, receiptId, items.stock);
-  unwrap(await deleteReceiptLine(inventory, { receiptLineId: line.id }));
+  await f.db
+    .deleteFrom("receiptLine")
+    .where("id", "=", line.id)
+    .where("companyId", "=", f.companyId)
+    .execute();
 
   const posted = await postReceipt(inventory, { receiptId });
 
   expect(posted.isErr() && posted.error.message).toBe(
     `${f.prefix}-PART: the invoice bills 3 and this receipt receives 0. Receive the invoiced quantity, or void the invoice and enter what arrived.`
   );
+});
+
+test("an invoice whose goods wait for a receipt needs a location on their lines", async ({
+  db,
+  client
+}) => {
+  const setup = await setUp(db, client);
+  const { f, items, invoicing } = setup;
+  const invoiceId = await draftInvoice(setup, [
+    { itemId: items.batch, quantity: 4, price: 5 },
+    { itemId: items.stock, quantity: 3, price: 10, locationId: null }
+  ]);
+
+  const posted = await postPurchaseInvoice(invoicing, {
+    invoiceId,
+    skipReceiptPost: true
+  });
+
+  expect(posted.isErr() && posted.error.message).toBe(
+    `${f.prefix}-PART: set a location on its line, so it can be received.`
+  );
+  const invoice = await f.db
+    .selectFrom("purchaseInvoice")
+    .select("status")
+    .where("id", "=", invoiceId)
+    .where("companyId", "=", f.companyId)
+    .executeTakeFirstOrThrow();
+  expect(invoice.status).toBe("Draft");
+});
+
+test("a line billed with no location never had a receipt, so it holds back no other", async ({
+  db,
+  client
+}) => {
+  const setup = await setUp(db, client);
+  const { f, items, inventory } = setup;
+  const { invoiceId, receiptId } = await postInvoice(setup, [
+    { itemId: items.batch, quantity: 4, price: 5 },
+    { itemId: items.stock, quantity: 3, price: 10 }
+  ]);
+  await enterBatch(setup, receiptId, 4);
+  // As an invoice posted before a location was required left it.
+  const line = await lineOf(f, receiptId, items.stock);
+  await withoutTriggers(f.db, async (trx) => {
+    await trx
+      .deleteFrom("receiptLine")
+      .where("id", "=", line.id)
+      .where("companyId", "=", f.companyId)
+      .execute();
+    await trx
+      .updateTable("purchaseInvoiceLine")
+      .set({ locationId: null })
+      .where("invoiceId", "=", invoiceId)
+      .where("itemId", "=", items.stock)
+      .where("companyId", "=", f.companyId)
+      .execute();
+  });
+
+  unwrap(await postReceipt(inventory, { receiptId }));
 });
 
 test("a receipt that waits on its invoice's void is refused once the void commits", async ({

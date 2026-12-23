@@ -20954,7 +20954,14 @@ export async function postPurchaseInvoice(
           db,
           "item",
           { id: itemIds, companyId },
-          { columns: ["id", "itemTrackingType", "replenishmentSystem"] }
+          {
+            columns: [
+              "id",
+              "itemTrackingType",
+              "readableIdWithRevision",
+              "replenishmentSystem"
+            ]
+          }
         ),
       () =>
         many(
@@ -21616,6 +21623,17 @@ export async function postPurchaseInvoice(
           // Services are never received, so they must not materialize a
           // receipt document — only the expense + AP entries.
           if (invoiceLine.invoiceLineType !== "Service") {
+            if (
+              skipReceiptPost &&
+              !invoiceLine.locationId &&
+              itemTrackingType !== "Non-Inventory"
+            ) {
+              // Receipts are per location: with none, the goods could never
+              // be received and their cost would stay in work in process.
+              throw new ValidationError({
+                message: `${item?.readableIdWithRevision ?? "A line"}: set a location on its line, so it can be received.`
+              });
+            }
             receiptLineInserts.push({
               itemId: invoiceLine.itemId!,
               lineId: invoiceLine.id,
@@ -22636,15 +22654,40 @@ export async function getForceDeleteDocument(
 /**
  * Why the document cannot be force deleted right now, or null. Force delete
  * is the emergency override: it unapplies what is applied to the document,
- * voids it, and reverses it by journal when the void refuses, so the only
- * refusal is a document still being posted.
+ * voids it, and reverses it by journal when the void refuses. So it refuses
+ * only a document still being posted, and a receipt that brought in a purchase
+ * invoice's goods on its own: their cost layers are the invoice's.
  */
 export async function getForceDeleteRefusal(
-  _db: Kysely<KyselyDatabase> | KyselyTx,
-  { document }: { companyId: string; document: ForceDeleteDocument }
+  db: Kysely<KyselyDatabase> | KyselyTx,
+  { companyId, document }: { companyId: string; document: ForceDeleteDocument }
 ): Promise<string | null> {
   if (document.step === "busy") {
     return `${document.readableId} is being posted. Try again in a moment.`;
+  }
+  if (
+    document.documentType === "receipt" &&
+    document.sourceDocument === "Purchase Invoice" &&
+    document.step === "void"
+  ) {
+    const invoice = await db
+      .selectFrom("purchaseInvoice")
+      .select("invoiceId")
+      .where("id", "=", document.sourceDocumentId ?? "")
+      .where("companyId", "=", companyId)
+      .where((eb) =>
+        eb.exists(
+          eb
+            .selectFrom("itemLedger")
+            .select("itemLedger.id")
+            .where("itemLedger.companyId", "=", companyId)
+            .where("itemLedger.documentId", "=", document.id)
+        )
+      )
+      .executeTakeFirst();
+    if (invoice) {
+      return `${document.readableId} received the goods of purchase invoice ${invoice.invoiceId}. Void or Force Delete the invoice instead: its receipts go with it.`;
+    }
   }
   return null;
 }
@@ -23625,6 +23668,9 @@ export async function reverseDocumentByJournal(
     }
 
     // 2. Stock.
+    if (document.documentType === "purchaseInvoice") {
+      await closeUnreceivedLayers(tx, companyId, document.id);
+    }
     await reverseDocumentStock(tx, {
       companyId,
       userId,
@@ -23875,6 +23921,78 @@ async function reverseBeforeCutover(
           ])
     ])
     .execute();
+}
+
+/**
+ * Takes out of a purchase invoice's cost layers the goods its unposted
+ * receipts never brought in. The stock reversal adjusts out only what was
+ * received, so the rest would stay open with no stock behind it.
+ */
+async function closeUnreceivedLayers(
+  tx: Kysely<KyselyDatabase> | KyselyTx,
+  companyId: string,
+  invoiceId: string
+): Promise<void> {
+  const unreceived = await tx
+    .selectFrom("purchaseInvoiceLine")
+    .select(["itemId", "quantity", "conversionFactor"])
+    .where("companyId", "=", companyId)
+    .where("invoiceId", "=", invoiceId)
+    .where("id", "in", (eb) =>
+      eb
+        .selectFrom("receiptLine")
+        .innerJoin("receipt", (join) =>
+          join
+            .onRef("receipt.id", "=", "receiptLine.receiptId")
+            .onRef("receipt.companyId", "=", "receiptLine.companyId")
+        )
+        .select("receiptLine.lineId")
+        .where("receipt.companyId", "=", companyId)
+        .where("receipt.sourceDocument", "=", "Purchase Invoice")
+        .where("receipt.sourceDocumentId", "=", invoiceId)
+        .where("receipt.status", "in", ["Draft", "Pending"])
+    )
+    .execute();
+  if (unreceived.length === 0) return;
+  const layers = await tx
+    .selectFrom("costLedger")
+    .select(["id", "itemId", "remainingQuantity"])
+    .where("companyId", "=", companyId)
+    .where("documentType", "=", "Purchase Invoice")
+    .where("documentId", "=", invoiceId)
+    .where("remainingQuantity", ">", 0)
+    .orderBy("id")
+    .forUpdate()
+    .execute();
+  const taken = new Map<string, number>();
+  const openIn = (layer: (typeof layers)[number]) =>
+    round(Number(layer.remainingQuantity) - (taken.get(layer.id) ?? 0));
+  for (const line of unreceived) {
+    let left = round(line.quantity * (line.conversionFactor ?? 1));
+    const ofItem = layers.filter((layer) => layer.itemId === line.itemId);
+    // The layer the line opened first, if it is still whole.
+    const own = ofItem.find((layer) => openIn(layer) === left);
+    for (const layer of own ? [own] : ofItem) {
+      const quantity = Math.min(left, openIn(layer));
+      if (quantity <= 0) continue;
+      taken.set(layer.id, (taken.get(layer.id) ?? 0) + quantity);
+      left = round(left - quantity);
+    }
+  }
+  await inOrder(
+    [...taken].map(
+      ([id, quantity]) =>
+        () =>
+          tx
+            .updateTable("costLedger")
+            .set((eb) => ({
+              remainingQuantity: eb("remainingQuantity", "-", quantity)
+            }))
+            .where("id", "=", id)
+            .where("companyId", "=", companyId)
+            .execute()
+    )
+  );
 }
 
 /**

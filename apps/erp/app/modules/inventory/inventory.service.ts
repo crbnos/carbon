@@ -60,6 +60,7 @@ import {
   type AutomaticJournalStatus,
   assertPostingStatusUnchanged,
   journalPostingStatus,
+  readAccountingCutoverDate,
   readPostingContext,
   resolveDefaultAccount
 } from "@carbon/database/journal-posting-status";
@@ -1663,11 +1664,39 @@ export async function saveReceiptSerialProperties(
 export async function deleteDraftReceiptLine(
   db: Kysely<KyselyDatabase>,
   args: { companyId: string; receiptLineId: string }
-): Promise<"deleted" | "notFound" | "locked"> {
+): Promise<"deleted" | "notFound" | "locked" | { refusal: string }> {
   return db.transaction().execute(async (trx) => {
     const status = await holdReceiptLine(trx, args);
     if (!status) return "notFound";
     if (status !== "Draft") return "locked";
+    const line = await trx
+      .selectFrom("receiptLine")
+      .select((eb) => [
+        "receiptId",
+        // A line split in two can lose one of them.
+        eb
+          .exists(
+            eb
+              .selectFrom("receiptLine as other")
+              .select("other.id")
+              .whereRef("other.receiptId", "=", "receiptLine.receiptId")
+              .whereRef("other.companyId", "=", "receiptLine.companyId")
+              .whereRef("other.lineId", "=", "receiptLine.lineId")
+              .whereRef("other.id", "!=", "receiptLine.id")
+          )
+          .as("isSplit")
+      ])
+      .where("id", "=", args.receiptLineId)
+      .where("companyId", "=", args.companyId)
+      .executeTakeFirstOrThrow();
+    if (!line.isSplit) {
+      const refusal = await invoicedReceiptRefusal(
+        trx,
+        args.companyId,
+        line.receiptId
+      );
+      if (refusal) return { refusal };
+    }
     const deleted = await trx
       .deleteFrom("receiptLine")
       .where("id", "=", args.receiptLineId)
@@ -16474,11 +16503,15 @@ export function findVoidShortfalls(
 export const RECEIPT_VOID_STOCK_MOVED_ERROR =
   "Cannot void: stock received on this receipt was moved, picked or shipped since it was received. Correct the remainder with an inventory adjustment instead.";
 
+const INVOICED_STOCK_MOVED_ERROR =
+  "Cannot void: stock received for this invoice was moved, picked or shipped since. Move it back to where it was received, or ask an Admin to Force Delete the invoice.";
+
 /** Refuses the void when the received stock is no longer where it was received. */
 export async function assertReceivedStockOnHand(
   trx: VoidGuardDb,
   companyId: string,
-  reversingRows: ReversingRow[]
+  reversingRows: ReversingRow[],
+  message = RECEIPT_VOID_STOCK_MOVED_ERROR
 ): Promise<void> {
   const removing = reversingRows.filter((row) => row.quantity < 0);
   if (removing.length === 0) return;
@@ -16518,7 +16551,7 @@ export async function assertReceivedStockOnHand(
   }
 
   if (findVoidShortfalls(reversingRows, onHand).length > 0) {
-    throw new ValidationError({ message: RECEIPT_VOID_STOCK_MOVED_ERROR });
+    throw new ValidationError({ message });
   }
 }
 
@@ -16860,6 +16893,7 @@ async function postInvoicedReceipt(
           .select([
             "purchaseInvoiceLine.id",
             "purchaseInvoiceLine.projectId",
+            "purchaseInvoiceLine.locationId",
             "purchaseInvoiceLine.quantity",
             "purchaseInvoiceLine.conversionFactor",
             "item.readableIdWithRevision",
@@ -16918,12 +16952,14 @@ async function postInvoicedReceipt(
     );
   }
   // A line on another receipt of the invoice (one per location) is that
-  // receipt's to check. A line on none was deleted from its draft.
+  // receipt's to check. A line on none was deleted from its draft, unless it
+  // has no location: that one never had a receipt.
   const linesOnAReceipt = new Set(invoiceReceiptLines.map((row) => row.lineId));
   for (const line of invoiceLines) {
     if (line.itemTrackingType === "Non-Inventory") continue;
     const isOurs =
-      receivedByInvoiceLine.has(line.id) || !linesOnAReceipt.has(line.id);
+      receivedByInvoiceLine.has(line.id) ||
+      (!!line.locationId && !linesOnAReceipt.has(line.id));
     if (!isOurs) continue;
     const invoiced = round(line.quantity * (line.conversionFactor ?? 1));
     const received = round(receivedByInvoiceLine.get(line.id) ?? 0);
@@ -17276,7 +17312,8 @@ export async function voidInvoicedReceipts(
       await assertReceivedStockOnHand(
         trx,
         companyId,
-        reversingStock.map(toReversingRow)
+        reversingStock.map(toReversingRow),
+        INVOICED_STOCK_MOVED_ERROR
       );
       await applyAverageCostChanges(trx, {
         companyId,
@@ -17361,6 +17398,41 @@ export async function receivedValueOfInvoicedReceipts(
     );
   }
   return [...byItem].map(([itemId, cost]) => ({ itemId, cost }));
+}
+
+/**
+ * Why a receipt cannot be deleted or given another source, or null. While the
+ * purchase invoice that created it stands, the cost the invoice holds in work
+ * in process would have no receipt left to clear it. A voided, deleted or
+ * pre-cutover invoice holds none.
+ */
+export async function invoicedReceiptRefusal(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  receiptId: string
+): Promise<string | null> {
+  const invoice = await db
+    .selectFrom("receipt")
+    .innerJoin("purchaseInvoice", (join) =>
+      join
+        .onRef("purchaseInvoice.id", "=", "receipt.sourceDocumentId")
+        .onRef("purchaseInvoice.companyId", "=", "receipt.companyId")
+    )
+    .select(["purchaseInvoice.invoiceId", "purchaseInvoice.postingDate"])
+    .where("receipt.id", "=", receiptId)
+    .where("receipt.companyId", "=", companyId)
+    .where("receipt.sourceDocument", "=", "Purchase Invoice")
+    .where("purchaseInvoice.status", "!=", "Voided")
+    .executeTakeFirst();
+  if (!invoice) return null;
+  const cutoverDate = await readAccountingCutoverDate(db, companyId);
+  if (
+    invoice.postingDate &&
+    isBeforeCutover(invoice.postingDate, cutoverDate)
+  ) {
+    return null;
+  }
+  return `This receipt brings in goods billed on purchase invoice ${invoice.invoiceId}. Void the invoice first.`;
 }
 
 /** The Posted receipts a purchase invoice created, locked. Their open Put

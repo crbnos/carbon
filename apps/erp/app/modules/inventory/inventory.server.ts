@@ -270,9 +270,9 @@ export const createReceipt = defineServiceFn({
  * @remarks
  * A changed source document or location rebuilds the receipt's lines from
  * the new source (a purchase order, a sales return order or an inbound
- * transfer), and is refused once the receipt is not Draft. Otherwise the
- * fields are saved as sent. A rental receipt keeps its rental agreement:
- * changing it is refused.
+ * transfer), and is refused once the receipt is not Draft, or while the
+ * purchase invoice that created it stands. Otherwise the fields are saved as
+ * sent. A rental receipt keeps its rental agreement: changing it is refused.
  *
  * @mcp
  */
@@ -327,6 +327,14 @@ export const updateReceipt = defineServiceFn({
         message:
           "Only a Draft receipt can change its source document or location"
       });
+    }
+    if (rebuild) {
+      const invoiced = await service.invoicedReceiptRefusal(
+        ctx.asSystem.pg,
+        ctx.company.id,
+        id
+      );
+      if (invoiced) return new RuleError({ message: invoiced });
     }
     if (!rebuild) {
       const updated = await service.upsertReceipt(ctx.asCaller.supabase, {
@@ -5574,7 +5582,8 @@ export const deleteKanban = defineServiceFn({
  *
  * @remarks
  * Removes the receipt and its lines. A posted receipt is refused: void it
- * instead.
+ * instead. So is the Draft receipt of a purchase invoice that stands: void
+ * the invoice first.
  *
  * @mcp destructive
  */
@@ -5599,6 +5608,12 @@ export const deleteReceipt = defineServiceFn({
     if (receipt.data.postingDate) {
       return new RuleError({ message: "Cannot delete a posted receipt" });
     }
+    const refusal = await service.invoicedReceiptRefusal(
+      ctx.asSystem.pg,
+      ctx.company.id,
+      input.receiptId
+    );
+    if (refusal) return new RuleError({ message: refusal });
     return unwrap(
       ctx,
       await service.deleteReceipt(ctx.asCaller.supabase, input.receiptId)
@@ -5611,7 +5626,8 @@ export const deleteReceipt = defineServiceFn({
  *
  * @remarks
  * Removes the receipt line with `receiptLineId`. Refused when its receipt is
- * not Draft.
+ * not Draft, or when it is the last line for goods a purchase invoice bills:
+ * void the invoice first.
  *
  * @mcp destructive
  */
@@ -5638,6 +5654,8 @@ export const deleteReceiptLine = defineServiceFn({
       });
     }
     if (deleted === "locked") return new RuleError({ message: RECEIPT_LOCKED });
+    if (deleted !== "deleted")
+      return new RuleError({ message: deleted.refusal });
     return [{ id: input.receiptLineId }];
   }
 });
