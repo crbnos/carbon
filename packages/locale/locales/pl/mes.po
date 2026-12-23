@@ -1374,6 +1374,9 @@ msgstr "Termin {0}"
 msgid "Due Date"
 msgstr "Termin realizacji"
 
+msgid "Due first"
+msgstr "Najbliższy termin"
+
 #. placeholder {0}: board.dueSoon.days
 msgid "Due in the next {0} days?"
 msgstr "Należy w ciągu następnych {0} dni?"
@@ -4033,6 +4036,9 @@ msgstr "Jednolity"
 
 msgid "Something else"
 msgstr "Coś innego"
+
+msgid "Sort jobs"
+msgstr "Sortuj zlecenia produkcyjne"
 
 msgid "Source"
 msgstr "Źródło"

@@ -1374,6 +1374,9 @@ msgstr "Vence {0}"
 msgid "Due Date"
 msgstr "Fecha de vencimiento"
 
+msgid "Due first"
+msgstr "Próximas a vencer primero"
+
 #. placeholder {0}: board.dueSoon.days
 msgid "Due in the next {0} days?"
 msgstr "¿Vencimiento en los próximos {0} días?"
@@ -4033,6 +4036,9 @@ msgstr "Sólido"
 
 msgid "Something else"
 msgstr "Otra cosa"
+
+msgid "Sort jobs"
+msgstr "Ordenar órdenes de trabajo"
 
 msgid "Source"
 msgstr "Origen"

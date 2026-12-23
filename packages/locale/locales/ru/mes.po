@@ -1374,6 +1374,9 @@ msgstr "Срок {0}"
 msgid "Due Date"
 msgstr "Срок выполнения"
 
+msgid "Due first"
+msgstr "Сначала ближайший срок"
+
 #. placeholder {0}: board.dueSoon.days
 msgid "Due in the next {0} days?"
 msgstr "Срок в течение следующих {0} дней?"
@@ -4033,6 +4036,9 @@ msgstr "Сплошной"
 
 msgid "Something else"
 msgstr "Другое"
+
+msgid "Sort jobs"
+msgstr "Сортировать производственные заказы"
 
 msgid "Source"
 msgstr "Источник"

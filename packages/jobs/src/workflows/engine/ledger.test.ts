@@ -6,6 +6,24 @@ import { describe, expect, it } from "vitest";
 import { redactForLog, redactText } from "./ledger";
 
 describe("redactForLog", () => {
+  it("preserves unrelated integration outputs named customFields", () => {
+    const output = { fields: { customFields: "Selected" } };
+    expect(redactForLog(output)).toEqual(output);
+  });
+
+  it("keeps custom fields out of Find snapshots while retaining the resolved value", () => {
+    const job = {
+      kind: "entity",
+      of: "job",
+      id: "j1",
+      row: { id: "j1", customFields: { daily: 4, private: "note" } }
+    };
+    expect(redactForLog({ result: [job], resolved: { daily: 4 } })).toEqual({
+      result: [{ ...job, row: { id: "j1", customFields: "[REDACTED]" } }],
+      resolved: { daily: 4 }
+    });
+  });
+
   it("redacts nested objects recursively", () => {
     const result = redactForLog({
       config: { apiKey: "live_abc", retries: 3 }

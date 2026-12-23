@@ -21,10 +21,14 @@ import { getDatabaseClient } from "~/services/database.server";
  */
 export function serviceContext(
   auth: CallerAuth,
-  { inPerson = false }: { inPerson?: boolean } = {}
+  {
+    inPerson = false,
+    workflowRunId
+  }: { inPerson?: boolean; workflowRunId?: string } = {}
 ): ServiceContext {
   return createServiceContext({
     inPerson,
+    workflowRunId,
     actor:
       auth.caller === "apiKey"
         ? {

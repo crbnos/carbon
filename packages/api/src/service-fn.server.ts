@@ -176,6 +176,7 @@ type Handles = {
   origin?: RequestOrigin;
   /** Absent: not a person in the app. */
   inPerson?: boolean;
+  workflowRunId?: string;
   caller: SupabaseClient<Database>;
   system: () => SupabaseClient<Database>;
   pg: () => Kysely<KyselyDatabase>;
@@ -348,6 +349,23 @@ class Context implements ServiceContext {
     return (await Result.tryPromise({
       try: () =>
         pg.transaction().execute(async (trx) => {
+          // Direct SQL does not inherit the owner client's workflow claim. Event
+          // triggers need the same run tag for origin filtering and loop checks.
+          const { workflowRunId } = this.handles;
+          if (workflowRunId) {
+            const claims = JSON.stringify({ workflow_run_id: workflowRunId });
+            await trx
+              .selectNoFrom((eb) =>
+                eb
+                  .fn("set_config", [
+                    eb.val("request.jwt.claims"),
+                    eb.val(claims),
+                    eb.val(true)
+                  ])
+                  .as("claims")
+              )
+              .execute();
+          }
           const tx = new Context(
             { ...this.handles, pg: () => trx },
             this.nested,

@@ -2,6 +2,7 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+import { CUSTOM_FIELD_PREFIX } from "../catalog/custom-fields";
 import type { CatalogInput, LinkFormat } from "../definition/catalog";
 import { linkState } from "../definition/links";
 import type {
@@ -9,6 +10,7 @@ import type {
   Pairs,
   Template,
   ValueOrRef,
+  ValueType,
   VariableRef
 } from "../definition/types";
 import type { Resolution, RuntimeContext, RuntimeValue } from "./types";
@@ -225,6 +227,28 @@ export async function resolveItem(
   return walk(ctx.item, ref.path, ctx);
 }
 
+// The catalog exposes a custom field as one segment. Its value lives in
+// customFields JSON unless the source already supplied that literal column.
+function columnValue(
+  row: Record<string, unknown>,
+  segment: string,
+  type: ValueType
+): unknown {
+  if (Object.hasOwn(row, segment)) return row[segment];
+  if (!segment.startsWith(CUSTOM_FIELD_PREFIX)) return undefined;
+  const fields = row.customFields;
+  const key = segment.slice(CUSTOM_FIELD_PREFIX.length);
+  if (!fields || typeof fields !== "object" || !Object.hasOwn(fields, key)) {
+    return undefined;
+  }
+  const value = (fields as Record<string, unknown>)[key];
+  // Forms store strings. Preserve a blank number as missing and "false" as off.
+  if (typeof value !== "string" || type.kind !== "primitive") return value;
+  if (type.of === "number" && !value.trim()) return null;
+  if (type.of === "boolean" && value === "false") return false;
+  return value;
+}
+
 /** A null anywhere along the path ends the walk as null rather than failing. */
 export async function walk(
   start: RuntimeValue,
@@ -272,7 +296,7 @@ export async function walk(
       };
     }
 
-    current = fromColumn(property, row[segment]);
+    current = fromColumn(property, columnValue(row, segment, property));
   }
 
   return { ok: true, value: current };

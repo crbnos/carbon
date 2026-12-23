@@ -72,6 +72,7 @@
     "./step-order-policy": "./src/step-order-policy.ts",
     "./pick-order": "./src/pick-order.ts",
     "./pick-order-reads": "./src/pick-order-reads.ts",
+    "./refill-reads": "./src/refill-reads.ts",
     "./stock-transfer": "./src/stock-transfer.ts",
     "./travelers": "./src/travelers.ts",
     "./pick-labels": "./src/pick-labels.ts",

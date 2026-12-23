@@ -446,6 +446,16 @@ const OVERRIDES: Record<string, Tool["permission"]> = {
   // accounting.
   inventory_getInventoryValuation: read("accounting.reporting"),
   inventory_getInventoryValuationTieOut: read("accounting.reporting"),
+  production_consumePreviousBatch: allOf(
+    EDIT,
+    ["inventory.stockTransfers", "View"],
+    ["production.jobs", "Edit"]
+  ),
+  production_recalculateConsumptionRate: allOf(
+    EDIT,
+    ["inventory.stockTransfers", "View"],
+    ["production.jobs", "Edit"]
+  ),
   // A quote's steps need Jobs AND Quotes.
   production_updateQuoteOperationStepOrder: allOf(
     EDIT,
