@@ -14,6 +14,7 @@ import type { KyselyTx } from "@carbon/database/client";
 import {
   type AccountName,
   createUnbookedCompany,
+  deleteJournals,
   glBalance,
   moveBeforeCutover,
   shipFiveParts,
@@ -28,12 +29,16 @@ import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 import { describe } from "vitest";
 import { activateAccounting } from "~/modules/accounting/accounting.service";
-import { postReceipt } from "~/modules/inventory/inventory.service";
+import {
+  postInventoryAdjustment,
+  postReceipt
+} from "~/modules/inventory/inventory.service";
 import {
   decideDocumentForceDelete,
   requestDocumentForceDelete
 } from "~/modules/invoicing/invoicing.server";
 import {
+  postMemo,
   postPayment,
   postPurchaseInvoice,
   postPurchaseInvoiceToLedger,
@@ -548,6 +553,18 @@ async function purchaseVarianceAccount(f: Fixture) {
     .where("companyId", "=", f.companyId)
     .executeTakeFirstOrThrow();
   return row.purchaseVarianceAccount;
+}
+
+async function varianceBalance(f: Fixture) {
+  const row = await f.db
+    .selectFrom("journalLine as line")
+    .innerJoin("journal", "journal.id", "line.journalId")
+    .select((eb) => eb.fn.sum<number>("line.amount").as("amount"))
+    .where("line.companyId", "=", f.companyId)
+    .where("line.accountId", "=", await purchaseVarianceAccount(f))
+    .where("journal.status", "in", [...GL_JOURNAL_STATUSES])
+    .executeTakeFirstOrThrow();
+  return row.amount ?? 0;
 }
 
 async function indirectCostAccount(f: Fixture) {
@@ -1192,6 +1209,25 @@ test("waits for the rest of a partly received line", async ({ db }) => {
   expect(await glBalance(f, "inventory")).toBeCloseTo(90, 6);
 });
 
+test("takes a received line as received at the ledger's precision", async ({
+  db
+}) => {
+  const f = await createUnbookedCompany(db);
+  // 2 of 4 boxes received and invoiced: 2 x 0.453592 = 0.907184 units, held
+  // as 0.90718.
+  const order = await orderParts(f, 4, 0, { conversionFactor: 0.453592 });
+  await receive(f, order, 0.90718);
+  const invoiceId = await invoiceAtNoPrice(f, order, { quantity: 2 });
+  await enable(f, []);
+  await priceAfterCutover(f, invoiceId, 50);
+
+  const posted = unwrap(await postToLedger(f, invoiceId));
+
+  expect(await journalAmounts(f, posted.journalId)).toMatchObject({
+    [f.account("payables")]: 100
+  });
+});
+
 test("accrues the units a line closed short will never receive", async ({
   db
 }) => {
@@ -1336,6 +1372,52 @@ test("defaults to the first Open period after a Closed cutover month, and previe
   expect((await postToLedger(f, invoiceId, next.start)).error).toBeNull();
 });
 
+test("posts an invoice whose only payment is a draft dated before the cutover", async ({
+  db
+}) => {
+  const f = await createUnbookedCompany(db);
+  const { invoiceId } = await halfReceived(f);
+  const paymentId = `${f.prefix}-draft`;
+  await seedBatch(f, async (trx) => {
+    await trx
+      .insertInto("payment")
+      .values({
+        id: paymentId,
+        paymentId: "DRAFT",
+        paymentType: "Disbursement",
+        supplierId: f.supplierId,
+        paymentDate: f.beforeCutover,
+        postingDate: f.beforeCutover,
+        currencyCode: "USD",
+        totalAmount: 90,
+        exchangeRate: 1,
+        bankAccount: f.account("bank"),
+        status: "Draft",
+        companyId: f.companyId,
+        createdBy: USER
+      })
+      .execute();
+    await trx
+      .insertInto("invoiceSettlement")
+      .values({
+        paymentId,
+        targetPurchaseInvoiceId: invoiceId,
+        sourceAmount: 90,
+        appliedAmount: 90,
+        sourceExchangeRate: 1,
+        targetExchangeRate: 1,
+        appliedDate: f.beforeCutover,
+        companyId: f.companyId,
+        createdBy: USER
+      })
+      .execute();
+  });
+
+  expect(
+    await purchaseInvoiceLedgerGap(f.db, f.companyId, invoiceId)
+  ).toMatchObject({ eligible: true });
+});
+
 test("refuses an invoice posted on or after the cutover", async ({ db }) => {
   const f = await createUnbookedCompany(db);
   const order = await orderParts(f, 5, 8);
@@ -1371,6 +1453,7 @@ type EnteredLine = {
   order?: Order;
   quantity: number;
   unitPrice: number;
+  conversionFactor?: number;
 };
 
 /** Lines on an invoice, as the invoice's own screen writes them. */
@@ -1383,14 +1466,14 @@ async function addLines(
   await trx
     .insertInto("purchaseInvoiceLine")
     .values(
-      lines.map(({ order, unitPrice, ...line }) => ({
+      lines.map(({ order, unitPrice, conversionFactor = 1, ...line }) => ({
         ...line,
+        conversionFactor,
         invoiceId,
         purchaseOrderId: order?.purchaseOrderId ?? null,
         purchaseOrderLineId: order?.purchaseOrderLineId ?? null,
         supplierUnitPrice: unitPrice,
         exchangeRate: 1,
-        conversionFactor: 1,
         inventoryUnitOfMeasureCode: "EA",
         purchaseUnitOfMeasureCode: "EA",
         locationId: f.locationId,
@@ -1447,6 +1530,26 @@ async function enterInvoice(
     )
   );
   return invoiceId;
+}
+
+/** Deletes the draft receipts, as the enable asks of a draft dated before
+ *  the cutover. */
+async function deleteDraftReceipts(f: Fixture) {
+  await f.db
+    .deleteFrom("receipt")
+    .where("companyId", "=", f.companyId)
+    .where("status", "!=", "Posted")
+    .execute();
+}
+
+async function onHand(f: Fixture) {
+  const row = await f.db
+    .selectFrom("itemLedger")
+    .select((eb) => eb.fn.sum<number>("quantity").as("quantity"))
+    .where("companyId", "=", f.companyId)
+    .where("itemId", "=", f.partId)
+    .executeTakeFirstOrThrow();
+  return row.quantity;
 }
 
 /** `quantity` of the fixture's part on no purchase order. */
@@ -1622,6 +1725,59 @@ describe("goods received with the invoice, on no purchase order", () => {
     expect(await glBalance(f, "inventory")).toBeCloseTo(400, 6);
   });
 
+  test("are taken as the stock the cutover counted when they came in by hand", async ({
+    db
+  }) => {
+    const f = await createUnbookedCompany(db);
+    const invoiceId = await enterInvoice(f, "direct", [parts(f, 2, 0)], {
+      skipReceiptPost: true
+    });
+    await deleteDraftReceipts(f);
+    unwrap(
+      await invokePosting(
+        handlesOf(f.ctx),
+        "post-inventory-adjustment",
+        {
+          adjustmentType: "Positive Adjmt.",
+          itemId: f.partId,
+          locationId: f.locationId,
+          quantity: 2
+        },
+        postInventoryAdjustment
+      )
+    );
+    await enable(f, []);
+    await priceAfterCutover(f, invoiceId, 200);
+
+    const posted = unwrap(await postToLedger(f, invoiceId));
+
+    expect(await journalAmounts(f, posted.journalId)).toMatchObject({
+      [f.account("payables")]: 400,
+      [f.account("inventory")]: 400
+    });
+    expect(await onHand(f)).toBe(2);
+    expect(await inventoryLedgerValue(f)).toBe(400);
+  });
+
+  test("came into stock at the ledger's precision, not the conversion's", async ({
+    db
+  }) => {
+    const f = await createUnbookedCompany(db);
+    // 2 x 0.453592 = 0.907184; the item ledger holds 0.90718.
+    const invoiceId = await enterInvoice(f, "direct", [
+      { ...parts(f, 2, 0), conversionFactor: 0.453592 }
+    ]);
+    await enable(f, []);
+    await priceAfterCutover(f, invoiceId, 50);
+
+    const posted = unwrap(await postToLedger(f, invoiceId));
+
+    expect(await journalAmounts(f, posted.journalId)).toMatchObject({
+      [f.account("payables")]: 100,
+      [f.account("inventory")]: 100
+    });
+  });
+
   test("come back out of inventory at their value when the invoice is force deleted after", async ({
     db,
     client
@@ -1684,8 +1840,8 @@ describe("an invoice it cannot post is force deleted and entered again", () => {
     return { invoiceId, again: parts(f, 2, 200) };
   }
 
-  /** Goods whose receipt was left Draft, then deleted, as the enable asks of
-   *  a draft dated before the cutover: none of them reached stock. */
+  /** Goods whose receipt was left Draft, then deleted: none of them reached
+   *  stock. */
   async function receiptNeverPosted(f: Fixture) {
     const invoiceId = await enterInvoice(
       f,
@@ -1693,13 +1849,22 @@ describe("an invoice it cannot post is force deleted and entered again", () => {
       [parts(f, 2, 0)],
       { skipReceiptPost: true }
     );
-    await f.db
-      .deleteFrom("receipt")
-      .where("companyId", "=", f.companyId)
-      .where("status", "!=", "Posted")
-      .execute();
+    await deleteDraftReceipts(f);
     await enable(f, []);
     await priceAfterCutover(f, invoiceId, 200);
+    return { invoiceId, again: parts(f, 2, 200) };
+  }
+
+  /** A part billed on a service's order line, which no receipt fulfils. */
+  async function partOnServiceOrder(f: Fixture) {
+    const order = await orderParts(f, 2, 0, { service: true });
+    const invoiceId = await enterInvoice(f, "purchase-invoice", [
+      { ...parts(f, 0, 0), order }
+    ]);
+    await enable(f, []);
+    await seed(f, (trx) =>
+      addLines(trx, f, invoiceId, [{ ...parts(f, 2, 200), order }])
+    );
     return { invoiceId, again: parts(f, 2, 200) };
   }
 
@@ -1720,19 +1885,34 @@ describe("an invoice it cannot post is force deleted and entered again", () => {
     {
       name: "an item on a fixed asset's order line",
       invoice: toolOnAssetOrder,
-      refusal: /bills a Fixed Asset purchase order line/
+      refusal: /bills a Fixed Asset purchase order line/,
+      inventory: 400,
+      variance: 0
+    },
+    {
+      name: "a part on a service's order line",
+      invoice: partOnServiceOrder,
+      refusal: /bills a Service purchase order line/,
+      inventory: 400,
+      variance: 0
     },
     {
       name: "goods whose receipt was never posted",
       invoice: receiptNeverPosted,
-      refusal: /never came into stock/
+      refusal: /never came into stock/,
+      inventory: 400,
+      variance: 0
     },
     {
       name: "two lines on one order line",
       invoice: twoLinesOnOneOrderLine,
-      refusal: /Two lines bill the same purchase order line/
+      refusal: /Two lines bill the same purchase order line/,
+      // The order line was received before the cutover, so the opening
+      // balance keeps its value and the whole invoice is variance.
+      inventory: 0,
+      variance: 400
     }
-  ])("$name", async ({ invoice, refusal }, { db, client }) => {
+  ])("$name", async ({ invoice, refusal, ...books }, { db, client }) => {
     const f = await createUnbookedCompany(db);
     const { invoiceId, again } = await invoice(f);
 
@@ -1753,6 +1933,11 @@ describe("an invoice it cannot post is force deleted and entered again", () => {
       "PURCHASE-INVOICE"
     );
     const enteredId = await enterInvoice(f, "again", [again]);
+
+    expect(await onHand(f)).toBe(2);
+    expect(await inventoryLedgerValue(f)).toBe(books.inventory);
+    expect(await glBalance(f, "inventory")).toBeCloseTo(books.inventory, 6);
+    expect(await varianceBalance(f)).toBe(books.variance);
     expect((await paySupplier(f, enteredId, 400)).error).toBeNull();
     expect(await glBalance(f, "payables")).toBeCloseTo(0, 6);
   });
@@ -1761,7 +1946,11 @@ describe("an invoice it cannot post is force deleted and entered again", () => {
 describe("an invoice paid in full before the cutover, whose payment is reversed after it", () => {
   /** An invoice of 100 for a service, paid by `payments`, all before the
    *  cutover: the opening balance holds nothing of it. */
-  async function paidInvoice(f: Fixture, payments: Record<string, number>) {
+  async function paidInvoice(
+    f: Fixture,
+    payments: Record<string, number>,
+    { journals = true } = {}
+  ) {
     const invoiceId = await enterInvoice(f, "paid", [
       {
         invoiceLineType: "Service",
@@ -1773,6 +1962,7 @@ describe("an invoice paid in full before the cutover, whose payment is reversed 
     for (const [key, amount] of Object.entries(payments)) {
       unwrap(await paySupplier(f, invoiceId, amount, key));
     }
+    if (!journals) await deleteJournals(f, ["Purchase Invoice", "Payment"]);
     await enable(f, [
       { account: "bank", debit: 0, credit: 100 },
       { account: "retained-earnings", debit: 100, credit: 0 }
@@ -1791,11 +1981,16 @@ describe("an invoice paid in full before the cutover, whose payment is reversed 
       )
     );
 
-  test.for(["void", "force delete"] as const)(
-    "is paid again after a %s, and not posted to the GL a second time",
-    async (reversal, { db, client }) => {
+  test.for([
+    { reversal: "void", journals: true },
+    { reversal: "force delete", journals: true },
+    // Posted before Carbon kept journals.
+    { reversal: "force delete", journals: false }
+  ])(
+    "is paid again after a $reversal, and not posted to the GL a second time (own journal: $journals)",
+    async ({ reversal, journals }, { db, client }) => {
       const f = await createUnbookedCompany(db);
-      const invoiceId = await paidInvoice(f, { first: 100 });
+      const invoiceId = await paidInvoice(f, { first: 100 }, { journals });
       if (reversal === "void") await voidPayment(f, "first");
       else
         await forceDelete(f, client, "payment", `${f.prefix}-first`, "FIRST");
@@ -1825,5 +2020,203 @@ describe("an invoice paid in full before the cutover, whose payment is reversed 
     await voidPayment(f, "second");
     expect((await paySupplier(f, invoiceId, 60, "fourth")).error).toBeNull();
     expect(await glBalance(f, "payables")).toBeCloseTo(0, 6);
+  });
+});
+
+describe("an invoice a debit memo settled before the cutover", () => {
+  const post = async (
+    f: Fixture,
+    name: "post-payment" | "post-memo",
+    type: "post" | "void",
+    id: string
+  ) =>
+    unwrap(
+      name === "post-payment"
+        ? await invokePosting(
+            handlesOf(f.ctx),
+            name,
+            { type, paymentId: id },
+            postPayment
+          )
+        : await invokePosting(
+            handlesOf(f.ctx),
+            name,
+            { type, memoId: id },
+            postMemo
+          )
+    );
+
+  /** A payment that settles with a memo: the memo applied through it at no
+   *  cash, or refunded by it. */
+  async function settleMemo(
+    f: Fixture,
+    key: string,
+    settlement: { memoId: string; invoiceId?: string; amount: number }
+  ) {
+    const paymentId = `${f.prefix}-${key}`;
+    const { memoId, invoiceId, amount } = settlement;
+    await seedBatch(f, async (trx) => {
+      await trx
+        .insertInto("payment")
+        .values({
+          id: paymentId,
+          paymentId: key.toUpperCase(),
+          paymentType: invoiceId ? "Disbursement" : "Receipt",
+          supplierId: f.supplierId,
+          paymentDate: f.today,
+          postingDate: f.today,
+          currencyCode: "USD",
+          totalAmount: invoiceId ? 0 : amount,
+          exchangeRate: 1,
+          bankAccount: f.account("bank"),
+          status: "Draft",
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute();
+      await trx
+        .insertInto("invoiceSettlement")
+        .values({
+          ...(invoiceId
+            ? {
+                memoId,
+                appliedViaPaymentId: paymentId,
+                targetPurchaseInvoiceId: invoiceId
+              }
+            : { paymentId, targetMemoId: memoId }),
+          sourceAmount: amount,
+          appliedAmount: amount,
+          sourceExchangeRate: 1,
+          targetExchangeRate: 1,
+          appliedDate: f.today,
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute();
+    });
+    await post(f, "post-payment", "post", paymentId);
+    return paymentId;
+  }
+
+  async function postedDebitMemo(f: Fixture, amount: number) {
+    const memoId = `${f.prefix}-memo`;
+    await f.db
+      .insertInto("memo")
+      .values({
+        id: memoId,
+        memoId: "DEBIT-1",
+        companyId: f.companyId,
+        supplierId: f.supplierId,
+        direction: "Debit",
+        memoDate: f.today,
+        currencyCode: "USD",
+        exchangeRate: 1,
+        amount,
+        createdBy: USER
+      })
+      .execute();
+    await post(f, "post-memo", "post", memoId);
+    return memoId;
+  }
+
+  /** An invoice of 100 for a service and a debit memo of 100 applied to it,
+   *  all before the cutover: the opening balance holds nothing of either. */
+  async function settledByMemo(f: Fixture, { journals = true } = {}) {
+    const invoiceId = await enterInvoice(f, "settled", [
+      {
+        invoiceLineType: "Service",
+        itemId: f.serviceId,
+        quantity: 1,
+        unitPrice: 100
+      }
+    ]);
+    const memoId = await postedDebitMemo(f, 100);
+    const paymentId = await settleMemo(f, "apply", {
+      memoId,
+      invoiceId,
+      amount: 100
+    });
+    if (!journals) {
+      await deleteJournals(f, ["Purchase Invoice", "Debit Memo", "Payment"]);
+    }
+    await enable(f, []);
+    expect(await glBalance(f, "payables")).toBeCloseTo(0, 6);
+    return { invoiceId, memoId, paymentId };
+  }
+
+  const refused = "The invoice's payable is already in the GL.";
+
+  test("is paid once the memo is unapplied, and not posted to the GL a second time", async ({
+    db
+  }) => {
+    const f = await createUnbookedCompany(db);
+    const { invoiceId, memoId, paymentId } = await settledByMemo(f);
+    // The invoice owes 100 and the memo is worth 100: payables stay at zero.
+    await post(f, "post-payment", "void", paymentId);
+    expect(await glBalance(f, "payables")).toBeCloseTo(0, 6);
+    expect(
+      await purchaseInvoiceLedgerGap(f.db, f.companyId, invoiceId)
+    ).toEqual({ eligible: false, reason: refused });
+
+    expect((await paySupplier(f, invoiceId, 100)).error).toBeNull();
+    expect(await glBalance(f, "payables")).toBeCloseTo(-100, 6);
+    await post(f, "post-memo", "void", memoId);
+    expect(await glBalance(f, "payables")).toBeCloseTo(0, 6);
+  });
+
+  test("is paid once the memo is voided too", async ({ db }) => {
+    const f = await createUnbookedCompany(db);
+    const { invoiceId, memoId, paymentId } = await settledByMemo(f);
+    await post(f, "post-payment", "void", paymentId);
+    await post(f, "post-memo", "void", memoId);
+    expect(await glBalance(f, "payables")).toBeCloseTo(100, 6);
+    expect((await postToLedger(f, invoiceId)).error?.message).toBe(refused);
+
+    expect((await paySupplier(f, invoiceId, 100)).error).toBeNull();
+    expect(await glBalance(f, "payables")).toBeCloseTo(0, 6);
+  });
+
+  // The force delete takes the application with it, and its journal has no
+  // line: the invoice's own journal is all that shows it once was payable.
+  test("is paid once the payment that applied the memo is force deleted", async ({
+    db,
+    client
+  }) => {
+    const f = await createUnbookedCompany(db);
+    const { invoiceId, paymentId } = await settledByMemo(f);
+    await forceDelete(f, client, "payment", paymentId, "APPLY");
+    expect((await postToLedger(f, invoiceId)).error?.message).toBe(refused);
+
+    expect((await paySupplier(f, invoiceId, 100)).error).toBeNull();
+    expect(await glBalance(f, "payables")).toBeCloseTo(-100, 6);
+  });
+
+  // Such documents were posted before Carbon kept journals.
+  test("is paid once the memo is unapplied when neither ever had a journal", async ({
+    db
+  }) => {
+    const f = await createUnbookedCompany(db);
+    const { invoiceId, paymentId } = await settledByMemo(f, {
+      journals: false
+    });
+    await post(f, "post-payment", "void", paymentId);
+    expect((await postToLedger(f, invoiceId)).error?.message).toBe(refused);
+
+    expect((await paySupplier(f, invoiceId, 100)).error).toBeNull();
+    expect(await glBalance(f, "payables")).toBeCloseTo(-100, 6);
+  });
+
+  test("leaves the unapplied memo to be refunded, and refunded again after a void", async ({
+    db
+  }) => {
+    const f = await createUnbookedCompany(db);
+    const { memoId, paymentId } = await settledByMemo(f);
+    await post(f, "post-payment", "void", paymentId);
+
+    const refund = await settleMemo(f, "refund", { memoId, amount: 100 });
+    expect(await glBalance(f, "payables")).toBeCloseTo(100, 6);
+    await post(f, "post-payment", "void", refund);
+    await settleMemo(f, "refund-again", { memoId, amount: 100 });
+    expect(await glBalance(f, "payables")).toBeCloseTo(100, 6);
   });
 });
