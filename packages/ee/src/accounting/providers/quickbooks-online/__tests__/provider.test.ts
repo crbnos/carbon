@@ -865,19 +865,22 @@ describe("QuickBooks chart of accounts", () => {
             {
               Id: "84",
               Name: "Inventory Asset",
-              AccountType: "Other Current Asset"
+              AccountType: "Other Current Asset",
+              Classification: "Asset"
             },
             {
               Id: "85",
               AcctNum: "1200",
               Name: "Accounts Receivable (A/R)",
-              AccountType: "Accounts Receivable"
+              AccountType: "Accounts Receivable",
+              Classification: "Asset"
             },
             {
               Id: "86",
               Name: "Gas",
               FullyQualifiedName: "Utilities:Gas",
-              AccountType: "Expense"
+              AccountType: "Expense",
+              Classification: "Expense"
             }
           ]
         }
@@ -890,19 +893,22 @@ describe("QuickBooks chart of accounts", () => {
         id: "84",
         code: null,
         name: "Inventory Asset",
-        accountType: "Other Current Asset"
+        accountType: "Other Current Asset",
+        accountClass: "Asset"
       },
       {
         id: "85",
         code: "1200",
         name: "Accounts Receivable (A/R)",
-        accountType: "Accounts Receivable"
+        accountType: "Accounts Receivable",
+        accountClass: "Asset"
       },
       {
         id: "86",
         code: null,
         name: "Utilities:Gas",
-        accountType: "Expense"
+        accountType: "Expense",
+        accountClass: "Expense"
       }
     ]);
   });

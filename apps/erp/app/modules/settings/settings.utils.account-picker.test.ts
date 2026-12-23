@@ -3,22 +3,33 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { accountNameWords, providerAccountRanker } from "./settings.utils";
+import {
+  accountNameWords,
+  providerAccountLabel,
+  providerAccountRanker
+} from "./settings.utils";
 
 const provider = (
   name: string,
   accountType: string | null = null,
-  code: string | null = null
-) => ({ name, code, accountType });
+  code: string | null = null,
+  accountClass: string | null = null
+) => ({ name, code, accountType, accountClass });
 
 const order = (
   chart: ReturnType<typeof provider>[],
-  account: { name: string; number?: string; accountType?: string }
+  account: {
+    name: string;
+    number?: string;
+    accountType?: string;
+    accountClass?: string;
+  }
 ) =>
   providerAccountRanker(chart)({
     name: account.name,
     number: account.number ?? null,
-    accountType: account.accountType ?? null
+    accountType: account.accountType ?? null,
+    accountClass: account.accountClass ?? null
   }).map((entry) => entry.name);
 
 describe("the words an account name is matched on", () => {
@@ -30,7 +41,9 @@ describe("the words an account name is matched on", () => {
     ["Expenses", "Expense"],
     ["Warehouses", "Warehouse"],
     ["Exchange Gain or Loss", "Exchange Gain and Loss"],
-    ["Accounts Receivable (A/R)", "Accounts Receivable"]
+    ["Accounts Receivable (A/R)", "Accounts Receivable"],
+    ["Rounding Account", "Rounding"],
+    ["Bank Accounts", "Bank"]
   ])("reads %s and %s as the same words", (a, b) => {
     expect(accountNameWords(a)).toEqual(accountNameWords(b));
   });
@@ -159,5 +172,66 @@ describe("the order of a provider account picker", () => {
         { name: "Clearing" }
       )
     ).toEqual(["Undeposited Funds", "Checking", "Savings"]);
+  });
+
+  // A bank account must not open on an expense that shares the word "Bank".
+  it("puts accounts of the same class first, above a closer name of another class", () => {
+    expect(
+      order(
+        [
+          provider("Bank Charges", null, null, "EXPENSE"),
+          provider("Payroll Expenses", null, null, "EXPENSE"),
+          provider("Checking", null, null, "ASSET"),
+          provider("Business Bank Account", null, null, "ASSET")
+        ],
+        { name: "Bank - Cash", accountClass: "Asset" }
+      )
+    ).toEqual([
+      "Business Bank Account",
+      "Checking",
+      "Bank Charges",
+      "Payroll Expenses"
+    ]);
+  });
+
+  // Providers file some accounts on the other side from Carbon: a rounding
+  // account kept as a liability is still the rounding account.
+  it("puts an account of the same name first though the provider files it under another class", () => {
+    expect(
+      order(
+        [
+          provider("Bank Fees", null, null, "EXPENSE"),
+          provider("Office Expenses", null, null, "EXPENSE"),
+          provider("Accounts Payable", null, null, "LIABILITY"),
+          provider("Rounding", null, null, "LIABILITY")
+        ],
+        { name: "Rounding Account", accountClass: "Expense" }
+      )
+    ).toEqual(["Rounding", "Bank Fees", "Office Expenses", "Accounts Payable"]);
+  });
+
+  it("puts a provider account with no class below its class and above the others", () => {
+    expect(
+      order(
+        [
+          provider("Rent", null, null, "EXPENSE"),
+          provider("Sales", null, null, "REVENUE"),
+          provider("Suspense"),
+          provider("Other Income", null, null, "REVENUE")
+        ],
+        { name: "Shipping Revenue", accountClass: "Revenue" }
+      )
+    ).toEqual(["Sales", "Other Income", "Suspense", "Rent"]);
+  });
+});
+
+describe("how a provider account reads in the picker", () => {
+  // QuickBooks accounts without a number were saved with their Id as code.
+  it("shows the account number before the name, or the name alone when there is none or it is the provider's own id", () => {
+    expect([
+      providerAccountLabel({ code: "6100", name: "Office Supplies" }),
+      providerAccountLabel({ code: null, name: "Utilities:Gas" }),
+      providerAccountLabel({ code: "84", name: "Inventory Asset" }, "84")
+    ]).toEqual(["6100 - Office Supplies", "Utilities:Gas", "Inventory Asset"]);
   });
 });

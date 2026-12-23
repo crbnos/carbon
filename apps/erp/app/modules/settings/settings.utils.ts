@@ -951,6 +951,21 @@ export function accountMappingChanges(
   return { mapped, cleared };
 }
 
+/**
+ * A provider account as a picker shows it: "1200 - Name", or the name alone
+ * without a code. A saved mapping's code equal to its provider id is dropped:
+ * QuickBooks accounts without a number were once saved with their internal
+ * Id as the code, which is no account number.
+ */
+export function providerAccountLabel(
+  account: { code: string | null; name: string },
+  savedId?: string
+): string {
+  return account.code && account.code !== savedId
+    ? `${account.code} - ${account.name}`
+    : account.name;
+}
+
 const ACCOUNT_NAME_FILLER = new Set([
   "and",
   "or",
@@ -961,7 +976,8 @@ const ACCOUNT_NAME_FILLER = new Set([
   "on",
   "in",
   "from",
-  "with"
+  "with",
+  "account"
 ]);
 
 const KEEPS_FINAL_S = /(ss|us|is)$/;
@@ -985,31 +1001,46 @@ function wordStem(word: string): string {
 export function accountNameWords(name: string): Set<string> {
   const words = new Set<string>();
   for (const word of name.toLowerCase().split(/[^\p{L}\p{N}]+/u)) {
-    if (word.length < 2 || ACCOUNT_NAME_FILLER.has(word)) continue;
-    words.add(wordStem(word));
+    const stem = wordStem(word);
+    if (word.length < 2 || ACCOUNT_NAME_FILLER.has(stem)) continue;
+    words.add(stem);
   }
   return words;
 }
 
 /**
- * Orders a provider's accounts for one Carbon account's picker: most name in
- * common, then the account whose code is the Carbon account number, then the
- * same account type, then fewest other words, then the provider's order.
+ * Orders a provider's accounts for one Carbon account's picker: the same
+ * class (asset, liability, equity, revenue, expense) or the same name, then
+ * most name in common, then the account whose code is the Carbon account
+ * number, then the same account type, then fewest other words, then the
+ * provider's order.
  *
  * @remarks
- * A word counts for less the more of the provider's accounts carry it, so
- * "Office" decides more than "Expense". The account number only breaks a tie
- * in name: a chart numbered apart from Carbon's shares numbers by chance.
+ * Class comes first so a shared word never puts an account of the other side
+ * of the ledger on top ("Bank - Cash" above "Bank Charges"). An account of the
+ * same name ranks as the same class, though the provider files it under
+ * another (a rounding account kept as a liability). A provider account with
+ * no class ranks between the two, and a Carbon account with no class ranks by
+ * name alone. A word counts for less the more of the provider's accounts
+ * carry it, so "Office" decides more than "Expense". The account number only
+ * breaks a tie in name: a chart numbered apart from Carbon's shares numbers by
+ * chance.
  * Build the ranker once per chart and call it per account.
  */
 export function providerAccountRanker<
-  T extends { name: string; code: string | null; accountType: string | null }
+  T extends {
+    name: string;
+    code: string | null;
+    accountType: string | null;
+    accountClass: string | null;
+  }
 >(
   chart: T[]
 ): (account: {
   name: string;
   number: string | null;
   accountType: string | null;
+  accountClass: string | null;
 }) => T[] {
   const chartWords = chart.map((entry) => accountNameWords(entry.name));
   const carriers = new Map<string, number>();
@@ -1019,18 +1050,31 @@ export function providerAccountRanker<
 
   return (account) => {
     const wanted = accountNameWords(account.name);
+    const wantedClass = account.accountClass?.toLowerCase() ?? null;
     const scored = chart.map((entry, index) => {
+      const words = chartWords[index] ?? new Set<string>();
       let shared = 0;
       let extra = 0;
-      for (const word of chartWords[index] ?? []) {
+      for (const word of words) {
         if (wanted.has(word)) shared += 1 / (carriers.get(word) ?? 1);
         else extra += 1;
       }
+      const sameName =
+        wanted.size > 0 &&
+        words.size === wanted.size &&
+        [...words].every((word) => wanted.has(word));
+      const entryClass = entry.accountClass?.toLowerCase() ?? null;
       return {
         entry,
         index,
         shared,
         extra,
+        classRank:
+          wantedClass === null || sameName || entryClass === wantedClass
+            ? 0
+            : entryClass === null
+              ? 1
+              : 2,
         sameNumber: !!account.number && entry.code === account.number,
         sameType:
           account.accountType !== null &&
@@ -1038,6 +1082,7 @@ export function providerAccountRanker<
       };
     });
     scored.sort((a, b) => {
+      if (a.classRank !== b.classRank) return a.classRank - b.classRank;
       if (Math.abs(b.shared - a.shared) > 1e-9) return b.shared - a.shared;
       if (a.sameNumber !== b.sameNumber) return a.sameNumber ? -1 : 1;
       if (a.sameType !== b.sameType) return a.sameType ? -1 : 1;
