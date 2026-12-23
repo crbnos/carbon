@@ -103,7 +103,8 @@ import { userMiddleware } from "#/middleware/user";
 import type { loader as systemStatusLoader } from "#/routes/api+/system-status";
 import {
   browserSession,
-  loadCanExitWithPin
+  loadCanExitWithPin,
+  loadConsoleOperators
 } from "#/services/console-pin.server";
 import {
   consoleTogglePermission,
@@ -208,7 +209,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     activeEvents,
     companySettings,
     openClockEntry,
-    locationEmployees,
+    consoleOperators,
     printerRoutes,
     openServiceJobCount,
     openMaterialRequestCount,
@@ -233,14 +234,9 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     // The terminal's own client cannot read a pinned-in operator's time cards
     // (Timecards is read on its own page): read their own open entry as the system.
     getOpenClockEntry(serviceRole, effectiveUserId, companyId),
-    // Get employees at current location for console mode pin-in filtering
-    consoleMode && locationId
-      ? serviceRole
-          .from("employeeJob")
-          .select("id")
-          .eq("locationId", locationId)
-          .eq("companyId", companyId)
-      : Promise.resolve({ data: [] as { id: string }[] }),
+    consoleMode
+      ? loadConsoleOperators({ companyId, locationId, sessionUserId: userId })
+      : [],
     getPrinterChoices(serviceRole, companyId),
     getOpenServiceJobsCount(client, companyId, locationId),
     locationId
@@ -287,8 +283,6 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     });
   }
 
-  const locationEmployeeIds =
-    locationEmployees.data?.map((e: { id: string }) => e.id) ?? [];
   const timeCardEnabled = companySettings.data?.timeCardEnabled ?? false;
   // Console mode as the gate sees it (flag AND entitlement), never the raw
   // flag. A console session was already checked by `userMiddleware`, which
@@ -390,7 +384,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
       ) &&
       companySettings.data?.autoStartOperationTimer === true,
     location: locationId,
-    locationEmployeeIds,
+    consoleOperators,
     locations: locations.data ?? [],
     openClockEntry: openClockEntry?.data
       ? Promise.resolve(openClockEntry)
@@ -480,7 +474,7 @@ function AppShell({
     consoleMode,
     canExitWithPin,
     location,
-    locationEmployeeIds,
+    consoleOperators,
     locations,
     openClockEntry,
     pinnedInUser,
@@ -809,7 +803,7 @@ function AppShell({
                     {consoleMode && !pinnedInUser && (
                       <PinInOverlay
                         companyId={company.companyId!}
-                        locationEmployeeIds={locationEmployeeIds}
+                        operators={consoleOperators}
                         sessionUserId={user?.id ?? ""}
                         canExitWithPin={canExitWithPin}
                         hasPinnedUser={false}
@@ -819,7 +813,7 @@ function AppShell({
                       <ConsolePill
                         user={pinnedInUser}
                         companyId={company.companyId!}
-                        locationEmployeeIds={locationEmployeeIds}
+                        operators={consoleOperators}
                         sessionUserId={user?.id ?? ""}
                         canExitWithPin={canExitWithPin}
                       />

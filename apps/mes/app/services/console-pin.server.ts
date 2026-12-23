@@ -14,6 +14,7 @@ import { AccountLockout, Ratelimit, redis } from "@carbon/kv";
 import { getLogger } from "@carbon/logger";
 import { getClientIp } from "@carbon/utils/headers";
 import { getDatabaseClient } from "#/services/database.server";
+import type { ConsoleOperator } from "#/types";
 
 /**
  * A PIN is four digits — 10,000 values — so the verifier, not the PIN, is what
@@ -267,11 +268,6 @@ export async function verifyConsolePin(
 /** Longest a pinned operator's browser token lives; the client refreshes it 10 minutes before. */
 const PINNED_TOKEN_SECONDS = 15 * 60;
 
-/**
- * The token the browser's client acts with. On a console terminal it is never
- * the terminal account's: the pinned operator's own, or none while nobody is
- * pinned in, so devtools at the kiosk reach no more than the PIN pad does.
- */
 /** Whether the operator picker offers "Exit console mode": the station account has a console PIN. A failed read offers it, as `console.toggle` checks the PIN itself. */
 export async function loadCanExitWithPin(
   companyId: string,
@@ -292,6 +288,57 @@ export async function loadCanExitWithPin(
   }
 }
 
+/**
+ * The people the operator picker lists: those whose job is at the terminal's
+ * location, or everyone when nobody's is, plus the station account, which the
+ * picker shows apart. Read on the server because the browser has no token to
+ * read people with while nobody is pinned in, and a kiosk clears what it stored.
+ */
+export async function loadConsoleOperators({
+  companyId,
+  locationId,
+  sessionUserId
+}: {
+  companyId: string;
+  locationId: string | undefined;
+  sessionUserId: string;
+}): Promise<ConsoleOperator[]> {
+  try {
+    const people = await getDatabaseClient()
+      .selectFrom("employees")
+      .select(["id", "name", "avatarUrl", "locationId"])
+      .where("companyId", "=", companyId)
+      .orderBy("name")
+      .execute();
+    const atLocation = people.some(
+      (person) => locationId && person.locationId === locationId
+    );
+    return people
+      .filter(
+        (person) =>
+          !atLocation ||
+          person.locationId === locationId ||
+          person.id === sessionUserId
+      )
+      .map(({ id, name, avatarUrl }) => ({
+        id: id!,
+        name: name ?? "",
+        avatarUrl
+      }));
+  } catch (error) {
+    log.error("Failed to read the operator picker's people", {
+      companyId,
+      error
+    });
+    return [];
+  }
+}
+
+/**
+ * The token the browser's client acts with. On a console terminal it is never
+ * the terminal account's: the pinned operator's own, or none while nobody is
+ * pinned in, so devtools at the kiosk reach no more than the PIN pad does.
+ */
 export async function browserSession(
   { accessToken, expiresAt, expiresIn, console: terminalCompany }: AuthSession,
   {
