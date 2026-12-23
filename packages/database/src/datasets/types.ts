@@ -1507,7 +1507,7 @@ export type PurchaseReturnSpec = {
   credit?: ReturnCreditSpec;
 };
 
-/** Approvers are the company's Admin employee-type group plus the applying user as default approver. */
+/** Approvers are the company's Admin employee-type group, which the applying user is in. */
 export type ApprovalRuleSpec =
   | {
       documentType: "purchaseOrder" | "supplier";

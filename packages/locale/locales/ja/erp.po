@@ -11641,9 +11641,6 @@ msgstr "デフォルト勘定の行 {line}: {name} は既に行 {firstLine} に�
 msgid "Default accounts line {line}: account {value} is not in the chart."
 msgstr "デフォルト勘定の行 {line}: 勘定 {value} は勘定科目表にありません。"
 
-msgid "Default Approver"
-msgstr "デフォルト承認者"
-
 msgid "Default Attachments"
 msgstr "デフォルト添付ファイル"
 
@@ -31594,9 +31591,6 @@ msgstr "設定するブロックを選択してください"
 
 msgid "Select a completed job"
 msgstr "完了した製造指図を選択してください"
-
-msgid "Select a default approver"
-msgstr "デフォルト承認者を選択"
 
 msgid "Select a document"
 msgstr "文書を選択"

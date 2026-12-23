@@ -99,7 +99,6 @@ async function assembly(company: Company, as: As, { rule = true } = {}) {
         .values({
           documentType: "methodChangeRequest",
           itemId: company.assemblyId,
-          defaultApproverId: approver,
           approverGroupIds: [approver],
           companyId,
           createdBy: USER
@@ -463,7 +462,7 @@ async function implementedNotice(
         .insertInto("approvalRule")
         .values({
           documentType: "changeOrder",
-          defaultApproverId: USER,
+          approverGroupIds: [USER],
           companyId: company.companyId,
           createdBy: USER
         })

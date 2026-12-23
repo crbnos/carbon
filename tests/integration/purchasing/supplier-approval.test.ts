@@ -22,25 +22,28 @@ import { describe } from "vitest";
 // the module is imported after the edition is set.
 const purchasing = await import("~/modules/purchasing/purchasing.server");
 
-/** An Active supplier under a supplier rule "system" approves, and a buyer
+/** An Active supplier under a supplier rule with one approver, and a buyer
  *  who asks. */
 async function supplierUnderRule(db: Db) {
   const f = await createBuyer(db);
   const requester = `${f.companyId}-requester`;
+  // A real person: they have the identity group that a rule's list is read through.
+  const approver = `${f.companyId}-approver`;
   await sql`
     INSERT INTO "user" (id, email, "firstName", "lastName")
-    VALUES (${requester}, ${`${testId()}@example.test`}, 'Bea', 'Buyer')
+    VALUES (${requester}, ${`${testId()}@example.test`}, 'Bea', 'Buyer'),
+      (${approver}, ${`${testId()}@example.test`}, 'Ana', 'Approver')
   `.execute(db);
   await sql`
     UPDATE "supplier" SET "supplierStatus" = 'Active'
     WHERE id = ${f.ids.supplier} AND "companyId" = ${f.companyId}
   `.execute(db);
   await sql`
-    INSERT INTO "approvalRule" ("documentType", "defaultApproverId", "lowerBoundAmount",
+    INSERT INTO "approvalRule" ("documentType", "approverGroupIds", "lowerBoundAmount",
       "companyId", "createdBy")
-    VALUES ('supplier', 'system', 0, ${f.companyId}, 'system')
+    VALUES ('supplier', ARRAY[${approver}]::text[], 0, ${f.companyId}, 'system')
   `.execute(db);
-  return { ...f, requester };
+  return { ...f, requester, approver };
 }
 
 type Supplier = Awaited<ReturnType<typeof supplierUnderRule>>;
@@ -88,7 +91,7 @@ describe("asking approval for a supplier", () => {
     expect(notificationsOf(f)).toEqual([
       {
         event: "approval-requested",
-        recipient: { type: "users", userIds: ["system"] }
+        recipient: { type: "users", userIds: [f.approver] }
       }
     ]);
   });
@@ -117,7 +120,7 @@ describe("approving a supplier", () => {
     expect(await ask(f)).toBeOk();
     const [request] = await requestsOf(f);
     const approve = () =>
-      purchasing.decideSupplierApproval(f.contextAs("system"), {
+      purchasing.decideSupplierApproval(f.contextAs(f.approver), {
         supplierId: f.ids.supplier,
         approvalRequestId: request!.id,
         decision: "Approved"

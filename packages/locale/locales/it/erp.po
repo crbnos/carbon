@@ -11641,9 +11641,6 @@ msgstr "Riga dei conti predefiniti {line}: {name} è già sulla riga {firstLine}
 msgid "Default accounts line {line}: account {value} is not in the chart."
 msgstr "Riga dei conti predefiniti {line}: il conto {value} non è nel piano dei conti."
 
-msgid "Default Approver"
-msgstr "Approvatore Predefinito"
-
 msgid "Default Attachments"
 msgstr "Allegati Predefiniti"
 
@@ -31594,9 +31591,6 @@ msgstr "Seleziona un blocco per configurarlo"
 
 msgid "Select a completed job"
 msgstr "Seleziona un ordine di produzione completato"
-
-msgid "Select a default approver"
-msgstr "Seleziona un approvatore predefinito"
 
 msgid "Select a document"
 msgstr "Seleziona un documento"

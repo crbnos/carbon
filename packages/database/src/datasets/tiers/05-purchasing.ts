@@ -767,7 +767,6 @@ async function seedApprovals(ctx: Ctx): Promise<void> {
       documentType: rule.documentType,
       enabled: true,
       approverGroupIds: [admin.id],
-      defaultApproverId: ctx.userId,
       escalationDays: rule.escalationDays,
       ...scope
     });

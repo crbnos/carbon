@@ -11641,9 +11641,6 @@ msgstr "默认账户第 {line} 行：{name} 已存在于第 {firstLine} 行。"
 msgid "Default accounts line {line}: account {value} is not in the chart."
 msgstr "默认账户第 {line} 行：账户 {value} 不在科目表中。"
 
-msgid "Default Approver"
-msgstr "默认审批人"
-
 msgid "Default Attachments"
 msgstr "默认附件"
 
@@ -31594,9 +31591,6 @@ msgstr "选择要配置的块"
 
 msgid "Select a completed job"
 msgstr "选择已完成的工单"
-
-msgid "Select a default approver"
-msgstr "选择默认审批人"
 
 msgid "Select a document"
 msgstr "选择文件"

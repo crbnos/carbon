@@ -32,7 +32,7 @@ import { getTestId } from "@carbon/testing";
 import { INPUT_FORMAT } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMemo } from "react";
-import { Employee, Item, Users } from "~/components/Form";
+import { Item, Users } from "~/components/Form";
 import { useCurrencyDecimals, usePermissions, useUser } from "~/hooks";
 import { usePeople } from "~/stores";
 import { path } from "~/utils/path";
@@ -76,7 +76,6 @@ const ApprovalRuleForm = ({
         approverGroupIds: Array.isArray(rule.approverGroupIds)
           ? rule.approverGroupIds
           : [],
-        defaultApproverId: rule.defaultApproverId ?? undefined,
         lowerBoundAmount: rule.lowerBoundAmount ?? 0,
         itemId: rule.itemId ?? undefined,
         escalationDays: rule.escalationDays ?? undefined
@@ -163,13 +162,6 @@ const ApprovalRuleForm = ({
                 queryFilters={approverFilters}
                 placeholder={t`Select groups or individuals`}
                 helperText={t`All members of selected groups and selected individuals will be able to approve requests`}
-              />
-
-              <Employee
-                name="defaultApproverId"
-                label={t`Default Approver`}
-                isSelectable={listedPersonCanApprove}
-                placeholder={t`Select a default approver`}
               />
 
               <FormBoolean

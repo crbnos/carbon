@@ -11641,9 +11641,6 @@ msgstr "Standardkonten Zeile {line}: {name} ist bereits in Zeile {firstLine}."
 msgid "Default accounts line {line}: account {value} is not in the chart."
 msgstr "Standardkonten Zeile {line}: Konto {value} ist nicht im Kontenplan."
 
-msgid "Default Approver"
-msgstr "Standardgenehmiger"
-
 msgid "Default Attachments"
 msgstr "Standardanhänge"
 
@@ -31594,9 +31591,6 @@ msgstr "Wählen Sie einen Block aus, um ihn zu konfigurieren"
 
 msgid "Select a completed job"
 msgstr "Wählen Sie einen fertiggestellten Fertigungsauftrag"
-
-msgid "Select a default approver"
-msgstr "Wählen Sie einen Standard-Genehmiger"
 
 msgid "Select a document"
 msgstr "Dokument auswählen"

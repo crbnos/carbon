@@ -11641,9 +11641,6 @@ msgstr "Ligne des comptes par défaut {line} : {name} se trouve déjà à la lig
 msgid "Default accounts line {line}: account {value} is not in the chart."
 msgstr "Ligne des comptes par défaut {line} : le compte {value} ne se trouve pas dans le plan comptable."
 
-msgid "Default Approver"
-msgstr "Approbateur par défaut"
-
 msgid "Default Attachments"
 msgstr "Pièces jointes par défaut"
 
@@ -31594,9 +31591,6 @@ msgstr "Sélectionnez un bloc pour le configurer"
 
 msgid "Select a completed job"
 msgstr "Sélectionner un ordre de fabrication terminé"
-
-msgid "Select a default approver"
-msgstr "Sélectionner un approbateur par défaut"
 
 msgid "Select a document"
 msgstr "Sélectionner un document"

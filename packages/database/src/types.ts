@@ -3698,7 +3698,6 @@ export type Database = {
           companyId: string;
           createdAt: string;
           createdBy: string;
-          defaultApproverId: string | null;
           documentType: Database["public"]["Enums"]["approvalDocumentType"];
           enabled: boolean;
           escalationDays: number | null;
@@ -3714,7 +3713,6 @@ export type Database = {
           companyId: string;
           createdAt?: string;
           createdBy: string;
-          defaultApproverId?: string | null;
           documentType: Database["public"]["Enums"]["approvalDocumentType"];
           enabled?: boolean;
           escalationDays?: number | null;
@@ -3729,7 +3727,6 @@ export type Database = {
           companyId?: string;
           createdAt?: string;
           createdBy?: string;
-          defaultApproverId?: string | null;
           documentType?: Database["public"]["Enums"]["approvalDocumentType"];
           enabled?: boolean;
           escalationDays?: number | null;
@@ -3799,41 +3796,6 @@ export type Database = {
           {
             foreignKeyName: "approvalRule_createdBy_fkey";
             columns: ["createdBy"];
-            isOneToOne: false;
-            referencedRelation: "userDefaults";
-            referencedColumns: ["userId"];
-          },
-          {
-            foreignKeyName: "approvalRule_defaultApproverId_fkey";
-            columns: ["defaultApproverId"];
-            isOneToOne: false;
-            referencedRelation: "employeeSummary";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "approvalRule_defaultApproverId_fkey";
-            columns: ["defaultApproverId"];
-            isOneToOne: false;
-            referencedRelation: "employees";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "approvalRule_defaultApproverId_fkey";
-            columns: ["defaultApproverId"];
-            isOneToOne: false;
-            referencedRelation: "employeesAcrossCompanies";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "approvalRule_defaultApproverId_fkey";
-            columns: ["defaultApproverId"];
-            isOneToOne: false;
-            referencedRelation: "user";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "approvalRule_defaultApproverId_fkey";
-            columns: ["defaultApproverId"];
             isOneToOne: false;
             referencedRelation: "userDefaults";
             referencedColumns: ["userId"];

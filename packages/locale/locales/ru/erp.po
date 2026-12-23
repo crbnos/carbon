@@ -11641,9 +11641,6 @@ msgstr "Строка стандартных счетов {line}: {name} уже �
 msgid "Default accounts line {line}: account {value} is not in the chart."
 msgstr "Строка стандартных счетов {line}: счет {value} отсутствует в плане счетов."
 
-msgid "Default Approver"
-msgstr "Утверждающий по умолчанию"
-
 msgid "Default Attachments"
 msgstr "Вложения по умолчанию"
 
@@ -31594,9 +31591,6 @@ msgstr "Выберите блок для настройки"
 
 msgid "Select a completed job"
 msgstr "Выберите завершённый производственный заказ"
-
-msgid "Select a default approver"
-msgstr "Выберите утверждающего по умолчанию"
 
 msgid "Select a document"
 msgstr "Выберите документ"

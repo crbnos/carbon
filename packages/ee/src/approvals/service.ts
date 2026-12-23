@@ -468,16 +468,12 @@ export async function canApproveRequest(
     .some((rule) => isRuleApprover(rule, userId, userGroupIds));
 }
 
-/** Whether the user is the rule's default approver, a listed person, or in a listed group. */
+/** Whether the user is a person the rule lists, or in a group it lists. */
 function isRuleApprover(
-  rule: Pick<ApprovalRule, "approverGroupIds" | "defaultApproverId">,
+  rule: Pick<ApprovalRule, "approverGroupIds">,
   userId: string,
   userGroupIds: string[]
 ): boolean {
-  if (rule.defaultApproverId === userId) {
-    return true;
-  }
-
   const approverGroupIds = rule.approverGroupIds;
   if (!approverGroupIds || approverGroupIds.length === 0) {
     return false;
@@ -633,10 +629,6 @@ export async function canApproveRequestInWindow(
 
   if (!rule.data) {
     return false;
-  }
-
-  if (rule.data.defaultApproverId === userId) {
-    return true;
   }
 
   const approverGroupIds = rule.data.approverGroupIds;
@@ -932,11 +924,10 @@ export async function itemsUnderMethodChangeRule(
 
 export async function getApproverUserIdsForRule(
   client: SupabaseClient<Database>,
-  rule: Pick<ApprovalRule, "approverGroupIds" | "defaultApproverId">,
+  rule: Pick<ApprovalRule, "approverGroupIds">,
   options: { failClosed?: boolean } = {}
 ): Promise<string[]> {
   const groupIds = rule.approverGroupIds?.filter(Boolean) ?? [];
-  const defaultId = rule.defaultApproverId ?? null;
 
   const fromGroups =
     groupIds.length > 0
@@ -948,16 +939,13 @@ export async function getApproverUserIdsForRule(
       error: fromGroups.error
     });
     if (options.failClosed) throw new Error("Failed to read approver groups");
-    return defaultId ? [defaultId] : [];
+    return [];
   }
 
   const ids = Array.isArray(fromGroups.data)
     ? (fromGroups.data as string[])
     : [];
-  const combined = defaultId
-    ? [...new Set([...ids, defaultId])]
-    : [...new Set(ids)];
-  return combined;
+  return [...new Set(ids)];
 }
 
 /**
@@ -984,7 +972,7 @@ export async function getLowerTierApproverUserIds(
 
   const lowerRules = await client
     .from("approvalRule")
-    .select("approverGroupIds, defaultApproverId")
+    .select("approverGroupIds")
     .eq("documentType", documentType)
     .eq("companyId", companyId)
     .eq("enabled", true)
@@ -1575,38 +1563,28 @@ type RuleApproverRefusal = {
 async function refuseRuleApprovers(
   client: SupabaseClient<Database>,
   companyId: string,
-  rule: {
-    approverGroupIds?: string[] | null;
-    defaultApproverId?: string | null;
-  }
+  rule: { approverGroupIds?: string[] | null }
 ): Promise<RuleApproverRefusal | null> {
-  const approverIds = [...new Set(rule.approverGroupIds ?? [])];
-  const userIds = [
-    ...new Set(
-      [...approverIds, rule.defaultApproverId].filter(
-        (id): id is string => typeof id === "string" && id.length > 0
-      )
-    )
+  const approverIds = [
+    ...new Set((rule.approverGroupIds ?? []).filter(Boolean))
   ];
-  if (userIds.length === 0) return null;
+  if (approverIds.length === 0) return null;
 
   const [groups, employees, users] = await Promise.all([
-    approverIds.length > 0
-      ? client
-          .from("group")
-          .select("id")
-          .in("id", approverIds)
-          .eq("companyId", companyId)
-      : Promise.resolve({ data: [] as { id: string }[], error: null }),
+    client
+      .from("group")
+      .select("id")
+      .in("id", approverIds)
+      .eq("companyId", companyId),
     client
       .from("employee")
       .select("id, active")
-      .in("id", userIds)
+      .in("id", approverIds)
       .eq("companyId", companyId),
     client
       .from("user")
       .select("id, fullName, email, active, isConsoleOperator")
-      .in("id", userIds)
+      .in("id", approverIds)
   ]);
   const readError = groups.error ?? employees.error ?? users.error;
   if (readError) {

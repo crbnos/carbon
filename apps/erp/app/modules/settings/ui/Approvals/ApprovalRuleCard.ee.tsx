@@ -41,21 +41,16 @@ import ApprovalRuleDetails, {
 } from "./ApprovalRuleDetails.ee";
 
 /**
- * The people a rule names, as an approver or its default approver, who cannot
+ * The people a rule names, who cannot
  * approve today (`listedPersonCanApprove`): a rule saved before they were
  * deactivated, or before the save refused them, still names them.
  */
 function useApproversWhoCannotApprove({
-  approverGroupIds,
-  defaultApproverId
-}: Pick<
-  ApprovalRule,
-  "approverGroupIds" | "defaultApproverId"
->): ApproversWhoCannotApprove {
+  approverGroupIds
+}: Pick<ApprovalRule, "approverGroupIds">): ApproversWhoCannotApprove {
   const [people] = usePeople();
   return useMemo(() => {
     const named = new Set(approverGroupIds ?? []);
-    if (defaultApproverId) named.add(defaultApproverId);
     const inactive: string[] = [];
     const consoleOperators: string[] = [];
     for (const person of people) {
@@ -64,7 +59,7 @@ function useApproversWhoCannotApprove({
       else consoleOperators.push(person.name);
     }
     return { inactive, consoleOperators };
-  }, [people, approverGroupIds, defaultApproverId]);
+  }, [people, approverGroupIds]);
 }
 
 type ApprovalRuleCardProps = {

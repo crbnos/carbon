@@ -11641,9 +11641,6 @@ msgstr "डिफ़ॉल्ट खाते पंक्ति {line}: {name} 
 msgid "Default accounts line {line}: account {value} is not in the chart."
 msgstr "डिफ़ॉल्ट खाते पंक्ति {line}: खाता {value} चार्ट में नहीं है।"
 
-msgid "Default Approver"
-msgstr "डिफ़ॉल्ट अनुमोदक"
-
 msgid "Default Attachments"
 msgstr "डिफ़ॉल्ट अनुलग्नक"
 
@@ -31594,9 +31591,6 @@ msgstr "कॉन्फ़िगर करने के लिए एक ब्�
 
 msgid "Select a completed job"
 msgstr "एक पूर्ण जॉब चुनें"
-
-msgid "Select a default approver"
-msgstr "एक डिफ़ॉल्ट अनुमोदक चुनें"
 
 msgid "Select a document"
 msgstr "एक दस्तावेज़ चुनें"

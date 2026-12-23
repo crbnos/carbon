@@ -98,7 +98,6 @@ async function people(company: Company, as: As) {
       .values({
         documentType: "methodChangeRequest",
         itemId: company.assemblyId,
-        defaultApproverId: approver,
         approverGroupIds: [approver, approver2],
         companyId,
         createdBy: USER
@@ -1734,7 +1733,6 @@ test("requests on jobs of two revisions of a part take the next number of that p
       .values({
         documentType: "methodChangeRequest",
         itemId: revisionB,
-        defaultApproverId: f.approver,
         approverGroupIds: [f.approver],
         companyId,
         createdBy: USER
@@ -1802,7 +1800,6 @@ test("an approver of the fallback rule cannot approve a request on an item with 
       .insertInto("approvalRule")
       .values({
         documentType: "methodChangeRequest",
-        defaultApproverId: f.fallbackApprover,
         approverGroupIds: [f.fallbackApprover],
         companyId: company.companyId,
         createdBy: USER

@@ -33,7 +33,6 @@ test("without the approval rules feature, a rule on the item matches nothing and
       .values({
         documentType: "methodChangeRequest",
         itemId: assemblyId,
-        defaultApproverId: USER,
         approverGroupIds: [USER],
         companyId,
         createdBy: USER

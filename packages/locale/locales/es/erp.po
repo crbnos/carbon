@@ -11641,9 +11641,6 @@ msgstr "Línea de cuentas predeterminadas {line}: {name} ya está en la línea {
 msgid "Default accounts line {line}: account {value} is not in the chart."
 msgstr "Línea de cuentas predeterminadas {line}: la cuenta {value} no está en el plan."
 
-msgid "Default Approver"
-msgstr "Aprobador Predeterminado"
-
 msgid "Default Attachments"
 msgstr "Adjuntos Predeterminados"
 
@@ -31594,9 +31591,6 @@ msgstr "Selecciona un bloque para configurarlo"
 
 msgid "Select a completed job"
 msgstr "Selecciona una orden de trabajo completada"
-
-msgid "Select a default approver"
-msgstr "Selecciona un aprobador predeterminado"
 
 msgid "Select a document"
 msgstr "Selecciona un documento"

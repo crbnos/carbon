@@ -1,3 +1,1179 @@
+-- The method editor: lineage, commits and history, drafts, change requests,
+-- release requests, operation tool order, correction targets, change size,
+-- operations that are off, and operation versions. One migration for the
+-- branch that built them; the enum values it uses are added by
+-- method-editor-enums, the row-level security by method-editor-authz.
+
+-- ── method-lineage-columns ──────────────────────────────────────────────
+
+-- lineageId: an opaque id a method row keeps through every copy (new version,
+-- quote, job), so "op 20 in v5" pairs with "op 20 in v6" and "op 20 on J-104".
+-- It is added nullable here; the lineage backfill below fills it, sets the
+-- default and validates NOT NULL.
+--
+-- revision: the commit counter of a method root (makeMethod, and the root
+-- quoteMakeMethod / jobMakeMethod of a quote line or job). Every write to the
+-- root's tree moves it by one, in the same transaction.
+--
+-- sourceSnapshotId: the released snapshot a quote or job root was copied from.
+-- Its foreign key comes with the snapshot table.
+
+SET lock_timeout = '5s';
+
+ALTER TABLE "methodOperation" ADD COLUMN IF NOT EXISTS "lineageId" TEXT;
+ALTER TABLE "methodOperationStep" ADD COLUMN IF NOT EXISTS "lineageId" TEXT;
+ALTER TABLE "methodOperationStepSlide" ADD COLUMN IF NOT EXISTS "lineageId" TEXT;
+ALTER TABLE "methodOperationParameter" ADD COLUMN IF NOT EXISTS "lineageId" TEXT;
+ALTER TABLE "methodOperationTool" ADD COLUMN IF NOT EXISTS "lineageId" TEXT;
+ALTER TABLE "methodMaterial" ADD COLUMN IF NOT EXISTS "lineageId" TEXT;
+
+ALTER TABLE "quoteOperation" ADD COLUMN IF NOT EXISTS "lineageId" TEXT;
+ALTER TABLE "quoteOperationStep" ADD COLUMN IF NOT EXISTS "lineageId" TEXT;
+ALTER TABLE "quoteOperationStepSlide" ADD COLUMN IF NOT EXISTS "lineageId" TEXT;
+ALTER TABLE "quoteOperationParameter" ADD COLUMN IF NOT EXISTS "lineageId" TEXT;
+ALTER TABLE "quoteOperationTool" ADD COLUMN IF NOT EXISTS "lineageId" TEXT;
+ALTER TABLE "quoteMaterial" ADD COLUMN IF NOT EXISTS "lineageId" TEXT;
+
+ALTER TABLE "jobOperation" ADD COLUMN IF NOT EXISTS "lineageId" TEXT;
+ALTER TABLE "jobOperationStep" ADD COLUMN IF NOT EXISTS "lineageId" TEXT;
+ALTER TABLE "jobOperationStepSlide" ADD COLUMN IF NOT EXISTS "lineageId" TEXT;
+ALTER TABLE "jobOperationParameter" ADD COLUMN IF NOT EXISTS "lineageId" TEXT;
+ALTER TABLE "jobOperationTool" ADD COLUMN IF NOT EXISTS "lineageId" TEXT;
+ALTER TABLE "jobMaterial" ADD COLUMN IF NOT EXISTS "lineageId" TEXT;
+
+ALTER TABLE "makeMethod" ADD COLUMN IF NOT EXISTS "revision" INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE "quoteMakeMethod" ADD COLUMN IF NOT EXISTS "revision" INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE "jobMakeMethod" ADD COLUMN IF NOT EXISTS "revision" INTEGER NOT NULL DEFAULT 0;
+
+ALTER TABLE "quoteMakeMethod" ADD COLUMN IF NOT EXISTS "sourceSnapshotId" TEXT;
+ALTER TABLE "jobMakeMethod" ADD COLUMN IF NOT EXISTS "sourceSnapshotId" TEXT;
+
+-- ── method-commits ──────────────────────────────────────────────
+
+-- methodRevision: one row per commit to a method root (make, quote or job).
+-- methodVersionSnapshot: the immutable content of a released item method version.
+-- methodDraft: one private, unsaved draft per user and method root.
+-- *MaterialUse: the point of use of a kit part. Only the kit line's supply
+-- point counts quantity; a use never adds demand or issue.
+--
+-- RLS ships through the authz manifest (packages/database/src/authz/manifest.ts).
+-- This section adds no trigger.
+
+SET lock_timeout = '5s';
+
+DO $$ BEGIN
+  CREATE TYPE "methodRevisionSource" AS ENUM ('Editor', 'API', 'Sync', 'Copy', 'Upgrade', 'Change Notice', 'Approval');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+CREATE TABLE IF NOT EXISTS "methodVersionSnapshot" (
+  "id" TEXT NOT NULL DEFAULT id('mvs'),
+  "companyId" TEXT NOT NULL,
+  "makeMethodId" TEXT NOT NULL,
+  "itemId" TEXT NOT NULL,
+  "version" NUMERIC NOT NULL,
+  -- The draft revision that was released.
+  "revision" INTEGER NOT NULL,
+  -- SHA-256 of the canonical snapshot JSON.
+  "contentHash" TEXT NOT NULL,
+  "snapshot" JSONB NOT NULL,
+  "createdBy" TEXT NOT NULL,
+  "createdAt" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+  "updatedBy" TEXT,
+  "updatedAt" TIMESTAMP WITH TIME ZONE,
+
+  CONSTRAINT "methodVersionSnapshot_pkey" PRIMARY KEY ("id", "companyId"),
+  CONSTRAINT "methodVersionSnapshot_id_key" UNIQUE ("id"),
+  CONSTRAINT "methodVersionSnapshot_makeMethod_unique" UNIQUE ("makeMethodId", "companyId"),
+  CONSTRAINT "methodVersionSnapshot_companyId_fkey" FOREIGN KEY ("companyId")
+    REFERENCES "company"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT "methodVersionSnapshot_makeMethodId_fkey" FOREIGN KEY ("makeMethodId")
+    REFERENCES "makeMethod"("id") ON DELETE CASCADE,
+  CONSTRAINT "methodVersionSnapshot_itemId_fkey" FOREIGN KEY ("itemId")
+    REFERENCES "item"("id") ON DELETE CASCADE,
+  CONSTRAINT "methodVersionSnapshot_createdBy_fkey" FOREIGN KEY ("createdBy")
+    REFERENCES "user"("id") ON DELETE RESTRICT,
+  CONSTRAINT "methodVersionSnapshot_updatedBy_fkey" FOREIGN KEY ("updatedBy")
+    REFERENCES "user"("id") ON DELETE SET NULL
+);
+
+CREATE INDEX IF NOT EXISTS "methodVersionSnapshot_item_idx"
+  ON "methodVersionSnapshot" ("companyId", "itemId", "version");
+CREATE INDEX IF NOT EXISTS "methodVersionSnapshot_createdBy_idx"
+  ON "methodVersionSnapshot" ("createdBy");
+CREATE INDEX IF NOT EXISTS "methodVersionSnapshot_updatedBy_idx"
+  ON "methodVersionSnapshot" ("updatedBy") WHERE "updatedBy" IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS "methodRevision" (
+  "id" TEXT NOT NULL DEFAULT id('mrev'),
+  "companyId" TEXT NOT NULL,
+  "makeMethodId" TEXT,
+  "quoteMakeMethodId" TEXT,
+  "jobMakeMethodId" TEXT,
+  "revision" INTEGER NOT NULL,
+  "baseRevision" INTEGER NOT NULL,
+  "source" "methodRevisionSource" NOT NULL,
+  "message" TEXT NOT NULL,
+  -- [{ entity, lineageId, op, fields: { f: { before, after } } }]
+  "changes" JSONB NOT NULL,
+  -- Upgrade only.
+  "fromSnapshotId" TEXT,
+  "toSnapshotId" TEXT,
+  -- Upgrade only: the lineage ids the job kept.
+  "exceptions" JSONB,
+  "idempotencyKey" TEXT NOT NULL,
+  "createdBy" TEXT NOT NULL,
+  "createdAt" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+  "updatedBy" TEXT,
+  "updatedAt" TIMESTAMP WITH TIME ZONE,
+
+  CONSTRAINT "methodRevision_pkey" PRIMARY KEY ("id", "companyId"),
+  CONSTRAINT "methodRevision_companyId_fkey" FOREIGN KEY ("companyId")
+    REFERENCES "company"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT "methodRevision_makeMethodId_fkey" FOREIGN KEY ("makeMethodId")
+    REFERENCES "makeMethod"("id") ON DELETE CASCADE,
+  CONSTRAINT "methodRevision_quoteMakeMethodId_fkey" FOREIGN KEY ("quoteMakeMethodId")
+    REFERENCES "quoteMakeMethod"("id") ON DELETE CASCADE,
+  CONSTRAINT "methodRevision_jobMakeMethodId_fkey" FOREIGN KEY ("jobMakeMethodId")
+    REFERENCES "jobMakeMethod"("id") ON DELETE CASCADE,
+  CONSTRAINT "methodRevision_fromSnapshotId_fkey" FOREIGN KEY ("fromSnapshotId")
+    REFERENCES "methodVersionSnapshot"("id") ON DELETE SET NULL,
+  CONSTRAINT "methodRevision_toSnapshotId_fkey" FOREIGN KEY ("toSnapshotId")
+    REFERENCES "methodVersionSnapshot"("id") ON DELETE SET NULL,
+  CONSTRAINT "methodRevision_createdBy_fkey" FOREIGN KEY ("createdBy")
+    REFERENCES "user"("id") ON DELETE RESTRICT,
+  CONSTRAINT "methodRevision_updatedBy_fkey" FOREIGN KEY ("updatedBy")
+    REFERENCES "user"("id") ON DELETE SET NULL,
+  CONSTRAINT "methodRevision_one_root"
+    CHECK (num_nonnulls("makeMethodId", "quoteMakeMethodId", "jobMakeMethodId") = 1)
+);
+
+-- History reads page by revision DESC; the unique index serves both.
+CREATE UNIQUE INDEX IF NOT EXISTS "methodRevision_make_rev"
+  ON "methodRevision" ("makeMethodId", "revision") WHERE "makeMethodId" IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS "methodRevision_quote_rev"
+  ON "methodRevision" ("quoteMakeMethodId", "revision") WHERE "quoteMakeMethodId" IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS "methodRevision_job_rev"
+  ON "methodRevision" ("jobMakeMethodId", "revision") WHERE "jobMakeMethodId" IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS "methodRevision_idempotency"
+  ON "methodRevision" ("companyId", "idempotencyKey");
+CREATE INDEX IF NOT EXISTS "methodRevision_fromSnapshotId_idx"
+  ON "methodRevision" ("fromSnapshotId") WHERE "fromSnapshotId" IS NOT NULL;
+CREATE INDEX IF NOT EXISTS "methodRevision_toSnapshotId_idx"
+  ON "methodRevision" ("toSnapshotId") WHERE "toSnapshotId" IS NOT NULL;
+CREATE INDEX IF NOT EXISTS "methodRevision_createdBy_idx"
+  ON "methodRevision" ("createdBy");
+CREATE INDEX IF NOT EXISTS "methodRevision_updatedBy_idx"
+  ON "methodRevision" ("updatedBy") WHERE "updatedBy" IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS "methodDraft" (
+  "id" TEXT NOT NULL DEFAULT id('mdft'),
+  "companyId" TEXT NOT NULL,
+  "userId" TEXT NOT NULL,
+  "makeMethodId" TEXT,
+  "quoteMakeMethodId" TEXT,
+  "jobMakeMethodId" TEXT,
+  "baseRevision" INTEGER NOT NULL,
+  -- MethodChange[] and the base value of each updated field.
+  "changes" JSONB NOT NULL,
+  "updatedAt" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+
+  CONSTRAINT "methodDraft_pkey" PRIMARY KEY ("id", "companyId"),
+  CONSTRAINT "methodDraft_companyId_fkey" FOREIGN KEY ("companyId")
+    REFERENCES "company"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT "methodDraft_userId_fkey" FOREIGN KEY ("userId")
+    REFERENCES "user"("id") ON DELETE CASCADE,
+  CONSTRAINT "methodDraft_makeMethodId_fkey" FOREIGN KEY ("makeMethodId")
+    REFERENCES "makeMethod"("id") ON DELETE CASCADE,
+  CONSTRAINT "methodDraft_quoteMakeMethodId_fkey" FOREIGN KEY ("quoteMakeMethodId")
+    REFERENCES "quoteMakeMethod"("id") ON DELETE CASCADE,
+  CONSTRAINT "methodDraft_jobMakeMethodId_fkey" FOREIGN KEY ("jobMakeMethodId")
+    REFERENCES "jobMakeMethod"("id") ON DELETE CASCADE,
+  CONSTRAINT "methodDraft_one_root"
+    CHECK (num_nonnulls("makeMethodId", "quoteMakeMethodId", "jobMakeMethodId") = 1)
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS "methodDraft_user_root"
+  ON "methodDraft" ("userId", COALESCE("makeMethodId", "quoteMakeMethodId", "jobMakeMethodId"));
+CREATE INDEX IF NOT EXISTS "methodDraft_companyId_idx" ON "methodDraft" ("companyId");
+CREATE INDEX IF NOT EXISTS "methodDraft_makeMethodId_idx"
+  ON "methodDraft" ("makeMethodId") WHERE "makeMethodId" IS NOT NULL;
+CREATE INDEX IF NOT EXISTS "methodDraft_quoteMakeMethodId_idx"
+  ON "methodDraft" ("quoteMakeMethodId") WHERE "quoteMakeMethodId" IS NOT NULL;
+CREATE INDEX IF NOT EXISTS "methodDraft_jobMakeMethodId_idx"
+  ON "methodDraft" ("jobMakeMethodId") WHERE "jobMakeMethodId" IS NOT NULL;
+
+-- Points of use. The same shape on the make, quote and job method tables.
+CREATE TABLE IF NOT EXISTS "methodMaterialUse" (
+  "id" TEXT NOT NULL DEFAULT id('mmu'),
+  "companyId" TEXT NOT NULL,
+  -- The kit line (a BOM kit or a loose kit).
+  "kitMaterialId" TEXT NOT NULL,
+  -- The part inside the kit.
+  "itemId" TEXT NOT NULL,
+  "methodOperationStepId" TEXT NOT NULL,
+  "quantity" NUMERIC NOT NULL,
+  "createdBy" TEXT NOT NULL,
+  "createdAt" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+  "updatedBy" TEXT,
+  "updatedAt" TIMESTAMP WITH TIME ZONE,
+
+  CONSTRAINT "methodMaterialUse_pkey" PRIMARY KEY ("id", "companyId"),
+  CONSTRAINT "methodMaterialUse_unique" UNIQUE ("kitMaterialId", "itemId", "methodOperationStepId"),
+  CONSTRAINT "methodMaterialUse_quantity_check" CHECK ("quantity" > 0),
+  CONSTRAINT "methodMaterialUse_companyId_fkey" FOREIGN KEY ("companyId")
+    REFERENCES "company"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT "methodMaterialUse_kitMaterialId_fkey" FOREIGN KEY ("kitMaterialId")
+    REFERENCES "methodMaterial"("id") ON DELETE CASCADE,
+  CONSTRAINT "methodMaterialUse_itemId_fkey" FOREIGN KEY ("itemId")
+    REFERENCES "item"("id") ON DELETE CASCADE,
+  CONSTRAINT "methodMaterialUse_stepId_fkey" FOREIGN KEY ("methodOperationStepId")
+    REFERENCES "methodOperationStep"("id") ON DELETE CASCADE,
+  CONSTRAINT "methodMaterialUse_createdBy_fkey" FOREIGN KEY ("createdBy")
+    REFERENCES "user"("id") ON DELETE RESTRICT,
+  CONSTRAINT "methodMaterialUse_updatedBy_fkey" FOREIGN KEY ("updatedBy")
+    REFERENCES "user"("id") ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS "methodMaterialUse_stepId_idx" ON "methodMaterialUse" ("methodOperationStepId");
+CREATE INDEX IF NOT EXISTS "methodMaterialUse_itemId_idx" ON "methodMaterialUse" ("itemId");
+CREATE INDEX IF NOT EXISTS "methodMaterialUse_companyId_idx" ON "methodMaterialUse" ("companyId");
+CREATE INDEX IF NOT EXISTS "methodMaterialUse_createdBy_idx" ON "methodMaterialUse" ("createdBy");
+CREATE INDEX IF NOT EXISTS "methodMaterialUse_updatedBy_idx"
+  ON "methodMaterialUse" ("updatedBy") WHERE "updatedBy" IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS "quoteMaterialUse" (
+  "id" TEXT NOT NULL DEFAULT id('qmu'),
+  "companyId" TEXT NOT NULL,
+  "kitMaterialId" TEXT NOT NULL,
+  "itemId" TEXT NOT NULL,
+  "quoteOperationStepId" TEXT NOT NULL,
+  "quantity" NUMERIC NOT NULL,
+  "createdBy" TEXT NOT NULL,
+  "createdAt" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+  "updatedBy" TEXT,
+  "updatedAt" TIMESTAMP WITH TIME ZONE,
+
+  CONSTRAINT "quoteMaterialUse_pkey" PRIMARY KEY ("id", "companyId"),
+  CONSTRAINT "quoteMaterialUse_unique" UNIQUE ("kitMaterialId", "itemId", "quoteOperationStepId"),
+  CONSTRAINT "quoteMaterialUse_quantity_check" CHECK ("quantity" > 0),
+  CONSTRAINT "quoteMaterialUse_companyId_fkey" FOREIGN KEY ("companyId")
+    REFERENCES "company"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT "quoteMaterialUse_kitMaterialId_fkey" FOREIGN KEY ("kitMaterialId")
+    REFERENCES "quoteMaterial"("id") ON DELETE CASCADE,
+  CONSTRAINT "quoteMaterialUse_itemId_fkey" FOREIGN KEY ("itemId")
+    REFERENCES "item"("id") ON DELETE CASCADE,
+  CONSTRAINT "quoteMaterialUse_stepId_fkey" FOREIGN KEY ("quoteOperationStepId")
+    REFERENCES "quoteOperationStep"("id") ON DELETE CASCADE,
+  CONSTRAINT "quoteMaterialUse_createdBy_fkey" FOREIGN KEY ("createdBy")
+    REFERENCES "user"("id") ON DELETE RESTRICT,
+  CONSTRAINT "quoteMaterialUse_updatedBy_fkey" FOREIGN KEY ("updatedBy")
+    REFERENCES "user"("id") ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS "quoteMaterialUse_stepId_idx" ON "quoteMaterialUse" ("quoteOperationStepId");
+CREATE INDEX IF NOT EXISTS "quoteMaterialUse_itemId_idx" ON "quoteMaterialUse" ("itemId");
+CREATE INDEX IF NOT EXISTS "quoteMaterialUse_companyId_idx" ON "quoteMaterialUse" ("companyId");
+CREATE INDEX IF NOT EXISTS "quoteMaterialUse_createdBy_idx" ON "quoteMaterialUse" ("createdBy");
+CREATE INDEX IF NOT EXISTS "quoteMaterialUse_updatedBy_idx"
+  ON "quoteMaterialUse" ("updatedBy") WHERE "updatedBy" IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS "jobMaterialUse" (
+  "id" TEXT NOT NULL DEFAULT id('jmu'),
+  "companyId" TEXT NOT NULL,
+  "kitMaterialId" TEXT NOT NULL,
+  "itemId" TEXT NOT NULL,
+  "jobOperationStepId" TEXT NOT NULL,
+  "quantity" NUMERIC NOT NULL,
+  "createdBy" TEXT NOT NULL,
+  "createdAt" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+  "updatedBy" TEXT,
+  "updatedAt" TIMESTAMP WITH TIME ZONE,
+
+  CONSTRAINT "jobMaterialUse_pkey" PRIMARY KEY ("id", "companyId"),
+  CONSTRAINT "jobMaterialUse_unique" UNIQUE ("kitMaterialId", "itemId", "jobOperationStepId"),
+  CONSTRAINT "jobMaterialUse_quantity_check" CHECK ("quantity" > 0),
+  CONSTRAINT "jobMaterialUse_companyId_fkey" FOREIGN KEY ("companyId")
+    REFERENCES "company"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT "jobMaterialUse_kitMaterialId_fkey" FOREIGN KEY ("kitMaterialId")
+    REFERENCES "jobMaterial"("id") ON DELETE CASCADE,
+  CONSTRAINT "jobMaterialUse_itemId_fkey" FOREIGN KEY ("itemId")
+    REFERENCES "item"("id") ON DELETE CASCADE,
+  CONSTRAINT "jobMaterialUse_stepId_fkey" FOREIGN KEY ("jobOperationStepId")
+    REFERENCES "jobOperationStep"("id") ON DELETE CASCADE,
+  CONSTRAINT "jobMaterialUse_createdBy_fkey" FOREIGN KEY ("createdBy")
+    REFERENCES "user"("id") ON DELETE RESTRICT,
+  CONSTRAINT "jobMaterialUse_updatedBy_fkey" FOREIGN KEY ("updatedBy")
+    REFERENCES "user"("id") ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS "jobMaterialUse_stepId_idx" ON "jobMaterialUse" ("jobOperationStepId");
+CREATE INDEX IF NOT EXISTS "jobMaterialUse_itemId_idx" ON "jobMaterialUse" ("itemId");
+CREATE INDEX IF NOT EXISTS "jobMaterialUse_companyId_idx" ON "jobMaterialUse" ("companyId");
+CREATE INDEX IF NOT EXISTS "jobMaterialUse_createdBy_idx" ON "jobMaterialUse" ("createdBy");
+CREATE INDEX IF NOT EXISTS "jobMaterialUse_updatedBy_idx"
+  ON "jobMaterialUse" ("updatedBy") WHERE "updatedBy" IS NOT NULL;
+
+-- The released version a quote or job root was copied from.
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'quoteMakeMethod_sourceSnapshotId_fkey') THEN
+    ALTER TABLE "quoteMakeMethod" ADD CONSTRAINT "quoteMakeMethod_sourceSnapshotId_fkey"
+      FOREIGN KEY ("sourceSnapshotId") REFERENCES "methodVersionSnapshot"("id") ON DELETE SET NULL;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'jobMakeMethod_sourceSnapshotId_fkey') THEN
+    ALTER TABLE "jobMakeMethod" ADD CONSTRAINT "jobMakeMethod_sourceSnapshotId_fkey"
+      FOREIGN KEY ("sourceSnapshotId") REFERENCES "methodVersionSnapshot"("id") ON DELETE SET NULL;
+  END IF;
+END $$;
+CREATE INDEX IF NOT EXISTS "quoteMakeMethod_sourceSnapshotId_idx"
+  ON "quoteMakeMethod" ("sourceSnapshotId") WHERE "sourceSnapshotId" IS NOT NULL;
+CREATE INDEX IF NOT EXISTS "jobMakeMethod_sourceSnapshotId_idx"
+  ON "jobMakeMethod" ("sourceSnapshotId") WHERE "sourceSnapshotId" IS NOT NULL;
+
+-- A step with production records is never deleted with them: the commit
+-- engine refuses it (step_has_records), and this key backs that refusal.
+DO $$ BEGIN
+  IF EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'jobOperationStepRecord_jobOperationStepId_fkey' AND confdeltype = 'c'
+  ) THEN
+    ALTER TABLE "jobOperationStepRecord" DROP CONSTRAINT "jobOperationStepRecord_jobOperationStepId_fkey";
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'jobOperationStepRecord_jobOperationStepId_fkey') THEN
+    ALTER TABLE "jobOperationStepRecord" ADD CONSTRAINT "jobOperationStepRecord_jobOperationStepId_fkey"
+      FOREIGN KEY ("jobOperationStepId") REFERENCES "jobOperationStep"("id") ON DELETE RESTRICT;
+  END IF;
+END $$;
+
+-- ── method-lineage-backfill ──────────────────────────────────────────────
+
+-- A lineage id is opaque (id('lin')), not a row id: a backup restore rewrites
+-- only foreign-key columns, so a lineage that held a row id would break on
+-- restore. Copies made before this change cannot be traced, so every
+-- existing row starts its own lineage.
+
+SET lock_timeout = '5s';
+
+DO $$
+DECLARE
+  t TEXT;
+BEGIN
+  FOREACH t IN ARRAY ARRAY[
+    'methodOperation', 'methodOperationStep', 'methodOperationStepSlide',
+    'methodOperationParameter', 'methodOperationTool', 'methodMaterial',
+    'quoteOperation', 'quoteOperationStep', 'quoteOperationStepSlide',
+    'quoteOperationParameter', 'quoteOperationTool', 'quoteMaterial',
+    'jobOperation', 'jobOperationStep', 'jobOperationStepSlide',
+    'jobOperationParameter', 'jobOperationTool', 'jobMaterial'
+  ] LOOP
+    EXECUTE format('UPDATE %I SET "lineageId" = id(''lin'') WHERE "lineageId" IS NULL', t);
+    EXECUTE format('ALTER TABLE %I ALTER COLUMN "lineageId" SET DEFAULT id(''lin'')', t);
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = t || '_lineageId_not_null') THEN
+      EXECUTE format(
+        'ALTER TABLE %I ADD CONSTRAINT %I CHECK ("lineageId" IS NOT NULL) NOT VALID',
+        t, t || '_lineageId_not_null'
+      );
+    END IF;
+    EXECUTE format('ALTER TABLE %I VALIDATE CONSTRAINT %I', t, t || '_lineageId_not_null');
+  END LOOP;
+END $$;
+
+-- One row per lineage in a method. A method correction holds its own copy of
+-- the rows it changes, so its rows are outside the key.
+CREATE UNIQUE INDEX IF NOT EXISTS "methodOperation_makeMethodId_lineageId_key"
+  ON "methodOperation" ("makeMethodId", "lineageId") WHERE "methodCorrectionId" IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS "methodMaterial_makeMethodId_lineageId_key"
+  ON "methodMaterial" ("makeMethodId", "lineageId") WHERE "methodCorrectionId" IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS "quoteOperation_quoteMakeMethodId_lineageId_key"
+  ON "quoteOperation" ("quoteMakeMethodId", "lineageId");
+CREATE UNIQUE INDEX IF NOT EXISTS "quoteMaterial_quoteMakeMethodId_lineageId_key"
+  ON "quoteMaterial" ("quoteMakeMethodId", "lineageId");
+CREATE UNIQUE INDEX IF NOT EXISTS "jobOperation_jobMakeMethodId_lineageId_key"
+  ON "jobOperation" ("jobMakeMethodId", "lineageId");
+CREATE UNIQUE INDEX IF NOT EXISTS "jobMaterial_jobMakeMethodId_lineageId_key"
+  ON "jobMaterial" ("jobMakeMethodId", "lineageId");
+
+-- ── method-change-requests ──────────────────────────────────────────────
+
+DO $$ BEGIN
+  CREATE TYPE "methodChangeRequestStatus" AS ENUM ('Open', 'Returned', 'Approved', 'Rejected', 'Withdrawn');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+-- A method change rule names one item, or none for every item.
+ALTER TABLE "approvalRule" ADD COLUMN IF NOT EXISTS "itemId" TEXT;
+ALTER TABLE "approvalRule" DROP CONSTRAINT IF EXISTS "approvalRule_itemId_fkey";
+ALTER TABLE "approvalRule" ADD CONSTRAINT "approvalRule_itemId_fkey"
+  FOREIGN KEY ("itemId") REFERENCES "item"("id") ON DELETE CASCADE;
+CREATE INDEX IF NOT EXISTS "approvalRule_itemId_idx"
+  ON "approvalRule" ("itemId") WHERE "itemId" IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS "approvalRule_methodChange_item_key"
+  ON "approvalRule" ("companyId", COALESCE("itemId", ''))
+  WHERE "documentType" = 'methodChangeRequest';
+
+CREATE TABLE IF NOT EXISTS "methodChangeRequest" (
+  "id" TEXT NOT NULL DEFAULT id('mcr'),
+  "companyId" TEXT NOT NULL,
+  "readableId" TEXT NOT NULL DEFAULT '',
+  "itemId" TEXT NOT NULL,
+  "makeMethodId" TEXT,
+  "jobMakeMethodId" TEXT,
+  "baseRevision" INTEGER NOT NULL DEFAULT 0,
+  "changes" JSONB NOT NULL DEFAULT '{"changes": [], "baseValues": {}}',
+  "message" TEXT NOT NULL DEFAULT '',
+  "status" "methodChangeRequestStatus" NOT NULL DEFAULT 'Open',
+  "conflicts" JSONB,
+  "submittedAt" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+  "decidedBy" TEXT,
+  "decidedAt" TIMESTAMP WITH TIME ZONE,
+  "decisionNotes" TEXT,
+  "createdBy" TEXT NOT NULL,
+  "createdAt" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+  "updatedBy" TEXT,
+  "updatedAt" TIMESTAMP WITH TIME ZONE,
+  CONSTRAINT "methodChangeRequest_pkey" PRIMARY KEY ("id", "companyId"),
+  CONSTRAINT "methodChangeRequest_one_root" CHECK (num_nonnulls("makeMethodId", "jobMakeMethodId") <= 1),
+  CONSTRAINT "methodChangeRequest_companyId_fkey" FOREIGN KEY ("companyId") REFERENCES "company"("id") ON DELETE CASCADE,
+  CONSTRAINT "methodChangeRequest_item_fkey" FOREIGN KEY ("itemId") REFERENCES "item"("id") ON DELETE CASCADE,
+  CONSTRAINT "methodChangeRequest_makeMethod_fkey" FOREIGN KEY ("makeMethodId") REFERENCES "makeMethod"("id") ON DELETE SET NULL,
+  CONSTRAINT "methodChangeRequest_jobMakeMethod_fkey" FOREIGN KEY ("jobMakeMethodId") REFERENCES "jobMakeMethod"("id") ON DELETE CASCADE,
+  CONSTRAINT "methodChangeRequest_decidedBy_fkey" FOREIGN KEY ("decidedBy") REFERENCES "user"("id") ON DELETE SET NULL,
+  CONSTRAINT "methodChangeRequest_createdBy_fkey" FOREIGN KEY ("createdBy") REFERENCES "user"("id") ON DELETE RESTRICT,
+  CONSTRAINT "methodChangeRequest_updatedBy_fkey" FOREIGN KEY ("updatedBy") REFERENCES "user"("id") ON DELETE SET NULL
+);
+
+-- The queue of an item, oldest first.
+CREATE INDEX IF NOT EXISTS "methodChangeRequest_item_queue_idx"
+  ON "methodChangeRequest" ("companyId", "itemId", "status", "submittedAt");
+CREATE UNIQUE INDEX IF NOT EXISTS "methodChangeRequest_readableId_key"
+  ON "methodChangeRequest" ("companyId", "readableId");
+CREATE INDEX IF NOT EXISTS "methodChangeRequest_makeMethodId_idx"
+  ON "methodChangeRequest" ("makeMethodId") WHERE "makeMethodId" IS NOT NULL;
+CREATE INDEX IF NOT EXISTS "methodChangeRequest_jobMakeMethodId_idx"
+  ON "methodChangeRequest" ("jobMakeMethodId") WHERE "jobMakeMethodId" IS NOT NULL;
+CREATE INDEX IF NOT EXISTS "methodChangeRequest_createdBy_idx" ON "methodChangeRequest" ("createdBy");
+CREATE INDEX IF NOT EXISTS "methodChangeRequest_decidedBy_idx"
+  ON "methodChangeRequest" ("decidedBy") WHERE "decidedBy" IS NOT NULL;
+
+-- A revision names the request it came from, and who approved it.
+ALTER TABLE "methodRevision" ADD COLUMN IF NOT EXISTS "changeRequestId" TEXT;
+ALTER TABLE "methodRevision" ADD COLUMN IF NOT EXISTS "approvedBy" TEXT;
+ALTER TABLE "methodRevision" DROP CONSTRAINT IF EXISTS "methodRevision_changeRequest_fkey";
+ALTER TABLE "methodRevision" ADD CONSTRAINT "methodRevision_changeRequest_fkey"
+  FOREIGN KEY ("changeRequestId", "companyId") REFERENCES "methodChangeRequest"("id", "companyId") ON DELETE SET NULL ("changeRequestId");
+ALTER TABLE "methodRevision" DROP CONSTRAINT IF EXISTS "methodRevision_approvedBy_fkey";
+ALTER TABLE "methodRevision" ADD CONSTRAINT "methodRevision_approvedBy_fkey"
+  FOREIGN KEY ("approvedBy") REFERENCES "user"("id") ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS "methodRevision_changeRequestId_idx"
+  ON "methodRevision" ("changeRequestId", "companyId") WHERE "changeRequestId" IS NOT NULL;
+CREATE INDEX IF NOT EXISTS "methodRevision_approvedBy_idx"
+  ON "methodRevision" ("approvedBy") WHERE "approvedBy" IS NOT NULL;
+
+-- ── method-change-request-idempotency ──────────────────────────────────────────────
+
+-- A retried submit finds the request its first call opened.
+ALTER TABLE "methodChangeRequest" ADD COLUMN IF NOT EXISTS "idempotencyKey" TEXT;
+
+CREATE UNIQUE INDEX IF NOT EXISTS "methodChangeRequest_idempotencyKey_key"
+  ON "methodChangeRequest" ("companyId", "createdBy", "idempotencyKey")
+  WHERE "idempotencyKey" IS NOT NULL;
+
+-- ── operation-tool-order ──────────────────────────────────────────────
+
+-- A tool's place in its operation's list of parts and tools.
+--
+-- An operation's materials and tools share one line of numbers: the editor
+-- lists them together by "order", ties by id. A material's "order" already
+-- exists; this adds the tool's.
+--
+-- The column stays nullable, like "purchaseOrderLine"."partNumberDisplay": an
+-- insert that names no order is stamped by the trigger below (after the
+-- operation's parts and tools), and a backup from before this column restores.
+-- A NOT NULL column with no default would refuse those backups, and a default
+-- would hide the missing value from the trigger.
+
+SET lock_timeout = '5s';
+
+ALTER TABLE "methodOperationTool" ADD COLUMN IF NOT EXISTS "order" DOUBLE PRECISION;
+ALTER TABLE "quoteOperationTool" ADD COLUMN IF NOT EXISTS "order" DOUBLE PRECISION;
+ALTER TABLE "jobOperationTool" ADD COLUMN IF NOT EXISTS "order" DOUBLE PRECISION;
+
+-- Existing tools go after their operation's parts, in the order the editor
+-- listed them (by tool item, then id).
+UPDATE "methodOperationTool" t
+SET "order" = n."order"
+FROM (
+  SELECT t2.id,
+    COALESCE((
+      SELECT max(m."order") FROM "methodMaterial" m
+      WHERE m."methodOperationId" = t2."operationId"
+    ), 0) + row_number() OVER (
+      PARTITION BY t2."operationId" ORDER BY t2."toolId", t2.id
+    ) AS "order"
+  FROM "methodOperationTool" t2
+) n
+WHERE n.id = t.id AND t."order" IS NULL;
+
+UPDATE "quoteOperationTool" t
+SET "order" = n."order"
+FROM (
+  SELECT t2.id,
+    COALESCE((
+      SELECT max(m."order") FROM "quoteMaterial" m
+      WHERE m."quoteOperationId" = t2."operationId"
+    ), 0) + row_number() OVER (
+      PARTITION BY t2."operationId" ORDER BY t2."toolId", t2.id
+    ) AS "order"
+  FROM "quoteOperationTool" t2
+) n
+WHERE n.id = t.id AND t."order" IS NULL;
+
+UPDATE "jobOperationTool" t
+SET "order" = n."order"
+FROM (
+  SELECT t2.id,
+    COALESCE((
+      SELECT max(m."order") FROM "jobMaterial" m
+      WHERE m."jobOperationId" = t2."operationId"
+    ), 0) + row_number() OVER (
+      PARTITION BY t2."operationId" ORDER BY t2."toolId", t2.id
+    ) AS "order"
+  FROM "jobOperationTool" t2
+) n
+WHERE n.id = t.id AND t."order" IS NULL;
+
+-- A tool inserted with no order goes last in its operation's parts and tools,
+-- whichever screen or copy added it. Rows of the same insert see the earlier
+-- ones, so a many-row insert keeps its sequence. A backup load brings its own
+-- values. A trigger function is not callable as an RPC.
+CREATE OR REPLACE FUNCTION stamp_operation_tool_order()
+RETURNS TRIGGER LANGUAGE plpgsql SECURITY INVOKER SET search_path = public AS $$
+BEGIN
+  IF NEW."order" IS NOT NULL
+    OR current_setting('app.backup_load', true) = 'on' THEN
+    RETURN NEW;
+  END IF;
+  IF TG_TABLE_NAME = 'methodOperationTool' THEN
+    NEW."order" := 1 + COALESCE(GREATEST(
+      (SELECT max(m."order") FROM "methodMaterial" m
+        WHERE m."methodOperationId" = NEW."operationId"),
+      (SELECT max(t."order") FROM "methodOperationTool" t
+        WHERE t."operationId" = NEW."operationId")
+    ), 0);
+  ELSIF TG_TABLE_NAME = 'quoteOperationTool' THEN
+    NEW."order" := 1 + COALESCE(GREATEST(
+      (SELECT max(m."order") FROM "quoteMaterial" m
+        WHERE m."quoteOperationId" = NEW."operationId"),
+      (SELECT max(t."order") FROM "quoteOperationTool" t
+        WHERE t."operationId" = NEW."operationId")
+    ), 0);
+  ELSIF TG_TABLE_NAME = 'jobOperationTool' THEN
+    NEW."order" := 1 + COALESCE(GREATEST(
+      (SELECT max(m."order") FROM "jobMaterial" m
+        WHERE m."jobOperationId" = NEW."operationId"),
+      (SELECT max(t."order") FROM "jobOperationTool" t
+        WHERE t."operationId" = NEW."operationId")
+    ), 0);
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS "methodOperationTool_stamp_order" ON "methodOperationTool";
+CREATE TRIGGER "methodOperationTool_stamp_order"
+  BEFORE INSERT ON "methodOperationTool"
+  FOR EACH ROW EXECUTE FUNCTION stamp_operation_tool_order();
+
+DROP TRIGGER IF EXISTS "quoteOperationTool_stamp_order" ON "quoteOperationTool";
+CREATE TRIGGER "quoteOperationTool_stamp_order"
+  BEFORE INSERT ON "quoteOperationTool"
+  FOR EACH ROW EXECUTE FUNCTION stamp_operation_tool_order();
+
+DROP TRIGGER IF EXISTS "jobOperationTool_stamp_order" ON "jobOperationTool";
+CREATE TRIGGER "jobOperationTool_stamp_order"
+  BEFORE INSERT ON "jobOperationTool"
+  FOR EACH ROW EXECUTE FUNCTION stamp_operation_tool_order();
+
+-- ── correction-target-operation ──────────────────────────────────────────────
+
+-- The operation an 'Earlier Operation' correction goes back to.
+--
+-- Set only for that return; a deleted target leaves NULL, which the flow
+-- warns about and the posting refuses, rather than deleting the correction.
+
+ALTER TABLE "methodCorrection"
+  ADD COLUMN IF NOT EXISTS "targetMethodOperationId" TEXT
+    REFERENCES "methodOperation"("id") ON DELETE SET NULL;
+
+ALTER TABLE "methodCorrection"
+  DROP CONSTRAINT IF EXISTS "methodCorrection_target_only_for_earlier_operation",
+  ADD CONSTRAINT "methodCorrection_target_only_for_earlier_operation"
+    CHECK ("targetMethodOperationId" IS NULL OR "returnTo" = 'Earlier Operation');
+
+CREATE INDEX IF NOT EXISTS "methodCorrection_targetMethodOperationId_idx"
+  ON "methodCorrection" ("targetMethodOperationId");
+
+ALTER TABLE "jobCorrection"
+  ADD COLUMN IF NOT EXISTS "targetJobOperationId" TEXT
+    REFERENCES "jobOperation"("id") ON DELETE SET NULL;
+
+ALTER TABLE "jobCorrection"
+  DROP CONSTRAINT IF EXISTS "jobCorrection_target_only_for_earlier_operation",
+  ADD CONSTRAINT "jobCorrection_target_only_for_earlier_operation"
+    CHECK ("targetJobOperationId" IS NULL OR "returnTo" = 'Earlier Operation');
+
+CREATE INDEX IF NOT EXISTS "jobCorrection_targetJobOperationId_idx"
+  ON "jobCorrection" ("targetJobOperationId");
+
+-- ── method-change-size-and-off-rows ──────────────────────────────────────────────
+
+-- How big a method change is, the label a released version takes from it, and
+-- operations and steps that are kept on a method but left off jobs and quotes.
+
+DO $$ BEGIN
+  CREATE TYPE "methodChangeSize" AS ENUM ('Patch', 'Minor', 'Major');
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
+-- Null for a bulk write (a copy, a sync, an import), which no editor change made.
+ALTER TABLE "methodRevision"
+  ADD COLUMN IF NOT EXISTS "changeSize" "methodChangeSize";
+
+-- Set when a version is made Active: the replaced version's label, bumped by
+-- the largest change between the two.
+ALTER TABLE "makeMethod"
+  ADD COLUMN IF NOT EXISTS "versionLabel" TEXT;
+
+-- Off: the row stays on the method, and a job or quote made from it leaves it out.
+ALTER TABLE "methodOperation"
+  ADD COLUMN IF NOT EXISTS "active" BOOLEAN NOT NULL DEFAULT true;
+
+ALTER TABLE "methodOperationStep"
+  ADD COLUMN IF NOT EXISTS "active" BOOLEAN NOT NULL DEFAULT true;
+
+-- Released versions so far count as major releases, in version order per item.
+UPDATE "makeMethod" m
+SET "versionLabel" = ranked.n || '.0.0'
+FROM (
+  SELECT id, "companyId",
+    row_number() OVER (PARTITION BY "itemId", "companyId" ORDER BY version) AS n
+  FROM "makeMethod"
+  WHERE status IN ('Active', 'Archived')
+) ranked
+WHERE ranked.id = m.id AND ranked."companyId" = m."companyId"
+  AND m."versionLabel" IS NULL;
+
+-- ── method-release-requests ──────────────────────────────────────────────
+
+-- Approval moves from each save to a Draft method version to its release:
+-- under an approval rule, making a version Active is one request.
+
+-- What changed in the version and why, written when its release is asked for
+-- or made. It stays on the version as its release note.
+ALTER TABLE "makeMethod"
+  ADD COLUMN IF NOT EXISTS "releaseNote" TEXT;
+
+-- ── method-operation-version ──────────────────────────────────────────────
+
+-- Operation versions.
+--
+-- operationVersion: how many releases of the item's method have changed this
+-- operation (itself, or its steps, tools, parameters, parts or points of use).
+-- A release raises it for each operation the version changed against the one
+-- it replaces; a copy onto a quote or a job carries it, so the shop floor can
+-- say which version of an operation it is running. Nothing else writes it.
+
+SET lock_timeout = '5s';
+
+ALTER TABLE "methodOperation" ADD COLUMN IF NOT EXISTS "operationVersion" INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE "quoteOperation" ADD COLUMN IF NOT EXISTS "operationVersion" INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE "jobOperation" ADD COLUMN IF NOT EXISTS "operationVersion" INTEGER NOT NULL DEFAULT 1;
+
+NOTIFY pgrst, 'reload schema';
+
+RESET lock_timeout;
+
+-- ── approvals view ───────────────────────────────────────────────
+
+-- Every approval request with the document it names: a method change request
+-- by its number and message, a method release by its item, version and
+-- release note, beside the types main defines (scrap-approval).
+DROP VIEW IF EXISTS "approvalRequests";
+CREATE OR REPLACE VIEW "approvalRequests" WITH (SECURITY_INVOKER=true) AS
+SELECT
+  ar."id",
+  ar."documentType",
+  ar."documentId",
+  ar."status",
+  ar."requestedBy",
+  ar."requestedAt",
+  ar."decisionBy",
+  ar."decisionAt",
+  ar."decisionNotes",
+  ar."companyId",
+  ar."createdAt",
+  CASE
+    WHEN ar."documentType" = 'purchaseOrder' THEN po."purchaseOrderId"
+    WHEN ar."documentType" = 'qualityDocument' THEN qd."name"
+    WHEN ar."documentType" = 'supplier' THEN sup."name"
+    WHEN ar."documentType" = 'changeOrder' THEN co."changeOrderId"
+    WHEN ar."documentType" = 'projectChangeRequest' THEN pcr."readableId"
+    WHEN ar."documentType" = 'purchaseOrderForceDelete' THEN pofd."purchaseOrderReadableId"
+    WHEN ar."documentType" = 'documentForceDelete' THEN fdr."documentReadableId"
+    WHEN ar."documentType" = 'methodChangeRequest' THEN mcr."readableId"
+    WHEN ar."documentType" = 'methodRelease' THEN
+      concat_ws(' ', mri."readableIdWithRevision",
+        CASE WHEN mm."versionLabel" IS NOT NULL THEN 'v' || mm."versionLabel"
+          ELSE 'version ' || trim_scale(mm."version")::text END)
+    WHEN ar."documentType" = 'scrap' THEN COALESCE(sj."jobId", sb."readableId")
+    ELSE NULL
+  END AS "documentReadableId",
+  CASE
+    WHEN ar."documentType" = 'purchaseOrder' THEN s."name"
+    WHEN ar."documentType" = 'qualityDocument' THEN qd."description"
+    WHEN ar."documentType" = 'supplier' THEN NULL
+    WHEN ar."documentType" = 'changeOrder' THEN co."name"
+    WHEN ar."documentType" = 'projectChangeRequest' THEN pcr."title"
+    WHEN ar."documentType" = 'purchaseOrderForceDelete' THEN pofd."reason"
+    WHEN ar."documentType" = 'documentForceDelete' THEN fdr."reason"
+    WHEN ar."documentType" = 'methodChangeRequest' THEN mcr."message"
+    WHEN ar."documentType" = 'methodRelease' THEN mm."releaseNote"
+    WHEN ar."documentType" = 'scrap' THEN si."readableIdWithRevision"
+    ELSE NULL
+  END AS "documentDescription"
+FROM "approvalRequest" ar
+LEFT JOIN "purchaseOrder" po ON ar."documentType" = 'purchaseOrder' AND ar."documentId" = po."id"
+LEFT JOIN "supplier" s ON po."supplierId" = s."id"
+LEFT JOIN "qualityDocument" qd ON ar."documentType" = 'qualityDocument' AND ar."documentId" = qd."id"
+LEFT JOIN "supplier" sup ON ar."documentType" = 'supplier' AND ar."documentId" = sup."id"
+LEFT JOIN "changeOrder" co ON ar."documentType" = 'changeOrder' AND ar."documentId" = co."id" AND ar."companyId" = co."companyId"
+LEFT JOIN "projectChangeRequest" pcr ON ar."documentType" = 'projectChangeRequest' AND ar."documentId" = pcr."id" AND ar."companyId" = pcr."companyId"
+LEFT JOIN "purchaseOrderForceDeleteRequest" pofd ON ar."documentType" = 'purchaseOrderForceDelete' AND ar."documentId" = pofd."id" AND ar."companyId" = pofd."companyId"
+LEFT JOIN "forceDeleteRequest" fdr ON ar."documentType" = 'documentForceDelete' AND ar."documentId" = fdr."id" AND ar."companyId" = fdr."companyId"
+LEFT JOIN "methodChangeRequest" mcr ON ar."documentType" = 'methodChangeRequest' AND ar."documentId" = mcr."id" AND ar."companyId" = mcr."companyId"
+LEFT JOIN "makeMethod" mm ON ar."documentType" = 'methodRelease' AND ar."documentId" = mm."id" AND ar."companyId" = mm."companyId"
+LEFT JOIN "item" mri ON mri."id" = mm."itemId" AND mri."companyId" = mm."companyId"
+LEFT JOIN "scrapRequest" sr ON ar."documentType" = 'scrap' AND ar."documentId" = sr."id" AND ar."companyId" = sr."companyId"
+LEFT JOIN "job" sj ON sr."jobId" = sj."id"
+LEFT JOIN "jobOperationBatch" sb ON sr."jobOperationBatchId" = sb."id" AND sr."companyId" = sb."companyId"
+LEFT JOIN "item" si ON sr."itemId" = si."id";
+
+-- ---------------------------------------------------------------------------
+-- Rework from stock: a job that takes finished units already in stock, runs
+-- rework on them and returns the same units. The units are the job's inputs,
+-- not job materials, so the rule that a job cannot consume its own item stays.
+
+ALTER TABLE "job" ADD COLUMN IF NOT EXISTS "reworkFromStock" BOOLEAN NOT NULL DEFAULT false;
+
+CREATE TABLE IF NOT EXISTS "jobReworkUnit" (
+  "id" TEXT NOT NULL DEFAULT id('jru'),
+  "companyId" TEXT NOT NULL,
+  "jobId" TEXT NOT NULL,
+  "itemId" TEXT NOT NULL,
+  -- A serial or a lot; NULL for an untracked item.
+  "trackedEntityId" TEXT,
+  "locationId" TEXT NOT NULL,
+  "storageUnitId" TEXT,
+  "quantity" NUMERIC NOT NULL,
+  "quantityIssued" NUMERIC NOT NULL DEFAULT 0,
+  "quantityReceived" NUMERIC NOT NULL DEFAULT 0,
+  "quantityScrapped" NUMERIC NOT NULL DEFAULT 0,
+  -- The unit cost the release took from stock; a scrap in rework uses it.
+  "issuedUnitCost" NUMERIC,
+  "nonConformanceItemId" TEXT,
+  "salesReturnOrderLineId" TEXT,
+  "createdBy" TEXT NOT NULL,
+  "createdAt" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+  "updatedBy" TEXT,
+  "updatedAt" TIMESTAMP WITH TIME ZONE,
+  CONSTRAINT "jobReworkUnit_pkey" PRIMARY KEY ("id", "companyId"),
+  CONSTRAINT "jobReworkUnit_companyId_fkey" FOREIGN KEY ("companyId") REFERENCES "company"("id") ON DELETE CASCADE,
+  CONSTRAINT "jobReworkUnit_jobId_fkey" FOREIGN KEY ("jobId") REFERENCES "job"("id") ON UPDATE CASCADE ON DELETE CASCADE,
+  CONSTRAINT "jobReworkUnit_itemId_fkey" FOREIGN KEY ("itemId") REFERENCES "item"("id") ON UPDATE CASCADE ON DELETE RESTRICT,
+  CONSTRAINT "jobReworkUnit_trackedEntityId_fkey" FOREIGN KEY ("trackedEntityId") REFERENCES "trackedEntity"("id") ON DELETE RESTRICT,
+  CONSTRAINT "jobReworkUnit_locationId_fkey" FOREIGN KEY ("locationId") REFERENCES "location"("id") ON DELETE RESTRICT,
+  CONSTRAINT "jobReworkUnit_storageUnitId_fkey" FOREIGN KEY ("storageUnitId") REFERENCES "storageUnit"("id") ON DELETE RESTRICT,
+  CONSTRAINT "jobReworkUnit_nonConformanceItemId_fkey" FOREIGN KEY ("nonConformanceItemId") REFERENCES "nonConformanceItem"("id") ON DELETE SET NULL,
+  CONSTRAINT "jobReworkUnit_salesReturnOrderLineId_fkey" FOREIGN KEY ("salesReturnOrderLineId", "companyId") REFERENCES "salesReturnOrderLine"("id", "companyId") ON DELETE SET NULL ("salesReturnOrderLineId"),
+  CONSTRAINT "jobReworkUnit_createdBy_fkey" FOREIGN KEY ("createdBy") REFERENCES "user"("id") ON UPDATE CASCADE ON DELETE RESTRICT,
+  CONSTRAINT "jobReworkUnit_updatedBy_fkey" FOREIGN KEY ("updatedBy") REFERENCES "user"("id") ON UPDATE CASCADE ON DELETE RESTRICT,
+  CONSTRAINT "jobReworkUnit_quantity_positive" CHECK ("quantity" > 0),
+  CONSTRAINT "jobReworkUnit_issued" CHECK ("quantityIssued" <= "quantity"),
+  CONSTRAINT "jobReworkUnit_settled" CHECK ("quantityReceived" + "quantityScrapped" <= "quantityIssued"),
+  CONSTRAINT "jobReworkUnit_one_serial_per_job" UNIQUE ("jobId", "trackedEntityId", "companyId")
+);
+
+CREATE INDEX IF NOT EXISTS "jobReworkUnit_jobId_idx" ON "jobReworkUnit" ("jobId", "companyId");
+CREATE INDEX IF NOT EXISTS "jobReworkUnit_itemId_idx" ON "jobReworkUnit" ("itemId");
+CREATE INDEX IF NOT EXISTS "jobReworkUnit_trackedEntityId_idx" ON "jobReworkUnit" ("trackedEntityId") WHERE "trackedEntityId" IS NOT NULL;
+CREATE INDEX IF NOT EXISTS "jobReworkUnit_locationId_idx" ON "jobReworkUnit" ("locationId");
+CREATE INDEX IF NOT EXISTS "jobReworkUnit_storageUnitId_idx" ON "jobReworkUnit" ("storageUnitId") WHERE "storageUnitId" IS NOT NULL;
+CREATE INDEX IF NOT EXISTS "jobReworkUnit_nonConformanceItemId_idx" ON "jobReworkUnit" ("nonConformanceItemId") WHERE "nonConformanceItemId" IS NOT NULL;
+CREATE INDEX IF NOT EXISTS "jobReworkUnit_salesReturnOrderLineId_idx" ON "jobReworkUnit" ("salesReturnOrderLineId", "companyId") WHERE "salesReturnOrderLineId" IS NOT NULL;
+CREATE INDEX IF NOT EXISTS "jobReworkUnit_createdBy_idx" ON "jobReworkUnit" ("createdBy");
+CREATE INDEX IF NOT EXISTS "jobReworkUnit_updatedBy_idx" ON "jobReworkUnit" ("updatedBy") WHERE "updatedBy" IS NOT NULL;
+
+ALTER TABLE "jobReworkUnit" ENABLE ROW LEVEL SECURITY;
+
+-- ---------------------------------------------------------------------------
+-- A rework job returns the units it took from stock, so it adds no supply.
+-- Its units are not job materials, so they make no demand either.
+
+-- Forked from 20261125153018_open-production-orders-good-units.sql
+CREATE OR REPLACE VIEW "openProductionOrders"
+WITH (security_invoker = true) AS
+SELECT j.id,
+    j."itemId",
+    j."jobId",
+    GREATEST(j.quantity - j."quantityReceivedToInventory", 0::numeric) AS "quantityToReceive",
+    j."unitOfMeasureCode",
+    j."companyId",
+    i."replenishmentSystem",
+    i."itemTrackingType",
+    ir."leadTime",
+    j."locationId",
+    j."dueDate",
+    j."deadlineType",
+    COALESCE(j."planningGroupId",
+        CASE
+            WHEN j."receiveToProjectStock" THEN project_planning_segment(j."projectId")
+            ELSE ''::text
+        END) AS "planningSegmentId",
+    j."projectId" AS "ownerProjectId",
+    j."planningGroupId"
+   FROM job j
+     JOIN item i ON j."itemId" = i.id
+     JOIN "itemReplenishment" ir ON i.id = ir."itemId"
+  WHERE (j.status = ANY (ARRAY['Planned'::"jobStatus", 'Ready'::"jobStatus", 'In Progress'::"jobStatus", 'Paused'::"jobStatus"])) AND j."salesOrderId" IS NULL AND NOT j."consumeToProject" AND NOT j."reworkFromStock";
+
+-- Forked from 20261021004300_inventory-rpcs-project-stripe.sql
+CREATE OR REPLACE FUNCTION public.get_inventory_quantities(company_id text, location_id text, item_id text DEFAULT NULL::text, project_id text DEFAULT NULL::text)
+ RETURNS TABLE(id text, "readableId" text, "readableIdWithRevision" text, name text, active boolean, type "itemType", "itemTrackingType" "itemTrackingType", "replenishmentSystem" "itemReplenishmentSystem", "materialSubstanceId" text, "materialFormId" text, "dimensionId" text, dimension text, "finishId" text, finish text, "gradeId" text, grade text, "materialType" text, "materialTypeId" text, "thumbnailPath" text, "unitOfMeasureCode" text, "leadTime" integer, "lotSize" integer, "reorderingPolicy" "itemReorderingPolicy", "demandAccumulationPeriod" integer, "demandAccumulationSafetyStock" numeric, "reorderPoint" integer, "reorderQuantity" integer, "minimumOrderQuantity" integer, "maximumOrderQuantity" integer, "maximumInventoryQuantity" numeric, "orderMultiple" integer, "quantityOnHand" numeric, "quantityOnHold" numeric, "quantityRejected" numeric, "quantityOnSalesOrder" numeric, "quantityOnPurchaseOrder" numeric, "quantityOnProductionOrder" numeric, "quantityOnProductionDemand" numeric, "demandForecast" numeric, "usageLast30Days" numeric, "usageLast90Days" numeric, "daysRemaining" numeric, "storageTypeIds" text[], "storageUnitIds" text[], tags text[])
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions'
+AS $function$
+  DECLARE
+    v_cutoff TIMESTAMPTZ;
+  BEGIN
+  PERFORM assert_company_access(company_id);
+
+    SELECT MAX("snapshotCutoff") INTO v_cutoff
+    FROM "itemLedgerSnapshot"
+    WHERE "companyId" = company_id;
+
+    RETURN QUERY
+
+WITH
+  open_purchase_orders AS (
+    SELECT
+      pol."itemId",
+      SUM(pol."quantityToReceive" * pol."conversionFactor") AS "quantityOnPurchaseOrder"
+    FROM
+      "purchaseOrder" po
+      INNER JOIN "purchaseOrderLine" pol
+        ON pol."purchaseOrderId" = po."id"
+    WHERE
+      po."status" IN (
+        'Planned',
+        'To Receive',
+        'To Receive and Invoice'
+      )
+      AND po."companyId" = company_id
+      AND pol."locationId" = location_id
+      AND (item_id IS NULL OR pol."itemId" = item_id)
+    GROUP BY pol."itemId"
+  ),
+  open_sales_orders AS (
+    SELECT
+      sol."itemId",
+      SUM(sol."quantityToSend") AS "quantityOnSalesOrder"
+    FROM
+      "salesOrder" so
+      INNER JOIN "salesOrderLine" sol
+        ON sol."salesOrderId" = so."id"
+    WHERE
+      so."status" IN (
+        'Confirmed',
+        'To Ship and Invoice',
+        'To Ship',
+        'To Invoice',
+        'In Progress'
+      )
+      AND so."companyId" = company_id
+      AND sol."locationId" = location_id
+      AND (item_id IS NULL OR sol."itemId" = item_id)
+    GROUP BY sol."itemId"
+  ),
+  open_job_requirements AS (
+    SELECT
+      jm."itemId",
+      SUM(jm."quantityToIssue") AS "quantityOnProductionDemand"
+    FROM "jobMaterial" jm
+    INNER JOIN "job" j ON jm."jobId" = j."id"
+    WHERE j."status" IN (
+        'Planned',
+        'Ready',
+        'In Progress',
+        'Paused'
+      )
+    AND jm."methodType" != 'Make to Order'
+    AND j."companyId" = company_id
+    AND j."locationId" = location_id
+    AND (item_id IS NULL OR jm."itemId" = item_id)
+    GROUP BY jm."itemId"
+  ),
+  open_jobs AS (
+    SELECT
+      j."itemId",
+      SUM(j."productionQuantity" + j."scrapQuantity" - j."quantityReceivedToInventory" - j."quantityShipped") AS "quantityOnProductionOrder"
+    FROM job j
+    WHERE j."status" IN (
+      'Planned',
+      'Ready',
+      'In Progress',
+      'Paused'
+    )
+    AND j."companyId" = company_id
+    AND j."locationId" = location_id
+    AND (item_id IS NULL OR j."itemId" = item_id)
+    -- A rework job returns units already in stock: it is not supply.
+    AND NOT j."reworkFromStock"
+    GROUP BY j."itemId"
+  ),
+  -- Snapshot (immutable untracked rows) + live tracked rows + live untracked
+  -- rows past the snapshot cutoff. With no snapshot (v_cutoff NULL) the third
+  -- arm is the full untracked history — the pre-snapshot behavior.
+  item_ledgers AS (
+    SELECT
+      combined."itemId",
+      SUM(combined."quantityOnHand") AS "quantityOnHand",
+      SUM(combined."quantityOnHold") AS "quantityOnHold",
+      SUM(combined."quantityRejected") AS "quantityRejected",
+      SUM(combined."consumed30") / 30 AS "usageLast30Days",
+      SUM(combined."consumed90") / 90 AS "usageLast90Days"
+    FROM (
+      SELECT
+        s."itemId",
+        s."quantity" AS "quantityOnHand",
+        0::NUMERIC AS "quantityOnHold",
+        0::NUMERIC AS "quantityRejected",
+        s."consumed30",
+        s."consumed90"
+      FROM "itemLedgerSnapshot" s
+      WHERE s."companyId" = company_id
+        AND s."locationId" = location_id
+        AND (item_id IS NULL OR s."itemId" = item_id)
+        AND (project_id IS NULL OR s."projectId" = project_id)
+
+      UNION ALL
+
+      SELECT
+        il."itemId",
+        CASE WHEN il."trackedEntityStatus" IS NULL
+               OR il."trackedEntityStatus" != 'Rejected'
+             THEN il."quantity" ELSE 0 END,
+        CASE WHEN il."trackedEntityStatus" = 'On Hold'
+             THEN il."quantity" ELSE 0 END,
+        CASE WHEN il."trackedEntityStatus" = 'Rejected'
+             THEN il."quantity" ELSE 0 END,
+        CASE WHEN il."entryType" IN ('Negative Adjmt.', 'Sale', 'Consumption', 'Assembly Consumption')
+               AND il."createdAt" >= CURRENT_DATE - INTERVAL '30 days'
+             THEN -il."quantity" ELSE 0 END,
+        CASE WHEN il."entryType" IN ('Negative Adjmt.', 'Sale', 'Consumption', 'Assembly Consumption')
+               AND il."createdAt" >= CURRENT_DATE - INTERVAL '90 days'
+             THEN -il."quantity" ELSE 0 END
+      FROM "itemLedger" il
+      WHERE il."companyId" = company_id
+        AND il."locationId" = location_id
+        AND (item_id IS NULL OR il."itemId" = item_id)
+        AND (project_id IS NULL OR COALESCE(il."projectId", '') = project_id)
+        AND il."trackedEntityId" IS NOT NULL
+
+      UNION ALL
+
+      SELECT
+        il."itemId",
+        CASE WHEN il."trackedEntityStatus" IS NULL
+               OR il."trackedEntityStatus" != 'Rejected'
+             THEN il."quantity" ELSE 0 END,
+        CASE WHEN il."trackedEntityStatus" = 'On Hold'
+             THEN il."quantity" ELSE 0 END,
+        CASE WHEN il."trackedEntityStatus" = 'Rejected'
+             THEN il."quantity" ELSE 0 END,
+        CASE WHEN il."entryType" IN ('Negative Adjmt.', 'Sale', 'Consumption', 'Assembly Consumption')
+               AND il."createdAt" >= CURRENT_DATE - INTERVAL '30 days'
+             THEN -il."quantity" ELSE 0 END,
+        CASE WHEN il."entryType" IN ('Negative Adjmt.', 'Sale', 'Consumption', 'Assembly Consumption')
+               AND il."createdAt" >= CURRENT_DATE - INTERVAL '90 days'
+             THEN -il."quantity" ELSE 0 END
+      FROM "itemLedger" il
+      WHERE il."companyId" = company_id
+        AND il."locationId" = location_id
+        AND (item_id IS NULL OR il."itemId" = item_id)
+        AND (project_id IS NULL OR COALESCE(il."projectId", '') = project_id)
+        AND il."trackedEntityId" IS NULL
+        AND (v_cutoff IS NULL OR il."createdAt" >= v_cutoff)
+    ) combined
+    GROUP BY combined."itemId"
+  ),
+  -- Distinct storage units the item is stocked in: snapshot arrays plus the
+  -- same live arms. NULL storageUnitId rows are excluded.
+  item_storage_units AS (
+    SELECT
+      u."itemId",
+      ARRAY_AGG(DISTINCT u."storageUnitId") AS "storageUnitIds"
+    FROM (
+      SELECT s."itemId", su_id AS "storageUnitId"
+      FROM "itemLedgerSnapshot" s
+      CROSS JOIN LATERAL unnest(s."storageUnitIds") AS su_id
+      WHERE s."companyId" = company_id
+        AND s."locationId" = location_id
+        AND (item_id IS NULL OR s."itemId" = item_id)
+        AND (project_id IS NULL OR s."projectId" = project_id)
+
+      UNION ALL
+
+      SELECT il."itemId", il."storageUnitId"
+      FROM "itemLedger" il
+      WHERE il."companyId" = company_id
+        AND il."locationId" = location_id
+        AND il."storageUnitId" IS NOT NULL
+        AND (item_id IS NULL OR il."itemId" = item_id)
+        AND (project_id IS NULL OR COALESCE(il."projectId", '') = project_id)
+        AND il."trackedEntityId" IS NOT NULL
+
+      UNION ALL
+
+      SELECT il."itemId", il."storageUnitId"
+      FROM "itemLedger" il
+      WHERE il."companyId" = company_id
+        AND il."locationId" = location_id
+        AND il."storageUnitId" IS NOT NULL
+        AND (item_id IS NULL OR il."itemId" = item_id)
+        AND (project_id IS NULL OR COALESCE(il."projectId", '') = project_id)
+        AND il."trackedEntityId" IS NULL
+        AND (v_cutoff IS NULL OR il."createdAt" >= v_cutoff)
+    ) u
+    GROUP BY u."itemId"
+  ),
+  -- Distinct storage types, derived from the merged storage-unit ids.
+  item_storage_types AS (
+    SELECT
+      isu."itemId",
+      ARRAY_AGG(DISTINCT t) AS "storageTypeIds"
+    FROM item_storage_units isu
+    INNER JOIN "storageUnit" su
+      ON su."id" = ANY(isu."storageUnitIds")
+     AND su."companyId" = company_id
+    CROSS JOIN LATERAL unnest(su."storageTypeIds") AS t
+    GROUP BY isu."itemId"
+  ),
+  demand_forecast AS (
+    SELECT combined."itemId", SUM(qty) AS "demandForecast"
+    FROM (
+      SELECT da."itemId", da."actualQuantity" AS qty
+      FROM "demandActual" da
+      WHERE da."companyId" = company_id AND da."locationId" = location_id
+        AND (item_id IS NULL OR da."itemId" = item_id)
+      UNION ALL
+      SELECT df."itemId", df."forecastQuantity" AS qty
+      FROM "demandForecast" df
+      WHERE df."companyId" = company_id AND df."locationId" = location_id
+        AND (item_id IS NULL OR df."itemId" = item_id)
+      UNION ALL
+      -- Planner-entered projections, net of forecast consumption. Previously
+      -- omitted entirely, so a top-level item whose only demand was a
+      -- projection showed zero forecast demand on the Inventory screen.
+      -- Current and future weeks only: MRP re-nets a projection's consumption
+      -- only inside its window, so a past week kept its last leftover and,
+      -- unfiltered, every week that passed added to this total for good.
+      SELECT dp."itemId", GREATEST(dp."forecastQuantity" - dp."consumedQuantity", 0) AS qty
+      FROM "demandProjection" dp
+      INNER JOIN "period" pr ON pr."id" = dp."periodId"
+      WHERE dp."companyId" = company_id AND dp."locationId" = location_id
+        AND (item_id IS NULL OR dp."itemId" = item_id)
+        AND pr."endDate" >= location_today(location_id, company_id)
+    ) combined
+    GROUP BY combined."itemId"
+  )
+
+SELECT
+  i."id",
+  i."readableId",
+  i."readableIdWithRevision",
+  i."name",
+  i."active",
+  i."type",
+  i."itemTrackingType",
+  i."replenishmentSystem",
+  m."materialSubstanceId",
+  m."materialFormId",
+  m."dimensionId",
+  md."name" AS "dimension",
+  m."finishId",
+  mf."name" AS "finish",
+  m."gradeId",
+  mg."name" AS "grade",
+  mt."name" AS "materialType",
+  m."materialTypeId",
+  CASE
+    WHEN i."thumbnailPath" IS NULL AND mu."thumbnailPath" IS NOT NULL THEN mu."thumbnailPath"
+    ELSE i."thumbnailPath"
+  END AS "thumbnailPath",
+  i."unitOfMeasureCode",
+  ir."leadTime",
+  ir."lotSize",
+  ip."reorderingPolicy",
+  ip."demandAccumulationPeriod",
+  ip."demandAccumulationSafetyStock",
+  ip."reorderPoint",
+  ip."reorderQuantity",
+  ip."minimumOrderQuantity",
+  ip."maximumOrderQuantity",
+  ip."maximumInventoryQuantity",
+  ip."orderMultiple",
+  COALESCE(il."quantityOnHand", 0) AS "quantityOnHand",
+  COALESCE(il."quantityOnHold", 0) AS "quantityOnHold",
+  COALESCE(il."quantityRejected", 0) AS "quantityRejected",
+  COALESCE(so."quantityOnSalesOrder", 0) AS "quantityOnSalesOrder",
+  COALESCE(po."quantityOnPurchaseOrder", 0) AS "quantityOnPurchaseOrder",
+  COALESCE(jo."quantityOnProductionOrder", 0) AS "quantityOnProductionOrder",
+  COALESCE(jr."quantityOnProductionDemand", 0) AS "quantityOnProductionDemand",
+  COALESCE(df."demandForecast", 0) AS "demandForecast",
+  COALESCE(il."usageLast30Days", 0) AS "usageLast30Days",
+  COALESCE(il."usageLast90Days", 0) AS "usageLast90Days",
+  CASE
+    WHEN COALESCE(il."usageLast30Days", 0) > 0
+    THEN ROUND(COALESCE(il."quantityOnHand", 0) / il."usageLast30Days", 2)
+    ELSE NULL
+  END AS "daysRemaining",
+  COALESCE(ist."storageTypeIds", ARRAY[]::TEXT[]) AS "storageTypeIds",
+  COALESCE(isu."storageUnitIds", ARRAY[]::TEXT[]) AS "storageUnitIds",
+  COALESCE(m."tags", p."tags", t."tags", c."tags") AS "tags"
+FROM
+  "item" i
+  LEFT JOIN item_ledgers il ON i."id" = il."itemId"
+  LEFT JOIN item_storage_types ist ON i."id" = ist."itemId"
+  LEFT JOIN item_storage_units isu ON i."id" = isu."itemId"
+  LEFT JOIN open_sales_orders so ON i."id" = so."itemId"
+  LEFT JOIN open_purchase_orders po ON i."id" = po."itemId"
+  LEFT JOIN open_jobs jo ON i."id" = jo."itemId"
+  LEFT JOIN open_job_requirements jr ON i."id" = jr."itemId"
+  LEFT JOIN demand_forecast df ON i."id" = df."itemId"
+  LEFT JOIN material m ON i."readableId" = m."id" AND m."companyId" = company_id
+  LEFT JOIN part p ON i."readableId" = p."id" AND p."companyId" = company_id
+  LEFT JOIN tool t ON i."readableId" = t."id" AND t."companyId" = company_id
+  LEFT JOIN consumable c ON i."readableId" = c."id" AND c."companyId" = company_id
+  LEFT JOIN "modelUpload" mu ON mu.id = i."modelUploadId"
+  LEFT JOIN "materialDimension" md ON m."dimensionId" = md."id"
+  LEFT JOIN "materialFinish" mf ON m."finishId" = mf."id"
+  LEFT JOIN "materialGrade" mg ON m."gradeId" = mg."id"
+  LEFT JOIN "materialType" mt ON m."materialTypeId" = mt."id"
+  LEFT JOIN "itemReplenishment" ir ON i."id" = ir."itemId" AND ir."companyId" = company_id
+  LEFT JOIN "itemPlanning" ip ON i."id" = ip."itemId" AND ip."locationId" = location_id
+WHERE
+  i."itemTrackingType" <> 'Non-Inventory' AND i."companyId" = company_id
+  AND (item_id IS NULL OR i."id" = item_id);
+  END;
+$function$;
+
+-- ---------------------------------------------------------------------------
 -- A rework job (job."reworkFromStock") receives the units it issued from
 -- stock: each comes back to the place it left, as the same serial or lot, and
 -- is Available again. The receipt takes the job's WIP, as any receipt does;
@@ -1759,3 +2935,107 @@ BEGIN
   END IF;
 END;
 $function$;
+
+-- ---------------------------------------------------------------------------
+-- The jobs list shows and filters rework jobs: the view gains the job's
+-- reworkFromStock flag, as its last column so CREATE OR REPLACE keeps the rest.
+CREATE OR REPLACE VIEW "jobs" WITH (SECURITY_INVOKER = true) AS
+ WITH job_model AS (
+         SELECT j_1.id AS job_id,
+            j_1."companyId",
+            COALESCE(j_1."modelUploadId", i_1."modelUploadId") AS model_upload_id
+           FROM job j_1
+             JOIN item i_1 ON j_1."itemId" = i_1.id AND j_1."companyId" = i_1."companyId"
+        )
+ SELECT j.id,
+    j."jobId",
+    j."itemId",
+    j."unitOfMeasureCode",
+    j."customerId",
+    j."locationId",
+    j.status,
+    j."dueDate",
+    j."deadlineType",
+    j.quantity,
+    j."scrapQuantity",
+    j."quantityComplete",
+    j."quantityShipped",
+    j."quantityReceivedToInventory",
+    j."salesOrderId",
+    j."salesOrderLineId",
+    j."quoteId",
+    j."quoteLineId",
+    j."modelUploadId",
+    j.notes,
+    j.assignee,
+    j."customFields",
+    j."companyId",
+    j."createdAt",
+    j."createdBy",
+    j."updatedAt",
+    j."updatedBy",
+    j.tags,
+    j.configuration,
+    j."releasedDate",
+    j."completedDate",
+    j."estimatedTime",
+    j."actualTime",
+    j."secondsToComplete",
+    j."startDate",
+    j."storageUnitId",
+    j.priority,
+    j."projectedCompletionAt",
+    j."scheduleOutdatedReason",
+    j."scheduleOutdatedAt",
+    j."productionQuantity",
+    j."fixedAssetClassId",
+    j."fixedAssetId",
+    jmm.id AS "jobMakeMethodId",
+    i.name,
+    i."readableIdWithRevision" AS "itemReadableIdWithRevision",
+    i.type AS "itemType",
+    i.name AS description,
+    i."itemTrackingType",
+    i.active,
+    i."replenishmentSystem",
+    mu.id AS "modelId",
+    mu."autodeskUrn",
+    mu."modelPath",
+        CASE
+            WHEN i."thumbnailPath" IS NULL AND mu."thumbnailPath" IS NOT NULL THEN mu."thumbnailPath"
+            ELSE i."thumbnailPath"
+        END AS "thumbnailPath",
+    mu.name AS "modelName",
+    mu.size AS "modelSize",
+    so."salesOrderId" AS "salesOrderReadableId",
+    qo."quoteId" AS "quoteReadableId",
+    j."reworkFromStock"
+   FROM job j
+     LEFT JOIN "jobMakeMethod" jmm ON jmm."jobId" = j.id AND jmm."parentMaterialId" IS NULL
+     JOIN item i ON j."itemId" = i.id AND j."companyId" = i."companyId"
+     LEFT JOIN job_model jm ON j.id = jm.job_id AND j."companyId" = jm."companyId"
+     LEFT JOIN "modelUpload" mu ON mu.id = jm.model_upload_id
+     LEFT JOIN "salesOrder" so ON j."salesOrderId" = so.id AND j."companyId" = so."companyId"
+     LEFT JOIN quote qo ON j."quoteId" = qo.id AND j."companyId" = qo."companyId";
+
+-- ---------------------------------------------------------------------------
+-- A rule has one list of approvers. The default approver was one more person
+-- who could approve, with no other effect: they join the list, then the column
+-- goes. The guard lets a failed deploy run this again.
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND table_name = 'approvalRule'
+      AND column_name = 'defaultApproverId'
+  ) THEN
+    UPDATE "approvalRule"
+    SET "approverGroupIds" =
+      array_append(COALESCE("approverGroupIds", ARRAY[]::TEXT[]), "defaultApproverId")
+    WHERE "defaultApproverId" IS NOT NULL
+      AND NOT ("defaultApproverId" = ANY (COALESCE("approverGroupIds", ARRAY[]::TEXT[])));
+  END IF;
+END $$;
+
+ALTER TABLE "approvalRule" DROP COLUMN IF EXISTS "defaultApproverId";

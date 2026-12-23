@@ -441,12 +441,11 @@ export function devAliasEmail(email: string, alias: string): string {
 }
 
 /**
- * The demo people of a dev company, beside the seeded user (named Jane Smith,
- * the default approver of every approval rule tier 05 writes) and the second
- * Admin. Admins, so each can sign in and act on the shop floor.
+ * The demo people of a dev company, beside the seeded user (named John Doe)
+ * and the second Admin. Admins, so each can sign in and act on the shop floor.
  */
 export const DEV_DEMO_PEOPLE = [
-  { alias: "john", firstName: "John", lastName: "Doe" },
+  { alias: "jane", firstName: "Jane", lastName: "Smith" },
   { alias: "maria", firstName: "Maria", lastName: "Garcia" }
 ] as const;
 

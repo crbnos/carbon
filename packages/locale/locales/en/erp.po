@@ -11641,9 +11641,6 @@ msgstr "Default accounts line {line}: {name} is already on line {firstLine}."
 msgid "Default accounts line {line}: account {value} is not in the chart."
 msgstr "Default accounts line {line}: account {value} is not in the chart."
 
-msgid "Default Approver"
-msgstr "Default Approver"
-
 msgid "Default Attachments"
 msgstr "Default Attachments"
 
@@ -31594,9 +31591,6 @@ msgstr "Select a block to configure it"
 
 msgid "Select a completed job"
 msgstr "Select a completed job"
-
-msgid "Select a default approver"
-msgstr "Select a default approver"
 
 msgid "Select a document"
 msgstr "Select a document"

@@ -16,8 +16,8 @@
  * first, which is what `crbn up` relies on for test@carbon.ms. Every run also
  * adds a second Admin, `<local>+admin2@<domain>` (`devSecondAdminEmail`), so an
  * Admin-approved request can be decided by someone other than the requester,
- * names the seeded user Jane Smith, and adds the demo people John Doe
- * (`+john`) and Maria Garcia (`+maria`) as Admins (`DEV_DEMO_PEOPLE`).
+ * names the seeded user John Doe, and adds the demo people Jane Smith
+ * (`+jane`) and Maria Garcia (`+maria`) as Admins (`DEV_DEMO_PEOPLE`).
  *
  * After the seed commits it runs MRP and the scheduler through
  * `@carbon/jobs`'s `plan:company` (skip with `--skip-plan`).
@@ -81,8 +81,7 @@ async function main() {
       firstName: "Second",
       lastName: "Admin"
     });
-    // The applying user: tier 05 makes them every approval rule's default approver.
-    await nameDevUser(client, userId, { firstName: "Jane", lastName: "Smith" });
+    await nameDevUser(client, userId, { firstName: "John", lastName: "Doe" });
     for (const person of DEV_DEMO_PEOPLE) {
       await ensureDevAdmin(client, {
         companyId,

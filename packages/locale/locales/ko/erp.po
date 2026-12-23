@@ -11641,9 +11641,6 @@ msgstr "기본 계정과목 라인 {line}: {name}은 이미 라인 {firstLine}�
 msgid "Default accounts line {line}: account {value} is not in the chart."
 msgstr "기본 계정과목 라인 {line}: 계정 {value}가 계정과목표에 없습니다."
 
-msgid "Default Approver"
-msgstr "기본 승인자"
-
 msgid "Default Attachments"
 msgstr "기본 첨부 파일"
 
@@ -31594,9 +31591,6 @@ msgstr "구성할 블록을 선택하세요"
 
 msgid "Select a completed job"
 msgstr "완료된 작업 지시를 선택하세요"
-
-msgid "Select a default approver"
-msgstr "기본 승인자 선택"
 
 msgid "Select a document"
 msgstr "문서 선택"

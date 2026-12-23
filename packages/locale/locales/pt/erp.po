@@ -11641,9 +11641,6 @@ msgstr "Linha de contas padrão {line}: {name} já está na linha {firstLine}."
 msgid "Default accounts line {line}: account {value} is not in the chart."
 msgstr "Linha de contas padrão {line}: a conta {value} não está no plano."
 
-msgid "Default Approver"
-msgstr "Aprovador Padrão"
-
 msgid "Default Attachments"
 msgstr "Anexos Padrão"
 
@@ -31594,9 +31591,6 @@ msgstr "Selecione um bloco para configurá-lo"
 
 msgid "Select a completed job"
 msgstr "Selecionar uma ordem de produção concluída"
-
-msgid "Select a default approver"
-msgstr "Selecione um aprovador padrão"
 
 msgid "Select a document"
 msgstr "Selecione um documento"

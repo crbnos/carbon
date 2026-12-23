@@ -128865,9 +128865,6 @@ export default {
             $ref: "#/parameters/rowFilter.approvalRule.approverGroupIds"
           },
           {
-            $ref: "#/parameters/rowFilter.approvalRule.defaultApproverId"
-          },
-          {
             $ref: "#/parameters/rowFilter.approvalRule.lowerBoundAmount"
           },
           {
@@ -128963,9 +128960,6 @@ export default {
             $ref: "#/parameters/rowFilter.approvalRule.approverGroupIds"
           },
           {
-            $ref: "#/parameters/rowFilter.approvalRule.defaultApproverId"
-          },
-          {
             $ref: "#/parameters/rowFilter.approvalRule.lowerBoundAmount"
           },
           {
@@ -129013,9 +129007,6 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.approvalRule.approverGroupIds"
-          },
-          {
-            $ref: "#/parameters/rowFilter.approvalRule.defaultApproverId"
           },
           {
             $ref: "#/parameters/rowFilter.approvalRule.lowerBoundAmount"
@@ -211960,12 +211951,6 @@ export default {
           },
           type: "array"
         },
-        defaultApproverId: {
-          description:
-            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
-          format: "text",
-          type: "string"
-        },
         lowerBoundAmount: {
           default: 0,
           format: "numeric",
@@ -280894,12 +280879,6 @@ export default {
     },
     "rowFilter.approvalRule.approverGroupIds": {
       name: "approverGroupIds",
-      required: false,
-      in: "query",
-      type: "string"
-    },
-    "rowFilter.approvalRule.defaultApproverId": {
-      name: "defaultApproverId",
       required: false,
       in: "query",
       type: "string"

@@ -11641,9 +11641,6 @@ msgstr "Pozycja domyślnych kont {line}: {name} jest już na linii {firstLine}."
 msgid "Default accounts line {line}: account {value} is not in the chart."
 msgstr "Pozycja domyślnych kont {line}: konto {value} nie znajduje się w planie kont."
 
-msgid "Default Approver"
-msgstr "Domyślny Zatwierdzający"
-
 msgid "Default Attachments"
 msgstr "Domyślne załączniki"
 
@@ -31594,9 +31591,6 @@ msgstr "Wybierz blok, aby go skonfigurować"
 
 msgid "Select a completed job"
 msgstr "Wybierz zakończone zlecenie produkcyjne"
-
-msgid "Select a default approver"
-msgstr "Wybierz domyślnego zatwierdzającego"
 
 msgid "Select a document"
 msgstr "Wybierz dokument"

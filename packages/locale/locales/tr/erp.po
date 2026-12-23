@@ -11641,9 +11641,6 @@ msgstr "Varsayılan hesaplar satırı {line}: {name} zaten {firstLine} satırın
 msgid "Default accounts line {line}: account {value} is not in the chart."
 msgstr "Varsayılan hesaplar satırı {line}: hesap {value} hesap planında değildir."
 
-msgid "Default Approver"
-msgstr "Varsayılan Onaylayıcı"
-
 msgid "Default Attachments"
 msgstr "Varsayılan Ekler"
 
@@ -31594,9 +31591,6 @@ msgstr "Yapılandırmak için bir blok seçin"
 
 msgid "Select a completed job"
 msgstr "Tamamlanmış bir iş emri seçin"
-
-msgid "Select a default approver"
-msgstr "Varsayılan onaylayıcı seçin"
 
 msgid "Select a document"
 msgstr "Belge seçin"
