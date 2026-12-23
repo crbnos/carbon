@@ -15594,6 +15594,16 @@ export function foldTargetControls(
  *  each line they negate. */
 const PAYMENT_REVERSAL_PREFIXES = ["VOID: ", "FORCE DELETE: "];
 
+/** What a settlement takes off its target, in the base currency. */
+const settledAmount = (row: {
+  appliedAmount: number;
+  discountAmount: number;
+  writeOffAmount: number;
+}): number =>
+  Number(row.appliedAmount) +
+  Number(row.discountAmount) +
+  Number(row.writeOffAmount);
+
 /** A target the opening journal has no line for, since it was settled. */
 type ReopenedControl = {
   /** Where a reversed payment put the balance back, or null for the
@@ -15627,6 +15637,17 @@ async function readReopenedControls(
   }: { companyId: string; cutoverDate: string | null; targetIds: string[] }
 ): Promise<Map<string, ReopenedControl>> {
   if (!cutoverDate || targetIds.length === 0) return new Map();
+  // Posted when accounting was enabled, so one voided since then too.
+  const wasPosted = (document: "p" | "vp" | "m") => sql<boolean>`(
+    ${sql.ref(`${document}.postingDate`)} < ${cutoverDate}::date
+    and (
+      ${sql.ref(`${document}.status`)} = 'Posted'
+      or (
+        ${sql.ref(`${document}.status`)} = 'Voided'
+        and coalesce(${sql.ref(`${document}.voidedAt`)} >= "settings"."accountingActivatedAt", true)
+      )
+    )
+  )`;
   const [paymentLines, settlements, booked] = await Promise.all([
     trx
       .selectFrom("journalLine as line")
@@ -15664,10 +15685,15 @@ async function readReopenedControls(
       ])
       .execute(),
     settlementQuery(trx, companyId)
+      .innerJoin("companySettings as settings", "settings.id", "s.companyId")
+      // As the opening balance counted them (`getSettlementsBeforeCutover`).
       .select(
-        sql<boolean>`"s"."appliedDate" < ${cutoverDate}::date`.as(
-          "beforeCutover"
-        )
+        sql<boolean | null>`case
+          when "s"."paymentId" is not null then ${wasPosted("p")}
+          when "s"."appliedViaPaymentId" is not null
+            then ${wasPosted("m")} and ${wasPosted("vp")}
+          else ${wasPosted("m")} and "s"."appliedDate" < ${cutoverDate}::date
+        end`.as("wasSettled")
       )
       .where((eb) =>
         eb.or([
@@ -15701,21 +15727,9 @@ async function readReopenedControls(
     const rows = settlements.filter(
       (row) => row[kind.targetColumn] === targetId || row.memoId === targetId
     );
-    // A draft settled nothing, whatever its date.
     const settledByRows = rows
-      .filter(
-        (row) =>
-          row.beforeCutover &&
-          (row.viaStatus ?? row.paymentStatus ?? row.memoStatus) !== "Draft"
-      )
-      .reduce(
-        (total, row) =>
-          total +
-          Number(row.appliedAmount) +
-          Number(row.discountAmount) +
-          Number(row.writeOffAmount),
-        0
-      );
+      .filter((row) => row.wasSettled)
+      .reduce((total, row) => total + settledAmount(row), 0);
     const lines = paymentLines.filter((line) => line.targetId === targetId);
     // A force deleted payment left its journal and no row. One from after
     // the cutover comes to zero.
@@ -17040,10 +17054,19 @@ export function postPaymentTransaction(
       // Before the cutover an invoice posted with no journal has no control
       // line; the payment then books the default control account.
       const settledBefore = reopened.get(invoice.id)?.settled;
+      // What was priced since a settlement in full never reached the GL.
+      const unbooked = Math.max(0, total - (settledBefore ?? total));
+      const requested = drafts
+        .filter((row) => row[targetColumn] === invoice.id)
+        .reduce((amount, row) => amount + settledAmount(row), 0);
       const isHeld =
-        settledBefore === undefined
-          ? targetControlById.has(invoice.id)
-          : toDocumentAmount(total - settledBefore, rate, decimals) <= 0;
+        (settledBefore !== undefined || targetControlById.has(invoice.id)) &&
+        (toDocumentAmount(unbooked, rate, decimals) === 0 ||
+          toDocumentAmount(
+            requested - (remainingBase - unbooked),
+            rate,
+            decimals
+          ) <= 0);
       if (postingStatus === "Posted" && !isHeld) {
         throw new Error("Target is missing its original control account");
       }

@@ -1973,7 +1973,7 @@ describe("an invoice paid in full before the cutover, whose payment is reversed 
   async function paidInvoice(
     f: Fixture,
     payments: Record<string, number>,
-    { journals = true } = {}
+    { journals = true, voided }: { journals?: boolean; voided?: string } = {}
   ) {
     const invoiceId = await enterInvoice(f, "paid", [
       {
@@ -1985,6 +1985,7 @@ describe("an invoice paid in full before the cutover, whose payment is reversed 
     ]);
     for (const [key, amount] of Object.entries(payments)) {
       unwrap(await paySupplier(f, invoiceId, amount, key));
+      if (key === voided) await voidPayment(f, key);
     }
     if (!journals) await deleteJournals(f, ["Purchase Invoice", "Payment"]);
     await enable(f, [
@@ -2046,24 +2047,77 @@ describe("an invoice paid in full before the cutover, whose payment is reversed 
     expect(await glBalance(f, "payables")).toBeCloseTo(0, 6);
   });
 
+  // Its settlement kept the day it was entered, as those posted by older
+  // versions did.
+  test("is paid again when its settlement is dated after the payment", async ({
+    db
+  }) => {
+    const f = await createUnbookedCompany(db);
+    const invoiceId = await paidInvoice(f, { first: 100 }, { journals: false });
+    await f.db
+      .updateTable("invoiceSettlement")
+      .set({ appliedDate: f.cutoverDate })
+      .where("companyId", "=", f.companyId)
+      .execute();
+    await voidPayment(f, "first");
+
+    expect((await postToLedger(f, invoiceId)).error?.message).toBe(
+      "The invoice's payable is already in the GL."
+    );
+    expect((await paySupplier(f, invoiceId, 100, "again")).error).toBeNull();
+    expect(await glBalance(f, "payables")).toBeCloseTo(0, 6);
+  });
+
   // The line's price went from 100 to 150 after the cutover: the payable of
   // the other 50 never reached the GL.
-  test.for([{ reversed: false }, { reversed: true }])(
-    "refuses a payment of what was priced since (its payment voided: $reversed)",
-    async ({ reversed }, { db }) => {
+  describe("priced again since", () => {
+    const refused = "Target is missing its original control account";
+
+    test("refuses a payment of the rest", async ({ db }) => {
       const f = await createUnbookedCompany(db);
       const invoiceId = await paidInvoice(f, { first: 100 });
-      if (reversed) await voidPayment(f, "first");
       await priceAfterCutover(f, invoiceId, 150);
-      const payables = await glBalance(f, "payables");
 
-      expect(
-        (await paySupplier(f, invoiceId, reversed ? 150 : 50, "rest")).error
-          ?.message
-      ).toBe("Target is missing its original control account");
-      expect(await glBalance(f, "payables")).toBeCloseTo(payables, 6);
-    }
-  );
+      expect((await paySupplier(f, invoiceId, 50, "rest")).error?.message).toBe(
+        refused
+      );
+      expect(await glBalance(f, "payables")).toBeCloseTo(0, 6);
+    });
+
+    test("counts a payment voided and entered again before the cutover once", async ({
+      db
+    }) => {
+      const f = await createUnbookedCompany(db);
+      const invoiceId = await paidInvoice(
+        f,
+        { first: 100, second: 100 },
+        { voided: "first" }
+      );
+      await priceAfterCutover(f, invoiceId, 150);
+
+      expect((await paySupplier(f, invoiceId, 50, "rest")).error?.message).toBe(
+        refused
+      );
+    });
+
+    test("takes a payment of what the voided one had settled, and no more", async ({
+      db
+    }) => {
+      const f = await createUnbookedCompany(db);
+      const invoiceId = await paidInvoice(f, { first: 100 });
+      await voidPayment(f, "first");
+      await priceAfterCutover(f, invoiceId, 150);
+
+      expect((await paySupplier(f, invoiceId, 150, "all")).error?.message).toBe(
+        refused
+      );
+      expect((await paySupplier(f, invoiceId, 100, "again")).error).toBeNull();
+      expect(await glBalance(f, "payables")).toBeCloseTo(0, 6);
+      expect((await paySupplier(f, invoiceId, 50, "rest")).error?.message).toBe(
+        refused
+      );
+    });
+  });
 });
 
 describe("an invoice a debit memo settled before the cutover", () => {
