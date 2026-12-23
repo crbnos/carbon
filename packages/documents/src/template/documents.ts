@@ -16,6 +16,7 @@ import { quoteTexts } from "./texts/quote";
 import { salesInvoiceTexts } from "./texts/salesInvoice";
 import { salesOrderTexts } from "./texts/salesOrder";
 import { salesReturnOrderTexts } from "./texts/salesReturnOrder";
+import { serviceJobEstimateTexts } from "./texts/serviceJobEstimate";
 import { stockTransferTexts } from "./texts/stockTransfer";
 import { trackingLabelTexts } from "./texts/trackingLabel";
 import type { DocumentTextCatalog } from "./texts/types";
@@ -225,6 +226,20 @@ const QUOTE_MERGE_FIELDS = [
   ...COMPANY_MERGE_FIELDS
 ] as const satisfies readonly MergeField[];
 
+const SERVICE_JOB_ESTIMATE_MERGE_FIELDS = [
+  locked("estimate.number", "Job Number", "Estimate"),
+  value("estimate.date", "Date Printed", "Estimate"),
+  figure("estimate.total", "Total", "Totals"),
+  value("customer.name", "Customer Name", "Customer"),
+  value("site.name", "Site Name", "Customer"),
+  value("site.address", "Site Address", "Customer"),
+  locked("item.name", "Item", "Item"),
+  locked("item.serial", "Serial Number", "Item"),
+  value("warranty.labor", "Labor Warranty", "Warranty"),
+  value("warranty.parts", "Parts Warranty", "Warranty"),
+  ...COMPANY_MERGE_FIELDS
+] as const satisfies readonly MergeField[];
+
 const PACKING_SLIP_MERGE_FIELDS = [
   locked("shipment.number", "Shipment Number", "Shipment"),
   value("shipment.trackingNumber", "Tracking Number", "Shipment"),
@@ -407,6 +422,13 @@ const QUOTE_LINE_MERGE_FIELDS = [
   LINE.taxBase
 ] as const satisfies readonly MergeField[];
 
+const SERVICE_JOB_ESTIMATE_LINE_MERGE_FIELDS = [
+  LINE.descriptionText,
+  LINE.quantity,
+  LINE.unitPrice,
+  LINE.total
+] as const satisfies readonly MergeField[];
+
 const JOB_TRAVELER_LINE_MERGE_FIELDS = [
   locked("operation.seq", "Sequence", "Operation"),
   value("operation.description", "Operation", "Operation"),
@@ -587,6 +609,17 @@ function rfqBlocks(): DocumentBlock[] {
     { id: "lineItems", type: "lineItems", visible: true },
     { id: "notes", type: "notes", visible: true },
     { id: "terms", type: "terms", visible: true }
+  ];
+}
+
+/** A service job's estimate: who and what, the priced work, the total, the closing note. */
+function serviceJobEstimateBlocks(): DocumentBlock[] {
+  return [
+    { id: "header", type: "header", visible: true },
+    { id: "parties", type: "parties", visible: true },
+    { id: "lineItems", type: "lineItems", visible: true },
+    { id: "summary", type: "summary", visible: true },
+    { id: "notes", type: "notes", visible: true }
   ];
 }
 
@@ -795,6 +828,19 @@ export const DOCUMENT_DEFINITIONS = {
     mergeFields: SALES_RETURN_ORDER_MERGE_FIELDS,
     lineMergeFields: RETURN_ORDER_LINE_FIELDS,
     editTypes: { salesReturnOrder: {} }
+  },
+  serviceJobEstimate: {
+    label: "Service Estimate",
+    group: "Sales",
+    themeColors: "text",
+    blocks: serviceJobEstimateBlocks(),
+    // A line's work is written out in full, as the estimate always printed it.
+    wrapsLineItemText: true,
+    texts: serviceJobEstimateTexts,
+    headerTexts: ["title", "documentNumber"],
+    mergeFields: SERVICE_JOB_ESTIMATE_MERGE_FIELDS,
+    lineMergeFields: SERVICE_JOB_ESTIMATE_LINE_MERGE_FIELDS,
+    editTypes: { serviceJobEstimate: {} }
   },
   purchasingRfq: {
     label: "Request for Quote",

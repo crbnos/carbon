@@ -61,15 +61,10 @@ test("both serials keep their identities and individual expiration dates through
   const secondDate = page.getByRole("button", { name: date(2), exact: true });
   await expect(firstDate).toContainText("Jan 31, 2027");
   await expect(secondDate).toContainText("Jun 30, 2027");
-  const saved = page.waitForResponse(
-    (response) =>
-      response.request().method() === "POST" &&
-      new URL(response.url()).pathname.endsWith("/receipt/lines/tracking")
-  );
   await firstDate.click();
   await ui.type(date(1), "2028-02-29");
   await page.keyboard.press("Tab");
-  expect((await saved).ok()).toBe(true);
+  await ui.idle();
   await page.reload();
   await expect(firstDate).toContainText("Feb 29, 2028");
   await expect(secondDate).toContainText("Jun 30, 2027");

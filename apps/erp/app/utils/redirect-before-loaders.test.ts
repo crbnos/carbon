@@ -5,10 +5,33 @@
 import { redirect, redirectBeforeLoaders } from "@carbon/utils/redirect";
 import {
   createStaticHandler,
+  data,
   type LoaderFunctionArgs,
-  RouterContextProvider
+  RouterContextProvider,
+  type StaticHandlerContext
 } from "react-router";
 import { describe, expect, it, vi } from "vitest";
+
+/**
+ * What the router answers `request` with, as a server request runs it: the
+ * middleware's own response, or the context the loaders rendered.
+ */
+async function query(
+  handler: ReturnType<typeof createStaticHandler>,
+  request: Request
+) {
+  let context: StaticHandlerContext | undefined;
+  const response = (await handler.query(request, {
+    requestContext: new RouterContextProvider(),
+    generateMiddlewareResponse: async (query) => {
+      const inner = await query(request);
+      if (inner instanceof Response) return inner;
+      context = inner;
+      return new Response("rendered");
+    }
+  })) as Response;
+  return { response, context };
+}
 
 // The shape of every entity page: a layout with a loader and an action, and an
 // index route that only redirects to the details child.
@@ -35,16 +58,8 @@ function entityRoutes() {
       ]
     }
   ]);
-  const run = async (request: Request) => {
-    const result = await handler.query(request, {
-      requestContext: new RouterContextProvider(),
-      generateMiddlewareResponse: async (query) => {
-        const inner = await query(request);
-        return inner instanceof Response ? inner : new Response("rendered");
-      }
-    });
-    return result as Response;
-  };
+  const run = async (request: Request) =>
+    (await query(handler, request)).response;
   return { layoutAction, layoutLoader, run };
 }
 
@@ -83,14 +98,7 @@ describe("redirectBeforeLoaders", () => {
         ]
       }
     ]);
-    const request = new Request("http://mes/x");
-    const response = (await handler.query(request, {
-      requestContext: new RouterContextProvider(),
-      generateMiddlewareResponse: async (query) => {
-        const inner = await query(request);
-        return inner instanceof Response ? inner : new Response("rendered");
-      }
-    })) as Response;
+    const { response } = await query(handler, new Request("http://mes/x"));
     expect(response.headers.get("Location")).toBe("/x/operations");
     expect(parentLoader).not.toHaveBeenCalled();
   });
@@ -109,19 +117,41 @@ describe("redirectBeforeLoaders", () => {
         middleware: [redirectBeforeLoaders(indexLoader)]
       }
     ]);
-    const request = new Request(
-      "http://erp/x/setup?date=2026-11-01&_routes=root%2Cx"
+    const { response } = await query(
+      handler,
+      new Request("http://erp/x/setup?date=2026-11-01&_routes=root%2Cx")
     );
-    const response = (await handler.query(request, {
-      requestContext: new RouterContextProvider(),
-      generateMiddlewareResponse: async (query) => {
-        const inner = await query(request);
-        return inner instanceof Response ? inner : new Response("rendered");
-      }
-    })) as Response;
     expect(response.headers.get("Location")).toBe(
       "/x/setup/chart?date=2026-11-01"
     );
+  });
+
+  // The MES shell shows its PIN pad for this 403 only with its own data.
+  it("renders a refusal in the parent's boundary, with the parent's data", async () => {
+    const shellLoader = async () => ({ shell: true });
+    const indexLoader = () => {
+      throw data({ message: "Pin in to continue." }, { status: 403 });
+    };
+    const handler = createStaticHandler([
+      {
+        id: "shell",
+        path: "/x",
+        loader: shellLoader,
+        hasErrorBoundary: true,
+        children: [
+          {
+            id: "index",
+            index: true,
+            loader: indexLoader,
+            middleware: [redirectBeforeLoaders(indexLoader)]
+          }
+        ]
+      }
+    ]);
+    const { context } = await query(handler, new Request("http://mes/x"));
+    expect(context?.statusCode).toBe(403);
+    expect(context?.loaderData.shell).toEqual({ shell: true });
+    expect(context?.errors?.shell?.status).toBe(403);
   });
 
   it("leaves the details URL alone", async () => {
