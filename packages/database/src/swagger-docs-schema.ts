@@ -154682,9 +154682,9 @@ export default {
             "projectChangeRequest",
             "purchaseOrderForceDelete",
             "documentForceDelete",
+            "scrap",
             "methodChangeRequest",
-            "methodRelease",
-            "scrap"
+            "methodRelease"
           ],
           format: 'public."approvalDocumentType"',
           type: "string"
@@ -190232,9 +190232,9 @@ export default {
             "projectChangeRequest",
             "purchaseOrderForceDelete",
             "documentForceDelete",
+            "scrap",
             "methodChangeRequest",
-            "methodRelease",
-            "scrap"
+            "methodRelease"
           ],
           format: 'public."approvalDocumentType"',
           type: "string"
@@ -211941,9 +211941,9 @@ export default {
             "projectChangeRequest",
             "purchaseOrderForceDelete",
             "documentForceDelete",
+            "scrap",
             "methodChangeRequest",
-            "methodRelease",
-            "scrap"
+            "methodRelease"
           ],
           format: 'public."approvalDocumentType"',
           type: "string"

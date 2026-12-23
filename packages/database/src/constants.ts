@@ -50,9 +50,9 @@ export const Constants = {
         "projectChangeRequest",
         "purchaseOrderForceDelete",
         "documentForceDelete",
+        "scrap",
         "methodChangeRequest",
-        "methodRelease",
-        "scrap"
+        "methodRelease"
       ],
       approvalStatus: ["Pending", "Approved", "Rejected", "Cancelled"],
       assemblyInstructionStatus: ["Draft", "Published", "Archived"],

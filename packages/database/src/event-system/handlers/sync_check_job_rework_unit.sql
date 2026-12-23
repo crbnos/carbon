@@ -43,6 +43,16 @@ BEGIN
   END IF;
 
   IF p_new->>'trackedEntityId' IS NULL THEN RETURN; END IF;
+  -- The serial or lot is checked when it is chosen. An update that leaves it
+  -- alone (a dataset wipe clearing the storage unit) is not checked again:
+  -- the unit's own rows may be half removed by then.
+  IF p_operation = 'UPDATE'
+    AND p_new->>'trackedEntityId' IS NOT DISTINCT FROM p_old->>'trackedEntityId'
+    AND p_new->>'itemId' IS NOT DISTINCT FROM p_old->>'itemId'
+    AND p_new->>'jobId' IS NOT DISTINCT FROM p_old->>'jobId'
+  THEN
+    RETURN;
+  END IF;
 
   SELECT te."itemId", i."itemTrackingType"::text INTO v_entity_item_id, v_tracking_type
   FROM "trackedEntity" te

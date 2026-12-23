@@ -1330,22 +1330,35 @@ export const completeJob = defineServiceFn({
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
 
-    // A rework job completes the units it issued and still holds.
-    const reworkJob = await ctx.asSystem.pg
-      .selectFrom("job")
+    // A rework job completes the units it issued and still holds. Read as the
+    // caller, like the rest of the completion: the Kysely handle is used only
+    // after the job is complete, so its failure never stops a completion.
+    const reworkJob = await ctx.asCaller.supabase
+      .from("job")
       .select("reworkFromStock")
-      .where("id", "=", jobId)
-      .where("companyId", "=", companyId)
-      .executeTakeFirst();
-    if (reworkJob?.reworkFromStock) {
-      const units = await ctx.asSystem.pg
-        .selectFrom("jobReworkUnit")
-        .select(["quantity", "quantityIssued", "quantityScrapped"])
-        .where("jobId", "=", jobId)
-        .where("companyId", "=", companyId)
-        .execute();
+      .eq("id", jobId)
+      .eq("companyId", companyId)
+      .maybeSingle();
+    if (reworkJob.error) {
+      return new InternalError({
+        message: "Failed to read the job",
+        cause: reworkJob.error
+      });
+    }
+    if (reworkJob.data?.reworkFromStock) {
+      const reworkUnits = await ctx.asCaller.supabase
+        .from("jobReworkUnit")
+        .select("quantity, quantityIssued, quantityScrapped")
+        .eq("jobId", jobId)
+        .eq("companyId", companyId);
+      if (reworkUnits.error) {
+        return new InternalError({
+          message: "Failed to read the job's rework units",
+          cause: reworkUnits.error
+        });
+      }
       const refusal = reworkCompletionRefusal({
-        units: units.map((unit) => ({
+        units: reworkUnits.data.map((unit) => ({
           quantity: Number(unit.quantity),
           quantityIssued: Number(unit.quantityIssued),
           quantityScrapped: Number(unit.quantityScrapped)
