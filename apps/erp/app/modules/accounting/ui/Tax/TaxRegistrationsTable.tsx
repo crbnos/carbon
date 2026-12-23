@@ -11,7 +11,8 @@ import {
   Popover,
   PopoverContent,
   PopoverHeader,
-  PopoverTrigger
+  PopoverTrigger,
+  EditIcon
 } from "@carbon/react";
 import { formatDate } from "@carbon/utils/date";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
@@ -23,7 +24,6 @@ import {
   LuFlag,
   LuHash,
   LuMapPin,
-  LuPencil,
   LuTrash,
   LuTriangleAlert
 } from "react-icons/lu";
@@ -199,7 +199,7 @@ const TaxRegistrationsTable = memo(
                 );
               }}
             >
-              <MenuIcon icon={<LuPencil />} />
+              <MenuIcon icon={<EditIcon />} />
               <Trans>Edit Tax Registration</Trans>
             </MenuItem>
             <MenuItem

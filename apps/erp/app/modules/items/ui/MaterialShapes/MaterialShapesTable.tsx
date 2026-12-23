@@ -8,7 +8,8 @@ import {
   Copy,
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
-  MenuItem
+  MenuItem,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -18,7 +19,6 @@ import {
   LuCircleCheck,
   LuCode,
   LuKeySquare,
-  LuPencil,
   LuTrash
 } from "react-icons/lu";
 import { useNavigate } from "react-router";
@@ -128,7 +128,7 @@ const MaterialShapesTable = memo(
                 );
               }}
             >
-              <MenuIcon icon={<LuPencil />} />
+              <MenuIcon icon={<EditIcon />} />
               <Trans>Edit Material Shape</Trans>
             </MenuItem>
             <MenuItem

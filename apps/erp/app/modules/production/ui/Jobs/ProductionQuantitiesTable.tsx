@@ -8,12 +8,13 @@ import {
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
   MenuItem,
-  useDisclosure
+  useDisclosure,
+  EditIcon
 } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { memo, useCallback, useMemo, useState } from "react";
-import { LuPencil, LuTrash } from "react-icons/lu";
+import { LuTrash } from "react-icons/lu";
 import { useNavigate, useParams } from "react-router";
 import { DateTime, EmployeeAvatar, Hyperlink, New, Table } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
@@ -206,7 +207,7 @@ const ProductionQuantitiesTable = memo(
               shortcut={MENU_ITEM_SHORTCUTS.edit}
               onClick={() => navigate(row.id)}
             >
-              <MenuIcon icon={<LuPencil />} />
+              <MenuIcon icon={<EditIcon />} />
               Edit Quantity
             </MenuItem>
           )}

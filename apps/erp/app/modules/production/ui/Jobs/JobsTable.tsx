@@ -19,7 +19,8 @@ import {
   MenuItem,
   toast,
   useDisclosure,
-  VStack
+  VStack,
+  EditIcon
 } from "@carbon/react";
 import { distinctItemText } from "@carbon/utils/items";
 import {
@@ -41,7 +42,6 @@ import {
   LuHash,
   LuLayers,
   LuMapPin,
-  LuPencil,
   LuQrCode,
   LuRotateCcw,
   LuSquareUser,
@@ -819,7 +819,7 @@ const JobsTable = memo((props: JobsTableProps) => {
             navigate(path.to.job(row.id!));
           }}
         >
-          <MenuIcon icon={<LuPencil />} />
+          <MenuIcon icon={<EditIcon />} />
           Edit Job
         </MenuItem>
         <MenuItem

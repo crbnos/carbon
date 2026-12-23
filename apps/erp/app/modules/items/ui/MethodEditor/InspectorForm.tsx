@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { ValidatedForm } from "@carbon/form";
-import { cn, type JSONContent, RichTextView } from "@carbon/react";
+import { cn, type JSONContent, RichTextView, EditIcon } from "@carbon/react";
 import { Editor, type MentionSuggestion } from "@carbon/react/Editor";
 import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -15,7 +15,7 @@ import {
   useRef,
   useState
 } from "react";
-import { LuPencil } from "react-icons/lu";
+
 import type { ReturnType as RuleReturnType } from "~/components/Configurator/types";
 import { Boolean } from "~/components/Form";
 import { useImageUpload } from "~/hooks/useImageUpload";
@@ -207,7 +207,7 @@ export function TitleField({
           }}
         />
         {!isDisabled && (
-          <LuPencil
+          <EditIcon
             aria-hidden
             className="pointer-events-none absolute top-1/2 right-2.5 size-3.5 -translate-y-1/2 text-muted-foreground opacity-0 transition-opacity duration-150 ease-out group-hover/title:opacity-100 group-focus-within/title:opacity-0"
           />

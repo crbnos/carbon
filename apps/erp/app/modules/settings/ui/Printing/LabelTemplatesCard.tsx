@@ -32,12 +32,13 @@ import {
   ModalHeader,
   ModalTitle,
   toast,
-  useDisclosure
+  useDisclosure,
+  EditIcon
 } from "@carbon/react";
 import { getLabelSizeLabel, labelSizes } from "@carbon/utils/labels";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
-import { LuEllipsisVertical, LuPencil, LuPlus, LuTrash } from "react-icons/lu";
+import { LuEllipsisVertical, LuPlus, LuTrash } from "react-icons/lu";
 import { Empty } from "~/components";
 import ConfirmDelete from "~/components/Modals/ConfirmDelete";
 import { path } from "~/utils/path";
@@ -152,7 +153,7 @@ export function LabelTemplatesCard({
                           editor.onOpen();
                         }}
                       >
-                        <DropdownMenuIcon icon={<LuPencil />} />
+                        <DropdownMenuIcon icon={<EditIcon />} />
                         <Trans>Edit</Trans>
                       </DropdownMenuItem>
                       <DropdownMenuItem

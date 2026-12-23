@@ -28,18 +28,13 @@ import {
   Status,
   Subheading,
   useDisclosure,
-  VStack
+  VStack,
+  EditIcon
 } from "@carbon/react";
 import type { TargetType, TransactionSurface } from "@carbon/utils/rules";
 import { useLingui } from "@lingui/react/macro";
 import { memo, useCallback, useMemo } from "react";
-import {
-  LuBlocks,
-  LuEllipsisVertical,
-  LuPencil,
-  LuPlus,
-  LuTrash
-} from "react-icons/lu";
+import { LuBlocks, LuEllipsisVertical, LuPlus, LuTrash } from "react-icons/lu";
 import { Link, useNavigate } from "react-router";
 import { Empty } from "~/components";
 import ConfirmDelete from "~/components/Modals/ConfirmDelete";
@@ -275,7 +270,7 @@ const StorageRuleCard = memo(({ rule }: { rule: RuleListItem }) => {
                         handleEdit();
                       }}
                     >
-                      <LuPencil className="mr-2 h-4 w-4" />
+                      <EditIcon className="mr-2 h-4 w-4" />
                       Edit Rule
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />

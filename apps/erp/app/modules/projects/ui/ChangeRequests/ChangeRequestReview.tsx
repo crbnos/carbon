@@ -20,7 +20,8 @@ import {
   ModalDrawerHeader,
   ModalDrawerProvider,
   ModalDrawerTitle,
-  Textarea
+  Textarea,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { type ReactNode, useMemo, useState } from "react";
@@ -28,7 +29,6 @@ import {
   LuArrowLeft,
   LuCheck,
   LuMessageSquare,
-  LuPencil,
   LuTrash2,
   LuTriangleAlert
 } from "react-icons/lu";
@@ -156,7 +156,7 @@ const ChangeRequestReview = ({
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {status === "Draft" && (
             <>
-              <Button variant="secondary" leftIcon={<LuPencil />} asChild>
+              <Button variant="secondary" leftIcon={<EditIcon />} asChild>
                 <Link
                   to={`${path.to.projectElements(projectId)}?cr=${changeRequest.id}`}
                 >

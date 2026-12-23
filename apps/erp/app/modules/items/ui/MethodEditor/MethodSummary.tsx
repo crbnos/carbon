@@ -14,7 +14,7 @@ import {
 } from "@carbon/react";
 import { Plural, Trans } from "@lingui/react/macro";
 import type { ComponentType } from "react";
-import { LuPencil } from "react-icons/lu";
+
 import { Link } from "react-router";
 import type { MethodRoot } from "~/modules/items/items.models";
 import type { MethodSummary as Summary } from "~/modules/items/items.service";
@@ -39,11 +39,7 @@ export function MethodSummary({
   const operationCount = operations.length;
   const stepCount = operations.reduce((sum, o) => sum + o.stepCount, 0);
   const editLink = (
-    <Button
-      asChild
-      variant={isDisabled ? "secondary" : "primary"}
-      leftIcon={<LuPencil />}
-    >
+    <Button asChild variant={isDisabled ? "secondary" : "primary"}>
       <Link to={path.to.method(root.type, root.id)}>
         {isDisabled ? <Trans>View method</Trans> : <Trans>Edit method</Trans>}
       </Link>

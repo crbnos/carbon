@@ -155,7 +155,7 @@ const WidgetsTable = memo(({ data, count }: Props) => {
           disabled={!permissions.has(Permissions.Sales.Customers.Edit)}
           onClick={() => navigate(path.to.widgetDetails(row.id!))}
         >
-          <MenuIcon icon={<LuPencil />} />
+          <MenuIcon icon={<EditIcon />} />
           <Trans>Edit</Trans>
         </MenuItem>
         <MenuItem
@@ -226,7 +226,7 @@ const WidgetsTable = memo(({ data, count }: Props) => {
 
 ## 7. Row actions
 
-`renderContextMenu` returns `MenuItem`s: **Edit** (`LuPencil`) first → domain verbs (Duplicate, Receive, Create Change Notice, sub-menus via `MenuSub`) → **Delete** (`LuTrash`, `destructive`) last. "Edit"/"Delete" on document lists, "Edit {Noun}"/"Delete {Noun}" on config lists. Gate with `disabled`, never omit. Status-gated items are disabled (`!["Draft"].includes(row.status)`). Row click does nothing (navigation is the Hyperlink or the menu) unless the row is expandable. Report/workbench tables with no openable records omit `renderContextMenu` and the Hyperlink column.
+`renderContextMenu` returns `MenuItem`s: **Edit** (`EditIcon` from `@carbon/react`) first → domain verbs (Duplicate, Receive, Create Change Notice, sub-menus via `MenuSub`) → **Delete** (`LuTrash`, `destructive`) last. "Edit"/"Delete" on document lists, "Edit {Noun}"/"Delete {Noun}" on config lists. Gate with `disabled`, never omit. Status-gated items are disabled (`!["Draft"].includes(row.status)`). Row click does nothing (navigation is the Hyperlink or the menu) unless the row is expandable. Report/workbench tables with no openable records omit `renderContextMenu` and the Hyperlink column.
 
 ## 8. Line items and editable grids
 
@@ -239,7 +239,7 @@ const WidgetsTable = memo(({ data, count }: Props) => {
 | BoM / BoP | `SortableList` with expandable inline forms, live reorder + throttled save |
 | Receiving / shipping lines | card-row list with inline `NumberField` + selectors, per-line persistence |
 
-Inline-edit cells: only editable cells show the selection ring and hover pencil; read-only cells go `bg-muted/50` in edit mode; container owns arrow/Tab/Enter in the capture phase.
+Inline-edit cells: only editable cells show the selection ring and hover Edit icon; read-only cells go `bg-muted/50` in edit mode; container owns arrow/Tab/Enter in the capture phase.
 
 ## 9. Numbers, money, dates, units
 

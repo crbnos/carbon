@@ -9,7 +9,8 @@ import {
   HStack,
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
-  MenuItem
+  MenuItem,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -19,7 +20,6 @@ import {
   LuCode,
   LuGauge,
   LuKey,
-  LuPencil,
   LuShield,
   LuTag,
   LuTrash,
@@ -193,7 +193,7 @@ const ApiKeysTable = memo((props: ApiKeysTableProps) => {
               navigate(`${path.to.apiKey(row.id!)}?${params?.toString()}`);
             }}
           >
-            <MenuIcon icon={<LuPencil />} />
+            <MenuIcon icon={<EditIcon />} />
             <Trans>Edit API Key</Trans>
           </MenuItem>
           <MenuItem

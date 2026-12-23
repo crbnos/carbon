@@ -18,17 +18,13 @@ import {
   Input,
   InputGroup,
   InputLeftElement,
-  MENU_ITEM_SHORTCUTS
+  MENU_ITEM_SHORTCUTS,
+  EditIcon
 } from "@carbon/react";
 import { distinctItemText } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMemo, useState } from "react";
-import {
-  LuEllipsisVertical,
-  LuExternalLink,
-  LuPencil,
-  LuSearch
-} from "react-icons/lu";
+import { LuEllipsisVertical, LuExternalLink, LuSearch } from "react-icons/lu";
 import { Link, useNavigate, useParams } from "react-router";
 import { ItemThumbnail, New } from "~/components";
 import { usePermissions, useUser } from "~/hooks";
@@ -202,7 +198,7 @@ const SupplierParts = ({ supplierParts }: SupplierPartsProps) => {
                         shortcut={MENU_ITEM_SHORTCUTS.edit}
                         onClick={() => navigate(editPath)}
                       >
-                        <LuPencil className="mr-2" />
+                        <EditIcon className="mr-2" />
                         <Trans>Edit Supplier Part</Trans>
                       </DropdownMenuItem>
                       {type && item?.id ? (

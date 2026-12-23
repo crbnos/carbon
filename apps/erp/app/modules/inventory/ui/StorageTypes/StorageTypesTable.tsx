@@ -7,12 +7,13 @@ import {
   Checkbox,
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
-  MenuItem
+  MenuItem,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { memo, useCallback, useMemo } from "react";
-import { LuBan, LuPencil, LuTag, LuTrash } from "react-icons/lu";
+import { LuBan, LuTag, LuTrash } from "react-icons/lu";
 import { useNavigate } from "react-router";
 import { Hyperlink, New, Table } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
@@ -100,7 +101,7 @@ const StorageTypesTable = memo((props: StorageTypesTableProps) => {
               navigate(`${path.to.storageType(row.id)}?${params.toString()}`);
             }}
           >
-            <MenuIcon icon={<LuPencil />} />
+            <MenuIcon icon={<EditIcon />} />
             <Trans>Edit Storage Type</Trans>
           </MenuItem>
           <MenuItem

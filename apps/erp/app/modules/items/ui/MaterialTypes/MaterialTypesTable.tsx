@@ -8,7 +8,8 @@ import {
   Copy,
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
-  MenuItem
+  MenuItem,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -17,7 +18,6 @@ import {
   LuCircleCheck,
   LuGlassWater,
   LuKeySquare,
-  LuPencil,
   LuShapes,
   LuTag,
   LuTrash
@@ -152,7 +152,7 @@ const MaterialTypesTable = memo((props: MaterialTypesTableProps) => {
               navigate(`${path.to.materialType(row.id!)}?${params.toString()}`);
             }}
           >
-            <MenuIcon icon={<LuPencil />} />
+            <MenuIcon icon={<EditIcon />} />
             <Trans>Edit Material Type</Trans>
           </MenuItem>
           <MenuItem

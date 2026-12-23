@@ -13,7 +13,8 @@ import {
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
   MenuItem,
-  Status
+  Status,
+  EditIcon
 } from "@carbon/react";
 import {
   SALES_RULE_SURFACES,
@@ -24,7 +25,7 @@ import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { memo, useCallback, useMemo } from "react";
-import { LuPencil, LuShieldCheck, LuTrash } from "react-icons/lu";
+import { LuShieldCheck, LuTrash } from "react-icons/lu";
 import { useNavigate } from "react-router";
 import { Hyperlink, New, Table } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
@@ -154,7 +155,7 @@ const SalesRulesTable = memo(({ data, count }: SalesRulesTableProps) => {
             navigate(`${path.to.salesRule(row.id)}?${params.toString()}`);
           }}
         >
-          <MenuIcon icon={<LuPencil />} />
+          <MenuIcon icon={<EditIcon />} />
           <Trans>Edit Rule</Trans>
         </MenuItem>
         <MenuItem

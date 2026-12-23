@@ -35,17 +35,13 @@ import {
   Thead,
   Tr,
   toast,
-  VStack
+  VStack,
+  EditIcon
 } from "@carbon/react";
 import { BILLABLE_REASON_FUNDING_LIMIT } from "@carbon/utils/project-billing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
-import {
-  LuEllipsisVertical,
-  LuFileText,
-  LuPencil,
-  LuRefreshCw
-} from "react-icons/lu";
+import { LuEllipsisVertical, LuFileText, LuRefreshCw } from "react-icons/lu";
 import { Link, useFetcher } from "react-router";
 import { Hidden, Submit } from "~/components/Form";
 import Money from "~/components/Money";
@@ -169,7 +165,7 @@ export default function ContractLineBilling({
                 disabled={!canUpdate}
                 onClick={() => setEditingFunding(true)}
               >
-                <DropdownMenuIcon icon={<LuPencil />} />
+                <DropdownMenuIcon icon={<EditIcon />} />
                 <Trans>Edit Funding</Trans>
               </DropdownMenuItem>
             </DropdownMenuContent>

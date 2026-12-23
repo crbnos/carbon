@@ -24,11 +24,12 @@ import {
   Td,
   Th,
   Thead,
-  Tr
+  Tr,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
-import { LuPencil, LuTrash2 } from "react-icons/lu";
+import { LuTrash2 } from "react-icons/lu";
 import { useFetcher } from "react-router";
 import { Hidden, Number, Submit } from "~/components/Form";
 import { useQuantityFormatter } from "~/hooks";
@@ -106,7 +107,7 @@ const JobReworkUnits = ({
           <CardAction>
             <Button
               variant="secondary"
-              leftIcon={<LuPencil />}
+              leftIcon={<EditIcon />}
               isDisabled={!canEdit}
               onClick={() => {
                 setEditKey((key) => key + 1);

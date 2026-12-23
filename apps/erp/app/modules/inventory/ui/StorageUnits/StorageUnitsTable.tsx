@@ -22,7 +22,8 @@ import {
   ModalTitle,
   Spinner,
   toast,
-  useDisclosure
+  useDisclosure,
+  EditIcon
 } from "@carbon/react";
 import { async } from "@carbon/utils/async";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -36,7 +37,6 @@ import {
   LuChevronRight,
   LuLayers,
   LuMapPin,
-  LuPencil,
   LuPlus,
   LuPrinter,
   LuTrash
@@ -702,7 +702,7 @@ const StorageUnitsTable = memo(
                 navigate(`${path.to.storageUnit(row.id)}?${params.toString()}`);
               }}
             >
-              <MenuIcon icon={<LuPencil />} />
+              <MenuIcon icon={<EditIcon />} />
               <Trans>Edit Storage Unit</Trans>
             </MenuItem>
             <MenuItem

@@ -26,7 +26,8 @@ import {
   Tabs,
   TabsList,
   TabsTrigger,
-  useDisclosure
+  useDisclosure,
+  EditIcon
 } from "@carbon/react";
 import { formatDate } from "@carbon/utils/date";
 import { parseDate } from "@internationalized/date";
@@ -42,7 +43,6 @@ import {
   LuCircleDot,
   LuEllipsis,
   LuMaximize2,
-  LuPencil,
   LuPlus,
   LuRotateCcw,
   LuTrash
@@ -432,7 +432,7 @@ export default function MilestoneSchedule({
                         disabled={!canUpdate}
                         onClick={() => edit(milestone)}
                       >
-                        <DropdownMenuIcon icon={<LuPencil />} />
+                        <DropdownMenuIcon icon={<EditIcon />} />
                         <Trans>Edit</Trans>
                       </DropdownMenuItem>
                       {milestone.group === "Completed" ? (
@@ -746,7 +746,7 @@ function MilestoneDrawer({
             <HStack>
               <Button
                 variant="secondary"
-                leftIcon={<LuPencil />}
+                leftIcon={<EditIcon />}
                 isDisabled={!canUpdate}
                 onClick={onEdit}
               >

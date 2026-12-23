@@ -26,11 +26,12 @@ import {
   MENU_ITEM_SHORTCUTS,
   Status,
   useDisclosure,
-  MoneyText
+  MoneyText,
+  EditIcon
 } from "@carbon/react";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { memo, useCallback, useId, useMemo } from "react";
-import { LuEllipsisVertical, LuPencil, LuTrash } from "react-icons/lu";
+import { LuEllipsisVertical, LuTrash } from "react-icons/lu";
 import { useNavigate } from "react-router";
 import ConfirmDelete from "~/components/Modals/ConfirmDelete";
 import { useCurrencyFormatter, usePermissions, useUrlParams } from "~/hooks";
@@ -220,7 +221,7 @@ const ApprovalRuleCard = memo(
                           handleEdit();
                         }}
                       >
-                        <LuPencil className="mr-2 h-4 w-4" />
+                        <EditIcon className="mr-2 h-4 w-4" />
                         <Trans>Edit Rule</Trans>
                       </DropdownMenuItem>
                       <DropdownMenuSeparator />

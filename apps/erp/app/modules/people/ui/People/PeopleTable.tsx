@@ -9,7 +9,8 @@ import {
   HStack,
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
-  MenuItem
+  MenuItem,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -19,7 +20,6 @@ import {
   LuClock,
   LuMail,
   LuMapPin,
-  LuPencil,
   LuToggleRight,
   LuUser,
   LuUserCheck,
@@ -306,7 +306,7 @@ const PeopleTable = memo(
                   )
                 }
               >
-                <MenuIcon icon={<LuPencil />} />
+                <MenuIcon icon={<EditIcon />} />
                 <Trans>Edit Employee</Trans>
               </MenuItem>
             );

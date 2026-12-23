@@ -17,13 +17,14 @@ import {
   ModalFooter,
   ModalHeader,
   ModalTitle,
-  useDisclosure
+  useDisclosure,
+  EditIcon
 } from "@carbon/react";
 import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useCallback, useEffect, useMemo, useRef } from "react";
-import { LuPencil, LuPlus, LuReceipt, LuTrash } from "react-icons/lu";
+import { LuPlus, LuReceipt, LuTrash } from "react-icons/lu";
 import { useFetcher, useNavigate } from "react-router";
 import { Table } from "~/components";
 import type { EditableTableCellComponentProps } from "~/components/Editable";
@@ -354,7 +355,7 @@ const ContractProductsGrid = ({
             shortcut={MENU_ITEM_SHORTCUTS.edit}
             onClick={() => openEdit(line)}
           >
-            <MenuIcon icon={<LuPencil />} />
+            <MenuIcon icon={<EditIcon />} />
             <Trans>Edit Details</Trans>
           </MenuItem>
           {isProjectBillingMethod(line.billingMethod) && (

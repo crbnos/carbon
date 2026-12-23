@@ -9,7 +9,8 @@ import {
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
   MenuItem,
-  useDisclosure
+  useDisclosure,
+  EditIcon
 } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
 import { useNumberFormatter } from "@react-aria/i18n";
@@ -23,7 +24,6 @@ import {
   LuContainer,
   LuDroplets,
   LuFileText,
-  LuPencil,
   LuShapes,
   LuThermometer,
   LuTrash,
@@ -389,7 +389,7 @@ const GaugeCalibrationRecordsTable = memo(
                 );
               }}
             >
-              <MenuIcon icon={<LuPencil />} />
+              <MenuIcon icon={<EditIcon />} />
               Edit Record
             </MenuItem>
             <MenuItem

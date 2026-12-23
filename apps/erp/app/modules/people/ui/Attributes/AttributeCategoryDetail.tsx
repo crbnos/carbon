@@ -19,7 +19,8 @@ import {
   MenuIcon,
   MenuItem,
   useDebounce,
-  useDisclosure
+  useDisclosure,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Reorder } from "motion/react";
@@ -28,7 +29,7 @@ import { AiOutlineNumber } from "react-icons/ai";
 import { BiText } from "react-icons/bi";
 import { BsCalendarDate, BsToggleOn } from "react-icons/bs";
 import { CgProfile } from "react-icons/cg";
-import { LuGripVertical, LuPencil, LuTrash } from "react-icons/lu";
+import { LuGripVertical, LuTrash } from "react-icons/lu";
 import { Link, useFetcher } from "react-router";
 import { New } from "~/components";
 import { ConfirmDelete } from "~/components/Modals";
@@ -132,7 +133,7 @@ const AttributeCategoryDetail = ({
       <>
         <MenuItem shortcut={MENU_ITEM_SHORTCUTS.edit} asChild>
           <Link to={attributeId}>
-            <MenuIcon icon={<LuPencil />} />
+            <MenuIcon icon={<EditIcon />} />
             <Trans>Edit Attribute</Trans>
           </Link>
         </MenuItem>

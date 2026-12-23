@@ -11,14 +11,15 @@ import {
   DropdownMenuSeparator,
   LabelWithHelp,
   MenuIcon,
-  MenuItem
+  MenuItem,
+  EditIcon
 } from "@carbon/react";
 import { BILLABLE_REASON_FUNDING_LIMIT } from "@carbon/utils/project-billing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import type { ReactNode } from "react";
 import { memo, useCallback, useMemo } from "react";
-import { LuBan, LuCirclePause, LuCirclePlay, LuPencil } from "react-icons/lu";
+import { LuBan, LuCirclePause, LuCirclePlay } from "react-icons/lu";
 import { Hyperlink, Table } from "~/components";
 import Money from "~/components/Money";
 import {
@@ -313,7 +314,7 @@ const ProjectBillableItemsTable = memo(
                 }
                 onClick={() => open("price", open_)}
               >
-                <LuPencil className="mr-2 size-4" />
+                <EditIcon className="mr-2 size-4" />
                 <Trans>Edit Price</Trans>
               </DropdownMenuItem>
             </DropdownMenuGroup>
@@ -333,7 +334,7 @@ const ProjectBillableItemsTable = memo(
               disabled={disabled || !!item.reversalOfId}
               onClick={() => open("price", [item])}
             >
-              <MenuIcon icon={<LuPencil />} />
+              <MenuIcon icon={<EditIcon />} />
               <Trans>Edit Price</Trans>
             </MenuItem>
             {item.status === "On Hold" ? (

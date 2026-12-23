@@ -12,7 +12,8 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-  useDisclosure
+  useDisclosure,
+  EditIcon
 } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -23,7 +24,6 @@ import {
   LuCalendar,
   LuEllipsisVertical,
   LuGitPullRequest,
-  LuPencil,
   LuTag,
   LuTrash,
   LuUser
@@ -209,7 +209,7 @@ const ProceduresTable = memo((props: ProceduresTableProps) => {
               navigate(`${path.to.procedure(row.id!)}`);
             }}
           >
-            <MenuIcon icon={<LuPencil />} />
+            <MenuIcon icon={<EditIcon />} />
             Edit Procedure
           </MenuItem>
           <MenuItem

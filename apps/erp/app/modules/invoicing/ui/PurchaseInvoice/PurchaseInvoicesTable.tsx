@@ -8,7 +8,8 @@ import {
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
   MenuItem,
-  useDisclosure
+  useDisclosure,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -21,7 +22,6 @@ import {
   LuDollarSign,
   LuHash,
   LuLayoutList,
-  LuPencil,
   LuQrCode,
   LuStar,
   LuTrash,
@@ -403,7 +403,7 @@ const PurchaseInvoicesTable = memo(
             }
             onClick={() => navigate(path.to.purchaseInvoice(row.id!))}
           >
-            <MenuIcon icon={<LuPencil />} />
+            <MenuIcon icon={<EditIcon />} />
             <Trans>Edit</Trans>
           </MenuItem>
           <MenuItem

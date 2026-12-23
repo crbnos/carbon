@@ -20,7 +20,8 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-  useDisclosure
+  useDisclosure,
+  EditIcon
 } from "@carbon/react";
 import {
   getLocalTimeZone,
@@ -42,7 +43,6 @@ import {
   LuFactory,
   LuLoader,
   LuMapPin,
-  LuPencil,
   LuQrCode,
   LuSquareUser,
   LuStar,
@@ -602,7 +602,7 @@ const SalesOrdersTable = memo((props: SalesOrdersTableProps) => {
           disabled={!permissions.has(Permissions.Sales.SalesOrders.View)}
           onClick={() => edit(row)}
         >
-          <MenuIcon icon={<LuPencil />} />
+          <MenuIcon icon={<EditIcon />} />
           <Trans>Edit</Trans>
         </MenuItem>
 

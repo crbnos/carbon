@@ -21,7 +21,8 @@ import {
   MENU_ITEM_SHORTCUTS,
   Tooltip,
   TooltipContent,
-  TooltipTrigger
+  TooltipTrigger,
+  EditIcon
 } from "@carbon/react";
 import { formatDate } from "@carbon/utils/date";
 import { useSortable } from "@dnd-kit/sortable";
@@ -39,7 +40,6 @@ import {
   LuFlashlightOff,
   LuFolderKanban,
   LuGripVertical,
-  LuPencil,
   LuPlay,
   LuSquareChartGantt,
   LuSquareUser,
@@ -285,7 +285,7 @@ const OperationCardBody = memo(function OperationCardBody({
                 {item.link && (
                   <DropdownMenuItem shortcut={MENU_ITEM_SHORTCUTS.edit} asChild>
                     <Link to={`${item.link}?selectedOperation=${item.id}`}>
-                      <DropdownMenuIcon icon={<LuPencil />} />
+                      <DropdownMenuIcon icon={<EditIcon />} />
                       Edit Operation
                     </Link>
                   </DropdownMenuItem>

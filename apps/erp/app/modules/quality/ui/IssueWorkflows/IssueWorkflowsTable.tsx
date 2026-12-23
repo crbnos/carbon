@@ -7,7 +7,8 @@ import {
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
   MenuItem,
-  useDisclosure
+  useDisclosure,
+  EditIcon
 } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -17,7 +18,6 @@ import {
   LuBookMarked,
   LuChartNoAxesColumnIncreasing,
   LuDna,
-  LuPencil,
   LuTrash
 } from "react-icons/lu";
 import { useNavigate } from "react-router";
@@ -109,7 +109,7 @@ const IssueWorkflowsTable = memo(
                 navigate(`${path.to.issueWorkflow(row.id!)}`);
               }}
             >
-              <MenuIcon icon={<LuPencil />} />
+              <MenuIcon icon={<EditIcon />} />
               Edit Template
             </MenuItem>
             <MenuItem

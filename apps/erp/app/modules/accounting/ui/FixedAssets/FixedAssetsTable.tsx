@@ -9,7 +9,8 @@ import {
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
   MenuItem,
-  useDisclosure
+  useDisclosure,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -22,7 +23,6 @@ import {
   LuHash,
   LuLayers,
   LuMapPin,
-  LuPencil,
   LuStar,
   LuTrash
 } from "react-icons/lu";
@@ -213,7 +213,7 @@ const FixedAssetsTable = memo(
               disabled={!permissions.has(Permissions.Accounting.Assets.View)}
               onClick={() => navigate(path.to.fixedAsset(row.id))}
             >
-              <MenuIcon icon={<LuPencil />} />
+              <MenuIcon icon={<EditIcon />} />
               {isDraft ? <Trans>Edit Asset</Trans> : <Trans>View Asset</Trans>}
             </MenuItem>
             {isDraft && (

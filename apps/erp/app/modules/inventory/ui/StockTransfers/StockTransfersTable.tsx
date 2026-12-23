@@ -9,7 +9,8 @@ import {
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
   MenuItem,
-  useDisclosure
+  useDisclosure,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -19,7 +20,6 @@ import {
   LuCalendar,
   LuClock,
   LuMapPin,
-  LuPencil,
   LuScanQrCode,
   LuTrash,
   LuUser
@@ -254,7 +254,7 @@ const StockTransfersTable = memo(
                 );
               }}
             >
-              <MenuIcon icon={<LuPencil />} />
+              <MenuIcon icon={<EditIcon />} />
               {row.completedAt
                 ? t`View Stock Transfer`
                 : t`Edit Stock Transfer`}

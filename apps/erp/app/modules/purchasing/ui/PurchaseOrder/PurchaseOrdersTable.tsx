@@ -16,7 +16,8 @@ import {
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
   MenuItem,
-  useDisclosure
+  useDisclosure,
+  EditIcon
 } from "@carbon/react";
 import { getLocalTimeZone, today } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -33,7 +34,6 @@ import {
   LuDollarSign,
   LuHandCoins,
   LuPackageCheck,
-  LuPencil,
   LuQrCode,
   LuStar,
   LuTrash,
@@ -567,7 +567,7 @@ const PurchaseOrdersTable = memo(
             }
             onClick={() => edit(row)}
           >
-            <MenuIcon icon={<LuPencil />} />
+            <MenuIcon icon={<EditIcon />} />
             <Trans>Edit</Trans>
           </MenuItem>
 

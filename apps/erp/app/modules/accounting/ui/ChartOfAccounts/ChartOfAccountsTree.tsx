@@ -9,7 +9,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   MENU_ITEM_SHORTCUTS,
-  ScrollArea
+  ScrollArea,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { memo, useMemo, useRef } from "react";
@@ -21,7 +22,6 @@ import {
   LuFolder,
   LuFolderOpen,
   LuFolderPlus,
-  LuPencil,
   LuTrash2
 } from "react-icons/lu";
 import { useNavigate } from "react-router";
@@ -353,7 +353,7 @@ const ChartOfAccountsTree = memo(
                               )
                             }
                           >
-                            <LuPencil className="mr-2 h-4 w-4" />
+                            <EditIcon className="mr-2 h-4 w-4" />
                             <Trans>Edit Group</Trans>
                           </DropdownMenuItem>
                         )}
@@ -400,7 +400,7 @@ const ChartOfAccountsTree = memo(
                             runMenuAction(() => navigate(account.id as string))
                           }
                         >
-                          <LuPencil className="mr-2 h-4 w-4" />
+                          <EditIcon className="mr-2 h-4 w-4" />
                           <Trans>Edit</Trans>
                         </DropdownMenuItem>
                         <DropdownMenuItem

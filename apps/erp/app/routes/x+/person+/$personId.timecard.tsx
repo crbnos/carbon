@@ -34,7 +34,8 @@ import {
   Th,
   Thead,
   Tr,
-  toast
+  toast,
+  EditIcon
 } from "@carbon/react";
 import { fromLocalDateTime, toLocalDateTime } from "@carbon/utils/date";
 import { datetime } from "@carbon/utils/datetime";
@@ -53,7 +54,6 @@ import {
   LuChevronLeft,
   LuChevronRight,
   LuEllipsisVertical,
-  LuPencil,
   LuPlay,
   LuPlus,
   LuTrash
@@ -703,7 +703,7 @@ function PersonTimecards() {
                             shortcut={MENU_ITEM_SHORTCUTS.edit}
                             onClick={() => startEdit(entry)}
                           >
-                            <DropdownMenuIcon icon={<LuPencil />} />
+                            <DropdownMenuIcon icon={<EditIcon />} />
                             <Trans>Edit</Trans>
                           </DropdownMenuItem>
                           <DropdownMenuItem

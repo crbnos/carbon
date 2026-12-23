@@ -35,12 +35,13 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-  useDisclosure
+  useDisclosure,
+  EditIcon
 } from "@carbon/react";
 import { Editor } from "@carbon/react/Editor";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
-import { LuExternalLink, LuPencil, LuSlidersHorizontal } from "react-icons/lu";
+import { LuExternalLink, LuSlidersHorizontal } from "react-icons/lu";
 import { Link } from "react-router";
 import { usePartNumberDisplayOptions } from "~/components/Form";
 import { path } from "~/utils/path";
@@ -498,7 +499,7 @@ function SharedSectionConfig({
       <p className="text-xs text-muted-foreground">{description}</p>
       <Button
         variant="secondary"
-        leftIcon={<LuPencil />}
+        leftIcon={<EditIcon />}
         onClick={editModal.onOpen}
         isDisabled={!section}
       >

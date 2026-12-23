@@ -9,12 +9,13 @@ import {
   AvatarOverflowIndicator,
   DropdownMenuIcon,
   MENU_ITEM_SHORTCUTS,
-  MenuItem
+  MenuItem,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { memo, useCallback, useMemo } from "react";
-import { LuBookMarked, LuPencil, LuTrash, LuUsers } from "react-icons/lu";
+import { LuBookMarked, LuTrash, LuUsers } from "react-icons/lu";
 import { useNavigate } from "react-router";
 import { Avatar, Hyperlink, New, Table } from "~/components";
 import { usePermissions, useUrlParams } from "~/hooks";
@@ -117,7 +118,7 @@ const GroupsTable = memo(({ data, count, isTruncated }: GroupsTableProps) => {
               navigate(path.to.group(row.id));
             }}
           >
-            <DropdownMenuIcon icon={<LuPencil />} />
+            <DropdownMenuIcon icon={<EditIcon />} />
             <Trans>Edit Group</Trans>
           </MenuItem>
           <MenuItem

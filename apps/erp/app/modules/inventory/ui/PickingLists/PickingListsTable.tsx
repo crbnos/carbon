@@ -8,7 +8,8 @@ import {
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
   MenuItem,
-  useDisclosure
+  useDisclosure,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -19,7 +20,6 @@ import {
   LuCirclePlus,
   LuClock,
   LuMapPin,
-  LuPencil,
   LuTrash,
   LuUser
 } from "react-icons/lu";
@@ -192,7 +192,7 @@ const PickingListsTable = memo((props: PickingListsTableProps) => {
               );
             }}
           >
-            <MenuIcon icon={<LuPencil />} />
+            <MenuIcon icon={<EditIcon />} />
             {row.status !== "Draft"
               ? t`View Picking List`
               : t`Edit Picking List`}

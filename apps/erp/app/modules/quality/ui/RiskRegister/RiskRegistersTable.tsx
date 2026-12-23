@@ -7,7 +7,8 @@ import {
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
   MenuItem,
-  useDisclosure
+  useDisclosure,
+  EditIcon
 } from "@carbon/react";
 import { getItemById, getItemReadableId } from "@carbon/utils/items";
 import { useLingui } from "@lingui/react/macro";
@@ -18,7 +19,6 @@ import {
   LuDice5,
   LuDna,
   LuLocateFixed,
-  LuPencil,
   LuShapes,
   LuStar,
   LuTrash,
@@ -266,7 +266,7 @@ const RiskRegistersTable = memo((props: RiskRegistersTableProps) => {
             navigate(`${path.to.risk(row.id!)}?${params?.toString()}`);
           }}
         >
-          <MenuIcon icon={<LuPencil />} />
+          <MenuIcon icon={<EditIcon />} />
           Edit Risk
         </MenuItem>
         <MenuItem

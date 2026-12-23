@@ -8,7 +8,8 @@ import {
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
   MenuItem,
-  useDisclosure
+  useDisclosure,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -19,7 +20,6 @@ import {
   LuCalendar,
   LuCircleDollarSign,
   LuFileText,
-  LuPencil,
   LuStar,
   LuTag,
   LuTrash,
@@ -265,7 +265,7 @@ const JournalEntriesTable = memo(
                 navigate(path.to.journalEntryDetails(row.id?.toString()!));
               }}
             >
-              <MenuIcon icon={<LuPencil />} />
+              <MenuIcon icon={<EditIcon />} />
               {isDraft ? t`Edit Journal Entry` : t`View Journal Entry`}
             </MenuItem>
             <MenuItem

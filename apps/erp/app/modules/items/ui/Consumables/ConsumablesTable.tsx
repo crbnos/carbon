@@ -21,7 +21,8 @@ import {
   MenuIcon,
   MenuItem,
   useDisclosure,
-  VStack
+  VStack,
+  EditIcon
 } from "@carbon/react";
 import { distinctItemText } from "@carbon/utils/items";
 
@@ -36,7 +37,6 @@ import {
   LuCheck,
   LuFactory,
   LuGroup,
-  LuPencil,
   LuTag,
   LuTrash,
   LuTruck,
@@ -579,7 +579,7 @@ const ConsumablesTable = memo(
             shortcut={MENU_ITEM_SHORTCUTS.edit}
             onClick={() => navigate(path.to.consumable(row.id!))}
           >
-            <MenuIcon icon={<LuPencil />} />
+            <MenuIcon icon={<EditIcon />} />
             Edit ConsumableListItem
           </MenuItem>
           <MenuItem
