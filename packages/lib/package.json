@@ -40,6 +40,7 @@
     "./party-contact": "./src/party-contact.ts",
     "./packing-slip-document.server": "./src/packing-slip-document.server.tsx",
     "./party-contact.server": "./src/party-contact.server.ts",
+    "./pick-label-document.server": "./src/pick-label-document.server.ts",
     "./production/ability": "./src/production/ability.ts",
     "./production/consumption": "./src/production/consumption.ts",
     "./production/completion": "./src/production/completion.ts",
