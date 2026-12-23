@@ -876,6 +876,28 @@ test("readiness lets the Projects and Field Service defaults stay empty, but not
   expect(await listed()).toContain("projectWorkInProgressAccount");
 });
 
+test("readiness identifies each incompatible bank default even when they share an active Asset", async ({
+  db
+}) => {
+  const company = await createCutoverReads(db);
+  await db
+    .updateTable("accountDefault")
+    .set({
+      bankCashAccount: company.account("inventory"),
+      bankForeignCurrencyAccount: company.account("inventory")
+    })
+    .where("companyId", "=", company.companyId)
+    .execute();
+  const { checks } = await getActivationReadiness(db, company);
+  const check = checks.find((c) => c.key === "account-defaults")!;
+  expect(check.reasons).toEqual(["invalid-bank-account"]);
+  expect(
+    check.items
+      .filter((item) => item.status === "invalid-bank-account")
+      .map((item) => item.id)
+  ).toEqual(["bankCashAccount", "bankForeignCurrencyAccount"]);
+});
+
 test("readiness refuses a Migration Clearing default that is not an Equity posting account", async ({
   db
 }) => {

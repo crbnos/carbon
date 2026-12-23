@@ -6,6 +6,10 @@
 
 import { parseDate, startOfMonth, today } from "@internationalized/date";
 import { sql } from "kysely";
+import {
+  BANK_AND_EQUITY_DEFAULTS,
+  defaultAccountError
+} from "../account-import";
 import { MIGRATION_CLEARING_ACCOUNT_CLASS } from "../accounting-cutover";
 import { PRE_CUTOVER_JOURNAL_STATUSES } from "../accounting-posting";
 import { hasDefaultFallback } from "../journal-posting-status";
@@ -50,6 +54,7 @@ export type ActivationCheckReason =
   | "no-base-currency"
   | "migration-clearing-wrong-kind"
   | "retained-earnings-not-equity"
+  | "invalid-bank-account"
   | CutoverDateReason;
 
 /** The status of a Migration Clearing default item of the wrong kind: not an
@@ -115,13 +120,12 @@ export async function getActivationReadiness(
   ]);
 
   // account-defaults: every account column set, to an active account; the
-  // Migration Clearing and Retained Earnings must be Equity posting accounts
-  // for opening journals and fiscal closes. A default with a fallback
+  // bank and Equity defaults must also fit their roles. A default with a fallback
   // (DEFAULT_FALLBACKS) may stay empty: every posting uses the fallback. A
   // feature default (FEATURE_ACCOUNT_DEFAULTS) may stay empty: its postings
   // refuse rather than write a stand-in line.
   const emptyDefaults: ActivationCheckItem[] = [];
-  const defaultReasons: ActivationCheckReason[] = [];
+  const defaultReasons = new Set<ActivationCheckReason>();
   if (defaults) {
     const accounts = await getAccounts(
       db,
@@ -146,23 +150,23 @@ export async function getActivationReadiness(
           readableId: column,
           status: account ? "Inactive" : null
         });
-      } else if (
-        (column === "migrationClearingAccount" ||
-          column === "retainedEarningsAccount") &&
-        (account.class !== MIGRATION_CLEARING_ACCOUNT_CLASS || account.isGroup)
-      ) {
-        const reason =
-          column === "migrationClearingAccount"
-            ? MIGRATION_CLEARING_WRONG_KIND
-            : "retained-earnings-not-equity";
-        defaultReasons.push(reason);
-        emptyDefaults.push({
-          type: "accountDefault",
-          id: column,
-          readableId: column,
-          status: reason
-        });
+        continue;
       }
+      const role = BANK_AND_EQUITY_DEFAULTS.find((r) => r === column);
+      if (!role) continue;
+      const error = defaultAccountError(role, account);
+      if (!error) continue;
+      const reason =
+        error === "migration-clearing-not-equity"
+          ? MIGRATION_CLEARING_WRONG_KIND
+          : error;
+      defaultReasons.add(reason);
+      emptyDefaults.push({
+        type: "accountDefault",
+        id: column,
+        readableId: column,
+        status: reason
+      });
     }
   }
   const unsetDefaults = emptyDefaults.filter(
@@ -181,17 +185,20 @@ export async function getActivationReadiness(
                   .map((item) => item.id)
                   .join(", ")}.`
               : null,
-            defaultReasons.includes(MIGRATION_CLEARING_WRONG_KIND)
+            defaultReasons.has("invalid-bank-account")
+              ? "Set each bank default to an active Bank or Cash posting account."
+              : null,
+            defaultReasons.has(MIGRATION_CLEARING_WRONG_KIND)
               ? `Set migrationClearingAccount to an active ${MIGRATION_CLEARING_ACCOUNT_CLASS} account that is not a group.`
               : null,
-            defaultReasons.includes("retained-earnings-not-equity")
+            defaultReasons.has("retained-earnings-not-equity")
               ? "Set Retained Earnings to an active Equity posting account."
               : null
           ]
             .filter(Boolean)
             .join(" ")
         : null,
-    reasons: defaultReasons,
+    reasons: [...defaultReasons],
     items: emptyDefaults,
     count: emptyDefaults.length
   };

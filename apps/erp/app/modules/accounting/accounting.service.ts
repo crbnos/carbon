@@ -26,12 +26,15 @@ import {
   ACCOUNT_TYPES,
   type AccountImportPlan,
   type AccountType,
+  BANK_AND_EQUITY_DEFAULTS,
   consolidatedRateForClass,
+  defaultAccountError,
   FIXED_ASSET_CLASS_COLUMNS,
   incomeBalanceOf,
   isApplicable,
   planAccountImport,
   REFERENCE_POLICY,
+  ROLE_NAMES,
   requiredRoles
 } from "@carbon/database/account-import";
 import { loadAccountImportContext } from "@carbon/database/account-import-reads";
@@ -207,7 +210,6 @@ import {
   credit,
   debit,
   fiscalYearAndPeriodFor,
-  fiscalYearStartFor,
   formatPeriodLabel,
   isAccountClass,
   MONTH_NUMBER,
@@ -536,12 +538,14 @@ export async function getTrialBalance(
     fiscalStartMonth: number;
   }
 ) {
-  const dayBeforeFiscalYear = (date: string) =>
-    fiscalYearStartFor(parseDate(date), args.fiscalStartMonth)
-      .subtract({ days: 1 })
-      .toString();
-  const closedAtStartDate = dayBeforeFiscalYear(args.startDate);
-  const closedAtEndDate = dayBeforeFiscalYear(args.endDate);
+  const closedAtStartDate = priorFiscalYearEndDate(
+    args.startDate,
+    args.fiscalStartMonth
+  );
+  const closedAtEndDate = priorFiscalYearEndDate(
+    args.endDate,
+    args.fiscalStartMonth
+  );
 
   const [balances, activity, closedAtStart, closedAtEnd, defaults] =
     await Promise.all([
@@ -1855,29 +1859,28 @@ export async function getFinancialStatementPeriodSeries(
     .order("number", { ascending: true })
     .order("id", { ascending: true });
 
-  // The buckets helper may truncate a very wide range, so the series start is
-  // the FIRST bucket's start — not whatever the caller had before bucketing.
-  const seriesQuery = accountPeriodSeriesQuery(
-    client,
-    companyGroupId,
-    companyId,
-    {
-      start: args.buckets[0]!.start,
-      periodEnds: args.buckets.map((b) => b.end)
-    }
-  );
+  // PostgREST appends each order to the builder, so start fresh on every page.
+  const readSeries = (start: string, periodEnds: string[]) =>
+    fetchAll<
+      Database["public"]["Functions"]["accountTreeBalancePeriodSeries"]["Returns"][number]
+    >(() =>
+      accountPeriodSeriesQuery(client, companyGroupId, companyId, {
+        start,
+        periodEnds
+      })
+        .order("accountId")
+        .order("periodEnd")
+    );
 
   const [accountsResponse, seriesResponse, defaultsResponse, priorSeries] =
     await Promise.all([
       fetchAll<Database["public"]["Views"]["accounts"]["Row"]>(
         () => accountsQuery
       ),
-      fetchAll<
-        Database["public"]["Functions"]["accountTreeBalancePeriodSeries"]["Returns"][number]
-      >(() =>
-        seriesQuery
-          .order("accountId", { ascending: true })
-          .order("periodEnd", { ascending: true })
+      // The bucket cap can move the start forward from the requested date.
+      readSeries(
+        args.buckets[0]!.start,
+        args.buckets.map((b) => b.end)
       ),
       shouldClosePriorFy
         ? client
@@ -1889,18 +1892,7 @@ export async function getFinancialStatementPeriodSeries(
             data: null as { retainedEarningsAccount: string | null } | null,
             error: null as { message: string } | null
           }),
-      priorEnds.length
-        ? fetchAll<
-            Database["public"]["Functions"]["accountTreeBalancePeriodSeries"]["Returns"][number]
-          >(() =>
-            accountPeriodSeriesQuery(client, companyGroupId, companyId, {
-              start: priorEnds[0]!,
-              periodEnds: priorEnds
-            })
-              .order("accountId")
-              .order("periodEnd")
-          )
-        : null
+      priorEnds.length ? readSeries(priorEnds[0]!, priorEnds) : null
     ]);
 
   if (accountsResponse.error) {
@@ -3169,39 +3161,43 @@ export async function getAccountsList(
     classes?: Database["public"]["Enums"]["glAccountClass"][];
   }
 ) {
-  let query = client
-    .from("account")
-    .select("id, number, name, incomeBalance, class, accountType")
-    .eq("companyGroupId", companyGroupId)
-    .eq("active", true);
+  return fetchAllRecords(() => {
+    let query = client
+      .from("account")
+      .select("id, number, name, incomeBalance, class, accountType")
+      .eq("companyGroupId", companyGroupId)
+      .eq("active", true);
 
-  if (args?.isGroup !== undefined && args.isGroup !== null) {
-    query = query.eq("isGroup", args.isGroup);
-  }
+    if (args?.isGroup != null) {
+      query = query.eq("isGroup", args.isGroup);
+    }
 
-  if (args?.incomeBalance) {
-    query = query.eq("incomeBalance", args.incomeBalance);
-  }
+    if (args?.incomeBalance) {
+      query = query.eq("incomeBalance", args.incomeBalance);
+    }
 
-  if (args?.classes && args.classes.length > 0) {
-    query = query.in("class", args.classes);
-  }
+    if (args?.classes?.length) {
+      query = query.in("class", args.classes);
+    }
 
-  query = query.order("number", { ascending: true });
-  return query;
+    return query.order("number").order("id");
+  });
 }
 
 export async function getGroupAccounts(
   client: SupabaseClient<Database>,
   companyGroupId: string
 ) {
-  return client
-    .from("account")
-    .select("id, number, name, incomeBalance, class, accountType")
-    .eq("companyGroupId", companyGroupId)
-    .eq("isGroup", true)
-    .eq("active", true)
-    .order("name", { ascending: true });
+  return fetchAllRecords(() =>
+    client
+      .from("account")
+      .select("id, number, name, incomeBalance, class, accountType")
+      .eq("companyGroupId", companyGroupId)
+      .eq("isGroup", true)
+      .eq("active", true)
+      .order("name")
+      .order("id")
+  );
 }
 
 export async function getBaseCurrency(
@@ -3239,54 +3235,52 @@ export async function getChartOfAccounts(
     endDate: string | null;
   }
 ) {
-  let accountsQuery = client
-    .from("accounts")
-    .select("*")
-    .eq("companyGroupId", companyGroupId)
-    .eq("active", true)
-    .order("number", { ascending: true });
-
-  if (args.incomeBalance) {
-    accountsQuery = accountsQuery.eq("incomeBalance", args.incomeBalance);
-  }
-
-  const balancesQuery = client.rpc("accountTreeBalances", {
+  const balanceArgs = {
     p_company_group_id: companyGroupId,
     from_date:
       args.startDate ?? getDateNYearsAgo(50).toISOString().split("T")[0],
     to_date: args.endDate ?? new Date().toISOString().split("T")[0]
-  });
+  };
 
   const [accountsResponse, balancesResponse] = await Promise.all([
-    accountsQuery,
-    balancesQuery
+    fetchAllRecords(() => {
+      let query = client
+        .from("accounts")
+        .select("*")
+        .eq("companyGroupId", companyGroupId)
+        .eq("active", true);
+      if (args.incomeBalance) {
+        query = query.eq("incomeBalance", args.incomeBalance);
+      }
+      return query.order("number").order("id");
+    }),
+    // Page the aggregate serially so a large chart never runs speculative scans.
+    fetchAll<
+      Database["public"]["Functions"]["accountTreeBalances"]["Returns"][number]
+    >(() => client.rpc("accountTreeBalances", balanceArgs).order("accountId"))
   ]);
 
   if (accountsResponse.error) return accountsResponse;
-  if (balancesResponse.error) return balancesResponse;
+  if (balancesResponse.error)
+    return { data: null, error: balancesResponse.error };
 
-  const balancesByAccountId = (
-    balancesResponse.data as unknown as (Transaction & { accountId: string })[]
-  ).reduce<Record<string, Transaction>>((acc, row) => {
-    acc[row.accountId] = {
-      number: row.number,
-      netChange: row.netChange,
-      balance: row.balance,
-      balanceAtDate: row.balanceAtDate
-    };
-    return acc;
-  }, {});
+  const balancesByAccountId = new Map(
+    (balancesResponse.data ?? []).map((row) => [row.accountId, row])
+  );
 
   return {
     data: applyRootSignCorrection(
-      (accountsResponse.data ?? [])
+      accountsResponse.data
         .filter((a): a is typeof a & { id: string } => a.id !== null)
-        .map((account) => ({
-          ...account,
-          netChange: balancesByAccountId[account.id]?.netChange ?? 0,
-          balance: balancesByAccountId[account.id]?.balance ?? 0,
-          balanceAtDate: balancesByAccountId[account.id]?.balanceAtDate ?? 0
-        }))
+        .map((account) => {
+          const row = balancesByAccountId.get(account.id);
+          return {
+            ...account,
+            netChange: row?.netChange ?? 0,
+            balance: row?.balance ?? 0,
+            balanceAtDate: row?.balanceAtDate ?? 0
+          };
+        })
     ),
     error: null
   };
@@ -6152,21 +6146,25 @@ export async function updateDefaultAccounts(
       value === "" ? null : value
     ])
   ) as Database["public"]["Tables"]["accountDefault"]["Update"];
+  // Leave legacy selections alone on unrelated edits, even if another user
+  // corrects one between the read and this write.
+  for (const role of validation.unchanged ?? []) delete row[role];
   return client
     .from("accountDefault")
     .update(row)
     .eq("companyId", defaultAccounts.companyId);
 }
 
-/** Validate the effective shipping mapping before either defaults section saves. */
+/** Validate shipping and changed bank and Equity defaults against the company's chart. */
 export async function validateDefaultIncomeAccounts(
   client: SupabaseClient<Database>,
   defaultAccounts: Pick<
     z.infer<typeof defaultIncomeAcountValidator>,
     "salesAccount" | "salesShippingRevenueAccount"
-  > & {
-    companyId: string;
-  }
+  > &
+    Partial<Record<(typeof BANK_AND_EQUITY_DEFAULTS)[number], string>> & {
+      companyId: string;
+    }
 ) {
   const [company, stored] = await Promise.all([
     client
@@ -6193,19 +6191,26 @@ export async function validateDefaultIncomeAccounts(
       }
     };
   }
-  const account = await client
+  const unchanged = BANK_AND_EQUITY_DEFAULTS.filter(
+    (role) => defaultAccounts[role] === stored.data[role]
+  );
+  const changes = BANK_AND_EQUITY_DEFAULTS.flatMap((role) => {
+    const id = defaultAccounts[role];
+    return id && !unchanged.includes(role) ? [{ role, id }] : [];
+  });
+  const accounts = await client
     .from("account")
-    .select("id, active, isGroup, class, incomeBalance")
-    .eq("id", shippingId)
+    .select("id, active, isGroup, class, incomeBalance, accountType")
     .eq("companyGroupId", company.data.companyGroupId)
-    .maybeSingle();
-  if (account.error) return { error: account.error };
+    .in("id", [...new Set([shippingId, ...changes.map(({ id }) => id)])]);
+  if (accounts.error) return { error: accounts.error };
+  const byId = new Map(accounts.data.map((account) => [account.id, account]));
+  const shipping = byId.get(shippingId);
   if (
-    !account.data ||
-    account.data.active !== true ||
-    account.data.isGroup !== false ||
-    account.data.class !== "Revenue" ||
-    account.data.incomeBalance !== "Income Statement"
+    !shipping?.active ||
+    shipping.isGroup ||
+    shipping.class !== "Revenue" ||
+    shipping.incomeBalance !== "Income Statement"
   ) {
     return {
       error: {
@@ -6214,7 +6219,19 @@ export async function validateDefaultIncomeAccounts(
       }
     };
   }
-  return { error: null };
+  for (const { role, id } of changes) {
+    const error = defaultAccountError(role, byId.get(id));
+    if (error) {
+      const required =
+        error === "invalid-bank-account" ? "Bank or Cash" : "Equity";
+      return {
+        error: {
+          message: `Select an active ${required} posting account in this company group for ${ROLE_NAMES[role]}.`
+        }
+      };
+    }
+  }
+  return { error: null, unchanged };
 }
 
 export async function updateFiscalYearSettings(

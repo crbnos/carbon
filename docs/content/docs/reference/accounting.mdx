@@ -65,6 +65,8 @@ Carbon resolves posting accounts from one set of company defaults. It does not u
 | Tax Paid | The recoverable share of tax paid on purchases. An asset. |
 | Variance | Differences swept at job close or from purchase price. |
 
+In **Accounting → Default Accounts**, choose active posting accounts of type **Bank** or **Cash** for **Cash & Banking**. **Retained Earnings** and **Migration Clearing** both need an Equity posting account. If a saved choice has the wrong type, the picker marks it **Needs review**. You can save changes to other defaults without replacing it. Correct the mapping before you enable accounting.
+
 A sales invoice line separates shipping, tax, and merchandise.
 
 Line shipping and its share of header-level shipping credit **shipping revenue**; tax credits **Tax Received**; merchandise and add-ons credit **sales**. The sales and shipping-revenue defaults must reference different accounts. Posting fails if both resolve to the sales account. New companies receive account **4040 "Shipping Revenue"** under Revenue; companies joining an existing group inherit the group's shipping default.
@@ -211,6 +213,8 @@ Every company starts on Carbon's default chart of accounts. To use your own, ope
 
 The import replaces the shared chart for the whole company group. Complete it before any company in the group activates accounting.
 
+If your group already uses accounting, keep its existing chart and add accounts under **Chart of Accounts → Add Account**. Choose a parent group. When an imported group has no account type, choose the **Account Type** that fits the new account. Carbon lists the types for that group's class.
+
 The import needs two CSV files:
 
 | File | What it says |
@@ -223,6 +227,8 @@ The import needs two CSV files:
 **Upload your chart.** Export it from your current system.
 
 Carbon reads the column names most systems use: `Account Number`, `Code` or `GL Account` for the number; `Account Name` or `Name` for the name; `Class`, `Account Type` or `Category` for the class; `Subtype` or `Detail Type` for the type; and `Group` or `Parent Grouping` for the group. A class column that holds a type, such as `Bank`, is read as that type and its class. A row whose `Status` is `Inactive` is left out.
+
+If an export has both a record ID and a GL code, use `GL Code` or `Account Code` for the code. Carbon uses either column ahead of `Account ID`.
 
 For a Sage 50 US chart export, include `Account ID`, `Account Description` and the numeric `Account Type`. Carbon keeps the account code and uses the type to choose a group when you omit one. For example, type `10` maps to Accounts Payable under Payables. If you include `Inactive`, use `True` to skip an account or `False` to keep it. The chart import leaves balances for the trial balance step.
 

@@ -34,7 +34,6 @@ import {
   ReportFilters,
   useLedgerPath
 } from "~/modules/accounting/ui/Reports";
-import { getCompanyTimeZone } from "~/modules/shared/shared.service";
 import type { Handle } from "~/utils/handle";
 import { path } from "~/utils/path";
 import { revalidateOnSearchChange } from "~/utils/revalidate";
@@ -88,13 +87,16 @@ export async function loader({ request }: LoaderFunctionArgs) {
     companiesList.map((c) => c.id),
     companyId
   );
-  if (!selectedCompanyIds) {
+  const isMultiCompany = (selectedCompanyIds?.length ?? 0) > 1;
+  const reportingCompany = companiesList.find(
+    (c) => c.id === (isMultiCompany ? companyId : selectedCompanyIds?.[0])
+  );
+  if (!selectedCompanyIds || !reportingCompany) {
     throw new Response("Company not found", { status: 404 });
   }
-  const isMultiCompany = selectedCompanyIds.length > 1;
   const fiscalYear = await getReportFiscalStartMonth(
     companyGroupId,
-    isMultiCompany ? companyId : selectedCompanyIds[0]!
+    reportingCompany.id
   );
   if (fiscalYear.error) {
     throw redirect(
@@ -110,8 +112,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   // Default range: last 6 months to date (in the company's business timezone) —
   // the current partial month plus the five preceding whole months.
   const range = defaultReportRange(
-    endDateParam ??
-      datetime.today(await getCompanyTimeZone(client, companyId)).toString()
+    endDateParam ?? datetime.today(reportingCompany.timezone).toString()
   );
   const endDate = range.endDate;
   const startDate = startDateParam ?? range.startDate;
@@ -182,18 +183,16 @@ export async function loader({ request }: LoaderFunctionArgs) {
   }
 
   // Single company
-  const selectedCompanyId = selectedCompanyIds[0]!;
-  const selectedCompany = companiesList.find((c) => c.id === selectedCompanyId);
   const isForeignCurrency =
     !!parentCurrency &&
-    !!selectedCompany?.baseCurrencyCode &&
-    selectedCompany.baseCurrencyCode !== parentCurrency;
+    !!reportingCompany.baseCurrencyCode &&
+    reportingCompany.baseCurrencyCode !== parentCurrency;
   const showTranslated = showTranslatedParam && isForeignCurrency;
 
   const series = await getFinancialStatementPeriodSeries(
     client,
     companyGroupId,
-    selectedCompanyId,
+    reportingCompany.id,
     {
       buckets,
       includeCurrentYearEarnings: true,

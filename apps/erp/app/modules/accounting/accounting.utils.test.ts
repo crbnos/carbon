@@ -5,7 +5,10 @@
 import { toDisplayCredit, toDisplayDebit } from "@carbon/utils/accounting";
 import { endOfMonth, parseDate } from "@internationalized/date";
 import { describe, expect, it } from "vitest";
-import { accountClassMatchesIncomeBalance } from "./accounting.models";
+import {
+  accountClassMatchesIncomeBalance,
+  accountValidator
+} from "./accounting.models";
 import {
   acquisitionLines,
   activationCutoverDates,
@@ -1180,6 +1183,24 @@ describe("accountClassMatchesIncomeBalance", () => {
     expect(
       accountClassMatchesIncomeBalance({ class: accountClass, incomeBalance })
     ).toBe(expected);
+  });
+});
+
+describe("posting account type", () => {
+  // Switching parents can leave the previous group's type in a form submission.
+  it.each([
+    ["Accounts Payable", false],
+    ["Accumulated Depreciation", true]
+  ] as const)("%s is a valid Asset type: %s", (accountType, expected) => {
+    const result = accountValidator.safeParse({
+      name: "Equipment reserve",
+      number: "0010-RES",
+      class: "Asset",
+      incomeBalance: "Balance Sheet",
+      consolidatedRate: "Current",
+      accountType
+    });
+    expect(result.success).toBe(expected);
   });
 });
 

@@ -167,13 +167,10 @@ export type UnlistedAccountDefaultColumn = Never<
   Exclude<keyof AccountDefaults, AccountDefaultKey | AccountDefaultColumn>
 >;
 
-export type CutoverAccount = {
-  id: string;
-  class: string | null;
-  active: boolean;
-  isGroup: boolean;
-  name: string;
-};
+export type CutoverAccount = Pick<
+  Selectable<KyselyDatabase["account"]>,
+  "id" | "class" | "accountType" | "active" | "isGroup" | "name"
+>;
 
 /** Accounts of the company group by id, with their class. One query. */
 export async function getAccounts(
@@ -185,7 +182,7 @@ export async function getAccounts(
   if (ids.length === 0) return new Map();
   const rows = await db
     .selectFrom("account")
-    .select(["id", "class", "active", "isGroup", "name"])
+    .select(["id", "class", "accountType", "active", "isGroup", "name"])
     .where("companyGroupId", "=", companyGroupId)
     .where("id", "in", ids)
     .execute();

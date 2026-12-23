@@ -2742,7 +2742,6 @@ function readCsv(
 const CHART_COLUMN_ALIASES = {
   number: [
     "account number",
-    "account id",
     "account code",
     "account no",
     "account num",
@@ -2755,7 +2754,9 @@ const CHART_COLUMN_ALIASES = {
     "code",
     "number",
     "no",
-    "account"
+    "account",
+    // Some exports include an internal record ID alongside the GL code.
+    "account id"
   ],
   name: [
     "account name",
@@ -2896,7 +2897,7 @@ export function parseChartCsv(csv: string): CsvResult<ChartImportRow> {
     const name = read("name");
     const classValue = read("class");
     const sageType = sage ? SAGE_CHART_TYPES.get(classValue) : undefined;
-    if (sage && !sageType) {
+    if (sage && !sageType && /^\d+$/.test(classValue)) {
       errors.push({ code: "invalid-class", line, value: classValue });
       continue;
     }

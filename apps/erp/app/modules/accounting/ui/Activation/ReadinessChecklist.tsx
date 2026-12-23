@@ -82,7 +82,7 @@ function ItemTypeLabel({ type }: { type: string }) {
   }
 }
 
-/** Empty or inactive defaults have a separate message from invalid Equity defaults. */
+/** Empty or inactive defaults have a separate message from incompatible accounts. */
 function isUnsetDefault(item: ActivationCheckItem) {
   return item.status === null || item.status === "Inactive";
 }
@@ -230,7 +230,11 @@ function ReadinessCheckRow({
                 {!isUnsetDefault(item) && (
                   <span className="text-muted-foreground">
                     {" "}
-                    <Trans>(not an Equity posting account)</Trans>
+                    {item.status === "invalid-bank-account" ? (
+                      <Trans>(requires a Bank or Cash posting account)</Trans>
+                    ) : (
+                      <Trans>(not an Equity posting account)</Trans>
+                    )}
                   </span>
                 )}
               </li>
@@ -273,6 +277,9 @@ function useCheckDetail(check: ActivationCheck): string | null {
       const wrongKind = check.reasons.includes("migration-clearing-wrong-kind");
       return [
         unset ? t`Set these account defaults to an active account.` : "",
+        check.reasons.includes("invalid-bank-account")
+          ? t`Set each bank default to an active Bank or Cash posting account.`
+          : "",
         check.reasons.includes("retained-earnings-not-equity")
           ? t`Set Retained Earnings to an active Equity posting account.`
           : "",

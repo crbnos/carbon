@@ -99,6 +99,8 @@ export async function createUnbookedCompany(db: Db) {
         workInProgressAccount: "wip",
         receivablesAccount: "receivables",
         bankCashAccount: "bank",
+        bankLocalCurrencyAccount: "bank",
+        bankForeignCurrencyAccount: "bank",
         goodsReceivedNotInvoicedAccount: "grni",
         payablesAccount: "payables",
         employeeReimbursementsPayableAccount: "employee-payable",
@@ -112,6 +114,12 @@ export async function createUnbookedCompany(db: Db) {
       },
       sequences: { receipt: "RCV-", shipment: "SHP-", journalEntry: "JE-" }
     });
+    await trx
+      .updateTable("account")
+      .set({ accountType: "Bank" })
+      .where("companyGroupId", "=", groupId)
+      .where("id", "=", account("bank"))
+      .execute();
     await trx
       .insertInto("fiscalYearSettings")
       .values({ companyId, startMonth: "January", updatedBy: USER })

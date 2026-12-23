@@ -18,6 +18,23 @@ import {
 } from "./accounting.utils";
 
 describe("parseChartCsv", () => {
+  it("prefers the exported GL code over a source record ID", () => {
+    const csv =
+      "Account ID,GL Code,Name,Class,Group\nrow-34,0010,Checking,Asset,Cash";
+    expect(parseChartCsv(csv).rows?.[0]?.number).toBe("0010");
+  });
+
+  it("reads named account types under Sage-style column headers", () => {
+    const csv =
+      "Account ID,Account Description,Account Type,Group\n01-Bank,Checking,Bank,Cash";
+    expect(parseChartCsv(csv).rows?.[0]).toMatchObject({
+      number: "01-Bank",
+      accountType: "Bank",
+      class: "Asset",
+      group: "Cash"
+    });
+  });
+
   it("keeps Sage 50 US codes, maps numeric types and skips inactive accounts", () => {
     const csv = [
       "Account ID,Account Description,Account Type,Inactive",

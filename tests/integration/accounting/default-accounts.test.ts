@@ -47,7 +47,11 @@ test("shipping revenue is kept, or set to an active Revenue account of the compa
   const before = await stored();
   const theirs = await stored(otherCompany.companyId);
 
-  const { salesShippingRevenueAccount: _, ...accounts } = Object.fromEntries(
+  const {
+    salesShippingRevenueAccount: _,
+    migrationClearingAccount: _clearing,
+    ...accounts
+  } = Object.fromEntries(
     Object.keys(defaultAccountValidator.shape).map((key) => [
       key,
       (before as Record<string, string | null>)[key] ??
@@ -134,6 +138,74 @@ test("an empty shipping revenue account is refused, not read as left out", () =>
   ]);
 });
 
+test("editing other defaults preserves legacy mappings but bank and equity replacements must be eligible", async ({
+  client,
+  db
+}) => {
+  const company = await createInvoicedCompany(db);
+  const { companyId, account, groupId } = company;
+  const shipping = account("shipping");
+  const cash = account("cash");
+  await db
+    .insertInto("account")
+    .values([
+      {
+        id: shipping,
+        name: "Shipping",
+        class: "Revenue",
+        incomeBalance: "Income Statement",
+        companyGroupId: groupId,
+        createdBy: "system"
+      },
+      {
+        id: cash,
+        name: "Cash",
+        class: "Asset",
+        accountType: "Cash",
+        incomeBalance: "Balance Sheet",
+        companyGroupId: groupId,
+        createdBy: "system"
+      }
+    ])
+    .execute();
+  const stored = async () =>
+    (await getDefaultAccounts(client, companyId)).data!;
+  const before = await stored();
+  const save = (changes: Record<string, string>) =>
+    updateDefaultAccounts(client, {
+      ...defaultAccountValidator.parse({
+        ...Object.fromEntries(
+          Object.entries(before).map(([key, value]) => [
+            key,
+            value ?? account("control")
+          ])
+        ),
+        migrationClearingAccount: "",
+        salesShippingRevenueAccount: shipping,
+        ...changes
+      }),
+      companyId,
+      updatedBy: "system"
+    });
+  for (const [role, id] of [
+    ["bankCashAccount", account("control")],
+    ["retainedEarningsAccount", account("sales")],
+    ["migrationClearingAccount", cash]
+  ] as const) {
+    expect((await save({ [role]: id })).error).toMatchObject({
+      message: expect.any(String)
+    });
+    expect(await stored()).toEqual(before);
+  }
+  expect((await save({ bankCashAccount: cash })).error).toBeNull();
+  expect(await stored()).toMatchObject({
+    bankCashAccount: cash,
+    bankLocalCurrencyAccount: before.bankLocalCurrencyAccount,
+    retainedEarningsAccount: before.retainedEarningsAccount,
+    salesShippingRevenueAccount: shipping
+  });
+});
+
 test("a blank optional default account is saved as no account", async ({
   client,
   db
@@ -173,6 +245,7 @@ test("a blank optional default account is saved as no account", async ({
   const { error } = await updateDefaultAccounts(client, {
     ...defaultAccountValidator.parse({
       ...accounts,
+      migrationClearingAccount: "",
       serviceRevenueAccount: "",
       costOfServiceAccount: ""
     }),

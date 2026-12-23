@@ -10,6 +10,7 @@ import {
   type AccountUsage,
   assetClassKey,
   consolidatedRateForClass,
+  defaultAccountError,
   type ChartAccount,
   type ChartImportRow,
   type DefaultImportRow,
@@ -224,6 +225,33 @@ function defaultsFile(
 }
 
 const NONE = { targets: {} };
+// An edited default may point at an existing account outside the picker.
+it.each([
+  ["bankCashAccount", { active: false }, "invalid-bank-account"],
+  ["bankLocalCurrencyAccount", { class: "Liability" }, "invalid-bank-account"],
+  ["bankForeignCurrencyAccount", { accountType: "Cash" }, null],
+  [
+    "retainedEarningsAccount",
+    { class: "Equity", isGroup: true },
+    "retained-earnings-not-equity"
+  ],
+  [
+    "migrationClearingAccount",
+    { class: "Equity", active: false },
+    "migration-clearing-not-equity"
+  ]
+] as const)(
+  "checks a saved %s against the posting account",
+  (role, change, error) => {
+    expect(
+      defaultAccountError(role, {
+        ...leaf("1010", "Checking", "Asset", "assets", "Bank"),
+        ...change
+      })
+    ).toBe(error);
+  }
+);
+
 it.each([
   ["Asset", "Current"],
   ["Liability", "Current"],

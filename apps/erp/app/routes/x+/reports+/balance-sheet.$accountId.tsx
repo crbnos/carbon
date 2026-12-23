@@ -20,7 +20,6 @@ import { getAccountLedgerPage } from "~/modules/accounting/accounting.service";
 import { ledgerDrawerDates } from "~/modules/accounting/accounting.utils";
 import type { ChartPeriodSeries } from "~/modules/accounting/types";
 import { AccountLedgerDrawer } from "~/modules/accounting/ui/Reports";
-import { getCompanyTimeZone } from "~/modules/shared/shared.service";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
@@ -40,16 +39,29 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   );
   const report = parsed.success ? parsed.data : null;
   const companiesParam = report?.companies ?? null;
+  const isConsolidated = companiesParam === "all";
+  const selectedCompanyId = isConsolidated ? null : companiesParam || companyId;
   const { startDate, endDate } = await ledgerDrawerDates(
     "balanceSheet",
     report,
-    async () =>
-      datetime.today(await getCompanyTimeZone(client, companyId)).toString()
+    async () => {
+      const companies = await api.accounting.getCompaniesInGroup({});
+      if (companies.error) {
+        throw redirect(
+          path.to.accounting,
+          await flash(
+            request,
+            error(companies.error, "Failed to load report companies")
+          )
+        );
+      }
+      const company = companies.data?.find(
+        (c) => c.id === (selectedCompanyId ?? companyId)
+      );
+      if (!company) throw notFound("Company not found");
+      return datetime.today(company.timezone).toString();
+    }
   );
-  const isConsolidated = companiesParam === "all";
-  const selectedCompanyId = isConsolidated
-    ? null
-    : (companiesParam ?? companyId);
 
   const [account, ledger] = await Promise.all([
     api.accounting.getAccount({ accountId }),

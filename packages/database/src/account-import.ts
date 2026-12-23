@@ -30,6 +30,41 @@ export type AccountType =
 export const ACCOUNT_TYPES: readonly AccountType[] =
   Constants.public.Enums.accountType;
 
+/** Posting defaults whose account must be checked on import, edit and activation. */
+export const BANK_AND_EQUITY_DEFAULTS = [
+  "bankCashAccount",
+  "bankLocalCurrencyAccount",
+  "bankForeignCurrencyAccount",
+  "retainedEarningsAccount",
+  "migrationClearingAccount"
+] as const satisfies readonly AccountDefaultColumn[];
+
+/** Check a posting default. Imported leaves and picker options are already active leaves. */
+export function defaultAccountError(
+  role: (typeof BANK_AND_EQUITY_DEFAULTS)[number],
+  account:
+    | (Pick<ChartAccount, "accountType" | "class"> &
+        Partial<Pick<ChartAccount, "active" | "isGroup">>)
+    | undefined
+) {
+  const leaf = account && account.active !== false && !account.isGroup;
+  if (role === "migrationClearingAccount") {
+    return leaf && account.class === MIGRATION_CLEARING_ACCOUNT_CLASS
+      ? null
+      : "migration-clearing-not-equity";
+  }
+  if (role === "retainedEarningsAccount") {
+    return leaf && account.class === "Equity"
+      ? null
+      : "retained-earnings-not-equity";
+  }
+  return leaf &&
+    account.class === "Asset" &&
+    (account.accountType === "Bank" || account.accountType === "Cash")
+    ? null
+    : "invalid-bank-account";
+}
+
 /** The type a row gets when the chart file gives none. */
 const DEFAULT_ACCOUNT_TYPE_BY_CLASS: Record<AccountClass, AccountType> = {
   Asset: "Other Current Asset",
@@ -744,11 +779,6 @@ export function planAccountImport(
   }
 
   // 7. Kept rows update their account; the rest are created.
-  const bankLines = new Set([
-    targetByKey.get("bankCashAccount"),
-    targetByKey.get("bankLocalCurrencyAccount"),
-    targetByKey.get("bankForeignCurrencyAccount")
-  ]);
   for (const row of chartRows) {
     const rowClass = classByLine.get(row.line);
     if (!rowClass) continue;
@@ -762,19 +792,6 @@ export function planAccountImport(
       classOfAccountType(account.accountType) === rowClass
         ? account.accountType
         : DEFAULT_ACCOUNT_TYPE_BY_CLASS[rowClass]);
-    if (
-      bankLines.has(row.line) &&
-      accountType !== "Bank" &&
-      accountType !== "Cash"
-    ) {
-      errors.push({ code: "invalid-bank-account", line: row.line });
-    }
-    if (
-      row.line === targetByKey.get("retainedEarningsAccount") &&
-      rowClass !== "Equity"
-    ) {
-      errors.push({ code: "retained-earnings-not-equity", line: row.line });
-    }
     const change: ChartChange = {
       line: row.line,
       number: row.number,
@@ -783,6 +800,14 @@ export function planAccountImport(
       accountType,
       group: row.group
     };
+    for (const role of BANK_AND_EQUITY_DEFAULTS) {
+      if (targetByKey.get(role) !== row.line) continue;
+      const code = defaultAccountError(role, change);
+      // A single account may serve all three bank roles.
+      if (code && !errors.some((e) => e.code === code && e.line === row.line)) {
+        errors.push({ code, line: row.line });
+      }
+    }
     if (!accountId || !account) {
       plan.creates.push(change);
       continue;
@@ -847,18 +872,7 @@ export function planAccountImport(
     }
   }
 
-  // 10. Migration Clearing must be Equity.
-  const clearingLine = targetByKey.get("migrationClearingAccount");
-  if (
-    clearingLine !== null &&
-    clearingLine !== undefined &&
-    classByLine.has(clearingLine) &&
-    classByLine.get(clearingLine) !== MIGRATION_CLEARING_ACCOUNT_CLASS
-  ) {
-    errors.push({ code: "migration-clearing-not-equity", line: clearingLine });
-  }
-
-  // 11. The companies whose documents or journals move.
+  // 10. The companies whose documents or journals move.
   for (const company of ctx.companies) {
     let repointedReferences = 0;
     for (const merge of merges) {

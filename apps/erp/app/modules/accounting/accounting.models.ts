@@ -6,6 +6,7 @@ import type { Database } from "@carbon/database";
 import { Constants } from "@carbon/database";
 import type { GateLevel } from "@carbon/database/access";
 import { Permissions } from "@carbon/database/access";
+import { classOfAccountType } from "@carbon/database/account-import";
 import { isReportDate, postingYearRefusal } from "@carbon/utils/accounting";
 import { dateYearRangeMessage, isDateInYearRange } from "@carbon/utils/date";
 import { z } from "zod";
@@ -515,6 +516,16 @@ export const accountValidator = z
     },
     {
       message: "Account type is required for ledger accounts",
+      path: ["accountType"]
+    }
+  )
+  .refine(
+    (data) =>
+      data.isGroup ||
+      !data.accountType ||
+      classOfAccountType(data.accountType) === data.class,
+    {
+      message: "Choose an account type that matches the account class",
       path: ["accountType"]
     }
   );
