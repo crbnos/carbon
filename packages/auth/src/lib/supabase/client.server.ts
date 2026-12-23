@@ -175,9 +175,11 @@ export const getCarbonServiceRole = (): SupabaseClient<Database> => {
 
 /**
  * A token that signs in as `userId`, for 5 minutes unless `expiresAt` says
- * otherwise: epoch seconds, or a span from now ("900s").
+ * otherwise: epoch seconds, or a span from now ("900s"). It carries no
+ * `session_id`: GoTrue's `/logout?scope=global` reads that as "every session
+ * of this user" and revokes all their refresh tokens (SCIM offboarding).
  */
-async function signUserToken(
+export async function signUserToken(
   userId: string,
   {
     workflowRunId,

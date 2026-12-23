@@ -8,6 +8,10 @@ import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import { isAdminType, Permissions } from "@carbon/database/access";
+import {
+  getScimManagedUserIds,
+  getScimOwnedFields
+} from "@carbon/ee/scim.server";
 import { validator } from "@carbon/form";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
@@ -29,17 +33,26 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   const client = getCarbonServiceRole();
 
-  const [employee, employeeTypes, grants, roleGrants, effectiveAccess] =
-    await Promise.all([
-      getEmployee(client, employeeId, companyId),
-      getEmployeeTypes(client, companyId),
-      api.users.getAccessGrants({
-        subjectType: "person",
-        subjectId: employeeId
-      }),
-      api.users.getRoleGrants({}),
-      api.users.getEffectiveAccess({ userId: employeeId })
-    ]);
+  const [
+    employee,
+    employeeTypes,
+    grants,
+    roleGrants,
+    effectiveAccess,
+    scimManaged,
+    scimOwned
+  ] = await Promise.all([
+    getEmployee(client, employeeId, companyId),
+    getEmployeeTypes(client, companyId),
+    api.users.getAccessGrants({
+      subjectType: "person",
+      subjectId: employeeId
+    }),
+    api.users.getRoleGrants({}),
+    api.users.getEffectiveAccess({ userId: employeeId }),
+    getScimManagedUserIds(client, companyId, [employeeId]),
+    getScimOwnedFields(client, companyId, employeeId)
+  ]);
 
   // An invited person is not a member yet, so they hold no access: that
   // notFound is an answer, every other error is a failed read.
@@ -79,7 +92,11 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     })),
     access: grants.data,
     roleGrants: roleGrants.data,
-    effectiveAccess: effectiveAccess.data ?? []
+    effectiveAccess: effectiveAccess.data ?? [],
+    // A failed read only hides the note; the drawer still works.
+    isScimManaged: scimManaged.data.includes(employeeId),
+    // The save refuses a type change too; this only shows it.
+    isTypeSetByScim: scimOwned.data.employeeType
   };
 }
 
@@ -94,8 +111,15 @@ export async function action(args: ActionFunctionArgs) {
 }
 
 export default function UsersEmployeeRoute() {
-  const { employee, employeeTypes, access, roleGrants, effectiveAccess } =
-    useLoaderData<typeof loader>();
+  const {
+    employee,
+    employeeTypes,
+    access,
+    roleGrants,
+    effectiveAccess,
+    isScimManaged,
+    isTypeSetByScim
+  } = useLoaderData<typeof loader>();
   const { isGated } = usePlanGate({ feature: "PERMISSIONS" });
 
   const initialValues = {
@@ -116,6 +140,8 @@ export default function UsersEmployeeRoute() {
       employeeTypes={employeeTypes}
       roleGrants={roleGrants}
       effectiveAccess={effectiveAccess}
+      isScimManaged={isScimManaged}
+      isTypeSetByScim={isTypeSetByScim}
       initialValues={initialValues}
       // Without the plan, own settings can still be removed; the server allows only that.
       removeOnly={isGated}

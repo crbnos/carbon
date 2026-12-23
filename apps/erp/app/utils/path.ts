@@ -2836,6 +2836,7 @@ export const path = {
     pauseReason: (id: string) =>
       generatePath(`${x}/production/pause-reasons/${id}`),
     pauseReasons: `${x}/production/pause-reasons`,
+    scim: `${x}/settings/scim`,
     scrapApprovals: `${x}/production/scrap-approvals`,
     scrapReason: (id: string) =>
       generatePath(`${x}/production/scrap-reasons/${id}`),

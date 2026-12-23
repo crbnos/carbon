@@ -35,6 +35,7 @@ import { oncePerRead } from "@carbon/logger/context.server";
 import { chunkArray } from "@carbon/utils/arrays";
 import { getCarbonServiceRole } from "../lib/supabase/client.server";
 import type { CompanyRole } from "../types";
+import { bustApiKeyCache } from "./api-key.server";
 import { type AuditGrant, logRoleChange } from "./auth-events.server";
 import type { SessionClaims } from "./session-access";
 import { removeCompanyFromKeys } from "./user-permission-keys";
@@ -200,6 +201,11 @@ export type Deactivation = {
   companyId: string;
   actorId?: string;
   ip?: string;
+  /**
+   * Who the audit log shows for a change with no person behind it ("SCIM").
+   * `dispatch_event_batch` reads it from `app.actor_label`.
+   */
+  actorLabel?: string;
 };
 
 /**
@@ -249,8 +255,11 @@ const PORTAL_ACCOUNT = {
  * Takes the user out of the company as `role` inside `tx`: the company leaves
  * their `userPermission` keys, and their membership and group memberships go.
  * A portal account's own row goes; an employee's row turns inactive, and their
- * own grants and console PIN are deleted. Returns the keys before and after
- * and the grants it deleted, for the audit.
+ * own grants and console PIN are deleted. The API keys they made in the
+ * company go too: a key authenticates as its creator and nothing re-checks the
+ * membership. Returns the keys before and after and the grants it deleted, for
+ * the audit, and the deleted keys' hashes, whose cached lookups the caller
+ * drops once this commits.
  */
 async function removeFromCompany(
   tx: KyselyTx,
@@ -288,13 +297,20 @@ async function removeFromCompany(
         .where("group.companyId", "=", companyId)
     )
     .execute();
+  const apiKeys = await tx
+    .deleteFrom("apiKey")
+    .where("createdBy", "=", userId)
+    .where("companyId", "=", companyId)
+    .returning("keyHash")
+    .execute();
+  const keyHashes = apiKeys.map((key) => key.keyHash);
   if (role !== "employee") {
     await tx
       .deleteFrom(PORTAL_ACCOUNT[role])
       .where("id", "=", userId)
       .where("companyId", "=", companyId)
       .execute();
-    return { before, after, grants: [] };
+    return { before, after, grants: [], keyHashes };
   }
   await tx
     .updateTable("employee")
@@ -317,7 +333,7 @@ async function removeFromCompany(
     .where("employeeId", "=", userId)
     .where("companyId", "=", companyId)
     .execute();
-  return { before, after, grants };
+  return { before, after, grants, keyHashes };
 }
 
 /**
@@ -331,12 +347,25 @@ async function deactivateAs(
   db: Kysely<KyselyDatabase>,
   deactivation: Deactivation
 ): Promise<DeactivationResult> {
-  const { userId, companyId, actorId, ip } = deactivation;
+  const { userId, companyId, actorId, ip, actorLabel } = deactivation;
   let outcome:
     | { refused: ServiceError }
     | Awaited<ReturnType<typeof removeFromCompany>>;
   try {
     outcome = await withTransaction(db, async (tx) => {
+      if (actorLabel) {
+        await tx
+          .selectNoFrom((eb) =>
+            eb
+              .fn("set_config", [
+                eb.val("app.actor_label"),
+                eb.val(actorLabel),
+                eb.val(true)
+              ])
+              .as("actorLabel")
+          )
+          .execute();
+      }
       if (role === "employee") {
         const admins = await lockAdminsIfChanged(tx, companyId, userId, null);
         const employee = await tx
@@ -380,6 +409,8 @@ async function deactivateAs(
   });
 
   await clearClaims([userId]);
+  // The key lookup is cached for 30 seconds; drop it so the keys stop now.
+  await Promise.all(outcome.keyHashes.map(bustApiKeyCache));
 
   return Result.ok({ message: `Successfully deactivated ${role}` });
 }

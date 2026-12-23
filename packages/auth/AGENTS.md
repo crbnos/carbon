@@ -43,6 +43,7 @@ cd packages/auth && pnpm exec vitest list
 - Claims cache — Redis, one field per company per user. A stale entry is the usual cause of a wrong refusal. A company switch clears nothing. A migration cannot reach Redis: the deploy sends `carbon/permission-cache.flush` after migrations apply, the new ERP sends it again once its boot Inngest self-sync succeeds (on Vercel, `ci/src/post-deploy.ts` does), and the `permission-cache-flush` job drops every entry (`flushAllClaims`).
 - Bound client — a server client built during a request is cancelled with it on a read and counts against its limit. Outside a request it is unbound.
 - `getCarbon` — the browser-safe client, bound to nothing. On the server use `getCarbonForRequest`.
+- Deactivation — deletes the person's API keys in the company in the same transaction as the membership (`removeFromCompany`): a key authenticates as its creator with no membership check. `actorLabel` ("SCIM") is what the audit log shows as the actor.
 - `error()` — logs the failure it returns. Its message is the log template, so it is a fixed sentence, never the error's own text. A refusal the person must fix passes `null` and is not logged as an error.
 
 ## Never

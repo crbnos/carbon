@@ -5,6 +5,7 @@
 import { accountProfileValidator } from "@carbon/account";
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
+import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
@@ -20,6 +21,7 @@ import { data, useLoaderData } from "react-router";
 import { PersonPreview, PersonSidebar } from "~/modules/people/ui/Person";
 import {
   getAllAttributeCategories,
+  scimOwnedChangeRefusal,
   updatePublicAccount
 } from "~/modules/users/users.service";
 import { detailBreadcrumb, type Handle } from "~/utils/handle";
@@ -74,7 +76,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client } = await authorize(
+  const { client, companyId } = await authorize(
     request,
     Permissions.People.Employees.Edit
   );
@@ -90,6 +92,16 @@ export async function action({ request, params }: ActionFunctionArgs) {
   }
 
   const { firstName, lastName, about, phone } = validation.data;
+
+  const scimRefusal = await scimOwnedChangeRefusal(
+    getCarbonServiceRole(),
+    companyId,
+    personId,
+    { firstName, lastName }
+  );
+  if (scimRefusal) {
+    return data({}, await flash(request, error(null, scimRefusal)));
+  }
 
   const updateAccount = await updatePublicAccount(client, {
     id: personId,

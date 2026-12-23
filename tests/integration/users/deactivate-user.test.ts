@@ -4,6 +4,7 @@
 
 // A user is one row shared by every company they belong to. Removing them from
 // one company takes exactly what that company gave them.
+import { apiKeyCacheKey } from "@carbon/auth/auth.server";
 import {
   deactivateCustomer,
   deactivateEmployee,
@@ -15,8 +16,9 @@ import { setEmployeePin, verifyEmployeePin } from "@carbon/ee/console.server";
 import { redis } from "@carbon/kv";
 import { type TwoCompanies } from "@tests/helpers/callers";
 import { type Company, type seed as write, USER } from "@tests/helpers/company";
-import { withoutTriggers } from "@tests/helpers/database";
+import { withoutTriggers, withRefusedWrites } from "@tests/helpers/database";
 import { expect, test } from "@tests/helpers/test";
+import { sql } from "kysely";
 
 type Role = "employee" | "customer" | "supplier";
 
@@ -362,6 +364,85 @@ test("deactivating an employee removes their console PIN in our company only", a
     ours: { hasPin: false, valid: false },
     other: { hasPin: true, valid: true }
   });
+});
+
+/** An API key `createdBy` made in `company`, its lookup cached. */
+async function cachedKey(company: Company, createdBy: string) {
+  const id = `${createdBy}-key-${company.companyId}`;
+  await seed(company, (trx) =>
+    trx
+      .insertInto("apiKey")
+      .values({
+        id,
+        companyId: company.companyId,
+        name: id,
+        keyHash: id,
+        createdBy
+      })
+      .execute()
+  );
+  await redis.set(apiKeyCacheKey(id), "{}", "EX", 30);
+  return {
+    id,
+    state: async () => ({
+      rows: (
+        await company.db
+          .selectFrom("apiKey")
+          .select("id")
+          .where("id", "=", id)
+          .execute()
+      ).length,
+      cached: await redis.exists(apiKeyCacheKey(id))
+    })
+  };
+}
+
+// A key authenticates as its creator with no membership check, so one that
+// outlived the membership would keep the person's access open.
+test("deactivating a person deletes the API keys they made in our company only, and they stop at once", async ({
+  companies,
+  company,
+  otherCompany
+}) => {
+  const id = await member(companies, "employee");
+  const ours = await cachedKey(company, id);
+  const theirs = await cachedKey(otherCompany, id);
+  const colleagues = await cachedKey(company, USER);
+
+  const result = await deactivate(company, id);
+
+  expect(result.isOk()).toBe(true);
+  expect({
+    ours: await ours.state(),
+    theirs: await theirs.state(),
+    colleagues: await colleagues.state()
+  }).toEqual({
+    ours: { rows: 0, cached: 0 },
+    theirs: { rows: 1, cached: 1 },
+    colleagues: { rows: 1, cached: 1 }
+  });
+});
+
+// One transaction: a key gone with the membership kept, or the reverse, is
+// a person half removed. The employee update runs after the keys' delete.
+test("a deactivation that fails part-way keeps the person's API keys and everything else", async ({
+  companies,
+  company
+}) => {
+  const id = await member(companies, "employee");
+  const key = await cachedKey(company, id);
+  const before = await held(company, id);
+
+  const refused = await withRefusedWrites(
+    company.db,
+    "employee",
+    sql`"active" = false`,
+    () => deactivate(company, id)
+  );
+
+  expect(refused.isErr()).toBe(true);
+  expect(await held(company, id)).toEqual(before);
+  expect(await key.state()).toEqual({ rows: 1, cached: 1 });
 });
 
 // The create*Account rollbacks call these directly, not `deactivateUser`.
