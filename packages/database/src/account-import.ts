@@ -485,6 +485,12 @@ export type AccountImportError =
   | { code: "duplicate-default"; line: number; firstLine: number; key: string }
   | { code: "default-not-in-chart"; line: number; value: string }
   | { code: "default-missing"; key: string }
+  | {
+      code: "omitted-default-in-use";
+      key: AccountDefaultColumn;
+      companyId: string;
+      accountId: string;
+    }
   | { code: "migration-clearing-not-equity"; line: number }
   | { code: "retained-earnings-not-equity"; line: number }
   | { code: "invalid-bank-account"; line: number }
@@ -521,7 +527,7 @@ export type AccountImportPlan = {
     companyIds: string[];
     targetLine: number | null;
   }[];
-  /** Every default role, the same in every company; null clears it. */
+  /** Supplied rows apply to the group. A blank clears, an omitted role stays per company. */
   roleMoves: { role: AccountDefaultColumn; toLine: number | null }[];
   /** Every fixed asset class of every company, with all its accounts. */
   assetClassMoves: {
@@ -593,7 +599,7 @@ function indexChart(rows: ChartImportRow[], errors: AccountImportError[]) {
 
 /**
  * 2. The defaults: every key known, once, and every number in the chart.
- * Returns the chart line each key names; null for a key left blank.
+ * Track supplied keys separately so a mistyped number never counts as an omitted row.
  */
 function resolveDefaults(
   rows: DefaultImportRow[],
@@ -647,7 +653,7 @@ function resolveDefaults(
       errors.push({ code: "default-missing", key: k });
     }
   }
-  return targetByKey;
+  return { targetByKey, keyLine };
 }
 
 /**
@@ -744,7 +750,7 @@ export function planAccountImport(
   const assetClassNames = [
     ...new Set(ctx.fixedAssetClasses.map((c) => c.name))
   ];
-  const targetByKey = resolveDefaults(
+  const { targetByKey, keyLine } = resolveDefaults(
     defaultRows,
     assetClassNames,
     lineByNumber,
@@ -867,10 +873,26 @@ export function planAccountImport(
   }
 
   // 8. Defaults and fixed asset classes, for every company of the group.
-  plan.roleMoves = ACCOUNT_DEFAULT_COLUMNS.map((role) => ({
-    role,
-    toLine: targetByKey.get(role) ?? null
-  }));
+  const kept = new Set(claimByLine.values());
+  for (const role of ACCOUNT_DEFAULT_COLUMNS) {
+    const toLine = targetByKey.get(role);
+    if (toLine !== undefined) {
+      plan.roleMoves.push({ role, toLine });
+    } else if (!keyLine.has(role) && !isRequiredDefault(role)) {
+      // A missing row cannot authorize deleting or redirecting a sibling's default.
+      for (const { id: companyId } of ctx.companies) {
+        const accountId = ctx.defaultsByCompany[companyId]?.[role];
+        if (accountId && !kept.has(accountId)) {
+          errors.push({
+            code: "omitted-default-in-use",
+            key: role,
+            companyId,
+            accountId
+          });
+        }
+      }
+    }
+  }
   for (const fac of ctx.fixedAssetClasses) {
     const toLines: Partial<Record<FixedAssetClassColumn, number>> = {};
     for (const column of FIXED_ASSET_CLASS_COLUMNS) {

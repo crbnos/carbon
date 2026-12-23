@@ -415,6 +415,64 @@ describe("apply-account-import", () => {
     ]);
   });
 
+  test("an omitted default keeps each company's account and a blank clears it before deletion", async ({
+    db
+  }) => {
+    const f = await fixture(db);
+    await db
+      .updateTable("accountDefault")
+      .set({
+        projectWorkInProgressAccount: f.account("1110"),
+        projectExpenseAccount: f.account("1900")
+      })
+      .where("companyId", "=", f.companies[1]!)
+      .execute();
+    const defaults = defaultsFile(STANDARD, "10000").filter(
+      ({ key }) =>
+        key !== "projectWorkInProgressAccount" &&
+        key !== "projectExpenseAccount"
+    );
+    const apply = (...provided: DefaultImportRow[]) =>
+      invokePosting(
+        f.ctx,
+        "apply-account-import",
+        {
+          chart: customerChart(),
+          defaults: [...defaults, ...provided],
+          resolutions: { targets: {} }
+        },
+        applyAccountImport
+      );
+
+    // The sibling alone uses Petty Cash. The new chart would delete it.
+    expect((await apply()).error?.message).toContain("1 error(s)");
+    const expense = { line: 1000, key: "projectExpenseAccount" };
+    const unknown = await apply({ ...expense, number: "UNKNOWN" });
+    expect(unknown.error).toMatchObject({ _tag: "Validation" });
+    expect(await accountRow(db, f.account("1900"))).toMatchObject({
+      number: "1900"
+    });
+
+    expect((await apply({ ...expense, number: null })).error).toBeNull();
+    expect(await accountRow(db, f.account("1900"))).toBeUndefined();
+    const stored = await db
+      .selectFrom("accountDefault")
+      .select(["projectWorkInProgressAccount", "projectExpenseAccount"])
+      .where("companyId", "in", f.companies)
+      .orderBy("companyId")
+      .execute();
+    expect(stored).toEqual([
+      {
+        projectWorkInProgressAccount: f.account("1010"),
+        projectExpenseAccount: null
+      },
+      {
+        projectWorkInProgressAccount: f.account("1110"),
+        projectExpenseAccount: null
+      }
+    ]);
+  });
+
   test("two accounts may swap numbers", async ({ db }) => {
     const f = await fixture(db);
     const chart = customerChart([

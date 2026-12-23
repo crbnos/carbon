@@ -357,6 +357,53 @@ describe("planAccountImport", () => {
     );
   });
 
+  it("keeps an omitted fallback per company, but clears a blank mapping", () => {
+    const ctx = context();
+    ctx.defaultsByCompany.c1!.serviceRevenueAccount = "a4010";
+    ctx.defaultsByCompany.c2!.serviceRevenueAccount = "a4050";
+    const rows = defaultsFile({ salesReturnsAccount: null }).filter(
+      (row) => row.key !== "serviceRevenueAccount"
+    );
+    const plan = planAccountImport(customerChart(), rows, ctx, NONE);
+    expect(isApplicable(plan)).toBe(true);
+    expect(plan.roleMoves.map((move) => move.role)).not.toContain(
+      "serviceRevenueAccount"
+    );
+    expect(plan.roleMoves).toContainEqual({
+      role: "salesReturnsAccount",
+      toLine: null
+    });
+  });
+
+  it("reports an unknown optional code only as a bad number, not an omission", () => {
+    const ctx = context();
+    ctx.defaultsByCompany.c2!.scrapAccount = "a1900";
+    const rows = defaultsFile({ scrapAccount: "missing" });
+    const plan = planAccountImport(customerChart(), rows, ctx, NONE);
+    expect(plan.errors.map((error) => error.code)).toEqual([
+      "default-not-in-chart"
+    ]);
+    expect(plan.roleMoves.some((move) => move.role === "scrapAccount")).toBe(
+      false
+    );
+  });
+
+  it.each(["a1900", "a1320"])(
+    "requires a decision before removing another company's omitted default %s",
+    (accountId) => {
+      const ctx = context();
+      ctx.defaultsByCompany.c2!.scrapAccount = accountId;
+      const rows = defaultsFile().filter((row) => row.key !== "scrapAccount");
+      const plan = planAccountImport(customerChart(), rows, ctx, NONE);
+      expect(plan.errors).toContainEqual({
+        code: "omitted-default-in-use",
+        key: "scrapAccount",
+        companyId: "c2",
+        accountId
+      });
+    }
+  );
+
   it("an unclaimed account still in use needs a replacement", () => {
     const plan = planAccountImport(
       customerChart(),

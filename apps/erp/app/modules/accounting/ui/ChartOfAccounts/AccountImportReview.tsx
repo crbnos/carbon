@@ -50,12 +50,17 @@ function PlanErrorMessage({
   accounts: Record<string, AccountImportAccount>;
   companies: AccountImportCompany[];
 }) {
-  const account = "accountId" in error ? label(accounts[error.accountId]) : "";
+  const account =
+    "accountId" in error
+      ? label(accounts[error.accountId]) || error.accountId
+      : "";
+  const company =
+    "companyId" in error
+      ? (companies.find((c) => c.id === error.companyId)?.name ??
+        error.companyId)
+      : "";
   switch (error.code) {
     case "accounting-activated": {
-      const company =
-        companies.find((c) => c.id === error.companyId)?.name ??
-        error.companyId;
       return (
         <Trans>
           Accounting is set up for {company}, so the chart of accounts can no
@@ -169,6 +174,16 @@ function PlanErrorMessage({
     case "default-missing": {
       const name = defaultKeyLabel(error.key);
       return <Trans>{name} needs an account number.</Trans>;
+    }
+    case "omitted-default-in-use": {
+      const name = defaultKeyLabel(error.key);
+      return (
+        <Trans>
+          {company} uses {account} for {name}. The import would remove or merge
+          this account. Add the {name} row and enter a new account number or
+          leave the number blank to clear the default for all companies.
+        </Trans>
+      );
     }
     case "account-has-history":
       return (

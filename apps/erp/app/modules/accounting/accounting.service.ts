@@ -16121,8 +16121,7 @@ export async function applyAccountImport(
   });
 }
 
-/** Every company's defaults, in one statement: the file names the same
- *  account for a role in every company. */
+/** Apply supplied rows to the group. Omitted columns keep each company's choice. */
 async function setDefaults(
   trx: Trx,
   plan: AccountImportPlan,
@@ -16252,13 +16251,17 @@ async function assertPostcondition(
   }
 
   const leafIds = new Set(leaves.map((a) => a.id));
+  const required = requiredRoles();
   const defaults = await trx
     .selectFrom("accountDefault")
-    .select(["companyId", ...requiredRoles(), "migrationClearingAccount"])
+    .select(["companyId", ...required])
     .where("companyId", "in", companyIds)
     .execute();
+  if (defaults.length !== companyIds.length) {
+    failures.push("a company has no account defaults");
+  }
   for (const row of defaults) {
-    for (const role of requiredRoles()) {
+    for (const role of required) {
       if (!leafIds.has(row[role] ?? "")) {
         failures.push(`${row.companyId}: the default "${role}" has no account`);
       }
