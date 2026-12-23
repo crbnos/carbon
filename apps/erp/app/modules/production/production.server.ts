@@ -9989,12 +9989,15 @@ export const getPlanningRun = defineServiceFn({
 
 /**
  * List the planned orders one MRP run created, updated or deleted, by item
- * and due date.
+ * and due date, each with what became of it since.
  *
  * @remarks
  * Each row holds the order as the run left it, or as it was when the run
  * deleted it; an update also holds the quantity and dates it had before. A run
  * keeps its first 1,000 changes; its counts (`getPlanningRun`) stay exact.
+ * `now` is the order today: `Planned`, `Firm`, `Converted` (with its job or
+ * purchase order), `Removed` (deleted since, by a later run or a person), or
+ * `Deleted` (this run deleted it).
  *
  * @param planningRunId - The run's id, from the MRP Runs list.
  *
@@ -10041,12 +10044,57 @@ export const getPlanningRunChanges = defineServiceFn({
     const projectById = new Map(
       (projects.data ?? []).map((project) => [project.id, project])
     );
-    return changes.map((change) => ({
-      ...change,
-      project: change.planningSegmentId
-        ? (projectById.get(change.planningSegmentId) ?? null)
-        : null
-    }));
+
+    const liveIds = [
+      ...new Set(
+        changes
+          .filter((change) => change.change !== "Deleted")
+          .map((change) => change.plannedOrderId)
+      )
+    ];
+    const orders =
+      liveIds.length === 0
+        ? { data: [], error: null }
+        : await service.getPlannedOrdersNow(
+            ctx.asCaller.supabase,
+            ctx.company.id,
+            liveIds
+          );
+    if (orders.error) {
+      return new InternalError({
+        message: "Failed to load the planned orders of the MRP run's changes",
+        cause: orders.error
+      });
+    }
+    const orderById = new Map(
+      (orders.data ?? []).map((order) => [order.id, order])
+    );
+
+    return changes.map((change) => {
+      const order = orderById.get(change.plannedOrderId);
+      const purchaseOrder = order?.purchaseOrderLine?.purchaseOrder ?? null;
+      return {
+        ...change,
+        project: change.planningSegmentId
+          ? (projectById.get(change.planningSegmentId) ?? null)
+          : null,
+        now: {
+          status:
+            change.change === "Deleted"
+              ? ("Deleted" as const)
+              : (order?.status ?? ("Removed" as const)),
+          job: order?.job
+            ? { id: order.job.id, readableId: order.job.jobId }
+            : null,
+          purchaseOrder: purchaseOrder
+            ? {
+                id: purchaseOrder.id,
+                readableId: purchaseOrder.purchaseOrderId
+              }
+            : null
+        }
+      };
+    });
   }
 });
 

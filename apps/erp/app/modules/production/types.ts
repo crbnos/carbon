@@ -426,4 +426,10 @@ export type PlanningRunChange = NonNullable<
 >[number] & {
   /** The project whose segment the order nets in; null for the common segment. */
   project: { id: string; identifier: string | null; name: string } | null;
+  /** The planned order today (`getPlanningRunChanges` in production.server). */
+  now: {
+    status: "Planned" | "Firm" | "Converted" | "Removed" | "Deleted";
+    job: { id: string; readableId: string } | null;
+    purchaseOrder: { id: string; readableId: string } | null;
+  };
 };

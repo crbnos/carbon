@@ -24,5 +24,7 @@ export function planningRunDurationMs(row: {
  */
 export const PLANNING_RUN_LIST_EXPORT_VALUES = {
   duration: (row: PlanningRunListItem) =>
-    formatDurationMilliseconds(planningRunDurationMs(row))
+    formatDurationMilliseconds(planningRunDurationMs(row)),
+  // the Items column's id is its filter's, `itemId`; its value is the count
+  itemId: (row: PlanningRunListItem) => String(row.itemCount)
 } satisfies Record<string, (row: PlanningRunListItem) => string | null>;

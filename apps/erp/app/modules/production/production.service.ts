@@ -336,7 +336,8 @@ import {
   getGenericFilter,
   LIST_COUNT,
   listCount,
-  setGenericQueryFilters
+  setGenericQueryFilters,
+  takeQueryFilter
 } from "~/utils/query";
 import { ruleError, sanitize } from "~/utils/supabase";
 import {
@@ -3320,19 +3321,36 @@ export const PLANNING_RUNS_PAGING: Paging = {
   defaultSorts: [{ column: "startedAt", ascending: false }]
 };
 
-/** The MRP run log, newest first. `search` matches the reason or the error. */
+/**
+ * The MRP run log, newest first. `search` matches the reason or the error. An
+ * `itemId` filter keeps the runs that changed a planned order of one of those
+ * items: an empty inner embed of `planningRunChange`, so a run's changes are
+ * matched but never read.
+ */
 export async function getPlanningRuns(
   client: SupabaseClient<Database>,
   companyId: string,
   args?: GenericQueryFilters & { search: string | null }
 ) {
-  let query = client
+  const { values: itemIds, filters } = takeQueryFilter(args?.filters, "itemId");
+  const unfiltered = client
     .from("planningRun")
     .select(
       "id, trigger, triggerReason, status, startedAt, completedAt, itemCount, plannedOrdersCreated, plannedOrdersUpdated, plannedOrdersDeleted, planningActionsCreated, planningActionsUpdated, planningActionsDeleted, openActionCount, errorMessage, createdBy, createdAt",
       { count: listCount(args) }
-    )
-    .eq("companyId", companyId);
+    );
+  let query = (
+    itemIds.length > 0
+      ? // the same columns; the embed adds no field to a row
+        (client
+          .from("planningRun")
+          .select(
+            "id, trigger, triggerReason, status, startedAt, completedAt, itemCount, plannedOrdersCreated, plannedOrdersUpdated, plannedOrdersDeleted, planningActionsCreated, planningActionsUpdated, planningActionsDeleted, openActionCount, errorMessage, createdBy, createdAt, changedItem:planningRunChange!inner()",
+            { count: listCount(args) }
+          )
+          .in("changedItem.itemId", itemIds) as unknown as typeof unfiltered)
+      : unfiltered
+  ).eq("companyId", companyId);
 
   if (args?.search) {
     query = query.or(
@@ -3341,7 +3359,11 @@ export async function getPlanningRuns(
   }
 
   if (args) {
-    query = setGenericQueryFilters(query, args, PLANNING_RUNS_PAGING);
+    query = setGenericQueryFilters(
+      query,
+      { ...args, filters },
+      PLANNING_RUNS_PAGING
+    );
   }
 
   return query;
@@ -3375,7 +3397,7 @@ export async function getPlanningRunChanges(
   return client
     .from("planningRunChange")
     .select(
-      "id, change, plannedOrderId, orderType, planningSegmentId, quantity, previousQuantity, scrapQuantity, previousScrapQuantity, dueDate, previousDueDate, releaseDate, previousReleaseDate, supplierId, previousSupplierId, itemId, item(readableIdWithRevision, name), location(name), supplier:supplier!planningRunChange_supplierId_fkey(name), previousSupplier:supplier!planningRunChange_previousSupplierId_fkey(name)"
+      "id, change, plannedOrderId, orderType, planningSegmentId, quantity, previousQuantity, scrapQuantity, previousScrapQuantity, dueDate, previousDueDate, releaseDate, previousReleaseDate, supplierId, previousSupplierId, itemId, locationId, item(readableIdWithRevision, name, type), location(name), supplier:supplier!planningRunChange_supplierId_fkey(name), previousSupplier:supplier!planningRunChange_previousSupplierId_fkey(name)"
     )
     .eq("companyId", companyId)
     .eq("planningRunId", planningRunId)
@@ -35755,4 +35777,26 @@ export async function auditTraceabilityCorrection(
       error
     });
   }
+}
+
+/**
+ * The planned orders a run's changes name, as they are now: still Planned,
+ * Firm, or Converted to a job or a purchase order line. An id not found was
+ * deleted since. `plannedOrderIds` is bounded by PLANNING_RUN_CHANGE_LIMIT.
+ */
+export async function getPlannedOrdersNow(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  plannedOrderIds: string[]
+) {
+  return fetchAllByIds(plannedOrderIds, (batch) =>
+    client
+      .from("plannedOrder")
+      .select(
+        "id, status, job!plannedOrder_jobId_fkey(id, jobId), purchaseOrderLine!plannedOrder_purchaseOrderLineId_fkey(purchaseOrder!purchaseOrderLine_purchaseOrderId_fkey(id, purchaseOrderId))"
+      )
+      .in("id", batch)
+      .eq("companyId", companyId)
+      .order("id")
+  );
 }

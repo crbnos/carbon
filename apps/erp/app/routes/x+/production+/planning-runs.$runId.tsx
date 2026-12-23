@@ -9,7 +9,7 @@ import { Permissions } from "@carbon/database/access";
 import { useRouteDialog } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs } from "react-router";
-import { useLoaderData } from "react-router";
+import { useLoaderData, useSearchParams } from "react-router";
 import { PlanningRunDrawer } from "~/modules/production/ui/Planning/PlanningRunDrawer";
 import { path } from "~/utils/path";
 
@@ -49,6 +49,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 export default function PlanningRunRoute() {
   const { run, changes } = useLoaderData<typeof loader>();
   const dialog = useRouteDialog();
+  // the list's item filter: the drawer opens searched to that item
+  const [searchParams] = useSearchParams();
 
   return (
     <PlanningRunDrawer
@@ -56,6 +58,7 @@ export default function PlanningRunRoute() {
       key={run.id}
       run={run}
       changes={changes}
+      initialItemId={searchParams.get("item")}
       open={dialog.open}
       onClose={dialog.close}
     />

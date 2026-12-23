@@ -18,10 +18,12 @@ import {
   LuUser,
   LuZap
 } from "react-icons/lu";
+import { useSearchParams } from "react-router";
 import { EmployeeAvatar, Hyperlink, Table } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
 import type { InfiniteOptions } from "~/components/Table";
 import type { PlanningRunListItem } from "~/modules/production/types";
+import { useItems } from "~/stores";
 import { usePeople } from "~/stores/people";
 import { path } from "~/utils/path";
 import { PLANNING_RUN_LIST_EXPORT_VALUES } from "./planning-run-list-export";
@@ -37,6 +39,15 @@ const PlanningRunsTable = memo((props: PlanningRunsTableProps) => {
   const { data, count, infinite } = props;
   const { t } = useLingui();
   const [people] = usePeople();
+  const [items] = useItems();
+  // a run opened while the list is filtered to an item opens on that item
+  const [searchParams] = useSearchParams();
+  const filteredItemId =
+    searchParams
+      .getAll("filter")
+      .map((filter) => filter.split(":"))
+      .find(([column]) => column === "itemId")?.[2]
+      ?.split(",")[0] ?? null;
 
   const columns = useMemo<ColumnDef<PlanningRunListItem>[]>(
     () => [
@@ -45,7 +56,13 @@ const PlanningRunsTable = memo((props: PlanningRunsTableProps) => {
         header: t`Started`,
         // opens the run's drawer: the planned orders it changed
         cell: ({ row }) => (
-          <Hyperlink to={path.to.planningRun(row.original.id)}>
+          <Hyperlink
+            to={
+              filteredItemId
+                ? `${path.to.planningRun(row.original.id)}?item=${encodeURIComponent(filteredItemId)}`
+                : path.to.planningRun(row.original.id)
+            }
+          >
             {formatDateTime(row.original.startedAt)}
           </Hyperlink>
         ),
@@ -103,10 +120,25 @@ const PlanningRunsTable = memo((props: PlanningRunsTableProps) => {
         }
       },
       {
-        accessorKey: "itemCount",
+        // the Items count, and the item filter: `itemId` is no column of a
+        // run, so `getPlanningRuns` keeps the runs that changed the item
+        id: "itemId",
+        accessorFn: (row) => row.itemCount,
         header: t`Items`,
+        enableSorting: false,
         cell: ({ row }) => row.original.itemCount,
-        meta: { icon: <LuListTodo /> }
+        meta: {
+          icon: <LuListTodo />,
+          filterHeader: t`Item`,
+          exportValue: (row) => row.itemCount,
+          filter: {
+            type: "static",
+            options: items.map((item) => ({
+              value: item.id,
+              label: item.readableIdWithRevision
+            }))
+          }
+        }
       },
       {
         accessorKey: "plannedOrdersCreated",
@@ -183,7 +215,7 @@ const PlanningRunsTable = memo((props: PlanningRunsTableProps) => {
         meta: { icon: <LuHash /> }
       }
     ],
-    [t, people]
+    [t, people, items, filteredItemId]
   );
 
   return (

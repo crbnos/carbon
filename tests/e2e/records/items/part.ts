@@ -409,6 +409,28 @@ export class Part extends TestRecord<Made<typeof create>, Context> {
       await this.ui.sees(action);
     },
 
+    /** An MRP run changed its planned orders: the MRP Runs list, kept to the
+     *  runs that did, opens the newest on it, and its number there opens its
+     *  order drawer on `where`'s Material Planning. */
+    changedByPlanningRun: async (where: PlanningPage) => {
+      await this.app.goto(
+        `/x/production/planning-runs?filter=itemId:in:${this.made.id}`
+      );
+      // A run's start opens it: "12/23/26, 3:37 PM", newest first.
+      await this.ui
+        .named(/^\d{1,2}\/\d{1,2}\/\d{2}, /)
+        .first()
+        .click();
+      const run = this.ui.in("dialog");
+      await run.sees("Planned orders changed");
+      const item = run.named(this.made.readableId);
+      await item.click();
+      await expect(item.page()).toHaveURL(
+        new RegExp(`/x/${where}/planning\\?.*item=${this.made.id}`)
+      );
+      await this.ui.in("dialog").sees(this.made.readableId);
+    },
+
     /** The `type` action planning lists for it shows `text`. */
     planningLineShows: async (type: string, text: string | RegExp) => {
       await (await this.planningLine("purchasing", type)).sees(text);

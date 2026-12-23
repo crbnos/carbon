@@ -10,6 +10,10 @@ import {
   DrawerHeader,
   DrawerTitle,
   HStack,
+  IconButton,
+  Input,
+  InputGroup,
+  InputLeftElement,
   Status,
   Table,
   Tbody,
@@ -18,6 +22,9 @@ import {
   Thead,
   ToggleGroup,
   ToggleGroupItem,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
   Tr,
   VStack
 } from "@carbon/react";
@@ -28,17 +35,35 @@ import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import type { ReactNode } from "react";
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
+import {
+  LuChevronDown,
+  LuChevronRight,
+  LuSearch,
+  LuSquareArrowOutUpRight
+} from "react-icons/lu";
+import { Link } from "react-router";
 import { EmployeeAvatar, Enumerable } from "~/components";
 import { useQuantityFormatter } from "~/hooks";
+import { getLinkToItemDetails } from "~/modules/items/ui/Item/ItemForm";
 import type {
   PlanningRunChange,
   PlanningRunDetail
 } from "~/modules/production/types";
+import { path } from "~/utils/path";
+import {
+  groupChangesByItem,
+  itemNumberOf,
+  matchesItemSearch,
+  planningLinkOf,
+  type RunItemGroup
+} from "./planning-run-changes";
 import { planningRunDurationMs } from "./planning-run-list-export";
 import { PlanningRunStatus } from "./PlanningRunStatus";
 
 type ChangeType = Database["public"]["Enums"]["planningRunChangeType"];
+type ItemType = Database["public"]["Enums"]["itemType"];
+type View = "items" | "orders";
 
 const CHANGE_COLOR: Record<ChangeType, "green" | "blue" | "red"> = {
   Created: "green",
@@ -54,9 +79,31 @@ const CHANGE_LABEL: Record<ChangeType, MessageDescriptor> = {
 
 const CHANGE_TYPES: ChangeType[] = ["Created", "Updated", "Deleted"];
 
+const NOW_COLOR: Record<
+  PlanningRunChange["now"]["status"],
+  "gray" | "blue" | "green" | "orange" | "red"
+> = {
+  Planned: "gray",
+  Firm: "blue",
+  Converted: "green",
+  Removed: "orange",
+  Deleted: "red"
+};
+
+const NOW_LABEL: Record<PlanningRunChange["now"]["status"], MessageDescriptor> =
+  {
+    Planned: msg`Planned`,
+    Firm: msg`Firm`,
+    Converted: msg`Converted`,
+    Removed: msg`Removed since`,
+    Deleted: msg`Deleted`
+  };
+
 type PlanningRunDrawerProps = {
   run: PlanningRunDetail;
   changes: PlanningRunChange[];
+  /** An item to show first, from the MRP Runs list's item filter. */
+  initialItemId?: string | null;
   open: boolean;
   onClose: () => void;
 };
@@ -65,11 +112,19 @@ type PlanningRunDrawerProps = {
 export function PlanningRunDrawer({
   run,
   changes,
+  initialItemId,
   open,
   onClose
 }: PlanningRunDrawerProps) {
   const { t } = useLingui();
+  const [view, setView] = useState<View>("items");
   const [shown, setShown] = useState<ChangeType | "All">("All");
+  const [search, setSearch] = useState(() => {
+    const change = initialItemId
+      ? changes.find((c) => c.itemId === initialItemId)
+      : undefined;
+    return change ? itemNumberOf(change) : "";
+  });
 
   const countByType = useMemo(() => {
     const counts: Record<ChangeType, number> = {
@@ -81,18 +136,16 @@ export function PlanningRunDrawer({
     return counts;
   }, [changes]);
 
-  const visible = useMemo(() => {
-    const filtered =
-      shown === "All"
-        ? changes
-        : changes.filter((change) => change.change === shown);
-    // the read orders by item id, which a planner never sees
-    return filtered.toSorted(
-      (a, b) =>
-        itemNumber(a).localeCompare(itemNumber(b)) ||
-        a.dueDate.localeCompare(b.dueDate)
-    );
-  }, [changes, shown]);
+  const visible = useMemo(
+    () =>
+      changes.filter(
+        (change) =>
+          (shown === "All" || change.change === shown) &&
+          matchesItemSearch(change, search)
+      ),
+    [changes, shown, search]
+  );
+  const groups = useMemo(() => groupChangesByItem(visible), [visible]);
 
   const changedCount =
     run.plannedOrdersCreated +
@@ -120,14 +173,44 @@ export function PlanningRunDrawer({
             <RunSummary run={run} />
 
             <VStack spacing={3} className="w-full">
-              <HStack className="w-full justify-between flex-wrap">
-                <h3 className="text-sm font-medium">
-                  <Trans>Planned orders changed</Trans>
-                </h3>
-                {changes.length > 0 && (
+              <h3 className="text-sm font-medium">
+                <Trans>Planned orders changed</Trans>
+              </h3>
+
+              {changes.length > 0 && (
+                <div className="flex w-full flex-wrap items-center gap-3">
+                  <InputGroup size="sm" className="w-64">
+                    <InputLeftElement>
+                      <LuSearch className="h-4 w-4 text-muted-foreground" />
+                    </InputLeftElement>
+                    <Input
+                      aria-label={t`Search items`}
+                      placeholder={t`Search items...`}
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                    />
+                  </InputGroup>
                   <ToggleGroup
                     type="single"
                     size="sm"
+                    aria-label={t`View`}
+                    value={view}
+                    onValueChange={(value) => {
+                      if (value) setView(value as View);
+                    }}
+                  >
+                    <ToggleGroupItem value="items">
+                      <Trans>By item</Trans>
+                    </ToggleGroupItem>
+                    <ToggleGroupItem value="orders">
+                      <Trans>By order</Trans>
+                    </ToggleGroupItem>
+                  </ToggleGroup>
+                  <ToggleGroup
+                    type="single"
+                    size="sm"
+                    aria-label={t`Change`}
+                    className="ml-auto"
                     value={shown}
                     onValueChange={(value) => {
                       if (value) setShown(value as ChangeType | "All");
@@ -146,8 +229,8 @@ export function PlanningRunDrawer({
                       </ToggleGroupItem>
                     ))}
                   </ToggleGroup>
-                )}
-              </HStack>
+                </div>
+              )}
 
               {changedCount > changes.length && changes.length > 0 && (
                 <p className="text-sm text-muted-foreground">
@@ -168,8 +251,18 @@ export function PlanningRunDrawer({
                     <Trans>This run changed no planned orders.</Trans>
                   )}
                 </p>
+              ) : visible.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  <Trans>No changed planned orders match.</Trans>
+                </p>
+              ) : view === "items" ? (
+                <ItemsTable
+                  groups={groups}
+                  // one item found: open it, so its orders show at once
+                  expandAll={groups.length === 1}
+                />
               ) : (
-                <ChangesTable changes={visible} />
+                <OrdersTable changes={visible} />
               )}
             </VStack>
           </VStack>
@@ -177,10 +270,6 @@ export function PlanningRunDrawer({
       </DrawerContent>
     </Drawer>
   );
-}
-
-function itemNumber(change: PlanningRunChange) {
-  return change.item?.readableIdWithRevision ?? change.itemId;
 }
 
 function RunSummary({ run }: { run: PlanningRunDetail }) {
@@ -228,7 +317,194 @@ function RunSummary({ run }: { run: PlanningRunDetail }) {
   );
 }
 
-function ChangesTable({ changes }: { changes: PlanningRunChange[] }) {
+/**
+ * The item's number opens its order drawer in Material Planning at the
+ * order's location; the icon opens the item's record.
+ */
+function ItemLink({ change }: { change: PlanningRunChange }) {
+  const { t } = useLingui();
+  const record = itemRecordLink(change.item?.type ?? null, change.itemId);
+  const planning = planningLinkOf(change);
+  return (
+    <HStack spacing={1} className="items-start">
+      <VStack spacing={0} className="w-auto min-w-0">
+        {planning ? (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Link
+                to={planning}
+                className="font-medium whitespace-nowrap hover:underline"
+              >
+                {itemNumberOf(change)}
+              </Link>
+            </TooltipTrigger>
+            <TooltipContent>{t`Open in Material Planning`}</TooltipContent>
+          </Tooltip>
+        ) : (
+          <span className="font-medium whitespace-nowrap">
+            {itemNumberOf(change)}
+          </span>
+        )}
+        {change.item?.name && (
+          <span className="text-xs text-muted-foreground">
+            {change.item.name}
+          </span>
+        )}
+      </VStack>
+      {record && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <IconButton
+              asChild
+              aria-label={t`Open item`}
+              variant="ghost"
+              size="sm"
+              icon={<LuSquareArrowOutUpRight />}
+            >
+              <Link to={record} />
+            </IconButton>
+          </TooltipTrigger>
+          <TooltipContent>{t`Open item`}</TooltipContent>
+        </Tooltip>
+      )}
+    </HStack>
+  );
+}
+
+/** The item's record by its type; null for a type with no record page here. */
+function itemRecordLink(type: ItemType | null, itemId: string) {
+  switch (type) {
+    case "Part":
+    case "Material":
+    case "Tool":
+    case "Consumable":
+    case "Service":
+      return getLinkToItemDetails(type, itemId);
+    default:
+      return null;
+  }
+}
+
+function ItemsTable({
+  groups,
+  expandAll
+}: {
+  groups: RunItemGroup<PlanningRunChange>[];
+  expandAll: boolean;
+}) {
+  const { t } = useLingui();
+  const { locale } = useLocale();
+  const formatQuantity = useQuantityFormatter();
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  const toggle = (key: string) =>
+    setExpanded((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+
+  return (
+    <div className="w-full overflow-x-auto">
+      <Table className="min-w-[860px] [&_td]:px-4 [&_th]:px-4 [&_th]:whitespace-nowrap">
+        <Thead>
+          <Tr>
+            <Th className="w-px" />
+            <Th>
+              <Trans>Item</Trans>
+            </Th>
+            <Th>
+              <Trans>Location</Trans>
+            </Th>
+            <Th>
+              <Trans>Type</Trans>
+            </Th>
+            <Th>
+              <Trans>Changes</Trans>
+            </Th>
+            <Th className="text-right">
+              <Trans>Net quantity</Trans>
+            </Th>
+            <Th>
+              <Trans>First due</Trans>
+            </Th>
+          </Tr>
+        </Thead>
+        <Tbody>
+          {groups.map((group) => {
+            const first = group.changes[0]!;
+            const isOpen = expandAll || expanded.has(group.key);
+            return (
+              <Fragment key={group.key}>
+                <Tr>
+                  <Td className="w-px">
+                    <IconButton
+                      aria-label={isOpen ? t`Hide orders` : t`Show orders`}
+                      aria-expanded={isOpen}
+                      variant="ghost"
+                      size="sm"
+                      icon={isOpen ? <LuChevronDown /> : <LuChevronRight />}
+                      onClick={() => toggle(group.key)}
+                      isDisabled={expandAll}
+                    />
+                  </Td>
+                  <Td>
+                    <ItemLink change={first} />
+                  </Td>
+                  <Td>{first.location?.name ?? "—"}</Td>
+                  <Td>
+                    <Enumerable value={group.orderType} />
+                  </Td>
+                  <Td>
+                    <HStack spacing={1} className="flex-wrap">
+                      {CHANGE_TYPES.filter(
+                        (type) => group.counts[type] > 0
+                      ).map((type) => (
+                        <Status key={type} color={CHANGE_COLOR[type]}>
+                          {group.counts[type]} {t(CHANGE_LABEL[type])}
+                        </Status>
+                      ))}
+                    </HStack>
+                  </Td>
+                  <Td className="text-right tabular-nums whitespace-nowrap">
+                    {group.netQuantity > 0 ? "+" : ""}
+                    {formatQuantity(group.netQuantity)}
+                  </Td>
+                  <Td className="whitespace-nowrap">
+                    {group.firstDueDate
+                      ? formatDate(group.firstDueDate, undefined, locale)
+                      : "—"}
+                  </Td>
+                </Tr>
+                {isOpen && (
+                  <Tr>
+                    <Td colSpan={7} className="bg-muted/30 !p-0">
+                      <div className="py-2 pl-12 pr-4">
+                        <OrdersTable changes={group.changes} nested />
+                      </div>
+                    </Td>
+                  </Tr>
+                )}
+              </Fragment>
+            );
+          })}
+        </Tbody>
+      </Table>
+    </div>
+  );
+}
+
+/**
+ * One row per planned order. Nested under an item, it leaves out the item,
+ * location and type its group already shows.
+ */
+function OrdersTable({
+  changes,
+  nested = false
+}: {
+  changes: PlanningRunChange[];
+  nested?: boolean;
+}) {
   const { t } = useLingui();
   const { locale } = useLocale();
   const formatQuantity = useQuantityFormatter();
@@ -236,29 +512,48 @@ function ChangesTable({ changes }: { changes: PlanningRunChange[] }) {
     value ? formatDate(value, undefined, locale) : null;
   // only a company that plans projects on their own sees the column
   const showProject = changes.some((change) => change.planningSegmentId);
+  const rows = nested
+    ? changes
+    : changes.toSorted(
+        (a, b) =>
+          itemNumberOf(a).localeCompare(itemNumberOf(b)) ||
+          a.dueDate.localeCompare(b.dueDate)
+      );
 
   return (
     <div className="w-full overflow-x-auto">
-      <Table className="min-w-[960px] [&_td]:px-4 [&_th]:px-4 [&_th]:whitespace-nowrap">
+      <Table
+        className={
+          nested
+            ? "min-w-[760px] [&_td]:px-3 [&_th]:px-3 [&_th]:whitespace-nowrap"
+            : "min-w-[1080px] [&_td]:px-4 [&_th]:px-4 [&_th]:whitespace-nowrap"
+        }
+      >
         <Thead>
           <Tr>
             <Th>
               <Trans>Change</Trans>
             </Th>
-            <Th>
-              <Trans>Item</Trans>
-            </Th>
-            <Th>
-              <Trans>Location</Trans>
-            </Th>
+            {!nested && (
+              <>
+                <Th>
+                  <Trans>Item</Trans>
+                </Th>
+                <Th>
+                  <Trans>Location</Trans>
+                </Th>
+              </>
+            )}
             {showProject && (
               <Th>
                 <Trans>Project</Trans>
               </Th>
             )}
-            <Th>
-              <Trans>Type</Trans>
-            </Th>
+            {!nested && (
+              <Th>
+                <Trans>Type</Trans>
+              </Th>
+            )}
             <Th className="text-right">
               <Trans>Quantity</Trans>
             </Th>
@@ -271,10 +566,13 @@ function ChangesTable({ changes }: { changes: PlanningRunChange[] }) {
             <Th>
               <Trans>Supplier</Trans>
             </Th>
+            <Th>
+              <Trans>Now</Trans>
+            </Th>
           </Tr>
         </Thead>
         <Tbody>
-          {changes.map((change) => (
+          {rows.map((change) => (
             <Tr key={change.id}>
               <Td>
                 <VStack spacing={1}>
@@ -291,19 +589,14 @@ function ChangesTable({ changes }: { changes: PlanningRunChange[] }) {
                   )}
                 </VStack>
               </Td>
-              <Td>
-                <VStack spacing={0} className="min-w-0">
-                  <span className="font-medium whitespace-nowrap">
-                    {itemNumber(change)}
-                  </span>
-                  {change.item?.name && (
-                    <span className="text-xs text-muted-foreground">
-                      {change.item.name}
-                    </span>
-                  )}
-                </VStack>
-              </Td>
-              <Td>{change.location?.name ?? "—"}</Td>
+              {!nested && (
+                <>
+                  <Td>
+                    <ItemLink change={change} />
+                  </Td>
+                  <Td>{change.location?.name ?? "—"}</Td>
+                </>
+              )}
               {showProject && (
                 <Td>
                   {change.planningSegmentId
@@ -315,9 +608,11 @@ function ChangesTable({ changes }: { changes: PlanningRunChange[] }) {
                     : t`Common`}
                 </Td>
               )}
-              <Td>
-                <Enumerable value={change.orderType} />
-              </Td>
+              {!nested && (
+                <Td>
+                  <Enumerable value={change.orderType} />
+                </Td>
+              )}
               <Td className="text-right tabular-nums">
                 <VStack spacing={0} className="items-end">
                   <Before
@@ -359,19 +654,45 @@ function ChangesTable({ changes }: { changes: PlanningRunChange[] }) {
                 <Before
                   previous={change.previousSupplier?.name ?? null}
                   current={change.supplier?.name ?? "—"}
-                  // an update sets every previous* column, so a null previous
-                  // supplier on one is "had none", not "not recorded"
+                  // an update sets every previous* column, so a null
+                  // previous supplier on one is "had none"
                   changed={
                     change.change === "Updated" &&
                     change.previousSupplierId !== change.supplierId
                   }
                 />
               </Td>
+              <Td>
+                <OrderNow now={change.now} />
+              </Td>
             </Tr>
           ))}
         </Tbody>
       </Table>
     </div>
+  );
+}
+
+/** What became of the order since the run: its status, and its job or PO. */
+function OrderNow({ now }: { now: PlanningRunChange["now"] }) {
+  const { t } = useLingui();
+  return (
+    <HStack spacing={2} className="whitespace-nowrap">
+      <Status color={NOW_COLOR[now.status]}>{t(NOW_LABEL[now.status])}</Status>
+      {now.job && (
+        <Link to={path.to.job(now.job.id)} className="text-sm hover:underline">
+          {now.job.readableId}
+        </Link>
+      )}
+      {now.purchaseOrder && (
+        <Link
+          to={path.to.purchaseOrder(now.purchaseOrder.id)}
+          className="text-sm hover:underline"
+        >
+          {now.purchaseOrder.readableId}
+        </Link>
+      )}
+    </HStack>
   );
 }
 
