@@ -164,6 +164,7 @@ function customerChart(): ChartImportRow[] {
     ["30000", "Opening Balance Equity", "Equity - No Close", "Equity"],
     ["39000", "Retained Earnings", "Retained Earnings", "Equity"],
     ["40000", "Product Sales", "Income", "Revenue"],
+    ["40500", "Shipping Revenue", "Income", "Revenue"],
     ["60000", "Depreciation", "Expense", "Operating Expenses"],
     ["70000", "Other Expense", "Other Expense", "Operating Expenses"]
   ];
@@ -179,7 +180,7 @@ function customerChart(): ChartImportRow[] {
 
 const NUMBER_BY_ROLE: Record<string, string> = {
   salesAccount: "40000",
-  salesShippingRevenueAccount: "40000",
+  salesShippingRevenueAccount: "40500",
   receivablesAccount: "11000",
   bankCashAccount: "10000",
   bankLocalCurrencyAccount: "10000",
@@ -232,6 +233,16 @@ it.each([
   ["bankLocalCurrencyAccount", { class: "Liability" }, "invalid-bank-account"],
   ["bankForeignCurrencyAccount", { accountType: "Cash" }, null],
   [
+    "salesAccount",
+    { class: "Revenue", active: false },
+    "invalid-sales-account"
+  ],
+  [
+    "salesShippingRevenueAccount",
+    { class: "Revenue", incomeBalance: "Balance Sheet" },
+    "invalid-shipping-revenue-account"
+  ],
+  [
     "retainedEarningsAccount",
     { class: "Equity", isGroup: true },
     "retained-earnings-not-equity"
@@ -270,6 +281,13 @@ const lineOf = (rows: ChartImportRow[], number: string) =>
 
 describe("planAccountImport", () => {
   it.each([
+    ["salesAccount", "10000", "invalid-sales-account"],
+    [
+      "salesShippingRevenueAccount",
+      "70000",
+      "invalid-shipping-revenue-account"
+    ],
+    ["salesShippingRevenueAccount", "40000", "shipping-same-as-sales"],
     ["retainedEarningsAccount", "40000", "retained-earnings-not-equity"],
     ["bankLocalCurrencyAccount", "11000", "invalid-bank-account"]
   ])("refuses an incompatible posting account for %s", (role, number, code) => {
@@ -304,12 +322,12 @@ describe("planAccountImport", () => {
       "30000": "a3400",
       "39000": "a3900",
       "40000": "a4010",
+      "40500": "a4050",
       "60000": "a6310",
       "70000": "a6320"
     });
     expect(plan.merges).toEqual([
       { sourceId: "a1320", targetLine: lineOf(chart, "12000") },
-      { sourceId: "a4050", targetLine: lineOf(chart, "40000") },
       { sourceId: "a4140", targetLine: lineOf(chart, "40000") }
     ]);
     // A merged account is not a plain delete.
@@ -397,12 +415,12 @@ describe("planAccountImport", () => {
     const plan = planAccountImport(
       customerChart(),
       defaultsFile(),
-      context({ usage: { a4050: { historyReferences: 2 } } }),
+      context({ usage: { a1320: { historyReferences: 2 } } }),
       NONE
     );
     expect(plan.errors).toContainEqual({
       code: "account-has-history",
-      accountId: "a4050"
+      accountId: "a1320"
     });
   });
 

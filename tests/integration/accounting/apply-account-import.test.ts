@@ -449,11 +449,8 @@ describe("apply-account-import", () => {
     expect((await accountRow(f.db, f.account("1110")))?.number).toBe("1010");
   });
 
-  test("a merge moves Provisional lines and deletes the source", async ({
-    db
-  }) => {
+  test("an import cannot merge Shipping Revenue into Sales", async ({ db }) => {
     const f = await fixture(db);
-    await f.provisionalLine(f.account("4050"), 25);
     const chart = customerChart().filter((r) => r.number !== "40500");
     const result = await invokePosting(
       f.ctx,
@@ -468,14 +465,43 @@ describe("apply-account-import", () => {
       },
       applyAccountImport
     );
+    expect(result.error?.message).toContain("1 error(s)");
+    expect(await accountRow(db, f.account("4050"))).toMatchObject({
+      number: "4050",
+      name: "Shipping Revenue"
+    });
+  });
+
+  test("a merge moves Provisional lines and deletes the source", async ({
+    db
+  }) => {
+    const f = await fixture(db);
+    await db
+      .updateTable("accountDefault")
+      .set({ bankLocalCurrencyAccount: f.account("1900") })
+      .where("companyId", "=", f.ctx.companyId)
+      .execute();
+    await f.provisionalLine(f.account("1900"), 25);
+    const result = await invokePosting(
+      f.ctx,
+      "apply-account-import",
+      {
+        chart: customerChart(),
+        defaults: defaultsFile(STANDARD, "10000"),
+        resolutions: { targets: {} }
+      },
+      applyAccountImport
+    );
     expect(result.error).toBeNull();
-    expect(await accountRow(f.db, f.account("4050"))).toBeUndefined();
+    expect(await accountRow(f.db, f.account("1900"))).toBeUndefined();
     const lines = await f.db
       .selectFrom("journalLine")
       .select("amount")
-      .where("accountId", "=", f.account("4010"))
+      .where("companyId", "=", f.ctx.companyId)
+      .where("accountId", "=", f.account("1010"))
+      .orderBy("amount")
       .execute();
-    expect(lines.map((l) => Number(l.amount))).toEqual([25]);
+    expect(lines.map((l) => Number(l.amount))).toEqual([-25, 25]);
   });
 
   test("an account still in use needs a target, then merges into it", async ({

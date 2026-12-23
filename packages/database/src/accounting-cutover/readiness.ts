@@ -54,6 +54,9 @@ export type ActivationCheckReason =
   | "migration-clearing-wrong-kind"
   | "retained-earnings-not-equity"
   | "invalid-bank-account"
+  | "invalid-sales-account"
+  | "invalid-shipping-revenue-account"
+  | "shipping-same-as-sales"
   | CutoverDateReason;
 
 /** The status of a Migration Clearing default item of the wrong kind: not an

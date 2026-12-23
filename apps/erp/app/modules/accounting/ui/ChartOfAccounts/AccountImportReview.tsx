@@ -108,6 +108,26 @@ function PlanErrorMessage({
           {error.line}.
         </Trans>
       );
+    case "invalid-sales-account":
+      return (
+        <Trans>
+          Use a Revenue posting account for Sales on chart line {error.line}.
+        </Trans>
+      );
+    case "invalid-shipping-revenue-account":
+      return (
+        <Trans>
+          Use a Revenue posting account for Shipping Revenue on chart line{" "}
+          {error.line}.
+        </Trans>
+      );
+    case "shipping-same-as-sales":
+      return (
+        <Trans>
+          Sales and Shipping Revenue both use chart line {error.line}. Choose a
+          different Revenue account for Shipping Revenue.
+        </Trans>
+      );
     case "retained-earnings-not-equity":
       return (
         <Trans>

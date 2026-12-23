@@ -33,7 +33,7 @@ export type AccountType =
 export const ACCOUNT_TYPES: readonly AccountType[] =
   Constants.public.Enums.accountType;
 
-/** Posting defaults whose account must be checked on import, edit and activation. */
+/** Leave unchanged bank and Equity choices alone when editing other defaults. */
 export const BANK_AND_EQUITY_DEFAULTS = [
   "bankCashAccount",
   "bankLocalCurrencyAccount",
@@ -42,15 +42,40 @@ export const BANK_AND_EQUITY_DEFAULTS = [
   "migrationClearingAccount"
 ] as const satisfies readonly AccountDefaultColumn[];
 
+/** Import and activation check these accounts against their posting roles. */
+export const VALIDATED_DEFAULTS = [
+  ...BANK_AND_EQUITY_DEFAULTS,
+  "salesAccount",
+  "salesShippingRevenueAccount"
+] as const satisfies readonly AccountDefaultColumn[];
+
 /** Check a posting default. Imported leaves and picker options are already active leaves. */
 export function defaultAccountError(
-  role: (typeof BANK_AND_EQUITY_DEFAULTS)[number],
+  role: (typeof VALIDATED_DEFAULTS)[number],
   account:
     | (Pick<ChartAccount, "accountType" | "class"> &
-        Partial<Pick<ChartAccount, "active" | "isGroup">>)
-    | undefined
+        Partial<Pick<ChartAccount, "active" | "isGroup" | "incomeBalance">>)
+    | undefined,
+  isSalesAccount = false
 ) {
   const leaf = account && account.active !== false && !account.isGroup;
+  if (role === "salesAccount" || role === "salesShippingRevenueAccount") {
+    if (role === "salesShippingRevenueAccount" && isSalesAccount) {
+      return "shipping-same-as-sales";
+    }
+    // The importer derives incomeBalance from the class. Check both on saved rows.
+    if (
+      leaf &&
+      account.class === "Revenue" &&
+      (account.incomeBalance === undefined ||
+        account.incomeBalance === "Income Statement")
+    ) {
+      return null;
+    }
+    return role === "salesAccount"
+      ? "invalid-sales-account"
+      : "invalid-shipping-revenue-account";
+  }
   if (role === "migrationClearingAccount") {
     return leaf && account.class === MIGRATION_CLEARING_ACCOUNT_CLASS
       ? null
@@ -463,6 +488,9 @@ export type AccountImportError =
   | { code: "migration-clearing-not-equity"; line: number }
   | { code: "retained-earnings-not-equity"; line: number }
   | { code: "invalid-bank-account"; line: number }
+  | { code: "invalid-sales-account"; line: number }
+  | { code: "invalid-shipping-revenue-account"; line: number }
+  | { code: "shipping-same-as-sales"; line: number }
   | { code: "account-has-history"; accountId: string }
   | { code: "target-not-in-chart"; accountId: string; line: number };
 
@@ -808,9 +836,13 @@ export function planAccountImport(
       accountType,
       group: row.group
     };
-    for (const role of BANK_AND_EQUITY_DEFAULTS) {
+    for (const role of VALIDATED_DEFAULTS) {
       if (targetByKey.get(role) !== row.line) continue;
-      const code = defaultAccountError(role, change);
+      const code = defaultAccountError(
+        role,
+        change,
+        targetByKey.get("salesAccount") === row.line
+      );
       // A single account may serve all three bank roles.
       if (code && !errors.some((e) => e.code === code && e.line === row.line)) {
         errors.push({ code, line: row.line });
