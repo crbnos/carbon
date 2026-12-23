@@ -10158,11 +10158,13 @@ const integrationTabLogger = getLogger("erp", "integrations-id");
 /**
  * A provider account the Account Mapping tab offers. Xero and Rillet post by
  * code and offer only coded accounts; QuickBooks posts by id, and an account
- * without a number has no code.
+ * without a number has no code. Xero and QuickBooks give the account's class
+ * (asset, liability, equity, revenue, expense), which the picker ranks by.
  */
 export type MappableProviderAccount = ProviderChartAccount & {
   code: string | null;
   name: string;
+  accountClass?: string | null;
 };
 
 /**
@@ -10223,11 +10225,12 @@ export async function getAccountMappingTabData(
   return {
     mappings: mappings.data ?? [],
     unmapped,
-    chart: chart.map(({ id, code, name, accountType }) => ({
+    chart: chart.map(({ id, code, name, accountType, accountClass }) => ({
       id,
       code,
       name,
-      accountType: accountType ?? null
+      accountType: accountType ?? null,
+      accountClass: accountClass ?? null
     })),
     proposals: proposals.data ?? [],
     typeProposals: proposeAccountMatchesByType({

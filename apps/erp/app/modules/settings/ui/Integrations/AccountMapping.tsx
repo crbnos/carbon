@@ -44,6 +44,7 @@ import { LuArrowRight, LuLink, LuSearch, LuSparkles } from "react-icons/lu";
 import { usePermissions } from "~/hooks";
 import {
   accountMappingChanges,
+  providerAccountLabel,
   providerAccountRanker
 } from "~/modules/settings/settings.utils";
 
@@ -62,13 +63,10 @@ export type AccountMappingChartAccount = {
   code: string | null;
   name: string;
   accountType: string | null;
+  accountClass: string | null;
 };
 
 type ProviderAccountOption = { value: string; label: string };
-
-function providerAccountLabel(account: { code: string | null; name: string }) {
-  return account.code ? `${account.code} - ${account.name}` : account.name;
-}
 
 export type AccountMappingRow = {
   id: string;
@@ -228,6 +226,7 @@ export function AccountMapping({
           name: account.name,
           code: account.code,
           accountType: account.accountType,
+          accountClass: account.accountClass,
           option: { value: account.id, label: providerAccountLabel(account) }
         }))
       ),
@@ -488,6 +487,7 @@ export function AccountMapping({
                         accountNumber={account.number}
                         accountName={account.name}
                         accountType={account.accountType}
+                        accountClass={account.class}
                         value={edits[account.id] ?? mapping?.externalId ?? ""}
                         onChange={(externalId) =>
                           setEdits((current) => ({
@@ -568,6 +568,7 @@ function AccountMappingRow({
   accountNumber,
   accountName,
   accountType,
+  accountClass,
   value,
   onChange,
   currentExternalId,
@@ -584,6 +585,7 @@ function AccountMappingRow({
   accountNumber: string | null;
   accountName: string | null;
   accountType: string | null;
+  accountClass: string | null;
   value: string;
   onChange: (externalId: string) => void;
   currentExternalId: string | null;
@@ -594,6 +596,7 @@ function AccountMappingRow({
     name: string;
     number: string | null;
     accountType: string | null;
+    accountClass: string | null;
   }) => { option: ProviderAccountOption }[];
   canUpdate: boolean;
   badge?: ReactNode;
@@ -609,19 +612,25 @@ function AccountMappingRow({
     const ranked = rankChartOptions({
       name: accountName ?? "",
       number: accountNumber,
-      accountType
+      accountType,
+      accountClass
     }).map(({ option }) => option);
     if (!currentExternalId || chartById.has(currentExternalId)) {
       return ranked;
     }
-    const fallbackLabel = currentExternalCode
-      ? `${currentExternalCode} - ${currentExternalName ?? currentExternalId}`
-      : (currentExternalName ?? currentExternalId);
+    const fallbackLabel = providerAccountLabel(
+      {
+        code: currentExternalCode,
+        name: currentExternalName ?? currentExternalId
+      },
+      currentExternalId
+    );
     return [{ value: currentExternalId, label: fallbackLabel }, ...ranked];
   }, [
     accountName,
     accountNumber,
     accountType,
+    accountClass,
     chartById,
     rankChartOptions,
     currentExternalId,
