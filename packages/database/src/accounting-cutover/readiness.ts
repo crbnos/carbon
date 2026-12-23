@@ -7,9 +7,9 @@
 import { parseDate, startOfMonth, today } from "@internationalized/date";
 import { sql } from "kysely";
 import {
-  BANK_AND_EQUITY_DEFAULTS,
   defaultAccountError,
-  isRequiredDefault
+  isRequiredDefault,
+  VALIDATED_DEFAULTS
 } from "../account-import";
 import { MIGRATION_CLEARING_ACCOUNT_CLASS } from "../accounting-cutover";
 import { PRE_CUTOVER_JOURNAL_STATUSES } from "../accounting-posting";
@@ -147,9 +147,13 @@ export async function getActivationReadiness(
         });
         continue;
       }
-      const role = BANK_AND_EQUITY_DEFAULTS.find((r) => r === column);
+      const role = VALIDATED_DEFAULTS.find((r) => r === column);
       if (!role) continue;
-      const error = defaultAccountError(role, account);
+      const error = defaultAccountError(
+        role,
+        account,
+        defaults.salesAccount === accountId
+      );
       if (!error) continue;
       const reason =
         error === "migration-clearing-not-equity"
@@ -182,6 +186,15 @@ export async function getActivationReadiness(
               : null,
             defaultReasons.has("invalid-bank-account")
               ? "Set each bank default to an active Bank or Cash posting account."
+              : null,
+            defaultReasons.has("invalid-sales-account")
+              ? "Set Sales to an active Revenue posting account."
+              : null,
+            defaultReasons.has("invalid-shipping-revenue-account")
+              ? "Set Shipping Revenue to an active Revenue posting account."
+              : null,
+            defaultReasons.has("shipping-same-as-sales")
+              ? "Select a shipping revenue account distinct from Sales."
               : null,
             defaultReasons.has(MIGRATION_CLEARING_WRONG_KIND)
               ? `Set migrationClearingAccount to an active ${MIGRATION_CLEARING_ACCOUNT_CLASS} account that is not a group.`

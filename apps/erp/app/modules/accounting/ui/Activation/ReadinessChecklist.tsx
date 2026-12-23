@@ -87,6 +87,25 @@ function isUnsetDefault(item: ActivationCheckItem) {
   return item.status === null || item.status === "Inactive";
 }
 
+function DefaultProblem({ item }: { item: ActivationCheckItem }) {
+  switch (item.status) {
+    case "Inactive":
+      return <Trans>(inactive account)</Trans>;
+    case "invalid-bank-account":
+      return <Trans>(requires a Bank or Cash posting account)</Trans>;
+    case "invalid-sales-account":
+    case "invalid-shipping-revenue-account":
+      return <Trans>(requires a Revenue posting account)</Trans>;
+    case "shipping-same-as-sales":
+      return <Trans>(same account as Sales)</Trans>;
+    case "retained-earnings-not-equity":
+    case "migration-clearing-wrong-kind":
+      return <Trans>(requires an Equity posting account)</Trans>;
+    default:
+      return null;
+  }
+}
+
 /** A blocking document's or job's status, as its own pages show it. */
 function ReadinessItemStatus({ item }: { item: ActivationCheckItem }) {
   switch (item.type) {
@@ -221,20 +240,10 @@ function ReadinessCheckRow({
                 >
                   {defaultLabels.get(item.id) ?? item.readableId}
                 </Link>
-                {item.status === "Inactive" && (
+                {item.status && (
                   <span className="text-muted-foreground">
                     {" "}
-                    <Trans>(inactive account)</Trans>
-                  </span>
-                )}
-                {!isUnsetDefault(item) && (
-                  <span className="text-muted-foreground">
-                    {" "}
-                    {item.status === "invalid-bank-account" ? (
-                      <Trans>(requires a Bank or Cash posting account)</Trans>
-                    ) : (
-                      <Trans>(not an Equity posting account)</Trans>
-                    )}
+                    <DefaultProblem item={item} />
                   </span>
                 )}
               </li>
@@ -279,6 +288,11 @@ function useCheckDetail(check: ActivationCheck): string | null {
         unset ? t`Set these account defaults to an active account.` : "",
         check.reasons.includes("invalid-bank-account")
           ? t`Set each bank default to an active Bank or Cash posting account.`
+          : "",
+        check.reasons.includes("invalid-sales-account") ||
+        check.reasons.includes("invalid-shipping-revenue-account") ||
+        check.reasons.includes("shipping-same-as-sales")
+          ? t`Choose different active Revenue posting accounts for Sales and Shipping Revenue.`
           : "",
         check.reasons.includes("retained-earnings-not-equity")
           ? t`Set Retained Earnings to an active Equity posting account.`

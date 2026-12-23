@@ -106,6 +106,7 @@ export async function createUnbookedCompany(db: Db) {
         employeeReimbursementsPayableAccount: "employee-payable",
         retainedEarningsAccount: "retained-earnings",
         salesAccount: "sales",
+        salesShippingRevenueAccount: "shipping-revenue",
         costOfGoodsSoldAccount: "cogs",
         migrationClearingAccount: "migration-clearing",
         // Empty: a scrap falls back to the variance account, and the enable

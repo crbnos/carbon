@@ -876,6 +876,37 @@ test("readiness lets the Projects and Field Service defaults stay empty, but not
   expect(await listed()).toContain("projectWorkInProgressAccount");
 });
 
+test("readiness flags Sales and Shipping Revenue on the wrong class or the same account", async ({
+  db
+}) => {
+  const company = await createCutoverReads(db);
+  const check = async (
+    salesAccount: string,
+    salesShippingRevenueAccount: string
+  ) => {
+    await db
+      .updateTable("accountDefault")
+      .set({ salesAccount, salesShippingRevenueAccount })
+      .where("companyId", "=", company.companyId)
+      .execute();
+    const { checks } = await getActivationReadiness(db, company);
+    return checks.find((c) => c.key === "account-defaults")!;
+  };
+  const wrong = await check(
+    company.account("cogs"),
+    company.account("inventory")
+  );
+  expect(
+    Object.fromEntries(wrong.items.map(({ id, status }) => [id, status]))
+  ).toMatchObject({
+    salesAccount: "invalid-sales-account",
+    salesShippingRevenueAccount: "invalid-shipping-revenue-account"
+  });
+  const sales = company.account("sales");
+  const shared = await check(sales, sales);
+  expect(shared.reasons).toEqual(["shipping-same-as-sales"]);
+});
+
 test("readiness identifies each incompatible bank default even when they share an active Asset", async ({
   db
 }) => {

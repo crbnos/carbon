@@ -169,7 +169,13 @@ export type UnlistedAccountDefaultColumn = Never<
 
 export type CutoverAccount = Pick<
   Selectable<KyselyDatabase["account"]>,
-  "id" | "class" | "accountType" | "active" | "isGroup" | "name"
+  | "id"
+  | "class"
+  | "accountType"
+  | "incomeBalance"
+  | "active"
+  | "isGroup"
+  | "name"
 >;
 
 /** Accounts of the company group by id, with their class. One query. */
@@ -182,7 +188,15 @@ export async function getAccounts(
   if (ids.length === 0) return new Map();
   const rows = await db
     .selectFrom("account")
-    .select(["id", "class", "accountType", "active", "isGroup", "name"])
+    .select([
+      "id",
+      "class",
+      "accountType",
+      "incomeBalance",
+      "active",
+      "isGroup",
+      "name"
+    ])
     .where("companyGroupId", "=", companyGroupId)
     .where("id", "in", ids)
     .execute();
