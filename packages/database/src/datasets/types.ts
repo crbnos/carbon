@@ -384,6 +384,8 @@ export type ItemSpec = {
   unitSalePrice?: number;
   leadTime?: number;
   description?: string;
+  /** A kit of loose parts: a Make to Order line of it is a kit. */
+  looseKit?: boolean;
   /** Revision ladders seed inactive rungs. */
   active?: boolean;
   material?: MaterialClassificationSpec;
@@ -557,6 +559,11 @@ export type MakeMethodSpec = {
   bom: BomLineSpec[];
   bop: BopOperationSpec[];
   corrections?: CorrectionSpec[];
+  /**
+   * Release the version: Active, labelled 1.0.0 and read-only. Default false,
+   * a Draft a demo user can edit.
+   */
+  released?: boolean;
 };
 
 /**

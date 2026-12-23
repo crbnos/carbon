@@ -62,6 +62,7 @@ export async function createItem(ctx: Ctx, spec: ItemSpec): Promise<ItemRef> {
     itemTrackingType: spec.trackingType ?? "Inventory",
     unitOfMeasureCode: uom,
     description: spec.description ?? null,
+    looseKit: spec.looseKit ?? false,
     thumbnailPath:
       (ctx.dataset.assetIndustryId ?? ctx.dataset.industryId)
         ? `_templates/${ctx.dataset.assetIndustryId ?? ctx.dataset.industryId}/${spec.thumbnail ?? spec.readableId}.svg`
@@ -130,7 +131,7 @@ export async function createItem(ctx: Ctx, spec: ItemSpec): Promise<ItemRef> {
   }
 
   // For Part / Tool / Service the interceptor created a Draft makeMethod; tier 02
-  // releases the authored ones (Active) once their BOM and BOP are written.
+  // releases the ones marked `released` once their BOM and BOP are written.
   let makeMethodId: string | null = null;
   if (["Part", "Tool", "Service"].includes(spec.type)) {
     const mmRow = await maybeOne<{ id: string }>(

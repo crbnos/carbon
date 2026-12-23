@@ -378,6 +378,15 @@ export async function seedMakeMethod(
       await seedOperation(ctx, mm, op, inspectionPlanIds, correctionId);
     }
   }
+  // Last: the version's label is the one an item's first release takes.
+  if (method.released) {
+    await ctx.client.query(
+      `UPDATE "makeMethod"
+       SET status = 'Active', "versionLabel" = '1.0.0', "updatedBy" = $3
+       WHERE id = $1 AND "companyId" = $2`,
+      [mm, ctx.companyId, ctx.userId]
+    );
+  }
 }
 
 export async function runTier2(ctx: Ctx): Promise<void> {
@@ -458,8 +467,8 @@ export async function runTier2(ctx: Ctx): Promise<void> {
   // Authored methods stay Draft (the interceptor's default), so a demo user can
   // open any BOM/BOP and edit it — an Active method is read-only. With no Active
   // version, `activeMakeMethods` falls back to the Draft, so quotes, jobs and MRP
-  // read it all the same. Only a Version change notice (tier 08) promotes its
-  // base to Active, as the app does.
+  // read it all the same. A method marked `released` is Active, and a Version
+  // change notice (tier 08) promotes its base to Active, as the app does.
 
   // ── Supplier parts (which supplier can supply what) ────────────────────────
   ctx.log("supplier parts");
