@@ -29,13 +29,20 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useMemo, useState } from "react";
 import { LuSearch } from "react-icons/lu";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
-import { Link, useLoaderData } from "react-router";
+import {
+  data,
+  Link,
+  useLoaderData,
+  useNavigation,
+  useSearchParams
+} from "react-router";
 import { DateTime } from "#/components";
 import EmployeeAvatar from "#/components/EmployeeAvatar";
 import { MesAppBar, MesQueueHeader } from "#/components/MesAppBar";
 import { MesEmptyState } from "#/components/MesEmptyState";
 import { userContext } from "#/context";
 import { useUser } from "#/hooks";
+import { resolveJobSort } from "#/services/jobSort.server";
 import {
   getOpenJobs,
   getOpenWorkCenterIdsByJob,
@@ -43,8 +50,12 @@ import {
   getWorkCenterOptionsByLocation
 } from "#/services/operations.service";
 import type { Handle } from "#/utils/handle";
-import type { JobSort } from "#/utils/jobSort";
-import { defaultJobSort, isJobSort, sortJobs } from "#/utils/jobSort";
+import {
+  JOB_SORT_PARAM,
+  type JobSort,
+  jobSorts,
+  parseJobSort
+} from "#/utils/jobSort";
 import { pageMeta } from "#/utils/meta";
 import { path } from "#/utils/path";
 import { QUEUES } from "#/utils/queues";
@@ -61,9 +72,10 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
   const { companyId } = await authorize(request, QUEUES.jobs.gate);
   const serviceRole = getCarbonServiceRole();
   const locationId = context.get(userContext)?.locationId;
+  const { sort, cookie } = resolveJobSort(request);
 
   const [jobs, workCenters] = await Promise.all([
-    getOpenJobs(serviceRole, { companyId, locationId }),
+    getOpenJobs(serviceRole, { companyId, locationId, sort }),
     getWorkCenterOptionsByLocation(serviceRole, { companyId, locationId })
   ]);
 
@@ -92,18 +104,21 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
     getOpenWorkCenterIdsByJob(serviceRole, { companyId, jobIds })
   ]);
 
-  return {
-    jobs: (jobs.data ?? []).map((job) => ({
-      ...job,
-      workCenterIds: (job.id && workCenterIdsByJob[job.id]) || []
-    })),
-    workCenters: workCenters.data ?? [],
-    trackedEntities
-  };
+  return data(
+    {
+      jobs: (jobs.data ?? []).map((job) => ({
+        ...job,
+        workCenterIds: (job.id && workCenterIdsByJob[job.id]) || []
+      })),
+      workCenters: workCenters.data ?? [],
+      trackedEntities,
+      sort
+    },
+    cookie ? { headers: { "Set-Cookie": cookie } } : undefined
+  );
 }
 
 const WORK_CENTER_FILTER_KEY = "mes-jobs-work-center-filter";
-const SORT_KEY = "mes-jobs-sort";
 
 type Job = {
   id: string;
@@ -114,7 +129,6 @@ type Job = {
   quantity: number | null;
   quantityComplete: number | null;
   dueDate: string | null;
-  releasedDate: string | null;
   deadlineType: string | null;
   assignee: string | null;
   jobMakeMethodId: string | null;
@@ -147,17 +161,24 @@ export default function JobsRoute() {
   const { isPhone } = useViewport();
   const { t } = useLingui();
   const { id: userId, company } = useUser();
-  const { jobs, workCenters, trackedEntities } = useLoaderData<typeof loader>();
+  const {
+    jobs,
+    workCenters,
+    trackedEntities,
+    sort: loadedSort
+  } = useLoaderData<typeof loader>();
   const [searchTerm, setSearchTerm] = useState("");
   const [storedWorkCenterIds, setStoredWorkCenterIds] = useLocalStorage<
     string[]
   >(`${WORK_CENTER_FILTER_KEY}:${userId}:${company.id}`, []);
 
-  const [storedSort, setStoredSort] = useLocalStorage<JobSort>(
-    `${SORT_KEY}:${userId}:${company.id}`,
-    defaultJobSort
-  );
-  const sort = isJobSort(storedSort) ? storedSort : defaultJobSort;
+  const [, setSearchParams] = useSearchParams();
+  const navigation = useNavigation();
+  // Show the pick at once, while its rows load.
+  const sort =
+    parseJobSort(
+      new URLSearchParams(navigation.location?.search).get(JOB_SORT_PARAM)
+    ) ?? loadedSort;
   const sortLabels: Record<JobSort, string> = {
     newest: t`Newest first`,
     oldest: t`Oldest first`,
@@ -176,12 +197,10 @@ export default function JobsRoute() {
     return storedWorkCenterIds.filter((id) => available.has(id));
   }, [storedWorkCenterIds, workCenters]);
 
-  const sortedJobs = useMemo(() => sortJobs(jobs as Job[], sort), [jobs, sort]);
-
   const filteredJobs = useMemo(() => {
     const selected = new Set(selectedWorkCenterIds);
     const term = searchTerm.toLowerCase();
-    return sortedJobs.filter(
+    return (jobs as Job[]).filter(
       (job) =>
         (selected.size === 0 ||
           job.workCenterIds.some((id) => selected.has(id))) &&
@@ -190,7 +209,7 @@ export default function JobsRoute() {
           job.itemReadableIdWithRevision?.toLowerCase().includes(term) ||
           job.name?.toLowerCase().includes(term))
     );
-  }, [sortedJobs, searchTerm, selectedWorkCenterIds]);
+  }, [jobs, searchTerm, selectedWorkCenterIds]);
 
   const isFiltered = searchTerm !== "" || selectedWorkCenterIds.length > 0;
   const clearFilters = () => {
@@ -230,7 +249,15 @@ export default function JobsRoute() {
             </div>
             <Select
               value={sort}
-              onValueChange={(value) => setStoredSort(value as JobSort)}
+              onValueChange={(value) =>
+                setSearchParams(
+                  (params) => {
+                    params.set(JOB_SORT_PARAM, value);
+                    return params;
+                  },
+                  { replace: true, preventScrollReset: true }
+                )
+              }
             >
               <SelectTrigger
                 aria-label={t`Sort jobs`}
@@ -239,9 +266,9 @@ export default function JobsRoute() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {Object.entries(sortLabels).map(([value, label]) => (
+                {jobSorts.map((value) => (
                   <SelectItem key={value} value={value}>
-                    {label}
+                    {sortLabels[value]}
                   </SelectItem>
                 ))}
               </SelectContent>

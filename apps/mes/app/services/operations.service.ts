@@ -39,6 +39,7 @@ import type { TrackedActivityAttributes } from "@carbon/utils/types";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import type { z } from "zod";
 import { erpPosting } from "#/services/erp";
+import type { JobSort } from "#/utils/jobSort";
 import { materialStockShortages } from "#/utils/materialStock";
 import { sanitize } from "#/utils/supabase";
 import { getPickedQuantitiesByJobMaterial } from "./inventory.service";
@@ -95,9 +96,15 @@ function isMissingQuantityColumn(
   return failure?.kind === "schemaMismatch" && failure.column === "quantity";
 }
 
+const openJobsOrder = {
+  newest: { column: "releasedDate", ascending: false },
+  oldest: { column: "releasedDate", ascending: true },
+  due: { column: "dueDate", ascending: true }
+} as const satisfies Record<JobSort, { column: string; ascending: boolean }>;
+
 export async function getOpenJobs(
   client: SupabaseClient<Database>,
-  args: { companyId: string; locationId: string }
+  args: { companyId: string; locationId: string; sort: JobSort }
 ) {
   // Floor rule: an operation in a Released (Active/Completing) batch is
   // floor-visible even when its own job is not released yet, so the jobs
@@ -115,7 +122,7 @@ export async function getOpenJobs(
   let query = client
     .from("jobs")
     .select(
-      "id, jobId, status, itemReadableIdWithRevision, name, quantity, quantityComplete, dueDate, releasedDate, deadlineType, assignee, jobMakeMethodId"
+      "id, jobId, status, itemReadableIdWithRevision, name, quantity, quantityComplete, dueDate, deadlineType, assignee, jobMakeMethodId"
     )
     .eq("companyId", args.companyId)
     .eq("locationId", args.locationId);
@@ -130,9 +137,10 @@ export async function getOpenJobs(
     query = query.in("status", [...activeJobStatuses]);
   }
 
+  const { column, ascending } = openJobsOrder[args.sort];
   return query
-    .order("dueDate", { ascending: true, nullsFirst: false })
-    .order("createdAt", { ascending: true });
+    .order(column, { ascending, nullsFirst: false })
+    .order("createdAt", { ascending });
 }
 
 /**
