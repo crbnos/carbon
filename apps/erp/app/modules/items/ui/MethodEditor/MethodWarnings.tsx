@@ -168,7 +168,7 @@ export function RowWarningMark({ rowKey }: { rowKey: RowKey }) {
           role="img"
           aria-label={t`Warnings`}
           className={cn(
-            "inline-flex shrink-0 items-center gap-1",
+            "inline-flex shrink-0 items-center gap-1 self-center",
             blocks ? "text-red-600" : "text-amber-600"
           )}
         >

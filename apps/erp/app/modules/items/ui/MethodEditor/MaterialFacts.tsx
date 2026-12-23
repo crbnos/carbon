@@ -160,11 +160,11 @@ export function ConsumptionMark({
           role="img"
           aria-label={label}
           className={cn(
-            "flex shrink-0 items-center gap-1 text-muted-foreground",
+            "flex shrink-0 items-baseline gap-1 text-muted-foreground",
             className
           )}
         >
-          <Icon className="size-3.5 shrink-0" />
+          <Icon className="size-3.5 shrink-0 self-center" />
           {showWords && (
             <span aria-hidden className="text-xs @max-[44rem]:hidden">
               {consumptionLabel(type, null, kit)}
@@ -236,9 +236,9 @@ function FlowMark({
       onClick={() => facts?.onOpenChild(row.childMethodId!)}
       aria-label={`${consumptionLabel(consumption.type, operation, kit)} · ${t`Open flow`}`}
       title={`${sourceText} · ${t`Open flow`}`}
-      className="flex h-6 shrink-0 items-center gap-1 rounded px-1 text-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="flex shrink-0 items-baseline gap-1 rounded px-1 py-1 text-primary hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <LuNetwork className="size-3.5 shrink-0" />
+      <LuNetwork className="size-3.5 shrink-0 self-center" />
       <span aria-hidden className="text-xs @max-[44rem]:hidden">
         {consumptionLabel(consumption.type, null, kit)}
       </span>
@@ -333,9 +333,12 @@ export function OffOperationFix({ materialKey }: { materialKey: RowKey }) {
               after: false
             })
           }
-          className="flex h-6 shrink-0 items-center gap-1 rounded px-1 text-xs text-amber-600 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex shrink-0 items-baseline gap-1 rounded px-1 py-1 text-xs text-amber-600 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <LuTriangleAlert aria-hidden className="size-3.5 shrink-0" />
+          <LuTriangleAlert
+            aria-hidden
+            className="size-3.5 shrink-0 self-center"
+          />
           <Trans>Move to Op {op}</Trans>
         </button>
       </TooltipTrigger>

@@ -143,15 +143,22 @@ import { WhereUsed } from "./WhereUsed";
 const GRID = "grid grid-cols-[minmax(0,1fr)_auto_auto] content-start";
 /** A row or a group of rows on the list's columns. */
 const ROW = "col-span-full grid grid-cols-subgrid items-center";
+/**
+ * A one-line row: its texts, of several sizes, stand on one baseline, and the
+ * line is centred in the row. An icon among them is centred on its own.
+ */
+const LINE = "content-center items-baseline";
 /** A name with no place or quantity beside it takes that column too. */
 const NAME = "col-span-2 min-w-0";
 /** An operation's or step's change, against the right edge. */
 const CHANGE = "col-start-3 pl-3";
 /** A part's or tool's change, place and quantity, over both side columns: a mark on one row never moves another row's quantity off the edge. */
-const SIDE = "col-start-2 col-span-2 flex min-w-0 items-center justify-end";
+const SIDE = "col-start-2 col-span-2 flex min-w-0 items-baseline justify-end";
 /** A part's or tool's place and quantity: dropped on a narrow pane. It steps left from the row's Copy, Delete and ⋯ while they show, so they never cover it. */
 const META =
-  "flex items-center justify-end gap-3 pl-3 text-sm text-muted-foreground @max-[30rem]:hidden transition-[padding] duration-150 ease-out motion-reduce:transition-none group-hover/row:pr-24 group-focus-within/row:pr-24";
+  "flex items-baseline justify-end gap-3 pl-3 text-sm text-muted-foreground @max-[30rem]:hidden transition-[padding] duration-150 ease-out motion-reduce:transition-none group-hover/row:pr-24 group-focus-within/row:pr-24";
+/** A part on no operation starts right of its kit arrow's slot. */
+const METHOD_LINE = "pl-4";
 /** Each row's left: the drag grip's own space, clear of the selection bar and the rails. */
 const GUTTER = "pl-5 pr-3";
 /**
@@ -504,7 +511,7 @@ const LINE_START: Record<DropLevel, string> = {
   operation: "left-2",
   step: "left-[54px]",
   underStep: "left-[88px]",
-  method: "left-5"
+  method: "left-9"
 };
 
 /**
@@ -1106,7 +1113,7 @@ function OperationVersion({ value }: { value: unknown }) {
   if (typeof value !== "number") return null;
   return (
     <span
-      className="shrink-0 font-mono text-[11px] text-muted-foreground"
+      className="shrink-0 font-mono text-[11px] leading-none text-muted-foreground"
       title={t`Version ${value} of this operation. It goes up by one in each release that changes the operation.`}
     >
       v{value}
@@ -1295,10 +1302,11 @@ function OperationTitle({
   const correction = useCorrectionNumber(useLevel(opKey));
   const name = text(values.description);
   return (
-    <span className="flex min-w-0 items-center gap-2 leading-6">
+    <span className="flex h-6 min-w-0 items-baseline gap-2 leading-6">
       <span
         className={cn(
-          "shrink-0 rounded border px-1.5 font-mono text-[11px] font-semibold transition-colors duration-150",
+          // Its margin keeps it from making the line, and the row, taller.
+          "-my-0.5 shrink-0 rounded border px-1.5 font-mono text-[11px] font-semibold transition-colors duration-150",
           selected
             ? "border-primary bg-primary text-primary-foreground"
             : "border-border bg-card text-muted-foreground"
@@ -1547,7 +1555,7 @@ const Step = memo(function Step({
         selected={isSelected}
         tabStop={tabStop === stepKey}
         onSelect={onSelect}
-        className="h-9"
+        className={cn(LINE, "h-9")}
         takes={STEP_TAKES}
       >
         <span
@@ -1559,11 +1567,17 @@ const Step = memo(function Step({
           aria-hidden
           className={cn(
             NODE,
-            "place-items-center rounded-full border font-mono text-[10.5px] font-semibold transition-colors duration-150",
+            // A whole-pixel size on its own line height: a fractional one is
+            // snapped and leaves the digit high in the circle.
+            "place-items-center rounded-full border font-mono text-[11px] leading-none font-semibold transition-colors duration-150",
             isSelected
               ? "border-primary bg-primary text-primary-foreground"
               : "border-muted-foreground/40 bg-card text-muted-foreground",
-            off && "opacity-60"
+            // Its number and edge fade, not its fill: the rail must not show through.
+            off &&
+              (isSelected
+                ? "text-primary-foreground/60"
+                : "border-muted-foreground/25 text-muted-foreground/60")
           )}
         >
           {number}
@@ -1571,7 +1585,7 @@ const Step = memo(function Step({
         <span
           className={cn(
             NAME,
-            "flex items-center gap-2 pl-[68px]",
+            "flex items-baseline gap-2 pl-[68px]",
             off && "text-muted-foreground"
           )}
         >
@@ -1703,7 +1717,8 @@ function SubLine({
         className={cn(
           NAME,
           "flex min-w-0 items-center gap-1.5",
-          place === "method" ? "pl-7" : "pl-[94px]"
+          // Under the part number of the line it belongs to.
+          place === "method" ? "pl-[38px]" : "pl-[90px]"
         )}
       >
         {children}
@@ -1894,14 +1909,16 @@ function Corrections({
       className={cn(ROW, "mt-4 border-t border-border pt-2")}
     >
       <div className={cn(GUTTER, "col-span-full flex items-center gap-2 pb-1")}>
-        <h3 className="text-sm font-semibold">
-          <Trans>Corrections</Trans>
-        </h3>
-        {corrections.length > 0 && (
-          <span className="text-xs tabular-nums text-muted-foreground">
-            {corrections.length}
-          </span>
-        )}
+        <div className="flex items-baseline gap-2">
+          <h3 className="text-sm font-semibold">
+            <Trans>Corrections</Trans>
+          </h3>
+          {corrections.length > 0 && (
+            <span className="text-xs tabular-nums text-muted-foreground">
+              {corrections.length}
+            </span>
+          )}
+        </div>
         <span className="flex-1" />
         <button
           type="button"
@@ -2005,16 +2022,16 @@ const Correction = memo(function Correction({
             />
           </button>
           <span className="flex min-w-0 flex-col gap-0.5">
-            <span className="flex min-w-0 items-center gap-2 leading-6">
+            <span className="flex h-6 min-w-0 items-baseline gap-2 leading-6">
               <span
                 className={cn(
-                  "flex shrink-0 items-center gap-1 rounded border px-1.5 font-mono text-[11px] font-semibold transition-colors duration-150",
+                  "-my-0.5 flex shrink-0 items-baseline gap-1 rounded border px-1.5 font-mono text-[11px] font-semibold transition-colors duration-150",
                   isSelected
                     ? "border-primary bg-primary text-primary-foreground"
                     : "border-amber-500/40 bg-card text-amber-700 dark:text-amber-500"
                 )}
               >
-                <LuWrench aria-hidden className="size-3" />
+                <LuWrench aria-hidden className="size-3 self-center" />
                 <Trans>C{number}</Trans>
               </span>
               <span className="truncate font-semibold" title={name}>
@@ -2145,7 +2162,7 @@ function LineName({
   id: string;
   name: string | undefined;
   selected: boolean;
-  /** A kit's open or close, first on the row like an operation's chevron. */
+  /** A kit's open or close, in its own slot left of the mark, so a kit's mark and number line up with every other line's. */
   toggle?: ReactNode;
 }) {
   return (
@@ -2173,9 +2190,9 @@ function LineName({
       )}
       <span
         className={cn(
-          "flex min-w-0 items-center gap-2",
+          "flex min-w-0 items-baseline gap-2",
           // Under a step, a line starts where the step's name starts.
-          place !== "method" && "pl-[68px]"
+          place === "method" ? METHOD_LINE : "pl-[68px]"
         )}
       >
         {toggle}
@@ -2185,7 +2202,7 @@ function LineName({
           <span
             aria-hidden
             className={cn(
-              "-m-[3px] grid size-5 shrink-0 place-items-center rounded-md transition-colors duration-150",
+              "-m-[3px] grid size-5 shrink-0 place-items-center self-center rounded-md transition-colors duration-150",
               selected
                 ? "bg-primary text-primary-foreground"
                 : "text-muted-foreground"
@@ -2245,7 +2262,7 @@ const Material = memo(function Material({
         selected={selected}
         tabStop={tabStop}
         onSelect={onSelect}
-        className="h-8"
+        className={cn(LINE, "h-8")}
         takes={place === "method" ? METHOD_TAKES : LINE_TAKES}
         listedUnder={step}
       >
@@ -2260,6 +2277,7 @@ const Material = memo(function Material({
             kitParts && (
               <KitToggle
                 open={kitOpen}
+                place={place}
                 onToggle={() => setKitOpen((open) => !open)}
               />
             )
@@ -2297,9 +2315,11 @@ const Material = memo(function Material({
 /** The chevron that shows or hides a kit line's parts. */
 function KitToggle({
   open,
+  place,
   onToggle
 }: {
   open: boolean;
+  place: LinePlace;
   onToggle: () => void;
 }) {
   const { t } = useLingui();
@@ -2309,7 +2329,10 @@ function KitToggle({
       aria-expanded={open}
       aria-label={open ? t`Hide kit parts` : t`Show kit parts`}
       onClick={onToggle}
-      className="-my-1 grid size-5 shrink-0 place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
+      className={cn(
+        "absolute top-1/2 grid h-5 w-4 -translate-y-1/2 place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground",
+        place === "method" ? "left-5" : "left-[72px]"
+      )}
     >
       <LuChevronRight
         aria-hidden
@@ -2475,7 +2498,7 @@ const Tool = memo(function Tool({
       selected={selected}
       tabStop={tabStop}
       onSelect={onSelect}
-      className="h-8"
+      className={cn(LINE, "h-8")}
       takes={LINE_TAKES}
       listedUnder={step}
     >
@@ -2912,8 +2935,8 @@ function ChangeMark({ rowKey }: { rowKey: RowKey }) {
       <WaitingMark rowKey={rowKey} />
       <ChangeWord rowKey={rowKey} change={change} />
       {blocked && (
-        <span className="flex items-center gap-1 text-destructive">
-          <LuTriangleAlert className="size-3.5 shrink-0" />
+        <span className="flex items-baseline gap-1 text-destructive">
+          <LuTriangleAlert className="size-3.5 shrink-0 self-center" />
           <Trans>Can't be saved</Trans>
         </span>
       )}
@@ -2978,8 +3001,11 @@ function EditedMark({ rowKey }: { rowKey: RowKey }) {
 
 function Mark({ tone, children }: { tone: string; children: ReactNode }) {
   return (
-    <span className={cn("flex items-center gap-1.5 truncate", tone)}>
-      <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-current" />
+    <span className={cn("flex items-baseline gap-1.5 truncate", tone)}>
+      <span
+        aria-hidden
+        className="size-1.5 shrink-0 self-center rounded-full bg-current"
+      />
       {children}
     </span>
   );
