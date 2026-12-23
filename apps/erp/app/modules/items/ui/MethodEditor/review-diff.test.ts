@@ -124,6 +124,22 @@ const setup = () => {
 };
 
 describe("reviewGroups", () => {
+  it("names an operation that runs with another by its shared number, in a request's review too", () => {
+    const d = doc();
+    d.rows.operation[1]!.operationOrder = "With Previous";
+    const model = buildModel(d);
+    const diff: RevisionChange[] = [
+      {
+        entity: "operation",
+        lineageId: "o20",
+        op: "update",
+        fields: { laborTime: { before: 2, after: 3 } }
+      }
+    ];
+    const groups = reviewGroups(reviewContext(model, d.labels, diff), diff, []);
+    expect(groups.map((g) => [g.order, g.name])).toEqual([["1b", "Weld"]]);
+  });
+
   it("groups changes by operation in the method's order, then the parts of the whole method", () => {
     const { model, labels } = setup();
     const diff: RevisionChange[] = [

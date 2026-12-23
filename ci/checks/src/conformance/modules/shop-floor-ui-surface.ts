@@ -66,6 +66,9 @@ export const shopFloorUiSurface = defineCheck({
       "AssemblyStepDone",
       "AssemblyStepPrimary",
       "CompletePassedButton",
+      // The correction a step result calls for: the MES prompt and the ERP
+      // preview's sample prompt draw it inside their own dialogs.
+      "CorrectionSummary",
       "MentionCard",
       "MentionCardActions",
       "MentionCardFigures",

@@ -328,6 +328,35 @@ describe("toChangeset levels", () => {
     ).toEqual([]);
   });
 
+  it("counts each trigger as the review tells it: one added, one removed, one moved to another correction", () => {
+    const step = rowKey("step", "s2");
+    const added = fresh();
+    setTrigger(added, step, CRACK, CORRECTION);
+    expect(countChanges(added)).toMatchObject({ created: 1, edited: 0 });
+
+    const removed = fresh();
+    setTrigger(removed, step, BURR, null);
+    expect(countChanges(removed)).toMatchObject({ deleted: 1, edited: 0 });
+
+    const moved = fresh();
+    createRow(
+      moved,
+      {
+        entity: "correction",
+        parent: null,
+        fields: { name: "Other", returnTo: "Continue", order: 2 }
+      },
+      "c2"
+    );
+    setTrigger(moved, step, BURR, rowKey("correction", "c2"));
+    // The new correction, and the step whose result now leads to it.
+    expect(countChanges(moved)).toMatchObject({
+      created: 1,
+      deleted: 0,
+      edited: 1
+    });
+  });
+
   it("a deleted correction is named alone: its own rows and triggers go with it", () => {
     const m = fresh();
     deleteRows(m, [CORRECTION]);

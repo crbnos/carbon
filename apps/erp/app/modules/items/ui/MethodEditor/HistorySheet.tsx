@@ -210,13 +210,16 @@ function ReleaseEvents({ makeMethodId }: { makeMethodId: string }) {
     <>
       {released && (
         <li className="flex items-start gap-3 rounded-lg border border-border px-3 py-2">
-          <EmployeeAvatar
-            employeeId={released.by}
-            size="xxs"
-            withName={false}
-          />
+          {/* As tall as the entry's first line, so the avatar is centred on it. */}
+          <span className="flex h-6 shrink-0 items-center">
+            <EmployeeAvatar
+              employeeId={released.by}
+              size="xxs"
+              withName={false}
+            />
+          </span>
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2 text-sm">
+            <span className="flex min-h-6 min-w-0 flex-wrap items-center gap-x-2 text-sm">
               <Badge variant="green" className="shrink-0">
                 <LuTag className="mr-1 size-3" />
                 {released.versionLabel
@@ -257,13 +260,16 @@ function ReleaseEvents({ makeMethodId }: { makeMethodId: string }) {
           key={request.id}
           className="flex items-start gap-3 rounded-lg border border-border px-3 py-2"
         >
-          <EmployeeAvatar
-            employeeId={request.requestedBy}
-            size="xxs"
-            withName={false}
-          />
+          {/* As tall as the entry's first line, so the avatar is centred on it. */}
+          <span className="flex h-6 shrink-0 items-center">
+            <EmployeeAvatar
+              employeeId={request.requestedBy}
+              size="xxs"
+              withName={false}
+            />
+          </span>
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2 text-sm">
+            <span className="flex min-h-6 min-w-0 flex-wrap items-center gap-x-2 text-sm">
               <ReleaseRequestBadge status={request.status} />
               <span className="font-medium">
                 {request.requestedByName ?? t`Someone`}
@@ -375,29 +381,33 @@ function Commit({
         aria-expanded={isOpen}
         className="flex w-full min-w-0 items-start gap-3 px-3 py-2 text-left hover:bg-accent/50"
       >
-        <EmployeeAvatar
-          employeeId={commit.createdBy}
-          size="xxs"
-          withName={false}
-        />
+        {/* As tall as the entry's first line, so the avatar is centred on it. */}
+        <span className="flex h-6 shrink-0 items-center">
+          <EmployeeAvatar
+            employeeId={commit.createdBy}
+            size="xxs"
+            withName={false}
+          />
+        </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="flex min-w-0 flex-wrap items-center gap-x-2 text-sm">
+          <span className="flex min-h-6 min-w-0 flex-wrap items-center gap-x-2 text-sm">
             <ChangeSizeBadge size={commit.changeSize} />
             <span className="font-medium">{who}</span>
             <span className="text-xs text-muted-foreground">
               {when} · <SourceText source={commit.source} />
             </span>
           </span>
-          {commit.message && (
+          {/* A copy's message is the server's own name for the copy, not words a person wrote: "by a copy" says it. */}
+          {commit.message && commit.source !== "Copy" && (
             <span className="text-sm text-muted-foreground">
               {commit.message}
             </span>
           )}
         </span>
         {isOpen ? (
-          <LuChevronDown className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+          <LuChevronDown className="mt-1 size-4 shrink-0 text-muted-foreground" />
         ) : (
-          <LuChevronRight className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+          <LuChevronRight className="mt-1 size-4 shrink-0 text-muted-foreground" />
         )}
       </button>
       {commit.approvedBy && <ApprovalLine commit={commit} />}

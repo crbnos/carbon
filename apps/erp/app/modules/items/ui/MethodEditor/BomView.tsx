@@ -12,7 +12,9 @@ import {
   buildMaterialsList,
   type KitPart,
   type MaterialGroup,
-  type MaterialRow
+  type MaterialRow,
+  type KitUseAt,
+  kitUsesByOperation
 } from "./materials-list";
 import { RowWarningMark } from "./MethodWarnings";
 import { useSelection } from "./selection";
@@ -83,6 +85,8 @@ function BomList({
     ...head,
     labels: itemLabels
   });
+  // What an operation that only takes kit parts shows under its name.
+  const kitUses = kitUsesByOperation(groups);
   // The routing's operations, then each correction's: their own numbers.
   const labels = new Map(operationLabels(model));
   for (const correction of corrections)
@@ -147,6 +151,7 @@ function BomList({
           <Group
             key={group.operation ?? ""}
             group={group}
+            kitUses={group.operation ? kitUses.get(group.operation) : undefined}
             model={model}
             labels={labels}
             primary={primary}
@@ -203,9 +208,12 @@ function Group({
   open,
   onToggle,
   onSelect,
-  onOpenChild
+  onOpenChild,
+  kitUses
 }: {
   group: MaterialGroup;
+  /** The kit parts this operation's steps take, issued earlier with their kit. */
+  kitUses?: readonly KitUseAt[];
   model: MethodModel;
   labels: ReadonlyMap<RowKey, string>;
   primary: RowKey | null;
@@ -248,7 +256,35 @@ function Group({
           onOpenChild={onOpenChild}
         />
       ))}
+      {kitUses?.map((use) => (
+        <KitUseLine
+          key={`${use.kit}:${use.itemId}:${use.step}`}
+          use={use}
+          model={model}
+        />
+      ))}
     </>
+  );
+}
+
+/** A kit part a step of this operation takes: read only, the kit line issued it. */
+function KitUseLine({ use, model }: { use: KitUseAt; model: MethodModel }) {
+  const formatQuantity = useQuantityFormatter();
+  const items = useLabels().items;
+  const id = items[use.itemId]?.readableIdWithRevision ?? "…";
+  const kitId = items[use.kitItemId]?.readableIdWithRevision ?? "…";
+  const quantity = formatQuantity(use.quantity);
+  const step = model.rows.get(use.step);
+  const name = step
+    ? String(rowValues(step, model.edits.get(use.step)).name ?? "")
+    : "";
+  return (
+    <div className="col-span-full truncate px-3.5 py-1 pl-9 text-sm text-muted-foreground">
+      <span className="font-medium text-foreground">{id}</span> ×{quantity}{" "}
+      <Trans>
+        from kit {kitId} · {name}
+      </Trans>
+    </div>
   );
 }
 
@@ -525,9 +561,7 @@ function KitPartLines({
         })}
       {part.unplaced > 0 && (
         <li className="truncate pl-4 text-xs text-muted-foreground">
-          <Trans>
-            {unplaced} not placed: issued with the kit, used at no step
-          </Trans>
+          <Trans>{unplaced} not placed at any step: issued with the kit</Trans>
         </li>
       )}
     </>

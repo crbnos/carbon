@@ -1851,6 +1851,19 @@ export function partFieldsOf(
   };
 }
 
+/**
+ * PURE. Whether a part line is a kit because its part is one. A part flagged
+ * Loose Kit is a tote of parts: a line that makes it to order issues its
+ * parts into the job, as there is nothing to build. The line's own Kit switch
+ * is then on without asking again; it stays a choice for a part with no flag.
+ */
+export function isKitByItem(
+  item: { looseKit?: boolean | null } | null | undefined,
+  methodType: unknown
+): boolean {
+  return item?.looseKit === true && methodType === "Make to Order";
+}
+
 /** What a material line takes from its item when the change does not say. */
 export type MaterialItemDefaults = {
   itemTrackingType: string | null;

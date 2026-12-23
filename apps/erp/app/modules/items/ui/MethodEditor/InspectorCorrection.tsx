@@ -37,6 +37,7 @@ import { Number as NumberField, TextArea } from "~/components/Form";
 import {
   correctionTriggers,
   earlierOperations,
+  likelyEarlierOperation,
   resultKey,
   stepResultsOf,
   uniqueCorrectionName
@@ -119,6 +120,7 @@ export const RETURN_ICON: Record<ReturnTo, ReactNode> = {
 export function CorrectionFields() {
   const { t } = useLingui();
   const { row, set, isDisabled } = useRowForm();
+  const store = useMethodEditorStore();
   const v = row.values as unknown as CorrectionValues;
   const options = useMethodEditor(
     useShallow((s) => earlierOperations(s.model, row.key))
@@ -130,10 +132,14 @@ export function CorrectionFields() {
   const targetLate = !!target && !targetGone && !options.includes(target);
   const pick = (returnTo: ReturnTo) => {
     if (returnTo === v.returnTo) return;
-    // Only a correction that goes back names an operation; the latest one it may go back to is the likeliest.
+    // Only a correction that goes back names an operation.
     set(
       returnTo === "Earlier Operation"
-        ? { returnTo, targetOperation: target ?? options.at(-1) ?? null }
+        ? {
+            returnTo,
+            targetOperation:
+              target ?? likelyEarlierOperation(store.getState().model, row.key)
+          }
         : { returnTo, targetOperation: null }
     );
   };

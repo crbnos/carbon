@@ -24,7 +24,6 @@ import {
   type MethodModel,
   operationLabel,
   operationLabels,
-  operationNumbers,
   type RowKey,
   rowKey,
   rowValues,
@@ -385,10 +384,10 @@ export function placeOfRow(
   const next = list[at + 1];
   const operation =
     parent && model.rows.get(parent)?.entity === "operation"
-      ? (operationNumbers(model).get(parent) ?? null)
+      ? (operationLabels(model).get(parent) ?? null)
       : null;
   return {
-    operation: operation === null ? null : String(operation),
+    operation,
     step: step ? name(step) : null,
     at: at + 1,
     of: list.length,
@@ -427,10 +426,8 @@ export function reviewContext(
     labels,
     opOrder: (lineageId) => {
       if (planned.has(lineageId)) return text(planned.get(lineageId));
-      const number = operationNumbers(model).get(
-        rowKey("operation", lineageId)
-      );
-      return number === undefined ? null : String(number);
+      // The label the editor shows: operations that run together share a number ("3b").
+      return operationLabels(model).get(rowKey("operation", lineageId)) ?? null;
     },
     labelOf: null
   };

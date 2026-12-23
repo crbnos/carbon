@@ -32,6 +32,8 @@ export {
   MentionCardLoading,
   MentionCardNote
 } from "./MentionCard";
+export type { CorrectionSummaryProps } from "./CorrectionSummary";
+export { CorrectionSummary } from "./CorrectionSummary";
 export type { MentionTarget, RenderMention } from "./MentionLinks";
 export { OPERATOR_SCREEN_CONTAINER } from "./OperatorScreen";
 export { ProcedureStepTypeIcon } from "./ProcedureStepTypeIcon";

@@ -5,12 +5,14 @@
 import { describe, expect, it } from "vitest";
 import type { MethodDocument } from "../../items.utils";
 import {
+  correctionStartedBy,
   correctionTriggers,
   earlierOperations,
+  likelyEarlierOperation,
   stepResultsOf,
   uniqueCorrectionName
 } from "./corrections";
-import { buildModel, rowKey, setFields } from "./state/model";
+import { buildModel, rowKey, setFields, setTrigger } from "./state/model";
 
 const doc = (): MethodDocument => ({
   root: {
@@ -109,6 +111,54 @@ describe("earlierOperations", () => {
       "operation:o1",
       "operation:o2"
     ]);
+  });
+});
+
+describe("likelyEarlierOperation", () => {
+  it("is the latest operation before the result that starts the correction", () => {
+    const m = buildModel(doc());
+    expect(likelyEarlierOperation(m, rowKey("correction", "c1"))).toBe(
+      "operation:o2"
+    );
+  });
+
+  it("is none while no result starts the correction", () => {
+    const head = doc();
+    head.correctionRows = { ...head.correctionRows!, correctionTrigger: [] };
+    const m = buildModel(head);
+    expect(likelyEarlierOperation(m, rowKey("correction", "c1"))).toBeNull();
+  });
+});
+
+describe("correctionStartedBy", () => {
+  const STEP = rowKey("step", "s3");
+  const C1 = rowKey("correction", "c1");
+
+  it("names the correction a recorded list option starts, and none for an option that continues", () => {
+    const m = buildModel(doc());
+    expect(correctionStartedBy(m, STEP, { value: "Burr" })).toEqual({
+      correction: C1,
+      reason: "Burr"
+    });
+    expect(correctionStartedBy(m, STEP, { value: "Good" })).toBeNull();
+  });
+
+  it("names the correction a measurement below its lowest or above its highest allowed value starts", () => {
+    const m = buildModel(doc());
+    setFields(m, STEP, { type: "Measurement", minValue: 10, maxValue: 12 });
+    setTrigger(
+      m,
+      STEP,
+      { listValue: null, measurementCondition: "Below Minimum" },
+      C1
+    );
+    expect(correctionStartedBy(m, STEP, { numericValue: 9.9 })).toEqual({
+      correction: C1,
+      reason: "Below Minimum"
+    });
+    // In range, and above the highest with no correction for that side.
+    expect(correctionStartedBy(m, STEP, { numericValue: 10 })).toBeNull();
+    expect(correctionStartedBy(m, STEP, { numericValue: 12.5 })).toBeNull();
   });
 });
 

@@ -12,6 +12,7 @@ import {
   Modal,
   ModalBody,
   ModalContent,
+  ModalDescription,
   ModalFooter,
   ModalHeader,
   ModalTitle,
@@ -34,6 +35,7 @@ import {
   type StepType
 } from "@carbon/shop-floor";
 import {
+  CorrectionSummary,
   type InstructionsConfig,
   JobOperationRun,
   joinDetails,
@@ -70,6 +72,7 @@ import { useResizeObserver } from "~/hooks/useResizeObserver";
 import { useItems } from "~/stores";
 import { makeDurations } from "~/utils/duration";
 import { getPrivateUrl } from "~/utils/path";
+import { correctionStartedBy } from "./corrections";
 import {
   type AssemblyRecordProps,
   SampleAssemblyRun
@@ -90,6 +93,7 @@ import {
   useChildren,
   useLabels,
   useMethodEditor,
+  useMethodEditorStore,
   useOperationNumber,
   useRow
 } from "./state/hooks";
@@ -98,6 +102,7 @@ import {
   groupKey,
   isOff,
   type MethodModel,
+  operationLabel,
   type RowKey,
   rowValues
 } from "./state/model";
@@ -962,16 +967,112 @@ function RecordModal({
   onClose: () => void;
   onRecord: (record: SampleRecord) => void;
 }) {
+  const store = useMethodEditorStore();
+  // The correction the last recorded result starts: the floor asks the
+  // operator about it, so the sample job asks too.
+  const [started, setStarted] = useState<StartedCorrection | null>(null);
   return (
-    <Modal open={open} onOpenChange={(next) => !next && onClose()}>
+    <>
+      <Modal open={open} onOpenChange={(next) => !next && onClose()}>
+        <ModalContent>
+          <RecordForm
+            key={step.id}
+            step={step}
+            record={record}
+            onClose={onClose}
+            onRecord={(next) => {
+              onRecord(next);
+              setStarted(
+                correctionStartedBy(
+                  store.getState().model,
+                  step.id as RowKey,
+                  next
+                )
+              );
+            }}
+          />
+        </ModalContent>
+      </Modal>
+      <SampleCorrectionPrompt
+        started={started}
+        onClose={() => setStarted(null)}
+      />
+    </>
+  );
+}
+
+type StartedCorrection = { correction: RowKey; reason: string };
+
+/**
+ * The floor's "Start a correction?" prompt, on the sample job: what the
+ * operator is asked after a result the method sends to a correction. Nothing
+ * starts; both answers close it.
+ */
+function SampleCorrectionPrompt({
+  started,
+  onClose
+}: {
+  started: StartedCorrection | null;
+  onClose: () => void;
+}) {
+  const { t } = useLingui();
+  const correction = useMethodEditor(
+    useShallow((s) => {
+      const row = started ? s.model.rows.get(started.correction) : undefined;
+      if (!row || !started) return null;
+      const v = rowValues(row, s.model.edits.get(started.correction));
+      const target =
+        typeof v.targetOperation === "string"
+          ? (v.targetOperation as RowKey)
+          : null;
+      return {
+        name: text(v.name),
+        returnTo: text(v.returnTo),
+        // An operation that is gone has no label: the floor says so too.
+        targetOperation:
+          (target &&
+            s.model.rows.has(target) &&
+            operationLabel(s.model, target)) ||
+          null,
+        maxAttempts: typeof v.maxAttempts === "number" ? v.maxAttempts : null
+      };
+    })
+  );
+  const reason = started?.reason ?? "";
+  return (
+    <Modal
+      open={started !== null && correction !== null}
+      onOpenChange={(next) => !next && onClose()}
+    >
       <ModalContent>
-        <RecordForm
-          key={step.id}
-          step={step}
-          record={record}
-          onClose={onClose}
-          onRecord={onRecord}
-        />
+        <ModalHeader>
+          <ModalTitle>
+            <Trans>Start a correction?</Trans>
+          </ModalTitle>
+          <ModalDescription>
+            {t`"${reason}" calls for a correction on this unit.`}
+          </ModalDescription>
+        </ModalHeader>
+        <ModalBody>
+          {correction && (
+            // The sample unit has run no correction yet.
+            <CorrectionSummary {...correction} uses={0} />
+          )}
+        </ModalBody>
+        <ModalFooter>
+          <Button variant="secondary" size="lg" onClick={onClose}>
+            <Trans>No correction</Trans>
+          </Button>
+          <Button
+            size="lg"
+            onClick={() => {
+              onClose();
+              toast.info(t`On a job, the unit now runs this correction.`);
+            }}
+          >
+            <Trans>Start correction</Trans>
+          </Button>
+        </ModalFooter>
       </ModalContent>
     </Modal>
   );

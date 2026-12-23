@@ -258,6 +258,43 @@ export function buildMaterialsList(
   });
 }
 
+/** A kit part an operation's step takes, issued earlier with its kit. */
+export type KitUseAt = {
+  /** The kit line's key and the part's item: one line per kit part and step. */
+  kit: RowKey;
+  kitItemId: string;
+  itemId: string;
+  step: RowKey;
+  quantity: number;
+};
+
+/**
+ * PURE. The kit parts each operation's steps take, by operation, in the order
+ * the kit lines and their parts are listed: what an operation that only takes
+ * kit parts has to show under its name.
+ */
+export function kitUsesByOperation(
+  groups: readonly MaterialGroup[]
+): Map<RowKey, KitUseAt[]> {
+  const byOperation = new Map<RowKey, KitUseAt[]>();
+  for (const group of groups)
+    for (const row of group.rows)
+      for (const part of row.kitParts ?? [])
+        for (const use of part.uses) {
+          if (!use.operation) continue;
+          const list = byOperation.get(use.operation) ?? [];
+          list.push({
+            kit: row.key,
+            kitItemId: row.itemId,
+            itemId: part.itemId,
+            step: use.step,
+            quantity: use.quantity
+          });
+          byOperation.set(use.operation, list);
+        }
+  return byOperation;
+}
+
 /** A correction's own parts: its number ("C1"), its name and its part groups. */
 export type CorrectionMaterials = {
   correction: RowKey;

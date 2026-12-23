@@ -27,6 +27,7 @@ import { useWorkCenters } from "~/components/Form/WorkCenter";
 import { useDrawerItem, usePermissions } from "~/hooks";
 import {
   canWriteField,
+  isKitByItem,
   partFieldsOf,
   workCenterRunsProcess
 } from "~/modules/items/items.utils";
@@ -101,7 +102,8 @@ export function AddRowPicker({
     <Modal open={target !== null} onOpenChange={(open) => !open && onClose()}>
       <ModalContent
         aria-describedby={undefined}
-        className="overflow-hidden p-0"
+        // The close button sits in the search row, centred on it.
+        className="overflow-hidden p-0 [&>button[type=button]]:top-0.5 [&>button[type=button]]:right-2 [&>button[type=button]]:p-3"
       >
         <ModalTitle className="sr-only">{title}</ModalTitle>
         {target?.entity === "operation" ? (
@@ -205,7 +207,7 @@ function ProcessResults({
                 value={`+ ${name}`}
                 onSelect={() => create.open(name)}
               >
-                <LuCirclePlus className="size-4" aria-hidden />
+                <LuCirclePlus className="mr-2 size-4" aria-hidden />
                 {name ? t`Create process "${name}"` : t`Create process`}
               </CommandItem>
             </CommandGroup>
@@ -268,6 +270,8 @@ function ItemPick({
           unitOfMeasureCode: "EA",
           ...partFieldsOf(item, root.type),
           ...(methodType && { methodType }),
+          // A part flagged Loose Kit is a kit on the line without asking again.
+          ...(isKitByItem(item, methodType) && { kit: true }),
           quantity: 1
         }
       },

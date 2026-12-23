@@ -33,7 +33,9 @@ export type MethodWarningCode =
   | "list-no-options"
   | "inspection-no-result"
   | "mentions-missing-part"
-  | "work-center-not-process";
+  | "work-center-not-process"
+  | "inspection-operation-steps"
+  | "inspection-operation-no-plan";
 
 /** The processes each active work center runs, by work center id. */
 export type WorkCenterProcesses = ReadonlyMap<string, readonly string[]>;
@@ -199,6 +201,31 @@ export function methodWarnings(
     )
       push("work-center-not-process", op);
   }
+
+  // An Inspection operation opens an inspection on the shop floor: its
+  // inspection plan, never its steps. A step there is not shown, so a result
+  // of it starts no correction; with no plan, only an overall result is recorded.
+  for (const op of operations) {
+    if (isOff(model, op)) continue;
+    const v = rowValues(model.rows.get(op)!, model.edits.get(op));
+    if (v.operationType !== "Inspection") continue;
+    const steps = (
+      model.children.get(groupKey(op, "step")) ?? EMPTY_KEYS
+    ).filter((step) => !isGone(model, step) && !isOff(model, step)).length;
+    if (steps > 0) push("inspection-operation-steps", op, steps);
+    if (!v.inspectionDocumentId) push("inspection-operation-no-plan", op);
+  }
+
+  // A correction's own operations run on the floor as the routing's do: one
+  // with no work center cannot be scheduled. The flow reads only the routing's.
+  for (const correction of corrections)
+    for (const op of model.children.get(groupKey(correction, "operation")) ??
+      EMPTY_KEYS) {
+      if (isGone(model, op) || isOff(model, op)) continue;
+      const v = rowValues(model.rows.get(op)!, model.edits.get(op));
+      if (v.operationType !== "Outside Processing" && !v.workCenterId)
+        push("no-work-center", op);
+    }
 
   for (const op of operations) {
     if (isOff(model, op)) continue;

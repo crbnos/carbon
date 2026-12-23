@@ -8,6 +8,7 @@ import {
   EMPTY_KEYS,
   groupKey,
   isGone,
+  liveTriggers,
   type MethodModel,
   type RowKey,
   rowValues,
@@ -78,6 +79,58 @@ export function earlierOperations(
     if (at >= 0) first = Math.min(first, at);
   }
   return operations.slice(0, first);
+}
+
+/**
+ * PURE. The operation a correction most likely goes back to when it is first
+ * set to: the latest one before the result that starts it. None while nothing
+ * starts it: every operation is then allowed, and the last is never one a
+ * result can come after.
+ */
+export function likelyEarlierOperation(
+  m: MethodModel,
+  correction: RowKey
+): RowKey | null {
+  const started = triggersOf(m, correction).some(
+    ({ step }) => !isGone(m, step)
+  );
+  return started ? (earlierOperations(m, correction).at(-1) ?? null) : null;
+}
+
+/**
+ * PURE. The correction a step's recorded result starts, as the shop floor
+ * asks the operator: a List option or a Measurement outside its limits that
+ * the method sends to a correction. Null when the result continues.
+ */
+export function correctionStartedBy(
+  m: MethodModel,
+  step: RowKey,
+  record: { value?: string | null; numericValue?: number | null }
+): { correction: RowKey; reason: string } | null {
+  const row = m.rows.get(step);
+  if (!row) return null;
+  const v = rowValues(row, m.edits.get(step));
+  const number = record.numericValue;
+  const below =
+    number != null && typeof v.minValue === "number" && number < v.minValue;
+  const above =
+    number != null && typeof v.maxValue === "number" && number > v.maxValue;
+  for (const trigger of liveTriggers(m, step)) {
+    const met =
+      trigger.listValue !== null
+        ? record.value === trigger.listValue
+        : trigger.measurementCondition === "Below Minimum"
+          ? below
+          : trigger.measurementCondition === "Above Maximum"
+            ? above
+            : false;
+    if (met)
+      return {
+        correction: trigger.correction,
+        reason: trigger.listValue ?? trigger.measurementCondition ?? ""
+      };
+  }
+  return null;
 }
 
 /** PURE. The live triggers of a correction, each with its step's values, in routing order. */

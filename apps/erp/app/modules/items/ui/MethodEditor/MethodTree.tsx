@@ -960,16 +960,19 @@ export function MethodTree({
       <div className="flex items-center gap-2 py-2 pr-3 pl-3.5">
         {toolbar}
         <ViewSwitch view={view} onChange={setView} />
-        <MethodWarningsButton isDisabled={isDisabled} />
-        <button
-          type="button"
-          disabled={isDisabled}
-          onClick={() => onAddOperation()}
-          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-border px-3 text-sm font-medium hover:bg-accent disabled:opacity-50"
-        >
-          <LuPlus className="size-4" />
-          <Trans>Add operation</Trans>
-        </button>
+        {/* Held at the right with the warnings, so it does not move when they come and go. */}
+        <div className="ml-auto flex items-center gap-2">
+          <MethodWarningsButton isDisabled={isDisabled} />
+          <button
+            type="button"
+            disabled={isDisabled}
+            onClick={() => onAddOperation()}
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-border px-3 text-sm font-medium hover:bg-accent disabled:opacity-50"
+          >
+            <LuPlus className="size-4" />
+            <Trans>Add operation</Trans>
+          </button>
+        </div>
       </div>
       <TreeDnd isDisabled={isDisabled}>
         <MaterialFactsProvider onOpenChild={openChild}>
@@ -2135,7 +2138,7 @@ function KitPartLines({
         ×{formatQuantity(part.unplaced)}
       </span>
       <span className="truncate">
-        <Trans>not placed: issued with the kit, used at no step</Trans>
+        <Trans>not placed at any step: issued with the kit</Trans>
       </span>
     </SubLine>
   );
@@ -2177,8 +2180,8 @@ function KitPartLines({
             <span className="truncate">
               <Plural
                 value={unused.length}
-                one="# part not placed: issued with the kit, used at no step"
-                other="# parts not placed: issued with the kit, used at no step"
+                one="# part not placed at any step: issued with the kit"
+                other="# parts not placed at any step: issued with the kit"
               />
             </span>
           </button>

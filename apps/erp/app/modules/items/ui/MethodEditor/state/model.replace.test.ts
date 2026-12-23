@@ -324,7 +324,8 @@ describe("replaceMethod", () => {
     expect(methodSize(m)).toEqual({ operations: 2, parts: 2 });
     expect(countChanges(m)).toEqual({
       edited: 1,
-      created: 8,
+      // The 8 copied rows, and the copied step result that starts a correction.
+      created: 9,
       moved: 0,
       deleted: 5,
       // The copies' links, pointed at the copied rows.

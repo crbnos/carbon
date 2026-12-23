@@ -122,8 +122,8 @@ export function useWarningText(): (
         return t`A rework path goes back to an invisible operation.`;
       case "kit-parts-unplaced":
         return count === 1
-          ? t`1 part of this kit is used at no step.`
-          : t`${count} parts of this kit are used at no step.`;
+          ? t`1 kit part is not placed at any step.`
+          : t`${count} kit parts are not placed at any step.`;
       case "part-at-no-step":
         return t`Other parts on this operation are used at steps, but no step uses this one.`;
       case "part-off-operation":
@@ -144,6 +144,12 @@ export function useWarningText(): (
           : t`The instruction names ${count} parts that are not on this method.`;
       case "work-center-not-process":
         return t`This operation's work center does not run its process.`;
+      case "inspection-operation-steps":
+        return count === 1
+          ? t`The shop floor runs an Inspection operation's inspection plan, not its steps: this step is not shown, and its results start no correction. Make it a Process or Assembly operation to run the step.`
+          : t`The shop floor runs an Inspection operation's inspection plan, not its steps: these ${count} steps are not shown, and their results start no correction. Make it a Process or Assembly operation to run them.`;
+      case "inspection-operation-no-plan":
+        return t`This Inspection operation has no inspection plan, so the shop floor records only an overall pass or fail.`;
     }
   };
 }

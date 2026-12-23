@@ -42,6 +42,7 @@ import { useUser } from "~/hooks";
 import {
   canWriteField,
   type MethodLabels,
+  isKitByItem,
   partFieldsOf,
   workCenterRunsProcess
 } from "~/modules/items/items.utils";
@@ -679,6 +680,8 @@ export function PartFields() {
   );
   const material = useMaterialRow(row.key);
   const made = row.values.methodType === "Make to Order";
+  const item = useLabels().items[text(row.values.itemId)];
+  const kitByItem = isKitByItem(item, row.values.methodType);
   return (
     <>
       {material && (
@@ -700,8 +703,12 @@ export function PartFields() {
             excludeIds={rootItemIds}
             isDisabled={isDisabled}
             onPick={(item) => {
-              // A new item brings its type, name and unit, in one undoable change.
-              set(partFieldsOf(item, rootType));
+              // A new item brings its type, name and unit, in one undoable
+              // change, and makes the line a kit when the part is flagged one.
+              set({
+                ...partFieldsOf(item, rootType),
+                ...(isKitByItem(item, row.values.methodType) && { kit: true })
+              });
               reload();
             }}
           />
@@ -738,7 +745,12 @@ export function PartFields() {
             name="methodType"
             label={t`Source`}
             options={options(methodType)}
-            onChange={(picked) => set({ methodType: id(picked) })}
+            onChange={(picked) => {
+              const methodType = id(picked);
+              const kit = isKitByItem(item, methodType) && !row.values.kit;
+              set({ methodType, ...(kit && { kit: true }) });
+              if (kit) reload();
+            }}
           />
         </Field>
         {made && (
@@ -746,7 +758,13 @@ export function PartFields() {
             <Boolean
               name="kit"
               label={t`Kit`}
-              helperText={t`Issue its parts into this job and use them at this method's steps, instead of building it as a sub-assembly.`}
+              // The part's Loose Kit flag decides: the line asks only for a part with no flag.
+              isDisabled={kitByItem && !!row.values.kit}
+              helperText={
+                kitByItem
+                  ? t`This part is a loose kit, so its parts are issued into this job and used at this method's steps.`
+                  : t`Issue its parts into this job and use them at this method's steps, instead of building it as a sub-assembly.`
+              }
               onChange={(value) => set({ kit: value })}
             />
           </Field>

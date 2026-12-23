@@ -36,6 +36,7 @@ pnpm --filter @carbon/shop-floor exec vitest list
 - The inspection screen: `src/ui/inspection/InspectionRun.tsx`. `mode` `operation` is a job operation's lot; `verdict` a receipt or manual lot. A host wraps it in `InspectionScreenProvider` and derives the lot with `useInspectionLotState`.
 - The chrome: `src/ui/ScreenHeader.tsx` (`ScreenHeader` from `op-md`, `ScreenAppBar` below it). The MES's dispatch and service screens use it through `MesHeader`, `MesAppBar` and `MesBottomBar`.
 - Part mentions: the host's `renderMention` composes `MentionCard` (`src/ui/MentionCard.tsx`). `materialForItem` picks the job row (`src/mention.ts`).
+- The correction prompt's card: `CorrectionSummary` (`src/ui/CorrectionSummary.tsx`). The MES's `CorrectionPrompt` and the ERP preview's sample prompt draw it in their own dialogs.
 - The data shapes: `src/types.ts`, `src/ui/inspection/types.ts`.
 - The MES mounts: `apps/mes/app/components/JobOperation/JobOperation.tsx`, `apps/mes/app/components/AssemblyView.tsx`, and `InspectionView` and `ManualInspectionView` in `apps/mes/app/components/Inspection/`. The ERP mounts: `apps/erp/app/modules/items/ui/MethodEditor/ShopFloorPreview.tsx`, `ShopFloorPreview.assembly.tsx` and `ShopFloorPreview.inspection.tsx` beside it.
 

@@ -1615,6 +1615,26 @@ function triggersChanged(m: MethodModel, step: RowKey): boolean {
   );
 }
 
+/**
+ * A routing step's results by how they changed, as the review tells them: one
+ * that now starts a correction, one that no longer starts any, and one that
+ * starts another correction than saved.
+ */
+function triggerChanges(m: MethodModel, step: RowKey) {
+  const changes = { added: 0, removed: 0, moved: 0 };
+  if (!triggersChanged(m, step)) return changes;
+  const now = liveTriggers(m, step);
+  const was = baseLiveTriggers(m, step);
+  for (const t of now) {
+    const saved = was.find((w) => sameResult(w, t));
+    if (!saved) changes.added++;
+    else if (saved.correction !== t.correction) changes.moved++;
+  }
+  for (const w of was)
+    if (!now.some((t) => sameResult(w, t))) changes.removed++;
+  return changes;
+}
+
 /** A step whose links, points of use or triggers are its only change shows as edited. */
 const stepChanged = (m: MethodModel, step: RowKey) =>
   linksChanged(m, step) || usesChanged(m, step) || triggersChanged(m, step);
@@ -1719,9 +1739,10 @@ export function countChanges(m: MethodModel): ChangeCounts {
         if ((!m.moved.has(key) || inPlace(m, key)) && placeChanged(m, key))
           counts.moved++;
       } else counts.edited++;
-  // Each part or tool a step starts or stops using is a change of its own, as
-  // the review tells it. A step whose only other change is a use's quantity
-  // or its triggers is edited.
+  // Each part or tool a step starts or stops using, and each result that
+  // starts or stops starting a correction, is a change of its own, as the
+  // review tells it. A step whose only other change is a use's quantity, or a
+  // result that leads to another correction, is edited.
   for (const step of new Set([
     ...m.links.keys(),
     ...m.baseLinks.keys(),
@@ -1734,10 +1755,13 @@ export function countChanges(m: MethodModel): ChangeCounts {
     const { added, removed, requantified } = stepUseChanges(m, step);
     counts.linked += added;
     counts.unlinked += removed;
+    const triggers = triggerChanges(m, step);
+    counts.created += triggers.added;
+    counts.deleted += triggers.removed;
     if (
       !m.edits.has(step) &&
       !m.created.has(step) &&
-      (requantified || triggersChanged(m, step))
+      (requantified || triggers.moved > 0)
     )
       counts.edited++;
   }

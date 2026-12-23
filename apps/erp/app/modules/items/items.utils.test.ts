@@ -9,6 +9,7 @@ import {
   canWriteField,
   conflictField,
   diffMethod,
+  isKitByItem,
   type MethodDocument,
   type MethodRecorded,
   mergeMethodUpgrade,
@@ -2837,5 +2838,17 @@ describe("conflictField", () => {
   it("keeps any other field's name", () => {
     expect(conflictField("tool", "quantity")).toBe("quantity");
     expect(conflictField("operation", "description")).toBe("description");
+  });
+});
+
+describe("isKitByItem", () => {
+  it("makes a Make to Order line of a part flagged Loose Kit a kit", () => {
+    expect(isKitByItem({ looseKit: true }, "Make to Order")).toBe(true);
+  });
+
+  it("leaves a line a choice when its part has no flag or it is not made to order", () => {
+    expect(isKitByItem({ looseKit: false }, "Make to Order")).toBe(false);
+    expect(isKitByItem({ looseKit: true }, "Pull from Inventory")).toBe(false);
+    expect(isKitByItem(undefined, "Make to Order")).toBe(false);
   });
 });

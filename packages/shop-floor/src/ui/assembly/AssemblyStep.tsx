@@ -177,7 +177,8 @@ export const AssemblyStepActions = forwardRef<
           />
         </p>
       )}
-      <div className="flex w-full items-stretch gap-2">
+      {/* A container: the shortcut keys show only when the row has room for them. */}
+      <div className="@container flex w-full items-stretch gap-2">
         {children ? (
           // Space/Enter on the primary action is the step shortcut's own key.
           <div ref={primaryRef} className="min-w-0 flex-1">
@@ -187,7 +188,7 @@ export const AssemblyStepActions = forwardRef<
         <Button
           variant="outline"
           size="lg"
-          className="shrink-0"
+          className="shrink-0 px-4"
           isDisabled={isLastStep}
           onClick={onSkip}
           aria-keyshortcuts="ArrowRight"
@@ -197,7 +198,7 @@ export const AssemblyStepActions = forwardRef<
             aria-hidden
             shortcut="arrowright"
             variant="medium"
-            className="hidden op-md:flex"
+            className="hidden op-md:@min-[17rem]:flex"
           />
         </Button>
       </div>
@@ -280,7 +281,7 @@ export function AssemblyStepPrimary({
       leftIcon={<LuCheck />}
       isLoading={busy}
       isDisabled={disabled}
-      className="w-full"
+      className="w-full px-4"
       onClick={onClick}
       aria-keyshortcuts="Enter Space"
     >
@@ -289,7 +290,7 @@ export function AssemblyStepPrimary({
         aria-hidden
         shortcut="enter"
         variant="medium"
-        className="hidden op-md:flex"
+        className="hidden op-md:@min-[17rem]:flex"
       />
     </Button>
   );

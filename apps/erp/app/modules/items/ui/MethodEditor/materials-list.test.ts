@@ -4,7 +4,11 @@
 
 import { describe, expect, it } from "vitest";
 import type { MethodDocument, MethodRecorded } from "../../items.utils";
-import { buildCorrectionMaterials, buildMaterialsList } from "./materials-list";
+import {
+  buildCorrectionMaterials,
+  buildMaterialsList,
+  kitUsesByOperation
+} from "./materials-list";
 import { buildModel, createRow, rowKey } from "./state/model";
 
 const row = (id: string, values: Record<string, unknown>) => ({
@@ -149,6 +153,21 @@ const list = (
 };
 const rowOf = (groups: ReturnType<typeof list>, itemId: string) =>
   groups.flatMap((g) => g.rows).find((r) => r.itemId === itemId)!;
+
+describe("kitUsesByOperation", () => {
+  it("lists under each operation the kit parts its steps take", () => {
+    const uses = kitUsesByOperation(list());
+    expect(
+      [...uses].map(([operation, at]) => [
+        operation,
+        at.map((u) => [u.itemId, u.kitItemId, u.step, u.quantity])
+      ])
+    ).toEqual([
+      ["operation:L-op3", [["FS-2004", "FS-1200", "step:L-s3", 1]]],
+      ["operation:L-op4", [["FS-2005", "FS-1200", "step:L-s4", 1]]]
+    ]);
+  });
+});
 
 describe("buildMaterialsList", () => {
   it("groups lines by the operation that consumes them in routing order, a line with no operation under the first", () => {

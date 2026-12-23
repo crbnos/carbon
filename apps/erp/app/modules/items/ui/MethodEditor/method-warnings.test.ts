@@ -451,6 +451,102 @@ describe("work center and process", () => {
   });
 });
 
+describe("inspection operations", () => {
+  const inspection = (values: Record<string, unknown> = {}) =>
+    withRows({
+      operation: [
+        op("op1", 1),
+        { ...op("op2", 2), operationType: "Inspection", ...values }
+      ]
+    });
+  const found = (d: MethodDocument) =>
+    codes(d).filter(([code]) =>
+      String(code).startsWith("inspection-operation")
+    );
+
+  it("names an Inspection operation's steps: the floor runs its inspection plan, not them", () => {
+    expect(found(inspection({ inspectionDocumentId: "plan" }))).toEqual([
+      ["inspection-operation-steps", "operation:L-op2", 1]
+    ]);
+  });
+
+  it("names an Inspection operation with no inspection plan", () => {
+    const d = inspection();
+    d.rows.step = [step("s1", "op1")];
+    expect(found(d)).toEqual([
+      ["inspection-operation-no-plan", "operation:L-op2", null]
+    ]);
+  });
+
+  it("says nothing of a Process operation's steps, or of an Inspection operation that is off", () => {
+    expect(found(doc())).toEqual([]);
+    expect(found(inspection({ active: false }))).toEqual([]);
+  });
+});
+
+describe("a correction's own operations", () => {
+  const d = () =>
+    withRows(
+      {},
+      {
+        correctionRows: {
+          correction: [
+            {
+              id: "mcor_a",
+              name: "Rework",
+              description: null,
+              returnTo: "Re-inspect",
+              targetMethodOperationId: null,
+              maxAttempts: 1,
+              order: 1
+            }
+          ],
+          correctionTrigger: []
+        }
+      }
+    );
+
+  it("names one with no work center, as a routing operation is, until it has one", () => {
+    const head = d();
+    const model = buildModel(head);
+    const warn = () =>
+      methodWarnings(model, head, flowInputOf(model, head))
+        .filter((w) => w.code === "no-work-center")
+        .map((w) => w.target);
+    expect(warn()).toEqual([]);
+    createRow(
+      model,
+      {
+        entity: "operation",
+        parent: rowKey("correction", "mcor_a"),
+        fields: { description: "Repair", operationType: "Process" }
+      },
+      "rep"
+    );
+    // A correction's own row is keyed under its correction.
+    expect(warn()).toEqual(["operation:mcor_a/rep"]);
+    setFields(model, "operation:mcor_a/rep", { workCenterId: "wc" });
+    expect(warn()).toEqual([]);
+  });
+
+  it("names none for an outside operation", () => {
+    const head = d();
+    const model = buildModel(head);
+    createRow(
+      model,
+      {
+        entity: "operation",
+        parent: rowKey("correction", "mcor_a"),
+        fields: { operationType: "Outside Processing" }
+      },
+      "out"
+    );
+    expect(
+      methodWarnings(model, head, flowInputOf(model, head)).map((w) => w.code)
+    ).not.toContain("no-work-center");
+  });
+});
+
 describe("mentionedItemIds", () => {
   it("reads mention nodes from stored JSON text, and nothing from plain text", () => {
     expect(

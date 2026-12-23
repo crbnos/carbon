@@ -62,6 +62,8 @@ import {
 } from "./state/model";
 import type { Typing } from "./state/typing";
 
+const NO_SCANS: ReadonlySet<string> = new Set();
+
 /** What the record window of a step that takes a value gets: the preview's own `RecordModal` takes these props. */
 export type AssemblyRecordProps = {
   open: boolean;
@@ -280,6 +282,8 @@ export function SampleAssemblyRun({
   const [records, setRecords] = useState<UnitRecords>(NO_UNIT_RECORDS);
   const [events, setEvents] = useState<TimedEvent[]>([]);
   const [recordOpen, setRecordOpen] = useState(false);
+  // The tracked parts the sample operator scanned, by unit and part line.
+  const [scanned, setScanned] = useState<ReadonlySet<string>>(NO_SCANS);
 
   // The frame, not the browser, is the operator's viewport: the media's
   // heights read it through `--op-vh`.
@@ -331,6 +335,10 @@ export function SampleAssemblyRun({
   const parts = visibleMaterials.map((m) => {
     const item = itemOf(m.itemId);
     const label = m.itemId ? labels.items[m.itemId] : undefined;
+    const quantity = stepLinks.get(m.key) ?? m.quantity;
+    const tracked =
+      item?.itemTrackingType === "Serial" || item?.itemTrackingType === "Batch";
+    const scanKey = `${unit}:${m.key}`;
     return {
       key: m.key,
       usedHere: stepLinks.has(m.key),
@@ -338,12 +346,19 @@ export function SampleAssemblyRun({
         description: label?.name ?? item?.name ?? "",
         itemReadableId:
           label?.readableIdWithRevision ?? item?.readableIdWithRevision,
-        quantity: stepLinks.get(m.key) ?? m.quantity,
-        quantityIssued: 0,
+        quantity,
+        quantityIssued: scanned.has(scanKey) ? quantity : 0,
         requiresSerialTracking: item?.itemTrackingType === "Serial",
         requiresBatchTracking: item?.itemTrackingType === "Batch"
       },
-      onIssue: notInPreview,
+      // A tracked part's scan is mocked: the sample unit takes it, so the
+      // step can be finished as it is on the floor. Other issues are not.
+      onIssue: tracked
+        ? () => {
+            setScanned((prev) => new Set(prev).add(scanKey));
+            toast.info(t`Sample scan: the part is issued to this unit.`);
+          }
+        : notInPreview,
       onScrap: m.methodType === "Pull from Inventory" ? notInPreview : undefined
     };
   });
@@ -365,14 +380,14 @@ export function SampleAssemblyRun({
       kitOperationOrder: k.kitOperationOrder
     };
   });
-  // Nothing is ever issued on the sample job: a tracked part of the step waits for its scan.
+  // A tracked part of the step waits for its scan, until the sample scan issues it.
   const pendingScans =
     step && !record
       ? parts.filter(
           ({ usedHere, part }) =>
             usedHere &&
             (part.requiresSerialTracking || part.requiresBatchTracking) &&
-            part.quantity > 0
+            part.quantity > part.quantityIssued
         ).length
       : 0;
 

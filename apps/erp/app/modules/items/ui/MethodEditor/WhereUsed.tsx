@@ -196,7 +196,8 @@ function MatrixCell({
   return (
     <Td
       ref={drop.setNodeRef}
-      className={cn("align-top", dropping && "bg-accent")}
+      // Its own space above and below: a card never touches the row's neighbours.
+      className={cn("py-1.5 align-top", dropping && "bg-accent")}
     >
       {cell && (
         <div

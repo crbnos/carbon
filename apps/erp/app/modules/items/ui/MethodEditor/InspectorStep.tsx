@@ -393,10 +393,10 @@ function StepLinks({ operation }: { operation: RowKey }) {
   const { link, unlink } = store.getState();
   const addRow = useAddRow();
   const op = useOperationNumber(operation);
-  // With nothing of the operation's left to link, a new one is made on the
-  // operation and linked here, in one go.
-  const newPart = !isDisabled && view.parts.length === view.linkedParts.length;
-  const newTool = !isDisabled && view.tools.length === view.linkedTools.length;
+  // A new one is made on the operation and linked here, in one go: always
+  // offered, so a step is never a dead end while the operation has others to link.
+  const newPart = !isDisabled;
+  const newTool = !isDisabled;
   return (
     <div className="flex flex-col gap-4">
       <StepLinkEditor
