@@ -1,5 +1,6 @@
 {
   "packages/jobs/src/email/outbound.test.ts :: keepSandboxRecipients removes %s": "The only test of the bare-address rule: with isBareAddress always true, every other test passes while a list entry ending in an allowed domain carries a customer through the sandbox gate. The generated mutants do not reach that regex.",
   "packages/database/src/access/permissions.test.ts :: Permissions.all refuses a page named twice, whose level the gate could not say": "A type test: its @ts-expect-error is the assertion, which the typecheck runs and no mutant reaches. At run time `all` keeps the higher level, which another test proves.",
-  "packages/database/src/access/permissions.test.ts :: Permissions.some refuses a some inside a some or an all": "A type test: its @ts-expect-error lines are the assertion, which the typecheck runs and no mutant reaches."
+  "packages/database/src/access/permissions.test.ts :: Permissions.some refuses a some inside a some or an all": "A type test: its @ts-expect-error lines are the assertion, which the typecheck runs and no mutant reaches.",
+  "packages/ee/src/accounting/providers/quickbooks-online/__tests__/provider.test.ts :: QuickBooks chart of accounts gives an account without a number no code, and a sub-account its full name": "The only test of listChartOfAccounts, a QuickBooksProvider method. The generated mutants change top-level functions and consts only, never class methods, so none reaches the chart read; reading the Id as the code again fails this test and no other."
 }
