@@ -6151,7 +6151,7 @@ export async function updateDefaultAccounts(
     .eq("companyId", defaultAccounts.companyId);
 }
 
-/** Validate shipping and changed bank and Equity defaults against the company's chart. */
+/** Validate Sales, Shipping and changed bank and Equity defaults against the company's chart. */
 export async function validateDefaultIncomeAccounts(
   client: SupabaseClient<Database>,
   defaultAccounts: Pick<
@@ -6198,20 +6198,32 @@ export async function validateDefaultIncomeAccounts(
     .from("account")
     .select("id, active, isGroup, class, incomeBalance, accountType")
     .eq("companyGroupId", company.data.companyGroupId)
-    .in("id", [...new Set([shippingId, ...changes.map(({ id }) => id)])]);
+    .in("id", [
+      ...new Set([
+        shippingId,
+        defaultAccounts.salesAccount,
+        ...changes.map(({ id }) => id)
+      ])
+    ]);
   if (accounts.error) return { error: accounts.error };
   const byId = new Map(accounts.data.map((account) => [account.id, account]));
-  const shipping = byId.get(shippingId);
   if (
-    !shipping?.active ||
-    shipping.isGroup ||
-    shipping.class !== "Revenue" ||
-    shipping.incomeBalance !== "Income Statement"
+    defaultAccountError("salesShippingRevenueAccount", byId.get(shippingId))
   ) {
     return {
       error: {
         message:
           "Shipping revenue must be an active Revenue leaf account in this company group"
+      }
+    };
+  }
+  if (
+    defaultAccountError("salesAccount", byId.get(defaultAccounts.salesAccount))
+  ) {
+    return {
+      error: {
+        message:
+          "Sales must be an active Revenue leaf account in this company group"
       }
     };
   }

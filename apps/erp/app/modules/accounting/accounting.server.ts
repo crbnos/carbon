@@ -3727,8 +3727,8 @@ export const getPaymentTermsList = defineServiceFn({
  *
  * @remarks
  * Saves the accounts sent. An optional account sent as an empty string is
- * cleared. Refused when the shipping revenue account is not an active
- * Revenue leaf account of the company group.
+ * cleared. Sales and Shipping Revenue must use distinct active Revenue
+ * leaf accounts in the company group.
  *
  * @mcp
  */

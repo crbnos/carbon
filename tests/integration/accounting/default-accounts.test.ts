@@ -13,7 +13,7 @@ import {
   updateDefaultAccounts
 } from "~/modules/accounting/accounting.service";
 
-test("shipping revenue is kept, or set to an active Revenue account of the company's group apart from Sales", async ({
+test("Sales and Shipping Revenue require distinct active Revenue leaves in the company's group", async ({
   client,
   db
 }) => {
@@ -91,6 +91,13 @@ test("shipping revenue is kept, or set to an active Revenue account of the compa
     expect(error).toMatchObject(refusal);
     expect(await stored()).toEqual(before);
   }
+  expect(
+    (await save({ salesAccount: company.account("loss") })).error
+  ).toMatchObject({
+    message:
+      "Sales must be an active Revenue leaf account in this company group"
+  });
+  expect(await stored()).toEqual(before);
   // The account kept is checked too: Sales may not move onto it.
   expect((await save({ salesAccount: shipping })).error).toMatchObject(
     sameAsSales
@@ -119,6 +126,11 @@ test("shipping revenue is kept, or set to an active Revenue account of the compa
     (await save({ salesShippingRevenueAccount: custom })).error
   ).toBeNull();
   expect((await stored())?.salesShippingRevenueAccount).toBe(custom);
+  expect((await save({ salesAccount: shipping })).error).toBeNull();
+  expect(await stored()).toMatchObject({
+    salesAccount: shipping,
+    salesShippingRevenueAccount: custom
+  });
   expect(await stored(otherCompany.companyId)).toEqual(theirs);
 });
 

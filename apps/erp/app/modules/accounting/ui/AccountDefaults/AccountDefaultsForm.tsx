@@ -5,9 +5,9 @@
 import type { TermId } from "@carbon/content/glossary";
 import { Permissions } from "@carbon/database/access";
 import {
-  BANK_AND_EQUITY_DEFAULTS,
   defaultAccountError,
-  isFeatureAccountDefault
+  isFeatureAccountDefault,
+  VALIDATED_DEFAULTS
 } from "@carbon/database/account-import";
 import { downloadCsv } from "@carbon/files/csv";
 import { ValidatedForm } from "@carbon/form";
@@ -382,7 +382,7 @@ export function useAccountDefaultGroups(): CategoryGroup[] {
       {
         id: "revenue",
         title: t`Sales & Revenue`,
-        description: t`Default accounts for sales and income`,
+        description: t`Choose different Revenue posting accounts for Sales and Shipping Revenue.`,
         fields: [
           {
             name: "salesAccount",
@@ -692,13 +692,28 @@ const AccountDefaultsForm = ({
     const byClass = (accounts: AccountListItem[], accountClass: BadgeType) =>
       accounts.filter((c) => c.class === accountClass).map(toOption);
     const byRole = new Map<string, ComboboxOption[]>();
-    for (const role of BANK_AND_EQUITY_DEFAULTS) {
-      const options: ComboboxOption[] = balanceSheetAccounts
-        .filter((account) => !defaultAccountError(role, account))
+    for (const role of VALIDATED_DEFAULTS) {
+      const accounts =
+        role === "salesAccount" || role === "salesShippingRevenueAccount"
+          ? incomeStatementAccounts
+          : balanceSheetAccounts;
+      const options: ComboboxOption[] = accounts
+        .filter(
+          (account) =>
+            !defaultAccountError(role, account, account.id === salesAccount)
+        )
         .map(toOption);
       // A legacy mapping must stay visible and submit unchanged on unrelated edits.
       const currentId = initialValues[role];
-      if (currentId && !options.some((option) => option.value === currentId)) {
+      const conflictsWithNewSales =
+        role === "salesShippingRevenueAccount" &&
+        currentId === salesAccount &&
+        salesAccount !== initialValues.salesAccount;
+      if (
+        currentId &&
+        !conflictsWithNewSales &&
+        !options.some((option) => option.value === currentId)
+      ) {
         const current = accountsById.get(currentId);
         options.unshift({
           value: currentId,
@@ -722,6 +737,7 @@ const AccountDefaultsForm = ({
     balanceSheetAccounts,
     accountsById,
     initialValues,
+    salesAccount,
     t
   ]);
 
@@ -842,12 +858,8 @@ const AccountDefaultsForm = ({
                         <Combobox
                           name={field.name}
                           options={
-                            field.name === "salesShippingRevenueAccount"
-                              ? accountOptions.Revenue.filter(
-                                  (account) => account.value !== salesAccount
-                                )
-                              : (accountOptions.byRole.get(field.name) ??
-                                accountOptions[field.badgeType])
+                            accountOptions.byRole.get(field.name) ??
+                            accountOptions[field.badgeType]
                           }
                           onChange={
                             field.name === "salesAccount"
