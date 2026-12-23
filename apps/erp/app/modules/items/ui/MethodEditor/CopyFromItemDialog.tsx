@@ -40,6 +40,7 @@ import {
   useMethodEditorStore
 } from "./state/hooks";
 import { methodSize, totalChanges } from "./state/model";
+import { hasWaitingCorrection } from "./state/model";
 import { fetchHead } from "./state/reload";
 import { methodVersionName } from "./version-name";
 
@@ -98,6 +99,13 @@ function CopyFromItemBody({
 
   const copy = async () => {
     if (!versionId) return;
+    // The copy replaces the corrections, and one that waits takes no change.
+    if (billOfProcess && hasWaitingCorrection(store.getState().model)) {
+      toast.error(
+        t`A correction of this method waits for approval. Copy operations once it is decided.`
+      );
+      return;
+    }
     setCopying(true);
     const head = await fetchHead({ type: "make", id: versionId });
     setCopying(false);

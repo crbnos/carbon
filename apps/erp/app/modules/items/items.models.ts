@@ -1847,7 +1847,9 @@ export const methodCommitPreviewValidator = methodCommitFieldsValidator
   .pick({ baseRevision: true, changes: true })
   .extend({
     /** A change request's dry run. */
-    proposal: z.boolean().default(false)
+    proposal: z.boolean().default(false),
+    /** The changes were made with your own waiting requests in place. */
+    onWaiting: z.boolean().default(false)
   });
 
 /** A picker's item search: `q` in the item's ID or name, a page at a time. */

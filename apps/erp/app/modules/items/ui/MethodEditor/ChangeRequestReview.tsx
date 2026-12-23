@@ -81,7 +81,7 @@ import {
   useMethodEditorStore
 } from "./state/hooks";
 import { buildModel, type RowKey, rowKey } from "./state/model";
-import { fetchHead } from "./state/reload";
+import { fetchWaitingHead } from "./state/reload";
 import type { MethodEditorState } from "./state/store";
 
 type RequestRow = Database["public"]["Tables"]["methodChangeRequest"]["Row"];
@@ -180,16 +180,17 @@ const requestRoot = (request: ChangeRequestDetail): MethodRoot | null =>
 
 /**
  * The method a request changes, with each correction's own rows on an item's
- * method: a request may change them. Null when it cannot be read.
+ * method: a request may change them. One that builds on its author's earlier
+ * requests is shown with those in place. Null when it cannot be read.
  */
-function useRequestHead(root: MethodRoot | null) {
+function useRequestHead(root: MethodRoot | null, requestId: string) {
   const { data, isPending } = useQuery({
-    queryKey: ["methodChangeRequestHead", root?.type, root?.id],
+    queryKey: ["methodChangeRequestHead", root?.type, root?.id, requestId],
     enabled: root !== null,
     // Read again on each open: an approval before this one moved the method.
     gcTime: 0,
     refetchOnWindowFocus: false,
-    queryFn: () => fetchHead(root!)
+    queryFn: () => fetchWaitingHead(root!, requestId)
   });
   return { head: data ?? null, isPending };
 }
@@ -208,7 +209,7 @@ function RequestLoader({
     { refetchOnMount: "always" }
   );
   const root = request.data ? requestRoot(request.data) : null;
-  const { head, isPending } = useRequestHead(root);
+  const { head, isPending } = useRequestHead(root, requestId);
 
   if (request.isPending || (root && isPending)) {
     return (
@@ -311,6 +312,8 @@ const canDecideOn = (request: ChangeRequestDetail) =>
   request.canApprove &&
   methodChangeRequestStatus.next(request.status).includes("Approved");
 
+const NOT_WAITING: RequestPreview["waitsFor"] = [];
+
 /** The dry run of the request and its rows as the review tells them. */
 function useRequestChanges(request: ChangeRequestDetail, pending: boolean) {
   const labels = useReviewLabels(useMethodEditor((s) => s.labels));
@@ -329,7 +332,8 @@ function useRequestChanges(request: ChangeRequestDetail, pending: boolean) {
     preview,
     groups,
     changedOperations,
-    conflicts: data?.requestConflicts ?? []
+    conflicts: data?.requestConflicts ?? [],
+    waitsFor: data?.waitsFor ?? NOT_WAITING
   };
 }
 
@@ -345,10 +349,8 @@ function RequestBody({
   const root = useMethodEditor((s) => s.root);
   // A decided request's changes are history: a dry run on today's method says nothing.
   const pending = methodChangeRequestStatus.is("authorOwns", request.status);
-  const { preview, groups, changedOperations, conflicts } = useRequestChanges(
-    request,
-    pending
-  );
+  const { preview, groups, changedOperations, conflicts, waitsFor } =
+    useRequestChanges(request, pending);
   const awaitsApprover = methodChangeRequestStatus
     .next(request.status)
     .includes("Approved");
@@ -367,6 +369,7 @@ function RequestBody({
         <ReturnedConflicts conflicts={request.conflicts} />
         {pending ? (
           <PreviewGate isPending={preview.isPending} error={preview.error}>
+            {awaitsApprover && <WaitsFor requests={waitsFor} />}
             {/* Back with its author, the conflicts above say why. */}
             {conflicts.length > 0 && awaitsApprover && (
               <PreviewConflicts
@@ -413,12 +416,31 @@ function RequestBody({
         canDecide={canDecide}
         approve={approve}
         actions={actions}
-        isChecked={!!preview.data}
+        isChecked={!!preview.data && waitsFor.length === 0}
         hasConflicts={conflicts.length > 0}
         ticked={ticked}
         picking={picking}
       />
     </>
+  );
+}
+
+/** The author's earlier requests this one builds on: it cannot be approved before them. */
+function WaitsFor({ requests }: { requests: RequestPreview["waitsFor"] }) {
+  if (requests.length === 0) return null;
+  const names = requests.map((r) => r.readableId).join(", ");
+  return (
+    <Alert>
+      <AlertTitle>
+        <Trans>Approve {names} first</Trans>
+      </AlertTitle>
+      <AlertDescription>
+        <Trans>
+          This request builds on it, so the changes below are shown with it in
+          place. "Approve all" takes them in order.
+        </Trans>
+      </AlertDescription>
+    </Alert>
   );
 }
 
@@ -454,7 +476,7 @@ function RequestFooter({
   canDecide: boolean;
   approve: ApproveRequests;
   actions: RequestActions;
-  /** The dry run answered: without it nothing is approved. */
+  /** The dry run answered, and no earlier request must be approved first: else nothing is approved. */
   isChecked: boolean;
   hasConflicts: boolean;
   ticked: ReadonlySet<string>;
@@ -580,7 +602,7 @@ function DecideButtons({
   withdraw: RequestActions["withdraw"];
   canWithdraw: boolean;
   busy: boolean;
-  /** The dry run answered: without it nothing is approved. */
+  /** The dry run answered, and no earlier request must be approved first: else nothing is approved. */
   isChecked: boolean;
   hasConflicts: boolean;
   ticked: ReadonlySet<string>;
@@ -775,6 +797,8 @@ function RequestConflicts({
 
 type RequestPreview = MethodCommitPreview & {
   requestConflicts: RequestConflict[];
+  /** The author's earlier requests to approve first. */
+  waitsFor: { id: string; readableId: string }[];
 };
 
 /** The server's dry run of approving the request onto its method. */

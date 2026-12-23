@@ -106,7 +106,9 @@ import {
   useParent,
   useRow,
   useRowChange,
-  useRowIssues
+  useRowIssues,
+  useIsLocked,
+  useRowWaiting
 } from "./state/hooks";
 import {
   afterForDrop,
@@ -128,11 +130,13 @@ import {
 } from "./state/model";
 import { innermostHit } from "./tree-drop";
 import { treeRowKeyAction } from "./tree-keys";
+import { WaitingMark } from "./WaitingRequests";
 import { WhereUsed } from "./WhereUsed";
 
 /**
- * One grid for the whole list: the name, then a part's or tool's place and
- * quantity, then the unsaved change. Every row lays its cells on these tracks
+ * One grid for the whole list: the name, then the side columns. An operation
+ * or step has its change there; a part or tool its change, place and quantity
+ * (`SIDE`). Both end on the list's right edge. Every row lays its cells on these tracks
  * (`ROW`), so the side columns are as wide as their widest cell, and nothing
  * when no row fills them: the name takes the rest.
  */
@@ -141,8 +145,10 @@ const GRID = "grid grid-cols-[minmax(0,1fr)_auto_auto] content-start";
 const ROW = "col-span-full grid grid-cols-subgrid items-center";
 /** A name with no place or quantity beside it takes that column too. */
 const NAME = "col-span-2 min-w-0";
-/** The unsaved change keeps its column whatever the row shows before it. */
+/** An operation's or step's change, against the right edge. */
 const CHANGE = "col-start-3 pl-3";
+/** A part's or tool's change, place and quantity, over both side columns: a mark on one row never moves another row's quantity off the edge. */
+const SIDE = "col-start-2 col-span-2 flex min-w-0 items-center justify-end";
 /** A part's or tool's place and quantity: dropped on a narrow pane. It steps left from the row's Copy, Delete and ⋯ while they show, so they never cover it. */
 const META =
   "flex items-center justify-end gap-3 pl-3 text-sm text-muted-foreground @max-[30rem]:hidden transition-[padding] duration-150 ease-out motion-reduce:transition-none group-hover/row:pr-24 group-focus-within/row:pr-24";
@@ -1874,7 +1880,7 @@ const Correction = memo(function Correction({
   closed,
   selected,
   tabStop,
-  isDisabled,
+  isDisabled: isReadOnly,
   handlers,
   onAddOperation,
   onAddMaterial
@@ -1889,6 +1895,7 @@ const Correction = memo(function Correction({
   const row = useRow(correctionKey);
   const number = useCorrectionNumber(correctionKey);
   const operations = useChildren(correctionKey, "operation");
+  const isDisabled = useIsLocked(correctionKey) || isReadOnly;
   if (!row) return null;
   const v = row.values as unknown as CorrectionValues;
   const name = text(v.name) || t`Untitled correction`;
@@ -2183,27 +2190,29 @@ const Material = memo(function Material({
             )
           }
         />
-        <span className={META}>
-          <OffOperationFix materialKey={materialKey} />
-          {kitParts && (
-            <span className="shrink-0 text-xs">
-              <Plural
-                value={kitParts.length}
-                one="Kit of # part"
-                other="Kit of # parts"
+        <span className={SIDE}>
+          <ChangeMark rowKey={materialKey} />
+          <span className={META}>
+            <OffOperationFix materialKey={materialKey} />
+            {kitParts && (
+              <span className="shrink-0 text-xs">
+                <Plural
+                  value={kitParts.length}
+                  one="Kit of # part"
+                  other="Kit of # parts"
+                />
+              </span>
+            )}
+            {material && <MaterialMarks row={material} />}
+            <span className="min-w-12 text-right tabular-nums text-foreground">
+              <MaterialQuantity
+                values={row.values}
+                linked={linked}
+                material={material}
               />
             </span>
-          )}
-          {material && <MaterialMarks row={material} />}
-          <span className="min-w-12 text-right tabular-nums text-foreground">
-            <MaterialQuantity
-              values={row.values}
-              linked={linked}
-              material={material}
-            />
           </span>
         </span>
-        <ChangeMark rowKey={materialKey} />
       </TreeRow>
       {kitParts && kitOpen && <KitPartLines parts={kitParts} place={place} />}
     </>
@@ -2403,12 +2412,14 @@ const Tool = memo(function Tool({
         name={item?.name}
         selected={selected}
       />
-      <span className={META}>
-        <span className="min-w-12 text-right tabular-nums text-foreground">
-          {text(row.values.quantity)}
+      <span className={SIDE}>
+        <ChangeMark rowKey={toolKey} />
+        <span className={META}>
+          <span className="min-w-12 text-right tabular-nums text-foreground">
+            {text(row.values.quantity)}
+          </span>
         </span>
       </span>
-      <ChangeMark rowKey={toolKey} />
     </TreeRow>
   );
 });
@@ -2818,14 +2829,16 @@ function ChangeMark({ rowKey }: { rowKey: RowKey }) {
   const issues = useRowIssues(rowKey);
   const blocked = issues.refusals.length > 0;
   // Nothing to say takes no room: the column is as wide as its widest mark.
-  if (!change.isNew && !change.moved && !change.edited && !blocked) return null;
+  const waiting = useRowWaiting(rowKey).length > 0;
+  if (!hasMark(change) && !blocked && !waiting) return null;
   return (
     <span
       className={cn(
         CHANGE,
-        "flex min-w-0 flex-col text-xs font-medium leading-tight"
+        "flex min-w-0 flex-col items-end text-xs font-medium leading-tight"
       )}
     >
+      <WaitingMark rowKey={rowKey} />
       <ChangeWord rowKey={rowKey} change={change} />
       {blocked && (
         <span className="flex items-center gap-1 text-destructive">
@@ -2836,6 +2849,9 @@ function ChangeMark({ rowKey }: { rowKey: RowKey }) {
     </span>
   );
 }
+
+const hasMark = (change: ReturnType<typeof useRowChange>) =>
+  change.isNew || change.moved || change.edited;
 
 /** The one word for a row's change: new wins over moved, moved over edited. */
 function ChangeWord({

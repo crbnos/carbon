@@ -7,7 +7,7 @@ import { createContext, useContext, useMemo, useState } from "react";
 import type { StoreApi } from "zustand";
 import { useStore } from "zustand";
 import { useShallow } from "zustand/react/shallow";
-import type { MethodLabels } from "~/modules/items/items.utils";
+import type { MethodLabels, WaitingRequest } from "~/modules/items/items.utils";
 import {
   type ChangeCounts,
   correctionNumbers,
@@ -15,6 +15,7 @@ import {
   EMPTY_KEYS,
   EMPTY_LINKS,
   groupKey,
+  isLocked,
   isOff,
   liveTriggers,
   type ModelEntity,
@@ -228,6 +229,43 @@ export function useIsOff(key: RowKey | null): boolean {
 
 export function useRowChange(key: RowKey): RowChange {
   return useMethodEditor((s) => rowChange(s.model, key));
+}
+
+const NO_WAITING: readonly WaitingRequest[] = [];
+/** The waiting requests by the row they touch, built once per head. */
+const waitingByRow = new WeakMap<
+  readonly WaitingRequest[],
+  ReadonlyMap<string, readonly WaitingRequest[]>
+>();
+function waitingRows(waiting: readonly WaitingRequest[]) {
+  const known = waitingByRow.get(waiting);
+  if (known) return known;
+  const rows = new Map<string, WaitingRequest[]>();
+  for (const request of waiting)
+    for (const key of request.rows) {
+      const list = rows.get(key);
+      if (list) list.push(request);
+      else rows.set(key, [request]);
+    }
+  waitingByRow.set(waiting, rows);
+  return rows;
+}
+
+/** The user's requests that wait on an approver, oldest first. */
+export function useWaitingRequests(): readonly WaitingRequest[] {
+  return useMethodEditor((s) => s.head.waiting ?? NO_WAITING);
+}
+
+/** The user's waiting requests that touch a row, oldest first. */
+export function useRowWaiting(key: RowKey): readonly WaitingRequest[] {
+  return useMethodEditor(
+    (s) => waitingRows(s.head.waiting ?? NO_WAITING).get(key) ?? NO_WAITING
+  );
+}
+
+/** Whether a row is a waiting correction's: it takes no change until it is approved (`isLocked`). */
+export function useIsLocked(key: RowKey): boolean {
+  return useMethodEditor((s) => isLocked(s.model, key));
 }
 
 const NO_ISSUES: RowIssues = { refusals: [], conflicts: [] };

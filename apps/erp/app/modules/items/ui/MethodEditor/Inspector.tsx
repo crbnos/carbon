@@ -57,6 +57,7 @@ import { useSelection, useShopFloorView } from "./selection";
 import {
   type RowView,
   useChildren,
+  useIsLocked,
   useCorrectionNumber,
   useIsOff,
   useLabels,
@@ -77,6 +78,7 @@ import {
   type MethodEditorPanels,
   useMethodEditorPanels
 } from "./state/panels";
+import { WaitingBadge } from "./WaitingRequests";
 import { CollapsePaneButton } from "./WorkspaceSplit";
 
 type InspectorProps = {
@@ -293,12 +295,14 @@ function BulkPanel({
 
 function RowPanel({
   rowKey,
-  isDisabled,
+  isDisabled: isReadOnly,
   onPreview
 }: InspectorProps & { rowKey: RowKey }) {
   const row = useRow(rowKey);
   const gone = useMethodEditor((s) => isGone(s.model, rowKey));
   const parent = useParent(rowKey);
+  const locked = useIsLocked(rowKey);
+  const isDisabled = isReadOnly || locked;
   if (!row) return <Overview />;
   return (
     <Panel
@@ -327,7 +331,17 @@ function RowPanel({
           </Trans>
         </p>
       ) : (
-        <RowBody row={row} parent={parent} isDisabled={isDisabled} />
+        <>
+          {locked && (
+            <p className="text-sm text-muted-foreground">
+              <Trans>
+                This correction waits for approval. You can change it once it is
+                approved.
+              </Trans>
+            </p>
+          )}
+          <RowBody row={row} parent={parent} isDisabled={isDisabled} />
+        </>
       )}
     </Panel>
   );
@@ -628,6 +642,15 @@ function PreviewButton({
 }
 
 function ChangeMark({ rowKey }: { rowKey: RowKey }) {
+  return (
+    <>
+      <WaitingBadge rowKey={rowKey} />
+      <EditBadge rowKey={rowKey} />
+    </>
+  );
+}
+
+function EditBadge({ rowKey }: { rowKey: RowKey }) {
   const change = useRowChange(rowKey);
   if (change.isNew)
     return (

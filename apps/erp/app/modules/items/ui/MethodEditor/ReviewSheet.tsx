@@ -78,7 +78,7 @@ import {
   rowValues,
   totalChanges
 } from "./state/model";
-import { fetchHead } from "./state/reload";
+import { fetchEditorHead } from "./state/reload";
 
 /**
  * The one place the editor's changes are saved: the server's dry run of them,
@@ -167,7 +167,12 @@ export function useCommitPreview(enabled: boolean, proposal = false) {
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ baseRevision, changes, proposal }),
+          body: JSON.stringify({
+            baseRevision,
+            changes,
+            proposal,
+            onWaiting: store.getState().onWaiting
+          }),
           signal
         }
       );
@@ -228,7 +233,6 @@ function useMethodCommit({
     mutationFn: async (message: string) => {
       // No draft save may land after the commit removes the draft.
       await store.getState().hold();
-      const { root } = store.getState();
       let response = await send(message);
       // Someone saved first, and none of their fields are ours: build on
       // their save and send again. A real conflict stays for the review.
@@ -237,7 +241,9 @@ function useMethodCommit({
           .clone()
           .json()
           .catch(() => null);
-        const head = isOnlyNewer(body) ? await fetchHead(root) : null;
+        const head = isOnlyNewer(body)
+          ? await fetchEditorHead(store.getState())
+          : null;
         if (head) {
           store.getState().rebase(head);
           await store.getState().hold();
@@ -250,7 +256,7 @@ function useMethodCommit({
         if (response.status === 409 || response.status === 422) onRejected();
         throw new Error(messageOf(body) ?? t`The method was not saved`);
       }
-      const head = await fetchHead(root);
+      const head = await fetchEditorHead(store.getState());
       if (!head)
         throw new Error(
           t`The method was saved, but could not be read again. Reload the page.`
@@ -325,7 +331,8 @@ function useMethodRequest({
       }
 
       // The changes are on the request now: never send them again as a draft.
-      const head = await fetchHead(root);
+      // The head shows them as waiting.
+      const head = await fetchEditorHead(store.getState());
       if (head) store.getState().committed(head);
       else store.getState().discard();
     },
@@ -354,7 +361,6 @@ const goesToApprover = (approval: MethodApproval | undefined) =>
 function useRebase(preview: MethodCommitPreview | undefined) {
   const { t } = useLingui();
   const store = useMethodEditorStore();
-  const root = useMethodEditor((s) => s.root);
   const baseRevision = useMethodEditor((s) => s.baseRevision);
   const [caughtUp, setCaughtUp] = useState(false);
   // Reads the head and moves the editor's own store: it writes nothing a
@@ -362,7 +368,7 @@ function useRebase(preview: MethodCommitPreview | undefined) {
   // react-doctor-disable-next-line react-doctor/query-mutation-missing-invalidation
   const rebase = useMutation({
     mutationFn: async (keepTheirs?: readonly MethodConflict[]) => {
-      const head = await fetchHead(root);
+      const head = await fetchEditorHead(store.getState());
       if (!head) throw new Error(t`The newer method could not be read`);
       store.getState().rebase(head, keepTheirs);
     },
@@ -867,7 +873,7 @@ function Conflicts({
     staleTime: Number.POSITIVE_INFINITY,
     gcTime: 0,
     queryFn: async () => {
-      const head = await fetchHead(root);
+      const head = await fetchEditorHead(store.getState());
       return head ? { model: buildModel(head), labels: head.labels } : null;
     }
   });

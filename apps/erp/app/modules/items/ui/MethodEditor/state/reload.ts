@@ -7,7 +7,8 @@ import type { MethodRoot } from "~/modules/items/items.models";
 import {
   type MethodDocument,
   type MethodDocumentJson,
-  methodDocumentFromJson
+  methodDocumentFromJson,
+  type WaitingMethod
 } from "~/modules/items/items.utils";
 import { path } from "~/utils/path";
 import { countChanges, totalChanges } from "./model";
@@ -37,6 +38,37 @@ export async function fetchHead(root: MethodRoot): Promise<MethodHead | null> {
   };
 }
 
+/** A method with waiting requests in place, read back from its JSON. */
+export const waitingHead = (json: WaitingMethod): MethodHead => ({
+  ...methodDocumentFromJson(json.document),
+  levels: correctionLevels(json.correctionDocuments),
+  waiting: json.requests
+});
+
+/**
+ * The method with the user's waiting requests in place, or with those that
+ * `requestId` builds on; the saved method when there are none. Null when it
+ * cannot be read.
+ */
+export async function fetchWaitingHead(
+  root: MethodRoot,
+  requestId?: string
+): Promise<MethodHead | null> {
+  const response = await fetch(
+    path.to.api.methodWaiting(root.type, root.id, requestId)
+  );
+  if (!response.ok) return null;
+  const waiting = (await response.json()) as WaitingMethod | null;
+  return waiting ? waitingHead(waiting) : fetchHead(root);
+}
+
+/** The head an editor shows, read again: with the user's waiting requests when it holds them. */
+export const fetchEditorHead = ({
+  root,
+  onWaiting
+}: Pick<MethodEditorState, "root" | "onWaiting">) =>
+  onWaiting ? fetchWaitingHead(root) : fetchHead(root);
+
 /** Each correction's own document, read back from its JSON. */
 export function correctionLevels(
   json: Record<string, MethodDocumentJson>
@@ -53,7 +85,7 @@ export function correctionLevels(
 export async function reloadHead(
   store: StoreApi<MethodEditorState>
 ): Promise<MethodHead | null> {
-  const head = await fetchHead(store.getState().root);
+  const head = await fetchEditorHead(store.getState());
   if (!head) return null;
   const state = store.getState();
   const dirty = totalChanges(countChanges(state.model)) > 0;

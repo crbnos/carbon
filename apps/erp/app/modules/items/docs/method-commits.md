@@ -78,7 +78,7 @@ cd tests && pnpm exec vitest list integration/items/method-write-locks integrati
 - A row on a correction is keyed `"{entity}:{correction}/{lineageId}"` in base values, conflicts and ticks (`methodRowKey`). A submit gives each new row its lineage (`withCreatedLineages`).
 - Every updated field of a request needs its base value (`requireBaseValues`).
 - The review's dry run: `previewMethodChangeRequest`.
-- With no rule left, a request cannot be resubmitted: the author, or anyone who may edit the method, withdraws it (`mayWithdrawUndecidable`).
+- An author edits on top of their `Open` requests (`getWaitingMethod`). One that builds on an earlier `Open` one is not approved before it.
 
 ## Locks and isolation
 

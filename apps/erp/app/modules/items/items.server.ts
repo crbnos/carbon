@@ -9161,7 +9161,8 @@ export const getMethodCorrectionDocuments = defineServiceFn({
  * @param root - The method: `{ type: "make" | "quote" | "job", id }`
  * @param baseRevision - The revision the changes were made on
  * @param changes - Creates, updates, moves and deletes, by lineage id
- * @param proposal - Plan a change request on a job's method: View is enough, and a rule must cover the method
+ * @param proposal - Plan a change request: View is enough, and a rule must cover the method
+ * @param onWaiting - With `proposal`, plan on the method with your own open requests in place, as `getWaitingMethod` reads it
  *
  * @mcp read
  */
@@ -9189,9 +9190,13 @@ export const previewMethodCommit = defineServiceFn({
         message: "This method needs no approval. Save the change instead."
       });
     }
+    const { onWaiting, ...commit } = input;
     const result = await service.previewMethodCommit(
       ctx.asSystem.pg,
-      input,
+      {
+        ...commit,
+        ...(input.proposal && onWaiting && { waitingOf: ctx.auditUserId })
+      },
       ctx.company.id
     );
     if ("diff" in result) return result;
@@ -9498,7 +9503,8 @@ export const submitMethodChange = defineServiceFn({
  * goes back to its author with the conflicts, and approving stops there,
  * unless `resolutions` picks, for each conflict of one request, the method's
  * current value or the request's; a conflict without a pick is refused and
- * the request stays open.
+ * the request stays open. A request that builds on an earlier open one of its
+ * author is refused until that one is approved.
  *
  * Only a person in the app approves: not published, and an API key or an AI
  * connected as an approver is refused.
@@ -9864,7 +9870,9 @@ export const getMethodChangeRequest = defineServiceFn({
  * names, and writes nothing. `diff` and `refusals`
  * are as a commit preview's. `requestConflicts` are the fields and places
  * (`position`) the target changed under the request: approving returns it to
- * its author unless the approver picks a value for each.
+ * its author unless the approver picks a value for each. `waitsFor` are the
+ * author's earlier open requests this one builds on: approve those first. The
+ * plan is then made with them in place.
  *
  * @param requestId - The request
  * @param rows - Row keys of the request, as `approveMethodChanges` takes them
@@ -9898,6 +9906,8 @@ export const previewMethodChangeRequest = defineServiceFn({
       ctx.asSystem.pg,
       {
         target,
+        requestId,
+        createdBy: request.createdBy,
         changes: request.changes as unknown as service.MethodRequestChanges,
         rows
       },
@@ -9907,6 +9917,72 @@ export const previewMethodChangeRequest = defineServiceFn({
     return result.error === "not_found"
       ? new NotFoundError({ message: "The method is not found" })
       : new RuleError({ message: result.message });
+  }
+});
+
+/**
+ * Get a method with your waiting changes
+ *
+ * @remarks
+ * The method as it will be once your own open change requests on it are
+ * approved: make your next change on this, so it can build on one that still
+ * waits. Everyone else reads the saved method (`getMethodDocument`). A row only
+ * a request holds has an id that starts with `waiting_`; name it by its
+ * lineage id. A correction or trigger that waits has no other name, so it
+ * takes no change until it is approved. `requests` lists each with the rows it
+ * touches and its `problem`: `unplaced` when the method no longer has what it
+ * changes (it is then left out), `changed` when someone saved another value
+ * since. Null when none waits, or no rule covers the method.
+ *
+ * @param root - The method: `{ type: "make" | "job", id }`
+ * @param requestId - Read the method this request was made on instead: null unless it builds on an earlier request that still waits
+ *
+ * @mcp read
+ */
+export const getWaitingMethod = defineServiceFn({
+  input: z.object({
+    root: methodChangeRequestRootValidator,
+    requestId: z.string().min(1).optional()
+  }),
+  permission: "employee",
+  async run(ctx, { root, requestId }) {
+    const companyId = ctx.company.id;
+    const refused = await ctx.check(
+      service.methodRootRule("View", root.type),
+      root
+    );
+    if (refused) return refused;
+    if (requestId) {
+      const request = await service.getMethodChangeRequestById(
+        ctx.asSystem.pg,
+        { companyId, requestId }
+      );
+      if (!request || service.methodRequestRootOf(request).id !== root.id)
+        return new NotFoundError({ message: "Change request not found" });
+      return service.readWaitingMethod(ctx.asSystem.pg, {
+        root,
+        userId: ctx.auditUserId,
+        request: {
+          id: request.id,
+          createdBy: request.createdBy,
+          changes: request.changes as unknown as service.MethodRequestChanges
+        },
+        companyId
+      });
+    }
+    // With no rule the next change is a save: it is made on the saved method.
+    const covered = await service.methodApprovalRule(
+      ctx.asSystem.supabase,
+      ctx.asSystem.pg,
+      root,
+      companyId
+    );
+    if (!covered) return null;
+    return service.readWaitingMethod(ctx.asSystem.pg, {
+      root,
+      userId: ctx.auditUserId,
+      companyId
+    });
   }
 });
 

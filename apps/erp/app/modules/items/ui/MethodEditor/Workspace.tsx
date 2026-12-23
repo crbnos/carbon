@@ -56,6 +56,7 @@ import {
   MethodEditorPanelsProvider
 } from "./state/panels";
 import { TypingProvider } from "./state/typing";
+import { WaitingStrip } from "./WaitingRequests";
 import {
   CollapsePaneButton,
   PaneSlice,
@@ -231,6 +232,7 @@ export function Workspace({
                 {notice}
               </div>
             )}
+            <WaitingStrip openCount={approval?.openCount ?? 0} />
             {isDisabled ? (
               <div className="border-b border-border bg-muted/50 px-4 py-2 text-sm text-muted-foreground">
                 {lockReason ?? t`This method is read only.`}

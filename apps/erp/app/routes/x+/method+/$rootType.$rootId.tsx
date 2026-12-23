@@ -49,12 +49,19 @@ import { ItemSearchChangeNotice } from "~/modules/items/ui/MethodEditor/ItemSear
 import { useMethodRelease } from "~/modules/items/ui/MethodEditor/release-requests";
 import { ReleaseLockBar } from "~/modules/items/ui/MethodEditor/ReleaseRequestsSheet";
 import { MethodEditorStoreProvider } from "~/modules/items/ui/MethodEditor/state/hooks";
-import { correctionLevels } from "~/modules/items/ui/MethodEditor/state/reload";
+import {
+  correctionLevels,
+  waitingHead
+} from "~/modules/items/ui/MethodEditor/state/reload";
 import {
   NewJobsNotice,
   VersionActions,
   VersionPicker
 } from "~/modules/items/ui/MethodEditor/VersionPicker";
+import {
+  APPROVED_VIEW_PARAM,
+  ApprovedViewNote
+} from "~/modules/items/ui/MethodEditor/WaitingRequests";
 import { Workspace } from "~/modules/items/ui/MethodEditor/Workspace";
 import { jobMethodPanels } from "~/modules/production/ui/Jobs/job-method-panels";
 import { JobLiveProvider } from "~/modules/production/ui/Jobs/JobMethodPanels";
@@ -95,27 +102,36 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   // The operations gate by the root: the item's page, the quote's or the job's.
   const { api, client, companyId, userId } = await authorize(request);
   // `?edit=` reopens the author's returned request in the editor.
-  const editId = new URL(request.url).searchParams.get("edit");
-  const [document, draft, jobLive, approval, editing] = await Promise.all([
-    api.items.getMethodDocument({ root }),
-    api.items.getMethodDraft({ root }),
-    root.type === "job"
-      ? api.production.getJobMethodLive({ jobMakeMethodId: root.id })
-      : null,
-    api.items.getMethodApprovalState({ root }),
-    editId && root.type !== "quote"
-      ? api.items.getMethodChangeRequest({
-          requestId: editId,
-          root: { type: root.type, id: root.id }
-        })
-      : null
-  ]);
+  const { searchParams } = new URL(request.url);
+  const editId = searchParams.get("edit");
+  // The author's editor shows the requests they sent, but not where a returned
+  // request is edited, nor in the approved view.
+  const approvedView = searchParams.get(APPROVED_VIEW_PARAM) === "1";
+  const [document, draft, jobLive, approval, editing, waiting] =
+    await Promise.all([
+      api.items.getMethodDocument({ root }),
+      api.items.getMethodDraft({ root }),
+      root.type === "job"
+        ? api.production.getJobMethodLive({ jobMakeMethodId: root.id })
+        : null,
+      api.items.getMethodApprovalState({ root }),
+      editId && root.type !== "quote"
+        ? api.items.getMethodChangeRequest({
+            requestId: editId,
+            root: { type: root.type, id: root.id }
+          })
+        : null,
+      root.type !== "quote" && !editId && !approvedView
+        ? api.items.getWaitingMethod({ root: { type: root.type, id: root.id } })
+        : null
+    ]);
   if (
     document.error ||
     draft.error ||
     jobLive?.error ||
     approval.error ||
-    editing?.error
+    editing?.error ||
+    waiting?.error
   ) {
     throw redirect(
       path.to.authenticatedRoot,
@@ -126,7 +142,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
             draft.error ??
             jobLive?.error ??
             approval.error ??
-            editing?.error,
+            editing?.error ??
+            waiting?.error,
           "Failed to load method"
         )
       )
@@ -187,7 +204,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   );
   const [makeMethods, correctionDocuments] = await Promise.all([
     versions,
-    root.type === "make" && correctionIds.length > 0
+    root.type === "make" && correctionIds.length > 0 && !waiting?.data
       ? api.items.getMethodCorrectionDocuments({
           makeMethodId: root.id,
           correctionIds
@@ -227,8 +244,11 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     root,
     document: document.data,
     correctionDocuments: correctionDocuments?.data ?? null,
-    draft:
-      returned && requestChanges
+    waiting: waiting?.data ?? null,
+    approvedView,
+    draft: approvedView
+      ? null
+      : returned && requestChanges
         ? {
             baseRevision: returned.baseRevision,
             changes: requestChanges.changes,
@@ -311,7 +331,8 @@ function useMethodLock({
   document,
   editability,
   editabilityUnavailable,
-  approval
+  approval,
+  approvedView
 }: MethodData) {
   const permissions = usePermissions();
   const head = document.root;
@@ -336,7 +357,12 @@ function useMethodLock({
     noticeLock,
     pendingRelease: releasePending ? release.data : undefined
   });
-  return { releasePending, owner, noticeLock, reason };
+  return {
+    releasePending,
+    owner,
+    noticeLock,
+    reason: reason ?? (approvedView ? <ApprovedViewNote /> : null)
+  };
 }
 
 function useLockReason({
@@ -529,6 +555,8 @@ function MethodProviders({
     correctionDocuments,
     draft,
     approval,
+    waiting,
+    approvedView,
     configuration,
     jobLive
   },
@@ -550,17 +578,22 @@ function MethodProviders({
     <MethodEditorStoreProvider
       // A release raises its operations' versions, so the editor opens the
       // released document, not the Draft it was showing.
-      key={`${root.type}:${root.id}:${document.root.status}:${approval.resubmit?.requestId ?? ""}`}
+      key={`${root.type}:${root.id}:${document.root.status}:${approval.resubmit?.requestId ?? ""}:${approvedView}`}
       root={root}
-      head={{
-        ...methodDocumentFromJson(document),
-        ...(correctionDocuments && {
-          levels: correctionLevels(correctionDocuments)
-        })
-      }}
+      head={
+        waiting
+          ? waitingHead(waiting)
+          : {
+              ...methodDocumentFromJson(document),
+              ...(correctionDocuments && {
+                levels: correctionLevels(correctionDocuments)
+              })
+            }
+      }
       draft={draft}
       // A returned request is edited apart from the user's own draft.
-      persist={!approval.resubmit}
+      persist={!approval.resubmit && !approvedView}
+      onWaiting={approval.required && !approval.resubmit && !approvedView}
     >
       <MethodConfigurationProvider value={rules}>
         <ItemSearchChangeNotice changeNoticeId={changeNoticeId}>

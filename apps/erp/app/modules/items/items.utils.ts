@@ -4708,6 +4708,337 @@ export function selectRequestRows(
   };
 }
 
+// -----------------------------------------------------------------------------
+// Waiting requests: the method as its author sees it, with the changes they
+// sent for approval in place, before any of them is saved.
+// -----------------------------------------------------------------------------
+
+const WAITING_ID = "waiting_";
+
+/** The id of a row only a waiting request holds: the approval that saves the row gives it its own. */
+export const waitingId = (prefix: string, n: number) =>
+  `${WAITING_ID}${prefix}_${n}`;
+
+export const isWaitingId = (id: string | null | undefined): boolean =>
+  !!id && id.startsWith(WAITING_ID);
+
+type InsertDefaults = Record<
+  MethodRowEntity,
+  Readonly<Record<string, unknown>>
+>;
+
+const OPERATION_DEFAULTS = {
+  laborTime: 0,
+  laborUnit: "Hours/Piece",
+  machineTime: 0,
+  machineUnit: "Hours/Piece",
+  operationLeadTime: 0,
+  operationMinimumCost: 0,
+  operationOrder: "After Previous",
+  operationType: "Process",
+  operationUnitCost: 0,
+  operationVersion: 1,
+  order: 1,
+  setupTime: 0,
+  setupUnit: "Total Hours",
+  tags: [],
+  workInstruction: {}
+};
+const STEP_DEFAULTS = { description: {}, required: false, sortOrder: 1 };
+const SLIDE_DEFAULTS = { annotations: [], size: "medium", sortOrder: 1 };
+
+/**
+ * What the database fills in for a column an insert leaves out, for the
+ * columns a document reads. A later request edits a waiting row from these
+ * values, so they must be the ones the approval will store: a difference would
+ * read as someone else's change. An integration test holds them to the tables.
+ */
+export const INSERT_DEFAULTS: Record<"make" | "job", InsertDefaults> = {
+  make: {
+    operation: { ...OPERATION_DEFAULTS, active: true },
+    step: { ...STEP_DEFAULTS, active: true },
+    slide: SLIDE_DEFAULTS,
+    parameter: {},
+    tool: { quantity: 1 },
+    material: {
+      itemType: "Material",
+      kit: false,
+      methodType: "Pull from Inventory",
+      order: 1,
+      scrapQuantity: 0,
+      sourcingType: "Specified",
+      storageUnitIds: {},
+      tags: []
+    }
+  },
+  job: {
+    operation: {
+      ...OPERATION_DEFAULTS,
+      laborRate: 0,
+      machineRate: 0,
+      overheadRate: 0
+    },
+    step: STEP_DEFAULTS,
+    slide: SLIDE_DEFAULTS,
+    parameter: {},
+    tool: { quantity: 1 },
+    material: {
+      estimatedQuantity: 0,
+      itemType: "Part",
+      kit: false,
+      methodType: "Make to Order",
+      order: 1,
+      quantity: 0,
+      quantityIssued: 0,
+      requiresBatchTracking: false,
+      requiresSerialTracking: false,
+      scrapQuantity: 0,
+      unitCost: 0
+    }
+  }
+};
+
+/** Rows after their inserts, updates and deletes. */
+function writtenRows<R extends { id: string }>(
+  rows: readonly R[],
+  writes: {
+    inserts: readonly R[];
+    updates: readonly { id: string; data: Partial<R> }[];
+    deletes: readonly string[];
+  }
+): R[] {
+  const updates = new Map(writes.updates.map((u) => [u.id, u.data]));
+  const deleted = new Set(writes.deletes);
+  return [
+    ...rows
+      .filter((row) => !deleted.has(row.id))
+      .map((row) =>
+        updates.has(row.id) ? { ...row, ...updates.get(row.id) } : row
+      ),
+    ...writes.inserts
+  ];
+}
+
+/** One level's document with its plan written. */
+function plannedDocument(
+  doc: MethodDocument,
+  plan: MethodPlan,
+  newKitContents: MethodPlanContext["newKitContents"]
+): MethodDocument {
+  const defaults = INSERT_DEFAULTS[doc.root.type === "job" ? "job" : "make"];
+  const rows = {} as MethodDocument["rows"];
+  for (const entity of METHOD_ROW_ENTITIES) {
+    const { inserts, ...writes } = plan.rows[entity];
+    rows[entity] = writtenRows(doc.rows[entity], {
+      ...writes,
+      inserts: inserts.map((row) => ({
+        ...defaults[entity],
+        // An insert leaves an undefined value out: its default applies.
+        ...Object.fromEntries(
+          Object.entries(row).filter(([, value]) => value !== undefined)
+        ),
+        id: row.id,
+        lineageId: row.lineageId
+      }))
+    });
+  }
+  const linkWrites = <L>(
+    links: readonly L[],
+    key: (link: L) => string,
+    writes: { inserts: L[]; updates?: L[]; deletes: L[] }
+  ): L[] => {
+    const next = new Map(links.map((link) => [key(link), link]));
+    for (const link of writes.deletes) next.delete(key(link));
+    for (const link of [...(writes.updates ?? []), ...writes.inserts])
+      next.set(key(link), link);
+    return [...next.values()];
+  };
+  const kitContents = new Map(doc.kitContents);
+  for (const [ref, row] of Object.entries(plan.created)) {
+    const contents = newKitContents?.get(ref);
+    if (contents) kitContents.set(row.id, new Map(contents));
+  }
+  return {
+    ...doc,
+    rows,
+    toolSteps: linkWrites(
+      doc.toolSteps,
+      (l) => toolStepKey(l.toolId, l.stepId),
+      plan.toolSteps
+    ),
+    materialSteps: linkWrites(
+      doc.materialSteps,
+      (l) => materialStepKey(l.materialId, l.stepId),
+      plan.materialSteps
+    ),
+    materialUses: writtenRows(doc.materialUses, {
+      ...plan.materialUses,
+      updates: plan.materialUses.updates.map(({ id, quantity }) => ({
+        id,
+        data: { quantity }
+      }))
+    }),
+    kitContents,
+    ...(doc.correctionRows && {
+      correctionRows: {
+        correction: writtenRows(
+          doc.correctionRows.correction,
+          plan.corrections
+        ),
+        correctionTrigger: writtenRows(
+          doc.correctionRows.correctionTrigger,
+          plan.correctionTriggers
+        )
+      }
+    })
+  };
+}
+
+/** A method and the own documents of its corrections, by correction id. */
+export type MethodLevels = {
+  doc: MethodDocument;
+  levels: ReadonlyMap<string, MethodDocument>;
+};
+
+/**
+ * PURE. A method as `plan` leaves it, without writing it: the documents a read
+ * after the commit would return, less what only the database computes.
+ */
+export function plannedMethod(
+  { doc, levels }: MethodLevels,
+  plan: MethodLevelsPlan,
+  newKitContents?: MethodPlanContext["newKitContents"]
+): MethodLevels {
+  const nextLevels = new Map(levels);
+  let next = doc;
+  for (const { correctionId, plan: levelPlan } of plan.levels) {
+    if (correctionId === null) {
+      next = plannedDocument(doc, levelPlan, newKitContents);
+      for (const row of levelPlan.corrections.inserts)
+        nextLevels.set(row.id, emptyCorrectionDocument(doc, row.id));
+      continue;
+    }
+    const own = nextLevels.get(correctionId);
+    if (own)
+      nextLevels.set(
+        correctionId,
+        plannedDocument(own, levelPlan, newKitContents)
+      );
+  }
+  for (const id of plan.levels[0]?.plan.corrections.deletes ?? [])
+    nextLevels.delete(id);
+  return { doc: next, levels: nextLevels };
+}
+
+/**
+ * PURE. The rows of the editor a plan touches, by `methodRowKey`: a link, a
+ * point of use and a trigger mark their step, a work instruction its
+ * operation. Rows the planner moved along (`auto`) are not the request's own.
+ */
+export function touchedRowKeys(
+  changes: readonly RevisionChange[],
+  after: MethodDocument
+): string[] {
+  const stepOf = (id: string) => {
+    const trigger = after.correctionRows?.correctionTrigger.find(
+      (t) => t.id === id
+    );
+    return after.rows.step.find((s) => s.id === trigger?.methodOperationStepId)
+      ?.lineageId;
+  };
+  const keys = new Set<string>();
+  for (const change of changes) {
+    if (change.auto) continue;
+    const { entity, lineageId } = change;
+    const level = change.correctionId
+      ? { lineageId: change.correctionId }
+      : undefined;
+    const isLink =
+      entity === "toolStep" ||
+      entity === "materialStep" ||
+      entity === "materialUse";
+    const row = rowEntity(entity);
+    if (row || entity === "correction")
+      keys.add(methodRowKey(row ?? entity, lineageId, level));
+    else {
+      // A link's lineage ends with its step's.
+      const step = isLink ? lineageId.split(":").at(-1) : stepOf(lineageId);
+      if (step) keys.add(methodRowKey("step", step, level));
+    }
+  }
+  return [...keys];
+}
+
+/**
+ * PURE. What stands between a request and `target`: each conflict, and each
+ * row it names (a parent, the row it goes after, a link's target) that is
+ * neither on the target nor made by the request. Empty: it can be approved.
+ */
+export function requestObstacles(
+  target: MethodLevels,
+  {
+    changes,
+    baseValues
+  }: {
+    changes: readonly MethodChange[];
+    baseValues: Readonly<Record<string, unknown>>;
+  }
+): Set<string> {
+  const { doc, levels } = target;
+  const obstacles = new Set(
+    requestConflicts(doc, changes, baseValues, levels).map(requestConflictKey)
+  );
+  const index = requestIndex(doc, levels);
+  const created = createdRows(changes);
+  for (const change of changes) {
+    const { level } = change;
+    const need = (entity: MethodEntity, ref: EntityRef | null | undefined) => {
+      if (!ref || !("lineageId" in ref)) return;
+      // A correction is on the routing, whatever level names it.
+      const at = entity === "correction" ? undefined : level;
+      const key = entryKey(entity, ref.lineageId, at);
+      if (!index.has(key) && !created.find(entity, ref, at))
+        obstacles.add(`${key}:`);
+    };
+    need("correction", level);
+    if (change.op === "create")
+      need(createParentEntity(change.entity), change.parent);
+    if (change.op === "move") need("operation", change.to.operation);
+    if (change.op === "create" || change.op === "move")
+      need(change.entity, change.position?.after);
+    if (change.op === "create" || change.op === "update")
+      for (const [field, value] of Object.entries(change.fields)) {
+        const entity = REF_FIELD_ENTITY[field];
+        if (entity && isEntityRef(value)) need(entity, value);
+      }
+  }
+  return obstacles;
+}
+
+/** A request of the reader's own that waits on an approver, as the editor marks it. */
+export type WaitingRequest = {
+  id: string;
+  readableId: string;
+  message: string;
+  submittedAt: string;
+  /** The rows it touches, as the editor keys them (`touchedRowKeys`). */
+  rows: string[];
+  /**
+   * `unplaced`: the method no longer has what it changes, so the editor does
+   * not show it. `changed`: someone saved another value for a field or place
+   * it changes, so an approver picks one or returns it. Null: neither.
+   */
+  problem: "unplaced" | "changed" | null;
+};
+
+/** A method with its reader's waiting requests in place: what their next change is made on. */
+export type WaitingMethod = {
+  document: MethodDocumentJson;
+  /** Each correction's own document, by correction id. */
+  correctionDocuments: Record<string, MethodDocumentJson>;
+  requests: WaitingRequest[];
+};
+
 /** What a commit of a changeset would do, planned against the head revision. */
 export type MethodCommitPreview = {
   /** The method's head revision, which the plan was made against. */

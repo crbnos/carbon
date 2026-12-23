@@ -13,6 +13,7 @@ import {
   deleteRows,
   duplicateRow,
   groupKey,
+  isLocked,
   isOff,
   kitUseRefusals,
   listedOrderAt,
@@ -38,6 +39,7 @@ import {
   linkStep,
   setFields,
   setKitUseQuantity,
+  setTrigger,
   toChangeset,
   undoCommand,
   unlinkStep
@@ -1541,5 +1543,99 @@ describe("operationTypeFor", () => {
     expect(operationTypeFor("paint", processTypes)).toBeNull();
     expect(operationTypeFor(null, processTypes)).toBeNull();
     expect(operationTypeFor("assembly", new Map())).toBeNull();
+  });
+});
+
+describe("a correction that waits for approval", () => {
+  const waiting = "correction:waiting_1";
+  const own = "operation:waiting_1/oc" as const;
+  /** Op "Cut" with an Inspection step, and a correction only a request holds. */
+  const model = () => {
+    const base = { ...doc(), corrections: [] };
+    const none = { step: [], slide: [], parameter: [], tool: [], material: [] };
+    const waitingDoc: MethodDocument = {
+      ...base,
+      rows: {
+        ...none,
+        operation: [{ id: "op1", lineageId: "o1", order: 1 }],
+        step: [
+          {
+            id: "s1",
+            lineageId: "s1",
+            operationId: "op1",
+            sortOrder: 1,
+            type: "Inspection"
+          }
+        ]
+      },
+      toolSteps: [],
+      materialSteps: [],
+      materialUses: [],
+      correctionRows: {
+        correction: [
+          {
+            id: "waiting_1",
+            name: "Re-cut",
+            description: null,
+            returnTo: "Re-inspect",
+            targetMethodOperationId: null,
+            maxAttempts: null,
+            order: 1
+          }
+        ],
+        correctionTrigger: []
+      }
+    };
+    return buildModel(
+      waitingDoc,
+      new Map([
+        [
+          "waiting_1",
+          {
+            ...waitingDoc,
+            rows: {
+              ...none,
+              operation: [{ id: "waiting_2", lineageId: "oc", order: 1 }]
+            },
+            correctionRows: undefined
+          }
+        ]
+      ])
+    );
+  };
+
+  it("takes no change to itself, its own rows or what leads to it", () => {
+    const m = model();
+    expect(isLocked(m, waiting)).toBe(true);
+    expect(isLocked(m, own)).toBe(true);
+    expect(setFields(m, waiting, { name: "Other" })).toBeNull();
+    expect(setFields(m, own, { setupTime: 1 })).toBeNull();
+    expect(deleteRows(m, [waiting])).toBeNull();
+    expect(
+      createRow(m, { entity: "step", parent: own, fields: {} }, "new")
+    ).toBeNull();
+    expect(
+      setTrigger(
+        m,
+        "step:s1",
+        { listValue: "Failed", measurementCondition: null },
+        waiting
+      )
+    ).toBeNull();
+    expect(toChangeset(m).changes).toEqual([]);
+  });
+
+  it("leaves the rest of the method free to change", () => {
+    const m = model();
+    expect(isLocked(m, "operation:o1")).toBe(false);
+    setFields(m, "operation:o1", { setupTime: 1 });
+    expect(toChangeset(m).changes).toEqual([
+      {
+        op: "update",
+        entity: "operation",
+        lineageId: "o1",
+        fields: { setupTime: 1 }
+      }
+    ]);
   });
 });

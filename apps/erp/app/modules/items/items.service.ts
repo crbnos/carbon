@@ -257,7 +257,15 @@ import {
   resolveCreatedRefs,
   selectRequestRows,
   withCreatedLineages,
-  snapshotChanges
+  snapshotChanges,
+  type MethodLevels,
+  methodDocumentJson,
+  plannedMethod,
+  requestObstacles,
+  touchedRowKeys,
+  type WaitingMethod,
+  type WaitingRequest,
+  waitingId
 } from "./items.utils";
 
 const PARTS_LIST_COLUMNS =
@@ -14987,9 +14995,18 @@ async function withMaterialItemDefaults(
   changes: readonly MethodChange[],
   companyId: string
 ): Promise<readonly MethodChange[]> {
-  const lineItems = new Map(
+  const lineItems = new Map<string, unknown>(
     doc.rows.material.map((row) => [row.lineageId, row.itemId])
   );
+  // A line made earlier in the same changes, by the lineage it was given.
+  for (const change of changes)
+    if (
+      change.op === "create" &&
+      change.entity === "material" &&
+      change.lineageId &&
+      !lineItems.has(change.lineageId)
+    )
+      lineItems.set(change.lineageId, change.fields.itemId);
   const itemIdOf = (lineageId: string) => {
     const itemId = lineItems.get(lineageId);
     return typeof itemId === "string" ? itemId : undefined;
@@ -15683,11 +15700,317 @@ export async function commitMethodChange(
   }
 }
 
+// ---------------------------------------------------------------------------
+// Waiting requests: an author keeps editing on top of the changes they sent
+// for approval, so their editor and its dry run read the method with those
+// changes in place. Nothing here writes.
+// ---------------------------------------------------------------------------
+
+type WaitingChange = {
+  id: string;
+  readableId: string;
+  message: string;
+  submittedAt: string;
+  changes: MethodRequestChanges;
+};
+
+/** An author's Open requests on one method, oldest first: all of them, or those sent before `before`. */
+async function readWaitingChanges(
+  db: Kysely<KyselyDatabase>,
+  input: {
+    root: MethodRequestRoot;
+    createdBy: string;
+    before?: string;
+    companyId: string;
+  }
+): Promise<WaitingChange[]> {
+  const { root, before, companyId } = input;
+  let query = db
+    .selectFrom("methodChangeRequest")
+    .select(["id", "readableId", "message", "submittedAt", "changes"])
+    .where("companyId", "=", companyId)
+    .where("createdBy", "=", input.createdBy)
+    .where("status", "=", "Open")
+    .where(
+      root.type === "job" ? "jobMakeMethodId" : "makeMethodId",
+      "=",
+      root.id
+    );
+  if (before)
+    query = query.where(
+      sql<boolean>`("submittedAt", "id") < (SELECT "submittedAt", "id" FROM "methodChangeRequest" WHERE "id" = ${before} AND "companyId" = ${companyId})`
+    );
+  const rows = await query
+    .orderBy("submittedAt", "asc")
+    .orderBy("id", "asc")
+    .execute();
+  return rows as unknown as WaitingChange[];
+}
+
+type LaidRequest = {
+  request: WaitingChange;
+  /** The method with this request and those before it in place. */
+  after: MethodLevels;
+  /** The rows it touches; empty when it is not in place. */
+  rows: string[];
+  problem: WaitingRequest["problem"];
+};
+
+/**
+ * Lay requests over a method, oldest first, each planned on the one before as
+ * approving them in turn would plan it. One the method no longer has the rows
+ * for, or that a rule refuses, is left out. `levels` holds the own documents
+ * of the corrections the requests name.
+ */
+async function layRequests(
+  db: Kysely<KyselyDatabase>,
+  method: MethodLevels,
+  requests: readonly WaitingChange[],
+  companyId: string
+): Promise<LaidRequest[]> {
+  if (requests.length === 0) return [];
+  // One read for every request: a create's ref is its own request's, so each
+  // is told apart by its request's place.
+  const all = requests.flatMap((r) => r.changes.changes);
+  const filled = await withMaterialItemDefaults(db, method.doc, all, companyId);
+  const lists: MethodChange[][] = [];
+  let from = 0;
+  for (const { changes } of requests) {
+    lists.push(filled.slice(from, from + changes.changes.length));
+    from += changes.changes.length;
+  }
+  const context = await readPlanContext(
+    db,
+    [method.doc, ...method.levels.values()],
+    lists.flatMap((changes, i) =>
+      changes.map((change) =>
+        change.op === "create"
+          ? { ...change, ref: `${i}/${change.ref}` }
+          : change
+      )
+    ),
+    companyId
+  );
+
+  let made = 0;
+  let current = method;
+  return requests.map((request, i): LaidRequest => {
+    const changes = lists[i]!;
+    const prefix = `${i}/`;
+    const newKitContents = new Map(
+      [...(context.newKitContents ?? [])].flatMap(([ref, contents]) =>
+        ref.startsWith(prefix)
+          ? [[ref.slice(prefix.length), contents] as const]
+          : []
+      )
+    );
+    const obstacles = requestObstacles(current, {
+      changes,
+      baseValues: request.changes.baseValues
+    });
+    const plan = planMethodLevels(current.doc, changes, {
+      ...context,
+      newKitContents,
+      levels: current.levels,
+      newId: (idPrefix) => waitingId(idPrefix, ++made)
+    });
+    // An obstacle with no field is a row the method does not have.
+    const isMissingRow = [...obstacles].some((key) => key.endsWith(":"));
+    if (plan.refusals.length > 0 || isMissingRow)
+      return { request, after: current, rows: [], problem: "unplaced" };
+    current = plannedMethod(current, plan, newKitContents);
+    return {
+      request,
+      after: current,
+      rows: touchedRowKeys(plan.changes, current.doc),
+      problem: obstacles.size > 0 ? "changed" : null
+    };
+  });
+}
+
+/** What a request builds on that no approver has decided yet. */
+type RequestBase = {
+  /** The author's earlier Open requests it cannot be approved before, oldest first. */
+  waitsFor: { id: string; readableId: string }[];
+  /** The method the request was made on: with its author's earlier requests in place when it waits for one. */
+  method: MethodLevels;
+};
+
+/**
+ * The requests that must be approved before this one: those whose changes,
+ * once in place, clear what stands between it and the method. Two requests
+ * that do not touch are approved in any order.
+ */
+async function readRequestBase(
+  db: Kysely<KyselyDatabase>,
+  input: {
+    doc: MethodDocument;
+    root: MethodRequestRoot;
+    requestId: string;
+    createdBy: string;
+    changes: MethodRequestChanges;
+    companyId: string;
+  }
+): Promise<RequestBase> {
+  const { doc, changes, companyId } = input;
+  const earlier = await readWaitingChanges(db, {
+    root: input.root,
+    createdBy: input.createdBy,
+    before: input.requestId,
+    companyId
+  });
+  const levels = await readLevelDocuments(
+    db,
+    doc,
+    [...earlier.flatMap((r) => r.changes.changes), ...changes.changes],
+    companyId
+  );
+  const method = { doc, levels };
+  let left = requestObstacles(method, changes);
+  if (earlier.length === 0 || left.size === 0) return { waitsFor: [], method };
+  const waitsFor: RequestBase["waitsFor"] = [];
+  const laid = await layRequests(db, method, earlier, companyId);
+  for (const { request, after } of laid) {
+    const now = requestObstacles(after, changes);
+    if ([...left].some((key) => !now.has(key)))
+      waitsFor.push({ id: request.id, readableId: request.readableId });
+    left = now;
+  }
+  return {
+    waitsFor,
+    method: waitsFor.length > 0 ? laid.at(-1)!.after : method
+  };
+}
+
+/** Every correction's own document of an item method: what the editor opens beside its routing. */
+const readAllLevels = (
+  db: Kysely<KyselyDatabase>,
+  doc: MethodDocument,
+  companyId: string
+) =>
+  readCorrectionDocuments(
+    db,
+    doc.root.id,
+    (doc.correctionRows?.correction ?? []).map((c) => c.id),
+    companyId
+  );
+
+/**
+ * A method with waiting requests in place: the caller's own, or, with
+ * `request`, those that request waits for. Null when there are none, so the
+ * reader shows the saved method.
+ */
+export async function readWaitingMethod(
+  db: Kysely<KyselyDatabase>,
+  input: {
+    root: MethodRequestRoot;
+    userId: string;
+    request?: {
+      id: string;
+      createdBy: string;
+      changes: MethodRequestChanges;
+    };
+    companyId: string;
+  }
+): Promise<WaitingMethod | null> {
+  const { root, request, companyId } = input;
+  const read = async (
+    tx: Kysely<KyselyDatabase>
+  ): Promise<WaitingMethod | null> => {
+    const waiting = await readWaitingChanges(tx, {
+      root,
+      createdBy: request?.createdBy ?? input.userId,
+      before: request?.id,
+      companyId
+    });
+    if (waiting.length === 0) return null;
+    const doc = await readMethodDocument(tx, root, companyId);
+    if (!doc) return null;
+    if (request) {
+      const base = await readRequestBase(tx, {
+        doc,
+        root,
+        requestId: request.id,
+        createdBy: request.createdBy,
+        changes: request.changes,
+        companyId
+      });
+      if (base.waitsFor.length === 0) return null;
+    }
+    const levels = await readAllLevels(tx, doc, companyId);
+    const laid = await layRequests(tx, { doc, levels }, waiting, companyId);
+    const { doc: laidDoc, levels: laidLevels } = laid.at(-1)!.after;
+    const names = await labelMethodChanges(
+      tx,
+      waiting.flatMap((r) => r.changes.changes),
+      companyId
+    );
+    const labels = Object.fromEntries(
+      Object.entries(names).map(([name, byId]) => [
+        name,
+        { ...byId, ...laidDoc.labels[name as keyof MethodLabels] }
+      ])
+    ) as MethodLabels;
+    return {
+      document: methodDocumentJson({ ...laidDoc, labels }),
+      correctionDocuments: Object.fromEntries(
+        [...laidLevels].map(([id, own]) => [id, methodDocumentJson(own)])
+      ),
+      requests: laid.map(({ request: r, rows, problem }) => ({
+        id: r.id,
+        readableId: r.readableId,
+        message: r.message,
+        submittedAt: r.submittedAt,
+        rows,
+        problem
+      }))
+    };
+  };
+  // One snapshot, so no request is both waiting and already in the method.
+  return db
+    .transaction()
+    .setIsolationLevel("repeatable read")
+    .setAccessMode("read only")
+    .execute(read);
+}
+
+/** The method a dry run plans on, with the own documents of the corrections it needs. */
+async function methodWithWaiting(
+  tx: Kysely<KyselyDatabase>,
+  input: {
+    doc: MethodDocument;
+    root: MethodRoot;
+    changes: readonly MethodChange[];
+    waitingOf?: string;
+    companyId: string;
+  }
+): Promise<MethodLevels> {
+  const { doc, root, changes, waitingOf, companyId } = input;
+  const waiting =
+    waitingOf && root.type !== "quote"
+      ? await readWaitingChanges(tx, {
+          root: { type: root.type, id: root.id },
+          createdBy: waitingOf,
+          companyId
+        })
+      : [];
+  const levels = await readLevelDocuments(
+    tx,
+    doc,
+    [...waiting.flatMap((r) => r.changes.changes), ...changes],
+    companyId
+  );
+  const laid = await layRequests(tx, { doc, levels }, waiting, companyId);
+  return laid.at(-1)?.after ?? { doc, levels };
+}
+
 /**
  * What `commitMethodChange` would do with the changeset, without its locks or
  * writes: the plan against the head revision, every refusal, and each field a
  * commit after the base also changed. It reads one snapshot in a read-only
- * transaction, so it writes nothing and is safe to repeat.
+ * transaction, so it writes nothing and is safe to repeat. With `waitingOf`,
+ * the plan is made on the method with that author's Open requests in place,
+ * and the approval of one of them is no one else's change.
  */
 export async function previewMethodCommit(
   db: Kysely<KyselyDatabase>,
@@ -15696,17 +16019,31 @@ export async function previewMethodCommit(
     baseRevision: number;
     changes: readonly MethodChange[];
     proposal?: boolean;
+    waitingOf?: string;
+    /** The method to plan on, when the caller has it. */
+    method?: MethodLevels;
   },
   companyId: string
 ): Promise<
   | MethodCommitPreview
   | Extract<MethodCommitResult, { error: "not_found" | "method_not_editable" }>
 > {
-  const { root, baseRevision, changes, proposal = false } = input;
+  const { root, baseRevision, changes, waitingOf, proposal = false } = input;
   const read = async (tx: Kysely<KyselyDatabase>) => {
-    const doc = await readMethodDocument(tx, root, companyId);
-    if (!doc) return { ok: false, error: "not_found" } as const;
-    const [editable, foreign, later] = await Promise.all([
+    const saved =
+      input.method?.doc ?? (await readMethodDocument(tx, root, companyId));
+    if (!saved) return { ok: false, error: "not_found" } as const;
+    const base =
+      input.method ??
+      (await methodWithWaiting(tx, {
+        doc: saved,
+        root,
+        changes,
+        waitingOf,
+        companyId
+      }));
+    const { doc } = base;
+    const [editable, foreign, commits] = await Promise.all([
       methodNotEditable(tx, root, companyId),
       foreignReferences(tx, changes, companyId),
       commitsSince(
@@ -15730,7 +16067,10 @@ export async function previewMethodCommit(
       changes,
       companyId
     );
-    const levels = await readLevelDocuments(tx, doc, withDefaults, companyId);
+    const { levels } = base;
+    const later = commits.filter(
+      (c) => c.source !== "Approval" || c.createdBy !== waitingOf
+    );
     const plan = planMethodLevels(doc, withDefaults, {
       newId: (prefix) => `${prefix}_${nanoid(22)}`,
       levels,
@@ -15767,26 +16107,41 @@ export async function previewMethodCommit(
 /**
  * What approving a request would do to `target`: the plan of its changes (or
  * the ticked `rows`) on the target's head, and each field the target changed
- * under the request, which would return it to its author. One read-only
- * snapshot, so the plan and the conflicts are of one moment.
+ * under the request, which would return it to its author. A request that
+ * builds on earlier ones of its author still waiting (`waitsFor`) is planned
+ * with those in place. One read-only snapshot, so the plan and the conflicts
+ * are of one moment.
  */
 export async function previewMethodChangeRequest(
   db: Kysely<KyselyDatabase>,
   input: {
-    target: MethodRoot;
+    target: MethodRequestRoot;
+    requestId: string;
+    createdBy: string;
     changes: MethodRequestChanges;
     rows?: readonly string[];
   },
   companyId: string
 ): Promise<
-  | (MethodCommitPreview & { requestConflicts: RequestConflict[] })
+  | (MethodCommitPreview & {
+      requestConflicts: RequestConflict[];
+      waitsFor: RequestBase["waitsFor"];
+    })
   | Extract<MethodCommitResult, { error: "not_found" | "method_not_editable" }>
 > {
   const read = async (tx: Kysely<KyselyDatabase>) => {
-    const doc = await readMethodDocument(tx, input.target, companyId);
-    if (!doc) return { ok: false, error: "not_found" } as const;
+    const saved = await readMethodDocument(tx, input.target, companyId);
+    if (!saved) return { ok: false, error: "not_found" } as const;
     const { changes, baseValues } = input.changes;
-    const levels = await readLevelDocuments(tx, doc, changes, companyId);
+    const { waitsFor, method } = await readRequestBase(tx, {
+      doc: saved,
+      root: input.target,
+      requestId: input.requestId,
+      createdBy: input.createdBy,
+      changes: input.changes,
+      companyId
+    });
+    const { doc, levels } = method;
     const { approved } = input.rows
       ? selectRequestRows(doc, changes, new Set(input.rows), levels)
       : { approved: changes };
@@ -15796,13 +16151,15 @@ export async function previewMethodChangeRequest(
         root: input.target,
         baseRevision: doc.root.revision,
         changes: approved,
-        proposal: true
+        proposal: true,
+        method
       },
       companyId
     );
     if (!("diff" in preview)) return preview;
     return {
       ...preview,
+      waitsFor,
       requestConflicts: requestConflicts(doc, approved, baseValues, levels)
     };
   };
@@ -16375,6 +16732,8 @@ async function decideMethodChangeApproval(
  * conflict with the method returns the request to its author and commits
  * nothing, unless the approver picked, per conflict, the method's value or
  * the request's (`resolutions`). Rows not ticked go back to the author too.
+ * One that builds on an earlier request of its author still Open is refused,
+ * naming it, and stays Open.
  * The revision is the author's, with the approver on it. An item request
  * merges into the version it names, while that is a Draft.
  */
@@ -16428,6 +16787,21 @@ export async function approveMethodChangeRequest(
   if (approved.length === 0) {
     throw new ValidationError({
       message: "Tick at least one row to approve"
+    });
+  }
+  // Before the conflicts: one an earlier request of the author clears is not
+  // someone else's change, and would send this request back for nothing.
+  const { waitsFor } = await readRequestBase(tx, {
+    doc,
+    root,
+    requestId,
+    createdBy: request.createdBy,
+    changes: { changes: approved, baseValues },
+    companyId
+  });
+  if (waitsFor.length > 0) {
+    throw new RuleError({
+      message: `Approve ${waitsFor.map((r) => r.readableId).join(", ")} first: ${request.readableId} builds on it.`
     });
   }
 

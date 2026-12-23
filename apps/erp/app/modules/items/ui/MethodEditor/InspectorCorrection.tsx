@@ -26,6 +26,7 @@ import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { LuPlus, LuTriangleAlert, LuX } from "react-icons/lu";
 import { useShallow } from "zustand/react/shallow";
 import { Number as NumberField, TextArea } from "~/components/Form";
+import { isWaitingId } from "~/modules/items/items.utils";
 import {
   correctionTriggers,
   earlierOperations,
@@ -402,7 +403,7 @@ function TriggeredBy({
                 icon={<LuX />}
                 variant="ghost"
                 size="sm"
-                isDisabled={isDisabled}
+                isDisabled={isDisabled || isWaitingId(trigger.id)}
                 onClick={() => store.getState().setTrigger(step, trigger, null)}
               />
             </li>
@@ -694,7 +695,8 @@ export function StepResultMap({ step }: { step: RowKey }) {
                 </span>
                 <Select
                   value={mapped?.correction ?? NONE}
-                  disabled={isDisabled}
+                  // A trigger that waits has no id to change it by yet.
+                  disabled={isDisabled || isWaitingId(mapped?.id)}
                   onValueChange={(value) => onPick(result, value)}
                 >
                   <SelectTrigger
@@ -732,7 +734,7 @@ function CorrectionOption({ correction }: { correction: RowKey }) {
   if (gone || !row) return null;
   const name = text(row.values.name);
   return (
-    <SelectItem value={correction}>
+    <SelectItem value={correction} disabled={isWaitingId(row.id)}>
       <Trans>
         C{number} · {name}
       </Trans>

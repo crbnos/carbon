@@ -445,6 +445,473 @@ test("requests on two operations of one Draft both merge", async ({
   ]);
 });
 
+// ---------------------------------------------------------------------------
+// Several requests in a row: each made on top of the ones that still wait.
+
+/**
+ * Three requests of the author on version 2, each on the one before: a new
+ * operation "Deburr", its step "Edges" with the operation's labor time, and
+ * the step's new name.
+ */
+async function threeInARow(company: Company, as: As) {
+  const f = await itemMethod(company, as);
+  const deburr = `${company.prefix}-deburr`;
+  const edges = `${company.prefix}-edges`;
+  const operation = unwrap(
+    await f.submit(
+      [
+        {
+          op: "create",
+          entity: "operation",
+          ref: "deburr",
+          lineageId: deburr,
+          position: { after: { lineageId: f.lineage.operation } },
+          fields: { processId: f.processId, description: "Deburr" }
+        }
+      ],
+      { baseValues: {} }
+    )
+  );
+  const step = unwrap(
+    await f.submit(
+      [
+        {
+          op: "create",
+          entity: "step",
+          ref: "edges",
+          lineageId: edges,
+          parent: { lineageId: deburr },
+          fields: { name: "Edges", type: "Task" }
+        },
+        {
+          op: "update",
+          entity: "operation",
+          lineageId: deburr,
+          fields: { laborTime: 5 }
+        }
+      ],
+      // The database's default, which the author saw before it was saved.
+      { baseValues: { [`operation:${deburr}:laborTime`]: 0 } }
+    )
+  );
+  const renameEdges = (name: string): MethodChange => ({
+    op: "update",
+    entity: "step",
+    lineageId: edges,
+    fields: { name }
+  });
+  const rename = unwrap(
+    await f.submit([renameEdges("Edges twice")], {
+      baseValues: { [`step:${edges}:name`]: "Edges" }
+    })
+  );
+  return {
+    ...f,
+    deburr,
+    edges,
+    operation,
+    step,
+    rename,
+    renameEdges,
+    waiting: (by = f.author, requestId?: string) =>
+      items.getWaitingMethod(f.employee(by), {
+        root: { type: "make", id: f.v2 },
+        requestId
+      }),
+    preview: async (changes: MethodChange[], onWaiting: boolean) =>
+      items.previewMethodCommit(f.employee(f.author), {
+        root: { type: "make", id: f.v2 },
+        baseRevision: await f.head(f.v2),
+        changes,
+        proposal: true,
+        onWaiting
+      })
+  };
+}
+
+test("an author reads the method with their waiting requests in place, and no one else does", async ({
+  as,
+  company
+}) => {
+  const f = await threeInARow(company, as);
+
+  const mine = unwrap(await f.waiting());
+
+  expect(mine?.document.rows.step.map((s) => s.name)).toEqual([
+    "Saw",
+    "Edges twice"
+  ]);
+  expect(
+    mine?.requests.map(({ readableId, rows, problem }) => ({
+      readableId,
+      rows,
+      problem
+    }))
+  ).toEqual([
+    {
+      readableId: f.operation.readableId,
+      rows: [`operation:${f.deburr}`],
+      problem: null
+    },
+    {
+      readableId: f.step.readableId,
+      rows: [`step:${f.edges}`, `operation:${f.deburr}`],
+      problem: null
+    },
+    {
+      readableId: f.rename.readableId,
+      rows: [`step:${f.edges}`],
+      problem: null
+    }
+  ]);
+  expect(unwrap(await f.waiting(f.approver))).toBeNull();
+  expect(await f.content()).toEqual([["Cut", "Saw"]]);
+});
+
+test("a next change is planned on the waiting requests only when it was made on them", async ({
+  as,
+  company
+}) => {
+  const f = await threeInARow(company, as);
+  const next = [f.renameEdges("Edges three times")];
+
+  const onWaiting = unwrap(await f.preview(next, true));
+  const onSaved = unwrap(await f.preview(next, false));
+
+  expect(onWaiting.refusals).toEqual([]);
+  expect(onWaiting.diff).toMatchObject([
+    { fields: { name: { before: "Edges twice", after: "Edges three times" } } }
+  ]);
+  expect(onSaved.refusals).toMatchObject([{ code: "not_found" }]);
+});
+
+test("a request is not approved before the one it builds on, stays open, and names it", async ({
+  as,
+  company
+}) => {
+  const f = await threeInARow(company, as);
+
+  const early = await f.approve([f.rename.id]);
+  const review = unwrap(
+    await items.previewMethodChangeRequest(f.employee(f.approver), {
+      requestId: f.rename.id
+    })
+  );
+
+  expect(early.isErr() && early.error).toMatchObject({
+    category: "rule",
+    message: `Approve ${f.step.readableId} first: ${f.rename.readableId} builds on it.`
+  });
+  expect(await f.statusOf(f.rename.id)).toBe("Open");
+  expect(review).toMatchObject({
+    waitsFor: [{ id: f.step.id }],
+    refusals: [],
+    requestConflicts: [],
+    diff: [{ fields: { name: { before: "Edges", after: "Edges twice" } } }]
+  });
+  expect(
+    unwrap(await f.waiting(f.approver, f.rename.id))?.document.rows.step.map(
+      (s) => s.name
+    )
+  ).toEqual(["Saw", "Edges"]);
+});
+
+test("requests in a row approved one at a time each merge without a conflict", async ({
+  as,
+  company
+}) => {
+  const f = await threeInARow(company, as);
+
+  for (const { id } of [f.operation, f.step, f.rename])
+    expect(unwrap(await f.approve([id])).approved).toHaveLength(1);
+
+  expect(await f.content()).toEqual([
+    ["Cut", "Saw"],
+    ["Deburr", "Edges twice"]
+  ]);
+  expect(unwrap(await f.waiting())).toBeNull();
+});
+
+test("approve all merges requests in a row, whatever order they are named in", async ({
+  as,
+  company
+}) => {
+  const f = await threeInARow(company, as);
+
+  const result = unwrap(
+    await f.approve([f.rename.id, f.step.id, f.operation.id])
+  );
+
+  expect(result.approved.map((a) => a.requestId)).toEqual([
+    f.operation.id,
+    f.step.id,
+    f.rename.id
+  ]);
+});
+
+test("a request whose base was rejected leaves its author's method and says so", async ({
+  as,
+  company
+}) => {
+  const f = await threeInARow(company, as);
+  unwrap(
+    await items.rejectMethodChange(f.employee(f.approver), {
+      requestId: f.operation.id
+    })
+  );
+
+  const mine = unwrap(await f.waiting());
+
+  expect(mine?.document.rows.operation.map((o) => o.description)).toEqual([
+    "Cut"
+  ]);
+  expect(mine?.requests.map((r) => [r.id, r.problem])).toEqual([
+    [f.step.id, "unplaced"],
+    [f.rename.id, "unplaced"]
+  ]);
+  expect(unwrap(await f.approve([f.step.id])).returned?.requestId).toBe(
+    f.step.id
+  );
+});
+
+test("a request that touches nothing of an earlier one is approved before it", async ({
+  as,
+  company
+}) => {
+  const f = await threeInARow(company, as);
+  const { id } = unwrap(await f.submit([f.renameStep("Saw slowly")]));
+
+  expect(unwrap(await f.approve([id])).approved).toHaveLength(1);
+});
+
+test("a place counted from an earlier request's new row waits for that request", async ({
+  as,
+  company
+}) => {
+  const f = await itemMethod(company, as);
+  const first = `${company.prefix}-first`;
+  const second = `${company.prefix}-second`;
+  const add = (
+    lineageId: string,
+    after: { lineageId: string } | null
+  ): MethodChange => ({
+    op: "create",
+    entity: "operation",
+    ref: lineageId,
+    lineageId,
+    position: { after },
+    fields: { processId: f.processId, description: lineageId }
+  });
+  const one = unwrap(await f.submit([add(first, null)], { baseValues: {} }));
+  const two = unwrap(
+    await f.submit([add(second, { lineageId: first })], { baseValues: {} })
+  );
+
+  const early = await f.approve([two.id]);
+
+  expect(early.isErr() && early.error.message).toContain(one.readableId);
+  unwrap(await f.approve([one.id, two.id]));
+  expect((await f.content()).map(([name]) => name)).toEqual([
+    first,
+    second,
+    "Cut"
+  ]);
+});
+
+test("the approval of one's own request is no conflict for the change made on it", async ({
+  as,
+  company
+}) => {
+  const f = await itemMethod(company, as);
+  const { id } = unwrap(await f.submit([f.renameStep("Saw slowly")]));
+  const baseRevision = await f.head(f.v2);
+  unwrap(await f.approve([id]));
+
+  const preview = unwrap(
+    await items.previewMethodCommit(f.employee(f.author), {
+      root: { type: "make", id: f.v2 },
+      baseRevision,
+      changes: [f.renameStep("Saw very slowly")],
+      proposal: true,
+      onWaiting: true
+    })
+  );
+
+  expect(preview.conflicts).toEqual([]);
+});
+
+/** A document's rows without what only the database gives them: ids and computed columns. */
+const rowValues = (
+  doc: { rows: Record<string, Record<string, unknown>[]> } | null | undefined
+) =>
+  Object.fromEntries(
+    Object.entries(doc?.rows ?? {}).map(([entity, rows]) => [
+      entity,
+      rows
+        .map((row) =>
+          Object.fromEntries(
+            Object.entries(row)
+              .filter(
+                ([field]) =>
+                  !/^(id|operationId|stepId|jobId|productionQuantity)$|OperationId$/.test(
+                    field
+                  )
+              )
+              // A read gives null for a column no one wrote.
+              .filter(([, value]) => value !== null)
+          )
+        )
+        .sort((a, b) => String(a.lineageId).localeCompare(String(b.lineageId)))
+    ])
+  );
+
+test("new rows read while they wait as they read once approved, with the database's defaults", async ({
+  as,
+  company
+}) => {
+  const f = await itemMethod(company, as);
+  const at = (name: string) => `${company.prefix}-${name}`;
+  const rows = (material: Record<string, unknown>): MethodChange[] => [
+    {
+      op: "create",
+      entity: "operation",
+      ref: at("op"),
+      lineageId: at("op"),
+      fields: { processId: f.processId, description: "Look it over" }
+    },
+    {
+      op: "create",
+      entity: "material",
+      ref: at("part"),
+      lineageId: at("part"),
+      parent: { ref: at("op") },
+      fields: {
+        itemId: f.twinId,
+        quantity: 2,
+        unitOfMeasureCode: "EA",
+        ...material
+      }
+    },
+    {
+      op: "create",
+      entity: "tool",
+      ref: at("tool"),
+      lineageId: at("tool"),
+      parent: { ref: at("op") },
+      fields: { toolId: f.twinId }
+    },
+    {
+      op: "create",
+      entity: "parameter",
+      ref: at("speed"),
+      lineageId: at("speed"),
+      parent: { ref: at("op") },
+      fields: { key: "Speed", value: "5" }
+    },
+    {
+      op: "create",
+      entity: "step",
+      ref: at("step"),
+      lineageId: at("step"),
+      parent: { ref: at("op") },
+      fields: { name: "Look", type: "Task" }
+    },
+    {
+      op: "create",
+      entity: "slide",
+      ref: at("slide"),
+      lineageId: at("slide"),
+      parent: { ref: at("step") },
+      fields: { imagePath: "a.png" }
+    }
+  ];
+  const { operationId } = await createJob(company, "waiting");
+  const job = await company.db
+    .selectFrom("jobOperation")
+    .select("jobMakeMethodId as id")
+    .where("id", "=", operationId)
+    .where("companyId", "=", company.companyId)
+    .$narrowType<{ id: string }>()
+    .executeTakeFirstOrThrow();
+  for (const [root, changes] of [
+    [{ type: "make", id: f.v2 }, rows({})],
+    [{ type: "job", id: job.id }, rows({ description: "Twin" })]
+  ] as const) {
+    const author = f.employee(f.author);
+    const { id } = unwrap(
+      await items.submitMethodChange(author, {
+        root,
+        baseRevision: root.type === "make" ? await f.head(root.id) : 0,
+        message: "Rows",
+        changes,
+        baseValues: {}
+      })
+    );
+    const waiting = unwrap(await items.getWaitingMethod(author, { root }));
+    unwrap(await f.approve([id]));
+    const saved = unwrap(await items.getMethodDocument(author, { root }));
+
+    expect(waiting?.requests).toMatchObject([{ id, problem: null }]);
+    expect(rowValues(waiting?.document)).toEqual(rowValues(saved));
+  }
+});
+
+test("a correction that waits is in its author's method with its operation and trigger, under ids of its own", async ({
+  as,
+  company
+}) => {
+  const f = await itemMethod(company, as);
+  unwrap(
+    await f.submit(
+      [
+        {
+          op: "update",
+          entity: "step",
+          lineageId: f.lineage.step,
+          fields: { type: "Inspection" }
+        },
+        {
+          op: "create",
+          entity: "correction",
+          ref: "recut",
+          fields: { name: "Re-cut" }
+        },
+        {
+          op: "create",
+          entity: "operation",
+          ref: "grind",
+          level: { ref: "recut" },
+          fields: { processId: f.processId, description: "Grind" }
+        },
+        {
+          op: "create",
+          entity: "correctionTrigger",
+          ref: "failed",
+          parent: { lineageId: f.lineage.step },
+          fields: { correction: { ref: "recut" }, listValue: "Failed" }
+        }
+      ],
+      { baseValues: { [`step:${f.lineage.step}:type`]: "Task" } }
+    )
+  );
+
+  const mine = unwrap(
+    await items.getWaitingMethod(f.employee(f.author), {
+      root: { type: "make", id: f.v2 }
+    })
+  );
+
+  const id = mine?.document.correctionRows?.correction[0]?.id ?? "";
+  expect(id).toMatch(/^waiting_/);
+  expect(
+    mine?.correctionDocuments[id]?.rows.operation.map((o) => o.description)
+  ).toEqual(["Grind"]);
+  expect(mine?.document.correctionRows?.correctionTrigger).toMatchObject([
+    { methodCorrectionId: id, listValue: "Failed" }
+  ]);
+  expect(mine?.requests[0]?.rows).toContain(`correction:${id}`);
+});
+
 test("a correction added in a request arrives with its own operation and trigger", async ({
   as,
   company

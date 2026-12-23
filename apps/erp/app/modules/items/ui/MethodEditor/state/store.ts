@@ -8,7 +8,8 @@ import type {
   MethodConflict,
   MethodDocument,
   MethodLabels,
-  MethodRefusal
+  MethodRefusal,
+  WaitingRequest
 } from "~/modules/items/items.utils";
 import { conflictField } from "~/modules/items/items.utils";
 import { valuesEqual } from "~/modules/shared/shared.utils";
@@ -53,6 +54,11 @@ import {
  */
 export type MethodHead = MethodDocument & {
   levels?: ReadonlyMap<string, MethodDocument>;
+  /**
+   * The user's own requests that wait on an approver, oldest first. Their
+   * changes are in place in the document, so the next ones are made on them.
+   */
+  waiting?: readonly WaitingRequest[];
 };
 
 /** `pending`: changes wait for the draft save; `saved`: the server holds them. */
@@ -78,6 +84,8 @@ export type MethodChangeset = {
 
 export type MethodEditorState = {
   root: MethodRoot;
+  /** The head holds the user's waiting requests: read it, and dry-run the changes, with them in place. */
+  onWaiting: boolean;
   /** The saved method the changes apply to. */
   head: MethodHead;
   /**
@@ -207,6 +215,11 @@ export type MethodEditorState = {
     head: MethodHead,
     keepTheirs?: readonly { entity: string; lineageId: string }[]
   ) => void;
+  /**
+   * The same changes on a head read again in the background. The base revision
+   * stays, so the review still tells what someone else changed since.
+   */
+  refresh: (head: MethodHead) => void;
   /** A commit saved the changes: they are now the head. */
   committed: (head: MethodHead) => void;
   /** Saves a waiting draft now, before the page is left. */
@@ -276,7 +289,8 @@ export function createMethodEditorStore({
   head,
   draft,
   newLineageId = newLineage,
-  persist = true
+  persist = true,
+  onWaiting = false
 }: {
   root: MethodRoot;
   head: MethodHead;
@@ -289,7 +303,15 @@ export function createMethodEditorStore({
   newLineageId?: () => string;
   /** False for a copy no one saves (a change request under review): its edits never reach the user's draft. */
   persist?: boolean;
+  /** `head` holds the user's waiting requests, when they have any (`MethodHead.waiting`). */
+  onWaiting?: boolean;
 }) {
+  // The draft may hold base values a waiting request gave that was rejected
+  // since. With no save after the draft's base, the head has the true ones.
+  const restored =
+    draft && onWaiting && draft.baseRevision === head.root.revision
+      ? { ...draft, baseValues: {} }
+      : draft;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let past: Command[] = [];
   let future: Command[] = [];
@@ -382,11 +404,12 @@ export function createMethodEditorStore({
 
     return {
       root,
+      onWaiting,
       head,
       labels: draft?.labels
         ? mergeLabels(headLabels(head), draft.labels)
         : headLabels(head),
-      model: loadModel(head, draft, newLineageId, head.levels),
+      model: loadModel(head, restored, newLineageId, head.levels),
       version: 0,
       resetKey: 0,
       baseRevision: draft?.baseRevision ?? head.root.revision,
@@ -594,6 +617,22 @@ export function createMethodEditorStore({
           }
         );
         schedule();
+      },
+      refresh: (head) => {
+        const { changes } = toChangeset(get().model);
+        reset(
+          loadModel(
+            head,
+            { changes, baseValues: {} },
+            newLineageId,
+            head.levels
+          ),
+          {
+            head,
+            labels: mergeLabels(get().labels, headLabels(head)),
+            ...(changes.length === 0 && { baseRevision: head.root.revision })
+          }
+        );
       },
       committed: (head) => {
         // The commit removed the draft on the server.

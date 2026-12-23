@@ -159,6 +159,10 @@ Under a rule, each edit to a Draft is a **change request** named after the item,
 2. An approver opens **"Requests"** in the method header. They see each change with the value before and after, and approve the request, approve only the rows they tick, or reject it with a note.
 3. The approved change goes into the Draft. **"History"** shows who wrote it and who approved it.
 
+You do not have to wait before you go on. In your own editor, the changes you submitted stay in place, each marked **"Waiting"** with its request number, and your next request contains only what you change after that. The bar at the top lists your waiting requests: open one to read or withdraw it, or press **"Show approved version"** to see the method as everyone else sees it. Only you see your waiting changes in the method.
+
+A request can build on an earlier one, such as a step added to an operation that is still waiting. The approver approves the earlier one first, and the review says which. If the earlier request is rejected or withdrawn, its changes leave your editor and the bar marks each request that needed it. A new correction shows as waiting too, but you can change it only after it is approved.
+
 An approver's own edits go through the same steps: they submit, read the request, and approve it. So an approver can let an AI assistant draft changes and still read each one before it counts. An API key or a connected AI assistant can submit a change, but only a person signed in to Carbon can approve one.
 
 Two people can have requests open on different operations of the same Draft, and both can be approved. If a request changes a value that someone else changed first, the approver picks which value to keep, or sends the request back to its author.

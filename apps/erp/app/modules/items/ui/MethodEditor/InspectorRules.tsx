@@ -24,6 +24,7 @@ import type {
   ParameterInput,
   ReturnType as RuleReturnType
 } from "~/components/Configurator/types";
+import { isWaitingId } from "~/modules/items/items.utils";
 import type {
   ConfigurationParameter,
   ConfigurationParameterGroup,
@@ -123,14 +124,16 @@ export function MethodConfigurationProvider({
  * reads it (`getMethod`): `<field>:<line id>` for a part or operation,
  * `attribute:<step id>:<field>:<operation id>` for a step's limits and
  * `parameter:<parameter id>:value:<operation id>` for a parameter. Null
- * while the row, or its operation, has no id yet.
+ * while the row, or its operation, has no id of its own yet: a new one, or
+ * one that waits for approval.
  */
 export function useRuleField(row: RowView, name: string): string | null {
   const operationId = useMethodEditor((s) => {
     const parent = s.model.parent.get(row.key);
     return parent ? (s.model.rows.get(parent)?.id ?? null) : null;
   });
-  if (row.id === null) return null;
+  if (row.id === null || isWaitingId(row.id) || isWaitingId(operationId))
+    return null;
   if (row.entity === "step") {
     return operationId ? `attribute:${row.id}:${name}:${operationId}` : null;
   }

@@ -280,6 +280,54 @@ describe("createMethodEditorStore", () => {
     ]);
   });
 
+  it("a refresh takes a waiting request's value as the base, and keeps the changes and the base revision", () => {
+    const s = store();
+    s.getState().setFields("operation:o10", { setupTime: 2 });
+    const waiting = head(7);
+    waiting.rows.operation[0]!.description = "Laser";
+    s.getState().refresh({ ...waiting, waiting: [] });
+    s.getState().setFields("operation:o10", { description: "Plasma" });
+
+    const { changes, baseValues, baseRevision } = s.getState().changeset();
+    expect(changes).toMatchObject([
+      { fields: { setupTime: 2, description: "Plasma" } }
+    ]);
+    expect(baseValues["operation:o10:description"]).toBe("Laser");
+    expect(baseRevision).toBe(6);
+  });
+
+  it("a refresh with nothing unsaved moves to the new head's revision", () => {
+    const s = store();
+    s.getState().refresh(head(7));
+    expect(s.getState().changeset()).toMatchObject({
+      changes: [],
+      baseRevision: 7
+    });
+  });
+
+  it("a draft made on a rejected request's value takes the saved one as its base", () => {
+    const s = createMethodEditorStore({
+      root: { type: "make", id: "mm" },
+      head: head(),
+      onWaiting: true,
+      draft: {
+        baseRevision: 6,
+        changes: [
+          {
+            op: "update",
+            entity: "operation",
+            lineageId: "o10",
+            fields: { description: "Plasma" }
+          }
+        ],
+        baseValues: { "operation:o10:description": "Laser" }
+      }
+    });
+    expect(s.getState().changeset().baseValues).toEqual({
+      "operation:o10:description": "Cut"
+    });
+  });
+
   it("drops changes to rows another commit removed, keeping the rest", () => {
     const s = store();
     s.getState().setFields("operation:o10", { description: "Laser" });

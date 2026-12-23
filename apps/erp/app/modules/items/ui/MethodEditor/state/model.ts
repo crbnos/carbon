@@ -11,6 +11,7 @@ import {
 } from "~/modules/items/items.models";
 import {
   canWriteField,
+  isWaitingId,
   METHOD_ROOT_TABLES,
   METHOD_ROW_ENTITIES,
   type MethodDocument,
@@ -487,6 +488,24 @@ export const newRowKey = (
     entity === "correction" ? null : levelOf(m, parent)
   );
 
+/**
+ * A correction a waiting request makes, or a row of its own: it takes no
+ * change until it is approved. A change names a correction by its id, and the
+ * approval that saves it gives it that id.
+ */
+export function isLocked(m: MethodModel, key: RowKey | null): boolean {
+  const row = key ? m.rows.get(key) : undefined;
+  if (!row) return false;
+  const correction = row.entity === "correction" ? row.key : row.level;
+  return !!correction && isWaitingId(m.rows.get(correction)?.id);
+}
+
+/** Whether a waiting request makes a correction: the method then takes no copy, which would replace it. */
+export const hasWaitingCorrection = (m: MethodModel): boolean =>
+  (m.children.get(groupKey(null, "correction")) ?? EMPTY_KEYS).some((key) =>
+    isLocked(m, key)
+  );
+
 /** One command for one or more fields of one row. A value equal to the saved one drops the edit. */
 export function setFields(
   m: MethodModel,
@@ -494,7 +513,7 @@ export function setFields(
   fields: Readonly<Record<string, unknown>>
 ): Command | null {
   const row = m.rows.get(key);
-  if (!row) return null;
+  if (!row || isLocked(m, key)) return null;
   const current = m.edits.get(key);
   const next = new Map(current);
   for (const [field, value] of Object.entries(fields)) {
@@ -527,6 +546,7 @@ export function createRow(
   const key = newRowKey(m, entity, parent, lineageId);
   if (m.rows.has(key) || !parentFits(entity, parent)) return null;
   if (parent && (!m.rows.has(parent) || isGone(m, parent))) return null;
+  if (isLocked(m, parent)) return null;
   const tx = new Recorder();
   insertRow(tx, m, { entity, parent, after, fields }, lineageId);
   return tx.patches;
@@ -601,6 +621,7 @@ export function moveRows(
   for (const key of keys) {
     const row = m.rows.get(key);
     if (!row || !isMovable(row.entity) || isGone(m, key)) continue;
+    if (isLocked(m, key)) continue;
     const from = m.parent.get(key) ?? null;
     // `null` is off every operation: the row's own level.
     const target = to === null ? row.level : to;
@@ -766,6 +787,7 @@ export function placeRow(
   // No operation, on a correction: that correction's own parts.
   to = to === null ? row.level : to;
   if (isGone(m, key) || !parentFits(row.entity, to)) return null;
+  if (isLocked(m, key)) return null;
   if (levelOf(m, to) !== row.level) return null;
   if (to && (!m.rows.has(to) || isGone(m, to))) return null;
   if (step && (isGone(m, step) || m.parent.get(step) !== to)) return null;
@@ -972,7 +994,7 @@ export function deleteRows(
   keys: readonly RowKey[]
 ): Command | null {
   const tx = new Recorder();
-  for (const key of keys) deleteIn(tx, m, key);
+  for (const key of keys) if (!isLocked(m, key)) deleteIn(tx, m, key);
   return done(tx);
 }
 
@@ -1015,6 +1037,8 @@ export function duplicateRow(
   copyName: (name: string) => string = (name) => name
 ): Command | null {
   if (!m.rows.has(key) || isGone(m, key)) return null;
+  // The copy of a waiting correction is a new one of the user's own.
+  if (isLocked(m, key) && !isCorrectionKey(key)) return null;
   const tx = new Recorder();
   const copies = new Map<RowKey, RowKey>();
 
@@ -1116,6 +1140,7 @@ export function replaceMethod(
   { billOfMaterial, billOfProcess }: ReplaceParts
 ): Command | null {
   if (!billOfMaterial && !billOfProcess) return null;
+  if (billOfProcess && hasWaitingCorrection(m)) return null;
   const tx = new Recorder();
   const liveIn = (
     model: MethodModel,
@@ -1311,6 +1336,7 @@ export function linkStep(
 ): Command | null {
   if (!step.startsWith("step:") || !m.rows.has(step) || isGone(m, step))
     return null;
+  if (isLocked(m, step)) return null;
   if (
     !target.startsWith(`${LINK_TARGET[entity]}:`) ||
     !m.rows.has(target) ||
@@ -1334,6 +1360,7 @@ export function unlinkStep(
   const list = m.links.get(step) ?? EMPTY_LINKS;
   const next = list.filter((l) => !sameLink(l, link));
   if (next.length === list.length) return null;
+  if (isLocked(m, step)) return null;
   const tx = new Recorder();
   tx.set(m.links, step, next.length > 0 ? next : ABSENT);
   return tx.patches;
@@ -1354,7 +1381,7 @@ export function addKitUse(
   { kit, itemId, quantity }: KitUse
 ): Command | null {
   if (!liveRow(m, step, "step") || !liveRow(m, kit, "material")) return null;
-  if (!itemId || !usableQuantity(quantity)) return null;
+  if (!itemId || !usableQuantity(quantity) || isLocked(m, step)) return null;
   const list = m.uses.get(step) ?? EMPTY_USES;
   if (list.some((u) => sameUse(u, kit, itemId))) return null;
   const tx = new Recorder();
@@ -1370,7 +1397,7 @@ export function removeKitUse(
 ): Command | null {
   const list = m.uses.get(step) ?? EMPTY_USES;
   const next = list.filter((u) => !sameUse(u, kit, itemId));
-  if (next.length === list.length) return null;
+  if (next.length === list.length || isLocked(m, step)) return null;
   const tx = new Recorder();
   tx.set(m.uses, step, next.length > 0 ? next : ABSENT);
   return tx.patches;
@@ -1383,7 +1410,7 @@ export function setKitUseQuantity(
   itemId: string,
   quantity: number
 ): Command | null {
-  if (!usableQuantity(quantity)) return null;
+  if (!usableQuantity(quantity) || isLocked(m, step)) return null;
   const list = m.uses.get(step) ?? EMPTY_USES;
   const i = list.findIndex((u) => sameUse(u, kit, itemId));
   if (i < 0 || list[i]!.quantity === quantity) return null;
@@ -1461,7 +1488,8 @@ const sameResult = (a: StepResult, b: StepResult) =>
 /**
  * One command that sends a routing step's result to a correction, or to none
  * (`null`). A result leads to one correction. A result mapped again keeps its
- * saved trigger, so mapping it back is no change.
+ * saved trigger, so mapping it back is no change. A trigger that waits for
+ * approval has no id to change it by yet: it stays.
  */
 export function setTrigger(
   m: MethodModel,
@@ -1472,9 +1500,11 @@ export function setTrigger(
   if (!liveRow(m, step, "step") || m.rows.get(step)!.level !== null)
     return null;
   if (correction && !liveRow(m, correction, "correction")) return null;
+  if (isLocked(m, correction)) return null;
   const list = m.triggers.get(step) ?? EMPTY_TRIGGERS;
   const i = list.findIndex((t) => sameResult(t, result));
   const at = i < 0 ? undefined : list[i]!;
+  if (isWaitingId(at?.id)) return null;
   let next: readonly Trigger[];
   if (!correction) {
     if (!at) return null;

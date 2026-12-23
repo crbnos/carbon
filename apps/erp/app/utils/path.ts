@@ -347,6 +347,10 @@ export const path = {
       methodChangeRequestsApprove: `${api}/methods/requests/approve`,
       methodDocument: (rootType: string, rootId: string) =>
         generatePath(`${api}/methods/${rootType}/${rootId}/document`),
+      methodWaiting: (rootType: string, rootId: string, requestId?: string) =>
+        `${generatePath(`${api}/methods/${rootType}/${rootId}/waiting`)}${
+          requestId ? `?${new URLSearchParams({ request: requestId })}` : ""
+        }`,
       methodCorrectionDocuments: (
         makeMethodId: string,
         correctionIds: readonly string[]
