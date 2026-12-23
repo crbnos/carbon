@@ -1306,6 +1306,9 @@ msgstr "Échéance {0}"
 msgid "Due Date"
 msgstr "Date d'échéance"
 
+msgid "Due first"
+msgstr "Échéance la plus proche"
+
 #. placeholder {0}: board.dueSoon.days
 msgid "Due in the next {0} days?"
 msgstr "Dû dans les {0} prochains jours ?"
@@ -1856,12 +1859,6 @@ msgstr "Opération d'OF"
 
 msgid "Job Traveler"
 msgstr "Fiche suiveuse"
-
-msgid "Job: high to low"
-msgstr "Ordre de fabrication : décroissant"
-
-msgid "Job: low to high"
-msgstr "Ordre de fabrication : croissant"
 
 msgid "Jobs"
 msgstr "Ordres de fabrication"
@@ -3175,9 +3172,6 @@ msgstr "Récent"
 
 msgid "Recent here"
 msgstr "Récents ici"
-
-msgid "Recently released"
-msgstr "Lancés récemment"
 
 msgid "Recently used"
 msgstr "Utilisés récemment"

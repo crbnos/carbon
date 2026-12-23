@@ -1306,6 +1306,9 @@ msgstr "Süresi dolacak {0}"
 msgid "Due Date"
 msgstr "Son Kullanma Tarihi"
 
+msgid "Due first"
+msgstr "Önce termini yakın olanlar"
+
 #. placeholder {0}: board.dueSoon.days
 msgid "Due in the next {0} days?"
 msgstr "Sonraki {0} gün içinde vade bitecek mi?"
@@ -1856,12 +1859,6 @@ msgstr "İş emri operasyonu"
 
 msgid "Job Traveler"
 msgstr "İş emri takip kartı"
-
-msgid "Job: high to low"
-msgstr "İş emri: azalan"
-
-msgid "Job: low to high"
-msgstr "İş emri: artan"
 
 msgid "Jobs"
 msgstr "İş emirleri"
@@ -3175,9 +3172,6 @@ msgstr "Son"
 
 msgid "Recent here"
 msgstr "Son kullanılanlar"
-
-msgid "Recently released"
-msgstr "Son serbest bırakılanlar"
 
 msgid "Recently used"
 msgstr "Son kullanılanlar"

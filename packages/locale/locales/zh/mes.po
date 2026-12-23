@@ -1306,6 +1306,9 @@ msgstr "截止 {0}"
 msgid "Due Date"
 msgstr "到期日"
 
+msgid "Due first"
+msgstr "最早到期优先"
+
 #. placeholder {0}: board.dueSoon.days
 msgid "Due in the next {0} days?"
 msgstr "在接下来的 {0} 天内到期？"
@@ -1856,12 +1859,6 @@ msgstr "工单工序"
 
 msgid "Job Traveler"
 msgstr "工单流转卡"
-
-msgid "Job: high to low"
-msgstr "工单：从高到低"
-
-msgid "Job: low to high"
-msgstr "工单：从低到高"
 
 msgid "Jobs"
 msgstr "工单"
@@ -3175,9 +3172,6 @@ msgstr "最近"
 
 msgid "Recent here"
 msgstr "此处最近使用"
-
-msgid "Recently released"
-msgstr "最近下达"
 
 msgid "Recently used"
 msgstr "最近使用"

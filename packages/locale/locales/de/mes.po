@@ -1306,6 +1306,9 @@ msgstr "Fällig {0}"
 msgid "Due Date"
 msgstr "Fälligkeitsdatum"
 
+msgid "Due first"
+msgstr "Fällige zuerst"
+
 #. placeholder {0}: board.dueSoon.days
 msgid "Due in the next {0} days?"
 msgstr "Fällig in den nächsten {0} Tagen?"
@@ -1856,12 +1859,6 @@ msgstr "Auftragsvorgang"
 
 msgid "Job Traveler"
 msgstr "Fertigungsauftrag-Laufkarte"
-
-msgid "Job: high to low"
-msgstr "Fertigungsauftrag: absteigend"
-
-msgid "Job: low to high"
-msgstr "Fertigungsauftrag: aufsteigend"
 
 msgid "Jobs"
 msgstr "Fertigungsaufträge"
@@ -3175,9 +3172,6 @@ msgstr "Zuletzt"
 
 msgid "Recent here"
 msgstr "Zuletzt hier"
-
-msgid "Recently released"
-msgstr "Zuletzt freigegeben"
 
 msgid "Recently used"
 msgstr "Zuletzt verwendet"

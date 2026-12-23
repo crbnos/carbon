@@ -2,32 +2,34 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-type SortableJob = { jobId: string; releasedDate: string | null };
+type SortableJob = { dueDate: string | null; releasedDate: string | null };
 
-// Numeric, so J999 sorts before J1000.
-const { compare } = new Intl.Collator("en", { numeric: true });
+const sorts = {
+  due: { field: "dueDate", direction: 1 },
+  oldest: { field: "releasedDate", direction: 1 },
+  newest: { field: "releasedDate", direction: -1 }
+} as const satisfies Record<
+  string,
+  { field: keyof SortableJob; direction: 1 | -1 }
+>;
 
-const comparators = {
-  jobIdAsc: (a, b) => compare(a.jobId, b.jobId),
-  jobIdDesc: (a, b) => compare(b.jobId, a.jobId),
-  // Unreleased jobs (listed through an active batch) go last.
-  releasedDesc: (a, b) =>
-    (b.releasedDate ? Date.parse(b.releasedDate) : 0) -
-      (a.releasedDate ? Date.parse(a.releasedDate) : 0) ||
-    compare(b.jobId, a.jobId)
-} satisfies Record<string, (a: SortableJob, b: SortableJob) => number>;
+export type JobSort = keyof typeof sorts;
 
-export type JobSort = keyof typeof comparators;
-
-export const defaultJobSort: JobSort = "jobIdAsc";
+export const defaultJobSort: JobSort = "due";
 
 export function isJobSort(value: unknown): value is JobSort {
-  return typeof value === "string" && Object.hasOwn(comparators, value);
+  return typeof value === "string" && Object.hasOwn(sorts, value);
 }
 
+/** Jobs without the sorted date go last in either direction; ties keep their order. */
 export function sortJobs<T extends SortableJob>(
   jobs: readonly T[],
   sort: JobSort
 ): T[] {
-  return jobs.toSorted(comparators[sort]);
+  const { field, direction } = sorts[sort];
+  return jobs.toSorted((a, b) => {
+    const [x, y] = [a[field], b[field]];
+    if (!x || !y) return Number(!x) - Number(!y);
+    return direction * (Date.parse(x) - Date.parse(y));
+  });
 }

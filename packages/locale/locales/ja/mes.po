@@ -1306,6 +1306,9 @@ msgstr "期限 {0}"
 msgid "Due Date"
 msgstr "期日"
 
+msgid "Due first"
+msgstr "期日が近い順"
+
 #. placeholder {0}: board.dueSoon.days
 msgid "Due in the next {0} days?"
 msgstr "次の{0}日以内に納期があるか?"
@@ -1856,12 +1859,6 @@ msgstr "指図工程"
 
 msgid "Job Traveler"
 msgstr "製造指図現品票"
-
-msgid "Job: high to low"
-msgstr "製造指図: 降順"
-
-msgid "Job: low to high"
-msgstr "製造指図: 昇順"
 
 msgid "Jobs"
 msgstr "製造指図"
@@ -3175,9 +3172,6 @@ msgstr "最近"
 
 msgid "Recent here"
 msgstr "最近ここで使用"
-
-msgid "Recently released"
-msgstr "最近リリースされた順"
 
 msgid "Recently used"
 msgstr "最近使用した"

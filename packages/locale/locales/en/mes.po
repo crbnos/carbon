@@ -1306,6 +1306,9 @@ msgstr "Due {0}"
 msgid "Due Date"
 msgstr "Due Date"
 
+msgid "Due first"
+msgstr "Due first"
+
 #. placeholder {0}: board.dueSoon.days
 msgid "Due in the next {0} days?"
 msgstr "Due in the next {0} days?"
@@ -1856,12 +1859,6 @@ msgstr "Job Operation"
 
 msgid "Job Traveler"
 msgstr "Job Traveler"
-
-msgid "Job: high to low"
-msgstr "Job: high to low"
-
-msgid "Job: low to high"
-msgstr "Job: low to high"
 
 msgid "Jobs"
 msgstr "Jobs"
@@ -3175,9 +3172,6 @@ msgstr "Recent"
 
 msgid "Recent here"
 msgstr "Recent here"
-
-msgid "Recently released"
-msgstr "Recently released"
 
 msgid "Recently used"
 msgstr "Recently used"

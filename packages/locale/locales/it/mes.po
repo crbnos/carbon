@@ -1306,6 +1306,9 @@ msgstr "Scadenza {0}"
 msgid "Due Date"
 msgstr "Data di Scadenza"
 
+msgid "Due first"
+msgstr "Scadenza più vicina"
+
 #. placeholder {0}: board.dueSoon.days
 msgid "Due in the next {0} days?"
 msgstr "In scadenza nei prossimi {0} giorni?"
@@ -1856,12 +1859,6 @@ msgstr "Operazione dell'ordine"
 
 msgid "Job Traveler"
 msgstr "Cartellino di produzione"
-
-msgid "Job: high to low"
-msgstr "Ordine di produzione: decrescente"
-
-msgid "Job: low to high"
-msgstr "Ordine di produzione: crescente"
 
 msgid "Jobs"
 msgstr "Ordini di produzione"
@@ -3175,9 +3172,6 @@ msgstr "Recenti"
 
 msgid "Recent here"
 msgstr "Recenti qui"
-
-msgid "Recently released"
-msgstr "Rilasciati di recente"
 
 msgid "Recently used"
 msgstr "Usato di recente"

@@ -1306,6 +1306,9 @@ msgstr "Vence {0}"
 msgid "Due Date"
 msgstr "Fecha de vencimiento"
 
+msgid "Due first"
+msgstr "Próximas a vencer primero"
+
 #. placeholder {0}: board.dueSoon.days
 msgid "Due in the next {0} days?"
 msgstr "¿Vencimiento en los próximos {0} días?"
@@ -1856,12 +1859,6 @@ msgstr "Operación de la orden"
 
 msgid "Job Traveler"
 msgstr "Hoja viajera"
-
-msgid "Job: high to low"
-msgstr "Orden de trabajo: de mayor a menor"
-
-msgid "Job: low to high"
-msgstr "Orden de trabajo: de menor a mayor"
 
 msgid "Jobs"
 msgstr "Órdenes de trabajo"
@@ -3175,9 +3172,6 @@ msgstr "Recientes"
 
 msgid "Recent here"
 msgstr "Recientes aquí"
-
-msgid "Recently released"
-msgstr "Liberadas recientemente"
 
 msgid "Recently used"
 msgstr "Usado recientemente"

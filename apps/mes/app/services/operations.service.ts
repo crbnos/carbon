@@ -130,7 +130,9 @@ export async function getOpenJobs(
     query = query.in("status", [...activeJobStatuses]);
   }
 
-  return query.order("jobId", { ascending: true });
+  return query
+    .order("dueDate", { ascending: true, nullsFirst: false })
+    .order("createdAt", { ascending: true });
 }
 
 /**
