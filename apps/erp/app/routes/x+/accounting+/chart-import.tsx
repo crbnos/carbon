@@ -306,9 +306,10 @@ export default function ChartOfAccountsImportRoute() {
           title={<Trans>Default accounts</Trans>}
           description={
             <Trans>
-              Download the template. Each row is a default account Carbon posts
-              to. In Account Number, enter the number of the account in your
-              chart that takes it. Carbon updates the default account to match.
+              Download the template and enter each posting account's code in
+              Account Number. Omit an optional row to keep each company's
+              choice. Leave its account number blank to clear it for all
+              companies in the group.
             </Trans>
           }
           actions={

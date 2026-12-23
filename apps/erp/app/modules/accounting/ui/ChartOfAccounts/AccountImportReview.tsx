@@ -3,11 +3,13 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
+  ACCOUNT_DEFAULT_COLUMNS,
   type AccountImportCompany,
   type AccountImportError,
   type AccountImportPlan,
   type ChartImportRow,
-  defaultKeyLabel
+  defaultKeyLabel,
+  isRequiredDefault
 } from "@carbon/database/account-import";
 import {
   Alert,
@@ -247,6 +249,9 @@ export default function AccountImportReview({
     return row ? `${row.number} ${row.name}` : String(line);
   };
   const companyName = new Map(companies.map((c) => [c.id, c.name]));
+  const targets = new Map(
+    plan.roleMoves.map(({ role, toLine }) => [role, toLine])
+  );
   const rowOptions = rows.map((r) => ({
     label: `${r.number} ${r.name}`,
     value: String(r.line)
@@ -274,6 +279,25 @@ export default function AccountImportReview({
             </ul>
           </AlertDescription>
         </Alert>
+      )}
+
+      {plan.errors.length === 0 && (
+        <ActionTable
+          title={<Trans>Optional defaults</Trans>}
+          headers={[t`Default account`, t`In the file`, t`On apply`]}
+          rows={ACCOUNT_DEFAULT_COLUMNS.filter(
+            (role) => !isRequiredDefault(role) && targets.get(role) == null
+          ).map((role) => ({
+            key: role,
+            cells: [
+              defaultKeyLabel(role),
+              targets.has(role) ? t`Blank account number` : t`Row omitted`,
+              targets.has(role)
+                ? t`Clear for all companies`
+                : t`Keep each company's current choice`
+            ]
+          }))}
+        />
       )}
 
       {plan.replacements.length > 0 && (
