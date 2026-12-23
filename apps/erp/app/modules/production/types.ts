@@ -423,4 +423,7 @@ export type PlanningRunDetail = NonNullable<
 /** One planned order an MRP run changed, as its drawer lists it. */
 export type PlanningRunChange = NonNullable<
   Awaited<ReturnType<typeof getPlanningRunChanges>>["data"]
->[number];
+>[number] & {
+  /** The project whose segment the order nets in; null for the common segment. */
+  project: { id: string; identifier: string | null; name: string } | null;
+};

@@ -91,10 +91,12 @@ const createdOrder = (
   planningSegmentId: "",
   orderType: "Make",
   quantity: 5,
+  scrapQuantity: 0,
   dueDate: "2290-01-08",
   releaseDate: "2290-01-01",
   supplierId: null,
   previousQuantity: null,
+  previousScrapQuantity: null,
   previousDueDate: null,
   previousReleaseDate: null,
   previousSupplierId: null

@@ -52,6 +52,8 @@ export default function PlanningRunRoute() {
 
   return (
     <PlanningRunDrawer
+      // a new run starts on All, not on the last run's filter
+      key={run.id}
       run={run}
       changes={changes}
       open={dialog.open}

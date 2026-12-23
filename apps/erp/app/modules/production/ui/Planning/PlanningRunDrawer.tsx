@@ -81,13 +81,18 @@ export function PlanningRunDrawer({
     return counts;
   }, [changes]);
 
-  const visible = useMemo(
-    () =>
+  const visible = useMemo(() => {
+    const filtered =
       shown === "All"
         ? changes
-        : changes.filter((change) => change.change === shown),
-    [changes, shown]
-  );
+        : changes.filter((change) => change.change === shown);
+    // the read orders by item id, which a planner never sees
+    return filtered.toSorted(
+      (a, b) =>
+        itemNumber(a).localeCompare(itemNumber(b)) ||
+        a.dueDate.localeCompare(b.dueDate)
+    );
+  }, [changes, shown]);
 
   const changedCount =
     run.plannedOrdersCreated +
@@ -103,7 +108,7 @@ export function PlanningRunDrawer({
     >
       <DrawerContent size="full">
         <DrawerHeader className="px-6 flex-shrink-0">
-          <HStack spacing={2} className="items-center">
+          <HStack spacing={2} className="items-center flex-wrap pr-10">
             <DrawerTitle>
               <Trans>MRP run, {formatDateTime(run.startedAt)}</Trans>
             </DrawerTitle>
@@ -132,7 +137,11 @@ export function PlanningRunDrawer({
                       <Trans>All ({changes.length})</Trans>
                     </ToggleGroupItem>
                     {CHANGE_TYPES.map((type) => (
-                      <ToggleGroupItem key={type} value={type}>
+                      <ToggleGroupItem
+                        key={type}
+                        value={type}
+                        disabled={countByType[type] === 0}
+                      >
                         {t(CHANGE_LABEL[type])} ({countByType[type]})
                       </ToggleGroupItem>
                     ))}
@@ -170,6 +179,10 @@ export function PlanningRunDrawer({
   );
 }
 
+function itemNumber(change: PlanningRunChange) {
+  return change.item?.readableIdWithRevision ?? change.itemId;
+}
+
 function RunSummary({ run }: { run: PlanningRunDetail }) {
   const { t } = useLingui();
   const facts: { label: string; value: ReactNode }[] = [
@@ -202,12 +215,12 @@ function RunSummary({ run }: { run: PlanningRunDetail }) {
         {facts.map((fact) => (
           <div key={fact.label} className="flex flex-col gap-1">
             <dt className="text-muted-foreground">{fact.label}</dt>
-            <dd>{fact.value}</dd>
+            <dd className="[overflow-wrap:anywhere]">{fact.value}</dd>
           </div>
         ))}
       </dl>
       {run.errorMessage && (
-        <p className="w-full rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+        <p className="w-full rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive [overflow-wrap:anywhere]">
           {run.errorMessage}
         </p>
       )}
@@ -221,100 +234,155 @@ function ChangesTable({ changes }: { changes: PlanningRunChange[] }) {
   const formatQuantity = useQuantityFormatter();
   const date = (value: string | null) =>
     value ? formatDate(value, undefined, locale) : null;
+  // only a company that plans projects on their own sees the column
+  const showProject = changes.some((change) => change.planningSegmentId);
 
   return (
-    <Table className="[&_td]:px-4 [&_th]:px-4">
-      <Thead>
-        <Tr>
-          <Th>
-            <Trans>Change</Trans>
-          </Th>
-          <Th>
-            <Trans>Item</Trans>
-          </Th>
-          <Th>
-            <Trans>Location</Trans>
-          </Th>
-          <Th>
-            <Trans>Type</Trans>
-          </Th>
-          <Th className="text-right">
-            <Trans>Quantity</Trans>
-          </Th>
-          <Th>
-            <Trans>Due date</Trans>
-          </Th>
-          <Th>
-            <Trans>Release date</Trans>
-          </Th>
-          <Th>
-            <Trans>Supplier</Trans>
-          </Th>
-        </Tr>
-      </Thead>
-      <Tbody>
-        {changes.map((change) => (
-          <Tr key={change.id}>
-            <Td>
-              <Status color={CHANGE_COLOR[change.change]}>
-                {t(CHANGE_LABEL[change.change])}
-              </Status>
-            </Td>
-            <Td>
-              <VStack spacing={0}>
-                <span className="font-medium">
-                  {change.item?.readableIdWithRevision ?? change.itemId}
-                </span>
-                {change.item?.name && (
-                  <span className="text-xs text-muted-foreground">
-                    {change.item.name}
-                  </span>
-                )}
-              </VStack>
-            </Td>
-            <Td>{change.location?.name ?? "—"}</Td>
-            <Td>
-              <Enumerable value={change.orderType} />
-            </Td>
-            <Td className="text-right tabular-nums">
-              <Before
-                previous={
-                  change.previousQuantity === null
-                    ? null
-                    : formatQuantity(change.previousQuantity)
-                }
-                current={formatQuantity(change.quantity)}
-              />
-            </Td>
-            <Td>
-              <Before
-                previous={date(change.previousDueDate)}
-                current={date(change.dueDate)}
-              />
-            </Td>
-            <Td>
-              <Before
-                previous={date(change.previousReleaseDate)}
-                current={date(change.releaseDate)}
-              />
-            </Td>
-            <Td>
-              <Before
-                previous={change.previousSupplier?.name ?? null}
-                current={change.supplier?.name ?? "—"}
-                // an update sets every previous* column, so a null previous
-                // supplier on one is "had none", not "not recorded"
-                changed={
-                  change.change === "Updated" &&
-                  (change.previousSupplier?.name ?? null) !==
-                    (change.supplier?.name ?? null)
-                }
-              />
-            </Td>
+    <div className="w-full overflow-x-auto">
+      <Table className="min-w-[960px] [&_td]:px-4 [&_th]:px-4 [&_th]:whitespace-nowrap">
+        <Thead>
+          <Tr>
+            <Th>
+              <Trans>Change</Trans>
+            </Th>
+            <Th>
+              <Trans>Item</Trans>
+            </Th>
+            <Th>
+              <Trans>Location</Trans>
+            </Th>
+            {showProject && (
+              <Th>
+                <Trans>Project</Trans>
+              </Th>
+            )}
+            <Th>
+              <Trans>Type</Trans>
+            </Th>
+            <Th className="text-right">
+              <Trans>Quantity</Trans>
+            </Th>
+            <Th>
+              <Trans>Due date</Trans>
+            </Th>
+            <Th>
+              <Trans>Release date</Trans>
+            </Th>
+            <Th>
+              <Trans>Supplier</Trans>
+            </Th>
           </Tr>
-        ))}
-      </Tbody>
-    </Table>
+        </Thead>
+        <Tbody>
+          {changes.map((change) => (
+            <Tr key={change.id}>
+              <Td>
+                <VStack spacing={1}>
+                  <Status color={CHANGE_COLOR[change.change]}>
+                    {t(CHANGE_LABEL[change.change])}
+                  </Status>
+                  {change.change === "Updated" && !showsAChange(change) && (
+                    // the run rewrote what the drawer does not show: the
+                    // order's level in the bill of materials or how its
+                    // quantity was worked out
+                    <span className="text-xs text-muted-foreground">
+                      <Trans>No change to quantity, dates or supplier</Trans>
+                    </span>
+                  )}
+                </VStack>
+              </Td>
+              <Td>
+                <VStack spacing={0} className="min-w-0">
+                  <span className="font-medium whitespace-nowrap">
+                    {itemNumber(change)}
+                  </span>
+                  {change.item?.name && (
+                    <span className="text-xs text-muted-foreground">
+                      {change.item.name}
+                    </span>
+                  )}
+                </VStack>
+              </Td>
+              <Td>{change.location?.name ?? "—"}</Td>
+              {showProject && (
+                <Td>
+                  {change.planningSegmentId
+                    ? change.project
+                      ? [change.project.identifier, change.project.name]
+                          .filter(Boolean)
+                          .join(" ")
+                      : change.planningSegmentId
+                    : t`Common`}
+                </Td>
+              )}
+              <Td>
+                <Enumerable value={change.orderType} />
+              </Td>
+              <Td className="text-right tabular-nums">
+                <VStack spacing={0} className="items-end">
+                  <Before
+                    previous={
+                      change.previousQuantity === null
+                        ? null
+                        : formatQuantity(change.previousQuantity)
+                    }
+                    current={formatQuantity(change.quantity)}
+                  />
+                  {(change.scrapQuantity > 0 ||
+                    (change.previousScrapQuantity ?? 0) > 0) && (
+                    <span className="text-xs text-muted-foreground">
+                      <Before
+                        previous={
+                          change.previousScrapQuantity === null
+                            ? null
+                            : t`+${formatQuantity(change.previousScrapQuantity)} scrap`
+                        }
+                        current={t`+${formatQuantity(change.scrapQuantity)} scrap`}
+                      />
+                    </span>
+                  )}
+                </VStack>
+              </Td>
+              <Td className="whitespace-nowrap">
+                <Before
+                  previous={date(change.previousDueDate)}
+                  current={date(change.dueDate)}
+                />
+              </Td>
+              <Td className="whitespace-nowrap">
+                <Before
+                  previous={date(change.previousReleaseDate)}
+                  current={date(change.releaseDate)}
+                />
+              </Td>
+              <Td>
+                <Before
+                  previous={change.previousSupplier?.name ?? null}
+                  current={change.supplier?.name ?? "—"}
+                  // an update sets every previous* column, so a null previous
+                  // supplier on one is "had none", not "not recorded"
+                  changed={
+                    change.change === "Updated" &&
+                    change.previousSupplierId !== change.supplierId
+                  }
+                />
+              </Td>
+            </Tr>
+          ))}
+        </Tbody>
+      </Table>
+    </div>
+  );
+}
+
+/** Whether an update changed a value the drawer shows. */
+function showsAChange(change: PlanningRunChange) {
+  return (
+    change.previousQuantity !== change.quantity ||
+    change.previousScrapQuantity !== change.scrapQuantity ||
+    change.previousDueDate !== change.dueDate ||
+    change.previousReleaseDate !== change.releaseDate ||
+    change.previousSupplierId !== change.supplierId
   );
 }
 

@@ -54420,9 +54420,11 @@ export type Database = {
           previousDueDate: string | null;
           previousQuantity: number | null;
           previousReleaseDate: string | null;
+          previousScrapQuantity: number | null;
           previousSupplierId: string | null;
           quantity: number;
           releaseDate: string;
+          scrapQuantity: number;
           supplierId: string | null;
           updatedAt: string | null;
           updatedBy: string | null;
@@ -54444,9 +54446,11 @@ export type Database = {
           previousDueDate?: string | null;
           previousQuantity?: number | null;
           previousReleaseDate?: string | null;
+          previousScrapQuantity?: number | null;
           previousSupplierId?: string | null;
           quantity: number;
           releaseDate: string;
+          scrapQuantity?: number;
           supplierId?: string | null;
           updatedAt?: string | null;
           updatedBy?: string | null;
@@ -54467,9 +54471,11 @@ export type Database = {
           previousDueDate?: string | null;
           previousQuantity?: number | null;
           previousReleaseDate?: string | null;
+          previousScrapQuantity?: number | null;
           previousSupplierId?: string | null;
           quantity?: number;
           releaseDate?: string;
+          scrapQuantity?: number;
           supplierId?: string | null;
           updatedAt?: string | null;
           updatedBy?: string | null;

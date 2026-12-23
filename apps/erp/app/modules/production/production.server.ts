@@ -10004,7 +10004,7 @@ export const getPlanningRunChanges = defineServiceFn({
   input: z.looseObject({ planningRunId: z.string() }),
   permission: Permissions.Production.MaterialPlanning.View,
   async run(ctx, input) {
-    return unwrap(
+    const changes = unwrap(
       ctx,
       await service.getPlanningRunChanges(
         ctx.asCaller.supabase,
@@ -10012,6 +10012,41 @@ export const getPlanningRunChanges = defineServiceFn({
         input.planningRunId
       )
     );
+    if (isServiceError(changes)) return changes;
+
+    // A project with project stock nets its own segment, named by the
+    // project's id; the common segment is the empty string.
+    const projectIds = [
+      ...new Set(
+        changes.map((change) => change.planningSegmentId).filter(Boolean)
+      )
+    ];
+    const projects =
+      projectIds.length === 0
+        ? { data: [], error: null }
+        : await fetchAllByIds(projectIds, (batch) =>
+            ctx.asCaller.supabase
+              .from("project")
+              .select("id, identifier, name")
+              .in("id", batch)
+              .eq("companyId", ctx.company.id)
+              .order("id")
+          );
+    if (projects.error) {
+      return new InternalError({
+        message: "Failed to load the projects of the MRP run's changes",
+        cause: projects.error
+      });
+    }
+    const projectById = new Map(
+      (projects.data ?? []).map((project) => [project.id, project])
+    );
+    return changes.map((change) => ({
+      ...change,
+      project: change.planningSegmentId
+        ? (projectById.get(change.planningSegmentId) ?? null)
+        : null
+    }));
   }
 });
 

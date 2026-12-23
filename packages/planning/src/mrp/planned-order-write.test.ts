@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import {
   type CurrentPlannedOrder,
   diffPlannedOrders,
+  plannedOrderChanges,
   PlannedOrdersChangedError,
   plannedOrdersChangedSince,
   retryOnPlannedOrderChange,
@@ -115,6 +116,41 @@ describe("diffPlannedOrders", () => {
 
   // jsonb drops a key whose value is undefined; read back, the trace must
   // still equal the generated one, or every run rewrites every row.
+});
+
+describe("plannedOrderChanges", () => {
+  // The drawer tells a scrap change from an update that changed nothing it
+  // shows: both are one Updated change, the second with equal values.
+  it("an update keeps the scrap it replaced, and one that changed only the level keeps equal values", () => {
+    const scrap = generated({ scrapQuantity: 2 });
+    const level = generated({ splitIndex: 1, lowLevelCode: 3 });
+    const rows = [stored("plo-scrap"), stored("plo-level", { splitIndex: 1 })];
+    const changes = plannedOrderChanges({
+      diff: diff(rows, [scrap, level]),
+      existing: rows,
+      idByKey: new Map()
+    });
+    expect(changes).toMatchObject([
+      {
+        change: "Updated",
+        plannedOrderId: "plo-scrap",
+        scrapQuantity: 2,
+        previousScrapQuantity: 0,
+        quantity: 10,
+        previousQuantity: 10
+      },
+      {
+        change: "Updated",
+        plannedOrderId: "plo-level",
+        scrapQuantity: 0,
+        previousScrapQuantity: 0,
+        quantity: 10,
+        previousQuantity: 10,
+        dueDate: "2026-11-20",
+        previousDueDate: "2026-11-20"
+      }
+    ]);
+  });
 });
 
 describe("plannedOrdersChangedSince", () => {

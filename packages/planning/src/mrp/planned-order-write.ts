@@ -428,6 +428,8 @@ export type PlannedOrderWriteCounts = {
  * One planned order a run's write changed, for the run log
  * (`planningRunChange`). The values are the order as the write left it
  * (Created, Updated) or as it was (Deleted); `previous*` is set on Updated only.
+ * An update can change none of these: the diff also writes the order's
+ * `lowLevelCode` and `quantityTrace`, which the log does not keep.
  */
 export type PlannedOrderChange = {
   change: "Created" | "Updated" | "Deleted";
@@ -437,10 +439,12 @@ export type PlannedOrderChange = {
   planningSegmentId: string;
   orderType: "Make" | "Buy";
   quantity: number;
+  scrapQuantity: number;
   dueDate: string;
   releaseDate: string;
   supplierId: string | null;
   previousQuantity: number | null;
+  previousScrapQuantity: number | null;
   previousDueDate: string | null;
   previousReleaseDate: string | null;
   previousSupplierId: string | null;
@@ -448,6 +452,7 @@ export type PlannedOrderChange = {
 
 const NO_PREVIOUS = {
   previousQuantity: null,
+  previousScrapQuantity: null,
   previousDueDate: null,
   previousReleaseDate: null,
   previousSupplierId: null
@@ -476,6 +481,7 @@ export function plannedOrderChanges(args: {
       planningSegmentId: row.planningSegmentId,
       orderType: row.orderType as PlannedOrderChange["orderType"],
       quantity: row.quantity,
+      scrapQuantity: row.scrapQuantity,
       dueDate: row.dueDate,
       releaseDate: row.releaseDate,
       supplierId: row.supplierId,
@@ -489,6 +495,7 @@ export function plannedOrderChanges(args: {
       plannedOrderId: id,
       ...orderValues(order),
       previousQuantity: row?.quantity ?? null,
+      previousScrapQuantity: row?.scrapQuantity ?? null,
       previousDueDate: row?.dueDate ?? null,
       previousReleaseDate: row?.releaseDate ?? null,
       previousSupplierId: row?.supplierId ?? null
@@ -514,6 +521,7 @@ function orderValues(order: GeneratedPlannedOrder) {
     planningSegmentId: order.planningSegmentId,
     orderType: order.orderType,
     quantity: order.quantity,
+    scrapQuantity: order.scrapQuantity,
     dueDate: order.dueDate,
     releaseDate: order.releaseDate,
     supplierId: order.supplierId
