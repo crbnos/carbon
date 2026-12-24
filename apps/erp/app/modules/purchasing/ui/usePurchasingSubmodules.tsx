@@ -7,6 +7,7 @@ import {
   LuClipboardList,
   LuContainer,
   LuFileText,
+  LuHistory,
   LuInbox,
   LuKeyRound,
   LuLayoutList,
@@ -78,6 +79,12 @@ export default function usePurchasingSubmodules() {
           to: path.to.purchasingPlanning,
           icon: <LuListTodo />,
           table: "planning"
+        },
+        {
+          name: t`MRP Runs`,
+          to: path.to.purchasingPlanningRuns,
+          icon: <LuHistory />,
+          table: "planningRun"
         }
       ]
     },

@@ -89,6 +89,7 @@ export const PAGES = [
       "plannedOrder",
       "planningRun",
       "planningRunChange",
+      "planningRunActionChange",
       "demandForecast",
       "demandForecastSource",
       "supplyForecast",

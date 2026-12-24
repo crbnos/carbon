@@ -5,7 +5,7 @@
 import { test } from "../test.ts";
 
 test.describe("production.planning-run", () => {
-  test("an MRP run lists the part it planned, its number opening the part in Material Planning", async ({
+  test("an MRP run lists the part it planned and the action it asked for, its number opening the part in Material Planning", async ({
     carbon
   }) => {
     const part = await carbon.part.create({ replenishmentSystem: "Buy" });

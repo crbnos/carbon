@@ -4,6 +4,7 @@
 
 import { fetchAllByIds } from "@carbon/database";
 import { Permissions } from "@carbon/database/access";
+import { planningRunReadersGate } from "~/modules/production/production.models";
 import {
   ASSEMBLY_INSTRUCTIONS_PAGING,
   getAssemblyInstructionsPage,
@@ -175,7 +176,7 @@ export const proceduresList = searchList({
 
 export const planningRunsList = searchList({
   key: "planning-runs",
-  gate: Permissions.Production.MaterialPlanning.View,
+  gate: planningRunReadersGate,
   paging: PLANNING_RUNS_PAGING,
   service: getPlanningRuns,
   exportValues: PLANNING_RUN_LIST_EXPORT_VALUES,

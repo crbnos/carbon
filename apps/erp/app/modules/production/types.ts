@@ -4,7 +4,10 @@
 
 import type { Database } from "@carbon/database";
 import type { InferOk } from "@carbon/database/postgrest";
-import type { getProductionRecord } from "./production.server";
+import type {
+  getPlanningRunActionChanges,
+  getProductionRecord
+} from "./production.server";
 import type {
   getActiveProductionEvents,
   getAssemblyComponentMappings,
@@ -433,3 +436,8 @@ export type PlanningRunChange = NonNullable<
     purchaseOrder: { id: string; readableId: string } | null;
   };
 };
+
+/** One action an MRP run created, updated or deleted, with what became of it. */
+export type PlanningRunActionChange = InferOk<
+  Awaited<ReturnType<typeof getPlanningRunActionChanges>>
+>[number];

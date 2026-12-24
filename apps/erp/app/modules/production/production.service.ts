@@ -3341,14 +3341,19 @@ export async function getPlanningRuns(
     );
   let query = (
     itemIds.length > 0
-      ? // the same columns; the embed adds no field to a row
+      ? // the same columns; an empty embed adds no field to a row. A run
+        // matches when it changed the item's planned orders or its actions.
         (client
           .from("planningRun")
           .select(
-            "id, trigger, triggerReason, status, startedAt, completedAt, itemCount, plannedOrdersCreated, plannedOrdersUpdated, plannedOrdersDeleted, planningActionsCreated, planningActionsUpdated, planningActionsDeleted, openActionCount, errorMessage, createdBy, createdAt, changedItem:planningRunChange!inner()",
+            "id, trigger, triggerReason, status, startedAt, completedAt, itemCount, plannedOrdersCreated, plannedOrdersUpdated, plannedOrdersDeleted, planningActionsCreated, planningActionsUpdated, planningActionsDeleted, openActionCount, errorMessage, createdBy, createdAt, changedOrder:planningRunChange(), changedAction:planningRunActionChange()",
             { count: listCount(args) }
           )
-          .in("changedItem.itemId", itemIds) as unknown as typeof unfiltered)
+          .in("changedOrder.itemId", itemIds)
+          .in("changedAction.itemId", itemIds)
+          .or(
+            "changedOrder.not.is.null,changedAction.not.is.null"
+          ) as unknown as typeof unfiltered)
       : unfiltered
   ).eq("companyId", companyId);
 
@@ -35794,6 +35799,83 @@ export async function getPlannedOrdersNow(
       .from("plannedOrder")
       .select(
         "id, status, job!plannedOrder_jobId_fkey(id, jobId), purchaseOrderLine!plannedOrder_purchaseOrderLineId_fkey(purchaseOrder!purchaseOrderLine_purchaseOrderId_fkey(id, purchaseOrderId))"
+      )
+      .in("id", batch)
+      .eq("companyId", companyId)
+      .order("id")
+  );
+}
+
+/**
+ * The planning actions one MRP run created, updated or deleted
+ * (`planningRunActionChange`), by item and date, the run's first
+ * PLANNING_RUN_CHANGE_LIMIT.
+ */
+export async function getPlanningRunActionChanges(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  planningRunId: string
+) {
+  return client
+    .from("planningRunActionChange")
+    .select(
+      "id, change, planningActionId, type, status, planningSegmentId, suggestedQuantity, suggestedDate, latestOrderDate, supplierId, plannedOrderId, jobId, purchaseOrderLineId, policyName, reason, routine, fieldChanges, itemId, locationId, item(readableIdWithRevision, name, replenishmentSystem), location(name), supplier:supplier!planningRunActionChange_supplierId_fkey(name)"
+    )
+    .eq("companyId", companyId)
+    .eq("planningRunId", planningRunId)
+    .order("itemId")
+    .order("suggestedDate")
+    .order("id")
+    .limit(PLANNING_RUN_CHANGE_LIMIT);
+}
+
+/**
+ * The planning actions a run's changes name, as they are now: Open,
+ * Dismissed or Actioned. An id not found was deleted since.
+ * `planningActionIds` is bounded by PLANNING_RUN_CHANGE_LIMIT.
+ */
+export async function getPlanningActionsNow(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  planningActionIds: string[]
+) {
+  return fetchAllByIds(planningActionIds, (batch) =>
+    client
+      .from("planningAction")
+      .select("id, status")
+      .in("id", batch)
+      .eq("companyId", companyId)
+      .order("id")
+  );
+}
+
+/** Jobs by id, for the readable number a run's change names. */
+export async function getJobNumbers(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  jobIds: string[]
+) {
+  return fetchAllByIds(jobIds, (batch) =>
+    client
+      .from("job")
+      .select("id, jobId")
+      .in("id", batch)
+      .eq("companyId", companyId)
+      .order("id")
+  );
+}
+
+/** Purchase order lines by id, with their order's number. */
+export async function getPurchaseOrderLineNumbers(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  purchaseOrderLineIds: string[]
+) {
+  return fetchAllByIds(purchaseOrderLineIds, (batch) =>
+    client
+      .from("purchaseOrderLine")
+      .select(
+        "id, purchaseOrder:purchaseOrder!purchaseOrderLine_purchaseOrderId_fkey(id, purchaseOrderId)"
       )
       .in("id", batch)
       .eq("companyId", companyId)

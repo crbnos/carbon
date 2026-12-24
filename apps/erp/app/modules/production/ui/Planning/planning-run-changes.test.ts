@@ -4,6 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import {
+  actionOrderType,
   groupChangesByItem,
   matchesItemSearch,
   planningLinkOf,
@@ -90,5 +91,30 @@ describe("planningLinkOf", () => {
         orderType: "Transfer"
       })
     ).toBeNull();
+  });
+});
+
+describe("actionOrderType", () => {
+  const action = {
+    type: "Expedite",
+    jobId: null,
+    purchaseOrderLineId: null,
+    item: { replenishmentSystem: "Buy" }
+  };
+  it("opens a Make or an action on a job in Production, an Order or an action on a PO line in Purchasing", () => {
+    expect(actionOrderType({ ...action, type: "Make" })).toBe("Make");
+    expect(actionOrderType({ ...action, jobId: "job-1" })).toBe("Make");
+    expect(actionOrderType({ ...action, type: "Order" })).toBe("Buy");
+    expect(actionOrderType({ ...action, purchaseOrderLineId: "pol-1" })).toBe(
+      "Buy"
+    );
+  });
+
+  it("opens an action on a planned order by how the item is replenished, and a Transfer nowhere", () => {
+    expect(
+      actionOrderType({ ...action, item: { replenishmentSystem: "Make" } })
+    ).toBe("Make");
+    expect(actionOrderType(action)).toBe("Buy");
+    expect(actionOrderType({ ...action, type: "Borrow" })).toBe("Transfer");
   });
 });

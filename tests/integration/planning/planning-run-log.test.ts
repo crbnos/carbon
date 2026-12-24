@@ -10,6 +10,7 @@ import type { KyselyDatabase } from "@carbon/database/client";
 import { lockCompanyPlanning } from "@carbon/database/planning-lock";
 import { runMrp } from "@packages/planning/src/mrp/mrp";
 import type { PlannedOrderChange } from "@packages/planning/src/mrp/planned-order-write";
+import type { PlanningActionChange } from "@packages/planning/src/mrp/planning-action-write";
 import {
   PLANNING_RUN_CHANGE_LIMIT,
   PLANNING_RUN_RETENTION,
@@ -66,7 +67,8 @@ async function rowsOf(db: Kysely<KyselyDatabase>, companyId: string) {
 const skippedRow = (
   company: Company,
   startedAt: string,
-  plannedOrderChanges: PlannedOrderChange[] = []
+  plannedOrderChanges: PlannedOrderChange[] = [],
+  planningActionChanges: PlanningActionChange[] = []
 ): PlanningRunRow => ({
   companyId: company.companyId,
   createdBy: USER,
@@ -77,6 +79,7 @@ const skippedRow = (
   errorMessage: null,
   worklistSaved: false,
   plannedOrderChanges,
+  planningActionChanges,
   ...ZERO_PLANNING_RUN_COUNTS
 });
 
@@ -268,5 +271,73 @@ describe("the MRP run log", () => {
     expect(stored.map((row) => row.plannedOrderId)).not.toContain(
       `order-${PLANNING_RUN_CHANGE_LIMIT}`
     );
+  });
+
+  test("the row keeps its run's action changes, each update with what it changed", async ({
+    company,
+    db
+  }) => {
+    const action = {
+      itemId: company.partId,
+      locationId: company.locationId,
+      planningSegmentId: "",
+      type: "Order" as const,
+      status: "Open" as const,
+      suggestedQuantity: 12,
+      suggestedDate: "2290-01-08",
+      latestOrderDate: "2290-01-01",
+      supplierId: null,
+      plannedOrderId: null,
+      jobId: null,
+      purchaseOrderLineId: null,
+      policyName: "Fixed Reorder Quantity",
+      reason: "Below reorder point"
+    };
+    await writePlanningRun(
+      db,
+      skippedRow(
+        company,
+        "2290-02-01T00:00:00Z",
+        [],
+        [
+          {
+            ...action,
+            change: "Updated",
+            planningActionId: "action-1",
+            routine: false,
+            fieldChanges: { suggestedQuantity: { from: 10, to: 12 } }
+          },
+          {
+            ...action,
+            change: "Deleted",
+            planningActionId: "action-2",
+            routine: false,
+            fieldChanges: null
+          }
+        ]
+      )
+    );
+
+    const [run] = await rowsOf(db, company.companyId);
+    const stored = await db
+      .selectFrom("planningRunActionChange")
+      .select(["planningRunId", "planningActionId", "change", "fieldChanges"])
+      .where("companyId", "=", company.companyId)
+      .orderBy("planningActionId")
+      .execute();
+    expect(stored).toEqual([
+      {
+        planningRunId: run?.id,
+        planningActionId: "action-1",
+        change: "Updated",
+        fieldChanges: { suggestedQuantity: { from: 10, to: 12 } }
+      },
+      {
+        planningRunId: run?.id,
+        planningActionId: "action-2",
+        change: "Deleted",
+        fieldChanges: null
+      }
+    ]);
   });
 });

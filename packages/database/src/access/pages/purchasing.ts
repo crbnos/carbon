@@ -81,13 +81,14 @@ export const PAGES = [
       "plannedOrder",
       "planningRun",
       "planningRunChange",
+      "planningRunActionChange",
       "demandForecast",
       "demandForecastSource",
       "supplyForecast",
       "demandActual",
       "supplyActual"
     ],
-    paths: ["/x/purchasing/planning"]
+    paths: ["/x/purchasing/planning", "/x/purchasing/planning-runs"]
   },
   {
     id: "purchasing.rfqs",

@@ -11,6 +11,7 @@ import type {
   PlannedOrderChange,
   PlannedOrderWriteCounts
 } from "./planned-order-write.ts";
+import type { PlanningActionChange } from "./planning-action-write.ts";
 
 /** What started an MRP run. */
 export const PLANNING_RUN_TRIGGERS = [
@@ -25,8 +26,9 @@ export type PlanningRunTrigger = (typeof PLANNING_RUN_TRIGGERS)[number];
 export const PLANNING_RUN_RETENTION = 200;
 
 /**
- * How many planned-order changes one run's row keeps (`planningRunChange`).
- * A run past it keeps the first ones written; its counts stay exact.
+ * How many planned-order changes (`planningRunChange`), and how many action
+ * changes (`planningRunActionChange`), one run's row keeps. A run past it
+ * keeps the first ones; its counts stay exact.
  */
 export const PLANNING_RUN_CHANGE_LIMIT = 1000;
 
@@ -70,6 +72,8 @@ export type PlanningRunRow = PlanningRunCounts & {
   errorMessage: string | null;
   /** The planned orders the run changed; the write keeps the first PLANNING_RUN_CHANGE_LIMIT. */
   plannedOrderChanges: PlannedOrderChange[];
+  /** The actions the run changed, routine updates last; the write keeps the first PLANNING_RUN_CHANGE_LIMIT. */
+  planningActionChanges: PlanningActionChange[];
   /**
    * Whether this run's own worklist write committed. A Skipped or Failed run
    * did not write one; nor did a Succeeded run whose planned orders saved
@@ -85,13 +89,15 @@ export type PlanningRunOutcome = PlanningRunCounts & {
   errorMessage: string | null;
   worklistSaved: boolean;
   plannedOrderChanges: PlannedOrderChange[];
+  planningActionChanges: PlanningActionChange[];
 };
 
-/** The counts of a run's planning-action diff. */
+/** The counts of a run's planning-action diff, and its rows. */
 export type PlanningActionWriteCounts = {
   inserted: number;
   updated: number;
   deleted: number;
+  changes: PlanningActionChange[];
 };
 
 /** What the retry loop reports; `actions` is null when `worklistSaved` is false. */
@@ -143,7 +149,8 @@ export function planningRunOutcome(
       status: "Skipped",
       errorMessage: null,
       worklistSaved: false,
-      plannedOrderChanges: []
+      plannedOrderChanges: [],
+      planningActionChanges: []
     };
   }
   return {
@@ -151,6 +158,7 @@ export function planningRunOutcome(
     errorMessage: null,
     worklistSaved: attempt.actions !== null,
     plannedOrderChanges: attempt.plannedOrders.changes,
+    planningActionChanges: attempt.actions?.changes ?? [],
     itemCount: attempt.itemCount,
     plannedOrdersCreated: attempt.plannedOrders.created,
     plannedOrdersUpdated: attempt.plannedOrders.updated,
@@ -168,7 +176,8 @@ export function failedPlanningRunOutcome(err: unknown): PlanningRunOutcome {
     status: "Failed",
     errorMessage: errorMessageOf(err),
     worklistSaved: false,
-    plannedOrderChanges: []
+    plannedOrderChanges: [],
+    planningActionChanges: []
   };
 }
 
@@ -190,7 +199,7 @@ export function errorMessageOf(err: unknown): string {
 
 /**
  * Inserts the run's row and the first PLANNING_RUN_CHANGE_LIMIT of its
- * planned-order changes, then, in the same transaction, deletes the company's
+ * planned-order changes and of its action changes, then, in the same transaction, deletes the company's
  * rows beyond the newest PLANNING_RUN_RETENTION by `startedAt` (their changes
  * go with them). Never call it inside the plan transaction: the row must
  * outlive a rolled-back plan.
@@ -236,6 +245,26 @@ export async function writePlanningRun(
         .values(
           changes.slice(i, i + CHANGE_BATCH_SIZE).map((change) => ({
             ...change,
+            companyId: row.companyId,
+            planningRunId: run.id,
+            createdBy: row.createdBy
+          }))
+        )
+        .execute();
+    }
+    const actionChanges = row.planningActionChanges.slice(
+      0,
+      PLANNING_RUN_CHANGE_LIMIT
+    );
+    for (let i = 0; i < actionChanges.length; i += CHANGE_BATCH_SIZE) {
+      await trx
+        .insertInto("planningRunActionChange")
+        .values(
+          actionChanges.slice(i, i + CHANGE_BATCH_SIZE).map((change) => ({
+            ...change,
+            fieldChanges: change.fieldChanges
+              ? JSON.stringify(change.fieldChanges)
+              : null,
             companyId: row.companyId,
             planningRunId: run.id,
             createdBy: row.createdBy

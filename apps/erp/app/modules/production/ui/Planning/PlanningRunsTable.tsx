@@ -3,7 +3,6 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Constants } from "@carbon/database";
-import { formatDateTime } from "@carbon/utils/date";
 import { useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { memo, useMemo } from "react";
@@ -19,7 +18,7 @@ import {
   LuZap
 } from "react-icons/lu";
 import { useSearchParams } from "react-router";
-import { EmployeeAvatar, Hyperlink, Table } from "~/components";
+import { DateTime, EmployeeAvatar, Hyperlink, Table } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
 import type { InfiniteOptions } from "~/components/Table";
 import type { PlanningRunListItem } from "~/modules/production/types";
@@ -33,10 +32,12 @@ type PlanningRunsTableProps = {
   data: PlanningRunListItem[];
   count: number;
   infinite: InfiniteOptions;
+  /** The drawer a run opens: Production's (default) or Purchasing's. */
+  runPath?: (id: string) => string;
 };
 
 const PlanningRunsTable = memo((props: PlanningRunsTableProps) => {
-  const { data, count, infinite } = props;
+  const { data, count, infinite, runPath = path.to.planningRun } = props;
   const { t } = useLingui();
   const [people] = usePeople();
   const [items] = useItems();
@@ -59,11 +60,13 @@ const PlanningRunsTable = memo((props: PlanningRunsTableProps) => {
           <Hyperlink
             to={
               filteredItemId
-                ? `${path.to.planningRun(row.original.id)}?item=${encodeURIComponent(filteredItemId)}`
-                : path.to.planningRun(row.original.id)
+                ? `${runPath(row.original.id)}?item=${encodeURIComponent(filteredItemId)}`
+                : runPath(row.original.id)
             }
           >
-            {formatDateTime(row.original.startedAt)}
+            {/* as the run's drawer titles it: the viewer's locale, and the
+                time zones on hover */}
+            <DateTime value={row.original.startedAt} variant="absolute" />
           </Hyperlink>
         ),
         meta: { mobile: "P1", icon: <LuCalendar /> }
@@ -215,7 +218,7 @@ const PlanningRunsTable = memo((props: PlanningRunsTableProps) => {
         meta: { icon: <LuHash /> }
       }
     ],
-    [t, people, items, filteredItemId]
+    [t, people, items, filteredItemId, runPath]
   );
 
   return (

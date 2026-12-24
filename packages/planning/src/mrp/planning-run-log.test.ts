@@ -51,7 +51,8 @@ describe("planningRunOutcome", () => {
       status: "Skipped",
       errorMessage: null,
       worklistSaved: false,
-      plannedOrderChanges: []
+      plannedOrderChanges: [],
+      planningActionChanges: []
     });
   });
 
@@ -66,13 +67,14 @@ describe("planningRunOutcome", () => {
           deleted: 0,
           changes: [change("a", "Created")]
         },
-        actions: { inserted: 4, updated: 0, deleted: 1 }
+        actions: { inserted: 4, updated: 0, deleted: 1, changes: [] }
       })
     ).toEqual({
       status: "Succeeded",
       errorMessage: null,
       worklistSaved: true,
       plannedOrderChanges: [change("a", "Created")],
+      planningActionChanges: [],
       itemCount: 3,
       plannedOrdersCreated: 2,
       plannedOrdersUpdated: 1,
@@ -111,7 +113,8 @@ describe("failedPlanningRunOutcome", () => {
       status: "Failed",
       errorMessage: "lock timeout",
       worklistSaved: false,
-      plannedOrderChanges: []
+      plannedOrderChanges: [],
+      planningActionChanges: []
     });
   });
 });

@@ -38,12 +38,17 @@ export type RunItemGroup<T extends RunChangeLike> = {
 };
 
 /** The item number a planner reads, else the id. */
-export function itemNumberOf(change: RunChangeLike): string {
+export function itemNumberOf(
+  change: Pick<RunChangeLike, "itemId" | "item">
+): string {
   return change.item?.readableIdWithRevision ?? change.itemId;
 }
 
 /** Whether a change's item number or name holds `search`, case blind. */
-export function matchesItemSearch(change: RunChangeLike, search: string) {
+export function matchesItemSearch(
+  change: Pick<RunChangeLike, "itemId" | "item">,
+  search: string
+) {
   const needle = search.trim().toLowerCase();
   if (!needle) return true;
   return (
@@ -135,4 +140,22 @@ export function planningLinkOf(change: {
     item: change.itemId
   });
   return `${page}?${params.toString()}`;
+}
+
+/**
+ * The planning page an action's item opens on: Production for a Make, or an
+ * action on a job; Purchasing for an Order, or an action on a purchase order
+ * line; an action on a planned order by how the item is replenished. A
+ * Transfer or Borrow moves project stock and has no grid: "Transfer".
+ */
+export function actionOrderType(action: {
+  type: string;
+  jobId: string | null;
+  purchaseOrderLineId: string | null;
+  item: { replenishmentSystem: string | null } | null;
+}): "Make" | "Buy" | "Transfer" {
+  if (action.type === "Transfer" || action.type === "Borrow") return "Transfer";
+  if (action.type === "Make" || action.jobId) return "Make";
+  if (action.type === "Order" || action.purchaseOrderLineId) return "Buy";
+  return action.item?.replenishmentSystem === "Make" ? "Make" : "Buy";
 }

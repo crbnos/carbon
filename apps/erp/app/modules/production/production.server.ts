@@ -172,6 +172,7 @@ import {
   SCHEDULED_JOB_STATUSES,
   salesOrderToJobValidator,
   scheduleJobUpdateValidator,
+  planningRunReadersGate,
   scheduleOperationReorderValidator,
   shouldStartAssemblyPlan,
   updatePlannedOrderValidator
@@ -9974,7 +9975,7 @@ export const recalculateJobRequirements = defineServiceFn({
  */
 export const getPlanningRun = defineServiceFn({
   input: z.looseObject({ planningRunId: z.string() }),
-  permission: Permissions.Production.MaterialPlanning.View,
+  permission: planningRunReadersGate,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9984,6 +9985,192 @@ export const getPlanningRun = defineServiceFn({
         input.planningRunId
       )
     );
+  }
+});
+
+/**
+ * List the planning actions one MRP run created, updated or deleted, by item
+ * and date: the worklist's audit trail.
+ *
+ * @remarks
+ * Each row holds the action as the run left it, or as it was when the run
+ * deleted it, with the policy and reason MRP gave. An update lists every
+ * field it changed, from and to (`fields`): a supplier by name, a week by its
+ * start date. `routine` marks an update that moved only the action's week,
+ * horizon, order-by date or owner. A run keeps its first 1,000 action
+ * changes, routine updates last; its counts (`getPlanningRun`) stay exact.
+ * `now` is the action today: `Open`, `Dismissed`, `Actioned`, `Removed`
+ * (deleted since, by a later run), or `Deleted` (this run deleted it).
+ *
+ * @param planningRunId - The run's id, from the MRP Runs list.
+ *
+ * @mcp read
+ */
+export const getPlanningRunActionChanges = defineServiceFn({
+  input: z.looseObject({ planningRunId: z.string() }),
+  permission: planningRunReadersGate,
+  async run(ctx, input) {
+    const changes = unwrap(
+      ctx,
+      await service.getPlanningRunActionChanges(
+        ctx.asCaller.supabase,
+        ctx.company.id,
+        input.planningRunId
+      )
+    );
+    if (isServiceError(changes)) return changes;
+
+    const fieldChangesOf = (change: (typeof changes)[number]) =>
+      (change.fieldChanges ?? {}) as Record<
+        string,
+        { from: unknown; to: unknown }
+      >;
+    const distinct = (values: unknown[]) => [
+      ...new Set(
+        values.filter((value): value is string => typeof value === "string")
+      )
+    ];
+    const supplierIds = distinct(
+      changes.flatMap((change) => {
+        const supplier = fieldChangesOf(change).supplierId;
+        return supplier ? [supplier.from, supplier.to] : [];
+      })
+    );
+    const periodIds = distinct(
+      changes.flatMap((change) => {
+        const period = fieldChangesOf(change).periodId;
+        return period ? [period.from, period.to] : [];
+      })
+    );
+    const projectIds = distinct(
+      changes.map((change) => change.planningSegmentId)
+    );
+    const liveIds = distinct(
+      changes
+        .filter((change) => change.change !== "Deleted")
+        .map((change) => change.planningActionId)
+    );
+    const jobIds = distinct(changes.map((change) => change.jobId));
+    const lineIds = distinct(
+      changes.map((change) => change.purchaseOrderLineId)
+    );
+
+    const none = { data: [], error: null };
+    const client = ctx.asCaller.supabase;
+    const companyId = ctx.company.id;
+    const [suppliers, periods, projects, actions, jobs, lines] =
+      await Promise.all([
+        supplierIds.length === 0
+          ? none
+          : fetchAllByIds(supplierIds, (batch) =>
+              client
+                .from("supplier")
+                .select("id, name")
+                .in("id", batch)
+                .eq("companyId", companyId)
+                .order("id")
+            ),
+        periodIds.length === 0
+          ? none
+          : fetchAllByIds(periodIds, (batch) =>
+              client
+                .from("period")
+                .select("id, startDate")
+                .in("id", batch)
+                .order("id")
+            ),
+        projectIds.length === 0
+          ? none
+          : fetchAllByIds(projectIds, (batch) =>
+              client
+                .from("project")
+                .select("id, identifier, name")
+                .in("id", batch)
+                .eq("companyId", companyId)
+                .order("id")
+            ),
+        liveIds.length === 0
+          ? none
+          : service.getPlanningActionsNow(client, companyId, liveIds),
+        jobIds.length === 0
+          ? none
+          : service.getJobNumbers(client, companyId, jobIds),
+        lineIds.length === 0
+          ? none
+          : service.getPurchaseOrderLineNumbers(client, companyId, lineIds)
+      ]);
+    const failed = [suppliers, periods, projects, actions, jobs, lines].find(
+      (read) => read.error
+    );
+    if (failed?.error) {
+      return new InternalError({
+        message: "Failed to load what the MRP run's action changes name",
+        cause: failed.error
+      });
+    }
+
+    const supplierName = new Map(
+      (suppliers.data ?? []).map((row) => [row.id, row.name])
+    );
+    const periodStart = new Map(
+      (periods.data ?? []).map((row) => [row.id, row.startDate])
+    );
+    const projectById = new Map(
+      (projects.data ?? []).map((row) => [row.id, row])
+    );
+    const statusById = new Map(
+      (actions.data ?? []).map((row) => [row.id, row.status])
+    );
+    const jobById = new Map((jobs.data ?? []).map((row) => [row.id, row]));
+    const purchaseOrderByLine = new Map(
+      (lines.data ?? []).map((row) => [row.id, row.purchaseOrder])
+    );
+
+    // An update's fields as a person reads them: a supplier by name, a week
+    // by its start date; every other field as stored.
+    const readable = (field: string, value: unknown) => {
+      if (typeof value !== "string") return value ?? null;
+      if (field === "supplierId") return supplierName.get(value) ?? value;
+      if (field === "periodId") return periodStart.get(value) ?? value;
+      return value;
+    };
+
+    return changes.map((row) => {
+      const { fieldChanges: _, ...change } = row;
+      const job = change.jobId ? jobById.get(change.jobId) : undefined;
+      const purchaseOrder = change.purchaseOrderLineId
+        ? purchaseOrderByLine.get(change.purchaseOrderLineId)
+        : undefined;
+      return {
+        ...change,
+        project: change.planningSegmentId
+          ? (projectById.get(change.planningSegmentId) ?? null)
+          : null,
+        target: {
+          job: job ? { id: job.id, readableId: job.jobId } : null,
+          purchaseOrder: purchaseOrder
+            ? {
+                id: purchaseOrder.id,
+                readableId: purchaseOrder.purchaseOrderId
+              }
+            : null
+        },
+        fields: Object.entries(fieldChangesOf(row)).map(
+          ([field, { from, to }]) => ({
+            field,
+            from: readable(field, from),
+            to: readable(field, to)
+          })
+        ),
+        now: {
+          status:
+            change.change === "Deleted"
+              ? ("Deleted" as const)
+              : (statusById.get(change.planningActionId) ??
+                ("Removed" as const))
+        }
+      };
+    });
   }
 });
 
@@ -10005,7 +10192,7 @@ export const getPlanningRun = defineServiceFn({
  */
 export const getPlanningRunChanges = defineServiceFn({
   input: z.looseObject({ planningRunId: z.string() }),
-  permission: Permissions.Production.MaterialPlanning.View,
+  permission: planningRunReadersGate,
   async run(ctx, input) {
     const changes = unwrap(
       ctx,

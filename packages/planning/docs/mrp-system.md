@@ -37,7 +37,7 @@ cd tests && pnpm exec vitest list integration/planning
 ## Where to start reading
 
 - How a key nets and explodes: `explodeBom`.
-- What a run reports: `writePlanningRun`, read by `getPlanningRuns`; the planned orders it changed: `plannedOrderChanges`, read by `getPlanningRunChanges`.
+- What a run reports: `writePlanningRun`, read by `getPlanningRuns`; the planned orders it changed: `plannedOrderChanges`, read by `getPlanningRunChanges`; the actions it changed: `planningActionChanges`, read by `getPlanningRunActionChanges`.
 - Which planned orders a run suggests: `createPlanSupply`, then `writePlannedOrderDiff`.
 - The worklist: `generatePlanningActions`, one row in `deriveRowActions`.
 - Ordering from the grid: `orderPlannedJobs`, `orderPlannedPurchases`, then `settleNewSupplyPlanningActions`.
@@ -70,7 +70,7 @@ cd tests && pnpm exec vitest list integration/planning
 ## How it connects
 
 - @carbon/planning — the engine; its guide has the run, lock and snapshot.
-- production — `runMRP` is the one way in; owns planned order changes; lists the run log (`planning-runs.tsx`) and one run's changes (`planning-runs.$runId.tsx`).
+- production — `runMRP` is the one way in; owns planned order changes; lists the run log (`planning-runs.tsx`) and one run's changes (`planning-runs.$runId.tsx`, loaded by `loadPlanningRun`); purchasing lists the same log at `/x/purchasing/planning-runs`.
 - purchasing — one PO per supplier per week (`findPlanningPurchaseOrder`).
 - projects — a Transfer action becomes a Draft transfer (`applyTransferPlanningActions`); pegs follow the order (`moveActionPegsToSupply`).
 - inventory — on-hand is `itemStockQuantities` less `quantityNonNettable`.

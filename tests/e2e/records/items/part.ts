@@ -416,13 +416,23 @@ export class Part extends TestRecord<Made<typeof create>, Context> {
       await this.app.goto(
         `/x/production/planning-runs?filter=itemId:in:${this.made.id}`
       );
-      // A run's start opens it: "12/23/26, 3:37 PM", newest first.
+      // A run's start opens it, newest first: "12/23/26, 3:37 PM", or
+      // "23/12/2026, 15:37" in another locale.
       await this.ui
-        .named(/^\d{1,2}\/\d{1,2}\/\d{2}, /)
+        .named(/^\d{1,2}\/\d{1,2}\/\d{2,4}, /)
         .first()
         .click();
       const run = this.ui.in("dialog");
-      await run.sees("Planned orders changed");
+      const tabs = run.named(this.made.readableId).page().getByRole("dialog");
+      // The run opens on its tabs, each named with its count.
+      await expect(
+        tabs.getByRole("tab", { name: /^Planned orders/ })
+      ).toBeVisible();
+      // The run's Actions tab names the part too: MRP asked to order it.
+      await tabs.getByRole("tab", { name: /^Actions/ }).click();
+      // One item found is open: the action reads "Order 25 for Dec 20, 2026".
+      await run.sees(this.made.readableId, /^Order \d/);
+      await tabs.getByRole("tab", { name: /^Planned orders/ }).click();
       const item = run.named(this.made.readableId);
       await item.click();
       await expect(item.page()).toHaveURL(

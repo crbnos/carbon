@@ -331,6 +331,66 @@ describe("writePlanningActions", () => {
     expect(stored.map((a) => a.id)).toContain(actioned);
   });
 
+  // What the run log keeps of the write (`planningRunActionChange`): a
+  // deleted action is gone from `planningAction`, so its row there is the
+  // only record of it.
+  test("reports each action it wrote: a new action's id, every column an update changed, and a deleted action's values", async () => {
+    await seedPlanningAction(f, {
+      key: "updated",
+      type: "Order",
+      periodId: week.id,
+      suggestedQuantity: 10,
+      reason: "Below reorder point"
+    });
+    const gone = await seedPlanningAction(f, {
+      key: "gone",
+      type: "Make",
+      periodId: week.id,
+      status: "Dismissed"
+    });
+
+    const diff = await write([
+      candidate({
+        type: "Order",
+        suggestedQuantity: 12,
+        reason: "Below reorder point"
+      }),
+      candidate({ type: "Order", planningSegmentId: "segment" })
+    ]);
+
+    const inserted = await f.db
+      .selectFrom("planningAction")
+      .select("id")
+      .where("companyId", "=", f.companyId)
+      .where("planningSegmentId", "=", "segment")
+      .executeTakeFirstOrThrow();
+    expect(diff?.changes).toMatchObject([
+      {
+        change: "Created",
+        planningActionId: inserted.id,
+        type: "Order",
+        planningSegmentId: "segment",
+        status: "Open",
+        fieldChanges: null
+      },
+      {
+        change: "Updated",
+        planningActionId: `${f.prefix}-action-updated`,
+        suggestedQuantity: 12,
+        reason: "Below reorder point",
+        routine: false,
+        fieldChanges: { suggestedQuantity: { from: 10, to: 12 } }
+      },
+      {
+        change: "Deleted",
+        planningActionId: gone,
+        type: "Make",
+        status: "Dismissed",
+        fieldChanges: null
+      }
+    ]);
+  });
+
   // Assign and Action do not take the run's lock.
   for (const [name, candidates] of [
     ["update", () => [candidate({ type: "Order" })]],

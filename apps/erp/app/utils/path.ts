@@ -2525,6 +2525,9 @@ export const path = {
     purchasesReport: `${x}/reports/purchases`,
     purchasing: `${x}/purchasing`,
     purchasingPlanning: `${x}/purchasing/planning`,
+    purchasingPlanningRun: (id: string) =>
+      generatePath(`${x}/purchasing/planning-runs/${id}`),
+    purchasingPlanningRuns: `${x}/purchasing/planning-runs`,
 
     // Purchasing RFQ paths
     purchasingRfq: (id: string) => generatePath(`${x}/purchasing-rfq/${id}`),
