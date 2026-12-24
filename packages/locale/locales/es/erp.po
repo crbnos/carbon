@@ -22451,6 +22451,9 @@ msgstr "No es un empleado activo: {inactiveNames}"
 msgid "Not applied: {0}"
 msgstr "No aplicado: {0}"
 
+msgid "Not being ordered"
+msgstr "Sin pedir"
+
 msgid "Not calibrated"
 msgstr "No calibrado"
 
@@ -23800,9 +23803,6 @@ msgstr "Cuenta contable de Otros ingresos para los intereses mensuales ganados e
 
 msgid "Other payments it funds or refunds are unapplied from it first; they stay posted."
 msgstr "Primero se desaplican de él los demás pagos que financia o reembolsa; siguen contabilizados."
-
-msgid "Other Planned Orders"
-msgstr "Otras órdenes planificadas"
 
 msgid "Other Sources"
 msgstr "Otras fuentes"

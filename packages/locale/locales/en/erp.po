@@ -22451,6 +22451,9 @@ msgstr "Not an active employee: {inactiveNames}"
 msgid "Not applied: {0}"
 msgstr "Not applied: {0}"
 
+msgid "Not being ordered"
+msgstr "Not being ordered"
+
 msgid "Not calibrated"
 msgstr "Not calibrated"
 
@@ -23800,9 +23803,6 @@ msgstr "Other Income GL account for the monthly interest earned on the net inves
 
 msgid "Other payments it funds or refunds are unapplied from it first; they stay posted."
 msgstr "Other payments it funds or refunds are unapplied from it first; they stay posted."
-
-msgid "Other Planned Orders"
-msgstr "Other Planned Orders"
 
 msgid "Other Sources"
 msgstr "Other Sources"

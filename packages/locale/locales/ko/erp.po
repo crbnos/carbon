@@ -22451,6 +22451,9 @@ msgstr "활성 직원이 아닙니다: {inactiveNames}"
 msgid "Not applied: {0}"
 msgstr "적용되지 않음: {0}"
 
+msgid "Not being ordered"
+msgstr "발주되지 않음"
+
 msgid "Not calibrated"
 msgstr "보정되지 않음"
 
@@ -23800,9 +23803,6 @@ msgstr "판매형 리스의 순투자에서 발생한 매월 이자에 대한 �
 
 msgid "Other payments it funds or refunds are unapplied from it first; they stay posted."
 msgstr "이 지불이 자금을 대거나 환불하는 다른 지불은 먼저 적용이 해제되며, 전기 상태로 남습니다."
-
-msgid "Other Planned Orders"
-msgstr "기타 계획 주문"
 
 msgid "Other Sources"
 msgstr "기타 출처"

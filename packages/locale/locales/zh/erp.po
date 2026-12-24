@@ -22451,6 +22451,9 @@ msgstr "非启用员工：{inactiveNames}"
 msgid "Not applied: {0}"
 msgstr "未应用：{0}"
 
+msgid "Not being ordered"
+msgstr "未订购"
+
 msgid "Not calibrated"
 msgstr "未校准"
 
@@ -23800,9 +23803,6 @@ msgstr "营业外收入总账科目，用于记录销售型租赁净投资每月
 
 msgid "Other payments it funds or refunds are unapplied from it first; they stay posted."
 msgstr "其所资助或退款的其他付款须先从其中取消核销；这些付款保持已过账状态。"
-
-msgid "Other Planned Orders"
-msgstr "其他计划订单"
 
 msgid "Other Sources"
 msgstr "其他来源"

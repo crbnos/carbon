@@ -22451,6 +22451,9 @@ msgstr "Не активный сотрудник: {inactiveNames}"
 msgid "Not applied: {0}"
 msgstr "Не применено: {0}"
 
+msgid "Not being ordered"
+msgstr "Не заказано"
+
 msgid "Not calibrated"
 msgstr "Не откалиброван"
 
@@ -23800,9 +23803,6 @@ msgstr "Счет учета прочих доходов для ежемесяч�
 
 msgid "Other payments it funds or refunds are unapplied from it first; they stay posted."
 msgstr "Сначала с него снимаются другие платежи, которые он финансирует или возмещает; они остаются проведёнными."
-
-msgid "Other Planned Orders"
-msgstr "Другие плановые заказы"
 
 msgid "Other Sources"
 msgstr "Прочие источники"

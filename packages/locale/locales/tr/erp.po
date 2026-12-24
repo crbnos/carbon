@@ -22451,6 +22451,9 @@ msgstr "Aktif çalışan değil: {inactiveNames}"
 msgid "Not applied: {0}"
 msgstr "Uygulanmadı: {0}"
 
+msgid "Not being ordered"
+msgstr "Sipariş edilmeyenler"
+
 msgid "Not calibrated"
 msgstr "Kalibre edilmedi"
 
@@ -23800,9 +23803,6 @@ msgstr "Satış türü kiralamalarda net kiralama yatırımından elde edilen ay
 
 msgid "Other payments it funds or refunds are unapplied from it first; they stay posted."
 msgstr "Ona fon sağlayan veya iade edilen diğer ödemelerin mahsubu önce ondan kaldırılır; bu ödemeler muhasebeleştirilmiş kalır."
-
-msgid "Other Planned Orders"
-msgstr "Diğer planlı emirler"
 
 msgid "Other Sources"
 msgstr "Diğer kaynaklar"

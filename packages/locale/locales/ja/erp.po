@@ -22451,6 +22451,9 @@ msgstr "有効な従業員ではありません: {inactiveNames}"
 msgid "Not applied: {0}"
 msgstr "未適用: {0}"
 
+msgid "Not being ordered"
+msgstr "未発注"
+
 msgid "Not calibrated"
 msgstr "検定されていない"
 
@@ -23800,9 +23803,6 @@ msgstr "セールスタイプリースのリース投資純額から得られる
 
 msgid "Other payments it funds or refunds are unapplied from it first; they stay posted."
 msgstr "それが充当または返金する他の支払は、先に消込が解除されます。転記済のまま残ります。"
-
-msgid "Other Planned Orders"
-msgstr "その他の計画オーダー"
 
 msgid "Other Sources"
 msgstr "その他の発生源"

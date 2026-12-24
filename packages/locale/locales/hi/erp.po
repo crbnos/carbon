@@ -22451,6 +22451,9 @@ msgstr "सक्रिय कर्मचारी नहीं: {inactiveNames
 msgid "Not applied: {0}"
 msgstr "लागू नहीं किया गया: {0}"
 
+msgid "Not being ordered"
+msgstr "ऑर्डर नहीं किया गया"
+
 msgid "Not calibrated"
 msgstr "कैलिब्रेट नहीं किया गया"
 
@@ -23800,9 +23803,6 @@ msgstr "बिक्रय-प्रकार पट्टों में श�
 
 msgid "Other payments it funds or refunds are unapplied from it first; they stay posted."
 msgstr "इससे फंड होने या रिफंड होने वाले अन्य भुगतान पहले इससे अलग किए जाते हैं; वे पोस्ट किए गए रहते हैं।"
-
-msgid "Other Planned Orders"
-msgstr "अन्य योजनाबद्ध ऑर्डर"
 
 msgid "Other Sources"
 msgstr "अन्य स्रोत"
