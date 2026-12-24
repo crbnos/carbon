@@ -154,4 +154,11 @@ describe("wrapLabelText", () => {
       "Sub-Assembly Left"
     ]);
   });
+
+  it("cuts the second line when the text is longer still", () => {
+    // The cut line is 18 characters, the three dots included.
+    expect(
+      wrapLabelText("M6 Socket Head Cap Screw, Stainless Steel", 1, 0.1)
+    ).toEqual(["M6 Socket Head Cap", "Screw, Stainles..."]);
+  });
 });
