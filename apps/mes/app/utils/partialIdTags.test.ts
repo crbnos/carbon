@@ -16,6 +16,7 @@ import {
   readCompletion,
   rebuildTagLines,
   splitIntoContainers,
+  tagLaterBlock,
   tagSaveOutcome
 } from "./partialIdTags";
 import { path } from "./path";
@@ -449,5 +450,34 @@ describe("mayCloseLogDialog", () => {
     expect(
       mayCloseLogDialog({ tagsOn: true, logInFlight: false, tagsSaving: false })
     ).toBe(true);
+  });
+});
+
+describe("tagLaterBlock", () => {
+  it("lets a log be tagged on a part with no lot", () => {
+    expect(
+      tagLaterBlock({ abilityBlocked: false, isBatchPart: false, lotId: null })
+    ).toBeNull();
+  });
+
+  it("lets a batch part's log be tagged with the open lot", () => {
+    expect(
+      tagLaterBlock({ abilityBlocked: false, isBatchPart: true, lotId: "lot" })
+    ).toBeNull();
+  });
+
+  it("blocks a batch part's log with no open lot, since its tags name one", () => {
+    expect(
+      tagLaterBlock({ abilityBlocked: false, isBatchPart: true, lotId: null })
+    ).toBe("noLot");
+  });
+
+  it("blocks every log under an ability Block, before the lot", () => {
+    expect(
+      tagLaterBlock({ abilityBlocked: true, isBatchPart: true, lotId: null })
+    ).toBe("ability");
+    expect(
+      tagLaterBlock({ abilityBlocked: true, isBatchPart: false, lotId: null })
+    ).toBe("ability");
   });
 });

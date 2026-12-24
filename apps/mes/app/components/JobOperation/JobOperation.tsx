@@ -3457,6 +3457,14 @@ export const JobOperation = ({
       <PartialIdTagsModal
         jobId={job.id!}
         place={tagPrinterPlace}
+        // The operator's untagged logs here are tagged under the lot Log
+        // Completed would name: the one on the screen.
+        tagLater={{
+          jobOperationId: operation.id,
+          isBatchPart: !!parentIsBatch,
+          lotId: (parentIsBatch && trackedEntityId) || null,
+          abilityBlocked
+        }}
         returnFocusRef={actionsSheetOpenerRef}
         open={partialIdTagsModal.isOpen}
         onClose={partialIdTagsModal.onClose}

@@ -64,8 +64,10 @@ export const path = {
         generatePath(`${api}/model/download/${modelUploadId}`),
       modelOptimizeCancel: `${api}/model/optimize-cancel`,
       modelReoptimize: `${api}/model/reoptimize`,
-      partialIdTags: (jobId: string) =>
-        `${api}/partial-id-tags?${new URLSearchParams({ jobId })}`,
+      partialIdTags: (jobId: string, jobOperationId?: string) =>
+        `${api}/partial-id-tags?${new URLSearchParams(
+          jobOperationId ? { jobId, jobOperationId } : { jobId }
+        )}`,
       pickedAllocation: (jobMaterialId: string) =>
         generatePath(`${api}/picked-allocation?jobMaterialId=${jobMaterialId}`),
       inspectionResults: (stepId: string, unitIndex: number) =>

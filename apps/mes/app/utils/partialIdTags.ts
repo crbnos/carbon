@@ -15,6 +15,9 @@ export const MAX_PARTIAL_ID_TAGS = 200;
  */
 export const MAX_PARTIAL_ID_TAG_REMARKS = 80;
 
+/** The most untagged logs the tag list offers to tag: the newest (`getUntaggedLogs`). */
+export const MAX_UNTAGGED_LOGS = 50;
+
 export type PartialIdTagLine = {
   quantity: number;
   remarks: string;
@@ -181,6 +184,26 @@ export type PrinterPlace = {
   locationId: string | undefined;
   workCenterId: string | undefined;
 };
+
+/**
+ * Why the tag list cannot tag an untagged log now, or null when it can. Under
+ * an ability Block the save refuses every production write; a batch part's
+ * tags name the lot open on the screen (the log stores none), and the save
+ * refuses one without it.
+ */
+export function tagLaterBlock({
+  abilityBlocked,
+  isBatchPart,
+  lotId
+}: {
+  abilityBlocked: boolean;
+  isBatchPart: boolean;
+  lotId: string | null;
+}): "ability" | "noLot" | null {
+  if (abilityBlocked) return "ability";
+  if (isBatchPart && !lotId) return "noLot";
+  return null;
+}
 
 /**
  * One tag save at a time. The router may render a save's busy state late, or

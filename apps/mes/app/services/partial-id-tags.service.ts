@@ -16,6 +16,7 @@ import {
   type ServiceError
 } from "@carbon/errors";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { MAX_UNTAGGED_LOGS } from "#/utils/partialIdTags";
 
 /**
  * The tags one save made, in container order: those carrying its `saveKey`.
@@ -58,6 +59,44 @@ export async function getLogTagCount(
     .select("id", { count: "exact", head: true })
     .eq("companyId", args.companyId)
     .eq("productionQuantityId", args.productionQuantityId);
+}
+
+/**
+ * The operator's own logs on an operation that no tag names, Active or Void,
+ * newest first, at most `MAX_UNTAGGED_LOGS`: the Production quantities the tag
+ * list offers to tag later (a log made with the switch off, from the Batch
+ * Complete grid, or whose tag save was lost). One query: the embedded tags
+ * left-join, and `is null` keeps the logs with none. Each carries the
+ * operation's part unit, which the tags take.
+ */
+export async function getUntaggedLogs(
+  client: SupabaseClient<Database>,
+  args: { companyId: string; jobOperationId: string; userId: string }
+) {
+  const logs = await client
+    .from("productionQuantity")
+    .select(
+      "id, quantity, createdAt, partialIdTag(id), jobOperation(jobMakeMethod(item(unitOfMeasureCode)))"
+    )
+    .eq("companyId", args.companyId)
+    .eq("jobOperationId", args.jobOperationId)
+    .eq("createdBy", args.userId)
+    .eq("type", "Production")
+    .is("partialIdTag", null)
+    .order("createdAt", { ascending: false })
+    .order("id")
+    .limit(MAX_UNTAGGED_LOGS);
+  if (logs.error) return { data: null, error: logs.error };
+  return {
+    data: logs.data.map(({ id, quantity, createdAt, jobOperation }) => ({
+      id,
+      quantity,
+      createdAt,
+      unitOfMeasureCode:
+        jobOperation?.jobMakeMethod?.item?.unitOfMeasureCode ?? null
+    })),
+    error: null
+  };
 }
 
 /** The operation a tag was saved on, for the void's ability check. */

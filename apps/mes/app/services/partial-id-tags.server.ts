@@ -266,7 +266,13 @@ export async function savePartialIdTags(
     });
     return answer("Failed to save the partial ID tags", 500);
   }
-  if ((tagged.count ?? 0) > 0) return refuse(ALREADY_TAGGED, 422, refusal);
+  if ((tagged.count ?? 0) > 0) {
+    // A resend whose first read came before its own first save committed:
+    // that save tagged the log since, so answer its tags, not a refusal.
+    const first = await saved();
+    if (first) return first;
+    return refuse(ALREADY_TAGGED, 422, refusal);
+  }
 
   const inserted = await insertPartialIdTags(
     serviceRole,

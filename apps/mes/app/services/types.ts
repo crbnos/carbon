@@ -21,7 +21,10 @@ import type {
   getTrackedInputs,
   getUnitStepRecords
 } from "./operations.service";
-import type { getJobPartialIdTags } from "./partial-id-tags.service";
+import type {
+  getJobPartialIdTags,
+  getUntaggedLogs
+} from "./partial-id-tags.service";
 import type {
   getInspectionGauges,
   getInspectionMeasurements,
@@ -87,6 +90,10 @@ export type UnitStepRecords = NonNullable<
 /** One partial ID tag of a job, as the MES tag list shows it. */
 export type PartialIdTag = NonNullable<
   Awaited<ReturnType<typeof getJobPartialIdTags>>["data"]
+>[number];
+
+export type UntaggedLog = NonNullable<
+  Awaited<ReturnType<typeof getUntaggedLogs>>["data"]
 >[number];
 
 export type JobOperationParameter = NonNullable<

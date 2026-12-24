@@ -12,8 +12,10 @@ import { datetime } from "@carbon/utils/datetime";
 import { savePartialIdTags } from "@mes/services/partial-id-tags.server";
 import {
   getPartialIdTagJobId,
+  getUntaggedLogs,
   voidPartialIdTag
 } from "@mes/services/partial-id-tags.service";
+import { MAX_UNTAGGED_LOGS } from "@mes/utils/partialIdTags";
 import {
   type Company,
   createJob,
@@ -25,6 +27,7 @@ import {
   refusingEvents
 } from "@tests/helpers/inngest-receiver";
 import { serialJob } from "@tests/helpers/job-unit-hold";
+import { employeeSession } from "@tests/helpers/session";
 import { expect, test } from "@tests/helpers/test";
 import { type Insertable, sql } from "kysely";
 
@@ -377,6 +380,90 @@ test("refuses a save key another log used, and saves nothing", async ({
   expect((await tagsOf(company)).map((tag) => tag.jobOperationId)).toEqual(
     Array(4).fill(first.operationId)
   );
+});
+
+/**
+ * The client's `nth` read of the partialIdTag table answers only once `first`
+ * has run: a request that read before another save committed, and reads on
+ * after it.
+ */
+function holdTagRead(
+  client: Client,
+  nth: number,
+  first: () => Promise<unknown>
+): Client {
+  let reads = 0;
+  const bound = (target: object, key: PropertyKey) => {
+    const value = Reflect.get(target, key, target);
+    return typeof value === "function" ? value.bind(target) : value;
+  };
+  const held = <T extends object>(builder: T): T =>
+    new Proxy(builder, {
+      get(target, key) {
+        if (key === "then") {
+          return (
+            resolve: (value: unknown) => unknown,
+            reject: (reason: unknown) => unknown
+          ) =>
+            first()
+              .then(() => target)
+              .then(resolve, reject);
+        }
+        const value = bound(target, key);
+        if (typeof value !== "function") return value;
+        return (...args: unknown[]) => {
+          const next = value(...args);
+          return next && typeof next === "object" ? held(next) : next;
+        };
+      }
+    });
+  return new Proxy(client, {
+    get(target, key) {
+      if (key !== "from") return bound(target, key);
+      return (table: string) => {
+        const query = target.from(table as "partialIdTag");
+        if (table !== "partialIdTag") return query;
+        reads += 1;
+        return reads === nth ? held(query) : query;
+      };
+    }
+  });
+}
+
+// "Tag this log" resends from a second place: a resend whose first read came
+// before the first save committed finds the log tagged by then, and answers
+// the first save's tags rather than refusing them.
+test("a resend that finds its log tagged by its own first save answers that save's tags", async ({
+  client,
+  company
+}) => {
+  const job = await tagJob(company);
+  const body = {
+    saveKey: crypto.randomUUID(),
+    productionQuantityId: await logOf(company, job.operationId, 1500),
+    jobOperationId: job.operationId,
+    lines: LINES
+  };
+  let first: Promise<unknown> | undefined;
+  // The resend's second tag read (the log's tag count) waits for the first save.
+  const serviceRole = holdTagRead(client, 2, () => {
+    first ??= save(client, company, body);
+    return first;
+  });
+
+  const resent = read(await save(client, company, body, { serviceRole }));
+
+  const rows = await tagsOf(company);
+  expect(rows).toHaveLength(4);
+  expect(read(await first).status).toBe(200);
+  expect(resent).toEqual({
+    status: 200,
+    body: {
+      success: true,
+      tags: rows.map(({ id, partialIdTagId }) => ({ id, partialIdTagId })),
+      printFailed: null
+    }
+  });
 });
 
 // The tags are evidence of a logged quantity: the route reads the log the
@@ -1038,4 +1125,174 @@ test("opens the tag's job", async ({ client, company }) => {
       companyId: company.companyId
     })
   ).toMatchObject({ data: { jobId }, error: null });
+});
+
+const untagged = (client: Client, f: Company, jobOperationId: string) =>
+  getUntaggedLogs(client, {
+    companyId: f.companyId,
+    jobOperationId,
+    userId: USER
+  });
+
+// A log made with the switch off, from the Batch Complete grid, or whose tag
+// save was lost, is tagged later from the tag list: it lists only the
+// operator's own Production logs on the operation that no tag names.
+test("lists the operator's own Production logs on the operation that no tag names, Active or Void", async ({
+  client,
+  company,
+  otherCompany
+}) => {
+  const job = await tagJob(company);
+  const other = await tagJob(company, { key: "other" });
+  const theirs = await tagJob(otherCompany, { key: "theirs" });
+  const operator = crypto.randomUUID();
+  await seedBatch(company, (trx) =>
+    trx
+      .insertInto("user")
+      .values({ id: operator, email: `${operator}@example.com` })
+      .execute()
+  );
+  const open = await logOf(company, job.operationId, 1200, {
+    createdAt: "2026-01-01T10:00:00Z"
+  });
+  const newer = await logOf(company, job.operationId, 300, {
+    createdAt: "2026-01-02T10:00:00Z"
+  });
+  await save(client, company, {
+    productionQuantityId: await logOf(company, job.operationId, 1500),
+    jobOperationId: job.operationId,
+    lines: LINES
+  });
+  const voidedLog = await logOf(company, job.operationId, 5);
+  await save(client, company, {
+    productionQuantityId: voidedLog,
+    jobOperationId: job.operationId,
+    lines: [{ quantity: 5 }]
+  });
+  const [voided] = (await tagsOf(company)).filter(
+    (tag) => tag.productionQuantityId === voidedLog
+  );
+  await voidAs(client, company, voided!.id);
+  await logOf(company, job.operationId, 7, { type: "Scrap" });
+  await logOf(company, job.operationId, 8, { type: "Rework" });
+  await logOf(company, other.operationId, 9);
+  await logOf(company, job.operationId, 10, { createdBy: operator });
+  await logOf(otherCompany, theirs.operationId, 11);
+
+  const listed = await untagged(client, company, job.operationId);
+
+  expect(listed.error).toBeNull();
+  expect(
+    listed.data?.map(({ id, quantity }) => ({ id, quantity: Number(quantity) }))
+  ).toEqual([
+    { id: newer, quantity: 300 },
+    { id: open, quantity: 1200 }
+  ]);
+  expect((await untagged(client, company, theirs.operationId)).data).toEqual(
+    []
+  );
+});
+
+test("lists at most MAX_UNTAGGED_LOGS untagged logs, the newest", async ({
+  client,
+  company
+}) => {
+  const job = await tagJob(company);
+  const ids = await seedBatch(company, (trx) =>
+    trx
+      .insertInto("productionQuantity")
+      .values(
+        Array.from({ length: MAX_UNTAGGED_LOGS + 1 }, (_, index) => ({
+          jobOperationId: job.operationId,
+          type: "Production" as const,
+          quantity: index + 1,
+          // One minute apart, oldest first (at most 59 rows).
+          createdAt: `2026-01-01T00:${String(index).padStart(2, "0")}:00Z`,
+          companyId: company.companyId,
+          createdBy: USER
+        }))
+      )
+      .returning("id")
+      .execute()
+  );
+
+  const listed = await untagged(client, company, job.operationId);
+
+  expect(listed.data?.map((log) => log.id)).toEqual(
+    ids
+      .map((row) => row.id)
+      .slice(1)
+      .reverse()
+  );
+});
+
+// The end-to-end path of "Tag this log": a quantity logged without tags.
+test("a log made without tags is tagged later, and is no longer listed untagged", async ({
+  client,
+  company
+}) => {
+  const job = await tagJob(company);
+  const productionQuantityId = await logOf(company, job.operationId, 1500);
+  expect(
+    (await untagged(client, company, job.operationId)).data?.map(
+      (log) => log.id
+    )
+  ).toEqual([productionQuantityId]);
+
+  const answer = read(
+    await save(client, company, {
+      productionQuantityId,
+      jobOperationId: job.operationId,
+      lines: LINES
+    })
+  );
+
+  expect(answer.status).toBe(200);
+  expect(
+    (await tagsOf(company)).map((tag) => tag.productionQuantityId)
+  ).toEqual(Array(4).fill(productionQuantityId));
+  expect((await untagged(client, company, job.operationId)).data).toEqual([]);
+});
+
+// The tag list reads as the operator: RLS reads a log and a tag for any
+// employee, so the anti-join sees every tag, and the logs are theirs only.
+test("lists the untagged logs read as the operator, through row-level security", async ({
+  company
+}) => {
+  const job = await tagJob(company);
+  const { client: asOperator, userId } = await employeeSession(company, [
+    { module: "Mes", page: null, level: "View" }
+  ]);
+  const mine = await logOf(company, job.operationId, 1500, {
+    createdBy: userId
+  });
+  const taggedLog = await logOf(company, job.operationId, 1500, {
+    createdBy: userId
+  });
+  await seedBatch(company, (trx) =>
+    trx
+      .insertInto("partialIdTag")
+      .values({
+        jobId: job.jobId,
+        jobOperationId: job.operationId,
+        productionQuantityId: taggedLog,
+        itemId: company.assemblyId,
+        quantity: 1500,
+        containerNumber: 1,
+        containerCount: 1,
+        companyId: company.companyId,
+        createdBy: userId
+      })
+      .execute()
+  );
+  await logOf(company, job.operationId, 1500);
+
+  const listed = await getUntaggedLogs(asOperator, {
+    companyId: company.companyId,
+    jobOperationId: job.operationId,
+    userId
+  });
+
+  expect(listed.error).toBeNull();
+  expect(listed.data?.map((log) => log.id)).toEqual([mine]);
 });
