@@ -106854,6 +106854,15 @@ export default {
             $ref: "#/parameters/rowFilter.purchaseOrderLines.assetName"
           },
           {
+            $ref: "#/parameters/rowFilter.purchaseOrderLines.jobReadableId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseOrderLines.jobStatus"
+          },
+          {
+            $ref: "#/parameters/rowFilter.purchaseOrderLines.jobOperationStatus"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -199100,6 +199109,39 @@ export default {
         assetName: {
           format: "text",
           type: "string"
+        },
+        jobReadableId: {
+          format: "text",
+          type: "string"
+        },
+        jobStatus: {
+          enum: [
+            "Draft",
+            "Ready",
+            "In Progress",
+            "Paused",
+            "Completed",
+            "Cancelled",
+            "Overdue",
+            "Due Today",
+            "Planned",
+            "Closed"
+          ],
+          format: 'public."jobStatus"',
+          type: "string"
+        },
+        jobOperationStatus: {
+          enum: [
+            "Canceled",
+            "Done",
+            "In Progress",
+            "Paused",
+            "Ready",
+            "Todo",
+            "Waiting"
+          ],
+          format: 'public."jobOperationStatus"',
+          type: "string"
         }
       },
       type: "object"
@@ -266094,6 +266136,24 @@ export default {
     },
     "rowFilter.purchaseOrderLines.assetName": {
       name: "assetName",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.purchaseOrderLines.jobReadableId": {
+      name: "jobReadableId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.purchaseOrderLines.jobStatus": {
+      name: "jobStatus",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.purchaseOrderLines.jobOperationStatus": {
+      name: "jobOperationStatus",
       required: false,
       in: "query",
       type: "string"

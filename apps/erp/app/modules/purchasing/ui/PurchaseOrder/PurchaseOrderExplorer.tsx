@@ -37,7 +37,12 @@ import {
   LuTrash
 } from "react-icons/lu";
 import { Link, useParams } from "react-router";
-import { Empty, ItemThumbnail, MethodItemTypeIcon } from "~/components";
+import {
+  Empty,
+  ItemThumbnail,
+  MethodItemTypeIcon,
+  OperationStatusIcon
+} from "~/components";
 import type { DragHandleBindings } from "~/components/LineReorder";
 import {
   ReorderableLineList,
@@ -443,26 +448,53 @@ function PurchaseOrderLineItem({
           isSelected && "bg-accent/60 hover:bg-accent/50"
         )}
       >
-        <PrefetchLink
-          to={path.to.purchaseOrderLine(orderId, line.id!)}
-          className="flex min-w-0 flex-grow outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
-        >
-          <HStack spacing={2} className="flex-grow min-w-0 pr-10">
-            <ItemThumbnail
-              thumbnailPath={line.thumbnailPath}
-              type="Part" // TODO
-            />
+        {/* The name is the link, stretched over the row, so the job link sits
+            beside it rather than nested in it. */}
+        <HStack spacing={2} className="flex-grow min-w-0 pr-10">
+          <ItemThumbnail
+            thumbnailPath={line.thumbnailPath}
+            type="Part" // TODO
+          />
 
-            <VStack spacing={0} className="min-w-0 [&>*]:max-w-full">
-              <span className="font-semibold line-clamp-1">{lineName}</span>
-              {subtitle && (
-                <span className="text-muted-foreground text-xs truncate line-clamp-1">
-                  {subtitle}
-                </span>
-              )}
-            </VStack>
-          </HStack>
-        </PrefetchLink>
+          <VStack spacing={0} className="min-w-0 [&>*]:max-w-full">
+            <PrefetchLink
+              to={path.to.purchaseOrderLine(orderId, line.id!)}
+              className="font-semibold line-clamp-1 outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
+            >
+              {lineName}
+            </PrefetchLink>
+            {subtitle && (
+              <span className="text-muted-foreground text-xs truncate line-clamp-1">
+                {subtitle}
+              </span>
+            )}
+            {/* A merged order holds lines from several jobs: each outside
+                processing line names its own job and its operation's status. */}
+            {line.jobOperationId && line.jobId && line.jobReadableId && (
+              <HStack spacing={1} className="min-w-0 text-xs">
+                {line.jobOperationStatus && (
+                  <span className="relative z-10 inline-flex shrink-0">
+                    <OperationStatusIcon
+                      status={line.jobOperationStatus}
+                      className="size-3"
+                    />
+                  </span>
+                )}
+                <Link
+                  to={path.to.job(line.jobId)}
+                  className="relative z-10 shrink-0 font-medium text-foreground hover:underline"
+                >
+                  {line.jobReadableId}
+                </Link>
+                {line.jobOperationDescription && (
+                  <span className="text-muted-foreground truncate">
+                    {line.jobOperationDescription}
+                  </span>
+                )}
+              </HStack>
+            )}
+          </VStack>
+        </HStack>
         <div className="absolute right-2 z-10">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
