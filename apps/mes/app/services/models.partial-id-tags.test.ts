@@ -22,4 +22,25 @@ describe("partialIdTagsValidator", () => {
   it("refuses remarks one character longer", () => {
     expect(save("a".repeat(MAX_PARTIAL_ID_TAG_REMARKS + 1))).toBe(false);
   });
+
+  // A tag's quantity is stored and printed at the internal scale, like every
+  // other quantity: 0.1 + 0.2 is not saved as 0.30000000000000004.
+  it("rounds a line's quantity to the internal scale", () => {
+    const parsed = partialIdTagsValidator.parse({
+      saveKey: "8f14e45f-ceea-4e7a-9d0b-5b2f1c3a7e21",
+      jobOperationId: "op_1",
+      lines: [{ quantity: 0.1 + 0.2 }, { quantity: 1.234567 }]
+    });
+    expect(parsed.lines.map((line) => line.quantity)).toEqual([0.3, 1.23457]);
+  });
+
+  it("refuses a line whose quantity rounds to nothing", () => {
+    expect(
+      partialIdTagsValidator.safeParse({
+        saveKey: "8f14e45f-ceea-4e7a-9d0b-5b2f1c3a7e21",
+        jobOperationId: "op_1",
+        lines: [{ quantity: 0.000001 }]
+      }).success
+    ).toBe(false);
+  });
 });

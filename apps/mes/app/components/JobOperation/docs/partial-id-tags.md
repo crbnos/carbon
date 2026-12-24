@@ -7,7 +7,8 @@ A partial ID tag is a 4x6 label for one container of a finished quantity. With *
 ```bash
 cd apps/mes && pnpm exec vitest list app/utils/partialIdTags app/services/models.partial-id-tags
 cd tests && pnpm exec vitest list integration/mes/partial-id-tag integration/mes/complete-result integration/production/partial-id-tags integration/settings/settings-operations
-cd packages/documents && pnpm exec vitest list src/zpl/partialIdTagZPL
+cd packages/documents && pnpm exec vitest list src/zpl/partialIdTagZPL src/pdf/partialIdTagPDF
+cd packages/lib && pnpm exec vitest list src/partial-id-tag-label.server
 ```
 
 - That only the server saves a tag, that any employee reads one, that no API caller saves, updates or deletes one, and that only the server records a print: `tests/integration/sql/partial-id-tag-policies.test.sql`.
@@ -15,14 +16,14 @@ cd packages/documents && pnpm exec vitest list src/zpl/partialIdTagZPL
 
 ## Rules no test proves yet
 
-- The tag route does not check that the lines add up to the logged quantity: it cannot see it. Only the dialog holds the lines to the total (`linesMatch` disables Log, and the tag fields say why: no quantity, no quantity per container, or a line at 0).
+- The tag route does not check that the lines add up to the logged quantity, nor the job's or the operation's status: it cannot see the log. Only the dialog holds the lines to the total (`linesMatch` disables Log, and the tag fields say why: no quantity, no quantity per container, or a line at 0). The route rounds each line to five places and refuses one that rounds to 0 (`partialIdTagsValidator`).
 - The download routes in `apps/mes/app/routes/file+/partial-id-tag+/` print at most `MAX_PARTIAL_ID_TAGS`, always at 4x6.
 - A tag prints at 4x6 whatever the printer's media size (`renderPartialIdTagLabels`).
 - A serial part shows no switch and no Partial ID Tags item. The assembly view saves tags, but only the operation view's More actions lists them: there, a failed print offers the PDF and ZPL downloads of the saved tags.
 
 ## Where to start reading
 
-- The dialog: `PartialIdTagFields.tsx` (`usePartialIdTagDraft`, `PartialIdTagFields`), under the switch in `QuantityModal.tsx`; the save after the log, `usePartialIdTagSave` (`hooks/`), and its outcome, `PartialIdTagsOutcome.tsx`. What the dialog does with the log's answer: `afterLog`. The split and the line checks: `apps/mes/app/utils/partialIdTags.ts`. The quantity, Complete All and the tag fields lock from submit (`logLocked`), since the tags are taken as the log is sent; a refused log unlocks them.
+- The dialog: `PartialIdTagFields.tsx` (`usePartialIdTagDraft`, `PartialIdTagFields`), under the switch in `QuantityModal.tsx`; the save after the log, `usePartialIdTagSave` (`hooks/`), and its outcome, `PartialIdTagsOutcome.tsx`. What the dialog does with the log's answer: `afterLog`. The split and the line checks: `apps/mes/app/utils/partialIdTags.ts`. The quantity, Complete All, the switch, the tag fields and Log Completed lock from submit (`logLocked`), since the tags are taken as the log is sent and a second tap would log twice; a refused log unlocks them.
 - The log's answer: with `returnResult` set, `completeOperationQuantity` (`apps/mes/app/services/complete.server.ts`) answers `completed`, `redirectTo` and any `warning` instead of a redirect (a failure after the quantity is recorded, such as the material issue, is a logged quantity with a warning, never a refused log), so the dialog stays open to save its tags. The operation and assembly pages skip their reload after a log that finishes and after the tag save (`keepsPageForPartialIdTags`), and a realtime reload while the dialog holds the page (`holdPageForPartialIdTags`, from submit until Close after a finishing log; any other answer releases it, `holdsPageAfterLog`): a finished last operation completes the job, and the reload's floor rule would leave the page first. They skip only a reload that stays on the same URL: a navigation to another URL, such as Back to another operation, always loads.
 - The save: `savePartialIdTags` (`apps/mes/app/services/partial-id-tags.server.ts`), from `x+/partial-id-tags.new.tsx`, behind Log Completed's own gate (`jobCompletePermission`): only who may log a quantity may tag it. It reads the operation and the lot as the operator, refuses a batch part without a lot, inserts the rows as the service role (no API caller writes a tag: a policy could check where each reference lives, not that they belong together), then queues one print job per tag.
 - The list, Reprint and Void: `PartialIdTagsModal.tsx`, from More actions in `JobOperation.tsx`. With no printer set up, Reprint is the tag's 4x6 PDF and ZPL links (`TagDownloadLinks`), not a label-size choice. The list reads itself again when a `partialIdTag` or `partialIdTagPrint` row changes (realtime): a print recorded once its printer took it, a download, or a void at another station. The list reads every page of the job's tags (`getJobPartialIdTags`, `apps/mes/app/services/partial-id-tags.service.ts`), past the 1000-row cap. The void: `voidPartialIdTag` (`apps/mes/app/services/partial-id-tags.service.ts`).

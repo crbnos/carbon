@@ -595,7 +595,12 @@ export const partialIdTagsValidator = z.object({
   lines: z
     .array(
       z.object({
-        quantity: z.number().positive(),
+        // Stored and printed at internal precision, like every quantity. A
+        // line that rounds to nothing would make an empty container.
+        quantity: z
+          .number()
+          .transform((v) => round(v))
+          .pipe(z.number().positive()),
         remarks: z.string().max(MAX_PARTIAL_ID_TAG_REMARKS).optional()
       })
     )

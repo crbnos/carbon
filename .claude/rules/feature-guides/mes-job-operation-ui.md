@@ -37,6 +37,8 @@ paths:
   - "apps/mes/app/routes/file+/partial-id-tag+/**"
   - "apps/mes/app/services/partial-id-tags.*"
   - "apps/mes/app/utils/partialIdTags*"
+  - "apps/erp/app/modules/production/ui/Jobs/PartialIdTagsTable.tsx"
+  - "apps/erp/app/routes/x+/job+/$jobId.partial-id-tags.tsx"
 ---
 
 # MES Job Operation: files outside its folder

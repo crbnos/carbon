@@ -636,6 +636,9 @@ export function QuantityModal({
                 data-testid={getTestId("action", "submit")}
                 isLoading={isSubmitting}
                 disabled={
+                  // Locked from submit, as the switch is: the router may render
+                  // its busy state late, and a second tap would log twice.
+                  logLocked ||
                   isSubmitting ||
                   (type === "scrap" && approval.isIncomplete) ||
                   (type === "complete" &&
