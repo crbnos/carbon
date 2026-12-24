@@ -2,56 +2,33 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { Database } from "@carbon/database";
+import { loadProductLabelItems } from "@carbon/lib/item-print-facts.server";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { getTrackedEntity } from "~/modules/inventory/inventory.service";
 import { getCompanySettings } from "~/modules/settings/settings.service";
 
 export async function getEntityLabelData(
   client: SupabaseClient<Database>,
+  role: string | null,
   companyId: string,
   trackedEntityId: string
 ) {
-  const [companySettings, trackedEntity] = await Promise.all([
+  const [companySettings, labelItems] = await Promise.all([
     getCompanySettings(client, companyId),
-    getTrackedEntity(client, trackedEntityId)
+    loadProductLabelItems(
+      { client, role, serviceRole: getCarbonServiceRole() },
+      {
+        companyId,
+        trackedEntityIds: [trackedEntityId]
+      }
+    )
   ]);
 
-  if (!trackedEntity.data) {
+  const labelItem = labelItems[0];
+  if (!labelItem) {
     return { error: "Tracked entity not found" };
   }
-
-  // sourceDocumentId is polymorphic (Receipt, Shipment, Job Material, etc.);
-  // it only equals item.id when sourceDocument === "Item". Prefer the dedicated
-  // itemId FK and fall back to sourceDocumentId only for Item-sourced entities.
-  const itemId =
-    trackedEntity.data.itemId ??
-    (trackedEntity.data.sourceDocument === "Item"
-      ? trackedEntity.data.sourceDocumentId
-      : null);
-
-  if (!itemId) {
-    return { error: "Item not found" };
-  }
-
-  const item = await client
-    .from("item")
-    .select("readableId, revision")
-    .eq("id", itemId)
-    .single();
-
-  if (!item.data) {
-    return { error: "Item not found" };
-  }
-
-  const labelItem = {
-    itemId: item.data.readableId,
-    revision: item.data.revision ?? "0",
-    number: trackedEntity.data.readableId ?? "",
-    trackedEntityId: trackedEntityId,
-    quantity: trackedEntity.data.quantity ?? 1,
-    trackingType: trackedEntity.data.quantity > 1 ? "Batch" : "Serial"
-  };
 
   return {
     companySettings,

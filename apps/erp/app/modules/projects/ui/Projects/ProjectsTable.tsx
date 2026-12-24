@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Checkbox,
   MENU_ITEM_SHORTCUTS,
@@ -38,11 +39,11 @@ import {
   useUrlParams,
   useBaseCurrency
 } from "~/hooks";
+import { projectStatuses } from "~/modules/projects/projects.models";
+import type { ProjectListItem } from "~/modules/projects/types";
+import { useCostTreatments } from "~/modules/projects/ui/useCostTreatments";
 import { usePeople } from "~/stores";
 import { path } from "~/utils/path";
-import { projectStatuses } from "../../projects.models";
-import type { ProjectListItem } from "../../types";
-import { useCostTreatments } from "../useCostTreatments";
 import ProjectStatus from "./ProjectStatus";
 
 export type ProjectsTableRow = ProjectListItem & {
@@ -267,7 +268,7 @@ const ProjectsTable = memo(({ data, count, infinite }: ProjectsTableProps) => {
         </MenuItem>
         <MenuItem
           shortcut={MENU_ITEM_SHORTCUTS.edit}
-          disabled={!permissions.has({ "projects.projects": "Edit" })}
+          disabled={!permissions.has(Permissions.Projects.Projects.Edit)}
           onClick={() => {
             navigate(path.to.project(row.id));
           }}
@@ -300,7 +301,7 @@ const ProjectsTable = memo(({ data, count, infinite }: ProjectsTableProps) => {
         active: false
       }}
       primaryAction={
-        permissions.has({ "projects.projects": "Create" }) && (
+        permissions.has(Permissions.Projects.Projects.Create) && (
           <New label={t`Project`} to={path.to.newProject} />
         )
       }

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -59,8 +60,8 @@ const ShippingMethodForm = ({
 
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.has({ "inventory.shippingMethods": "Edit" })
-    : !permissions.has({ "inventory.shippingMethods": "Create" });
+    ? !permissions.has(Permissions.Inventory.ShippingMethods.Edit)
+    : !permissions.has(Permissions.Inventory.ShippingMethods.Create);
 
   const shippingCarrierOptions = shippingCarrierType.map((v) => ({
     label: v,

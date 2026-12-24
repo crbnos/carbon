@@ -4,8 +4,8 @@
 
 import { getLogger } from "@carbon/logger";
 import { type MutableRefObject, useEffect } from "react";
-import { TRACE_API } from "../constants";
-import type { LineagePayload } from "../utils";
+import { TRACE_API } from "~/modules/inventory/ui/Traceability/constants";
+import type { LineagePayload } from "~/modules/inventory/ui/Traceability/utils";
 
 const logger = getLogger("erp", "inventory", "traceability", "probe-boundary");
 

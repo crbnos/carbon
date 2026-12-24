@@ -45,9 +45,9 @@ import {
   useUser,
   useBaseCurrency
 } from "~/hooks";
-import { accountingActivationGate } from "../../accounting.models";
-import type { TrialBalanceCsvError } from "../../accounting.utils";
-import type { AccountListItem } from "../../types";
+import { accountingActivationGate } from "~/modules/accounting/accounting.models";
+import type { TrialBalanceCsvError } from "~/modules/accounting/accounting.utils";
+import type { AccountListItem } from "~/modules/accounting/types";
 import { activationStepPath, useAccountsById } from "./ActivationSteps";
 
 /** What the trial balance step's action returns when an import fails. */

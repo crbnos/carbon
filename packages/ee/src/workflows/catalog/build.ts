@@ -18,6 +18,7 @@ import type {
   ActionDeclarationLike,
   IntegrationDeclarationLike
 } from "./actions";
+import { isReadableIdColumn } from "./columns";
 import type { OperationDeclarationLike } from "./operations";
 
 /** The slice of `swagger-docs-schema.ts` the builder reads. */
@@ -289,11 +290,20 @@ function humanizeColumn(column: string): string {
 }
 
 /** One label per column, shared by `entity.<name>.<column>` and `<name>.update`'s inputs. */
-function columnLabel(entry: RegistryEntry, column: string): string {
+function columnLabel(
+  name: string,
+  entry: RegistryEntry,
+  column: string
+): string {
   const rawLabel = entry.watch?.[column]?.label ?? entry.write?.[column]?.label;
-  return rawLabel === undefined
-    ? humanizeColumn(column)
-    : rawLabel.charAt(0).toUpperCase() + rawLabel.slice(1);
+  if (rawLabel !== undefined)
+    return rawLabel.charAt(0).toUpperCase() + rawLabel.slice(1);
+  // A record number reads as "Job ID": "Job" alone reads as the job record.
+  if (column === "readableId" || column === `${name}Id`)
+    return `${entry.label} ID`;
+  if (isReadableIdColumn(name, column, entry.display))
+    return `${humanizeColumn(column.replace(/ReadableId$/, ""))} ID`;
+  return humanizeColumn(column);
 }
 
 /** Labels are spliced verbatim into a msg`` template literal, so these would
@@ -779,7 +789,7 @@ export function buildCatalog(
     for (const [column] of Object.entries(definition.properties)) {
       if (DROPPED_COLUMNS.has(column)) continue;
       const key = `entity.${name}.${column}`;
-      const label = columnLabel(entry, column);
+      const label = columnLabel(name, entry, column);
       assertLabelIsSafe(key, label);
       labels[key] = label;
     }
@@ -829,7 +839,7 @@ export function buildCatalog(
       for (const [column, spec] of writable) {
         if (definition.properties[column] === undefined) continue;
         const key = `action.${id}.input.${column}`;
-        const label = columnLabel(entry, column);
+        const label = columnLabel(name, entry, column);
         assertLabelIsSafe(key, label);
         labels[key] = label;
         if (spec?.help !== undefined) help[key] = spec.help;

@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 import { serviceJobEstimateResponseValidator } from "~/modules/service/service.models";
@@ -12,7 +13,7 @@ export async function action(args: ActionFunctionArgs) {
     serviceJobEstimateResponseValidator.omit({ jobId: true })
   ).request(args, { params: ["jobId"] });
   if ("invalid" in input) return input.invalid;
-  const { api } = await authorize(args.request, { "service.jobs": "Edit" });
+  const { api } = await authorize(args.request, Permissions.Service.Jobs.Edit);
   return api.service.recordServiceJobEstimateResponse({
     ...input.data,
     jobId: input.params.jobId

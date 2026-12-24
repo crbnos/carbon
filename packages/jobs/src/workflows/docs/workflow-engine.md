@@ -21,6 +21,7 @@ cd tests && pnpm exec vitest list integration/workflows/run
 
 ## Where to start reading
 
+- After an action, `invalidateActionRecord` drops its output records from the cache so later steps can read saved fields. Trigger snapshots stay unchanged.
 - The orchestration: `executeWorkflowRun` (`engine/execute.ts`). Its durable steps are `"load"`, `"custom-fields"`, `"permissions"`, `node:<nodeId>`, `node:<nodeId>:<itemKey>` and `"finish"`.
 - Should this run start at all: `startDecision`.
 - One step's context and services: `contextFor`, then `createWorkflowServices`.
@@ -39,7 +40,7 @@ cd tests && pnpm exec vitest list integration/workflows/run
 - Item key — a record's own id, or a hash of the value (`itemKeyFor`). Never a list position: a list in another order would run everything again.
 - Aggregate row — after a repeating step, one row under `node:<nodeId>` with an empty item key. It succeeds if any item succeeded; a failed item fails the run. Its `statusReason` names dropped and failed items.
 - `before` / `after` — the same record id as `record`. Each carries its own inline `row`; the shared entity cache holds the current state only (`triggerOutputs`).
-- Skip with a reason — missing data skips a node. A condition whose operand cannot be resolved stops; it does not fall through to its `else`.
+- Skip with a reason — missing data or an explicit `skipped: true` from a dispatched action stops that branch. A condition whose operand cannot be resolved stops before its `else`.
 
 ## Never
 
@@ -66,7 +67,6 @@ pnpm exec turbo run typecheck --filter=@carbon/ee
 
 ## Design records
 
-- `.ai/specs/implemented/2026-07-30-workflows-engine.md`
 - Package guide: `packages/ee/src/workflows/AGENTS.md`
 - Run history, redaction, retention: `apps/erp/app/modules/workflows/docs/workflow-run-history.md`
 

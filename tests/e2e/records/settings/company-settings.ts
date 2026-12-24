@@ -41,14 +41,16 @@ export function companySettings({ app, ui }: RecordContext) {
       await expect(strict).toBeChecked({ checked: on });
     },
     /** Turns console (shared-station) mode on. The signed-in person gets a
-     *  console PIN, shown once; it is closed unread. */
+     *  console PIN, shown once: returned, for leaving console mode again. */
     async enableConsoleMode() {
       await app.goto("/x/settings/people");
       const consoleMode = ui.switch("Use console mode");
       await expect(consoleMode).not.toBeChecked();
       await ui.press("Use console mode", { saves: true });
+      const pin = await ui.read("Console PIN");
       await ui.press("Done");
       await expect(consoleMode).toBeChecked();
+      return pin;
     },
     /** Turns console (shared-station) mode off again. */
     async disableConsoleMode() {
@@ -69,6 +71,20 @@ export function companySettings({ app, ui }: RecordContext) {
     async leaseShortTermExpedient(on: boolean) {
       await app.goto("/x/settings/accounting");
       await ui.save(leasePolicy, { leaseShortTermExpedient: on });
+    },
+    /** The title the company's `documentType` template prints in its
+     *  header, in Settings → Templates. The editor names the title's box by
+     *  its default, `named`; typed back to it, the title follows the
+     *  default again. */
+    async templateTitle(
+      documentType: "serviceJobEstimate",
+      named: string,
+      title: string
+    ) {
+      await app.goto(`/x/templates/${documentType}`);
+      await ui.press("Header");
+      await ui.type(named, title);
+      await ui.press("Save", { saves: true });
     },
     /** Turns pre-selecting tracked material in the MES on or off. */
     async preselectMaterial(on: boolean) {

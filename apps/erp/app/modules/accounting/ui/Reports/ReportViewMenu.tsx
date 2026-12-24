@@ -16,14 +16,14 @@ import {
 import { Trans, useLingui } from "@lingui/react/macro";
 import { LuBookmarkPlus, LuTrash2 } from "react-icons/lu";
 import ConfirmDelete from "~/components/Modals/ConfirmDelete";
-import { path } from "~/utils/path";
 import type {
   AnalyticsReportKey,
   CloseReportKey,
   CloseReportView,
   PivotState
-} from "../../accounting.models";
-import type { ReportView } from "../../types";
+} from "~/modules/accounting/accounting.models";
+import type { ReportView } from "~/modules/accounting/types";
+import { path } from "~/utils/path";
 import SaveViewModal from "./SaveViewModal";
 
 type ReportViewMenuProps = {

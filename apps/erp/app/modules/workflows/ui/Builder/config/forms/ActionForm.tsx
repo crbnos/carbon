@@ -38,11 +38,18 @@ import {
   entityLabelKey,
   useWorkflowCatalog,
   useWorkflowLabel
-} from "../../catalog";
-import { useBuilderStore } from "../../context";
-import { ValueField } from "../../fields/ValueField";
-import { useActionBatchPlan, useAvailableVariables } from "../../useDefinition";
-import { FormStack, Section } from "../layout";
+} from "~/modules/workflows/ui/Builder/catalog";
+import {
+  FormStack,
+  Section
+} from "~/modules/workflows/ui/Builder/config/layout";
+import { useBuilderStore } from "~/modules/workflows/ui/Builder/context";
+import { canPickRecord } from "~/modules/workflows/ui/Builder/fields/recordPickerEntities";
+import { ValueField } from "~/modules/workflows/ui/Builder/fields/ValueField";
+import {
+  useActionBatchPlan,
+  useAvailableVariables
+} from "~/modules/workflows/ui/Builder/useDefinition";
 import type { NodeFormProps } from "./index";
 import { StepInput } from "./StepInput";
 
@@ -81,16 +88,23 @@ function seededInputs(
   return seeded;
 }
 
-/** Returns 1 if all required entity inputs for this action are available upstream; 0 if not. */
+/**
+ * Returns 1 when the action fits this point in the flow: it needs no record, or
+ * an earlier step gives at least one required record and every other one comes
+ * from an earlier step or a picker. Returns 0 otherwise.
+ */
 function actionRank(id: string, upstream: Set<string>): number {
   const action = WORKFLOW_ACTION_CATALOG[id];
   if (!action) return 0;
+  let needsRecord = false;
+  let linked = false;
   for (const input of Object.values(action.inputs)) {
-    if (input.required && input.type.kind === "entity") {
-      if (!upstream.has(input.type.of)) return 0;
-    }
+    if (!input.required || input.type.kind !== "entity") continue;
+    needsRecord = true;
+    if (upstream.has(input.type.of)) linked = true;
+    else if (!canPickRecord(input.type.of)) return 0;
   }
-  return 1;
+  return !needsRecord || linked ? 1 : 0;
 }
 
 // ── ActionPicker ──────────────────────────────────────────────────────────────

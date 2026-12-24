@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { consumableInWholeAssemblies } from "@carbon/database/supersession-pick";
 import {
   Badge,
@@ -46,13 +47,17 @@ import { useFilters } from "~/components/Table/components/Filter/useFilters";
 import { usePermissions, useRouteData, useUrlParams } from "~/hooks";
 import { useNonNettableStorageUnits } from "~/hooks/useNonNettableStorageUnits";
 import type { JobMaterialPick } from "~/modules/inventory/inventory.service";
-import { type Item, useItems } from "~/stores";
-import { path } from "~/utils/path";
 import {
   ACTIVE_JOB_STATUSES,
   getJobOrderStatusCategory
-} from "../../production.models";
-import type { ItemOrderStatus, Job, JobMaterial } from "../../types";
+} from "~/modules/production/production.models";
+import type {
+  ItemOrderStatus,
+  Job,
+  JobMaterial
+} from "~/modules/production/types";
+import { type Item, useItems } from "~/stores";
+import { path } from "~/utils/path";
 import { JobOrderStatusBadge } from "./JobOrderStatus";
 
 type JobMaterialsTableProps = {
@@ -764,7 +769,8 @@ const JobMaterialsTable = memo(
         columns={columns}
         data={filteredData}
         primaryAction={
-          data.length > 0 && permissions.has({ "production.jobs": "Edit" }) ? (
+          data.length > 0 &&
+          permissions.has(Permissions.Production.Jobs.Edit) ? (
             <fetcher.Form action={path.to.jobRecalculate(jobId)} method="post">
               <Button
                 leftIcon={<LuRefreshCcwDot />}

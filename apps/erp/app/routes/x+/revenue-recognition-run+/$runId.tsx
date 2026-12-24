@@ -6,7 +6,7 @@ import { dataOrThrow } from "@carbon/api/carbon.server";
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { anyOf } from "@carbon/database/access";
+import { Permissions } from "@carbon/database/access";
 import type { RunType } from "@carbon/database/run-type";
 import {
   Card,
@@ -72,7 +72,10 @@ export const meta: MetaFunction<typeof loader> = ({ data }) =>
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { client, companyId, api } = await authorize(
     request,
-    anyOf(["accounting.revenueRecognition", "accounting.leases"], "View")
+    Permissions.some(
+      Permissions.Accounting.RevenueRecognition.View,
+      Permissions.Accounting.Leases.View
+    )
   );
 
   const { runId } = params;

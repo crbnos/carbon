@@ -5,12 +5,12 @@
 import { Badge, HStack, IconButton, useViewport } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { LuSquarePen } from "react-icons/lu";
-import { useUser } from "~/hooks";
-import AvatarMenu from "../../AvatarMenu";
+import AvatarMenu from "~/components/AvatarMenu";
 import {
   BoardSidebarToggle,
   CollapsibleSidebarTrigger
-} from "../Navigation/CollapsibleSidebar";
+} from "~/components/Layout/Navigation/CollapsibleSidebar";
+import { useUser } from "~/hooks";
 import AskDocs from "./AskDocs";
 import Breadcrumbs from "./Breadcrumbs";
 import CreateMenu, { useCreateShortcuts } from "./CreateMenu";

@@ -5,6 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import {
   Button,
   Drawer,
@@ -40,9 +41,10 @@ import { ChargeStatus } from "~/modules/invoicing/ui";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, companyGroupId, api } = await authorize(request, {
-    "invoicing.charges": "View"
-  });
+  const { client, companyId, companyGroupId, api } = await authorize(
+    request,
+    Permissions.Invoicing.Charges.View
+  );
 
   const { id } = params;
   if (!id) throw new Error("Could not find id");
@@ -122,8 +124,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
             .eq("companyId", companyId)
             .maybeSingle()
         : Promise.resolve({ data: null, error: null }),
-      // The charge number of each line, read-only: editing charge lines is
-      // .ai/specs/implemented/2026-09-23-editable-imported-spend-documents.md.
+      // The charge number of each line, read-only.
       projectIds.length > 0
         ? client
             .from("project")
@@ -241,7 +242,7 @@ export default function ChargeDetailRoute() {
 
   const canVoid =
     charge.status === "Posted" &&
-    permissions.has({ "invoicing.charges": "Edit" });
+    permissions.has(Permissions.Invoicing.Charges.Edit);
 
   return (
     <Drawer

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { round } from "@carbon/database/precision";
 import { useAction } from "@carbon/query";
 import {
@@ -340,7 +341,7 @@ function StockTransferLineComponent({
                   shortcut={MENU_ITEM_SHORTCUTS.edit}
                   disabled={
                     !isEditable ||
-                    !permissions.has({ "inventory.stockTransfers": "Edit" })
+                    !permissions.has(Permissions.Inventory.StockTransfers.Edit)
                   }
                   asChild
                 >
@@ -358,7 +359,7 @@ function StockTransferLineComponent({
                   shortcut={MENU_ITEM_SHORTCUTS.delete}
                   disabled={
                     !isEditable ||
-                    !permissions.has({ "inventory.stockTransfers": "Full" })
+                    !permissions.has(Permissions.Inventory.StockTransfers.Full)
                   }
                   destructive
                   onClick={() => onDelete(line)}
@@ -462,7 +463,7 @@ export default function StockTransferLines() {
           </CardHeader>
           <CardAction>
             {isEditable &&
-              permissions.has({ "inventory.stockTransfers": "Create" }) && (
+              permissions.has(Permissions.Inventory.StockTransfers.Create) && (
                 <Button
                   variant="secondary"
                   isDisabled={!isEditable}

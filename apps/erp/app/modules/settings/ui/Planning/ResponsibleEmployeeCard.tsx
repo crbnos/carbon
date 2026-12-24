@@ -18,7 +18,7 @@ import { useCallback, useMemo } from "react";
 import { LuFactory, LuMapPin, LuTags } from "react-icons/lu";
 import { usePeople } from "~/stores";
 
-// The responsibleEmployee ownership tree (spec §P1.3), configured the way
+// The responsibleEmployee ownership tree, configured the way
 // printer assignments are (AssignmentsCard): company default → per-location →
 // per-(location, item group). Unset rows show the value they inherit. Sparse:
 // only configured cells persist; clearing a row returns it to inheritance.

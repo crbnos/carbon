@@ -12,7 +12,7 @@ import type {
   contractRenewals,
   customerContractTypes,
   invoiceAutomations
-} from "../../sales.models";
+} from "~/modules/sales/sales.models";
 
 type Labels<T extends readonly string[]> = Record<T[number], string>;
 

@@ -46,6 +46,14 @@ msgstr "«{column}» требуется."
 msgid "(Inactive)"
 msgstr "(Неактивный)"
 
+#. placeholder {0}: expiredBatchIds.length
+msgid "{0, plural, one {# selected batch is past its expiration date.} other {# selected batches are past their expiration date.}}"
+msgstr "{0, plural, one {# выбранная серия просрочена.} few {# выбранные серии просрочены.} many {# выбранных серий просрочены.} other {# выбранных серий просрочены.}}"
+
+#. placeholder {0}: expiredSerialIds.length
+msgid "{0, plural, one {# selected serial is past its expiration date.} other {# selected serials are past their expiration date.}}"
+msgstr "{0, plural, one {# выбранный серийный номер просрочен.} few {# выбранных серийных номера просрочены.} many {# выбранных серийных номеров просрочены.} other {# выбранных серийных номеров просрочены.}}"
+
 #. placeholder {0}: listed.hidden
 msgid "{0, plural, one {Show # more bin} other {Show # more bins}}"
 msgstr "{0, plural, one {Показать ещё # ячейку} few {Показать ещё # ячейки} many {Показать ещё # ячеек} other {Показать ещё # ячейки}}"
@@ -301,6 +309,9 @@ msgstr "{serialNumber} приостановлена"
 msgid "{station} asked for it. Nothing is delivered, and the request leaves the board."
 msgstr "{station} запросил это. Ничего не доставляется, и запрос снимается с доски."
 
+msgid "{stationName} has no console PIN to exit with. An admin can set one in <0>Users › Accounts</0>."
+msgstr "У {stationName} нет консольного PIN-кода для выхода. Администратор может задать его в <0>Пользователи › Учетные записи</0>."
+
 msgid "{unbinned} in stock, in no bin"
 msgstr "{unbinned} на складе, без ячейки"
 
@@ -545,8 +556,26 @@ msgstr "Внешний вид"
 msgid "Apply link"
 msgstr "Применить ссылку"
 
+msgid "Approval needed"
+msgstr "Требуется утверждение"
+
 msgid "Approvals"
 msgstr "Утверждения"
+
+msgid "Approve and Complete"
+msgstr "Утвердить и завершить"
+
+msgid "Approve and Log Scrap"
+msgstr "Утвердить и зарегистрировать брак"
+
+msgid "Approve and Record Partial"
+msgstr "Утвердить и записать частично"
+
+msgid "Approve and Reject Lot"
+msgstr "Утвердить и отклонить партию"
+
+msgid "Approve and Scrap"
+msgstr "Утвердить и отправить в брак"
 
 msgid "AQL"
 msgstr "AQL"
@@ -858,6 +887,9 @@ msgstr "Выберите, как Carbon будет вас уведомлять."
 msgid "Choose Pass or Fail"
 msgstr "Выберите Годен или Не годен"
 
+msgid "Choose stock that has not expired."
+msgstr "Выберите запас, срок годности которого не истек."
+
 msgid "Choose the operation to open for this unit"
 msgstr "Выберите операцию для открытия этой единицы"
 
@@ -1001,6 +1033,9 @@ msgstr "Подключение"
 msgid "Console Mode"
 msgstr "Режим консоли"
 
+msgid "Console mode was not changed"
+msgstr "Консольный режим не изменен"
+
 msgid "Consumed"
 msgstr "Использовано"
 
@@ -1068,6 +1103,9 @@ msgstr "Код страны"
 
 msgid "Coverage"
 msgstr "Охват"
+
+msgid "Create"
+msgstr "Создать"
 
 #. placeholder {0}: search.trim() === "" ? createLabel : search
 msgid "Create {0}"
@@ -1268,6 +1306,9 @@ msgstr "Срок {0}"
 msgid "Due Date"
 msgstr "Срок выполнения"
 
+msgid "Due first"
+msgstr "Сначала ближайший срок"
+
 #. placeholder {0}: board.dueSoon.days
 msgid "Due in the next {0} days?"
 msgstr "Срок в течение следующих {0} дней?"
@@ -1335,18 +1376,27 @@ msgstr "Пустые рабочие центры"
 msgid "End Operations"
 msgstr "Завершить операции"
 
+msgid "Enter a reason below to record the override."
+msgstr "Укажите причину ниже, чтобы зафиксировать переопределение."
+
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "Введите значение для каждого производственного заказа или заполните все производственные заказы одновременно из первой строки. Пустые строки пропускаются."
 
-#. placeholder {0}: selectedPerson.name
+#. placeholder {0}: approver.name
 msgid "Enter PIN for {0}"
 msgstr "Введите PIN для {0}"
+
+msgid "Enter PIN for {selectedName}"
+msgstr "Введите PIN-код для {selectedName}"
 
 msgid "Enter the 6-digit code from your authenticator app"
 msgstr "Введите 6-значный код из приложения аутентификатора"
 
 msgid "Enter the 6-digit code from your authenticator app to resume."
 msgstr "Введите 6-значный код из приложения аутентификатора для продолжения."
+
+msgid "Enter the PIN for {selectedName} to exit console mode"
+msgstr "Введите PIN-код для {selectedName}, чтобы выйти из консольного режима"
 
 msgid "Error"
 msgstr "Ошибка"
@@ -1372,6 +1422,9 @@ msgstr "Истек срок"
 #. placeholder {0}: formatDate(date)
 msgid "Expired {0}"
 msgstr "Истек срок {0}"
+
+msgid "Expired stock selected"
+msgstr "Выбран запас, срок которого истек"
 
 msgid "Expires <0/>"
 msgstr "Истекает <0/>"
@@ -1743,6 +1796,9 @@ msgstr "Списать в производство {partName}"
 
 msgid "Issue another material"
 msgstr "Списать в производство другой материал"
+
+msgid "Issue anyway"
+msgstr "Списать в производство все равно"
 
 msgid "Issue Material"
 msgstr "Выдать материал"
@@ -2214,6 +2270,9 @@ msgstr "Нет активных операций"
 msgid "No active work centers at this location."
 msgstr "На этом месте нет активных рабочих центров."
 
+msgid "No approver available"
+msgstr "Нет доступного утверждающего"
+
 msgid "No assigned operations"
 msgstr "Нет назначенных операций"
 
@@ -2316,6 +2375,9 @@ msgstr "На этой серии нет материалов."
 
 msgid "No MES screens are shared with you. Ask your admin for access."
 msgstr "Вам не открыт доступ ни к одному экрану MES. Обратитесь к администратору."
+
+msgid "No one who can approve this scrap has a console PIN. Ask an admin to set one for an approver."
+msgstr "Никто из тех, кто может утвердить этот брак, не имеет консольного PIN-кода. Попросите администратора задать PIN-код утверждающему."
 
 msgid "No open inspections"
 msgstr "Нет открытых контролей"
@@ -2552,6 +2614,9 @@ msgstr "Ничего не запланировано на этом рабоче�
 msgid "Nothing to scrap"
 msgstr "Нечего браковать"
 
+msgid "Nothing was issued. Issue more only to replace a part."
+msgstr "Ничего не было списано в производство. Списывайте больше только для замены детали."
+
 msgid "Notifications"
 msgstr "Уведомления"
 
@@ -2682,6 +2747,12 @@ msgstr "Оператор"
 msgid "Operator Performed"
 msgstr "Выполнено оператором"
 
+msgid "Operators will pin in here with their own PIN."
+msgstr "Операторы будут входить сюда по своему PIN-коду."
+
+msgid "Operators will pin in here with their own PIN. To leave console mode later, enter your console PIN."
+msgstr "Операторы будут входить сюда по своему PIN-коду. Чтобы позже выйти из консольного режима, введите свой консольный PIN-код."
+
 msgid "Optional"
 msgstr "Опционально"
 
@@ -2730,6 +2801,9 @@ msgstr "Просрочено"
 
 msgid "Overdue PMs?"
 msgstr "Просроченное ПМ?"
+
+msgid "Override required"
+msgstr "Требуется переопределение"
 
 msgid "Parameters"
 msgstr "Параметры"
@@ -2896,6 +2970,12 @@ msgstr "Отбор вместо {substitutedFrom}, номенклатура в �
 
 msgid "picking in place of {substitutedFrom}, the item on the job, for {substitutedAssemblies} assemblies"
 msgstr "Отбор вместо {substitutedFrom}, номенклатура в производственном заказе, для {substitutedAssemblies} сборок"
+
+msgid "PIN"
+msgstr "PIN-код"
+
+msgid "Pin in to continue."
+msgstr "Войдите по PIN-коду, чтобы продолжить."
 
 msgid "Pin or unpin"
 msgstr "Закрепить или открепить"
@@ -3663,6 +3743,9 @@ msgstr "Установить {typed}"
 msgid "Set Clock Out"
 msgstr "Установить окончание работы"
 
+msgid "Set one in Users › Accounts"
+msgstr "Задайте его в разделе Пользователи › Учетные записи"
+
 msgid "Set rates"
 msgstr "Установить ставки"
 
@@ -3748,6 +3831,9 @@ msgstr "Выйти"
 msgid "Sign out instead"
 msgstr "Вместо этого выйдите"
 
+msgid "Sign out of this terminal"
+msgstr "Выйти из этого терминала"
+
 msgid "Sign-in code"
 msgstr "Код входа"
 
@@ -3790,6 +3876,9 @@ msgstr "Сплошной"
 msgid "Something else"
 msgstr "Другое"
 
+msgid "Sort jobs"
+msgstr "Сортировать производственные заказы"
+
 msgid "Source"
 msgstr "Источник"
 
@@ -3831,11 +3920,20 @@ msgstr "Начать доработку"
 msgid "Start Job"
 msgstr "Начать производственный заказ"
 
+msgid "Start Labor"
+msgstr "Начать трудозатраты"
+
+msgid "Start Machine"
+msgstr "Запустить станок"
+
 msgid "Start maintenance"
 msgstr "Начать техобслуживание"
 
 msgid "Start or pause the operation"
 msgstr "Запустить или приостановить операцию"
+
+msgid "Start Setup"
+msgstr "Начать наладку"
 
 msgid "Start work"
 msgstr "Начать работу"
@@ -4056,6 +4154,9 @@ msgstr "Контроль будет помечен как Пройдено, а �
 msgid "The inspection will be marked Passed. Its units are released to Available, except the {fails} that failed a sample, which stay Rejected."
 msgstr "Контроль будет помечен как Пройдено. Его единицы переводятся в Доступно, за исключением не прошедших образец ({fails}) — они останутся отклонёнными."
 
+msgid "The issue will go through with a warning."
+msgstr "Списание в производство будет проведено с предупреждением."
+
 msgid "the job"
 msgstr "производственный заказ"
 
@@ -4088,6 +4189,12 @@ msgstr "Результат появится здесь сразу после з�
 
 msgid "The serial lookup failed. Try again."
 msgstr "Поиск по серийному номеру не удался. Попробуйте снова."
+
+msgid "the station account"
+msgstr "учетная запись станции"
+
+msgid "The station account"
+msgstr "Учетная запись станции"
 
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
@@ -4212,6 +4319,9 @@ msgstr "Этот запрос закрыли, пока вы его просма�
 
 msgid "This sample was removed"
 msgstr "Этот образец был удалён"
+
+msgid "This scrap is worth about <0>{value}</0> in material. An approver must enter their PIN before it is recorded."
+msgstr "Стоимость этого брака по материалу составляет около <0>{value}</0>. Утверждающий должен ввести свой PIN-код, прежде чем брак будет записан."
 
 msgid "This stops your clock and posts the job's time. The job can no longer change."
 msgstr "Это останавливает ваш таймер и проводит рабочее время производственного заказа. Производственный заказ больше не может изменяться."
@@ -4352,6 +4462,12 @@ msgstr "Маршрутный лист"
 msgid "Try again"
 msgstr "Попробовать снова"
 
+msgid "Turn on console mode"
+msgstr "Включить консольный режим"
+
+msgid "Turn on console mode?"
+msgstr "Включить консольный режим?"
+
 msgid "Two-factor authentication"
 msgstr "Двухфакторная аутентификация"
 
@@ -4477,9 +4593,9 @@ msgstr "Загружена подпись"
 msgid "Uploaded: {0}"
 msgstr "Загружено: {0}"
 
-#. placeholder {0}: avatarFile.name
 #. placeholder {0}: file.name
 #. placeholder {0}: fileUpload.name
+#. placeholder {0}: selected.name
 msgid "Uploading {0}"
 msgstr "Загрузка {0}"
 
@@ -4586,6 +4702,9 @@ msgstr "Змейкой"
 msgid "WIP"
 msgstr "Незавершенное производство"
 
+msgid "Without one, signing out is the only way to leave console mode."
+msgstr "Без него выйти из консольного режима можно только выйдя из системы."
+
 msgid "Work Center"
 msgstr "Рабочий центр"
 
@@ -4627,6 +4746,18 @@ msgstr "У вас нет права доступа для изменения э�
 
 msgid "You don't have the {processName} ability"
 msgstr "У вас нет навыка «{processName}»"
+
+msgid "You have no console PIN"
+msgstr "У вас нет консольного PIN-кода"
+
+msgid "You need {pageList}"
+msgstr "Нужны права на {pageList}"
+
+msgid "You need {pageList}: {levelName}"
+msgstr "Нужны права на {pageList}: {levelName}"
+
+msgid "You need access to {pageList}"
+msgstr "Нужен доступ к {pageList}"
 
 msgid "You've been clocked in for {hoursElapsed} hours. Did you forget to clock out?"
 msgstr "Вы находились на работе {hoursElapsed} часов. Вы забыли записать окончание работы?"

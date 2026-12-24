@@ -15,12 +15,19 @@ Each webhook subscribes to one table. The following tables support subscriptions
 | Sales | `customer`, `quote`, `salesOrder`, `salesRfq` |
 | Purchasing | `purchaseOrder`, `supplier`, `supplierQuote` |
 | Invoicing | `salesInvoice`, `purchaseInvoice` |
-| Production | `job` |
+| Production | `job`, `jobOperation` |
+| Resources | `maintenanceDispatch` |
 | Inventory | `receipt` |
 | Items | `item`, `makeMethod`, `methodMaterial`, `methodOperation`, `modelUpload`, `changeOrder`, `changeOrderAffectedItem` |
 | Users | `employee` |
 
 Select at least one trigger operation: **insert**, **update**, or **delete**.
+
+<Callout type="warn" title="Update sends both full rows">
+  The receiver gets every update, including the complete record before and after each change. A <Term>job operation</Term> can include labor and machine rates, unit costs, custom fields and work instructions. A maintenance dispatch includes its content and assignee. Only use a URL you trust with those details.
+</Callout>
+
+To track completion, select **Update** and turn on **Active**. For **Job Operation**, act when `record.status` is `Done` and `old.status` was different. For **Maintenance Dispatch**, use `Completed` instead. Comparing both statuses skips later edits, including the extra update when Carbon fills in a missing end time.
 
 ## The payload
 
@@ -49,9 +56,9 @@ Create and manage webhooks under **Settings → Webhooks**. A webhook has:
 
 - **Name:** a label, unique within your company.
 - **Table:** the one table to watch.
-- **URL:** where the `POST` is sent; must be an `http` or `https` URL that resolves to a public address. Carbon refuses to deliver to loopback, private-network, link-local and cloud metadata addresses.
+- **URL:** where the `POST` is sent; must be an `http` or `https` URL that resolves to a public address. Carbon refuses to deliver to loopback, private-network, link-local and cloud metadata addresses. A self-hosted install can open chosen private addresses (see below).
 - **Triggers:** any of insert, update, delete (at least one).
-- **Active:** webhooks are on by default; switch off to pause delivery.
+- **Active** starts off in the **New Webhook** form. Turn it on to start delivery or off to pause it.
 - **Signing secret:** reveal or roll it from the webhook's edit drawer (see below).
 
 Carbon tracks success and error counts and the latest timestamp for each outcome.
@@ -68,6 +75,18 @@ Delivery is **at least once**. If the endpoint does not return a success status 
 The success and error counters record one outcome per change, not per attempt, so a retried-then-delivered event counts once as a success.
 
 Carbon does not follow redirects. A `3xx` response is a failed attempt, so configure the final URL. A delivery to a refused address is not retried; it counts once as an error.
+
+### Private addresses on a self-hosted install
+
+A self-hosted install can send webhooks to systems on its own network, such as shop-floor services or an on-premise server. The server administrator lists the allowed addresses in the `WEBHOOK_ALLOWED_PRIVATE_ADDRESSES` [environment variable](/docs/platform/self-hosting/environment-variables), separated by commas. An entry is one of:
+
+- An IP address: `192.168.1.50`.
+- A CIDR range: `10.20.0.0/16` or `fd12:3456::/48`.
+- A host name: `mes.plant.local`. Carbon then delivers to any private address that name resolves to, except loopback. To allow loopback, list the address itself, such as `127.0.0.1`.
+
+Carbon checks the address it actually connects to. A name that changes its answer cannot reach a private address unless that address, or the name itself, is listed. An entry opens every port on its addresses, so list only the systems that receive webhooks.
+
+Link-local and cloud metadata addresses, such as `169.254.169.254`, are refused even when listed. Saving a webhook whose address is refused shows the reason under the URL. The list applies to every company on the install; no company can change it. Carbon Cloud ignores it.
 
 ## Verifying deliveries
 

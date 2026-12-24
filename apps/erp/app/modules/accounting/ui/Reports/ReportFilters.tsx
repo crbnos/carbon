@@ -26,7 +26,7 @@ import {
 import { PeriodSelector } from "~/components";
 import { AppBarAction } from "~/components/New";
 import { useUrlParams } from "~/hooks";
-import { financialReportColumns } from "../../accounting.models";
+import { financialReportColumns } from "~/modules/accounting/accounting.models";
 import CompanySelector from "./CompanySelector";
 
 type Company = {

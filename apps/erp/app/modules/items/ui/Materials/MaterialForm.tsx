@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { useUpdateControlledField, ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -50,13 +51,13 @@ import {
   useUser
 } from "~/hooks";
 import { useSettings } from "~/hooks/useSettings";
-import { path } from "~/utils/path";
 import {
   itemTrackingTypes,
   materialValidator,
   materialValidatorWithGeneratedIds
-} from "../../items.models";
-import ItemStorageFields from "../Item/ItemStorageFields";
+} from "~/modules/items/items.models";
+import ItemStorageFields from "~/modules/items/ui/Item/ItemStorageFields";
+import { path } from "~/utils/path";
 
 type MaterialFormProps = {
   initialValues: z.infer<typeof materialValidator> & { tags?: string[] };
@@ -407,7 +408,9 @@ const MaterialForm = ({
             <ModalCardFooter>
               <Submit
                 isLoading={fetcher.state !== "idle"}
-                isDisabled={!permissions.has({ "parts.materials": "Create" })}
+                isDisabled={
+                  !permissions.has(Permissions.Parts.Materials.Create)
+                }
               >
                 <Trans>Save</Trans>
               </Submit>

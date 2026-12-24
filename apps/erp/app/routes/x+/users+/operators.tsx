@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { Checkbox, MenuIcon, MenuItem, RecordOutlet } from "@carbon/react";
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
@@ -155,7 +156,7 @@ const OperatorsTable = memo(
                 `${path.to.operatorResetPin(row.id!)}?${params.toString()}`
               )
             }
-            disabled={!permissions.has({ "users.operators": "Edit" })}
+            disabled={!permissions.has(Permissions.Users.Operators.Edit)}
           >
             <MenuIcon icon={<LuKey />} />
             Reset PIN
@@ -181,7 +182,7 @@ const OperatorsTable = memo(
         data={data}
         infinite={infinite}
         primaryAction={
-          permissions.has({ "users.operators": "Create" }) && (
+          permissions.has(Permissions.Users.Operators.Create) && (
             <New label={t`Operator`} to={`new?${params.toString()}`} />
           )
         }

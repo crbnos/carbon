@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { TermId } from "@carbon/content/glossary";
+import { Permissions } from "@carbon/database/access";
 import {
   Button,
   cn,
@@ -27,14 +28,17 @@ import { Enumerable } from "~/components/Enumerable";
 import { useLocations } from "~/components/Form/Location";
 import { rowMenuColumn } from "~/components/Setup";
 import { useCompanyToday, usePermissions, useQuantityFormatter } from "~/hooks";
+import { isBorrowOverdue } from "~/modules/projects/projects.models";
+import type {
+  ProjectBorrow,
+  ProjectStockTransfer
+} from "~/modules/projects/types";
+import ProjectBorrowStatus from "~/modules/projects/ui/Transfers/ProjectBorrowStatus";
+import ProjectStockTransferStatus from "~/modules/projects/ui/Transfers/ProjectStockTransferStatus";
+import { StockOwner } from "~/modules/projects/ui/Transfers/StockOwner";
+import { useStockTransferTypeLabels } from "~/modules/projects/ui/Transfers/useStockTransferTypeLabels";
 import { useItems } from "~/stores";
 import { path } from "~/utils/path";
-import { isBorrowOverdue } from "../../projects.models";
-import type { ProjectBorrow, ProjectStockTransfer } from "../../types";
-import ProjectBorrowStatus from "../Transfers/ProjectBorrowStatus";
-import ProjectStockTransferStatus from "../Transfers/ProjectStockTransferStatus";
-import { StockOwner } from "../Transfers/StockOwner";
-import { useStockTransferTypeLabels } from "../Transfers/useStockTransferTypeLabels";
 
 type OnHandRow = {
   itemId: string;
@@ -82,7 +86,7 @@ export default function ProjectStock({
   const { projectId } = useParams();
   if (!projectId) throw new Error("projectId not found");
   const permissions = usePermissions();
-  const canTransfer = permissions.has({ "projects.projects": "Edit" });
+  const canTransfer = permissions.has(Permissions.Projects.Projects.Edit);
 
   const owed = borrows.filter((b) => b.borrowerProjectId === projectId);
   const lent = borrows.filter((b) => b.lenderProjectId === projectId);

@@ -4,7 +4,7 @@
 
 import type { Database } from "@carbon/database";
 import type { FileObject } from "@supabase/storage-js";
-import type { PlanningGridColumns } from "../production/types";
+import type { PlanningGridColumns } from "~/modules/production/types";
 import type {
   getPurchaseOrderDelivery,
   getPurchaseOrderLines,

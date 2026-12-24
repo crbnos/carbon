@@ -9,6 +9,7 @@ import type {
 } from "@carbon/documents/template";
 import type { PartNumberParty } from "@carbon/documents/utils";
 import { isJobLocked } from "@carbon/utils/job-status";
+import { isServiceJobLocked } from "@carbon/utils/service-job";
 import type { I18n, MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { isStockTransferLocked } from "~/modules/inventory/inventory.models";
@@ -57,7 +58,8 @@ export interface DocumentEditRecord {
     | "stockTransfer"
     | "job"
     | "nonConformance"
-    | "rentalAgreement";
+    | "rentalAgreement"
+    | "serviceJob";
   readableId: string;
   isLocked: (status: string | null | undefined) => boolean;
   notesColumn: "externalNotes" | "notes" | "content" | null;
@@ -203,6 +205,13 @@ export const DOCUMENT_EDIT_RECORDS: Record<
     readableId: "rentalAgreementId",
     isLocked: isRentalAgreementLocked,
     notesColumn: null
+  },
+  // The closing note is fixed text, not the job's notes.
+  serviceJobEstimate: {
+    table: "serviceJob",
+    readableId: "serviceJobId",
+    isLocked: isServiceJobLocked,
+    notesColumn: null
   }
 };
 
@@ -246,15 +255,51 @@ export const documentEditPermissions = Object.fromEntries(
   ])
 ) as Record<DocumentEditType, PageGate>;
 
-/** The custom fields a document's table defines, as a custom field block's
- *  panel names them. */
+const ITEM_CUSTOM_FIELD_TABLES = [
+  "part",
+  "material",
+  "tool",
+  "consumable",
+  "service"
+] as const;
+
+/**
+ * The tables whose custom fields a document offers: `header` to its custom field
+ * block, `rows` to its item variables (`{line.custom.<id>}`, `{item.custom.<id>}`).
+ */
+export const DOCUMENT_CUSTOM_FIELD_TABLES: Partial<
+  Record<DocumentTemplateType, { header: string[]; rows: string[] }>
+> = {
+  packingSlip: { header: ["shipment"], rows: [...ITEM_CUSTOM_FIELD_TABLES] },
+  trackingLabel: {
+    header: [...ITEM_CUSTOM_FIELD_TABLES],
+    rows: [...ITEM_CUSTOM_FIELD_TABLES]
+  }
+};
+
+/** Any other document offers its own table's fields to its header, and none to rows. */
+export function documentCustomFieldTables(documentType: string): {
+  header: string[];
+  rows: string[];
+} {
+  return (
+    DOCUMENT_CUSTOM_FIELD_TABLES[documentType as DocumentTemplateType] ?? {
+      header: [documentType],
+      rows: []
+    }
+  );
+}
+
+/** The custom fields the tables define, as the editor names them. */
 export function customFieldNames(
   schemas: { table: string | null; fields: unknown }[],
-  table: string
-): { id: string; name: string }[] {
-  const fields = (schemas.find((schema) => schema.table === table)?.fields ??
-    []) as { id: string; name: string }[];
-  return fields.map(({ id, name }) => ({ id, name }));
+  tables: readonly string[]
+): { id: string; name: string; table: string }[] {
+  return tables.flatMap((table) => {
+    const fields = (schemas.find((schema) => schema.table === table)?.fields ??
+      []) as { id: string; name: string }[];
+    return fields.map(({ id, name }) => ({ id, name, table }));
+  });
 }
 
 // Backup areas

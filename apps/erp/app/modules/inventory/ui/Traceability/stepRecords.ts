@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { StepRecord } from "../../types";
+import type { StepRecord } from "~/modules/inventory/types";
 
 export type ActivityStepRecord = StepRecord & { outputSerial?: string };
 export type ActivityMeasurements = {

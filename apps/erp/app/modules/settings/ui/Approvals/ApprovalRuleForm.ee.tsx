@@ -2,6 +2,7 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+import { Permissions } from "@carbon/database/access";
 import type { ApprovalRule } from "@carbon/ee/approvals";
 import {
   type ApprovalDocumentType,
@@ -65,7 +66,7 @@ const ApprovalRuleForm = ({
     [people]
   );
   const isEditing = !!rule?.id;
-  const isDisabled = !permissions.has({ "settings.approvalRules": "Edit" });
+  const isDisabled = !permissions.has(Permissions.Settings.ApprovalRules.Edit);
   const effectiveDocumentType = rule?.documentType || documentType;
   const defaultValues = rule
     ? {
@@ -120,15 +121,23 @@ const ApprovalRuleForm = ({
                 <Hidden name="documentType" value={effectiveDocumentType} />
               )}
 
-              {/* Purchase Order Specific Fields */}
+              {/* Amount-tiered types: purchase orders and scrap */}
               {effectiveDocumentType &&
                 approvalDocumentTypesWithAmounts.includes(
                   effectiveDocumentType
                 ) && (
                   <FormNumber
                     name="lowerBoundAmount"
-                    label={t`Minimum Amount`}
-                    helperText={t`Approval is required at or above this amount, up to the next rule's minimum`}
+                    label={
+                      effectiveDocumentType === "scrap"
+                        ? t`Minimum Scrap Value`
+                        : t`Minimum Amount`
+                    }
+                    helperText={
+                      effectiveDocumentType === "scrap"
+                        ? t`Scrap whose estimated material value is at or above this, and below the next enabled rule's minimum, needs an approver's PIN at the tablet. 0 means every scrap; it does not let this rule's approvers sign higher tiers.`
+                        : t`Approval is required at or above this amount, and below the next enabled rule's minimum`
+                    }
                     formatOptions={INPUT_FORMAT.money(
                       baseCurrencyCode,
                       currencyDecimals

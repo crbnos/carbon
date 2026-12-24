@@ -449,7 +449,7 @@ export function explodeBom(input: BomExplosionInput): BomExplosionOutput {
     segmentId: string,
     draws?: Map<number, number>
   ) => {
-    // Supersession applies to the common segment only (spec decision 24).
+    // Supersession applies to the common segment only.
     const isCommon = segmentId === COMMON_SEGMENT;
     const explodable = isCommon ? explodableBom : explodableSegmentBom;
     const effRepSys = effectiveReplenishment(

@@ -3,6 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import type { Database } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import {
   Badge,
   Button,
@@ -34,9 +35,9 @@ import {
 import { useFetcher, useNavigate, useSearchParams } from "react-router";
 import { FieldEmptyState } from "~/components/Form";
 import { usePermissions } from "~/hooks";
+import type { getUnattributedMachineTime } from "~/modules/production/production.service";
 import { MACHINE_TIME_REVIEW_SHORTCUTS } from "~/shortcuts";
 import { path } from "~/utils/path";
-import type { getUnattributedMachineTime } from "../../production.service";
 import type { MachineTimeSuggestion } from "./machine-time-suggestions.ee";
 import {
   MachineTimeInstant,
@@ -91,7 +92,7 @@ const MachineTimeDrawer = ({
   const isRunning = !machineTime.endTime;
   const isBusy = fetcher.state !== "idle";
   const canAnswer =
-    permissions.has({ "production.unattributedTime": "Edit" }) && !isRunning;
+    permissions.has(Permissions.Production.UnattributedTime.Edit) && !isRunning;
   const pendingOperationId = fetcher.formData?.get("jobOperationId");
   const isDismissing = fetcher.formData?.get("intent") === "dismiss";
   const workCenterName =

@@ -5,6 +5,7 @@
 import { assertIsPost, error, notFound, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { useRouteDialog } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
@@ -17,7 +18,7 @@ import { getCustomFields, setCustomFields } from "~/utils/form";
 import { getParams, path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, { "sales.types": "View" });
+  const { api } = await authorize(request, Permissions.Sales.Types.View);
 
   const { customerTypeId } = params;
   if (!customerTypeId) throw notFound("customerTypeId not found");
@@ -38,9 +39,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, userId } = await authorize(request, {
-    "sales.types": "Edit"
-  });
+  const { client, userId } = await authorize(
+    request,
+    Permissions.Sales.Types.Edit
+  );
 
   const formData = await request.formData();
   const validation = await validator(customerTypeValidator).validate(formData);

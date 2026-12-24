@@ -9,9 +9,21 @@ export type ProductLabelItem = {
   number: string;
   trackedEntityId: string;
   trackingType: string;
-  /** Custom-field values for the tracked entity, keyed by field id. */
-  customFields?: Record<string, unknown>;
+  /** The batch's expiry date, ISO `YYYY-MM-DD`. */
+  expirationDate?: string | null;
+  /** The item's shelf-life type, as printed; empty when shelf life is not managed. */
+  shelfLifeType?: string;
+  /** Item custom field values, formatted, keyed by field id. */
+  customFields?: Record<string, string>;
 };
+
+/** Label print order: by item, then by serial or batch number. */
+export function compareLabelItems(
+  a: Pick<ProductLabelItem, "itemId" | "number">,
+  b: Pick<ProductLabelItem, "itemId" | "number">
+): number {
+  return a.itemId.localeCompare(b.itemId) || a.number.localeCompare(b.number);
+}
 
 export type LabelSize = {
   id: string;

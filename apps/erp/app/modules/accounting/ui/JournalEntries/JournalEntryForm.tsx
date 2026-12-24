@@ -15,7 +15,7 @@ import {
   JOURNAL_BALANCE_TOLERANCE,
   journalEntrySourceTypes,
   journalEntryValidator
-} from "../../accounting.models";
+} from "~/modules/accounting/accounting.models";
 import {
   journalEntryFormId,
   publishJournalEntryDraft,

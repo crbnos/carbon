@@ -5,6 +5,7 @@
 import { assertIsPost, error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
@@ -33,9 +34,10 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, {
-    "purchasing.leases": "Create"
-  });
+  const { api } = await authorize(
+    request,
+    Permissions.Purchasing.Leases.Create
+  );
 
   const companySettings = await api.settings.getCompanySettings({});
   // Without the settings the lease would be discounted at 0 % unnoticed.
@@ -58,9 +60,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(request, {
-    "purchasing.leases": "Create"
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.Purchasing.Leases.Create
+  );
 
   const formData = await request.formData();
   const validation = await validator(leaseValidator).validate(formData);
@@ -87,7 +90,7 @@ export async function action({ request }: ActionFunctionArgs) {
     leaseId: sequence.data,
     companyId,
     createdBy: userId,
-    customFields: setCustomFields(formData)
+    customFields: setCustomFields(formData, { isCreate: true })
   });
 
   if (lease.error || !lease.data) {

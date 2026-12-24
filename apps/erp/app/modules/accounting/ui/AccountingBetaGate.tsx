@@ -15,8 +15,8 @@ import {
   UpgradeOverlayTitle
 } from "~/components/UpgradeOverlay";
 import { useSettings } from "~/hooks";
+import { hasAccountingCutover } from "~/modules/accounting/accounting.utils";
 import { path } from "~/utils/path";
-import { hasAccountingCutover } from "../accounting.utils";
 
 // Fixed assets stay open: the register (and the rental fleet built on it) is
 // usable before accounting is set up; posting a run or a disposal is what

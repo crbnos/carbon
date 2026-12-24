@@ -7,9 +7,10 @@ import type {
   ValueOrRef,
   ValueType
 } from "@carbon/ee/workflows";
-import { Button, Combobox, MultiSelect } from "@carbon/react";
+import { Button, Combobox, ErrorReason, MultiSelect } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Link } from "react-router";
+import { canClearUnavailableOption } from "./control";
 import { Field } from "./Field";
 import { useWorkflowOptions } from "./useWorkflowOptions";
 
@@ -75,6 +76,7 @@ export function OptionsField({
     options,
     emptyHref,
     errorCode,
+    reason,
     errorHref,
     noticeCode,
     noticeHref,
@@ -122,10 +124,8 @@ export function OptionsField({
               <Trans>
                 That account is still being reconnected. Try again in a moment.
               </Trans>
-            ) : errorCode === "forbidden" ? (
-              <Trans>
-                You need permission to edit workflows to load these choices.
-              </Trans>
+            ) : errorCode === "forbidden" && reason ? (
+              <ErrorReason reason={reason} />
             ) : (
               <Trans>Couldn't load the choices for this field.</Trans>
             )}
@@ -176,6 +176,17 @@ export function OptionsField({
             .
           </Trans>
         </p>
+        {canClearUnavailableOption({ value, required, isReadOnly }) && (
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            aria-label={t`Clear ${label}`}
+            onClick={() => onChange(undefined)}
+          >
+            <Trans>Clear</Trans>
+          </Button>
+        )}
       </Field>
     );
   }

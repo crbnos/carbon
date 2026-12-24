@@ -29,7 +29,7 @@ export async function action(args: ActionFunctionArgs) {
       : undefined,
     // The URL quote, not the form's copy.
     quoteId,
-    customFields: setCustomFields(formData),
+    customFields: setCustomFields(formData, { isCreate: true }),
     acknowledged: formData.get("acknowledged") === "true"
   });
   // An error is toasted; the violation modal reads `violations`.

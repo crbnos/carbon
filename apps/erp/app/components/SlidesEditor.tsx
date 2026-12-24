@@ -177,8 +177,7 @@ export function SlidePinOverlay({ pins }: { pins: SlideAnnotation[] }) {
  * thumbnail (or a placeholder) with a 3D badge — pins are image-only. Shared by the
  * create form (draft buffer, attached after the step is saved) and the edit form
  * (persisted immediately via the slide routes). Used by both the item method editor
- * (BillOfProcess) and the job editor (JobBillOfProcess). See
- * .ai/specs/implemented/2026-07-14-mes-execution-views.md §4.
+ * (BillOfProcess) and the job editor (JobBillOfProcess).
  */
 export function SlidesEditor({
   slides,

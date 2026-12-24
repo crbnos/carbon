@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Json } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import {
   Badge,
   MENU_ITEM_SHORTCUTS,
@@ -138,7 +139,7 @@ const StorageRulesTable = memo(({ data, count }: StorageRulesTableProps) => {
       <>
         <MenuItem
           shortcut={MENU_ITEM_SHORTCUTS.edit}
-          disabled={!permissions.has({ "inventory.storageRules": "Edit" })}
+          disabled={!permissions.has(Permissions.Inventory.StorageRules.Edit)}
           onClick={() => {
             navigate(`${path.to.storageRule(row.id)}?${params.toString()}`);
           }}
@@ -148,7 +149,7 @@ const StorageRulesTable = memo(({ data, count }: StorageRulesTableProps) => {
         </MenuItem>
         <MenuItem
           shortcut={MENU_ITEM_SHORTCUTS.delete}
-          disabled={!permissions.has({ "inventory.storageRules": "Full" })}
+          disabled={!permissions.has(Permissions.Inventory.StorageRules.Full)}
           destructive
           onClick={() => {
             navigate(
@@ -170,7 +171,7 @@ const StorageRulesTable = memo(({ data, count }: StorageRulesTableProps) => {
       columns={columns}
       count={count}
       primaryAction={
-        permissions.has({ "inventory.storageRules": "Create" }) && (
+        permissions.has(Permissions.Inventory.StorageRules.Create) && (
           <New
             label={t`Rule`}
             to={`${path.to.newStorageRule}?${params.toString()}`}

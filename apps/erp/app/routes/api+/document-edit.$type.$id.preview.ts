@@ -28,7 +28,7 @@ const logger = getLogger("erp", "document-edit", "preview");
  * may edit it. `editToPrint` decides what prints.
  */
 export async function action({ request, params }: ActionFunctionArgs) {
-  const { client, companyGroupId, key, record } =
+  const { client, companyGroupId, role, key, record } =
     await requireDocumentEditRecord(request, params);
   const { companyId, documentType, documentId } = key;
   const formData = await request.formData();
@@ -56,6 +56,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
       documentId,
       companyId,
       companyGroupId,
+      role,
       edit: toPrint.edit
     });
   } catch (error) {

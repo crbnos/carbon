@@ -16,11 +16,11 @@ import {
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMemo, useState } from "react";
-import type { ProjectElementType } from "../../projects.models";
+import type { ProjectElementType } from "~/modules/projects/projects.models";
 import {
   useActiveChangeRequestId,
   withChangeRequest
-} from "../ChangeRequests/useActiveChangeRequest";
+} from "~/modules/projects/ui/ChangeRequests/useActiveChangeRequest";
 import { useElementRoutes } from "./ElementRoutes";
 
 /** Moves an element under another parent, or to the top level. */

@@ -6,6 +6,7 @@ import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { createQualityIssue } from "#/services/quality.server";
@@ -15,9 +16,10 @@ import { queueOrHome } from "#/utils/queues";
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId, permissions, userId } = await authorize(request, {
-    "quality.issues": "Create"
-  });
+  const { companyId, permissions, userId } = await authorize(
+    request,
+    Permissions.Quality.Issues.Create
+  );
   const active = queueOrHome("active", permissions, companyId);
   const serviceRole = await getCarbonServiceRole();
 

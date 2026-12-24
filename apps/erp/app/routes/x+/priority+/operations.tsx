@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import {
   applyProductionEventChange,
   elapsedMs,
@@ -83,7 +84,7 @@ export const handle: Handle = {
 export async function loader({ request }: LoaderFunctionArgs) {
   const { client, companyId, userId, api } = await authorize(
     request,
-    { "production.priorities": "View" },
+    Permissions.Production.Priorities.View,
     { bypassRls: true }
   );
 
@@ -1046,7 +1047,7 @@ function useProgressByOperation(
           : initial.progress;
       const result = applyProductionEventChange(base, change);
       if (result.resync) {
-        revalidate();
+        void revalidate();
         return;
       }
       latest.current = { seed: initial.progress, progress: result.progress };

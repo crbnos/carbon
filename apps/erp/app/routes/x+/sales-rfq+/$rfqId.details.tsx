@@ -5,6 +5,7 @@
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import type { JSONContent } from "@carbon/react";
 import { VStack } from "@carbon/react";
@@ -35,7 +36,7 @@ import { requireUnlocked } from "~/utils/lockedGuard.server";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, { "sales.rfqs": "View" });
+  const { api } = await authorize(request, Permissions.Sales.Rfqs.View);
 
   const { rfqId } = params;
   if (!rfqId) throw new Error("Could not find rfqId");
@@ -60,9 +61,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
   const { rfqId: id } = params;
   if (!id) throw new Error("Could not find id");
 
-  const { client: viewClient } = await authorize(request, {
-    "sales.rfqs": "View"
-  });
+  const { client: viewClient } = await authorize(
+    request,
+    Permissions.Sales.Rfqs.View
+  );
 
   const rfq = await getSalesRFQ(viewClient, id);
   await requireUnlocked({
@@ -72,7 +74,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     message: "Cannot modify a locked RFQ. Reopen it first."
   });
 
-  const { api } = await authorize(request, { "sales.rfqs": "Edit" });
+  const { api } = await authorize(request, Permissions.Sales.Rfqs.Edit);
 
   const formData = await request.formData();
   const validation = await validator(salesRfqValidator).validate(formData);

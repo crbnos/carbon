@@ -28,10 +28,13 @@ cd apps/erp && pnpm exec vitest list app/modules/workflows
 ## Where to start reading
 
 - Publish and unpublish: `publishWorkflowVersion`, `unpublishWorkflow` (`workflows.service.ts`).
+- Publish and Test Run load the owner's fields through `getWorkflowCatalog`. Test Run passes that catalog to `executeManualWorkflowRun` and registers the same ERP dispatcher as Inngest.
 - What makes a workflow able to fire: `syncWorkflowTriggers` (`packages/ee/src/workflows/sync.ts`).
 - The published-version lock: `checkWorkflowVersionLock` (`workflows.service.ts`).
 - The builder's state and its two read-only reasons: `canChangeDefinition` and `canMoveNodes` in `apps/erp/app/modules/workflows/ui/Builder/store.ts`.
 - Which control a value renders in: `pickControl` (`apps/erp/app/modules/workflows/ui/Builder/fields/control.ts`).
+- The daily rate picker uses `job.numericFields` in `OPTIONS_PROVIDERS`. The action stores the field ID, so renaming a field keeps the same target.
+- Record search and the names shown in test runs: `checkWorkflowTestAccess`, `getWorkflowRecordOptions` and `getWorkflowRunRecordNames` (`workflows.service.ts`).
 - What a step can read from the steps before it: `availableVariables` (`packages/ee/src/workflows/definition/variables.ts`).
 
 ## Domain terms
@@ -70,8 +73,6 @@ pnpm exec turbo run typecheck --filter=erp
 
 - Engine, matcher and catalog: `packages/jobs/src/workflows/docs/workflow-engine.md`, `packages/jobs/src/workflows/docs/workflow-matcher.md`, `packages/ee/src/workflows/docs/workflow-event-catalog.md`
 - Run history: `apps/erp/app/modules/workflows/docs/workflow-run-history.md`
-- Publish and unpublish: `.ai/specs/implemented/2026-08-24-workflow-publish-unpublish.md`
-- Builder canvas: `.ai/specs/implemented/2026-07-31-workflows-builder-canvas.md`
 
 ## Feature guides
 

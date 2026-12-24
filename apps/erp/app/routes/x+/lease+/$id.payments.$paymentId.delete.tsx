@@ -5,6 +5,7 @@
 import { assertIsPost, error, notFound, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { deleteLeasePayment } from "~/modules/purchasing/purchasing.service";
@@ -14,9 +15,10 @@ import { path, requestReferrer } from "~/utils/path";
  *  lease that is not a Draft, and a row that is not on this lease. */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId } = await authorize(request, {
-    "purchasing.leases": "Full"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Purchasing.Leases.Full
+  );
 
   const { id, paymentId } = params;
   if (!id) throw notFound("id not found");

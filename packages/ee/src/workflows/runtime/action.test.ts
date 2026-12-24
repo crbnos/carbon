@@ -75,6 +75,20 @@ describe("actionExecutor", () => {
     });
   });
 
+  it("takes neither branch when the operation had nothing to do", async () => {
+    const summary = "This transfer did not refill the bin.";
+    const result = await actionExecutor.execute(
+      node(),
+      contextWith(async () => ({
+        ok: true,
+        skipped: true,
+        outputs: {},
+        summary
+      }))
+    );
+    expect(result).toEqual({ status: "Skipped", reason: summary });
+  });
+
   it("skips with the resolver's own reason when an input cannot be resolved", async () => {
     const result = await actionExecutor.execute(
       node("createIssue", {

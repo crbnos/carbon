@@ -5,6 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { getLogger } from "@carbon/logger";
 import { RecordOutlet, VStack } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
@@ -44,9 +45,10 @@ export async function loader({
   request,
   params
 }: LoaderFunctionArgs): Promise<LeaseRouteData> {
-  const { client, companyId, api } = await authorize(request, {
-    "purchasing.leases": "View"
-  });
+  const { client, companyId, api } = await authorize(
+    request,
+    Permissions.Purchasing.Leases.View
+  );
 
   const { id } = params;
   if (!id) throw new Error("Could not find id");

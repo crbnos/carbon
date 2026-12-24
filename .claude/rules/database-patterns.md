@@ -59,7 +59,7 @@ Applies when a loader, action, service function or building block reads or write
 - A supabase-js result is never read without its error: `no-discarded-query-error`.
 - A list's columns and cursor fields are in the columns its endpoint selects: `list-select-covers-columns`.
 - Every Kysely `updateTable`/`deleteFrom` in app and job code has a `companyId` predicate: `no-unscoped-kysely-write`.
-- A `*.service.ts` never builds a database client: `no-db-client-in-service`.
+- A `*.service.ts` never builds a database client: `carbon/no-db-client-in-service`.
 - The compiled reorder SQL: `apps/erp/app/modules/shared/sort-order.test.ts`.
 
 ## Copy from

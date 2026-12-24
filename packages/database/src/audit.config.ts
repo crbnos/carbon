@@ -286,8 +286,8 @@ export const auditConfig = {
       }
     },
 
-    // A lease classification override is audit-logged against its agreement
-    // (spec §4); the agreement's own edits come along with it.
+    // A lease classification override is audit-logged against its agreement;
+    // the agreement's own edits come along with it.
     rentalAgreement: {
       label: "Rental Agreement",
       tables: {

@@ -4,6 +4,7 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
+import { Permissions } from "@carbon/database/access";
 import { getLogger } from "@carbon/logger";
 import type { LoaderFunctionArgs } from "react-router";
 import { data } from "react-router";
@@ -17,9 +18,10 @@ const logger = getLogger("erp", "production");
  * suppliers are read as the service role: `getJobSupplierCurrencies` says why.
  */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    "production.jobs": "View"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Production.Jobs.View
+  );
   const { jobId } = params;
   if (!jobId) throw data({ error: "A job is required" }, { status: 400 });
 

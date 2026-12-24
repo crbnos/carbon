@@ -17,7 +17,7 @@ The sidebar lists only the screens the person's [MES access](/docs/reference/per
 
 ### Console (shared-station) mode
 
-**Console mode** turns a station into a shared kiosk. It requires the Business plan and the `consoleEnabled` company setting. Enabling console mode requires `settings_update` permission on the signed-in account; any operator can disable it. To leave, choose **"Exit console mode"** at the bottom of the operator picker, or turn off **"Console Mode"** in the account menu. Leaving needs no PIN: the station goes back to the signed-in account.
+**Console mode** turns a station into a shared kiosk. It requires the Business plan and the `consoleEnabled` company setting. Turning console mode on needs **Settings › People** at Edit on the signed-in account. That account needs no console PIN to turn it on, but without one the operator picker has no **"Exit console mode"**, and **"Sign out of this terminal"** is the way out. To give it one, an admin uses **Set Console PIN** on **Users › Accounts** in the ERP. Console mode belongs to the browser, not to the sign-in: if the station signs out or its session ends, the next sign-in on that browser starts in console mode again. To turn it off from the operator picker, choose **"Exit console mode"** and enter the station account's console PIN: that leaves console mode at once. When the station account is already pinned in as itself, it can also turn off **"Console Mode"** in its account menu. Either way that account needs the same access. Another operator cannot turn it off, and neither can anyone without the station account's PIN, because leaving hands the browser to the station account. If the station account cannot pin in, an admin sets its console PIN in the ERP, or anyone at the picker chooses **"Sign out of this terminal"**: that signs the station out and forgets the terminal, so the next sign-in, which needs the account's own credentials, starts outside console mode. Turning console mode off for the company signs every station out the next time it opens the MES, and each one then needs a normal sign-in.
 
 If the station shows an error screen instead of its pages, choose **"sign out"** on that screen. This also pins out the operator. Then sign in again with the station's account. Screens that say Carbon is down for maintenance, briefly unavailable or could not reach the server have no **"sign out"**: choose **"retry"** once Carbon is back.
 
@@ -25,6 +25,8 @@ In console mode an operator identifies themselves with a **4-digit PIN**, not a 
 
 <Callout type="note" title="One station, many operators">
 A shared station is meant to hand off. **"Switch Operator"** re-prompts for a PIN so the next person takes over, and **"Pin Out"** clears the current operator. Ending the shift also pins out automatically. The PIN identifies *who did the work*; it is not a substitute for the person's real account. While an operator is pinned in, the station acts with that operator's own access levels, not the signed-in account's: a manager who pins in can use manager actions such as **Complete all steps**, and an operator pinned in on a manager's station cannot.
+
+**"Log Completed"** and a kanban complete card need **Production › Jobs** at Create; the material the completion uses is issued with it, with no further access. A kanban complete card that finishes the operation also needs Edit, as **"Finish"** does. Your own timesheet needs no Projects access.
 </Callout>
 
 ## The operations board
@@ -272,7 +274,7 @@ The operation's process requires an ability you don't hold, or your qualificatio
 A time card was left open for twelve hours or more. Choose **"I'm Still Working"** to keep the shift open, or **"Set Clock Out"** to close it. Time cards are labor/presence time for payroll — separate from the per-operation production events that drive job costing.
 
 ### The Console Mode toggle or the time card isn't there
-Both are company-setting gated. **"Console Mode"** only appears when `consoleEnabled` is on and the plan includes it, and then only to an account with `settings_update` (or on a station already in console mode, so it can leave). A station stuck on the operator picker leaves with **"Exit console mode"** at the bottom of the picker; the **"Clock In"/"Clock Out"** time card (and the 12-hour prompt) only appear when `timeCardEnabled` is on. If a floor needs either, an admin enables it in company settings.
+Both are company-setting gated. **"Console Mode"** only appears when `consoleEnabled` is on and the plan includes it, and then only to an account with **Settings › People** at Edit. On a station already in console mode it shows only while the station's own account is pinned in; the **"Clock In"/"Clock Out"** time card (and the 12-hour prompt) only appear when `timeCardEnabled` is on. If a floor needs either, an admin enables it in company settings.
 
 ### "Finish "…" first"
 Step order is set to **Block** and an operation this one depends on is not done or canceled (`stepOrderShortfallFor`, `packages/lib/src/production/step-order.ts`, setting `companySettings.stepOrderPolicy`). Finish the earlier steps, or a planner cancels them. A step that already has time on it is never refused. Under **Warn** the same check asks for confirmation instead, and a kanban scan starts with the warning **"Started before … was finished"**.

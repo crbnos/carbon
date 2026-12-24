@@ -4,6 +4,7 @@
 
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import {
   getAttachmentBackfillRefusal,
   ProviderID
@@ -34,9 +35,10 @@ const QuerySchema = z.object({
  */
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId } = await authorize(request, {
-    "settings.integrations": "Edit"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Settings.Integrations.Edit
+  );
 
   const query = QuerySchema.safeParse(
     Object.fromEntries(new URL(request.url).searchParams)

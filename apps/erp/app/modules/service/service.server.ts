@@ -5,15 +5,10 @@
 // The operations of the service module: customer assets and service jobs.
 // The building blocks they run are in `service.service.ts`.
 
-import { postServiceJobInput } from "@carbon/api/postings";
 import {
-  ConflictRefusal,
-  InternalFailure,
-  isServiceError,
-  NotFoundRefusal,
-  RuleRefusal,
-  ValidationRefusal
-} from "@carbon/api/refusal";
+  postServiceJobInput,
+  serviceJobEditPermission
+} from "@carbon/api/postings";
 import { defineServiceFn } from "@carbon/api/service-fn.server";
 import {
   paged,
@@ -23,6 +18,7 @@ import {
   unwrap
 } from "@carbon/api/service-tools.server";
 import { getCompanyTimeZone, type Json } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { classify } from "@carbon/database/database-error";
 import {
   serviceJobEstimateStatus,
@@ -30,17 +26,25 @@ import {
 } from "@carbon/database/lifecycle";
 import { Result } from "@carbon/database/postgrest";
 import { round } from "@carbon/database/precision";
+import {
+  ConflictError,
+  InternalError,
+  isServiceError,
+  NotFoundError,
+  RuleError,
+  ValidationError
+} from "@carbon/errors";
 import { getLogger } from "@carbon/logger";
 import { datetime } from "@carbon/utils/datetime";
 import { isServiceJobLocked, suggestCoverage } from "@carbon/utils/service-job";
 import { z } from "zod";
-import * as inventoryPostings from "../inventory/inventory.service";
+import * as inventoryPostings from "~/modules/inventory/inventory.service";
 import {
   invokePosting,
   refuseKeyWithout,
   refuseUnlessOwned,
   refuseWithoutEmailDelivery
-} from "../shared/shared.service";
+} from "~/modules/shared/shared.service";
 import {
   customerAssetPatchValidator,
   customerAssetValidator,
@@ -104,7 +108,7 @@ export const getCustomerAssets = defineServiceFn({
     assetType: z.enum(customerAssetTypes).nullable().optional(),
     warrantyStatus: z.enum(warrantyStatuses).nullable().optional()
   }),
-  permission: { "service.customerAssets": "View" },
+  permission: Permissions.Service.CustomerAssets.View,
   async run(ctx, input) {
     const timeZone = await getCompanyTimeZone(
       ctx.asCaller.supabase,
@@ -139,7 +143,7 @@ export const getCustomerAssets = defineServiceFn({
  */
 export const getCustomerAsset = defineServiceFn({
   input: z.object({ id: z.string() }),
-  permission: { "service.customerAssets": "View" },
+  permission: Permissions.Service.CustomerAssets.View,
   async run(ctx, { id }) {
     return unwrap(
       ctx,
@@ -160,7 +164,7 @@ export const getCustomerAsset = defineServiceFn({
  */
 export const registerCustomerAsset = defineServiceFn({
   input: customerAssetValidator,
-  permission: { "service.customerAssets": "Create" },
+  permission: Permissions.Service.CustomerAssets.Create,
 
   async run(ctx, input) {
     const refused =
@@ -184,11 +188,11 @@ export const registerCustomerAsset = defineServiceFn({
     });
     if (registered.isErr()) {
       return registered.error instanceof service.CustomerAssetError
-        ? new RuleRefusal({
+        ? new RuleError({
             message: registered.error.message,
             cause: registered.error
           })
-        : new InternalFailure({
+        : new InternalError({
             message: "Failed to register the customer asset",
             cause: registered.error
           });
@@ -208,7 +212,7 @@ export const registerCustomerAsset = defineServiceFn({
  */
 export const updateCustomerAsset = defineServiceFn({
   input: customerAssetPatchValidator,
-  permission: { "service.customerAssets": "Edit" },
+  permission: Permissions.Service.CustomerAssets.Edit,
 
   async run(ctx, input) {
     if (input.customerLocationId) {
@@ -227,7 +231,7 @@ export const updateCustomerAsset = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (update.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update the asset",
         cause: update.error
       });
@@ -239,14 +243,14 @@ export const updateCustomerAsset = defineServiceFn({
 /** Save a customer asset's notes. */
 export const updateCustomerAssetNotes = defineServiceFn({
   input: z.object({ id: z.string(), notes: z.custom<Json>() }),
-  permission: { "service.customerAssets": "Edit" },
+  permission: Permissions.Service.CustomerAssets.Edit,
 
   async run(ctx, { id, notes }) {
     const update = await service.updateCustomerAssetNotes(
       ctx.asCaller.supabase,
       { id, notes, companyId: ctx.company.id, updatedBy: ctx.auditUserId }
     );
-    if (update.error) return new RuleRefusal({ message: update.error.message });
+    if (update.error) return new RuleError({ message: update.error.message });
     return { id };
   }
 });
@@ -273,7 +277,7 @@ export const getServiceJobs = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "service.jobs": "View" },
+  permission: Permissions.Service.Jobs.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -299,7 +303,7 @@ export const getServiceJobs = defineServiceFn({
  */
 export const getServiceJob = defineServiceFn({
   input: z.object({ jobId: z.string() }),
-  permission: { "service.jobs": "View" },
+  permission: Permissions.Service.Jobs.View,
   async run(ctx, { jobId }) {
     const job = unwrap(
       ctx,
@@ -314,7 +318,7 @@ export const getServiceJob = defineServiceFn({
       job.rentalAgreementLineId
     );
     if (line.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to load the job's rental agreement",
         cause: line.error
       });
@@ -335,7 +339,7 @@ export const getServiceJob = defineServiceFn({
  */
 export const getServiceJobTime = defineServiceFn({
   input: z.object({ jobId: z.string() }),
-  permission: { "service.jobs": "View" },
+  permission: Permissions.Service.Jobs.View,
   async run(ctx, { jobId }) {
     return unwrap(
       ctx,
@@ -357,7 +361,7 @@ export const getServiceJobTime = defineServiceFn({
  */
 export const getServiceJobItems = defineServiceFn({
   input: z.object({ jobId: z.string() }),
-  permission: { "service.jobs": "View" },
+  permission: Permissions.Service.Jobs.View,
   async run(ctx, { jobId }) {
     return unwrap(
       ctx,
@@ -375,7 +379,7 @@ export const getServiceJobItems = defineServiceFn({
  */
 export const getServiceJobEstimateLines = defineServiceFn({
   input: z.object({ jobId: z.string() }),
-  permission: { "service.jobs": "View" },
+  permission: Permissions.Service.Jobs.View,
   async run(ctx, { jobId }) {
     return unwrap(
       ctx,
@@ -403,7 +407,7 @@ export const getServiceJobAssignmentsRange = defineServiceFn({
     endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     locationId: z.string().nullish()
   }),
-  permission: { "service.schedule": "View" },
+  permission: Permissions.Service.Schedule.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -426,7 +430,7 @@ export const getServiceJobAssignmentsRange = defineServiceFn({
  */
 export const getServiceBacklog = defineServiceFn({
   input: z.object({ locationId: z.string() }),
-  permission: { "service.schedule": "View" },
+  permission: Permissions.Service.Schedule.View,
   async run(ctx, { locationId }) {
     return unwrap(
       ctx,
@@ -451,7 +455,7 @@ export const getServiceBacklog = defineServiceFn({
  */
 export const getServiceJobsByAsset = defineServiceFn({
   input: z.object({ customerAssetId: z.string() }),
-  permission: { "service.jobs": "View" },
+  permission: Permissions.Service.Jobs.View,
   async run(ctx, { customerAssetId }) {
     return unwrap(
       ctx,
@@ -484,7 +488,7 @@ export const getServiceJobsByAsset = defineServiceFn({
  */
 export const createServiceJob = defineServiceFn({
   input: serviceJobValidator,
-  permission: { "service.jobs": "Create" },
+  permission: Permissions.Service.Jobs.Create,
 
   async run(ctx, input) {
     const customerId = input.customerId;
@@ -552,7 +556,7 @@ export const createServiceJob = defineServiceFn({
       createdBy: ctx.auditUserId
     });
     if (insert.error || !insert.data) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to create the service job",
         cause: insert.error
       });
@@ -584,7 +588,7 @@ export const createServiceJob = defineServiceFn({
  */
 export const updateServiceJob = defineServiceFn({
   input: serviceJobUpdateValidator,
-  permission: { "service.jobs": "Edit" },
+  permission: Permissions.Service.Jobs.Edit,
 
   async run(ctx, { ids, field, value }) {
     const jobs = await ctx.asCaller.supabase
@@ -595,16 +599,16 @@ export const updateServiceJob = defineServiceFn({
       .in("id", ids)
       .eq("companyId", ctx.company.id);
     if (jobs.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to load the service jobs",
         cause: jobs.error
       });
     }
     if (jobs.data.length !== new Set(ids).size) {
-      return new NotFoundRefusal({ message: "Service job not found" });
+      return new NotFoundError({ message: "Service job not found" });
     }
     if (jobs.data.some((job) => isServiceJobLocked(job.status))) {
-      return new RuleRefusal({ message: service.SERVICE_JOB_LOCKED });
+      return new RuleError({ message: service.SERVICE_JOB_LOCKED });
     }
 
     const refused = await service.serviceJobFieldRefusal(
@@ -628,7 +632,7 @@ export const updateServiceJob = defineServiceFn({
             laborBillRate: values.laborBillRate ?? null
           }),
         catch: (cause) =>
-          new InternalFailure({
+          new InternalError({
             message: "Failed to update the bill rate",
             cause
           })
@@ -644,7 +648,7 @@ export const updateServiceJob = defineServiceFn({
       values
     });
     if (update.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update the service job",
         cause: update.error
       });
@@ -667,7 +671,7 @@ export const updateServiceJob = defineServiceFn({
  */
 export const setServiceJobStatus = defineServiceFn({
   input: serviceJobStatusValidator,
-  permission: { "service.jobs": "Edit" },
+  permission: Permissions.Service.Jobs.Edit,
 
   async run(ctx, { jobId, action }) {
     const job = await service.editableServiceJob(ctx, jobId);
@@ -675,7 +679,7 @@ export const setServiceJobStatus = defineServiceFn({
 
     const transition = SERVICE_JOB_STATUS_TRANSITIONS[action];
     if (!transition.from.includes(job.status)) {
-      return new RuleRefusal({
+      return new RuleError({
         message: `A job that is ${job.status} cannot ${action}`
       });
     }
@@ -695,13 +699,13 @@ export const setServiceJobStatus = defineServiceFn({
           .eq("lineType", "Part")
       ]);
       if (time.error || parts.error) {
-        return new InternalFailure({
+        return new InternalError({
           message: "Failed to load the job's time and parts",
           cause: time.error ?? parts.error
         });
       }
       if ((time.count ?? 0) > 0 || (parts.count ?? 0) > 0) {
-        return new RuleRefusal({
+        return new RuleError({
           message:
             "A job with time entries or issued parts cannot be cancelled. Remove them first."
         });
@@ -721,13 +725,13 @@ export const setServiceJobStatus = defineServiceFn({
       .in("status", serviceJobStatus.from(transition.to, transition.from))
       .select("id");
     if (update.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update the job status",
         cause: update.error
       });
     }
     if (update.data.length === 0) {
-      return new ConflictRefusal({
+      return new ConflictError({
         message: "The job's status changed. Reload it."
       });
     }
@@ -755,7 +759,7 @@ const [completeInput, reopenInput, setCoverageInput] =
  */
 export const completeServiceJob = defineServiceFn({
   input: completeInput.omit({ action: true }),
-  permission: service.postServiceJobPermission,
+  permission: serviceJobEditPermission,
 
   async run(ctx, input) {
     return run(ctx, "post-service-job", () =>
@@ -776,7 +780,7 @@ export const completeServiceJob = defineServiceFn({
  */
 export const reopenServiceJob = defineServiceFn({
   input: reopenInput.omit({ action: true }),
-  permission: service.postServiceJobPermission,
+  permission: serviceJobEditPermission,
 
   async run(ctx, input) {
     return run(ctx, "post-service-job", () =>
@@ -798,7 +802,7 @@ export const reopenServiceJob = defineServiceFn({
  */
 export const setServiceJobCoverage = defineServiceFn({
   input: setCoverageInput.omit({ action: true }),
-  permission: service.postServiceJobPermission,
+  permission: serviceJobEditPermission,
 
   async run(ctx, input) {
     return run(ctx, "post-service-job", () =>
@@ -825,7 +829,10 @@ export const setServiceJobCoverage = defineServiceFn({
  */
 export const createServiceInvoice = defineServiceFn({
   input: service.createServiceInvoiceInput,
-  permission: service.createServiceInvoicePermission,
+  permission: Permissions.all(
+    Permissions.Service.Jobs.Edit,
+    Permissions.Invoicing.SalesInvoices.Create
+  ),
 
   async run(ctx, input) {
     return run(ctx, "create-service-invoice", () =>
@@ -850,13 +857,13 @@ export const createServiceInvoice = defineServiceFn({
  */
 export const upsertServiceJobEstimateLine = defineServiceFn({
   input: serviceJobEstimateLineValidator,
-  permission: { "service.jobs": "Edit" },
+  permission: Permissions.Service.Jobs.Edit,
 
   async run(ctx, { id, ...line }) {
     const job = await service.editableServiceJob(ctx, line.serviceJobId);
     if (isServiceError(job)) return job;
     if (job.estimateStatus === "Sent" || job.estimateStatus === "Accepted") {
-      return new RuleRefusal({
+      return new RuleError({
         message: `The estimate is ${job.estimateStatus}. Its lines cannot change.`
       });
     }
@@ -867,12 +874,12 @@ export const upsertServiceJobEstimateLine = defineServiceFn({
       });
       if (refused) return refused;
       if (line.unitPrice === undefined) {
-        return new ValidationRefusal({ message: "Unit price is required" });
+        return new ValidationError({ message: "Unit price is required" });
       }
       unitPrice = line.unitPrice;
     } else {
       if (job.laborBillRate === null) {
-        return new RuleRefusal({ message: "Set the job's bill rate first." });
+        return new RuleError({ message: "Set the job's bill rate first." });
       }
       unitPrice = job.laborBillRate;
     }
@@ -904,13 +911,13 @@ export const upsertServiceJobEstimateLine = defineServiceFn({
  */
 export const deleteServiceJobEstimateLine = defineServiceFn({
   input: childRowInput,
-  permission: { "service.jobs": "Full" },
+  permission: Permissions.Service.Jobs.Full,
 
   async run(ctx, { serviceJobId, id }) {
     const job = await service.editableServiceJob(ctx, serviceJobId);
     if (isServiceError(job)) return job;
     if (job.estimateStatus === "Sent" || job.estimateStatus === "Accepted") {
-      return new RuleRefusal({
+      return new RuleError({
         message: `The estimate is ${job.estimateStatus}. Its lines cannot change.`
       });
     }
@@ -942,7 +949,7 @@ export const deleteServiceJobEstimateLine = defineServiceFn({
  */
 export const sendServiceJobEstimate = defineServiceFn({
   input: serviceJobEstimateSendValidator,
-  permission: { "service.jobs": "Edit" },
+  permission: Permissions.Service.Jobs.Edit,
 
   async run(ctx, { jobId, notification, customerContact, cc, bcc }) {
     if (notification === "Email") {
@@ -950,29 +957,29 @@ export const sendServiceJobEstimate = defineServiceFn({
       if (noEmail) return noEmail;
     }
     if (notification === "Email" && !customerContact) {
-      return new ValidationRefusal({
+      return new ValidationError({
         message: "Customer contact is required for email"
       });
     }
     const job = await service.editableServiceJob(ctx, jobId);
     if (isServiceError(job)) return job;
     if (job.coverage !== "Billable") {
-      return new RuleRefusal({
+      return new RuleError({
         message: "Only a Billable job has an estimate"
       });
     }
     if (job.estimateStatus === "Accepted") {
-      return new RuleRefusal({ message: "The estimate was already accepted" });
+      return new RuleError({ message: "The estimate was already accepted" });
     }
     // A job's first estimate has no status yet: it is a Draft.
     const estimate = job.estimateStatus ?? "Draft";
     if (!serviceJobEstimateStatus.can(estimate, "Sent")) {
-      return new RuleRefusal({
+      return new RuleError({
         message: serviceJobEstimateStatus.refusal(estimate, "Sent")
       });
     }
     if (!serviceJobStatus.can(job.status, "Awaiting Approval")) {
-      return new RuleRefusal({
+      return new RuleError({
         message: serviceJobStatus.refusal(job.status, "Awaiting Approval")
       });
     }
@@ -983,13 +990,13 @@ export const sendServiceJobEstimate = defineServiceFn({
       .eq("serviceJobId", jobId)
       .eq("companyId", ctx.company.id);
     if (lines.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to load the estimate",
         cause: lines.error
       });
     }
     if (!lines.count) {
-      return new RuleRefusal({
+      return new RuleError({
         message: "Add a line to the estimate before sending it"
       });
     }
@@ -1014,7 +1021,7 @@ export const sendServiceJobEstimate = defineServiceFn({
     }
     const rendered = render.isOk() ? render.value : null;
     if (!rendered) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to generate the estimate PDF"
       });
     }
@@ -1048,13 +1055,13 @@ export const sendServiceJobEstimate = defineServiceFn({
         : sending.eq("estimateStatus", job.estimateStatus)
     ).select("id");
     if (update.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to send the estimate",
         cause: update.error
       });
     }
     if (update.data.length === 0) {
-      return new ConflictRefusal({
+      return new ConflictError({
         message: "The job's status changed. Reload it."
       });
     }
@@ -1109,7 +1116,7 @@ export const sendServiceJobEstimate = defineServiceFn({
  */
 export const reopenServiceJobEstimate = defineServiceFn({
   input: z.object({ jobId: z.string().min(1) }),
-  permission: { "service.jobs": "Edit" },
+  permission: Permissions.Service.Jobs.Edit,
 
   async run(ctx, { jobId }) {
     const job = await service.editableServiceJob(ctx, jobId);
@@ -1119,7 +1126,7 @@ export const reopenServiceJobEstimate = defineServiceFn({
       job.estimateStatus !== "Accepted" &&
       job.estimateStatus !== "Declined"
     ) {
-      return new RuleRefusal({
+      return new RuleError({
         message: "Only a sent or answered estimate is reopened"
       });
     }
@@ -1148,13 +1155,13 @@ export const reopenServiceJobEstimate = defineServiceFn({
       )
       .select("id");
     if (update.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to reopen the estimate",
         cause: update.error
       });
     }
     if (update.data.length === 0) {
-      return new ConflictRefusal({ message: "The job changed. Reload it." });
+      return new ConflictError({ message: "The job changed. Reload it." });
     }
     return { id: jobId };
   }
@@ -1176,19 +1183,19 @@ export const reopenServiceJobEstimate = defineServiceFn({
  */
 export const recordServiceJobEstimateResponse = defineServiceFn({
   input: serviceJobEstimateResponseValidator,
-  permission: { "service.jobs": "Edit" },
+  permission: Permissions.Service.Jobs.Edit,
 
   async run(ctx, { jobId, response, estimateRespondedBy }) {
     const job = await service.editableServiceJob(ctx, jobId);
     if (isServiceError(job)) return job;
     if (job.estimateStatus !== "Sent") {
-      return new RuleRefusal({
+      return new RuleError({
         message: "Send the estimate before recording a response"
       });
     }
     const status = response === "Accepted" ? "In Progress" : "Open";
     if (!serviceJobStatus.can(job.status, status)) {
-      return new RuleRefusal({
+      return new RuleError({
         message: serviceJobStatus.refusal(job.status, status)
       });
     }
@@ -1201,7 +1208,7 @@ export const recordServiceJobEstimateResponse = defineServiceFn({
         .eq("serviceJobId", jobId)
         .eq("companyId", ctx.company.id);
       if (lines.error) {
-        return new InternalFailure({
+        return new InternalError({
           message: "Failed to load the estimate",
           cause: lines.error
         });
@@ -1232,13 +1239,13 @@ export const recordServiceJobEstimateResponse = defineServiceFn({
       .in("estimateStatus", serviceJobEstimateStatus.from(response, ["Sent"]))
       .select("id");
     if (update.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to record the response",
         cause: update.error
       });
     }
     if (update.data.length === 0) {
-      return new ConflictRefusal({
+      return new ConflictError({
         message: "The estimate changed. Reload it."
       });
     }
@@ -1263,7 +1270,7 @@ export const recordServiceJobEstimateResponse = defineServiceFn({
  */
 export const upsertServiceJobTime = defineServiceFn({
   input: serviceJobTimeValidator,
-  permission: { "service.jobs": "Edit" },
+  permission: Permissions.Service.Jobs.Edit,
 
   async run(ctx, { id, ...time }) {
     const job = await service.editableServiceJob(ctx, time.serviceJobId);
@@ -1308,7 +1315,7 @@ export const upsertServiceJobTime = defineServiceFn({
  */
 export const deleteServiceJobTime = defineServiceFn({
   input: childRowInput,
-  permission: { "service.jobs": "Full" },
+  permission: Permissions.Service.Jobs.Full,
 
   async run(ctx, { serviceJobId, id }) {
     const job = await service.editableServiceJob(ctx, serviceJobId);
@@ -1350,7 +1357,7 @@ export const deleteServiceJobTime = defineServiceFn({
  */
 export const stopServiceJobClock = defineServiceFn({
   input: z.object({ serviceJobId: z.string().min(1) }),
-  permission: { "service.jobs": "Edit" },
+  permission: Permissions.Service.Jobs.Edit,
 
   async run(ctx, { serviceJobId }) {
     const job = await service.editableServiceJob(ctx, serviceJobId);
@@ -1364,7 +1371,7 @@ export const stopServiceJobClock = defineServiceFn({
           updatedBy: ctx.auditUserId
         }),
       catch: (cause) =>
-        new InternalFailure({ message: "Failed to stop the clock", cause })
+        new InternalError({ message: "Failed to stop the clock", cause })
     });
     if (stopping.isErr()) return stopping.error;
     const stopped = stopping.value;
@@ -1406,7 +1413,7 @@ export const setServiceJobDayHours = defineServiceFn({
 
   async run(ctx, input) {
     const refused =
-      refuseKeyWithout(ctx, { "service.jobs": "Edit" }) ??
+      refuseKeyWithout(ctx, Permissions.Service.Jobs.Edit) ??
       (await service.refuseWithoutLaborCostRate(ctx));
     if (refused) return refused;
     return run(ctx, "setServiceJobDayHours", () =>
@@ -1442,7 +1449,7 @@ export const setServiceJobDayHours = defineServiceFn({
  */
 export const upsertServiceJobCharge = defineServiceFn({
   input: serviceJobItemValidator,
-  permission: { "service.jobs": "Edit" },
+  permission: Permissions.Service.Jobs.Edit,
 
   async run(ctx, { id, ...charge }) {
     const job = await service.editableServiceJob(ctx, charge.serviceJobId);
@@ -1474,7 +1481,7 @@ export const upsertServiceJobCharge = defineServiceFn({
           }
     );
     if (service.isChargeCostLinkTaken(upsert.error)) {
-      return new RuleRefusal({ message: service.CHARGE_COST_LINE_TAKEN });
+      return new RuleError({ message: service.CHARGE_COST_LINE_TAKEN });
     }
     return unwrap(ctx, upsert);
   }
@@ -1501,7 +1508,7 @@ export const getLinkableCostLines = defineServiceFn({
     employeeId: z.string().optional(),
     supplierId: z.string().optional()
   }),
-  permission: { "service.jobs": "View" },
+  permission: Permissions.Service.Jobs.View,
 
   async run(ctx, { serviceJobId, ...args }) {
     const client = ctx.asCaller.supabase;
@@ -1526,7 +1533,7 @@ export const getLinkableCostLines = defineServiceFn({
  */
 export const deleteServiceJobCharge = defineServiceFn({
   input: childRowInput,
-  permission: { "service.jobs": "Full" },
+  permission: Permissions.Service.Jobs.Full,
 
   async run(ctx, { serviceJobId, id }) {
     const job = await service.editableServiceJob(ctx, serviceJobId);
@@ -1574,7 +1581,7 @@ export const issueServiceJobPart = defineServiceFn({
       )
       .optional()
   }),
-  permission: { "service.jobs": "Edit" },
+  permission: Permissions.Service.Jobs.Edit,
 
   async run(
     ctx,
@@ -1584,7 +1591,7 @@ export const issueServiceJobPart = defineServiceFn({
       ? children.reduce((sum, child) => sum + child.quantity, 0)
       : (quantity ?? 0);
     if (total <= 0) {
-      return new ValidationRefusal({
+      return new ValidationError({
         message: "Quantity must be greater than 0"
       });
     }
@@ -1634,7 +1641,7 @@ export const issueServiceJobPart = defineServiceFn({
  */
 export const unissueServiceJobPart = defineServiceFn({
   input: childRowInput,
-  permission: { "service.jobs": "Full" },
+  permission: Permissions.Service.Jobs.Full,
 
   async run(ctx, { serviceJobId, id }) {
     const job = await service.editableServiceJob(ctx, serviceJobId);
@@ -1649,12 +1656,12 @@ export const unissueServiceJobPart = defineServiceFn({
       .eq("lineType", "Part")
       .maybeSingle();
     if (item.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to remove the part",
         cause: item.error
       });
     }
-    if (!item.data) return new NotFoundRefusal({ message: "Part not found" });
+    if (!item.data) return new NotFoundError({ message: "Part not found" });
 
     const returned = await invokePosting(
       ctx,
@@ -1681,7 +1688,7 @@ export const unissueServiceJobPart = defineServiceFn({
  */
 export const upsertServiceJobAssignment = defineServiceFn({
   input: serviceJobAssignmentValidator,
-  permission: { "service.schedule": "Edit" },
+  permission: Permissions.Service.Schedule.Edit,
 
   async run(ctx, { id, ...assignment }) {
     const job = await service.editableServiceJob(ctx, assignment.serviceJobId);
@@ -1708,7 +1715,7 @@ export const upsertServiceJobAssignment = defineServiceFn({
           }
     );
     if (classify(upsert.error)?.kind === "duplicate") {
-      return new ConflictRefusal({
+      return new ConflictError({
         message: "The job is already scheduled for this technician on this day"
       });
     }
@@ -1728,7 +1735,7 @@ export const upsertServiceJobAssignment = defineServiceFn({
  */
 export const moveServiceJobAssignment = defineServiceFn({
   input: serviceJobAssignmentMoveValidator,
-  permission: { "service.schedule": "Edit" },
+  permission: Permissions.Service.Schedule.Edit,
 
   async run(ctx, { id, employeeId, scheduledDate }) {
     const assignment = await ctx.asCaller.supabase
@@ -1738,13 +1745,13 @@ export const moveServiceJobAssignment = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (assignment.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to load the assignment",
         cause: assignment.error
       });
     }
     if (!assignment.data)
-      return new NotFoundRefusal({ message: "Assignment not found" });
+      return new NotFoundError({ message: "Assignment not found" });
 
     const job = await service.editableServiceJob(
       ctx,
@@ -1774,7 +1781,7 @@ export const moveServiceJobAssignment = defineServiceFn({
  */
 export const deleteServiceJobAssignment = defineServiceFn({
   input: z.object({ id: z.string().min(1) }),
-  permission: { "service.schedule": "Full" },
+  permission: Permissions.Service.Schedule.Full,
 
   async run(ctx, { id }) {
     const assignment = await ctx.asCaller.supabase
@@ -1784,13 +1791,13 @@ export const deleteServiceJobAssignment = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (assignment.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to load the assignment",
         cause: assignment.error
       });
     }
     if (!assignment.data)
-      return new NotFoundRefusal({ message: "Assignment not found" });
+      return new NotFoundError({ message: "Assignment not found" });
 
     const job = await service.editableServiceJob(
       ctx,

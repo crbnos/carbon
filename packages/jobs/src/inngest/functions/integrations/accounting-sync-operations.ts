@@ -182,7 +182,7 @@ export type JournalPostingDecision =
 
 /**
  * Decide whether a `journal` table event is a posting event worth a ledger
- * operation. Two paths enqueue (spec Phase B §2, amended 2026-07-09):
+ * operation. Two paths enqueue:
  *
  * - INSERT born `status='Posted'` with no `reversalOfId` — Carbon's `post-*`
  *   server functions insert journals already Posted (they are never UPDATEd
@@ -361,7 +361,7 @@ export type TerminalSyncOperationRequest = {
  * What to do with one journal posting event after the transition check AND
  * the v3 policy decision: skip (not a posting event), enqueue a push, or
  * record a terminal disposition (Excluded/Warning) so the journal is
- * accounted for either way (spec I1).
+ * accounted for either way.
  */
 export type JournalPostingOperationPlan =
   | { action: "skip"; reason: string }
@@ -1848,7 +1848,7 @@ export function shouldEnqueueMissingDocument(args: {
 // *        Tie-out computations (cron, v4 Pillar E)        *
 // \********************************************************/
 // Pure helpers for the accounting-reconciliation cron's per-period ×
-// per-account tie-out pass (v3 spec §5). Kept in this import-light module
+// per-account tie-out pass. Kept in this import-light module
 // so they are unit-testable without booting the Inngest client (same
 // rationale as the sweep helpers above); tests live in
 // accounting-reconciliation.test.ts.
@@ -1876,7 +1876,7 @@ export function getTieOutScopeStart(args: {
 
 /**
  * The five tie-out amount buckets a posted journal's debit-signed line
- * amounts land in, based on its sync disposition (spec §5 internal
+ * amounts land in, based on its sync disposition (internal
  * completeness: carbonPosted = synced + docBacked + excluded + pending +
  * blocked).
  */
@@ -1908,7 +1908,7 @@ export const DOC_BACKED_ERROR_CODE = "DOC_BACKED";
  * - Excluded/DOC_BACKED → docBacked only while the backing document is
  *   actually delivered (its own op Completed, or an external mapping
  *   exists), else pending — a doc-backed journal is only "in the GL" if
- *   the document really synced (spec §5);
+ *   the document really synced;
  * - other Excluded → excluded;
  * - Pending / In Flight → pending;
  * - Failed / Warning / Skipped → blocked.

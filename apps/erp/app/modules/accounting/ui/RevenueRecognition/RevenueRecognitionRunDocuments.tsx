@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { useLingui } from "@lingui/react/macro";
 import { Suspense } from "react";
 import { LuCreditCard, LuKeyRound } from "react-icons/lu";
@@ -14,14 +15,14 @@ import {
   RelatedDocumentSkeleton
 } from "~/components/DocumentPage";
 import { usePermissions, useRouteData } from "~/hooks";
-import SalesInvoiceStatus from "~/modules/invoicing/ui/SalesInvoice/SalesInvoiceStatus";
-import RentalStatus from "~/modules/sales/ui/Rentals/RentalStatus";
-import { path } from "~/utils/path";
 import {
   AccountingPeriodDocument,
   JournalEntryDocument,
   type PeriodRunRelatedItems
-} from "../PeriodRunDocuments";
+} from "~/modules/accounting/ui/PeriodRunDocuments";
+import SalesInvoiceStatus from "~/modules/invoicing/ui/SalesInvoice/SalesInvoiceStatus";
+import RentalStatus from "~/modules/sales/ui/Rentals/RentalStatus";
+import { path } from "~/utils/path";
 
 /** A sales invoice a run recognized deferred revenue for. */
 export type RunSalesInvoice = Pick<
@@ -52,12 +53,16 @@ const RevenueRecognitionRunDocuments = () => {
     relatedItems?: Promise<PeriodRunRelatedItems>;
   }>(path.to.revenueRecognitionRun(runId));
 
-  const rentalAgreements = permissions.has({ "sales.rentalAgreements": "View" })
+  const rentalAgreements = permissions.has(
+    Permissions.Sales.RentalAgreements.View
+  )
     ? [...(routeData?.rentalAgreements ?? [])].sort((a, b) =>
         a.rentalAgreementId.localeCompare(b.rentalAgreementId)
       )
     : [];
-  const salesInvoices = permissions.has({ "invoicing.salesInvoices": "View" })
+  const salesInvoices = permissions.has(
+    Permissions.Invoicing.SalesInvoices.View
+  )
     ? [...(routeData?.salesInvoices ?? [])].sort((a, b) =>
         a.invoiceId.localeCompare(b.invoiceId)
       )

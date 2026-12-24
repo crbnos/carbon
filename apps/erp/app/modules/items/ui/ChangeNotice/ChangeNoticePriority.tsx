@@ -6,7 +6,7 @@ import { BsExclamationSquareFill } from "react-icons/bs";
 import { HighPriorityIcon } from "~/assets/icons/HighPriorityIcon";
 import { LowPriorityIcon } from "~/assets/icons/LowPriorityIcon";
 import { MediumPriorityIcon } from "~/assets/icons/MediumPriorityIcon";
-import type { changeNoticePriority } from "../../items.models";
+import type { changeNoticePriority } from "~/modules/items/items.models";
 
 type ChangeNoticePriorityProps = {
   priority?: (typeof changeNoticePriority)[number] | null;

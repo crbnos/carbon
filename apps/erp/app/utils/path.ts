@@ -309,6 +309,13 @@ export const path = {
       modelOptimizeCancel: `${api}/model/optimize-cancel`,
       modelReoptimize: `${api}/model/reoptimize`,
       modelUpload: `${api}/model/upload`,
+      mountNcOverview: `${api}/integrations/mount/nc-overview`,
+      mountNcSetup: `${api}/integrations/mount/nc-setup`,
+      mountNcSync: `${api}/integrations/mount/nc-sync`,
+      mountNcPanel: (id: string) =>
+        generatePath(`${api}/integrations/mount/nc/${id}`),
+      mountNcRetry: (id: string) =>
+        generatePath(`${api}/integrations/mount/nc/${id}/retry`),
       mrp: (locationId?: string) =>
         generatePath(
           `${api}/mrp${locationId ? `?location=${locationId}` : ""}`
@@ -1294,6 +1301,8 @@ export const path = {
       generatePath(`${x}/projects/timesheets/${employeeId}`),
     employeeType: (id: string) =>
       generatePath(`${x}/users/employee-types/${id}`),
+    employeeTypeOverrides: (id: string) =>
+      generatePath(`${x}/users/employee-types/${id}/overrides`),
     employeeTypes: `${x}/users/employee-types`,
     exchangeRate: (id: string) =>
       generatePath(`${x}/accounting/exchange-rates/${id}`),
@@ -1780,6 +1789,8 @@ export const path = {
     jobProductionEvents: (id: string) => generatePath(`${x}/job/${id}/events`),
     jobProductionQuantities: (id: string) =>
       generatePath(`${x}/job/${id}/quantities`),
+    jobUnitTraceability: (jobId: string, trackedEntityId: string) =>
+      generatePath(`${x}/job/${jobId}/unit/${trackedEntityId}`),
     jobProductionRecord: (id: string) => generatePath(`${x}/job/${id}/record`),
     jobRecalculate: (id: string) => generatePath(`${x}/job/${id}/recalculate`),
     jobRelease: (id: string) => generatePath(`${x}/job/${id}/release`),
@@ -2626,8 +2637,7 @@ export const path = {
     // Reimbursements — employee expense payables imported from a spend tool.
     // The list lives under invoicing (it is an AP nav entry); the document is a
     // full page of its own, because the coding-line editor does not fit the
-    // Drawer detail convention (see
-    // .ai/specs/implemented/2026-09-23-editable-imported-spend-documents.md).
+    // Drawer detail convention.
     reimbursement: (id: string) => generatePath(`${x}/reimbursements/${id}`),
     reimbursementEdit: (id: string) =>
       generatePath(`${x}/reimbursements/${id}/edit`),
@@ -2826,6 +2836,7 @@ export const path = {
     pauseReason: (id: string) =>
       generatePath(`${x}/production/pause-reasons/${id}`),
     pauseReasons: `${x}/production/pause-reasons`,
+    scrapApprovals: `${x}/production/scrap-approvals`,
     scrapReason: (id: string) =>
       generatePath(`${x}/production/scrap-reasons/${id}`),
     scrapReasons: `${x}/production/scrap-reasons`,

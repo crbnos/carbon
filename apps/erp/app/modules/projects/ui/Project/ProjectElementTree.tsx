@@ -35,24 +35,24 @@ import { LuChevronDown, LuChevronRight, LuSearch } from "react-icons/lu";
 import { Link, useFetcher, useSearchParams } from "react-router";
 import { LevelLine, TreeView, useTree } from "~/components/TreeView";
 import { useOptimisticLocation } from "~/hooks";
-import {
-  MOUSE_SENSOR_OPTIONS,
-  TOUCH_SENSOR_OPTIONS
-} from "~/utils/drag-sensors";
 import type {
   ElementDropPlan,
   ElementDropPosition,
   ProjectElementType
-} from "../../projects.models";
+} from "~/modules/projects/projects.models";
 import {
   buildElementTree,
   elementWbsCodes,
   planElementDrop
-} from "../../projects.models";
-import { withChangeRequest } from "../ChangeRequests/useActiveChangeRequest";
-import { useElementRoutes } from "../Elements/ElementRoutes";
-import { ElementTypeIcon } from "../Elements/ElementTypeIcon";
-import { WbsCode } from "../Elements/WbsCode";
+} from "~/modules/projects/projects.models";
+import { withChangeRequest } from "~/modules/projects/ui/ChangeRequests/useActiveChangeRequest";
+import { useElementRoutes } from "~/modules/projects/ui/Elements/ElementRoutes";
+import { ElementTypeIcon } from "~/modules/projects/ui/Elements/ElementTypeIcon";
+import { WbsCode } from "~/modules/projects/ui/Elements/WbsCode";
+import {
+  MOUSE_SENSOR_OPTIONS,
+  TOUCH_SENSOR_OPTIONS
+} from "~/utils/drag-sensors";
 
 export type ProjectTreeElement = {
   id: string;

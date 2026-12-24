@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { currentPeriodEnd } from "@carbon/database/contract-schedule";
 import { ValidatedForm } from "@carbon/form";
 import {
@@ -33,8 +34,8 @@ import {
   TextArea
 } from "~/components/Form";
 import { useCompanyToday, useCurrencyFormatter, usePermissions } from "~/hooks";
+import { customerContractCancelValidator } from "~/modules/sales/sales.models";
 import type { ContractCancellationPreview } from "~/modules/sales/sales.service";
-import { customerContractCancelValidator } from "../../sales.models";
 import { toContractTerms } from "./contractTerms";
 import type { Contract } from "./types";
 
@@ -111,7 +112,7 @@ const ContractCancelBody = ({
   const credit = preview ? currencyFormatter.format(preview.credit) : "";
   const removed = preview?.removedInvoices ?? 0;
   // The credit is a credit memo, which needs the invoicing permission.
-  const canCredit = permissions.has({ "invoicing.creditMemos": "Create" });
+  const canCredit = permissions.has(Permissions.Invoicing.CreditMemos.Create);
 
   return (
     <ValidatedForm
@@ -200,7 +201,7 @@ const ContractCancelBody = ({
           isDisabled={
             !endDate ||
             isRefused ||
-            !permissions.has({ "sales.serviceContracts": "Edit" })
+            !permissions.has(Permissions.Sales.ServiceContracts.Edit)
           }
         >
           <Trans>Cancel Contract</Trans>

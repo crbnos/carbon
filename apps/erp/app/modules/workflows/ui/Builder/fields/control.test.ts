@@ -4,7 +4,11 @@
 
 import type { ValueType } from "@carbon/ee/workflows";
 import { describe, expect, it } from "vitest";
-import { asCalendarDateTime, pickControl } from "./control";
+import {
+  asCalendarDateTime,
+  canClearUnavailableOption,
+  pickControl
+} from "./control";
 
 const STRING_LIST: ValueType = {
   kind: "list",
@@ -30,6 +34,23 @@ describe("pickControl", () => {
     expect(pickControl(NUMBER_LIST, undefined, undefined)).toBe("pick");
   });
 
+  // A person knows a job by its number, so they may choose one by hand.
+  it("lets a record named by a number be picked by hand", () => {
+    expect(
+      pickControl({ kind: "entity", of: "job" }, undefined, undefined)
+    ).toBe("literal");
+    expect(
+      pickControl({ kind: "entity", of: "salesOrder" }, undefined, undefined)
+    ).toBe("literal");
+  });
+
+  // Many jobs share an operation's description, so a list of them picks nothing.
+  it("keeps a job operation variable-only", () => {
+    expect(
+      pickControl({ kind: "entity", of: "jobOperation" }, undefined, undefined)
+    ).toBe("pick");
+  });
+
   it("shows a bound variable as a chip whatever the list holds", () => {
     expect(
       pickControl(
@@ -45,6 +66,29 @@ describe("pickControl", () => {
       pickControl({ kind: "primitive", of: "string" }, undefined, undefined)
     ).toBe("inline");
   });
+});
+
+describe("when a picker has no choices left", () => {
+  const value = {
+    kind: "literal",
+    type: { kind: "primitive", of: "string" },
+    value: "inactive-field"
+  } as const;
+
+  it("lets the author remove the saved selection from an optional input", () => {
+    expect(canClearUnavailableOption({ value })).toBe(true);
+  });
+
+  it.each([
+    { value: undefined },
+    { value, required: true },
+    { value, isReadOnly: true }
+  ])(
+    "offers no clear action for an empty, required or read-only input",
+    (input) => {
+      expect(canClearUnavailableOption(input)).toBe(false);
+    }
+  );
 });
 
 describe("asCalendarDateTime", () => {
