@@ -11,13 +11,15 @@ import { MES_URL } from "#/utils/path";
 
 /** The new tags of a log as one PDF, one 4x6 page per Active tag. */
 export async function loader({ request }: LoaderFunctionArgs) {
-  // Any employee: an operator without the Jobs page tags what they log, and
-  // the tags are read as the service role, scoped by companyId.
-  const { companyId, userId } = await authorize(request, {});
+  // Any signed-in employee: an operator without the Jobs page tags what they
+  // log, and the tags are read as the service role, scoped by companyId. An
+  // API key is refused (`makePartialIdTagDownload`).
+  const { caller, companyId, userId } = await authorize(request, {});
   const serviceRole = getCarbonServiceRole();
 
   const download = await makePartialIdTagDownload(serviceRole, {
     request,
+    caller,
     companyId,
     userId,
     output: "PDF",

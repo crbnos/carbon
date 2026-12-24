@@ -353,24 +353,36 @@ export async function savePartialIdTags(
  * records nothing, and a failed record sends no file. Each failure is a logged
  * 500. A void tag is never printed again. Pass the service role, as the print
  * queue reads: a tag prints the job's customer, which an operator without
- * Sales cannot read. Every read and write names the company.
+ * Sales cannot read. So only a signed-in person downloads: an API key, which
+ * reaches the route with any grant in the company, is refused with a 403.
+ * Every read and write names the company.
  */
 export async function makePartialIdTagDownload<File>(
   serviceRole: SupabaseClient<Database>,
   {
     request,
+    caller,
     companyId,
     userId,
     output,
     render
   }: {
     request: Request;
+    caller: "session" | "apiKey";
     companyId: string;
     userId: string;
     output: "PDF" | "ZPL";
     render: (labels: PartialIdTagLabelItem[]) => Promise<File>;
   }
 ): Promise<{ file: File } | { refused: Response }> {
+  if (caller !== "session") {
+    logger.warning("Refused an API key a partial ID tag download", {
+      companyId,
+      output
+    });
+    return { refused: new Response("Forbidden", { status: 403 }) };
+  }
+
   const ids = [
     ...new Set(
       (new URL(request.url).searchParams.get("ids") ?? "")

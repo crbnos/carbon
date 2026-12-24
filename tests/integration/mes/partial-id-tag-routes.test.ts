@@ -6,8 +6,12 @@
 // `authorize`: saving and voiding a tag take Log Completed's own gate
 // (`jobCompletePermission`), since a tag is evidence of a logged quantity.
 // The void also refuses under an ability Block, as every production write does.
+// The downloads take a signed-in person: an API key is refused.
 
+import { createHash } from "node:crypto";
 import { getSessionFlash } from "@carbon/auth/session.server";
+import { loader as pdfLoader } from "@mes/routes/file+/partial-id-tag+/labels[.]pdf";
+import { loader as zplLoader } from "@mes/routes/file+/partial-id-tag+/labels[.]zpl";
 import { action as voidRoute } from "@mes/routes/x+/partial-id-tag.$id.void";
 import { action as saveRoute } from "@mes/routes/x+/partial-id-tags.new";
 import {
@@ -177,3 +181,51 @@ test("the void route refuses an operator without the operation's ability under B
   });
   expect(await statusOf(company, tagId)).toBe("Active");
 });
+
+// A download reads the tags as the service role, for an operator without
+// Sales access: an API key, which reaches the route with any grant, would
+// read every Active tag's customer and job by id. Only a signed-in person
+// downloads a tag.
+test.for(["pdf", "zpl"] as const)(
+  "an API key cannot download partial ID tags, whatever it holds (%s)",
+  async (format, { company, db }) => {
+    const rawKey = crypto.randomUUID();
+    const key = await db
+      .insertInto("apiKey")
+      .values({
+        name: rawKey,
+        companyId: company.companyId,
+        createdBy: USER,
+        keyHash: createHash("sha256").update(rawKey).digest("hex"),
+        scopes: JSON.stringify({})
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    await db
+      .insertInto("permission")
+      .values({
+        module: "Purchasing",
+        page: null,
+        level: "View",
+        companyId: company.companyId,
+        apiKeyId: key.id,
+        createdBy: USER
+      })
+      .execute();
+
+    const loader = format === "pdf" ? pdfLoader : zplLoader;
+    const status = await callRoute(
+      loader,
+      new Request(
+        `http://mes.test/file/partial-id-tag/labels.${format}?ids=tag_1`,
+        { headers: { "carbon-key": rawKey } }
+      )
+    ).then(
+      (answer) => (answer as Response).status,
+      (thrown) =>
+        thrown instanceof Response ? thrown.status : Promise.reject(thrown)
+    );
+
+    expect(status).toBe(403);
+  }
+);

@@ -372,6 +372,7 @@ const makeDownload = <File>(
     request: new Request(
       `http://mes.test/file/partial-id-tag/labels.pdf?ids=${ids.join(",")}`
     ),
+    caller: "session",
     companyId: f.companyId,
     userId: USER,
     output: "PDF",
