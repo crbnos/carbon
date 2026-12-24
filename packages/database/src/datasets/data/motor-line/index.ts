@@ -199,7 +199,8 @@ export const motorLine: Dataset = {
     batch: null,
     rework: null,
     pickingLists: [],
-    materialRequests: []
+    materialRequests: [],
+    partialIdTags: []
   },
   quality: {
     workflows: [],

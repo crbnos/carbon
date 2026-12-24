@@ -73,7 +73,7 @@ cd apps/erp && pnpm exec vitest list app/modules/production
 - accounting — `closeJob` writes the remaining WIP off as variance; a job with a fixed asset target completes to an asset, not to stock.
 - resources — work centers, shifts, abilities and maintenance.
 - `@carbon/planning` — `runLocationSchedule` and `runMrp` run in process.
-- MES — `apps/mes` records time and quantities on the same tables.
+- MES — `apps/mes` records time, quantities and partial ID tags on the same tables.
 - `@carbon/ee` — machine time from OEE devices (`postEndedMachineEvents`).
 
 ## Typecheck

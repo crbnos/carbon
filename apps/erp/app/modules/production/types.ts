@@ -35,6 +35,7 @@ import type {
   getMaintenanceSchedule,
   getMaintenanceScheduleItems,
   getMaintenanceSchedules,
+  getPartialIdTags,
   getPauseReasons,
   getPlanningActions,
   getProcedure,
@@ -175,6 +176,10 @@ export type ItemShortfall = {
   coveredByOnHand: boolean;
   substituteItemId?: string | null;
 };
+
+export type PartialIdTag = NonNullable<
+  Awaited<ReturnType<typeof getPartialIdTags>>["data"]
+>[number];
 
 export type ProductionEvent = NonNullable<
   Awaited<ReturnType<typeof getProductionEvents>>["data"]

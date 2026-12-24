@@ -2,16 +2,15 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { SUPABASE_INTERNAL_URL } from "@carbon/auth";
 import type { Database } from "@carbon/database";
+import { SUPABASE_INTERNAL_URL } from "@carbon/env";
+import { getLogger } from "@carbon/logger";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-export {
-  type ResolvedLabelLogo,
-  resolveLabelLogo
-} from "@carbon/documents/labels";
+const logger = getLogger("lib", "label-company");
 
-type CompanyLogoPaths = {
+/** The company as a label prints it: its logos as internal storage URLs. */
+export type LabelCompany = {
   logoLight: string | null;
   logoLightIcon: string | null;
   /** The label's `company.*` variables, read in the same query. */
@@ -21,31 +20,34 @@ type CompanyLogoPaths = {
 };
 
 /**
- * Reads the company's logo storage paths fresh (not `getCompany`'s
- * already-public-URL result — that one is shared with browser-facing callers,
- * and cannot be pointed at the internal URL without breaking those) and
- * expands them against the internal URL. Label routes feed this into
- * `resolveLabelLogo` instead of `getCompany`'s `logoLight`/`logoLightIcon`;
- * `getCompany`'s own result stays public and is still safe to use for
- * everything else a label route needs (name, text vars).
+ * The company's name, place and logos for a label, the logo paths expanded
+ * against the internal storage URL: the server that renders the label fetches
+ * them, never a browser. Not `getCompany`'s public URLs, which browser-facing
+ * callers share. A failed read is logged and answers null: the label prints
+ * without them.
  */
 export async function getCompanyLogoForLabel(
   client: SupabaseClient<Database>,
   companyId: string
-): Promise<CompanyLogoPaths | null> {
-  const { data } = await client
+): Promise<LabelCompany | null> {
+  const { data, error } = await client
     .from("company")
     .select("logoLight, logoLightIcon, name, city, countryCode")
     .eq("id", companyId)
     .maybeSingle();
-
+  if (error) {
+    logger.error("Failed to read the company for a label", {
+      companyId,
+      error
+    });
+    return null;
+  }
   if (!data) return null;
 
   const expand = (path: string | null) =>
     path
       ? `${SUPABASE_INTERNAL_URL}/storage/v1/object/public/public/${path}`
       : null;
-
   return {
     logoLight: expand(data.logoLight),
     logoLightIcon: expand(data.logoLightIcon),

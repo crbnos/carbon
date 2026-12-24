@@ -359,6 +359,14 @@ export const COVERAGE = {
       "both"
     )
   },
+  partialIdTagStatus: {
+    values: enumValues("partialIdTagStatus"),
+    missing: matrix(
+      "production status matrix",
+      "partial ID tag with status",
+      "both"
+    )
+  },
   pickingListStatus: {
     values: enumValues("pickingListStatus", {
       Draft: NOT_AUTHORABLE,
@@ -1460,6 +1468,7 @@ export function foundation(ctx: ValidationCtx): void {
     ],
     ["production.pickingLists", dataset.production.pickingLists],
     ["production.materialRequests", dataset.production.materialRequests],
+    ["production.partialIdTags", dataset.production.partialIdTags],
     ["quality.workflows", dataset.quality.workflows],
     ["quality.nonConformances", dataset.quality.nonConformances],
     ["quality.inspections", dataset.quality.inspections],
@@ -4850,6 +4859,69 @@ export function eventsJobAndPicking(ctx: ValidationCtx): void {
     }
   }
   checkCoverage(fail, { materialRequestStatus: seenRequestStatuses });
+
+  // A tag is made as a quantity is logged on an open, released job's root
+  // operation. A serial part is never tagged: its unit carries its own label.
+  const seenTagStatuses = new Set<string>();
+  for (const [index, spec] of dataset.production.partialIdTags.entries()) {
+    const where = `production.partialIdTags[${index}]`;
+    const job = jobByKey.get(spec.job);
+    if (!job) {
+      fail(`${where}: unknown job key "${spec.job}"`);
+      continue;
+    }
+    if (!RELEASED_OPEN_JOB_STATUSES.has(job.status)) {
+      fail(
+        `${where}: job "${spec.job}" is ${job.status}, not an open released job`
+      );
+    }
+    const opCount = rootOpCountOf(job.item);
+    if (
+      !Number.isInteger(spec.operationOrder) ||
+      spec.operationOrder < 1 ||
+      spec.operationOrder > opCount
+    ) {
+      fail(
+        `${where}: operationOrder ${spec.operationOrder} is not within the ${opCount} root operations of "${job.item}"`
+      );
+    }
+    if (ix.trackingByItem.get(job.item) === "Serial") {
+      fail(
+        `${where}: job "${spec.job}" makes serial-tracked "${job.item}", which is never tagged`
+      );
+    }
+    // The MES refuses a batch part's tag without its lot, and the seed names
+    // no lot (trackedEntityId).
+    if (ix.trackingByItem.get(job.item) === "Batch") {
+      fail(
+        `${where}: job "${spec.job}" makes batch-tracked "${job.item}", whose tag names its lot, and a tag spec names none`
+      );
+    }
+    if (spec.quantities.length === 0) {
+      fail(`${where}: no quantities, so no tags`);
+    }
+    for (const quantity of spec.quantities) {
+      if (!(quantity > 0)) {
+        fail(`${where}: quantity ${quantity} must be positive`);
+      }
+    }
+    const count = spec.quantities.length;
+    const voided = new Set(spec.voided ?? []);
+    for (const number of voided) {
+      if (!Number.isInteger(number) || number < 1 || number > count) {
+        fail(
+          `${where}: voided container ${number} is not within 1 to ${count}`
+        );
+      }
+    }
+    if (spec.remarks !== undefined && !spec.remarks.trim()) {
+      fail(`${where}: empty remarks`);
+    }
+    for (let number = 1; number <= count; number++) {
+      seenTagStatuses.add(voided.has(number) ? "Void" : "Active");
+    }
+  }
+  checkCoverage(fail, { partialIdTagStatus: seenTagStatuses });
 }
 
 export function genealogy(ctx: ValidationCtx): void {
@@ -8596,6 +8668,7 @@ export function datasetScope(ctx: ValidationCtx): void {
     ["production.productionRecordInputs", production.productionRecordInputs],
     ["production.pickingLists", production.pickingLists],
     ["production.materialRequests", production.materialRequests],
+    ["production.partialIdTags", production.partialIdTags],
     ["quality.workflows", quality.workflows],
     ["quality.nonConformances", quality.nonConformances],
     ["quality.inspections", quality.inspections],

@@ -104,7 +104,7 @@ export const printJobFunction = inngest.createFunction(
         if (explicitPrinterRouteId) {
           const { data: route } = await client
             .from("printerRoute")
-            .select("id, name, format, mediaSizeId, dpi, printerUrl")
+            .select("id, format, mediaSizeId, dpi, printerUrl")
             .eq("id", explicitPrinterRouteId)
             .eq("companyId", companyId)
             .single();
@@ -185,8 +185,11 @@ export const printJobFunction = inngest.createFunction(
 );
 
 /** Writes and renders a print job per document; returns the jobs to send
- *  to a printer (the caller delivers them, outside the step). */
-async function processDocumentType(
+ *  to a printer (the caller delivers them, outside the step). It records no
+ *  print: delivery records a partial ID tag's once its printer takes it
+ *  (`print-job-deliver.ts`). Exported for
+ *  `tests/integration/mes/partial-id-tag-print.test.ts`. */
+export async function processDocumentType(
   client: SupabaseClient<Database>,
   ctx: {
     documentTypeId: DocumentTypeId;
@@ -321,7 +324,7 @@ async function processDocumentType(
         continue;
       }
 
-      await updatePrintJobContent(
+      const saved = await updatePrintJobContent(
         client,
         jobId,
         companyId,
@@ -329,6 +332,17 @@ async function processDocumentType(
         content.contentType,
         renderedDpi
       );
+      // A job whose label was not saved has nothing to send.
+      if (saved.error) {
+        log.error("Failed to save the content of job {jobId}", {
+          jobId,
+          error: saved.error
+        });
+        await updatePrintJobStatus(client, jobId, companyId, "failed", {
+          error: `Could not save the rendered label: ${saved.error.message}`
+        });
+        continue;
+      }
 
       if (printerUrl) {
         deliverJobIds.push(jobId);

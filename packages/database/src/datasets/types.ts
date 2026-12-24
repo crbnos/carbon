@@ -1706,6 +1706,20 @@ export type MaterialRequestSpec = {
   dismissedReason?: string;
 };
 
+/**
+ * Partial ID tags an operator made at a root operation: one row per entry of
+ * `quantities`, numbered "n of N" in order. A voided container was voided
+ * yesterday by the applying user.
+ */
+export type PartialIdTagSpec = {
+  job: string;
+  operationOrder: number;
+  quantities: number[];
+  remarks?: string;
+  /** 1-based container numbers that are Void. */
+  voided?: number[];
+};
+
 export type ProductionData = {
   jobs: JobSpec[];
   /** Production-event blocks, indexed by operation position — not shift rows. */
@@ -1740,6 +1754,7 @@ export type ProductionData = {
   rework: ReworkSpec | null;
   pickingLists: PickingListSpec[];
   materialRequests: MaterialRequestSpec[];
+  partialIdTags: PartialIdTagSpec[];
 };
 
 export type NonConformanceTaskStatus =

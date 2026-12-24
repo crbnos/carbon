@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { DEFAULT_LABEL_DPI, type LabelSize } from "@carbon/utils/labels";
-import type { DocumentTemplate } from "../template";
+import type { DocumentTemplate, LabelLogoBlock } from "../template";
 import { resolveTemplate } from "../template";
 
 export interface ResolvedLabelLogo {
@@ -34,6 +34,28 @@ export async function resolveLabelLogo(
   );
   if (!logoBlock || logoBlock.type !== "labelLogo") return null;
   const { variant, crop } = logoBlock;
+  return resolveCompanyLabelLogo(company, labelSize, { variant, crop });
+}
+
+/**
+ * The company logo for a label, with no template check: a fixed layout shows
+ * it whenever it is set. With `maxHeightInches`, a logo taller than that at
+ * 30% of the label's width is rendered again, narrower, at the height it
+ * prints: a graphic shrunk after its threshold loses dots.
+ */
+export async function resolveCompanyLabelLogo(
+  company: { logoLight?: string | null; logoLightIcon?: string | null } | null,
+  labelSize: LabelSize,
+  {
+    variant = "mark",
+    crop,
+    maxHeightInches
+  }: {
+    variant?: "mark" | "icon";
+    crop?: LabelLogoBlock["crop"];
+    maxHeightInches?: number;
+  } = {}
+): Promise<ResolvedLabelLogo | null> {
   const color =
     variant === "icon"
       ? (company?.logoLightIcon ?? company?.logoLight)
@@ -53,7 +75,20 @@ export async function resolveLabelLogo(
     // The company logo may be a JPEG or WebP, not only a PNG.
     const extension =
       imgRes.headers.get("content-type")?.split("/")[1]?.split(";")[0] ?? "png";
-    const logo = await renderLabelLogo(bytes, extension, { widthDots, crop });
+    let logo = await renderLabelLogo(bytes, extension, { widthDots, crop });
+    // The pipeline sizes a logo by its width only; the aspect is known once
+    // it has rendered.
+    const maxHeightDots =
+      maxHeightInches === undefined ? null : Math.round(maxHeightInches * dpi);
+    if (maxHeightDots !== null && logo.heightDots > maxHeightDots) {
+      logo = await renderLabelLogo(bytes, extension, {
+        widthDots: Math.max(
+          1,
+          Math.floor((logo.widthDots * maxHeightDots) / logo.heightDots)
+        ),
+        crop
+      });
+    }
     return {
       color,
       mono: logo.monoPng,

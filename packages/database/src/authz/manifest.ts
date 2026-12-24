@@ -1278,6 +1278,27 @@ export const manifest = {
     delete: false
   }),
   part: company({ read: "employee" }),
+  // Only the server writes a tag. The MES save takes the job, part, unit and
+  // lot from the operation, refuses serial parts and numbers the containers,
+  // then inserts as the service role: a policy could check where each
+  // reference lives, not that they belong together. A wrong tag is voided,
+  // never deleted, so its number and history stay. Deleting the job still
+  // removes its tags (a foreign key cascade skips RLS).
+  partialIdTag: company({
+    read: "employee",
+    create: false,
+    update: false,
+    delete: false
+  }),
+  // Who printed a tag: print delivery (once the printer takes the job) and the
+  // MES downloads (once the file is made) write it as the service role, and
+  // no API caller changes the record.
+  partialIdTagPrint: company({
+    read: "employee",
+    create: false,
+    update: false,
+    delete: false
+  }),
   partner: company({ read: "employee" }),
   passkeyCredential: policies({ all: owner("userId") }),
   pauseReason: company({ read: "employee" }),

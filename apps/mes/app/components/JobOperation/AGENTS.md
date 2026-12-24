@@ -35,6 +35,7 @@ cd packages/react && pnpm exec vitest list src/__tests__/useKeyboardWedge.test.t
 - Delivering a material request (issue to its line, add an extra part, only bring it, or close it): `materialRequestDelivery` (`packages/database/src/material-request.ts`), decided on the server and sent by the loaders as `delivery`. A serial or batch request names the operator's open unit (`parentTrackedEntityId`, from `resolveWorkUnit` in `material-request.new.tsx`; none on a batched run): the feeder scans its lots (`LotDelivery.tsx`) and delivering consumes them into it. A request with no unit stays bring. The dialogs live at page level (`MaterialRequestActions.tsx`), so one stays open and says what happened when realtime closes it.
 - Which unit a write names: `resolveWorkUnit` (`packages/lib/src/production/work-unit-resolve.ts`) on the server, `useWorkUnit` (`hooks/useWorkUnit.ts`) on the screen.
 - One serial unit's records from every operation: `getUnitStepRecords` (`operations.service.ts`), shown by `UnitStepRecordsModal`.
+- Partial ID tags: `apps/mes/app/components/JobOperation/docs/partial-id-tags.md`.
 - Scans: `useKeyboardWedge` (`packages/react/src/hooks/useKeyboardWedge.ts`), then `scanTraveler` (`apps/mes/app/services/traveler.server.ts`), `issueScannedItem` (`apps/mes/app/services/issue.server.ts`), `kanbanCompleteTarget` (`apps/mes/app/utils/kanban.ts`).
 - Issue lots: `getIssueLotsForItem`.
 - Unit holds: `readUnitHolds` (`packages/lib/src/production/unit-hold-read.ts`).

@@ -5,11 +5,11 @@
 import type { LabelSize } from "@carbon/utils/labels";
 import { labelSizes, withLabelDpi } from "@carbon/utils/labels";
 import { describe, expect, it } from "vitest";
+import { wrapLabelText } from "../labels/label-fit";
 import {
   canHoldKanbanLabel,
   generateKanbanLabelZPL,
-  type KanbanLabelItem,
-  wrapKanbanLabelText
+  type KanbanLabelItem
 } from "./KanbanLabelZPL";
 
 const baseUrl = "https://app.carbon.ms";
@@ -142,23 +142,23 @@ describe("canHoldKanbanLabel", () => {
   });
 });
 
-describe("wrapKanbanLabelText", () => {
+describe("wrapLabelText", () => {
   // 1" at a 0.1" font fits 18 characters (0.55 of the font height each).
   it("keeps a name that fits on one line", () => {
-    expect(wrapKanbanLabelText("Gearbox", 1, 0.1)).toEqual(["Gearbox"]);
+    expect(wrapLabelText("Gearbox", 1, 0.1)).toEqual(["Gearbox"]);
   });
 
   it("breaks a longer name at a space onto a second line", () => {
-    expect(wrapKanbanLabelText("Gearbox Sub-Assembly Left", 1, 0.1)).toEqual([
+    expect(wrapLabelText("Gearbox Sub-Assembly Left", 1, 0.1)).toEqual([
       "Gearbox",
       "Sub-Assembly Left"
     ]);
   });
 
-  it("cuts the second line when the name is longer still", () => {
+  it("cuts the second line when the text is longer still", () => {
     // The cut line is 18 characters, the three dots included.
     expect(
-      wrapKanbanLabelText("M6 Socket Head Cap Screw, Stainless Steel", 1, 0.1)
+      wrapLabelText("M6 Socket Head Cap Screw, Stainless Steel", 1, 0.1)
     ).toEqual(["M6 Socket Head Cap", "Screw, Stainles..."]);
   });
 });

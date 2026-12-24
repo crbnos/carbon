@@ -197,6 +197,7 @@ const columns = {
     lifecycle.nonConformanceReviewerStatus,
     "nonConformanceTaskStatus"
   ],
+  "partialIdTag.status": [lifecycle.partialIdTagStatus, "partialIdTagStatus"],
   "payment.status": [lifecycle.paymentStatus, "paymentStatus"],
   "paymentRequest.status": [
     lifecycle.paymentRequestStatus,

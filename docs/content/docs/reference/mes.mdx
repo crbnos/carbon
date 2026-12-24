@@ -119,6 +119,36 @@ Reworking *in place* is different from sending a unit back upstream. **"Create R
 
 A choice list with only one option fills itself in. This applies to **"Scrap Reason"**, **"Go back to operation"**, and the **"Issue Type"** of a quality issue.
 
+### Partial ID tags
+
+A partial ID tag is a 4" x 6" label for one container of finished parts. It prints the customer, the part, the job, the container quantity, **"TAG 2 OF 4"**, the remarks and a QR code that opens the job. Each tag has its own number, such as `PT000004`, and a batch-tracked part's tag also prints the batch number.
+
+To tag what you log, turn on **"Print partial ID tags"** in the **"Log Completed"** dialog:
+
+1. Enter the **"Quantity per container"**. Carbon makes one line per container, and the last line takes the rest: 1,500 at 400 gives 400, 400, 400 and 300.
+2. Change a line's quantity or remarks if one container differs. **"Log Completed"** stays disabled until the lines add up to the quantity and while a line is 0 or empty; the total under the lines shows the difference in red.
+3. Choose the **"Printer"**. The work center's printer is preselected. **"Download"** prints nothing and gives you one PDF and one ZPL file of the new tags.
+
+One log makes at most 200 tags. A serial-tracked part has no switch: each unit prints its own label.
+
+<Screenshot label="MES Log Completed dialog with Print partial ID tags on: Quantity per container 400, four tag lines of 400, 400, 400 and 300, the total and the Printer choices" caption="The logged quantity splits into one tag per container." />
+
+<Callout type="note" title="The quantity is logged before the tags are saved.">
+The dialog stays open after the log to show the tags' result, such as **"Sent 4 tags to Zebra 4x6"** or the download links. If the tags fail to save, the quantity stays logged, and **"Try again"** saves only the tags.
+
+If the quantity is logged but a step after it fails, such as issuing the materials, the dialog says the quantity is logged and shows the error, then saves the tags. It never offers to log the same quantity again.
+</Callout>
+
+On the operation screen, **"More actions"** then **"Partial ID Tags"** lists the job's tags, newest first. **"Reprint"** prints a tag again, for example after a print failed. With no printer set up, the tag offers its PDF and ZPL downloads instead. The reprint has the same number and the original date, time and operator.
+
+Under each tag, the list shows who printed it and when, newest first: each print a printer took, with the printer's name, and each PDF or ZPL download. A tag no printer took and nobody downloaded shows **"Not printed yet"**. A reprint adds a line; the tag itself does not change.
+
+**"Void"**, then **"Confirm void"**, voids a tag. It stays in the list with who voided it and when, and it can no longer be reprinted. A tag is never edited. The guided assembly view saves tags but has no list. In the ERP, the job's **"Partial ID Tags"** tab lists them read-only ([jobs](/docs/reference/jobs#partial-id-tags)).
+
+To tag a quantity you logged without tags, open the same list. This applies to a quantity logged with the switch off, in **"Complete Batch"**, or whose tags failed to save. **"Logged without tags"** lists your own quantities on this operation that have no tags, the newest 50 first. **"Tag"** opens the fields of **"Log Completed"**, with the logged quantity, which you cannot change. **"Save tags"** saves and prints them, and the result shows as it does after a log. A batch-tracked part's tags name the batch open on the screen: with no batch open, **"Tag"** is disabled. A quantity whose tags were voided cannot be tagged again.
+
+To fix a wrong split, void its tags. Then delete the quantity in the ERP, on the job's **"Production Quantities"** (**"Delete Quantity"**, which needs full access to jobs). If that log completed the job, **Reopen** the job first. Then log the quantity again with the right tags. Material the first log backflushed is not issued again.
+
 ### Serial units on later operations
 
 On the first operation of a serial-tracked part, units go in order: the screen holds the next open unit, and after a completion the next one follows. On a later operation with more than one open unit, the operator must pick the unit or scan its traveler label first. When only one open unit is left, the screen picks it.

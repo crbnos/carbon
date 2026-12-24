@@ -19,12 +19,17 @@ import {
   NUMBER_FORMATS
 } from "@packages/documents/src/utils/formats";
 import {
+  deliverPrintJob,
+  recordDeliveredTagPrint
+} from "@packages/jobs/src/inngest/functions/tasks/print-job-deliver";
+import {
   clientRefusingWritesTo,
   keyCaller,
   type TwoCompanies
 } from "@tests/helpers/callers";
 import {
   type Company,
+  createJob,
   seed,
   TIME_ZONE,
   USER,
@@ -535,7 +540,14 @@ describe("a printer route", () => {
 
 describe("a print job", () => {
   const PRINTING = { "settings.printing": "all" } as const;
-  const job = async (company: Company, content: string | null) => {
+  const job = async (
+    company: Company,
+    content: string | null,
+    source = {
+      sourceDocument: "Receipt",
+      sourceDocumentId: `${company.prefix}-receipt`
+    }
+  ) => {
     const id = `${company.prefix}-job`;
     await seedBatch(company, (trx) =>
       trx
@@ -547,8 +559,7 @@ describe("a print job", () => {
           contentType: content ? "zpl" : null,
           content,
           printerUrl: "https://pbx.example/print",
-          sourceDocument: "Receipt",
-          sourceDocumentId: `${company.prefix}-receipt`,
+          ...source,
           description: "Receipt labels",
           createdBy: USER
         })
@@ -590,6 +601,106 @@ describe("a print job", () => {
         printerUrl: "https://pbx.example/print"
       }
     ]);
+  });
+
+  /** A partial ID tag of a job of the company: Active unless `voided`. */
+  const tag = async (company: Company, { voided = false } = {}) => {
+    const { jobId } = await createJob(company, "tags", 1000);
+    const row = await company.db
+      .insertInto("partialIdTag")
+      .values({
+        jobId,
+        quantity: 500,
+        containerNumber: 1,
+        containerCount: 2,
+        companyId: company.companyId,
+        createdBy: USER,
+        ...(voided
+          ? {
+              status: "Void" as const,
+              voidedBy: USER,
+              voidedAt: "2026-12-18T20:00:00Z"
+            }
+          : {})
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    return { sourceDocument: "PartialIdTag", sourceDocumentId: row.id };
+  };
+
+  // Its stored content would print a tag that no longer counts.
+  test("a void partial ID tag is not reprinted", async ({ as, company }) => {
+    const printJobId = await job(
+      company,
+      "^XA^FDPT000001^FS^XZ",
+      await tag(company, { voided: true })
+    );
+
+    const result = await settings.reprintPrintJob(as.employee(PRINTING), {
+      printJobId
+    });
+
+    expect(result).toBeRefused({
+      category: "rule",
+      message: "A void partial ID tag is never printed again"
+    });
+    expect(await jobsOf(company)).toHaveLength(1);
+  });
+
+  // Deleting a job deletes its tags; their print jobs stay.
+  test("a partial ID tag that no longer exists is not reprinted", async ({
+    as,
+    company
+  }) => {
+    const printJobId = await job(company, "^XA^FDPT000001^FS^XZ", {
+      sourceDocument: "PartialIdTag",
+      sourceDocumentId: "pt_deleted"
+    });
+
+    const result = await settings.reprintPrintJob(as.employee(PRINTING), {
+      printJobId
+    });
+
+    expect(result).toBeRefused({
+      category: "notFound",
+      message: "The partial ID tag no longer exists"
+    });
+    expect(await jobsOf(company)).toHaveLength(1);
+  });
+
+  // A print record means the label printed: delivery writes it, as the
+  // Print Manager's user who asked for the reprint.
+  test("a partial ID tag's reprint is recorded only once its printer takes it", async ({
+    as,
+    client,
+    company
+  }) => {
+    const source = await tag(company);
+    const printJobId = await job(company, "^XA^FDPT000001^FS^XZ", source);
+    const printsOf = () =>
+      company.db
+        .selectFrom("partialIdTagPrint")
+        .select(["output", "printJobId", "createdBy"])
+        .where("partialIdTagId", "=", source.sourceDocumentId)
+        .where("companyId", "=", company.companyId)
+        .execute();
+
+    const result = await refusingEvents({ companyId: company.companyId }, () =>
+      settings.reprintPrintJob(as.employee(PRINTING), { printJobId })
+    );
+    const reprintId = result.unwrap().printJobId;
+    const queued = await printsOf();
+    const { tagPrint } = await deliverPrintJob(
+      client,
+      { printJobId: reprintId, companyId: company.companyId },
+      async () => ({ success: true })
+    );
+    if (tagPrint) await recordDeliveredTagPrint(client, tagPrint);
+
+    expect({ queued, delivered: await printsOf() }).toEqual({
+      queued: [],
+      delivered: [{ output: "Printer", printJobId: reprintId, createdBy: USER }]
+    });
   });
 
   test("still generating is not reprinted", async ({ as, company }) => {

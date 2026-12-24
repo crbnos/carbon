@@ -9608,6 +9608,48 @@ export const getProductionQuantities = defineServiceFn({
 });
 
 /**
+ * Get a job's partial ID tags.
+ *
+ * @remarks
+ * Lists the partial ID tags of one job, newest first: each container tag an
+ * operator made while logging a finished quantity in the MES, with its PT
+ * number, operation, item, quantity, "n of N", remarks and status. A Void tag
+ * names who voided it and when. Each tag has `printCount`, how many times its
+ * label was printed (`[{ count }]`), and `lastPrint`, its newest print's
+ * `createdBy` and `createdAt` (empty if never printed). Read-only: tags are
+ * made and voided in the MES.
+ *
+ * @param jobId - The job's id.
+ * @param search - Keep only tags whose PT number or remarks contain this
+ * text.
+ * @mcp read
+ */
+export const getJobPartialIdTags = defineServiceFn({
+  input: z.looseObject({
+    jobId: z.string().min(1),
+    search: z.string().nullable().optional(),
+    limit: z
+      .number()
+      .int()
+      .describe("Rows per page. Left out, the read is not paged.")
+      .optional(),
+    offset: z.number().int().default(0)
+  }),
+  permission: Permissions.Production.Jobs.View,
+  async run(ctx, input) {
+    return paged(
+      ctx,
+      await service.getPartialIdTags(
+        ctx.asCaller.supabase,
+        input.jobId,
+        ctx.company.id,
+        payload(ctx, input).build()
+      )
+    );
+  }
+});
+
+/**
  * Get the production quantities, production events and notes of the given job operations.
  *
  * @mcp read

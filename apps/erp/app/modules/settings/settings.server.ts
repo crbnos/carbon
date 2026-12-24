@@ -2179,6 +2179,10 @@ export const assignPrinter = defineServiceFn({
  * generating has no content and cannot be reprinted, and a ZPL label is
  * refused for another printer at another dpi, which would print it the wrong
  * size. The printer it was printed on always takes it again.
+ * A partial ID tag's job is reprinted only while the tag is Active: a void
+ * tag no longer counts, and a deleted job took its tags with it. Delivery
+ * checks the tag again and records the print once the printer takes it
+ * (`print-job-deliver.ts`).
  * Not published: the server POSTs to `printerUrl`, so an API caller could aim
  * it at any address.
  */
@@ -2206,6 +2210,37 @@ export const reprintPrintJob = defineServiceFn({
       return new RuleError({
         message: "Cannot reprint a job that is still generating"
       });
+    }
+    // A void partial ID tag never prints again: its stored content would
+    // print a tag that no longer counts.
+    const partialIdTagId =
+      originalMeta.data.sourceDocument === "PartialIdTag"
+        ? originalMeta.data.sourceDocumentId
+        : null;
+    if (partialIdTagId) {
+      const tag = await client
+        .from("partialIdTag")
+        .select("status")
+        .eq("id", partialIdTagId)
+        .eq("companyId", ctx.company.id)
+        .maybeSingle();
+      if (tag.error) {
+        return new InternalError({
+          message: "Failed to load the partial ID tag",
+          cause: tag.error
+        });
+      }
+      // Deleting a job deletes its tags; their print jobs stay.
+      if (!tag.data) {
+        return new NotFoundError({
+          message: "The partial ID tag no longer exists"
+        });
+      }
+      if (tag.data.status !== "Active") {
+        return new RuleError({
+          message: "A void partial ID tag is never printed again"
+        });
+      }
     }
 
     // The job keeps only its finished content, not what it was drawn from, so
@@ -2255,7 +2290,6 @@ export const reprintPrintJob = defineServiceFn({
         cause: job.error
       });
     }
-
     const delivering = await Result.tryPromise({
       try: () =>
         trigger("print-job-deliver", {

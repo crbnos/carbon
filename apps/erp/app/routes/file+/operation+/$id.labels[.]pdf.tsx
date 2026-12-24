@@ -6,12 +6,12 @@ import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { ProductLabelPDF } from "@carbon/documents/pdf";
 import { loadProductLabelItems } from "@carbon/lib/item-print-facts.server";
+import { getCompanyLogoForLabel } from "@carbon/lib/label-company.server";
 import { getLogger } from "@carbon/logger";
 import { compareLabelItems, labelSizes } from "@carbon/utils/labels";
 import { renderToStream } from "@react-pdf/renderer";
 import type { LoaderFunctionArgs } from "react-router";
 import {
-  getCompanyLogoForLabel,
   getDocumentTemplateConfig,
   resolveLabelLogo
 } from "~/modules/settings/settings.service";

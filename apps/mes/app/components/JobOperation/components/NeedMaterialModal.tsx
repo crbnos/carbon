@@ -33,7 +33,7 @@ import {
 } from "@carbon/react";
 import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { ReactNode } from "react";
+import type { ReactNode, RefObject } from "react";
 import { useId, useState } from "react";
 import {
   LuCheck,
@@ -44,6 +44,7 @@ import {
 } from "react-icons/lu";
 import { DateTime } from "#/components";
 import ItemThumbnail from "#/components/ItemThumbnail";
+import { useReturnFocus } from "#/components/JobOperation/hooks/useReturnFocus";
 import type { loader as catalogLoader } from "#/routes/api+/material-request.catalog";
 import type { loader as jobItemsLoader } from "#/routes/api+/material-request.job-items";
 import type { loader as mineLoader } from "#/routes/api+/material-request.mine";
@@ -55,6 +56,7 @@ export function NeedMaterialModal({
   operationId,
   unitId,
   item,
+  returnFocusRef,
   isOpen,
   onClose
 }: {
@@ -66,9 +68,13 @@ export function NeedMaterialModal({
    * into it when delivered. The server checks it (`material-request.new`).
    */
   unitId: string | undefined;
+  // Where focus goes on close when the control that opened the modal is gone
+  // (an item in a sheet that closed as the modal opened).
+  returnFocusRef?: RefObject<HTMLElement | null>;
   isOpen: boolean;
   onClose: () => void;
 }) {
+  const focus = useReturnFocus(returnFocusRef);
   return (
     <Modal
       open={isOpen}
@@ -76,7 +82,10 @@ export function NeedMaterialModal({
         if (!open) onClose();
       }}
     >
-      <ModalContent>
+      <ModalContent
+        onOpenAutoFocus={focus.onOpenAutoFocus}
+        onCloseAutoFocus={focus.onCloseAutoFocus}
+      >
         <NeedMaterialBody
           operationId={operationId}
           unitId={unitId}

@@ -78,18 +78,90 @@ export async function completeOperationQuantity(
 
   // The page the operation was opened from; finishing returns there.
   const origin = readOrigin(formData);
-
-  // A failure's cause is logged by `error`; a refusal the operator caused has none.
-  const refused = async (refusal: FloorRefusal) =>
+  // The tags dialog sends returnResult: it stays open after the log to save
+  // its tags, so it needs the result, not a redirect. It shapes the answer
+  // only, so no write or posting below sees it.
+  const { returnResult, ...input } = validation.data;
+  // With the flag, the dialog reads every answer (`readCompletion`): a logged
+  // quantity, with the page to open next, any warning and the Production row
+  // it recorded (its tags name it), or a failure. The dialog shows each one
+  // itself, so no answer under the flag sets a toast: it would say it twice.
+  const logged = (
+    redirectTo: string | null,
+    warning: string | null,
+    productionQuantityId: string | null,
+    init?: ResponseInit
+  ) =>
     data(
-      {},
+      { completed: true as const, redirectTo, warning, productionQuantityId },
+      init
+    );
+  // Nothing is recorded.
+  const fail = async (result: ReturnType<typeof error>) => {
+    if (returnResult) return data(result);
+    return data({}, await flash(request, { ...result, flash: "error" }));
+  };
+  // The quantity is recorded, but a step after it failed (the material issue,
+  // the finish): the dialog says so and saves its tags, and never offers to
+  // log the quantity again.
+  // The record itself can finish the operation (the quantity reaches its
+  // target, and the database sets it Done), so the dialog names the next page
+  // when it did: the reload's floor rule would otherwise leave the page before
+  // the operator reads the warning.
+  const failedAfterRecord = async (
+    result: ReturnType<typeof error>,
+    productionQuantityId: string | null
+  ) => {
+    if (!returnResult) {
+      return data({}, await flash(request, { ...result, flash: "error" }));
+    }
+    const operation = await serviceRole
+      .from("jobOperation")
+      .select("status")
+      .eq("id", validation.data.jobOperationId)
+      .eq("companyId", companyId)
+      .maybeSingle();
+    if (operation.error) {
+      log.error("Failed to read whether the operation finished", {
+        companyId,
+        jobOperationId: validation.data.jobOperationId,
+        error: operation.error
+      });
+      // Unknown: name this operation, so the dialog holds the page until
+      // Close and then reloads it. The reload's floor rule leaves it if the
+      // operation did finish; null would release the page to a realtime
+      // reload before the operator reads the warning.
+      return logged(
+        withOrigin(path.to.operation(validation.data.jobOperationId), origin),
+        result.message ?? null,
+        productionQuantityId
+      );
+    }
+    const done = operation.data?.status === "Done";
+    return logged(
+      done ? (origin ?? path.to.authenticatedRoot) : null,
+      result.message ?? null,
+      productionQuantityId
+    );
+  };
+  const finished = async (productionQuantityId: string | null) => {
+    const to = origin ?? path.to.authenticatedRoot;
+    if (returnResult) return logged(to, null, productionQuantityId);
+    return redirect(
+      to,
       await flash(request, {
-        ...error(refusal.cause ?? null, refusal.message, {
-          jobOperationId: validation.data.jobOperationId
-        }),
-        flash: "error"
+        ...success("Operation finished successfully"),
+        flash: "success"
       })
     );
+  };
+
+  // A failure's cause is logged by `error`; a refusal the operator caused has none.
+  const refusalError = (refusal: FloorRefusal) =>
+    error(refusal.cause ?? null, refusal.message, {
+      jobOperationId: validation.data.jobOperationId
+    });
+  const refused = (refusal: FloorRefusal) => fail(refusalError(refusal));
 
   const checked = await checkCompletion(serviceRole, {
     companyId,
@@ -108,12 +180,25 @@ export async function completeOperationQuantity(
   const { operation, trackingType, trackedEntityId } = checked;
 
   if (trackingType && trackedEntityId) {
+    // The posting records the quantity before the finish runs, so a refused
+    // finish comes after the record.
+    let finishRefused = false;
+    // The Production row the posting recorded, kept for a finish it refuses.
+    let productionQuantityId: string | null = null;
     const posted = await postTrackedCompletion(
       {
-        post: (input) =>
-          deps.post("issue", { companyId, userId, client: serviceRole }, input),
+        post: async (input) => {
+          const answer = await deps.post(
+            "issue",
+            { companyId, userId, client: serviceRole },
+            input
+          );
+          const recorded = answer.data?.productionQuantityId;
+          if (typeof recorded === "string") productionQuantityId = recorded;
+          return answer;
+        },
         finish: async (jobOperationId) => {
-          const finished = await finishJobOperation(
+          const done = await finishJobOperation(
             { client: serviceRole, db: deps.db },
             {
               jobOperationId,
@@ -121,11 +206,12 @@ export async function completeOperationQuantity(
               companyId
             }
           );
-          if (!finished.error) return { ok: true as const, warning: null };
-          return "status" in finished && finished.status === 422
-            ? floorRefusal("rule", finished.error.message)
+          if (!done.error) return { ok: true as const, warning: null };
+          finishRefused = true;
+          return "status" in done && done.status === 422
+            ? floorRefusal("rule", done.error.message)
             : floorRefusal("internal", "Failed to finish operation", {
-                cause: finished.error
+                cause: done.error
               });
         },
         // At the first or last operation (autoPrintOperationLabel decides).
@@ -141,19 +227,15 @@ export async function completeOperationQuantity(
           })
       },
       { ...checked, trackingType, trackedEntityId },
-      validation.data
+      input
     );
-    if (!posted.ok) return refused(posted);
-
-    if (posted.done) {
-      return redirect(
-        origin ?? path.to.authenticatedRoot,
-        await flash(request, {
-          ...success("Operation finished successfully"),
-          flash: "success"
-        })
-      );
+    if (!posted.ok) {
+      return finishRefused
+        ? failedAfterRecord(refusalError(posted), productionQuantityId)
+        : refused(posted);
     }
+
+    if (posted.done) return finished(productionQuantityId);
 
     if (trackingType === "Serial") {
       // Not finished: the client (useOperation for the operation view,
@@ -171,6 +253,7 @@ export async function completeOperationQuantity(
       );
     }
 
+    if (returnResult) return logged(null, null, productionQuantityId);
     const operationPath = path.to.operation(validation.data.jobOperationId);
     return redirect(withOrigin(operationPath, origin));
   } else {
@@ -179,7 +262,7 @@ export async function completeOperationQuantity(
       trackingType: _trackingType,
       expectedQuantityComplete,
       ...d
-    } = validation.data;
+    } = input;
 
     const check = await checkStrictBackflush({
       jobOperationId: validation.data.jobOperationId,
@@ -191,16 +274,12 @@ export async function completeOperationQuantity(
     });
 
     if (check.error) {
-      return data(
-        {},
-        await flash(request, {
-          ...error(check.error, check.message!),
-          flash: "error"
-        })
-      );
+      return fail(error(check.error, check.message!));
     }
 
     let recorded: unknown;
+    // The Production row this log recorded: the dialog's tags name it.
+    let productionQuantityId: string | null = null;
     if (expectedQuantityComplete !== undefined) {
       // The page sent the completed quantity it showed: record the unit only
       // if no other request (a second tab, a resend) recorded it meanwhile.
@@ -220,13 +299,7 @@ export async function completeOperationQuantity(
           jobOperationId: operation.id,
           error: err
         });
-        return data(
-          {},
-          await flash(request, {
-            ...error(err, "Failed to record production quantity"),
-            flash: "error"
-          })
-        );
+        return fail(error(err, "Failed to record production quantity"));
       }
       if (!inserted) {
         log.info("Completion skipped: the unit is already recorded", {
@@ -237,15 +310,10 @@ export async function completeOperationQuantity(
         return data({ alreadyRecorded: true });
       }
       if ("refused" in inserted) {
-        return data(
-          {},
-          await flash(request, {
-            ...error(null, inserted.refused),
-            flash: "error"
-          })
-        );
+        return fail(error(null, inserted.refused));
       }
       recorded = [inserted];
+      productionQuantityId = inserted.id;
     } else {
       const insertProduction = await insertProductionQuantity(deps, {
         ...d,
@@ -254,20 +322,17 @@ export async function completeOperationQuantity(
       });
 
       if (insertProduction.error) {
-        return data(
-          {},
-          await flash(request, {
-            ...("status" in insertProduction && insertProduction.status === 422
-              ? error(null, insertProduction.error.message)
-              : error(
-                  insertProduction.error,
-                  "Failed to record production quantity"
-                )),
-            flash: "error"
-          })
+        return fail(
+          "status" in insertProduction && insertProduction.status === 422
+            ? error(null, insertProduction.error.message)
+            : error(
+                insertProduction.error,
+                "Failed to record production quantity"
+              )
         );
       }
       recorded = insertProduction.data;
+      productionQuantityId = insertProduction.data?.[0]?.id ?? null;
     }
 
     const issued = await deps.post(
@@ -281,15 +346,12 @@ export async function completeOperationQuantity(
     );
 
     if (issued.error) {
-      return data(
-        {},
-        await flash(request, {
-          ...error(
-            issued.error,
-            `Units completed, but ${issued.error.message || "failed to issue materials"}`
-          ),
-          flash: "error"
-        })
+      return failedAfterRecord(
+        error(
+          issued.error,
+          `Units completed, but ${issued.error.message || "failed to issue materials"}`
+        ),
+        productionQuantityId
       );
     }
 
@@ -304,33 +366,24 @@ export async function completeOperationQuantity(
       );
 
       if (finishOperation.error) {
-        return data(
-          {},
-          await flash(request, {
-            ...("status" in finishOperation && finishOperation.status === 422
-              ? error(null, finishOperation.error.message)
-              : error(finishOperation.error, "Failed to finish operation")),
-            flash: "error"
-          })
+        return failedAfterRecord(
+          "status" in finishOperation && finishOperation.status === 422
+            ? error(null, finishOperation.error.message)
+            : error(finishOperation.error, "Failed to finish operation"),
+          productionQuantityId
         );
       }
 
-      return redirect(
-        origin ?? path.to.authenticatedRoot,
-        await flash(request, {
-          ...success("Operation finished successfully"),
-          flash: "success"
-        })
-      );
+      return finished(productionQuantityId);
     }
 
-    return data(
-      recorded,
-      await flash(request, {
-        ...success("Successfully completed part"),
-        flash: "success"
-      })
-    );
+    // The dialog says it was logged: a toast would say it twice.
+    if (returnResult) return logged(null, null, productionQuantityId);
+    const completed = await flash(request, {
+      ...success("Successfully completed part"),
+      flash: "success"
+    });
+    return data(recorded, completed);
   }
 }
 

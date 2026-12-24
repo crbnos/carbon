@@ -115,6 +115,7 @@ import {
   LuQrCode,
   LuSquareChartGantt,
   LuSquareUser,
+  LuTags,
   LuTimer,
   LuTriangleAlert,
   LuWrench
@@ -165,6 +166,7 @@ import {
 } from "#/utils/kanban";
 import { formatMethodVersion } from "#/utils/methodVersion";
 import { useOrigin } from "#/utils/origin";
+import type { PrinterPlace } from "#/utils/partialIdTags";
 import { path } from "#/utils/path";
 import {
   autoStartAllowed,
@@ -197,6 +199,7 @@ import {
   type PresetItem
 } from "./components/NeedMaterialModal";
 import { ParametersListItem } from "./components/Parameter";
+import { PartialIdTagsModal } from "./components/PartialIdTagsModal";
 import { QualityIssueModal } from "./components/QualityIssueModal";
 import { QuantityModal } from "./components/QuantityModal";
 import { ReworkModal } from "./components/ReworkModal";
@@ -469,6 +472,7 @@ export const JobOperation = ({
     needMaterialModal.onOpen();
   };
   const stepRecordsModal = useDisclosure();
+  const partialIdTagsModal = useDisclosure();
   const [stepRecordsUnit, setStepRecordsUnit] = useState<TrackedEntity>();
   const showStepRecords = (unit: TrackedEntity) => {
     setStepRecordsUnit(unit);
@@ -796,6 +800,11 @@ export const JobOperation = ({
     path.to.authenticatedRoot
   );
   const locationId = layoutData?.location;
+  // Where a partial ID tag's printer is picked, for Log Completed and the list.
+  const tagPrinterPlace: PrinterPlace = {
+    locationId,
+    workCenterId: operation.workCenterId ?? undefined
+  };
 
   // The process requires an ability this operator lacks and its policy is
   // 'block': no production work here. The routes refuse it too.
@@ -3258,6 +3267,22 @@ export const JobOperation = ({
                   <Trans>Need material</Trans>
                 </span>
               </button>
+              {/* A serial part prints a label per unit, never partial ID tags. */}
+              {parentIsSerial ? null : (
+                <button
+                  type="button"
+                  className="flex items-center gap-3 rounded-lg bg-accent px-4 py-4 text-accent-foreground ring-1 ring-black/5 active:scale-[0.98] transition-transform"
+                  onClick={() => {
+                    actionsSheet.onClose();
+                    partialIdTagsModal.onOpen();
+                  }}
+                >
+                  <LuTags className="size-4 shrink-0 stroke-muted-foreground" />
+                  <span className="text-base/6 font-medium">
+                    <Trans>Partial ID Tags</Trans>
+                  </span>
+                </button>
+              )}
             </div>
           </BottomSheetBody>
         </BottomSheetContent>
@@ -3307,6 +3332,7 @@ export const JobOperation = ({
                 <QuantityModal
                   open={completeModal.isOpen}
                   type="complete"
+                  partialIdTags={tagPrinterPlace}
                   laborProductionEvent={laborProductionEvent}
                   machineProductionEvent={machineProductionEvent}
                   materials={resolvedMaterials.materials}
@@ -3423,8 +3449,25 @@ export const JobOperation = ({
         operationId={operation.id}
         unitId={trackedEntityId}
         item={requestedItem}
+        returnFocusRef={actionsSheetOpenerRef}
         isOpen={needMaterialModal.isOpen}
         onClose={needMaterialModal.onClose}
+      />
+
+      <PartialIdTagsModal
+        jobId={job.id!}
+        place={tagPrinterPlace}
+        // The operator's untagged logs here are tagged under the lot Log
+        // Completed would name: the one on the screen.
+        tagLater={{
+          jobOperationId: operation.id,
+          isBatchPart: !!parentIsBatch,
+          lotId: (parentIsBatch && trackedEntityId) || null,
+          abilityBlocked
+        }}
+        returnFocusRef={actionsSheetOpenerRef}
+        open={partialIdTagsModal.isOpen}
+        onClose={partialIdTagsModal.onClose}
       />
 
       {workCenter && (

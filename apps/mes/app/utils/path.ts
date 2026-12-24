@@ -64,6 +64,10 @@ export const path = {
         generatePath(`${api}/model/download/${modelUploadId}`),
       modelOptimizeCancel: `${api}/model/optimize-cancel`,
       modelReoptimize: `${api}/model/reoptimize`,
+      partialIdTags: (jobId: string, jobOperationId?: string) =>
+        `${api}/partial-id-tags?${new URLSearchParams(
+          jobOperationId ? { jobId, jobOperationId } : { jobId }
+        )}`,
       pickedAllocation: (jobMaterialId: string) =>
         generatePath(`${api}/picked-allocation?jobMaterialId=${jobMaterialId}`),
       inspectionResults: (stepId: string, unitIndex: number) =>
@@ -160,6 +164,10 @@ export const path = {
 
         return generatePath(url);
       },
+      partialIdTagLabelsPdf: (ids: string[]) =>
+        `${file}/partial-id-tag/labels.pdf?${new URLSearchParams({ ids: ids.join(",") })}`,
+      partialIdTagLabelsZpl: (ids: string[]) =>
+        `${file}/partial-id-tag/labels.zpl?${new URLSearchParams({ ids: ids.join(",") })}`,
       pickingListLineLabelPdf: (
         id: string,
         options: { labelSize?: string } = {}
@@ -291,6 +299,9 @@ export const path = {
     onboarding: `${ERP_URL}/onboarding`,
     operation: (id: string) => generatePath(`${x}/operation/${id}`),
     operations: `${x}/operations?saved=1`,
+    partialIdTagsNew: `${x}/partial-id-tags/new`,
+    partialIdTagVoid: (id: string) =>
+      generatePath(`${x}/partial-id-tag/${id}/void`),
     peopleOverride: `${x}/people-override`,
     picking: `${x}/picking`,
     pickingDetail: (id: string) => generatePath(`${x}/picking/${id}`),

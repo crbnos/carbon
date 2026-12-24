@@ -3,11 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { DEFAULT_LABEL_DPI, type LabelSize } from "@carbon/utils/labels";
-import {
-  charactersThatFit,
-  fitLabelText,
-  isAtLeast3x2
-} from "../labels/label-fit";
+import { fitLabelText, isAtLeast3x2, wrapLabelText } from "../labels/label-fit";
 import { zplQrCodeInSlot } from "./qr";
 import { zplFieldData } from "./utils";
 
@@ -91,27 +87,6 @@ export function canHoldKanbanLabel(
   size: Pick<LabelSize, "width" | "height">
 ): boolean {
   return isAtLeast3x2(size);
-}
-
-/**
- * The part name in at most two lines of `width` inches, broken at a space;
- * the second line is cut when the name is longer still. Every other field
- * is one line (`fitLabelText`).
- */
-export function wrapKanbanLabelText(
-  text: string,
-  width: number,
-  fontSize: number
-): string[] {
-  const max = charactersThatFit(width, fontSize);
-  const name = text.trim();
-  if (name.length <= max) return name ? [name] : [];
-  const space = name.lastIndexOf(" ", max);
-  const cut = space > 0 ? space : max;
-  return [
-    name.slice(0, cut).trimEnd(),
-    fitLabelText(name.slice(cut).trimStart(), width, fontSize)
-  ];
 }
 
 export type KanbanLabelLayout = {
@@ -211,7 +186,7 @@ export function generateKanbanLabelZPL(
     width,
     height
   );
-  const name = wrapKanbanLabelText(item.itemName, nameWidth, nameSize);
+  const name = wrapLabelText(item.itemName, nameWidth, nameSize);
   const quantity = kanbanLabelQuantityLines(item);
   const layout = getKanbanLabelLayout(
     width,
