@@ -1707,9 +1707,6 @@ msgstr "🚨 Uwaga: {0} Twoje konto zostanie przeniesione na erp.try.carbon.ms"
 msgid "0 operations"
 msgstr "0 operacji"
 
-msgid "0 suggests a move for any date difference."
-msgstr "0 sugeruje przesunięcie dla dowolnej różnicy dat."
-
 msgid "0-4 weeks"
 msgstr "0-4 tygodnie"
 
@@ -2343,8 +2340,8 @@ msgstr "Zdjęcie lub PDF, które operator widzi na tym kroku"
 msgid "A physical pull signal — a printed card or QR code living with the stock — that raises a purchase order or a job the moment it's scanned to refill a bin."
 msgstr "Fizyczny sygnał wciągnięcia — wydrukowana karta lub kod QR umieszczony ze zapasem — który tworzy zamówienie zakupu lub zadanie w momencie jego skanowania w celu uzupełnienia pojemnika."
 
-msgid "A planned order a person has locked: MRP no longer changes its quantity or dates, still counts it as supply, and raises an action when it disagrees. Editing a planned order's quantity or due date firms it; Unfirm gives it back to MRP."
-msgstr "Zlecenie planowane zablokowane przez użytkownika: MRP nie zmienia już jego ilości ani terminów, nadal uwzględnia je jako pokrycie i zgłasza działanie, gdy dane są niezgodne. Edycja ilości lub terminu zlecenia planowanego je ustala; Cofnij ustalenie oddaje je MRP."
+msgid "A planned order a person has locked: MRP no longer changes its quantity or dates, still counts it as supply, and raises an action when it disagrees. Firm keeps the quantity and due date shown; Unfirm gives it back to MRP."
+msgstr "Zaplanowane zlecenie ustalone przez osobę: MRP nie zmienia już jego ilości ani terminów, nadal uwzględnia je jako pokrycie i zgłasza działanie, gdy dane są niezgodne. Ustalenie zachowuje wyświetlaną ilość i termin; cofnięcie ustalenia oddaje zlecenie MRP."
 
 msgid "A point in one of Carbon's own flows that a workflow can watch — a job released, a quote accepted, a shipment posted — as opposed to a raw field change; it hands the workflow the records involved by id."
 msgstr "Punkt w jednym z własnych przepływów Carbon, który przepływ pracy może śledzić — zlecenie zwolnione, oferta zaakceptowana, wysyłka zaksięgowana — w przeciwieństwie do surowej zmiany pola; przekazuje przepływowi pracy zaangażowane rekordy według id."
@@ -7870,6 +7867,9 @@ msgstr "Wyczyść: {fieldLabel}"
 msgid "Clear {fieldName}"
 msgstr "Wyczyść {fieldName}"
 
+msgid "Clear {label}"
+msgstr "Wyczyść {label}"
+
 msgid "Clear due date"
 msgstr "Wyczyść datę terminu"
 
@@ -8781,6 +8781,9 @@ msgstr "materiały eksploatacyjne"
 
 msgid "Consumables"
 msgstr "Materiały eksploatacyjne"
+
+msgid "Consume previous batch"
+msgstr "Zużyj poprzednią partię"
 
 msgid "Consume to project"
 msgstr "Rozlicz na projekt"
@@ -10593,6 +10596,9 @@ msgstr "Codziennie"
 msgid "Daily check-ins while your team finds its feet on the live system"
 msgstr "Codzienne spotkania kontrolne, podczas gdy Twój zespół oswaja się z systemem na żywo"
 
+msgid "Daily rate field"
+msgstr "Pole dziennej stawki"
+
 msgid "Daily summary"
 msgstr "Codzienne podsumowanie"
 
@@ -11984,6 +11990,9 @@ msgstr "Odrzucono {changed} akcji planowania"
 
 msgid "Dismissed 1 planning action"
 msgstr "Odrzucone 1 działanie planowania"
+
+msgid "Dismissed MRP suggestion"
+msgstr "Odrzucona propozycja MRP"
 
 msgid "Dismissed reason"
 msgstr "Powód odrzucenia"
@@ -13446,6 +13455,9 @@ msgstr "Wprowadź etykietę"
 msgid "Enter a quantity"
 msgstr "Wpisz ilość"
 
+msgid "Enter a quantity above zero to firm this order"
+msgstr "Wpisz ilość większą od zera, aby ustalić to zlecenie"
+
 #. placeholder {0}: target.maxQuantity - 1
 msgid "Enter a quantity between 1 and {0}."
 msgstr "Wprowadź ilość między 1 a {0}."
@@ -14891,6 +14903,12 @@ msgstr "Uruchamia się na pozycjach oferty, pozycjach zamówienia sprzedaży i p
 msgid "Firm"
 msgstr "Ustal"
 
+msgid "Firm order saved"
+msgstr "Zapisano ustalone zlecenie"
+
+msgid "Firm: MRP keeps this order's quantity and due date, and raises a suggestion when it disagrees."
+msgstr "Ustalone: MRP zachowuje ilość i termin tego zlecenia i zgłasza propozycję, gdy dane są niezgodne."
+
 msgid "First {count}"
 msgstr "Pierwsze {count}"
 
@@ -15092,6 +15110,12 @@ msgstr "w sprawie czegokolwiek. Zaangażują odpowiednią osobę."
 
 msgid "For example Site or Ordered by"
 msgstr "Na przykład Oddział lub Zamówione przez"
+
+msgid "For example, at 14: an order due 35 days after a need stays on its date, and MRP plans a new order for the need. Leave empty for no limit."
+msgstr "Na przykład przy 14: zlecenie z terminem 35 dni po potrzebie pozostaje w swoim terminie, a MRP planuje nowe zlecenie na tę potrzebę. Pozostaw puste, aby nie ustalać limitu."
+
+msgid "For example, at 7: an order 4 days late gets no suggestion, and one 10 days late gets an Expedite."
+msgstr "Na przykład przy 7: zlecenie spóźnione o 4 dni nie dostaje propozycji, a spóźnione o 10 dni dostaje przyspieszenie."
 
 msgid "For Form 6765 Section E"
 msgstr "Na potrzeby formularza 6765 sekcja E"
@@ -15539,6 +15563,9 @@ msgstr "Nadaj dzierżawie <0>stały okres w kroku Szczegóły</0>."
 
 msgid "Give the milestone a start and an end date to see its burn."
 msgstr "Nadaj kamieniowi milowemu datę początkową i datę końcową, aby zobaczyć jego spalanie."
+
+msgid "Give this order back to MRP: the next run may change its quantity and dates."
+msgstr "Oddaj to zlecenie MRP: kolejne przeliczenie może zmienić jego ilość i terminy."
 
 msgid "GL"
 msgstr "Księga główna"
@@ -16188,20 +16215,29 @@ msgstr "Ile dni po dacie obliczenia rabat za wcześniejszą płatność jest jes
 msgid "How many days after the calculation date the full amount is due."
 msgstr "Ile dni po dacie obliczenia pełna kwota jest należna."
 
-msgid "How many days ahead MRP leaves its planned orders alone. A planned order that releases within the fence keeps its quantity and dates; MRP only suggests changes to it. A new need inside the fence is planned to release when the fence ends, with an Expedite you can apply to pull it in. Enter 0 for no fence."
-msgstr "Na ile dni wcześniej MRP pozostawia swoje zlecenia planowane bez zmian. Zlecenie planowane, którego zwolnienie przypada w horyzoncie zamrożenia planowania, zachowuje swoją ilość i daty; MRP może jedynie zasugerować zmiany. Nowe zapotrzebowanie w horyzoncie zamrożenia planowania zostanie zaplanowane na zwolnienie po jego zakończeniu, z opcją „Przyspiesz”, którą można zastosować, aby je przyspieszyć. Wpisz 0, aby nie stosować horyzontu zamrożenia planowania."
+msgid "How many days ahead the planning pages show actions and suggested orders. It only hides later ones from view: MRP still plans them. Leave empty, or enter 0, to show everything."
+msgstr "Na ile dni do przodu strony planowania pokazują działania i propozycje zleceń. Ogranicza to tylko widok późniejszych pozycji: MRP nadal je planuje. Pozostaw puste lub wpisz 0, aby pokazać wszystko."
 
-msgid "How many days ahead MRP leaves this item's planned orders alone. A planned order that releases within the fence keeps its quantity and dates; MRP only suggests changes to it. A new need inside the fence is planned to release when the fence ends, with an Expedite you can apply to pull it in. Leave empty to use the location's fence, or enter 0 for no fence on this item."
-msgstr "Na ile dni wcześniej MRP pozostawia zlecenia planowane tego artykułu bez zmian. Zlecenie planowane, którego zwolnienie przypada w horyzoncie zamrożenia planowania, zachowuje swoją ilość i daty; MRP może jedynie zasugerować zmiany. Nowe zapotrzebowanie w horyzoncie zamrożenia planowania zostanie zaplanowane na zwolnienie po jego zakończeniu, z opcją „Przyspiesz”, którą można zastosować, aby je przyspieszyć. Pozostaw puste, aby użyć horyzontu zamrożenia planowania lokalizacji, lub wpisz 0, aby nie stosować horyzontu zamrożenia planowania dla tego artykułu."
+msgid "How many days ahead the planning pages show this item's actions and suggested orders. It only hides later ones from view: MRP still plans them. Leave empty to use the company default, or enter 0 to show everything for this item."
+msgstr "Na ile dni do przodu strony planowania pokazują działania i propozycje zleceń tego artykułu. Ogranicza to tylko widok późniejszych pozycji: MRP nadal je planuje. Pozostaw puste, aby użyć domyślnej wartości firmy, lub wpisz 0, aby pokazać wszystko dla tego artykułu."
 
-msgid "How many days an open order may land from the date it is needed before MRP suggests moving it. Set in Settings → Planning; the default is 7 days."
-msgstr "Ile dni otwarte zamówienie może przybyć od daty, w której jest potrzebne, zanim MRP zasugeruje jego przesunięcie. Ustaw w Ustawienia → Planowanie; domyślnie 7 dni."
+msgid "How many days an existing order's date may be off from when it is needed before MRP suggests moving it (an Expedite or a Defer). Smaller differences are left alone. The default is 7 days; 0 suggests a move for any difference."
+msgstr "Ile dni termin istniejącego zlecenia może różnić się od chwili, w której jest potrzebne, zanim MRP zaproponuje jego przesunięcie (przyspieszenie lub odroczenie). Mniejsze różnice są pomijane. Domyślnie 7 dni; wartość 0 oznacza propozycję przesunięcia przy każdej różnicy."
+
+msgid "How many days earlier MRP may move an existing order to cover a need. Further than that, MRP plans a new order and matches the existing one to later needs, unless no new order could arrive sooner. The default is 14 days; leave empty for no limit."
+msgstr "O ile dni najwyżej MRP może przesunąć istniejące zlecenie wcześniej, aby pokryć potrzebę. Dalej MRP planuje nowe zlecenie, a istniejące przypisuje do późniejszych potrzeb, chyba że żadne nowe zlecenie nie mogłoby dotrzeć wcześniej. Domyślnie 14 dni; pozostaw puste, aby nie ustalać limitu."
 
 msgid "How many days from invoice date this customer is given to pay; drives the default due date on customer invoices."
 msgstr "Ile dni od daty faktury ten klient ma na zapłatę; określa domyślny termin płatności na fakturach klientów."
 
 msgid "How many days from invoice date this supplier expects payment; drives the default due date on bills."
 msgstr "Ile dni od daty faktury ten dostawca oczekuje płatności; określa domyślny termin płatności na fakturach."
+
+msgid "How many days from today MRP leaves its planned orders as they are, because that work is already being prepared. A new need that would have to start sooner is planned to start when the fence ends, with an Expedite you can apply to rush it. Enter 0 for no fence."
+msgstr "Liczba dni od dziś, przez które MRP nie zmienia swoich zaplanowanych zleceń, bo ta praca jest już przygotowywana. Nowa potrzeba, która musiałaby się zacząć wcześniej, jest planowana na koniec okresu zamrożenia, z przyspieszeniem, które można zastosować, aby ją przyspieszyć. Wpisz 0, aby nie stosować okresu zamrożenia."
+
+msgid "How many days from today MRP leaves this item's planned orders as they are, because that work is already being prepared. A new need that would have to start sooner is planned to start when the fence ends, with an Expedite you can apply to rush it. Leave empty to use the location's fence, or enter 0 for no fence on this item."
+msgstr "Liczba dni od dziś, przez które MRP nie zmienia zaplanowanych zleceń tego artykułu, bo ta praca jest już przygotowywana. Nowa potrzeba, która musiałaby się zacząć wcześniej, jest planowana na koniec okresu zamrożenia, z przyspieszeniem, które można zastosować, aby ją przyspieszyć. Pozostaw puste, aby użyć okresu zamrożenia lokalizacji, lub wpisz 0, aby nie stosować okresu zamrożenia dla tego artykułu."
 
 msgid "How many fractional digits to keep when rounding amounts in this currency."
 msgstr "Ile cyfr ułamkowych pozostawić przy zaokrąglaniu kwot w tej walucie."
@@ -17927,6 +17963,9 @@ msgstr "Zachowaj kompletację"
 msgid "Keep this off if suppliers give you a date after they get the order."
 msgstr "Pozostaw wyłączone, jeśli dostawcy podają datę dopiero po otrzymaniu zamówienia."
 
+msgid "Keep this quantity and due date: MRP stops changing the order and raises a suggestion when it disagrees."
+msgstr "Zachowaj tę ilość i termin: MRP przestaje zmieniać zlecenie i zgłasza propozycję, gdy dane są niezgodne."
+
 msgid "Keep your numbers through plan updates?"
 msgstr "Zachować wartości przy aktualizacjach planu?"
 
@@ -19606,8 +19645,8 @@ msgstr "Punkt pomiaru materiału"
 msgid "Material Planning"
 msgstr "Planowanie materiałów"
 
-msgid "Material planning shows only the actions and suggested orders due within this many days from today, so far-out needs stay out of the way until they matter. An item's own planning horizon overrides this default."
-msgstr "Planowanie materiałów pokazuje tylko działania i sugerowane zamówienia należne w ciągu tylu dni od dziś, aby dalekozasięgne potrzeby nie stały w drodze, dopóki się nie będą ważne. Własny horyzont planowania artykułu zastępuje tę wartość domyślną."
+msgid "Material planning shows only the actions and suggested orders due within this many days from today, so far-out needs stay out of the way until they matter. It only changes what you see: MRP still plans the rest. An item's own planning horizon overrides this default."
+msgstr "Planowanie materiałów pokazuje tylko działania i propozycje zleceń z terminem w ciągu tylu dni od dziś, aby odległe potrzeby nie przeszkadzały, dopóki nie staną się istotne. Zmienia to wyłącznie widok: MRP nadal planuje resztę. Własny horyzont planowania artykułu zastępuje tę wartość domyślną."
 
 msgid "Material pre-selection disabled"
 msgstr "Wstępny wybór materiału wyłączony"
@@ -20317,11 +20356,11 @@ msgstr "Harmonogram MRP"
 msgid "MRP schedule updated"
 msgstr "Harmonogram MRP zaktualizowany"
 
+msgid "MRP suggestion"
+msgstr "Propozycja MRP"
+
 msgid "MRP Suggestions"
 msgstr "Propozycje MRP"
-
-msgid "MRP suggests moving an existing order only when its date is off by more than this many days. Smaller gaps are left alone so the worklist stays quiet."
-msgstr "MRP sugeruje przesunięcie istniejącego zamówienia tylko gdy jego data różni się o więcej niż określona liczba dni. Mniejsze różnice są ignorowane, aby nie przeładowywać listy zadań."
 
 msgid "Multiple jobs can run on this process at the same time — e.g. a laser table, furnace, or plating bath"
 msgstr "Wiele zleceń produkcyjnych może działać na tym procesie jednocześnie — np. laser, piec lub łaźnia galwaniczna"
@@ -23762,6 +23801,9 @@ msgstr "Konto księgowe Pozostałych przychodów dla miesięcznych odsetek uzysk
 msgid "Other payments it funds or refunds are unapplied from it first; they stay posted."
 msgstr "Inne płatności, które finansują lub zwracają ten dokument, są najpierw od niego odłączane; pozostają zaksięgowane."
 
+msgid "Other Planned Orders"
+msgstr "Inne zaplanowane zlecenia"
+
 msgid "Other Sources"
 msgstr "Inne źródła"
 
@@ -24848,9 +24890,6 @@ msgstr "Zlecenie planowane zamrożone"
 msgid "Planned order returned to MRP"
 msgstr "Zlecenie planowane zwrócone do MRP"
 
-msgid "Planned Orders"
-msgstr "Zlecenia planowane"
-
 msgid "Planned purchase order"
 msgstr "Zaplanowane zamówienie zakupu"
 
@@ -24922,9 +24961,6 @@ msgstr "Zamówienia zakupu z Planowania pomijają zatwierdzenie"
 
 msgid "Planning rounds suggested replenishment up to a whole multiple of this number."
 msgstr "Rundy planowania zasugerowały uzupełnienie do całkowitej wielokrotności tej liczby."
-
-msgid "Planning shows only the actions and suggested orders due within this many days. Leave empty to use the company default, or enter 0 to show everything for this item."
-msgstr "Planowanie pokazuje tylko działania i sugerowane zamówienia należne w ciągu tylu dni. Pozostaw puste, aby użyć ustawienia domyślnego firmy, lub wpisz 0, aby pokazać wszystko dla tego artykułu."
 
 msgid "Planning time fence"
 msgstr "Horyzont zamrożenia planowania"
@@ -25905,6 +25941,12 @@ msgstr "Pobierz z systemu księgowego"
 msgid "Pull from Inventory"
 msgstr "Pobierz z magazynu"
 
+msgid "Pull-in limit"
+msgstr "Limit przesunięcia wcześniej"
+
+msgid "Pull-in limit (days)"
+msgstr "Limit przesunięcia wcześniej (dni)"
+
 msgid "Pull, map, and load your data"
 msgstr "Pobierz, mapuj i załaduj swoje dane"
 
@@ -26723,6 +26765,9 @@ msgstr "Przypisz ponownie określone śledzone jednostki z tego wiersza do inneg
 
 msgid "Recalculate"
 msgstr "Przelicz ponownie"
+
+msgid "Recalculate consumption rate"
+msgstr "Przelicz wskaźnik zużycia"
 
 msgid "Recalculate Run"
 msgstr "Przelicz przebieg"
@@ -28079,11 +28124,11 @@ msgstr "Zaplanuj ponownie od dziś, termin {rescheduledDue}"
 msgid "Reschedule tolerance"
 msgstr "Tolerancja przesunięcia"
 
-msgid "Reschedule Tolerance"
-msgstr "Tolerancja przesunięcia"
+msgid "Rescheduling"
+msgstr "Przeplanowanie"
 
-msgid "Reschedule tolerance updated"
-msgstr "Tolerancja przeplanu zaktualizowano"
+msgid "Rescheduling updated"
+msgstr "Przeplanowanie zaktualizowane"
 
 msgid "Research (R&D tax)"
 msgstr "Badania (podatek B+R)"
@@ -29251,6 +29296,9 @@ msgstr "Zapisz krok"
 msgid "Save the form you're editing"
 msgstr "Zapisz formularz, który edytujesz"
 
+msgid "Save this quantity and due date on the firm order. MRP keeps them through every run."
+msgstr "Zapisz tę ilość i termin w ustalonym zleceniu. MRP zachowa je przy każdym przeliczeniu."
+
 msgid "Save Trial Balance"
 msgstr "Zapisz Zestawienie sald"
 
@@ -29825,6 +29873,9 @@ msgstr "Wybierz nowego właściciela"
 
 msgid "Select a new parent group for this account."
 msgstr "Wybierz nową grupę nadrzędną dla tego konta."
+
+msgid "Select a numeric Job custom field. Use a separate field for each material."
+msgstr "Wybierz liczbowe pole niestandardowe zlecenia produkcyjnego. Użyj osobnego pola dla każdego materiału."
 
 msgid "Select a plan"
 msgstr "Wybierz plan"
@@ -35841,6 +35892,9 @@ msgstr "Aby sprawdzić, czy jest to sprzedaż, <0>nadaj umowie ustalony okres</0
 msgid "To the top level"
 msgstr "Do najwyższego poziomu"
 
+msgid "To use the transfer that started the workflow, tab to this field and type an opening brace. Choose Record under the trigger."
+msgstr "Aby użyć przesunięcia, które uruchomiło przepływ pracy, przejdź klawiszem Tab do tego pola i wpisz otwierający nawias klamrowy. Wybierz Rekord pod wyzwalaczem."
+
 msgid "To:"
 msgstr "Do:"
 
@@ -37130,6 +37184,9 @@ msgstr "Użyj innego adresu e-mail"
 msgid "Use a finished sub-assembly in this step"
 msgstr "Użyj ukończonego podzespołu w tym kroku"
 
+msgid "Use an operation from an earlier step if the item appears on multiple lines."
+msgstr "Użyj operacji z wcześniejszego kroku, jeśli artykuł występuje w wielu pozycjach."
+
 msgid "Use As Is on every part"
 msgstr "Użyj bez zmian dla każdej części"
 
@@ -38166,6 +38223,9 @@ msgstr "Gdy zamówienie sprzedaży lub zlecenie produkcyjne pojawi się w tygodn
 msgid "When a serial or batch expires, and what happens if used after — a company policy can Warn, Block, or BlockWithOverride."
 msgstr "Kiedy serial lub partia wygasa i co się dzieje, jeśli jest używany potem — polityka firmy może Ostrzec, Zablokować lub ZablokujZPrzesłonięciem."
 
+msgid "When an existing order (a purchase order, a job or a firm planned order) arrives at the wrong time, MRP can suggest moving it instead of ordering again. These settings decide when it does."
+msgstr "Gdy istniejące zamówienie (zamówienie zakupu, zlecenie produkcyjne lub ustalone zaplanowane zlecenie) trafia na niewłaściwy termin, MRP może zaproponować przesunięcie terminu zamiast ponownego zamawiania. Te ustawienia decydują, kiedy tak się dzieje."
+
 msgid "When an invoice is created"
 msgstr "Kiedy faktura jest tworzona"
 
@@ -38951,9 +39011,6 @@ msgstr "Wymagane: {pageList}: {levelName}"
 
 msgid "You need access to {pageList}"
 msgstr "Potrzebujesz dostępu do {pageList}"
-
-msgid "You need permission to edit workflows to load these choices."
-msgstr "Aby wczytać te opcje, potrzebujesz uprawnienia do edycji przepływów pracy."
 
 msgid "You received this item"
 msgstr "Otrzymałeś ten przedmiot"

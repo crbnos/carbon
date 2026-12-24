@@ -1707,9 +1707,6 @@ msgstr "🚨 提醒：您的账户将于 {0} 迁移至 erp.try.carbon.ms"
 msgid "0 operations"
 msgstr "0个工序"
 
-msgid "0 suggests a move for any date difference."
-msgstr "0 代表为任何日期差异建议移动。"
-
 msgid "0-4 weeks"
 msgstr "0-4 周"
 
@@ -2343,8 +2340,8 @@ msgstr "操作员在此步骤中看到的照片或 PDF"
 msgid "A physical pull signal — a printed card or QR code living with the stock — that raises a purchase order or a job the moment it's scanned to refill a bin."
 msgstr "一个物理拉动信号——一张印刷卡片或 QR 码与库存一起放置——在扫描时立即提高采购订单或工单以补充料箱。"
 
-msgid "A planned order a person has locked: MRP no longer changes its quantity or dates, still counts it as supply, and raises an action when it disagrees. Editing a planned order's quantity or due date firms it; Unfirm gives it back to MRP."
-msgstr "人工已锁定的计划订单：MRP 不再更改其数量或日期，仍将其计入供应，并在其与实际情况不符时生成一条操作。编辑计划订单的数量或到期日会将其固定；取消固定则将其交还给 MRP。"
+msgid "A planned order a person has locked: MRP no longer changes its quantity or dates, still counts it as supply, and raises an action when it disagrees. Firm keeps the quantity and due date shown; Unfirm gives it back to MRP."
+msgstr "人工锁定的计划订单：MRP 不再更改其数量或日期，但仍将其计入供应，并在其与需求不一致时生成操作。“确认”会保留当前显示的数量和到期日；“取消确认”则将其交还给 MRP。"
 
 msgid "A point in one of Carbon's own flows that a workflow can watch — a job released, a quote accepted, a shipment posted — as opposed to a raw field change; it hands the workflow the records involved by id."
 msgstr "Carbon 自身流程中的一个点，工作流可以监控——工单已下达、报价单已接受、发货已过账——相对于原始字段更改；它通过 ID 将所涉及的记录传递给工作流。"
@@ -7870,6 +7867,9 @@ msgstr "清除{fieldLabel}"
 msgid "Clear {fieldName}"
 msgstr "清除{fieldName}"
 
+msgid "Clear {label}"
+msgstr "清除{label}"
+
 msgid "Clear due date"
 msgstr "清除到期日"
 
@@ -8781,6 +8781,9 @@ msgstr "耗材"
 
 msgid "Consumables"
 msgstr "耗材"
+
+msgid "Consume previous batch"
+msgstr "消耗上一生产批次"
 
 msgid "Consume to project"
 msgstr "消耗至项目"
@@ -10593,6 +10596,9 @@ msgstr "每日"
 msgid "Daily check-ins while your team finds its feet on the live system"
 msgstr "当您的班组在实时系统上适应时的每日检查"
 
+msgid "Daily rate field"
+msgstr "每日消耗率字段"
+
 msgid "Daily summary"
 msgstr "每日汇总"
 
@@ -11984,6 +11990,9 @@ msgstr "已取消 {changed} 个计划操作"
 
 msgid "Dismissed 1 planning action"
 msgstr "已驳回1个计划操作"
+
+msgid "Dismissed MRP suggestion"
+msgstr "已忽略的 MRP 建议"
 
 msgid "Dismissed reason"
 msgstr "驳回原因"
@@ -13446,6 +13455,9 @@ msgstr "输入标签"
 msgid "Enter a quantity"
 msgstr "输入数量"
 
+msgid "Enter a quantity above zero to firm this order"
+msgstr "请输入大于零的数量以确认此订单"
+
 #. placeholder {0}: target.maxQuantity - 1
 msgid "Enter a quantity between 1 and {0}."
 msgstr "请输入 1 至 {0} 之间的数量。"
@@ -14891,6 +14903,12 @@ msgstr "在报价行、销售订单行和销售发票行上触发。"
 msgid "Firm"
 msgstr "确认"
 
+msgid "Firm order saved"
+msgstr "确认订单已保存"
+
+msgid "Firm: MRP keeps this order's quantity and due date, and raises a suggestion when it disagrees."
+msgstr "确认：MRP 保留此订单的数量和到期日，并在其与需求不一致时生成建议。"
+
 msgid "First {count}"
 msgstr "前 {count} 个"
 
@@ -15092,6 +15110,12 @@ msgstr "用于任何事项。他们会调配合适的人员。"
 
 msgid "For example Site or Ordered by"
 msgstr "例如：站点或下单人"
+
+msgid "For example, at 14: an order due 35 days after a need stays on its date, and MRP plans a new order for the need. Leave empty for no limit."
+msgstr "例如设为 14：需求之后 35 天到期的订单保持原日期，MRP 则为该需求计划一份新订单。留空表示不设上限。"
+
+msgid "For example, at 7: an order 4 days late gets no suggestion, and one 10 days late gets an Expedite."
+msgstr "例如设为 7：延迟 4 天的订单不会生成建议，延迟 10 天的订单则会生成加急建议。"
 
 msgid "For Form 6765 Section E"
 msgstr "表格 6765 E 部分"
@@ -15539,6 +15563,9 @@ msgstr "在其详细信息步骤中为租赁指定<0>固定期限</0>。"
 
 msgid "Give the milestone a start and an end date to see its burn."
 msgstr "给里程碑设置开始日期和结束日期以查看其消耗。"
+
+msgid "Give this order back to MRP: the next run may change its quantity and dates."
+msgstr "将此订单交还给 MRP：下一次运行可能会更改其数量和日期。"
 
 msgid "GL"
 msgstr "总账"
@@ -16188,20 +16215,29 @@ msgstr "计算日期后多少天提前付款折扣仍然可用。"
 msgid "How many days after the calculation date the full amount is due."
 msgstr "计算日期后多少天全额应付。"
 
-msgid "How many days ahead MRP leaves its planned orders alone. A planned order that releases within the fence keeps its quantity and dates; MRP only suggests changes to it. A new need inside the fence is planned to release when the fence ends, with an Expedite you can apply to pull it in. Enter 0 for no fence."
-msgstr "MRP 提前多少天保持其计划订单不变。在时界内下达的计划订单会保留其数量和日期；MRP 只会对其提出变更建议。时界内的新需求会计划在时界结束时下达，您可以应用加急来提前下达。输入 0 表示不设时界。"
+msgid "How many days ahead the planning pages show actions and suggested orders. It only hides later ones from view: MRP still plans them. Leave empty, or enter 0, to show everything."
+msgstr "计划页面显示未来多少天内的操作和建议订单。这只是隐藏之后的内容：MRP 仍会对其进行计划。留空或输入 0 则显示全部。"
 
-msgid "How many days ahead MRP leaves this item's planned orders alone. A planned order that releases within the fence keeps its quantity and dates; MRP only suggests changes to it. A new need inside the fence is planned to release when the fence ends, with an Expedite you can apply to pull it in. Leave empty to use the location's fence, or enter 0 for no fence on this item."
-msgstr "MRP 提前多少天保持此物料的计划订单不变。在时界内下达的计划订单会保留其数量和日期；MRP 只会对其提出变更建议。时界内的新需求会计划在时界结束时下达，您可以应用加急来提前下达。留空则使用地点的时界，或输入 0 表示此物料不设时界。"
+msgid "How many days ahead the planning pages show this item's actions and suggested orders. It only hides later ones from view: MRP still plans them. Leave empty to use the company default, or enter 0 to show everything for this item."
+msgstr "计划页面显示此物料未来多少天内的操作和建议订单。这只是隐藏之后的内容：MRP 仍会对其进行计划。留空则使用公司默认值，输入 0 则显示此物料的全部内容。"
 
-msgid "How many days an open order may land from the date it is needed before MRP suggests moving it. Set in Settings → Planning; the default is 7 days."
-msgstr "未结订单可以晚于需要日期多少天到达，MRP才建议移动它。在设置 → 计划中设置；默认为7天。"
+msgid "How many days an existing order's date may be off from when it is needed before MRP suggests moving it (an Expedite or a Defer). Smaller differences are left alone. The default is 7 days; 0 suggests a move for any difference."
+msgstr "现有订单的日期与需求日期相差多少天时，MRP 才会建议调整它（加急或推迟）。较小的差异不予处理。默认为 7 天；设为 0 则任何差异都会生成调整建议。"
+
+msgid "How many days earlier MRP may move an existing order to cover a need. Further than that, MRP plans a new order and matches the existing one to later needs, unless no new order could arrive sooner. The default is 14 days; leave empty for no limit."
+msgstr "MRP 为满足需求而可将现有订单提前的最多天数。超过此天数时，MRP 会计划新订单，并将现有订单匹配到之后的需求，除非新订单无法更早到达。默认为 14 天；留空表示不设上限。"
 
 msgid "How many days from invoice date this customer is given to pay; drives the default due date on customer invoices."
 msgstr "此客户从发票日期起支付的天数; 确定客户发票上的默认到期日期。"
 
 msgid "How many days from invoice date this supplier expects payment; drives the default due date on bills."
 msgstr "该供应商从发票日期起期望付款的天数; 确定发票上的默认到期日期。"
+
+msgid "How many days from today MRP leaves its planned orders as they are, because that work is already being prepared. A new need that would have to start sooner is planned to start when the fence ends, with an Expedite you can apply to rush it. Enter 0 for no fence."
+msgstr "从今天起多少天内，MRP 保持其计划订单不变，因为相关工作已在准备中。需要更早开始的新需求，将安排在围栏期结束时开始，并可应用加急来加快。输入 0 表示不设围栏。"
+
+msgid "How many days from today MRP leaves this item's planned orders as they are, because that work is already being prepared. A new need that would have to start sooner is planned to start when the fence ends, with an Expedite you can apply to rush it. Leave empty to use the location's fence, or enter 0 for no fence on this item."
+msgstr "从今天起多少天内，MRP 保持此物料的计划订单不变，因为相关工作已在准备中。需要更早开始的新需求，将安排在围栏期结束时开始，并可应用加急来加快。留空则使用地点的围栏设置，输入 0 则此物料不设围栏。"
 
 msgid "How many fractional digits to keep when rounding amounts in this currency."
 msgstr "使用此货币舍入金额时保留多少位小数。"
@@ -17927,6 +17963,9 @@ msgstr "继续拣货"
 msgid "Keep this off if suppliers give you a date after they get the order."
 msgstr "如果供应商在收到订单后才给出日期，请保持关闭。"
 
+msgid "Keep this quantity and due date: MRP stops changing the order and raises a suggestion when it disagrees."
+msgstr "保留此数量和到期日：MRP 停止更改该订单，并在其与需求不一致时生成建议。"
+
 msgid "Keep your numbers through plan updates?"
 msgstr "更新计划时是否保留您的数量和日期？"
 
@@ -19606,8 +19645,8 @@ msgstr "原材料测量点"
 msgid "Material Planning"
 msgstr "物料规划"
 
-msgid "Material planning shows only the actions and suggested orders due within this many days from today, so far-out needs stay out of the way until they matter. An item's own planning horizon overrides this default."
-msgstr "物料规划仅显示今天起 X 天内到期的操作和建议订单，以便远期需求不会造成干扰，直到需要时才显示。该物料自己的计划周期会覆盖此默认值。"
+msgid "Material planning shows only the actions and suggested orders due within this many days from today, so far-out needs stay out of the way until they matter. It only changes what you see: MRP still plans the rest. An item's own planning horizon overrides this default."
+msgstr "物料计划仅显示从今天起此天数内到期的操作和建议订单，使较远的需求在变得重要之前不会造成干扰。这只改变显示内容：MRP 仍会计划其余部分。物料自身的计划期间会覆盖此默认值。"
 
 msgid "Material pre-selection disabled"
 msgstr "原材料预选已禁用"
@@ -20317,11 +20356,11 @@ msgstr "MRP 时间表"
 msgid "MRP schedule updated"
 msgstr "MRP排程已更新"
 
-msgid "MRP Suggestions"
+msgid "MRP suggestion"
 msgstr "MRP 建议"
 
-msgid "MRP suggests moving an existing order only when its date is off by more than this many days. Smaller gaps are left alone so the worklist stays quiet."
-msgstr "MRP 仅在现有订单的日期偏差超过此天数时才建议移动订单。较小的偏差将被忽略，以保持工作列表的清晰。"
+msgid "MRP Suggestions"
+msgstr "MRP 建议"
 
 msgid "Multiple jobs can run on this process at the same time — e.g. a laser table, furnace, or plating bath"
 msgstr "多个作业可以同时在此工序上运行 — 例如激光切割机、炉子或电镀槽"
@@ -23762,6 +23801,9 @@ msgstr "营业外收入总账科目，用于记录销售型租赁净投资每月
 msgid "Other payments it funds or refunds are unapplied from it first; they stay posted."
 msgstr "其所资助或退款的其他付款须先从其中取消核销；这些付款保持已过账状态。"
 
+msgid "Other Planned Orders"
+msgstr "其他计划订单"
+
 msgid "Other Sources"
 msgstr "其他来源"
 
@@ -24848,9 +24890,6 @@ msgstr "计划订单已确认"
 msgid "Planned order returned to MRP"
 msgstr "计划订单已退回 MRP"
 
-msgid "Planned Orders"
-msgstr "计划订单"
-
 msgid "Planned purchase order"
 msgstr "计划采购订单"
 
@@ -24922,9 +24961,6 @@ msgstr "计划采购订单跳过审批"
 
 msgid "Planning rounds suggested replenishment up to a whole multiple of this number."
 msgstr "计划将建议的补货数量舍入至该数字的整数倍。"
-
-msgid "Planning shows only the actions and suggested orders due within this many days. Leave empty to use the company default, or enter 0 to show everything for this item."
-msgstr "计划仅显示 X 天内到期的操作和建议订单。留空以使用公司默认值，或输入 0 以显示此物料的所有内容。"
 
 msgid "Planning time fence"
 msgstr "计划时界"
@@ -25905,6 +25941,12 @@ msgstr "从会计系统拉取"
 msgid "Pull from Inventory"
 msgstr "从库存领用"
 
+msgid "Pull-in limit"
+msgstr "提前上限"
+
+msgid "Pull-in limit (days)"
+msgstr "提前上限（天）"
+
 msgid "Pull, map, and load your data"
 msgstr "拉取、映射和加载您的数据"
 
@@ -26723,6 +26765,9 @@ msgstr "将此行中的特定追踪实体重新分配到另一个处置行。"
 
 msgid "Recalculate"
 msgstr "重新计算"
+
+msgid "Recalculate consumption rate"
+msgstr "重新计算消耗率"
 
 msgid "Recalculate Run"
 msgstr "重新运行计算"
@@ -28079,11 +28124,11 @@ msgstr "从今天起重新安排，截止日期 {rescheduledDue}"
 msgid "Reschedule tolerance"
 msgstr "改期容差"
 
-msgid "Reschedule Tolerance"
-msgstr "重新安排容差"
+msgid "Rescheduling"
+msgstr "重新排程"
 
-msgid "Reschedule tolerance updated"
-msgstr "重新安排公差已更新"
+msgid "Rescheduling updated"
+msgstr "重新排程已更新"
 
 msgid "Research (R&D tax)"
 msgstr "研究（研发税）"
@@ -29251,6 +29296,9 @@ msgstr "保存步骤"
 msgid "Save the form you're editing"
 msgstr "保存您正在编辑的表单"
 
+msgid "Save this quantity and due date on the firm order. MRP keeps them through every run."
+msgstr "将此数量和到期日保存到确认订单中。MRP 每次运行都会保留它们。"
+
 msgid "Save Trial Balance"
 msgstr "保存试算平衡表"
 
@@ -29825,6 +29873,9 @@ msgstr "选择新的负责人"
 
 msgid "Select a new parent group for this account."
 msgstr "为此账户选择新的父分组。"
+
+msgid "Select a numeric Job custom field. Use a separate field for each material."
+msgstr "选择数字类型的工单自定义字段。每种物料请使用单独的字段。"
 
 msgid "Select a plan"
 msgstr "选择计划"
@@ -35841,6 +35892,9 @@ msgstr "要测试它是否是销售，<0>为协议设定固定期限</0>。"
 msgid "To the top level"
 msgstr "到顶层"
 
+msgid "To use the transfer that started the workflow, tab to this field and type an opening brace. Choose Record under the trigger."
+msgstr "要使用启动工作流的调拨，请切换到此字段并输入左花括号，然后在触发器下选择“记录”。"
+
 msgid "To:"
 msgstr "至："
 
@@ -37130,6 +37184,9 @@ msgstr "使用不同的电子邮件"
 msgid "Use a finished sub-assembly in this step"
 msgstr "在此步骤中使用完成的子装配体"
 
+msgid "Use an operation from an earlier step if the item appears on multiple lines."
+msgstr "如果该物料出现在多行中，请使用较早步骤中的工序。"
+
 msgid "Use As Is on every part"
 msgstr "每个零件均让步使用"
 
@@ -38166,6 +38223,9 @@ msgstr "当销售订单或工单落在没有剩余预测的周次时，该订单
 msgid "When a serial or batch expires, and what happens if used after — a company policy can Warn, Block, or BlockWithOverride."
 msgstr "当序列号或批次过期时,以及之后使用时会发生什么 — 公司政策可以警告、阻止或使用覆盖阻止。"
 
+msgid "When an existing order (a purchase order, a job or a firm planned order) arrives at the wrong time, MRP can suggest moving it instead of ordering again. These settings decide when it does."
+msgstr "当现有订单（采购订单、工单或已确认的计划订单）到达时间不当时，MRP 可以建议调整其日期，而不是重新下单。这些设置决定何时进行此类建议。"
+
 msgid "When an invoice is created"
 msgstr "发票创建时"
 
@@ -38952,9 +39012,6 @@ msgstr "您需要 {pageList}：{levelName}"
 
 msgid "You need access to {pageList}"
 msgstr "您需要访问 {pageList}"
-
-msgid "You need permission to edit workflows to load these choices."
-msgstr "您需要编辑工作流的权限才能加载这些选项。"
 
 msgid "You received this item"
 msgstr "您收到了此项目"
