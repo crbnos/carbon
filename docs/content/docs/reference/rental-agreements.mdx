@@ -412,11 +412,10 @@ Close blockers. Return units, then use **"Invoice"** (**"All"** on a fixed term)
 ### Cancelling a rental agreement is refused
 Cancel blockers: "A unit is on rent; return it before cancelling the agreement", "The agreement has been invoiced; it can be closed, not cancelled", "Rental income has been recognized on this agreement; it can be closed, not cancelled", "A unit on this agreement was sold". Once anything is billed or accrued the agreement is closed instead.
 
-### "Only a Draft rental agreement, or a cancelled one that was never activated or has no units, can be deleted"
-An activated agreement keeps its billing periods and may have invoices, so it is cancelled or closed, not deleted. A cancelled one can be deleted only when it was never activated, or when cancelling dropped every unit. A unit returned before the cancel stays as a Returned line and keeps the agreement.
+### Deleting a rental agreement is refused
+"Only a Draft rental agreement, or a cancelled one that was never activated or has no units, can be deleted": an activated agreement keeps its billing periods and may have invoices, so it is cancelled or closed, not deleted. A cancelled one can be deleted only when it was never activated, or when cancelling dropped every unit. A unit returned before the cancel stays as a Returned line and keeps the agreement.
 
-### "A deposit is recorded against this rental agreement, so it is kept rather than deleted"
-Delete is refused while a deposit or refund that is not voided is linked to the agreement. Void the payment first, or cancel a draft instead.
+"A deposit is recorded against this rental agreement, so it is kept rather than deleted": delete is refused while a deposit or refund that is not voided is linked to the agreement. Void the payment first, or cancel a draft instead.
 
 ### Creating a rental shipment or receipt is refused
 Header Deliver / Return or the per-unit shortcut (`create` types `shipmentFromRentalAgreement` / `receiptFromRentalAgreement`). A shipment takes Pending units not on another open rental shipment; a receipt takes On Rent and Pending units. The agreement must be Active. The messages: "No units to deliver", "No units to return", "Only a Pending unit can be delivered", "Only a Pending or On Rent unit can be returned", "The unit is already on an open shipment", "The unit is already on an open receipt", "Rental agreement RA… is STATUS; units are delivered from an Active agreement".
