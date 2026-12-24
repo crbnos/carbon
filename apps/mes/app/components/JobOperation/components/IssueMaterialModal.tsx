@@ -310,7 +310,7 @@ function IssueMaterialBody({
             label,
             value: sn.id,
             // One line under the lot: its bin, then its expiry.
-            helper: [sn.storageUnitName ?? t`Location not known`, helper]
+            helper: [sn.storageUnitName ?? t`No storage unit`, helper]
               .filter(Boolean)
               .join(" · "),
             expirationDate: sn.expirationDate ?? null,
@@ -368,7 +368,7 @@ function IssueMaterialBody({
             label,
             value: bn.id,
             // One line under the lot: its bin, then its expiry.
-            helper: [bn.storageUnitName ?? t`Location not known`, helper]
+            helper: [bn.storageUnitName ?? t`No storage unit`, helper]
               .filter(Boolean)
               .join(" · "),
             availableQuantity: bn.quantity,
@@ -1604,20 +1604,33 @@ function IssueMaterialBody({
                         inventoryMode === "unissue" ? issuedQuantity : undefined
                       }
                     />
+                    {/* Only once the bins are read: while they load an empty
+                        list would claim no stock, and a failed read says so. */}
                     {trackingType === "Inventory" &&
-                      inventoryMode === "issue" && (
+                      inventoryMode === "issue" &&
+                      (inventoryBins.isError || inventoryBins.data?.error ? (
+                        <p className="text-sm text-destructive">
+                          {t`Failed to load the bins. Close this and try again.`}
+                        </p>
+                      ) : inventoryBins.data ? (
                         <div className="text-sm text-muted-foreground">
-                          <span className="font-medium">{t`Stock at:`} </span>
-                          {inventoryBins.data?.data.length
-                            ? inventoryBins.data.data
+                          {inventoryBins.data.data.length ? (
+                            <>
+                              <span className="font-medium">
+                                {t`Stock at:`}{" "}
+                              </span>
+                              {inventoryBins.data.data
                                 .map(
                                   (bin) =>
-                                    `${bin.storageUnitName ?? t`Location not known`} (${bin.quantity})`
+                                    `${bin.storageUnitName ?? t`No storage unit`} (${bin.quantity})`
                                 )
-                                .join(", ")
-                            : t`Location not known`}
+                                .join(", ")}
+                            </>
+                          ) : (
+                            t`No stock at this location`
+                          )}
                         </div>
-                      )}
+                      ) : null)}
                   </>
                 )}
               {issueBlocked && inventoryMode === "issue" && (

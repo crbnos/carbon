@@ -6,6 +6,7 @@ import { expect, it } from "vitest";
 import {
   buildStockItemMap,
   classifyStockRow,
+  defaultStorageUnitKey,
   isIsoDate,
   itemKey,
   type StockImportTable,
@@ -51,6 +52,7 @@ const ctx = (
   itemMap: items,
   locationIds: new Set(["loc-1", "loc-2"]),
   storageUnitMap: new Map([[storageUnitKey("loc-1", "Bin A"), "su-a"]]),
+  defaultStorageUnitMap: new Map<string, string>(),
   existingTrackedKeys: new Set<string>(),
   seenTrackedKeys: new Set<string>(),
   ...overrides
@@ -172,6 +174,66 @@ it("a named storage unit that is not in the row's location is an error", () => {
       })
     )
   ).toEqual('error: Storage unit "Bin A" not found in this location');
+});
+
+// Stock booked to no storage unit shows on the shop floor as in no bin.
+// Receipts put it in the item's default unit at the location; so does the import.
+it.each<[StockImportTable, Record<string, string>, string]>([
+  ["inventoryQuantity", { readableId: "PN-INV", quantity: "1" }, "inv-1"],
+  [
+    "batchQuantity",
+    { readableId: "PN-BATCH", batchNumber: "L1", quantity: "1" },
+    "bat-1"
+  ],
+  ["serialQuantity", { readableId: "PN-SER", serialNumber: "SN-1" }, "ser-1"]
+])(
+  "%s: a row with a blank storage unit goes to the item's default unit at its location",
+  (table, record, itemId) => {
+    const d = classify(
+      table,
+      { ...record, locationId: "loc-1", storageUnitName: " " },
+      {
+        defaultStorageUnitMap: new Map([
+          [defaultStorageUnitKey(itemId, "loc-1"), "su-default"],
+          [defaultStorageUnitKey(itemId, "loc-2"), "su-elsewhere"]
+        ])
+      }
+    );
+    expect(d.action === "post" ? d.row.storageUnitId : d.reason).toEqual(
+      "su-default"
+    );
+  }
+);
+
+it("a named storage unit wins over the item's default unit", () => {
+  const d = classify(
+    "inventoryQuantity",
+    {
+      readableId: "PN-INV",
+      locationId: "loc-1",
+      storageUnitName: "Bin A",
+      quantity: "1"
+    },
+    {
+      defaultStorageUnitMap: new Map([
+        [defaultStorageUnitKey("inv-1", "loc-1"), "su-default"]
+      ])
+    }
+  );
+  expect(d.action === "post" ? d.row.storageUnitId : d.reason).toEqual("su-a");
+});
+
+it("a blank storage unit with no default at the row's location books to no unit", () => {
+  const d = classify(
+    "inventoryQuantity",
+    { readableId: "PN-INV", locationId: "loc-2", quantity: "1" },
+    {
+      defaultStorageUnitMap: new Map([
+        [defaultStorageUnitKey("inv-1", "loc-1"), "su-default"]
+      ])
+    }
+  );
+  expect(d.action === "post" ? d.row.storageUnitId : d.reason).toEqual(null);
 });
 
 it("quantity must be a positive number", () => {

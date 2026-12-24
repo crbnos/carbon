@@ -255,7 +255,7 @@ function StockTransferLineComponent({
                       .join(", ")}
                   </>
                 ) : (
-                  <Trans>Location not known</Trans>
+                  <Trans>No stock at this location</Trans>
                 )}
               </span>
             )}
