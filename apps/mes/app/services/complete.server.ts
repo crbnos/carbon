@@ -377,13 +377,13 @@ export async function completeOperationQuantity(
       return finished(productionQuantityId);
     }
 
+    // The dialog says it was logged: a toast would say it twice.
+    if (returnResult) return logged(null, null, productionQuantityId);
     const completed = await flash(request, {
       ...success("Successfully completed part"),
       flash: "success"
     });
-    return returnResult
-      ? logged(null, null, productionQuantityId, completed)
-      : data(recorded, completed);
+    return data(recorded, completed);
   }
 }
 

@@ -396,6 +396,8 @@ test.for(["untracked", "batch"] as const)(
       productionQuantityId: log?.id
     });
     expect(log?.id).toEqual(expect.any(String));
+    // The dialog says it was logged: a toast would say it twice.
+    expect(await toast(answer)).toBeUndefined();
   }
 );
 
