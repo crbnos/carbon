@@ -904,7 +904,8 @@ export class QboProvider extends BaseProvider {
    * Fetch the active QBO chart of accounts, normalized to the
    * `{ id, code, name }` shape the settings loader / account-mapping UI
    * consumes (the same shape it builds from XeroProvider's raw list), plus
-   * the account type, whose QBO names Carbon's chart shares.
+   * the account type, whose QBO names Carbon's chart shares, and the class
+   * (`Classification`: asset, liability, equity, revenue, expense).
    * QBO account numbers (`AcctNum`) are optional, and `code` is null
    * without one: the `Id` is QBO's internal key, and read as a number it
    * would match unrelated Carbon account numbers. The name is the full
@@ -917,6 +918,7 @@ export class QboProvider extends BaseProvider {
       code: string | null;
       name: string;
       accountType: string;
+      accountClass: string | null;
     }>
   > {
     try {
@@ -928,7 +930,8 @@ export class QboProvider extends BaseProvider {
         id: account.Id,
         code: account.AcctNum ?? null,
         name: account.FullyQualifiedName ?? account.Name,
-        accountType: account.AccountType
+        accountType: account.AccountType,
+        accountClass: account.Classification ?? null
       }));
     } catch (error) {
       logger.error("Failed to fetch QuickBooks Online accounts", { error });
