@@ -1707,9 +1707,6 @@ msgstr "🚨 お知らせ：{0}にアカウントが erp.try.carbon.ms に移行
 msgid "0 operations"
 msgstr "0 件の工程"
 
-msgid "0 suggests a move for any date difference."
-msgstr "0 は任意の日付差異に対して移動を提案します。"
-
 msgid "0-4 weeks"
 msgstr "0～4週間"
 
@@ -2343,8 +2340,8 @@ msgstr "このステップで作業者が見る写真またはPDF"
 msgid "A physical pull signal — a printed card or QR code living with the stock — that raises a purchase order or a job the moment it's scanned to refill a bin."
 msgstr "物理的なプルシグナル。在庫に付属する印刷されたカードまたはQRコード。スキャンされた時点で発注書またはジョブを作成してビンを補充します。"
 
-msgid "A planned order a person has locked: MRP no longer changes its quantity or dates, still counts it as supply, and raises an action when it disagrees. Editing a planned order's quantity or due date firms it; Unfirm gives it back to MRP."
-msgstr "担当者がロックした計画オーダーです。MRP は数量や日付を変更せず、供給として計上し続け、内容に不一致がある場合はアクションを発行します。計画オーダーの数量または期日を編集すると確定されます。確定解除すると MRP に戻ります。"
+msgid "A planned order a person has locked: MRP no longer changes its quantity or dates, still counts it as supply, and raises an action when it disagrees. Firm keeps the quantity and due date shown; Unfirm gives it back to MRP."
+msgstr "担当者が確定した計画オーダー：MRPは数量と日付を変更せず、供給としては引き続き計算し、不一致があればアクションを発行します。「確定」は表示中の数量と期日を維持し、「確定解除」はMRPに再計算を任せます。"
 
 msgid "A point in one of Carbon's own flows that a workflow can watch — a job released, a quote accepted, a shipment posted — as opposed to a raw field change; it hands the workflow the records involved by id."
 msgstr "Carbon のワークフロー内のポイント（製造指図がリリース済、見積が承諾済、出荷が転記済など）で、ワークフローが監視できます。生のフィールド変更とは異なり、関連するレコードを ID で提供します。"
@@ -7870,6 +7867,9 @@ msgstr "{fieldLabel}をクリア"
 msgid "Clear {fieldName}"
 msgstr "{fieldName}をクリア"
 
+msgid "Clear {label}"
+msgstr "{label}をクリア"
+
 msgid "Clear due date"
 msgstr "期日をクリア"
 
@@ -8781,6 +8781,9 @@ msgstr "消耗品"
 
 msgid "Consumables"
 msgstr "消耗品"
+
+msgid "Consume previous batch"
+msgstr "前のバッチを消費"
 
 msgid "Consume to project"
 msgstr "プロジェクトに消費"
@@ -10593,6 +10596,9 @@ msgstr "毎日"
 msgid "Daily check-ins while your team finds its feet on the live system"
 msgstr "ライブシステムでチームが軌道に乗るまでの毎日のチェックイン"
 
+msgid "Daily rate field"
+msgstr "日次レートフィールド"
+
 msgid "Daily summary"
 msgstr "毎日のサマリー"
 
@@ -11984,6 +11990,9 @@ msgstr "計画アクション{changed}件を却下しました"
 
 msgid "Dismissed 1 planning action"
 msgstr "1 計画処理を破棄"
+
+msgid "Dismissed MRP suggestion"
+msgstr "却下されたMRP提案"
 
 msgid "Dismissed reason"
 msgstr "却下理由"
@@ -13446,6 +13455,9 @@ msgstr "ラベルを入力"
 msgid "Enter a quantity"
 msgstr "数量を入力"
 
+msgid "Enter a quantity above zero to firm this order"
+msgstr "このオーダーを確定するには、ゼロより大きい数量を入力してください"
+
 #. placeholder {0}: target.maxQuantity - 1
 msgid "Enter a quantity between 1 and {0}."
 msgstr "1～{0}の数量を入力してください。"
@@ -14891,6 +14903,12 @@ msgstr "見積明細、受注明細、売上請求書明細で発動します。
 msgid "Firm"
 msgstr "確定"
 
+msgid "Firm order saved"
+msgstr "確定オーダーを保存しました"
+
+msgid "Firm: MRP keeps this order's quantity and due date, and raises a suggestion when it disagrees."
+msgstr "確定：MRPはこのオーダーの数量と期日を維持し、不一致があれば提案を発行します。"
+
 msgid "First {count}"
 msgstr "最初の {count} 件"
 
@@ -15092,6 +15110,12 @@ msgstr "何でも構いません。彼らが適切な人を連れてきます。
 
 msgid "For example Site or Ordered by"
 msgstr "例：拠点、発注者"
+
+msgid "For example, at 14: an order due 35 days after a need stays on its date, and MRP plans a new order for the need. Leave empty for no limit."
+msgstr "例：14の場合、所要量より35日後が期日のオーダーはその日付のまま残り、MRPは所要量に対して新しいオーダーを計画します。制限なしの場合は空欄のままにしてください。"
+
+msgid "For example, at 7: an order 4 days late gets no suggestion, and one 10 days late gets an Expedite."
+msgstr "例：7の場合、4日遅れのオーダーには提案は出ず、10日遅れのオーダーには前倒しが提案されます。"
 
 msgid "For Form 6765 Section E"
 msgstr "フォーム6765セクションE用"
@@ -15539,6 +15563,9 @@ msgstr "リースに<0>詳細ステップで固定期間を設定してくださ
 
 msgid "Give the milestone a start and an end date to see its burn."
 msgstr "マイルストーンに開始日と終了日を指定してバーンダウンを表示します。"
+
+msgid "Give this order back to MRP: the next run may change its quantity and dates."
+msgstr "このオーダーをMRPに戻します：次回の実行で数量と日付が変更される場合があります。"
 
 msgid "GL"
 msgstr "総勘定元帳"
@@ -16188,20 +16215,29 @@ msgstr "計算日の後、早期支払割引が利用可能な日数。"
 msgid "How many days after the calculation date the full amount is due."
 msgstr "計算日から何日後に全額が期日となるか。"
 
-msgid "How many days ahead MRP leaves its planned orders alone. A planned order that releases within the fence keeps its quantity and dates; MRP only suggests changes to it. A new need inside the fence is planned to release when the fence ends, with an Expedite you can apply to pull it in. Enter 0 for no fence."
-msgstr "MRPが計画オーダーに手を加えない期間を日数で指定します。計画タイムフェンス内にリリースされる計画オーダーは、数量と日付を維持します。MRPはそれらに対して変更を提案するだけです。計画タイムフェンス内の新規需要は、計画タイムフェンスの終了時にリリースされるよう計画されます。前倒しを適用すると、リリースを早めることができます。0を入力すると計画タイムフェンスなしになります。"
+msgid "How many days ahead the planning pages show actions and suggested orders. It only hides later ones from view: MRP still plans them. Leave empty, or enter 0, to show everything."
+msgstr "計画画面にアクションと提案オーダーを何日先まで表示するかを指定します。表示を絞るだけで、MRPは後の分も引き続き計画します。空欄または0の場合はすべて表示します。"
 
-msgid "How many days ahead MRP leaves this item's planned orders alone. A planned order that releases within the fence keeps its quantity and dates; MRP only suggests changes to it. A new need inside the fence is planned to release when the fence ends, with an Expedite you can apply to pull it in. Leave empty to use the location's fence, or enter 0 for no fence on this item."
-msgstr "MRPがこの品目の計画オーダーに手を加えない期間を日数で指定します。計画タイムフェンス内にリリースされる計画オーダーは、数量と日付を維持します。MRPはそれらに対して変更を提案するだけです。計画タイムフェンス内の新規需要は、計画タイムフェンスの終了時にリリースされるよう計画されます。前倒しを適用すると、リリースを早めることができます。空欄のままにすると拠点の計画タイムフェンスを使用します。0を入力すると、この品目には計画タイムフェンスを設けません。"
+msgid "How many days ahead the planning pages show this item's actions and suggested orders. It only hides later ones from view: MRP still plans them. Leave empty to use the company default, or enter 0 to show everything for this item."
+msgstr "計画画面にこの品目のアクションと提案オーダーを何日先まで表示するかを指定します。表示を絞るだけで、MRPは後の分も引き続き計画します。空欄の場合は会社の既定値を使用し、0の場合はこの品目のすべてを表示します。"
 
-msgid "How many days an open order may land from the date it is needed before MRP suggests moving it. Set in Settings → Planning; the default is 7 days."
-msgstr "MRPが移動を提案する前に、オープン状態の発注がそれが必要とされる日付から到着できる日数。設定 → 計画で設定します。デフォルトは7日です。"
+msgid "How many days an existing order's date may be off from when it is needed before MRP suggests moving it (an Expedite or a Defer). Smaller differences are left alone. The default is 7 days; 0 suggests a move for any difference."
+msgstr "既存オーダーの日付が所要日からどれだけずれていたら、MRPが移動（前倒しまたは後ろ倒し）を提案するかを日数で指定します。これより小さいずれは対象外です。既定値は7日で、0の場合はどんなずれでも移動を提案します。"
+
+msgid "How many days earlier MRP may move an existing order to cover a need. Further than that, MRP plans a new order and matches the existing one to later needs, unless no new order could arrive sooner. The default is 14 days; leave empty for no limit."
+msgstr "所要量を満たすために、MRPが既存オーダーを何日前倒しできるかを指定します。これを超える場合は、より早く入荷する新しいオーダーがない限り、MRPは新規オーダーを計画し、既存オーダーは後の所要量に割り当てます。既定値は14日です。制限なしの場合は空欄のままにしてください。"
 
 msgid "How many days from invoice date this customer is given to pay; drives the default due date on customer invoices."
 msgstr "得意先が支払うまでの請求書日付からの日数。得意先請求書のデフォルト期日を設定します"
 
 msgid "How many days from invoice date this supplier expects payment; drives the default due date on bills."
 msgstr "この仕入先が請求日から支払いを期待する日数; 請求書のデフォルト期日を決定します。"
+
+msgid "How many days from today MRP leaves its planned orders as they are, because that work is already being prepared. A new need that would have to start sooner is planned to start when the fence ends, with an Expedite you can apply to rush it. Enter 0 for no fence."
+msgstr "今日から何日先までの計画オーダーを、作業が既に準備中であるためMRPが変更せずそのまま残すかを指定します。より早く開始する必要がある新しい所要量は、凍結期間の終了時に開始するよう計画され、必要に応じて前倒しを適用できます。凍結期間なしの場合は0を入力してください。"
+
+msgid "How many days from today MRP leaves this item's planned orders as they are, because that work is already being prepared. A new need that would have to start sooner is planned to start when the fence ends, with an Expedite you can apply to rush it. Leave empty to use the location's fence, or enter 0 for no fence on this item."
+msgstr "今日から何日先までのこの品目の計画オーダーを、作業が既に準備中であるためMRPが変更せずそのまま残すかを指定します。より早く開始する必要がある新しい所要量は、凍結期間の終了時に開始するよう計画され、必要に応じて前倒しを適用できます。空欄の場合は拠点の凍結期間を使用し、0の場合はこの品目には凍結期間を設けません。"
 
 msgid "How many fractional digits to keep when rounding amounts in this currency."
 msgstr "この通貨で金額を丸める場合に保持する小数位の数。"
@@ -17927,6 +17963,9 @@ msgstr "ピッキングを続ける"
 msgid "Keep this off if suppliers give you a date after they get the order."
 msgstr "仕入先が発注を受けてから日付を返す場合は、オフのままにしてください。"
 
+msgid "Keep this quantity and due date: MRP stops changing the order and raises a suggestion when it disagrees."
+msgstr "この数量と期日を維持します：MRPはオーダーの変更を停止し、不一致があれば提案を発行します。"
+
 msgid "Keep your numbers through plan updates?"
 msgstr "計画の更新後も自分の数値を維持しますか？"
 
@@ -19606,8 +19645,8 @@ msgstr "材料測定ポイント"
 msgid "Material Planning"
 msgstr "材料計画"
 
-msgid "Material planning shows only the actions and suggested orders due within this many days from today, so far-out needs stay out of the way until they matter. An item's own planning horizon overrides this default."
-msgstr "材料計画は、今日からこの日数以内に期限が到来するアクションと提案注文のみを表示するため、先のニーズは重要になるまで支障が生じません。品目独自の計画期間がこのデフォルトをオーバーライドします。"
+msgid "Material planning shows only the actions and suggested orders due within this many days from today, so far-out needs stay out of the way until they matter. It only changes what you see: MRP still plans the rest. An item's own planning horizon overrides this default."
+msgstr "資材計画では、今日からこの日数以内に期日となるアクションと提案オーダーのみを表示し、先の所要量は重要になるまで表示しません。表示を絞るだけで、MRPは残りも引き続き計画します。品目ごとの計画期間は、この既定値より優先されます。"
 
 msgid "Material pre-selection disabled"
 msgstr "材料の事前選択が無効にされました"
@@ -20317,11 +20356,11 @@ msgstr "MRP スケジュール"
 msgid "MRP schedule updated"
 msgstr "MRPスケジュールが更新されました"
 
+msgid "MRP suggestion"
+msgstr "MRP提案"
+
 msgid "MRP Suggestions"
 msgstr "MRP 提案"
-
-msgid "MRP suggests moving an existing order only when its date is off by more than this many days. Smaller gaps are left alone so the worklist stays quiet."
-msgstr "MRP は、既存の注文の日付がこの日数以上ずれている場合だけ、既存の注文の移動を提案します。より小さなギャップは放置されて、ワークリストは静かなままです。"
 
 msgid "Multiple jobs can run on this process at the same time — e.g. a laser table, furnace, or plating bath"
 msgstr "複数の製造指図がこの工法上で同時に実行できます—例：レーザーテーブル、炉、またはめっき槽"
@@ -22411,6 +22450,9 @@ msgstr "有効な従業員ではありません: {inactiveNames}"
 #. placeholder {0}: refused.reason
 msgid "Not applied: {0}"
 msgstr "未適用: {0}"
+
+msgid "Not being ordered"
+msgstr "未発注"
 
 msgid "Not calibrated"
 msgstr "検定されていない"
@@ -24848,9 +24890,6 @@ msgstr "計画オーダーを確定"
 msgid "Planned order returned to MRP"
 msgstr "計画オーダーをMRPに戻す"
 
-msgid "Planned Orders"
-msgstr "計画オーダー"
-
 msgid "Planned purchase order"
 msgstr "計画済み発注書"
 
@@ -24922,9 +24961,6 @@ msgstr "計画発注書は承認をスキップします"
 
 msgid "Planning rounds suggested replenishment up to a whole multiple of this number."
 msgstr "計画ラウンドは、この数の整数倍まで補充を提案しました。"
-
-msgid "Planning shows only the actions and suggested orders due within this many days. Leave empty to use the company default, or enter 0 to show everything for this item."
-msgstr "計画はこの日数以内に期限が到来するアクションと提案注文のみを表示します。会社のデフォルトを使用する場合は空のままにするか、この品目のすべてを表示する場合は0を入力してください。"
 
 msgid "Planning time fence"
 msgstr "計画タイムフェンス"
@@ -25905,6 +25941,12 @@ msgstr "会計から引き出す"
 msgid "Pull from Inventory"
 msgstr "在庫から引当"
 
+msgid "Pull-in limit"
+msgstr "前倒し上限"
+
+msgid "Pull-in limit (days)"
+msgstr "前倒し上限（日）"
+
 msgid "Pull, map, and load your data"
 msgstr "データをプル、マップ、ロードする"
 
@@ -26723,6 +26765,9 @@ msgstr "この行から特定の追跡対象を別の処置行に再割り当て
 
 msgid "Recalculate"
 msgstr "再計算"
+
+msgid "Recalculate consumption rate"
+msgstr "消費率を再計算"
 
 msgid "Recalculate Run"
 msgstr "再計算実行"
@@ -28079,11 +28124,11 @@ msgstr "今日から再スケジュール（期日 {rescheduledDue}）"
 msgid "Reschedule tolerance"
 msgstr "再スケジュール許容日数"
 
-msgid "Reschedule Tolerance"
-msgstr "スケジュール変更許容値"
+msgid "Rescheduling"
+msgstr "日程変更"
 
-msgid "Reschedule tolerance updated"
-msgstr "再スケジュール許容値が更新されました"
+msgid "Rescheduling updated"
+msgstr "日程変更を更新しました"
 
 msgid "Research (R&D tax)"
 msgstr "研究（R&D税）"
@@ -29251,6 +29296,9 @@ msgstr "ステップを保存"
 msgid "Save the form you're editing"
 msgstr "編集中のフォームを保存"
 
+msgid "Save this quantity and due date on the firm order. MRP keeps them through every run."
+msgstr "この数量と期日を確定オーダーに保存します。MRPは実行のたびにこれらを維持します。"
+
 msgid "Save Trial Balance"
 msgstr "試算表を保存"
 
@@ -29825,6 +29873,9 @@ msgstr "新しい責任者を選択"
 
 msgid "Select a new parent group for this account."
 msgstr "このアカウントの新しい親グループを選択してください。"
+
+msgid "Select a numeric Job custom field. Use a separate field for each material."
+msgstr "数値の製造指図カスタムフィールドを選択してください。材料ごとに別のフィールドを使用してください。"
 
 msgid "Select a plan"
 msgstr "プランを選択"
@@ -35841,6 +35892,9 @@ msgstr "販売かどうかをテストするために、<0>アグリーメント
 msgid "To the top level"
 msgstr "トップレベルへ"
 
+msgid "To use the transfer that started the workflow, tab to this field and type an opening brace. Choose Record under the trigger."
+msgstr "ワークフローを開始した転送を使用するには、このフィールドにタブで移動して開き波括弧を入力します。トリガーの下にある「レコード」を選択してください。"
+
 msgid "To:"
 msgstr "宛:"
 
@@ -37130,6 +37184,9 @@ msgstr "別のメールアドレスを使用"
 msgid "Use a finished sub-assembly in this step"
 msgstr "このステップで完成したサブアセンブリを使用"
 
+msgid "Use an operation from an earlier step if the item appears on multiple lines."
+msgstr "品目が複数の明細に現れる場合は、前のステップの工程を使用してください。"
+
 msgid "Use As Is on every part"
 msgstr "すべての部品を特採（現状使用）"
 
@@ -38166,6 +38223,9 @@ msgstr "受注または製造指図が残りの予測がない週に着地した
 msgid "When a serial or batch expires, and what happens if used after — a company policy can Warn, Block, or BlockWithOverride."
 msgstr "シリアルまたはバッチが期限切れになるとき、およびその後使用された場合に何が起こるか — 会社のポリシーは警告、ブロック、またはブロック上書きできます。"
 
+msgid "When an existing order (a purchase order, a job or a firm planned order) arrives at the wrong time, MRP can suggest moving it instead of ordering again. These settings decide when it does."
+msgstr "既存のオーダー（発注書、製造指図、確定計画オーダー）の入荷タイミングがずれている場合、MRPは再発注する代わりに移動を提案できます。これらの設定で、提案するタイミングを決定します。"
+
 msgid "When an invoice is created"
 msgstr "請求書が作成されるとき"
 
@@ -38951,9 +39011,6 @@ msgstr "{pageList}: {levelName}の権限が必要です"
 
 msgid "You need access to {pageList}"
 msgstr "{pageList}へのアクセス権が必要です"
-
-msgid "You need permission to edit workflows to load these choices."
-msgstr "これらの選択肢を読み込むには、ワークフローの編集権限が必要です。"
 
 msgid "You received this item"
 msgstr "あなたがこのアイテムを受け取りました"
