@@ -58,13 +58,25 @@ export function isCrossOriginRequestAllowed(
 }
 
 /**
- * A top-level navigation started on another site. A loader that writes on GET
- * writes nothing for these. A typed URL is `none` and the ERP→MES redirect is
- * `same-site`, but a code scanned with a phone's camera or lens app arrives
- * as `cross-site`, so a link printed on paper confirms instead of refusing.
+ * A top-level navigation a page on another site started, which
+ * `rejectCrossSiteNavigation` refuses. A typed URL or a bookmark is `none` and
+ * the ERP→MES redirect is `same-site`, so neither counts; a link behind a
+ * printed code uses `isNavigationFromThisSite` instead.
  */
 export function isCrossSiteNavigation(headers: HeaderReader): boolean {
   return headers.get("sec-fetch-site") === "cross-site";
+}
+
+/**
+ * A request a page of this site started: `same-origin`, or `same-site` (the
+ * ERP→MES redirect). `none` is not: the browser itself started it (a typed
+ * URL, a bookmark, another app handing it a link, which is how Safari opens a
+ * code the iPhone Camera read). A request without the header (plain http, an
+ * old browser) is not either.
+ */
+export function isNavigationFromThisSite(headers: HeaderReader): boolean {
+  const site = headers.get("sec-fetch-site");
+  return site === "same-origin" || site === "same-site";
 }
 
 export function createNonce(): string {

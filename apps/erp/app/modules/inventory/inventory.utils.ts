@@ -1136,3 +1136,43 @@ export function receiptLinesMissingDefaultBin(
   }
   return [...missing];
 }
+
+/** What replenishing a kanban makes, as `scanKanban` makes it. */
+export type KanbanReplenishment =
+  | { kind: "purchaseOrderLine"; supplierName: string | null }
+  | { kind: "job"; releases: boolean; startsTimer: boolean }
+  | { kind: "openJob"; jobReadableId: string }
+  | { kind: "stockTransfer"; fromStorageUnitName: string | null };
+
+/**
+ * What replenishing `card` makes, for its confirm to say before it runs. A
+ * Make card whose job is still open makes nothing: the scan opens the
+ * collision page. Auto Start starts a timer only on a job Auto Release
+ * released.
+ */
+export function kanbanReplenishment(card: {
+  replenishmentSystem: Database["public"]["Enums"]["kanbanReplenishmentSystem"];
+  autoRelease: boolean;
+  autoStartJob: boolean;
+  jobReadableId: string | null;
+  supplierName: string | null;
+  fromStorageUnitName: string | null;
+}): KanbanReplenishment {
+  switch (card.replenishmentSystem) {
+    case "Buy":
+      return { kind: "purchaseOrderLine", supplierName: card.supplierName };
+    case "Transfer":
+      return {
+        kind: "stockTransfer",
+        fromStorageUnitName: card.fromStorageUnitName
+      };
+    case "Make":
+      return card.jobReadableId
+        ? { kind: "openJob", jobReadableId: card.jobReadableId }
+        : {
+            kind: "job",
+            releases: card.autoRelease,
+            startsTimer: card.autoRelease && card.autoStartJob
+          };
+  }
+}

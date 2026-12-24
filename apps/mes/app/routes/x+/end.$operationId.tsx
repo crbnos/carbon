@@ -19,6 +19,7 @@ import { getDatabaseClient } from "#/services/database.server";
 import { erpPosting } from "#/services/erp";
 import {
   endOperationByScan,
+  scannedCompletion,
   scannedOperationConfirmation
 } from "#/services/kanban-scan.server";
 import { recordMeta } from "#/utils/meta";
@@ -51,15 +52,20 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const { operationId } = params;
   if (!operationId) throw new Error("Operation ID is required");
 
-  // Writes on GET. A camera app's scan writes nothing: the operator confirms
-  // from this page.
+  // Writes on GET. A link opened from outside Carbon writes nothing: the
+  // operator confirms from this page.
   if (mustConfirmScan(request)) {
     const { companyId } = await authorize(request, jobCompletePermission);
-    const operation = await scannedOperationConfirmation(
-      getCarbonServiceRole(),
-      { request, companyId, operationId }
-    );
-    return { operation };
+    const serviceRole = getCarbonServiceRole();
+    const [operation, completion] = await Promise.all([
+      scannedOperationConfirmation(serviceRole, {
+        request,
+        companyId,
+        operationId
+      }),
+      scannedCompletion(serviceRole, { request, companyId, operationId })
+    ]);
+    return { operation, completion };
   }
 
   return end(request, operationId);
@@ -79,12 +85,23 @@ export async function action({ request, params }: ActionFunctionArgs) {
 }
 
 export default function ConfirmEndRoute() {
-  const { operation } = useLoaderData<typeof loader>();
+  const { operation, completion } = useLoaderData<typeof loader>();
   const { t } = useLingui();
+
+  const quantity = completion?.quantity ?? 0;
+  const note =
+    quantity > 0 && completion?.finishes
+      ? t`Records ${quantity} and finishes the operation`
+      : quantity > 0
+        ? t`Records ${quantity}`
+        : completion?.finishes
+          ? t`Finishes the operation`
+          : null;
 
   return (
     <ScannedOperationConfirmation
       operation={operation}
+      note={note}
       confirmLabel={t`Complete`}
     />
   );

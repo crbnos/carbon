@@ -8,19 +8,23 @@ import { Button } from "./Button";
 import { Heading } from "./Heading";
 
 /**
- * What a printed code's link shows when it was opened from another site, such
- * as a phone's camera app: nothing has happened yet. The confirm button posts
- * to the route's own action at the same URL, which does what the scan asks.
+ * What a printed code's link shows when it was opened from outside Carbon,
+ * such as a phone's camera app: nothing has happened yet. The confirm button
+ * posts to the route's own action at the same URL, which does what the scan
+ * asks.
  */
 export function ScanConfirmation({
   title,
   details,
+  note,
   confirmLabel,
   cancelTo
 }: {
   title: string;
   /** What tells the person it is the right record; empty ones are left out. */
   details: Array<string | number | null>;
+  /** What confirming does beyond the label: how much it records, a timer. */
+  note?: string | null;
   confirmLabel: string;
   cancelTo: string;
 }) {
@@ -39,6 +43,7 @@ export function ScanConfirmation({
       {shownDetails && (
         <p className="text-muted-foreground text-pretty">{shownDetails}</p>
       )}
+      {note && <p className="text-pretty font-medium">{note}</p>}
       <fetcher.Form
         method="post"
         action={`${pathname}${search}`}

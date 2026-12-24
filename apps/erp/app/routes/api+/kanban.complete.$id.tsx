@@ -4,6 +4,10 @@
 
 import { notFound } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
+import {
+  markedToConfirm,
+  mustConfirmScan
+} from "@carbon/auth/middleware/security.server";
 import type { Database } from "@carbon/database";
 import { redirect, redirectExternal } from "@carbon/utils/redirect";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -21,7 +25,10 @@ async function handleKanbanComplete({
   client: SupabaseClient<Database>;
   companyId: string;
   id: string;
-}): Promise<{ data: string; error: null } | { data: null; error: string }> {
+}): Promise<
+  | { data: string; kanbanId: string | null; error: null }
+  | { data: null; error: string }
+> {
   const kanban = await getKanban(client, id, companyId);
   if (kanban.error) {
     return {
@@ -46,17 +53,22 @@ async function handleKanbanComplete({
   if (!operation) {
     return {
       data: path.to.job(kanban.data.jobId!),
+      kanbanId: kanban.data.kanbanId,
       error: null
     };
   }
 
   return {
     data: path.to.external.mesJobOperationComplete(operation.id),
+    kanbanId: kanban.data.kanbanId,
     error: null
   };
 }
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
+  // Before `authorize`, so a sign-in returns to the mark. The hop to the MES
+  // is same-site, so the MES asks only when the link it gets is marked.
+  const confirm = mustConfirmScan(request);
   const { client, companyId } = await authorize(request, {});
 
   const { id } = params;
@@ -68,7 +80,13 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     return data({ error: result.error }, { status: 400 });
   }
 
+  // The job's page only reads; the MES end link writes.
   throw result.data.startsWith("/")
     ? redirect(result.data)
-    : redirectExternal(result.data);
+    : redirectExternal(
+        // The MES confirm names the card (`scannedKanbanId`).
+        confirm
+          ? markedToConfirm(result.data, { kanban: result.kanbanId })
+          : result.data
+      );
 }

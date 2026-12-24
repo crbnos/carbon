@@ -12,6 +12,8 @@ import {
   type TestFormInput
 } from "@carbon/testing/helpers";
 import type { kanbanValidator } from "~/modules/inventory/inventory.models";
+import { erpPage } from "../../context.ts";
+import { Job } from "../production/job.ts";
 import { StockTransfer } from "./stock-transfer.ts";
 
 type KanbanInput = TestFormInput<typeof kanbanValidator>;
@@ -61,10 +63,39 @@ export class Kanban extends TestRecord<Made<typeof create>> {
     return `/api/kanban/${this.made.id}`;
   }
 
-  /** What scanning its card does: opens the stock transfer it starts. */
+  /** The link its Start card's code holds. */
+  async startCardLink() {
+    return erpPage(`/api/kanban/start/${this.made.id}`);
+  }
+
+  /** The link its Complete card's code holds. */
+  async completeCardLink() {
+    return erpPage(`/api/kanban/complete/${this.made.id}`);
+  }
+
+  /** What scanning its card from a Carbon page does: opens the stock
+   *  transfer it starts. */
   async scan() {
     await this.app.goto(await this.cardLink());
     return this.openedTransfer();
+  }
+
+  /** Scans the card of a Make kanban that does not release its jobs, from
+   *  a Carbon page: opens the draft job it makes. */
+  async scanForJob() {
+    await this.app.goto(await this.cardLink());
+    let id = "";
+    await expect
+      .poll(async () => (id = await this.ui.recordId("job").catch(() => "")), {
+        message: "the scan opened no job",
+        timeout: 30_000
+      })
+      .not.toBe("");
+    return bindRecord(
+      Job,
+      { id, readableId: await this.ui.title(), entered: {} },
+      this.context
+    );
   }
 
   /** Replenish, on the page a card scanned with a phone's camera opens:
