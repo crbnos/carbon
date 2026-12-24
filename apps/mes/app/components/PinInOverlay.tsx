@@ -35,7 +35,7 @@ import { Form, useNavigation } from "react-router";
 import { useConsolePinAction } from "#/hooks/useConsolePinAction";
 import { forgetTerminal } from "#/services/console-toggle";
 import { DISMISS_PIN_OVERLAY_SHORTCUT } from "#/shortcuts";
-import { usePeople } from "#/stores";
+import type { ConsoleOperator } from "#/types";
 import { path } from "#/utils/path";
 
 const RECENT_KEY_PREFIX = "console-recent-";
@@ -63,7 +63,7 @@ function addRecentOperator(companyId: string, userId: string) {
   }
 }
 
-type Person = { id: string; name: string; avatarUrl: string | null };
+type Person = ConsoleOperator;
 
 // While the overlay is up, everything outside it is inert: Tab stays inside
 // the dialog and assistive tech reads only the dialog (`aria-modal` alone
@@ -92,7 +92,7 @@ function useInertOutside(ref: RefObject<HTMLElement | null>) {
 
 export function PinInOverlay({
   companyId,
-  locationEmployeeIds,
+  operators: people,
   sessionUserId,
   canExitWithPin,
   hasPinnedUser = false,
@@ -100,7 +100,8 @@ export function PinInOverlay({
   onDismiss
 }: {
   companyId: string;
-  locationEmployeeIds: string[];
+  /** From the shell loader: the browser cannot read people with nobody pinned in. */
+  operators: ConsoleOperator[];
   sessionUserId?: string;
   canExitWithPin: boolean;
   hasPinnedUser?: boolean;
@@ -108,7 +109,6 @@ export function PinInOverlay({
   onDismiss?: () => void;
 }) {
   const { t } = useLingui();
-  const [people] = usePeople();
   const [search, setSearch] = useState("");
   const [selectedPerson, setSelectedPerson] = useState<Person | null>(null);
   const [pin, setPin] = useState("");
@@ -203,12 +203,9 @@ export function PinInOverlay({
 
   const operatorList = useMemo(() => {
     const query = search.toLowerCase().trim();
-    let list = sessionUserId
+    const list = sessionUserId
       ? people.filter((p) => p.id !== sessionUserId)
       : people;
-    if (locationEmployeeIds.length > 0) {
-      list = list.filter((p) => locationEmployeeIds.includes(p.id));
-    }
     const filtered = query
       ? list.filter((p) => p.name.toLowerCase().includes(query))
       : list;
@@ -229,7 +226,7 @@ export function PinInOverlay({
     const recent = sorted.filter((p) => recentIds.includes(p.id));
     const others = sorted.filter((p) => !recentIds.includes(p.id));
     return { recent, others, all: sorted };
-  }, [people, search, recentIds, locationEmployeeIds, sessionUserId]);
+  }, [people, search, recentIds, sessionUserId]);
 
   const handlePinComplete = useCallback(
     (value: string) => {

@@ -894,7 +894,6 @@
   "no-discarded-query-error::packages/jobs/src/inngest/functions/tasks/print-job-deliver.ts::const { data: route } = await client.from(\"printerRoute\")",
   "no-discarded-query-error::packages/jobs/src/inngest/functions/tasks/print-job/index.tsx::const { count: recentJobCount } = await client.from(\"printJob\")",
   "no-discarded-query-error::packages/jobs/src/inngest/functions/tasks/print-job/index.tsx::const { data: route } = await client.from(\"printerRoute\")",
-  "no-discarded-query-error::packages/jobs/src/inngest/functions/tasks/print-job/renderers.tsx::const { data } = await client.from(\"companySettings\")",
   "no-discarded-query-error::packages/jobs/src/inngest/functions/tasks/print-job/resolvers.ts::const { data: items } = await client.from(\"item\")",
   "no-discarded-query-error::packages/jobs/src/inngest/functions/tasks/print-job/resolvers.ts::const { data: job } = await client.from(\"job\")",
   "no-discarded-query-error::packages/jobs/src/inngest/functions/tasks/print-job/resolvers.ts::const { data: jobOperation } = await client.from(\"jobOperation\")",

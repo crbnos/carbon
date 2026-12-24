@@ -22,6 +22,7 @@ import { noServerFnError } from "./rules/no-server-fn-error.ts";
 import { noSilentTestPass } from "./rules/no-silent-test-pass.ts";
 import { noTryCatchInOperation } from "./rules/no-try-catch-in-operation.ts";
 import { noUnroundedTrackedQuantity } from "./rules/no-unrounded-tracked-quantity.ts";
+import { noWaitForResponse } from "./rules/no-wait-for-response.ts";
 import { noZeroConcurrency } from "./rules/no-zero-concurrency.ts";
 import { outboundMailThroughGate } from "./rules/outbound-mail-through-gate.ts";
 import { routeActionShape } from "./rules/route-action-shape.ts";
@@ -59,6 +60,7 @@ export default {
     "no-silent-test-pass": noSilentTestPass,
     "no-try-catch-in-operation": noTryCatchInOperation,
     "no-unrounded-tracked-quantity": noUnroundedTrackedQuantity,
+    "no-wait-for-response": noWaitForResponse,
     "no-zero-concurrency": noZeroConcurrency,
     "outbound-mail-through-gate": outboundMailThroughGate,
     "route-action-shape": routeActionShape,

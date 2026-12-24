@@ -8,15 +8,9 @@ import { type Carbon, expect, test } from "../test.ts";
 
 async function setReceived(page: Page, partNumber: string, quantity: number) {
   const input = page.getByLabel(`Received quantity for ${partNumber}`);
-  const saved = page.waitForResponse(
-    (response) =>
-      response.request().method() === "POST" &&
-      new URL(response.url()).pathname.replace(/\.data$/, "") ===
-        "/x/receipt/lines/update"
-  );
   await input.fill(String(quantity));
   await input.press("Tab");
-  expect((await saved).ok()).toBe(true);
+  await createUi(page).idle();
   await page.reload();
   await expect(input).toHaveValue(String(quantity));
 }

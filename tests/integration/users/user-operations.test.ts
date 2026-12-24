@@ -364,7 +364,10 @@ test("revoking several invites queues their deactivations with the request's IP"
     { ipAddress: ORIGIN.ip, userAgent: ORIGIN.userAgent },
     { ipAddress: ORIGIN.ip, userAgent: ORIGIN.userAgent }
   ]);
-  const queued = await people.queued();
+  // Revocations follow the database's unordered user lookup.
+  const queued = (await people.queued()).sort((left, right) =>
+    String(left.id).localeCompare(String(right.id))
+  );
   expect(queued).toEqual([
     deactivation(people, a!, expect.any(String)),
     deactivation(people, b!, queued[0]!.revokedAt)
@@ -397,7 +400,8 @@ test("revoking leaves an invite accepted after the check, and its account, alone
       active: true,
       isMember: true
     });
-    expect((await people.queued()).map((event) => event.id)).toEqual(rest);
+    const queued = (await people.queued()).map((event) => event.id);
+    expect(queued.sort()).toEqual(rest.sort());
   }
 });
 
@@ -424,7 +428,8 @@ test("invites stay revoked when queuing their deactivation fails, and a second r
 
   const retried = await revokeInvites(ctx, { userIds: [a!, b!] });
   expect(retried).toBeOk({ revoked: 0 });
-  expect((await people.queued()).map((event) => event.id)).toEqual([a, b]);
+  const queued = (await people.queued()).map((event) => event.id);
+  expect(queued.sort()).toEqual([a, b]);
   expect([
     (await people.stateOf(a!)).revokedAt,
     (await people.stateOf(b!)).revokedAt

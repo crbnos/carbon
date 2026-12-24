@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { generateKanbanLabelZPL } from "./KanbanLabelZPL";
+import { generatePickLabelZPL } from "./PickLabelZPL";
 import { generateProductLabelZPL } from "./ProductLabelZPL";
 import { generateStorageUnitLabelZPL } from "./StorageUnitLabelZPL";
 
@@ -14,6 +15,7 @@ export type { ZplLabelGeometry } from "./utils";
 export { getZplLabelGeometry, zplFieldData, zplLabelHeader } from "./utils";
 export {
   generateKanbanLabelZPL,
+  generatePickLabelZPL,
   generateProductLabelZPL,
   generateStorageUnitLabelZPL
 };
