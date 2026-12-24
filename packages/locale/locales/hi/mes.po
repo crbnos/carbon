@@ -1306,6 +1306,9 @@ msgstr "Due {0} के लिए"
 msgid "Due Date"
 msgstr "नियत तिथि"
 
+msgid "Due first"
+msgstr "पहले देय"
+
 #. placeholder {0}: board.dueSoon.days
 msgid "Due in the next {0} days?"
 msgstr "अगले {0} दिनों में देय?"
@@ -3872,6 +3875,9 @@ msgstr "ठोस"
 
 msgid "Something else"
 msgstr "कुछ और"
+
+msgid "Sort jobs"
+msgstr "जॉब क्रमबद्ध करें"
 
 msgid "Source"
 msgstr "स्रोत"

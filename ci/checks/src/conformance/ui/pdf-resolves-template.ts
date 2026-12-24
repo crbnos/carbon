@@ -40,7 +40,8 @@ export const pdfResolvesTemplate = defineCheck({
       "KanbanLabelPDF",
       "StorageUnitLabelPDF",
       "ProductLabelPDF",
-      "PartialIdTagPDF"
+      "PartialIdTagPDF",
+      "PickLabelPDF"
     ]);
     const pending = new Set([
       "ContractFinancingRequestPDF",

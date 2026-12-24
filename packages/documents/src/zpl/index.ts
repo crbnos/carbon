@@ -4,6 +4,7 @@
 
 import { generateKanbanLabelZPL } from "./KanbanLabelZPL";
 import { generatePartialIdTagZPL } from "./PartialIdTagZPL";
+import { generatePickLabelZPL } from "./PickLabelZPL";
 import { generateProductLabelZPL } from "./ProductLabelZPL";
 import { generateStorageUnitLabelZPL } from "./StorageUnitLabelZPL";
 
@@ -18,6 +19,7 @@ export { getZplLabelGeometry, zplFieldData, zplLabelHeader } from "./utils";
 export {
   generateKanbanLabelZPL,
   generatePartialIdTagZPL,
+  generatePickLabelZPL,
   generateProductLabelZPL,
   generateStorageUnitLabelZPL
 };

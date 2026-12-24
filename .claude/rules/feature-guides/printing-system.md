@@ -5,6 +5,9 @@ paths:
   - "packages/lib/src/partial-id-tag-print.server.ts"
   - "packages/lib/src/partial-id-tag-render.server.ts"
   - "packages/lib/src/label-company.server.ts"
+  - "packages/database/src/pick-labels.ts"
+  - "packages/lib/src/pick-label-document.server.ts"
+  - "apps/mes/app/services/pickLabel.server.ts"
 ---
 
 # Printing system: files outside its folder

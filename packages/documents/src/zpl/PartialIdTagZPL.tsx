@@ -4,9 +4,10 @@
 
 import { DEFAULT_LABEL_DPI } from "@carbon/utils/labels";
 import { parseAbsolute, toCalendarDate } from "@internationalized/date";
+import { fitLabelText } from "../labels/label-fit";
 import type { ResolvedLabelLogo } from "../labels/labelLogo";
 import { type DocumentFormats, formatDocumentDate } from "../utils/formats";
-import { fitKanbanLabelText, wrapKanbanLabelText } from "./KanbanLabelZPL";
+import { wrapKanbanLabelText } from "./KanbanLabelZPL";
 import { qrModuleCount } from "./ProductLabelZPL";
 import { zplFieldData } from "./utils";
 
@@ -272,32 +273,24 @@ export function partialIdTagTexts(
     .filter(Boolean)
     .join("   ");
   return {
-    title: fitKanbanLabelText(
+    title: fitLabelText(
       PARTIAL_ID_TAG_CAPTIONS.title,
       layout.titleWidth,
       layout.titleSize
     ),
-    customer: fitKanbanLabelText(
+    customer: fitLabelText(
       item.customerName ?? "",
       layout.fullWidth,
       layout.customerSize
     ),
-    part: fitKanbanLabelText(
-      item.itemReadableId,
-      layout.fullWidth,
-      layout.partSize
-    ),
+    part: fitLabelText(item.itemReadableId, layout.fullWidth, layout.partSize),
     description: wrapKanbanLabelText(
       item.itemDescription ?? "",
       layout.fullWidth,
       layout.descriptionSize
     ),
-    job: fitKanbanLabelText(
-      item.jobReadableId,
-      layout.halfWidth,
-      layout.jobSize
-    ),
-    jobQuantity: fitKanbanLabelText(
+    job: fitLabelText(item.jobReadableId, layout.halfWidth, layout.jobSize),
+    jobQuantity: fitLabelText(
       item.jobQuantity,
       layout.halfWidth,
       layout.jobSize
@@ -309,13 +302,13 @@ export function partialIdTagTexts(
       layout.quantitySize
     ),
     batch: item.batchNumber
-      ? fitKanbanLabelText(
+      ? fitLabelText(
           `${PARTIAL_ID_TAG_CAPTIONS.batch} ${item.batchNumber}`,
           layout.columnWidth,
           layout.batchSize
         )
       : null,
-    container: fitKanbanLabelText(
+    container: fitLabelText(
       partialIdTagContainerText(item),
       layout.fullWidth,
       layout.barTextSize
@@ -325,7 +318,7 @@ export function partialIdTagTexts(
       layout.fullWidth,
       layout.remarksSize
     ),
-    footer: fitKanbanLabelText(footer, layout.fullWidth, layout.footerSize)
+    footer: fitLabelText(footer, layout.fullWidth, layout.footerSize)
   };
 }
 

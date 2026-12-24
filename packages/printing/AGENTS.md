@@ -4,7 +4,11 @@ Printing: which printer a document goes to, the print job queue's types and read
 
 ## The rules are the test titles
 
-This package has no tests. `tests/integration/settings/settings-operations.test.ts` covers the printer settings operations. `tests/integration/mes/partial-id-tag-print.test.ts` covers the delivery of a partial ID tag's job (`deliverPrintJob`): its tag check and its print record. Nothing covers routing, the cache or any other delivery.
+```bash
+cd packages/printing && pnpm exec vitest list
+```
+
+- Only the pick label's print permission has a test here (`src/registry.test.ts`). `tests/integration/settings/settings-operations.test.ts` covers the printer settings operations. `tests/integration/mes/partial-id-tag-print.test.ts` covers the delivery of a partial ID tag's job (`deliverPrintJob`): its tag check and its print record. Nothing covers routing, the cache or any other delivery.
 
 ## Rules no test proves yet
 
@@ -19,7 +23,7 @@ This package has no tests. `tests/integration/settings/settings-operations.test.
 - Document to context to printer: `getPrinterContextForSource`, `resolveContextAssignment` in `src/assignments.ts`.
 - What can be printed for a source document: `documentTypeRegistry` (`packages/printing/src/registry.ts`).
 - The cached answer the server uses: `getCachedPrinterConfig` (`packages/printing/src/cache.server.ts`).
-- Making and delivering a job: `packages/jobs/src/inngest/functions/tasks/print-job/index.tsx` and `packages/jobs/src/inngest/functions/tasks/print-job-deliver.ts`.
+- Making and delivering a job: `packages/jobs/src/inngest/functions/tasks/print-job/index.tsx` and `packages/jobs/src/inngest/functions/tasks/print-job-deliver.ts`. Each document type's read and render: `documentTypePrinters` (`packages/jobs/src/inngest/functions/tasks/print-job/printers.tsx`).
 - The browser side: `PrintingProvider` (`packages/printing/src/ui/PrintingProvider.tsx`), `usePrinting` (`packages/printing/src/ui/PrintingProvider.tsx`), `PrintButton` (`packages/printing/src/ui/PrintButton.tsx`).
 
 ## Domain terms

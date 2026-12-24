@@ -1306,6 +1306,9 @@ msgstr "기한 {0}"
 msgid "Due Date"
 msgstr "마감일"
 
+msgid "Due first"
+msgstr "납기 빠른순"
+
 #. placeholder {0}: board.dueSoon.days
 msgid "Due in the next {0} days?"
 msgstr "다음 {0}일 내에 예정됨?"
@@ -3872,6 +3875,9 @@ msgstr "단색"
 
 msgid "Something else"
 msgstr "기타"
+
+msgid "Sort jobs"
+msgstr "작업 지시 정렬"
 
 msgid "Source"
 msgstr "소스"

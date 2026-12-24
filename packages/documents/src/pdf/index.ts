@@ -25,6 +25,7 @@ import JobTravelerPDF, { JobTravelerPageContent } from "./JobTravelerPDF";
 import KanbanLabelPDF from "./KanbanLabelPDF";
 import PackingSlipPDF from "./PackingSlipPDF";
 import PartialIdTagPDF, { withPartialIdTagQrCodes } from "./PartialIdTagPDF";
+import PickLabelPDF, { getPickLabelPages } from "./PickLabelPDF";
 import { DOCUMENT_PDFS } from "./preview-documents";
 import ProductionRecordPDF from "./ProductionRecordPDF";
 import ProductLabelPDF from "./ProductLabelPDF";
@@ -84,6 +85,7 @@ export {
   DOCUMENT_PDFS,
   ensureFont,
   Footer,
+  getPickLabelPages,
   getPurchaseOrderDisplayId,
   getQuoteDisplayId,
   getSafeFontFamily,
@@ -93,6 +95,7 @@ export {
   KanbanLabelPDF,
   PackingSlipPDF,
   PartialIdTagPDF,
+  PickLabelPDF,
   ProductionRecordPDF,
   ProductLabelPDF,
   ProjectReaderPDF,

@@ -1306,6 +1306,9 @@ msgstr "Due {0}"
 msgid "Due Date"
 msgstr "Due Date"
 
+msgid "Due first"
+msgstr "Due first"
+
 #. placeholder {0}: board.dueSoon.days
 msgid "Due in the next {0} days?"
 msgstr "Due in the next {0} days?"
@@ -3872,6 +3875,9 @@ msgstr "Solid"
 
 msgid "Something else"
 msgstr "Something else"
+
+msgid "Sort jobs"
+msgstr "Sort jobs"
 
 msgid "Source"
 msgstr "Source"

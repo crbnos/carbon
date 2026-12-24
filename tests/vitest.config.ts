@@ -44,6 +44,7 @@ const ALONE = [
 // These sign a user's token with the local stack's JWT secret and call its API;
 // every other file keeps the stubs below, so a route's own client reaches nothing.
 const AS_A_USER = [
+  "integration/production/batch-refill.test.ts",
   "integration/items/change-notice-new-item-as-user.test.ts",
   "integration/mes/console-toggle.test.ts",
   "integration/platform/console-operator-client.test.ts",

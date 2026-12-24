@@ -56,7 +56,7 @@ import {
   getApiKeyRecord,
   hashApiKey
 } from "./api-key.server";
-import { logAuthEvent } from "./auth-events.server";
+import { logPermissionDenied } from "./auth-events.server";
 import { getCompanyPlanId, isCarbonOwnedCompany } from "./company.server";
 import { resolveConsolePinIn } from "./console-pin.server";
 import {
@@ -425,7 +425,7 @@ async function authenticate(
     // redirect: there is no page in the apps to send them to.
     const portal =
       refusedBy.role === "customer" || refusedBy.role === "supplier";
-    logAuthEvent("permission_denied", {
+    logPermissionDenied({
       userId,
       actor: email,
       companyId,
