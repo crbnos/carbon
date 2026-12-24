@@ -102368,6 +102368,7 @@ export type Database = {
           replenishmentSystem: Database["public"]["Enums"]["itemReplenishmentSystem"];
           revision: string | null;
           revisions: Json | null;
+          searchText: string | null;
           supersessionMode:
             | Database["public"]["Enums"]["supersessionMode"]
             | null;

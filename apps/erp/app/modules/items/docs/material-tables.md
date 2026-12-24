@@ -12,6 +12,10 @@ cd tests && pnpm exec vitest list integration/items/item-write-transactions -t "
 # A generated ID's name; taxonomy writes
 cd tests && pnpm exec vitest list integration/items/item-operations -t "a material whose ID is generated"
 cd tests && pnpm exec vitest list integration/items/item-quality-document-guards -t "material taxonomy"
+# A material's items and sizes; the materials list export
+cd apps/erp && pnpm exec vitest list app/modules/items/items.utils app/modules/items/ui/item-list-export
+# The materials list search
+cd tests && pnpm exec vitest list integration/items/materials-list
 ```
 
 ## Rules no test proves yet
@@ -28,6 +32,7 @@ cd tests && pnpm exec vitest list integration/items/item-quality-document-guards
 - The rules it applies: `resolveMaterialProperties`, `checkMaterialProperties`, `generateMaterialIdentity` (`apps/erp/app/modules/items/items.service.ts`).
 - Sizes: `newMaterialRevisions`; each new size becomes a revision through `createRevision`.
 - The readable id lock: `lockMaterialReadableId`, `lockMaterialReadableIds` (sorted, old and new id).
+- The materials list: `getMaterials` searches the view's `searchText`; its Sizes column, CSV export and right-click Sizes menu read the view's revisions through `getMaterialSizes` and `getMaterialItems` (`apps/erp/app/modules/items/items.utils.ts`) and `MATERIAL_LIST_EXPORT_VALUES` (`apps/erp/app/modules/items/ui/item-list-export.ts`).
 
 ## Domain terms
 
@@ -37,7 +42,8 @@ cd tests && pnpm exec vitest list integration/items/item-quality-document-guards
 - No audit columns — `materialDimension`, `materialFinish`, `materialGrade` and `materialType` have none, so their writers stamp only `companyId`. Their seed ids are readable words, not generated ids.
 - Generated ID — with `materialGeneratedIds` on, the readable id and name come from the property codes and names once the material has a substance and a form. Until then it keeps its id.
 - Left-behind row — no code deletes a material row when its items go. A create of the same id takes the row over: the insert updates on conflict.
-- `materials` view — one row per material with its latest item, the property names and its revisions.
+- `materials` view — one row per material. Its item columns are one item's: the active one with a size, newest first. `revisions` lists every item; `searchText` holds every item's readable id, name, description, MPN and supplier part numbers, one value per line, so no search word matches across two.
+- Materials list — one row per material. It lists every size and sets the one its other columns describe in bold, exports the bare material ID, and finds the material by any of its sizes.
 
 ## Never
 

@@ -43,6 +43,7 @@ import {
 } from "~/modules/items/items.service";
 import {
   ITEM_LIST_EXPORT_VALUES,
+  MATERIAL_LIST_EXPORT_VALUES,
   PART_LIST_EXPORT_VALUES
 } from "~/modules/items/ui/item-list-export";
 import { getCompanySettings } from "~/modules/settings/settings.service";
@@ -86,7 +87,7 @@ export const materialsList = withItemExport(
     service: getMaterials,
     params: { supplierId: "supplierId" }
   }),
-  ITEM_LIST_EXPORT_VALUES
+  MATERIAL_LIST_EXPORT_VALUES
 );
 
 export const toolsList = withItemExport(
