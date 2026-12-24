@@ -19,6 +19,7 @@ import {
   type GeneratedPlannedOrder,
   plannedOrderNaturalKey
 } from "./planned-orders.ts";
+import type { DeletedPlanningActionRow } from "./planning-action-write.ts";
 
 const BATCH_SIZE = 500;
 
@@ -417,6 +418,117 @@ export function diffPlannedOrders(args: {
  * Set-based: one DELETE, one `UPDATE … FROM (VALUES …)` and one INSERT per
  * 500 rows, each scoped by `companyId`.
  */
+/** How many Planned rows one run's write inserted, updated and deleted. */
+export type PlannedOrderWriteCounts = {
+  created: number;
+  updated: number;
+  deleted: number;
+};
+
+/**
+ * One planned order a run's write changed, for the run log
+ * (`planningRunChange`). The values are the order as the write left it
+ * (Created, Updated) or as it was (Deleted); `previous*` is set on Updated only.
+ * An update can change none of these: the diff also writes the order's
+ * `lowLevelCode` and `quantityTrace`, which the log does not keep.
+ */
+export type PlannedOrderChange = {
+  change: "Created" | "Updated" | "Deleted";
+  plannedOrderId: string;
+  itemId: string;
+  locationId: string;
+  planningSegmentId: string;
+  orderType: "Make" | "Buy";
+  quantity: number;
+  scrapQuantity: number;
+  dueDate: string;
+  releaseDate: string;
+  supplierId: string | null;
+  previousQuantity: number | null;
+  previousScrapQuantity: number | null;
+  previousDueDate: string | null;
+  previousReleaseDate: string | null;
+  previousSupplierId: string | null;
+};
+
+const NO_PREVIOUS = {
+  previousQuantity: null,
+  previousScrapQuantity: null,
+  previousDueDate: null,
+  previousReleaseDate: null,
+  previousSupplierId: null
+};
+
+/**
+ * The changes of one diff, as written: deletes, then updates, then inserts.
+ * `existing` holds every row the diff read; `idByKey` names each inserted
+ * order's new id.
+ */
+export function plannedOrderChanges(args: {
+  diff: Pick<PlannedOrderDiff, "inserts" | "updates" | "deleteIds">;
+  existing: StoredPlannedOrder[];
+  idByKey: ReadonlyMap<string, string>;
+}): PlannedOrderChange[] {
+  const rowById = new Map(args.existing.map((row) => [row.id, row]));
+  const changes: PlannedOrderChange[] = [];
+  for (const id of args.diff.deleteIds) {
+    const row = rowById.get(id);
+    if (!row) continue;
+    changes.push({
+      change: "Deleted",
+      plannedOrderId: row.id,
+      itemId: row.itemId,
+      locationId: row.locationId,
+      planningSegmentId: row.planningSegmentId,
+      orderType: row.orderType as PlannedOrderChange["orderType"],
+      quantity: row.quantity,
+      scrapQuantity: row.scrapQuantity,
+      dueDate: row.dueDate,
+      releaseDate: row.releaseDate,
+      supplierId: row.supplierId,
+      ...NO_PREVIOUS
+    });
+  }
+  for (const { id, order } of args.diff.updates) {
+    const row = rowById.get(id);
+    changes.push({
+      change: "Updated",
+      plannedOrderId: id,
+      ...orderValues(order),
+      previousQuantity: row?.quantity ?? null,
+      previousScrapQuantity: row?.scrapQuantity ?? null,
+      previousDueDate: row?.dueDate ?? null,
+      previousReleaseDate: row?.releaseDate ?? null,
+      previousSupplierId: row?.supplierId ?? null
+    });
+  }
+  for (const order of args.diff.inserts) {
+    const id = args.idByKey.get(order.naturalKey);
+    if (!id) continue;
+    changes.push({
+      change: "Created",
+      plannedOrderId: id,
+      ...orderValues(order),
+      ...NO_PREVIOUS
+    });
+  }
+  return changes;
+}
+
+function orderValues(order: GeneratedPlannedOrder) {
+  return {
+    itemId: order.itemId,
+    locationId: order.locationId,
+    planningSegmentId: order.planningSegmentId,
+    orderType: order.orderType,
+    quantity: order.quantity,
+    scrapQuantity: order.scrapQuantity,
+    dueDate: order.dueDate,
+    releaseDate: order.releaseDate,
+    supplierId: order.supplierId
+  };
+}
+
 export async function writePlannedOrderDiff(
   trx: Kysely<DB>,
   args: {
@@ -428,14 +540,31 @@ export async function writePlannedOrderDiff(
     updatedAt: string;
     snapshot?: PlannedOrderSnapshot;
   }
-): Promise<Map<string, string>> {
+): Promise<{
+  idByKey: Map<string, string>;
+  counts: PlannedOrderWriteCounts;
+  changes: PlannedOrderChange[];
+  /**
+   * The worklist's actions on the planned orders this write deleted: the
+   * foreign key deletes them with their order, so the worklist's own diff
+   * never sees them go. As they were, for the run log.
+   */
+  cascadedActions: DeletedPlanningActionRow[];
+}> {
   const { companyId, userId, updatedAt } = args;
   await lockCompanyPlanning(trx, companyId);
 
   if (args.snapshot) {
     await assertPlannedOrdersUnchanged(trx, companyId, args.snapshot);
   }
-  if (args.locationIds.length === 0) return new Map();
+  if (args.locationIds.length === 0) {
+    return {
+      idByKey: new Map(),
+      counts: { created: 0, updated: 0, deleted: 0 },
+      changes: [],
+      cascadedActions: []
+    };
+  }
 
   const locationIds = new Set(args.locationIds);
   const rows = await trx
@@ -461,26 +590,56 @@ export async function writePlannedOrderDiff(
     .where("locationId", "in", args.locationIds)
     .execute();
 
+  const existing = rows.map((row) => ({
+    ...row,
+    quantity: Number(row.quantity),
+    scrapQuantity: Number(row.scrapQuantity),
+    dueDate: toIsoDate(row.dueDate)!,
+    releaseDate: toIsoDate(row.releaseDate)!
+  }));
   const diff = diffPlannedOrders({
-    existing: rows.map((row) => ({
-      ...row,
-      quantity: Number(row.quantity),
-      scrapQuantity: Number(row.scrapQuantity),
-      dueDate: toIsoDate(row.dueDate)!,
-      releaseDate: toIsoDate(row.releaseDate)!
-    })),
+    existing,
     generated: args.generated.filter((order) =>
       locationIds.has(order.locationId)
     ),
     heldPlannedOrderIds: new Set(args.heldPlannedOrderIds)
   });
 
+  const cascadedActions: DeletedPlanningActionRow[] = [];
   for (let i = 0; i < diff.deleteIds.length; i += BATCH_SIZE) {
+    const batch = diff.deleteIds.slice(i, i + BATCH_SIZE);
+    // read before the delete takes them; Actioned rows are history, which
+    // the worklist's diff leaves alone too
+    cascadedActions.push(
+      ...(await trx
+        .selectFrom("planningAction")
+        .select([
+          "id",
+          "itemId",
+          "locationId",
+          "planningSegmentId",
+          "type",
+          "status",
+          "suggestedQuantity",
+          "suggestedDate",
+          "latestOrderDate",
+          "supplierId",
+          "plannedOrderId",
+          "jobId",
+          "purchaseOrderLineId",
+          "policyName",
+          "reason"
+        ])
+        .where("companyId", "=", companyId)
+        .where("status", "!=", "Actioned")
+        .where("plannedOrderId", "in", batch)
+        .execute())
+    );
     await trx
       .deleteFrom("plannedOrder")
       .where("companyId", "=", companyId)
       .where("status", "=", "Planned")
-      .where("id", "in", diff.deleteIds.slice(i, i + BATCH_SIZE))
+      .where("id", "in", batch)
       .execute();
   }
 
@@ -552,5 +711,14 @@ export async function writePlannedOrderDiff(
     }
   }
 
-  return idByKey;
+  return {
+    idByKey,
+    counts: {
+      created: diff.inserts.length,
+      updated: diff.updates.length,
+      deleted: diff.deleteIds.length
+    },
+    changes: plannedOrderChanges({ diff, existing, idByKey }),
+    cascadedActions
+  };
 }

@@ -257,6 +257,196 @@ export function diffPlanningActions(args: {
 }
 
 /**
+ * The columns an update can change that only keep an action current: the
+ * week it is measured in, the date its horizon reads, its order-by date and
+ * its owner. An update of these alone is routine; the MRP Runs drawer folds
+ * such rows away, but keeps them.
+ */
+export const ROUTINE_ACTION_FIELDS: ReadonlySet<string> = new Set([
+  "periodId",
+  "horizonDate",
+  "latestOrderDate",
+  "assignee"
+]);
+
+/**
+ * One action a run created, updated or deleted, as the run log keeps it
+ * (`planningRunActionChange`): the action as the run left it, or as it was
+ * when the run deleted it. An update holds each column it changed.
+ */
+export type PlanningActionChange = {
+  change: "Created" | "Updated" | "Deleted";
+  planningActionId: string;
+  itemId: string;
+  locationId: string;
+  planningSegmentId: string;
+  type: PlanningActionType;
+  status: "Open" | "Dismissed";
+  suggestedQuantity: number;
+  suggestedDate: string;
+  latestOrderDate: string | null;
+  supplierId: string | null;
+  plannedOrderId: string | null;
+  jobId: string | null;
+  purchaseOrderLineId: string | null;
+  policyName: string | null;
+  reason: string | null;
+  routine: boolean;
+  /** Updated only: every column the run changed, from and to. */
+  fieldChanges: Record<string, { from: unknown; to: unknown }> | null;
+};
+
+/**
+ * The run log's rows for one written diff: the created actions (with the ids
+ * their insert returned, in order), the updates, then the deleted ones, and
+ * the routine updates last, so a run past the log's limit loses those first.
+ */
+export function planningActionChanges(args: {
+  existing: ExistingPlanningAction[];
+  diff: PlanningActionDiff;
+  insertedIds: string[];
+}): PlanningActionChange[] {
+  const { existing, diff, insertedIds } = args;
+  const existingById = new Map(existing.map((row) => [row.id, row]));
+
+  const fromAction = (
+    row: Omit<ExistingPlanningAction, "id">,
+    id: string
+  ): Omit<PlanningActionChange, "change" | "routine" | "fieldChanges"> => ({
+    planningActionId: id,
+    itemId: row.itemId,
+    locationId: row.locationId,
+    planningSegmentId: row.planningSegmentId ?? COMMON_SEGMENT,
+    type: row.type,
+    status: row.status,
+    suggestedQuantity: row.suggestedQuantity,
+    suggestedDate: row.suggestedDate,
+    latestOrderDate: row.latestOrderDate ?? null,
+    supplierId: row.supplierId ?? null,
+    plannedOrderId: row.plannedOrderId ?? null,
+    jobId: row.jobId ?? null,
+    purchaseOrderLineId: row.purchaseOrderLineId ?? null,
+    policyName: row.policyName ?? null,
+    reason: row.reason ?? null
+  });
+
+  const created = diff.inserts.flatMap((candidate, i) => {
+    const id = insertedIds[i];
+    if (!id) return [];
+    return [
+      {
+        ...fromAction(
+          {
+            ...candidate,
+            status: "Open",
+            horizonDate: candidate.horizonDate,
+            plannedOrderId: candidate.plannedOrderId ?? null,
+            assigneeOverridden: false
+          },
+          id
+        ),
+        change: "Created" as const,
+        routine: false,
+        fieldChanges: null
+      }
+    ];
+  });
+
+  const updated = diff.updates.flatMap(({ id, patch }) => {
+    const before = existingById.get(id);
+    if (!before) return [];
+    const after = { ...before, ...patch } as ExistingPlanningAction;
+    const fieldChanges = Object.fromEntries(
+      Object.entries(patch).map(([column, to]) => [
+        column,
+        { from: (before as Record<string, unknown>)[column] ?? null, to }
+      ])
+    );
+    return [
+      {
+        ...fromAction(after, id),
+        change: "Updated" as const,
+        routine: Object.keys(patch).every((column) =>
+          ROUTINE_ACTION_FIELDS.has(column)
+        ),
+        fieldChanges
+      }
+    ];
+  });
+
+  const deleted = diff.deleteIds.flatMap((id) => {
+    const before = existingById.get(id);
+    if (!before) return [];
+    return [
+      {
+        ...fromAction(before, id),
+        change: "Deleted" as const,
+        routine: false,
+        fieldChanges: null
+      }
+    ];
+  });
+
+  return [
+    ...created,
+    ...updated.filter((change) => !change.routine),
+    ...deleted,
+    ...updated.filter((change) => change.routine)
+  ];
+}
+
+/** An action as it was, for the log's row of its delete. */
+export type DeletedPlanningActionRow = {
+  id: string;
+  itemId: string;
+  locationId: string;
+  planningSegmentId: string | null;
+  type: string;
+  status: string;
+  suggestedQuantity: number | string;
+  suggestedDate: string | Date;
+  latestOrderDate: string | Date | null;
+  supplierId: string | null;
+  plannedOrderId: string | null;
+  jobId: string | null;
+  purchaseOrderLineId: string | null;
+  policyName: string | null;
+  reason: string | null;
+};
+
+/**
+ * The log's rows for actions deleted with their planned order: the run
+ * deleted the order, and the foreign key the action with it, so the
+ * worklist's diff never saw them go.
+ */
+export function deletedPlanningActionChanges(
+  rows: DeletedPlanningActionRow[]
+): PlanningActionChange[] {
+  return rows.map((row) => ({
+    change: "Deleted",
+    planningActionId: row.id,
+    itemId: row.itemId,
+    locationId: row.locationId,
+    planningSegmentId: row.planningSegmentId ?? COMMON_SEGMENT,
+    type: row.type as PlanningActionType,
+    status: row.status as PlanningActionChange["status"],
+    suggestedQuantity: Number(row.suggestedQuantity),
+    suggestedDate: toIsoDate(row.suggestedDate)!,
+    latestOrderDate: row.latestOrderDate
+      ? toIsoDate(row.latestOrderDate)
+      : null,
+    supplierId: row.supplierId,
+    plannedOrderId: row.plannedOrderId,
+    jobId: row.jobId,
+    purchaseOrderLineId: row.purchaseOrderLineId,
+    policyName: row.policyName,
+    reason: row.reason,
+    routine: false,
+    fieldChanges: null
+  }));
+}
+
+/**
  * The Postgres type of every column a diff patch can set: the cast each
  * `VALUES` column needs, since a bound parameter arrives untyped. A patch key
  * missing here is a programming error and throws before anything is written.
@@ -340,8 +530,9 @@ export async function writePlanningActionDiff(
     diff: PlanningActionDiff;
     updatedAt: string;
   }
-): Promise<void> {
+): Promise<{ insertedIds: string[] }> {
   const { companyId, userId, diff, updatedAt } = args;
+  const insertedIds: string[] = [];
 
   for (let i = 0; i < diff.deleteIds.length; i += BATCH_SIZE) {
     await trx
@@ -389,7 +580,7 @@ export async function writePlanningActionDiff(
 
   for (let i = 0; i < diff.inserts.length; i += BATCH_SIZE) {
     const chunk = diff.inserts.slice(i, i + BATCH_SIZE);
-    await trx
+    const rows = await trx
       .insertInto("planningAction")
       .values(
         chunk.map((candidate) => ({
@@ -420,8 +611,12 @@ export async function writePlanningActionDiff(
           createdBy: userId
         }))
       )
+      // one id per row, in the order of the VALUES
+      .returning("id")
       .execute();
+    insertedIds.push(...rows.map((row) => row.id));
   }
+  return { insertedIds };
 }
 
 /**
@@ -538,7 +733,14 @@ export async function writePlanningActions(
      *  `PlanningWeekChangedError` before any read or write. */
     weekStartDay?: WeekStartDay;
   }
-): Promise<PlanningActionDiff | null> {
+): Promise<
+  | (PlanningActionDiff & {
+      changes: PlanningActionChange[];
+      /** The company's Open actions after the write, in its transaction. */
+      openActionCount: number;
+    })
+  | null
+> {
   const { companyId, userId, candidates, periods, pegging } = args;
   return db.transaction().execute(async (trx) => {
     await lockCompanyPlanning(trx, companyId);
@@ -631,7 +833,7 @@ export async function writePlanningActions(
       toleranceDays: args.toleranceDays
     });
 
-    await writePlanningActionDiff(trx, {
+    const { insertedIds } = await writePlanningActionDiff(trx, {
       companyId,
       userId,
       diff,
@@ -649,7 +851,20 @@ export async function writePlanningActions(
       logger.info("project pegs written", { companyId, ...pegs });
     }
 
-    return diff;
+    // under the lock, so no other run's write lands between this one and
+    // the count the run log keeps for it
+    const open = await trx
+      .selectFrom("planningAction")
+      .select(sql<number>`count(*)::int`.as("count"))
+      .where("companyId", "=", companyId)
+      .where("status", "=", "Open")
+      .executeTakeFirstOrThrow();
+
+    return {
+      ...diff,
+      changes: planningActionChanges({ existing, diff, insertedIds }),
+      openActionCount: open.count
+    };
   });
 }
 

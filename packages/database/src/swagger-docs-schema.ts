@@ -32354,6 +32354,303 @@ export default {
         tags: ["supplierStage"]
       }
     },
+    "/planningRunChange": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.planningRunId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.change"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.plannedOrderId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.itemId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.locationId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.planningSegmentId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.orderType"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.quantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.dueDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.releaseDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.supplierId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.previousQuantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.previousDueDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.previousReleaseDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.previousSupplierId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.updatedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.scrapQuantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.previousScrapQuantity"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/planningRunChange"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["planningRunChange"]
+      },
+      post: {
+        parameters: [
+          {
+            $ref: "#/parameters/body.planningRunChange"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/preferPost"
+          }
+        ],
+        responses: {
+          "201": {
+            description: "Created"
+          }
+        },
+        tags: ["planningRunChange"]
+      },
+      delete: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.planningRunId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.change"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.plannedOrderId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.itemId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.locationId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.planningSegmentId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.orderType"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.quantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.dueDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.releaseDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.supplierId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.previousQuantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.previousDueDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.previousReleaseDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.previousSupplierId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.updatedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.scrapQuantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.previousScrapQuantity"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["planningRunChange"]
+      },
+      patch: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.planningRunId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.change"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.plannedOrderId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.itemId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.locationId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.planningSegmentId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.orderType"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.quantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.dueDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.releaseDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.supplierId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.previousQuantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.previousDueDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.previousReleaseDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.previousSupplierId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.updatedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.scrapQuantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.previousScrapQuantity"
+          },
+          {
+            $ref: "#/parameters/body.planningRunChange"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["planningRunChange"]
+      }
+    },
     "/salesOrderPayment": {
       get: {
         parameters: [
@@ -68718,6 +69015,321 @@ export default {
           }
         },
         tags: ["groups_recursive"]
+      }
+    },
+    "/planningRunActionChange": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.planningRunId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.change"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.planningActionId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.itemId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.locationId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.planningSegmentId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.type"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.status"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.suggestedQuantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.suggestedDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.latestOrderDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.supplierId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.plannedOrderId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.jobId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.purchaseOrderLineId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.policyName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.reason"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.routine"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.fieldChanges"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.updatedAt"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/planningRunActionChange"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["planningRunActionChange"]
+      },
+      post: {
+        parameters: [
+          {
+            $ref: "#/parameters/body.planningRunActionChange"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/preferPost"
+          }
+        ],
+        responses: {
+          "201": {
+            description: "Created"
+          }
+        },
+        tags: ["planningRunActionChange"]
+      },
+      delete: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.planningRunId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.change"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.planningActionId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.itemId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.locationId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.planningSegmentId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.type"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.status"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.suggestedQuantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.suggestedDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.latestOrderDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.supplierId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.plannedOrderId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.jobId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.purchaseOrderLineId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.policyName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.reason"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.routine"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.fieldChanges"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.updatedAt"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["planningRunActionChange"]
+      },
+      patch: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.planningRunId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.change"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.planningActionId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.itemId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.locationId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.planningSegmentId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.type"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.status"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.suggestedQuantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.suggestedDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.latestOrderDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.supplierId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.plannedOrderId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.jobId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.purchaseOrderLineId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.policyName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.reason"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.routine"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.fieldChanges"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunActionChange.updatedAt"
+          },
+          {
+            $ref: "#/parameters/body.planningRunActionChange"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["planningRunActionChange"]
       }
     },
     "/feedback": {
@@ -109293,6 +109905,276 @@ export default {
           }
         },
         tags: ["customerAsset"]
+      }
+    },
+    "/planningRun": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.planningRun.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.trigger"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.triggerReason"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.status"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.startedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.completedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.itemCount"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.plannedOrdersCreated"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.plannedOrdersUpdated"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.plannedOrdersDeleted"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.planningActionsCreated"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.planningActionsUpdated"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.planningActionsDeleted"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.openActionCount"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.errorMessage"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.updatedAt"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/planningRun"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["planningRun"]
+      },
+      post: {
+        parameters: [
+          {
+            $ref: "#/parameters/body.planningRun"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/preferPost"
+          }
+        ],
+        responses: {
+          "201": {
+            description: "Created"
+          }
+        },
+        tags: ["planningRun"]
+      },
+      delete: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.planningRun.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.trigger"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.triggerReason"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.status"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.startedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.completedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.itemCount"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.plannedOrdersCreated"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.plannedOrdersUpdated"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.plannedOrdersDeleted"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.planningActionsCreated"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.planningActionsUpdated"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.planningActionsDeleted"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.openActionCount"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.errorMessage"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.updatedAt"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["planningRun"]
+      },
+      patch: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.planningRun.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.trigger"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.triggerReason"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.status"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.startedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.completedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.itemCount"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.plannedOrdersCreated"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.plannedOrdersUpdated"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.plannedOrdersDeleted"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.planningActionsCreated"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.planningActionsUpdated"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.planningActionsDeleted"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.openActionCount"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.errorMessage"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRun.updatedAt"
+          },
+          {
+            $ref: "#/parameters/body.planningRun"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["planningRun"]
       }
     },
     "/supplyActual": {
@@ -163685,6 +164567,141 @@ export default {
       },
       type: "object"
     },
+    planningRunChange: {
+      required: [
+        "id",
+        "companyId",
+        "planningRunId",
+        "change",
+        "plannedOrderId",
+        "itemId",
+        "locationId",
+        "planningSegmentId",
+        "orderType",
+        "quantity",
+        "dueDate",
+        "releaseDate",
+        "createdBy",
+        "createdAt",
+        "scrapQuantity"
+      ],
+      properties: {
+        id: {
+          default: "public.id('prc'::text)",
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        planningRunId: {
+          format: "text",
+          type: "string"
+        },
+        change: {
+          enum: ["Created", "Updated", "Deleted"],
+          format: 'public."planningRunChangeType"',
+          type: "string"
+        },
+        plannedOrderId: {
+          format: "text",
+          type: "string"
+        },
+        itemId: {
+          description:
+            "Note:\nThis is a Foreign Key to `item.id`.<fk table='item' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        locationId: {
+          description:
+            "Note:\nThis is a Foreign Key to `location.id`.<fk table='location' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        planningSegmentId: {
+          default: "",
+          format: "text",
+          type: "string"
+        },
+        orderType: {
+          enum: ["Make", "Buy", "Transfer"],
+          format: 'public."plannedOrderType"',
+          type: "string"
+        },
+        quantity: {
+          format: "numeric",
+          type: "number"
+        },
+        dueDate: {
+          format: "date",
+          type: "string"
+        },
+        releaseDate: {
+          format: "date",
+          type: "string"
+        },
+        supplierId: {
+          description:
+            "Note:\nThis is a Foreign Key to `supplier.id`.<fk table='supplier' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        previousQuantity: {
+          format: "numeric",
+          type: "number"
+        },
+        previousDueDate: {
+          format: "date",
+          type: "string"
+        },
+        previousReleaseDate: {
+          format: "date",
+          type: "string"
+        },
+        previousSupplierId: {
+          description:
+            "Note:\nThis is a Foreign Key to `supplier.id`.<fk table='supplier' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        createdBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        createdAt: {
+          default: "now()",
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        updatedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        updatedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        scrapQuantity: {
+          default: 0,
+          format: "numeric",
+          type: "number"
+        },
+        previousScrapQuantity: {
+          format: "numeric",
+          type: "number"
+        }
+      },
+      type: "object"
+    },
     salesOrderPayment: {
       required: ["id", "paymentComplete", "companyId"],
       properties: {
@@ -180949,6 +181966,159 @@ export default {
         },
         user: {
           format: "jsonb"
+        }
+      },
+      type: "object"
+    },
+    planningRunActionChange: {
+      required: [
+        "id",
+        "companyId",
+        "planningRunId",
+        "change",
+        "planningActionId",
+        "itemId",
+        "locationId",
+        "planningSegmentId",
+        "type",
+        "status",
+        "suggestedQuantity",
+        "suggestedDate",
+        "routine",
+        "createdBy",
+        "createdAt"
+      ],
+      properties: {
+        id: {
+          default: "public.id('prac'::text)",
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        planningRunId: {
+          format: "text",
+          type: "string"
+        },
+        change: {
+          enum: ["Created", "Updated", "Deleted"],
+          format: 'public."planningRunChangeType"',
+          type: "string"
+        },
+        planningActionId: {
+          format: "text",
+          type: "string"
+        },
+        itemId: {
+          description:
+            "Note:\nThis is a Foreign Key to `item.id`.<fk table='item' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        locationId: {
+          description:
+            "Note:\nThis is a Foreign Key to `location.id`.<fk table='location' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        planningSegmentId: {
+          default: "",
+          format: "text",
+          type: "string"
+        },
+        type: {
+          enum: [
+            "Order",
+            "Make",
+            "Expedite",
+            "Defer",
+            "Cancel",
+            "Increase",
+            "Decrease",
+            "Release",
+            "Transfer",
+            "Borrow",
+            "Overdue"
+          ],
+          format: 'public."planningActionType"',
+          type: "string"
+        },
+        status: {
+          enum: ["Open", "Dismissed", "Actioned"],
+          format: 'public."planningActionStatus"',
+          type: "string"
+        },
+        suggestedQuantity: {
+          format: "numeric",
+          type: "number"
+        },
+        suggestedDate: {
+          format: "date",
+          type: "string"
+        },
+        latestOrderDate: {
+          format: "date",
+          type: "string"
+        },
+        supplierId: {
+          description:
+            "Note:\nThis is a Foreign Key to `supplier.id`.<fk table='supplier' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        plannedOrderId: {
+          format: "text",
+          type: "string"
+        },
+        jobId: {
+          format: "text",
+          type: "string"
+        },
+        purchaseOrderLineId: {
+          format: "text",
+          type: "string"
+        },
+        policyName: {
+          format: "text",
+          type: "string"
+        },
+        reason: {
+          format: "text",
+          type: "string"
+        },
+        routine: {
+          default: false,
+          format: "boolean",
+          type: "boolean"
+        },
+        fieldChanges: {
+          format: "jsonb"
+        },
+        createdBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        createdAt: {
+          default: "now()",
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        updatedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        updatedAt: {
+          format: "timestamp with time zone",
+          type: "string"
         }
       },
       type: "object"
@@ -200018,6 +201188,126 @@ export default {
         },
         customFields: {
           format: "jsonb"
+        }
+      },
+      type: "object"
+    },
+    planningRun: {
+      required: [
+        "id",
+        "companyId",
+        "trigger",
+        "status",
+        "startedAt",
+        "completedAt",
+        "itemCount",
+        "plannedOrdersCreated",
+        "plannedOrdersUpdated",
+        "plannedOrdersDeleted",
+        "planningActionsCreated",
+        "planningActionsUpdated",
+        "planningActionsDeleted",
+        "createdBy",
+        "createdAt"
+      ],
+      properties: {
+        id: {
+          default: "public.id('prun'::text)",
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        trigger: {
+          enum: ["Cron", "Manual", "Replan", "Document"],
+          format: 'public."planningRunTrigger"',
+          type: "string"
+        },
+        triggerReason: {
+          format: "text",
+          type: "string"
+        },
+        status: {
+          enum: ["Succeeded", "Skipped", "Failed"],
+          format: 'public."planningRunStatus"',
+          type: "string"
+        },
+        startedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        completedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        itemCount: {
+          default: 0,
+          format: "integer",
+          type: "integer"
+        },
+        plannedOrdersCreated: {
+          default: 0,
+          format: "integer",
+          type: "integer"
+        },
+        plannedOrdersUpdated: {
+          default: 0,
+          format: "integer",
+          type: "integer"
+        },
+        plannedOrdersDeleted: {
+          default: 0,
+          format: "integer",
+          type: "integer"
+        },
+        planningActionsCreated: {
+          default: 0,
+          format: "integer",
+          type: "integer"
+        },
+        planningActionsUpdated: {
+          default: 0,
+          format: "integer",
+          type: "integer"
+        },
+        planningActionsDeleted: {
+          default: 0,
+          format: "integer",
+          type: "integer"
+        },
+        openActionCount: {
+          format: "integer",
+          type: "integer"
+        },
+        errorMessage: {
+          format: "text",
+          type: "string"
+        },
+        createdBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        createdAt: {
+          default: "now()",
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        updatedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        updatedAt: {
+          format: "timestamp with time zone",
+          type: "string"
         }
       },
       type: "object"
@@ -226466,6 +227756,153 @@ export default {
       in: "query",
       type: "string"
     },
+    "body.planningRunChange": {
+      name: "planningRunChange",
+      description: "planningRunChange",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/planningRunChange"
+      }
+    },
+    "rowFilter.planningRunChange.id": {
+      name: "id",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRunChange.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRunChange.planningRunId": {
+      name: "planningRunId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRunChange.change": {
+      name: "change",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRunChange.plannedOrderId": {
+      name: "plannedOrderId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRunChange.itemId": {
+      name: "itemId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRunChange.locationId": {
+      name: "locationId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRunChange.planningSegmentId": {
+      name: "planningSegmentId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRunChange.orderType": {
+      name: "orderType",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRunChange.quantity": {
+      name: "quantity",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRunChange.dueDate": {
+      name: "dueDate",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRunChange.releaseDate": {
+      name: "releaseDate",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRunChange.supplierId": {
+      name: "supplierId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRunChange.previousQuantity": {
+      name: "previousQuantity",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRunChange.previousDueDate": {
+      name: "previousDueDate",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRunChange.previousReleaseDate": {
+      name: "previousReleaseDate",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRunChange.previousSupplierId": {
+      name: "previousSupplierId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRunChange.createdBy": {
+      name: "createdBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRunChange.createdAt": {
+      name: "createdAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRunChange.updatedBy": {
+      name: "updatedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRunChange.updatedAt": {
+      name: "updatedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRunChange.scrapQuantity": {
+      name: "scrapQuantity",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRunChange.previousScrapQuantity": {
+      name: "previousScrapQuantity",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.salesOrderPayment": {
       name: "salesOrderPayment",
       description: "salesOrderPayment",
@@ -245725,6 +247162,165 @@ export default {
     },
     "rowFilter.groups_recursive.user": {
       name: "user",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "body.planningRunActionChange": {
+      name: "planningRunActionChange",
+      description: "planningRunActionChange",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/planningRunActionChange"
+      }
+    },
+    "rowFilter.planningRunActionChange.id": {
+      name: "id",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRunActionChange.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRunActionChange.planningRunId": {
+      name: "planningRunId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRunActionChange.change": {
+      name: "change",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRunActionChange.planningActionId": {
+      name: "planningActionId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRunActionChange.itemId": {
+      name: "itemId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRunActionChange.locationId": {
+      name: "locationId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRunActionChange.planningSegmentId": {
+      name: "planningSegmentId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRunActionChange.type": {
+      name: "type",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRunActionChange.status": {
+      name: "status",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRunActionChange.suggestedQuantity": {
+      name: "suggestedQuantity",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRunActionChange.suggestedDate": {
+      name: "suggestedDate",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRunActionChange.latestOrderDate": {
+      name: "latestOrderDate",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRunActionChange.supplierId": {
+      name: "supplierId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRunActionChange.plannedOrderId": {
+      name: "plannedOrderId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRunActionChange.jobId": {
+      name: "jobId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRunActionChange.purchaseOrderLineId": {
+      name: "purchaseOrderLineId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRunActionChange.policyName": {
+      name: "policyName",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRunActionChange.reason": {
+      name: "reason",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRunActionChange.routine": {
+      name: "routine",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRunActionChange.fieldChanges": {
+      name: "fieldChanges",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRunActionChange.createdBy": {
+      name: "createdBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRunActionChange.createdAt": {
+      name: "createdAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRunActionChange.updatedBy": {
+      name: "updatedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRunActionChange.updatedAt": {
+      name: "updatedAt",
       required: false,
       in: "query",
       type: "string"
@@ -267094,6 +268690,135 @@ export default {
     },
     "rowFilter.customerAsset.customFields": {
       name: "customFields",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "body.planningRun": {
+      name: "planningRun",
+      description: "planningRun",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/planningRun"
+      }
+    },
+    "rowFilter.planningRun.id": {
+      name: "id",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRun.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRun.trigger": {
+      name: "trigger",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRun.triggerReason": {
+      name: "triggerReason",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRun.status": {
+      name: "status",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRun.startedAt": {
+      name: "startedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRun.completedAt": {
+      name: "completedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRun.itemCount": {
+      name: "itemCount",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRun.plannedOrdersCreated": {
+      name: "plannedOrdersCreated",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRun.plannedOrdersUpdated": {
+      name: "plannedOrdersUpdated",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRun.plannedOrdersDeleted": {
+      name: "plannedOrdersDeleted",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRun.planningActionsCreated": {
+      name: "planningActionsCreated",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRun.planningActionsUpdated": {
+      name: "planningActionsUpdated",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRun.planningActionsDeleted": {
+      name: "planningActionsDeleted",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRun.openActionCount": {
+      name: "openActionCount",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRun.errorMessage": {
+      name: "errorMessage",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRun.createdBy": {
+      name: "createdBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRun.createdAt": {
+      name: "createdAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRun.updatedBy": {
+      name: "updatedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRun.updatedAt": {
+      name: "updatedAt",
       required: false,
       in: "query",
       type: "string"

@@ -35,7 +35,14 @@ type NotLifecycleEnum =
   | "inspectionStatus"
   | "gaugeCalibrationStatus"
   | "modelProcessingStatus"
-  | "documentExtractionStatus";
+  | "documentExtractionStatus"
+  | "planningRunStatus";
+
+/**
+ * Append-only logs not named `…History` (`LOG_TABLES` of the same check):
+ * a row keeps a record's status as it was. Keep the two lists the same.
+ */
+type LogTable = "planningRunActionChange";
 
 type ColumnEnum<
   T extends keyof Tables,
@@ -43,7 +50,7 @@ type ColumnEnum<
 > = EnumOf<NonNullable<Tables[T]["Row"][K]>>;
 
 type LifecycleColumn = {
-  [T in keyof Tables & string]: T extends `${string}History`
+  [T in keyof Tables & string]: T extends `${string}History` | LogTable
     ? never
     : {
         [K in keyof Tables[T]["Row"] & string]: K extends

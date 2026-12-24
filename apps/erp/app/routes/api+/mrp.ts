@@ -40,7 +40,8 @@ export async function action({ request }: ActionFunctionArgs) {
     type: locationId ? "location" : "company",
     id: locationId ?? companyId,
     companyId,
-    userId
+    userId,
+    trigger: "Manual"
   });
 
   return result;

@@ -213,6 +213,8 @@ import {
   closeHolidays,
   downtimeOutages,
   type LadderShiftRow,
+  PLANNING_RUN_CHANGE_LIMIT,
+  type PlanningRunTrigger,
   remainingWorkHours,
   resolveLocationWindows,
   resolveWorkCenterWindows,
@@ -337,7 +339,8 @@ import {
   getGenericFilter,
   LIST_COUNT,
   listCount,
-  setGenericQueryFilters
+  setGenericQueryFilters,
+  takeQueryFilter
 } from "~/utils/query";
 import { ruleError, sanitize } from "~/utils/supabase";
 import {
@@ -3317,6 +3320,101 @@ export const PRODUCTION_PLANNING_PAGING: Paging = {
   ]
 };
 
+export const PLANNING_RUNS_PAGING: Paging = {
+  defaultSorts: [{ column: "startedAt", ascending: false }]
+};
+
+/**
+ * The MRP run log, newest first. `search` matches the reason or the error. An
+ * `itemId` filter keeps the runs that changed a planned order of one of those
+ * items: an empty inner embed of `planningRunChange`, so a run's changes are
+ * matched but never read.
+ */
+export async function getPlanningRuns(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  args?: GenericQueryFilters & { search: string | null }
+) {
+  const { values: itemIds, filters } = takeQueryFilter(args?.filters, "itemId");
+  const unfiltered = client
+    .from("planningRun")
+    .select(
+      "id, trigger, triggerReason, status, startedAt, completedAt, itemCount, plannedOrdersCreated, plannedOrdersUpdated, plannedOrdersDeleted, planningActionsCreated, planningActionsUpdated, planningActionsDeleted, openActionCount, errorMessage, createdBy, createdAt",
+      { count: listCount(args) }
+    );
+  let query = (
+    itemIds.length > 0
+      ? // the same columns; an empty embed adds no field to a row. A run
+        // matches when it changed the item's planned orders or its actions.
+        (client
+          .from("planningRun")
+          .select(
+            "id, trigger, triggerReason, status, startedAt, completedAt, itemCount, plannedOrdersCreated, plannedOrdersUpdated, plannedOrdersDeleted, planningActionsCreated, planningActionsUpdated, planningActionsDeleted, openActionCount, errorMessage, createdBy, createdAt, changedOrder:planningRunChange(), changedAction:planningRunActionChange()",
+            { count: listCount(args) }
+          )
+          .in("changedOrder.itemId", itemIds)
+          .in("changedAction.itemId", itemIds)
+          .or(
+            "changedOrder.not.is.null,changedAction.not.is.null"
+          ) as unknown as typeof unfiltered)
+      : unfiltered
+  ).eq("companyId", companyId);
+
+  if (args?.search) {
+    query = query.or(
+      searchFilter(["triggerReason", "errorMessage"], args.search)
+    );
+  }
+
+  if (args) {
+    query = setGenericQueryFilters(
+      query,
+      { ...args, filters },
+      PLANNING_RUNS_PAGING
+    );
+  }
+
+  return query;
+}
+
+/** One MRP run of the log. */
+export async function getPlanningRun(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  planningRunId: string
+) {
+  return client
+    .from("planningRun")
+    .select(
+      "id, trigger, triggerReason, status, startedAt, completedAt, itemCount, plannedOrdersCreated, plannedOrdersUpdated, plannedOrdersDeleted, planningActionsCreated, planningActionsUpdated, planningActionsDeleted, openActionCount, errorMessage, createdBy"
+    )
+    .eq("companyId", companyId)
+    .eq("id", planningRunId)
+    .single();
+}
+
+/**
+ * The planned orders one MRP run changed, by item and due date. A run keeps at
+ * most PLANNING_RUN_CHANGE_LIMIT of them, so one read has them all.
+ */
+export async function getPlanningRunChanges(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  planningRunId: string
+) {
+  return client
+    .from("planningRunChange")
+    .select(
+      "id, change, plannedOrderId, orderType, planningSegmentId, quantity, previousQuantity, scrapQuantity, previousScrapQuantity, dueDate, previousDueDate, releaseDate, previousReleaseDate, supplierId, previousSupplierId, itemId, locationId, item(readableIdWithRevision, name), location(name), supplier:supplier!planningRunChange_supplierId_fkey(name), previousSupplier:supplier!planningRunChange_previousSupplierId_fkey(name)"
+    )
+    .eq("companyId", companyId)
+    .eq("planningRunId", planningRunId)
+    .order("itemId")
+    .order("dueDate")
+    .order("id")
+    .limit(PLANNING_RUN_CHANGE_LIMIT);
+}
+
 export async function getProductionPlanning(
   client: SupabaseClient<Database>,
   locationId: string,
@@ -4211,6 +4309,9 @@ export async function runMRP(
     id: string;
     companyId: string;
     userId: string;
+    /** What started the run, for the MRP run log. */
+    trigger: PlanningRunTrigger;
+    triggerReason?: string;
   }
 ) {
   // Run MRP IN-PROCESS (Node). The caller's service-role client does
@@ -4248,7 +4349,8 @@ export async function requestMrpRun(ctx: ServiceContext, reason: string) {
     const { trigger } = await import("@carbon/jobs");
     await trigger("mrp-requested", {
       companyId: ctx.company.id,
-      userId: ctx.auditUserId
+      userId: ctx.auditUserId,
+      reason
     });
   } catch (error) {
     logger.error("Failed to queue an MRP run", {
@@ -4275,7 +4377,9 @@ export async function replanAfterChange(
     type: "company",
     id: ctx.company.id,
     companyId: ctx.company.id,
-    userId: ctx.auditUserId
+    userId: ctx.auditUserId,
+    trigger: "Replan",
+    triggerReason: reason
   });
   if (mrp.error) {
     logger.error("MRP failed after a planning input changed", {
@@ -35901,4 +36005,103 @@ export async function auditTraceabilityCorrection(
       error
     });
   }
+}
+
+/**
+ * The planned orders a run's changes name, as they are now: still Planned,
+ * Firm, or Converted to a job or a purchase order line. An id not found was
+ * deleted since. `plannedOrderIds` is bounded by PLANNING_RUN_CHANGE_LIMIT.
+ */
+export async function getPlannedOrdersNow(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  plannedOrderIds: string[]
+) {
+  return fetchAllByIds(plannedOrderIds, (batch) =>
+    client
+      .from("plannedOrder")
+      .select(
+        "id, status, job!plannedOrder_jobId_fkey(id, jobId), purchaseOrderLine!plannedOrder_purchaseOrderLineId_fkey(purchaseOrder!purchaseOrderLine_purchaseOrderId_fkey(id, purchaseOrderId))"
+      )
+      .in("id", batch)
+      .eq("companyId", companyId)
+      .order("id")
+  );
+}
+
+/**
+ * The planning actions one MRP run created, updated or deleted
+ * (`planningRunActionChange`), by item and date, the run's first
+ * PLANNING_RUN_CHANGE_LIMIT.
+ */
+export async function getPlanningRunActionChanges(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  planningRunId: string
+) {
+  return client
+    .from("planningRunActionChange")
+    .select(
+      "id, change, planningActionId, type, status, planningSegmentId, suggestedQuantity, suggestedDate, latestOrderDate, supplierId, plannedOrderId, jobId, purchaseOrderLineId, policyName, reason, routine, fieldChanges, itemId, locationId, item(readableIdWithRevision, name, replenishmentSystem), location(name), supplier:supplier!planningRunActionChange_supplierId_fkey(name)"
+    )
+    .eq("companyId", companyId)
+    .eq("planningRunId", planningRunId)
+    .order("itemId")
+    .order("suggestedDate")
+    .order("id")
+    .limit(PLANNING_RUN_CHANGE_LIMIT);
+}
+
+/**
+ * The planning actions a run's changes name, as they are now: Open,
+ * Dismissed or Actioned. An id not found was deleted since.
+ * `planningActionIds` is bounded by PLANNING_RUN_CHANGE_LIMIT.
+ */
+export async function getPlanningActionsNow(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  planningActionIds: string[]
+) {
+  return fetchAllByIds(planningActionIds, (batch) =>
+    client
+      .from("planningAction")
+      .select("id, status")
+      .in("id", batch)
+      .eq("companyId", companyId)
+      .order("id")
+  );
+}
+
+/** Jobs by id, for the readable number a run's change names. */
+export async function getJobNumbers(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  jobIds: string[]
+) {
+  return fetchAllByIds(jobIds, (batch) =>
+    client
+      .from("job")
+      .select("id, jobId")
+      .in("id", batch)
+      .eq("companyId", companyId)
+      .order("id")
+  );
+}
+
+/** Purchase order lines by id, with their order's number. */
+export async function getPurchaseOrderLineNumbers(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  purchaseOrderLineIds: string[]
+) {
+  return fetchAllByIds(purchaseOrderLineIds, (batch) =>
+    client
+      .from("purchaseOrderLine")
+      .select(
+        "id, purchaseOrder:purchaseOrder!purchaseOrderLine_purchaseOrderId_fkey(id, purchaseOrderId)"
+      )
+      .in("id", batch)
+      .eq("companyId", companyId)
+      .order("id")
+  );
 }

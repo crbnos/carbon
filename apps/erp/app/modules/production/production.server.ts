@@ -171,6 +171,7 @@ import {
   SCHEDULED_JOB_STATUSES,
   salesOrderToJobValidator,
   scheduleJobUpdateValidator,
+  planningRunReadersGate,
   scheduleOperationReorderValidator,
   shouldStartAssemblyPlan,
   updatePlannedOrderValidator
@@ -287,7 +288,9 @@ export const planDraftJob = defineServiceFn({
       type: "job",
       id: jobId,
       companyId,
-      userId
+      userId,
+      trigger: "Document",
+      triggerReason: `job ${jobId} planned`
     });
     if (mrp.error) {
       logger.error("MRP failed after planning a Draft job", {
@@ -383,7 +386,9 @@ export const releaseCheckedJobs = defineServiceFn({
         type: "job",
         id,
         companyId,
-        userId
+        userId,
+        trigger: "Document",
+        triggerReason: `job ${id} released`
       });
       if (mrp.error) {
         logger.error("MRP failed during job release", {
@@ -1085,7 +1090,9 @@ export const resumeJob = defineServiceFn({
       type: "job",
       id: jobId,
       companyId,
-      userId
+      userId,
+      trigger: "Document",
+      triggerReason: `job ${jobId} resumed`
     });
     if (mrp.error) {
       logger.error("MRP failed while resuming a job", {
@@ -10004,6 +10011,325 @@ export const recalculateJobRequirements = defineServiceFn({
 });
 
 /**
+ * Get one MRP run of the run log: its trigger, outcome, timing and counts.
+ *
+ * @param planningRunId - The run's id, from the MRP Runs list.
+ *
+ * @mcp read
+ */
+export const getPlanningRun = defineServiceFn({
+  input: z.looseObject({ planningRunId: z.string() }),
+  permission: planningRunReadersGate,
+  async run(ctx, input) {
+    return unwrap(
+      ctx,
+      await service.getPlanningRun(
+        ctx.asCaller.supabase,
+        ctx.company.id,
+        input.planningRunId
+      )
+    );
+  }
+});
+
+/**
+ * List the planning actions one MRP run created, updated or deleted, by item
+ * and date: the worklist's audit trail.
+ *
+ * @remarks
+ * Each row holds the action as the run left it, or as it was when the run
+ * deleted it, with the policy and reason MRP gave. An update lists every
+ * field it changed, from and to (`fields`): a supplier by name, a week by its
+ * start date. `routine` marks an update that moved only the action's week,
+ * horizon, order-by date or owner. A run keeps its first 1,000 action
+ * changes, routine updates last; its counts (`getPlanningRun`) stay exact.
+ * `now` is the action today: `Open`, `Dismissed`, `Actioned`, `Removed`
+ * (deleted since, by a later run), or `Deleted` (this run deleted it).
+ *
+ * @param planningRunId - The run's id, from the MRP Runs list.
+ *
+ * @mcp read
+ */
+export const getPlanningRunActionChanges = defineServiceFn({
+  input: z.looseObject({ planningRunId: z.string() }),
+  permission: planningRunReadersGate,
+  async run(ctx, input) {
+    const changes = unwrap(
+      ctx,
+      await service.getPlanningRunActionChanges(
+        ctx.asCaller.supabase,
+        ctx.company.id,
+        input.planningRunId
+      )
+    );
+    if (isServiceError(changes)) return changes;
+
+    const fieldChangesOf = (change: (typeof changes)[number]) =>
+      (change.fieldChanges ?? {}) as Record<
+        string,
+        { from: unknown; to: unknown }
+      >;
+    const distinct = (values: unknown[]) => [
+      ...new Set(
+        values.filter((value): value is string => typeof value === "string")
+      )
+    ];
+    const supplierIds = distinct(
+      changes.flatMap((change) => {
+        const supplier = fieldChangesOf(change).supplierId;
+        return supplier ? [supplier.from, supplier.to] : [];
+      })
+    );
+    const periodIds = distinct(
+      changes.flatMap((change) => {
+        const period = fieldChangesOf(change).periodId;
+        return period ? [period.from, period.to] : [];
+      })
+    );
+    const projectIds = distinct(
+      changes.map((change) => change.planningSegmentId)
+    );
+    const liveIds = distinct(
+      changes
+        .filter((change) => change.change !== "Deleted")
+        .map((change) => change.planningActionId)
+    );
+    const jobIds = distinct(changes.map((change) => change.jobId));
+    const lineIds = distinct(
+      changes.map((change) => change.purchaseOrderLineId)
+    );
+
+    const none = { data: [], error: null };
+    const client = ctx.asCaller.supabase;
+    const companyId = ctx.company.id;
+    const [suppliers, periods, projects, actions, jobs, lines] =
+      await Promise.all([
+        supplierIds.length === 0
+          ? none
+          : fetchAllByIds(supplierIds, (batch) =>
+              client
+                .from("supplier")
+                .select("id, name")
+                .in("id", batch)
+                .eq("companyId", companyId)
+                .order("id")
+            ),
+        periodIds.length === 0
+          ? none
+          : fetchAllByIds(periodIds, (batch) =>
+              client
+                .from("period")
+                .select("id, startDate")
+                .in("id", batch)
+                .order("id")
+            ),
+        projectIds.length === 0
+          ? none
+          : fetchAllByIds(projectIds, (batch) =>
+              client
+                .from("project")
+                .select("id, identifier, name")
+                .in("id", batch)
+                .eq("companyId", companyId)
+                .order("id")
+            ),
+        liveIds.length === 0
+          ? none
+          : service.getPlanningActionsNow(client, companyId, liveIds),
+        jobIds.length === 0
+          ? none
+          : service.getJobNumbers(client, companyId, jobIds),
+        lineIds.length === 0
+          ? none
+          : service.getPurchaseOrderLineNumbers(client, companyId, lineIds)
+      ]);
+    const failed = [suppliers, periods, projects, actions, jobs, lines].find(
+      (read) => read.error
+    );
+    if (failed?.error) {
+      return new InternalError({
+        message: "Failed to load what the MRP run's action changes name",
+        cause: failed.error
+      });
+    }
+
+    const supplierName = new Map(
+      (suppliers.data ?? []).map((row) => [row.id, row.name])
+    );
+    const periodStart = new Map(
+      (periods.data ?? []).map((row) => [row.id, row.startDate])
+    );
+    const projectById = new Map(
+      (projects.data ?? []).map((row) => [row.id, row])
+    );
+    const statusById = new Map(
+      (actions.data ?? []).map((row) => [row.id, row.status])
+    );
+    const jobById = new Map((jobs.data ?? []).map((row) => [row.id, row]));
+    const purchaseOrderByLine = new Map(
+      (lines.data ?? []).map((row) => [row.id, row.purchaseOrder])
+    );
+
+    // An update's fields as a person reads them: a supplier by name, a week
+    // by its start date; every other field as stored.
+    const readable = (field: string, value: unknown) => {
+      if (typeof value !== "string") return value ?? null;
+      if (field === "supplierId") return supplierName.get(value) ?? value;
+      if (field === "periodId") return periodStart.get(value) ?? value;
+      return value;
+    };
+
+    return changes.map((row) => {
+      const { fieldChanges: _, ...change } = row;
+      const job = change.jobId ? jobById.get(change.jobId) : undefined;
+      const purchaseOrder = change.purchaseOrderLineId
+        ? purchaseOrderByLine.get(change.purchaseOrderLineId)
+        : undefined;
+      return {
+        ...change,
+        project: change.planningSegmentId
+          ? (projectById.get(change.planningSegmentId) ?? null)
+          : null,
+        target: {
+          job: job ? { id: job.id, readableId: job.jobId } : null,
+          purchaseOrder: purchaseOrder
+            ? {
+                id: purchaseOrder.id,
+                readableId: purchaseOrder.purchaseOrderId
+              }
+            : null
+        },
+        fields: Object.entries(fieldChangesOf(row)).map(
+          ([field, { from, to }]) => ({
+            field,
+            from: readable(field, from),
+            to: readable(field, to)
+          })
+        ),
+        now: {
+          status:
+            change.change === "Deleted"
+              ? ("Deleted" as const)
+              : (statusById.get(change.planningActionId) ??
+                ("Removed" as const))
+        }
+      };
+    });
+  }
+});
+
+/**
+ * List the planned orders one MRP run created, updated or deleted, by item
+ * and due date, each with what became of it since.
+ *
+ * @remarks
+ * Each row holds the order as the run left it, or as it was when the run
+ * deleted it; an update also holds the quantity and dates it had before. A run
+ * keeps its first 1,000 changes; its counts (`getPlanningRun`) stay exact.
+ * `now` is the order today: `Planned`, `Firm`, `Converted` (with its job or
+ * purchase order), `Removed` (deleted since, by a later run or a person), or
+ * `Deleted` (this run deleted it).
+ *
+ * @param planningRunId - The run's id, from the MRP Runs list.
+ *
+ * @mcp read
+ */
+export const getPlanningRunChanges = defineServiceFn({
+  input: z.looseObject({ planningRunId: z.string() }),
+  permission: planningRunReadersGate,
+  async run(ctx, input) {
+    const changes = unwrap(
+      ctx,
+      await service.getPlanningRunChanges(
+        ctx.asCaller.supabase,
+        ctx.company.id,
+        input.planningRunId
+      )
+    );
+    if (isServiceError(changes)) return changes;
+
+    // A project with project stock nets its own segment, named by the
+    // project's id; the common segment is the empty string.
+    const projectIds = [
+      ...new Set(
+        changes.map((change) => change.planningSegmentId).filter(Boolean)
+      )
+    ];
+    const projects =
+      projectIds.length === 0
+        ? { data: [], error: null }
+        : await fetchAllByIds(projectIds, (batch) =>
+            ctx.asCaller.supabase
+              .from("project")
+              .select("id, identifier, name")
+              .in("id", batch)
+              .eq("companyId", ctx.company.id)
+              .order("id")
+          );
+    if (projects.error) {
+      return new InternalError({
+        message: "Failed to load the projects of the MRP run's changes",
+        cause: projects.error
+      });
+    }
+    const projectById = new Map(
+      (projects.data ?? []).map((project) => [project.id, project])
+    );
+
+    const liveIds = [
+      ...new Set(
+        changes
+          .filter((change) => change.change !== "Deleted")
+          .map((change) => change.plannedOrderId)
+      )
+    ];
+    const orders =
+      liveIds.length === 0
+        ? { data: [], error: null }
+        : await service.getPlannedOrdersNow(
+            ctx.asCaller.supabase,
+            ctx.company.id,
+            liveIds
+          );
+    if (orders.error) {
+      return new InternalError({
+        message: "Failed to load the planned orders of the MRP run's changes",
+        cause: orders.error
+      });
+    }
+    const orderById = new Map(
+      (orders.data ?? []).map((order) => [order.id, order])
+    );
+
+    return changes.map((change) => {
+      const order = orderById.get(change.plannedOrderId);
+      const purchaseOrder = order?.purchaseOrderLine?.purchaseOrder ?? null;
+      return {
+        ...change,
+        project: change.planningSegmentId
+          ? (projectById.get(change.planningSegmentId) ?? null)
+          : null,
+        now: {
+          status:
+            change.change === "Deleted"
+              ? ("Deleted" as const)
+              : (order?.status ?? ("Removed" as const)),
+          job: order?.job
+            ? { id: order.job.id, readableId: order.job.jobId }
+            : null,
+          purchaseOrder: purchaseOrder
+            ? {
+                id: purchaseOrder.id,
+                readableId: purchaseOrder.purchaseOrderId
+              }
+            : null
+        }
+      };
+    });
+  }
+});
+
+/**
  * Run material requirements planning (MRP) for the whole company.
  *
  * @remarks
@@ -10043,7 +10369,9 @@ export const runMRP = defineServiceFn({
         type,
         id,
         companyId: ctx.company.id,
-        userId: ctx.auditUserId
+        userId: ctx.auditUserId,
+        // a person or an agent asked for it; the tool's input stays as it is
+        trigger: "Manual"
       })
     );
   }

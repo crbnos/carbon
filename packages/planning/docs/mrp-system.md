@@ -22,7 +22,7 @@ cd tests && pnpm exec vitest list integration/planning
 ```
 
 - More database tests: `tests/integration/production/`, `tests/integration/projects/` and `tests/integration/resources/` (the files named settle-new-supply, transfer-planning-actions, move-action-pegs and location-planning-fence).
-- Browser tests of Material Planning: `tests/e2e/purchasing/planning.e2e.ts` (a reorder policy's order; Order from the drawer after Reschedule from today; Apply of a Cancel; Dismiss and Reopen; Firm and Unfirm), `tests/e2e/production/planning.e2e.ts` (Make from the drawer, then Release) and `tests/e2e/items/supersession.e2e.ts`.
+- Browser tests of Material Planning: `tests/e2e/purchasing/planning.e2e.ts` (a reorder policy's order; Order from the drawer after Reschedule from today; Apply of a Cancel; Dismiss and Reopen; Firm and Unfirm), `tests/e2e/production/planning.e2e.ts` (Make from the drawer, then Release), `tests/e2e/production/planning-run.e2e.ts` (an MRP run lists the part it planned, which opens it in Material Planning) and `tests/e2e/items/supersession.e2e.ts`.
 
 ## Rules no test proves yet
 
@@ -37,6 +37,7 @@ cd tests && pnpm exec vitest list integration/planning
 ## Where to start reading
 
 - How a key nets and explodes: `explodeBom`.
+- What a run reports: `writePlanningRun`, read by `getPlanningRuns`; the planned orders it changed: `plannedOrderChanges`, read by `getPlanningRunChanges`; the actions it changed: `planningActionChanges`, read by `getPlanningRunActionChanges`.
 - Which planned orders a run suggests: `createPlanSupply`, then `writePlannedOrderDiff`.
 - The worklist: `generatePlanningActions`, one row in `deriveRowActions`.
 - Ordering from the grid: `orderPlannedJobs`, `orderPlannedPurchases`, then `settleNewSupplyPlanningActions`.
@@ -69,7 +70,7 @@ cd tests && pnpm exec vitest list integration/planning
 ## How it connects
 
 - @carbon/planning — the engine; its guide has the run, lock and snapshot.
-- production — `runMRP` is the one way in; owns planned order changes.
+- production — `runMRP` is the one way in; owns planned order changes; lists the run log (`planning-runs.tsx`) and one run's changes (`planning-runs.$runId.tsx`, loaded by `loadPlanningRun`); purchasing lists the same log at `/x/purchasing/planning-runs`.
 - purchasing — one PO per supplier per week (`findPlanningPurchaseOrder`).
 - projects — a Transfer action becomes a Draft transfer (`applyTransferPlanningActions`); pegs follow the order (`moveActionPegsToSupply`).
 - inventory — on-hand is `itemStockQuantities` less `quantityNonNettable`.
