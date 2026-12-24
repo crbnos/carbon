@@ -104,6 +104,10 @@ import type {
 } from "~/modules/items/items.models";
 import type { ItemStorageUnitQuantities } from "~/modules/items/types";
 import { path } from "~/utils/path";
+import {
+  adjustmentModalDefaults,
+  adjustmentModalStateForOpen
+} from "./adjustmentModalState";
 
 type InventoryStorageUnitsProps = {
   pickMethod: z.infer<typeof pickMethodValidator>;
@@ -297,6 +301,27 @@ const InventoryStorageUnits = ({
   const [isEditingRow, setIsEditingRow] = useState(false);
   const [adjustmentType, setAdjustmentType] = useState<string>("Set Quantity");
 
+  // The route reuses this component for the next item, so a batch-tracked
+  // item's editing session — a picked tracked-entity row — must not survive
+  // into a plain-inventory item: `isEditing` would stay true off the stale
+  // `selectedTrackedEntityId`, the storage-unit field would lock, and the
+  // stale id would reach the submit. Reset the modal state when the item
+  // changes (#310). Setting state during render, keyed on the prop, is
+  // React's documented pattern for "reset state when a prop changes": no
+  // effect, and no frame that shows the stale values.
+  const [prevItemId, setPrevItemId] = useState(pickMethod.itemId);
+  if (pickMethod.itemId !== prevItemId) {
+    setPrevItemId(pickMethod.itemId);
+    const reset = adjustmentModalDefaults();
+    setQuantity(reset.quantity);
+    setSelectedStorageUnitId(reset.selectedStorageUnitId);
+    setSelectedTrackedEntityId(reset.selectedTrackedEntityId);
+    setSelectedReadableId(reset.selectedReadableId);
+    setSelectedProjectId(reset.selectedProjectId);
+    setIsEditingRow(reset.isEditingRow);
+    setAdjustmentType(reset.adjustmentType);
+  }
+
   const isEditing = selectedTrackedEntityId !== null;
 
   const showExpirationField = isBatch || isSerial;
@@ -330,19 +355,20 @@ const InventoryStorageUnits = ({
     currentQuantity?: number,
     projectId?: string | null
   ) => {
-    setSelectedStorageUnitId(storageUnitId || null);
-    setSelectedProjectId(projectId ?? null);
-    setSelectedTrackedEntityId(trackedEntityId || null);
-    setSelectedReadableId(readableId || null);
-    setIsEditingRow(storageUnitId !== undefined);
-    // A new serial adjustment has no "Set Quantity" option (see the options list
-    // below), so default it to a valid choice instead of an unselectable one.
-    setAdjustmentType(
-      isSerial && !trackedEntityId ? "Positive Adjmt." : "Set Quantity"
+    // The open transition is a pure function so its rules — the quantity
+    // does not carry over from the last session, and a new serial adjustment
+    // defaults to a selectable option — are unit-tested beside it.
+    const next = adjustmentModalStateForOpen(
+      { storageUnitId, trackedEntityId, readableId, currentQuantity, projectId },
+      { isSerial }
     );
-    if (currentQuantity !== undefined) {
-      setQuantity(currentQuantity);
-    }
+    setQuantity(next.quantity);
+    setSelectedStorageUnitId(next.selectedStorageUnitId);
+    setSelectedProjectId(next.selectedProjectId);
+    setSelectedTrackedEntityId(next.selectedTrackedEntityId);
+    setSelectedReadableId(next.selectedReadableId);
+    setIsEditingRow(next.isEditingRow);
+    setAdjustmentType(next.adjustmentType);
     adjustmentModal.onOpen();
   };
 
