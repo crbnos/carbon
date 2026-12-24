@@ -17,17 +17,21 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { Hidden, Number, Submit } from "~/components/Form";
 import { rescheduleToleranceValidator } from "~/modules/settings/settings.models";
 
-// One settings card = one saved concern (archetype F): the reschedule
-// tolerance MRP applies before it raises an Expedite / Defer suggestion.
+// One settings card = one saved concern (archetype F): rescheduling. The
+// tolerance MRP applies before it raises an Expedite / Defer suggestion, and
+// the pull-in limit past which it plans new supply instead of an Expedite.
 
 export function RescheduleToleranceCard({
-  rescheduleToleranceDays
+  rescheduleToleranceDays,
+  reschedulePullInLimitDays
 }: {
   rescheduleToleranceDays: number;
+  /** Null is no limit. */
+  reschedulePullInLimitDays: number | null;
 }) {
   const { t } = useLingui();
   const fetcher = useAction({
-    onSuccess: () => toast.success(t`Reschedule tolerance updated`)
+    onSuccess: () => toast.success(t`Rescheduling updated`)
   });
 
   return (
@@ -35,19 +39,22 @@ export function RescheduleToleranceCard({
       <ValidatedForm
         method="post"
         validator={rescheduleToleranceValidator}
-        defaultValues={{ days: rescheduleToleranceDays }}
+        defaultValues={{
+          days: rescheduleToleranceDays,
+          pullInLimitDays: reschedulePullInLimitDays ?? undefined
+        }}
         fetcher={fetcher}
       >
         <Hidden name="intent" value="setTolerance" />
         <CardHeader>
           <CardTitle>
-            <Trans>Reschedule Tolerance</Trans>
+            <Trans>Rescheduling</Trans>
           </CardTitle>
           <CardDescription>
             <Trans>
-              MRP suggests moving an existing order only when its date is off by
-              more than this many days. Smaller gaps are left alone so the
-              worklist stays quiet.
+              When an existing order (a purchase order, a job or a firm planned
+              order) arrives at the wrong time, MRP can suggest moving it
+              instead of ordering again. These settings decide when it does.
             </Trans>
           </CardDescription>
         </CardHeader>
@@ -56,9 +63,18 @@ export function RescheduleToleranceCard({
             <Number
               name="days"
               label={t`Tolerance (days)`}
+              termId="reschedule-tolerance"
               minValue={0}
               maxValue={365}
-              helperText={t`0 suggests a move for any date difference.`}
+              helperText={t`For example, at 7: an order 4 days late gets no suggestion, and one 10 days late gets an Expedite.`}
+            />
+            <Number
+              name="pullInLimitDays"
+              label={t`Pull-in limit (days)`}
+              termId="pull-in-limit"
+              minValue={0}
+              maxValue={365}
+              helperText={t`For example, at 14: an order due 35 days after a need stays on its date, and MRP plans a new order for the need. Leave empty for no limit.`}
             />
           </div>
         </CardContent>

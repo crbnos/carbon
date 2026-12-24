@@ -32,8 +32,9 @@ import {
   useSavingEditors
 } from "./PlanningOrderGridParts";
 
-// The drawer's Planned Orders: the planned orders MRP holds for the item
-// (Planned or Firm). A cell edit SAVES it and firms the order.
+// The drawer's Other Planned Orders: the planned orders MRP holds for the item
+// (Planned or Firm) that no suggested row stands for, and the ones with a
+// change action on them. A cell edit SAVES it and firms the order.
 
 // A planned order holds something: 0 is a Cancel, not an edit.
 const PLANNED_QUANTITY_FIELD = {
@@ -55,6 +56,9 @@ export type PlannedOrderRow = {
   isFenceHeld: boolean;
   /** False on a read-only row: no permission, or no planned order behind it. */
   isEditable: boolean;
+  /** False when the row's Firm / Unfirm is elsewhere: on the suggested row
+   *  that stands for the order. */
+  canToggleFirm: boolean;
   /** The open (else dismissed) planning action that targets this order. */
   action: PlanningAction | null;
   suggestedQuantity: number | null;
@@ -136,10 +140,10 @@ type PlannedOrdersGridProps = PlanningActionHandlers & {
 };
 
 /**
- * The planned orders MRP holds for the item: what the Suggested Jobs /
- * Suggested Orders above them will become. Like `OpenOrdersGrid`, a cell edit
- * SAVES (the edit firms the order); Firm / Unfirm decides whether MRP may
- * change the order on its next run.
+ * The planned orders MRP holds for the item that the Suggested Jobs /
+ * Suggested Orders do not show. Like `OpenOrdersGrid`, a cell edit SAVES (the
+ * edit firms the order); Firm / Unfirm decides whether MRP may change the
+ * order on its next run.
  */
 export function PlannedOrdersGrid({
   title,
@@ -162,119 +166,25 @@ export function PlannedOrdersGrid({
     PlannedOrderField
   >(onSave, PLANNED_QUANTITY_FIELD);
 
+  // The Firm column only when a row has the control: a row listed for its
+  // action alone has it on its suggested row instead.
+  const hasFirmControl =
+    Array.isArray(rows) &&
+    rows.some((row) => row.isEditable && row.canToggleFirm);
+
   // `handlers` is a rest object, new on every render, so the memo depends on
   // its members instead.
   const columns = useMemo<ColumnDef<PlannedOrderRow>[]>(
-    () => [
-      {
-        id: "status",
-        header: t`Status`,
-        size: 200,
-        cell: ({ row }) => {
-          const { status, isFenceHeld } = row.original;
-          if (!status) return null;
-          return (
-            <HStack spacing={1} className="flex-nowrap">
-              <Status
-                color={status === "Firm" ? "blue" : "gray"}
-                className="shrink-0"
-              >
-                {status === "Firm" ? t`Firm` : t`Planned`}
-              </Status>
-              {isFenceHeld && (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Badge
-                      variant="outline"
-                      // focusable: the tooltip is the only explanation
-                      tabIndex={0}
-                      className="shrink-0 gap-1"
-                    >
-                      <LuLock className="size-3" aria-hidden />
-                      <Trans>Fence</Trans>
-                    </Badge>
-                  </TooltipTrigger>
-                  <TooltipContent className="max-w-[320px] whitespace-normal">
-                    <Trans>
-                      Released inside the planning time fence: MRP keeps its
-                      quantity and dates.
-                    </Trans>
-                  </TooltipContent>
-                </Tooltip>
-              )}
-            </HStack>
-          );
-        }
-      },
-      {
-        accessorKey: "releaseDate",
-        header: t`Release Date`,
-        size: 130,
-        cell: ({ row }) => {
-          const { releaseDate } = row.original;
-          if (!releaseDate) return "—";
-          return (
-            <span
-              className={
-                // the day to release it has passed
-                releaseDate < todayIso
-                  ? "whitespace-nowrap tabular-nums font-medium text-red-500"
-                  : "whitespace-nowrap tabular-nums"
-              }
-            >
-              {formatDate(releaseDate, undefined, locale)}
-            </span>
-          );
-        }
-      },
-      {
-        accessorKey: "dueDate",
-        header: t`Due Date`,
-        size: 130,
-        cell: ({ row }) => (
-          <span className="whitespace-nowrap tabular-nums">
-            {row.original.dueDate
-              ? formatDate(row.original.dueDate, undefined, locale)
-              : "—"}
-          </span>
-        )
-      },
-      {
-        accessorKey: "quantity",
-        header: t`Quantity`,
-        size: 110,
-        cell: ({ row }) => {
-          const { quantity, quantityTrace } = row.original;
-          if (quantity === null) return "—";
-          const value = (
-            <span className="tabular-nums">{formatQuantity(quantity)}</span>
-          );
-          // The trace explains MRP's number. Once a planner edits the
-          // quantity, it would explain a number no longer shown.
-          const tracedQuantity = readQuantityTrace(quantityTrace)?.quantity;
-          const line =
-            typeof tracedQuantity === "number" &&
-            tracedQuantity !== Number(quantity)
-              ? null
-              : traceLine(quantityTrace);
-          if (!line) return value;
-          return (
-            <Tooltip>
-              <TooltipTrigger asChild>{value}</TooltipTrigger>
-              <TooltipContent className="max-w-[360px] whitespace-normal">
-                {line}
-              </TooltipContent>
-            </Tooltip>
-          );
-        }
-      },
-      {
+    () => {
+      const firmColumn: ColumnDef<PlannedOrderRow> = {
         id: "firm",
         header: "",
         size: 96,
         cell: ({ row }) => {
           const { status } = row.original;
-          if (!row.original.isEditable) return null;
+          if (!row.original.isEditable || !row.original.canToggleFirm) {
+            return null;
+          }
           if (status !== "Planned" && status !== "Firm") return null;
           return (
             <Button
@@ -292,25 +202,132 @@ export function PlannedOrdersGrid({
             </Button>
           );
         }
-      },
-      {
-        id: "suggestion",
-        header: t`Suggestion`,
-        size: 300,
-        cell: ({ row }) => {
-          const { action, suggestedQuantity } = row.original;
-          if (!action) return null;
-          return (
-            <ActionSuggestion
-              action={action}
-              suggestedQuantity={suggestedQuantity}
-              todayIso={todayIso}
-              handlers={handlers}
-            />
-          );
+      };
+      return [
+        // The suggestion before the release date: the drawer is narrow, and
+        // an Apply is what a planner acts on.
+        {
+          id: "status",
+          header: t`Status`,
+          size: 150,
+          cell: ({ row }) => {
+            const { status, isFenceHeld } = row.original;
+            if (!status) return null;
+            return (
+              <HStack spacing={1} className="flex-nowrap">
+                <Status
+                  color={status === "Firm" ? "blue" : "gray"}
+                  className="shrink-0"
+                >
+                  {status === "Firm" ? t`Firm` : t`Planned`}
+                </Status>
+                {isFenceHeld && (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Badge
+                        variant="outline"
+                        // focusable: the tooltip is the only explanation
+                        tabIndex={0}
+                        className="shrink-0 gap-1"
+                      >
+                        <LuLock className="size-3" aria-hidden />
+                        <Trans>Fence</Trans>
+                      </Badge>
+                    </TooltipTrigger>
+                    <TooltipContent className="max-w-[320px] whitespace-normal">
+                      <Trans>
+                        Released inside the planning time fence: MRP keeps its
+                        quantity and dates.
+                      </Trans>
+                    </TooltipContent>
+                  </Tooltip>
+                )}
+              </HStack>
+            );
+          }
+        },
+        {
+          accessorKey: "dueDate",
+          header: t`Due Date`,
+          size: 120,
+          cell: ({ row }) => (
+            <span className="whitespace-nowrap tabular-nums">
+              {row.original.dueDate
+                ? formatDate(row.original.dueDate, undefined, locale)
+                : "—"}
+            </span>
+          )
+        },
+        {
+          accessorKey: "quantity",
+          header: t`Quantity`,
+          size: 100,
+          cell: ({ row }) => {
+            const { quantity, quantityTrace } = row.original;
+            if (quantity === null) return "—";
+            const value = (
+              <span className="tabular-nums">{formatQuantity(quantity)}</span>
+            );
+            // The trace explains MRP's number. Once a planner edits the
+            // quantity, it would explain a number no longer shown.
+            const tracedQuantity = readQuantityTrace(quantityTrace)?.quantity;
+            const line =
+              typeof tracedQuantity === "number" &&
+              tracedQuantity !== Number(quantity)
+                ? null
+                : traceLine(quantityTrace);
+            if (!line) return value;
+            return (
+              <Tooltip>
+                <TooltipTrigger asChild>{value}</TooltipTrigger>
+                <TooltipContent className="max-w-[360px] whitespace-normal">
+                  {line}
+                </TooltipContent>
+              </Tooltip>
+            );
+          }
+        },
+        ...(hasFirmControl ? [firmColumn] : []),
+        {
+          id: "suggestion",
+          header: t`Suggestion`,
+          size: 300,
+          cell: ({ row }) => {
+            const { action, suggestedQuantity } = row.original;
+            if (!action) return null;
+            return (
+              <ActionSuggestion
+                action={action}
+                suggestedQuantity={suggestedQuantity}
+                todayIso={todayIso}
+                handlers={handlers}
+              />
+            );
+          }
+        },
+        {
+          accessorKey: "releaseDate",
+          header: t`Release Date`,
+          size: 120,
+          cell: ({ row }) => {
+            const { releaseDate } = row.original;
+            if (!releaseDate) return "—";
+            return (
+              <span
+                className={
+                  // the day to release it has passed
+                  releaseDate < todayIso
+                    ? "whitespace-nowrap tabular-nums font-medium text-red-500"
+                    : "whitespace-nowrap tabular-nums"
+                }
+              >
+                {formatDate(releaseDate, undefined, locale)}
+              </span>
+            );
+          }
         }
-      }
-    ],
+      ];
+    },
     // oxlint-disable-next-line react/exhaustive-deps -- the handler members listed ARE `handlers`
     [
       formatQuantity,
@@ -319,6 +336,7 @@ export function PlannedOrdersGrid({
       todayIso,
       firmingId,
       onToggleFirm,
+      hasFirmControl,
       t,
       handlers.currentUserId,
       handlers.canUpdate,

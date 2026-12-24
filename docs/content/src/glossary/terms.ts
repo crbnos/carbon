@@ -1402,19 +1402,24 @@ export const terms = {
     term: msg`Maximum Order Quantity`,
     definition: msg`Planning's upper bound on a single suggested replenishment; quantities above this are split into multiple orders.`
   },
+  "planning-horizon": {
+    term: msg`Planning horizon`,
+    definition: msg`How many days ahead the planning pages show actions and suggested orders. It only hides later ones from view: MRP still plans them. Leave empty, or enter 0, to show everything.`,
+    href: "/docs/reference/planning#planning-horizon"
+  },
   "item-planning-horizon": {
     term: msg`Planning Horizon (Days)`,
-    definition: msg`Planning shows only the actions and suggested orders due within this many days. Leave empty to use the company default, or enter 0 to show everything for this item.`,
+    definition: msg`How many days ahead the planning pages show this item's actions and suggested orders. It only hides later ones from view: MRP still plans them. Leave empty to use the company default, or enter 0 to show everything for this item.`,
     href: "/docs/reference/planning#planning-horizon"
   },
   "planning-time-fence": {
     term: msg`Planning time fence`,
-    definition: msg`How many days ahead MRP leaves its planned orders alone. A planned order that releases within the fence keeps its quantity and dates; MRP only suggests changes to it. A new need inside the fence is planned to release when the fence ends, with an Expedite you can apply to pull it in. Enter 0 for no fence.`,
+    definition: msg`How many days from today MRP leaves its planned orders as they are, because that work is already being prepared. A new need that would have to start sooner is planned to start when the fence ends, with an Expedite you can apply to rush it. Enter 0 for no fence.`,
     href: "/docs/reference/planning#the-planning-time-fence"
   },
   "item-planning-time-fence": {
     term: msg`Planning time fence (days)`,
-    definition: msg`How many days ahead MRP leaves this item's planned orders alone. A planned order that releases within the fence keeps its quantity and dates; MRP only suggests changes to it. A new need inside the fence is planned to release when the fence ends, with an Expedite you can apply to pull it in. Leave empty to use the location's fence, or enter 0 for no fence on this item.`,
+    definition: msg`How many days from today MRP leaves this item's planned orders as they are, because that work is already being prepared. A new need that would have to start sooner is planned to start when the fence ends, with an Expedite you can apply to rush it. Leave empty to use the location's fence, or enter 0 for no fence on this item.`,
     href: "/docs/reference/planning#the-planning-time-fence"
   },
   "planned-order": {
@@ -1424,7 +1429,7 @@ export const terms = {
   },
   "firm-planned-order": {
     term: msg`Firm`,
-    definition: msg`A planned order a person has locked: MRP no longer changes its quantity or dates, still counts it as supply, and raises an action when it disagrees. Editing a planned order's quantity or due date firms it; Unfirm gives it back to MRP.`,
+    definition: msg`A planned order a person has locked: MRP no longer changes its quantity or dates, still counts it as supply, and raises an action when it disagrees. Firm keeps the quantity and due date shown; Unfirm gives it back to MRP.`,
     href: "/docs/reference/planning#firm-unfirm-and-edit"
   },
   "convert-planned-order": {
@@ -1444,8 +1449,13 @@ export const terms = {
   },
   "reschedule-tolerance": {
     term: msg`Reschedule tolerance`,
-    definition: msg`How many days an open order may land from the date it is needed before MRP suggests moving it. Set in Settings → Planning; the default is 7 days.`,
+    definition: msg`How many days an existing order's date may be off from when it is needed before MRP suggests moving it (an Expedite or a Defer). Smaller differences are left alone. The default is 7 days; 0 suggests a move for any difference.`,
     href: "/docs/reference/planning#reschedule-tolerance"
+  },
+  "pull-in-limit": {
+    term: msg`Pull-in limit`,
+    definition: msg`How many days earlier MRP may move an existing order to cover a need. Further than that, MRP plans a new order and matches the existing one to later needs, unless no new order could arrive sooner. The default is 14 days; leave empty for no limit.`,
+    href: "/docs/reference/planning#pull-in-limit"
   },
   "responsible-employee": {
     term: msg`Responsible employee`,
