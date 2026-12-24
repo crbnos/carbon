@@ -1306,6 +1306,9 @@ msgstr "截止 {0}"
 msgid "Due Date"
 msgstr "到期日"
 
+msgid "Due first"
+msgstr "最早到期优先"
+
 #. placeholder {0}: board.dueSoon.days
 msgid "Due in the next {0} days?"
 msgstr "在接下来的 {0} 天内到期？"
@@ -3872,6 +3875,9 @@ msgstr "纯色"
 
 msgid "Something else"
 msgstr "其他"
+
+msgid "Sort jobs"
+msgstr "工单排序"
 
 msgid "Source"
 msgstr "来源"

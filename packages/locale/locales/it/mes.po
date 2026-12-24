@@ -1306,6 +1306,9 @@ msgstr "Scadenza {0}"
 msgid "Due Date"
 msgstr "Data di Scadenza"
 
+msgid "Due first"
+msgstr "Scadenza più vicina"
+
 #. placeholder {0}: board.dueSoon.days
 msgid "Due in the next {0} days?"
 msgstr "In scadenza nei prossimi {0} giorni?"
@@ -3872,6 +3875,9 @@ msgstr "Tinta unita"
 
 msgid "Something else"
 msgstr "Qualcos'altro"
+
+msgid "Sort jobs"
+msgstr "Ordina gli ordini di produzione"
 
 msgid "Source"
 msgstr "Origine"

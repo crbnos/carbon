@@ -16,6 +16,7 @@ import {
   triggerReworkInput
 } from "@carbon/api/postings";
 import type { ServiceContext } from "@carbon/api/service-fn.server";
+import { loadDemandStripes } from "@carbon/api/stock-stripes";
 import {
   type Database,
   fetchAllByIds,
@@ -96,6 +97,7 @@ import {
   productionRecordChanged,
   productionRecordSnapshotColumns
 } from "@carbon/database/production-record-reads";
+import { readRefill } from "@carbon/database/refill-reads";
 import type * as rows from "@carbon/database/rows";
 import {
   inOrder,
@@ -197,6 +199,7 @@ import {
 } from "@carbon/lib/production/refusal";
 import { numberUnitOnFirstTouch } from "@carbon/lib/production/serial-numbering";
 import type { TimerDeps } from "@carbon/lib/production/timer";
+import { resolveWorkUnit } from "@carbon/lib/production/work-unit-resolve";
 import {
   asJobSource,
   type JobSource,
@@ -327,7 +330,7 @@ import {
   invokePosting,
   updateSortOrder
 } from "~/modules/shared/shared.service";
-import type { MethodType } from "~/modules/shared/types";
+import { DataType, type MethodType } from "~/modules/shared/types";
 import type { StorageItem } from "~/types";
 import { type Cursor, encodeCursor } from "~/utils/cursor";
 import { PAGE_SIZE } from "~/utils/pagination";
@@ -35709,8 +35712,228 @@ export async function getJobMaterialIssue(
   return job && item ? { job, item, lines } : null;
 }
 
+/** A batch issue needs one open serial at the operation or one live output lot. */
+export async function resolveIssueOutput(
+  ctx: ServiceContext,
+  args: { jobOperationId: string; jobMakeMethodId: string; jobName?: string }
+) {
+  const companyId = ctx.company.id;
+  const work = await resolveWorkUnit({
+    client: ctx.asSystem.supabase,
+    companyId,
+    operationId: args.jobOperationId,
+    mode: "require"
+  });
+  if (work.kind === "refuse") return new RuleError({ message: work.message });
+  if (work.kind === "unit") return work.unitId;
+
+  const units = await getLiveMakeMethodUnits(ctx.asSystem.pg, {
+    companyId,
+    jobMakeMethodId: args.jobMakeMethodId
+  });
+  if (units.length === 1) return units[0]!;
+  return new RuleError({
+    message: !args.jobName
+      ? "The job must have one open output unit. Issue the material at the station."
+      : units.length === 0
+        ? `${args.jobName} has no unit to issue into.`
+        : `${args.jobName} has more than one unit to issue into. Issue it at the station.`
+  });
+}
+
+/** A refill belongs to the bin on a single material line. Serializing on the
+ * transfer also makes a retried workflow see the first run's Consume activity. */
+export async function applyBatchRefill(
+  ctx: ServiceContext,
+  input: {
+    stockTransferId: string;
+    jobId: string;
+    itemId: string;
+    jobOperationId?: string;
+    rateField?: string;
+  },
+  consume: boolean
+) {
+  const { jobId, stockTransferId, itemId, jobOperationId, rateField } = input;
+  const companyId = ctx.company.id;
+  const userId = ctx.auditUserId;
+  const db = ctx.asSystem.pg;
+  return withTransaction(db, async (trx) => {
+    const transfer = await trx
+      .selectFrom("stockTransfer")
+      .select(["status", "locationId", "completedAt"])
+      .where("companyId", "=", companyId)
+      .where("id", "=", stockTransferId)
+      .forUpdate()
+      .executeTakeFirst();
+    if (!transfer)
+      throw new NotFoundError({ message: "Stock transfer not found." });
+    if (transfer.status !== "Completed" || !transfer.completedAt)
+      throw new RuleError({ message: "The stock transfer must be completed." });
+    const job = await trx
+      .selectFrom("job")
+      .select(["id", "jobId", "status", "locationId", "projectId"])
+      .where("companyId", "=", companyId)
+      .where("id", "=", jobId)
+      .forUpdate()
+      .executeTakeFirst();
+    if (!job) throw new NotFoundError({ message: "Job not found." });
+    if (transfer.locationId !== job.locationId)
+      return {
+        id: jobId,
+        skipped: true,
+        summary: "The transfer is outside the job’s location. Nothing changed."
+      };
+    const lines = await trx
+      .selectFrom("jobMaterial as m")
+      .select([
+        "m.id",
+        "m.storageUnitId",
+        "m.jobOperationId",
+        "m.jobMakeMethodId",
+        "m.unitOfMeasureCode as stockUnit"
+      ])
+      .where("m.companyId", "=", companyId)
+      .where("m.jobId", "=", jobId)
+      .where("m.itemId", "=", itemId)
+      .where("m.methodType", "!=", "Make to Order")
+      .$if(!!jobOperationId, (q) =>
+        q.where("m.jobOperationId", "=", jobOperationId!)
+      )
+      .limit(2)
+      .execute();
+    const [line] = lines;
+    if (
+      !line ||
+      lines.length !== 1 ||
+      !line.jobOperationId ||
+      !line.stockUnit ||
+      !line.storageUnitId
+    )
+      throw new ValidationError({
+        message:
+          "Choose one job material with an operation and an assigned storage unit."
+      });
+    const keys = {
+      companyId,
+      jobId,
+      itemId,
+      stockTransferId,
+      materialId: line.id,
+      jobOperationId: line.jobOperationId,
+      jobMakeMethodId: line.jobMakeMethodId,
+      stockUnit: line.stockUnit,
+      storageUnitId: line.storageUnitId,
+      locationId: job.locationId
+    };
+    const refill = await readRefill(trx, keys);
+    if (refill.kind === "skip")
+      return { id: jobId, skipped: true, summary: refill.message };
+    if (refill.kind === "refuse")
+      throw new ValidationError({ message: refill.message });
+    // The original output may have finished since this transfer was posted.
+    if (consume) {
+      const replay = await trx
+        .selectFrom("trackedActivity")
+        .select([
+          sql<string>`attributes ->> 'Previous Batch'`.as("previous"),
+          sql<string>`attributes ->> 'Incoming Batch'`.as("incoming")
+        ])
+        .where("companyId", "=", companyId)
+        .where("type", "=", "Consume")
+        .where("sourceDocument", "=", "Job Material")
+        .where("sourceDocumentId", "=", line.id)
+        .where(
+          sql<string>`attributes ->> 'Refill Transfer'`,
+          "=",
+          stockTransferId
+        )
+        .executeTakeFirst();
+      if (replay) {
+        if (
+          replay.previous !== refill.trackedEntityId ||
+          replay.incoming !== refill.incomingId
+        )
+          throw new ValidationError({
+            message: "This transfer already closed a different batch."
+          });
+        return {
+          id: jobId,
+          skipped: true,
+          summary: "This refill already consumed the previous batch."
+        };
+      }
+    }
+    if (!jobStatus.is("issuable", job.status))
+      throw new RuleError({ message: "This job no longer accepts material." });
+
+    let fieldName: string | undefined;
+    if (rateField) {
+      const field = await trx
+        .selectFrom("customField")
+        .select("name")
+        .where("companyId", "=", companyId)
+        .where("table", "=", "job")
+        .where("id", "=", rateField)
+        .where("active", "=", true)
+        .where("dataTypeId", "=", DataType.Numeric)
+        .forShare()
+        .executeTakeFirst();
+      if (!field)
+        throw new ValidationError({
+          message: "Select an active numeric Job custom field."
+        });
+      fieldName = field.name;
+    }
+    let summary = "";
+    if (consume && refill.remaining > 0) {
+      const parentTrackedEntityId = await resolveIssueOutput(ctx, keys);
+      if (parentTrackedEntityId instanceof RuleError)
+        throw parentTrackedEntityId;
+      const { issued } = await inventoryPostings.consumeRefillRemainder(trx, {
+        ...keys,
+        db,
+        userId,
+        parentTrackedEntityId,
+        trackedEntityId: refill.trackedEntityId,
+        incomingId: refill.incomingId,
+        projectId: refill.projectId,
+        remaining: refill.remaining
+      });
+      summary = `Issued ${issued} ${line.stockUnit} from the previous batch to ${job.jobId}.`;
+    } else {
+      await inventoryPostings.lockRefillMaterial(trx, keys);
+      const stripes = await loadDemandStripes(trx, companyId, job.projectId);
+      if (!stripes.includes(refill.projectId))
+        throw new ValidationError({
+          message: "This stock belongs to another project."
+        });
+      // A fully used batch still has a rate for the next workflow step to calculate.
+      if (consume) summary = "The previous batch was already empty.";
+    }
+    if (rateField) {
+      // A repeated calculation must not emit another job change.
+      const value = JSON.stringify({ [rateField]: refill.rate });
+      await trx
+        .updateTable("job")
+        .set({
+          customFields: sql`coalesce("customFields", '{}'::jsonb) || ${value}::jsonb`,
+          updatedBy: userId,
+          updatedAt: datetime.timestamp()
+        })
+        .where("companyId", "=", companyId)
+        .where("id", "=", jobId)
+        .where(sql<boolean>`("customFields" @> ${value}::jsonb) IS NOT TRUE`)
+        .execute();
+      summary =
+        `${summary} ${fieldName}: ${refill.rate} ${line.stockUnit} per day.`.trim();
+    }
+    return { id: jobId, summary };
+  });
+}
+
 /** The ids of a make method's units that are not consumed, rejected or scrapped. */
-export async function getLiveMakeMethodUnits(
+async function getLiveMakeMethodUnits(
   db: Kysely<KyselyDatabase>,
   args: { companyId: string; jobMakeMethodId: string }
 ): Promise<string[]> {

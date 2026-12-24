@@ -7,6 +7,7 @@
 // A run as the queue and the builder start one. No JWT secret is set, so the
 // owner's client cannot be made: a run that gets as far as acting as its owner
 // crashes there, and one that does not was stopped first.
+import { createWorkflowCatalog } from "@carbon/ee/workflows";
 import {
   executeWorkflowRun,
   type RunPayload
@@ -185,6 +186,7 @@ test("a test run is recorded as one, and closed when it crashes", async ({
   const { workflowId } = await queued(company);
   await expect(
     executeManualWorkflowRun({
+      catalog: createWorkflowCatalog(),
       definition: { formatVersion: 3, nodes: [], edges: [] } as never,
       companyId: company.companyId,
       companyGroupId: company.groupId,

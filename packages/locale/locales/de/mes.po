@@ -1306,6 +1306,9 @@ msgstr "Fällig {0}"
 msgid "Due Date"
 msgstr "Fälligkeitsdatum"
 
+msgid "Due first"
+msgstr "Fällige zuerst"
+
 #. placeholder {0}: board.dueSoon.days
 msgid "Due in the next {0} days?"
 msgstr "Fällig in den nächsten {0} Tagen?"
@@ -3872,6 +3875,9 @@ msgstr "Einfarbig"
 
 msgid "Something else"
 msgstr "Etwas anderes"
+
+msgid "Sort jobs"
+msgstr "Fertigungsaufträge sortieren"
 
 msgid "Source"
 msgstr "Quelle"

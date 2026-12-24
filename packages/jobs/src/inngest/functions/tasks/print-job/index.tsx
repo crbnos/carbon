@@ -13,7 +13,6 @@ import {
   getDocumentType,
   getDocumentTypesForSource,
   getLabelTemplatesForMediaSize,
-  getLabelTemplateType,
   getPrinterContextForSource,
   type LabelTemplateType,
   updatePrintJobContent,
@@ -27,16 +26,12 @@ import { inngest } from "../../../client";
 
 const log = getLogger("jobs", "print-job");
 
-import type { GeneratedContent, PrintableDocumentItem } from "./renderers";
-import { renderItemBuiltIn, renderItemWithTemplate } from "./renderers";
 import {
-  type KanbanCardItem,
-  resolveKanbanData,
-  resolvePackingSlipData,
-  resolveSalesInvoiceData,
-  resolveStorageUnitData,
-  resolveTrackedEntityData
-} from "./resolvers";
+  documentTypePrinters,
+  type GeneratedContent,
+  type PrintableDocuments,
+  renderWithTemplate
+} from "./printers";
 
 const DEFAULT_MEDIA_SIZE_ID = "label2x1";
 
@@ -189,108 +184,6 @@ export const printJobFunction = inngest.createFunction(
   }
 );
 
-async function resolveDocumentItems(
-  client: SupabaseClient<Database>,
-  documentTypeId: DocumentTypeId,
-  sourceDocument: string,
-  sourceDocumentId: string,
-  companyId: string
-): Promise<{ docs: PrintableDocumentItem[]; readableId: string | null }> {
-  switch (documentTypeId) {
-    case "productLabel": {
-      const resolved = await resolveTrackedEntityData(
-        client,
-        sourceDocument,
-        sourceDocumentId,
-        companyId
-      );
-      return {
-        docs:
-          resolved?.items.map((item) => ({
-            type: "productLabel" as const,
-            item
-          })) ?? [],
-        readableId: resolved?.readableId ?? null
-      };
-    }
-    case "kanbanCard": {
-      const resolved = await resolveKanbanData(client, sourceDocumentId);
-      return {
-        docs:
-          resolved?.items.map((item) => ({
-            type: "kanbanCard" as const,
-            item
-          })) ?? [],
-        readableId: resolved?.readableId ?? null
-      };
-    }
-    case "storageUnitLabel": {
-      const resolved = await resolveStorageUnitData(client, sourceDocumentId);
-      return {
-        docs:
-          resolved?.items.map((item) => ({
-            type: "storageUnitLabel" as const,
-            item
-          })) ?? [],
-        readableId: resolved?.readableId ?? null
-      };
-    }
-    case "packingSlip": {
-      const resolved = await resolvePackingSlipData(
-        client,
-        sourceDocumentId,
-        companyId
-      );
-      return {
-        docs: [{ type: "packingSlip" as const, item: resolved.pdfProps }],
-        readableId: resolved.readableId
-      };
-    }
-    case "salesInvoice": {
-      const resolved = await resolveSalesInvoiceData(
-        client,
-        sourceDocumentId,
-        companyId
-      );
-      return {
-        docs: [{ type: "salesInvoice" as const, item: resolved.pdfProps }],
-        readableId: resolved.readableId
-      };
-    }
-  }
-}
-
-const KANBAN_CARD_NAMES: Record<KanbanCardItem["action"], string> = {
-  order: "Create",
-  start: "Start",
-  complete: "Complete"
-};
-
-function describeDocument(
-  doc: PrintableDocumentItem,
-  readableId: string | null,
-  sourceDocumentId: string
-): string {
-  const parts = [readableId ?? sourceDocumentId];
-
-  switch (doc.type) {
-    case "productLabel":
-      if (doc.item.itemId) parts.push(doc.item.itemId);
-      if (doc.item.number) parts.push(doc.item.number);
-      break;
-    case "kanbanCard":
-      if (doc.item.itemId) parts.push(doc.item.itemId);
-      parts.push(KANBAN_CARD_NAMES[doc.item.action]);
-      break;
-    case "storageUnitLabel":
-    case "packingSlip":
-    case "salesInvoice":
-      break;
-  }
-
-  return parts.join(" — ");
-}
-
 /** Writes and renders a print job per document; returns the jobs to send
  *  to a printer (the caller delivers them, outside the step). */
 async function processDocumentType(
@@ -327,55 +220,69 @@ async function processDocumentType(
   const printJobIds: string[] = [];
   const deliverJobIds: string[] = [];
 
-  let resolved: Awaited<ReturnType<typeof resolveDocumentItems>>;
+  let printable: PrintableDocuments;
   try {
-    resolved = await resolveDocumentItems(
+    printable = await documentTypePrinters[documentTypeId]({
       client,
-      documentTypeId,
       sourceDocument,
       sourceDocumentId,
       companyId
-    );
+    });
   } catch (resolveError) {
     // Record the failure so the Print Manager shows why nothing printed.
-    const message =
-      resolveError instanceof Error
-        ? resolveError.message
-        : String(resolveError);
+    const message = describeError(resolveError);
     log.error("Could not read {sourceDocument} {sourceDocumentId}", {
       sourceDocument,
       sourceDocumentId,
       error: message
     });
-    const job = await createPrintJob(client, {
-      companyId,
-      printerUrl,
-      sourceDocument,
-      sourceDocumentId,
-      description: sourceDocumentId,
-      origin,
-      createdBy: userId
-    });
-    if (job.data) {
-      printJobIds.push(job.data.id);
-      await updatePrintJobStatus(client, job.data.id, companyId, "failed", {
+    printJobIds.push(
+      ...(await recordFailedPrint(client, {
+        companyId,
+        printerUrl,
+        sourceDocument,
+        sourceDocumentId,
+        origin,
+        userId,
         error: `Could not read the document: ${message}`
-      });
-    }
+      }))
+    );
     return { printJobIds, deliverJobIds };
   }
 
-  const { docs, readableId } = resolved;
-  if (docs.length === 0) return { printJobIds, deliverJobIds };
+  const { documents, readableId, refusal } = printable;
+  if (refusal) {
+    // A print asked for and refused: the Print Manager says why.
+    log.warning("Nothing to print for {sourceDocument} {sourceDocumentId}", {
+      sourceDocument,
+      sourceDocumentId,
+      refusal
+    });
+    printJobIds.push(
+      ...(await recordFailedPrint(client, {
+        companyId,
+        printerUrl,
+        sourceDocument,
+        sourceDocumentId,
+        origin,
+        userId,
+        error: refusal
+      }))
+    );
+    return { printJobIds, deliverJobIds };
+  }
 
-  for (const doc of docs) {
+  for (const document of documents) {
     const job = await createPrintJob(client, {
       companyId,
       printerUrl,
       sourceDocument,
       sourceDocumentId,
       sourceDocumentReadableId: readableId ?? undefined,
-      description: describeDocument(doc, readableId, sourceDocumentId),
+      description: [
+        readableId ?? sourceDocumentId,
+        ...document.descriptionParts
+      ].join(" — "),
       status: "generating",
       origin,
       createdBy: userId
@@ -389,10 +296,7 @@ async function processDocumentType(
     const jobId = job.data.id;
     printJobIds.push(jobId);
 
-    const labelType = getLabelTemplateType(
-      documentTypeId,
-      doc.type === "productLabel" ? doc.item.trackingType : null
-    );
+    const labelType = document.labelTemplateType;
     const templateId = labelType ? templates.get(labelType) : undefined;
 
     try {
@@ -401,21 +305,14 @@ async function processDocumentType(
       let renderedDpi: number = DEFAULT_LABEL_DPI;
 
       if (templateId && BINDERY_PRESS_API_KEY) {
-        content = await renderItemWithTemplate(
-          doc,
+        content = await renderWithTemplate(
+          document.templateData,
           templateId,
           BINDERY_PRESS_API_KEY,
           format
         );
       } else if (hasBuiltInRenderer) {
-        content = await renderItemBuiltIn(
-          client,
-          companyId,
-          doc,
-          format,
-          mediaSizeId,
-          dpi
-        );
+        content = await document.renderBuiltIn({ format, mediaSizeId, dpi });
         renderedDpi = dpi;
       } else {
         await updatePrintJobStatus(client, jobId, companyId, "failed", {
@@ -451,4 +348,52 @@ async function processDocumentType(
   }
 
   return { printJobIds, deliverJobIds };
+}
+
+/**
+ * An error's message, with its cause's when it has one: a failed read's
+ * database error says why the read failed.
+ */
+function describeError(error: unknown): string {
+  if (!(error instanceof Error)) return String(error);
+  const cause = error.cause;
+  const causeMessage =
+    cause instanceof Error
+      ? cause.message
+      : typeof cause === "object" && cause !== null && "message" in cause
+        ? String(cause.message)
+        : null;
+  return causeMessage ? `${error.message}: ${causeMessage}` : error.message;
+}
+
+/** One failed print job for the source, so the Print Manager shows why nothing printed. */
+async function recordFailedPrint(
+  client: SupabaseClient<Database>,
+  failure: {
+    companyId: string;
+    printerUrl: string;
+    sourceDocument: string;
+    sourceDocumentId: string;
+    origin: PrintJobOrigin;
+    userId: string;
+    error: string;
+  }
+): Promise<string[]> {
+  const job = await createPrintJob(client, {
+    companyId: failure.companyId,
+    printerUrl: failure.printerUrl,
+    sourceDocument: failure.sourceDocument,
+    sourceDocumentId: failure.sourceDocumentId,
+    description: failure.sourceDocumentId,
+    origin: failure.origin,
+    createdBy: failure.userId
+  });
+  if (!job.data) {
+    log.error("Failed to record a failed print job", { error: job.error });
+    return [];
+  }
+  await updatePrintJobStatus(client, job.data.id, failure.companyId, "failed", {
+    error: failure.error
+  });
+  return [job.data.id];
 }

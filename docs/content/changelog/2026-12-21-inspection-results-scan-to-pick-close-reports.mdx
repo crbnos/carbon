@@ -1,0 +1,137 @@
+---
+title: "Inspection results from devices, scan to pick, shop floor work over the API, and close reports"
+description: "Inspection results from devices, scan to pick, and shop floor work over the API. Plus Production and Sales Detail reports."
+date: "2026-12-21"
+tags: ["mes", "production", "accounting", "purchasing", "sales", "settings"]
+image: "/changelog/2026-12-21-inspection-results-scan-to-pick-close-reports.svg"
+---
+
+A shop floor app, a test rig and a supervisor's MES all need the same rules about who records what. This release lets devices and outside apps record shop floor work with the MES's checks, hides MES screens by permission, and adds two close reports for month end.
+
+<Callout type="warn" title="Changes to know">
+
+- A fixed asset bought through a receipt or purchase invoice does not depreciate until you **Place in Service**. Assets already depreciating are unchanged.
+- In the MES, **Add Inventory**, **Remove Inventory** and **Add stock** need Edit on **Inventory → Quantities**. **Line feed** and **Material requests** also need View on **Inventory → Picking Lists**.
+- On Carbon Cloud, a company without the Email integration no longer sends quotes, orders, invoices or purchase orders through Carbon's shared mail. An automated invoice is posted and marked Not sent.
+- PDFs and document emails print in the company's language and formats: English, "Dec 16, 2026" and "1,234.56" by default. Companies outside the US should check `Settings → Company`.
+- Deactivating an employee deletes their console PIN. Give them a new one if they come back.
+- Xero **Send files** is off by default. A Xero connection made without file access must be reconnected to use it.
+- Confirming a service contract refuses billing more than a year back. Fix the Start Date or set Billed Through.
+- An approval rule that names a deactivated person cannot be saved until that person is removed.
+- Releasing outside processing adds lines only to a Draft or Planned order of the same supplier and currency.
+
+</Callout>
+
+## MES screens by permission
+
+Each MES screen is a page of the **MES** [permission module](/docs/reference/permissions#mes-screens), so you can hide screens such as Jobs or Service per employee type or per person. A hidden screen leaves the menu, and opening its address says "Access Denied". Existing employee types keep View on every MES screen.
+
+## Console PINs
+
+An admin can type a [console PIN](/docs/reference/permissions#shop-floor-pin-accounts) instead of generating one, under **Set Console PIN** or `Users → Operators`. Easy PINs, such as 1111, 1234, 1212 or a year, are refused. A station stuck on the MES error screen can sign out from it.
+
+## Scan to pick
+
+On an open picking list in the MES, [scan any item](/docs/reference/mes#on-floor-picking) on the list to pick it. Carbon splits the quantity across that item's lines, filling the kit due first. Serial and batch lines open their lot picker.
+
+## Scrap replacements off the shelf
+
+Items have an **Operator Gets Scrap Replacement** switch. An operator who [scraps](/docs/reference/scrap#scrapping-a-unit-on-the-floor) that part chooses **I'll grab it from the shelf** or **Water spider brings it**. For a batch part they scan the batch they took, and it is issued to the unit from its bin. Serial parts still go to the water spider.
+
+## Inspection results from devices
+
+Turn on **Record results** on an Inspection step to define metrics with limits, result files and positions. Results can come from an operator, a device or either. A job's **Inspection Results** view lists every attempt and exports to CSV, and the MCP tools `production_recordInspectionResult` and `production_createInspectionResultUploads` record them. See [the MES](/docs/reference/mes#quality-issues-and-inspections).
+
+## Step Records per serial number
+
+**Step Records** shows what was recorded for one serial number at every operation, with photos. Open it from **More actions** or the history button beside a serial. The ERP job's Step Records tab has a **Serial Number** column. See [procedures](/docs/reference/jobs#procedures).
+
+## Shop floor work over the API and MCP
+
+A shop floor app can issue job material, complete batch and serial units, and record or delete steps over the API, with the same checks as the MES. A call made with an API key names the operator in `employeeId`, or it is refused. Step order, paused jobs and required tracked-material scans are now enforced on the server too. [MCP and the API](/docs/building/api-keys#what-the-key-unlocks) are on the Business plan.
+
+## One minimum per outside process
+
+On a Draft or Planned purchase order, **Reprice Outside Processing** prices each process's lines together. A process pays the larger of its total and its largest minimum, once, spread across its lines. **Move Lines** combines lines from orders of the same supplier and currency. See [outside processing prices](/docs/reference/purchase-orders#outside-processing-prices).
+
+## Document language and formats
+
+Set the [language and formats](/docs/reference/document-templates#language-and-formats) your PDFs and document emails print with under **Document Language and Formats** in `Settings → Company`. They used to follow the browser of whoever printed. A template can override each setting, and so can a single document.
+
+## Sandbox companies
+
+A [sandbox company](/docs/reference/company-settings#sandbox-companies) emails only its own employees and the addresses on its allowlist, and puts **[Sandbox]** before every subject. It never sends invoices through Stripe and shows a **Sandbox** badge in the top bar.
+
+## Service jobs on rented units
+
+Open a [service job](/docs/reference/service-jobs#where-a-job-comes-from) on a unit out on rent from its row in [Customer Assets](/docs/reference/customer-assets), from the ERP picker, or by scanning it in the MES. The job takes the unit's item and serial and defaults to Billable.
+
+## Place fixed assets in service
+
+A fixed asset bought through a receipt or purchase invoice reads Not in service until you choose **Place in Service** and give a date. [Depreciation](/docs/reference/fixed-assets#placing-in-service) starts in that month.
+
+## Production and Sales Detail reports
+
+The [Production](/docs/reference/financial-reports#production) report rolls work in progress from opening to closing balance, by job and by item, with a Tie-Out against the Trial Balance. The [Sales Detail](/docs/reference/financial-reports#sales-detail) report lists every sales invoice line and memo in a range and ties out to the ledger. Both are in `Accounting → Reporting` and export to CSV or Excel.
+
+## Invoices you can see go out
+
+A sales invoice shows whether it [went out](/docs/reference/invoices#sending): Sending, Emailed, Sent via Stripe or Not sent. Emailed means the mail server accepted it, and a Not sent invoice can be sent again. Every [send dialog](/docs/reference/invoices#the-send-dialog) has To, CC and BCC, and `Settings → Invoicing` sets a default invoice BCC.
+
+## Voids and posting dates
+
+- Voiding a [payment](/docs/reference/payments#lifecycle) can post on a date you choose. A past date needs Edit on Journal Entries.
+- An unpaid sales invoice from before the [accounting cutover](/docs/reference/accounting#setting-up-accounting) that posted only revenue, shipping and tax can be voided.
+- A posting date before the year 1900 is refused, so a two-digit year no longer posts to the year 25.
+
+## Xero files
+
+Turn on [Send files](/docs/integrations/accounting#send-files-to-xero) in the Xero settings, and each sales invoice's PDF and each purchase invoice's files go to Xero. **Send files for earlier documents** covers documents already in Xero from a date you choose. Available on the Business plan.
+
+## Workflow triggers
+
+[Workflows](/docs/reference/workflows#what-starts-a-workflow) can start when a stock transfer is created, deleted, or changes status, location or assignee. **A kanban creates a stock transfer** fires on each kanban replenishment. Workflows are on the Business plan.
+
+<Accordion title="Improvements">
+
+- The Job Traveler's Operations block has a **Show QR codes** switch.
+- Approval rules offer only active employees, and a rule card names approvers who can no longer approve.
+- A refused purchase order approval, save or delete says why, and **Approve** names the lines missing a promised date.
+- Releasing outside processing prices lines in the supplier's currency at the order's exchange rate.
+- A date field reads a two-digit year as the full year, so `25` is 2025 and `98` is 1998.
+- Settings switches keep one label, with a tooltip that says what on and off do.
+- Every document template editor string is translated, and a variable goes in where the cursor is.
+- Parts and tools show the **Corrections** card on their details page.
+- A line added through the API, MCP, planning or an import with no description takes its item's name.
+- Long text and controls no longer get cut off or overlap across ERP and MES screens.
+
+</Accordion>
+
+<Accordion title="Fixes">
+
+- Signing out ends the console pin-in, so signing back in needs the PIN.
+- A job's serial numbers are listed in number order in the MES.
+- The MES scrap dialog lists tracked parts inside a kit.
+- Part links in MES work instructions open when tapped.
+- Completing a job refuses while a required tracked material is issued short.
+- Rework operations keep their steps' pictures.
+- Work Center Utilization counts time at a deactivated work center and reads every timer.
+- A new bill of process operation stays open after its first save.
+- An "Item" picker creates a new item of the type you choose.
+- A quantity break you type over on a quote, RFQ or supplier quote line keeps its value.
+- A Draft rental agreement with no live deposit is deleted, not cancelled, and a cancelled one with no units left can be deleted.
+- Carbon never emails Console Operator accounts.
+- An employee without Settings access is still offered Email when posting an invoice.
+- A refused shipment void says why.
+- A long project milestone's burn chart loads.
+- Dragging over a toast selects its text instead of dismissing it.
+
+</Accordion>
+
+<Accordion title="Under the hood">
+
+- vite 8.3.7 and 7.3.8 fix a dev server advisory that could read files outside the app.
+- About 1,900 `as never` casts are gone, so each write type-checks against its table.
+- Unit tests touch no database, real or faked.
+
+</Accordion>
