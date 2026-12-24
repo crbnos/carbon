@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { KyselyDatabase } from "@carbon/database/client";
+import type { WorkflowNode } from "@carbon/ee/workflows";
 import { datetime } from "@carbon/utils/datetime";
 import type { Updateable } from "kysely";
 import type { JobDatabase } from "../../db";
@@ -41,13 +42,17 @@ function isPairsShape(
  * run log. The key is kept and its value replaced: a dropped key is
  * indistinguishable from a field that was genuinely absent, and telling those two
  * apart is the whole job of a run log. */
-export function redactForLog(value: unknown): unknown {
+export function redactForLog(
+  value: unknown,
+  outputOf?: WorkflowNode["type"]
+): unknown {
   if (typeof value === "string") {
     if (value.length <= MAX_STRING_LENGTH) return value;
     const dropped = value.length - MAX_STRING_LENGTH;
     return `${value.slice(0, MAX_STRING_LENGTH)}… ${dropped} more characters`;
   }
-  if (Array.isArray(value)) return value.map(redactForLog);
+  if (Array.isArray(value))
+    return value.map((item) => redactForLog(item, outputOf));
   if (value !== null && typeof value === "object") {
     // Rows carry secrets in the value, not the key, and a name like `X-Company-Key`
     // matches no pattern. Mask by shape so no header name can escape it.
@@ -62,7 +67,23 @@ export function redactForLog(value: unknown): unknown {
     }
     const kept: Record<string, unknown> = {};
     for (const [key, entry] of Object.entries(value)) {
-      kept[key] = SECRET_KEY.test(key) ? REDACTED : redactForLog(entry);
+      // Trigger snapshots explain the change. Find and its downstream copies
+      // can carry unrelated fields that no step used.
+      if (
+        outputOf !== "trigger" &&
+        key === "row" &&
+        "kind" in value &&
+        value.kind === "entity" &&
+        entry &&
+        typeof entry === "object" &&
+        "customFields" in entry
+      ) {
+        kept[key] = redactForLog({ ...entry, customFields: REDACTED });
+      } else {
+        kept[key] = SECRET_KEY.test(key)
+          ? REDACTED
+          : redactForLog(entry, outputOf);
+      }
     }
     return kept;
   }
@@ -90,6 +111,7 @@ export type ClaimStepInput = {
 
 export type SettleStepInput = {
   stepRunId: string;
+  nodeType: WorkflowNode["type"];
   companyId: string;
   status: "Succeeded" | "Failed" | "Skipped";
   statusReason?: string | null;
@@ -155,7 +177,7 @@ export async function settleStep(
   if (params.input !== undefined)
     patch.input = toJson(redactForLog(params.input));
   if (params.output !== undefined)
-    patch.output = toJson(redactForLog(params.output));
+    patch.output = toJson(redactForLog(params.output, params.nodeType));
   // detail is documented as diagnostics-only, but nothing enforces that at the
   // write, and condition diagnostics carry resolved values.
   if (params.detail !== undefined)

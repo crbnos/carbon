@@ -57,6 +57,9 @@ msgstr "\"{taskName}\"一旦其{0}个设置映射项被标记为\"已配置\"就
 msgid "\"{taskName}\" is done — all {0} of its Setup Map items are configured."
 msgstr "\"{taskName}\"已完成——其所有{0}个设置映射项都已配置。"
 
+msgid "({issued} of {required} issued)"
+msgstr "（已发 {issued}，共需 {required}）"
+
 msgid "(excluded for this customer)"
 msgstr "(已为此客户排除)"
 
@@ -1415,6 +1418,9 @@ msgstr "{overdueBorrowCount, plural, one {# 项借出已逾期} other {# 项借�
 msgid "{overInvoiced, plural, one {# line bills more than its order has left to invoice} other {# lines bill more than their order has left to invoice}}"
 msgstr "{overInvoiced, plural, one {# 行开票量超过订单剩余可开票量} other {# 行开票量超过订单剩余可开票量}}"
 
+msgid "{overrides, plural, one {# person has their own settings} other {# people have their own settings}}"
+msgstr "{overrides, plural, one {# 人有各自的设置} other {# 人有各自的设置}}"
+
 msgid "{overrides} overridden"
 msgstr "已覆盖 {overrides} 项"
 
@@ -1674,6 +1680,9 @@ msgstr "+{more} 更多"
 
 msgid "+{quantity} on order"
 msgstr "已订购 +{quantity}"
+
+msgid "<0/> and above"
+msgstr "<0/> 及以上"
 
 msgid "<0>Add a supplier part</0> for this item to set a preferred supplier."
 msgstr "<0>为此项目添加供应商零件</0>以设置首选供应商。"
@@ -2431,10 +2440,10 @@ msgid "A purchase order's type changes"
 msgstr "采购订单的类型已变更"
 
 msgid "A purchase requisition is ordered"
-msgstr ""
+msgstr "采购申请已订购"
 
 msgid "A purchase requisition is received"
-msgstr ""
+msgstr "采购申请已收货"
 
 msgid "A quality issue — a logged deviation or defect with a configurable workflow of investigation and action tasks."
 msgstr "一个质量问题——一条记录的偏差许可或缺陷，具有可配置的调查和行动任务工作流。"
@@ -4782,8 +4791,8 @@ msgstr "审批"
 msgid "Approval Date"
 msgstr "审批日期"
 
-msgid "Approval is required at or above this amount, up to the next rule's minimum"
-msgstr "此金额及以上需要审批，直到下一规则的最小值"
+msgid "Approval is required at or above this amount, and below the next enabled rule's minimum"
+msgstr "达到或超过此金额且低于下一条已启用规则的最低金额时，需要审批"
 
 msgid "Approval Rejected"
 msgstr "审批已拒绝"
@@ -4845,6 +4854,9 @@ msgstr "已审批"
 
 msgid "Approved <0/> by <1/>"
 msgstr "由<1/>审批的<0/>"
+
+msgid "Approved At"
+msgstr "已审批于"
 
 msgid "Approved By"
 msgstr "批准人"
@@ -6578,6 +6590,9 @@ msgstr "两者"
 msgid "Both finishes compared against a date you choose."
 msgstr "将两个交期与您选择的日期进行对比。"
 
+msgid "Both lines' issued quantities change. Stock and cost do not."
+msgstr "两行的已发数量都会变化，库存和成本不变。"
+
 msgid "Both tests pass; consider Not funded (§41(d)(4)(H))"
 msgstr "两项测试都通过；考虑未资助 (§41(d)(4)(H))"
 
@@ -7337,6 +7352,12 @@ msgstr "更改检验计划"
 
 msgid "Change labels"
 msgstr "更改标签"
+
+msgid "Change line"
+msgstr "编辑行"
+
+msgid "Change line of {part}"
+msgstr "编辑 {part} 的行"
 
 msgid "Change lines with Amend."
 msgstr "通过修订更改行"
@@ -8713,8 +8734,8 @@ msgid "Console Mode"
 msgstr "控制台模式"
 
 #. placeholder {0}: data.pinError.toLowerCase()
-msgid "Console mode enabled, but {0}. Set one from Users → Employees → Set Console PIN."
-msgstr "控制台模式已启用，但{0}。从用户 → 员工 → 设置控制台PIN进行设置。"
+msgid "Console mode enabled, but {0}. Set one from Users → Accounts → Set Console PIN."
+msgstr "已启用控制台模式，但{0}。请在 用户 → 账户 → 设置控制台 PIN 中进行设置。"
 
 msgid "Console mode has been enabled. Use this PIN to identify yourself at MES terminals."
 msgstr "控制台模式已启用。使用此 PIN 在 MES 终端上识别自己。"
@@ -8730,6 +8751,9 @@ msgstr "控制台操作员账户无法审批：{consoleOperatorNames}"
 
 msgid "Console Operator Created"
 msgstr "控制台操作员已创建"
+
+msgid "Console PIN"
+msgstr "控制台 PIN"
 
 msgid "Construction in Progress"
 msgstr "在建工程"
@@ -9296,6 +9320,15 @@ msgstr "修正数量"
 msgid "Correct Stock Movement"
 msgstr "修正库存移动"
 
+msgid "Correct this unit's parts"
+msgstr "更正此件的零件"
+
+msgid "Correct traceability of {trackingNumber}"
+msgstr "更正 {trackingNumber} 的可追溯性"
+
+msgid "Correct which parts are recorded in this unit. Corrections are added to its history with your name and reason. Nothing is erased."
+msgstr "更正此件记录的零件。更正内容会连同您的姓名和原因添加到历史记录中，不会删除任何内容。"
+
 msgid "Corrected Quantity"
 msgstr "已修正数量"
 
@@ -9309,6 +9342,7 @@ msgid "Correction reason"
 msgstr "更正原因"
 
 #. placeholder {0}: entry.correctionReason
+#. placeholder {0}: event.reason
 msgid "Correction: {0}"
 msgstr "修正：{0}"
 
@@ -9711,6 +9745,9 @@ msgstr "创建新的维护工单以跟踪设备维修和维护活动"
 
 msgid "Create a new production job to fulfill the sales order"
 msgstr "创建新的生产工作以完成销售订单"
+
+msgid "Create a new role for different access."
+msgstr "创建新角色，以授予不同的访问权限。"
 
 msgid "Create a new Stripe customer instead"
 msgstr "改为创建新的Stripe客户"
@@ -12773,6 +12810,9 @@ msgstr "编辑员工能力"
 msgid "Edit Employee Type"
 msgstr "编辑员工类型"
 
+msgid "Edit estimate document"
+msgstr "编辑估价文件"
+
 msgid "Edit Estimate Line"
 msgstr "编辑预估行"
 
@@ -13679,6 +13719,9 @@ msgstr "应用于批量生产批次中每个工单的估计报废数量。"
 msgid "Estimated time"
 msgstr "预计时间"
 
+msgid "Estimated Value"
+msgstr "估算价值"
+
 msgid "Estimated versus actual time by job"
 msgstr "按工单统计的预估与实际工时"
 
@@ -13793,6 +13836,9 @@ msgstr "其他所有税码。请选择其他服务商税率进行重新映射。
 
 msgid "Every part file, such as a drawing, starts ticked when you send an RFQ or quote. Untick the ones you don't want to send."
 msgstr "发送询价单或报价单时，每个零件文件（如图纸）默认都是勾选状态。取消勾选不需要发送的文件。"
+
+msgid "Every person on this type loses their own settings and gets the type's access. It runs in the background, and you get a notification when it ends."
+msgstr "此类型下的每人都会失去各自的设置，并获得该类型的访问权限。此操作在后台运行，结束时您会收到通知。"
 
 msgid "Every posted journal line in a period"
 msgstr "某一期间内的所有已过账日记账明细"
@@ -15737,9 +15783,6 @@ msgstr "等级"
 
 msgid "Gradient"
 msgstr "渐变"
-
-msgid "Grant each user fine-grained, per-module permissions instead of giving everyone full access."
-msgstr "向每个用户授予细粒度、按模块权限，而不是给予所有人完全访问权。"
 
 msgid "Grants Ability"
 msgstr "授予能力"
@@ -18061,6 +18104,9 @@ msgstr "人工单位"
 msgid "Labor Unit"
 msgstr "人工单位"
 
+msgid "Labor Warranty"
+msgstr "人工质保"
+
 msgid "Labor Warranty (months)"
 msgstr "人工保修（月）"
 
@@ -18544,6 +18590,9 @@ msgstr "第{position}行"
 msgid "Line Add-On"
 msgstr "行附加费"
 
+msgid "Line changed"
+msgstr "行已变更"
+
 msgid "Line Customer Part ID"
 msgstr "行客户零件 ID"
 
@@ -18675,6 +18724,9 @@ msgstr "链接需要评审"
 
 msgid "link outside company"
 msgstr "公司外的链接"
+
+msgid "Link part"
+msgstr "关联零件"
 
 msgid "Link this Carbon customer to one of them, or create a separate Stripe customer."
 msgstr "将此 Carbon 客户链接到其中一个，或创建单独的 Stripe 客户。"
@@ -18974,6 +19026,9 @@ msgid "Lot number for {0}"
 msgstr "{0} 的批次号"
 
 msgid "Lot or Serial"
+msgstr "批次或序列号"
+
+msgid "Lot or serial number"
 msgstr "批次或序列号"
 
 msgid "Lot size"
@@ -19853,6 +19908,9 @@ msgstr "最小订单:"
 msgid "Minimum Reserve Quantity"
 msgstr "最小储备数量"
 
+msgid "Minimum Scrap Value"
+msgstr "最低报废价值"
+
 msgid "Minute"
 msgstr "分钟"
 
@@ -20369,7 +20427,7 @@ msgid "Needed {0}"
 msgstr "需要{0}"
 
 msgid "Needed by"
-msgstr ""
+msgstr "需求日期"
 
 msgid "Needed By"
 msgstr "需求日期"
@@ -21062,7 +21120,7 @@ msgid "No {departmentName} work is scheduled at this location."
 msgstr "此地点没有安排{departmentName}工作。"
 
 msgid "No {statusName} requisitions"
-msgstr ""
+msgstr "没有{statusName}的采购申请"
 
 msgid "No {title} yet"
 msgstr "暂无 {title}"
@@ -21797,6 +21855,9 @@ msgstr "无零件ID"
 msgid "No parts"
 msgstr "没有零件"
 
+msgid "No parts are recorded in this unit."
+msgstr "此件未记录任何零件。"
+
 msgid "No parts changed."
 msgstr "没有零件改变。"
 
@@ -22257,6 +22318,9 @@ msgstr "没有人有资质执行 {0}"
 msgid "Nobody is qualified. Add someone to the process's ability."
 msgstr "没有人有资质。向工艺的技能添加人员。"
 
+msgid "Nobody on this type has their own settings."
+msgstr "此类型下没有人拥有各自的设置。"
+
 msgid "Nobody staffed"
 msgstr "无人排班"
 
@@ -22359,6 +22423,9 @@ msgstr "未配置"
 
 msgid "Not Configured"
 msgstr "未配置"
+
+msgid "Not confirmed"
+msgstr "未确认"
 
 msgid "Not delivered"
 msgstr "未交付"
@@ -22710,6 +22777,9 @@ msgstr "共 {0}h"
 
 msgid "of {budgetText}"
 msgstr "共{budgetText}"
+
+msgid "of any value"
+msgstr "任意价值的"
 
 msgid "Of the funded cost, from 75% to 85%"
 msgstr "在拨款成本中，从75%到85%"
@@ -23337,6 +23407,9 @@ msgstr "未结税率"
 msgid "Open the books at a cutover date. Enabling accounting is one-way."
 msgstr "在结转日期打开账簿。启用会计是单向的。"
 
+msgid "Open the MES"
+msgstr "打开 MES"
+
 msgid "Open the Onshape Government integration and save its settings to connect again."
 msgstr "打开 Onshape Government 集成并保存其设置以重新连接。"
 
@@ -23743,9 +23816,6 @@ msgstr "委外加工"
 msgid "Outstanding"
 msgstr "未清结"
 
-msgid "over <0/>"
-msgstr "超过 <0/>"
-
 msgid "Over estimate first"
 msgstr "优先显示超额估计"
 
@@ -23852,6 +23922,9 @@ msgstr "用报价方法覆盖目标制造方法"
 
 msgid "owes"
 msgstr "欠"
+
+msgid "Own settings"
+msgstr "专属设置"
 
 msgid "Owner"
 msgstr "负责人"
@@ -24022,6 +24095,9 @@ msgstr "零件已配置用于制造"
 msgid "Part issued"
 msgstr "已领料零件"
 
+msgid "Part linked"
+msgstr "零件已关联"
+
 msgid "Part Number"
 msgstr "零件编号"
 
@@ -24096,6 +24172,9 @@ msgstr "零件逐一运行 — 例如锯床或激光台。"
 
 msgid "Parts run together in one load — e.g. a furnace, oven, or plating bath."
 msgstr "零件在一个负荷中一起运行 — 例如炉、烤箱或电镀槽。"
+
+msgid "Parts Warranty"
+msgstr "零件质保"
 
 msgid "Parts Warranty (months)"
 msgstr "零件保修期（月）"
@@ -24361,6 +24440,12 @@ msgstr "待处理付款，未过账"
 
 msgid "People"
 msgstr "人员"
+
+msgid "People with own settings"
+msgstr "拥有专属设置的人员"
+
+msgid "People with their own settings"
+msgstr "拥有各自设置的人员"
 
 msgid "Per"
 msgstr "每"
@@ -24659,6 +24744,9 @@ msgstr "固定{0}"
 
 msgid "Pin {label}"
 msgstr "固定{label}"
+
+msgid "Pin in to continue."
+msgstr "请输入 PIN 以继续。"
 
 msgid "Pin or unpin"
 msgstr "固定或取消固定"
@@ -25893,7 +25981,7 @@ msgid "Purchase Order ID"
 msgstr "采购订单ID"
 
 msgid "Purchase order line"
-msgstr ""
+msgstr "采购订单行"
 
 msgid "Purchase Order Line"
 msgstr "采购订单行"
@@ -25947,7 +26035,7 @@ msgid "Purchase receipts"
 msgstr "采购收货"
 
 msgid "Purchase requisition"
-msgstr ""
+msgstr "采购申请"
 
 msgid "Purchase Return"
 msgstr "采购退货"
@@ -26903,6 +26991,9 @@ msgstr "记录向员工支付 {displayId} 的款项。支付少于应付总额�
 msgid "Record type"
 msgstr "记录类型"
 
+msgid "Recorded"
+msgstr "已记录"
+
 msgid "Recorded At"
 msgstr "记录时间"
 
@@ -27327,6 +27418,9 @@ msgstr "移除 {label}"
 
 msgid "Remove {name}"
 msgstr "移除{name}"
+
+msgid "Remove a setting to give this person the type's access there again. Raising or adding access needs an upgrade."
+msgstr "移除某项设置，即可让此人员在该处重新获得该类型的访问权限。提高或新增访问权限需要升级。"
 
 msgid "Remove API key"
 msgstr "移除API密钥"
@@ -27858,6 +27952,9 @@ msgstr "要求填写承诺日期"
 msgid "Require a signature to approve"
 msgstr "审批时要求签名"
 
+msgid "Require an approver's PIN on the shop floor before scrap at or above an estimated material value is recorded"
+msgstr "在车间记录估算材料价值达到或超过设定值的报废之前，要求输入审批人的 PIN 码"
+
 msgid "Require an assigned operator before the scheduler places work at a location. When on, unstaffed work centers get no work and an operation with no manned coverage shows as unschedulable. Lights-out (24×7) work centers are exempt."
 msgstr "排程前需要已分配的操作员才能在地点安排工作。启用时，无人工作中心不会分配工作，且无人工覆盖的工序显示为无法排程。熄灯（24×7）工作中心豁免。"
 
@@ -28014,6 +28111,9 @@ msgstr "重置"
 
 msgid "Reset all overrides"
 msgstr "重置所有覆盖"
+
+msgid "Reset all to role"
+msgstr "全部重置为角色默认值"
 
 msgid "Reset PIN"
 msgstr "重置PIN"
@@ -29369,6 +29469,9 @@ msgstr "报废/质量成本"
 msgid "scrap +{scrap}"
 msgstr "报废 +{scrap}"
 
+msgid "Scrap Approvals"
+msgstr "报废审批"
+
 msgid "Scrap Not Posted"
 msgstr "未过账报废"
 
@@ -29410,6 +29513,9 @@ msgstr "报废该件"
 
 msgid "Scrap Unit"
 msgstr "报废件"
+
+msgid "Scrap whose estimated material value is at or above this, and below the next enabled rule's minimum, needs an approver's PIN at the tablet. 0 means every scrap; it does not let this rule's approvers sign higher tiers."
+msgstr "估算材料价值达到或超过此值、且低于下一条已启用规则的最低值的报废，需要审批人在平板上输入 PIN 码。0 表示所有报废；但本规则的审批人不得审批更高级别的报废。"
 
 msgid "Scrapped"
 msgstr "已报废"
@@ -30330,6 +30436,9 @@ msgstr "服务详情"
 msgid "Service end"
 msgstr "服务结束"
 
+msgid "Service Estimate"
+msgstr "服务估价"
+
 msgid "Service ID"
 msgstr "服务ID"
 
@@ -30421,6 +30530,9 @@ msgstr "设置到期日"
 #. placeholder {1}: stepLabel(step)
 msgid "Set every page of {0} to {1}"
 msgstr "将 {0} 的每个页面设为 {1}"
+
+msgid "Set module-level access, then expand a module to fine-tune each of its pages. A change reaches everyone with this type on their next request, except <0>{overrides, plural, one {# person} other {# people}}</0> with their own settings."
+msgstr "先设置模块级访问权限，然后展开某个模块，逐页微调。更改会在该类型的所有人员下次请求时生效，但拥有自身设置的 <0>{overrides, plural, one {# 人} other {# 人}}</0> 除外。"
 
 msgid "Set module-level access, then expand a module to fine-tune each of its pages. A change reaches everyone with this type on their next request."
 msgstr "设置模块级访问权限，然后展开某个模块，逐一微调其各个页面。更改将在该类型用户的下一次请求时对其全部生效。"
@@ -30620,8 +30732,8 @@ msgstr "分享报价"
 msgid "Share this PIN with {name} so they can pin in at MES terminals."
 msgstr "将此PIN与 {name} 分享，以便他们可以在MES终端登入。"
 
-msgid "Share this PIN with the operator so they can pin in at MES terminals."
-msgstr "将此PIN与操作员分享，以便他们可以在MES终端登入。"
+msgid "Share this PIN with them. They enter it at the MES to pin in, or to approve scrap."
+msgstr "将此 PIN 码告知对方。对方在 MES 中输入该码以登录终端，或用于审批报废。"
 
 msgid "Shared"
 msgstr "共享"
@@ -31227,6 +31339,12 @@ msgstr "单点登录 (SSO)"
 
 msgid "Site"
 msgstr "场所"
+
+msgid "Site Address"
+msgstr "站点地址"
+
+msgid "Site Name"
+msgstr "站点名称"
 
 msgid "Sites & locations"
 msgstr "站点和位置"
@@ -32393,6 +32511,9 @@ msgstr "供应商零件"
 msgid "Supplier part actions"
 msgstr "供应商零件操作"
 
+msgid "Supplier part created"
+msgstr "已创建供应商零件"
+
 msgid "Supplier Part ID"
 msgstr "供应商料号"
 
@@ -33553,6 +33674,15 @@ msgstr "每日运行仅对按销售处理的件进行开票。如需自行为其
 msgid "The dashed threshold you don't want inventory to fall below."
 msgstr "你不希望库存跌破的虚线阈值。"
 
+msgid "The database API reads these records only with this page, and each person reads their own."
+msgstr "数据库 API 仅通过此页面读取这些记录，且每人只能读取自己的记录。"
+
+msgid "The database API reads these records only with this page."
+msgstr "数据库 API 仅通过此页面读取这些记录。"
+
+msgid "The database API still reads these records with any page of the module."
+msgstr "数据库 API 仍可通过本模块的任一页面读取这些记录。"
+
 msgid "The database is not available right now. Try again in a moment."
 msgstr "数据库当前不可用。请稍后重试。"
 
@@ -34202,6 +34332,9 @@ msgstr "当需要该零件的父级被构造时，该零件被制造为其自己
 msgid "The part is taken from existing stock when its parent is built — no new job or purchase order."
 msgstr "构建其父级时，从现有库存中获取该零件 - 无新工作或采购订单。"
 
+msgid "The part is taken from stock and recorded as consumed in this unit."
+msgstr "零件从库存中取出，并记为此件已消耗。"
+
 msgid "The part numbers of this document cannot change now."
 msgstr "此单据的零件号现在不能更改。"
 
@@ -34783,6 +34916,9 @@ msgstr "其日期和拆分从行中重新计划。"
 msgid "Their next backflush will be refused until each material has a storage unit."
 msgstr "下一次倒冲将被拒绝,直到每个物料都有存储单元。"
 
+msgid "Their own settings win over this type on the pages they cover, so a change to the type does not reach them there."
+msgstr "在其涵盖的页面上，其自身设置优先于该类型的设置，因此对类型的更改不会在这些页面上对其生效。"
+
 msgid "Theme"
 msgstr "主题"
 
@@ -34934,6 +35070,9 @@ msgstr "此备份尚未检查。还原运行时将发现任何差异。"
 
 msgid "This browser does not support push notifications. On iPhone or iPad, add Carbon to the Home Screen first."
 msgstr "此浏览器不支持推送通知。在 iPhone 或 iPad 上,请先将 Carbon 添加到主屏幕。"
+
+msgid "This browser is a console terminal"
+msgstr "此浏览器为控制台终端"
 
 msgid "This cannot be changed later — {integrationName} allows only one connected accounting system, so the choice decides what Carbon is permitted to do. To switch, you would uninstall and reconnect."
 msgstr "这无法在之后更改 — {integrationName} 仅允许一个连接的会计系统，因此您的选择决定了 Carbon 被允许执行的操作。要切换，您需要卸载并重新连接。"
@@ -35225,6 +35364,9 @@ msgstr "此期间没有已过账的凭证，可以永久删除。此操作无法
 
 msgid "This period is closed, so its checklist is read-only."
 msgstr "此会计期间已关闭，因此其检查清单为只读。"
+
+msgid "This person has no own settings. They have the type's access."
+msgstr "此人员没有自身设置，其拥有该类型的访问权限。"
 
 msgid "This PIN will not be shown again."
 msgstr "此PIN将不再显示。"
@@ -35930,6 +36072,10 @@ msgstr "追踪链接"
 
 msgid "Traceability"
 msgstr "可追溯性"
+
+#. placeholder {0}: unit.readableId ?? unit.id
+msgid "Traceability of {0}"
+msgstr "{0} 的可追溯性"
 
 msgid "Track every change to your orders, invoices, customers, and more."
 msgstr "跟踪对您的订单、发票、客户等的每一项更改。"
@@ -37024,6 +37170,9 @@ msgstr "使用物料清单"
 msgid "Use the calculated cost for {0}"
 msgstr "对 {0} 使用计算成本"
 
+msgid "Use the MES on this browser."
+msgstr "在此浏览器上使用 MES。"
+
 msgid "Use the record's value"
 msgstr "使用记录的值"
 
@@ -37078,9 +37227,6 @@ msgstr "使用年限（月）"
 
 msgid "User"
 msgstr "用户"
-
-msgid "User Permissions"
-msgstr "用户权限"
 
 msgid "User roles"
 msgstr "用户角色"
@@ -38784,7 +38930,7 @@ msgid "You haven't created any contacts yet."
 msgstr "你还没有创建任何联系人。"
 
 msgid "You haven't requested anything yet"
-msgstr ""
+msgstr "您尚未提出任何请求"
 
 msgid "You keep the unit on your books and depreciate it. Rent is revenue as it is earned."
 msgstr "您将该件保留在账簿中并对其进行折旧。租金作为收入按应计基础确认。"
@@ -38797,6 +38943,15 @@ msgstr "你主导"
 
 msgid "You name a project owner with decision authority"
 msgstr "你指定一个具有决定权的项目负责人"
+
+msgid "You need {pageList}"
+msgstr "您需要 {pageList}"
+
+msgid "You need {pageList}: {levelName}"
+msgstr "您需要 {pageList}：{levelName}"
+
+msgid "You need access to {pageList}"
+msgstr "您需要访问 {pageList}"
 
 msgid "You need permission to edit workflows to load these choices."
 msgstr "您需要编辑工作流的权限才能加载这些选项。"

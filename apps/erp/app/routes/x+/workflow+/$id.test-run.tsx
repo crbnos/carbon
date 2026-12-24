@@ -10,15 +10,16 @@ import { isFkDisplayTable } from "@carbon/database/audit.config";
 import { requireFeature } from "@carbon/ee/plan.server";
 import {
   CURRENT_DEFINITION_FORMAT_VERSION,
-  createWorkflowCatalog,
   eventGate,
   REGISTRY_ENTRIES,
   type RunTrigger,
   validateDefinition,
   WORKFLOW_ENTITY_REGISTRY,
+  type WorkflowCatalog,
   type WorkflowIssue,
   workflowDefinitionSchema
 } from "@carbon/ee/workflows";
+import { getWorkflowCatalog } from "@carbon/ee/workflows.server";
 import { validator } from "@carbon/form";
 import { executeManualWorkflowRun, ownerRefusal } from "@carbon/jobs/inngest";
 import { getLogger } from "@carbon/logger";
@@ -40,6 +41,7 @@ import {
 } from "~/modules/workflows/workflows.service";
 import { MAX_RUN_STEPS } from "~/modules/workflows/workflows.utils";
 import { path } from "~/utils/path";
+import { wireWorkflowDispatch } from "~/utils/workflow-dispatch.server";
 
 const logger = getLogger("erp", "workflows");
 
@@ -193,7 +195,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     );
   }
 
-  const catalog = createWorkflowCatalog();
+  const catalog = await getWorkflowCatalog(gate.client, gate.companyId);
 
   // A half-configured workflow runs nothing at all — a test run has real side effects.
   const issues = validateDefinition(definition.data, catalog);
@@ -234,7 +236,9 @@ export async function action({ request, params }: ActionFunctionArgs) {
     return refuse(built.error);
   }
 
+  wireWorkflowDispatch();
   const result = await executeManualWorkflowRun({
+    catalog,
     definition: definition.data,
     companyId: gate.companyId,
     companyGroupId: gate.companyGroupId,
@@ -290,7 +294,7 @@ function summarizeIssues(issues: WorkflowIssue[]): string {
 
 type BuildTriggerArgs = {
   /** Absent for a schedule trigger. */
-  event: ReturnType<ReturnType<typeof createWorkflowCatalog>["getEvent"]>;
+  event: ReturnType<WorkflowCatalog["getEvent"]>;
   input: unknown;
   companyId: string;
   previousValue: string | undefined;

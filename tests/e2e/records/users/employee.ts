@@ -115,6 +115,7 @@ async function join(
   const joinButton = page.getByRole("button", { name: /^Join / });
   if (someoneElseSignedIn) {
     await Promise.all([
+      // oxlint-disable-next-line carbon/no-wait-for-response -- the page comes back looking the same, and one click sends one post
       page.waitForResponse(
         (response) =>
           response.request().method() === "POST" &&
