@@ -8,10 +8,26 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DrawerPlannedOrder } from "~/modules/production/production.utils";
 import type { PlanningAction } from "~/modules/production/types";
 
-// What the production and purchasing order drawers, and their Planned Orders
-// section, share around the orders they read: the edit overlay on a read,
+// What the production and purchasing order drawers, and their Other Planned
+// Orders section, share around the orders they read: the edit overlay on a read,
 // the read-only rows of actions whose order is not listed, the re-seed of the
 // suggested orders, the cell save and the refetch after a plain fetch.
+
+/**
+ * `value`, or the last one seen while `isHeld` was false. The drawer holds
+ * its view while a change settles: between a re-plan and the reads that
+ * follow it, the suggestions are built from planned orders and actions of two
+ * different plans, name no planned order, and the view would flash.
+ *
+ * The held value is from an earlier render, so it is state, set during the
+ * render that sees a new unheld value (React's "storing information from
+ * previous renders"): no effect, and no extra render to sync it.
+ */
+export function useHeldWhile<T>(value: T, isHeld: boolean): T {
+  const [held, setHeld] = useState(() => value);
+  if (!isHeld && !Object.is(held, value)) setHeld(() => value);
+  return isHeld ? held : value;
+}
 
 /**
  * Reads `query` again each time `key` changes: after a change the router
@@ -107,9 +123,9 @@ export function withOrphanActionRows<
 /**
  * What a drawer does with its row's suggested orders: the version that closes
  * a cell editor left open when they are re-read, the re-seed after a change
- * that made them stale, the planned orders its Planned Orders section reads,
+ * that made them stale, the planned orders its drawer reads,
  * and the actions that sit on its open orders (one on a planned order sits on
- * that order's row in the Planned Orders grid instead).
+ * that order's row in the Not being ordered grid instead).
  */
 export function useDrawerSuggestions<R>(args: {
   row: R;

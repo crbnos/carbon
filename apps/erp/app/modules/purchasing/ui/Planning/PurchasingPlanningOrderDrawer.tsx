@@ -69,6 +69,7 @@ import {
   withOrphanActionRows
 } from "~/modules/production/ui/Planning/useDrawerOrders";
 import { usePastStartToast } from "~/modules/production/ui/Planning/usePastStartToast";
+import { useSuggestedPlannedOrders } from "~/modules/production/ui/Planning/useSuggestedPlannedOrders";
 import type {
   PlannedOrder,
   purchaseOrderStatusType
@@ -124,6 +125,13 @@ const openLineEdit = (row: OpenOrderRow) =>
 type UpdateLineResult = { success?: boolean; message?: string };
 
 type PurchasingPlanningOrderDrawerProps = {
+  /** The suggested orders MRP offers the row, before the planner's draft:
+   *  the planned orders they stand for keep their Firm / Unfirm there. */
+  suggestedOrders: PlannedOrder[];
+  /** The row's planned orders the page holds, as the drawer read them. */
+  reportedPlannedOrders: DrawerPlannedOrder[] | undefined;
+  /** The planner changed the row's suggested orders (a draft). */
+  hasDraft: boolean;
   /**
    * Today on the plant's calendar (the planning loader's `locationToday`).
    * Planned-order defaults are business dates there, and "late" is measured
@@ -160,7 +168,7 @@ type PurchasingPlanningOrderDrawerProps = {
   /** Bumped by the grid each time it drops a row's draft (an Apply on a
    *  planned order re-runs MRP): closes a cell editor left open. */
   draftVersion?: number;
-  /** The item's Buy planned orders, as the Planned Orders section reads
+  /** The item's Buy planned orders, as the drawer reads
    *  them: the suggested orders stand for them. */
   onPlannedOrdersLoaded: (
     item: PurchasingPlanningItem,
@@ -184,6 +192,9 @@ export const PurchasingPlanningOrderDrawer = memo(
     onSuggestionsStale,
     draftVersion = 0,
     onPlannedOrdersLoaded,
+    suggestedOrders,
+    hasDraft,
+    reportedPlannedOrders,
     locationId,
     periods,
     selectedSupplier,
@@ -212,7 +223,7 @@ export const PurchasingPlanningOrderDrawer = memo(
       // suggestions are rebuilt from the re-planned actions and orders.
       reseedSuggestions,
       onPlannedOrdersRead,
-      // an action on a planned order sits on its row in the Planned Orders grid
+      // an action on a planned order sits on its row in Not being ordered
       orderActions: lineActions
     } = useDrawerSuggestions({
       row: selectedItem,
@@ -300,6 +311,40 @@ export const PurchasingPlanningOrderDrawer = memo(
     const supplierPart = (selectedItem.suppliers as SupplierPart[])?.find(
       (s) => s.supplierId === selectedSupplier
     );
+
+    // ── Planned orders: Firm / Unfirm on the suggested orders that stand for
+    // one, and the item's other planned orders below them ──────────────────
+    const {
+      plannedOrders,
+      firm: suggestedFirm,
+      suggestedIds,
+      orders: drawerOrders,
+      shownOrders,
+      stopDraft
+    } = useSuggestedPlannedOrders<PurchasingPlanningItem, PlannedOrder>({
+      isOpen,
+      row: selectedItem,
+      orderType: "Buy",
+      locationId,
+      todayIso: locationToday,
+      suggestedOrders,
+      orders,
+      hasDraft,
+      setOrders,
+      reseed: reseedSuggestions,
+      refreshKey: plannedOrdersVersion,
+      onOrdersLoaded: onPlannedOrdersRead,
+      reportedOrders: reportedPlannedOrders,
+      actions,
+      actionHandlers,
+      isOrdering: fetcher.state !== "idle",
+      // a suggested order is in the supplier's purchase units, as
+      // `plannedOrdersFromActions` converted it
+      conversionFactor: supplierConversionFactor(
+        selectedItem.suppliers,
+        selectedSupplier
+      )
+    });
 
     // ── Open orders: the item's existing PO lines ───────────────────────────
     // Not in the grid's draft list: a cell edit on one of these is SAVED
@@ -505,8 +550,12 @@ export const PurchasingPlanningOrderDrawer = memo(
     }, [lastBeyondFenceDate, onHorizonDateChange]);
 
     const onSuggestedOrdersChange = useCallback(
-      (next: PlannedOrder[]) => setOrders(selectedItem, next),
-      [selectedItem, setOrders]
+      (next: PlannedOrder[]) => {
+        // the planner's own rows now: a later plan no longer rebuilds them
+        stopDraft();
+        setOrders(selectedItem, next);
+      },
+      [selectedItem, setOrders, stopDraft]
     );
 
     const onAddOrder = useCallback(() => {
@@ -529,9 +578,11 @@ export const PurchasingPlanningOrderDrawer = memo(
           description: selectedItem.name,
           periodId: periods[0].id
         };
+        stopDraft();
         setOrders(selectedItem, [...orders, newOrder]);
       }
     }, [
+      stopDraft,
       selectedItem,
       orders,
       setOrders,
@@ -542,6 +593,8 @@ export const PurchasingPlanningOrderDrawer = memo(
 
     const onSubmit = useCallback(
       (id: string, orders: PlannedOrder[]) => {
+        // the order converts planned orders: what is left is a new plan
+        stopDraft();
         const ordersWithPeriods = orders.map((order) => {
           // Stamp the currently-selected supplier onto every order. Orders built
           // by onAddOrder/plannedOrdersFromActions may carry a null
@@ -581,7 +634,8 @@ export const PurchasingPlanningOrderDrawer = memo(
         locationId,
         periods,
         selectedSupplier,
-        selectedItem.planningSegmentId
+        selectedItem.planningSegmentId,
+        stopDraft
       ]
     );
 
@@ -685,22 +739,6 @@ export const PurchasingPlanningOrderDrawer = memo(
                   </PlanningPolicySummary>
 
                   <DeferredDrawerSections>
-                    <DrawerPlannedOrders
-                      title={<Trans>Planned Orders</Trans>}
-                      isOpen={isOpen}
-                      itemId={selectedItem.id ?? ""}
-                      locationId={locationId}
-                      planningSegmentId={selectedItem.planningSegmentId}
-                      orderType="Buy"
-                      updatePath={path.to.bulkUpdatePurchasingPlanning}
-                      todayIso={locationToday}
-                      actions={actions}
-                      actionHandlers={actionHandlers}
-                      refreshKey={plannedOrdersVersion}
-                      onOrdersLoaded={onPlannedOrdersRead}
-                      onReplanned={reseedSuggestions}
-                    />
-
                     <SuggestedOrdersGrid<PlannedOrder>
                       title={<Trans>Suggested Orders</Trans>}
                       titleAction={
@@ -713,7 +751,7 @@ export const PurchasingPlanningOrderDrawer = memo(
                           />
                         )
                       }
-                      orders={orders}
+                      orders={shownOrders}
                       leadTime={selectedItem.leadTime ?? 0}
                       todayIso={locationToday}
                       quantityHeader={t`Purchase Qty`}
@@ -721,6 +759,17 @@ export const PurchasingPlanningOrderDrawer = memo(
                       resetKey={suggestionsVersion + draftVersion}
                       onChange={onSuggestedOrdersChange}
                       onAdd={onAddOrder}
+                      firm={suggestedFirm}
+                    />
+
+                    <DrawerPlannedOrders
+                      title={<Trans>Not being ordered</Trans>}
+                      plannedOrders={plannedOrders}
+                      suggestedIds={suggestedIds}
+                      horizonDate={horizonDate}
+                      todayIso={locationToday}
+                      actions={actions}
+                      actionHandlers={actionHandlers}
                     />
 
                     <OpenOrdersGrid
@@ -765,10 +814,12 @@ export const PurchasingPlanningOrderDrawer = memo(
                     );
                     return;
                   }
-                  onSubmit(selectedItem.id, orders);
+                  onSubmit(selectedItem.id, drawerOrders);
                 }}
-                disabled={fetcher.state !== "idle" || orders.length === 0}
-                isDisabled={fetcher.state !== "idle" || orders.length === 0}
+                disabled={fetcher.state !== "idle" || drawerOrders.length === 0}
+                isDisabled={
+                  fetcher.state !== "idle" || drawerOrders.length === 0
+                }
                 isLoading={fetcher.state !== "idle"}
               >
                 <Trans>Order</Trans>

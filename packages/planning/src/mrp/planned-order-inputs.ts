@@ -14,7 +14,7 @@ import type {
   PlannedOrderInputs
 } from "./planned-orders.ts";
 import { loadOpenSupplyDetails } from "./planning-actions.ts";
-import { planningPolicyRowOf } from "./row-sizing.ts";
+import { planningPolicyRowOf, pullInLimitOf } from "./row-sizing.ts";
 
 /**
  * MRP v2: what `planCompany` needs to plan the common segment with planned
@@ -82,7 +82,7 @@ export async function loadPlannedOrderInputs(
       .execute(),
     db
       .selectFrom("companySettings")
-      .select(["rescheduleToleranceDays"])
+      .select(["rescheduleToleranceDays", "reschedulePullInLimitDays"])
       .where("id", "=", companyId)
       .executeTakeFirst(),
     loadOpenSupplyDetails(db, companyId)
@@ -128,6 +128,7 @@ export async function loadPlannedOrderInputs(
       todayDate: args.todayDate
     }),
     existingPlannedOrders: args.plannedOrderRows,
-    toleranceDays: Number(settings?.rescheduleToleranceDays ?? 7)
+    toleranceDays: Number(settings?.rescheduleToleranceDays ?? 7),
+    pullInLimitDays: pullInLimitOf(settings)
   };
 }

@@ -91,15 +91,26 @@ MRP makes planned orders only for common stock, for an item with planning settin
 
 ### Firm, Unfirm and edit
 
-The drawer's **Planned Orders** section, above the suggested orders, lists the item's Planned and Firm orders with their release date, due date and quantity. **Firm** holds an order and **Unfirm** gives it back to MRP. Editing the **Quantity** or **Due Date** also firms the order, so on a Planned order the drawer asks first: "Keep your numbers through plan updates?".
+Each suggested job or order that stands for one planned order has a **Firm** button. **Firm** holds the order with the quantity and due date the row shows: if you changed them in the drawer, Firm saves your numbers with it. A Firm order shows a pin beside its quantity, and **Unfirm** gives it back to MRP. When you change the quantity or due date of a Firm order in the drawer, its button becomes **Save**: Save keeps your numbers on the Firm order. Change them back to unfirm it. **Firm** refuses a quantity of 0 and a due date outside the planning weeks. A suggestion that stands for no single planned order (MRP split the week by the reorder policy) has no button; **Recalculate** first.
+
+Firm and Unfirm make MRP plan again, and MRP can resize, add or replace planned orders when it does. The suggestions then show the new plan with your changes kept: a suggestion you removed stays removed, one you edited keeps your numbers, and one you added stays.
+
+When MRP disagrees with a held planned order (an **Expedite**, **Defer**, **Increase** or **Decrease**), its suggestion shows as an icon beside the row's button: **Unfirm** on a Firm order, **Firm** on one the time fence holds. Click it to **Apply** or dismiss it. A dismissed suggestion stays as a dimmed icon, so you can reopen it. A held order MRP is cancelling leaves the suggestions, because MRP no longer counts it in the week's total; it is listed under **Not being ordered** with its **Cancel**.
+
+The **Not being ordered** section, below the suggested orders, lists the planned orders no suggested order stands for, each with its action, such as a held order MRP is cancelling or one whose week's suggestion you dismissed. A planned order due after the [planning horizon](#planning-horizon) stays hidden, as suggested orders do, until you move the horizon or choose **N More After &lt;date&gt;**. A suggestion you remove only leaves this order; it does not move there. It has its own **Firm** and **Unfirm**, and there editing the **Quantity** or **Due Date** saves at once and firms the order, so on a Planned order the drawer asks first: "Keep your numbers through plan updates?".
 
 A new due date moves the release date by the same number of days, and it must fall inside the planning weeks. MRP runs again after every change, so the week's Order or Make follows at once. A Make planned order needs Edit on **Production → Material Planning**, a Buy one Edit on **Purchasing → Material Planning**. An action on a planned order always offers **Apply**: it changes the planned order, and a **Cancel** deletes it.
 
 ### The planning time fence
 
-The <Term id="planning-time-fence">planning time fence</Term> is a number of calendar days from today. Set **Planning time fence (days)** on the location, and override it on the item's planning tab in the **Planning and Sales** section. An empty item field uses the location's value; 0 means no fence. A Planned order released on or before today plus the fence is held like a Firm one, and the drawer marks it **Fence**.
+The <Term id="planning-time-fence">planning time fence</Term> is a stretch of days starting today in which MRP stops changing its own plans, because that work is already being prepared. With a fence of 10 days:
 
-A new need that would start inside the fence is planned to start at the fence end instead, with its due date moved by the same days. MRP adds an **Expedite** on that planned order to the date it is really needed, never before today, so you decide whether to pull it in. On the next run that order is held, and it covers the need from its due date, so MRP does not plan another one for the same shortfall. A held order that nothing needs any more gets a **Cancel**; MRP never deletes it by itself.
+- **Planned orders inside the fence stay put.** A **"Planned"** order that must start (its **Start By** or **Order By**) within the next 10 days is held like a Firm one: MRP no longer resizes, moves or deletes it. The drawer marks it **Fence**.
+- **New needs start at the fence.** A new order that would have to start within the next 10 days is planned to start on day 10 instead, and its due date moves later by the same number of days. MRP adds an **Expedite** on it to the date it is really needed (never before today), so you decide whether to rush it.
+
+On the next run that order is held and covers the need from its due date, so MRP does not plan a second order for the same shortfall. A held order that nothing needs any more gets a **Cancel**; MRP never deletes it by itself.
+
+Set **Planning time fence (days)** on the location, and override it on the item's planning tab in the **Planning and Sales** section. An empty item field uses the location's value. 0 means no fence, which is the default.
 
 <Callout type="info" title="The time fence is not the planning horizon">
 The [planning horizon](#planning-horizon) only filters what the planning pages show. The time fence changes what MRP does: inside it, MRP holds planned orders still and plans new needs at its end.
@@ -110,6 +121,8 @@ The [planning horizon](#planning-horizon) only filters what the planning pages s
 **Make** or **Order** converts the planned orders of the week it orders: each job or PO line created marks the planned order it stands for **"Converted"**. A smaller job or line only reduces its planned order, and the rest stays planned. A larger one also takes the excess off the week's next Planned orders.
 
 A Firm order converts only from its own suggested order, or from a job or line of exactly its quantity. The grid's bulk **Create Jobs** and **Order Items** convert the same way.
+
+<Screenshot label="Production order drawer, Suggested Jobs with a Firm job and a Firm button, and the Not being ordered section below" caption="Firm and Unfirm a planned order on its suggested job." ratio="wide" />
 
 ## Auto-created jobs
 
@@ -123,21 +136,72 @@ Set **"Auto-create jobs"** on an item's planning tab to let MRP make that item's
 
 A job MRP made shows **"Made by MRP"** in its properties, so you can tell it from one a person made.
 
-<Screenshot label="Production order drawer, Planned Orders section with a Firm order and a Planned order marked Fence" caption="Firm, Unfirm and edit planned orders above the suggested jobs." ratio="wide" />
+## Settings measured in days
+
+Four planning settings are a number of days, and they are easy to confuse. Only the planning horizon changes what you see. The other three change what MRP plans.
+
+| Setting | What it decides | Default | Where you set it |
+| --- | --- | --- | --- |
+| [Planning horizon](#planning-horizon) | How far ahead the planning pages show actions and suggested orders. MRP plans the same either way. | Empty: show everything | **Settings → Planning → Planning Horizon**, or the item's planning tab |
+| [Planning time fence](#the-planning-time-fence) | How many days from today MRP leaves its planned orders alone and plans no new order to start. | 0: no fence | The location, or the item's planning tab |
+| [Reschedule tolerance](#reschedule-tolerance) | How far off an existing order's date must be before MRP suggests moving it. | 7 days | **Settings → Planning → Rescheduling** |
+| [Pull-in limit](#pull-in-limit) | How much earlier MRP may move an existing order. Further than that, it plans a new order instead. | 14 days | **Settings → Planning → Rescheduling** |
+
+None of them changes how far ahead MRP plans: the planning pages always cover 48 weeks.
+
+<Screenshot label="Settings, Planning page, Rescheduling card with Tolerance (days) 7 and Pull-in limit (days) 14" caption="The reschedule tolerance and the pull-in limit are set together." ratio="wide" />
 
 ## Planning horizon
 
-The **Planning Horizon** column is a date per row: today plus the item's horizon in days. A row shows only the actions and suggested orders due on or before that date, so a long planning window does not bury next week's work. Set the company default in **Settings → Planning → Planning Horizon**, and override it per item on the item's planning tab (**Planning Horizon (Days)**). An item set to 0 shows everything MRP plans, whatever the company default.
+The planning horizon decides how far ahead each row shows its work. With a horizon of 30 days, a row shows the actions and suggested orders due in the next 30 days and hides the later ones, so next week's work is not buried under next year's. MRP still plans the hidden ones, and they appear as their date comes closer.
+
+The **Planning Horizon** column shows the date for each row: today plus the item's horizon. In the order drawer, the hidden suggested orders are behind **N More After &lt;date&gt;**, and the chart marks the horizon.
+
+Set the company default in **Settings → Planning → Planning Horizon** (**Default horizon (days)**). Empty or 0 shows everything. Override it per item on the item's planning tab (**Planning Horizon (Days)**): an empty item field uses the company default, and 0 shows everything for that item, whatever the default.
 
 Moving the date in the column widens or narrows that one row for this page view only; it never changes the item.
 
 ## Reschedule tolerance
 
-MRP suggests **Expedite** or **Defer** only when an open order lands more than the tolerance away from the date it is needed. The default is 7 days. Set it in **Settings → Planning → Reschedule Tolerance**; 0 suggests a move for any date difference.
+When an existing order (a purchase order line, a job or a held planned order) arrives on a different date from when it is needed, MRP can suggest moving it: **Expedite** brings it earlier, **Defer** pushes it later. The reschedule tolerance is how many days off the date may be before MRP suggests either. Smaller differences are left alone, so the worklist stays short.
 
-Two kinds of open order never get a change suggestion. An order due after the planning window (48 weeks) is outside what the check can judge, so it is left alone rather than offered for Cancel. An order that holds the item's safety stock or reorder point is never Cancelled, Decreased or Deferred; it can still be Expedited when demand needs it earlier.
+With the default of 7 days, for a need in the week that starts 10 March:
 
-An order that is already overdue cannot be pulled in, so it is never Expedited. If it is still needed, it gets **Overdue** instead: it is always flagged ASAP and is chased on the order, never applied from planning. The reschedule tolerance does not apply: one day late is past due. An overdue order that is not needed for a while still gets a Defer, and an overdue order that is still **"Planned"** keeps its **Release** instead. An order that is not overdue yet but is due sooner than its lead time away gets no suggestion when it lands late: it cannot be pulled in, so the shortfall becomes a new **Order** or **Make** instead.
+| The order arrives | Days off | MRP suggests |
+| --- | --- | --- |
+| 14 March | 4 days late | Nothing |
+| 20 March | 10 days late | **Expedite** to 10 March |
+| 1 March | 9 days early | **Defer** to 10 March |
+
+MRP counts demand by planning week, so a need is due on the first day of its week, or today once that day has passed. Set the tolerance in **Settings → Planning → Rescheduling** (**Tolerance (days)**). 0 suggests a move for any difference. The tolerance also decides when a [dismissed action](#planning-actions) comes back.
+
+## Pull-in limit
+
+An **Expedite** fixes a shortage by moving an existing order earlier. That is a good fix over a few days. Over weeks it leaves the order's own week short, and MRP has to order again for that week. The pull-in limit is how many days earlier MRP may move an existing order. Further than that, MRP plans a new order for the early need and leaves the existing order on its date, for its own week.
+
+With the default of 14 days: you need 170 in the week of 20 December and 75 in the week of 24 January, and a Firm order of 75 is due 24 January. The Firm order is 35 days later than December's need, more than the limit.
+
+| Need | With no limit | With the limit of 14 days |
+| --- | --- | --- |
+| 170 in December | **Expedite** the Firm order to December, plus a new order of 95 | A new order of 170 |
+| 75 in January | A new order of 75 | The Firm order of 75 |
+
+With no limit, the Firm order is pulled 35 days early, and January needs a new order to replace it. With the limit, each order covers its own week. An order the limit keeps on its date is matched to the later needs instead: if they are further off than the tolerance it gets a **Defer**, and if nothing needs it a **Cancel**.
+
+<Callout type="info" title="The limit gives way when no new order can be faster">
+MRP still pulls an order in from any distance when no new order could arrive first: when the item's lead time, or the planning time fence, means a new order would arrive no sooner than the existing one. The limit never stops a **Defer**.
+</Callout>
+
+Set the limit in **Settings → Planning → Rescheduling** (**Pull-in limit (days)**). Leave it empty for no limit. It cannot be shorter than the tolerance: the form refuses that, and MRP reads a shorter limit as the tolerance.
+
+## Orders MRP does not reschedule
+
+Some open orders get no Expedite or Defer, whatever the settings:
+
+- **Due after the planning window.** An order due more than 48 weeks out is beyond what MRP can judge, so it is left alone rather than offered for Cancel.
+- **Holding safety stock or the reorder point.** It is never Cancelled, Decreased or Deferred. It can still be Expedited when demand needs it earlier.
+- **Already overdue.** It cannot arrive any earlier, so it is never Expedited. If it is still needed, it gets **Overdue**: flagged ASAP and chased on the order, never applied from planning. The tolerance does not apply, because one day late is past due. If it is not needed for a while, it still gets a Defer. A **"Planned"** one keeps its **Release** instead.
+- **Due sooner than its lead time.** An order that is not overdue yet but is due sooner than its lead time away cannot be pulled in, so it gets no suggestion when it lands late. The shortfall becomes a new **Order** or **Make**.
 
 ## Planning ownership
 
@@ -169,7 +233,7 @@ Planning determines quantities; **scheduling** determines timing and work-center
     The projections MRP plans against, and how real orders consume them.
   </Card>
   <Card title="Company settings" href="/docs/reference/company-settings">
-    The planning settings behind the horizon, the tolerance and the owner ladder.
+    The planning settings behind the horizon, the tolerance, the pull-in limit and the owner ladder.
   </Card>
 </Cards>
 
@@ -195,5 +259,5 @@ Another planner applied the same action after this page loaded. Reload the plann
 The target left Draft / Planned between the page load and Apply (the PO was sent or put in approval, the job was released). The action stays open as Review; make the change on the order.
 
 ### Mechanics
-Actions are rows in `planningAction` (`type` Order / Make / Expedite / Defer / Cancel / Increase / Decrease / Overdue / Release / Transfer / Borrow; `status` Open / Dismissed / Actioned), written by `generatePlanningActions` after every MRP run as a diff against the previous run. Every planning row and action has a netting segment, `planningSegmentId`: `''` is common, a project id is a project with project stock (`project_planning_segment`). A project segment draws only the common segment's true surplus (on-hand that common demand does not need in the window), as a Transfer action, and only for an item whose `itemPlanning.allowCommonSupplyForProjects` is true (the default; set per location by **Common stock for projects** on the item's planning tab). Applying a Transfer creates a Draft `projectStockTransfer` with `planningActionId` and sets `planningAction.projectStockTransferId`. Purchasing actions, and job Expedite / Defer, apply as one transaction per batch: the claim (Open → Actioned) and the change commit together. Job Increase / Decrease / Cancel run one job at a time through postings with their own transactions, each action claimed right before its own change. Every claim returns the action's suggested quantity and date as they are at the claim, and Apply writes those. A date move on a "No Deadline" job sets `deadlineType` to "Soft Deadline". The horizon is `itemPlanning.planningHorizonDays`, else `companySettings.defaultPlanningHorizonDays`; 0 at either level means no horizon. The tolerance is `companySettings.rescheduleToleranceDays`. The owner ladder is `itemPlanning.responsibleEmployee` → `itemPostingGroupResponsibility` → `location.responsibleEmployee` → `companySettings.defaultResponsibleEmployee`.
+Actions are rows in `planningAction` (`type` Order / Make / Expedite / Defer / Cancel / Increase / Decrease / Overdue / Release / Transfer / Borrow; `status` Open / Dismissed / Actioned), written by `generatePlanningActions` after every MRP run as a diff against the previous run. Every planning row and action has a netting segment, `planningSegmentId`: `''` is common, a project id is a project with project stock (`project_planning_segment`). A project segment draws only the common segment's true surplus (on-hand that common demand does not need in the window), as a Transfer action, and only for an item whose `itemPlanning.allowCommonSupplyForProjects` is true (the default; set per location by **Common stock for projects** on the item's planning tab). Applying a Transfer creates a Draft `projectStockTransfer` with `planningActionId` and sets `planningAction.projectStockTransferId`. Purchasing actions, and job Expedite / Defer, apply as one transaction per batch: the claim (Open → Actioned) and the change commit together. Job Increase / Decrease / Cancel run one job at a time through postings with their own transactions, each action claimed right before its own change. Every claim returns the action's suggested quantity and date as they are at the claim, and Apply writes those. A date move on a "No Deadline" job sets `deadlineType` to "Soft Deadline". The horizon is `itemPlanning.planningHorizonDays`, else `companySettings.defaultPlanningHorizonDays`; 0 at either level means no horizon. The tolerance is `companySettings.rescheduleToleranceDays`. The pull-in limit is `companySettings.reschedulePullInLimitDays` (NULL is no limit); it is applied in the coverage walk, so an order past it covers only later needs and gets no Expedite for the earlier one. The time fence is `itemPlanning.planningTimeFenceDays`, else `location.planningTimeFenceDays`. The owner ladder is `itemPlanning.responsibleEmployee` → `itemPostingGroupResponsibility` → `location.responsibleEmployee` → `companySettings.defaultResponsibleEmployee`.
 </AgentContext>

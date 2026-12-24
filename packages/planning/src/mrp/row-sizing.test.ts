@@ -839,3 +839,188 @@ describe("new supply beside an order late within the tolerance", () => {
     expect(merged).toEqual([]);
   });
 });
+
+describe("the pull-in limit", () => {
+  // Need 10 in p1 (Oct 5) and 10 in p4 (Oct 26). A Firm planned order of 10
+  // lands Oct 26: 21 days after the first need.
+  const firm = {
+    plannedOrderId: "po-firm",
+    orderType: "Buy" as const,
+    quantity: 10,
+    dueDate: "2026-10-26",
+    requiresManualAction: false,
+    supplierId: "sup-1"
+  };
+  const twoNeeds = (overrides: Partial<RowSizingInput> = {}) =>
+    base({
+      demandByPeriod: new Map([
+        ["p1", 10],
+        ["p4", 10]
+      ]),
+      projections: [-10, -10, -10, -10, -10],
+      openOrders: [firm],
+      ...overrides
+    });
+
+  it("pulls an order in from any distance when there is no limit", () => {
+    const { changeActions, newSupply } = sizeRowSupply(twoNeeds());
+    expect(changeActions).toMatchObject([
+      { type: "Expedite", plannedOrderId: "po-firm", periodId: "p1" }
+    ]);
+    // the order's own week is left short, so it gets a new order
+    expect(newSupply).toMatchObject([
+      { type: "Order", periodId: "p4", suggestedQuantity: 10 }
+    ]);
+  });
+
+  it("leaves an order further away than the limit on its date, and buys new for the earlier need", () => {
+    const { changeActions, newSupply } = sizeRowSupply(
+      twoNeeds({ pullInLimitDays: 14 })
+    );
+    expect(changeActions).toEqual([]);
+    expect(newSupply).toMatchObject([
+      { type: "Order", periodId: "p1", suggestedQuantity: 10 }
+    ]);
+  });
+
+  it("still pulls in an order late by no more than the limit", () => {
+    const late = poLine("pol-1", 10, "2026-10-19"); // 14 days after Oct 5
+    const coverage = {
+      onHand: 0,
+      demandPeriods: [
+        { periodId: "p1", startDate: "2026-10-05", quantity: 10 }
+      ],
+      openOrders: [late],
+      periods: PERIODS,
+      policyFloor: 0,
+      toleranceDays: TOLERANCE,
+      todayDate: TODAY
+    };
+    expect(
+      deriveChangeActions({ ...coverage, pullInLimitDays: 14 })
+    ).toMatchObject([{ type: "Expedite", purchaseOrderLineId: "pol-1" }]);
+    expect(
+      deriveChangeActions({ ...coverage, pullInLimitDays: 13 })
+    ).toMatchObject([{ type: "Cancel", purchaseOrderLineId: "pol-1" }]);
+  });
+
+  it("still pulls in an order no new order could beat, past a long lead time", () => {
+    // a 50-day lead time: a new order placed today lands Oct 31, after the
+    // Firm order's Oct 26, so moving the Firm order is the only way
+    const { changeActions, newSupply } = sizeRowSupply(
+      base({
+        demandByPeriod: new Map([["p1", 10]]),
+        projections: [-10, -10, -10, 0, 0],
+        openOrders: [firm],
+        pullInLimitDays: 14,
+        policy: { leadTime: 50 }
+      })
+    );
+    expect(changeActions).toMatchObject([
+      { type: "Expedite", plannedOrderId: "po-firm" }
+    ]);
+    expect(newSupply).toEqual([]);
+  });
+
+  it("still pulls in the order the time fence moved, which no new order could beat", () => {
+    // the fence lets a new order arrive from p4 (Oct 26) at the earliest:
+    // the held order MRP planned at the fence end is the need's only cover
+    const { changeActions, newSupply } = sizeRowSupply(
+      base({
+        demandByPeriod: new Map([["p1", 10]]),
+        projections: [-10, -10, -10, 0, 0],
+        openOrders: [firm],
+        pullInLimitDays: 14,
+        earliestNewSupplyIndex: 3
+      })
+    );
+    expect(changeActions).toMatchObject([
+      { type: "Expedite", plannedOrderId: "po-firm" }
+    ]);
+    expect(newSupply).toEqual([]);
+  });
+
+  it("still pulls in the order the time fence moved when today is mid-week", () => {
+    // Wednesday Oct 7: the fence ends Oct 21, a new order lands Oct 28 at the
+    // earliest (lead time 7), inside the week of p4. The held order MRP put
+    // there is the need's only cover, not a spare to Cancel.
+    const { changeActions, newSupply } = sizeRowSupply(
+      base({
+        todayDate: "2026-10-07",
+        demandByPeriod: new Map([["p1", 10]]),
+        projections: [-10, -10, -10, 0, 0],
+        openOrders: [{ ...firm, dueDate: "2026-10-28" }],
+        pullInLimitDays: 14,
+        policy: { leadTime: 7 },
+        earliestNewSupplyIndex: 3,
+        earliestNewSupplyDate: "2026-10-28"
+      })
+    );
+    expect(changeActions).toMatchObject([
+      { type: "Expedite", plannedOrderId: "po-firm" }
+    ]);
+    expect(newSupply).toEqual([]);
+  });
+
+  it("leaves held orders past the limit to their own weeks: spares are deferred or cancelled, never expedited", () => {
+    // need 10 in p1, 10 in p4; Firm 10s on Oct 26, Oct 26 and Nov 2
+    const held = (id: string, dueDate: string) => ({
+      ...firm,
+      plannedOrderId: id,
+      dueDate
+    });
+    const { changeActions, newSupply } = sizeRowSupply(
+      twoNeeds({
+        pullInLimitDays: 14,
+        projections: [-10, -10, -10, 0, 10],
+        openOrders: [
+          held("a", "2026-10-26"),
+          held("b", "2026-10-26"),
+          held("c", "2026-11-02")
+        ]
+      })
+    );
+    expect(newSupply).toMatchObject([
+      { type: "Order", periodId: "p1", suggestedQuantity: 10 }
+    ]);
+    expect(changeActions.map((a) => [a.type, a.plannedOrderId])).toEqual([
+      ["Cancel", "b"],
+      ["Cancel", "c"]
+    ]);
+  });
+
+  it("reads a limit under the tolerance as the tolerance", () => {
+    // tolerance 30: a PO line 21 days late is on time, whatever the limit
+    const { changeActions, newSupply } = sizeRowSupply(
+      base({
+        demandByPeriod: new Map([["p1", 10]]),
+        projections: [-10, -10, 0, 0, 0],
+        openOrders: [poLine("pol-1", 10, "2026-10-26")],
+        toleranceDays: 30,
+        pullInLimitDays: 14
+      })
+    );
+    expect(changeActions).toEqual([]);
+    expect(newSupply).toEqual([]);
+  });
+
+  it("dates an order past the limit by the need of its own week", () => {
+    const pullIn = {
+      limitDays: 14,
+      todayDate: TODAY,
+      earliestNewArrival: TODAY
+    };
+    const needs = firstNeedPeriodByOrder({
+      onHand: 0,
+      demandPeriods: [
+        { periodId: "p1", startDate: "2026-10-05", quantity: 10 },
+        { periodId: "p4", startDate: "2026-10-26", quantity: 10 }
+      ],
+      openOrders: [firm],
+      periods: PERIODS,
+      policyFloor: 0,
+      pullIn
+    });
+    expect(needs.get("po-firm")).toBe("p4");
+  });
+});
