@@ -43,9 +43,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { LuArrowRight, LuLink, LuSearch, LuSparkles } from "react-icons/lu";
 import { usePermissions } from "~/hooks";
 import {
+  type AccountPick,
   accountMappingChanges,
   providerAccountLabel,
-  providerAccountRanker
+  providerAccountRanker,
+  shownAccountPick
 } from "~/modules/settings/settings.utils";
 
 /**
@@ -190,8 +192,8 @@ export function AccountMapping({
   const [filter, setFilter] = useState<MappingFilter>("all");
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
   // The provider account the user picked for each Carbon account this
-  // session ("" when cleared), saved together by the footer's Save.
-  const [edits, setEdits] = useState<Record<string, string>>({});
+  // session, saved together by the footer's Save.
+  const [edits, setEdits] = useState<Record<string, AccountPick>>({});
   const rowRefs = useRef(new Map<string, HTMLDivElement>());
   const requiredSet = useMemo(
     () => new Set(requiredAccountIds),
@@ -205,6 +207,9 @@ export function AccountMapping({
     onSuccess: ({ data }) => {
       setEdits({});
       if (!data) return;
+      if (data.count === 0 && data.clearedAccountIds.length === 0) {
+        toast.success(t`The accounts you cleared were already unmapped`);
+      }
       if (data.count > 0) savedToast(data.count);
       if (data.clearedAccountIds.length > 0) {
         clearedToast(
@@ -258,8 +263,8 @@ export function AccountMapping({
     if (changeCount === 0) return;
     const formData = new FormData();
     formData.append("intent", "bulk-upsert-account-mappings");
-    for (const accountId of changes.cleared) {
-      formData.append("clearAccountIds", accountId);
+    for (const entry of changes.cleared) {
+      formData.append("clear", JSON.stringify(entry));
     }
     for (const { accountId, externalId } of changes.mapped) {
       const chartAccount = chartById.get(externalId);
@@ -488,11 +493,17 @@ export function AccountMapping({
                         accountName={account.name}
                         accountType={account.accountType}
                         accountClass={account.class}
-                        value={edits[account.id] ?? mapping?.externalId ?? ""}
+                        value={shownAccountPick(
+                          edits[account.id],
+                          mapping?.externalId ?? null
+                        )}
                         onChange={(externalId) =>
                           setEdits((current) => ({
                             ...current,
-                            [account.id]: externalId
+                            [account.id]: {
+                              externalId,
+                              from: mapping?.externalId ?? null
+                            }
                           }))
                         }
                         currentExternalId={mapping?.externalId ?? null}
@@ -681,7 +692,7 @@ function AccountMappingRow({
 
 /**
  * The toast for cleared account mappings: a warning when a required account
- * is among them, since what posts to it now waits.
+ * is among them, since a record that posts to it no longer syncs.
  */
 function useAccountMappingsClearedToast() {
   const { t } = useLingui();
@@ -694,11 +705,11 @@ function useAccountMappingsClearedToast() {
       );
     } else if (required === 1) {
       toast.warning(
-        t`Cleared the mapping of a required account. Records that post to it wait until it is mapped again.`
+        t`Cleared the mapping of a required account. Records that post to it do not sync until it is mapped and they are retried.`
       );
     } else {
       toast.warning(
-        t`Cleared the mappings of ${required} required accounts. Records that post to them wait until they are mapped again.`
+        t`Cleared the mappings of ${required} required accounts. Records that post to them do not sync until they are mapped and the records are retried.`
       );
     }
   };

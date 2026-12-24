@@ -7887,14 +7887,23 @@ msgstr "값 지우기"
 msgid "Cleared {cleared} account mappings"
 msgstr "{cleared}개 계정 매핑 해제됨"
 
+msgid "Cleared a required rate of this tax code. Documents that use it do not sync until it is mapped and they are retried."
+msgstr "이 세금 코드의 필수 세율이 해제되었습니다. 이 코드를 사용하는 문서는 다시 매핑되고 재시도될 때까지 동기화되지 않습니다."
+
 msgid "Cleared account mapping"
 msgstr "계정 매핑 해제됨"
 
-msgid "Cleared the mapping of a required account. Records that post to it wait until it is mapped again."
-msgstr "필수 계정의 매핑을 해제했습니다. 이 계정에 전기되는 레코드는 다시 매핑될 때까지 대기합니다."
+msgid "Cleared dimension value mapping"
+msgstr "차원 값 매핑이 해제되었습니다"
 
-msgid "Cleared the mappings of {required} required accounts. Records that post to them wait until they are mapped again."
-msgstr "필수 계정 {required}개의 매핑을 해제했습니다. 이 계정들에 전기되는 레코드는 다시 매핑될 때까지 대기합니다."
+msgid "Cleared tax code mapping"
+msgstr "세금 코드 매핑이 해제되었습니다"
+
+msgid "Cleared the mapping of a required account. Records that post to it do not sync until it is mapped and they are retried."
+msgstr "필수 계정의 매핑을 해제했습니다. 이 계정에 전기되는 레코드는 다시 매핑되고 재시도될 때까지 동기화되지 않습니다."
+
+msgid "Cleared the mappings of {required} required accounts. Records that post to them do not sync until they are mapped and the records are retried."
+msgstr "필수 계정 {required}개의 매핑을 해제했습니다. 이 계정들에 전기되는 레코드는 계정이 다시 매핑되고 레코드가 재시도될 때까지 동기화되지 않습니다."
 
 msgid "Clearing account between goods receipt and supplier invoice; balances when both have posted."
 msgstr "입고 및 공급업체 송장 간의 상계 계정; 둘 다 전기되면 균형을 맞춥니다."
@@ -32963,8 +32972,8 @@ msgstr "세금 코드"
 msgid "Tax Codes"
 msgstr "세금 코드"
 
-msgid "Tax codes used on customers, suppliers or documents with no provider rate for that use. Sync stays off until they are mapped."
-msgstr "고객, 공급업체 또는 문서에 사용되되 해당 용도의 공급자 세금율이 없는 세금 코드. 매핑될 때까지 동기화가 꺼져 있습니다."
+msgid "Tax codes used on customers, suppliers or documents with no provider rate for that use. Sync cannot be turned on until they are mapped, and documents that use them do not sync."
+msgstr "고객, 공급업체 또는 문서에 사용되되 해당 용도의 공급자 세금율이 없는 세금 코드. 매핑될 때까지 동기화를 켤 수 없으며, 이를 사용하는 문서는 동기화되지 않습니다."
 
 msgid "Tax codes, rates"
 msgstr "세금 코드, 세율"
@@ -33315,6 +33324,9 @@ msgstr "보고 및 분석을 위해 항목을 분류하는 회계 차원입니�
 
 msgid "The accounts Carbon posts to automatically"
 msgstr "Carbon이 자동으로 전기하는 계정"
+
+msgid "The accounts you cleared were already unmapped"
+msgstr "해제한 계정은 이미 매핑되지 않은 상태였습니다"
 
 msgid "The action that copies a saved method (its materials, operations, and work instructions) onto a job or quote line."
 msgstr "저장된 방법(자재, 공정 및 작업 표준서)을 작업 지시 또는 견적 라인에 복사하는 동작입니다."

@@ -7887,14 +7887,23 @@ msgstr "Değeri temizle"
 msgid "Cleared {cleared} account mappings"
 msgstr "{cleared} muhasebe hesabı eşlemesi kaldırıldı"
 
+msgid "Cleared a required rate of this tax code. Documents that use it do not sync until it is mapped and they are retried."
+msgstr "Bu vergi kodunun gerekli oranı kaldırıldı. Bunu kullanan belgeler, yeniden eşlenip tekrar denenene kadar senkronize edilmez."
+
 msgid "Cleared account mapping"
 msgstr "Muhasebe hesabı eşlemesi kaldırıldı"
 
-msgid "Cleared the mapping of a required account. Records that post to it wait until it is mapped again."
-msgstr "Gerekli bir hesabın eşlemesi kaldırıldı. Bu hesaba kayıt yapan belgeler, hesap yeniden eşlenene kadar bekler."
+msgid "Cleared dimension value mapping"
+msgstr "Boyut değeri eşlemesi kaldırıldı"
 
-msgid "Cleared the mappings of {required} required accounts. Records that post to them wait until they are mapped again."
-msgstr "{required} gerekli hesabın eşlemesi kaldırıldı. Bu hesaplara kayıt yapan belgeler, hesaplar yeniden eşlenene kadar bekler."
+msgid "Cleared tax code mapping"
+msgstr "Vergi kodu eşlemesi kaldırıldı"
+
+msgid "Cleared the mapping of a required account. Records that post to it do not sync until it is mapped and they are retried."
+msgstr "Gerekli bir hesabın eşlemesi kaldırıldı. Bu hesaba kayıt yapan belgeler, hesap yeniden eşlenip belgeler tekrar denenene kadar senkronize edilmez."
+
+msgid "Cleared the mappings of {required} required accounts. Records that post to them do not sync until they are mapped and the records are retried."
+msgstr "{required} gerekli hesabın eşlemesi kaldırıldı. Bu hesaplara kayıt yapan belgeler, hesaplar yeniden eşlenip belgeler tekrar denenene kadar senkronize edilmez."
 
 msgid "Clearing account between goods receipt and supplier invoice; balances when both have posted."
 msgstr "Mal alımı ve tedarikçi faturası arasındaki mahsup hesabı; her ikisi de deftere geçirildiğinde bakiye alınır."
@@ -32963,8 +32972,8 @@ msgstr "Vergi kodları"
 msgid "Tax Codes"
 msgstr "Vergi Kodları"
 
-msgid "Tax codes used on customers, suppliers or documents with no provider rate for that use. Sync stays off until they are mapped."
-msgstr "Sağlayıcı oranı olmayan müşteriler, tedarikçiler veya belgeler üzerinde kullanılan vergi kodları. Sync eşleştirilene kadar kapalı kalır."
+msgid "Tax codes used on customers, suppliers or documents with no provider rate for that use. Sync cannot be turned on until they are mapped, and documents that use them do not sync."
+msgstr "Sağlayıcı oranı olmayan müşteriler, tedarikçiler veya belgeler üzerinde kullanılan vergi kodları. Eşleştirilene kadar senkronizasyon açılamaz ve bunları kullanan belgeler senkronize edilmez."
 
 msgid "Tax codes, rates"
 msgstr "Vergi kodları, oranları"
@@ -33315,6 +33324,9 @@ msgstr "Raporlama ve analiz için öğeleri kategorize eden muhasebe boyutu."
 
 msgid "The accounts Carbon posts to automatically"
 msgstr "Carbon'ın otomatik olarak deftere naklettiği hesaplar"
+
+msgid "The accounts you cleared were already unmapped"
+msgstr "Kaldırdığınız hesaplar zaten eşlenmemişti"
 
 msgid "The action that copies a saved method (its materials, operations, and work instructions) onto a job or quote line."
 msgstr "Kayıtlı bir yöntemi (malzemeleri, operasyonları ve iş talimatlarını) bir iş veya teklif satırına kopyalayan eylem."

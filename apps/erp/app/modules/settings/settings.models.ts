@@ -793,14 +793,23 @@ export const accountMappingEntrySchema = z.object({
 });
 
 /**
+ * A cleared account mapping, named by the provider account it was read as: a
+ * mapping changed since is not cleared.
+ */
+export const accountMappingRefSchema = z.object({
+  accountId: z.string().min(1),
+  externalId: z.string().min(1)
+});
+
+/**
  * A save from the Account Mapping tab changes at least one account, and never
  * both maps and clears the same one.
  */
 export function accountMappingChangesRefinement(
-  value: { mappings: { accountId: string }[]; clearAccountIds: string[] },
+  value: { mappings: { accountId: string }[]; clear: { accountId: string }[] },
   ctx: z.RefinementCtx
 ) {
-  if (value.mappings.length === 0 && value.clearAccountIds.length === 0) {
+  if (value.mappings.length === 0 && value.clear.length === 0) {
     ctx.addIssue({
       code: "custom",
       message: "No account mappings to save",
@@ -808,12 +817,12 @@ export function accountMappingChangesRefinement(
     });
     return;
   }
-  const cleared = new Set(value.clearAccountIds);
+  const cleared = new Set(value.clear.map((entry) => entry.accountId));
   if (value.mappings.some((mapping) => cleared.has(mapping.accountId))) {
     ctx.addIssue({
       code: "custom",
       message: "An account cannot be mapped and cleared in the same save",
-      path: ["clearAccountIds"]
+      path: ["clear"]
     });
   }
 }
@@ -822,7 +831,8 @@ export function accountMappingChangesRefinement(
  * Save from the Account Mapping tab, and confirm-all from match-by-code and
  * AI suggest. `mappings` is a repeated form field (per the sync-operation
  * `ids` precedent) — each entry a JSON-encoded account → provider account
- * pair. `clearAccountIds` names the accounts whose mapping the tab cleared.
+ * pair. `clear` names each account whose mapping the tab cleared, with the
+ * provider account it was read as, in the same encoding.
  */
 export const accountMappingBulkUpsertValidator = z
   .object({
@@ -845,7 +855,24 @@ export const accountMappingBulkUpsertValidator = z
           .pipe(accountMappingEntrySchema)
       )
     ),
-    clearAccountIds: zfd.repeatableOfType(z.string().min(1))
+    clear: zfd.repeatable(
+      z.array(
+        z
+          .string()
+          .transform((value, ctx) => {
+            try {
+              return JSON.parse(value);
+            } catch {
+              ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: "Invalid account mapping payload"
+              });
+              return z.NEVER;
+            }
+          })
+          .pipe(accountMappingRefSchema)
+      )
+    )
   })
   .superRefine(accountMappingChangesRefinement);
 
@@ -1009,15 +1036,66 @@ export const dimensionSlotsUpdateValidator = z.object({
  * Saves one dimension-value mapping row (Carbon `<dimensionId>:<valueId>`
  * → provider option id) from the Dimensions tab. externalName is display
  * metadata captured from the selected provider option, mirroring the
- * account-mapping upsert.
+ * account-mapping upsert. `loadedExternalId` is the value the row loaded
+ * with: emptying it clears that mapping, and a row as it loaded saves nothing.
  */
-export const dimensionValueMappingUpsertValidator = z.object({
-  intent: z.literal("upsert-dimension-value-mapping"),
-  dimensionId: z.string().min(1, { message: "Dimension is required" }),
-  valueId: z.string().min(1, { message: "Value is required" }),
-  externalId: z.string().min(1, { message: "Provider value is required" }),
-  externalName: zfd.text(z.string().optional())
+export const dimensionValueMappingUpsertValidator = z
+  .object({
+    intent: z.literal("upsert-dimension-value-mapping"),
+    dimensionId: z.string().min(1, { message: "Dimension is required" }),
+    valueId: z.string().min(1, { message: "Value is required" }),
+    externalId: zfd.text(z.string().optional()),
+    externalName: zfd.text(z.string().optional()),
+    loadedExternalId: zfd.text(z.string().optional())
+  })
+  .superRefine((row, ctx) => {
+    if (row.externalId !== row.loadedExternalId) return;
+    ctx.addIssue({
+      code: "custom",
+      message: row.loadedExternalId
+        ? "No change to save"
+        : "Provider value is required",
+      path: ["externalId"]
+    });
+  });
+
+/** A dimension value mapping to clear, with the provider value it was read as. */
+export const dimensionValueRefSchema = z.object({
+  dimensionId: z.string().min(1),
+  valueId: z.string().min(1),
+  externalId: z.string().min(1)
 });
+
+/** A save of dimension value mappings sets or clears at least one, never both for one value. */
+export function dimensionValueMappingChangesRefinement(
+  value: {
+    mappings: { dimensionId: string; valueId: string }[];
+    clear: { dimensionId: string; valueId: string }[];
+  },
+  ctx: z.RefinementCtx
+) {
+  if (value.mappings.length === 0 && value.clear.length === 0) {
+    ctx.addIssue({
+      code: "custom",
+      message: "No dimension value mappings to save",
+      path: ["mappings"]
+    });
+    return;
+  }
+  const cleared = new Set(
+    value.clear.map((ref) => `${ref.dimensionId}:${ref.valueId}`)
+  );
+  if (
+    value.mappings.some((m) => cleared.has(`${m.dimensionId}:${m.valueId}`))
+  ) {
+    ctx.addIssue({
+      code: "custom",
+      message:
+        "A dimension value cannot be mapped and cleared in the same save",
+      path: ["clear"]
+    });
+  }
+}
 
 export const dimensionValueMappingEntrySchema = z.object({
   dimensionId: z.string().min(1),
@@ -1059,27 +1137,77 @@ export const dimensionValueMappingBulkUpsertValidator = z.object({
  * Saves one tax code's provider rates from the Tax Rates tab: a sales rate,
  * a purchase rate, or both. `taxCodeId` may be the "no tax code" fallback
  * row. The server reads each rate's name and percentage from the provider.
+ * The `*LoadedExternalId` fields are the rates the row loaded with: emptying
+ * one clears that mapping, and a rate as it loaded is not saved again.
  */
 export const taxCodeMappingUpsertValidator = z
   .object({
     intent: z.literal("upsert-tax-code-mapping"),
     taxCodeId: z.string().min(1, { message: "Tax code is required" }),
     salesExternalId: zfd.text(z.string().optional()),
-    purchaseExternalId: zfd.text(z.string().optional())
+    purchaseExternalId: zfd.text(z.string().optional()),
+    salesLoadedExternalId: zfd.text(z.string().optional()),
+    purchaseLoadedExternalId: zfd.text(z.string().optional())
   })
-  .refine(
-    (value) => Boolean(value.salesExternalId || value.purchaseExternalId),
-    {
-      message: "Select a sales or purchase rate",
-      path: ["salesExternalId"]
+  .superRefine((row, ctx) => {
+    if (
+      row.salesExternalId !== row.salesLoadedExternalId ||
+      row.purchaseExternalId !== row.purchaseLoadedExternalId
+    ) {
+      return;
     }
-  );
+    ctx.addIssue({
+      code: "custom",
+      message:
+        row.salesLoadedExternalId || row.purchaseLoadedExternalId
+          ? "No change to save"
+          : "Select a sales or purchase rate",
+      path: ["salesExternalId"]
+    });
+  });
 
 export const taxCodeMappingEntrySchema = z.object({
   taxCodeId: z.string().min(1),
   direction: z.enum(["sales", "purchase"]),
   externalId: z.string().min(1)
 });
+
+/** A tax code mapping to clear, with the provider rate it was read as. */
+export const taxCodeMappingRefSchema = z.object({
+  taxCodeId: z.string().min(1),
+  direction: z.enum(["sales", "purchase"]),
+  externalId: z.string().min(1)
+});
+
+/** A save of tax code mappings sets or clears at least one, never both for one code and direction. */
+export function taxCodeMappingChangesRefinement(
+  value: {
+    mappings: { taxCodeId: string; direction: string }[];
+    clear: { taxCodeId: string; direction: string }[];
+  },
+  ctx: z.RefinementCtx
+) {
+  if (value.mappings.length === 0 && value.clear.length === 0) {
+    ctx.addIssue({
+      code: "custom",
+      message: "No tax code mappings to save",
+      path: ["mappings"]
+    });
+    return;
+  }
+  const cleared = new Set(
+    value.clear.map((ref) => `${ref.taxCodeId}:${ref.direction}`)
+  );
+  if (
+    value.mappings.some((m) => cleared.has(`${m.taxCodeId}:${m.direction}`))
+  ) {
+    ctx.addIssue({
+      code: "custom",
+      message: "A tax code rate cannot be mapped and cleared in the same save",
+      path: ["clear"]
+    });
+  }
+}
 
 /**
  * Confirm-all from the match-by-rate drawer. `mappings` is a repeated

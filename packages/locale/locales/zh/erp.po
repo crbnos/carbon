@@ -7887,14 +7887,23 @@ msgstr "清除值"
 msgid "Cleared {cleared} account mappings"
 msgstr "已清除 {cleared} 个账户映射"
 
+msgid "Cleared a required rate of this tax code. Documents that use it do not sync until it is mapped and they are retried."
+msgstr "已清除此税码的必需税率。使用该税码的文档不会同步，直到重新映射并重试。"
+
 msgid "Cleared account mapping"
 msgstr "已清除账户映射"
 
-msgid "Cleared the mapping of a required account. Records that post to it wait until it is mapped again."
-msgstr "已清除一个必需账户的映射。过账到该账户的记录将等待，直到重新映射。"
+msgid "Cleared dimension value mapping"
+msgstr "已清除维度值映射"
 
-msgid "Cleared the mappings of {required} required accounts. Records that post to them wait until they are mapped again."
-msgstr "已清除 {required} 个必需账户的映射。过账到这些账户的记录将等待，直到重新映射。"
+msgid "Cleared tax code mapping"
+msgstr "已清除税码映射"
+
+msgid "Cleared the mapping of a required account. Records that post to it do not sync until it is mapped and they are retried."
+msgstr "已清除一个必需账户的映射。过账到该账户的记录不会同步，直到重新映射并重试这些记录。"
+
+msgid "Cleared the mappings of {required} required accounts. Records that post to them do not sync until they are mapped and the records are retried."
+msgstr "已清除 {required} 个必需账户的映射。过账到这些账户的记录不会同步，直到重新映射这些账户并重试这些记录。"
 
 msgid "Clearing account between goods receipt and supplier invoice; balances when both have posted."
 msgstr "商品收货和供应商发票之间的清算账户；当两者都已过账时对账。"
@@ -32963,8 +32972,8 @@ msgstr "税码"
 msgid "Tax Codes"
 msgstr "税码"
 
-msgid "Tax codes used on customers, suppliers or documents with no provider rate for that use. Sync stays off until they are mapped."
-msgstr "用于客户、供应商或文档的税码，但没有该用途的供应商税率。同步保持关闭，直到映射为止。"
+msgid "Tax codes used on customers, suppliers or documents with no provider rate for that use. Sync cannot be turned on until they are mapped, and documents that use them do not sync."
+msgstr "用于客户、供应商或文档的税码，但没有该用途的供应商税率。映射之前无法开启同步，使用它们的文档也不会同步。"
 
 msgid "Tax codes, rates"
 msgstr "税码、税率"
@@ -33315,6 +33324,9 @@ msgstr "对物料进行分类以用于报告和分析的会计维度。"
 
 msgid "The accounts Carbon posts to automatically"
 msgstr "Carbon 自动记账的账户"
+
+msgid "The accounts you cleared were already unmapped"
+msgstr "您清除的账户已经未映射"
 
 msgid "The action that copies a saved method (its materials, operations, and work instructions) onto a job or quote line."
 msgstr "将保存的方法（其原材料、工序和作业指导书）复制到工单或报价行的操作。"

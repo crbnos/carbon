@@ -7,6 +7,8 @@ import { accountMappingBulkUpsertValidator } from "./settings.models";
 
 const intent = "bulk-upsert-account-mappings";
 const mapping = JSON.stringify({ accountId: "a1", externalId: "qb-1" });
+const clearOf = (accountId: string) =>
+  JSON.stringify({ accountId, externalId: `qb-${accountId}` });
 
 describe("the Account Mapping tab's save", () => {
   // Match by code and AI suggest confirm through this save and send no clears.
@@ -17,7 +19,7 @@ describe("the Account Mapping tab's save", () => {
     ).toEqual({
       intent,
       mappings: [{ accountId: "a1", externalId: "qb-1" }],
-      clearAccountIds: []
+      clear: []
     });
   });
 
@@ -25,9 +27,16 @@ describe("the Account Mapping tab's save", () => {
     expect(
       accountMappingBulkUpsertValidator.safeParse({
         intent,
-        clearAccountIds: ["a1", "a2"]
+        clear: [clearOf("a1"), clearOf("a2")]
       }).data
-    ).toEqual({ intent, mappings: [], clearAccountIds: ["a1", "a2"] });
+    ).toEqual({
+      intent,
+      mappings: [],
+      clear: [
+        { accountId: "a1", externalId: "qb-a1" },
+        { accountId: "a2", externalId: "qb-a2" }
+      ]
+    });
   });
 
   it("refuses a save that changes nothing", () => {
@@ -41,7 +50,7 @@ describe("the Account Mapping tab's save", () => {
       accountMappingBulkUpsertValidator.safeParse({
         intent,
         mappings: mapping,
-        clearAccountIds: "a1"
+        clear: clearOf("a1")
       }).error?.issues
     ).toMatchObject([
       { message: "An account cannot be mapped and cleared in the same save" }

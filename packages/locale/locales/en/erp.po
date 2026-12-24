@@ -7887,14 +7887,23 @@ msgstr "Clear value"
 msgid "Cleared {cleared} account mappings"
 msgstr "Cleared {cleared} account mappings"
 
+msgid "Cleared a required rate of this tax code. Documents that use it do not sync until it is mapped and they are retried."
+msgstr "Cleared a required rate of this tax code. Documents that use it do not sync until it is mapped and they are retried."
+
 msgid "Cleared account mapping"
 msgstr "Cleared account mapping"
 
-msgid "Cleared the mapping of a required account. Records that post to it wait until it is mapped again."
-msgstr "Cleared the mapping of a required account. Records that post to it wait until it is mapped again."
+msgid "Cleared dimension value mapping"
+msgstr "Cleared dimension value mapping"
 
-msgid "Cleared the mappings of {required} required accounts. Records that post to them wait until they are mapped again."
-msgstr "Cleared the mappings of {required} required accounts. Records that post to them wait until they are mapped again."
+msgid "Cleared tax code mapping"
+msgstr "Cleared tax code mapping"
+
+msgid "Cleared the mapping of a required account. Records that post to it do not sync until it is mapped and they are retried."
+msgstr "Cleared the mapping of a required account. Records that post to it do not sync until it is mapped and they are retried."
+
+msgid "Cleared the mappings of {required} required accounts. Records that post to them do not sync until they are mapped and the records are retried."
+msgstr "Cleared the mappings of {required} required accounts. Records that post to them do not sync until they are mapped and the records are retried."
 
 msgid "Clearing account between goods receipt and supplier invoice; balances when both have posted."
 msgstr "Clearing account between goods receipt and supplier invoice; balances when both have posted."
@@ -32963,8 +32972,8 @@ msgstr "Tax codes"
 msgid "Tax Codes"
 msgstr "Tax Codes"
 
-msgid "Tax codes used on customers, suppliers or documents with no provider rate for that use. Sync stays off until they are mapped."
-msgstr "Tax codes used on customers, suppliers or documents with no provider rate for that use. Sync stays off until they are mapped."
+msgid "Tax codes used on customers, suppliers or documents with no provider rate for that use. Sync cannot be turned on until they are mapped, and documents that use them do not sync."
+msgstr "Tax codes used on customers, suppliers or documents with no provider rate for that use. Sync cannot be turned on until they are mapped, and documents that use them do not sync."
 
 msgid "Tax codes, rates"
 msgstr "Tax codes, rates"
@@ -33315,6 +33324,9 @@ msgstr "The accounting dimension that categorizes items for reporting and analys
 
 msgid "The accounts Carbon posts to automatically"
 msgstr "The accounts Carbon posts to automatically"
+
+msgid "The accounts you cleared were already unmapped"
+msgstr "The accounts you cleared were already unmapped"
 
 msgid "The action that copies a saved method (its materials, operations, and work instructions) onto a job or quote line."
 msgstr "The action that copies a saved method (its materials, operations, and work instructions) onto a job or quote line."

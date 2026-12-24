@@ -238,6 +238,55 @@ async function isGroupDimensionValue(
 }
 
 /**
+ * Remove an integration's mappings for these dimension values, each only while
+ * it still maps to the provider value the caller read, so they read as
+ * unmapped. A journal carrying one then waits or drops it, as the company's
+ * settings say, or, with the slot's auto-create on, creates a provider value
+ * of its name, which the provider can refuse while one of that name exists.
+ * @returns `cleared`: the values whose mapping was removed. `changed`: those
+ * mapped to another provider value since the read, left as they are.
+ */
+export async function clearDimensionValueMappings(
+  db: Db,
+  args: {
+    companyId: string;
+    integration: string;
+    values: { dimensionId: string; valueId: string; externalId: string }[];
+  }
+): Promise<{
+  data: {
+    cleared: { dimensionId: string; valueId: string }[];
+    changed: { dimensionId: string; valueId: string }[];
+  } | null;
+  error: string | null;
+}> {
+  try {
+    const { removed, changed } = await createMappingService(
+      db,
+      args.companyId
+    ).unlinkIfUnchanged(
+      DIMENSION_VALUE_MAPPING_ENTITY_TYPE,
+      args.values.map((v) => ({
+        entityId: buildDimensionValueMappingEntityId(v.dimensionId, v.valueId),
+        externalId: v.externalId
+      })),
+      args.integration
+    );
+    const parse = (entityIds: string[]) =>
+      entityIds.flatMap((entityId) => {
+        const parsed = parseDimensionValueMappingEntityId(entityId);
+        return parsed ? [parsed] : [];
+      });
+    return {
+      data: { cleared: parse(removed), changed: parse(changed) },
+      error: null
+    };
+  } catch (err) {
+    return { data: null, error: toErrorMessage(err) };
+  }
+}
+
+/**
  * Upsert a dimension-value mapping (`<dimensionId>:<valueId>` → provider
  * option id). Several Carbon values may legitimately share one provider
  * option (consolidation), so duplicate external ids are allowed — the
