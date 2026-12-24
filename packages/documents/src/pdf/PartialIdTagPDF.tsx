@@ -6,6 +6,7 @@ import { Document, Image, Page, Text, View } from "@react-pdf/renderer";
 import type { ResolvedLabelLogo } from "../labels/labelLogo";
 import { generateQRCode } from "../qr/qr-code";
 import {
+  fitHelveticaBoldFontSize,
   PARTIAL_ID_TAG_LAYOUT,
   type PartialIdTagLabelItem,
   type PartialIdTagLine,
@@ -68,13 +69,33 @@ function breakAnywhere(word: string): string[] {
 }
 
 /**
- * Room kept at a cut line's end for the ellipsis, which react-pdf appends
- * after a full line rather than in place of its last letters: Helvetica's "…"
- * is one em. Not for a line in a fixed box (a caption that always fits), nor
- * the quantity, which `partialIdTagTexts` fits whole and must never cut early.
+ * Room, in ems, kept at a line's end for the ellipsis, which react-pdf
+ * appends after a full line rather than in place of its last letters:
+ * Helvetica's "…" is one em. Only a glyph the width table does not know (a
+ * character of a fallback font) can still fill the line; the "…" then stays
+ * inside the margin.
  */
-function partialIdTagEllipsisRoom(line: PartialIdTagLine): number {
-  return line.box || line.key === "quantity" ? 0 : line.size;
+const ELLIPSIS_EM = 1;
+
+/** Whether a line prints at its own size: a fixed caption that always fits, or the quantity, which `partialIdTagTexts` fits whole. */
+const keepsItsSize = (line: PartialIdTagLine) =>
+  Boolean(line.box) || line.key === "quantity";
+
+/**
+ * The font a line prints at in the PDF, in inches: its size, or smaller until
+ * it fits its width in Helvetica-Bold with room for the ellipsis. The texts
+ * are cut by the ZPL font's estimate, narrower than Helvetica's capitals, so
+ * at the ZPL's size 24 capitals would end in "…" here that the ZPL prints
+ * whole.
+ */
+export function partialIdTagPdfFontSize(line: PartialIdTagLine): number {
+  if (keepsItsSize(line)) return line.size;
+  return fitHelveticaBoldFontSize(
+    line.text,
+    partialIdTagLineWidth(line),
+    line.size,
+    ELLIPSIS_EM
+  );
 }
 
 /**
@@ -160,27 +181,30 @@ function PartialIdTagPage({
           height: pt(layout.barHeight)
         }}
       />
-      {partialIdTagLines(label).map((line) => (
-        <Text
-          key={line.key}
-          hyphenationCallback={breakAnywhere}
-          style={{
-            ...tw(line.inverse ? "absolute text-white" : "absolute"),
-            left: pt(line.x),
-            top: pt(line.y),
-            width: pt(partialIdTagLineWidth(line)),
-            paddingRight: pt(partialIdTagEllipsisRoom(line)),
-            maxLines: 1,
-            textOverflow: "ellipsis",
-            textAlign: line.box?.align,
-            fontSize: pt(line.size),
-            fontFamily: line.bold ? bold : regular,
-            fontWeight: line.bold ? "bold" : "normal"
-          }}
-        >
-          {line.text}
-        </Text>
-      ))}
+      {partialIdTagLines(label).map((line) => {
+        const size = partialIdTagPdfFontSize(line);
+        return (
+          <Text
+            key={line.key}
+            hyphenationCallback={breakAnywhere}
+            style={{
+              ...tw(line.inverse ? "absolute text-white" : "absolute"),
+              left: pt(line.x),
+              top: pt(line.y),
+              width: pt(partialIdTagLineWidth(line)),
+              paddingRight: keepsItsSize(line) ? 0 : pt(ELLIPSIS_EM * size),
+              maxLines: 1,
+              textOverflow: "ellipsis",
+              textAlign: line.box?.align,
+              fontSize: pt(size),
+              fontFamily: line.bold ? bold : regular,
+              fontWeight: line.bold ? "bold" : "normal"
+            }}
+          >
+            {line.text}
+          </Text>
+        );
+      })}
     </Page>
   );
 }

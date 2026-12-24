@@ -83,16 +83,23 @@ export async function completeOperationQuantity(
   // only, so no write or posting below sees it.
   const { returnResult, ...input } = validation.data;
   // With the flag, the dialog reads every answer (`readCompletion`): a logged
-  // quantity, with the page to open next and any warning, or a failure.
+  // quantity, with the page to open next, any warning and the Production row
+  // it recorded (its tags name it), or a failure. The dialog shows each one
+  // itself, so no answer under the flag sets a toast: it would say it twice.
   const logged = (
     redirectTo: string | null,
     warning: string | null,
+    productionQuantityId: string | null,
     init?: ResponseInit
-  ) => data({ completed: true as const, redirectTo, warning }, init);
+  ) =>
+    data(
+      { completed: true as const, redirectTo, warning, productionQuantityId },
+      init
+    );
   // Nothing is recorded.
   const fail = async (result: ReturnType<typeof error>) => {
-    const init = await flash(request, { ...result, flash: "error" });
-    return returnResult ? data(result, init) : data({}, init);
+    if (returnResult) return data(result);
+    return data({}, await flash(request, { ...result, flash: "error" }));
   };
   // The quantity is recorded, but a step after it failed (the material issue,
   // the finish): the dialog says so and saves its tags, and never offers to
@@ -101,9 +108,13 @@ export async function completeOperationQuantity(
   // target, and the database sets it Done), so the dialog names the next page
   // when it did: the reload's floor rule would otherwise leave the page before
   // the operator reads the warning.
-  const failedAfterRecord = async (result: ReturnType<typeof error>) => {
-    const init = await flash(request, { ...result, flash: "error" });
-    if (!returnResult) return data({}, init);
+  const failedAfterRecord = async (
+    result: ReturnType<typeof error>,
+    productionQuantityId: string | null
+  ) => {
+    if (!returnResult) {
+      return data({}, await flash(request, { ...result, flash: "error" }));
+    }
     const operation = await serviceRole
       .from("jobOperation")
       .select("status")
@@ -116,21 +127,33 @@ export async function completeOperationQuantity(
         jobOperationId: validation.data.jobOperationId,
         error: operation.error
       });
+      // Unknown: name this operation, so the dialog holds the page until
+      // Close and then reloads it. The reload's floor rule leaves it if the
+      // operation did finish; null would release the page to a realtime
+      // reload before the operator reads the warning.
+      return logged(
+        withOrigin(path.to.operation(validation.data.jobOperationId), origin),
+        result.message ?? null,
+        productionQuantityId
+      );
     }
     const done = operation.data?.status === "Done";
     return logged(
       done ? (origin ?? path.to.authenticatedRoot) : null,
       result.message ?? null,
-      init
+      productionQuantityId
     );
   };
-  const finished = async () => {
+  const finished = async (productionQuantityId: string | null) => {
     const to = origin ?? path.to.authenticatedRoot;
-    const init = await flash(request, {
-      ...success("Operation finished successfully"),
-      flash: "success"
-    });
-    return returnResult ? logged(to, null, init) : redirect(to, init);
+    if (returnResult) return logged(to, null, productionQuantityId);
+    return redirect(
+      to,
+      await flash(request, {
+        ...success("Operation finished successfully"),
+        flash: "success"
+      })
+    );
   };
 
   // A failure's cause is logged by `error`; a refusal the operator caused has none.
@@ -160,10 +183,20 @@ export async function completeOperationQuantity(
     // The posting records the quantity before the finish runs, so a refused
     // finish comes after the record.
     let finishRefused = false;
+    // The Production row the posting recorded, kept for a finish it refuses.
+    let productionQuantityId: string | null = null;
     const posted = await postTrackedCompletion(
       {
-        post: (input) =>
-          deps.post("issue", { companyId, userId, client: serviceRole }, input),
+        post: async (input) => {
+          const answer = await deps.post(
+            "issue",
+            { companyId, userId, client: serviceRole },
+            input
+          );
+          const recorded = answer.data?.productionQuantityId;
+          if (typeof recorded === "string") productionQuantityId = recorded;
+          return answer;
+        },
         finish: async (jobOperationId) => {
           const done = await finishJobOperation(
             { client: serviceRole, db: deps.db },
@@ -198,11 +231,11 @@ export async function completeOperationQuantity(
     );
     if (!posted.ok) {
       return finishRefused
-        ? failedAfterRecord(refusalError(posted))
+        ? failedAfterRecord(refusalError(posted), productionQuantityId)
         : refused(posted);
     }
 
-    if (posted.done) return finished();
+    if (posted.done) return finished(productionQuantityId);
 
     if (trackingType === "Serial") {
       // Not finished: the client (useOperation for the operation view,
@@ -220,7 +253,7 @@ export async function completeOperationQuantity(
       );
     }
 
-    if (returnResult) return logged(null, null);
+    if (returnResult) return logged(null, null, productionQuantityId);
     const operationPath = path.to.operation(validation.data.jobOperationId);
     return redirect(withOrigin(operationPath, origin));
   } else {
@@ -245,6 +278,8 @@ export async function completeOperationQuantity(
     }
 
     let recorded: unknown;
+    // The Production row this log recorded: the dialog's tags name it.
+    let productionQuantityId: string | null = null;
     if (expectedQuantityComplete !== undefined) {
       // The page sent the completed quantity it showed: record the unit only
       // if no other request (a second tab, a resend) recorded it meanwhile.
@@ -278,6 +313,7 @@ export async function completeOperationQuantity(
         return fail(error(null, inserted.refused));
       }
       recorded = [inserted];
+      productionQuantityId = inserted.id;
     } else {
       const insertProduction = await insertProductionQuantity(deps, {
         ...d,
@@ -296,6 +332,7 @@ export async function completeOperationQuantity(
         );
       }
       recorded = insertProduction.data;
+      productionQuantityId = insertProduction.data?.[0]?.id ?? null;
     }
 
     const issued = await deps.post(
@@ -313,7 +350,8 @@ export async function completeOperationQuantity(
         error(
           issued.error,
           `Units completed, but ${issued.error.message || "failed to issue materials"}`
-        )
+        ),
+        productionQuantityId
       );
     }
 
@@ -331,11 +369,12 @@ export async function completeOperationQuantity(
         return failedAfterRecord(
           "status" in finishOperation && finishOperation.status === 422
             ? error(null, finishOperation.error.message)
-            : error(finishOperation.error, "Failed to finish operation")
+            : error(finishOperation.error, "Failed to finish operation"),
+          productionQuantityId
         );
       }
 
-      return finished();
+      return finished(productionQuantityId);
     }
 
     const completed = await flash(request, {
@@ -343,7 +382,7 @@ export async function completeOperationQuantity(
       flash: "success"
     });
     return returnResult
-      ? logged(null, null, completed)
+      ? logged(null, null, productionQuantityId, completed)
       : data(recorded, completed);
   }
 }

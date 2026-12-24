@@ -557,21 +557,23 @@ export const MATERIAL_REQUESTS: MaterialRequestSpec[] = [
 ];
 
 /**
- * One tag voided after a miscount, then the log retagged in containers. The
- * miscount comes first, so it has the earlier PT number.
+ * Two logs of the job's first operation, half its quantity each. The first
+ * log's tag was voided after a miscount (a log is tagged once, so it is not
+ * retagged); the second log is tagged in two containers. The miscount comes
+ * first, so it has the earlier PT number.
  */
 export const PARTIAL_ID_TAGS: PartialIdTagSpec[] = [
   {
     job: "floor-eps-pcb",
     operationOrder: 1,
-    quantities: [4],
-    remarks: "Miscount, retagged",
+    quantities: [2],
+    remarks: "Miscount",
     voided: [1]
   },
   {
     job: "floor-eps-pcb",
     operationOrder: 1,
-    quantities: [2, 2],
+    quantities: [1, 1],
     remarks: "ESD bags"
   }
 ];

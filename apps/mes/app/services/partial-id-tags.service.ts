@@ -27,10 +27,50 @@ export async function getPartialIdTagsBySaveKey(
 ) {
   return serviceRole
     .from("partialIdTag")
-    .select("id, partialIdTagId, containerNumber, jobOperationId, createdBy")
+    .select(
+      "id, partialIdTagId, containerNumber, jobOperationId, productionQuantityId, createdBy"
+    )
     .eq("companyId", args.companyId)
     .eq("saveKey", args.saveKey)
     .order("containerNumber");
+}
+
+/** The log a save tags: one productionQuantity row of the company, or null. */
+export async function getTaggedLog(
+  client: SupabaseClient<Database>,
+  args: { companyId: string; productionQuantityId: string }
+) {
+  return client
+    .from("productionQuantity")
+    .select("id, type, jobOperationId, quantity, createdBy")
+    .eq("id", args.productionQuantityId)
+    .eq("companyId", args.companyId)
+    .maybeSingle();
+}
+
+/** Whether any tag, Active or Void, names the log. */
+export async function getLogTagCount(
+  serviceRole: SupabaseClient<Database>,
+  args: { companyId: string; productionQuantityId: string }
+) {
+  return serviceRole
+    .from("partialIdTag")
+    .select("id", { count: "exact", head: true })
+    .eq("companyId", args.companyId)
+    .eq("productionQuantityId", args.productionQuantityId);
+}
+
+/** The operation a tag was saved on, for the void's ability check. */
+export async function getPartialIdTagOperation(
+  serviceRole: SupabaseClient<Database>,
+  args: { id: string; companyId: string }
+) {
+  return serviceRole
+    .from("partialIdTag")
+    .select("jobOperationId")
+    .eq("id", args.id)
+    .eq("companyId", args.companyId)
+    .maybeSingle();
 }
 
 /**

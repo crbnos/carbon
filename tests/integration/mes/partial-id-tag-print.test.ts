@@ -3,11 +3,12 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 // What the print queue prints for a partial ID tag (`resolvePartialIdTagData`):
-// one label per tag, and none for a void tag, so its reprint fails in the
-// queue rather than print a tag that no longer counts. And who printed it
-// (`partialIdTagPrint`): the task's work for one document
+// one label per tag, and none for a void tag, refused by its number, so its
+// reprint fails in the queue rather than print a tag that no longer counts.
+// And who printed it (`partialIdTagPrint`): the task's work for one document
 // (`processDocumentType`) records nothing; delivery (`deliverPrintJob`) checks
-// the tag again and the print is recorded once the printer takes the job.
+// the tag again, sends a job once, and the print is recorded once the printer
+// takes the job.
 
 import type { KyselyDatabase } from "@carbon/database/client";
 import {
@@ -62,7 +63,7 @@ test("an Active tag resolves to one label under its PT number", async ({
   }).toEqual({ labels: [tag.id], readableId: tag.partialIdTagId });
 });
 
-test("a void tag does not resolve, so its reprint fails", async ({
+test("a void tag resolves to no label, refused by its number", async ({
   client,
   company
 }) => {
@@ -72,9 +73,13 @@ test("a void tag does not resolve, so its reprint fails", async ({
     voidedAt: "2026-12-18T20:00:00Z"
   });
 
-  await expect(
-    resolvePartialIdTagData(client, tag.id, company.companyId)
-  ).rejects.toThrow(/void/);
+  expect(
+    await resolvePartialIdTagData(client, tag.id, company.companyId)
+  ).toEqual({
+    items: [],
+    readableId: tag.partialIdTagId,
+    refusal: `Partial ID tag ${tag.partialIdTagId} is void`
+  });
 });
 
 const PRINTER_URL = "https://pbx.example/print";
@@ -221,6 +226,55 @@ test("a tag's print is recorded once its printer takes the job, with who asked, 
       createdBy: USER
     }
   ]);
+});
+
+// A deliver event that arrives twice must not print the label twice, nor
+// count it twice.
+test("a tag's job delivered twice is sent once and its print recorded once", async ({
+  client,
+  company
+}) => {
+  await addPrinter(company);
+  const tag = await insertTag(company);
+  const {
+    deliverJobIds: [printJobId]
+  } = await printTag(client, company, tag.id, PRINTER_URL);
+  const proxyBox = printer();
+
+  await deliver(client, company, printJobId, proxyBox.send);
+  await deliver(client, company, printJobId, proxyBox.send);
+
+  expect(proxyBox.sent).toHaveLength(1);
+  expect(await jobOf(company, printJobId)).toEqual({
+    status: "completed",
+    error: null
+  });
+  expect(await printsOf(company, tag.id)).toHaveLength(1);
+});
+
+// Another delivery moved it from queued to printing: that one sends it.
+test("a tag's job already printing is not sent, and no print is recorded", async ({
+  client,
+  company
+}) => {
+  await addPrinter(company);
+  const tag = await insertTag(company);
+  const {
+    deliverJobIds: [printJobId]
+  } = await printTag(client, company, tag.id, PRINTER_URL);
+  await company.db
+    .updateTable("printJob")
+    .set({ status: "printing" })
+    .where("id", "=", printJobId)
+    .where("companyId", "=", company.companyId)
+    .execute();
+  const proxyBox = printer();
+
+  await deliver(client, company, printJobId, proxyBox.send);
+
+  expect(proxyBox.sent).toEqual([]);
+  expect((await jobOf(company, printJobId)).status).toBe("printing");
+  expect(await printsOf(company, tag.id)).toEqual([]);
 });
 
 // A timed-out label may have printed; it is still not counted.

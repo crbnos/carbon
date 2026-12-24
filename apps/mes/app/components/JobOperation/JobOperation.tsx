@@ -3449,6 +3449,7 @@ export const JobOperation = ({
         operationId={operation.id}
         unitId={trackedEntityId}
         item={requestedItem}
+        returnFocusRef={actionsSheetOpenerRef}
         isOpen={needMaterialModal.isOpen}
         onClose={needMaterialModal.onClose}
       />
@@ -3456,6 +3457,7 @@ export const JobOperation = ({
       <PartialIdTagsModal
         jobId={job.id!}
         place={tagPrinterPlace}
+        returnFocusRef={actionsSheetOpenerRef}
         open={partialIdTagsModal.isOpen}
         onClose={partialIdTagsModal.onClose}
       />

@@ -589,6 +589,8 @@ export const materialRequestDeliveryValidator = z
 export const partialIdTagsValidator = z.object({
   /** Made by the dialog for one log's save; Try again sends it again. */
   saveKey: z.string().uuid(),
+  /** The Production quantity the log recorded; the save checks the tags against it. */
+  productionQuantityId: z.string().min(1),
   jobOperationId: z.string().min(1),
   trackedEntityId: z.string().min(1).optional(),
   printerRouteId: z.string().min(1).optional(),

@@ -14,7 +14,9 @@ import {
   linesMatch,
   mayCloseLogDialog,
   readCompletion,
-  splitIntoContainers
+  rebuildTagLines,
+  splitIntoContainers,
+  tagSaveOutcome
 } from "./partialIdTags";
 import { path } from "./path";
 
@@ -98,18 +100,103 @@ describe("fillRemarks", () => {
   });
 });
 
+// A line of the dialog: what `rebuildTagLines` reads and answers.
+const line = (
+  overrides: Partial<Parameters<typeof rebuildTagLines>[0][number]> = {}
+) => ({
+  quantity: 400,
+  remarks: "",
+  remarksEdited: false,
+  quantityEdited: false,
+  ...overrides
+});
+
+describe("rebuildTagLines", () => {
+  // A new logged quantity or quantity per container splits the lines again;
+  // the operator's typed remarks are not part of the split.
+  it("keeps each line's typed remarks by position, and gives the shared remarks to the rest", () => {
+    expect(
+      rebuildTagLines(
+        [
+          line({ remarks: "Bin 3", remarksEdited: true }),
+          line({ remarks: "Deburred" })
+        ],
+        [500, 500, 200],
+        "Deburred"
+      )
+    ).toEqual({
+      lines: [
+        line({ quantity: 500, remarks: "Bin 3", remarksEdited: true }),
+        line({ quantity: 500, remarks: "Deburred" }),
+        line({ quantity: 200, remarks: "Deburred" })
+      ],
+      lost: { quantities: false, remarks: false }
+    });
+  });
+
+  it("says when the split replaced a quantity the operator typed", () => {
+    expect(
+      rebuildTagLines(
+        [line({ quantity: 350, quantityEdited: true }), line()],
+        [400, 400],
+        ""
+      )
+    ).toEqual({
+      lines: [line(), line()],
+      lost: { quantities: true, remarks: false }
+    });
+  });
+
+  it("does not count a typed quantity the split gives again as lost", () => {
+    expect(
+      rebuildTagLines(
+        [line({ quantity: 400, quantityEdited: true })],
+        [400, 100],
+        ""
+      ).lost
+    ).toEqual({ quantities: false, remarks: false });
+  });
+
+  it("says when fewer lines drop a typed quantity or typed remarks", () => {
+    expect(
+      rebuildTagLines(
+        [
+          line(),
+          line({ quantity: 250, quantityEdited: true }),
+          line({ remarks: "Bin 4", remarksEdited: true })
+        ],
+        [400],
+        ""
+      )
+    ).toEqual({
+      lines: [line()],
+      lost: { quantities: true, remarks: true }
+    });
+  });
+});
+
 describe("readCompletion", () => {
   it.each([
     [
-      { completed: true, redirectTo: "/x/operations" },
-      { status: "logged", redirectTo: "/x/operations", warning: null }
+      {
+        completed: true,
+        redirectTo: "/x/operations",
+        productionQuantityId: "pq1"
+      },
+      {
+        status: "logged",
+        redirectTo: "/x/operations",
+        warning: null,
+        productionQuantityId: "pq1"
+      }
     ],
     [
       { completed: true, redirectTo: null, warning: "Units completed, but x" },
       {
         status: "logged",
         redirectTo: null,
-        warning: "Units completed, but x"
+        warning: "Units completed, but x",
+        productionQuantityId: null
       }
     ],
     [
@@ -129,14 +216,45 @@ describe("readCompletion", () => {
 describe("afterLog", () => {
   it.each([
     [
-      "a logged quantity saves the tags",
-      { completed: true, redirectTo: null, warning: null },
-      { next: "saveTags", redirectTo: null, warning: null }
+      "a logged quantity saves the tags of the log it recorded",
+      {
+        completed: true,
+        redirectTo: null,
+        warning: null,
+        productionQuantityId: "pq1"
+      },
+      {
+        next: "saveTags",
+        redirectTo: null,
+        warning: null,
+        productionQuantityId: "pq1"
+      }
     ],
     [
-      "a quantity logged before a later step failed saves the tags and keeps the warning",
-      { completed: true, redirectTo: null, warning: "Units completed, but x" },
-      { next: "saveTags", redirectTo: null, warning: "Units completed, but x" }
+      "a quantity logged before a later step failed saves the tags of its log and keeps the warning",
+      {
+        completed: true,
+        redirectTo: null,
+        warning: "Units completed, but x",
+        productionQuantityId: "pq1"
+      },
+      {
+        next: "saveTags",
+        redirectTo: null,
+        warning: "Units completed, but x",
+        productionQuantityId: "pq1"
+      }
+    ],
+    // The tag route refuses a save that names no log, and says so.
+    [
+      "a logged quantity that names no log still saves, never logging again",
+      { completed: true, redirectTo: null, warning: null },
+      {
+        next: "saveTags",
+        redirectTo: null,
+        warning: null,
+        productionQuantityId: null
+      }
     ],
     [
       "a refused log says why",
@@ -168,6 +286,46 @@ describe("createTagSaveGate", () => {
     expect([gate.open(), gate.open()]).toEqual([true, false]);
     gate.settle();
     expect(gate.open()).toBe(true);
+  });
+});
+
+describe("tagSaveOutcome", () => {
+  it.each([
+    ["in flight", true, undefined],
+    ["in flight again after an answer", true, { success: false, message: "" }]
+  ] as const)("shows Saving while a save is %s", (_, isSaving, answer) => {
+    expect(tagSaveOutcome({ isSaving, answer })).toEqual({ status: "saving" });
+  });
+
+  it("shows the saved tags and whether they printed", () => {
+    expect(
+      tagSaveOutcome({
+        isSaving: false,
+        answer: {
+          success: true,
+          tags: [{ id: "t1" }, { id: "t2" }],
+          printFailed: false
+        }
+      })
+    ).toEqual({ status: "saved", ids: ["t1", "t2"], printFailed: false });
+  });
+
+  it("shows a refused save with its message", () => {
+    expect(
+      tagSaveOutcome({
+        isSaving: false,
+        answer: { success: false, message: "Job is closed" }
+      })
+    ).toEqual({ status: "failed", message: "Job is closed" });
+  });
+
+  // A save that settles with no answer (the session ended and the route
+  // redirected) would otherwise spin forever, with no Try again.
+  it("shows a save that answered nothing as failed, so Try again appears", () => {
+    expect(tagSaveOutcome({ isSaving: false, answer: undefined })).toEqual({
+      status: "failed",
+      message: ""
+    });
   });
 });
 

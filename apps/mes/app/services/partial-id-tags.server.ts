@@ -4,12 +4,13 @@
 
 // The tag route (`x+/partial-id-tags.new.tsx`): the second request of a Log
 // completed with partial ID tags on, after the quantity is logged. It saves
-// one tag per line and queues their print jobs. It cannot see the logged
-// quantity, so it does not check the lines' total. And the tags of a PDF or
-// ZPL download (`file+/partial-id-tag+/`), each recorded as printed.
+// one tag per line of the log it names, and queues their print jobs. And the
+// tags of a PDF or ZPL download (`file+/partial-id-tag+/`), each recorded as
+// printed.
 
 import type { Database } from "@carbon/database";
 import { classify } from "@carbon/database/database-error";
+import { equals, round } from "@carbon/database/precision";
 import type { PartialIdTagLabelItem } from "@carbon/documents/zpl";
 import { batchTrigger } from "@carbon/jobs";
 import { loadPartialIdTagLabels } from "@carbon/lib/partial-id-tag-label.server";
@@ -18,8 +19,11 @@ import { getLogger } from "@carbon/logger";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { data } from "react-router";
 import { partialIdTagsValidator } from "#/services/models";
+import { abilityBlockRefusal } from "#/services/operations.service";
 import {
+  getLogTagCount,
   getPartialIdTagsBySaveKey,
+  getTaggedLog,
   insertPartialIdTags
 } from "#/services/partial-id-tags.service";
 import { MAX_PARTIAL_ID_TAGS } from "#/utils/partialIdTags";
@@ -33,25 +37,31 @@ type Clients = {
   serviceRole: SupabaseClient<Database>;
 };
 
-const answer = (message: string, status: 400 | 404 | 422 | 500) =>
+const answer = (message: string, status: 400 | 403 | 404 | 422 | 500) =>
   data({ success: false as const, message }, { status });
 
 /** A request the route refuses: logged as a warning, never a failure. */
 const refuse = (
   message: string,
-  status: 404 | 422,
+  status: 403 | 404 | 422,
   context: Record<string, unknown>
 ) => {
   logger.warning("Partial ID tags refused: {message}", { message, ...context });
   return answer(message, status);
 };
 
+/** A second set for a log: one log gets one set of tags. */
+const ALREADY_TAGGED = "This log is tagged already";
+
 /**
  * Saves one tag per line of a log, then queues their prints. The operation,
- * its part and the lot are read as the operator and checked here; the tags
- * are inserted as the service role, because no API caller writes one. The
+ * its part, the lot and the log are read as the operator and checked here:
+ * the log is the operator's own Production quantity on this operation, its
+ * quantity is the lines' rounded total, and it has no tags yet. The tags are
+ * inserted as the service role, because no API caller writes one. The
  * quantities and remarks are as sent. A resent save (its `saveKey`) answers
- * the tags it already saved.
+ * the tags it already saved. Refused under an ability Block, as every
+ * production write is.
  *
  * Answers `printFailed`: `false` when the prints were queued (or none was
  * asked for), `true` when they could not be queued, and `null` when a resend
@@ -80,13 +90,21 @@ export async function savePartialIdTags(
     });
     return answer("Invalid partial ID tags", 400);
   }
-  const { saveKey, jobOperationId, trackedEntityId, printerRouteId, lines } =
-    parsed.data;
+  const {
+    saveKey,
+    productionQuantityId,
+    jobOperationId,
+    trackedEntityId,
+    printerRouteId,
+    lines
+  } = parsed.data;
 
   // A save that committed but whose answer was lost is sent again by Try
   // again with the same key: it answers the tags it saved, never a second set
   // under new numbers. Its prints are not queued again: one may have printed,
-  // and Reprint in the tag list prints a lost one.
+  // and Reprint in the tag list prints a lost one. A resend with different
+  // lines also answers the first save's tags: the key names the save, and
+  // the first one stands.
   const saved = async () => {
     const read = await getPartialIdTagsBySaveKey(serviceRole, {
       companyId,
@@ -104,7 +122,9 @@ export async function savePartialIdTags(
     if (
       read.data.some(
         (tag) =>
-          tag.jobOperationId !== jobOperationId || tag.createdBy !== userId
+          tag.jobOperationId !== jobOperationId ||
+          tag.productionQuantityId !== productionQuantityId ||
+          tag.createdBy !== userId
       )
     ) {
       return refuse("This save is another log's", 422, {
@@ -120,6 +140,20 @@ export async function savePartialIdTags(
   };
   const resent = await saved();
   if (resent) return resent;
+
+  const refusal = {
+    companyId,
+    jobOperationId,
+    productionQuantityId,
+    trackedEntityId
+  };
+
+  const blocked = await abilityBlockRefusal(serviceRole, {
+    operationId: jobOperationId,
+    employeeId: userId,
+    companyId
+  });
+  if (blocked) return refuse(blocked, 403, refusal);
 
   const operation = await client
     .from("jobOperation")
@@ -138,7 +172,6 @@ export async function savePartialIdTags(
     return answer("Failed to read the operation", 500);
   }
   const op = operation.data;
-  const refusal = { companyId, jobOperationId, trackedEntityId };
   if (!op) return refuse("Operation not found", 404, refusal);
 
   const makeMethod = op.jobMakeMethod;
@@ -190,12 +223,58 @@ export async function savePartialIdTags(
     lotId = lot.data.id;
   }
 
+  // The log the dialog just recorded. The tags are evidence of it, so they
+  // hold what it holds: no more, no less, and only once.
+  const log = await getTaggedLog(client, { companyId, productionQuantityId });
+  if (log.error) {
+    logger.error("Failed to read the log for partial ID tags", {
+      companyId,
+      jobOperationId,
+      productionQuantityId,
+      error: log.error
+    });
+    return answer("Failed to read the log", 500);
+  }
+  if (!log.data) return refuse("Log not found", 404, refusal);
+  if (log.data.type !== "Production") {
+    return refuse("Only a completed quantity is tagged", 422, refusal);
+  }
+  if (log.data.jobOperationId !== op.id) {
+    return refuse("The log is another operation's", 422, refusal);
+  }
+  if (log.data.createdBy !== userId) {
+    return refuse("The log is another operator's", 422, refusal);
+  }
+  const total = round(lines.reduce((sum, line) => sum + line.quantity, 0));
+  if (!equals(total, Number(log.data.quantity))) {
+    return refuse(
+      "The tags do not add up to the logged quantity",
+      422,
+      refusal
+    );
+  }
+  const tagged = await getLogTagCount(serviceRole, {
+    companyId,
+    productionQuantityId
+  });
+  if (tagged.error) {
+    logger.error("Failed to read the log's partial ID tags", {
+      companyId,
+      jobOperationId,
+      productionQuantityId,
+      error: tagged.error
+    });
+    return answer("Failed to save the partial ID tags", 500);
+  }
+  if ((tagged.count ?? 0) > 0) return refuse(ALREADY_TAGGED, 422, refusal);
+
   const inserted = await insertPartialIdTags(
     serviceRole,
     lines.map((line, index) => ({
       companyId,
       jobId: op.jobId,
       jobOperationId: op.id,
+      productionQuantityId,
       // The operation's part: a sub-assembly operation tags its own part.
       itemId: makeMethod?.itemId ?? null,
       trackedEntityId: lotId,
@@ -208,10 +287,13 @@ export async function savePartialIdTags(
       createdBy: userId
     }))
   );
-  // A resend that raced the first save: the unique key refused it.
+  // A save that raced another: a unique key refused it. A resend of the same
+  // save (its key) answers the first one's tags; another set for the log is
+  // refused, as it would be had it come second.
   if (classify(inserted.error)?.kind === "duplicate") {
     const first = await saved();
     if (first) return first;
+    return refuse(ALREADY_TAGGED, 422, refusal);
   }
   if (inserted.error) {
     logger.error("Failed to save the partial ID tags", {

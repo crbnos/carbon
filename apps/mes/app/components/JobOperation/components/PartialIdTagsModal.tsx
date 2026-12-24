@@ -20,10 +20,11 @@ import {
 import { SCALE_FORMAT } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useNumberFormatter } from "@react-aria/i18n";
-import { useState } from "react";
+import { type RefObject, useState } from "react";
 import { LuBan, LuDownload, LuPrinter } from "react-icons/lu";
 import { DateTime, PrintButton } from "#/components";
 import EmployeeAvatar from "#/components/EmployeeAvatar";
+import { useReturnFocus } from "#/components/JobOperation/hooks/useReturnFocus";
 import { usePrinting, useUser } from "#/hooks";
 import type { loader as partialIdTagsLoader } from "#/routes/api+/partial-id-tags";
 import type { action as voidPartialIdTagAction } from "#/routes/x+/partial-id-tag.$id.void";
@@ -36,15 +37,20 @@ import { TagDownloadLinks } from "./PartialIdTagsOutcome";
 export function PartialIdTagsModal({
   jobId,
   place,
+  returnFocusRef,
   open,
   onClose
 }: {
   jobId: string;
   /** Where the Reprint printer is picked. */
   place: PrinterPlace;
+  // Where focus goes on close when the control that opened the modal is gone
+  // (an item in a sheet that closed as the modal opened).
+  returnFocusRef?: RefObject<HTMLElement | null>;
   open: boolean;
   onClose: () => void;
 }) {
+  const focus = useReturnFocus(returnFocusRef);
   return (
     <Modal
       open={open}
@@ -52,7 +58,11 @@ export function PartialIdTagsModal({
         if (!isOpen) onClose();
       }}
     >
-      <ModalContent size="large">
+      <ModalContent
+        size="large"
+        onOpenAutoFocus={focus.onOpenAutoFocus}
+        onCloseAutoFocus={focus.onCloseAutoFocus}
+      >
         <ModalHeader>
           <ModalTitle>
             <Trans>Partial ID Tags</Trans>

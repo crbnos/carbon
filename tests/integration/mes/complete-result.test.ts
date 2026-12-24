@@ -6,9 +6,10 @@
 // a batch operation. Without the partial ID tags flag every answer is the one
 // the screens have always read: logged rows, a redirect, or an empty body with
 // a toast. With it (`returnResult`), the dialog that stays open to save its
-// tags gets the result instead. `post` stands in for the
-// ERP's posting endpoint, and the stubbed fetch for the strict backflush check
-// and the finish's postings.
+// tags gets the result instead, with the log it recorded, and no toast: the
+// dialog says it. `post` stands in for the ERP's posting endpoint (a batch
+// completion records its quantity as the ERP's does), and the stubbed fetch
+// for the strict backflush check and the finish's postings.
 
 import { getSessionFlash } from "@carbon/auth/session.server";
 import { shouldRevalidate as assemblyPage } from "@mes/routes/x+/assembly.$operationId";
@@ -157,6 +158,59 @@ async function createOperation(
   };
 }
 
+/**
+ * The client, except that reading an operation's status alone fails, as a
+ * dropped connection would after the quantity is recorded.
+ */
+function failingStatusRead(client: Client): Client {
+  const failed = {
+    eq: () => failed,
+    maybeSingle: async () => ({
+      data: null,
+      error: { message: "connection lost" }
+    })
+  };
+  return new Proxy(client, {
+    get(target, key) {
+      if (key !== "from") {
+        const value = Reflect.get(target, key, target);
+        return typeof value === "function" ? value.bind(target) : value;
+      }
+      return (table: string) => {
+        const query = target.from(table as "jobOperation");
+        if (table !== "jobOperation") return query;
+        return new Proxy(query, {
+          get(builder, method) {
+            const value = Reflect.get(builder, method, builder);
+            if (method !== "select") {
+              return typeof value === "function" ? value.bind(builder) : value;
+            }
+            return (columns: string, ...rest: unknown[]) =>
+              columns === "status"
+                ? failed
+                : (value as (...args: unknown[]) => unknown).call(
+                    builder,
+                    columns,
+                    ...rest
+                  );
+          }
+        });
+      };
+    }
+  });
+}
+
+/** The Production rows of the operation, oldest first. */
+const logsOf = (company: Company, operationId: string) =>
+  company.db
+    .selectFrom("productionQuantity")
+    .select(["id", "quantity"])
+    .where("jobOperationId", "=", operationId)
+    .where("companyId", "=", company.companyId)
+    .where("type", "=", "Production")
+    .orderBy("createdAt")
+    .execute();
+
 async function setUp(
   client: Client,
   company: Company,
@@ -164,7 +218,8 @@ async function setUp(
   {
     issueError,
     batchError,
-    finishBlocked
+    finishBlocked,
+    statusReadFails
   }: {
     /** The ERP refuses the operation's material issue with this message. */
     issueError?: string;
@@ -172,6 +227,8 @@ async function setUp(
     batchError?: string;
     /** The operation's finish is refused (`createOperation`). */
     finishBlocked?: boolean;
+    /** Reading whether the operation finished fails (`failingStatusRead`). */
+    statusReadFails?: boolean;
   } = {}
 ) {
   const posts: { name: string; input: Record<string, unknown> }[] = [];
@@ -187,6 +244,29 @@ async function setUp(
     if (batchError && input.type === "jobOperationBatchComplete") {
       return { data: null, error: { message: batchError } };
     }
+    if (input.type === "jobOperationBatchComplete") {
+      // The ERP's posting records the quantity and answers its row. Only the
+      // row: the operation's totals, and whether they finish it, are the
+      // finish's to decide here.
+      const row = await company.db.transaction().execute(async (trx) => {
+        await sql`SET LOCAL session_replication_role = replica`.execute(trx);
+        return trx
+          .insertInto("productionQuantity")
+          .values({
+            jobOperationId: input.jobOperationId as string,
+            type: "Production",
+            quantity: input.quantity as number,
+            companyId: company.companyId,
+            createdBy: USER
+          })
+          .returning("id")
+          .executeTakeFirstOrThrow();
+      });
+      return {
+        data: { success: true, productionQuantityId: row.id },
+        error: null
+      };
+    }
     return { data: {}, error: null };
   };
   const operation = await createOperation(company, tracking, {
@@ -196,11 +276,13 @@ async function setUp(
     ...operation,
     /** What the ERP was asked to post. */
     posts,
+    /** The Production rows recorded on the operation. */
+    logs: () => logsOf(company, operation.operationId),
     complete: (fields: Record<string, string>) =>
       completeOperationQuantity(
         {
           client,
-          serviceRole: client,
+          serviceRole: statusReadFails ? failingStatusRead(client) : client,
           db: () => company.db,
           post: post as never
         },
@@ -301,33 +383,39 @@ test("without the flag, a log whose material issue fails answers an empty body w
 test.for(["untracked", "batch"] as const)(
   "with the flag, a log that does not finish stays on the operation (%s)",
   async (tracking, { client, company }) => {
-    const { complete } = await setUp(client, company, tracking);
+    const { complete, logs } = await setUp(client, company, tracking);
 
     const answer = await complete({ ...ON, quantity: "1" });
 
+    const [log] = await logs();
     expect(location(answer)).toBeNull();
     expect(body(answer)).toEqual({
       completed: true,
       redirectTo: null,
-      warning: null
+      warning: null,
+      productionQuantityId: log?.id
     });
+    expect(log?.id).toEqual(expect.any(String));
   }
 );
 
 test.for(["untracked", "batch"] as const)(
   "with the flag, a log that finishes names the page to open next (%s)",
   async (tracking, { client, company }) => {
-    const { complete } = await setUp(client, company, tracking);
+    const { complete, logs } = await setUp(client, company, tracking);
 
     const answer = await complete({ ...ON, quantity: "5", from: "/x/active" });
 
+    const [log] = await logs();
     expect(location(answer)).toBeNull();
     expect(body(answer)).toEqual({
       completed: true,
       redirectTo: "/x/active",
-      warning: null
+      warning: null,
+      productionQuantityId: log?.id
     });
-    expect(await toast(answer)).toBe("Operation finished successfully");
+    // The dialog says the operation finished; a toast would say it twice.
+    expect(await toast(answer)).toBeUndefined();
   }
 );
 
@@ -370,31 +458,52 @@ test.for([
 ])(
   "with the flag, a log whose material issue fails answers logged, with the failure as its warning (quantity $quantity)",
   async ({ quantity, redirectTo }, { client, company }) => {
-    const { operationId, complete } = await setUp(
-      client,
-      company,
-      "untracked",
-      { issueError: "No stock to issue" }
-    );
+    const { complete, logs } = await setUp(client, company, "untracked", {
+      issueError: "No stock to issue"
+    });
 
     const answer = await complete({ ...ON, quantity, from: "/x/active" });
 
+    const recorded = await logs();
     expect(body(answer)).toEqual({
       completed: true,
       redirectTo,
-      warning: "Units completed, but No stock to issue"
+      warning: "Units completed, but No stock to issue",
+      productionQuantityId: recorded[0]?.id
     });
-    const recorded = await company.db
-      .selectFrom("productionQuantity")
-      .select("quantity")
-      .where("jobOperationId", "=", operationId)
-      .where("companyId", "=", company.companyId)
-      .execute();
     expect(recorded.map((row) => Number(row.quantity))).toEqual([
       Number(quantity)
     ]);
+    // The dialog shows the warning; a toast would say it twice.
+    expect(await toast(answer)).toBeUndefined();
   }
 );
+
+// Whether the record finished the operation is unknown: the dialog holds the
+// page until Close, then reloads the operation, whose floor rule leaves it if
+// the operation did finish. Releasing it would let a realtime reload leave
+// before the operator reads the warning.
+test("with the flag, a log whose material issue fails and whose finish cannot be read names the operation to reload", async ({
+  client,
+  company
+}) => {
+  const { operationId, complete, logs } = await setUp(
+    client,
+    company,
+    "untracked",
+    { issueError: "No stock to issue", statusReadFails: true }
+  );
+
+  const answer = await complete({ ...ON, quantity: "1", from: "/x/active" });
+
+  const [log] = await logs();
+  expect(body(answer)).toEqual({
+    completed: true,
+    redirectTo: `/x/operation/${operationId}?from=%2Fx%2Factive`,
+    warning: "Units completed, but No stock to issue",
+    productionQuantityId: log?.id
+  });
+});
 
 // Nothing is recorded when the ERP refuses the posting: read as logged, the
 // dialog would save and print tags for a quantity never logged.
@@ -414,6 +523,7 @@ test("with the flag, a batch log whose posting is refused answers success false"
     message: "Lot is on hold"
   });
   expect(body(answer)).not.toHaveProperty("completed");
+  expect(await toast(answer)).toBeUndefined();
   const operation = await company.db
     .selectFrom("jobOperation")
     .select("status")
@@ -430,18 +540,21 @@ test("with the flag, a batch log whose finish is refused answers logged, with th
   client,
   company
 }) => {
-  const { posts, complete } = await setUp(client, company, "batch", {
+  const { posts, complete, logs } = await setUp(client, company, "batch", {
     finishBlocked: true
   });
 
   const answer = await complete({ ...ON, quantity: "5", from: "/x/active" });
 
+  const [log] = await logs();
   expect(location(answer)).toBeNull();
   expect(body(answer)).toEqual({
     completed: true,
     redirectTo: null,
-    warning: 'Finish "Prepare" first'
+    warning: 'Finish "Prepare" first',
+    productionQuantityId: log?.id
   });
+  expect(await toast(answer)).toBeUndefined();
   expect(posts.map(({ input }) => input.type)).toEqual([
     "jobOperationBatchComplete"
   ]);
@@ -464,5 +577,6 @@ test("with the flag, a refused log answers success false with its message", asyn
     success: false,
     message: "Job operation not found"
   });
-  expect(await toast(answer)).toBe("Job operation not found");
+  // The dialog shows the refusal; a toast would say it twice.
+  expect(await toast(answer)).toBeUndefined();
 });

@@ -30,8 +30,32 @@ import { type Insertable, sql } from "kysely";
 
 type Client = Parameters<typeof savePartialIdTags>[0]["client"];
 type TrackedEntityRow = Insertable<KyselyDatabase["trackedEntity"]>;
+type ProductionQuantityRow = Insertable<KyselyDatabase["productionQuantity"]>;
 
 const LINES = [400, 400, 400, 300].map((quantity) => ({ quantity }));
+
+/** A log on the operation, as Log Completed records it: a Production
+ *  quantity by the operator, unless `over` says otherwise. */
+const logOf = (
+  f: Company,
+  jobOperationId: string,
+  quantity: number,
+  over: Partial<ProductionQuantityRow> = {}
+) =>
+  seedBatch(f, (trx) =>
+    trx
+      .insertInto("productionQuantity")
+      .values({
+        jobOperationId,
+        type: "Production",
+        quantity,
+        companyId: f.companyId,
+        createdBy: USER,
+        ...over
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow()
+  ).then((row) => row.id);
 
 /** The tag route's request, with `body` as its JSON (a string as it is).
  *  An object body gets a save key of its own unless it names one. */
@@ -45,11 +69,43 @@ const post = (body: unknown) =>
         : JSON.stringify({ saveKey: crypto.randomUUID(), ...(body as object) })
   });
 
-const save = (client: Client, f: Company, body: unknown) =>
+/**
+ * An object body that names no log gets a log of its own: the operator's
+ * Production quantity of the lines' total on its operation. One whose lines
+ * total nothing names a log that does not exist, so the body's own fault
+ * answers.
+ */
+async function withLog(f: Company, body: unknown) {
+  if (body === null || typeof body !== "object") return body;
+  const sent = body as {
+    productionQuantityId?: string;
+    jobOperationId?: string;
+    lines?: { quantity: number }[];
+  };
+  if (sent.productionQuantityId !== undefined || !sent.jobOperationId) {
+    return body;
+  }
+  const total = (sent.lines ?? []).reduce(
+    (sum, line) => sum + line.quantity,
+    0
+  );
+  return {
+    ...sent,
+    productionQuantityId:
+      total > 0 ? await logOf(f, sent.jobOperationId, total) : "no-such-log"
+  };
+}
+
+const save = async (
+  client: Client,
+  f: Company,
+  body: unknown,
+  { serviceRole = client }: { serviceRole?: Client } = {}
+) =>
   savePartialIdTags(
-    { client, serviceRole: client },
+    { client, serviceRole },
     {
-      request: post(body),
+      request: post(await withLog(f, body)),
       companyId: f.companyId,
       userId: USER
     }
@@ -142,14 +198,17 @@ async function addLot(
   return id;
 }
 
-test("saves one tag per line, numbered in order, 1 of N to N of N", async ({
+// The tags are inserted as the service role, which the numbering trigger runs as.
+test("saves one tag per line of the log, numbered in order, 1 of N to N of N", async ({
   client,
   company
 }) => {
   const job = await tagJob(company);
+  const productionQuantityId = await logOf(company, job.operationId, 1500);
 
   const answer = read(
     await save(client, company, {
+      productionQuantityId,
       jobOperationId: job.operationId,
       lines: LINES
     })
@@ -161,6 +220,7 @@ test("saves one tag per line, numbered in order, 1 of N to N of N", async ({
     rows.map((row) => ({
       jobId: row.jobId,
       jobOperationId: row.jobOperationId,
+      productionQuantityId: row.productionQuantityId,
       itemId: row.itemId,
       trackedEntityId: row.trackedEntityId,
       quantity: Number(row.quantity),
@@ -173,6 +233,7 @@ test("saves one tag per line, numbered in order, 1 of N to N of N", async ({
     [400, 400, 400, 300].map((quantity, index) => ({
       jobId: job.jobId,
       jobOperationId: job.operationId,
+      productionQuantityId,
       itemId: company.assemblyId,
       trackedEntityId: null,
       quantity,
@@ -268,6 +329,7 @@ test("a resent save answers the tags it saved, saves and queues none again, and 
   const job = await tagJob(company);
   const body = {
     saveKey: crypto.randomUUID(),
+    productionQuantityId: await logOf(company, job.operationId, 1500),
     jobOperationId: job.operationId,
     printerRouteId: "printer-route",
     lines: LINES
@@ -315,6 +377,333 @@ test("refuses a save key another log used, and saves nothing", async ({
   expect((await tagsOf(company)).map((tag) => tag.jobOperationId)).toEqual(
     Array(4).fill(first.operationId)
   );
+});
+
+// The tags are evidence of a logged quantity: the route reads the log the
+// dialog just recorded, never a total the request states.
+test.for([
+  {
+    log: "of another total",
+    message: "The tags do not add up to the logged quantity",
+    status: 422,
+    make: (f: Company, job: { operationId: string }) =>
+      logOf(f, job.operationId, 1000)
+  },
+  {
+    log: "of another operation",
+    message: "The log is another operation's",
+    status: 422,
+    make: async (f: Company) =>
+      logOf(f, (await tagJob(f, { key: "other" })).operationId, 1500)
+  },
+  {
+    log: "of another operator",
+    message: "The log is another operator's",
+    status: 422,
+    make: async (f: Company, job: { operationId: string }) => {
+      const other = crypto.randomUUID();
+      await seedBatch(f, (trx) =>
+        trx
+          .insertInto("user")
+          .values({ id: other, email: `${other}@example.com` })
+          .execute()
+      );
+      return logOf(f, job.operationId, 1500, { createdBy: other });
+    }
+  },
+  {
+    log: "of scrap",
+    message: "Only a completed quantity is tagged",
+    status: 422,
+    make: (f: Company, job: { operationId: string }) =>
+      logOf(f, job.operationId, 1500, { type: "Scrap" })
+  },
+  {
+    log: "of rework",
+    message: "Only a completed quantity is tagged",
+    status: 422,
+    make: (f: Company, job: { operationId: string }) =>
+      logOf(f, job.operationId, 1500, { type: "Rework" })
+  },
+  {
+    log: "that does not exist",
+    message: "Log not found",
+    status: 404,
+    make: async () => "no-such-log"
+  },
+  {
+    log: "of another company",
+    message: "Log not found",
+    status: 404,
+    make: async (f: Company & { other: Company }) =>
+      logOf(
+        f.other,
+        (await tagJob(f.other, { key: "theirs" })).operationId,
+        1500
+      )
+  }
+])(
+  "refuses a log $log, and saves nothing",
+  async ({ make, message, status }, { client, company, otherCompany }) => {
+    const job = await tagJob(company);
+    const productionQuantityId = await make(
+      { ...company, other: otherCompany },
+      job
+    );
+
+    const answer = read(
+      await save(client, company, {
+        productionQuantityId,
+        jobOperationId: job.operationId,
+        lines: LINES
+      })
+    );
+
+    expect(answer).toEqual({ status, body: { success: false, message } });
+    expect(await tagsOf(company)).toEqual([]);
+  }
+);
+
+// The total is compared at the quantities' precision: 0.1 + 0.2 + 0.7 is
+// 0.9999999999999999 in floating point, and a log of 1 holds it.
+test("saves lines whose total is the logged quantity at the quantities' precision", async ({
+  client,
+  company
+}) => {
+  const job = await tagJob(company);
+  const productionQuantityId = await logOf(company, job.operationId, 1);
+
+  const answer = read(
+    await save(client, company, {
+      productionQuantityId,
+      jobOperationId: job.operationId,
+      lines: [0.1, 0.2, 0.7].map((quantity) => ({ quantity }))
+    })
+  );
+
+  expect(answer.status).toBe(200);
+  expect(await tagsOf(company)).toHaveLength(3);
+});
+
+// One log, one set of tags: a second set would count its containers twice.
+test("refuses a second set of tags for one log, and keeps the first", async ({
+  client,
+  company
+}) => {
+  const job = await tagJob(company);
+  const productionQuantityId = await logOf(company, job.operationId, 1500);
+  const body = {
+    productionQuantityId,
+    jobOperationId: job.operationId,
+    lines: LINES
+  };
+  await save(client, company, body);
+
+  const second = read(
+    await save(client, company, { ...body, lines: [{ quantity: 1500 }] })
+  );
+
+  expect(second).toEqual({
+    status: 422,
+    body: { success: false, message: "This log is tagged already" }
+  });
+  expect((await tagsOf(company)).map((tag) => tag.containerCount)).toEqual(
+    Array(4).fill(4)
+  );
+});
+
+/**
+ * The client's tag insert waits until `parties` saves reach it, so each has
+ * passed every read before either inserts: the database alone decides which
+ * one saves.
+ */
+function racingInserts(client: Client, parties: number): Client {
+  let arrived = 0;
+  let release: (() => void) | undefined;
+  const all = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const arrive = () => {
+    arrived += 1;
+    if (arrived === parties) release?.();
+    return all;
+  };
+  const bound = (target: object, key: PropertyKey) => {
+    const value = Reflect.get(target, key, target);
+    return typeof value === "function" ? value.bind(target) : value;
+  };
+  return new Proxy(client, {
+    get(target, key) {
+      if (key !== "from") return bound(target, key);
+      return (table: string) => {
+        const query = target.from(table as "partialIdTag");
+        if (table !== "partialIdTag") return query;
+        return new Proxy(query, {
+          get(builder, method) {
+            if (method !== "insert") return bound(builder, method);
+            return (...args: Parameters<typeof builder.insert>) => {
+              const insert = builder.insert(...args);
+              return new Proxy(insert, {
+                get(written, next) {
+                  if (next !== "select") return bound(written, next);
+                  return (...columns: Parameters<typeof written.select>) => {
+                    const selected = written.select(...columns);
+                    return {
+                      then: (
+                        resolve: (value: unknown) => unknown,
+                        reject: (reason: unknown) => unknown
+                      ) =>
+                        arrive()
+                          .then(() => selected)
+                          .then(resolve, reject)
+                    };
+                  };
+                }
+              });
+            };
+          }
+        });
+      };
+    }
+  });
+}
+
+// A lost answer's resend can arrive while the first save is still running:
+// the save key's unique index refuses the second insert, and it answers the
+// first save's tags.
+test("two saves of one log under one save key, sent together, save one set and both answer it", async ({
+  client,
+  company
+}) => {
+  const job = await tagJob(company);
+  const body = {
+    saveKey: crypto.randomUUID(),
+    productionQuantityId: await logOf(company, job.operationId, 1500),
+    jobOperationId: job.operationId,
+    lines: LINES
+  };
+  const serviceRole = racingInserts(client, 2);
+
+  const answers = (
+    await Promise.all([
+      save(client, company, body, { serviceRole }),
+      save(client, company, body, { serviceRole })
+    ])
+  ).map(read);
+
+  const rows = await tagsOf(company);
+  const tags = rows.map(({ id, partialIdTagId }) => ({ id, partialIdTagId }));
+  expect(rows).toHaveLength(4);
+  expect(answers.map((answer) => answer.status)).toEqual([200, 200]);
+  expect(
+    answers.map((answer) => (answer.body as { tags: unknown }).tags)
+  ).toEqual([tags, tags]);
+});
+
+// One save key is one log's: a second log sent with it, even at the same
+// moment, is refused by the save key's unique index.
+test("two logs sent together under one save key save one set, and the other is refused", async ({
+  client,
+  company
+}) => {
+  const job = await tagJob(company);
+  const saveKey = crypto.randomUUID();
+  const serviceRole = racingInserts(client, 2);
+  const bodies = await Promise.all(
+    [0, 1].map(async () => ({
+      saveKey,
+      productionQuantityId: await logOf(company, job.operationId, 1500),
+      jobOperationId: job.operationId,
+      lines: LINES
+    }))
+  );
+
+  const answers = (
+    await Promise.all(
+      bodies.map((body) => save(client, company, body, { serviceRole }))
+    )
+  ).map(read);
+
+  expect(answers.map((answer) => answer.status).sort()).toEqual([200, 422]);
+  expect(
+    new Set((await tagsOf(company)).map((tag) => tag.productionQuantityId)).size
+  ).toBe(1);
+});
+
+// Two stations, or two taps of a stale dialog, tagging one log at once.
+test("two sets of tags for one log sent together save one, and the other is refused", async ({
+  client,
+  company
+}) => {
+  const job = await tagJob(company);
+  const productionQuantityId = await logOf(company, job.operationId, 1500);
+  const serviceRole = racingInserts(client, 2);
+
+  const answers = (
+    await Promise.all(
+      [LINES, [{ quantity: 1500 }]].map((lines) =>
+        save(
+          client,
+          company,
+          { productionQuantityId, jobOperationId: job.operationId, lines },
+          { serviceRole }
+        )
+      )
+    )
+  ).map(read);
+
+  expect(answers.map((answer) => answer.status).sort()).toEqual([200, 422]);
+  expect(answers.find((answer) => answer.status === 422)?.body).toEqual({
+    success: false,
+    message: "This log is tagged already"
+  });
+  const rows = await tagsOf(company);
+  expect(new Set(rows.map((tag) => tag.saveKey)).size).toBe(1);
+});
+
+/** The operation's process needs an ability the operator lacks, under Block. */
+const blockAbility = (f: Company, key = "tags") =>
+  seedBatch(f, async (trx) => {
+    const processId = `${f.prefix}-process-${key}`;
+    await trx
+      .updateTable("process")
+      .set({ requiresAbility: true, abilityPolicy: "Block" })
+      .where("id", "=", processId)
+      .where("companyId", "=", f.companyId)
+      .execute();
+    await trx
+      .insertInto("ability")
+      .values({
+        id: `${processId}-ability`,
+        processId,
+        companyId: f.companyId,
+        createdBy: USER
+      })
+      .execute();
+  });
+
+test("refuses an operator without the operation's ability under Block, and saves nothing", async ({
+  client,
+  company
+}) => {
+  const job = await tagJob(company);
+  await blockAbility(company);
+
+  const answer = read(
+    await save(client, company, {
+      jobOperationId: job.operationId,
+      lines: LINES
+    })
+  );
+
+  expect(answer).toEqual({
+    status: 403,
+    body: {
+      success: false,
+      message: expect.stringMatching(/^You need the Assemble tags ability/)
+    }
+  });
+  expect(await tagsOf(company)).toEqual([]);
 });
 
 test("queues one print job per tag on the chosen printer", async ({
@@ -521,6 +910,7 @@ test("answers not found for another company's operation", async ({
 
   const answer = read(
     await save(client, company, {
+      productionQuantityId: await logOf(otherCompany, theirs.operationId, 1500),
       jobOperationId: theirs.operationId,
       lines: LINES
     })
@@ -541,10 +931,11 @@ test.for([
     body: "201 lines",
     lines: Array.from({ length: 201 }, () => ({ quantity: 1 }))
   },
-  { body: "not JSON", lines: null }
+  { body: "not JSON", lines: null },
+  { body: "no log", lines: LINES, productionQuantityId: "" }
 ])(
   "refuses an invalid body with 400 ($body)",
-  async ({ lines }, { client, company }) => {
+  async ({ lines, productionQuantityId }, { client, company }) => {
     const job = await tagJob(company);
 
     const answer = read(
@@ -553,7 +944,7 @@ test.for([
         company,
         lines === null
           ? "lines: 400, 400"
-          : { jobOperationId: job.operationId, lines }
+          : { productionQuantityId, jobOperationId: job.operationId, lines }
       )
     );
 

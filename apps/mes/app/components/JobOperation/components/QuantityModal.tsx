@@ -172,7 +172,7 @@ export function QuantityModal({
           return;
         case "saveTags":
           setLogged({ redirectTo: next.redirectTo, warning: next.warning });
-          tagSave.save();
+          tagSave.saveLog(next.productionQuantityId);
           return;
         case "showFailure":
           reopenLog();

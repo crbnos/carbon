@@ -7,7 +7,10 @@ import {
   fetchAllByIds,
   getCompanyTimeZone
 } from "@carbon/database";
-import { formatDocumentQuantity } from "@carbon/documents/utils";
+import {
+  type DocumentFormats,
+  formatDocumentQuantity
+} from "@carbon/documents/utils";
 import {
   formatPartialIdTagStamp,
   type PartialIdTagLabelItem
@@ -17,6 +20,33 @@ import { getCompanyFormats } from "./document-edit.server";
 
 type LoadedPartialIdTagLabel = PartialIdTagLabelItem & {
   status: Database["public"]["Enums"]["partialIdTagStatus"];
+};
+
+/** One tag as `loadPartialIdTagLabels` reads it, with its job, part, lot and maker. */
+export type PartialIdTagRow = {
+  id: string;
+  partialIdTagId: string | null;
+  quantity: number;
+  unitOfMeasureCode: string | null;
+  containerNumber: number;
+  containerCount: number;
+  remarks: string | null;
+  status: Database["public"]["Enums"]["partialIdTagStatus"];
+  createdAt: string;
+  job: {
+    jobId: string;
+    quantity: number;
+    unitOfMeasureCode: string | null;
+    location: { timezone: string | null } | null;
+    customer: { name: string } | null;
+  };
+  item: {
+    readableIdWithRevision: string | null;
+    name: string;
+    unitOfMeasureCode: string | null;
+  } | null;
+  trackedEntity: { readableId: string | null } | null;
+  createdByUser: { fullName: string | null } | null;
 };
 
 type PartialIdTagPrintOrder = {
@@ -45,7 +75,7 @@ export async function loadPartialIdTagLabels(
     client
       .from("partialIdTag")
       .select(
-        "id, partialIdTagId, saveKey, quantity, unitOfMeasureCode, containerNumber, containerCount, remarks, status, createdAt, job(jobId, quantity, unitOfMeasureCode, location!job_locationId_fkey(timezone), customer!job_customerId_fkey(name)), item(readableIdWithRevision, name), trackedEntity(readableId), createdByUser:user!partialIdTag_createdBy_fkey(fullName)"
+        "id, partialIdTagId, saveKey, quantity, unitOfMeasureCode, containerNumber, containerCount, remarks, status, createdAt, job(jobId, quantity, unitOfMeasureCode, location!job_locationId_fkey(timezone), customer!job_customerId_fkey(name)), item(readableIdWithRevision, name, unitOfMeasureCode), trackedEntity(readableId), createdByUser:user!partialIdTag_createdBy_fkey(fullName)"
       )
       .in("id", ids)
       .eq("companyId", companyId)
@@ -77,35 +107,50 @@ export async function loadPartialIdTagLabels(
     getCompanyFormats(client, companyId)
   ]);
 
-  return tags.map((tag) => {
-    const { job, item, trackedEntity, createdByUser } = tag;
-    const jobQuantity = formatDocumentQuantity(job.quantity, formats);
-    return {
-      id: tag.id,
-      partialIdTagId: tag.partialIdTagId ?? "",
-      customerName: job.customer?.name ?? null,
-      itemReadableId: item?.readableIdWithRevision ?? "",
-      itemDescription: item?.name ?? null,
-      jobReadableId: job.jobId,
-      jobQuantity: job.unitOfMeasureCode
-        ? `${jobQuantity} ${job.unitOfMeasureCode}`
-        : jobQuantity,
-      quantity: formatDocumentQuantity(tag.quantity, formats),
-      unitOfMeasureCode: tag.unitOfMeasureCode,
-      batchNumber: trackedEntity?.readableId ?? null,
-      containerNumber: tag.containerNumber,
-      containerCount: tag.containerCount,
-      remarks: tag.remarks ?? null,
-      createdAtText: formatPartialIdTagStamp(
-        tag.createdAt,
-        // Set whenever a tag's location has no time zone of its own.
-        job.location?.timezone || companyTimeZone!,
-        formats
-      ),
-      createdByName: createdByUser?.fullName ?? "",
-      status: tag.status
-    };
-  });
+  return tags.map((tag) =>
+    toPartialIdTagLabel(tag, { formats, companyTimeZone })
+  );
+}
+
+/**
+ * One tag's label from its row. A tag saved when its part had no unit prints
+ * the part's unit now; with neither, the bare quantity.
+ *
+ * @param context.companyTimeZone - The stamp's zone when the job's location
+ * has none; the loader reads it only then.
+ */
+export function toPartialIdTagLabel(
+  tag: PartialIdTagRow,
+  context: { formats: DocumentFormats; companyTimeZone: string | null }
+): LoadedPartialIdTagLabel {
+  const { formats, companyTimeZone } = context;
+  const { job, item, trackedEntity, createdByUser } = tag;
+  const jobQuantity = formatDocumentQuantity(job.quantity, formats);
+  return {
+    id: tag.id,
+    partialIdTagId: tag.partialIdTagId ?? "",
+    customerName: job.customer?.name ?? null,
+    itemReadableId: item?.readableIdWithRevision ?? "",
+    itemDescription: item?.name ?? null,
+    jobReadableId: job.jobId,
+    jobQuantity: job.unitOfMeasureCode
+      ? `${jobQuantity} ${job.unitOfMeasureCode}`
+      : jobQuantity,
+    quantity: formatDocumentQuantity(tag.quantity, formats),
+    unitOfMeasureCode: tag.unitOfMeasureCode ?? item?.unitOfMeasureCode ?? null,
+    batchNumber: trackedEntity?.readableId ?? null,
+    containerNumber: tag.containerNumber,
+    containerCount: tag.containerCount,
+    remarks: tag.remarks ?? null,
+    createdAtText: formatPartialIdTagStamp(
+      tag.createdAt,
+      // Set whenever a tag's location has no time zone of its own.
+      job.location?.timezone || companyTimeZone!,
+      formats
+    ),
+    createdByName: createdByUser?.fullName ?? "",
+    status: tag.status
+  };
 }
 
 const compareText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);

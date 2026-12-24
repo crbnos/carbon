@@ -49873,6 +49873,7 @@ export type Database = {
           jobId: string;
           jobOperationId: string | null;
           partialIdTagId: string | null;
+          productionQuantityId: string | null;
           quantity: number;
           remarks: string | null;
           saveKey: string | null;
@@ -49896,6 +49897,7 @@ export type Database = {
           jobId: string;
           jobOperationId?: string | null;
           partialIdTagId?: string | null;
+          productionQuantityId?: string | null;
           quantity: number;
           remarks?: string | null;
           saveKey?: string | null;
@@ -49918,6 +49920,7 @@ export type Database = {
           jobId?: string;
           jobOperationId?: string | null;
           partialIdTagId?: string | null;
+          productionQuantityId?: string | null;
           quantity?: number;
           remarks?: string | null;
           saveKey?: string | null;
@@ -50096,6 +50099,13 @@ export type Database = {
             columns: ["jobOperationId"];
             isOneToOne: false;
             referencedRelation: "jobOperationsWithMakeMethods";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "partialIdTag_productionQuantityId_fkey";
+            columns: ["productionQuantityId"];
+            isOneToOne: false;
+            referencedRelation: "productionQuantity";
             referencedColumns: ["id"];
           },
           {

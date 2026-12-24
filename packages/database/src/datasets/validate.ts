@@ -4890,6 +4890,13 @@ export function eventsJobAndPicking(ctx: ValidationCtx): void {
         `${where}: job "${spec.job}" makes serial-tracked "${job.item}", which is never tagged`
       );
     }
+    // The MES refuses a batch part's tag without its lot, and the seed names
+    // no lot (trackedEntityId).
+    if (ix.trackingByItem.get(job.item) === "Batch") {
+      fail(
+        `${where}: job "${spec.job}" makes batch-tracked "${job.item}", whose tag names its lot, and a tag spec names none`
+      );
+    }
     if (spec.quantities.length === 0) {
       fail(`${where}: no quantities, so no tags`);
     }

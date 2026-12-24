@@ -9,7 +9,8 @@ import { describe, expect, it } from "vitest";
 import {
   PARTIAL_ID_TAG_LAYOUT,
   type PartialIdTagLabelItem,
-  partialIdTagLines
+  partialIdTagLines,
+  partialIdTagTexts
 } from "../zpl/PartialIdTagZPL";
 import PartialIdTagPDF, {
   partialIdTagLineWidth,
@@ -103,29 +104,68 @@ describe("PartialIdTagPDF", () => {
   });
 
   // A part number of wide letters fits the ZPL font's estimate but not
-  // Helvetica Bold: wrapped, it would print over the description.
-  it("prints a wide part number on one line", async () => {
+  // Helvetica Bold at the ZPL's size: the PDF prints it smaller, whole, on
+  // one line, never wrapped over the description nor past the margin.
+  it("prints a wide part number whole on one line", async () => {
     const part = "W".repeat(25);
-    const pdf = await render([{ ...item, itemReadableId: part }]);
-    const page = await (await getDocumentProxy(pdf)).getPage(1);
-    const { items } = await page.getTextContent();
-    const partRows = new Set(
-      items.flatMap((entry) =>
-        "str" in entry && entry.str.includes("WW") ? [entry.transform[5]] : []
-      )
+    expect(partialIdTagTexts({ ...item, itemReadableId: part }).part).toBe(
+      part
     );
-    expect(partRows.size).toBe(1);
-    // Cut with an ellipsis, so the tag never reads as a shorter part number.
-    expect(
-      items.some((entry) => "str" in entry && entry.str.endsWith("…"))
-    ).toBe(true);
-    const pastMargin = items.flatMap((entry) =>
-      "str" in entry &&
-      entry.transform[4] + entry.width >
-        (PARTIAL_ID_TAG_LAYOUT.width - PARTIAL_ID_TAG_LAYOUT.margin) * 72 + 0.5
-        ? [entry.str]
-        : []
+    const items = await textItems(
+      await render([{ ...item, itemReadableId: part }])
     );
-    expect(pastMargin).toEqual([]);
+    const partRows = items.filter((entry) => entry.str.includes("WW"));
+    expect(partRows.map((entry) => entry.str).join("")).toBe(part);
+    expect(new Set(partRows.map((entry) => entry.transform[5])).size).toBe(1);
+    expect(items.filter((entry) => entry.str.includes("…"))).toEqual([]);
+    expect(pastMargin(items)).toEqual([]);
+  }, 30000);
+
+  // 24 capitals fit the ZPL's estimate (26 at the part's size), but run past
+  // the line in Helvetica Bold at that size: the PDF cut them with "…".
+  it("prints whole the all-caps part and customer the ZPL prints whole", async () => {
+    const tag = {
+      ...item,
+      itemReadableId: "HX-4400-BRKT-ASSY-REV-AB",
+      customerName: "NORTHWEST PRECISION AEROSPACE"
+    };
+    const texts = partialIdTagTexts(tag);
+    expect({ part: texts.part, customer: texts.customer }).toEqual({
+      part: tag.itemReadableId,
+      customer: tag.customerName
+    });
+    const items = await textItems(await render([tag]));
+    const printed = items.map((entry) => entry.str);
+    expect(printed).toContain(tag.itemReadableId);
+    expect(printed).toContain(tag.customerName);
+    expect(printed.filter((str) => str.includes("…"))).toEqual([]);
+    expect(pastMargin(items)).toEqual([]);
+  }, 30000);
+
+  // A tag saved when its part had no unit prints the bare quantity in both
+  // formats.
+  it("prints the bare quantity of a tag with no unit, as the ZPL does", async () => {
+    const tag = { ...item, unitOfMeasureCode: null };
+    expect(partialIdTagTexts(tag).quantity).toBe("500");
+    const items = await textItems(await render([tag]));
+    expect(items.map((entry) => entry.str)).toContain("500");
   }, 30000);
 });
+
+type TextItem = { str: string; transform: number[]; width: number };
+
+/** Every run of text on the first page, with its place and width in points. */
+async function textItems(pdf: Uint8Array): Promise<TextItem[]> {
+  const page = await (await getDocumentProxy(pdf)).getPage(1);
+  const { items } = await page.getTextContent();
+  return items.flatMap((entry) => ("str" in entry ? [entry] : []));
+}
+
+/** The runs of text that end past the right margin. */
+function pastMargin(items: TextItem[]): string[] {
+  const right =
+    (PARTIAL_ID_TAG_LAYOUT.width - PARTIAL_ID_TAG_LAYOUT.margin) * 72 + 0.5;
+  return items.flatMap((entry) =>
+    entry.transform[4]! + entry.width > right ? [entry.str] : []
+  );
+}

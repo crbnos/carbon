@@ -168,9 +168,9 @@ export type PartialIdTagTexts = {
 };
 
 // Helvetica-Bold's advance widths, in thousandths of the font's height (its
-// AFM): the PDF's quantity font, and wider than the ZPL's ^A0, so a quantity
-// that fits the PDF fits both. An average glyph would let "200000 MM" past
-// its column, and the PDF would cut its unit.
+// AFM): the PDF's bold font, as wide as its regular Helvetica or wider, and
+// wider than the ZPL's ^A0, so a text that fits the PDF fits both. An average
+// glyph would let "200000 MM" past its column, and the PDF would cut its unit.
 const HELVETICA_BOLD_WIDTHS: Record<string, number> = {
   " ": 278,
   ".": 278,
@@ -244,12 +244,19 @@ function helveticaBoldWidth(text: string): number {
 }
 
 /**
- * The largest font up to `max`, by 0.01", at which `text` fits `width` uncut,
- * measured in Helvetica-Bold. It has no floor: a quantity is never cut, and
- * past its column it would print over the QR code.
+ * The largest font up to `max`, by 0.01", at which `text` and `reserveEm`
+ * ems more fit `width` uncut, measured in Helvetica-Bold, which is at least
+ * as wide as Helvetica. It has no floor: a quantity is never cut, and past its
+ * column it would print over the QR code. The PDF fits each one-line text
+ * with it, so it prints whole what the ZPL prints whole.
  */
-function fittedFontSize(text: string, width: number, max: number): number {
-  const em = helveticaBoldWidth(text);
+export function fitHelveticaBoldFontSize(
+  text: string,
+  width: number,
+  max: number,
+  reserveEm = 0
+): number {
+  const em = helveticaBoldWidth(text) + reserveEm;
   // Whole hundredths, so no step carries float noise into the size.
   for (let hundredths = Math.round(max * 100); hundredths > 1; hundredths--) {
     if ((em * hundredths) / 100 <= width) return hundredths / 100;
@@ -296,7 +303,7 @@ export function partialIdTagTexts(
       layout.jobSize
     ),
     quantity,
-    quantitySize: fittedFontSize(
+    quantitySize: fitHelveticaBoldFontSize(
       quantity,
       layout.columnWidth,
       layout.quantitySize

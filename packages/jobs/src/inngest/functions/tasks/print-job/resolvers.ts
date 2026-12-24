@@ -146,22 +146,47 @@ export async function resolveStorageUnitData(
   };
 }
 
-/** One tag's label. A void tag throws, so its reprint fails in the print queue. */
+/**
+ * One tag's label, or why it prints none (`partialIdTagRefusal`). The print
+ * queue records the refusal as the print's failure, so the Print Manager says
+ * why nothing printed.
+ *
+ * @throws When the tag cannot be read.
+ */
 export async function resolvePartialIdTagData(
   client: SupabaseClient<Database>,
   sourceDocumentId: string,
   companyId: string
-): Promise<ResolvedData<PartialIdTagLabelItem>> {
+): Promise<ResolvedData<PartialIdTagLabelItem> & { refusal: string | null }> {
   const [tag] = await loadPartialIdTagLabels(client, {
     companyId,
     ids: [sourceDocumentId]
   });
-  if (!tag) throw new Error(`Partial ID tag ${sourceDocumentId} not found`);
-  if (tag.status === "Void") {
-    throw new Error(`Partial ID tag ${tag.partialIdTagId} is void`);
+  const refusal = partialIdTagRefusal(tag);
+  if (!tag || refusal) {
+    return { items: [], readableId: tag?.partialIdTagId ?? null, refusal };
   }
   const { status: _status, ...item } = tag;
-  return { items: [item], readableId: tag.partialIdTagId };
+  return { items: [item], readableId: tag.partialIdTagId, refusal: null };
+}
+
+/**
+ * Why a tag prints no label, or null when it prints: a void tag no longer
+ * counts, and deleting a job deletes its tags.
+ */
+export function partialIdTagRefusal(
+  tag:
+    | {
+        partialIdTagId: string;
+        status: Database["public"]["Enums"]["partialIdTagStatus"];
+      }
+    | undefined
+): string | null {
+  if (!tag) return "The partial ID tag no longer exists";
+  if (tag.status === "Void") {
+    return `Partial ID tag ${tag.partialIdTagId} is void`;
+  }
+  return null;
 }
 
 async function queryTrackedEntities(

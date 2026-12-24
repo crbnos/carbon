@@ -28,6 +28,9 @@ export const printJobDeliverFunction = inngest.createFunction(
   {
     id: "print-job-deliver",
     retries: 0,
+    // A deliver event that arrives twice must not print twice. A reprint is
+    // a new print job (`reprintPrintJob`), so no print is lost by the key.
+    idempotency: "event.data.printJobId",
     triggers: { event: "carbon/print-job-deliver" }
   },
   async ({ event, step }) => {
@@ -50,11 +53,14 @@ export const printJobDeliverFunction = inngest.createFunction(
 );
 
 /**
- * Sends a print job to its printer and marks it completed or failed. A
- * partial ID tag's job is sent only while the tag is Active: a tag voided or
- * deleted after its job was queued never prints. Returns the tag print to
- * record when the printer took a tag's job; a rejected or timed-out delivery
- * records nothing. `send` is the ProxyBox call (a stand-in in tests).
+ * Sends a print job to its printer and marks it completed or failed. Only a
+ * queued job is sent, and only by the delivery that moves it from queued to
+ * printing: a second delivery of the same job sends nothing and changes
+ * nothing. A partial ID tag's job is sent only while the tag is Active: a tag
+ * voided or deleted after its job was queued never prints. Returns the tag
+ * print to record when the printer took a tag's job; a rejected or timed-out
+ * delivery, or one that sent nothing, records nothing. `send` is the ProxyBox
+ * call (a stand-in in tests).
  */
 export async function deliverPrintJob(
   client: SupabaseClient<Database>,
@@ -72,6 +78,16 @@ export async function deliverPrintJob(
 
   if (jobError || !job) {
     throw new NonRetriableError(`Print job not found: ${printJobId}`);
+  }
+
+  // Printing, completed or failed: another delivery has had it.
+  if (job.status !== "queued") {
+    log.info("Print job {printJobId} is {status}: not sent again", {
+      printJobId,
+      companyId,
+      status: job.status
+    });
+    return { tagPrint: null };
   }
 
   if (!job.content || !job.contentType) {
@@ -123,7 +139,8 @@ export async function deliverPrintJob(
     apiKey = data;
   }
 
-  await client
+  // The claim: of two deliveries that read the job queued, one moves it on.
+  const { data: claimed, error: claimError } = await client
     .from("printJob")
     .update({
       status: "printing",
@@ -131,7 +148,24 @@ export async function deliverPrintJob(
       updatedAt: new Date().toISOString()
     })
     .eq("id", printJobId)
-    .eq("companyId", companyId);
+    .eq("companyId", companyId)
+    .eq("status", "queued")
+    .select("id");
+  if (claimError) {
+    await updatePrintJobStatus(client, printJobId, companyId, "failed", {
+      error: "Could not start the delivery"
+    });
+    throw new NonRetriableError(
+      `Could not claim print job ${printJobId}: ${claimError.message}`
+    );
+  }
+  if (!claimed || claimed.length === 0) {
+    log.info("Print job {printJobId} was claimed by another delivery", {
+      printJobId,
+      companyId
+    });
+    return { tagPrint: null };
+  }
 
   try {
     const content =

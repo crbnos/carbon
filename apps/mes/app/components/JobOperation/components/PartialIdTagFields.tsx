@@ -35,9 +35,10 @@ import {
   linesTotal,
   MAX_PARTIAL_ID_TAG_REMARKS,
   MAX_PARTIAL_ID_TAGS,
-  type PartialIdTagLine,
   type PrinterPlace,
-  splitIntoContainers
+  rebuildTagLines,
+  splitIntoContainers,
+  type TagDraftLine
 } from "#/utils/partialIdTags";
 import { GridCellInput } from "./GridCellInput";
 
@@ -45,13 +46,19 @@ import { GridCellInput } from "./GridCellInput";
 const DOWNLOAD = "download";
 
 /** A line as the operator typed it: "12." stays on screen while it reads 12. */
-type DraftLine = Omit<PartialIdTagLine, "quantity"> & { text: string };
+type DraftLine = Omit<TagDraftLine, "quantity"> & { text: string };
+
+const toLine = ({ text, ...line }: DraftLine): TagDraftLine => ({
+  ...line,
+  quantity: Number(text) || 0
+});
 
 /**
  * The tags of one Log completed: the quantity per container, the lines it
  * splits into, the shared remarks and the printer. Lines rebuild in the
  * handlers that change them, never in an effect. Each line keeps the text
- * typed; its quantity is read from it.
+ * typed; its quantity is read from it. A rebuild keeps typed remarks by
+ * position (`rebuildTagLines`) and says what it threw away (`lost`).
  */
 export function usePartialIdTagDraft({
   total,
@@ -74,23 +81,31 @@ export function usePartialIdTagDraft({
       DOWNLOAD
   );
 
+  // What the last rebuild threw away of what the operator typed; cleared by
+  // their next line edit.
+  const [lost, setLost] = useState({ quantities: false, remarks: false });
+
   const split = (nextTotal: number, nextPerContainer: number) => {
+    const rebuilt = rebuildTagLines(
+      drafts.map(toLine),
+      splitIntoContainers(nextTotal, nextPerContainer),
+      remarks
+    );
     setDrafts(
-      splitIntoContainers(nextTotal, nextPerContainer).map((quantity) => ({
-        text: String(quantity),
-        remarks,
-        remarksEdited: false
+      rebuilt.lines.map(({ quantity, ...line }) => ({
+        ...line,
+        text: String(quantity)
       }))
     );
+    setLost(rebuilt.lost);
   };
+  const clearLost = () => setLost({ quantities: false, remarks: false });
 
   return {
     perContainer,
-    lines: drafts.map(({ text, ...line }): PartialIdTagLine => ({
-      ...line,
-      quantity: Number(text) || 0
-    })),
+    lines: drafts.map(toLine),
     typed: drafts.map((line) => line.text),
+    lost,
     remarks,
     printer,
     printerRoutes,
@@ -110,16 +125,21 @@ export function usePartialIdTagDraft({
     },
     setLineQuantity: (index: number, value: string) => {
       const text = decimalInput(value);
+      clearLost();
       setDrafts((current) =>
-        current.map((line, i) => (i === index ? { ...line, text } : line))
+        current.map((line, i) =>
+          i === index ? { ...line, text, quantityEdited: true } : line
+        )
       );
     },
-    setLineRemarks: (index: number, value: string) =>
+    setLineRemarks: (index: number, value: string) => {
+      clearLost();
       setDrafts((current) =>
         current.map((line, i) =>
           i === index ? { ...line, remarks: value, remarksEdited: true } : line
         )
-      ),
+      );
+    },
     setPrinter
   };
 }
@@ -211,9 +231,8 @@ export function PartialIdTagFields({
           ...draft.printerRoutes.map((route) => ({
             value: route.id,
             title: route.name,
-            description: [route.format.toUpperCase(), route.mediaSizeId]
-              .filter(Boolean)
-              .join(" · "),
+            // Not the printer's media size: a tag always prints at 4x6.
+            description: route.format.toUpperCase(),
             icon: <LuPrinter />,
             disabled: isDisabled
           })),
@@ -259,7 +278,7 @@ function TagLinesTable({
           {draft.lines.map((line, index) => {
             const n = index + 1;
             const isLast = n === count;
-            // Lines are positions: a rebuild replaces them all.
+            // Lines are positions: a rebuild keeps typed remarks by position.
             return (
               <tr key={index}>
                 <td
@@ -331,10 +350,14 @@ function TagTotals({
   const difference = numberFormatter.format(Math.abs(totalQuantity - sum));
   const count = draft.lines.length;
   const hint = useTagHint(totalQuantity, draft);
+  const lost = useLostHint(draft.lost);
 
-  if (count === 0 && !hint) return null;
+  // Always in the page, even empty: a live region announces only changes to
+  // one already there.
   return (
     <div
+      role="status"
+      aria-live="polite"
       className={cn(
         "flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm tabular-nums",
         // No lines yet is a step to take, not a mistake.
@@ -346,8 +369,24 @@ function TagTotals({
         <span>{t`Difference: ${difference}`}</span>
       )}
       {hint && <span>{hint}</span>}
+      {lost && <span className="w-full text-muted-foreground">{lost}</span>}
     </div>
   );
+}
+
+/** What the last split of the lines replaced of what the operator typed. */
+function useLostHint(lost: PartialIdTagDraft["lost"]): string | null {
+  const { t } = useLingui();
+  if (lost.quantities && lost.remarks) {
+    return t`The tags were split again: the quantities you typed were replaced, and remarks typed on removed tags were dropped`;
+  }
+  if (lost.quantities) {
+    return t`The tags were split again: the quantities you typed were replaced`;
+  }
+  if (lost.remarks) {
+    return t`The tags were split again: remarks typed on removed tags were dropped`;
+  }
+  return null;
 }
 
 /**

@@ -16,9 +16,9 @@ import { savePartialIdTags } from "#/services/partial-id-tags.server";
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
   // The gate Log Completed has: a tag is evidence of a logged quantity, so
-  // only who may log one may tag it. The save checks the operation, then
-  // inserts as the system (no API caller writes a tag), scoped to the company
-  // and in the operator's name.
+  // only who may log one may tag it. The save checks the operator's ability,
+  // the operation and the log, then inserts as the system (no API caller
+  // writes a tag), scoped to the company and in the operator's name.
   const { client, companyId, userId } = await authorize(
     request,
     jobCompletePermission

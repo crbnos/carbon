@@ -298,10 +298,7 @@ export const attachments = {
   nonConformanceType: { statement: ["broadcast_reference_changes"] },
   notification: { statement: ["broadcast_user_changes"] },
   part: { statement: ["broadcast_table_changes"] },
-  partialIdTag: {
-    after: ["sync_advance_document_sequence"],
-    statement: ["broadcast_table_changes"]
-  },
+  partialIdTag: { statement: ["broadcast_table_changes"] },
   partialIdTagPrint: { statement: ["broadcast_table_changes"] },
   payment: {
     before: ["prevent_invalid_deposit_refund"],

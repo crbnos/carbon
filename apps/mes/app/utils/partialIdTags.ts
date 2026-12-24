@@ -79,6 +79,102 @@ export function fillRemarks<
   );
 }
 
+export type TagDraftLine = PartialIdTagLine & {
+  /** The operator typed this line's quantity, so a new split replaces it. */
+  quantityEdited: boolean;
+};
+
+/**
+ * The lines after the logged quantity or the quantity per container changed.
+ * Each quantity follows the new split (`quantities`); each line keeps, by
+ * position, the remarks the operator typed, and the rest take the shared
+ * remarks. `lost` says what the operator typed that the split threw away: a
+ * typed quantity it changed or dropped, typed remarks on a dropped line.
+ */
+export function rebuildTagLines(
+  current: TagDraftLine[],
+  quantities: number[],
+  sharedRemarks: string
+): {
+  lines: TagDraftLine[];
+  lost: { quantities: boolean; remarks: boolean };
+} {
+  const lines = quantities.map((quantity, index): TagDraftLine => {
+    const kept = current[index];
+    return kept?.remarksEdited
+      ? {
+          quantity,
+          remarks: kept.remarks,
+          remarksEdited: true,
+          quantityEdited: false
+        }
+      : {
+          quantity,
+          remarks: sharedRemarks,
+          remarksEdited: false,
+          quantityEdited: false
+        };
+  });
+  return {
+    lines,
+    lost: {
+      quantities: current.some((line, index) => {
+        if (!line.quantityEdited) return false;
+        const next = quantities[index];
+        return next === undefined || !equals(next, line.quantity);
+      }),
+      remarks: current
+        .slice(quantities.length)
+        .some((line) => line.remarksEdited && line.remarks !== "")
+    }
+  };
+}
+
+/** Where the tag save stands, after the quantity is logged. */
+export type PartialIdTagsSave =
+  | { status: "saving" }
+  | {
+      status: "saved";
+      ids: string[];
+      /** null: a resent save, whose prints this answer cannot confirm. */
+      printFailed: boolean | null;
+    }
+  | { status: "failed"; message: string };
+
+/** What the tag route answered (`partial-id-tags.new`); undefined: no answer. */
+export type TagSaveAnswer =
+  | {
+      success: true;
+      tags: { id: string }[];
+      printFailed: boolean | null;
+    }
+  | { success: false; message: string }
+  | undefined;
+
+/**
+ * What the outcome shows for a save. A save that settled with no answer (the
+ * route redirected, as `authorize` does when the session ended) is failed,
+ * so Try again shows instead of Saving forever.
+ */
+export function tagSaveOutcome({
+  isSaving,
+  answer
+}: {
+  isSaving: boolean;
+  answer: TagSaveAnswer;
+}): PartialIdTagsSave {
+  if (isSaving) return { status: "saving" };
+  if (!answer) return { status: "failed", message: "" };
+  if (answer.success) {
+    return {
+      status: "saved",
+      ids: answer.tags.map((tag) => tag.id),
+      printFailed: answer.printFailed
+    };
+  }
+  return { status: "failed", message: answer.message };
+}
+
 /** Where a tag's printer is picked: the work center's printer, else the location's. */
 export type PrinterPlace = {
   locationId: string | undefined;
@@ -115,6 +211,8 @@ export type CompletionResult =
       redirectTo: string | null;
       /** A step after the record failed; the quantity is logged all the same. */
       warning: string | null;
+      /** The Production quantity the log recorded: its tags name it. */
+      productionQuantityId: string | null;
     }
   | { status: "failed"; message: string }
   | { status: "unknown" };
@@ -130,13 +228,18 @@ export function readCompletion(data: unknown): CompletionResult {
     warning?: unknown;
     success?: unknown;
     message?: unknown;
+    productionQuantityId?: unknown;
   };
   if (answer.completed === true) {
     return {
       status: "logged",
       redirectTo:
         typeof answer.redirectTo === "string" ? answer.redirectTo : null,
-      warning: typeof answer.warning === "string" ? answer.warning : null
+      warning: typeof answer.warning === "string" ? answer.warning : null,
+      productionQuantityId:
+        typeof answer.productionQuantityId === "string"
+          ? answer.productionQuantityId
+          : null
     };
   }
   if (answer.success === false) {
@@ -150,7 +253,13 @@ export function readCompletion(data: unknown): CompletionResult {
 
 export type AfterLog =
   | { next: "close" }
-  | { next: "saveTags"; redirectTo: string | null; warning: string | null }
+  | {
+      next: "saveTags";
+      redirectTo: string | null;
+      warning: string | null;
+      /** The log the tags are of; the tag route refuses a save without it. */
+      productionQuantityId: string | null;
+    }
   | { next: "showFailure"; message: string }
   | { next: "stay" };
 
@@ -172,7 +281,8 @@ export function afterLog(
       return {
         next: "saveTags",
         redirectTo: result.redirectTo,
-        warning: result.warning
+        warning: result.warning,
+        productionQuantityId: result.productionQuantityId
       };
     case "failed":
       return { next: "showFailure", message: result.message };

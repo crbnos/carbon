@@ -112779,6 +112779,9 @@ export default {
             $ref: "#/parameters/rowFilter.partialIdTag.saveKey"
           },
           {
+            $ref: "#/parameters/rowFilter.partialIdTag.productionQuantityId"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -112898,6 +112901,9 @@ export default {
             $ref: "#/parameters/rowFilter.partialIdTag.saveKey"
           },
           {
+            $ref: "#/parameters/rowFilter.partialIdTag.productionQuantityId"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -112969,6 +112975,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.partialIdTag.saveKey"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTag.productionQuantityId"
           },
           {
             $ref: "#/parameters/body.partialIdTag"
@@ -202139,6 +202148,12 @@ export default {
         saveKey: {
           format: "text",
           type: "string"
+        },
+        productionQuantityId: {
+          description:
+            "Note:\nThis is a Foreign Key to `productionQuantity.id`.<fk table='productionQuantity' column='id'/>",
+          format: "text",
+          type: "string"
         }
       },
       type: "object"
@@ -269557,6 +269572,12 @@ export default {
     },
     "rowFilter.partialIdTag.saveKey": {
       name: "saveKey",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.partialIdTag.productionQuantityId": {
+      name: "productionQuantityId",
       required: false,
       in: "query",
       type: "string"

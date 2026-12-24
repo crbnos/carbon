@@ -9,6 +9,7 @@ import { partialIdTagsValidator } from "./models";
 const save = (remarks: string) =>
   partialIdTagsValidator.safeParse({
     saveKey: "8f14e45f-ceea-4e7a-9d0b-5b2f1c3a7e21",
+    productionQuantityId: "pq_1",
     jobOperationId: "op_1",
     lines: [{ quantity: 1, remarks }]
   }).success;
@@ -28,6 +29,7 @@ describe("partialIdTagsValidator", () => {
   it("rounds a line's quantity to the internal scale", () => {
     const parsed = partialIdTagsValidator.parse({
       saveKey: "8f14e45f-ceea-4e7a-9d0b-5b2f1c3a7e21",
+      productionQuantityId: "pq_1",
       jobOperationId: "op_1",
       lines: [{ quantity: 0.1 + 0.2 }, { quantity: 1.234567 }]
     });
@@ -38,8 +40,25 @@ describe("partialIdTagsValidator", () => {
     expect(
       partialIdTagsValidator.safeParse({
         saveKey: "8f14e45f-ceea-4e7a-9d0b-5b2f1c3a7e21",
+        productionQuantityId: "pq_1",
         jobOperationId: "op_1",
         lines: [{ quantity: 0.000001 }]
+      }).success
+    ).toBe(false);
+  });
+
+  // A tag is evidence of one log: the route checks the log it names.
+  it.each([
+    ["names no log", undefined],
+    ["names an empty log", ""],
+    ["names a null log", null]
+  ])("refuses a save that %s", (_case, productionQuantityId) => {
+    expect(
+      partialIdTagsValidator.safeParse({
+        saveKey: "8f14e45f-ceea-4e7a-9d0b-5b2f1c3a7e21",
+        productionQuantityId,
+        jobOperationId: "op_1",
+        lines: [{ quantity: 1 }]
       }).success
     ).toBe(false);
   });

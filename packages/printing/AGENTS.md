@@ -12,7 +12,7 @@ cd packages/printing && pnpm exec vitest list
 
 ## Rules no test proves yet
 
-- The print functions never retry (`retries` is 0 in both). A retried delivery would print the paper twice.
+- The print functions never retry (`retries` is 0 in both). A retried delivery would print the paper twice. `print-job-deliver` runs once per print job id (`idempotency`).
 - An automatic job is dropped when the same document was queued automatically in the last 30 seconds.
 - A printer change clears the company's cached configuration (`invalidatePrinterCache`).
 - Which printer a context resolves to is one function for the server cache and the browser (`resolveContextAssignment`).

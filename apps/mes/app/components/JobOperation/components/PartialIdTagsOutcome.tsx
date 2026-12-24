@@ -13,18 +13,8 @@ import {
 } from "@carbon/react";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { LuCircleCheck, LuDownload, LuTriangleAlert } from "react-icons/lu";
+import type { PartialIdTagsSave } from "#/utils/partialIdTags";
 import { path } from "#/utils/path";
-
-/** Where the tag save stands, after the quantity is logged. */
-export type PartialIdTagsSave =
-  | { status: "saving" }
-  | {
-      status: "saved";
-      ids: string[];
-      /** null: a resent save, whose prints this answer cannot confirm. */
-      printFailed: boolean | null;
-    }
-  | { status: "failed"; message: string };
 
 /** What happened to the tags once the quantity is logged. */
 export function PartialIdTagsOutcome({
@@ -40,7 +30,11 @@ export function PartialIdTagsOutcome({
 }) {
   if (save.status === "saving") {
     return (
-      <div className="flex w-full items-center gap-3 rounded-lg border bg-card px-4 py-3 text-sm">
+      <div
+        role="status"
+        aria-live="polite"
+        className="flex w-full items-center gap-3 rounded-lg border bg-card px-4 py-3 text-sm"
+      >
         <Spinner className="size-4" />
         <Trans>Saving the partial ID tags...</Trans>
       </div>

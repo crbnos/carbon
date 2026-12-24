@@ -27,7 +27,7 @@ cd packages/documents && pnpm exec vitest list
 - Texts a template can edit: `makeText` in `src/template/texts/index.ts` and the document's catalog beside it.
 - Values a text can print: `mergeFields` and `lineMergeFields` of the type's entry in `DOCUMENT_DEFINITIONS` (`src/template/documents.ts`). `MERGE_FIELDS` and `LINE_MERGE_FIELDS` (`src/template/mergeFields.ts`) read them by type.
 - Fonts: `getSafeFontFamily` in `src/pdf/fonts.ts`.
-- The partial ID tag, a fixed 4x6 label: `PARTIAL_ID_TAG_LAYOUT` and `partialIdTagLines`, every line of text with its place and its fixed captions, in `src/zpl/PartialIdTagZPL.tsx`. `generatePartialIdTagZPL` and `PartialIdTagPDF` draw the same lines; the PDF takes its QR codes from `withPartialIdTagQrCodes`, before render. Its logo: `resolveCompanyLabelLogo` (`src/labels/labelLogo.ts`), the company logo with no template check, for a fixed layout.
+- The partial ID tag, a fixed 4x6 label: `PARTIAL_ID_TAG_LAYOUT` and `partialIdTagLines`, every line of text with its place and its fixed captions, in `src/zpl/PartialIdTagZPL.tsx`. `generatePartialIdTagZPL` and `PartialIdTagPDF` draw the same lines; the PDF takes its QR codes from `withPartialIdTagQrCodes`, before render. Its logo: `resolveCompanyLabelLogo` (`src/labels/labelLogo.ts`), the company logo with no template check, for a fixed layout; `maxHeightInches` renders it at the height it prints.
 - A hand-built label drawn in both ZPL and PDF: its layout in inches in `src/labels/` (`getPickLabelLayout`), its text fitting in `src/labels/label-fit.ts`, shared with the kanban card. The ZPL and the PDF only draw it.
 - Email previews: `src/email/previews/`, served by `pnpm email:previews`.
 

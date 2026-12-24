@@ -228,6 +228,13 @@ export const documentTypePrinters: Record<DocumentTypeId, DocumentTypePrinter> =
         sourceDocumentId,
         companyId
       );
+      if (resolved.refusal) {
+        return {
+          ...nothingToPrint,
+          readableId: resolved.readableId,
+          refusal: resolved.refusal
+        };
+      }
       return {
         readableId: resolved.readableId,
         refusal: null,

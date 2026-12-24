@@ -3,16 +3,18 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useAction } from "@carbon/query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { z } from "zod";
-import type { PartialIdTagsSave } from "#/components/JobOperation/components/PartialIdTagsOutcome";
 import type { action as savePartialIdTagsAction } from "#/routes/x+/partial-id-tags.new";
 import type { partialIdTagsValidator } from "#/services/models";
-import { createTagSaveGate } from "#/utils/partialIdTags";
+import { createTagSaveGate, tagSaveOutcome } from "#/utils/partialIdTags";
 import { path } from "#/utils/path";
 
 type TagRequest = {
-  body: Omit<z.infer<typeof partialIdTagsValidator>, "saveKey">;
+  body: Omit<
+    z.infer<typeof partialIdTagsValidator>,
+    "saveKey" | "productionQuantityId"
+  >;
   /** The printer the tags go to; null when the operator chose Download. */
   printerName: string | null;
 };
@@ -30,6 +32,8 @@ export function usePartialIdTagSave() {
   const [request, setRequest] = useState<
     (TagRequest & { saveKey: string }) | null
   >(null);
+  // The log the tags are of, from the log's answer; Try again sends it again.
+  const productionQuantityId = useRef<string | null>(null);
   const [gate] = useState(createTagSaveGate);
   const [isSaving, setIsSaving] = useState(false);
   const action = useAction<typeof savePartialIdTagsAction>({
@@ -43,7 +47,12 @@ export function usePartialIdTagSave() {
     if (!request || !gate.open()) return;
     setIsSaving(true);
     action.submit(
-      { ...request.body, saveKey: request.saveKey },
+      {
+        ...request.body,
+        saveKey: request.saveKey,
+        // Null only if the log's answer named no log: the route refuses it.
+        productionQuantityId: productionQuantityId.current
+      },
       {
         method: "post",
         action: path.to.partialIdTagsNew,
@@ -52,22 +61,20 @@ export function usePartialIdTagSave() {
     );
   };
 
-  const answer = action.data;
-  const outcome: PartialIdTagsSave =
-    isSaving || !answer
-      ? { status: "saving" }
-      : answer.success
-        ? {
-            status: "saved",
-            ids: answer.tags.map((tag) => tag.id),
-            printFailed: answer.printFailed
-          }
-        : { status: "failed", message: answer.message };
+  const outcome = tagSaveOutcome({ isSaving, answer: action.data });
 
   return {
     /** Takes the tags of this log, as the log is submitted. */
-    take: (taken: TagRequest) =>
-      setRequest({ ...taken, saveKey: crypto.randomUUID() }),
+    take: (taken: TagRequest) => {
+      productionQuantityId.current = null;
+      setRequest({ ...taken, saveKey: crypto.randomUUID() });
+    },
+    /** The first save, once the log answered with the row it recorded. */
+    saveLog: (logged: string | null) => {
+      productionQuantityId.current = logged;
+      save();
+    },
+    /** Try again: the same tags of the same log. */
     save,
     /** For rendering: Close is disabled while a save is in flight. */
     isSaving,

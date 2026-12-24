@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Time, toCalendarDateTime } from "@internationalized/date";
+import { round } from "../../precision.ts";
 import { resolveDate, resolveTimestamp } from "../dates.ts";
 import { bootstrapIdByName } from "../helpers/bootstrap-lookup.ts";
 import {
@@ -833,10 +834,12 @@ async function seedMaterialRequests(
 
 /**
  * Partial ID tags made yesterday at a root operation: one row per container,
- * "n of N" in order, of the job's part and unit, as the MES saves them. The
- * trigger gives each its PT number in insert order, so a spec listed first
- * has the earlier numbers. A voided container was voided later that day by
- * the applying user, and says who and when as the MES void does.
+ * "n of N" in order, of the job's part and unit, as the MES saves them. Each
+ * spec is one log: the applying user's Production quantity of the
+ * containers' total, which its tags name, as Log Completed records it. The
+ * trigger gives each tag its PT number in insert order, so a spec listed
+ * first has the earlier numbers. A voided container was voided later that
+ * day by the applying user, and says who and when as the MES void does.
  */
 async function seedPartialIdTags(
   ctx: Ctx,
@@ -868,12 +871,19 @@ async function seedPartialIdTags(
       spec.operationOrder,
       `partial ID tags on job "${spec.job}"`
     );
+    const productionQuantityId = await insertId(ctx, "productionQuantity", {
+      jobOperationId: operation.id,
+      type: "Production",
+      quantity: round(spec.quantities.reduce((sum, q) => sum + q, 0)),
+      createdAt
+    });
     const voided = new Set(spec.voided ?? []);
     for (const [index, quantity] of spec.quantities.entries()) {
       const containerNumber = index + 1;
       await insertRow(ctx, "partialIdTag", {
         jobId,
         jobOperationId: operation.id,
+        productionQuantityId,
         itemId: job.itemId,
         unitOfMeasureCode: job.unitOfMeasureCode,
         quantity,

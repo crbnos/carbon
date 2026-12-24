@@ -31,7 +31,6 @@ BEGIN
     WHEN 'maintenanceDispatch' THEN 'maintenanceDispatchId'
     WHEN 'memo' THEN 'memoId'
     WHEN 'nonConformance' THEN 'nonConformanceId'
-    WHEN 'partialIdTag' THEN 'partialIdTagId'
     WHEN 'payment' THEN 'paymentId'
     WHEN 'pickingList' THEN 'pickingListId'
     WHEN 'purchaseInvoice' THEN 'invoiceId'
