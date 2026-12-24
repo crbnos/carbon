@@ -45,6 +45,10 @@ import {
   writePlannedOrderDiff
 } from "./planned-order-write.ts";
 import { withPlannedOrderIds } from "./planned-orders.ts";
+import {
+  type DeletedPlanningActionRow,
+  deletedPlanningActionChanges
+} from "./planning-action-write.ts";
 import { generatePlanningActions } from "./planning-actions.ts";
 import {
   addPlannedOrderWrites,
@@ -52,6 +56,7 @@ import {
   failedPlanningRunOutcome,
   NO_PLANNED_ORDER_WRITES,
   PLANNING_RUN_TRIGGERS,
+  type PlannedOrderWrites,
   type PlanningRunAttempt,
   type PlanningRunOutcome,
   planningRunOutcome,
@@ -171,8 +176,16 @@ export async function runMrp(
   // First, before any other work: the log row's startedAt on the database
   // clock, so a failure in the setup is logged with it too. It is not the
   // newest-run-wins stamp: each attempt reads its own `runStartedAt` after
-  // the setup, and that one is what `companySettings` keeps.
-  const startedAt = await databaseNow(db);
+  // the setup, and that one is what `companySettings` keeps. The log is
+  // best effort: if this read fails, the run goes on and the log's write
+  // takes the database's clock when it lands.
+  const startedAt = await databaseNow(db).catch((err: unknown) => {
+    logger.error("could not read the run log's start time", {
+      companyId,
+      error: err
+    });
+    return null;
+  });
   const logRow = {
     companyId,
     createdBy: userId,
@@ -181,17 +194,27 @@ export async function runMrp(
     startedAt
   };
 
+  // What the attempts committed so far, kept when the run then fails: a
+  // plan commits before its worklist write, which can still throw.
+  const committed: { itemCount: number; plannedOrders: PlannedOrderWrites } = {
+    itemCount: 0,
+    plannedOrders: NO_PLANNED_ORDER_WRITES
+  };
   let result: MrpResult;
   let outcome: PlanningRunOutcome;
   try {
     ({ result, outcome } = await planAndWriteCompany(client, db, {
       companyId,
       userId,
-      deps
+      deps,
+      committed
     }));
   } catch (err) {
     logger.error("run failed", { companyId, error: err });
-    await logPlanningRun(db, { ...logRow, ...failedPlanningRunOutcome(err) });
+    await logPlanningRun(db, {
+      ...logRow,
+      ...failedPlanningRunOutcome(err, committed)
+    });
     throw err;
   }
   await logPlanningRun(db, { ...logRow, ...outcome });
@@ -223,9 +246,15 @@ async function logPlanningRun(
 async function planAndWriteCompany(
   client: SupabaseClient<Database>,
   db: Kysely<DB>,
-  args: { companyId: string; userId: string; deps: MrpDeps | undefined }
+  args: {
+    companyId: string;
+    userId: string;
+    deps: MrpDeps | undefined;
+    /** Filled as each attempt's plan commits, for the log of a failed run. */
+    committed: { itemCount: number; plannedOrders: PlannedOrderWrites };
+  }
 ): Promise<{ result: MrpResult; outcome: PlanningRunOutcome }> {
-  const { companyId, userId, deps } = args;
+  const { companyId, userId, deps, committed } = args;
 
   const today = datetime.today(await getCompanyTimeZone(db, companyId));
 
@@ -248,7 +277,6 @@ async function planAndWriteCompany(
   // An attempt's plan can commit and its worklist write still lose to a
   // change; the next attempt then diffs against what the first wrote. The
   // log sums the attempts: that is what the run changed in the database.
-  let plannedOrderWrites = NO_PLANNED_ORDER_WRITES;
   const attempt = await retryOnPlannedOrderChange<PlanningRunAttempt>(
     async (attempt) => {
       const written = await loadPlanAndWrite(client, db, {
@@ -279,10 +307,11 @@ async function planAndWriteCompany(
         planningGroupRows,
         groupMemberRows
       } = written;
-      plannedOrderWrites = addPlannedOrderWrites(
-        plannedOrderWrites,
+      committed.plannedOrders = addPlannedOrderWrites(
+        committed.plannedOrders,
         attemptWrites
       );
+      committed.itemCount = itemCount;
       // Each new Order / Make names its planned order's id once it has one.
       const newSupplyByRow = withPlannedOrderIds(
         plannedSupplyByRow,
@@ -339,7 +368,7 @@ async function planAndWriteCompany(
         return {
           skipped: false,
           itemCount,
-          plannedOrders: plannedOrderWrites,
+          plannedOrders: committed.plannedOrders,
           actions
         };
       } catch (err) {
@@ -458,7 +487,13 @@ async function loadPlanAndWrite(
       weekStartDay,
       plannedOrderIdByKey: written.idByKey,
       plannedOrderSnapshot: written.committedSnapshot,
-      plannedOrderWrites: { ...written.counts, changes: written.changes },
+      plannedOrderWrites: {
+        ...written.counts,
+        changes: written.changes,
+        cascadedActionChanges: deletedPlanningActionChanges(
+          written.cascadedActions
+        )
+      },
       itemCount: countPlanItems(plan),
       commonSurplusDraws: plan.commonSurplusDraws,
       groupPegInputs: plan.groupPegInputs,
@@ -919,6 +954,7 @@ async function writeMrpPlan(
   committedSnapshot: PlannedOrderSnapshot;
   counts: PlannedOrderWriteCounts;
   changes: PlannedOrderChange[];
+  cascadedActions: DeletedPlanningActionRow[];
 } | null> {
   const { companyId, userId, runStartedAt, locationIds, plan } = args;
   const {
@@ -959,15 +995,16 @@ async function writeMrpPlan(
   // changed them, which rolls this transaction back before any write.
   // `generatePlanningActions` takes the same lock in its own
   // transaction, after this one commits and releases it.
-  const { idByKey, counts, changes } = await writePlannedOrderDiff(trx, {
-    companyId,
-    userId,
-    locationIds,
-    generated: plan.plannedOrders,
-    heldPlannedOrderIds: plan.heldPlannedOrderIds,
-    updatedAt: datetime.timestamp(),
-    snapshot: args.snapshot
-  });
+  const { idByKey, counts, changes, cascadedActions } =
+    await writePlannedOrderDiff(trx, {
+      companyId,
+      userId,
+      locationIds,
+      generated: plan.plannedOrders,
+      heldPlannedOrderIds: plan.heldPlannedOrderIds,
+      updatedAt: datetime.timestamp(),
+      snapshot: args.snapshot
+    });
   // The update locks the settings row, as a change of the planning week start
   // does first (`setPlanningWeekStartDay`). A change that committed since the
   // run read the day deleted the old weeks' actuals: this plan would write
@@ -1113,7 +1150,7 @@ async function writeMrpPlan(
   // worklist write to check against after the commit.
   const committedSnapshot = await readPlannedOrderSnapshot(trx, companyId);
 
-  return { idByKey, committedSnapshot, counts, changes };
+  return { idByKey, committedSnapshot, counts, changes, cascadedActions };
 }
 
 // ──────────────────────────────────────────────────────────────

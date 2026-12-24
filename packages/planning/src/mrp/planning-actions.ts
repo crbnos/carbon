@@ -477,7 +477,20 @@ export async function generatePlanningActions(
   const periodById = new Map(periods.map((p) => [p.id, p]));
 
   if (periods.length === 0 || locations.length === 0) {
-    return { inserted: 0, updated: 0, deleted: 0, changes: [] };
+    // nothing to write: the worklist stays as it is
+    const open = await db
+      .selectFrom("planningAction")
+      .select(sql<number>`count(*)::int`.as("count"))
+      .where("companyId", "=", companyId)
+      .where("status", "=", "Open")
+      .executeTakeFirstOrThrow();
+    return {
+      inserted: 0,
+      updated: 0,
+      deleted: 0,
+      changes: [],
+      openActionCount: open.count
+    };
   }
 
   // Every read below is independent of the others, so they run together in
@@ -817,6 +830,7 @@ export async function generatePlanningActions(
     inserted: diff.inserts.length,
     updated: diff.updates.length,
     deleted: diff.deleteIds.length,
-    changes: diff.changes
+    changes: diff.changes,
+    openActionCount: diff.openActionCount
   };
 }

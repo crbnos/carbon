@@ -4,11 +4,13 @@
 
 import { describe, expect, it } from "vitest";
 import type { PlannedOrderChange } from "./planned-order-write.ts";
+import type { PlanningActionChange } from "./planning-action-write.ts";
 import {
   addPlannedOrderWrites,
   countPlanItems,
   errorMessageOf,
   failedPlanningRunOutcome,
+  NO_PLANNED_ORDER_WRITES,
   planningRunOutcome
 } from "./planning-run-log.ts";
 
@@ -34,6 +36,31 @@ const change = (
   previousSupplierId: null
 });
 
+const actionChange = (
+  planningActionId: string,
+  change: PlanningActionChange["change"],
+  routine = false
+): PlanningActionChange => ({
+  change,
+  planningActionId,
+  itemId: "item",
+  locationId: "location",
+  planningSegmentId: "",
+  type: "Expedite",
+  status: "Open",
+  suggestedQuantity: 5,
+  suggestedDate: "2289-01-08",
+  latestOrderDate: null,
+  supplierId: null,
+  plannedOrderId: "po",
+  jobId: null,
+  purchaseOrderLineId: null,
+  policyName: null,
+  reason: null,
+  routine,
+  fieldChanges: null
+});
+
 const ZERO = {
   itemCount: 0,
   plannedOrdersCreated: 0,
@@ -50,7 +77,7 @@ describe("planningRunOutcome", () => {
       ...ZERO,
       status: "Skipped",
       errorMessage: null,
-      worklistSaved: false,
+      openActionCount: null,
       plannedOrderChanges: [],
       planningActionChanges: []
     });
@@ -65,14 +92,21 @@ describe("planningRunOutcome", () => {
           created: 2,
           updated: 1,
           deleted: 0,
-          changes: [change("a", "Created")]
+          changes: [change("a", "Created")],
+          cascadedActionChanges: []
         },
-        actions: { inserted: 4, updated: 0, deleted: 1, changes: [] }
+        actions: {
+          inserted: 4,
+          updated: 0,
+          deleted: 1,
+          changes: [],
+          openActionCount: 7
+        }
       })
     ).toEqual({
       status: "Succeeded",
       errorMessage: null,
-      worklistSaved: true,
+      openActionCount: 7,
       plannedOrderChanges: [change("a", "Created")],
       planningActionChanges: [],
       itemCount: 3,
@@ -92,28 +126,69 @@ describe("planningRunOutcome", () => {
       planningRunOutcome({
         skipped: false,
         itemCount: 3,
-        plannedOrders: { created: 2, updated: 1, deleted: 0, changes: [] },
+        plannedOrders: { ...NO_PLANNED_ORDER_WRITES, created: 2, updated: 1 },
         actions: null
       })
     ).toMatchObject({
       status: "Succeeded",
-      worklistSaved: false,
+      openActionCount: null,
       plannedOrdersCreated: 2,
       planningActionsCreated: 0,
       planningActionsUpdated: 0,
       planningActionsDeleted: 0
     });
   });
+
+  // a deleted planned order takes its change action with it (the foreign
+  // key cascades), so the worklist's diff never sees that action go
+  it("counts the actions a deleted planned order took with it, before routine updates", () => {
+    const outcome = planningRunOutcome({
+      skipped: false,
+      itemCount: 1,
+      plannedOrders: {
+        ...NO_PLANNED_ORDER_WRITES,
+        deleted: 1,
+        changes: [change("po", "Deleted")],
+        cascadedActionChanges: [actionChange("x", "Deleted")]
+      },
+      actions: {
+        inserted: 1,
+        updated: 1,
+        deleted: 0,
+        changes: [
+          actionChange("n", "Created"),
+          actionChange("r", "Updated", true)
+        ],
+        openActionCount: 1
+      }
+    });
+    expect(outcome.planningActionsDeleted).toBe(1);
+    expect(
+      outcome.planningActionChanges.map((c) => c.planningActionId)
+    ).toEqual(["n", "x", "r"]);
+  });
 });
 
 describe("failedPlanningRunOutcome", () => {
-  it("is Failed with the error's message, no counts and no worklist", () => {
-    expect(failedPlanningRunOutcome(new Error("lock timeout"))).toEqual({
+  // the plan commits before the worklist write, which can still throw
+  it("is Failed with the error's message and the planned orders it committed, but no worklist", () => {
+    expect(
+      failedPlanningRunOutcome(new Error("worklist failed"), {
+        itemCount: 2,
+        plannedOrders: {
+          ...NO_PLANNED_ORDER_WRITES,
+          created: 1,
+          changes: [change("a", "Created")]
+        }
+      })
+    ).toEqual({
       ...ZERO,
+      itemCount: 2,
+      plannedOrdersCreated: 1,
       status: "Failed",
-      errorMessage: "lock timeout",
-      worklistSaved: false,
-      plannedOrderChanges: [],
+      errorMessage: "worklist failed",
+      openActionCount: null,
+      plannedOrderChanges: [change("a", "Created")],
       planningActionChanges: []
     });
   });
@@ -129,20 +204,23 @@ describe("addPlannedOrderWrites", () => {
           created: 1,
           updated: 0,
           deleted: 0,
-          changes: [change("a", "Created")]
+          changes: [change("a", "Created")],
+          cascadedActionChanges: []
         },
         {
           created: 0,
           updated: 1,
           deleted: 0,
-          changes: [change("a", "Updated")]
+          changes: [change("a", "Updated")],
+          cascadedActionChanges: [actionChange("x", "Deleted")]
         }
       )
     ).toEqual({
       created: 1,
       updated: 1,
       deleted: 0,
-      changes: [change("a", "Created"), change("a", "Updated")]
+      changes: [change("a", "Created"), change("a", "Updated")],
+      cascadedActionChanges: [actionChange("x", "Deleted")]
     });
   });
 });
@@ -161,5 +239,13 @@ describe("countPlanItems", () => {
 describe("errorMessageOf", () => {
   it("stringifies a thrown value", () => {
     expect(errorMessageOf("boom")).toBe("boom");
+  });
+
+  // Supabase JS returns a PostgREST failure as a plain object, which the
+  // run throws as it came
+  it("keeps the message of a plain error object", () => {
+    expect(
+      errorMessageOf({ message: "permission denied", code: "42501" })
+    ).toBe("permission denied");
   });
 });

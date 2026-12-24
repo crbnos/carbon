@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Constants } from "@carbon/database";
+import { TruncatedTooltipText } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { memo, useMemo } from "react";
@@ -208,10 +209,15 @@ const PlanningRunsTable = memo((props: PlanningRunsTableProps) => {
         accessorKey: "errorMessage",
         header: t`Error`,
         cell: ({ row }) =>
+          // the whole text on hover; the run's drawer shows it too
           row.original.errorMessage ? (
-            <span className="block max-w-[320px] truncate">
+            <TruncatedTooltipText
+              tooltip={row.original.errorMessage}
+              className="block max-w-[320px] truncate"
+              contentClassName="max-w-md [overflow-wrap:anywhere]"
+            >
               {row.original.errorMessage}
-            </span>
+            </TruncatedTooltipText>
           ) : (
             "—"
           ),

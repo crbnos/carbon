@@ -5,6 +5,7 @@
 // The MRP run log: one `planningRun` row per run per company, written once
 // at the end of the run for every outcome, in its own small transaction.
 
+import { lockInTransaction } from "@carbon/database/advisory-lock";
 import type { DB } from "@carbon/database/client";
 import { type Kysely, sql } from "kysely";
 import type {
@@ -57,9 +58,8 @@ export const ZERO_PLANNING_RUN_COUNTS: PlanningRunCounts = {
 };
 
 /**
- * One run's log row. `completedAt` and `openActionCount` are not here: the
- * write sets them from the database (now(), and the company's Open actions
- * when `worklistSaved`; NULL otherwise).
+ * One run's log row. `completedAt` is not here: the write sets it from the
+ * database clock.
  */
 export type PlanningRunRow = PlanningRunCounts & {
   companyId: string;
@@ -67,27 +67,31 @@ export type PlanningRunRow = PlanningRunCounts & {
   trigger: PlanningRunTrigger;
   triggerReason: string | null;
   status: PlanningRunStatus;
-  /** `databaseNow` text, read before any other work of the run. */
-  startedAt: string;
+  /**
+   * `databaseNow` text, read before any other work of the run; null when that
+   * read failed, and the write then takes the database's clock instead.
+   */
+  startedAt: string | null;
   errorMessage: string | null;
   /** The planned orders the run changed; the write keeps the first PLANNING_RUN_CHANGE_LIMIT. */
   plannedOrderChanges: PlannedOrderChange[];
   /** The actions the run changed, routine updates last; the write keeps the first PLANNING_RUN_CHANGE_LIMIT. */
   planningActionChanges: PlanningActionChange[];
   /**
-   * Whether this run's own worklist write committed. A Skipped or Failed run
-   * did not write one; nor did a Succeeded run whose planned orders saved
-   * but whose worklist a newer run had already written. Only a run that
-   * wrote the worklist counts the Open actions it leaves behind.
+   * The company's Open actions as this run's worklist write left them,
+   * counted in that write's own transaction. Null when the run wrote no
+   * worklist: a Skipped or Failed run, or a Succeeded one whose worklist a
+   * newer run had already written. It left the worklist as it was, which is
+   * not "zero open".
    */
-  worklistSaved: boolean;
+  openActionCount: number | null;
 };
 
 /** The outcome fields of a run's log row: what `runMrp` adds to the trigger. */
 export type PlanningRunOutcome = PlanningRunCounts & {
   status: PlanningRunStatus;
   errorMessage: string | null;
-  worklistSaved: boolean;
+  openActionCount: number | null;
   plannedOrderChanges: PlannedOrderChange[];
   planningActionChanges: PlanningActionChange[];
 };
@@ -98,9 +102,11 @@ export type PlanningActionWriteCounts = {
   updated: number;
   deleted: number;
   changes: PlanningActionChange[];
+  /** The company's Open actions after the write, in its transaction. */
+  openActionCount: number;
 };
 
-/** What the retry loop reports; `actions` is null when `worklistSaved` is false. */
+/** What the retry loop reports; `actions` is null when the run wrote no worklist. */
 export type PlanningRunAttempt =
   | { skipped: true }
   | {
@@ -114,13 +120,19 @@ export type PlanningRunAttempt =
 /** What one or more attempts' planned-order writes did: counts and rows. */
 export type PlannedOrderWrites = PlannedOrderWriteCounts & {
   changes: PlannedOrderChange[];
+  /**
+   * The actions that went with the planned orders the write deleted: the
+   * foreign key cascades, so the worklist's own diff never sees them.
+   */
+  cascadedActionChanges: PlanningActionChange[];
 };
 
 export const NO_PLANNED_ORDER_WRITES: PlannedOrderWrites = {
   created: 0,
   updated: 0,
   deleted: 0,
-  changes: []
+  changes: [],
+  cascadedActionChanges: []
 };
 
 /**
@@ -135,7 +147,49 @@ export function addPlannedOrderWrites(
     created: a.created + b.created,
     updated: a.updated + b.updated,
     deleted: a.deleted + b.deleted,
-    changes: a.changes.concat(b.changes)
+    changes: a.changes.concat(b.changes),
+    cascadedActionChanges: a.cascadedActionChanges.concat(
+      b.cascadedActionChanges
+    )
+  };
+}
+
+/**
+ * The run's action changes: the worklist diff's, with the actions the
+ * planned-order write deleted by cascade among its deletions, routine
+ * updates still last.
+ */
+function runActionChanges(
+  plannedOrders: PlannedOrderWrites,
+  actions: PlanningActionWriteCounts | null
+): PlanningActionChange[] {
+  const written = actions?.changes ?? [];
+  return [
+    ...written.filter((change) => !change.routine),
+    ...plannedOrders.cascadedActionChanges,
+    ...written.filter((change) => change.routine)
+  ];
+}
+
+/** The counts and rows of what a run committed: its plan, and its worklist when it wrote one. */
+function committedOutcome(args: {
+  itemCount: number;
+  plannedOrders: PlannedOrderWrites;
+  actions: PlanningActionWriteCounts | null;
+}) {
+  const { itemCount, plannedOrders, actions } = args;
+  return {
+    openActionCount: actions?.openActionCount ?? null,
+    plannedOrderChanges: plannedOrders.changes,
+    planningActionChanges: runActionChanges(plannedOrders, actions),
+    itemCount,
+    plannedOrdersCreated: plannedOrders.created,
+    plannedOrdersUpdated: plannedOrders.updated,
+    plannedOrdersDeleted: plannedOrders.deleted,
+    planningActionsCreated: actions?.inserted ?? 0,
+    planningActionsUpdated: actions?.updated ?? 0,
+    planningActionsDeleted:
+      (actions?.deleted ?? 0) + plannedOrders.cascadedActionChanges.length
   };
 }
 
@@ -148,7 +202,7 @@ export function planningRunOutcome(
       ...ZERO_PLANNING_RUN_COUNTS,
       status: "Skipped",
       errorMessage: null,
-      worklistSaved: false,
+      openActionCount: null,
       plannedOrderChanges: [],
       planningActionChanges: []
     };
@@ -156,28 +210,27 @@ export function planningRunOutcome(
   return {
     status: "Succeeded",
     errorMessage: null,
-    worklistSaved: attempt.actions !== null,
-    plannedOrderChanges: attempt.plannedOrders.changes,
-    planningActionChanges: attempt.actions?.changes ?? [],
-    itemCount: attempt.itemCount,
-    plannedOrdersCreated: attempt.plannedOrders.created,
-    plannedOrdersUpdated: attempt.plannedOrders.updated,
-    plannedOrdersDeleted: attempt.plannedOrders.deleted,
-    planningActionsCreated: attempt.actions?.inserted ?? 0,
-    planningActionsUpdated: attempt.actions?.updated ?? 0,
-    planningActionsDeleted: attempt.actions?.deleted ?? 0
+    ...committedOutcome(attempt)
   };
 }
 
-/** The log row's outcome for a run that threw. */
-export function failedPlanningRunOutcome(err: unknown): PlanningRunOutcome {
+/**
+ * The log row's outcome for a run that threw. An attempt's plan commits
+ * before its worklist is written, so a run can fail after it changed
+ * planned orders: `committed` holds what its attempts committed, and the
+ * row says so. A plan that rolled back is not in it.
+ */
+export function failedPlanningRunOutcome(
+  err: unknown,
+  committed: { itemCount: number; plannedOrders: PlannedOrderWrites } = {
+    itemCount: 0,
+    plannedOrders: NO_PLANNED_ORDER_WRITES
+  }
+): PlanningRunOutcome {
   return {
-    ...ZERO_PLANNING_RUN_COUNTS,
     status: "Failed",
     errorMessage: errorMessageOf(err),
-    worklistSaved: false,
-    plannedOrderChanges: [],
-    planningActionChanges: []
+    ...committedOutcome({ ...committed, actions: null })
   };
 }
 
@@ -192,17 +245,32 @@ export function countPlanItems(plan: {
   return ids.size;
 }
 
-/** The text the log keeps for a failure: an Error's message, else its string form. */
+/**
+ * The text the log keeps for a failure: an Error's message, a plain object's
+ * string `message` (a PostgREST error the run threw as it came), else its
+ * string form.
+ */
 export function errorMessageOf(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
+  if (err instanceof Error) return err.message;
+  if (
+    typeof err === "object" &&
+    err !== null &&
+    "message" in err &&
+    typeof err.message === "string"
+  ) {
+    return err.message;
+  }
+  return String(err);
 }
 
 /**
  * Inserts the run's row and the first PLANNING_RUN_CHANGE_LIMIT of its
- * planned-order changes and of its action changes, then, in the same transaction, deletes the company's
- * rows beyond the newest PLANNING_RUN_RETENTION by `startedAt` (their changes
- * go with them). Never call it inside the plan transaction: the row must
- * outlive a rolled-back plan.
+ * planned-order changes and of its action changes, then, in the same
+ * transaction, deletes the company's rows beyond the newest
+ * PLANNING_RUN_RETENTION by `startedAt` (their changes go with them). The
+ * company's log writes queue on one lock, so two runs ending together never
+ * both keep the row the other prunes. Never call it inside the plan
+ * transaction: the row must outlive a rolled-back plan.
  * @throws on a failed write; the caller decides whether that masks anything.
  */
 const CHANGE_BATCH_SIZE = 500;
@@ -212,6 +280,8 @@ export async function writePlanningRun(
   row: PlanningRunRow
 ): Promise<void> {
   await db.transaction().execute(async (trx) => {
+    // not the planning lock: a log write never waits on a planner's change
+    await lockInTransaction(trx, `planningRun:${row.companyId}`);
     const run = await trx
       .insertInto("planningRun")
       .values({
@@ -219,7 +289,7 @@ export async function writePlanningRun(
         trigger: row.trigger,
         triggerReason: row.triggerReason,
         status: row.status,
-        startedAt: row.startedAt,
+        startedAt: row.startedAt ?? sql<string>`now()`,
         completedAt: sql<string>`now()`,
         itemCount: row.itemCount,
         plannedOrdersCreated: row.plannedOrdersCreated,
@@ -228,11 +298,7 @@ export async function writePlanningRun(
         planningActionsCreated: row.planningActionsCreated,
         planningActionsUpdated: row.planningActionsUpdated,
         planningActionsDeleted: row.planningActionsDeleted,
-        // the worklist as this run left it; a run that did not write the
-        // worklist left it as it was, which is not "zero open"
-        openActionCount: row.worklistSaved
-          ? sql<number>`(SELECT count(*)::int FROM "planningAction" WHERE "companyId" = ${row.companyId} AND "status" = 'Open')`
-          : null,
+        openActionCount: row.openActionCount,
         errorMessage: row.errorMessage,
         createdBy: row.createdBy
       })

@@ -22,7 +22,7 @@ cd tests && pnpm exec vitest list integration/planning
 - The delivery date check writes nothing; the caller stores the result (`checkDeliveryDates`).
 - The buildable read takes an item's open jobs from `job`, not from the `openProductionOrders` view, which leaves out a job made for a sales order (`loadBuildable`).
 - The worklist is written only after the plan's own transaction commits, in the same retried attempt (`generatePlanningActions`).
-- A failed write of the run log never fails the run (`logPlanningRun`).
+- A failed write of the run log, or of its start time, never fails the run (`logPlanningRun`, `runMrp`).
 
 ## Where to start reading
 
@@ -36,7 +36,7 @@ cd tests && pnpm exec vitest list integration/planning
 
 ## Domain terms
 
-- Run — one MRP or scheduling pass. The newest run wins: a run that started before the last saved one saves nothing and returns `skipped` (`newestRunSaves`). A skipped run is a success. Every MRP run writes one `planningRun` row, Skipped and Failed too, and a Succeeded one its first `PLANNING_RUN_CHANGE_LIMIT` planned-order changes (`planningRunChange`) and action changes (`planningRunActionChange`, routine updates last).
+- Run — one MRP or scheduling pass. The newest run wins: a run that started before the last saved one saves nothing and returns `skipped` (`newestRunSaves`). A skipped run is a success. Every MRP run writes one `planningRun` row, Skipped and Failed too, with its first `PLANNING_RUN_CHANGE_LIMIT` planned-order changes (`planningRunChange`) and action changes (`planningRunActionChange`, routine updates last). A Failed run keeps what its attempts committed before the failure. The actions a deleted planned order takes with it (the foreign key cascades) count as the run's deletions.
 - Planning lock — the one advisory lock per company (`lockCompanyPlanning`). Every writer of a planned order or a planning action takes it first, the ERP's convert, firm, edit and apply included. Nothing locks a whole run.
 - Snapshot — the Planned and Firm orders a run read first (`readPlannedOrderSnapshot`). Each write checks them again under the lock. A change means the attempt plans again.
 - Held planned order — a Firm order, or one inside the time fence. A run never rewrites it; it counts as supply.

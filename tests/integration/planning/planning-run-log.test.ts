@@ -19,6 +19,11 @@ import {
   ZERO_PLANNING_RUN_COUNTS
 } from "@packages/planning/src/mrp/planning-run-log";
 import { type Company, USER } from "@tests/helpers/company";
+import {
+  seedPlannedOrder,
+  seedPlanningAction,
+  seedPlanningWeeks
+} from "@tests/helpers/planning";
 import { expect, test } from "@tests/helpers/test";
 import type { Kysely } from "kysely";
 import { sql } from "kysely";
@@ -77,7 +82,7 @@ const skippedRow = (
   status: "Skipped",
   startedAt,
   errorMessage: null,
-  worklistSaved: false,
+  openActionCount: null,
   plannedOrderChanges,
   planningActionChanges,
   ...ZERO_PLANNING_RUN_COUNTS
@@ -206,6 +211,50 @@ describe("the MRP run log", () => {
     );
   });
 
+  // The run deletes a planned order no longer needed, and the foreign key
+  // deletes the change action on it in the plan's transaction: the
+  // worklist's diff never sees that action, so the log takes it from the
+  // planned-order write.
+  test("a run logs the actions its deleted planned orders took with them", async ({
+    client,
+    company,
+    db
+  }) => {
+    const [week] = await seedPlanningWeeks({ db }, 1, "2290-03-05");
+    const plannedOrderId = await seedPlannedOrder(company, {
+      key: "dropped",
+      week: week!
+    });
+    const cancel = await seedPlanningAction(company, {
+      key: "cancel",
+      type: "Cancel",
+      periodId: week!.id,
+      plannedOrderId
+    });
+
+    await run(client, company, db);
+
+    const [row] = await rowsOf(db, company.companyId);
+    expect(row).toMatchObject({
+      status: "Succeeded",
+      plannedOrdersDeleted: 1,
+      planningActionsDeleted: 1
+    });
+    const logged = await db
+      .selectFrom("planningRunActionChange")
+      .select(["planningActionId", "change", "type", "plannedOrderId"])
+      .where("companyId", "=", company.companyId)
+      .execute();
+    expect(logged).toEqual([
+      {
+        planningActionId: cancel,
+        change: "Deleted",
+        type: "Cancel",
+        plannedOrderId
+      }
+    ]);
+  });
+
   test("the write keeps the newest rows of the company and drops the oldest", async ({
     company,
     db
@@ -244,6 +293,41 @@ describe("the MRP run log", () => {
     expect(ids[0]).toBe(`${company.prefix}-run-001`);
     expect(ids).not.toContain(`${company.prefix}-run-000`);
     expect(await changesOf(db, company.companyId)).toEqual([]);
+  });
+
+  // Each write inserts, then prunes what it sees: without the company's log
+  // lock, two writes at once each see PLANNING_RUN_RETENTION rows and leave
+  // one more between them.
+  test("two log writes at once still keep the newest PLANNING_RUN_RETENTION rows", async ({
+    company,
+    db,
+    connect
+  }) => {
+    const base = "2290-01-01T00:00:00Z";
+    await db
+      .insertInto("planningRun")
+      .values(
+        Array.from({ length: PLANNING_RUN_RETENTION - 1 }, (_, i) => ({
+          id: `${company.prefix}-run-${String(i).padStart(3, "0")}`,
+          companyId: company.companyId,
+          trigger: "Cron" as const,
+          status: "Succeeded" as const,
+          startedAt: sql`${base}::timestamptz + make_interval(mins => ${i})`,
+          completedAt: sql`${base}::timestamptz + make_interval(mins => ${i}, secs => 1)`,
+          createdBy: USER
+        }))
+      )
+      .execute();
+
+    const [first, second] = [await connect(), await connect()];
+    await Promise.all([
+      writePlanningRun(first, skippedRow(company, "2290-02-01T00:00:00Z")),
+      writePlanningRun(second, skippedRow(company, "2290-02-02T00:00:00Z"))
+    ]);
+
+    const ids = (await rowsOf(db, company.companyId)).map((r) => r.id);
+    expect(ids).toHaveLength(PLANNING_RUN_RETENTION);
+    expect(ids).not.toContain(`${company.prefix}-run-000`);
   });
 
   test("the row keeps its run's planned-order changes, the first PLANNING_RUN_CHANGE_LIMIT of them", async ({

@@ -19,6 +19,7 @@ import {
   type GeneratedPlannedOrder,
   plannedOrderNaturalKey
 } from "./planned-orders.ts";
+import type { DeletedPlanningActionRow } from "./planning-action-write.ts";
 
 const BATCH_SIZE = 500;
 
@@ -543,6 +544,12 @@ export async function writePlannedOrderDiff(
   idByKey: Map<string, string>;
   counts: PlannedOrderWriteCounts;
   changes: PlannedOrderChange[];
+  /**
+   * The worklist's actions on the planned orders this write deleted: the
+   * foreign key deletes them with their order, so the worklist's own diff
+   * never sees them go. As they were, for the run log.
+   */
+  cascadedActions: DeletedPlanningActionRow[];
 }> {
   const { companyId, userId, updatedAt } = args;
   await lockCompanyPlanning(trx, companyId);
@@ -554,7 +561,8 @@ export async function writePlannedOrderDiff(
     return {
       idByKey: new Map(),
       counts: { created: 0, updated: 0, deleted: 0 },
-      changes: []
+      changes: [],
+      cascadedActions: []
     };
   }
 
@@ -597,12 +605,41 @@ export async function writePlannedOrderDiff(
     heldPlannedOrderIds: new Set(args.heldPlannedOrderIds)
   });
 
+  const cascadedActions: DeletedPlanningActionRow[] = [];
   for (let i = 0; i < diff.deleteIds.length; i += BATCH_SIZE) {
+    const batch = diff.deleteIds.slice(i, i + BATCH_SIZE);
+    // read before the delete takes them; Actioned rows are history, which
+    // the worklist's diff leaves alone too
+    cascadedActions.push(
+      ...(await trx
+        .selectFrom("planningAction")
+        .select([
+          "id",
+          "itemId",
+          "locationId",
+          "planningSegmentId",
+          "type",
+          "status",
+          "suggestedQuantity",
+          "suggestedDate",
+          "latestOrderDate",
+          "supplierId",
+          "plannedOrderId",
+          "jobId",
+          "purchaseOrderLineId",
+          "policyName",
+          "reason"
+        ])
+        .where("companyId", "=", companyId)
+        .where("status", "!=", "Actioned")
+        .where("plannedOrderId", "in", batch)
+        .execute())
+    );
     await trx
       .deleteFrom("plannedOrder")
       .where("companyId", "=", companyId)
       .where("status", "=", "Planned")
-      .where("id", "in", diff.deleteIds.slice(i, i + BATCH_SIZE))
+      .where("id", "in", batch)
       .execute();
   }
 
@@ -681,6 +718,7 @@ export async function writePlannedOrderDiff(
       updated: diff.updates.length,
       deleted: diff.deleteIds.length
     },
-    changes: plannedOrderChanges({ diff, existing, idByKey })
+    changes: plannedOrderChanges({ diff, existing, idByKey }),
+    cascadedActions
   };
 }

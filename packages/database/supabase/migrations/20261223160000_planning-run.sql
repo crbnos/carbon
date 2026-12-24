@@ -40,6 +40,9 @@ CREATE TABLE IF NOT EXISTS "planningRun" (
     REFERENCES "company"("id") ON DELETE CASCADE
 );
 
+-- RLS from the start; the policies come with the authz sync
+ALTER TABLE "planningRun" ENABLE ROW LEVEL SECURITY;
+
 CREATE INDEX IF NOT EXISTS "planningRun_companyId_idx" ON "planningRun" ("companyId");
 CREATE INDEX IF NOT EXISTS "planningRun_company_startedAt_idx"
   ON "planningRun" ("companyId", "startedAt" DESC);

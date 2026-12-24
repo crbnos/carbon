@@ -19,7 +19,14 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  return loadListPage(request, planningRunsList, { dataKey: "data" });
+  return loadListPage(request, planningRunsList, {
+    dataKey: "data",
+    // a failed first page is not an empty history
+    onError: {
+      redirectTo: path.to.productionPlanning,
+      message: "Failed to load MRP runs"
+    }
+  });
 }
 
 export default function PlanningRunsRoute() {

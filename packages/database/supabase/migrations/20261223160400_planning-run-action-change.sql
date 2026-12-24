@@ -55,6 +55,9 @@ CREATE TABLE IF NOT EXISTS "planningRunActionChange" (
     CHECK (("change" = 'Updated') = ("fieldChanges" IS NOT NULL))
 );
 
+-- RLS from the start; the policies come with the authz sync
+ALTER TABLE "planningRunActionChange" ENABLE ROW LEVEL SECURITY;
+
 CREATE INDEX IF NOT EXISTS "planningRunActionChange_companyId_idx"
   ON "planningRunActionChange" ("companyId");
 CREATE INDEX IF NOT EXISTS "planningRunActionChange_planningRunId_idx"

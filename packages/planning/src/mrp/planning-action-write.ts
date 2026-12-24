@@ -395,6 +395,57 @@ export function planningActionChanges(args: {
   ];
 }
 
+/** An action as it was, for the log's row of its delete. */
+export type DeletedPlanningActionRow = {
+  id: string;
+  itemId: string;
+  locationId: string;
+  planningSegmentId: string | null;
+  type: string;
+  status: string;
+  suggestedQuantity: number | string;
+  suggestedDate: string | Date;
+  latestOrderDate: string | Date | null;
+  supplierId: string | null;
+  plannedOrderId: string | null;
+  jobId: string | null;
+  purchaseOrderLineId: string | null;
+  policyName: string | null;
+  reason: string | null;
+};
+
+/**
+ * The log's rows for actions deleted with their planned order: the run
+ * deleted the order, and the foreign key the action with it, so the
+ * worklist's diff never saw them go.
+ */
+export function deletedPlanningActionChanges(
+  rows: DeletedPlanningActionRow[]
+): PlanningActionChange[] {
+  return rows.map((row) => ({
+    change: "Deleted",
+    planningActionId: row.id,
+    itemId: row.itemId,
+    locationId: row.locationId,
+    planningSegmentId: row.planningSegmentId ?? COMMON_SEGMENT,
+    type: row.type as PlanningActionType,
+    status: row.status as PlanningActionChange["status"],
+    suggestedQuantity: Number(row.suggestedQuantity),
+    suggestedDate: toIsoDate(row.suggestedDate)!,
+    latestOrderDate: row.latestOrderDate
+      ? toIsoDate(row.latestOrderDate)
+      : null,
+    supplierId: row.supplierId,
+    plannedOrderId: row.plannedOrderId,
+    jobId: row.jobId,
+    purchaseOrderLineId: row.purchaseOrderLineId,
+    policyName: row.policyName,
+    reason: row.reason,
+    routine: false,
+    fieldChanges: null
+  }));
+}
+
 /**
  * The Postgres type of every column a diff patch can set: the cast each
  * `VALUES` column needs, since a bound parameter arrives untyped. A patch key
@@ -682,7 +733,14 @@ export async function writePlanningActions(
      *  `PlanningWeekChangedError` before any read or write. */
     weekStartDay?: WeekStartDay;
   }
-): Promise<(PlanningActionDiff & { changes: PlanningActionChange[] }) | null> {
+): Promise<
+  | (PlanningActionDiff & {
+      changes: PlanningActionChange[];
+      /** The company's Open actions after the write, in its transaction. */
+      openActionCount: number;
+    })
+  | null
+> {
   const { companyId, userId, candidates, periods, pegging } = args;
   return db.transaction().execute(async (trx) => {
     await lockCompanyPlanning(trx, companyId);
@@ -793,9 +851,19 @@ export async function writePlanningActions(
       logger.info("project pegs written", { companyId, ...pegs });
     }
 
+    // under the lock, so no other run's write lands between this one and
+    // the count the run log keeps for it
+    const open = await trx
+      .selectFrom("planningAction")
+      .select(sql<number>`count(*)::int`.as("count"))
+      .where("companyId", "=", companyId)
+      .where("status", "=", "Open")
+      .executeTakeFirstOrThrow();
+
     return {
       ...diff,
-      changes: planningActionChanges({ existing, diff, insertedIds })
+      changes: planningActionChanges({ existing, diff, insertedIds }),
+      openActionCount: open.count
     };
   });
 }
