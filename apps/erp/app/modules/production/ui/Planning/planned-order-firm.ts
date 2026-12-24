@@ -7,11 +7,13 @@
 //
 // A suggested row that stands for one planned order (`plannedOrderId`) holds
 // its Firm / Unfirm control, so a planner keeps an order on the list they
-// order from. The drawer's other planned orders (held by a Cancel, beyond the
-// horizon, in a week the policy split) keep theirs in the section below.
+// order from. The drawer's planned orders no suggestion stands for (held by a
+// Cancel, or in a week whose suggestion was dismissed) keep theirs in the
+// Not being ordered section below.
 
 import { equals, round } from "@carbon/database/precision";
 import { purchaseUnitsFor } from "./planned-orders-from-actions";
+import { isInsideFence } from "./planning-fence";
 
 /** The planned order a suggested row stands for, as the drawer read it: its
  *  quantity in inventory units. */
@@ -112,16 +114,20 @@ export function suggestedPlannedOrderIds(
 }
 
 /**
- * The planned orders the drawer's Other Planned Orders section lists: the
- * ones MRP's suggested rows do not stand for (`suggestedIds`, from the
- * suggestions before the planner's draft). One a suggested row stands for
- * shows there only, with its action, so the drawer lists each order once.
+ * The planned orders the drawer's Not being ordered section lists: the ones
+ * MRP's suggested rows do not stand for (`suggestedIds`, from the suggestions
+ * before the planner's draft), due on or before the row's planning horizon.
+ * One a suggested row stands for shows there only, with its action, so the
+ * drawer lists each order once. One beyond the horizon stays hidden like its
+ * suggestion: "N More After" moves the horizon, and its row then shows it.
  */
-export function otherPlannedOrderRows<R extends { id: string }>(
-  rows: R[],
-  suggestedIds: Set<string>
-): R[] {
-  return rows.filter((row) => !suggestedIds.has(row.id));
+export function notOrderedPlannedOrderRows<
+  R extends { id: string; dueDate: string | null }
+>(rows: R[], suggestedIds: Set<string>, horizonDate: string | null): R[] {
+  return rows.filter(
+    (row) =>
+      !suggestedIds.has(row.id) && isInsideFence(row.dueDate, horizonDate)
+  );
 }
 
 /** A suggested row, as far as a draft's changes read it. */

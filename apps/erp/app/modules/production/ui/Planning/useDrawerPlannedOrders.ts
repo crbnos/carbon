@@ -200,7 +200,7 @@ function useReplanHold(args: {
  * page's data: the item's actions and the row's Make / Order quantity.
  *
  * The drawer calls it once (`useSuggestedPlannedOrders`): its suggested rows
- * and its Other Planned Orders section (`DrawerPlannedOrders`) share it.
+ * and its Not being ordered section (`DrawerPlannedOrders`) share it.
  */
 export function useDrawerPlannedOrders({
   isOpen,

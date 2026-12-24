@@ -223,7 +223,7 @@ export const PurchasingPlanningOrderDrawer = memo(
       // suggestions are rebuilt from the re-planned actions and orders.
       reseedSuggestions,
       onPlannedOrdersRead,
-      // an action on a planned order sits on its row in Other Planned Orders
+      // an action on a planned order sits on its row in Not being ordered
       orderActions: lineActions
     } = useDrawerSuggestions({
       row: selectedItem,
@@ -763,9 +763,10 @@ export const PurchasingPlanningOrderDrawer = memo(
                     />
 
                     <DrawerPlannedOrders
-                      title={<Trans>Other Planned Orders</Trans>}
+                      title={<Trans>Not being ordered</Trans>}
                       plannedOrders={plannedOrders}
                       suggestedIds={suggestedIds}
+                      horizonDate={horizonDate}
                       todayIso={locationToday}
                       actions={actions}
                       actionHandlers={actionHandlers}

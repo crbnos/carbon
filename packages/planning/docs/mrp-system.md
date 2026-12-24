@@ -41,7 +41,7 @@ cd tests && pnpm exec vitest list integration/planning
 - The worklist: `generatePlanningActions`, one row in `deriveRowActions`.
 - Ordering from the grid: `orderPlannedJobs`, `orderPlannedPurchases`, then `settleNewSupplyPlanningActions`.
 - What the drawers suggest: `plannedOrdersFromActions`, `productionOrdersFromActions`.
-- Firm / Unfirm in the drawers: on the suggested row that stands for a planned order (`useSuggestedPlannedOrders`, `plannedOrderChangeOf`), which also keeps the planner's draft through the re-plan (`draftChangesOf`); the reads and the view held while a change settles in `useDrawerPlannedOrders`; the rest in Other Planned Orders (`otherPlannedOrderRows`).
+- Firm / Unfirm in the drawers: on the suggested row that stands for a planned order (`useSuggestedPlannedOrders`, `plannedOrderChangeOf`), which also keeps the planner's draft through the re-plan (`draftChangesOf`); the reads and the view held while a change settles in `useDrawerPlannedOrders`; the rest, inside the horizon, in Not being ordered (`notOrderedPlannedOrderRows`).
 - Grid state: `usePlanningActions`, `usePlanningRowDrafts`.
 
 ## Domain terms

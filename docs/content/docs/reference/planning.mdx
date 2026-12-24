@@ -95,9 +95,9 @@ Each suggested job or order that stands for one planned order has a **Firm** but
 
 Firm and Unfirm make MRP plan again, and MRP can resize, add or replace planned orders when it does. The suggestions then show the new plan with your changes kept: a suggestion you removed stays removed, one you edited keeps your numbers, and one you added stays.
 
-When MRP disagrees with a held planned order (an **Expedite**, **Defer**, **Increase** or **Decrease**), its suggestion shows as an icon beside the row's button: **Unfirm** on a Firm order, **Firm** on one the time fence holds. Click it to **Apply** or dismiss it. A dismissed suggestion stays as a dimmed icon, so you can reopen it. A held order MRP is cancelling leaves the suggestions, because MRP no longer counts it in the week's total; it is listed under **Other Planned Orders** with its **Cancel**.
+When MRP disagrees with a held planned order (an **Expedite**, **Defer**, **Increase** or **Decrease**), its suggestion shows as an icon beside the row's button: **Unfirm** on a Firm order, **Firm** on one the time fence holds. Click it to **Apply** or dismiss it. A dismissed suggestion stays as a dimmed icon, so you can reopen it. A held order MRP is cancelling leaves the suggestions, because MRP no longer counts it in the week's total; it is listed under **Not being ordered** with its **Cancel**.
 
-The **Other Planned Orders** section, below the suggested orders, lists the planned orders MRP's suggestions do not show, such as one beyond the planning horizon or one MRP is cancelling, each with its action. A suggestion you remove only leaves this order; it does not move there. It has its own **Firm** and **Unfirm**, and there editing the **Quantity** or **Due Date** saves at once and firms the order, so on a Planned order the drawer asks first: "Keep your numbers through plan updates?".
+The **Not being ordered** section, below the suggested orders, lists the planned orders no suggested order stands for, each with its action, such as a held order MRP is cancelling or one whose week's suggestion you dismissed. A planned order due after the [planning horizon](#planning-horizon) stays hidden, as suggested orders do, until you move the horizon or choose **N More After &lt;date&gt;**. A suggestion you remove only leaves this order; it does not move there. It has its own **Firm** and **Unfirm**, and there editing the **Quantity** or **Due Date** saves at once and firms the order, so on a Planned order the drawer asks first: "Keep your numbers through plan updates?".
 
 A new due date moves the release date by the same number of days, and it must fall inside the planning weeks. MRP runs again after every change, so the week's Order or Make follows at once. A Make planned order needs Edit on **Production → Material Planning**, a Buy one Edit on **Purchasing → Material Planning**. An action on a planned order always offers **Apply**: it changes the planned order, and a **Cancel** deletes it.
 
@@ -122,7 +122,7 @@ The [planning horizon](#planning-horizon) only filters what the planning pages s
 
 A Firm order converts only from its own suggested order, or from a job or line of exactly its quantity. The grid's bulk **Create Jobs** and **Order Items** convert the same way.
 
-<Screenshot label="Production order drawer, Suggested Jobs with a Firm job and a Firm button, and the Other Planned Orders section below" caption="Firm and Unfirm a planned order on its suggested job." ratio="wide" />
+<Screenshot label="Production order drawer, Suggested Jobs with a Firm job and a Firm button, and the Not being ordered section below" caption="Firm and Unfirm a planned order on its suggested job." ratio="wide" />
 
 ## Auto-created jobs
 

@@ -187,7 +187,7 @@ type PlannedOrderRead =
 
 /**
  * The Planned and Firm planned orders of one item at one location, by due
- * date: what the drawer's suggested rows firm and its Other Planned Orders
+ * date: what the drawer's suggested rows firm and its Not being ordered
  * grid lists. Planned orders exist
  * only in the common segment. A Converted row is its job or PO line now, which
  * the drawer lists as an open order. Paged, so production's `max_rows` (1000)

@@ -32,9 +32,9 @@ import {
   useSavingEditors
 } from "./PlanningOrderGridParts";
 
-// The drawer's Other Planned Orders: the planned orders MRP holds for the item
-// (Planned or Firm) that no suggested row stands for, and the ones with a
-// change action on them. A cell edit SAVES it and firms the order.
+// The drawer's Not being ordered section: the planned orders MRP holds for
+// the item (Planned or Firm) that no suggested row stands for, and the ones
+// with a change action on them. A cell edit SAVES it and firms the order.
 
 // A planned order holds something: 0 is a Cancel, not an edit.
 const PLANNED_QUANTITY_FIELD = {

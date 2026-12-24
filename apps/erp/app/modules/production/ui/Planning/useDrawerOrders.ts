@@ -125,7 +125,7 @@ export function withOrphanActionRows<
  * a cell editor left open when they are re-read, the re-seed after a change
  * that made them stale, the planned orders its drawer reads,
  * and the actions that sit on its open orders (one on a planned order sits on
- * that order's row in the Other Planned Orders grid instead).
+ * that order's row in the Not being ordered grid instead).
  */
 export function useDrawerSuggestions<R>(args: {
   row: R;

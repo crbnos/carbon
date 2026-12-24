@@ -7,7 +7,7 @@ import {
   applyDraftChanges,
   draftChangesOf,
   firmableStatusOf,
-  otherPlannedOrderRows,
+  notOrderedPlannedOrderRows,
   plannedOrderChangeOf,
   suggestedPlannedOrderIds
 } from "./planned-order-firm";
@@ -78,18 +78,25 @@ describe("firmableStatusOf", () => {
   });
 });
 
-describe("otherPlannedOrderRows", () => {
-  it("lists only the planned orders no suggestion stands for, with or without an action", () => {
+describe("notOrderedPlannedOrderRows", () => {
+  it("lists the planned orders no suggestion stands for, up to the horizon, with or without an action", () => {
     const ids = suggestedPlannedOrderIds([
       { plannedOrderId: "a" },
       { plannedOrderId: undefined },
       {}
     ]);
     const rows = [
-      { id: "a", action: { id: "expedite" } },
-      { id: "b", action: null }
+      { id: "a", dueDate: "2026-03-10", action: { id: "expedite" } },
+      { id: "b", dueDate: "2026-03-10", action: null },
+      { id: "after", dueDate: "2026-03-11", action: { id: "cancel" } }
     ];
-    expect(otherPlannedOrderRows(rows, ids)).toEqual([rows[1]]);
+    expect(notOrderedPlannedOrderRows(rows, ids, "2026-03-10")).toEqual([
+      rows[1]
+    ]);
+    expect(notOrderedPlannedOrderRows(rows, ids, null)).toEqual([
+      rows[1],
+      rows[2]
+    ]);
   });
 });
 

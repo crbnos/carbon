@@ -19,7 +19,7 @@ import type { ReactNode } from "react";
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { DrawerPlannedOrder } from "~/modules/production/production.utils";
 import type { PlanningAction } from "~/modules/production/types";
-import { otherPlannedOrderRows } from "./planned-order-firm";
+import { notOrderedPlannedOrderRows } from "./planned-order-firm";
 import {
   type PlannedOrderField,
   type PlannedOrderRow,
@@ -42,6 +42,9 @@ type DrawerPlannedOrdersProps = {
   /** The planned orders the drawer's suggested rows stand for: each one's
    *  Firm / Unfirm is on its suggested row, so this section leaves it out. */
   suggestedIds: Set<string>;
+  /** The row's planning horizon (ISO date), or null when it has none: an
+   *  order due after it stays hidden, as its suggestion does. */
+  horizonDate: string | null;
   /** Today on the location's calendar. */
   todayIso: string;
   /** The item's change actions inside the fence. The ones on a planned order
@@ -50,22 +53,24 @@ type DrawerPlannedOrdersProps = {
   actionHandlers: PlanningActionHandlers;
 };
 
-/** The edit an Other Planned Orders row holds: both cells, or none. */
+/** The edit a Not being ordered row holds: both cells, or none. */
 const plannedOrderEdit = (row: PlannedOrderRow) =>
   row.quantity === null || row.dueDate === null
     ? null
     : ([row.id, { quantity: row.quantity, dueDate: row.dueDate }] as const);
 
 /**
- * The drawer's Other Planned Orders section: the planned orders MRP's
- * suggestions do not stand for (a held one MRP is cancelling, one beyond the
- * horizon, one in a week the policy split), each with its action. A cell
- * edit saves and firms the order, so the drawer asks first on a Planned one.
+ * The drawer's Not being ordered section: the planned orders inside the
+ * horizon that MRP's suggestions do not stand for (a held one MRP is
+ * cancelling, one whose week's suggestion was dismissed), each with its
+ * action. A cell edit saves and firms the order, so the drawer asks first on
+ * a Planned one.
  */
 export function DrawerPlannedOrders({
   title,
   plannedOrders,
   suggestedIds,
+  horizonDate,
   todayIso,
   actions,
   actionHandlers
@@ -143,14 +148,15 @@ export function DrawerPlannedOrders({
         suggestedQuantity: Number(action.suggestedQuantity)
       })
     );
-    return otherPlannedOrderRows(withOrphans, suggestedIds);
+    return notOrderedPlannedOrderRows(withOrphans, suggestedIds, horizonDate);
   }, [
     orders,
     fenceDays,
     todayIso,
     plannedOrderActions,
     actionHandlers.canUpdate,
-    suggestedIds
+    suggestedIds,
+    horizonDate
   ]);
 
   // held while a change settles: in between, no suggestion names a planned

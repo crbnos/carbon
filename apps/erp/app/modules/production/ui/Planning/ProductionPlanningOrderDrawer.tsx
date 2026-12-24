@@ -196,7 +196,7 @@ export const ProductionPlanningOrderDrawer = memo(
       bumpSuggestionsVersion,
       reseedSuggestions,
       onPlannedOrdersRead,
-      // an action on a planned order sits on its row in Other Planned Orders
+      // an action on a planned order sits on its row in Not being ordered
       orderActions: jobActions
     } = useDrawerSuggestions({
       row,
@@ -682,9 +682,10 @@ export const ProductionPlanningOrderDrawer = memo(
                 />
 
                 <DrawerPlannedOrders
-                  title={<Trans>Other Planned Orders</Trans>}
+                  title={<Trans>Not being ordered</Trans>}
                   plannedOrders={plannedOrders}
                   suggestedIds={suggestedIds}
+                  horizonDate={horizonDate}
                   todayIso={locationToday}
                   actions={actions}
                   actionHandlers={actionHandlers}
