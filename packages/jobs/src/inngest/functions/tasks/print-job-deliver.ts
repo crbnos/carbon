@@ -8,6 +8,7 @@ import { recordPartialIdTagPrints } from "@carbon/lib/partial-id-tag-print.serve
 import { getLogger } from "@carbon/logger";
 import { getPrinterApiKey, updatePrintJobStatus } from "@carbon/printing";
 import { sendToProxyBox } from "@carbon/printing/printing.server";
+import { datetime } from "@carbon/utils/datetime";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { NonRetriableError } from "inngest";
 import { inngest } from "../../client";
@@ -145,7 +146,7 @@ export async function deliverPrintJob(
     .update({
       status: "printing",
       attempts: (job.attempts ?? 0) + 1,
-      updatedAt: new Date().toISOString()
+      updatedAt: datetime.timestamp()
     })
     .eq("id", printJobId)
     .eq("companyId", companyId)

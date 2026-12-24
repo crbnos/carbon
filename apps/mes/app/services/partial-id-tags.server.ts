@@ -11,7 +11,7 @@
 import type { Database } from "@carbon/database";
 import { classify } from "@carbon/database/database-error";
 import { equals, round } from "@carbon/database/precision";
-import type { PartialIdTagLabelItem } from "@carbon/documents/zpl";
+import type { PartialIdTagLabelItem } from "@carbon/documents/labels";
 import { batchTrigger } from "@carbon/jobs";
 import { loadPartialIdTagLabels } from "@carbon/lib/partial-id-tag-label.server";
 import { recordPartialIdTagPrints } from "@carbon/lib/partial-id-tag-print.server";
@@ -246,7 +246,7 @@ export async function savePartialIdTags(
     return refuse("The log is another operator's", 422, refusal);
   }
   const total = round(lines.reduce((sum, line) => sum + line.quantity, 0));
-  if (!equals(total, Number(log.data.quantity))) {
+  if (!equals(total, log.data.quantity)) {
     return refuse(
       "The tags do not add up to the logged quantity",
       422,

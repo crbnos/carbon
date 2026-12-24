@@ -5,7 +5,7 @@
 import type { LabelSize } from "@carbon/utils/labels";
 import { Document, Image, Page, Text, View } from "@react-pdf/renderer";
 import { createTw } from "react-pdf-tailwind";
-import { fitLabelText } from "../labels/label-fit";
+import { fitLabelText, wrapLabelText } from "../labels/label-fit";
 import { generateQRCode } from "../qr/qr-code";
 import {
   getKanbanLabelLayout,
@@ -14,8 +14,7 @@ import {
   type KanbanLabelItem,
   kanbanLabelCode,
   kanbanLabelQuantityLines,
-  kanbanLabelStorageText,
-  wrapKanbanLabelText
+  kanbanLabelStorageText
 } from "../zpl/KanbanLabelZPL";
 import Footer from "./components/Footer";
 
@@ -320,7 +319,7 @@ const ThermalKanbanLabels = ({
         const code = kanbanLabelCode(label, baseUrl, cardAction);
         const color = `#${KANBAN_LABEL_COLORS[cardAction]}`;
         const column = getKanbanLabelLayout(labelSize.width, labelSize.height);
-        const name = wrapKanbanLabelText(
+        const name = wrapLabelText(
           label.itemName,
           column.textWidth,
           column.titleSize

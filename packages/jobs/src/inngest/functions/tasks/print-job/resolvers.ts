@@ -4,11 +4,8 @@
 
 import type { Database } from "@carbon/database";
 import { getPickingListTravelerEntities } from "@carbon/database/travelers";
-import {
-  type KanbanLabelAction,
-  kanbanLabelCode,
-  type PartialIdTagLabelItem
-} from "@carbon/documents/zpl";
+import type { PartialIdTagLabelItem } from "@carbon/documents/labels";
+import { type KanbanLabelAction, kanbanLabelCode } from "@carbon/documents/zpl";
 import { ERP_URL } from "@carbon/env";
 import { loadProductLabelItems } from "@carbon/lib/item-print-facts.server";
 import {

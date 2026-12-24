@@ -3,16 +3,16 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Document, Image, Page, Text, View } from "@react-pdf/renderer";
+import { fitHelveticaBoldFontSize } from "../labels/label-fit";
 import type { ResolvedLabelLogo } from "../labels/labelLogo";
-import { generateQRCode } from "../qr/qr-code";
 import {
-  fitHelveticaBoldFontSize,
   PARTIAL_ID_TAG_LAYOUT,
   type PartialIdTagLabelItem,
   type PartialIdTagLine,
   partialIdTagLines,
   partialIdTagUrl
-} from "../zpl/PartialIdTagZPL";
+} from "../labels/PartialIdTagLayout";
+import { generateQRCode } from "../qr/qr-code";
 import { useTw } from "./blocks/tw";
 import { getSafeFontFamily } from "./fonts";
 

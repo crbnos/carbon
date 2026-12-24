@@ -11,7 +11,7 @@ import {
   type PartialIdTagLabelItem,
   partialIdTagLines,
   partialIdTagTexts
-} from "../zpl/PartialIdTagZPL";
+} from "../labels/PartialIdTagLayout";
 import PartialIdTagPDF, {
   partialIdTagLineWidth,
   withPartialIdTagQrCodes

@@ -5,10 +5,10 @@
 import { describe, expect, it } from "vitest";
 import {
   formatPartialIdTagStamp,
-  generatePartialIdTagZPL,
   type PartialIdTagLabelItem,
   partialIdTagTexts
-} from "./PartialIdTagZPL";
+} from "../labels/PartialIdTagLayout";
+import { generatePartialIdTagZPL } from "./PartialIdTagZPL";
 
 const baseUrl = "https://mes.carbon.ms";
 

@@ -4,6 +4,8 @@
 
 import type { Database } from "@carbon/database";
 import {
+  PARTIAL_ID_TAG_LAYOUT,
+  type PartialIdTagLabelItem,
   type ResolvedLabelLogo,
   resolveCompanyLabelLogo
 } from "@carbon/documents/labels";
@@ -12,11 +14,7 @@ import {
   PartialIdTagPDF,
   withPartialIdTagQrCodes
 } from "@carbon/documents/pdf";
-import {
-  generatePartialIdTagZPL,
-  PARTIAL_ID_TAG_LAYOUT,
-  type PartialIdTagLabelItem
-} from "@carbon/documents/zpl";
+import { generatePartialIdTagZPL } from "@carbon/documents/zpl";
 import { type LabelSize, labelSizes, withLabelDpi } from "@carbon/utils/labels";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { renderPdfToBuffer } from "./document-data.server";

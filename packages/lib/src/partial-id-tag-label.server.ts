@@ -8,13 +8,13 @@ import {
   getCompanyTimeZone
 } from "@carbon/database";
 import {
+  formatPartialIdTagStamp,
+  type PartialIdTagLabelItem
+} from "@carbon/documents/labels";
+import {
   type DocumentFormats,
   formatDocumentQuantity
 } from "@carbon/documents/utils";
-import {
-  formatPartialIdTagStamp,
-  type PartialIdTagLabelItem
-} from "@carbon/documents/zpl";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getCompanyFormats } from "./document-edit.server";
 

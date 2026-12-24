@@ -52,6 +52,7 @@ export function splitIntoContainers(
   );
 }
 
+/** The lines' quantities added up, at internal precision (`SCALE` places). */
 export function linesTotal(
   lines: Pick<PartialIdTagLine, "quantity">[]
 ): number {

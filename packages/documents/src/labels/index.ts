@@ -9,6 +9,11 @@ export type {
   PickLabelSettings,
   PickLabelTextLine
 } from "./PickLabelLayout";
+export type { PartialIdTagLabelItem } from "./PartialIdTagLayout";
+export {
+  formatPartialIdTagStamp,
+  PARTIAL_ID_TAG_LAYOUT
+} from "./PartialIdTagLayout";
 export {
   canHoldPickLabel,
   DEFAULT_PICK_LABEL_SIZE_ID,

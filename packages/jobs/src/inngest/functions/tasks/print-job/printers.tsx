@@ -11,7 +11,11 @@
 
 import type { Database } from "@carbon/database";
 import { PICK_LABEL_REFUSALS } from "@carbon/database/pick-labels";
-import { canHoldPickLabel, resolveLabelLogo } from "@carbon/documents/labels";
+import {
+  canHoldPickLabel,
+  type PartialIdTagLabelItem,
+  resolveLabelLogo
+} from "@carbon/documents/labels";
 import {
   KanbanLabelPDF,
   ProductLabelPDF,
@@ -24,8 +28,7 @@ import {
   generatePickLabelZPL,
   generateProductLabelZPL,
   generateStorageUnitLabelZPL,
-  type KanbanLabelItem,
-  type PartialIdTagLabelItem
+  type KanbanLabelItem
 } from "@carbon/documents/zpl";
 import { ERP_URL, getMESUrl } from "@carbon/env";
 import { storage } from "@carbon/files";
