@@ -31,13 +31,14 @@ import {
   useViewport
 } from "@carbon/react";
 import { getTestId } from "@carbon/testing";
-import { INPUT_FORMAT } from "@carbon/utils/format";
+import { INPUT_FORMAT, SCALE_FORMAT } from "@carbon/utils/format";
 import { getItemReadableId } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
+import { useNumberFormatter } from "@react-aria/i18n";
 import { motion } from "motion/react";
 import { nanoid } from "nanoid";
 import type { Dispatch, SetStateAction } from "react";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
   LuArrowLeft,
   LuChevronDown,
@@ -57,7 +58,6 @@ import {
   Hidden,
   InputControlled,
   Item,
-  Number,
   NumberControlled,
   Select,
   StorageUnit,
@@ -196,7 +196,13 @@ function makeItem(
         }
         methodType={material.methodType}
         isKit={material.kit}
-        quantity={material.quantity}
+        quantity={
+          material.partsPerUnit ? (
+            <Trans>{material.partsPerUnit} per unit</Trans>
+          ) : (
+            material.quantity
+          )
+        }
         itemType={material.itemType}
       />
     ),
@@ -216,6 +222,7 @@ const initialMethodMaterial: Omit<Material, "jobMakeMethodId" | "order"> & {
   methodType: "Purchase to Order" as const,
   description: "",
   quantity: 1,
+  partsPerUnit: undefined,
   unitCost: 0,
   unitOfMeasureCode: "EA"
 };
@@ -666,6 +673,11 @@ function MaterialForm({
 
   const baseCurrency = company?.baseCurrencyCode ?? "USD";
   const currencyDecimals = useCurrencyDecimals(baseCurrency);
+  const rateFormat = useMemo(
+    () => INPUT_FORMAT.rate(baseCurrency, currencyDecimals),
+    [baseCurrency, currencyDecimals]
+  );
+  const rateFormatter = useNumberFormatter(rateFormat);
 
   const [itemType, setItemType] = useState<MethodItemType>(item.data.itemType);
   const [itemData, setItemData] = useState<{
@@ -677,6 +689,7 @@ function MaterialForm({
     unitCost: number;
     unitOfMeasureCode: string;
     quantity: number;
+    partsPerUnit?: number;
     kit: boolean;
     requiresBatchTracking: boolean;
     requiresSerialTracking: boolean;
@@ -694,6 +707,7 @@ function MaterialForm({
     unitCost: item.data.unitCost ?? 0,
     unitOfMeasureCode: item.data.unitOfMeasureCode ?? "EA",
     quantity: item.data.quantity ?? 1,
+    partsPerUnit: item.data.partsPerUnit ?? undefined,
     kit: item.data.kit ?? false,
     requiresBatchTracking: item.data.requiresBatchTracking ?? false,
     requiresSerialTracking: item.data.requiresSerialTracking ?? false,
@@ -709,6 +723,7 @@ function MaterialForm({
       itemId: "",
       methodType: "" as "Pull from Inventory",
       quantity: 1,
+      partsPerUnit: undefined,
       unitCost: 0,
       description: "",
       unitOfMeasureCode: "EA",
@@ -876,7 +891,36 @@ function MaterialForm({
           onTypeChange={onTypeChange}
         />
 
-        <Number name="quantity" label={t`Quantity`} />
+        <NumberControlled
+          name="quantity"
+          label={t`Quantity`}
+          value={
+            itemData.partsPerUnit
+              ? 1 / itemData.partsPerUnit
+              : itemData.quantity
+          }
+          isReadOnly={!!itemData.partsPerUnit}
+          formatOptions={SCALE_FORMAT}
+          onChange={(quantity) => setItemData((d) => ({ ...d, quantity }))}
+        />
+        <NumberControlled
+          name="partsPerUnit"
+          label={t`Parts per unit`}
+          helperText={t`How many parts one unit of this item makes. Leave empty to enter a quantity.`}
+          value={itemData.partsPerUnit ?? globalThis.Number.NaN}
+          minValue={1}
+          step={1}
+          onChange={(value) => {
+            const partsPerUnit = globalThis.Number.isNaN(value)
+              ? undefined
+              : value;
+            setItemData((d) => ({
+              ...d,
+              partsPerUnit,
+              quantity: partsPerUnit ? 1 / partsPerUnit : d.quantity
+            }));
+          }}
+        />
         <UnitOfMeasure
           name="unitOfMeasureCode"
           value={itemData.unitOfMeasureCode}
@@ -897,16 +941,28 @@ function MaterialForm({
           className="col-span-2 max-md:col-span-full"
         />
         {itemData.methodType !== "Make to Order" && (
-          <NumberControlled
-            name="unitCost"
-            label={t`Unit Cost`}
-            value={itemData.unitCost}
-            minValue={0}
-            formatOptions={INPUT_FORMAT.rate(baseCurrency, currencyDecimals)}
-            onChange={(newValue) =>
-              setItemData((d) => ({ ...d, unitCost: newValue }))
-            }
-          />
+          <div className="flex flex-col gap-1">
+            <NumberControlled
+              name="unitCost"
+              label={t`Unit Cost`}
+              value={itemData.unitCost}
+              minValue={0}
+              formatOptions={rateFormat}
+              onChange={(newValue) =>
+                setItemData((d) => ({ ...d, unitCost: newValue }))
+              }
+            />
+            {!!itemData.unitCost && !!itemData.partsPerUnit && (
+              <p className="flex justify-between gap-2 text-xs text-muted-foreground">
+                <span>{t`Cost per part`}</span>
+                <span className="tabular-nums">
+                  {rateFormatter.format(
+                    itemData.unitCost / itemData.partsPerUnit
+                  )}
+                </span>
+              </p>
+            )}
+          </div>
         )}
       </div>
 
