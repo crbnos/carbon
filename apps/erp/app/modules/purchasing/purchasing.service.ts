@@ -236,8 +236,12 @@ import {
   invokePosting,
   invokePostingOrThrow,
   isContactEmailRequired,
+  blankAsNull,
+  contactEmailRequiredMessage,
   designatedApproverId,
   resolveAccountingPeriod,
+  writePartyTax,
+  writeLocationAddress,
   upsertExternalLink,
   updateSortOrder,
   withItemDescription
@@ -270,11 +274,9 @@ import type {
   selectedLinesValidator,
   supplierBankAccountValidator,
   supplierContactValidator,
-  supplierPaymentValidator,
   supplierProcessValidator,
   supplierQuoteLineValidator,
   supplierQuoteStatusType,
-  supplierShippingValidator,
   supplierTaxValidator,
   supplierTypeValidator,
   supplierValidator
@@ -3533,7 +3535,7 @@ export async function updateSupplierContact(
   }
 
   // Only the person's own columns. A form sends a blank field as undefined.
-  const person = sanitize(
+  const person = blankAsNull(
     pick(contact, [
       "firstName",
       "lastName",
@@ -3549,11 +3551,14 @@ export async function updateSupplierContact(
   if (!hasContactNameOrEmail(merged)) {
     throw new RuleError({ message: CONTACT_NAME_OR_EMAIL_REQUIRED });
   }
-  if (
-    !hasContactEmail(merged) &&
-    (await isContactEmailRequired(db, companyId, "supplier"))
-  ) {
-    throw new RuleError({ message: SUPPLIER_CONTACT_EMAIL_REQUIRED });
+  if (!hasContactEmail(merged)) {
+    const required = await contactEmailRequiredMessage(
+      db,
+      companyId,
+      contactId,
+      "supplier"
+    );
+    if (required) throw new RuleError({ message: required });
   }
 
   // The link named can already hold another supplier's location, which the edit
@@ -3604,16 +3609,19 @@ export async function updateSupplierContact(
 }
 
 /**
- * Saves a supplier location's name and custom fields, then its address. Only
- * the address of a supplier location of `companyId` is written; any other
- * address id returns null and writes nothing. Run it in a transaction: the
- * writes go together.
+ * Saves a supplier location's name and custom fields, then its address, and
+ * returns the address id the location holds after. Only a supplier location
+ * of `companyId` is written; any other address id returns null and writes
+ * nothing. An address another location shares is copied for this one first.
+ * Run it in a transaction: the writes go together.
  */
 export async function updateSupplierLocation(
   db: Kysely<KyselyDatabase>,
   companyId: string,
   supplierLocation: {
     addressId: string;
+    /** The location, when several supplier locations share the address. */
+    supplierLocationId?: string;
     name: string;
     address: {
       addressLine1?: string | null;
@@ -3626,15 +3634,25 @@ export async function updateSupplierLocation(
     customFields?: NonNullable<Json>;
   }
 ) {
-  const { addressId, name, address, customFields } = supplierLocation;
-  const location = await db
-    .updateTable("supplierLocation")
-    .set({ name, ...(customFields ? { customFields } : {}) })
+  const { addressId, supplierLocationId, name, address, customFields } =
+    supplierLocation;
+  const locations = await db
+    .selectFrom("supplierLocation")
+    .select("id")
     .where("addressId", "=", addressId)
     .where("companyId", "=", companyId)
-    .returning("id")
-    .executeTakeFirst();
+    .$if(supplierLocationId !== undefined, (q) =>
+      q.where("id", "=", supplierLocationId!)
+    )
+    .execute();
+  const [location, ...others] = locations;
   if (!location) return null;
+  if (others.length > 0) {
+    throw new RuleError({
+      message:
+        "Several supplier locations share this address: send supplierLocationId"
+    });
+  }
 
   const fields = sanitize(
     pick(address, [
@@ -3646,28 +3664,32 @@ export async function updateSupplierLocation(
       "postalCode"
     ])
   );
-  if (Object.keys(fields).length > 0) {
-    await db
-      .updateTable("address")
-      .set(fields)
-      .where("id", "=", addressId)
-      .where("companyId", "=", companyId)
-      .execute();
+  const held =
+    Object.keys(fields).length > 0
+      ? await writeLocationAddress(
+          db,
+          companyId,
+          { table: "supplierLocation", id: location.id, addressId },
+          fields
+        )
+      : addressId;
+  const saved = await db
+    .updateTable("supplierLocation")
+    .set({
+      name,
+      ...(customFields ? { customFields } : {})
+    })
+    .where("id", "=", location.id)
+    .where("companyId", "=", companyId)
+    .returning("id")
+    .executeTakeFirst();
+  // Gone since it was read: throwing rolls back the address edit.
+  if (!saved) {
+    throw new ConflictError({
+      message: "The location changed while this was saved. Save again."
+    });
   }
-  return { id: addressId };
-}
-
-export async function updateSupplierPayment(
-  client: SupabaseClient<Database>,
-  supplierPayment: Clearable<z.infer<typeof supplierPaymentValidator>> & {
-    updatedBy: string;
-    customFields?: NonNullable<Json>;
-  }
-) {
-  return client
-    .from("supplierPayment")
-    .update(sanitize(supplierPayment))
-    .eq("supplierId", supplierPayment.supplierId);
+  return { id: held };
 }
 
 export async function updateSupplierQuoteExchangeRate(
@@ -3724,19 +3746,6 @@ export async function updateSupplierQuoteStatus(
   );
 }
 
-export async function updateSupplierShipping(
-  client: SupabaseClient<Database>,
-  supplierShipping: Clearable<z.infer<typeof supplierShippingValidator>> & {
-    updatedBy: string;
-    customFields?: NonNullable<Json>;
-  }
-) {
-  return client
-    .from("supplierShipping")
-    .update(sanitize(supplierShipping))
-    .eq("supplierId", supplierShipping.supplierId);
-}
-
 export async function getSupplierTax(
   client: SupabaseClient<Database>,
   supplierId: string
@@ -3748,6 +3757,8 @@ export async function getSupplierTax(
     .maybeSingle();
 }
 
+/** Refused when the supplier would be tax exempt without a reason, or is not
+ *  a supplier of `companyId`. */
 export async function updateSupplierTax(
   client: SupabaseClient<Database>,
   supplierTax: Clearable<
@@ -3759,11 +3770,7 @@ export async function updateSupplierTax(
     taxExemptionCertificatePath?: string | null;
   }
 ) {
-  return client
-    .from("supplierTax")
-    .update(sanitize({ ...supplierTax, updatedAt: new Date().toISOString() }))
-    .eq("supplierId", supplierTax.supplierId)
-    .eq("companyId", supplierTax.companyId);
+  return writePartyTax(client, "supplier", supplierTax);
 }
 
 /**

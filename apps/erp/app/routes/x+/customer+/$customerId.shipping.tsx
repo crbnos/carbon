@@ -11,7 +11,6 @@ import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
 import { customerShippingValidator } from "~/modules/sales/sales.models";
-import { updateCustomerShipping } from "~/modules/sales/sales.service";
 import { CustomerShippingForm } from "~/modules/sales/ui/Customer";
 import { path } from "~/utils/path";
 
@@ -40,10 +39,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, userId } = await authorize(
-    request,
-    Permissions.Sales.Customers.Edit
-  );
+  const { api } = await authorize(request, Permissions.Sales.Customers.Edit);
 
   const { customerId } = params;
   if (!customerId) throw new Error("Could not find customerId");
@@ -57,10 +53,9 @@ export async function action({ request, params }: ActionFunctionArgs) {
     return validationError(validation.error);
   }
 
-  const update = await updateCustomerShipping(client, {
+  const update = await api.sales.updateCustomerShipping({
     ...validation.data,
-    customerId,
-    updatedBy: userId
+    customerId
   });
   if (update.error) {
     throw redirect(

@@ -170,7 +170,10 @@ const CLEARS: [string, Record<string, unknown>][] = [
       )
     }
   ],
-  ["sales_updateCustomerTax", { customerId: "cus_1", ...TAX }]
+  [
+    "sales_updateCustomerTax",
+    { customerId: "cus_1", ...TAX, ...cleared("taxCodeId") }
+  ]
 ];
 
 describe("published input schemas", () => {
@@ -203,6 +206,22 @@ describe("published input schemas", () => {
       [field]: null
     });
     expect(result).toHaveProperty("issues");
+  });
+
+  // The contact's location is its own field beside the contact; one inside the
+  // contact was taken and never saved.
+  it.each([
+    ["purchasing_updateSupplierContact", "supplierLocationId"],
+    ["sales_updateCustomerContact", "customerLocationId"]
+  ])("%s takes no location inside the contact", (name, field) => {
+    const schema = tools.get(name) as {
+      properties: { contact: { properties: Record<string, unknown> } };
+    };
+    if (!schema) throw new Error(`${name} is not published`);
+    expect(Object.keys(schema.properties.contact.properties)).not.toContain(
+      field
+    );
+    expect(Object.keys(schema.properties)).toContain(field);
   });
 
   // A schema that fails to compile lets every input through, which would pass

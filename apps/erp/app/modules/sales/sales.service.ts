@@ -280,6 +280,8 @@ import {
   getCompanyTimeZone as getCachedCompanyTimeZone,
   getCurrentAccountingPeriod,
   isContactEmailRequired,
+  blankAsNull,
+  contactEmailRequiredMessage,
   loadTaxCodes,
   lockOrderLines,
   quoteOrderLocationId,
@@ -290,9 +292,11 @@ import {
   getModelByItemId,
   invokePosting,
   invokePostingOrThrow,
+  writePartyTax,
   upsertExternalLink,
   updateSortOrder,
-  withItemDescription
+  withItemDescription,
+  writeLocationAddress
 } from "~/modules/shared/shared.service";
 import * as sharedPostings from "~/modules/shared/shared.service";
 import {
@@ -322,8 +326,6 @@ import type {
   customerContractLineValidator,
   customerContractValidator,
   customerItemRentalRateValidator,
-  customerPaymentValidator,
-  customerShippingValidator,
   customerStatusValidator,
   customerTaxValidator,
   customerTypeValidator,
@@ -3833,7 +3835,7 @@ export async function updateCustomerContact(
   }
 
   // Only the person's own columns. A form sends a blank field as undefined.
-  const person = sanitize(
+  const person = blankAsNull(
     pick(contact, [
       "firstName",
       "lastName",
@@ -3849,11 +3851,14 @@ export async function updateCustomerContact(
   if (!hasContactNameOrEmail(merged)) {
     throw new RuleError({ message: CONTACT_NAME_OR_EMAIL_REQUIRED });
   }
-  if (
-    !hasContactEmail(merged) &&
-    (await isContactEmailRequired(db, companyId, "customer"))
-  ) {
-    throw new RuleError({ message: CUSTOMER_CONTACT_EMAIL_REQUIRED });
+  if (!hasContactEmail(merged)) {
+    const required = await contactEmailRequiredMessage(
+      db,
+      companyId,
+      contactId,
+      "customer"
+    );
+    if (required) throw new RuleError({ message: required });
   }
 
   // The link named can already hold another customer's location, which the edit
@@ -3905,15 +3910,18 @@ export async function updateCustomerContact(
 
 /**
  * Saves a customer location's name, custom fields and tax code, then its
- * address. Only the address of a customer location of `companyId` is
- * written; any other address id returns null and writes nothing. Run it in a
- * transaction: the writes go together.
+ * address, and returns the address id the location holds after. Only a
+ * customer location of `companyId` is written; any other address id returns
+ * null and writes nothing. An address another location shares is copied for
+ * this one first. Run it in a transaction: the writes go together.
  */
 export async function updateCustomerLocation(
   db: Kysely<KyselyDatabase>,
   companyId: string,
   customerLocation: {
     addressId: string;
+    /** The location, when several customer locations share the address. */
+    customerLocationId?: string;
     name: string;
     address: {
       addressLine1?: string | null;
@@ -3928,20 +3936,31 @@ export async function updateCustomerLocation(
     customFields?: NonNullable<Json>;
   }
 ) {
-  const { addressId, name, address, taxCodeId, customFields } =
-    customerLocation;
-  const location = await db
-    .updateTable("customerLocation")
-    .set({
-      name,
-      ...(customFields ? { customFields } : {}),
-      ...(taxCodeId !== undefined ? { taxCodeId } : {})
-    })
+  const {
+    addressId,
+    customerLocationId,
+    name,
+    address,
+    taxCodeId,
+    customFields
+  } = customerLocation;
+  const locations = await db
+    .selectFrom("customerLocation")
+    .select("id")
     .where("addressId", "=", addressId)
     .where("companyId", "=", companyId)
-    .returning("id")
-    .executeTakeFirst();
+    .$if(customerLocationId !== undefined, (q) =>
+      q.where("id", "=", customerLocationId!)
+    )
+    .execute();
+  const [location, ...others] = locations;
   if (!location) return null;
+  if (others.length > 0) {
+    throw new RuleError({
+      message:
+        "Several customer locations share this address: send customerLocationId"
+    });
+  }
 
   const fields = sanitize(
     pick(address, [
@@ -3953,55 +3972,49 @@ export async function updateCustomerLocation(
       "postalCode"
     ])
   );
-  if (Object.keys(fields).length > 0) {
-    await db
-      .updateTable("address")
-      .set(fields)
-      .where("id", "=", addressId)
-      .where("companyId", "=", companyId)
-      .execute();
+  const held =
+    Object.keys(fields).length > 0
+      ? await writeLocationAddress(
+          db,
+          companyId,
+          { table: "customerLocation", id: location.id, addressId },
+          fields
+        )
+      : addressId;
+  const saved = await db
+    .updateTable("customerLocation")
+    .set({
+      name,
+      ...(customFields ? { customFields } : {}),
+      ...(taxCodeId !== undefined ? { taxCodeId } : {})
+    })
+    .where("id", "=", location.id)
+    .where("companyId", "=", companyId)
+    .returning("id")
+    .executeTakeFirst();
+  // Gone since it was read: throwing rolls back the address edit.
+  if (!saved) {
+    throw new ConflictError({
+      message: "The location changed while this was saved. Save again."
+    });
   }
-  return { id: addressId };
+  return { id: held };
 }
 
-export async function updateCustomerPayment(
-  client: SupabaseClient<Database>,
-  customerPayment: Clearable<z.infer<typeof customerPaymentValidator>> & {
-    updatedBy: string;
-  }
-) {
-  return client
-    .from("customerPayment")
-    .update(sanitize(customerPayment))
-    .eq("customerId", customerPayment.customerId);
-}
-
-export async function updateCustomerShipping(
-  client: SupabaseClient<Database>,
-  customerShipping: Clearable<z.infer<typeof customerShippingValidator>> & {
-    updatedBy: string;
-  }
-) {
-  return client
-    .from("customerShipping")
-    .update(sanitize(customerShipping))
-    .eq("customerId", customerShipping.customerId);
-}
-
+/** Refused when the customer would be tax exempt without a reason, or is not
+ *  a customer of `companyId`. */
 export async function updateCustomerTax(
   client: SupabaseClient<Database>,
   customerTax: Clearable<
     Omit<z.infer<typeof customerTaxValidator>, "taxExempt">
   > & {
     taxExempt?: boolean;
+    companyId: string;
     updatedBy: string;
     taxExemptionCertificatePath?: string | null;
   }
 ) {
-  return client
-    .from("customerTax")
-    .update(sanitize({ ...customerTax, updatedAt: new Date().toISOString() }))
-    .eq("customerId", customerTax.customerId);
+  return writePartyTax(client, "customer", customerTax);
 }
 
 /**

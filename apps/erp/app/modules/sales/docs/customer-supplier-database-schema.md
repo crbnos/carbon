@@ -9,6 +9,8 @@ The columns are in `packages/database/src/types.ts`; the newest migration wins.
 ```bash
 cd tests && pnpm exec vitest list integration/purchasing/supplier-stages
 cd tests && pnpm exec vitest list integration/sales/sales-guards integration/purchasing/purchasing-guards
+# The update operations: what each refuses, clears and keeps
+cd tests && pnpm exec vitest list integration/sales/party-defaults-refusals integration/sales/party-update-clears integration/sales/contact-update integration/sales/location-address-update integration/purchasing/party-location-contact-update
 ```
 
 - The readable id's sequence: `tests/integration/sql/document-sequence.test.sql`.
@@ -38,7 +40,8 @@ Few tests cover these tables directly. Write a title as the rule ("deleting a st
 - Supplier stage — `supplierStageId`, an onboarding label for employees. It gates nothing and is separate from the status.
 - Default contact — `customer.salesContactId`, `supplier.purchasingContactId`. The invoice contact is on the payment row.
 - Contact — shared by both families. `isCustomer` says which side; it is set on insert. A contact has no address: addresses live in `address`, linked through a location. Paperless Parts reuses a contact found by email, so one contact can link to several customers.
-- Location — a `customerLocation` or `supplierLocation` row joining the party to an `address`. An address is inserted first, then the location.
+- Location — a `customerLocation` or `supplierLocation` row joining the party to an `address`. An address is inserted first, then the location. An import can link one address row to several locations; editing one gives it its own copy of the address (`writeLocationAddress`), but deleting one deletes the address and, by cascade, the others. An address update stamps `updatedAt` on every party whose location holds the row (`sync_address_to_parent`); accounting syncs learn of address edits only from that stamp, so an edit is always an update of the row, never an insert carrying the new values.
+- Invoice-to and ship-to party — the payment and shipping rows' `invoice*Id` and `shipping*Id`; empty means the customer or supplier itself. Their location and contact must be that party's (`updatePartyDefaults`).
 - Phone and fax — the views take them from the primary contact. The `phone` and `fax` columns on the party tables are not the display source.
 - External id — not a column. Read `externalIntegrationMapping`, or the `externalId` the views compute from it.
 - `countryCode` — `address.countryCode` references `country`, whose key is the ISO alpha-2 code.

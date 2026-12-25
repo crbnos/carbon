@@ -55,7 +55,8 @@ import {
   contactEmailRequiredMessage,
   contactNameOrEmailMessage,
   hasContactEmail,
-  hasContactNameOrEmail
+  hasContactNameOrEmail,
+  TAX_EXEMPTION_REASON_REQUIRED
 } from "~/types/validators";
 import {
   priceOverrideScopeError,
@@ -181,7 +182,7 @@ export const customerTaxValidator = z
   .refine(
     (data) => !data.taxExempt || (data.taxExempt && data.taxExemptionReason),
     {
-      message: "Exemption reason is required when tax exempt",
+      message: TAX_EXEMPTION_REASON_REQUIRED,
       path: ["taxExemptionReason"]
     }
   );
