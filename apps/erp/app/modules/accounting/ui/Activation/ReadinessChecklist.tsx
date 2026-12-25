@@ -91,6 +91,8 @@ function DefaultProblem({ item }: { item: ActivationCheckItem }) {
   switch (item.status) {
     case "Inactive":
       return <Trans>(inactive account)</Trans>;
+    case "group-account":
+      return <Trans>(account group)</Trans>;
     case "invalid-bank-account":
       return <Trans>(requires a Bank or Cash posting account)</Trans>;
     case "invalid-sales-account":
@@ -286,6 +288,9 @@ function useCheckDetail(check: ActivationCheck): string | null {
       const wrongKind = check.reasons.includes("migration-clearing-wrong-kind");
       return [
         unset ? t`Set these account defaults to an active account.` : "",
+        check.reasons.includes("group-account")
+          ? t`Choose a posting account for each default that uses a group.`
+          : "",
         check.reasons.includes("invalid-bank-account")
           ? t`Set each bank default to an active Bank or Cash posting account.`
           : "",

@@ -876,6 +876,36 @@ test("readiness lets the Projects and Field Service defaults stay empty, but not
   expect(await listed()).toContain("projectWorkInProgressAccount");
 });
 
+test("readiness rejects active groups for required, fallback and feature defaults", async ({
+  db
+}) => {
+  const company = await createUnbookedCompany(db);
+  const costs = company.account("cogs");
+  await db
+    .updateTable("account")
+    .set({ isGroup: true })
+    .where("companyGroupId", "=", company.groupId)
+    .where("id", "=", costs)
+    .execute();
+  await db
+    .updateTable("accountDefault")
+    .set({ scrapAccount: costs, warrantyExpenseAccount: costs })
+    .where("companyId", "=", company.companyId)
+    .execute();
+
+  const { checks, passed } = await getActivationReadiness(db, company);
+  const check = checks.find((c) => c.key === "account-defaults")!;
+  expect(passed).toBe(false);
+  expect(check.reasons).toEqual(["group-account"]);
+  expect(
+    Object.fromEntries(check.items.map(({ id, status }) => [id, status]))
+  ).toEqual({
+    costOfGoodsSoldAccount: "group-account",
+    scrapAccount: "group-account",
+    warrantyExpenseAccount: "group-account"
+  });
+});
+
 test("readiness flags Sales and Shipping Revenue on the wrong class or the same account", async ({
   db
 }) => {
@@ -958,6 +988,18 @@ test("readiness refuses a Migration Clearing default that is not an Equity posti
   const asset = await clearingItem();
   expect(asset.item?.status).toBe("migration-clearing-wrong-kind");
   expect(asset.reasons).toEqual(["migration-clearing-wrong-kind"]);
+
+  // An Equity group cannot take postings either.
+  await db
+    .updateTable("account")
+    .set({ isGroup: true })
+    .where("companyGroupId", "=", cutoverReads.groupId)
+    .where("id", "=", cutoverReads.account("migration-clearing"))
+    .execute();
+  await setClearing(cutoverReads.account("migration-clearing"));
+  expect((await clearingItem()).reasons).toEqual([
+    "migration-clearing-wrong-kind"
+  ]);
 
   // An Equity account passes.
   await setClearing(cutoverReads.account("retained-earnings"));

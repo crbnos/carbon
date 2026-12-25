@@ -51,6 +51,7 @@ export type CutoverDateReason =
 export type ActivationCheckReason =
   | "no-fiscal-year-settings"
   | "no-base-currency"
+  | "group-account"
   | "migration-clearing-wrong-kind"
   | "retained-earnings-not-equity"
   | "invalid-bank-account"
@@ -148,12 +149,15 @@ export async function getActivationReadiness(
         continue;
       }
       const role = VALIDATED_DEFAULTS.find((r) => r === column);
-      if (!role) continue;
-      const error = defaultAccountError(
-        role,
-        account,
-        defaults.salesAccount === accountId
-      );
+      const error = role
+        ? defaultAccountError(
+            role,
+            account,
+            defaults.salesAccount === accountId
+          )
+        : account.isGroup
+          ? "group-account"
+          : null;
       if (!error) continue;
       const reason =
         error === "migration-clearing-not-equity"
@@ -183,6 +187,9 @@ export async function getActivationReadiness(
               ? `Set these account defaults to an active account: ${unsetDefaults
                   .map((item) => item.id)
                   .join(", ")}.`
+              : null,
+            defaultReasons.has("group-account")
+              ? "Choose a posting account for each default that uses a group."
               : null,
             defaultReasons.has("invalid-bank-account")
               ? "Set each bank default to an active Bank or Cash posting account."
