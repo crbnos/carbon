@@ -21,6 +21,7 @@ import {
   type Catalog,
   type ColumnInfo,
   type CompanyBackup,
+  type ForeignKey,
   mapWithConcurrency,
   newIdForTable,
   READABLE_ID_TABLES,
@@ -420,7 +421,16 @@ export function buildRowTransforms(
   const identity: RowTransform = (v) => v;
   if (!ctx.remap) return columns.map(() => identity);
 
-  const fkByColumn = new Map(table.foreignKeys.map((fk) => [fk.column, fk]));
+  // A statement line's bankAccountId also pins it to its statement's account.
+  // Only the reference to bankAccount.id supplies the replacement id.
+  const fkByColumn = new Map<string, ForeignKey>();
+  for (const fk of table.foreignKeys) {
+    const current = fkByColumn.get(fk.column);
+    if (fk.refColumn === "id" || current?.refColumn !== "id") {
+      fkByColumn.set(fk.column, fk);
+    }
+  }
+
   // A company-singleton (one row per company) keys itself by `id -> company`, so
   // its `id` IS the company id. On remap it must follow the company, not mint a
   // fresh id (which would orphan the row and dangle the id->company FK).

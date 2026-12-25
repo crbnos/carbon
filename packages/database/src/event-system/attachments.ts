@@ -37,6 +37,13 @@ export const attachments = {
   address: { before: ["sync_address_to_parent"], events: true },
   approvalRule: { events: true },
   assemblyPlanJob: { statement: ["broadcast_table_changes"] },
+  bankAccount: { events: true },
+  bankMatchingRule: { events: true },
+  bankReconciliation: {
+    after: ["sync_advance_document_sequence"],
+    events: true
+  },
+  bankStatement: { events: true },
   changeOrder: {
     events: true,
     after: ["sync_advance_document_sequence"],

@@ -613,6 +613,8 @@ export const JournalEntrySourceTypeIcon = ({
       return <LuBookOpen className={className} />;
     case "Opening Balance":
       return <LuArrowDownToDot className={className} />;
+    case "Historical":
+      return <LuClock className={className} />;
     case "Purchase Receipt":
       return <LuHandCoins className={className} />;
     case "Purchase Invoice":

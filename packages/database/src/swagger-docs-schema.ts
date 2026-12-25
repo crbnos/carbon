@@ -15368,6 +15368,267 @@ export default {
         tags: ["methodMaterialStep"]
       }
     },
+    "/bankStatementLine": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.bankAccountId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.bankStatementId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.transactionDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.valueDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.amount"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.currencyCode"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.counterpartyName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.memo"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.reference"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.checkNumber"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.externalLineHash"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.matchStatus"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.rawPayload"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.updatedAt"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/bankStatementLine"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["bankStatementLine"]
+      },
+      post: {
+        parameters: [
+          {
+            $ref: "#/parameters/body.bankStatementLine"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/preferPost"
+          }
+        ],
+        responses: {
+          "201": {
+            description: "Created"
+          }
+        },
+        tags: ["bankStatementLine"]
+      },
+      delete: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.bankAccountId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.bankStatementId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.transactionDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.valueDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.amount"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.currencyCode"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.counterpartyName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.memo"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.reference"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.checkNumber"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.externalLineHash"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.matchStatus"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.rawPayload"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.updatedAt"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["bankStatementLine"]
+      },
+      patch: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.bankAccountId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.bankStatementId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.transactionDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.valueDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.amount"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.currencyCode"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.counterpartyName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.memo"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.reference"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.checkNumber"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.externalLineHash"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.matchStatus"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.rawPayload"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.updatedAt"
+          },
+          {
+            $ref: "#/parameters/body.bankStatementLine"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["bankStatementLine"]
+      }
+    },
     "/inspectionSample": {
       get: {
         parameters: [
@@ -24176,6 +24437,285 @@ export default {
         tags: ["openPurchaseOrderLines"]
       }
     },
+    "/bankAccount": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.name"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.glAccountId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.currencyCode"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.institutionName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.accountNumberLast4"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.routingCode"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.iban"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.swiftBic"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.nextCheckNumber"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.openingStatementBalance"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.openingStatementDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.reconciliationRequired"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.csvMapping"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.active"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.updatedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.customFields"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/bankAccount"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["bankAccount"]
+      },
+      post: {
+        parameters: [
+          {
+            $ref: "#/parameters/body.bankAccount"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/preferPost"
+          }
+        ],
+        responses: {
+          "201": {
+            description: "Created"
+          }
+        },
+        tags: ["bankAccount"]
+      },
+      delete: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.name"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.glAccountId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.currencyCode"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.institutionName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.accountNumberLast4"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.routingCode"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.iban"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.swiftBic"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.nextCheckNumber"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.openingStatementBalance"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.openingStatementDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.reconciliationRequired"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.csvMapping"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.active"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.updatedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.customFields"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["bankAccount"]
+      },
+      patch: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.name"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.glAccountId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.currencyCode"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.institutionName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.accountNumberLast4"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.routingCode"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.iban"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.swiftBic"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.nextCheckNumber"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.openingStatementBalance"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.openingStatementDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.reconciliationRequired"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.csvMapping"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.active"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.updatedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankAccount.customFields"
+          },
+          {
+            $ref: "#/parameters/body.bankAccount"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["bankAccount"]
+      }
+    },
     "/jobOperationBatch": {
       get: {
         parameters: [
@@ -27174,6 +27714,12 @@ export default {
             $ref: "#/parameters/rowFilter.payment.postError"
           },
           {
+            $ref: "#/parameters/rowFilter.payment.paymentMethod"
+          },
+          {
+            $ref: "#/parameters/rowFilter.payment.checkNumber"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -27326,6 +27872,12 @@ export default {
             $ref: "#/parameters/rowFilter.payment.postError"
           },
           {
+            $ref: "#/parameters/rowFilter.payment.paymentMethod"
+          },
+          {
+            $ref: "#/parameters/rowFilter.payment.checkNumber"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -27430,6 +27982,12 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.payment.postError"
+          },
+          {
+            $ref: "#/parameters/rowFilter.payment.paymentMethod"
+          },
+          {
+            $ref: "#/parameters/rowFilter.payment.checkNumber"
           },
           {
             $ref: "#/parameters/body.payment"
@@ -32721,6 +33279,240 @@ export default {
           }
         },
         tags: ["customerContractLaborRate"]
+      }
+    },
+    "/bankMatchingRule": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.bankMatchingRule.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankMatchingRule.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankMatchingRule.bankAccountId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankMatchingRule.name"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankMatchingRule.priority"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankMatchingRule.direction"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankMatchingRule.conditions"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankMatchingRule.actionType"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankMatchingRule.targetAccountId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankMatchingRule.descriptionTemplate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankMatchingRule.dimensionValues"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankMatchingRule.active"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankMatchingRule.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankMatchingRule.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankMatchingRule.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankMatchingRule.updatedAt"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/bankMatchingRule"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["bankMatchingRule"]
+      },
+      post: {
+        parameters: [
+          {
+            $ref: "#/parameters/body.bankMatchingRule"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/preferPost"
+          }
+        ],
+        responses: {
+          "201": {
+            description: "Created"
+          }
+        },
+        tags: ["bankMatchingRule"]
+      },
+      delete: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.bankMatchingRule.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankMatchingRule.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankMatchingRule.bankAccountId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankMatchingRule.name"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankMatchingRule.priority"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankMatchingRule.direction"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankMatchingRule.conditions"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankMatchingRule.actionType"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankMatchingRule.targetAccountId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankMatchingRule.descriptionTemplate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankMatchingRule.dimensionValues"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankMatchingRule.active"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankMatchingRule.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankMatchingRule.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankMatchingRule.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankMatchingRule.updatedAt"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["bankMatchingRule"]
+      },
+      patch: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.bankMatchingRule.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankMatchingRule.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankMatchingRule.bankAccountId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankMatchingRule.name"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankMatchingRule.priority"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankMatchingRule.direction"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankMatchingRule.conditions"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankMatchingRule.actionType"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankMatchingRule.targetAccountId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankMatchingRule.descriptionTemplate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankMatchingRule.dimensionValues"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankMatchingRule.active"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankMatchingRule.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankMatchingRule.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankMatchingRule.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankMatchingRule.updatedAt"
+          },
+          {
+            $ref: "#/parameters/body.bankMatchingRule"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["bankMatchingRule"]
       }
     },
     "/salesInvoice": {
@@ -52055,6 +52847,177 @@ export default {
         tags: ["purchaseOrderStatusHistory"]
       }
     },
+    "/bankReconciliationMatchStatementLine": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatchStatementLine.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatchStatementLine.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatchStatementLine.matchId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatchStatementLine.bankAccountId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatchStatementLine.bankStatementLineId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatchStatementLine.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatchStatementLine.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatchStatementLine.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatchStatementLine.updatedAt"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/bankReconciliationMatchStatementLine"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["bankReconciliationMatchStatementLine"]
+      },
+      post: {
+        parameters: [
+          {
+            $ref: "#/parameters/body.bankReconciliationMatchStatementLine"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/preferPost"
+          }
+        ],
+        responses: {
+          "201": {
+            description: "Created"
+          }
+        },
+        tags: ["bankReconciliationMatchStatementLine"]
+      },
+      delete: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatchStatementLine.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatchStatementLine.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatchStatementLine.matchId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatchStatementLine.bankAccountId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatchStatementLine.bankStatementLineId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatchStatementLine.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatchStatementLine.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatchStatementLine.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatchStatementLine.updatedAt"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["bankReconciliationMatchStatementLine"]
+      },
+      patch: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatchStatementLine.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatchStatementLine.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatchStatementLine.matchId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatchStatementLine.bankAccountId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatchStatementLine.bankStatementLineId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatchStatementLine.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatchStatementLine.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatchStatementLine.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatchStatementLine.updatedAt"
+          },
+          {
+            $ref: "#/parameters/body.bankReconciliationMatchStatementLine"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["bankReconciliationMatchStatementLine"]
+      }
+    },
     "/eventSystemSubscription": {
       get: {
         parameters: [
@@ -60753,6 +61716,9 @@ export default {
             $ref: "#/parameters/rowFilter.account.elementOfCost"
           },
           {
+            $ref: "#/parameters/rowFilter.account.cashFlowCategory"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -60875,6 +61841,9 @@ export default {
             $ref: "#/parameters/rowFilter.account.elementOfCost"
           },
           {
+            $ref: "#/parameters/rowFilter.account.cashFlowCategory"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -60949,6 +61918,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.account.elementOfCost"
+          },
+          {
+            $ref: "#/parameters/rowFilter.account.cashFlowCategory"
           },
           {
             $ref: "#/parameters/body.account"
@@ -62883,6 +63855,18 @@ export default {
             $ref: "#/parameters/rowFilter.accounts.isSystem"
           },
           {
+            $ref: "#/parameters/rowFilter.accounts.allowability"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accounts.unallowableReason"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accounts.elementOfCost"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accounts.cashFlowCategory"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -62996,6 +63980,18 @@ export default {
             $ref: "#/parameters/rowFilter.accounts.isSystem"
           },
           {
+            $ref: "#/parameters/rowFilter.accounts.allowability"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accounts.unallowableReason"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accounts.elementOfCost"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accounts.cashFlowCategory"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -63061,6 +64057,18 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.accounts.isSystem"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accounts.allowability"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accounts.unallowableReason"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accounts.elementOfCost"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accounts.cashFlowCategory"
           },
           {
             $ref: "#/parameters/body.accounts"
@@ -68853,6 +69861,186 @@ export default {
           }
         },
         tags: ["feedback"]
+      }
+    },
+    "/bankReconciliationMatch": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatch.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatch.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatch.bankReconciliationId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatch.bankAccountId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatch.matchSource"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatch.matchedRuleId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatch.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatch.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatch.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatch.updatedAt"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/bankReconciliationMatch"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["bankReconciliationMatch"]
+      },
+      post: {
+        parameters: [
+          {
+            $ref: "#/parameters/body.bankReconciliationMatch"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/preferPost"
+          }
+        ],
+        responses: {
+          "201": {
+            description: "Created"
+          }
+        },
+        tags: ["bankReconciliationMatch"]
+      },
+      delete: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatch.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatch.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatch.bankReconciliationId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatch.bankAccountId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatch.matchSource"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatch.matchedRuleId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatch.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatch.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatch.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatch.updatedAt"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["bankReconciliationMatch"]
+      },
+      patch: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatch.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatch.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatch.bankReconciliationId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatch.bankAccountId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatch.matchSource"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatch.matchedRuleId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatch.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatch.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatch.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatch.updatedAt"
+          },
+          {
+            $ref: "#/parameters/body.bankReconciliationMatch"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["bankReconciliationMatch"]
       }
     },
     "/contractors": {
@@ -84393,6 +85581,168 @@ export default {
           }
         },
         tags: ["approvalRequest"]
+      }
+    },
+    "/bankReconciliationMatchJournalLine": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatchJournalLine.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatchJournalLine.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatchJournalLine.matchId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatchJournalLine.journalLineId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatchJournalLine.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatchJournalLine.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatchJournalLine.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatchJournalLine.updatedAt"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/bankReconciliationMatchJournalLine"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["bankReconciliationMatchJournalLine"]
+      },
+      post: {
+        parameters: [
+          {
+            $ref: "#/parameters/body.bankReconciliationMatchJournalLine"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/preferPost"
+          }
+        ],
+        responses: {
+          "201": {
+            description: "Created"
+          }
+        },
+        tags: ["bankReconciliationMatchJournalLine"]
+      },
+      delete: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatchJournalLine.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatchJournalLine.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatchJournalLine.matchId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatchJournalLine.journalLineId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatchJournalLine.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatchJournalLine.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatchJournalLine.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatchJournalLine.updatedAt"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["bankReconciliationMatchJournalLine"]
+      },
+      patch: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatchJournalLine.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatchJournalLine.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatchJournalLine.matchId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatchJournalLine.journalLineId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatchJournalLine.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatchJournalLine.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatchJournalLine.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliationMatchJournalLine.updatedAt"
+          },
+          {
+            $ref: "#/parameters/body.bankReconciliationMatchJournalLine"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["bankReconciliationMatchJournalLine"]
       }
     },
     "/workCenterShift": {
@@ -107504,6 +108854,213 @@ export default {
         tags: ["projectElementLink"]
       }
     },
+    "/accountingCutoverBankItem": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverBankItem.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverBankItem.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverBankItem.bankAccountId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverBankItem.transactionDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverBankItem.amount"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverBankItem.paymentMethod"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverBankItem.checkNumber"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverBankItem.reference"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverBankItem.description"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverBankItem.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverBankItem.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverBankItem.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverBankItem.updatedAt"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/accountingCutoverBankItem"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["accountingCutoverBankItem"]
+      },
+      post: {
+        parameters: [
+          {
+            $ref: "#/parameters/body.accountingCutoverBankItem"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/preferPost"
+          }
+        ],
+        responses: {
+          "201": {
+            description: "Created"
+          }
+        },
+        tags: ["accountingCutoverBankItem"]
+      },
+      delete: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverBankItem.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverBankItem.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverBankItem.bankAccountId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverBankItem.transactionDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverBankItem.amount"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverBankItem.paymentMethod"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverBankItem.checkNumber"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverBankItem.reference"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverBankItem.description"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverBankItem.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverBankItem.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverBankItem.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverBankItem.updatedAt"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["accountingCutoverBankItem"]
+      },
+      patch: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverBankItem.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverBankItem.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverBankItem.bankAccountId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverBankItem.transactionDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverBankItem.amount"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverBankItem.paymentMethod"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverBankItem.checkNumber"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverBankItem.reference"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverBankItem.description"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverBankItem.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverBankItem.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverBankItem.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverBankItem.updatedAt"
+          },
+          {
+            $ref: "#/parameters/body.accountingCutoverBankItem"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["accountingCutoverBankItem"]
+      }
+    },
     "/invoiceSettlement": {
       get: {
         parameters: [
@@ -107979,6 +109536,267 @@ export default {
           }
         },
         tags: ["printerRoute"]
+      }
+    },
+    "/bankReconciliation": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.reconciliationId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.bankAccountId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.accountingPeriodId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.statementDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.beginningBalance"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.endingStatementBalance"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.clearedBalance"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.status"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.completedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.completedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.reopenedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.reopenedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.notes"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.updatedAt"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/bankReconciliation"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["bankReconciliation"]
+      },
+      post: {
+        parameters: [
+          {
+            $ref: "#/parameters/body.bankReconciliation"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/preferPost"
+          }
+        ],
+        responses: {
+          "201": {
+            description: "Created"
+          }
+        },
+        tags: ["bankReconciliation"]
+      },
+      delete: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.reconciliationId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.bankAccountId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.accountingPeriodId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.statementDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.beginningBalance"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.endingStatementBalance"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.clearedBalance"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.status"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.completedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.completedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.reopenedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.reopenedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.notes"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.updatedAt"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["bankReconciliation"]
+      },
+      patch: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.reconciliationId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.bankAccountId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.accountingPeriodId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.statementDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.beginningBalance"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.endingStatementBalance"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.clearedBalance"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.status"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.completedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.completedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.reopenedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.reopenedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.notes"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankReconciliation.updatedAt"
+          },
+          {
+            $ref: "#/parameters/body.bankReconciliation"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["bankReconciliation"]
       }
     },
     "/salesInvoiceShipment": {
@@ -121401,6 +123219,231 @@ export default {
           }
         },
         tags: ["fixedAssetCipCost"]
+      }
+    },
+    "/bankStatement": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.bankStatement.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatement.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatement.bankAccountId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatement.statementSource"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatement.format"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatement.fileName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatement.startDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatement.endDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatement.openingBalance"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatement.closingBalance"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatement.importedLineCount"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatement.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatement.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatement.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatement.updatedAt"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/bankStatement"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["bankStatement"]
+      },
+      post: {
+        parameters: [
+          {
+            $ref: "#/parameters/body.bankStatement"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/preferPost"
+          }
+        ],
+        responses: {
+          "201": {
+            description: "Created"
+          }
+        },
+        tags: ["bankStatement"]
+      },
+      delete: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.bankStatement.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatement.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatement.bankAccountId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatement.statementSource"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatement.format"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatement.fileName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatement.startDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatement.endDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatement.openingBalance"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatement.closingBalance"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatement.importedLineCount"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatement.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatement.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatement.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatement.updatedAt"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["bankStatement"]
+      },
+      patch: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.bankStatement.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatement.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatement.bankAccountId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatement.statementSource"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatement.format"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatement.fileName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatement.startDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatement.endDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatement.openingBalance"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatement.closingBalance"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatement.importedLineCount"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatement.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatement.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatement.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatement.updatedAt"
+          },
+          {
+            $ref: "#/parameters/body.bankStatement"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["bankStatement"]
       }
     },
     "/maintenanceScheduleItem": {
@@ -154672,7 +156715,8 @@ export default {
             "Project Transfer",
             "Burden",
             "Project Close",
-            "Service Job"
+            "Service Job",
+            "Historical"
           ],
           format: 'public."journalEntrySourceType"',
           type: "string"
@@ -155480,6 +157524,112 @@ export default {
         quantity: {
           format: "numeric",
           type: "number"
+        }
+      },
+      type: "object"
+    },
+    bankStatementLine: {
+      required: [
+        "id",
+        "companyId",
+        "bankAccountId",
+        "bankStatementId",
+        "transactionDate",
+        "amount",
+        "currencyCode",
+        "externalLineHash",
+        "matchStatus",
+        "createdBy",
+        "createdAt"
+      ],
+      properties: {
+        id: {
+          default: "public.id('bsl'::text)",
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        bankAccountId: {
+          format: "text",
+          type: "string"
+        },
+        bankStatementId: {
+          format: "text",
+          type: "string"
+        },
+        transactionDate: {
+          format: "date",
+          type: "string"
+        },
+        valueDate: {
+          format: "date",
+          type: "string"
+        },
+        amount: {
+          format: "numeric",
+          type: "number"
+        },
+        currencyCode: {
+          description:
+            "Note:\nThis is a Foreign Key to `currencyCode.code`.<fk table='currencyCode' column='code'/>",
+          format: "text",
+          type: "string"
+        },
+        counterpartyName: {
+          format: "text",
+          type: "string"
+        },
+        memo: {
+          format: "text",
+          type: "string"
+        },
+        reference: {
+          format: "text",
+          type: "string"
+        },
+        checkNumber: {
+          format: "text",
+          type: "string"
+        },
+        externalLineHash: {
+          format: "text",
+          type: "string"
+        },
+        matchStatus: {
+          default: "Unmatched",
+          enum: ["Unmatched", "Matched", "Excluded"],
+          format: 'public."bankStatementLineStatus"',
+          type: "string"
+        },
+        rawPayload: {
+          format: "jsonb"
+        },
+        createdBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        createdAt: {
+          default: "now()",
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        updatedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        updatedAt: {
+          format: "timestamp with time zone",
+          type: "string"
         }
       },
       type: "object"
@@ -159760,6 +161910,121 @@ export default {
       },
       type: "object"
     },
+    bankAccount: {
+      required: [
+        "id",
+        "companyId",
+        "name",
+        "glAccountId",
+        "currencyCode",
+        "openingStatementBalance",
+        "reconciliationRequired",
+        "active",
+        "createdBy",
+        "createdAt"
+      ],
+      properties: {
+        id: {
+          default: "public.id('bnk'::text)",
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        name: {
+          format: "text",
+          type: "string"
+        },
+        glAccountId: {
+          description:
+            "Note:\nThis is a Foreign Key to `account.id`.<fk table='account' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        currencyCode: {
+          description:
+            "Note:\nThis is a Foreign Key to `currencyCode.code`.<fk table='currencyCode' column='code'/>",
+          format: "text",
+          type: "string"
+        },
+        institutionName: {
+          format: "text",
+          type: "string"
+        },
+        accountNumberLast4: {
+          format: "text",
+          type: "string"
+        },
+        routingCode: {
+          format: "text",
+          type: "string"
+        },
+        iban: {
+          format: "text",
+          type: "string"
+        },
+        swiftBic: {
+          format: "text",
+          type: "string"
+        },
+        nextCheckNumber: {
+          format: "integer",
+          type: "integer"
+        },
+        openingStatementBalance: {
+          default: 0,
+          format: "numeric",
+          type: "number"
+        },
+        openingStatementDate: {
+          format: "date",
+          type: "string"
+        },
+        reconciliationRequired: {
+          default: true,
+          format: "boolean",
+          type: "boolean"
+        },
+        csvMapping: {
+          format: "jsonb"
+        },
+        active: {
+          default: true,
+          format: "boolean",
+          type: "boolean"
+        },
+        createdBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        createdAt: {
+          default: "now()",
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        updatedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        updatedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        customFields: {
+          format: "jsonb"
+        }
+      },
+      type: "object"
+    },
     jobOperationBatch: {
       required: [
         "id",
@@ -161347,6 +163612,15 @@ export default {
           type: "string"
         },
         postError: {
+          format: "text",
+          type: "string"
+        },
+        paymentMethod: {
+          enum: ["ACH", "Wire", "Check", "SEPA", "Card", "Cash", "Other"],
+          format: 'public."paymentMethod"',
+          type: "string"
+        },
+        checkNumber: {
           format: "text",
           type: "string"
         }
@@ -163785,6 +166059,101 @@ export default {
         effectiveFrom: {
           format: "date",
           type: "string"
+        },
+        createdBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        createdAt: {
+          default: "now()",
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        updatedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        updatedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        }
+      },
+      type: "object"
+    },
+    bankMatchingRule: {
+      required: [
+        "id",
+        "companyId",
+        "name",
+        "priority",
+        "direction",
+        "conditions",
+        "actionType",
+        "active",
+        "createdBy",
+        "createdAt"
+      ],
+      properties: {
+        id: {
+          default: "public.id('bmr'::text)",
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        bankAccountId: {
+          format: "text",
+          type: "string"
+        },
+        name: {
+          format: "text",
+          type: "string"
+        },
+        priority: {
+          default: 100,
+          format: "integer",
+          type: "integer"
+        },
+        direction: {
+          default: "Both",
+          enum: ["Inflow", "Outflow", "Both"],
+          format: 'public."bankRuleDirection"',
+          type: "string"
+        },
+        conditions: {
+          format: "jsonb"
+        },
+        actionType: {
+          enum: ["SuggestJournal", "AutoMatch", "Exclude"],
+          format: 'public."bankRuleActionType"',
+          type: "string"
+        },
+        targetAccountId: {
+          description:
+            "Note:\nThis is a Foreign Key to `account.id`.<fk table='account' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        descriptionTemplate: {
+          format: "text",
+          type: "string"
+        },
+        dimensionValues: {
+          format: "jsonb"
+        },
+        active: {
+          default: true,
+          format: "boolean",
+          type: "boolean"
         },
         createdBy: {
           description:
@@ -171514,7 +173883,8 @@ export default {
             "Project Transfer",
             "Burden",
             "Project Close",
-            "Service Job"
+            "Service Job",
+            "Historical"
           ],
           format: 'public."journalEntrySourceType"',
           type: "string"
@@ -172782,6 +175152,65 @@ export default {
           description:
             "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
           format: "text",
+          type: "string"
+        }
+      },
+      type: "object"
+    },
+    bankReconciliationMatchStatementLine: {
+      required: [
+        "id",
+        "companyId",
+        "matchId",
+        "bankAccountId",
+        "bankStatementLineId",
+        "createdBy",
+        "createdAt"
+      ],
+      properties: {
+        id: {
+          default: "public.id('bms'::text)",
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        matchId: {
+          format: "text",
+          type: "string"
+        },
+        bankAccountId: {
+          format: "text",
+          type: "string"
+        },
+        bankStatementLineId: {
+          format: "text",
+          type: "string"
+        },
+        createdBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        createdAt: {
+          default: "now()",
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        updatedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        updatedAt: {
+          format: "timestamp with time zone",
           type: "string"
         }
       },
@@ -177250,6 +179679,11 @@ export default {
           enum: ["Labor", "Material", "Subcontract", "Other Direct", "Travel"],
           format: 'public."elementOfCost"',
           type: "string"
+        },
+        cashFlowCategory: {
+          enum: ["Operating", "Investing", "Financing", "Cash"],
+          format: 'public."cashFlowCategory"',
+          type: "string"
         }
       },
       type: "object"
@@ -178329,6 +180763,30 @@ export default {
         isSystem: {
           format: "boolean",
           type: "boolean"
+        },
+        allowability: {
+          enum: [
+            "Allowable",
+            "Expressly Unallowable",
+            "Mutually Agreed Unallowable",
+            "Directly Associated Unallowable"
+          ],
+          format: 'public."accountAllowability"',
+          type: "string"
+        },
+        unallowableReason: {
+          format: "text",
+          type: "string"
+        },
+        elementOfCost: {
+          enum: ["Labor", "Material", "Subcontract", "Other Direct", "Travel"],
+          format: 'public."elementOfCost"',
+          type: "string"
+        },
+        cashFlowCategory: {
+          enum: ["Operating", "Investing", "Financing", "Cash"],
+          format: 'public."cashFlowCategory"',
+          type: "string"
         }
       },
       type: "object"
@@ -180978,6 +183436,71 @@ export default {
         },
         attachmentPath: {
           format: "text",
+          type: "string"
+        }
+      },
+      type: "object"
+    },
+    bankReconciliationMatch: {
+      required: [
+        "id",
+        "companyId",
+        "bankReconciliationId",
+        "bankAccountId",
+        "matchSource",
+        "createdBy",
+        "createdAt"
+      ],
+      properties: {
+        id: {
+          default: "public.id('brm'::text)",
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        bankReconciliationId: {
+          format: "text",
+          type: "string"
+        },
+        bankAccountId: {
+          format: "text",
+          type: "string"
+        },
+        matchSource: {
+          default: "Manual",
+          enum: ["Manual", "Exact", "Rule", "PreCleared"],
+          format: 'public."bankMatchSource"',
+          type: "string"
+        },
+        matchedRuleId: {
+          format: "text",
+          type: "string"
+        },
+        createdBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        createdAt: {
+          default: "now()",
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        updatedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        updatedAt: {
+          format: "timestamp with time zone",
           type: "string"
         }
       },
@@ -187919,6 +190442,60 @@ export default {
       },
       type: "object"
     },
+    bankReconciliationMatchJournalLine: {
+      required: [
+        "id",
+        "companyId",
+        "matchId",
+        "journalLineId",
+        "createdBy",
+        "createdAt"
+      ],
+      properties: {
+        id: {
+          default: "public.id('bmj'::text)",
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        matchId: {
+          format: "text",
+          type: "string"
+        },
+        journalLineId: {
+          format: "text",
+          type: "string"
+        },
+        createdBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        createdAt: {
+          default: "now()",
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        updatedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        updatedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        }
+      },
+      type: "object"
+    },
     workCenterShift: {
       required: [
         "id",
@@ -189709,7 +192286,8 @@ export default {
             "Project Transfer",
             "Burden",
             "Project Close",
-            "Service Job"
+            "Service Job",
+            "Historical"
           ],
           format: 'public."journalEntrySourceType"',
           type: "string"
@@ -199349,6 +201927,83 @@ export default {
       },
       type: "object"
     },
+    accountingCutoverBankItem: {
+      required: [
+        "id",
+        "companyId",
+        "bankAccountId",
+        "transactionDate",
+        "amount",
+        "description",
+        "createdBy",
+        "createdAt"
+      ],
+      properties: {
+        id: {
+          default: "public.id('cbi'::text)",
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        bankAccountId: {
+          format: "text",
+          type: "string"
+        },
+        transactionDate: {
+          format: "date",
+          type: "string"
+        },
+        amount: {
+          format: "numeric",
+          type: "number"
+        },
+        paymentMethod: {
+          enum: ["ACH", "Wire", "Check", "SEPA", "Card", "Cash", "Other"],
+          format: 'public."paymentMethod"',
+          type: "string"
+        },
+        checkNumber: {
+          format: "text",
+          type: "string"
+        },
+        reference: {
+          format: "text",
+          type: "string"
+        },
+        description: {
+          format: "text",
+          type: "string"
+        },
+        createdBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        createdAt: {
+          default: "now()",
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        updatedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        updatedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        }
+      },
+      type: "object"
+    },
     invoiceSettlement: {
       required: [
         "id",
@@ -199555,6 +202210,118 @@ export default {
           default: 203,
           format: "integer",
           type: "integer"
+        }
+      },
+      type: "object"
+    },
+    bankReconciliation: {
+      required: [
+        "id",
+        "companyId",
+        "reconciliationId",
+        "bankAccountId",
+        "statementDate",
+        "beginningBalance",
+        "endingStatementBalance",
+        "clearedBalance",
+        "status",
+        "createdBy",
+        "createdAt"
+      ],
+      properties: {
+        id: {
+          default: "public.id('brc'::text)",
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        reconciliationId: {
+          format: "text",
+          type: "string"
+        },
+        bankAccountId: {
+          format: "text",
+          type: "string"
+        },
+        accountingPeriodId: {
+          format: "text",
+          type: "string"
+        },
+        statementDate: {
+          format: "date",
+          type: "string"
+        },
+        beginningBalance: {
+          default: 0,
+          format: "numeric",
+          type: "number"
+        },
+        endingStatementBalance: {
+          default: 0,
+          format: "numeric",
+          type: "number"
+        },
+        clearedBalance: {
+          default: 0,
+          format: "numeric",
+          type: "number"
+        },
+        status: {
+          default: "In Progress",
+          enum: ["In Progress", "Completed"],
+          format: 'public."bankReconciliationStatus"',
+          type: "string"
+        },
+        completedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        completedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        reopenedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        reopenedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        notes: {
+          format: "text",
+          type: "string"
+        },
+        createdBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        createdAt: {
+          default: "now()",
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        updatedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        updatedAt: {
+          format: "timestamp with time zone",
+          type: "string"
         }
       },
       type: "object"
@@ -206316,6 +209083,97 @@ export default {
           default: false,
           format: "boolean",
           type: "boolean"
+        }
+      },
+      type: "object"
+    },
+    bankStatement: {
+      required: [
+        "id",
+        "companyId",
+        "bankAccountId",
+        "statementSource",
+        "format",
+        "startDate",
+        "endDate",
+        "importedLineCount",
+        "createdBy",
+        "createdAt"
+      ],
+      properties: {
+        id: {
+          default: "public.id('bst'::text)",
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        bankAccountId: {
+          format: "text",
+          type: "string"
+        },
+        statementSource: {
+          default: "Import",
+          enum: ["Import", "Feed", "Manual"],
+          format: 'public."bankStatementSource"',
+          type: "string"
+        },
+        format: {
+          default: "CSV",
+          enum: ["CSV", "OFX", "CAMT053", "BAI2", "MT940", "API"],
+          format: 'public."bankStatementFormat"',
+          type: "string"
+        },
+        fileName: {
+          format: "text",
+          type: "string"
+        },
+        startDate: {
+          format: "date",
+          type: "string"
+        },
+        endDate: {
+          format: "date",
+          type: "string"
+        },
+        openingBalance: {
+          format: "numeric",
+          type: "number"
+        },
+        closingBalance: {
+          format: "numeric",
+          type: "number"
+        },
+        importedLineCount: {
+          default: 0,
+          format: "integer",
+          type: "integer"
+        },
+        createdBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        createdAt: {
+          default: "now()",
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        updatedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        updatedAt: {
+          format: "timestamp with time zone",
+          type: "string"
         }
       },
       type: "object"
@@ -217293,6 +220151,129 @@ export default {
       in: "query",
       type: "string"
     },
+    "body.bankStatementLine": {
+      name: "bankStatementLine",
+      description: "bankStatementLine",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/bankStatementLine"
+      }
+    },
+    "rowFilter.bankStatementLine.id": {
+      name: "id",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankStatementLine.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankStatementLine.bankAccountId": {
+      name: "bankAccountId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankStatementLine.bankStatementId": {
+      name: "bankStatementId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankStatementLine.transactionDate": {
+      name: "transactionDate",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankStatementLine.valueDate": {
+      name: "valueDate",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankStatementLine.amount": {
+      name: "amount",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankStatementLine.currencyCode": {
+      name: "currencyCode",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankStatementLine.counterpartyName": {
+      name: "counterpartyName",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankStatementLine.memo": {
+      name: "memo",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankStatementLine.reference": {
+      name: "reference",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankStatementLine.checkNumber": {
+      name: "checkNumber",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankStatementLine.externalLineHash": {
+      name: "externalLineHash",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankStatementLine.matchStatus": {
+      name: "matchStatus",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankStatementLine.rawPayload": {
+      name: "rawPayload",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankStatementLine.createdBy": {
+      name: "createdBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankStatementLine.createdAt": {
+      name: "createdAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankStatementLine.updatedBy": {
+      name: "updatedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankStatementLine.updatedAt": {
+      name: "updatedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.inspectionSample": {
       name: "inspectionSample",
       description: "inspectionSample",
@@ -222119,6 +225100,141 @@ export default {
       in: "query",
       type: "string"
     },
+    "body.bankAccount": {
+      name: "bankAccount",
+      description: "bankAccount",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/bankAccount"
+      }
+    },
+    "rowFilter.bankAccount.id": {
+      name: "id",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankAccount.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankAccount.name": {
+      name: "name",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankAccount.glAccountId": {
+      name: "glAccountId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankAccount.currencyCode": {
+      name: "currencyCode",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankAccount.institutionName": {
+      name: "institutionName",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankAccount.accountNumberLast4": {
+      name: "accountNumberLast4",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankAccount.routingCode": {
+      name: "routingCode",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankAccount.iban": {
+      name: "iban",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankAccount.swiftBic": {
+      name: "swiftBic",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankAccount.nextCheckNumber": {
+      name: "nextCheckNumber",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankAccount.openingStatementBalance": {
+      name: "openingStatementBalance",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankAccount.openingStatementDate": {
+      name: "openingStatementDate",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankAccount.reconciliationRequired": {
+      name: "reconciliationRequired",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankAccount.csvMapping": {
+      name: "csvMapping",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankAccount.active": {
+      name: "active",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankAccount.createdBy": {
+      name: "createdBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankAccount.createdAt": {
+      name: "createdAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankAccount.updatedBy": {
+      name: "updatedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankAccount.updatedAt": {
+      name: "updatedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankAccount.customFields": {
+      name: "customFields",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.jobOperationBatch": {
       name: "jobOperationBatch",
       description: "jobOperationBatch",
@@ -223852,6 +226968,18 @@ export default {
     },
     "rowFilter.payment.postError": {
       name: "postError",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.payment.paymentMethod": {
+      name: "paymentMethod",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.payment.checkNumber": {
+      name: "checkNumber",
       required: false,
       in: "query",
       type: "string"
@@ -226605,6 +229733,111 @@ export default {
       type: "string"
     },
     "rowFilter.customerContractLaborRate.updatedAt": {
+      name: "updatedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "body.bankMatchingRule": {
+      name: "bankMatchingRule",
+      description: "bankMatchingRule",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/bankMatchingRule"
+      }
+    },
+    "rowFilter.bankMatchingRule.id": {
+      name: "id",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankMatchingRule.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankMatchingRule.bankAccountId": {
+      name: "bankAccountId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankMatchingRule.name": {
+      name: "name",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankMatchingRule.priority": {
+      name: "priority",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankMatchingRule.direction": {
+      name: "direction",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankMatchingRule.conditions": {
+      name: "conditions",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankMatchingRule.actionType": {
+      name: "actionType",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankMatchingRule.targetAccountId": {
+      name: "targetAccountId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankMatchingRule.descriptionTemplate": {
+      name: "descriptionTemplate",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankMatchingRule.dimensionValues": {
+      name: "dimensionValues",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankMatchingRule.active": {
+      name: "active",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankMatchingRule.createdBy": {
+      name: "createdBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankMatchingRule.createdAt": {
+      name: "createdAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankMatchingRule.updatedBy": {
+      name: "updatedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankMatchingRule.updatedAt": {
       name: "updatedAt",
       required: false,
       in: "query",
@@ -236644,6 +239877,69 @@ export default {
       in: "query",
       type: "string"
     },
+    "body.bankReconciliationMatchStatementLine": {
+      name: "bankReconciliationMatchStatementLine",
+      description: "bankReconciliationMatchStatementLine",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/bankReconciliationMatchStatementLine"
+      }
+    },
+    "rowFilter.bankReconciliationMatchStatementLine.id": {
+      name: "id",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankReconciliationMatchStatementLine.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankReconciliationMatchStatementLine.matchId": {
+      name: "matchId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankReconciliationMatchStatementLine.bankAccountId": {
+      name: "bankAccountId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankReconciliationMatchStatementLine.bankStatementLineId": {
+      name: "bankStatementLineId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankReconciliationMatchStatementLine.createdBy": {
+      name: "createdBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankReconciliationMatchStatementLine.createdAt": {
+      name: "createdAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankReconciliationMatchStatementLine.updatedBy": {
+      name: "updatedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankReconciliationMatchStatementLine.updatedAt": {
+      name: "updatedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.eventSystemSubscription": {
       name: "eventSystemSubscription",
       description: "eventSystemSubscription",
@@ -241532,6 +244828,12 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.account.cashFlowCategory": {
+      name: "cashFlowCategory",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.serviceJob": {
       name: "serviceJob",
       description: "serviceJob",
@@ -242701,6 +246003,30 @@ export default {
     },
     "rowFilter.accounts.isSystem": {
       name: "isSystem",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.accounts.allowability": {
+      name: "allowability",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.accounts.unallowableReason": {
+      name: "unallowableReason",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.accounts.elementOfCost": {
+      name: "elementOfCost",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.accounts.cashFlowCategory": {
+      name: "cashFlowCategory",
       required: false,
       in: "query",
       type: "string"
@@ -245764,6 +249090,75 @@ export default {
     },
     "rowFilter.feedback.attachmentPath": {
       name: "attachmentPath",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "body.bankReconciliationMatch": {
+      name: "bankReconciliationMatch",
+      description: "bankReconciliationMatch",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/bankReconciliationMatch"
+      }
+    },
+    "rowFilter.bankReconciliationMatch.id": {
+      name: "id",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankReconciliationMatch.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankReconciliationMatch.bankReconciliationId": {
+      name: "bankReconciliationId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankReconciliationMatch.bankAccountId": {
+      name: "bankAccountId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankReconciliationMatch.matchSource": {
+      name: "matchSource",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankReconciliationMatch.matchedRuleId": {
+      name: "matchedRuleId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankReconciliationMatch.createdBy": {
+      name: "createdBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankReconciliationMatch.createdAt": {
+      name: "createdAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankReconciliationMatch.updatedBy": {
+      name: "updatedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankReconciliationMatch.updatedAt": {
+      name: "updatedAt",
       required: false,
       in: "query",
       type: "string"
@@ -253492,6 +256887,63 @@ export default {
     },
     "rowFilter.approvalRequest.approverId": {
       name: "approverId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "body.bankReconciliationMatchJournalLine": {
+      name: "bankReconciliationMatchJournalLine",
+      description: "bankReconciliationMatchJournalLine",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/bankReconciliationMatchJournalLine"
+      }
+    },
+    "rowFilter.bankReconciliationMatchJournalLine.id": {
+      name: "id",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankReconciliationMatchJournalLine.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankReconciliationMatchJournalLine.matchId": {
+      name: "matchId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankReconciliationMatchJournalLine.journalLineId": {
+      name: "journalLineId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankReconciliationMatchJournalLine.createdBy": {
+      name: "createdBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankReconciliationMatchJournalLine.createdAt": {
+      name: "createdAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankReconciliationMatchJournalLine.updatedBy": {
+      name: "updatedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankReconciliationMatchJournalLine.updatedAt": {
+      name: "updatedAt",
       required: false,
       in: "query",
       type: "string"
@@ -266353,6 +269805,93 @@ export default {
       in: "query",
       type: "string"
     },
+    "body.accountingCutoverBankItem": {
+      name: "accountingCutoverBankItem",
+      description: "accountingCutoverBankItem",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/accountingCutoverBankItem"
+      }
+    },
+    "rowFilter.accountingCutoverBankItem.id": {
+      name: "id",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.accountingCutoverBankItem.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.accountingCutoverBankItem.bankAccountId": {
+      name: "bankAccountId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.accountingCutoverBankItem.transactionDate": {
+      name: "transactionDate",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.accountingCutoverBankItem.amount": {
+      name: "amount",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.accountingCutoverBankItem.paymentMethod": {
+      name: "paymentMethod",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.accountingCutoverBankItem.checkNumber": {
+      name: "checkNumber",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.accountingCutoverBankItem.reference": {
+      name: "reference",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.accountingCutoverBankItem.description": {
+      name: "description",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.accountingCutoverBankItem.createdBy": {
+      name: "createdBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.accountingCutoverBankItem.createdAt": {
+      name: "createdAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.accountingCutoverBankItem.updatedBy": {
+      name: "updatedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.accountingCutoverBankItem.updatedAt": {
+      name: "updatedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.invoiceSettlement": {
       name: "invoiceSettlement",
       description: "invoiceSettlement",
@@ -266575,6 +270114,129 @@ export default {
     },
     "rowFilter.printerRoute.dpi": {
       name: "dpi",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "body.bankReconciliation": {
+      name: "bankReconciliation",
+      description: "bankReconciliation",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/bankReconciliation"
+      }
+    },
+    "rowFilter.bankReconciliation.id": {
+      name: "id",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankReconciliation.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankReconciliation.reconciliationId": {
+      name: "reconciliationId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankReconciliation.bankAccountId": {
+      name: "bankAccountId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankReconciliation.accountingPeriodId": {
+      name: "accountingPeriodId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankReconciliation.statementDate": {
+      name: "statementDate",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankReconciliation.beginningBalance": {
+      name: "beginningBalance",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankReconciliation.endingStatementBalance": {
+      name: "endingStatementBalance",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankReconciliation.clearedBalance": {
+      name: "clearedBalance",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankReconciliation.status": {
+      name: "status",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankReconciliation.completedAt": {
+      name: "completedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankReconciliation.completedBy": {
+      name: "completedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankReconciliation.reopenedAt": {
+      name: "reopenedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankReconciliation.reopenedBy": {
+      name: "reopenedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankReconciliation.notes": {
+      name: "notes",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankReconciliation.createdBy": {
+      name: "createdBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankReconciliation.createdAt": {
+      name: "createdAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankReconciliation.updatedBy": {
+      name: "updatedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankReconciliation.updatedAt": {
+      name: "updatedAt",
       required: false,
       in: "query",
       type: "string"
@@ -274091,6 +277753,105 @@ export default {
     },
     "rowFilter.fixedAssetCipCost.postCapitalization": {
       name: "postCapitalization",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "body.bankStatement": {
+      name: "bankStatement",
+      description: "bankStatement",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/bankStatement"
+      }
+    },
+    "rowFilter.bankStatement.id": {
+      name: "id",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankStatement.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankStatement.bankAccountId": {
+      name: "bankAccountId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankStatement.statementSource": {
+      name: "statementSource",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankStatement.format": {
+      name: "format",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankStatement.fileName": {
+      name: "fileName",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankStatement.startDate": {
+      name: "startDate",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankStatement.endDate": {
+      name: "endDate",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankStatement.openingBalance": {
+      name: "openingBalance",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankStatement.closingBalance": {
+      name: "closingBalance",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankStatement.importedLineCount": {
+      name: "importedLineCount",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankStatement.createdBy": {
+      name: "createdBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankStatement.createdAt": {
+      name: "createdAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankStatement.updatedBy": {
+      name: "updatedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankStatement.updatedAt": {
+      name: "updatedAt",
       required: false,
       in: "query",
       type: "string"

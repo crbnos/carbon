@@ -6,6 +6,17 @@ import type { Page } from "../registry";
 
 export const LABEL = "Accounting";
 
+const reconciliationTables = [
+  "bankStatement",
+  "bankStatementLine",
+  "bankReconciliation",
+  "bankReconciliationMatch",
+  "bankReconciliationMatchStatementLine",
+  "bankReconciliationMatchJournalLine",
+  "bankMatchingRule",
+  "accountingCutoverBankItem"
+] as const;
+
 export const PAGES = [
   {
     id: "accounting.reporting",
@@ -205,6 +216,24 @@ export const PAGES = [
     maxLevel: "Full",
     tables: ["paymentTerm"],
     paths: ["/x/accounting/payment-terms"]
+  },
+  // Existing grants to customer and supplier details do not open the company's books.
+  {
+    id: "accounting.companyBankAccounts",
+    label: "Company Bank Accounts",
+    maxLevel: "Full",
+    tables: ["bankAccount"],
+    privateReads: ["bankAccount"],
+    paths: ["/x/accounting/bank-accounts"]
+  },
+  {
+    id: "accounting.bankReconciliation",
+    label: "Bank Reconciliation",
+    maxLevel: "Full",
+    tables: reconciliationTables,
+    privateReads: reconciliationTables,
+    paths: ["/x/accounting/bank-reconciliations", "/x/bank-reconciliation/"],
+    alsoNeeds: ["accounting.companyBankAccounts"]
   },
   {
     // No sidebar entry: the bank-account tabs of supplier and customer records.

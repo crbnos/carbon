@@ -149,6 +149,11 @@ describe("getJournalPostingPolicyDecision", () => {
       excluded("MANUAL_DISABLED")
     ],
     [
+      "never exports imported journal history, even with posting sync enabled",
+      { sourceType: "Historical" },
+      excluded("MANUAL_DISABLED")
+    ],
+    [
       "excludes an unknown source type",
       { sourceType: "Not A Source Type" },
       excluded("SOURCE_TYPE_DISABLED")

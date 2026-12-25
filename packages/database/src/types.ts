@@ -195,6 +195,9 @@ export type Database = {
           accountType: Database["public"]["Enums"]["accountType"] | null;
           active: boolean;
           allowability: Database["public"]["Enums"]["accountAllowability"];
+          cashFlowCategory:
+            | Database["public"]["Enums"]["cashFlowCategory"]
+            | null;
           class: Database["public"]["Enums"]["glAccountClass"] | null;
           companyGroupId: string;
           consolidatedRate: Database["public"]["Enums"]["glConsolidatedRate"];
@@ -219,6 +222,9 @@ export type Database = {
           accountType?: Database["public"]["Enums"]["accountType"] | null;
           active?: boolean;
           allowability?: Database["public"]["Enums"]["accountAllowability"];
+          cashFlowCategory?:
+            | Database["public"]["Enums"]["cashFlowCategory"]
+            | null;
           class?: Database["public"]["Enums"]["glAccountClass"] | null;
           companyGroupId: string;
           consolidatedRate?: Database["public"]["Enums"]["glConsolidatedRate"];
@@ -242,6 +248,9 @@ export type Database = {
           accountType?: Database["public"]["Enums"]["accountType"] | null;
           active?: boolean;
           allowability?: Database["public"]["Enums"]["accountAllowability"];
+          cashFlowCategory?:
+            | Database["public"]["Enums"]["cashFlowCategory"]
+            | null;
           class?: Database["public"]["Enums"]["glAccountClass"] | null;
           companyGroupId?: string;
           consolidatedRate?: Database["public"]["Enums"]["glConsolidatedRate"];
@@ -1676,6 +1685,161 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "accounts";
             referencedColumns: ["id"];
+          }
+        ];
+      };
+      accountingCutoverBankItem: {
+        Row: {
+          amount: number;
+          bankAccountId: string;
+          checkNumber: string | null;
+          companyId: string;
+          createdAt: string;
+          createdBy: string;
+          description: string;
+          id: string;
+          paymentMethod: Database["public"]["Enums"]["paymentMethod"] | null;
+          reference: string | null;
+          transactionDate: string;
+          updatedAt: string | null;
+          updatedBy: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount: number;
+          bankAccountId: string;
+          checkNumber?: string | null;
+          companyId: string;
+          createdAt?: string;
+          createdBy: string;
+          description: string;
+          id?: string;
+          paymentMethod?: Database["public"]["Enums"]["paymentMethod"] | null;
+          reference?: string | null;
+          transactionDate: string;
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+        };
+        Update: {
+          amount?: number;
+          bankAccountId?: string;
+          checkNumber?: string | null;
+          companyId?: string;
+          createdAt?: string;
+          createdBy?: string;
+          description?: string;
+          id?: string;
+          paymentMethod?: Database["public"]["Enums"]["paymentMethod"] | null;
+          reference?: string | null;
+          transactionDate?: string;
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "accountingCutoverBankItem_bankAccountId_companyId_fkey";
+            columns: ["bankAccountId", "companyId"];
+            isOneToOne: false;
+            referencedRelation: "bankAccount";
+            referencedColumns: ["id", "companyId"];
+          },
+          {
+            foreignKeyName: "accountingCutoverBankItem_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "accountingCutoverBankItem_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "company";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "accountingCutoverBankItem_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "customFieldTables";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "accountingCutoverBankItem_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "integrations";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "accountingCutoverBankItem_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "accountingCutoverBankItem_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "accountingCutoverBankItem_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "accountingCutoverBankItem_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "accountingCutoverBankItem_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          },
+          {
+            foreignKeyName: "accountingCutoverBankItem_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "accountingCutoverBankItem_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "accountingCutoverBankItem_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "accountingCutoverBankItem_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "accountingCutoverBankItem_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
           }
         ];
       };
@@ -5745,6 +5909,1446 @@ export type Database = {
           },
           {
             foreignKeyName: "balloon_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          }
+        ];
+      };
+      bankAccount: {
+        Row: {
+          accountNumberLast4: string | null;
+          active: boolean;
+          companyId: string;
+          createdAt: string;
+          createdBy: string;
+          csvMapping: Json | null;
+          currencyCode: string;
+          customFields: Json | null;
+          glAccountId: string;
+          iban: string | null;
+          id: string;
+          institutionName: string | null;
+          name: string;
+          nextCheckNumber: number | null;
+          openingStatementBalance: number;
+          openingStatementDate: string | null;
+          reconciliationRequired: boolean;
+          routingCode: string | null;
+          swiftBic: string | null;
+          updatedAt: string | null;
+          updatedBy: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          accountNumberLast4?: string | null;
+          active?: boolean;
+          companyId: string;
+          createdAt?: string;
+          createdBy: string;
+          csvMapping?: Json | null;
+          currencyCode: string;
+          customFields?: Json | null;
+          glAccountId: string;
+          iban?: string | null;
+          id?: string;
+          institutionName?: string | null;
+          name: string;
+          nextCheckNumber?: number | null;
+          openingStatementBalance?: number;
+          openingStatementDate?: string | null;
+          reconciliationRequired?: boolean;
+          routingCode?: string | null;
+          swiftBic?: string | null;
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+        };
+        Update: {
+          accountNumberLast4?: string | null;
+          active?: boolean;
+          companyId?: string;
+          createdAt?: string;
+          createdBy?: string;
+          csvMapping?: Json | null;
+          currencyCode?: string;
+          customFields?: Json | null;
+          glAccountId?: string;
+          iban?: string | null;
+          id?: string;
+          institutionName?: string | null;
+          name?: string;
+          nextCheckNumber?: number | null;
+          openingStatementBalance?: number;
+          openingStatementDate?: string | null;
+          reconciliationRequired?: boolean;
+          routingCode?: string | null;
+          swiftBic?: string | null;
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "bankAccount_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankAccount_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "company";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankAccount_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "customFieldTables";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "bankAccount_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "integrations";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "bankAccount_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankAccount_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankAccount_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankAccount_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankAccount_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          },
+          {
+            foreignKeyName: "bankAccount_currencyCode_fkey";
+            columns: ["currencyCode"];
+            isOneToOne: false;
+            referencedRelation: "currencyCode";
+            referencedColumns: ["code"];
+          },
+          {
+            foreignKeyName: "bankAccount_glAccountId_fkey";
+            columns: ["glAccountId"];
+            isOneToOne: false;
+            referencedRelation: "account";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankAccount_glAccountId_fkey";
+            columns: ["glAccountId"];
+            isOneToOne: false;
+            referencedRelation: "accounts";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankAccount_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankAccount_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankAccount_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankAccount_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankAccount_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          }
+        ];
+      };
+      bankMatchingRule: {
+        Row: {
+          actionType: Database["public"]["Enums"]["bankRuleActionType"];
+          active: boolean;
+          bankAccountId: string | null;
+          companyId: string;
+          conditions: NonNullable<Json>;
+          createdAt: string;
+          createdBy: string;
+          descriptionTemplate: string | null;
+          dimensionValues: Json | null;
+          direction: Database["public"]["Enums"]["bankRuleDirection"];
+          id: string;
+          name: string;
+          priority: number;
+          targetAccountId: string | null;
+          updatedAt: string | null;
+          updatedBy: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          actionType: Database["public"]["Enums"]["bankRuleActionType"];
+          active?: boolean;
+          bankAccountId?: string | null;
+          companyId: string;
+          conditions: NonNullable<Json>;
+          createdAt?: string;
+          createdBy: string;
+          descriptionTemplate?: string | null;
+          dimensionValues?: Json | null;
+          direction?: Database["public"]["Enums"]["bankRuleDirection"];
+          id?: string;
+          name: string;
+          priority?: number;
+          targetAccountId?: string | null;
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+        };
+        Update: {
+          actionType?: Database["public"]["Enums"]["bankRuleActionType"];
+          active?: boolean;
+          bankAccountId?: string | null;
+          companyId?: string;
+          conditions?: NonNullable<Json>;
+          createdAt?: string;
+          createdBy?: string;
+          descriptionTemplate?: string | null;
+          dimensionValues?: Json | null;
+          direction?: Database["public"]["Enums"]["bankRuleDirection"];
+          id?: string;
+          name?: string;
+          priority?: number;
+          targetAccountId?: string | null;
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "bankMatchingRule_bankAccountId_fkey";
+            columns: ["bankAccountId", "companyId"];
+            isOneToOne: false;
+            referencedRelation: "bankAccount";
+            referencedColumns: ["id", "companyId"];
+          },
+          {
+            foreignKeyName: "bankMatchingRule_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankMatchingRule_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "company";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankMatchingRule_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "customFieldTables";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "bankMatchingRule_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "integrations";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "bankMatchingRule_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankMatchingRule_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankMatchingRule_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankMatchingRule_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankMatchingRule_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          },
+          {
+            foreignKeyName: "bankMatchingRule_targetAccountId_fkey";
+            columns: ["targetAccountId"];
+            isOneToOne: false;
+            referencedRelation: "account";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankMatchingRule_targetAccountId_fkey";
+            columns: ["targetAccountId"];
+            isOneToOne: false;
+            referencedRelation: "accounts";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankMatchingRule_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankMatchingRule_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankMatchingRule_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankMatchingRule_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankMatchingRule_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          }
+        ];
+      };
+      bankReconciliation: {
+        Row: {
+          accountingPeriodId: string | null;
+          bankAccountId: string;
+          beginningBalance: number;
+          clearedBalance: number;
+          companyId: string;
+          completedAt: string | null;
+          completedBy: string | null;
+          createdAt: string;
+          createdBy: string;
+          endingStatementBalance: number;
+          id: string;
+          notes: string | null;
+          reconciliationId: string;
+          reopenedAt: string | null;
+          reopenedBy: string | null;
+          statementDate: string;
+          status: Database["public"]["Enums"]["bankReconciliationStatus"];
+          updatedAt: string | null;
+          updatedBy: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          accountingPeriodId?: string | null;
+          bankAccountId: string;
+          beginningBalance?: number;
+          clearedBalance?: number;
+          companyId: string;
+          completedAt?: string | null;
+          completedBy?: string | null;
+          createdAt?: string;
+          createdBy: string;
+          endingStatementBalance?: number;
+          id?: string;
+          notes?: string | null;
+          reconciliationId: string;
+          reopenedAt?: string | null;
+          reopenedBy?: string | null;
+          statementDate: string;
+          status?: Database["public"]["Enums"]["bankReconciliationStatus"];
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+        };
+        Update: {
+          accountingPeriodId?: string | null;
+          bankAccountId?: string;
+          beginningBalance?: number;
+          clearedBalance?: number;
+          companyId?: string;
+          completedAt?: string | null;
+          completedBy?: string | null;
+          createdAt?: string;
+          createdBy?: string;
+          endingStatementBalance?: number;
+          id?: string;
+          notes?: string | null;
+          reconciliationId?: string;
+          reopenedAt?: string | null;
+          reopenedBy?: string | null;
+          statementDate?: string;
+          status?: Database["public"]["Enums"]["bankReconciliationStatus"];
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "bankReconciliation_accountingPeriodId_fkey";
+            columns: ["accountingPeriodId", "companyId"];
+            isOneToOne: false;
+            referencedRelation: "accountingPeriod";
+            referencedColumns: ["id", "companyId"];
+          },
+          {
+            foreignKeyName: "bankReconciliation_bankAccountId_fkey";
+            columns: ["bankAccountId", "companyId"];
+            isOneToOne: false;
+            referencedRelation: "bankAccount";
+            referencedColumns: ["id", "companyId"];
+          },
+          {
+            foreignKeyName: "bankReconciliation_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankReconciliation_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "company";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankReconciliation_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "customFieldTables";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "bankReconciliation_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "integrations";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "bankReconciliation_completedBy_fkey";
+            columns: ["completedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankReconciliation_completedBy_fkey";
+            columns: ["completedBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankReconciliation_completedBy_fkey";
+            columns: ["completedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankReconciliation_completedBy_fkey";
+            columns: ["completedBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankReconciliation_completedBy_fkey";
+            columns: ["completedBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          },
+          {
+            foreignKeyName: "bankReconciliation_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankReconciliation_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankReconciliation_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankReconciliation_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankReconciliation_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          },
+          {
+            foreignKeyName: "bankReconciliation_reopenedBy_fkey";
+            columns: ["reopenedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankReconciliation_reopenedBy_fkey";
+            columns: ["reopenedBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankReconciliation_reopenedBy_fkey";
+            columns: ["reopenedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankReconciliation_reopenedBy_fkey";
+            columns: ["reopenedBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankReconciliation_reopenedBy_fkey";
+            columns: ["reopenedBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          },
+          {
+            foreignKeyName: "bankReconciliation_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankReconciliation_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankReconciliation_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankReconciliation_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankReconciliation_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          }
+        ];
+      };
+      bankReconciliationMatch: {
+        Row: {
+          bankAccountId: string;
+          bankReconciliationId: string;
+          companyId: string;
+          createdAt: string;
+          createdBy: string;
+          id: string;
+          matchedRuleId: string | null;
+          matchSource: Database["public"]["Enums"]["bankMatchSource"];
+          updatedAt: string | null;
+          updatedBy: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          bankAccountId: string;
+          bankReconciliationId: string;
+          companyId: string;
+          createdAt?: string;
+          createdBy: string;
+          id?: string;
+          matchedRuleId?: string | null;
+          matchSource?: Database["public"]["Enums"]["bankMatchSource"];
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+        };
+        Update: {
+          bankAccountId?: string;
+          bankReconciliationId?: string;
+          companyId?: string;
+          createdAt?: string;
+          createdBy?: string;
+          id?: string;
+          matchedRuleId?: string | null;
+          matchSource?: Database["public"]["Enums"]["bankMatchSource"];
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "bankReconciliationMatch_bankAccountId_fkey";
+            columns: ["bankAccountId", "companyId"];
+            isOneToOne: false;
+            referencedRelation: "bankAccount";
+            referencedColumns: ["id", "companyId"];
+          },
+          {
+            foreignKeyName: "bankReconciliationMatch_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankReconciliationMatch_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "company";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankReconciliationMatch_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "customFieldTables";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "bankReconciliationMatch_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "integrations";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "bankReconciliationMatch_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankReconciliationMatch_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankReconciliationMatch_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankReconciliationMatch_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankReconciliationMatch_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          },
+          {
+            foreignKeyName: "bankReconciliationMatch_matchedRuleId_fkey";
+            columns: ["matchedRuleId", "companyId"];
+            isOneToOne: false;
+            referencedRelation: "bankMatchingRule";
+            referencedColumns: ["id", "companyId"];
+          },
+          {
+            foreignKeyName: "bankReconciliationMatch_reconciliationId_fkey";
+            columns: ["bankReconciliationId", "companyId", "bankAccountId"];
+            isOneToOne: false;
+            referencedRelation: "bankReconciliation";
+            referencedColumns: ["id", "companyId", "bankAccountId"];
+          },
+          {
+            foreignKeyName: "bankReconciliationMatch_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankReconciliationMatch_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankReconciliationMatch_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankReconciliationMatch_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankReconciliationMatch_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          }
+        ];
+      };
+      bankReconciliationMatchJournalLine: {
+        Row: {
+          companyId: string;
+          createdAt: string;
+          createdBy: string;
+          id: string;
+          journalLineId: string;
+          matchId: string;
+          updatedAt: string | null;
+          updatedBy: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          companyId: string;
+          createdAt?: string;
+          createdBy: string;
+          id?: string;
+          journalLineId: string;
+          matchId: string;
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+        };
+        Update: {
+          companyId?: string;
+          createdAt?: string;
+          createdBy?: string;
+          id?: string;
+          journalLineId?: string;
+          matchId?: string;
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "bankReconciliationMatchJournalLine_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankReconciliationMatchJournalLine_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "company";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankReconciliationMatchJournalLine_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "customFieldTables";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "bankReconciliationMatchJournalLine_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "integrations";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "bankReconciliationMatchJournalLine_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankReconciliationMatchJournalLine_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankReconciliationMatchJournalLine_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankReconciliationMatchJournalLine_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankReconciliationMatchJournalLine_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          },
+          {
+            foreignKeyName: "bankReconciliationMatchJournalLine_journalLineId_fkey";
+            columns: ["journalLineId", "companyId"];
+            isOneToOne: false;
+            referencedRelation: "journalLine";
+            referencedColumns: ["id", "companyId"];
+          },
+          {
+            foreignKeyName: "bankReconciliationMatchJournalLine_journalLineId_fkey";
+            columns: ["journalLineId", "companyId"];
+            isOneToOne: false;
+            referencedRelation: "journalLines";
+            referencedColumns: ["id", "companyId"];
+          },
+          {
+            foreignKeyName: "bankReconciliationMatchJournalLine_matchId_fkey";
+            columns: ["matchId", "companyId"];
+            isOneToOne: false;
+            referencedRelation: "bankReconciliationMatch";
+            referencedColumns: ["id", "companyId"];
+          },
+          {
+            foreignKeyName: "bankReconciliationMatchJournalLine_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankReconciliationMatchJournalLine_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankReconciliationMatchJournalLine_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankReconciliationMatchJournalLine_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankReconciliationMatchJournalLine_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          }
+        ];
+      };
+      bankReconciliationMatchStatementLine: {
+        Row: {
+          bankAccountId: string;
+          bankStatementLineId: string;
+          companyId: string;
+          createdAt: string;
+          createdBy: string;
+          id: string;
+          matchId: string;
+          updatedAt: string | null;
+          updatedBy: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          bankAccountId: string;
+          bankStatementLineId: string;
+          companyId: string;
+          createdAt?: string;
+          createdBy: string;
+          id?: string;
+          matchId: string;
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+        };
+        Update: {
+          bankAccountId?: string;
+          bankStatementLineId?: string;
+          companyId?: string;
+          createdAt?: string;
+          createdBy?: string;
+          id?: string;
+          matchId?: string;
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "bankReconciliationMatchStatementLine_bankAccountId_fkey";
+            columns: ["bankAccountId", "companyId"];
+            isOneToOne: false;
+            referencedRelation: "bankAccount";
+            referencedColumns: ["id", "companyId"];
+          },
+          {
+            foreignKeyName: "bankReconciliationMatchStatementLine_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankReconciliationMatchStatementLine_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "company";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankReconciliationMatchStatementLine_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "customFieldTables";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "bankReconciliationMatchStatementLine_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "integrations";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "bankReconciliationMatchStatementLine_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankReconciliationMatchStatementLine_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankReconciliationMatchStatementLine_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankReconciliationMatchStatementLine_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankReconciliationMatchStatementLine_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          },
+          {
+            foreignKeyName: "bankReconciliationMatchStatementLine_lineId_fkey";
+            columns: ["bankStatementLineId", "companyId", "bankAccountId"];
+            isOneToOne: false;
+            referencedRelation: "bankStatementLine";
+            referencedColumns: ["id", "companyId", "bankAccountId"];
+          },
+          {
+            foreignKeyName: "bankReconciliationMatchStatementLine_matchId_fkey";
+            columns: ["matchId", "companyId", "bankAccountId"];
+            isOneToOne: false;
+            referencedRelation: "bankReconciliationMatch";
+            referencedColumns: ["id", "companyId", "bankAccountId"];
+          },
+          {
+            foreignKeyName: "bankReconciliationMatchStatementLine_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankReconciliationMatchStatementLine_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankReconciliationMatchStatementLine_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankReconciliationMatchStatementLine_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankReconciliationMatchStatementLine_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          }
+        ];
+      };
+      bankStatement: {
+        Row: {
+          bankAccountId: string;
+          closingBalance: number | null;
+          companyId: string;
+          createdAt: string;
+          createdBy: string;
+          endDate: string;
+          fileName: string | null;
+          format: Database["public"]["Enums"]["bankStatementFormat"];
+          id: string;
+          importedLineCount: number;
+          openingBalance: number | null;
+          startDate: string;
+          statementSource: Database["public"]["Enums"]["bankStatementSource"];
+          updatedAt: string | null;
+          updatedBy: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          bankAccountId: string;
+          closingBalance?: number | null;
+          companyId: string;
+          createdAt?: string;
+          createdBy: string;
+          endDate: string;
+          fileName?: string | null;
+          format?: Database["public"]["Enums"]["bankStatementFormat"];
+          id?: string;
+          importedLineCount?: number;
+          openingBalance?: number | null;
+          startDate: string;
+          statementSource?: Database["public"]["Enums"]["bankStatementSource"];
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+        };
+        Update: {
+          bankAccountId?: string;
+          closingBalance?: number | null;
+          companyId?: string;
+          createdAt?: string;
+          createdBy?: string;
+          endDate?: string;
+          fileName?: string | null;
+          format?: Database["public"]["Enums"]["bankStatementFormat"];
+          id?: string;
+          importedLineCount?: number;
+          openingBalance?: number | null;
+          startDate?: string;
+          statementSource?: Database["public"]["Enums"]["bankStatementSource"];
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "bankStatement_bankAccountId_fkey";
+            columns: ["bankAccountId", "companyId"];
+            isOneToOne: false;
+            referencedRelation: "bankAccount";
+            referencedColumns: ["id", "companyId"];
+          },
+          {
+            foreignKeyName: "bankStatement_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankStatement_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "company";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankStatement_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "customFieldTables";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "bankStatement_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "integrations";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "bankStatement_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankStatement_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankStatement_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankStatement_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankStatement_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          },
+          {
+            foreignKeyName: "bankStatement_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankStatement_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankStatement_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankStatement_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankStatement_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          }
+        ];
+      };
+      bankStatementLine: {
+        Row: {
+          amount: number;
+          bankAccountId: string;
+          bankStatementId: string;
+          checkNumber: string | null;
+          companyId: string;
+          counterpartyName: string | null;
+          createdAt: string;
+          createdBy: string;
+          currencyCode: string;
+          externalLineHash: string;
+          id: string;
+          matchStatus: Database["public"]["Enums"]["bankStatementLineStatus"];
+          memo: string | null;
+          rawPayload: Json | null;
+          reference: string | null;
+          transactionDate: string;
+          updatedAt: string | null;
+          updatedBy: string | null;
+          valueDate: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount: number;
+          bankAccountId: string;
+          bankStatementId: string;
+          checkNumber?: string | null;
+          companyId: string;
+          counterpartyName?: string | null;
+          createdAt?: string;
+          createdBy: string;
+          currencyCode: string;
+          externalLineHash: string;
+          id?: string;
+          matchStatus?: Database["public"]["Enums"]["bankStatementLineStatus"];
+          memo?: string | null;
+          rawPayload?: Json | null;
+          reference?: string | null;
+          transactionDate: string;
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+          valueDate?: string | null;
+        };
+        Update: {
+          amount?: number;
+          bankAccountId?: string;
+          bankStatementId?: string;
+          checkNumber?: string | null;
+          companyId?: string;
+          counterpartyName?: string | null;
+          createdAt?: string;
+          createdBy?: string;
+          currencyCode?: string;
+          externalLineHash?: string;
+          id?: string;
+          matchStatus?: Database["public"]["Enums"]["bankStatementLineStatus"];
+          memo?: string | null;
+          rawPayload?: Json | null;
+          reference?: string | null;
+          transactionDate?: string;
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+          valueDate?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "bankStatementLine_bankAccountId_fkey";
+            columns: ["bankAccountId", "companyId"];
+            isOneToOne: false;
+            referencedRelation: "bankAccount";
+            referencedColumns: ["id", "companyId"];
+          },
+          {
+            foreignKeyName: "bankStatementLine_bankStatementId_fkey";
+            columns: ["bankStatementId", "companyId", "bankAccountId"];
+            isOneToOne: false;
+            referencedRelation: "bankStatement";
+            referencedColumns: ["id", "companyId", "bankAccountId"];
+          },
+          {
+            foreignKeyName: "bankStatementLine_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankStatementLine_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "company";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankStatementLine_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "customFieldTables";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "bankStatementLine_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "integrations";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "bankStatementLine_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankStatementLine_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankStatementLine_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankStatementLine_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankStatementLine_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          },
+          {
+            foreignKeyName: "bankStatementLine_currencyCode_fkey";
+            columns: ["currencyCode"];
+            isOneToOne: false;
+            referencedRelation: "currencyCode";
+            referencedColumns: ["code"];
+          },
+          {
+            foreignKeyName: "bankStatementLine_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankStatementLine_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankStatementLine_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankStatementLine_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bankStatementLine_updatedBy_fkey";
             columns: ["updatedBy"];
             isOneToOne: false;
             referencedRelation: "userDefaults";
@@ -50245,6 +51849,7 @@ export type Database = {
       payment: {
         Row: {
           bankAccount: string;
+          checkNumber: string | null;
           companyId: string;
           createdAt: string;
           createdBy: string;
@@ -50259,6 +51864,7 @@ export type Database = {
           memo: string | null;
           paymentDate: string;
           paymentId: string;
+          paymentMethod: Database["public"]["Enums"]["paymentMethod"] | null;
           paymentType: Database["public"]["Enums"]["paymentType"];
           postedAt: string | null;
           postedBy: string | null;
@@ -50279,6 +51885,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           bankAccount: string;
+          checkNumber?: string | null;
           companyId: string;
           createdAt?: string;
           createdBy: string;
@@ -50293,6 +51900,7 @@ export type Database = {
           memo?: string | null;
           paymentDate: string;
           paymentId: string;
+          paymentMethod?: Database["public"]["Enums"]["paymentMethod"] | null;
           paymentType: Database["public"]["Enums"]["paymentType"];
           postedAt?: string | null;
           postedBy?: string | null;
@@ -50312,6 +51920,7 @@ export type Database = {
         };
         Update: {
           bankAccount?: string;
+          checkNumber?: string | null;
           companyId?: string;
           createdAt?: string;
           createdBy?: string;
@@ -50326,6 +51935,7 @@ export type Database = {
           memo?: string | null;
           paymentDate?: string;
           paymentId?: string;
+          paymentMethod?: Database["public"]["Enums"]["paymentMethod"] | null;
           paymentType?: Database["public"]["Enums"]["paymentType"];
           postedAt?: string | null;
           postedBy?: string | null;
@@ -94196,12 +95806,17 @@ export type Database = {
         Row: {
           accountType: Database["public"]["Enums"]["accountType"] | null;
           active: boolean;
+          allowability: Database["public"]["Enums"]["accountAllowability"];
+          cashFlowCategory:
+            | Database["public"]["Enums"]["cashFlowCategory"]
+            | null;
           class: Database["public"]["Enums"]["glAccountClass"] | null;
           companyGroupId: string;
           consolidatedRate: Database["public"]["Enums"]["glConsolidatedRate"];
           createdAt: string;
           createdBy: string;
           customFields: Json | null;
+          elementOfCost: Database["public"]["Enums"]["elementOfCost"] | null;
           id: string;
           incomeBalance: Database["public"]["Enums"]["glIncomeBalance"];
           isGroup: boolean;
@@ -94210,6 +95825,7 @@ export type Database = {
           number: string | null;
           parentId: string | null;
           tags: string[] | null;
+          unallowableReason: string | null;
           updatedAt: string | null;
           updatedBy: string | null;
         };
@@ -94217,6 +95833,12 @@ export type Database = {
         Insert: {
           accountType?: Database["public"]["Enums"]["accountType"] | null;
           active?: boolean | null;
+          allowability?:
+            | Database["public"]["Enums"]["accountAllowability"]
+            | null;
+          cashFlowCategory?:
+            | Database["public"]["Enums"]["cashFlowCategory"]
+            | null;
           class?: Database["public"]["Enums"]["glAccountClass"] | null;
           companyGroupId?: string | null;
           consolidatedRate?:
@@ -94225,6 +95847,7 @@ export type Database = {
           createdAt?: string | null;
           createdBy?: string | null;
           customFields?: Json | null;
+          elementOfCost?: Database["public"]["Enums"]["elementOfCost"] | null;
           id?: string | null;
           incomeBalance?: Database["public"]["Enums"]["glIncomeBalance"] | null;
           isGroup?: boolean | null;
@@ -94233,12 +95856,19 @@ export type Database = {
           number?: string | null;
           parentId?: string | null;
           tags?: string[] | null;
+          unallowableReason?: string | null;
           updatedAt?: string | null;
           updatedBy?: string | null;
         };
         Update: {
           accountType?: Database["public"]["Enums"]["accountType"] | null;
           active?: boolean | null;
+          allowability?:
+            | Database["public"]["Enums"]["accountAllowability"]
+            | null;
+          cashFlowCategory?:
+            | Database["public"]["Enums"]["cashFlowCategory"]
+            | null;
           class?: Database["public"]["Enums"]["glAccountClass"] | null;
           companyGroupId?: string | null;
           consolidatedRate?:
@@ -94247,6 +95877,7 @@ export type Database = {
           createdAt?: string | null;
           createdBy?: string | null;
           customFields?: Json | null;
+          elementOfCost?: Database["public"]["Enums"]["elementOfCost"] | null;
           id?: string | null;
           incomeBalance?: Database["public"]["Enums"]["glIncomeBalance"] | null;
           isGroup?: boolean | null;
@@ -94255,6 +95886,7 @@ export type Database = {
           number?: string | null;
           parentId?: string | null;
           tags?: string[] | null;
+          unallowableReason?: string | null;
           updatedAt?: string | null;
           updatedBy?: string | null;
         };
@@ -119216,9 +120848,17 @@ export type Database = {
       approvalStatus: "Pending" | "Approved" | "Rejected" | "Cancelled";
       assemblyInstructionStatus: "Draft" | "Published" | "Archived";
       assemblyStepStatus: "Todo" | "Review" | "Done";
+      bankMatchSource: "Manual" | "Exact" | "Rule" | "PreCleared";
+      bankReconciliationStatus: "In Progress" | "Completed";
+      bankRuleActionType: "SuggestJournal" | "AutoMatch" | "Exclude";
+      bankRuleDirection: "Inflow" | "Outflow" | "Both";
+      bankStatementFormat: "CSV" | "OFX" | "CAMT053" | "BAI2" | "MT940" | "API";
+      bankStatementLineStatus: "Unmatched" | "Matched" | "Excluded";
+      bankStatementSource: "Import" | "Feed" | "Manual";
       batchType: "Sequential" | "Simultaneous";
       budgetControl: "None" | "Warn" | "Block";
       capacityResourceKind: "WorkCenter" | "OperatorPool" | "Employee";
+      cashFlowCategory: "Operating" | "Investing" | "Financing" | "Cash";
       changeOrderChangeType:
         | "Version"
         | "Revision"
@@ -119681,7 +121321,8 @@ export type Database = {
         | "Project Transfer"
         | "Burden"
         | "Project Close"
-        | "Service Job";
+        | "Service Job"
+        | "Historical";
       journalEntryStatus:
         | "Draft"
         | "Posted"
@@ -119856,6 +121497,14 @@ export type Database = {
         | "Consumable"
         | "Fixture"
         | "Lease";
+      paymentMethod:
+        | "ACH"
+        | "Wire"
+        | "Check"
+        | "SEPA"
+        | "Card"
+        | "Cash"
+        | "Other";
       paymentRequestStatus: "Planned" | "Ready" | "Sent" | "Paid" | "Cancelled";
       paymentStatus: "Draft" | "Posted" | "Voided";
       paymentTermCalculationMethod: "Net" | "End of Month" | "Day of Month";

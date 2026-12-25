@@ -235,6 +235,30 @@ describe("buildRowTransforms", () => {
     expect(out).toEqual({ id: "new", companyId: "target-co" });
   });
 
+  const account = fk("bankAccountId", "bankAccount");
+  const statement = {
+    column: "bankAccountId",
+    refTable: "bankStatement",
+    refColumn: "bankAccountId"
+  };
+  it.each([
+    { first: account, second: statement },
+    { first: statement, second: account }
+  ])(
+    "remaps a statement line's bank account when $first.refTable comes first",
+    ({ first, second }) => {
+      const t = table(
+        "bankStatementLine",
+        [col("bankAccountId")],
+        [first, second]
+      );
+      const idMaps = new Map([["bankAccount", new Map([["old", "new"]])]]);
+      expect(apply(t, { bankAccountId: "old" }, ctx({ idMaps }))).toEqual({
+        bankAccountId: "new"
+      });
+    }
+  );
+
   it("collapses a user/employee FK to the importing user", () => {
     const t = table(
       "salesOrder",

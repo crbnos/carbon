@@ -868,6 +868,7 @@ export const intercompanyTransactionValidator = z
 export const journalEntrySourceTypes = [
   "Manual",
   "Opening Balance",
+  "Historical",
   "Purchase Receipt",
   "Purchase Invoice",
   "Purchase Return",

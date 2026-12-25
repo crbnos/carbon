@@ -320,16 +320,12 @@ export function getJournalPostingPolicyDecision(args: {
   const config = settings.sourceTypes[sourceType];
 
   if (policy.representation === "journal") {
-    // Manual journals are NEVER synced — the external ledger owns manual
-    // journals (payroll, etc.) and they can touch arbitrary/unmapped accounts.
-    // Every other automated journal-represented posting always pushes; there is
-    // no per-source-type on/off (granularity remains configurable).
+    // These entries are already represented in the external ledger.
     if (policy.syncable === false) {
       return {
         kind: "exclude",
         reason: "MANUAL_DISABLED",
-        message:
-          "Manual journals are never synced — the external ledger owns manual journals; Carbon syncs only its automated postings"
+        message: `${sourceType} journals are excluded from posting sync`
       };
     }
 

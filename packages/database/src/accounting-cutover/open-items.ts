@@ -52,9 +52,9 @@ const PROJECT_AND_SERVICE_WIP_DESCRIPTION =
 /**
  * Comparative pre-cutover Historical journals carry summary GL history and
  * must never leak into open items. Legacy journals with a null source still
- * count. Cast to text until the source enum includes Historical.
+ * count.
  */
-const EXCLUDE_HISTORICAL_JOURNALS = sql<boolean>`${sql.ref("journal.sourceType")}::text IS DISTINCT FROM 'Historical'`;
+const EXCLUDE_HISTORICAL_JOURNALS = sql<boolean>`${sql.ref("journal.sourceType")} IS DISTINCT FROM 'Historical'`;
 
 /**
  * An open item before its account class is known. `basis` says how its

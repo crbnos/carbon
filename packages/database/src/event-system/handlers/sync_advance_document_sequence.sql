@@ -17,6 +17,7 @@ BEGIN
 
   -- A new numbered table is added here and attached in attachments.ts.
   v_column := CASE p_table
+    WHEN 'bankReconciliation' THEN 'reconciliationId'
     WHEN 'changeOrder' THEN 'changeOrderId'
     WHEN 'customer' THEN 'readableId'
     WHEN 'customerContract' THEN 'customerContractId'

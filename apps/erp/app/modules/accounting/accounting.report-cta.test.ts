@@ -29,6 +29,7 @@ function account(
     isSystem: false,
     incomeBalance: "Balance Sheet",
     accountType: "Equity - No Close",
+    cashFlowCategory: null,
     consolidatedRate: "Current",
     createdAt: "2026-01-01T00:00:00Z",
     createdBy: "user",

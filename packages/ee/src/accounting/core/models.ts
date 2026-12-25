@@ -426,10 +426,8 @@ export type PostingPolicyEntry = {
     | "per-party"
     | null;
   /**
-   * `false` ONLY for `Manual` — manual journals are NEVER synced in any engine.
-   * They can touch arbitrary/unmapped accounts, and the external ledger owns
-   * manual journals (payroll, etc.); Carbon syncs only its automated postings.
-   * Omitted ⇒ syncable (every automated posting type).
+   * Manual journals, opening balances and imported history belong to the
+   * external ledger already. Only Carbon's automated postings can sync.
    */
   syncable?: boolean;
   defaultEnabled: boolean;
@@ -456,6 +454,12 @@ export const POSTING_POLICY: Record<
   // provider brings theirs), so Carbon's opening-balance journal NEVER syncs —
   // same policy as Manual, to avoid double-counting.
   "Opening Balance": {
+    representation: "journal",
+    syncable: false,
+    defaultEnabled: false,
+    defaultGranularity: "individual"
+  },
+  Historical: {
     representation: "journal",
     syncable: false,
     defaultEnabled: false,

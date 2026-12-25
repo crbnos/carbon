@@ -242,6 +242,8 @@ export type AccountReference = { table: string; column: string } & (
  * keeping the target's own row.
  */
 export const REFERENCE_POLICY: readonly AccountReference[] = [
+  { table: "bankAccount", column: "glAccountId", policy: "repoint" },
+  { table: "bankMatchingRule", column: "targetAccountId", policy: "repoint" },
   { table: "shippingMethod", column: "carrierAccountId", policy: "repoint" },
   { table: "purchaseOrderLine", column: "accountId", policy: "repoint" },
   // A rejected amendment can restore this saved line after the import.

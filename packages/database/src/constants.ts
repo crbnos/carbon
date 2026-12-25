@@ -55,9 +55,17 @@ export const Constants = {
       approvalStatus: ["Pending", "Approved", "Rejected", "Cancelled"],
       assemblyInstructionStatus: ["Draft", "Published", "Archived"],
       assemblyStepStatus: ["Todo", "Review", "Done"],
+      bankMatchSource: ["Manual", "Exact", "Rule", "PreCleared"],
+      bankReconciliationStatus: ["In Progress", "Completed"],
+      bankRuleActionType: ["SuggestJournal", "AutoMatch", "Exclude"],
+      bankRuleDirection: ["Inflow", "Outflow", "Both"],
+      bankStatementFormat: ["CSV", "OFX", "CAMT053", "BAI2", "MT940", "API"],
+      bankStatementLineStatus: ["Unmatched", "Matched", "Excluded"],
+      bankStatementSource: ["Import", "Feed", "Manual"],
       batchType: ["Sequential", "Simultaneous"],
       budgetControl: ["None", "Warn", "Block"],
       capacityResourceKind: ["WorkCenter", "OperatorPool", "Employee"],
+      cashFlowCategory: ["Operating", "Investing", "Financing", "Cash"],
       changeOrderChangeType: [
         "Version",
         "Revision",
@@ -556,7 +564,8 @@ export const Constants = {
         "Project Transfer",
         "Burden",
         "Project Close",
-        "Service Job"
+        "Service Job",
+        "Historical"
       ],
       journalEntryStatus: [
         "Draft",
@@ -747,6 +756,7 @@ export const Constants = {
         "Fixture",
         "Lease"
       ],
+      paymentMethod: ["ACH", "Wire", "Check", "SEPA", "Card", "Cash", "Other"],
       paymentRequestStatus: ["Planned", "Ready", "Sent", "Paid", "Cancelled"],
       paymentStatus: ["Draft", "Posted", "Voided"],
       paymentTermCalculationMethod: ["Net", "End of Month", "Day of Month"],

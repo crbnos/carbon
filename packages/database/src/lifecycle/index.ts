@@ -18,6 +18,8 @@ export { accountingSyncOperationStatus } from "./accountingSyncOperation";
 export { approvalRequestStatus } from "./approvalRequest";
 export { assemblyInstructionStatus } from "./assemblyInstruction";
 export { assemblyInstructionStepStatus } from "./assemblyInstructionStep";
+export { bankReconciliationStatus } from "./bankReconciliation";
+export { bankStatementLineMatchStatus } from "./bankStatementLine";
 export { changeOrderStatus } from "./changeOrder";
 export { changeOrderActionTaskStatus } from "./changeOrderActionTask";
 export { chargeStatus } from "./charge";
