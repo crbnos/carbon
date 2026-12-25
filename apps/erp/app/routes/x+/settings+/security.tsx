@@ -351,10 +351,12 @@ function SsoDomainRow({
 }
 
 function UsageReportNames({
+  instanceNames,
   companyReports,
   includeNames,
   canEdit
 }: {
+  instanceNames: boolean;
   companyReports: boolean;
   includeNames: boolean;
   canEdit: boolean;
@@ -384,12 +386,16 @@ function UsageReportNames({
           </Trans>
         }
         note={
-          companyReports ? undefined : (
+          !companyReports ? (
             <Trans>
               Usage reports are switched off for this company, so nothing is
               sent.
             </Trans>
-          )
+          ) : !instanceNames ? (
+            <Trans>
+              Carbon has switched names off, so each person appears as a code.
+            </Trans>
+          ) : undefined
         }
         checked={companyReports && includeNames}
         onCheckedChange={(checked) =>
@@ -398,7 +404,12 @@ function UsageReportNames({
             { method: "post" }
           )
         }
-        disabled={!companyReports || fetcher.state !== "idle" || !canEdit}
+        disabled={
+          !companyReports ||
+          (!instanceNames && !includeNames) ||
+          fetcher.state !== "idle" ||
+          !canEdit
+        }
       />
     </SettingToggleGroup>
   );
@@ -757,6 +768,7 @@ export default function Security() {
 
         {usageReports?.instanceReports && (
           <UsageReportNames
+            instanceNames={usageReports.instanceNames}
             companyReports={usageReports.companyReports}
             includeNames={usageReports.includeNames}
             canEdit={canEdit}

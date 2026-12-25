@@ -143,6 +143,7 @@ describe("including names in usage reports", () => {
     // An instance ships dormant, and the page shows no card for it.
     expect(await getUsageReportSettings(ctx, {})).toBeOk({
       instanceReports: false,
+      instanceNames: false,
       companyReports: true,
       includeNames: false
     });

@@ -459,6 +459,32 @@ BEGIN
   EXECUTE 'RESET SESSION AUTHORIZATION';
   ASSERT (SELECT NOT rolcanlogin FROM pg_roles WHERE rolname = 'telemetry_reader'),
     'the reader cannot log in until it is opened';
+  -- Anything else it could reach stops it, until someone accepts that schema.
+  CREATE SCHEMA telemetry_probe;
+  GRANT USAGE ON SCHEMA telemetry_probe TO PUBLIC;
+  BEGIN
+    PERFORM telemetry.open_reader();
+    RAISE EXCEPTION 'opened a reader that can use another schema';
+  EXCEPTION WHEN raise_exception THEN
+    ASSERT SQLERRM = 'telemetry: telemetry_reader can also use the schemas: telemetry_probe', SQLERRM;
+  END;
+  ASSERT (SELECT NOT rolcanlogin FROM pg_roles WHERE rolname = 'telemetry_reader'),
+    'a refused reader cannot log in';
+  BEGIN
+    PERFORM telemetry.open_reader(ARRAY['telemetry_probe']);
+    ASSERT (SELECT rolcanlogin FROM pg_roles WHERE rolname = 'telemetry_reader'), 'an accepted schema does not stop it';
+    RAISE EXCEPTION 'undo';
+  EXCEPTION WHEN raise_exception THEN
+    ASSERT SQLERRM = 'undo', SQLERRM;
+  END;
+  DROP SCHEMA telemetry_probe;
+  BEGIN
+    UPDATE telemetry.instance SET "environment" = 'controlled';
+    PERFORM telemetry.open_reader();
+    RAISE EXCEPTION 'opened a reader in a controlled environment';
+  EXCEPTION WHEN raise_exception THEN
+    ASSERT SQLERRM = 'telemetry: a controlled environment gets no pull login', SQLERRM;
+  END;
   CREATE TEMP TABLE had_public ON COMMIT DROP AS
     SELECT rolname FROM pg_roles WHERE rolname <> 'telemetry_reader' AND has_schema_privilege(rolname, 'public', 'USAGE');
   PERFORM telemetry.open_reader();
@@ -466,6 +492,8 @@ BEGIN
   SELECT string_agg(rolname, ', ') INTO missed FROM had_public
    WHERE rolname !~ '^pg_' AND NOT has_schema_privilege(rolname, 'public', 'USAGE');
   ASSERT missed IS NULL, format('roles that lost the public schema: %s', missed);
+  ASSERT NOT has_schema_privilege('telemetry_reader', 'net', 'USAGE'),
+    'the reader cannot see the requests the database sends';
   EXECUTE 'SET LOCAL SESSION AUTHORIZATION telemetry_reader';
   ASSERT telemetry.report(co, day, day) IS NOT NULL, 'an opened reader can pull a report';
   ASSERT EXISTS (SELECT 1 FROM telemetry.companies() WHERE "companyId" = co), 'and list companies';
@@ -497,7 +525,7 @@ BEGIN
      AND p.proname NOT IN ('person_hash', 'record_hash')
      AND NOT coalesce('search_path=pg_catalog, pg_temp' = ANY (p.proconfig), false);
   ASSERT missed IS NULL, format('functions that search pg_temp first: %s', missed);
-  RAISE NOTICE 'PASS an opened reader reaches nothing in public, runs nothing of its own, and no other role loses anything';
+  RAISE NOTICE 'PASS an opened reader reaches no other schema it was not opened with, runs nothing of its own, and no other role loses anything';
 END
 $proof$;
 

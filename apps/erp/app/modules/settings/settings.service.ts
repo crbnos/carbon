@@ -4049,10 +4049,12 @@ export async function getUsageReportSettings(
 ) {
   const { rows } = await sql<{
     instanceReports: boolean;
+    instanceNames: boolean;
     companyReports: boolean;
     includeNames: boolean;
   }>`
     SELECT i."level" <> 'off' AS "instanceReports",
+      i."level" = 'on' AS "instanceNames",
       c."usageReportLevel" <> 'off' AS "companyReports",
       c."usageReportLevel" = 'on' AS "includeNames"
     FROM telemetry.instance i

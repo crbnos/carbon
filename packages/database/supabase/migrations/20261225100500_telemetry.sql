@@ -20,8 +20,10 @@
 -- Whoever runs the instance sets its level with telemetry.set_level, and
 -- switches a table or one of its fields off with telemetry.set_collected. A
 -- company's admin includes people's names, or leaves them out, in Settings >
--- Security. A day reporting was off for any part of is never sent, also once it
--- is back on, and records created on it are left out of the counts.
+-- Security. A day reporting was switched off for any part of is never sent, also
+-- once it is back on, and records created on it are left out of the counts. The
+-- `off` an instance ships with does not count: its first reports can cover days
+-- before the switch-on.
 --
 -- Read from each collected table: id, createdAt, createdBy, the enum column
 -- `type`, updatedAt and updatedBy. User ids leave only as person hashes, and
@@ -749,7 +751,10 @@ TO telemetry_reader;
 -- that exists gets its own USAGE, and PUBLIC loses it: nothing changes for them,
 -- and a role made later needs a GRANT. Run here rather than by the migration, so
 -- that an instance Carbon does not pull from keeps its privileges as they are.
-CREATE OR REPLACE FUNCTION telemetry.open_reader()
+--
+-- Refuses while the reader can use any other schema, unless p_accept names it:
+-- whoever opens the reader has then looked at what that schema holds.
+CREATE OR REPLACE FUNCTION telemetry.open_reader(p_accept TEXT[] DEFAULT '{}')
 RETURNS VOID
 LANGUAGE plpgsql
 SECURITY INVOKER
@@ -760,8 +765,12 @@ DECLARE
   v_schema TEXT;
   v_left TEXT;
 BEGIN
+  IF (SELECT "environment" FROM telemetry.instance WHERE "id") = 'controlled' THEN
+    RAISE EXCEPTION 'telemetry: a controlled environment gets no pull login';
+  END IF;
+
   -- `net` (pg_net) holds the requests the database sends. Where a role of
-  -- Supabase's owns it, this cannot close it, and the warning below names it.
+  -- Supabase's owns it, this cannot close it, and the check below names it.
   FOR v_schema IN
     SELECT nspname FROM pg_catalog.pg_namespace
     WHERE nspname = 'public' OR (nspname = 'net' AND pg_has_role(nspowner, 'USAGE'))
@@ -782,9 +791,11 @@ BEGIN
   FROM pg_catalog.pg_namespace n
   WHERE n.nspname NOT IN ('pg_catalog', 'information_schema', 'telemetry')
     AND n.nspname !~ '^pg_(toast|temp)'
+    AND n.nspname <> ALL (coalesce(p_accept, '{}'))
     AND has_schema_privilege('telemetry_reader', n.oid, 'USAGE');
   IF v_left IS NOT NULL THEN
-    RAISE WARNING 'telemetry: telemetry_reader can also use the schemas: %', v_left;
+    RAISE EXCEPTION 'telemetry: telemetry_reader can also use the schemas: %', v_left
+      USING HINT = 'Take USAGE on them from PUBLIC, or accept them by name: telemetry.open_reader(ARRAY[''schema'']).';
   END IF;
   -- Every role can read what was set with ALTER DATABASE or ALTER ROLE.
   SELECT string_agg(DISTINCT split_part(c, '=', 1), ', ') INTO v_left
