@@ -737,6 +737,9 @@ export const path = {
     closeIssue: (id: string) => generatePath(`${x}/issue/${id}/close`),
     companies: `${x}/settings/companies`,
     company: `${x}/settings/company`,
+    companyBankAccount: (id: string) =>
+      generatePath(`${x}/accounting/bank-accounts/${id}`),
+    companyBankAccounts: `${x}/accounting/bank-accounts`,
     companySwitch: (companyId: string) =>
       generatePath(`${x}/settings/company/switch/${companyId}`),
     completeTrainingAssignment: (id: string) =>
@@ -1610,6 +1613,7 @@ export const path = {
     holiday: (id: string) => generatePath(`${x}/people/holidays/${id}`),
     holidays: `${x}/people/holidays`,
     import: (tableId: string) => generatePath(`${x}/shared/import/${tableId}`),
+    importBankStatement: `${x}/accounting/bank-accounts/import`,
     incomeStatement: `${x}/reports/income-statement`,
     incomeStatementLedger: (id: string) =>
       generatePath(`${x}/reports/income-statement/${id}`),
@@ -1990,6 +1994,7 @@ export const path = {
     newChartOfAccount: `${x}/accounting/charts/new`,
     newChartOfAccountGroup: `${x}/accounting/charts/new-group`,
     newCompany: `${x}/settings/company/new`,
+    newCompanyBankAccount: `${x}/accounting/bank-accounts/new`,
     newCompanyInGroup: `${x}/settings/companies/new`,
     newConsumable: `${x}/consumable/new`,
     newConsumableSupplier: (id: string) =>
