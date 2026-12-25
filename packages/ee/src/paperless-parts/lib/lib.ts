@@ -5,6 +5,7 @@
 import { openai } from "@ai-sdk/openai";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { Database } from "@carbon/database";
+import { round } from "@carbon/database/precision";
 import { storage } from "@carbon/files";
 import { supportedModelTypes } from "@carbon/files/cad";
 import { TiptapText } from "@carbon/files/markdown";
@@ -589,6 +590,7 @@ export async function getOrCreateMaterial(
   itemId: string;
   unitOfMeasureCode: string;
   quantity: number;
+  partsPerUnit: number | null;
 } | null> {
   if (
     args.input.process?.name?.toLowerCase().includes("laser") ||
@@ -628,6 +630,13 @@ export async function getOrCreateMaterial(
     const quantity = materialPropertiesResult.quantity
       ? 1 / materialPropertiesResult.quantity
       : args.input.quantities?.[0]?.quantity || 1;
+    // The AI value is parts per sheet. A fraction below 1 is not a parts-per-unit
+    // count, so it stays null and the line keeps its plain quantity.
+    const partsPerUnit =
+      materialPropertiesResult.quantity &&
+      materialPropertiesResult.quantity >= 1
+        ? round(materialPropertiesResult.quantity, 0)
+        : null;
 
     let materialQuery = carbon
       .from("material")
@@ -700,7 +709,8 @@ export async function getOrCreateMaterial(
       return {
         itemId: item.data[0]?.id ?? "",
         unitOfMeasureCode: item.data[0]?.unitOfMeasureCode ?? "EA",
-        quantity
+        quantity,
+        partsPerUnit
       };
     } else {
       const readableId = getMaterialId({
@@ -770,7 +780,8 @@ export async function getOrCreateMaterial(
       return {
         itemId: itemInsert.data.id,
         unitOfMeasureCode: itemInsert.data.unitOfMeasureCode ?? "EA",
-        quantity
+        quantity,
+        partsPerUnit
       };
     }
   }
@@ -2092,6 +2103,7 @@ export async function createPartFromComponent(
         itemId: material.itemId,
         itemType: "Material",
         quantity: material.quantity,
+        partsPerUnit: material.partsPerUnit,
         methodType: defaultMethodType,
         companyId,
         createdBy,
@@ -3225,6 +3237,7 @@ export async function insertQuoteLines(
                           comp.material?.name ??
                           "",
                         quantity: materialResult.quantity,
+                        partsPerUnit: materialResult.partsPerUnit,
                         unitCost: 0,
                         unitOfMeasureCode: materialResult.unitOfMeasureCode,
                         order: materialOrder++,
