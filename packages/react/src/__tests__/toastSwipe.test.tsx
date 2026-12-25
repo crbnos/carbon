@@ -42,6 +42,10 @@ function dragAcross(target: Element) {
 }
 
 async function showToast(coarsePointer: boolean) {
+  // Sonner removes a swiped toast on a 200 ms timer. A real one can fire after
+  // the file's DOM goes, where React's setState finds no `window` and the run
+  // fails with every test passed. A fake one stops with the test.
+  vi.useFakeTimers();
   vi.spyOn(window, "matchMedia").mockImplementation(
     (query) =>
       ({
@@ -66,7 +70,7 @@ async function showToast(coarsePointer: boolean) {
   // Sonner adds a toast on the next tick.
   await act(async () => {
     toast.error("Select a backup file");
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await vi.advanceTimersByTimeAsync(0);
   });
 }
 
@@ -76,6 +80,8 @@ afterEach(() => {
   root = undefined;
   container = undefined;
   toast.dismiss();
+  vi.clearAllTimers();
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
