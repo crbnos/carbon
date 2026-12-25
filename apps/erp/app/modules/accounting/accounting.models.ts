@@ -7,6 +7,7 @@ import { Constants } from "@carbon/database";
 import type { GateLevel } from "@carbon/database/access";
 import { Permissions } from "@carbon/database/access";
 import { classOfAccountType } from "@carbon/database/account-import";
+import { CASH_FLOW_CATEGORIES } from "@carbon/database/cash-flow";
 import { isReportDate, postingYearRefusal } from "@carbon/utils/accounting";
 import { dateYearRangeMessage, isDateInYearRange } from "@carbon/utils/date";
 import { z } from "zod";
@@ -458,6 +459,33 @@ export function accountClassMatchesIncomeBalance(account: {
   );
 }
 
+/** The form sends "" to clear. An omitted field keeps the stored override. */
+export const cashFlowCategoryInput = z
+  .enum(CASH_FLOW_CATEGORIES)
+  .or(z.literal("").transform(() => null))
+  .nullish();
+
+export function checkAccountCashFlow(
+  account: {
+    cashFlowCategory?: string | null;
+    incomeBalance: string;
+    isGroup?: boolean;
+  },
+  ctx: z.RefinementCtx
+) {
+  if (
+    account.cashFlowCategory &&
+    (account.isGroup || account.incomeBalance !== "Balance Sheet")
+  ) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["cashFlowCategory"],
+      message:
+        "Only balance sheet posting accounts can have a cash flow category"
+    });
+  }
+}
+
 export const accountValidator = z
   .object({
     id: zfd.text(z.string().optional()),
@@ -477,12 +505,14 @@ export const accountValidator = z
       error: "Class is required"
     }),
     consolidatedRate: z.enum(consolidatedRateTypes),
+    cashFlowCategory: cashFlowCategoryInput,
     // Empty keeps the stored value; a new account takes the column default,
     // Allowable.
     allowability: zfd.text(z.enum(accountAllowabilities).optional()),
     unallowableReason: zfd.text(z.string().trim().optional()),
     elementOfCost: zfd.text(z.enum(elementsOfCost).optional())
   })
+  .superRefine(checkAccountCashFlow)
   .refine(
     (data) => {
       if (["Asset", "Liability", "Equity"].includes(data.class)) {

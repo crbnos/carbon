@@ -22,6 +22,7 @@ import {
 } from "@carbon/database/account-import";
 import { toBaseAmount } from "@carbon/database/accounting-currency";
 import { dayBeforeCutover } from "@carbon/database/accounting-cutover";
+import { CASH_FLOW_CATEGORIES } from "@carbon/database/cash-flow";
 import {
   debitSigned,
   isAccountClass,
@@ -2563,13 +2564,17 @@ export function mapTrialBalanceAccounts(
 // exist; the default accounts file says which of them each default role uses.
 // Pure: the route plans and applies the rows.
 
+/** Maximum characters in each chart or default accounts CSV. */
+export const MAX_CHART_CSV_LENGTH = 2_000_000;
+
 /** The columns of the chart template, in order. */
 export const CHART_CSV_COLUMNS = [
   "Account Number",
   "Account Name",
   "Class",
   "Type",
-  "Group"
+  "Group",
+  "Cash Flow Category"
 ] as const;
 
 type ChartTemplateRow = Record<(typeof CHART_CSV_COLUMNS)[number], string>;
@@ -2592,7 +2597,8 @@ export function chartTemplate(ctx: AccountImportContext): ChartTemplateRow[] {
       "Account Name": a.name,
       Class: a.class ?? "",
       Type: a.accountType ?? "",
-      Group: a.parentId ? (groupName.get(a.parentId) ?? "") : ""
+      Group: a.parentId ? (groupName.get(a.parentId) ?? "") : "",
+      "Cash Flow Category": a.cashFlowCategory ?? ""
     }));
 }
 
@@ -2665,6 +2671,7 @@ export type AccountImportCsvError =
   | { code: "missing-group"; line: number }
   | { code: "missing-key"; line: number }
   | { code: "invalid-inactive"; line: number }
+  | { code: "invalid-cash-flow-category"; line: number; value: string }
   | { code: "invalid-class"; line: number; value: string };
 
 type CsvResult<Row> =
@@ -2814,6 +2821,7 @@ const CHART_COLUMN_ALIASES = {
     "parent",
     "report group"
   ],
+  cashFlowCategory: ["cash flow category", "cashflowcategory"],
   status: ["status", "active", "is active", "account status"]
 } as const;
 
@@ -2938,7 +2946,25 @@ export function parseChartCsv(csv: string): CsvResult<ChartImportRow> {
       (typeValue ? normalizeAccountType(typeValue) : null) ?? typeInClass;
 
     if (!number || !name || !group) continue;
-    rows.push({ line, number, name, class: accountClass, accountType, group });
+    const row: ChartImportRow = {
+      line,
+      number,
+      name,
+      class: accountClass,
+      accountType,
+      group
+    };
+    if (columns.cashFlowCategory !== undefined) {
+      const value = read("cashFlowCategory");
+      row.cashFlowCategory =
+        CASH_FLOW_CATEGORIES.find(
+          (category) => normalize(category) === normalize(value)
+        ) ?? null;
+      if (value && !row.cashFlowCategory) {
+        errors.push({ code: "invalid-cash-flow-category", line, value });
+      }
+    }
+    rows.push(row);
   }
 
   if (!rows.length && !errors.length) errors.push({ code: "empty-file" });

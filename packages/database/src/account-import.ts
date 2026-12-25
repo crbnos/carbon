@@ -20,6 +20,7 @@ import {
   ACCOUNT_DEFAULT_COLUMNS,
   isFeatureAccountDefault
 } from "./accounting-cutover/shared.ts";
+import type { CashFlowCategory } from "./cash-flow.ts";
 import { Constants } from "./constants.ts";
 import { hasDefaultFallback } from "./journal-posting-status.ts";
 import type { AccountClass } from "./ledger.ts";
@@ -408,6 +409,8 @@ export type ChartImportRow = {
   name: string;
   class: AccountClass | null;
   accountType: AccountType | null;
+  /** Absent keeps a claimed account's override. Null restores its type's default. */
+  cashFlowCategory?: CashFlowCategory | null;
   group: string;
 };
 
@@ -426,11 +429,13 @@ export type ChartAccount = {
   name: string;
   class: AccountClass | null;
   accountType: AccountType | null;
+  cashFlowCategory?: CashFlowCategory | null;
   incomeBalance: "Balance Sheet" | "Income Statement";
   parentId: string | null;
   isGroup: boolean;
   isSystem: boolean;
   active: boolean;
+  hasActiveBankRegister?: boolean;
 };
 
 export type AccountUsage = {
@@ -476,6 +481,7 @@ export type AccountImportError =
   | { code: "duplicate-number"; line: number; firstLine: number; value: string }
   | { code: "duplicate-name"; line: number; firstLine: number; value: string }
   | { code: "missing-class"; line: number }
+  | { code: "cash-flow-on-income-statement"; line: number }
   | {
       code: "class-type-mismatch";
       line: number;
@@ -496,6 +502,7 @@ export type AccountImportError =
   | { code: "migration-clearing-not-equity"; line: number }
   | { code: "retained-earnings-not-equity"; line: number }
   | { code: "invalid-bank-account"; line: number }
+  | { code: "invalid-bank-register"; line: number }
   | { code: "invalid-sales-account"; line: number }
   | { code: "invalid-shipping-revenue-account"; line: number }
   | { code: "shipping-same-as-sales"; line: number }
@@ -508,6 +515,7 @@ type ChartChange = {
   name: string;
   class: AccountClass;
   accountType: AccountType;
+  cashFlowCategory: CashFlowCategory | null;
   group: string;
 };
 
@@ -819,8 +827,21 @@ export function planAccountImport(
       });
       continue;
     }
+    if (
+      row.cashFlowCategory &&
+      incomeBalanceOf(rowClass) === "Income Statement"
+    ) {
+      errors.push({ code: "cash-flow-on-income-statement", line: row.line });
+    }
     classByLine.set(row.line, rowClass);
   }
+
+  // A register follows its existing leaf or a merge into a different leaf.
+  const registerTargets = new Set(
+    merges
+      .filter((m) => accountById.get(m.sourceId)?.hasActiveBankRegister)
+      .map((m) => m.targetLine)
+  );
 
   // 7. Kept rows update their account; the rest are created.
   for (const row of chartRows) {
@@ -836,12 +857,24 @@ export function planAccountImport(
       classOfAccountType(account.accountType) === rowClass
         ? account.accountType
         : DEFAULT_ACCOUNT_TYPE_BY_CLASS[rowClass]);
+    if (
+      (account?.hasActiveBankRegister || registerTargets.has(row.line)) &&
+      !["Bank", "Cash", "Credit Card"].includes(accountType)
+    ) {
+      errors.push({ code: "invalid-bank-register", line: row.line });
+    }
     const change: ChartChange = {
       line: row.line,
       number: row.number,
       name: row.name,
       class: rowClass,
       accountType,
+      cashFlowCategory:
+        incomeBalanceOf(rowClass) === "Income Statement"
+          ? null
+          : row.cashFlowCategory === undefined
+            ? (account?.cashFlowCategory ?? null)
+            : row.cashFlowCategory,
       group: row.group
     };
     for (const role of VALIDATED_DEFAULTS) {
@@ -869,6 +902,7 @@ export function planAccountImport(
       account.name !== row.name ||
       account.class !== rowClass ||
       account.accountType !== accountType ||
+      (account.cashFlowCategory ?? null) !== change.cashFlowCategory ||
       key(currentGroup) !== key(row.group) ||
       !account.active;
     if (changed) plan.updates.push({ ...change, accountId });

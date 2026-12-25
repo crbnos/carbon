@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import {
   createFiscalYearPeriods,
   importChartOfAccounts,
+  previewChartOfAccountsImport,
   reopenPeriod,
   reverseJournalEntry,
   saveJournalEntry
@@ -57,35 +58,77 @@ describe("saveJournalEntry", () => {
   });
 });
 
-describe("importChartOfAccounts", () => {
-  const importAs = (permissions: ReturnType<typeof accountingWithout>) =>
-    importChartOfAccounts(context(permissions), {
-      chart: [
-        {
-          line: 2,
-          number: "1000",
-          name: "Cash",
-          class: "Asset",
-          accountType: null,
-          group: "Current Assets"
-        }
-      ],
-      defaults: [{ line: 2, key: "bankCash", number: "1000" }],
-      resolutions: { targets: {} }
-    });
+describe("chart of accounts import", () => {
+  const input = {
+    chart: [
+      {
+        line: 2,
+        number: "1000",
+        name: "Cash",
+        class: "Asset" as const,
+        accountType: null,
+        group: "Current Assets"
+      }
+    ],
+    defaults: [{ line: 2, key: "bankCash", number: "1000" }],
+    resolutions: { targets: {} }
+  };
+  const write = {
+    ...input,
+    dryRun: false as const,
+    confirmationToken: "confirmation"
+  };
 
   // The posting rewrites the default accounts and the asset classes as the system.
-  it.each(["accounting.defaultAccounts", "accounting.assetClasses"])(
-    "refuses a role without %s, before the import runs",
-    async (page) => {
-      const result = await importAs(accountingWithout(page));
-      expect(result).toBeRefused({ category: "forbidden" });
-    }
-  );
+  it.each([
+    "accounting.chartOfAccounts",
+    "accounting.defaultAccounts",
+    "accounting.assetClasses"
+  ])("refuses both preview and apply without %s", async (page) => {
+    const ctx = context(accountingWithout(page));
+    expect(await previewChartOfAccountsImport(ctx, input)).toBeRefused({
+      category: "forbidden"
+    });
+    expect(await importChartOfAccounts(ctx, write)).toBeRefused({
+      category: "forbidden"
+    });
+  });
 
   it("admits a role with all three pages", async () => {
-    const result = await importAs(accountingWithout());
+    const result = await importChartOfAccounts(context(), write);
     expect(result.isErr() && result.error.category).not.toBe("forbidden");
+  });
+
+  it("refuses a write marked dry run or missing its confirmation", () => {
+    expect(
+      importChartOfAccounts.input.safeParse({ ...write, dryRun: true }).success
+    ).toBe(false);
+    expect(
+      importChartOfAccounts.input.safeParse({ ...input, dryRun: false }).success
+    ).toBe(false);
+    expect(
+      importChartOfAccounts.input.safeParse({
+        ...input,
+        confirmationToken: "confirmation"
+      }).success
+    ).toBe(false);
+    expect(
+      previewChartOfAccountsImport.input.safeParse({ ...input, dryRun: false })
+        .success
+    ).toBe(false);
+  });
+
+  it("cannot assign two accounts to the same chart line", async () => {
+    const chart = [
+      ...input.chart,
+      { ...input.chart[0]!, number: "2000", name: "Other" }
+    ];
+    expect(
+      await previewChartOfAccountsImport(context(), { ...input, chart })
+    ).toBeRefused("Validation");
+    expect(
+      await importChartOfAccounts(context(), { ...write, chart })
+    ).toBeRefused("Validation");
   });
 });
 

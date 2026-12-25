@@ -5,18 +5,13 @@
 // Import a chart of accounts from two CSVs: the customer's chart, and the
 // default accounts template filled with their account numbers. Both are
 // required. `plan` shows what the files would do; `apply` runs the same plan in
-// one transaction through the apply-account-import server function.
+// one transaction with the confirmation returned by the preview.
 
 import { respond } from "@carbon/api/carbon.server";
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import {
-  type AccountImportResolutions,
-  isApplicable,
-  planAccountImport
-} from "@carbon/database/account-import";
-import { loadAccountImportContext } from "@carbon/database/account-import-reads";
+import type { AccountImportResolutions } from "@carbon/database/account-import";
 import { getLogger } from "@carbon/logger";
 import { useAction } from "@carbon/query";
 import { Button, File } from "@carbon/react";
@@ -35,17 +30,16 @@ import {
 } from "~/components/Setup";
 import {
   type AccountImportCsvError,
+  MAX_CHART_CSV_LENGTH,
   parseChartCsv,
   parseDefaultsCsv,
   hasAccountingCutover,
   importChartOfAccountsPermission
 } from "~/modules/accounting/accounting.utils";
 import {
-  type AccountImportAccount,
   AccountImportCsvErrors,
   AccountImportReview
 } from "~/modules/accounting/ui/ChartOfAccounts";
-import { getDatabaseClient } from "~/services/database.server";
 import type { Handle } from "~/utils/handle";
 import { path } from "~/utils/path";
 
@@ -55,9 +49,6 @@ export const handle: Handle = {
   breadcrumb: msg`Import Chart of Accounts`,
   to: path.to.chartOfAccountsImport
 };
-
-/** A chart file is a few thousand rows; anything this long is not one. */
-const MAX_FILE_LENGTH = 2_000_000;
 
 /** Where Cancel and a finished import go: back to the activation wizard when
  *  the import was opened from it. */
@@ -109,7 +100,7 @@ function readFile<Row>(
     | { rows: null; errors: AccountImportCsvError[] }
 ) {
   if (typeof value !== "string") return null;
-  if (value.length > MAX_FILE_LENGTH) {
+  if (value.length > MAX_CHART_CSV_LENGTH) {
     const errors: AccountImportCsvError[] = [{ code: "too-large" }];
     return { rows: null, errors };
   }
@@ -117,10 +108,7 @@ function readFile<Row>(
 }
 
 export async function action({ request }: ActionFunctionArgs) {
-  const { companyId, companyGroupId } = await authorize(
-    request,
-    importChartOfAccountsPermission
-  );
+  const { api } = await authorize(request, importChartOfAccountsPermission);
 
   const formData = await request.formData();
   const chart = readFile(formData.get("chart"), parseChartCsv);
@@ -135,14 +123,17 @@ export async function action({ request }: ActionFunctionArgs) {
   // The plan needs both files: the chart says which accounts exist, the
   // defaults say which Carbon account each one is.
   if (!chart?.rows || !defaults?.rows) return { files, review: null };
-  const resolutions = readResolutions(formData.get("resolutions"));
+  const input = {
+    chart: chart.rows,
+    defaults: defaults.rows,
+    resolutions: readResolutions(formData.get("resolutions"))
+  };
 
   if (formData.get("intent") === "apply") {
-    const { api } = await authorize(request);
     const result = await api.accounting.importChartOfAccounts({
-      chart: chart.rows,
-      defaults: defaults.rows,
-      resolutions
+      ...input,
+      dryRun: false,
+      confirmationToken: String(formData.get("confirmationToken") ?? "")
     });
     // Refused: stay on the page, files and picks kept; the applier toasts why.
     if (result.error) return { files, review: null, ...result };
@@ -155,27 +146,21 @@ export async function action({ request }: ActionFunctionArgs) {
     );
   }
 
-  try {
-    const ctx = await loadAccountImportContext(
-      getDatabaseClient(),
-      companyGroupId,
-      companyId
-    );
-    const plan = planAccountImport(chart.rows, defaults.rows, ctx, resolutions);
-    const accounts: Record<string, AccountImportAccount> = {};
-    for (const account of ctx.chart) {
-      accounts[account.id] = { number: account.number, name: account.name };
-    }
-    return {
-      files,
-      review: { plan, rows: chart.rows, accounts, companies: ctx.companies }
-    };
-  } catch (err) {
+  const result = await api.accounting.previewChartOfAccountsImport(input);
+  if (result.error) {
     return data(
       { files, review: null },
-      await flash(request, error(err, "Failed to read the chart of accounts"))
+      await flash(
+        request,
+        error(result.error, "Failed to preview the chart of accounts")
+      )
     );
   }
+  const { plan, companies, accounts, confirmationToken } = result.data;
+  return {
+    files,
+    review: { plan, rows: chart.rows, accounts, companies, confirmationToken }
+  };
 }
 
 type UploadedFile = { name: string; text: string };
@@ -192,8 +177,6 @@ export default function ChartOfAccountsImportRoute() {
   const { t } = useLingui();
   const [searchParams] = useSearchParams();
   const planner = useFetcher<typeof action>();
-  // A refused import is toasted by useAction; a finished one redirects.
-  const applier = useAction<typeof action>();
   const [chart, setChart] = useState<UploadedFile | null>(null);
   const [defaults, setDefaults] = useState<UploadedFile | null>(null);
   const [targets, setTargets] = useState<Record<string, number>>({});
@@ -214,6 +197,19 @@ export default function ChartOfAccountsImportRoute() {
       { method: "post" }
     );
   };
+
+  // A stale review needs a new confirmation, never an automatic retry.
+  const applier = useAction<typeof action>({
+    onSettled(result) {
+      if (
+        result &&
+        "error" in result &&
+        result.error?.code === "StaleConfirmation"
+      ) {
+        submitPlan(chart, defaults, targets);
+      }
+    }
+  });
 
   // A new file starts the picks over: they name lines of the old one.
   const onChart = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -243,8 +239,8 @@ export default function ChartOfAccountsImportRoute() {
   const files = planner.data?.files;
   const review = planner.data?.review ?? null;
   const plan = review?.plan;
-  const canApply =
-    !!chart && !!defaults && !!plan && isApplicable(plan) && !planning;
+  const confirmationToken = review?.confirmationToken;
+  const canApply = !!chart && !!defaults && !!confirmationToken && !planning;
 
   const fileSummary = (file: UploadedFile | null, count: number | undefined) =>
     file ? (
@@ -369,9 +365,11 @@ export default function ChartOfAccountsImportRoute() {
               onClick={() =>
                 chart &&
                 defaults &&
+                confirmationToken &&
                 applier.submit(
                   {
                     intent: "apply",
+                    confirmationToken,
                     chart: chart.text,
                     defaults: defaults.text,
                     resolutions: JSON.stringify({ targets })

@@ -76,6 +76,13 @@ export function AccountImportCsvErrorMessage({
           Use True or False in the Inactive column on line {error.line}.
         </Trans>
       );
+    case "invalid-cash-flow-category":
+      return (
+        <Trans>
+          Line {error.line} has an unknown cash flow category "{error.value}".
+          Use Operating, Investing, Financing or Cash.
+        </Trans>
+      );
     case "invalid-class": {
       const value = error.value;
       return (

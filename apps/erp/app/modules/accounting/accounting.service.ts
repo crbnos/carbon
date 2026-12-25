@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { createHash, createHmac, hkdfSync, timingSafeEqual } from "node:crypto";
 import { isDataLayerError } from "@carbon/api/errors";
 import {
   type PermissionRule,
@@ -24,6 +25,7 @@ import {
 import { Permissions } from "@carbon/database/access";
 import {
   ACCOUNT_TYPES,
+  type AccountImportContext,
   type AccountImportPlan,
   type AccountType,
   BANK_AND_EQUITY_DEFAULTS,
@@ -150,6 +152,7 @@ import {
   isBalanced,
   round
 } from "@carbon/database/precision";
+import { canonicalJson } from "@carbon/database/production-record";
 import { inOrder, rpcValue, updateRowsById } from "@carbon/database/rows";
 import {
   buildDeferredTaxJournals,
@@ -189,8 +192,10 @@ import {
 import { getTimesheetCloseReadiness } from "@carbon/database/timesheet-readiness";
 import { companyHasFeature } from "@carbon/ee/plan.server";
 import { projectRevenueSynthesizers } from "@carbon/ee/project-revenue.server";
+import { SESSION_SECRET } from "@carbon/env";
 import {
   ConflictError,
+  defineServiceError,
   InternalError,
   isServiceError,
   NotFoundError,
@@ -352,6 +357,7 @@ import type {
   taxRegistrationValidator
 } from "./accounting.models";
 import {
+  cashFlowCategoryInput,
   CONSTRUCTION_IN_PROGRESS_ENABLED,
   isRunJournalSource,
   JOURNAL_BALANCE_TOLERANCE,
@@ -396,6 +402,9 @@ import {
   closeBalanceSheetSeriesPriorFiscalYears,
   closeIncomeStatement,
   getTrialBalanceRows,
+  MAX_CHART_CSV_LENGTH,
+  parseChartCsv,
+  parseDefaultsCsv,
   priorFiscalYearEndDate,
   type ProductionExceptionType,
   type ProductionReportException,
@@ -6279,12 +6288,17 @@ export async function upsertAccount(
   const {
     companyGroupId: _companyGroupId,
     allowability,
+    cashFlowCategory,
     ...accountUpdate
   } = account;
   return client
     .from("account")
     .update({
       ...sanitize(accountUpdate),
+      cashFlowCategory:
+        account.isGroup || account.incomeBalance === "Income Statement"
+          ? null
+          : cashFlowCategory,
       ...(allowability ? { allowability } : {})
     })
     .eq("id", account.id)
@@ -15789,36 +15803,158 @@ const logger = getLogger("erp", "accounting", "apply-account-import");
 /** A trimmed, non-empty text value. */
 const text = () => z.string().trim().min(1);
 
-export const applyAccountImportInput = z.object({
-  chart: z
-    .array(
-      z.object({
-        line: z.number().int(),
-        number: text(),
-        name: text(),
-        class: z
-          .enum(["Asset", "Liability", "Equity", "Revenue", "Expense"])
-          .nullable(),
-        accountType: z
-          .enum(ACCOUNT_TYPES as [AccountType, ...AccountType[]])
-          .nullable(),
-        group: text()
-      })
-    )
-    .min(1)
-    .max(10000),
-  defaults: z
-    .array(
-      z.object({
-        line: z.number().int(),
-        key: text(),
-        number: text().nullable()
-      })
-    )
-    .min(1)
-    .max(2000),
+function csvRows<Row>(
+  parse: (csv: string) => {
+    rows: Row[] | null;
+    errors: { code: string }[] | null;
+  }
+) {
+  return z
+    .string()
+    .max(MAX_CHART_CSV_LENGTH)
+    .transform((csv, ctx) => {
+      const { rows, errors } = parse(csv);
+      if (rows) return rows;
+      ctx.addIssue({
+        code: "custom",
+        message: `Invalid CSV: ${errors?.[0]?.code}`
+      });
+      return z.NEVER;
+    });
+}
+
+const chartRows = z
+  .array(
+    z.object({
+      line: z.number().int(),
+      number: text(),
+      name: text(),
+      class: z
+        .enum(["Asset", "Liability", "Equity", "Revenue", "Expense"])
+        .nullable(),
+      accountType: z
+        .enum(ACCOUNT_TYPES as [AccountType, ...AccountType[]])
+        .nullable(),
+      cashFlowCategory: cashFlowCategoryInput,
+      group: text()
+    })
+  )
+  .min(1)
+  .max(10000)
+  .refine(
+    (rows) => new Set(rows.map((row) => row.line)).size === rows.length,
+    "Each chart line must have its own line number"
+  );
+const defaultRows = z
+  .array(
+    z.object({
+      line: z.number().int(),
+      key: text(),
+      number: text().nullable()
+    })
+  )
+  .min(1)
+  .max(2000);
+
+const accountImportInput = z.object({
+  chart: chartRows.or(
+    csvRows<z.input<typeof chartRows>[number]>(parseChartCsv).pipe(chartRows)
+  ),
+  defaults: defaultRows.or(csvRows(parseDefaultsCsv).pipe(defaultRows)),
   resolutions: z.object({ targets: z.record(z.string(), z.number().int()) })
 });
+
+/** Preview never writes, even when a caller supplies a confirmation. */
+export const previewAccountImportInput = accountImportInput.extend({
+  dryRun: z.literal(true).optional()
+});
+
+/** Require an explicit commit, never strip a caller's dry-run flag. */
+export const applyAccountImportInput = accountImportInput.extend({
+  dryRun: z.literal(false),
+  confirmationToken: text().max(128)
+});
+
+type ImportRows = z.output<typeof accountImportInput>;
+class StaleConfirmation extends defineServiceError(
+  "StaleConfirmation",
+  "conflict"
+) {}
+
+/** Bind the review to its caller, original state, exact inputs and resulting plan. */
+function chartConfirmation(
+  ctx: ServiceContext,
+  { chart, defaults, resolutions }: ImportRows,
+  before: AccountImportContext,
+  plan: AccountImportPlan
+) {
+  if (!SESSION_SECRET) throw new Error("Chart imports need SESSION_SECRET");
+  const key = hkdfSync(
+    "sha256",
+    SESSION_SECRET,
+    "carbon",
+    "account-import/1",
+    32
+  );
+  const digest = (value: unknown) =>
+    createHash("sha256").update(canonicalJson(value)).digest("hex");
+  return createHmac("sha256", key)
+    .update(
+      canonicalJson({
+        company: ctx.company,
+        actor: ctx.actor.type,
+        userId: ctx.auditUserId,
+        before: digest(before),
+        result: digest({ chart, defaults, resolutions, plan })
+      })
+    )
+    .digest("base64url");
+}
+
+/** Read the same company group and plan as the writer without moving accounts. */
+export async function previewAccountImport(
+  ctx: ServiceContext,
+  input: ImportRows
+) {
+  const state = await loadAccountImportContext(
+    ctx.asSystem.pg,
+    ctx.company.groupId,
+    ctx.company.id
+  );
+  if (!state.companies.some((c) => c.id === ctx.company.id)) {
+    throw new NotFoundError({ message: "Company not found" });
+  }
+  const plan = planAccountImport(
+    input.chart,
+    input.defaults,
+    state,
+    input.resolutions
+  );
+  return {
+    status: "preview" as const,
+    summary: chartImportCounts(plan),
+    errors: plan.errors,
+    confirmationToken: isApplicable(plan)
+      ? chartConfirmation(ctx, input, state, plan)
+      : null,
+    plan,
+    accounts: Object.fromEntries(
+      state.chart.map(({ id, number, name }) => [id, { number, name }])
+    ),
+    companies: state.companies
+  };
+}
+
+function chartImportCounts(
+  plan: AccountImportPlan
+): ApplyAccountImportResult["counts"] {
+  return {
+    updated: plan.updates.length,
+    created: plan.creates.length,
+    merged: plan.merges.length,
+    deleted: plan.deletes.length
+  };
+}
 
 export type ApplyAccountImportResult = {
   counts: { updated: number; created: number; merged: number; deleted: number };
@@ -15842,9 +15978,9 @@ async function repointReferences(
   // A pool account row that a merge would put on top of another (same pool,
   // account, dimension value and role) goes first; the target's own row stays.
   await sql`DELETE FROM "indirectPoolAccount" AS t
-    WHERE t."id" IN (
-      SELECT x."id" FROM (
-        SELECT r."id", ROW_NUMBER() OVER (
+    WHERE (t."id", t."companyId") IN (
+      SELECT x."id", x."companyId" FROM (
+        SELECT r."id", r."companyId", ROW_NUMBER() OVER (
           PARTITION BY r."companyId", r."indirectPoolId",
             COALESCE(m.target, r."accountId"),
             COALESCE(r."dimensionValueId", ''), r."role"
@@ -15902,15 +16038,15 @@ async function repointReferences(
   );
 }
 
+/** Only the reviewed plan can replace the group's chart. */
 export async function applyAccountImport(
-  ctx: ServiceContext,
-  raw: z.input<typeof applyAccountImportInput>
+  caller: ServiceContext,
+  input: z.output<typeof applyAccountImportInput>
 ) {
-  const { chart, defaults, resolutions } = applyAccountImportInput.parse(raw);
-  const db = ctx.asSystem.pg;
-  const companyId = ctx.company.id;
-  const userId = ctx.auditUserId;
-  return db.transaction().execute(async (trx) => {
+  const { chart, defaults, resolutions, confirmationToken } = input;
+  const companyId = caller.company.id;
+  const userId = caller.auditUserId;
+  return withTransaction(caller.asSystem.pg, async (trx) => {
     const company = await trx
       .selectFrom("company")
       .select("companyGroupId")
@@ -15925,13 +16061,20 @@ export async function applyAccountImport(
     // is applied. Settings first, in the order activation takes them.
     await sql`SELECT cs."id" FROM "companySettings" cs
         JOIN "company" c ON c."id" = cs."id"
-        WHERE c."companyGroupId" = ${groupId} FOR SHARE OF cs`.execute(trx);
-    await sql`SELECT "id" FROM "account" WHERE "companyGroupId" = ${groupId} FOR UPDATE`.execute(
+        WHERE c."companyGroupId" = ${groupId} ORDER BY cs."id" FOR SHARE OF cs`.execute(
       trx
     );
-    // Lets the charge and reimbursement guards accept the account change
-    // of a posted row, for this transaction only (20261013035046).
-    await sql`SELECT set_config('app.account_import', 'true', true)`.execute(
+    await sql`SELECT d."companyId" FROM "accountDefault" d
+        JOIN "company" c ON c."id" = d."companyId"
+        WHERE c."companyGroupId" = ${groupId} ORDER BY d."companyId" FOR UPDATE OF d`.execute(
+      trx
+    );
+    await sql`SELECT f."id" FROM "fixedAssetClass" f
+        JOIN "company" c ON c."id" = f."companyId"
+        WHERE c."companyGroupId" = ${groupId} ORDER BY f."companyId", f."id" FOR UPDATE OF f`.execute(
+      trx
+    );
+    await sql`SELECT "id" FROM "account" WHERE "companyGroupId" = ${groupId} ORDER BY "id" FOR UPDATE`.execute(
       trx
     );
 
@@ -15946,6 +16089,22 @@ export async function applyAccountImport(
       });
     }
 
+    const expected = Buffer.from(chartConfirmation(caller, input, ctx, plan));
+    const supplied = Buffer.from(confirmationToken);
+    if (
+      supplied.length !== expected.length ||
+      !timingSafeEqual(supplied, expected)
+    ) {
+      throw new StaleConfirmation({
+        message:
+          "The chart import changed. Preview it again before applying it."
+      });
+    }
+
+    // The charge and reimbursement guards permit this account change only.
+    await sql`SELECT set_config('app.account_import', 'true', true)`.execute(
+      trx
+    );
     const companyIds = ctx.companies.map((c) => c.id);
     const now = datetime.timestamp();
     const removed = [...plan.deletes, ...plan.merges.map((m) => m.sourceId)];
@@ -15960,11 +16119,11 @@ export async function applyAccountImport(
         .filter((a) => a.isGroup && a.isSystem && a.parentId === null)
         .map((r) => [r.incomeBalance, r.id])
     );
-    if (plan.groupCreates.length > 0) {
+    for (const groups of chunkArray(plan.groupCreates, ROWS_PER_STATEMENT)) {
       const created = await trx
         .insertInto("account")
         .values(
-          plan.groupCreates.map((g) => {
+          groups.map((g) => {
             const incomeBalance = incomeBalanceOf(g.class);
             const parentId = rootByBalance.get(incomeBalance);
             if (!parentId) throw new Error(`No ${incomeBalance} root account`);
@@ -16008,17 +16167,18 @@ export async function applyAccountImport(
 
     // Updates: the account keeps its id, so everything that points at it
     // follows.
-    if (plan.updates.length > 0) {
+    for (const updates of chunkArray(plan.updates, ROWS_PER_STATEMENT)) {
       const values = sql.join(
-        plan.updates.map(
+        updates.map(
           (u) =>
-            sql`(${u.accountId}, ${u.number}, ${u.name}, ${u.accountType}, ${u.class}, ${incomeBalanceOf(u.class)}, ${groupIdOf(u.group)}, ${consolidatedRateForClass(u.class)})`
+            sql`(${u.accountId}, ${u.number}, ${u.name}, ${u.accountType}, ${u.class}, ${incomeBalanceOf(u.class)}, ${groupIdOf(u.group)}, ${consolidatedRateForClass(u.class)}, ${u.cashFlowCategory})`
         )
       );
       await sql`UPDATE "account" AS a SET
             "number" = v.number,
             "name" = v.name,
             "accountType" = v."accountType"::"accountType",
+            "cashFlowCategory" = v."cashFlowCategory"::"cashFlowCategory",
             "class" = v.class::"glAccountClass",
             "consolidatedRate" = CASE WHEN a."class" IS DISTINCT FROM v.class::"glAccountClass"
               THEN v.rate::"glConsolidatedRate" ELSE a."consolidatedRate" END,
@@ -16027,7 +16187,7 @@ export async function applyAccountImport(
             "active" = true,
             "updatedBy" = ${userId},
             "updatedAt" = ${now}
-          FROM (VALUES ${values}) AS v(id, number, name, "accountType", class, "incomeBalance", "parentId", rate)
+          FROM (VALUES ${values}) AS v(id, number, name, "accountType", class, "incomeBalance", "parentId", rate, "cashFlowCategory")
           WHERE a."id" = v.id AND a."companyGroupId" = ${groupId}`.execute(trx);
     }
 
@@ -16035,15 +16195,16 @@ export async function applyAccountImport(
     const accountIdByLine = new Map(
       plan.claims.map((c) => [c.line, c.accountId])
     );
-    if (plan.creates.length > 0) {
+    for (const creates of chunkArray(plan.creates, ROWS_PER_STATEMENT)) {
       const created = await trx
         .insertInto("account")
         .values(
-          plan.creates.map((c) => ({
+          creates.map((c) => ({
             number: c.number,
             name: c.name,
             class: c.class,
             accountType: c.accountType,
+            cashFlowCategory: c.cashFlowCategory,
             incomeBalance: incomeBalanceOf(c.class),
             consolidatedRate: consolidatedRateForClass(c.class),
             parentId: groupIdOf(c.group),
@@ -16054,7 +16215,7 @@ export async function applyAccountImport(
         )
         .returning(["id", "number"])
         .execute();
-      const lineByNumber = new Map(plan.creates.map((c) => [c.number, c.line]));
+      const lineByNumber = new Map(creates.map((c) => [c.number, c.line]));
       for (const c of created) {
         const line = c.number === null ? undefined : lineByNumber.get(c.number);
         if (line !== undefined) accountIdByLine.set(line, c.id);
@@ -16110,14 +16271,7 @@ export async function applyAccountImport(
 
     await assertPostcondition(trx, groupId, companyIds, chart);
 
-    return {
-      counts: {
-        updated: plan.updates.length,
-        created: plan.creates.length,
-        merged: plan.merges.length,
-        deleted: plan.deletes.length
-      }
-    };
+    return { status: "applied" as const, counts: chartImportCounts(plan) };
   });
 }
 

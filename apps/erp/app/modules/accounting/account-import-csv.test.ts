@@ -79,6 +79,18 @@ describe("parseChartCsv", () => {
     ).toEqual([{ code: "invalid-class", line: 2, value: "99" }]);
   });
 
+  it("only clears a cash flow override for a blank cell in a supplied column", () => {
+    const chart = (extra: string, cell: string) =>
+      parseChartCsv(`Number,Name,Group${extra}\n001,Checking,Assets${cell}`);
+    expect(chart("", "").rows?.[0]).not.toHaveProperty("cashFlowCategory");
+    expect(
+      chart(",Cash Flow Category", ",").rows?.[0]?.cashFlowCategory
+    ).toBeNull();
+    expect(chart(",Cash Flow Category", ",Savings").errors).toEqual([
+      { code: "invalid-cash-flow-category", line: 2, value: "Savings" }
+    ]);
+  });
+
   it("reads Carbon's own columns", () => {
     const csv = [
       "Number,Name,Class,Type,Group",
@@ -352,7 +364,7 @@ describe("chartTemplate", () => {
         isGroup: true,
         parentId: null
       }),
-      account("a1", "1020", "Checking"),
+      account("a1", "1020", "Checking", { cashFlowCategory: "Investing" }),
       account("a3", "1030", "Old Bank", { active: false })
     ],
     companies: [{ id: "c1", name: "Parent", hasCutover: false }],
@@ -368,6 +380,10 @@ describe("chartTemplate", () => {
     });
     const parsed = parseChartCsv(csv);
     expect(parsed.errors).toBeNull();
+    expect(parsed.rows?.map((r) => r.cashFlowCategory)).toEqual([
+      "Investing",
+      null
+    ]);
     expect(parsed.rows?.map((r) => [r.number, r.class, r.accountType])).toEqual(
       [
         ["1020", "Asset", "Bank"],

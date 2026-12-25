@@ -84,12 +84,21 @@ export async function loadAccountImportContext(
       "name",
       "class",
       "accountType",
+      "cashFlowCategory",
       "incomeBalance",
       "parentId",
       "isGroup",
       "isSystem",
       "active"
     ])
+    .select(
+      sql<boolean>`EXISTS (
+        SELECT 1 FROM "bankAccount" b
+        JOIN "company" c ON c.id = b."companyId"
+        WHERE b."glAccountId" = "account".id AND b.active
+          AND c."companyGroupId" = ${companyGroupId}
+      )`.as("hasActiveBankRegister")
+    )
     .where("companyGroupId", "=", companyGroupId)
     // Groups are matched by name, case-insensitively: on a tie the oldest wins.
     .orderBy("createdAt", "desc")
@@ -106,6 +115,7 @@ export async function loadAccountImportContext(
     ])
     .where("company.companyGroupId", "=", companyGroupId)
     .orderBy("company.name")
+    .orderBy("company.id")
     .execute();
   const companies = companyRows.map((c) => ({
     id: c.id,
@@ -139,6 +149,8 @@ export async function loadAccountImportContext(
       .select(["id", "companyId", "name", ...FIXED_ASSET_CLASS_COLUMNS])
       .where("companyId", "in", companyIds)
       .orderBy("name")
+      .orderBy("companyId")
+      .orderBy("id")
       .execute()
   ).map(({ id, companyId, name, ...accounts }) => ({
     id,

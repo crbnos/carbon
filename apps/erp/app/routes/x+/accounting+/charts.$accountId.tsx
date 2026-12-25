@@ -171,6 +171,7 @@ export default function EditChartOfAccountsRoute() {
     parentId: account?.parentId ?? undefined,
     isGroup: account?.isGroup ?? false,
     accountType: account?.accountType ?? undefined,
+    cashFlowCategory: account?.cashFlowCategory ?? undefined,
     class: account?.class ?? "Asset",
     incomeBalance: account?.incomeBalance ?? "Balance Sheet",
     consolidatedRate: account?.consolidatedRate ?? "Average",

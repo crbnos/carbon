@@ -90,6 +90,13 @@ function PlanErrorMessage({
       return (
         <Trans>Chart line {error.line}: a new account needs a class.</Trans>
       );
+    case "cash-flow-on-income-statement":
+      return (
+        <Trans>
+          Clear the cash flow category on chart line {error.line}. Only balance
+          sheet accounts can have a cash flow category.
+        </Trans>
+      );
     case "class-type-mismatch": {
       const { line, accountType } = error;
       const accountClass = error.class;
@@ -108,6 +115,13 @@ function PlanErrorMessage({
         </Trans>
       );
     }
+    case "invalid-bank-register":
+      return (
+        <Trans>
+          Choose Bank, Cash or Credit Card on chart line {error.line}. An active
+          bank register uses this account.
+        </Trans>
+      );
     case "invalid-bank-account":
       return (
         <Trans>

@@ -53,6 +53,8 @@ import { getUserDefaults } from "~/modules/users/users.service";
 import {
   accountClassMatchesIncomeBalance,
   accountingActivationGate,
+  cashFlowCategoryInput,
+  checkAccountCashFlow,
   distinctIntercompanyAccounts,
   fixedAssetClassValidator,
   isRunJournalSource,
@@ -2273,6 +2275,7 @@ export const moveAccount = defineServiceFn({
       class?: Database["public"]["Enums"]["glAccountClass"];
       incomeBalance?: Database["public"]["Enums"]["glIncomeBalance"];
       accountType?: Database["public"]["Enums"]["accountType"];
+      cashFlowCategory?: null;
     } = { parentId: parentId || null, updatedBy: ctx.auditUserId };
 
     if (parentId) {
@@ -2294,6 +2297,8 @@ export const moveAccount = defineServiceFn({
         ...update,
         class: parent?.class ?? undefined,
         incomeBalance: parent?.incomeBalance ?? undefined,
+        cashFlowCategory:
+          parent?.incomeBalance === "Income Statement" ? null : undefined,
         // A ledger account takes its group's type, as the account form does.
         accountType:
           moved && !moved.isGroup
@@ -2320,36 +2325,51 @@ export const moveAccount = defineServiceFn({
 });
 
 /**
- * Import a chart of accounts and the default accounts.
+ * Preview a chart of accounts and its default mappings without changing the books.
  *
  * @remarks
- * `chart` is the customer's chart, `defaults` names the customer's account
- * number for every default account role and fixed asset class account, and
- * `resolutions` picks the row a used Carbon account merges into. Plans and
- * applies the import in one transaction: the Carbon account behind a default
- * becomes the chart row the template names, a Carbon account whose number
- * matches an unclaimed row becomes that row, and every other leaf is deleted
- * or merged. Refused once any company of the group has an accounting cutover,
- * and while the plan has an unresolved row. Not published: the import
- * rewrites the whole group's chart, and runs from the import page only.
+ * Supply CSV text or rows for each file. Account numbers are text. The chart is
+ * shared across the company group. A blank optional default clears it for
+ * everyone. An omitted default keeps each company's own choice. Resolve errors
+ * and replacement accounts before requesting a fresh preview for confirmation.
+ *
+ * @param chart - Chart CSV or rows with distinct line numbers.
+ * @param defaults - Default and asset class mappings as CSV or rows.
+ * @param resolutions - Map each replaced account ID to a chart line in `targets`. Start with an empty map.
+ * @mcp
+ */
+export const previewChartOfAccountsImport = defineServiceFn({
+  input: service.previewAccountImportInput,
+  permission: importChartOfAccountsPermission,
+  async run(ctx, input) {
+    return service.previewAccountImport(ctx, input);
+  }
+});
+
+/**
+ * Replace the group's chart of accounts with the reviewed import.
+ *
+ * @remarks
+ * Send the same chart, defaults and resolutions as `previewChartOfAccountsImport`,
+ * its confirmation token and `dryRun: false`. This can merge or delete accounts.
+ * A changed review requires another preview. Once any company in the group
+ * activates accounting, the chart can no longer be replaced.
+ *
+ * @mcp destructive
  */
 export const importChartOfAccounts = defineServiceFn({
   input: service.applyAccountImportInput,
   permission: importChartOfAccountsPermission,
   async run(ctx, input) {
-    const result = await invokePosting(
-      ctx,
-      "apply-account-import",
-      input,
-      service.applyAccountImport
+    const result = await ctx.transaction((tx) =>
+      service.applyAccountImport(tx, input)
     );
-    if (result.error) {
-      return withFailureMessage(
-        result.error,
-        "Failed to import the chart of accounts"
-      );
-    }
-    return { counts: result.data.counts };
+    return result.isErr()
+      ? withFailureMessage(
+          result.error,
+          "Failed to import the chart of accounts"
+        )
+      : result.value;
   }
 });
 
@@ -3910,9 +3930,11 @@ export const createAccount = defineServiceFn({
       incomeBalance: z.enum(["Balance Sheet", "Income Statement"]),
       class: z.enum(["Asset", "Liability", "Equity", "Revenue", "Expense"]),
       consolidatedRate: z.enum(["Average", "Current", "Historical"]),
+      cashFlowCategory: cashFlowCategoryInput,
       customFields: customFieldValues.optional(),
       id: z.string().describe("Leave out. The id is generated.").optional()
     })
+    .superRefine(checkAccountCashFlow)
     .refine(accountClassMatchesIncomeBalance, {
       message:
         "Asset, Liability and Equity are Balance Sheet accounts; Revenue and Expense are Income Statement accounts",
@@ -3975,10 +3997,12 @@ export const updateAccount = defineServiceFn({
       incomeBalance: z.enum(["Balance Sheet", "Income Statement"]),
       class: z.enum(["Asset", "Liability", "Equity", "Revenue", "Expense"]),
       consolidatedRate: z.enum(["Average", "Current", "Historical"]),
+      cashFlowCategory: cashFlowCategoryInput,
       customFields: customFieldValues.optional(),
       id: z.string().describe("The account to change.").optional()
     })
     .required({ id: true })
+    .superRefine(checkAccountCashFlow)
     .refine(accountClassMatchesIncomeBalance, {
       message:
         "Asset, Liability and Equity are Balance Sheet accounts; Revenue and Expense are Income Statement accounts",

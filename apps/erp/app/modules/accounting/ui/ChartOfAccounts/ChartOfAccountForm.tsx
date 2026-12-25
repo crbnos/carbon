@@ -7,7 +7,11 @@ import {
   classOfAccountType,
   consolidatedRateForClass
 } from "@carbon/database/account-import";
-import { ValidatedForm } from "@carbon/form";
+import {
+  CASH_FLOW_CATEGORIES,
+  defaultCashFlowCategory
+} from "@carbon/database/cash-flow";
+import { useControlField, ValidatedForm } from "@carbon/form";
 import {
   Button,
   HStack,
@@ -248,6 +252,12 @@ const ChartOfAccountForm = ({
                     </div>
                   </>
                 )}
+                {!initialValues.isGroup &&
+                  incomeBalance === "Balance Sheet" && (
+                    <CashFlowCategorySelect
+                      inheritedType={chooseType ? undefined : accountType}
+                    />
+                  )}
                 {/* Government contracting: a group account takes no
                     allowability, so the fields are only for a posting account.
                     A company that does no government contracting does not see
@@ -302,5 +312,29 @@ const ChartOfAccountForm = ({
     </ModalDrawerProvider>
   );
 };
+
+function CashFlowCategorySelect({ inheritedType }: { inheritedType?: string }) {
+  const { t } = useLingui();
+  const [chosenType] = useControlField<string | undefined>("accountType");
+  const labels = {
+    Operating: t`Operating`,
+    Investing: t`Investing`,
+    Financing: t`Financing`,
+    Cash: t`Cash`
+  };
+  const category = labels[defaultCashFlowCategory(inheritedType ?? chosenType)];
+  return (
+    <Select
+      name="cashFlowCategory"
+      label={t`Cash Flow Category`}
+      placeholder={t`Default (${category})`}
+      isOptional
+      options={CASH_FLOW_CATEGORIES.map((value) => ({
+        value,
+        label: labels[value]
+      }))}
+    />
+  );
+}
 
 export default ChartOfAccountForm;

@@ -514,6 +514,16 @@ describe("planAccountImport", () => {
     });
   });
 
+  it("rejects a cash flow override when the type implies an income statement account", () => {
+    const chart = customerChart();
+    chart[7]!.cashFlowCategory = "Operating";
+    const plan = planAccountImport(chart, defaultsFile(), context(), NONE);
+    expect(plan.errors).toContainEqual({
+      code: "cash-flow-on-income-statement",
+      line: 9
+    });
+  });
+
   it("creates a chart row nobody claimed, and needs its class", () => {
     const chart = [
       ...customerChart(),

@@ -1187,6 +1187,26 @@ describe("accountClassMatchesIncomeBalance", () => {
 });
 
 describe("posting account type", () => {
+  it("only permits cash flow overrides on balance sheet posting accounts", () => {
+    const account = {
+      name: "Restricted cash",
+      class: "Asset",
+      incomeBalance: "Balance Sheet",
+      consolidatedRate: "Current",
+      accountType: "Bank"
+    };
+    expect(accountValidator.parse(account).cashFlowCategory).toBeUndefined();
+    expect(
+      accountValidator.parse({ ...account, cashFlowCategory: "" })
+        .cashFlowCategory
+    ).toBeNull();
+    const override = { ...account, cashFlowCategory: "Investing" };
+    expect(accountValidator.parse(override).cashFlowCategory).toBe("Investing");
+    expect(
+      accountValidator.safeParse({ ...override, isGroup: "on" }).success
+    ).toBe(false);
+  });
+
   // Switching parents can leave the previous group's type in a form submission.
   it.each([
     ["Accounts Payable", false],
