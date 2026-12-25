@@ -20,6 +20,7 @@ import {
   updateSecuritySettings,
   updateUsageReportNames
 } from "~/modules/settings/settings.server";
+import { getUsageReportSettings as readUsageReportSettings } from "~/modules/settings/settings.service";
 
 describe("requiring two-factor authentication", () => {
   test("emails the company's active employees when it turns on, and only then", async ({
@@ -163,6 +164,38 @@ describe("including names in usage reports", () => {
       includeNames: false
     });
     expect((await stored(company)).usageReportLevel).toBe("anonymous");
+  });
+
+  test("says when the instance sends reports without names", async ({
+    company
+  }) => {
+    await company.db
+      .updateTable("company")
+      .set({ usageReportLevel: "on" })
+      .where("id", "=", company.companyId)
+      .execute();
+    // The instance's level is every company's: set and read in one
+    // transaction, and rolled back.
+    const atLevel = async (level: string) => {
+      const trx = await company.db.startTransaction().execute();
+      try {
+        await sql`UPDATE telemetry.instance SET "level" = ${level}`.execute(
+          trx
+        );
+        return await readUsageReportSettings(trx, company.companyId);
+      } finally {
+        await trx.rollback().execute();
+      }
+    };
+    expect(await atLevel("anonymous")).toEqual({
+      instanceReports: true,
+      instanceNames: false,
+      companyReports: true,
+      includeNames: true
+    });
+    expect(await atLevel("on")).toEqual(
+      expect.objectContaining({ instanceReports: true, instanceNames: true })
+    );
   });
 
   test("never switches a company's reports back on", async ({

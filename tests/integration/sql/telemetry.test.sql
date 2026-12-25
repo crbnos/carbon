@@ -485,6 +485,13 @@ BEGIN
   EXCEPTION WHEN raise_exception THEN
     ASSERT SQLERRM = 'telemetry: a controlled environment gets no pull login', SQLERRM;
   END;
+  BEGIN
+    UPDATE telemetry.instance SET "environment" = NULL;
+    PERFORM telemetry.open_reader();
+    RAISE EXCEPTION 'opened a reader where the environment is not known';
+  EXCEPTION WHEN raise_exception THEN
+    ASSERT SQLERRM LIKE 'telemetry: set the environment first%', SQLERRM;
+  END;
   CREATE TEMP TABLE had_public ON COMMIT DROP AS
     SELECT rolname FROM pg_roles WHERE rolname <> 'telemetry_reader' AND has_schema_privilege(rolname, 'public', 'USAGE');
   PERFORM telemetry.open_reader();
@@ -493,7 +500,7 @@ BEGIN
    WHERE rolname !~ '^pg_' AND NOT has_schema_privilege(rolname, 'public', 'USAGE');
   ASSERT missed IS NULL, format('roles that lost the public schema: %s', missed);
   ASSERT NOT has_schema_privilege('telemetry_reader', 'net', 'USAGE'),
-    'the reader cannot see the requests the database sends';
+    'open_reader closes net where the caller owns it, as here';
   EXECUTE 'SET LOCAL SESSION AUTHORIZATION telemetry_reader';
   ASSERT telemetry.report(co, day, day) IS NOT NULL, 'an opened reader can pull a report';
   ASSERT EXISTS (SELECT 1 FROM telemetry.companies() WHERE "companyId" = co), 'and list companies';

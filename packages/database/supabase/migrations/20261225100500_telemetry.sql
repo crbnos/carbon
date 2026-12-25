@@ -608,9 +608,9 @@ $$;
 -- 6. The interface.
 
 -- One company's report for whole UTC days, at its effective level. NULL when
--- the level is off, or was off for any part of the period: ask for a period
--- that holds such a day one day at a time. Security definer: it reads every
--- collected table and the key, which no caller can.
+-- the level is off, or was switched off for any part of the period: ask for a
+-- period that holds such a day one day at a time. Security definer: it reads
+-- every collected table and the key, which no caller can.
 CREATE OR REPLACE FUNCTION telemetry.report(p_company TEXT, p_from DATE, p_to DATE)
 RETURNS JSONB
 LANGUAGE plpgsql
@@ -762,10 +762,13 @@ SET search_path = pg_catalog, pg_temp
 AS $$
 DECLARE
   r RECORD;
+  v_environment TEXT := (SELECT "environment" FROM telemetry.instance WHERE "id");
   v_schema TEXT;
   v_left TEXT;
 BEGIN
-  IF (SELECT "environment" FROM telemetry.instance WHERE "id") = 'controlled' THEN
+  IF v_environment IS NULL THEN
+    RAISE EXCEPTION 'telemetry: set the environment first: telemetry.set_level(level, environment)';
+  ELSIF v_environment = 'controlled' THEN
     RAISE EXCEPTION 'telemetry: a controlled environment gets no pull login';
   END IF;
 

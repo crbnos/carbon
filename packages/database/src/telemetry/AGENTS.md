@@ -4,10 +4,10 @@ The usage report: one report per company per UTC day, built by the `telemetry` s
 
 - `telemetry.report(company, from, to)`, `companies()` and `catalogue(company)` are the interface, with the report format. The rest of the schema is private and can change without its callers.
 - A company's admin includes people's names, or leaves them out, in Settings > Security: `updateUsageReportNames` (`apps/erp/app/modules/settings/settings.server.ts`). The trigger in `20261225100502_telemetry-level-stamp.sql` refuses the change through the API.
-- `telemetry_reader` is the role Carbon pulls with. `telemetry.open_reader()` takes the `public` schema from it and lets it log in; run it before the role gets a password. It refuses in a controlled environment, and while the role can use any other schema, until that schema is accepted by name: `telemetry.open_reader(ARRAY['net'])`. After that, a role made later needs `GRANT USAGE ON SCHEMA public`.
+- `telemetry_reader` is the role Carbon pulls with. `telemetry.open_reader()` takes the `public` schema from it and lets it log in; run it before the role gets a password. It refuses until the environment is set, in a controlled environment, and while the role can use any other schema that is not accepted by name (`p_accept`). Read what a schema's tables hold before you accept it, `net` above all. After that, a role made later needs `GRANT USAGE ON SCHEMA public`.
 - A hash is the company's own: the same person or part number has another one in another company, so a company that includes names names nobody in the others' reports.
 - At `on`, only the company's own employees get a name. A customer's or supplier's person in a portal is always a hash.
-- `telemetry.off_period` holds when reporting was off: the instance or the company at `off`, or the company a sandbox. `report()` returns NULL for a day it was off for any part of, and leaves that day out of the census.
+- `telemetry.off_period` holds when reporting was off: the instance or the company at `off`, or the company a sandbox. `report()` returns NULL for a day it was switched off for any part of, and leaves that day out of the census.
 - `usage-report.schema.json` — the report format, version 1.
 - `catalogue.json` — every table and field a report reads, as `telemetry.catalogue()` returns it.
 - The tests are in `tests/integration/sql/telemetry.test.sql`: each `PASS` line says what it proves.
