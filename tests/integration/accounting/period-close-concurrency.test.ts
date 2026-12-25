@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import { periodCloseTaskDefinitions } from "@carbon/database/seed-data";
 import { createInvoicedCompany } from "@tests/helpers/payment";
 import {
   deadlocked,
@@ -17,6 +18,7 @@ import { sql } from "kysely";
 import { vi } from "vitest";
 import {
   closeAccountingPeriod,
+  computePeriodReadiness,
   lockAccountingPeriod,
   postJournalEntry,
   reopenAccountingPeriod,
@@ -76,6 +78,186 @@ async function prepareClose(
     userId: "system"
   };
 }
+
+test("close requires a completed statement through period end for each of this company's banks", async ({
+  client,
+  db,
+  otherCompany
+}) => {
+  const company = await createInvoicedCompany(db);
+  const { companyId, account } = company;
+  const args = await prepareClose(company);
+  const definition = periodCloseTaskDefinitions.find(
+    (d) => d.autoCheckKey === "bank-reconciliation-complete"
+  );
+  expect(definition).toMatchObject({ required: true, severity: "Blocker" });
+  await db
+    .insertInto("periodCloseTaskDefinition")
+    .values({ ...definition!, companyId, createdBy: "system" })
+    .execute();
+
+  // The bank ID is company-scoped. A completed statement for the same ID
+  // elsewhere, or for another bank here, cannot clear this bank.
+  const bank = {
+    id: `${companyId}-checking`,
+    name: "Checking",
+    companyId,
+    glAccountId: account("bank"),
+    currencyCode: "USD",
+    createdBy: "system"
+  };
+  const savings = {
+    ...bank,
+    id: `${companyId}-savings`,
+    name: "Savings",
+    glAccountId: account("control")
+  };
+  await db
+    .updateTable("account")
+    .set({ accountType: "Bank" })
+    .where("companyGroupId", "=", company.groupId)
+    .where("id", "in", [bank.glAccountId, savings.glAccountId])
+    .execute();
+  await db
+    .updateTable("account")
+    .set({ accountType: "Bank" })
+    .where("companyGroupId", "=", otherCompany.groupId)
+    .where("id", "=", otherCompany.account("bank"))
+    .execute();
+  await db
+    .insertInto("bankAccount")
+    .values([
+      bank,
+      savings,
+      {
+        ...bank,
+        companyId: otherCompany.companyId,
+        glAccountId: otherCompany.account("bank")
+      }
+    ])
+    .execute();
+  const statement = {
+    companyId,
+    bankAccountId: bank.id,
+    statementDate: "2026-09-30",
+    reconciliationId: "BR-2",
+    status: "Completed" as const,
+    createdBy: "system"
+  };
+  await db
+    .insertInto("bankReconciliation")
+    .values([
+      { ...statement, reconciliationId: "BR-1", statementDate: "2026-09-29" },
+      { ...statement, status: "In Progress" },
+      { ...statement, companyId: otherCompany.companyId },
+      {
+        ...statement,
+        bankAccountId: savings.id,
+        reconciliationId: "BR-3",
+        statementDate: "2026-10-01"
+      }
+    ])
+    .execute();
+
+  const refused = await closeAccountingPeriod(client, db, args);
+  expect(refused.error?.message).toBe(
+    '"Reconcile bank accounts" has unresolved blocking issues'
+  );
+  await db
+    .updateTable("bankReconciliation")
+    .set({ status: "Completed" })
+    .where("companyId", "=", companyId)
+    .where("reconciliationId", "=", statement.reconciliationId)
+    .execute();
+  expect(await closeAccountingPeriod(client, db, args)).toEqual({
+    data: { id: args.periodId },
+    error: null
+  });
+});
+
+test("bank readiness counts only required active banks after their opening statement and skips external posting sync", async ({
+  client,
+  db,
+  company
+}) => {
+  const { companyId, account } = company;
+  const check = async () => {
+    const empty = { count: 0, amount: 0, error: null };
+    const { checks } = await computePeriodReadiness(
+      client,
+      db,
+      companyId,
+      "2026-09-01",
+      "2026-09-30",
+      { revenue: empty, lease: empty, depreciation: empty }
+    );
+    return checks.find(
+      (c) => c.autoCheckKey === "bank-reconciliation-complete"
+    );
+  };
+  const passed = { failing: false, count: 0 };
+  expect(await check()).toMatchObject(passed);
+  const bank = { companyId, currencyCode: "USD", createdBy: "system" };
+  await db
+    .updateTable("account")
+    .set({ accountType: "Bank" })
+    .where("companyGroupId", "=", company.groupId)
+    .where("id", "in", [account("bank"), account("receivables")])
+    .execute();
+  await db
+    .insertInto("bankAccount")
+    .values([
+      {
+        ...bank,
+        name: "Closed",
+        glAccountId: account("filler"),
+        active: false
+      },
+      {
+        ...bank,
+        name: "Petty cash",
+        glAccountId: account("receivables"),
+        reconciliationRequired: false
+      },
+      {
+        ...bank,
+        name: "New",
+        glAccountId: account("bank"),
+        openingStatementDate: "2026-09-30"
+      }
+    ])
+    .execute();
+  expect(await check()).toMatchObject(passed);
+
+  await db
+    .updateTable("bankAccount")
+    .set({ openingStatementDate: "2026-09-29" })
+    .where("companyId", "=", companyId)
+    .where("glAccountId", "=", account("bank"))
+    .execute();
+  await db
+    .insertInto("companyIntegration")
+    .values({
+      id: "xero",
+      companyId,
+      active: true,
+      metadata: { settings: { syncEnabled: false } },
+      updatedBy: "system"
+    })
+    .execute();
+  expect(await check()).toMatchObject({
+    failing: true,
+    count: 1,
+    severity: "Blocker"
+  });
+  await db
+    .updateTable("companyIntegration")
+    .set({ metadata: { settings: { syncEnabled: true } } })
+    .where("companyId", "=", companyId)
+    .where("id", "=", "xero")
+    .execute();
+  expect(await check()).toMatchObject(passed);
+});
 
 test("close waits for an in-flight period writer and evaluates its committed checklist blockers", async ({
   client,

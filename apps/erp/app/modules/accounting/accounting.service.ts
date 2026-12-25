@@ -4320,6 +4320,40 @@ export type PeriodCloseUnpostedDocument = {
 
 const UNPOSTED_DOCUMENT_LIMIT = 25;
 
+async function countUnreconciledBankAccounts(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  endDate: string
+) {
+  const { count } = await db
+    .selectFrom("bankAccount as bank")
+    .select((eb) => eb.fn.countAll().as("count"))
+    .where("bank.companyId", "=", companyId)
+    .where("bank.active", "=", true)
+    .where("bank.reconciliationRequired", "=", true)
+    // The opening statement already covers its date and all earlier periods.
+    .where((eb) =>
+      eb.or([
+        eb("bank.openingStatementDate", "is", null),
+        eb("bank.openingStatementDate", "<", endDate)
+      ])
+    )
+    .where(({ not, exists, selectFrom }) =>
+      not(
+        exists(
+          selectFrom("bankReconciliation as r")
+            .select("r.id")
+            .whereRef("r.companyId", "=", "bank.companyId")
+            .whereRef("r.bankAccountId", "=", "bank.id")
+            .where("r.status", "=", "Completed")
+            .where("r.statementDate", ">=", endDate)
+        )
+      )
+    )
+    .executeTakeFirstOrThrow();
+  return Number(count);
+}
+
 /**
  * companyIntegration ids that can carry accounting posting sync.
  *
@@ -5266,6 +5300,10 @@ export async function computePeriodReadiness(
     draftDepreciationRuns
   });
 
+  const unreconciledBanks = externalGlSync.postingSyncEnabled
+    ? 0
+    : await countUnreconciledBankAccounts(db, companyId, endDate);
+
   // Read last, and only in DCAA mode (see the helper).
   const timesheets = await getPeriodTimesheetReadiness(
     db,
@@ -5411,6 +5449,13 @@ export async function computePeriodReadiness(
         "Posted journal entries not yet delivered to the external accounting system",
       failing: externalGlSync.failing,
       count: externalGlSync.count
+    },
+    {
+      autoCheckKey: "bank-reconciliation-complete",
+      severity: "Blocker",
+      label: "Bank accounts not reconciled through period end",
+      failing: unreconciledBanks > 0,
+      count: unreconciledBanks
     },
     ...runChecks,
     {

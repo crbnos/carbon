@@ -2514,6 +2514,16 @@ export const periodCloseTaskDefinitions = [
     isSystem: true
   },
   {
+    name: "Reconcile bank accounts",
+    taskType: "Auto",
+    autoCheckKey: "bank-reconciliation-complete",
+    sortOrder: 3,
+    required: true,
+    severity: "Blocker",
+    active: true,
+    isSystem: true
+  },
+  {
     name: "Lock the period",
     taskType: "Action",
     autoCheckKey: null,
