@@ -5,8 +5,10 @@
 // Pure decisions behind `scrap.server.ts`, testable without a database.
 
 import { classify } from "@carbon/database/database-error";
+import { jobOperationBatchStatus } from "@carbon/database/lifecycle";
 import { equals, round } from "@carbon/database/precision";
-import type { ScrapPartLine } from "./types";
+import { ValidationError } from "@carbon/errors";
+import type { NoScrapApproverReason, ScrapPartLine } from "./types";
 
 /**
  * The cost one unit of a material writes off, by the item's costing method,
@@ -26,46 +28,89 @@ export function materialUnitCost(cost: {
 }
 
 /** The item types an operation's backflush issues. */
-export const BACKFLUSHED_ITEM_TYPES = ["Material", "Part", "Consumable"];
+const BACKFLUSHED_ITEM_TYPES = ["Material", "Part", "Consumable"];
 
 export type ScrapValuationMaterial = {
   itemId: string;
-  /** Per unit of what the operation makes. */
+  /** Per unit of what its make method makes. */
   quantity: number;
+  jobMakeMethodId: string;
   jobOperationId: string | null;
   itemType: string | null;
   estimatedQuantity: number | null;
-  requiresBatchTracking: boolean | null;
-  requiresSerialTracking: boolean | null;
+  /** A Make to Order row's own make method (a kit or a made subassembly). */
+  madeByMethodId: string | null;
 };
 
-/** A material the operation's backflush would issue: a stocked type, untracked, still planned. */
-export function isBackflushed(material: ScrapValuationMaterial): boolean {
+/**
+ * A line of the operation that its backflush draws: a stocked type, still
+ * planned. Tracked parts too: scanned in, they are in the unit.
+ */
+function isBackflushed(material: ScrapValuationMaterial): boolean {
   return (
     BACKFLUSHED_ITEM_TYPES.includes(material.itemType ?? "") &&
-    (material.estimatedQuantity ?? 0) > 0 &&
-    !material.requiresBatchTracking &&
-    !material.requiresSerialTracking
+    (material.estimatedQuantity ?? 0) > 0
   );
 }
 
 /**
- * The material cost of one unit scrapped at an operation, on the basis the
- * scrap posting relieves from WIP (labor and overhead stay in WIP):
- * - the materials this operation backflushes, its kitted children's
- *   included (`kits`: each kit's quantity per unit made, and its materials
- *   per kit, so a unit holds the kit's quantity of them);
- * - every non Make to Order material of the earlier operations of the make
- *   method (`materials` holds the method's non Make to Order rows).
+ * Values lines of a job: a line at its item's cost, a Make to Order line at
+ * the lines of its own make method, recursively. Not at the item's cost: a
+ * part made only to order is never received, so its cost is often 0.
+ */
+function lineValuer(
+  materials: ScrapValuationMaterial[],
+  costs: Map<string, number>
+) {
+  const byMethod = new Map<string, ScrapValuationMaterial[]>();
+  for (const material of materials) {
+    const listed = byMethod.get(material.jobMakeMethodId) ?? [];
+    listed.push(material);
+    byMethod.set(material.jobMakeMethodId, listed);
+  }
+  // `within`: the make methods on the way down, so a method that lists itself
+  // ends instead of recursing for ever.
+  const valueOf = (
+    lines: ScrapValuationMaterial[],
+    within: Set<string>
+  ): number =>
+    lines.reduce((sum, line) => {
+      const made = line.madeByMethodId;
+      const unitValue = !made
+        ? (costs.get(line.itemId) ?? 0)
+        : within.has(made)
+          ? 0
+          : valueOf(byMethod.get(made) ?? [], new Set(within).add(made));
+      return sum + (Number(line.quantity) || 0) * unitValue;
+    }, 0);
+  return {
+    linesOf: (methodId: string) => byMethod.get(methodId) ?? [],
+    valueOf
+  };
+}
+
+/**
+ * The material cost of one unit scrapped at an operation (labor and overhead
+ * stay in WIP), from every material of the job (`materials`), each line as
+ * `lineValuer` values it:
+ * - this operation's lines its backflush draws, tracked parts included;
+ * - every line of the earlier operations of its make method, and every line
+ *   with no operation (consumed at the method's first open operation).
+ *
+ * It counts every line the WIP scrap journal relieves, and more: the journal
+ * leaves out this operation's tracked parts, lines with no operation, and
+ * Make to Order lines other than a kit at this operation. The journal costs
+ * this operation's lines at what the backflush issued, so its amount can
+ * still come out higher.
  */
 export function operationScrapUnitValue(args: {
   operation: { id: string; jobMakeMethodId: string | null; order: number };
   routing: { id: string; jobMakeMethodId: string | null; order: number }[];
   materials: ScrapValuationMaterial[];
-  kits: { quantity: number; materials: ScrapValuationMaterial[] }[];
   costs: Map<string, number>;
 }): number {
-  const { operation, costs } = args;
+  const { operation } = args;
+  if (!operation.jobMakeMethodId) return 0;
   const earlier = new Set(
     args.routing
       .filter(
@@ -75,29 +120,30 @@ export function operationScrapUnitValue(args: {
       )
       .map((step) => step.id)
   );
-  const valueOf = (materials: ScrapValuationMaterial[]) =>
-    materials.reduce(
-      (sum, material) =>
-        sum +
-        (Number(material.quantity) || 0) * (costs.get(material.itemId) ?? 0),
-      0
-    );
-  const own = valueOf([
-    ...args.materials.filter(
-      (material) =>
-        material.jobOperationId === operation.id && isBackflushed(material)
-    ),
-    ...args.materials.filter(
-      (material) =>
-        material.jobOperationId !== null && earlier.has(material.jobOperationId)
-    )
-  ]);
-  return args.kits.reduce(
-    (sum, kit) =>
-      sum +
-      (Number(kit.quantity) || 0) *
-        valueOf(kit.materials.filter(isBackflushed)),
-    own
+  const { linesOf, valueOf } = lineValuer(args.materials, args.costs);
+  const inUnit = linesOf(operation.jobMakeMethodId).filter(
+    (line) =>
+      line.jobOperationId === null ||
+      earlier.has(line.jobOperationId) ||
+      (line.jobOperationId === operation.id && isBackflushed(line))
+  );
+  return valueOf(inUnit, new Set([operation.jobMakeMethodId]));
+}
+
+/**
+ * The material cost of one unit a job make method makes, a made subassembly
+ * or kit scrapped as a component: every line of the method, as `lineValuer`
+ * values it.
+ */
+export function madeUnitValue(args: {
+  jobMakeMethodId: string;
+  materials: ScrapValuationMaterial[];
+  costs: Map<string, number>;
+}): number {
+  const { linesOf, valueOf } = lineValuer(args.materials, args.costs);
+  return valueOf(
+    linesOf(args.jobMakeMethodId),
+    new Set([args.jobMakeMethodId])
   );
 }
 
@@ -129,7 +175,9 @@ export function resolveScrapPartLines(
         (e) => e.trackedEntityId === line.trackedEntityId
       );
       if (!entity) {
-        throw new Error("This serial or batch was not used at this operation");
+        throw new ValidationError({
+          message: "This serial or batch was not used at this operation"
+        });
       }
       return {
         materialId: line.materialId,
@@ -139,7 +187,9 @@ export function resolveScrapPartLines(
       };
     }
     if (!material?.parts.some((p) => p.itemId === line.itemId)) {
-      throw new Error("This part cannot be scrapped at this operation");
+      throw new ValidationError({
+        message: "This part cannot be scrapped at this operation"
+      });
     }
     return {
       materialId: line.materialId,
@@ -188,32 +238,20 @@ export function sumBatchScrap(
 }
 
 /**
- * What a batch completion does with the scrap approvals recorded for its
- * batch, read once the batch is past phase 1 (`approvals`). With none of the
- * scrap's quantity it asks for approval (null). Otherwise the resume posts
- * without asking, and `scrapRequestId` names the record to mark posted after
- * it succeeds: the only record of that quantity, when it is unconfirmed.
- * Beside a second record of it, the one phase 1 used cannot be told, so none
- * is marked.
+ * The approval a resumed batch completion marks posted once it succeeds,
+ * among the records of its batch (`approvals`): the only record of the
+ * scrap's quantity, when it is unconfirmed. Beside a second record of it, the
+ * one phase 1 used cannot be told, so none is marked.
  */
-export function batchScrapApprovalReuse(
+export function batchScrapApprovalToConfirm(
   approvals: { id: string; quantity: number; posted: boolean }[],
   quantity: number
-): { scrapRequestId: string | null } | null {
+): string | null {
   const matching = approvals.filter((approval) =>
     equals(approval.quantity, quantity)
   );
-  if (matching.length === 0) return null;
-  const unconfirmed = matching.filter((approval) => !approval.posted);
-  return {
-    scrapRequestId:
-      matching.length === 1 && unconfirmed.length === 1
-        ? unconfirmed[0]!.id
-        : null
-  };
+  return matching.length === 1 && !matching[0]!.posted ? matching[0]!.id : null;
 }
-
-const PAST_PHASE_ONE = ["Completing", "Completed"];
 
 /**
  * Whether a batch completion whose posting failed still recorded this
@@ -225,8 +263,10 @@ export function batchScrapPostedDespiteError(args: {
   statusBefore: string | null | undefined;
   statusAfter: string | null | undefined;
 }): boolean | "unknown" {
-  if (PAST_PHASE_ONE.includes(args.statusBefore ?? "")) return "unknown";
-  return PAST_PHASE_ONE.includes(args.statusAfter ?? "");
+  if (jobOperationBatchStatus.is("recorded", args.statusBefore)) {
+    return "unknown";
+  }
+  return jobOperationBatchStatus.is("recorded", args.statusAfter);
 }
 
 /**
@@ -248,6 +288,32 @@ export function stockScrapSettlement(
     ).push(approval.scrapRequestId);
   }
   return { written, refused };
+}
+
+/**
+ * The people a scrap's approval is offered to: active approvers with a
+ * console PIN, never the person recording the scrap. With none, why: the
+ * recorder is the only active approver, no approver is active, or no other
+ * active approver has a PIN.
+ */
+export function offeredScrapApprovers(args: {
+  /** The rule's approvers who are active employees, the recorder included. */
+  activeIds: string[];
+  withPin: Set<string>;
+  recordedBy: string;
+}): { approverIds: string[]; noApproverReason: NoScrapApproverReason | null } {
+  const others = args.activeIds.filter((id) => id !== args.recordedBy);
+  const approverIds = others.filter((id) => args.withPin.has(id));
+  if (approverIds.length > 0) return { approverIds, noApproverReason: null };
+  return {
+    approverIds,
+    noApproverReason:
+      others.length > 0
+        ? "no-pin"
+        : args.activeIds.includes(args.recordedBy)
+          ? "only-recorder"
+          : "no-active-approver"
+  };
 }
 
 export type ScrapApproverRefusal =

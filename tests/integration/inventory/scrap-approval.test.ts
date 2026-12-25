@@ -15,6 +15,7 @@ import type { Database } from "@carbon/database";
 import type { Result } from "@carbon/database/postgrest";
 import * as scrapApproval from "@carbon/ee/approvals/scrap.server";
 import type { ServiceError } from "@carbon/errors";
+import { postScrapWithApproval } from "@mes/services/scrap-approval.server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { clientRefusing, keyCaller } from "@tests/helpers/callers";
 import {
@@ -22,6 +23,7 @@ import {
   type Company,
   createJob,
   seed,
+  seedBatch,
   USER
 } from "@tests/helpers/company";
 import { withoutTriggers } from "@tests/helpers/database";
@@ -149,6 +151,47 @@ async function newScrapReason(name: string) {
   return reason.id;
 }
 
+/** An item of the company with this unit cost, bought unless `make`. */
+async function costedItem(
+  key: string,
+  unitCost: number,
+  {
+    tracking = "Inventory",
+    make = false,
+    type = "Part"
+  }: {
+    tracking?: "Inventory" | "Serial" | "Batch";
+    make?: boolean;
+    type?: "Part" | "Service" | "Tool";
+  } = {}
+) {
+  const id = `${f.prefix}-${key}`;
+  await seedBatch(f, async (trx) => {
+    await trx
+      .insertInto("item")
+      .values({
+        id,
+        readableId: id,
+        name: key,
+        type,
+        itemTrackingType: tracking,
+        replenishmentSystem: make ? "Make" : "Buy",
+        unitOfMeasureCode: "EA",
+        companyId: f.companyId,
+        createdBy: USER
+      })
+      .execute();
+    // The item insert creates its itemCost row.
+    await trx
+      .updateTable("itemCost")
+      .set({ costingMethod: "FIFO", unitCost })
+      .where("itemId", "=", id)
+      .where("companyId", "=", f.companyId)
+      .execute();
+  });
+  return id;
+}
+
 async function scrappedOnOperation() {
   const operation = await f.db
     .selectFrom("jobOperation")
@@ -240,6 +283,287 @@ describe("scrap approval", () => {
     });
   });
 
+  /**
+   * A job whose operation holds two brackets at 10 (the job helper's), a
+   * $5000 serial motor and a made subassembly holding a $500 housing; the
+   * subassembly item costs 0. Built once for the tests that read it.
+   */
+  const madeJob = (() => {
+    let built: Promise<{
+      operationId: string;
+      subassemblyLineId: string;
+      subassembly: string;
+    }> | null = null;
+    return () => {
+      built ??= (async () => {
+        const valued = await createJob(f, "valued");
+        const motor = await costedItem("motor", 5000, { tracking: "Serial" });
+        const housing = await costedItem("housing", 500);
+        const subassembly = await costedItem("subassembly", 0, {
+          tracking: "Serial",
+          make: true
+        });
+        const topMethod = await f.db
+          .selectFrom("jobMakeMethod")
+          .select("id")
+          .where("jobId", "=", valued.jobId)
+          .where("parentMaterialId", "is", null)
+          .executeTakeFirstOrThrow();
+        const onOperation = {
+          jobId: valued.jobId,
+          jobMakeMethodId: topMethod.id,
+          jobOperationId: valued.operationId,
+          itemType: "Part",
+          quantity: 1,
+          estimatedQuantity: 1,
+          unitOfMeasureCode: "EA",
+          companyId: f.companyId,
+          createdBy: USER
+        };
+        await f.db
+          .insertInto("jobMaterial")
+          .values({
+            ...onOperation,
+            itemId: motor,
+            methodType: "Pull from Inventory",
+            description: "Motor",
+            requiresSerialTracking: true
+          })
+          .execute();
+        const made = await f.db
+          .insertInto("jobMaterial")
+          .values({
+            ...onOperation,
+            itemId: subassembly,
+            methodType: "Make to Order",
+            description: "Subassembly"
+          })
+          .returning("id")
+          .executeTakeFirstOrThrow();
+        // Inserting a Make to Order line makes its job make method.
+        const subMethod = await f.db
+          .selectFrom("jobMakeMethod")
+          .select("id")
+          .where("parentMaterialId", "=", made.id)
+          .where("companyId", "=", f.companyId)
+          .executeTakeFirstOrThrow();
+        await f.db
+          .insertInto("jobMaterial")
+          .values({
+            ...onOperation,
+            jobMakeMethodId: subMethod.id,
+            jobOperationId: null,
+            itemId: housing,
+            methodType: "Pull from Inventory",
+            description: "Housing"
+          })
+          .execute();
+        return {
+          operationId: valued.operationId,
+          subassemblyLineId: made.id,
+          subassembly
+        };
+      })();
+      return built;
+    };
+  })();
+
+  // A unit holds what is scanned in and what was made for it, not only what
+  // is backflushed: a costly serial part or a made subassembly must meet the
+  // tiers.
+  test("values operation scrap with its tracked parts and made subassemblies", async () => {
+    const { operationId } = await madeJob();
+    expect(
+      await scrapApproval.describeScrap(f.db, f.companyId, {
+        type: "operation",
+        jobOperationId: operationId,
+        quantity: 2
+      })
+    ).toMatchObject({
+      quantity: 2,
+      // (20 brackets + 5000 motor + 500 in the subassembly) × 2.
+      estimatedValue: 11040
+    });
+  });
+
+  // Scrapped as a component, the same subassembly holds the same parts.
+  test("values a made subassembly scrapped as a component at what its method puts in it", async () => {
+    const { subassemblyLineId, subassembly } = await madeJob();
+    const unitId = `${f.prefix}-subassembly-unit`;
+    await seed(f, (trx) =>
+      trx
+        .insertInto("trackedEntity")
+        .values({
+          id: unitId,
+          readableId: "SA-001",
+          quantity: 1,
+          status: "Available",
+          sourceDocument: "Item",
+          sourceDocumentId: subassembly,
+          itemId: subassembly,
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute()
+    );
+    expect(
+      await scrapApproval.describeScrap(f.db, f.companyId, {
+        type: "material",
+        jobMaterialId: subassemblyLineId,
+        trackedEntityId: unitId
+      })
+    ).toMatchObject({ quantity: 1, estimatedValue: 500 });
+  });
+
+  // The scrap journal relieves a component at its item's cost; a subassembly
+  // costed before (stocked, or by hand) is never valued under it, whatever
+  // its method holds.
+  test("values a costed subassembly scrapped as a component at no less than its item's cost", async () => {
+    const costedJob = await createJob(f, "costed-component");
+    const costed = await costedItem("costed-subassembly", 2000, {
+      tracking: "Serial",
+      make: true
+    });
+    const housing = await costedItem("costed-housing", 500);
+    const line = await f.db
+      .insertInto("jobMaterial")
+      .values({
+        jobId: costedJob.jobId,
+        jobMakeMethodId: (
+          await f.db
+            .selectFrom("jobOperation")
+            .select("jobMakeMethodId")
+            .where("id", "=", costedJob.operationId)
+            .executeTakeFirstOrThrow()
+        ).jobMakeMethodId!,
+        jobOperationId: costedJob.operationId,
+        itemId: costed,
+        itemType: "Part",
+        methodType: "Make to Order",
+        description: "Costed subassembly",
+        quantity: 1,
+        estimatedQuantity: 1,
+        unitOfMeasureCode: "EA",
+        companyId: f.companyId,
+        createdBy: USER
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    const unitId = `${f.prefix}-costed-unit`;
+    await seed(f, (trx) =>
+      trx
+        .insertInto("trackedEntity")
+        .values({
+          id: unitId,
+          readableId: "SA-002",
+          quantity: 1,
+          status: "Available",
+          sourceDocument: "Item",
+          sourceDocumentId: costed,
+          itemId: costed,
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute()
+    );
+    const value = async () =>
+      (
+        await scrapApproval.describeScrap(f.db, f.companyId, {
+          type: "material",
+          jobMaterialId: line.id,
+          trackedEntityId: unitId
+        })
+      ).estimatedValue;
+
+    // Its method has no lines yet.
+    expect(await value()).toBe(2000);
+
+    const subMethod = await f.db
+      .selectFrom("jobMakeMethod")
+      .select("id")
+      .where("parentMaterialId", "=", line.id)
+      .where("companyId", "=", f.companyId)
+      .executeTakeFirstOrThrow();
+    await f.db
+      .insertInto("jobMaterial")
+      .values({
+        jobId: costedJob.jobId,
+        jobMakeMethodId: subMethod.id,
+        jobOperationId: null,
+        itemId: housing,
+        itemType: "Part",
+        methodType: "Pull from Inventory",
+        description: "Housing",
+        quantity: 1,
+        estimatedQuantity: 1,
+        unitOfMeasureCode: "EA",
+        companyId: f.companyId,
+        createdBy: USER
+      })
+      .execute();
+    // A $500 housing inside does not lower it.
+    expect(await value()).toBe(2000);
+  });
+
+  // The scrap journal writes off every line of the earlier operations, a
+  // service or a tool too; the value a rule is matched against never counts
+  // less.
+  test("values operation scrap with every line of the earlier operations", async () => {
+    const later = await createJob(f, "earlier-lines");
+    const service = await costedItem("prep-service", 300, { type: "Service" });
+    const tool = await costedItem("prep-tool", 200, { type: "Tool" });
+    const operation = await f.db
+      .selectFrom("jobOperation")
+      .select(["jobMakeMethodId", "processId", "order"])
+      .where("id", "=", later.operationId)
+      .executeTakeFirstOrThrow();
+    const earlier = await f.db
+      .insertInto("jobOperation")
+      .values({
+        jobId: later.jobId,
+        jobMakeMethodId: operation.jobMakeMethodId,
+        processId: operation.processId,
+        order: Number(operation.order) - 1,
+        description: "Prepare",
+        companyId: f.companyId,
+        createdBy: USER
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    await f.db
+      .insertInto("jobMaterial")
+      .values(
+        [
+          { itemId: service, itemType: "Service" as const },
+          { itemId: tool, itemType: "Tool" as const }
+        ].map((line) => ({
+          ...line,
+          jobId: later.jobId,
+          jobMakeMethodId: operation.jobMakeMethodId!,
+          jobOperationId: earlier.id,
+          methodType: "Pull from Inventory" as const,
+          description: line.itemType,
+          quantity: 1,
+          estimatedQuantity: 1,
+          unitOfMeasureCode: "EA",
+          companyId: f.companyId,
+          createdBy: USER
+        }))
+      )
+      .execute();
+
+    expect(
+      await scrapApproval.describeScrap(f.db, f.companyId, {
+        type: "operation",
+        jobOperationId: later.operationId,
+        quantity: 1
+      })
+    ).toMatchObject({
+      // 20 brackets here + a $300 service and a $200 tool before.
+      estimatedValue: 520
+    });
+  });
+
   test("asks only scrap at or above the lowest tier for an approver", async () => {
     await scrapRules(100);
     const under = await scrapApproval.getScrapApprovalRequirement(
@@ -273,6 +597,53 @@ describe("scrap approval", () => {
     expect(requirement.approvers.map((a) => a.id)).toEqual([people.approver]);
     expect(requirement.currencyCode).toBe("USD");
     expect(requirement.decimalPlaces).toBe(2);
+  });
+
+  test("says why no one is offered when the recorder is the only approver or the group is empty", async () => {
+    await scrapRules(0);
+    const offeredTo = async (approverGroupIds: string[]) => {
+      await f.db
+        .updateTable("approvalRule")
+        .set({ approverGroupIds })
+        .where("companyId", "=", f.companyId)
+        .where("documentType", "=", "scrap")
+        .execute();
+      const requirement = await scrapApproval.getScrapApprovalRequirement(
+        client,
+        f.db,
+        {
+          companyId: f.companyId,
+          recordedBy: people.operator,
+          estimatedValue: 60
+        }
+      );
+      if (!requirement.required) throw new Error("expected an approval");
+      return {
+        approvers: requirement.approvers.map((approver) => approver.id),
+        noApproverReason: requirement.noApproverReason
+      };
+    };
+    const emptyGroup = `${f.prefix}-empty-group`;
+    await withoutTriggers(f.db, (trx) =>
+      trx
+        .insertInto("group")
+        .values({ id: emptyGroup, name: "Nobody", companyId: f.companyId })
+        .execute()
+    );
+
+    // The operator has a PIN, but never signs their own scrap.
+    expect(await offeredTo([people.operator])).toEqual({
+      approvers: [],
+      noApproverReason: "only-recorder"
+    });
+    expect(await offeredTo([emptyGroup])).toEqual({
+      approvers: [],
+      noApproverReason: "no-active-approver"
+    });
+    expect(await offeredTo([people.approver])).toEqual({
+      approvers: [people.approver],
+      noApproverReason: null
+    });
   });
 
   // Read as "no group members", a failed read left the prompt with no
@@ -410,50 +781,63 @@ describe("scrap approval", () => {
     expect(request).toHaveLength(0);
   });
 
-  test("reuses a batch approval only past phase 1 and for the approved quantity", async () => {
-    const batch = await f.db
-      .insertInto("jobOperationBatch")
-      .values({
-        readableId: `${f.prefix}-B1`,
-        locationId: f.locationId,
-        processId: `${f.prefix}-process-1`,
-        status: "Active",
+  test("posts a batch's scrap without asking only past phase 1, confirming its one approval", async () => {
+    const newBatch = async (key: string) =>
+      (
+        await f.db
+          .insertInto("jobOperationBatch")
+          .values({
+            readableId: `${f.prefix}-${key}`,
+            locationId: f.locationId,
+            processId: `${f.prefix}-process-1`,
+            status: "Active",
+            companyId: f.companyId,
+            createdBy: USER
+          })
+          .returning("id")
+          .executeTakeFirstOrThrow()
+      ).id;
+    const pastPhaseOne = (batchId: string) =>
+      f.db
+        .updateTable("jobOperationBatch")
+        .set({ status: "Completing" })
+        .where("id", "=", batchId)
+        .where("companyId", "=", f.companyId)
+        .execute();
+    const reused = (batchId: string, quantity: number) =>
+      scrapApproval.findBatchScrapApproval(f.db, {
         companyId: f.companyId,
-        createdBy: USER
-      })
-      .returning("id")
-      .executeTakeFirstOrThrow();
+        jobOperationBatchId: batchId,
+        quantity
+      });
+
+    const approved = await newBatch("B1");
     const recorded = await scrapApproval.recordScrapApproval(f.db, {
       companyId: f.companyId,
       scrap: await scrapApproval.describeScrap(f.db, f.companyId, {
         type: "batch",
-        jobOperationBatchId: batch.id,
+        jobOperationBatchId: approved,
         members: [{ jobOperationId: job.operationId, scrapQuantity: 2 }]
       }),
       recordedBy: people.operator,
       approvedBy: people.approver
     });
-    const reused = (quantity: number) =>
-      scrapApproval.findBatchScrapApproval(f.db, {
-        companyId: f.companyId,
-        jobOperationBatchId: batch.id,
-        quantity
-      });
-
     // A record kept from a failed attempt while the batch is still Active.
-    expect(await reused(2)).toBeNull();
+    expect(await reused(approved, 2)).toBeNull();
 
-    await f.db
-      .updateTable("jobOperationBatch")
-      .set({ status: "Completing" })
-      .where("id", "=", batch.id)
-      .where("companyId", "=", f.companyId)
-      .execute();
+    await pastPhaseOne(approved);
     // Unconfirmed, it is the record the resume marks posted.
-    expect(await reused(2)).toEqual({
+    expect(await reused(approved, 2)).toEqual({
       scrapRequestId: recorded.scrapRequestId
     });
-    expect(await reused(3)).toBeNull();
+    expect(await reused(approved, 3)).toEqual({ scrapRequestId: null });
+
+    // Phase 1 recorded scrap before a rule applied: the resume records none,
+    // so it asks no approver.
+    const unruled = await newBatch("B2");
+    expect(await reused(unruled, 2)).toBeNull();
+    await pastPhaseOne(unruled);
+    expect(await reused(unruled, 2)).toEqual({ scrapRequestId: null });
   });
 
   test("lets only an approver record scrap on a job's quantities", async () => {
@@ -687,6 +1071,54 @@ describe("scrap approval", () => {
       approvalStatus: "Approved"
     });
     expect(record?.postedAt).toEqual(expect.any(String));
+  });
+
+  // The quantities page sends a made-up id when no serial or lot is picked.
+  test("refuses an inventory scrap of a lot that does not exist for that reason, rule or not", async () => {
+    const lotted = await costedItem("lotted", 5, { tracking: "Batch" });
+    const scrapReasonId = await newScrapReason("no lot");
+    const scrap = () =>
+      adjustInventory(contextFor(userActor(people.approver)), {
+        itemId: lotted,
+        adjustmentType: "Scrap",
+        quantity: 1,
+        locationId: f.locationId,
+        trackedEntityId: `${f.prefix}-no-such-lot`,
+        scrapReasonId
+      });
+
+    await scrapRules();
+    const unruled = errorOf(await scrap());
+    expect(unruled?.message).toBe("Tracked entity not found");
+
+    await approverOnlyRules(0);
+    const ruled = errorOf(await scrap());
+    expect(ruled?.message).toBe("Tracked entity not found");
+    expect(ruled?.status).toBeLessThan(500);
+  });
+
+  // On the tablet too: a unit that does not exist is the reason given, and
+  // the scrap never reaches its posting.
+  test("refuses a tablet scrap of a unit that does not exist for that reason", async () => {
+    await approverOnlyRules(0);
+    const outcome = await postScrapWithApproval({
+      request: new Request("http://mes.test"),
+      companyId: f.companyId,
+      userId: people.operator,
+      sessionUserId: people.operator,
+      subject: {
+        type: "operation",
+        jobOperationId: job.operationId,
+        quantity: 1,
+        trackedEntityId: `${f.prefix}-no-such-unit`
+      },
+      approver: {},
+      post: () => Promise.reject(new Error("The scrap must not post"))
+    });
+    expect(outcome).toEqual({
+      status: "refused",
+      message: "Tracked entity not found"
+    });
   });
 
   test("removes the approval of an inventory scrap the posting refused", async () => {

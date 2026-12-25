@@ -5769,6 +5769,9 @@ async function approveErpScraps(
     if (!requirement.required) return none;
     estimatedValue = requirement.estimatedValue;
   } catch (error) {
+    // What is scrapped was refused (a serial or lot that does not exist):
+    // the caller reads that reason, not a failed check.
+    if (isServiceError(error) && error.status < 500) return error;
     return new InternalError({
       message: "Could not check whether this scrap needs approval",
       cause: error

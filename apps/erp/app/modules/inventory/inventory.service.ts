@@ -38769,8 +38769,9 @@ export async function issueMaterial(
         const entity = trackedEntity.data!;
         const material = jobMaterial.data!;
         let quantity = Number(entity.quantity);
-        // A scrap an approval valued scraps only that quantity: the entity is
-        // re-read under its lock, so a write since the approval cannot raise it.
+        // A scrap checked against the approval rules scraps only the quantity
+        // it was valued at, approved or under every tier: the entity is
+        // re-read under its lock, so a write since the check cannot raise it.
         if (expectedQuantity !== undefined) {
           const locked = await trx
             .selectFrom("trackedEntity")
@@ -38782,7 +38783,7 @@ export async function issueMaterial(
           if (!locked || !equals(Number(locked.quantity), expectedQuantity)) {
             throw new ConflictError({
               message:
-                "The quantity of this part changed since the scrap was approved. Scrap it again so an approver can approve the new quantity."
+                "The quantity of this part changed while the scrap was being recorded. Scrap it again."
             });
           }
           quantity = expectedQuantity;

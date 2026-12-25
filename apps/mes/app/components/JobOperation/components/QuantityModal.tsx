@@ -43,7 +43,11 @@ import type {
 } from "#/services/types";
 import { OriginInput } from "#/utils/origin";
 import { path } from "#/utils/path";
-import { ScrapApprovalStep, useScrapApproval } from "./ScrapApproval";
+import {
+  ScrapApprovalStep,
+  scrapRetryable,
+  useScrapApproval
+} from "./ScrapApproval";
 import ScrapReason from "./ScrapReason";
 
 // Fractional quantities for weight/length UoMs, capped at the 2 decimals
@@ -111,7 +115,7 @@ export function QuantityModal({
   // The action's redirect keeps the page the operation was opened from.
   const fetcher = useAction<ProductionQuantity>({
     onSettled: (data) => {
-      if (approval.settle(data)) {
+      if (approval.settle(data) || scrapRetryable(data)) {
         submitted.current = false;
         return;
       }
