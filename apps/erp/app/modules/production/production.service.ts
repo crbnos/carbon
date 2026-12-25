@@ -20050,6 +20050,7 @@ type SaveBackTree = {
     | "kit"
     | "order"
     | "quantity"
+    | "partsPerUnit"
     | "unitOfMeasureCode"
     | "storageUnitId"
   > & { sourceLevelId: string };
@@ -20387,6 +20388,7 @@ async function saveBackMethod(
               methodType: child.data.methodType,
               order: child.data.order,
               quantity: child.data.quantity,
+              partsPerUnit: child.data.partsPerUnit ?? null,
               unitOfMeasureCode: child.data.unitOfMeasureCode,
               storageUnitIds: source.locationId
                 ? { [source.locationId]: child.data.storageUnitId || null }
@@ -22063,6 +22065,16 @@ export async function getMethod(
                   ? childTargetQuantity
                   : childTotalWithScrap;
 
+              // The trigger forces quantity = 1 / partsPerUnit, so a row whose
+              // quantity was set another way drops partsPerUnit: a completed
+              // supersession scales it by the successor's factor, and a
+              // configuration rule's quantity differs from the BOM's default.
+              const partsPerUnit =
+                substitutedFromItemId !== null ||
+                quantityBeforeSupersession !== child.data.quantity
+                  ? null
+                  : (child.data.partsPerUnit ?? null);
+
               return {
                 jobId,
                 jobMakeMethodId: parentJobMakeMethodId!,
@@ -22089,6 +22101,7 @@ export async function getMethod(
                 order: child.data.order,
                 description,
                 quantity,
+                partsPerUnit,
                 scrapQuantity: childScrapQuantity,
                 estimatedQuantity: childEstimatedQuantity,
                 storageUnitId: locationId
@@ -22899,6 +22912,11 @@ export async function getMethod(
                 description:
                   supersession?.description ?? child.data.description,
                 quantity: quantityPerParent,
+                // A swap scales the quantity by its factor, and the trigger
+                // would reset it to 1 / partsPerUnit.
+                partsPerUnit: supersession
+                  ? null
+                  : (child.data.partsPerUnit ?? null),
                 scrapQuantity: childScrapQuantity,
                 estimatedQuantity: childEstimatedQuantity,
                 requiresBatchTracking:
@@ -23776,6 +23794,13 @@ export async function getMethod(
                 methodType,
                 description,
                 quantity,
+                // The trigger forces quantity = 1 / partsPerUnit, so a
+                // configuration rule's quantity (it differs from the BOM's
+                // default) drops partsPerUnit.
+                partsPerUnit:
+                  quantity !== child.data.quantity
+                    ? null
+                    : (child.data.partsPerUnit ?? null),
                 storageUnitId: quoteLocationId
                   ? // @ts-ignore: storageUnitIds is a dynamic object with location keys
                     (child.data.storageUnitIds?.[quoteLocationId] as string) ||
@@ -24284,6 +24309,7 @@ export async function getMethod(
               order: child.data.order,
               description: child.data.description,
               quantity: child.data.quantity,
+              partsPerUnit: child.data.partsPerUnit ?? null,
               storageUnitId: (child.data as any).storageUnitId || null, // @ts-ignore: storageUnitId field exists in database but types may not be updated
               unitOfMeasureCode: child.data.unitOfMeasureCode,
               unitCost: child.data.unitCost ?? 0,
@@ -24803,6 +24829,11 @@ export async function getMethod(
                         child.data.jobMakeMethodId
                       ]!,
                 quantity: quantityPerParent,
+                // A swap scales the quantity by its factor, and the trigger
+                // would reset it to 1 / partsPerUnit.
+                partsPerUnit: supersession
+                  ? null
+                  : (sourceMaterial?.partsPerUnit ?? null),
                 scrapQuantity: childScrapQuantity,
                 estimatedQuantity: childEstimatedQuantity,
                 itemScrapPercentage,
@@ -25963,6 +25994,11 @@ export async function getMethod(
                         child.data.quoteMakeMethodId
                       ]!,
                 quantity: quantityPerParent,
+                // A swap scales the quantity by its factor, and the trigger
+                // would reset it to 1 / partsPerUnit.
+                partsPerUnit: supersession
+                  ? null
+                  : (child.data.partsPerUnit ?? null),
                 scrapQuantity: childScrapQuantity,
                 estimatedQuantity: childEstimatedQuantity,
                 itemScrapPercentage,
@@ -26460,6 +26496,7 @@ export async function getMethod(
                         child.data.quoteMakeMethodId
                       ]!,
                 quantity: child.data.quantity,
+                partsPerUnit: child.data.partsPerUnit ?? null,
                 storageUnitId: child.data.storageUnitId,
                 unitOfMeasureCode: child.data.unitOfMeasureCode,
                 unitCost: child.data.unitCost ?? 0, // TODO: get real unit cost
@@ -27050,6 +27087,7 @@ export async function getMethod(
                           child.data.quoteMakeMethodId
                         ]!,
                   quantity: child.data.quantity,
+                  partsPerUnit: child.data.partsPerUnit ?? null,
                   storageUnitId: child.data.storageUnitId,
                   unitCost: child.data.unitCost ?? 0, // TODO: get real unit cost
                   unitCostSource: child.data.unitCostSource ?? "system",
@@ -27601,6 +27639,9 @@ async function swapMadeSubAssembly(opts: {
     .set({
       ...itemFields,
       quantity: (material?.quantity ?? 0) * madeRedirect.factor,
+      // The successor is a different item, so the predecessor's parts per unit no
+      // longer applies, and it would make the trigger undo the factor.
+      partsPerUnit: null,
       estimatedQuantity: targetQuantity,
       scrapQuantity,
       substitutedFromItemId: child.data.itemId,
@@ -27740,6 +27781,9 @@ async function settleConsumeFirstLines(opts: {
       .set({
         ...fields,
         ...quantities,
+        // quantities rescales by the factor; a kept parts per unit would make the
+        // trigger set the quantity back.
+        partsPerUnit: null,
         ...provenance
       })
       .where("id", "=", m.id)
