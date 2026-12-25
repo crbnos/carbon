@@ -5,7 +5,7 @@
 import { Status } from "@carbon/react";
 import type { StatusColor } from "@carbon/utils/status-colors";
 import { useLingui } from "@lingui/react/macro";
-import type { fleetStatuses } from "../../accounting.models";
+import type { fleetStatuses } from "~/modules/accounting/accounting.models";
 
 type FleetStatusValue = (typeof fleetStatuses)[number];
 

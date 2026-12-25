@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Array as ArrayInput,
   Hidden,
@@ -47,6 +48,7 @@ import {
   VStack
 } from "@carbon/react";
 import { Editor } from "@carbon/react/Editor";
+import { parseInspectionSpec } from "@carbon/utils/inspection-spec";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { DragControls } from "motion/react";
 import { Reorder, useDragControls } from "motion/react";
@@ -67,20 +69,25 @@ import { useFetcher, useParams } from "react-router";
 import type { z } from "zod";
 import { Empty } from "~/components";
 import { UnitOfMeasure } from "~/components/Form";
+import { InspectionResultSpec } from "~/components/Form/InspectionResultSpec";
 import { PhotoCaptures } from "~/components/Form/PhotoCaptures";
 import { ProcedureStepTypeIcon } from "~/components/Icons";
 import { MeasurementLimits } from "~/components/MeasurementLimits";
 import { ConfirmDelete } from "~/components/Modals";
 import { useImageUpload, usePermissions, useRouteData, useUser } from "~/hooks";
 import { usePersistentPageTab } from "~/hooks/usePersistentPageTab";
-import { procedureStepType } from "~/modules/shared/shared.models";
-import { EXPLORER_SHORTCUTS } from "~/shortcuts";
-import { path } from "~/utils/path";
 import {
   procedureParameterValidator,
   procedureStepValidator
-} from "../../production.models";
-import type { Procedure, ProcedureParameter, ProcedureStep } from "../../types";
+} from "~/modules/production/production.models";
+import type {
+  Procedure,
+  ProcedureParameter,
+  ProcedureStep
+} from "~/modules/production/types";
+import { procedureStepType } from "~/modules/shared/shared.models";
+import { EXPLORER_SHORTCUTS } from "~/shortcuts";
+import { path } from "~/utils/path";
 
 const logger = getLogger("erp", "procedureexplorer");
 
@@ -138,7 +145,9 @@ export default function ProcedureExplorer() {
       ? (selectedAttribute?.maxValue ?? undefined)
       : 0,
     listValues: selectedAttribute?.listValues ?? [],
-    photoCaptures: selectedAttribute?.photoCaptures ?? null
+    photoCaptures: selectedAttribute?.photoCaptures ?? null,
+    inspectionSpec: parseInspectionSpec(selectedAttribute?.inspectionSpec),
+    key: selectedAttribute?.key ?? null
   };
 
   const procedureParameterInitialValues = {
@@ -311,7 +320,7 @@ export default function ProcedureExplorer() {
                 </Reorder.Group>
               ) : (
                 <Empty>
-                  {permissions.has({ "production.procedures": "Edit" }) && (
+                  {permissions.has(Permissions.Production.Procedures.Edit) && (
                     <Button
                       isDisabled={isDisabled}
                       leftIcon={<LuCirclePlus />}
@@ -337,7 +346,7 @@ export default function ProcedureExplorer() {
                     className="w-full"
                     isDisabled={
                       isDisabled ||
-                      !permissions.has({ "production.procedures": "Edit" })
+                      !permissions.has(Permissions.Production.Procedures.Edit)
                     }
                     leftIcon={<LuCirclePlus />}
                     variant="secondary"
@@ -397,7 +406,7 @@ export default function ProcedureExplorer() {
                   ))
               ) : (
                 <Empty>
-                  {permissions.has({ "production.procedures": "Edit" }) && (
+                  {permissions.has(Permissions.Production.Procedures.Edit) && (
                     <Button
                       isDisabled={isDisabled}
                       leftIcon={<LuCirclePlus />}
@@ -423,7 +432,7 @@ export default function ProcedureExplorer() {
                     className="w-full"
                     isDisabled={
                       isDisabled ||
-                      !permissions.has({ "production.procedures": "Edit" })
+                      !permissions.has(Permissions.Production.Procedures.Edit)
                     }
                     leftIcon={<LuCirclePlus />}
                     variant="secondary"
@@ -598,7 +607,9 @@ function ProcedureStepItem({
               <DropdownMenuItem
                 shortcut={MENU_ITEM_SHORTCUTS.delete}
                 destructive
-                disabled={!permissions.has({ "production.procedures": "Edit" })}
+                disabled={
+                  !permissions.has(Permissions.Production.Procedures.Edit)
+                }
                 onClick={(e) => {
                   e.stopPropagation();
                   onDelete(attribute);
@@ -693,7 +704,9 @@ function ProcedureParameterItem({
               <DropdownMenuItem
                 shortcut={MENU_ITEM_SHORTCUTS.delete}
                 destructive
-                disabled={!permissions.has({ "production.procedures": "Edit" })}
+                disabled={
+                  !permissions.has(Permissions.Production.Procedures.Edit)
+                }
                 onClick={(e) => {
                   e.stopPropagation();
                   onDelete(parameter);
@@ -904,12 +917,19 @@ function ProcedureStepFormBody({
             <ArrayInput name="listValues" label={t`List Options`} isRequired />
           )}
           {type === "Inspection" && (
-            <PhotoCaptures
-              name="photoCaptures"
-              defaultValue={initialValues.photoCaptures}
-              companyId={company.id}
-              isDisabled={isDisabled}
-            />
+            <>
+              <PhotoCaptures
+                name="photoCaptures"
+                defaultValue={initialValues.photoCaptures}
+                companyId={company.id}
+                isDisabled={isDisabled}
+              />
+              <InspectionResultSpec
+                defaultSpec={initialValues.inspectionSpec}
+                defaultKey={initialValues.key}
+                isDisabled={isDisabled}
+              />
+            </>
           )}
         </VStack>
       </DrawerBody>

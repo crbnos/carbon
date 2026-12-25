@@ -5,6 +5,7 @@
 import { assertIsPost, error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
@@ -29,9 +30,10 @@ export const handle: Handle = {
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(request, {
-    "parts.materials": "Create"
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.Parts.Materials.Create
+  );
 
   const formData = await request.formData();
   const modal = formData.get("type") === "modal";
@@ -45,7 +47,7 @@ export async function action({ request }: ActionFunctionArgs) {
   const material = {
     ...validation.data,
     companyId,
-    customFields: setCustomFields(formData),
+    customFields: setCustomFields(formData, { isCreate: true }),
     createdBy: userId
   };
   // With generated material IDs the derived ID and name replace the form's.

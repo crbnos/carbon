@@ -14,16 +14,15 @@ import {
   Td,
   Th,
   Thead,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
   Tr
 } from "@carbon/react";
-import { Trans, useLingui } from "@lingui/react/macro";
+import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { DateTime, Hyperlink } from "~/components";
 import Money from "~/components/Money";
 import { useBaseCurrency } from "~/hooks";
+import SalesInvoiceLink from "~/modules/invoicing/ui/SalesInvoice/SalesInvoiceLink";
 import { path } from "~/utils/path";
+import DateSpan from "./DateSpan";
 import RentalStatus from "./RentalStatus";
 import type {
   RentalAgreement,
@@ -45,7 +44,9 @@ const RentalBillingPeriods = ({
   const baseCurrency = useBaseCurrency();
   const { t } = useLingui();
 
-  const tierLabel = (unit: RentalBillingPeriod["rateUnitApplied"]) => {
+  const tierLabel = (
+    unit: NonNullable<RentalBillingPeriod["rateUnitApplied"]>
+  ) => {
     switch (unit) {
       case "Day":
         return t`Day`;
@@ -53,8 +54,6 @@ const RentalBillingPeriods = ({
         return t`Week`;
       case "Month":
         return t`Month`;
-      default:
-        return "—";
     }
   };
 
@@ -87,22 +86,13 @@ const RentalBillingPeriods = ({
                   <Trans>Period</Trans>
                 </Th>
                 <Th className="text-right">
-                  <Trans>Days</Trans>
-                </Th>
-                <Th>
-                  <Trans>Tier</Trans>
-                </Th>
-                <Th className="text-right">
                   <Trans>Amount</Trans>
                 </Th>
                 <Th>
                   <Trans>Due</Trans>
                 </Th>
                 <Th>
-                  <Trans>Status</Trans>
-                </Th>
-                <Th>
-                  <Trans>Billed On</Trans>
+                  <Trans>Invoice</Trans>
                 </Th>
               </Tr>
             </Thead>
@@ -112,24 +102,33 @@ const RentalBillingPeriods = ({
                   ? invoiceLinks[period.salesInvoiceLineId]
                   : undefined;
                 return (
-                  <Tr key={period.id}>
+                  <Tr key={period.id} className="whitespace-nowrap">
                     <Td>
                       {period.rentalAgreementLine?.fixedAsset?.fixedAssetId ??
                         "—"}
                     </Td>
                     <Td>
-                      <span className="whitespace-nowrap">
-                        <DateTime value={period.periodStart} variant="date" /> –{" "}
-                        <DateTime value={period.periodEnd} variant="date" />
-                      </span>
-                      {period.isAdjustment && (
-                        <Badge variant="orange" className="ml-2">
-                          <Trans>Adjustment</Trans>
-                        </Badge>
-                      )}
+                      <HStack spacing={2}>
+                        <DateSpan
+                          from={period.periodStart}
+                          to={period.periodEnd}
+                        />
+                        <span className="text-xs text-muted-foreground tabular-nums">
+                          <Plural
+                            value={period.days}
+                            one="# day"
+                            other="# days"
+                          />
+                          {period.rateUnitApplied &&
+                            ` · ${tierLabel(period.rateUnitApplied)}`}
+                        </span>
+                        {period.isAdjustment && (
+                          <Badge variant="orange">
+                            <Trans>Adjustment</Trans>
+                          </Badge>
+                        )}
+                      </HStack>
                     </Td>
-                    <Td className="text-right tabular-nums">{period.days}</Td>
-                    <Td>{tierLabel(period.rateUnitApplied)}</Td>
                     <Td className="text-right">
                       <Money
                         value={period.amount}
@@ -140,30 +139,8 @@ const RentalBillingPeriods = ({
                       <DateTime value={period.dueOn} variant="date" />
                     </Td>
                     <Td>
-                      <RentalStatus status={period.status} />
-                    </Td>
-                    <Td>
                       {invoice ? (
-                        <HStack spacing={2}>
-                          <Hyperlink
-                            to={path.to.salesInvoiceDetails(invoice.id)}
-                          >
-                            {invoice.invoiceId ?? t`Invoice`}
-                          </Hyperlink>
-                          {invoice.status === "Draft" &&
-                            invoice.automationHoldReason && (
-                              <Tooltip>
-                                <TooltipTrigger asChild>
-                                  <Badge variant="orange">
-                                    <Trans>Needs Review</Trans>
-                                  </Badge>
-                                </TooltipTrigger>
-                                <TooltipContent>
-                                  {invoice.automationHoldReason}
-                                </TooltipContent>
-                              </Tooltip>
-                            )}
-                        </HStack>
+                        <SalesInvoiceLink invoice={invoice} />
                       ) : period.memo ? (
                         // An early return is credited on a credit memo.
                         <HStack spacing={2}>
@@ -177,7 +154,7 @@ const RentalBillingPeriods = ({
                           )}
                         </HStack>
                       ) : (
-                        "—"
+                        <RentalStatus status={period.status} />
                       )}
                     </Td>
                   </Tr>

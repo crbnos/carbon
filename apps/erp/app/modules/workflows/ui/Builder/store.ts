@@ -17,8 +17,8 @@ import type { Connection, EdgeChange, NodeChange } from "@xyflow/react";
 import { addEdge, applyEdgeChanges, applyNodeChanges } from "@xyflow/react";
 import { nanoid } from "nanoid";
 import { createStore } from "zustand";
-import type { BuilderEdge, BuilderNode } from "../../types";
-import type { RunStepView } from "../Runs/WorkflowRunSteps";
+import type { BuilderEdge, BuilderNode } from "~/modules/workflows/types";
+import type { RunStepView } from "~/modules/workflows/ui/Runs/WorkflowRunSteps";
 import {
   asWorkflowNode,
   canConnect,
@@ -34,6 +34,8 @@ export type SaveState = "idle" | "saving" | "saved" | "error";
 export type TestRunResult = {
   status: "Succeeded" | "Failed";
   steps: RunStepView[];
+  /** Record ids resolved to the name a person recognises, keyed `${table}:${id}`. */
+  recordNames: Record<string, string>;
   /** More steps were written than the reader returned — say so rather than cap silently. */
   truncated: boolean;
   /** Why it failed — a refused request, or a run that failed before any step ran. */

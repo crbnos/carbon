@@ -2,12 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// The pure decisions of the accounting cutover
-// (.ai/specs/implemented/2026-10-08-accounting-cutover.md sections 4 and 5): the opening
-// journal, Migration Clearing per control account, the inventory reset and
-// the re-costing of outbound movements after the cutover date. No database
-// reads or writes here — the enable transaction feeds these and writes what
-// they return.
+// The pure decisions of the accounting cutover: the opening journal, Migration
+// Clearing per control account, the inventory reset and the re-costing of
+// outbound movements after the cutover date. No database reads or writes here —
+// the enable transaction feeds these and writes what they return.
 
 import { parseDate } from "@internationalized/date";
 import {

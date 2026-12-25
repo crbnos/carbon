@@ -12,11 +12,12 @@ import type {
 /** `watch`, `write`, `describe` and `display` keys are bound to the entry's own table, so a renamed column fails to compile. */
 interface EntityEntry<T extends TableName> extends Omit<
   RegistryEntry,
-  "table" | "watch" | "write" | "describe" | "display"
+  "table" | "watch" | "write" | "refs" | "describe" | "display"
 > {
   table: T;
   watch?: { [C in ColumnOf<T>]?: WatchedColumnLike };
   write?: { [C in ColumnOf<T>]?: WritableColumnLike };
+  refs?: { [C in ColumnOf<T>]?: string };
   describe?: { [C in ColumnOf<T>]?: string };
   /** Columns that spell this record's name, best first. Required, so a new entity cannot
    * quietly render as a raw id in a customer's notification. Mirrors `fkDisplayRegistry` in
@@ -239,6 +240,51 @@ export const WORKFLOW_ENTITY_REGISTRY = {
       createdBy: "The person who asked for it"
     }
   }),
+  // Reference-only: "a requisition was ordered" is the
+  // `purchasing.requisitionOrdered` moment, raised by the code that orders it.
+  purchaseRequisition: entity({
+    table: "purchaseRequisition",
+    label: "Purchase requisition",
+    display: ["note"],
+    describe: {
+      status: "Open, then Ordered and Received; or Dismissed or Cancelled",
+      itemId: "The item requested",
+      quantity: "How many were requested",
+      neededBy: "When the item is needed",
+      locationId: "The location the item is needed at",
+      jobId: "The job the item is for",
+      supplierId: "The supplier the buyer chose",
+      note: "What the requester wrote when asking",
+      dismissedReason: "Why a buyer dismissed it",
+      createdBy: "The person who asked for it"
+    }
+  }),
+  // A kanban creates one with `kanbanId` set; "a kanban fired" is the
+  // `inventory.kanbanReplenished` moment, since a condition cannot test for an empty kanban.
+  stockTransfer: entity({
+    table: "stockTransfer",
+    label: "Stock transfer",
+    display: ["stockTransferId"],
+    watch: {
+      status: { label: "status" },
+      assignee: { label: "assignee", ref: "user" },
+      locationId: { label: "location", ref: "location" }
+    },
+    refs: { kanbanId: "kanban" },
+    describe: {
+      stockTransferId: "The stock transfer's number",
+      status: "Draft, Released, In Progress or Completed",
+      assignee: "Person responsible for picking this transfer",
+      locationId: "The location stock is moved within",
+      kanbanId: "Set when a kanban created this transfer",
+      receiptId:
+        "Set when a receipt created this transfer to put its goods away",
+      notes: "Notes on the transfer",
+      createdBy: "The person who created the transfer",
+      completedAt: "When the transfer was completed",
+      tags: "Labels attached to this transfer for filtering"
+    }
+  }),
   quote: entity({
     table: "quote",
     label: "Quote",
@@ -415,6 +461,19 @@ export const WORKFLOW_ENTITY_REGISTRY = {
     table: "location",
     label: "Location",
     display: ["name"]
+  }),
+  kanban: entity({
+    table: "kanban",
+    label: "Kanban",
+    display: ["kanbanId"],
+    describe: {
+      kanbanId: "The number printed on the kanban card",
+      itemId: "The item the kanban replenishes",
+      quantity: "How many one replenishment brings",
+      storageUnitId: "The storage unit the kanban replenishes",
+      fromStorageUnitId: "The storage unit a transfer kanban takes stock from",
+      replenishmentLevel: "The level below which a transfer kanban fires"
+    }
   })
 } as const;
 

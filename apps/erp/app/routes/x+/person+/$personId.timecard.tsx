@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -18,6 +19,7 @@ import {
   DropdownMenuIcon,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  ErrorReason,
   HStack,
   IconButton,
   MENU_ITEM_SHORTCUTS,
@@ -104,9 +106,10 @@ function formatDay(dateStr: string, locale: string) {
 }
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, api } = await authorize(request, {
-    "people.employees": "View"
-  });
+  const { client, companyId, api } = await authorize(
+    request,
+    Permissions.People.Employees.View
+  );
 
   const { personId } = params;
   if (!personId) throw new Error("Could not find personId");
@@ -159,9 +162,21 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     saturday: boolean;
   } | null;
 
+  // Both reads share the Timecards gate, so a refused caller is told which pages it needs.
+  const needsAccess =
+    entries.error?.category === "forbidden"
+      ? (entries.error.reason ?? null)
+      : null;
+  if (!needsAccess && (entries.error || openEntry.error)) {
+    throw new Error("Failed to load the time cards", {
+      cause: entries.error ?? openEntry.error
+    });
+  }
+
   return {
+    needsAccess,
     entries: entries.data ?? [],
-    openEntry: openEntry.data,
+    openEntry: openEntry.data ?? null,
     weekOffset,
     weekStart,
     weekEnd,
@@ -257,6 +272,23 @@ function getShiftTimesForDate(
 }
 
 export default function PersonTimecardRoute() {
+  const { needsAccess } = useLoaderData<typeof loader>();
+  if (!needsAccess) return <PersonTimecards />;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>
+          <Trans>Timecards</Trans>
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="text-sm text-muted-foreground">
+        <ErrorReason reason={needsAccess} />
+      </CardContent>
+    </Card>
+  );
+}
+
+function PersonTimecards() {
   const { t } = useLingui();
   const { locale } = useLocale();
   const { formatDate } = useDateFormatter();

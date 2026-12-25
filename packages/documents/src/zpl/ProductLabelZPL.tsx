@@ -241,9 +241,10 @@ export function generateProductLabelZPL(
       }
       case "field": {
         // A single authored line: "label: value" (or just the value).
+        // A value that resolves empty prints nothing, label included, as the PDF does.
         const value = interpolateString(block.value ?? "", vars);
-        const text = block.label ? `${block.label}: ${value}` : value;
-        if (text) {
+        if (value) {
+          const text = block.label ? `${block.label}: ${value}` : value;
           textLine(descFont, text);
           yPosition += descGap;
         }

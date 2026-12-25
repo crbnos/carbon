@@ -6,7 +6,7 @@ import { dataOrThrow } from "@carbon/api/carbon.server";
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { ITEM_PAGES } from "@carbon/database/access";
+import { ITEM_PAGES, Permissions } from "@carbon/database/access";
 import { RecordOutlet, useRouteData } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
@@ -43,14 +43,14 @@ export const meta: MetaFunction<typeof loader> = ({ data }) =>
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { client, companyId, api } = await authorize(
     request,
-    { "parts.materials": "View" },
+    Permissions.Parts.Materials.View,
     { bypassRls: true }
   );
 
   const { itemId } = params;
   if (!itemId) throw new Error("Could not find itemId");
 
-  const taxable = getItemFlags(client, itemId, companyId);
+  const flags = getItemFlags(client, itemId, companyId);
 
   const { supersession, supersededBy } = streamItemSupersession(
     client,
@@ -79,7 +79,9 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   return {
     materialSummary: materialSummary.data,
-    taxable: (await taxable).data?.taxable ?? true,
+    taxable: (await flags).data?.taxable ?? true,
+    operatorPicksScrapReplacement:
+      (await flags).data?.operatorPicksScrapReplacement ?? false,
     supersession,
     supersededBy,
     files: api.items.getItemFiles({ itemId }).then(dataOrThrow),

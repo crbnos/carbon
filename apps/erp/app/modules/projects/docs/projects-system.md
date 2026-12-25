@@ -65,7 +65,8 @@ The code states these. Add the test before you rely on one, then delete its line
 - inventory — stripes and their draw order: `apps/erp/app/modules/inventory/docs/inventory-system.md` (Project stock).
 - planning — netting segments, plan-line demand and pegs: `packages/planning/docs/mrp-system.md`. The posting side (receipt, completion, variance) is in this file.
 - accounting — the cutover opens non-job project WIP as one item and re-costs project issues; the revenue run relieves WIP (`apps/erp/app/modules/projects/docs/project-billing.md`).
-- MES — posts time through `erpPosting` with system scope, after its own ownership check.
+- MES — saves and submits a person's time as that person through `erpPosting` (`ownTimeRule`), and posts the submitted entries' cost (`post-timesheet`) as the system.
+- people — an approver (Edit on Approvals) sees another employee's clock-ins and absences next to the week, read as the system by `getTimesheetApprovalView`. RLS otherwise keeps them on the Timecards and People pages.
 - restore — ids inside `projectBaseline.snapshot` and `projectChangeRequestItem` JSON are not rewritten for another company.
 
 ## Typecheck
@@ -81,7 +82,6 @@ pnpm exec turbo run typecheck --filter=erp
 - DCAA time, unallowable cost, R&D tax: `apps/erp/app/modules/projects/docs/government-contracting.md`
 - Budget control, earned value, stop work: `packages/ee/src/project-control/AGENTS.md`
 - Burden: `packages/ee/src/indirect-rates/AGENTS.md`
-- Specs: `.ai/specs/2026-10-03-projects.md`, `.ai/specs/implemented/2026-10-21-project-contracts.md`
 
 ## Code outside this folder
 

@@ -5,6 +5,7 @@
 import { error, notFound, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { useRouteDialog } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
 import { useLingui } from "@lingui/react/macro";
@@ -21,7 +22,10 @@ import { requireUnlocked } from "~/utils/lockedGuard.server";
 import { path, requestReferrer } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client } = await authorize(request, { "sales.salesOrders": "Full" });
+  const { client } = await authorize(
+    request,
+    Permissions.Sales.SalesOrders.Full
+  );
   const { lineId, orderId } = params;
   if (!lineId) throw notFound("lineId not found");
   if (!orderId) throw notFound("orderId not found");
@@ -45,9 +49,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
   if (!lineId) throw notFound("Could not find lineId");
   if (!orderId) throw notFound("Could not find orderId");
 
-  const { client: viewClient } = await authorize(request, {
-    "sales.salesOrders": "View"
-  });
+  const { client: viewClient } = await authorize(
+    request,
+    Permissions.Sales.SalesOrders.View
+  );
 
   const salesOrder = await getSalesOrder(viewClient, orderId);
   await requireUnlocked({
@@ -57,7 +62,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
     message: "Cannot delete lines on a locked sales order. Reopen it first."
   });
 
-  const { client } = await authorize(request, { "sales.salesOrders": "Full" });
+  const { client } = await authorize(
+    request,
+    Permissions.Sales.SalesOrders.Full
+  );
 
   const { error: deleteTypeError } = await deleteSalesOrderLine(client, lineId);
   if (deleteTypeError) {

@@ -3,13 +3,13 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useRouteData, useUser } from "~/hooks";
-import { path } from "~/utils/path";
-import { salesInvoiceLineAmounts } from "../../invoicing.utils";
+import { salesInvoiceLineAmounts } from "~/modules/invoicing/invoicing.utils";
 import type {
   SalesInvoice,
   SalesInvoiceLine,
   SalesInvoiceShipment
-} from "../../types";
+} from "~/modules/invoicing/types";
+import { path } from "~/utils/path";
 
 /**
  * The invoice totals the summary card and the post modal both show, in base

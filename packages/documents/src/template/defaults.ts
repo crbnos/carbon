@@ -3,7 +3,15 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { JSONContent } from "@carbon/react";
-import { BLOCK_META } from "./blockMeta";
+import { BLOCK_META, isBuiltInBlock } from "./blockMeta";
+import {
+  DOCUMENT_DEFINITIONS,
+  DOCUMENT_TEMPLATE_TYPES,
+  type DocumentGroup,
+  documentDefinition,
+  type ExtensionSupport,
+  mapDocumentDefinitions
+} from "./documents";
 import type {
   DocumentBlock,
   DocumentBlockType,
@@ -86,7 +94,6 @@ export function withBuiltInSections<T extends { id: string }>(
   ];
 }
 
-/** Block types a user may append, in menu order. */
 /** The Approval block's heading when the template sets none. */
 export const DEFAULT_APPROVAL_HEADING = "Approved By";
 
@@ -108,34 +115,10 @@ export const DEFAULT_APPROVAL_CAPTION: JSONContent = {
   ]
 };
 
+/** Block types a user may append, in menu order. */
 export const ADDABLE_BLOCK_TYPES = (
   Object.keys(BLOCK_META) as DocumentBlockType[]
 ).filter((type) => BLOCK_META[type].addable);
-
-/**
- * Standard layout for a transactional document (quote, order, invoice, PO).
- * Mirrors the hardcoded section order in the existing PDFs so output is
- * identical until a user customizes. Built-in blocks use stable ids (not
- * nanoid) so defaults are deterministic.
- */
-function transactionalBlocks(): DocumentBlock[] {
-  return [
-    {
-      id: "watermark",
-      type: "watermark",
-      visible: true,
-      opacity: 0.07,
-      placement: "center",
-      size: 50
-    },
-    { id: "header", type: "header", visible: true },
-    { id: "parties", type: "parties", visible: true },
-    { id: "notes", type: "notes", visible: true },
-    { id: "lineItems", type: "lineItems", visible: true },
-    { id: "summary", type: "summary", visible: true },
-    { id: "terms", type: "terms", visible: true }
-  ];
-}
 
 /**
  * Lets the line table's item text wrap onto as many lines as it needs, for a
@@ -153,264 +136,25 @@ function withWrappedLineItems(blocks: DocumentBlock[]): DocumentBlock[] {
   );
 }
 
-/**
- * Layout for a return document (RMA / supplier return): transactional chrome
- * but no summary block — the line-items table carries its own total row.
- */
-function returnOrderBlocks(): DocumentBlock[] {
-  return [
-    { id: "header", type: "header", visible: true },
-    { id: "parties", type: "parties", visible: true },
-    { id: "lineItems", type: "lineItems", visible: true },
-    { id: "notes", type: "notes", visible: true },
-    { id: "terms", type: "terms", visible: true }
-  ];
-}
-
-/**
- * Layout for a purchasing RFQ, read as a letter: letterhead, the request,
- * the items, the sign-off (notes block), then the terms. No summary block —
- * nothing is priced; the supplier quotes in their own format.
- */
-function rfqBlocks(): DocumentBlock[] {
-  return [
-    { id: "header", type: "header", visible: true },
-    { id: "parties", type: "parties", visible: true },
-    { id: "lineItems", type: "lineItems", visible: true },
-    { id: "notes", type: "notes", visible: true },
-    { id: "terms", type: "terms", visible: true }
-  ];
-}
-
-/** Standard layout for a fulfillment document (packing slip): no summary. */
-function fulfillmentBlocks(): DocumentBlock[] {
-  return [
-    { id: "header", type: "header", visible: true },
-    { id: "parties", type: "parties", visible: true },
-    { id: "details", type: "details", visible: true },
-    { id: "lineItems", type: "lineItems", visible: true },
-    { id: "notes", type: "notes", visible: true },
-    { id: "terms", type: "terms", visible: true }
-  ];
-}
-
-/** Internal warehouse doc (stock transfer): header + details + line items. */
-function transferBlocks(): DocumentBlock[] {
-  return [
-    { id: "header", type: "header", visible: true },
-    { id: "details", type: "details", visible: true },
-    { id: "lineItems", type: "lineItems", visible: true }
-  ];
-}
-
-/** Manufacturing routing doc (job traveler): header + job box + ops + notes. */
-function jobTravelerBlocks(): DocumentBlock[] {
-  return [
-    { id: "header", type: "header", visible: true },
-    { id: "jobDetails", type: "jobDetails", visible: true },
-    {
-      id: "operations",
-      type: "operations",
-      visible: true,
-      showWorkInstructions: false
-    },
-    { id: "notes", type: "notes", visible: true }
-  ];
-}
-
-/** Production Record: letterhead, identification, the five tables, sign-off. */
-function productionRecordBlocks(): DocumentBlock[] {
-  return [
-    { id: "header", type: "header", visible: true },
-    { id: "recordIdentification", type: "recordIdentification", visible: true },
-    { id: "recordMaterials", type: "recordMaterials", visible: true },
-    { id: "recordSteps", type: "recordSteps", visible: true },
-    { id: "recordScrap", type: "recordScrap", visible: true },
-    { id: "recordOutput", type: "recordOutput", visible: true },
-    { id: "recordPurchases", type: "recordPurchases", visible: true },
-    { id: "recordSignOff", type: "recordSignOff", visible: true }
-  ];
-}
-
-/**
- * Tracking label: per-field elements stacked vertically inside each label tile.
- * No header/footer chrome belongs to the label body itself.
- */
-function labelBlocks(): DocumentBlock[] {
-  return [
-    { id: "labelHeading", type: "labelHeading", visible: true },
-    { id: "labelRevision", type: "labelRevision", visible: true },
-    { id: "labelQuantity", type: "labelQuantity", visible: true },
-    { id: "labelTracking", type: "labelTracking", visible: true },
-    {
-      id: "labelLogo",
-      type: "labelLogo",
-      visible: false,
-      variant: "mark"
-    },
-    {
-      id: "labelCode",
-      type: "labelBarcode",
-      visible: true,
-      symbology: "qrcode",
-      value: "{label.travelerUrl}",
-      placement: "right"
-    },
-    {
-      id: "labelEntityId",
-      type: "labelEntityId",
-      visible: true,
-      value: "{label.trackedEntityId}"
-    }
-  ];
-}
-
-/** Quality doc (issue): header + details + associations + notes + tasks + MRB. */
-function issueBlocks(): DocumentBlock[] {
-  return [
-    { id: "header", type: "header", visible: true },
-    { id: "issueDetails", type: "issueDetails", visible: true },
-    { id: "associations", type: "associations", visible: true },
-    { id: "notes", type: "notes", visible: true },
-    { id: "actionTasks", type: "actionTasks", visible: true },
-    { id: "reviewers", type: "reviewers", visible: true }
-  ];
-}
-
-/**
- * Default template per supported document type. Adding a document = wire its
- * PDF to consume a template, then add its default here + to the schema enum.
- */
+/** Default template per document type, from its definition. */
 export const DEFAULT_TEMPLATES: Record<DocumentTemplateType, DocumentTemplate> =
-  {
-    salesInvoice: {
-      formatVersion: CURRENT_TEMPLATE_FORMAT_VERSION,
-      documentType: "salesInvoice",
-      // An invoice line's description is the whole story of what is billed —
-      // a rental or contract period, its days and rate.
-      blocks: withWrappedLineItems(transactionalBlocks()),
-      theme: { ...DEFAULT_THEME },
-      settings: { ...DEFAULT_DOCUMENT_SETTINGS },
-      headerSectionId: BUILT_IN_SECTION_IDS.header,
-      footerSectionId: BUILT_IN_SECTION_IDS.footer
-    },
-    salesOrder: {
-      formatVersion: CURRENT_TEMPLATE_FORMAT_VERSION,
-      documentType: "salesOrder",
-      blocks: transactionalBlocks(),
-      theme: { ...DEFAULT_THEME },
-      settings: { ...DEFAULT_DOCUMENT_SETTINGS },
-      headerSectionId: BUILT_IN_SECTION_IDS.header,
-      footerSectionId: BUILT_IN_SECTION_IDS.footer
-    },
-    salesReturnOrder: {
-      formatVersion: CURRENT_TEMPLATE_FORMAT_VERSION,
-      documentType: "salesReturnOrder",
-      blocks: returnOrderBlocks(),
-      theme: { ...DEFAULT_THEME },
-      settings: { ...DEFAULT_DOCUMENT_SETTINGS },
-      headerSectionId: BUILT_IN_SECTION_IDS.header,
-      footerSectionId: BUILT_IN_SECTION_IDS.footer
-    },
-    purchaseOrder: {
-      formatVersion: CURRENT_TEMPLATE_FORMAT_VERSION,
-      documentType: "purchaseOrder",
-      // A purchase order line's description is what the supplier makes or
-      // ships to: dimensions, finish, certificates.
-      blocks: withWrappedLineItems([
-        ...transactionalBlocks(),
-        { id: "approval", type: "approval", visible: true }
-      ]),
-      theme: { ...DEFAULT_THEME },
-      settings: { ...DEFAULT_DOCUMENT_SETTINGS },
-      headerSectionId: BUILT_IN_SECTION_IDS.header,
-      footerSectionId: BUILT_IN_SECTION_IDS.footer
-    },
-    purchaseReturnOrder: {
-      formatVersion: CURRENT_TEMPLATE_FORMAT_VERSION,
-      documentType: "purchaseReturnOrder",
-      blocks: returnOrderBlocks(),
-      theme: { ...DEFAULT_THEME },
-      settings: { ...DEFAULT_DOCUMENT_SETTINGS },
-      headerSectionId: BUILT_IN_SECTION_IDS.header,
-      footerSectionId: BUILT_IN_SECTION_IDS.footer
-    },
-    purchasingRfq: {
-      formatVersion: CURRENT_TEMPLATE_FORMAT_VERSION,
-      documentType: "purchasingRfq",
-      blocks: rfqBlocks(),
-      theme: { ...DEFAULT_THEME },
-      settings: { ...DEFAULT_DOCUMENT_SETTINGS },
-      headerSectionId: BUILT_IN_SECTION_IDS.header,
-      footerSectionId: BUILT_IN_SECTION_IDS.footer
-    },
-    quote: {
-      formatVersion: CURRENT_TEMPLATE_FORMAT_VERSION,
-      documentType: "quote",
-      blocks: transactionalBlocks(),
-      theme: { ...DEFAULT_THEME },
-      settings: { ...DEFAULT_DOCUMENT_SETTINGS },
-      headerSectionId: BUILT_IN_SECTION_IDS.header,
-      footerSectionId: BUILT_IN_SECTION_IDS.footer
-    },
-    packingSlip: {
-      formatVersion: CURRENT_TEMPLATE_FORMAT_VERSION,
-      documentType: "packingSlip",
-      blocks: fulfillmentBlocks(),
-      theme: { ...DEFAULT_THEME },
-      settings: { ...DEFAULT_DOCUMENT_SETTINGS },
-      headerSectionId: BUILT_IN_SECTION_IDS.header,
-      footerSectionId: BUILT_IN_SECTION_IDS.footer
-    },
-    stockTransfer: {
-      formatVersion: CURRENT_TEMPLATE_FORMAT_VERSION,
-      documentType: "stockTransfer",
-      blocks: transferBlocks(),
-      theme: { ...DEFAULT_THEME },
-      settings: { ...DEFAULT_DOCUMENT_SETTINGS },
-      headerSectionId: BUILT_IN_SECTION_IDS.header,
-      footerSectionId: BUILT_IN_SECTION_IDS.footer
-    },
-    jobTraveler: {
-      formatVersion: CURRENT_TEMPLATE_FORMAT_VERSION,
-      documentType: "jobTraveler",
-      blocks: jobTravelerBlocks(),
-      theme: { ...DEFAULT_THEME },
-      settings: { ...DEFAULT_DOCUMENT_SETTINGS },
-      headerSectionId: BUILT_IN_SECTION_IDS.header,
-      footerSectionId: BUILT_IN_SECTION_IDS.footer
-    },
-    productionRecord: {
-      formatVersion: CURRENT_TEMPLATE_FORMAT_VERSION,
-      documentType: "productionRecord",
-      blocks: productionRecordBlocks(),
-      theme: { ...DEFAULT_THEME },
-      settings: { ...DEFAULT_DOCUMENT_SETTINGS },
-      headerSectionId: BUILT_IN_SECTION_IDS.header,
-      footerSectionId: BUILT_IN_SECTION_IDS.footer
-    },
-    issue: {
-      formatVersion: CURRENT_TEMPLATE_FORMAT_VERSION,
-      documentType: "issue",
-      blocks: issueBlocks(),
-      theme: { ...DEFAULT_THEME },
-      settings: { ...DEFAULT_DOCUMENT_SETTINGS },
-      headerSectionId: BUILT_IN_SECTION_IDS.header,
-      footerSectionId: BUILT_IN_SECTION_IDS.footer
-    },
-    trackingLabel: {
-      formatVersion: CURRENT_TEMPLATE_FORMAT_VERSION,
-      documentType: "trackingLabel",
-      blocks: labelBlocks(),
-      theme: { ...DEFAULT_THEME },
-      settings: { ...DEFAULT_DOCUMENT_SETTINGS },
-      // Labels have no page chrome: the page is the label itself, so there is
-      // no header or footer (the renderer ignores them and the editor hides
-      // the rows).
-      headerSectionId: null,
-      footerSectionId: null
-    }
-  };
+  mapDocumentDefinitions((definition, documentType) => ({
+    formatVersion: CURRENT_TEMPLATE_FORMAT_VERSION,
+    documentType,
+    blocks: definition.wrapsLineItemText
+      ? withWrappedLineItems(definition.blocks)
+      : definition.blocks,
+    theme: { ...DEFAULT_THEME },
+    settings: { ...DEFAULT_DOCUMENT_SETTINGS },
+    // A label has no page chrome: the renderer ignores a header or footer and
+    // the editor hides the rows.
+    headerSectionId: definition.printsOnLabelStock
+      ? null
+      : BUILT_IN_SECTION_IDS.header,
+    footerSectionId: definition.printsOnLabelStock
+      ? null
+      : BUILT_IN_SECTION_IDS.footer
+  }));
 
 export function getDefaultTemplate(
   documentType: DocumentTemplateType
@@ -425,18 +169,6 @@ interface StoredTemplate {
   settings?: Partial<DocumentSettings> | null;
   headerSectionId?: string | null;
   footerSectionId?: string | null;
-}
-
-/**
- * Migrate a stored template's block list to the current format version. Today
- * v1 is the only version, so this is a pass-through — but it's the single seam
- * where future shape changes get upgraded on read.
- */
-function migrateBlocks(
-  blocks: DocumentBlock[],
-  _from: number
-): DocumentBlock[] {
-  return blocks;
 }
 
 /**
@@ -509,9 +241,7 @@ export function resolveTemplate(
       : fallback.footerSectionId;
 
   const formatVersion = CURRENT_TEMPLATE_FORMAT_VERSION;
-  const storedBlocks = stored.blocks
-    ? migrateBlocks(stored.blocks, stored.formatVersion ?? 1)
-    : stored.blocks;
+  const storedBlocks = stored.blocks;
 
   if (!storedBlocks || storedBlocks.length === 0) {
     return {
@@ -526,7 +256,7 @@ export function resolveTemplate(
 
   const present = new Set(storedBlocks.map((b) => b.type));
   const missingBuiltIns = fallback.blocks
-    .filter((b) => BLOCK_META[b.type].isBuiltIn && !present.has(b.type))
+    .filter((b) => isBuiltInBlock(b.type) && !present.has(b.type))
     .map((b) => ({
       ...b,
       visible: b.visible && !!BLOCK_META[b.type].showWhenAppended
@@ -581,148 +311,29 @@ export function collectSectionIds(template: {
   return [...ids];
 }
 
-/**
- * Every document users can browse in the customizer picker. `supported` flags
- * whether its PDF is wired to consume a template yet — unsupported docs render
- * disabled ("coming soon") in the picker. Keep `type` of supported entries in
- * sync with `documentTemplateTypeSchema`.
- */
-/**
- * Which user-authored extension blocks a document supports:
- * - "all": rich text, key-value, custom field, spacer, shared section.
- * - "text": only the plain-text blocks (rich text, key-value, custom field) —
- *   used by labels, where every block must also be renderable as ZPL text.
- */
-export type ExtensionSupport = "all" | "text";
-
 export interface DocumentCatalogEntry {
-  type: string;
-  label: string;
-  group: string;
-  supported: boolean;
-  /** Defaults to "all". */
-  extensions?: ExtensionSupport;
-  /**
-   * Which theme colors apply (drives the editor's Colors tab + the rendered
-   * palette). "full" = accent bar + headings + body; "text" = headings + body
-   * only (no accent bar); omitted = none (labels, fixed-palette internal docs).
-   */
-  themeColors?: "full" | "text";
-  /** The document prints its values from code as recorded, so the editor offers no value to change. */
-  valuesAsRecorded?: true;
+  type: DocumentTemplateType;
+  group: DocumentGroup;
 }
 
-export const DOCUMENT_CATALOG: DocumentCatalogEntry[] = [
-  {
-    type: "quote",
-    label: "Quote",
-    group: "Sales",
-    supported: true,
-    themeColors: "full"
-  },
-  {
-    type: "salesOrder",
-    label: "Sales Order",
-    group: "Sales",
-    supported: true,
-    themeColors: "full"
-  },
-  {
-    type: "salesInvoice",
-    label: "Sales Invoice",
-    group: "Sales",
-    supported: true,
-    themeColors: "full"
-  },
-  {
-    type: "salesReturnOrder",
-    label: "RMA",
-    group: "Sales",
-    supported: true,
-    themeColors: "full"
-  },
-  {
-    type: "purchasingRfq",
-    label: "Request for Quote",
-    group: "Purchasing",
-    supported: true,
-    themeColors: "full"
-  },
-  {
-    type: "purchaseOrder",
-    label: "Purchase Order",
-    group: "Purchasing",
-    supported: true,
-    themeColors: "full"
-  },
-  {
-    type: "purchaseReturnOrder",
-    label: "Supplier Return",
-    group: "Purchasing",
-    supported: true,
-    themeColors: "full"
-  },
-  {
-    type: "packingSlip",
-    label: "Packing Slip",
-    group: "Inventory",
-    supported: true,
-    themeColors: "full"
-  },
-  {
-    type: "stockTransfer",
-    label: "Stock Transfer",
-    group: "Inventory",
-    supported: true,
-    themeColors: "full"
-  },
-  {
-    type: "jobTraveler",
-    label: "Job Traveler",
-    group: "Production",
-    supported: true
-  },
-  {
-    type: "productionRecord",
-    label: "Production Record",
-    group: "Production",
-    supported: true,
-    valuesAsRecorded: true
-  },
-  {
-    type: "issue",
-    label: "Issue",
-    group: "Quality",
-    supported: true,
-    themeColors: "text"
-  },
-  {
-    type: "trackingLabel",
-    label: "Tracking Label",
-    group: "Labels",
-    supported: true,
-    extensions: "text"
-  }
-];
-
-export function getDocumentLabel(documentType: string): string {
-  return (
-    DOCUMENT_CATALOG.find((entry) => entry.type === documentType)?.label ??
-    documentType
-  );
-}
+/** Every document users can browse in the customizer picker. */
+export const DOCUMENT_CATALOG: DocumentCatalogEntry[] =
+  DOCUMENT_TEMPLATE_TYPES.map((type) => ({
+    type,
+    group: DOCUMENT_DEFINITIONS[type].group
+  }));
 
 /** Which extension blocks a document supports (defaults to "all"). */
-export function extensionSupport(documentType: string): ExtensionSupport {
-  return (
-    DOCUMENT_CATALOG.find((entry) => entry.type === documentType)?.extensions ??
-    "all"
-  );
+export function extensionSupport(
+  documentType: DocumentTemplateType
+): ExtensionSupport {
+  return documentDefinition(documentType).extensions ?? "all";
 }
 
-export function printsValuesAsRecorded(documentType: string): boolean {
-  return !!DOCUMENT_CATALOG.find((entry) => entry.type === documentType)
-    ?.valuesAsRecorded;
+export function printsValuesAsRecorded(
+  documentType: DocumentTemplateType
+): boolean {
+  return !!documentDefinition(documentType).valuesAsRecorded;
 }
 
 /**
@@ -735,9 +346,7 @@ export function printsValuesAsRecorded(documentType: string): boolean {
 export function documentThemeColors(
   documentType: DocumentTemplateType
 ): (keyof DocumentTheme)[] {
-  const mode = DOCUMENT_CATALOG.find(
-    (entry) => entry.type === documentType
-  )?.themeColors;
+  const mode = documentDefinition(documentType).themeColors;
   if (!mode) return [];
   const keys: (keyof DocumentTheme)[] = [];
   if (mode === "full") keys.push("accent", "accentForeground");

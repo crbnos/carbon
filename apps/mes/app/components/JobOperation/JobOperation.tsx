@@ -105,6 +105,7 @@ import {
   LuGitBranch,
   LuGitBranchPlus,
   LuGitPullRequest,
+  LuHistory,
   LuLayers,
   LuListChecks,
   LuPackageCheck,
@@ -128,6 +129,8 @@ import {
   PrintButton
 } from "#/components";
 import { MethodItemTypeIcon } from "#/components/Icons";
+import ItemThumbnail from "#/components/ItemThumbnail";
+import { MesAppBar } from "#/components/MesAppBar";
 import { ReworkBadge } from "#/components/ReworkBadge";
 import { UnitHoldBanner } from "#/components/UnitHoldBanner";
 import { useDateFormatter, useUrlParams, useUser } from "#/hooks";
@@ -176,8 +179,6 @@ import {
   shownRecordIndex,
   isSerialEntityIncompleteForOperation
 } from "#/utils/workUnit";
-import ItemThumbnail from "../ItemThumbnail";
-import { MesAppBar } from "../MesAppBar";
 import { BatchCompleteModal } from "./components/BatchCompleteModal";
 import { BatchOverview } from "./components/BatchOverview";
 import { OperationChat, useOperationNotes } from "./components/Chat";
@@ -208,6 +209,7 @@ import {
   StepsListItem
 } from "./components/Step";
 import { TableSkeleton } from "./components/TableSkeleton";
+import { UnitStepRecordsModal } from "./components/UnitStepRecordsModal";
 import { PartMentions, WorkInstruction } from "./components/WorkInstruction";
 import { useFiles } from "./hooks/useFiles";
 import { useItemScan } from "./hooks/useItemScan";
@@ -443,7 +445,7 @@ export const JobOperation = ({
       batchCompleteFetcher.state === "idle" &&
       batchCompleteFetcher.data?.completed
     ) {
-      navigate(path.to.operations);
+      navigate(path.to.authenticatedRoot);
     }
   }, [batchCompleteFetcher.state, batchCompleteFetcher.data, navigate]);
   const { carbon } = useCarbon();
@@ -465,6 +467,12 @@ export const JobOperation = ({
   const requestMaterial = (item?: PresetItem) => {
     setRequestedItem(item);
     needMaterialModal.onOpen();
+  };
+  const stepRecordsModal = useDisclosure();
+  const [stepRecordsUnit, setStepRecordsUnit] = useState<TrackedEntity>();
+  const showStepRecords = (unit: TrackedEntity) => {
+    setStepRecordsUnit(unit);
+    stepRecordsModal.onOpen();
   };
   const [activeStep, setActiveStep] = useState(
     parentIsSerial ? serialIndex : 0
@@ -2513,6 +2521,15 @@ export const JobOperation = ({
 
                                     <Td className="text-right">
                                       <div className="flex justify-end gap-2">
+                                        <IconButton
+                                          aria-label={`${t`Step Records`}: ${entity.readableId || entity.id}`}
+                                          variant="secondary"
+                                          size="lg"
+                                          icon={<LuHistory />}
+                                          onClick={() =>
+                                            showStepRecords(entity)
+                                          }
+                                        />
                                         <PrintButton
                                           sourceDocument="Entity"
                                           sourceDocumentId={entity.id}
@@ -3171,6 +3188,21 @@ export const JobOperation = ({
                   </button>
                 </>
               )}
+              {isSerialOperation && heldUnit ? (
+                <button
+                  type="button"
+                  className="flex items-center gap-3 rounded-lg bg-accent px-4 py-4 text-accent-foreground ring-1 ring-black/5 active:scale-[0.98] transition-transform"
+                  onClick={() => {
+                    actionsSheet.onClose();
+                    showStepRecords(heldUnit);
+                  }}
+                >
+                  <LuHistory className="size-4 shrink-0 stroke-muted-foreground" />
+                  <span className="text-base/6 font-medium">
+                    <Trans>Step Records</Trans>
+                  </span>
+                </button>
+              ) : null}
               {workCenter && !gates.maintenance ? (
                 <button
                   type="button"
@@ -3339,9 +3371,18 @@ export const JobOperation = ({
         onHoldEntities={workUnit.onHoldUnits}
         unitHolds={unitHolds}
         onClose={workUnit.closePicker}
-        onCancel={() => navigate(path.to.operations)}
+        onCancel={() => navigate(path.to.authenticatedRoot)}
         onSelect={(entity) => workUnit.pick(entity.id)}
       />
+
+      {stepRecordsUnit && (
+        <UnitStepRecordsModal
+          operationId={originalOperation.id}
+          unit={stepRecordsUnit}
+          open={stepRecordsModal.isOpen}
+          onClose={stepRecordsModal.onClose}
+        />
+      )}
 
       {selectedStep ? (
         <RecordModal

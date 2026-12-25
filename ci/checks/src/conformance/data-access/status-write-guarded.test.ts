@@ -256,7 +256,7 @@ const C578C411FFE_FIX = `${VOID_HEAD}        await db.transaction().execute(asyn
             .forUpdate()
             .executeTakeFirst();
           if (locked?.status === "Voided") {
-            throw new ValidationRefusal({ message: "Sales invoice is already voided" });
+            throw new ValidationError({ message: "Sales invoice is already voided" });
           }
 ${VOID_WRITE}`;
 

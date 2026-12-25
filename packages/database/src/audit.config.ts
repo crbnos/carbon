@@ -286,8 +286,8 @@ export const auditConfig = {
       }
     },
 
-    // A lease classification override is audit-logged against its agreement
-    // (spec §4); the agreement's own edits come along with it.
+    // A lease classification override is audit-logged against its agreement;
+    // the agreement's own edits come along with it.
     rentalAgreement: {
       label: "Rental Agreement",
       tables: {
@@ -929,6 +929,8 @@ export const fkDisplayRegistry = {
   job: ["jobId"],
   jobMaterial: ["description"],
   jobOperation: ["description"],
+  // No single-column FK points at kanban; listed for the workflow test-run picker.
+  kanban: ["kanbanId"],
   location: ["name"],
   maintenanceDispatch: ["maintenanceDispatchId"],
   maintenanceFailureMode: ["name"],

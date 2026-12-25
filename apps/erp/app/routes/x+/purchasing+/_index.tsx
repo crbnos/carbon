@@ -7,7 +7,12 @@ import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { Database } from "@carbon/database";
 import type { PageGate } from "@carbon/database/access";
-import { anyOf, holdsGate, pagesOf } from "@carbon/database/access";
+import {
+  anyOf,
+  holdsGate,
+  pagesOf,
+  Permissions
+} from "@carbon/database/access";
 import { round } from "@carbon/database/precision";
 import type { ApprovalRequest } from "@carbon/ee/approvals";
 import { getPendingApprovalsForApprover } from "@carbon/ee/approvals.server";
@@ -64,6 +69,7 @@ import {
   LuCreditCard,
   LuEllipsisVertical,
   LuFile,
+  LuHandCoins,
   LuInbox,
   LuLayoutList,
   LuPackageSearch,
@@ -80,6 +86,7 @@ import {
   SupplierAvatar
 } from "~/components";
 import { CSVLink } from "~/components/CSVLink";
+import HeadlineMoney from "~/components/HeadlineMoney";
 import { useUser } from "~/hooks";
 import { useCurrencyFormatter } from "~/hooks/useCurrencyFormatter";
 import type { PurchaseInvoice } from "~/modules/invoicing/types";
@@ -126,10 +133,10 @@ const OPEN_PURCHASE_ORDER_STATUSES = [
 
 // The page that owns each force deleted document type.
 const FORCE_DELETE_DOCUMENT_GATES = {
-  purchaseInvoice: { "invoicing.purchaseInvoices": "View" },
-  salesInvoice: { "invoicing.salesInvoices": "View" },
-  receipt: { "inventory.receipts": "View" },
-  payment: { "invoicing.payments": "View" }
+  purchaseInvoice: Permissions.Invoicing.PurchaseInvoices.View,
+  salesInvoice: Permissions.Invoicing.SalesInvoices.View,
+  receipt: Permissions.Inventory.Receipts.View,
+  payment: Permissions.Invoicing.Payments.View
 } as const satisfies Record<
   Database["public"]["Enums"]["forceDeleteDocumentType"],
   PageGate
@@ -151,22 +158,22 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const can = {
     purchaseOrders: holdsGate(
       permissions,
-      { "purchasing.purchaseOrders": "View" },
+      Permissions.Purchasing.PurchaseOrders.View,
       companyId
     ),
     supplierQuotes: holdsGate(
       permissions,
-      { "purchasing.supplierQuotes": "View" },
+      Permissions.Purchasing.SupplierQuotes.View,
       companyId
     ),
     purchaseInvoices: holdsGate(
       permissions,
-      { "invoicing.purchaseInvoices": "View" },
+      Permissions.Invoicing.PurchaseInvoices.View,
       companyId
     ),
     suppliers: holdsGate(
       permissions,
-      { "purchasing.suppliers": "View" },
+      Permissions.Purchasing.Suppliers.View,
       companyId
     )
   };
@@ -228,6 +235,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
   const [
     openPurchaseOrders,
+    openPurchaseOrderTotal,
     openPurchaseInvoices,
     openSupplierQuotes,
     purchaseOrdersNeedingApproval,
@@ -248,6 +256,9 @@ export async function loader({ request }: LoaderFunctionArgs) {
           .eq("companyId", companyId)
           .limit(10)
       : none,
+    can.purchaseOrders
+      ? api.purchasing.getOpenPurchaseOrderTotal({}).then(dataOrThrow)
+      : 0,
     can.purchaseInvoices
       ? client
           .from("purchaseInvoices")
@@ -334,6 +345,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
       (kpi) => kpi.key
     ),
     openPurchaseOrders: openPurchaseOrders,
+    openPurchaseOrderTotal,
     openSupplierQuotes: openSupplierQuotes,
     openPurchaseInvoices: openPurchaseInvoices,
     purchaseOrdersNeedingApproval: {
@@ -366,6 +378,7 @@ export default function PurchaseDashboard() {
     can,
     kpis,
     openPurchaseOrders,
+    openPurchaseOrderTotal,
     openSupplierQuotes,
     openPurchaseInvoices,
     purchaseOrdersNeedingApproval,
@@ -562,7 +575,7 @@ export default function PurchaseDashboard() {
       <h1 className="sr-only">
         <Trans>Purchasing Dashboard</Trans>
       </h1>
-      <div className="grid w-full gap-4 grid-cols-1 lg:grid-cols-3 max-md:grid-cols-2 max-md:gap-3 max-md:[&>:last-child:nth-child(odd)]:col-span-2">
+      <div className="grid w-full gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 max-md:grid-cols-2 max-md:gap-3 max-md:[&>:last-child:nth-child(odd)]:col-span-2">
         {can.supplierQuotes && (
           <MetricCard
             icon={<LuPackageSearch />}
@@ -580,6 +593,23 @@ export default function PurchaseDashboard() {
             icon={<LuLayoutList />}
             title={<Trans>Open Purchase Orders</Trans>}
             value={openPurchaseOrders.count ?? 0}
+            to={`${
+              path.to.purchaseOrders
+            }?filter=status:in:${OPEN_PURCHASE_ORDER_STATUSES.join(",")}`}
+            linkLabel={t`View Open POs`}
+          />
+        )}
+
+        {can.purchaseOrders && (
+          <MetricCard
+            icon={<LuHandCoins />}
+            title={<Trans>Open Purchase Order Value</Trans>}
+            value={
+              <HeadlineMoney
+                value={openPurchaseOrderTotal}
+                currency={company.baseCurrencyCode}
+              />
+            }
             to={`${
               path.to.purchaseOrders
             }?filter=status:in:${OPEN_PURCHASE_ORDER_STATUSES.join(",")}`}

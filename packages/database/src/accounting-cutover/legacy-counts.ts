@@ -2,8 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// How many legacy documents the enable journals, per family
-// (.ai/specs/implemented/2026-10-08-accounting-cutover.md section 5a).
+// How many legacy documents the enable journals, per family.
 
 import { type Expression, sql } from "kysely";
 import {
@@ -29,7 +28,7 @@ import {
 import type { CutoverArgs, CutoverDb } from "./shared";
 
 /**
- * The legacy documents the enable journals (spec section 5a), per family, in
+ * The legacy documents the enable journals, per family, in
  * one statement: posted on or after the cutover with no journal. It counts
  * the rows of the detection the enable runs (legacy-documents.ts). A sales
  * shipment that stored no cost row counts: the enable writes the row first.

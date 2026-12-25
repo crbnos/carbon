@@ -17,8 +17,8 @@ import {
   NumberControlled,
   Select
 } from "~/components/Form";
-import type { ElementUpdateField } from "../Elements/ElementProperties";
-import { useElementField } from "../Elements/ElementProperties";
+import type { ElementUpdateField } from "~/modules/projects/ui/Elements/ElementProperties";
+import { useElementField } from "~/modules/projects/ui/Elements/ElementProperties";
 
 /*
  * The element's properties, in the inline pattern of the app's properties

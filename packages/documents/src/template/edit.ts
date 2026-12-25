@@ -4,27 +4,32 @@
 
 import type { JSONContent } from "@carbon/react";
 import { z } from "zod";
+import { formatOverridesSchema, mergeFormatOverrides } from "../utils/formats";
 import type { PartNumberDisplay } from "../utils/part-number";
-import { BLOCK_META } from "./blockMeta";
+import { BLOCK_META, isBuiltInBlock } from "./blockMeta";
 import { extensionSupport, withFixedPlaces } from "./defaults";
+import {
+  DOCUMENT_TEMPLATE_TYPES,
+  type DocumentEditType,
+  documentDefinition
+} from "./documents";
 import { lockedTokens } from "./mergeFields";
 import type {
   DocumentBlock,
   DocumentTemplate,
-  DocumentTemplateType,
-  HeaderParts
+  DocumentTemplateType
 } from "./schema";
-import { blockSchema, headerPartsSchema, valueEditsSchema } from "./schema";
+import {
+  blockSchema,
+  headerPartsSchema,
+  type ValueEdits,
+  valueEditsSchema
+} from "./schema";
 import { getTextEntries } from "./texts";
 import type { TextEntry } from "./texts/types";
 import { type TextProblem, validateTemplateText } from "./texts/validate";
 import { isEmptyValueEdits } from "./values";
 
-/**
- * Edits to one document (one PO, one invoice...) on top of the company template.
- * Only the changes are kept, in the template's own shape, so a word the document
- * did not change still follows the template. Stored in `documentEdit`.
- */
 /**
  * A block's own printed fields for this document (`OWN_EDIT_FIELDS`). Null
  * clears the template's: the Terms block then prints the company's terms.
@@ -68,6 +73,11 @@ export function ownEditFields(
   return OWN_EDIT_FIELDS[type] ?? [];
 }
 
+/**
+ * Edits to one document (one PO, one invoice...) on top of the company template.
+ * Only the changes are kept, in the template's own shape, so a word the document
+ * did not change still follows the template. Stored in `documentEdit`.
+ */
 export const documentEditSchema = z.object({
   /** Keyed by the template's block id (a built-in block's id is its type). */
   blocks: z.record(z.string(), blockEditSchema).default({}),
@@ -81,7 +91,8 @@ export const documentEditSchema = z.object({
       added: z.array(blockSchema).optional(),
       /** Every block id in print order; set only when it differs from the template's. */
       order: z.array(z.string()).optional(),
-      headerOptions: headerPartsSchema.optional()
+      headerOptions: headerPartsSchema.optional(),
+      formats: formatOverridesSchema.optional()
     })
     .default({})
 });
@@ -101,23 +112,38 @@ export type DocumentEdit = z.infer<typeof documentEditSchema> & {
   partNumberDisplay?: PartNumberDisplay;
 };
 
-/** The documents one record can edit; labels belong to an item, not a document. */
-export const DOCUMENT_EDIT_TYPES = [
-  "purchaseOrder",
-  "purchaseReturnOrder",
-  "purchasingRfq",
-  "quote",
-  "salesOrder",
-  "salesReturnOrder",
-  "salesInvoice",
-  "packingSlip",
-  "stockTransfer",
-  "jobTraveler",
-  "issue",
-  "productionRecord"
-] as const satisfies readonly DocumentTemplateType[];
+/** The documents one record can edit, from the definitions' `editTypes`. */
+const EDIT_TYPE_TEMPLATES = new Map(
+  DOCUMENT_TEMPLATE_TYPES.flatMap((templateType) =>
+    Object.entries(documentDefinition(templateType).editTypes).map(
+      ([editType, edit]) => [editType, { templateType, edit }] as const
+    )
+  )
+);
 
-export type DocumentEditType = (typeof DOCUMENT_EDIT_TYPES)[number];
+export const DOCUMENT_EDIT_TYPES = [...EDIT_TYPE_TEMPLATES.keys()] as [
+  DocumentEditType,
+  ...DocumentEditType[]
+];
+
+function editTypeDefinition(documentType: DocumentEditType) {
+  const found = EDIT_TYPE_TEMPLATES.get(documentType);
+  if (!found) throw new Error(`No document definition edits ${documentType}`);
+  return found;
+}
+
+/** The template type an edit type prints with. */
+export function documentEditTemplateType(
+  documentType: DocumentEditType
+): DocumentTemplateType {
+  return editTypeDefinition(documentType).templateType;
+}
+
+/** The values an edit of this type cannot change: its template's locked ones and its own. */
+export function editLockedTokens(documentType: DocumentEditType): Set<string> {
+  const { templateType, edit } = editTypeDefinition(documentType);
+  return new Set([...lockedTokens(templateType), ...(edit.lockedTokens ?? [])]);
+}
 
 export function isDocumentEditType(type: string): type is DocumentEditType {
   return (DOCUMENT_EDIT_TYPES as readonly string[]).includes(type);
@@ -231,7 +257,11 @@ export function applyDocumentEdit<
       text: { ...template.settings.text, ...edit.settings.text },
       hidden: hiddenWith(template.settings.hidden, edit.settings),
       valueEdits: edit.settings.valueEdits,
-      headerOptions: edit.settings.headerOptions
+      headerOptions: edit.settings.headerOptions,
+      formats: mergeFormatOverrides(
+        template.settings.formats,
+        edit.settings.formats
+      )
     }
   };
 }
@@ -278,6 +308,19 @@ function changedText(
   return Object.keys(text).length > 0 ? text : undefined;
 }
 
+/** The keys `edited` sets to another value than `base`, if any. */
+function changedKeys<T extends object>(
+  base: T | undefined,
+  edited: T | undefined
+): Partial<T> | undefined {
+  const changed = Object.entries(edited ?? {}).filter(
+    ([key, value]) => value !== undefined && value !== base?.[key as keyof T]
+  );
+  return changed.length > 0
+    ? (Object.fromEntries(changed) as Partial<T>)
+    : undefined;
+}
+
 /**
  * The edit that turns `base` (the company template) into `edited` (what the user
  * left in the editor). A word set back to the template's word leaves no key.
@@ -288,8 +331,9 @@ export function diffDocumentEdit(
   edited: Pick<DocumentTemplate, "blocks" | "settings">
 ): DocumentEdit {
   const blocks: Record<string, BlockEdit> = {};
+  const editedById = new Map(edited.blocks.map((b) => [b.id, b]));
   for (const block of base.blocks) {
-    const after = edited.blocks.find((b) => b.id === block.id);
+    const after = editedById.get(block.id);
     if (!after) continue;
     const change: BlockEdit = hiddenChange(block.hidden, after.hidden);
     const text = changedText(
@@ -342,16 +386,13 @@ export function diffDocumentEdit(
   ) {
     settings.order = draftIds;
   }
-  const headerOptions = Object.fromEntries(
-    Object.entries(edited.settings.headerOptions ?? {}).filter(
-      ([key, value]) =>
-        value !== undefined &&
-        value !== base.settings.headerOptions?.[key as keyof HeaderParts]
-    )
+  const headerOptions = changedKeys(
+    base.settings.headerOptions,
+    edited.settings.headerOptions
   );
-  if (Object.keys(headerOptions).length > 0) {
-    settings.headerOptions = headerOptions;
-  }
+  if (headerOptions) settings.headerOptions = headerOptions;
+  const formats = changedKeys(base.settings.formats, edited.settings.formats);
+  if (formats) settings.formats = formats;
 
   return { blocks, settings };
 }
@@ -368,13 +409,14 @@ export function isEmptyDocumentEdit(edit: DocumentEdit): boolean {
  * this document cannot fix it, and it must not stop the document's save.
  */
 export function validateDocumentEdit(
-  documentType: DocumentTemplateType,
+  documentType: DocumentEditType,
   template: Pick<DocumentTemplate, "blocks" | "settings">,
   edit: DocumentEdit
 ): TextProblem[] {
+  const templateType = documentEditTemplateType(documentType);
   const printed = applyDocumentEdit(template, edit);
   return [
-    ...layoutProblems(documentType, template, edit),
+    ...layoutProblems(templateType, template, edit),
     ...hiddenBlockProblems(template, edit),
     ...editTextProblems(documentType, template, edit, printed)
   ];
@@ -385,9 +427,10 @@ function hiddenBlockProblems(
   template: Pick<DocumentTemplate, "blocks">,
   edit: DocumentEdit
 ): TextProblem[] {
+  const typeById = new Map(template.blocks.map((b) => [b.id, b.type]));
   return Object.entries(edit.blocks).flatMap(([blockId, change]) => {
     if (change.visible !== false) return [];
-    const type = template.blocks.find((block) => block.id === blockId)?.type;
+    const type = typeById.get(blockId);
     if (!type || BLOCK_META[type].hideable) return [];
     return [
       {
@@ -417,8 +460,8 @@ function layoutProblems(
   });
   const problems: TextProblem[] = [];
   for (const block of added) {
-    const { label, isBuiltIn } = BLOCK_META[block.type];
-    if (isBuiltIn) {
+    const { label } = BLOCK_META[block.type];
+    if (isBuiltInBlock(block.type)) {
       problems.push(
         problem(block.id, "added", `${label}: cannot be added to one document`)
       );
@@ -451,16 +494,23 @@ function layoutProblems(
 }
 
 function editTextProblems(
-  documentType: DocumentTemplateType,
+  documentType: DocumentEditType,
   template: Pick<DocumentTemplate, "blocks" | "settings">,
   edit: DocumentEdit,
   printed: Pick<DocumentTemplate, "blocks" | "settings">
 ): TextProblem[] {
-  return validateTemplateText({
-    documentType,
-    blocks: printed.blocks,
-    settings: printed.settings
-  }).filter(({ blockId, code, field }) => {
+  const printedTypeById = new Map(printed.blocks.map((b) => [b.id, b.type]));
+  const templateById = new Map(template.blocks.map((b) => [b.id, b]));
+  // Template type and locks both from the edit type, so no caller can check
+  // an edit without its locks.
+  return validateTemplateText(
+    {
+      documentType: documentEditTemplateType(documentType),
+      blocks: printed.blocks,
+      settings: printed.settings
+    },
+    { locked: editLockedTokens(documentType) }
+  ).filter(({ blockId, code, field }) => {
     if (code === "valueLocked") return true;
     if (blockId === "document") {
       return (
@@ -474,7 +524,7 @@ function editTextProblems(
     if (!change) return false;
     // An own field's problem is named by the field, or by a piece of it ("rows.0.label").
     const [head, index] = field.split(".");
-    const type = printed.blocks.find((b) => b.id === blockId)?.type;
+    const type = printedTypeById.get(blockId);
     const own = type ? ownEditFields(type).find((f) => f === head) : undefined;
     if (
       change.text?.[field] !== undefined ||
@@ -486,7 +536,7 @@ function editTextProblems(
     if (own !== "rows") return true;
     // A row the template also has keeps the template's problem, wherever
     // the edit moved it.
-    const base = template.blocks.find((b) => b.id === blockId);
+    const base = templateById.get(blockId);
     const baseRows = new Set(
       (base?.type === "keyValue" ? base.rows : []).map((row) =>
         JSON.stringify(row)
@@ -529,7 +579,8 @@ export async function editToPrint(args: {
   if (!draft) return { refused: "Invalid document" };
 
   const template = await args.readTemplate();
-  const edit = diffDocumentEdit(documentType, template, draft);
+  const templateType = documentEditTemplateType(documentType);
+  const edit = diffDocumentEdit(templateType, template, draft);
   const problems = validateDocumentEdit(documentType, template, edit).filter(
     (problem) => isDownload || isFigureProblem(problem)
   );
@@ -549,28 +600,37 @@ export async function editToPrint(args: {
  * refuses these, so one here predates a variable being locked.
  */
 export function withoutLockedValues(
-  documentType: DocumentTemplateType,
+  documentType: DocumentEditType,
   edit: DocumentEdit
 ): DocumentEdit {
   const valueEdits = edit.settings.valueEdits;
   if (!valueEdits) return edit;
-  const locked = lockedTokens(documentType);
-  const allowed = (values: Record<string, string> = {}) =>
-    Object.fromEntries(
-      Object.entries(values).filter(([token]) => !locked.has(token))
-    );
   return {
     ...edit,
     settings: {
       ...edit.settings,
-      valueEdits: {
-        document: allowed(valueEdits.document),
-        rows: Object.fromEntries(
-          Object.entries(valueEdits.rows ?? {})
-            .map(([key, values]) => [key, allowed(values)] as const)
-            .filter(([, values]) => Object.keys(values).length > 0)
-        )
-      }
+      valueEdits: withoutLockedValueEdits(documentType, valueEdits)
     }
+  };
+}
+
+/** Value edits without any value an edit of this type may not change; a row
+ *  left with none is dropped. */
+export function withoutLockedValueEdits(
+  documentType: DocumentEditType,
+  valueEdits: ValueEdits
+): ValueEdits {
+  const locked = editLockedTokens(documentType);
+  const allowed = (values: Record<string, string>) =>
+    Object.fromEntries(
+      Object.entries(values).filter(([token]) => !locked.has(token))
+    );
+  return {
+    document: valueEdits.document && allowed(valueEdits.document),
+    rows: Object.fromEntries(
+      Object.entries(valueEdits.rows ?? {})
+        .map(([key, values]) => [key, allowed(values)] as const)
+        .filter(([, values]) => Object.keys(values).length > 0)
+    )
   };
 }

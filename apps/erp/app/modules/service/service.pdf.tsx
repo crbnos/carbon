@@ -6,8 +6,10 @@ import type { Database } from "@carbon/database";
 import { getCompanyTimeZone } from "@carbon/database";
 import type { ServiceJobEstimate } from "@carbon/documents/pdf";
 import { ensureFont, ServiceJobEstimatePDF } from "@carbon/documents/pdf";
+import type { DocumentEdit, ValueCollector } from "@carbon/documents/template";
+import { formatDocumentDate, numberLocale } from "@carbon/documents/utils";
+import { getPrintedDocument } from "@carbon/lib/document-edit.server";
 import { getLogger } from "@carbon/logger";
-import { formatDate } from "@carbon/utils/date";
 import { datetime } from "@carbon/utils/datetime";
 import {
   DEFAULT_CURRENCY_DECIMALS,
@@ -27,7 +29,9 @@ type EstimatePdfArgs = {
   id: string;
   companyId: string;
   companyGroupId: string;
-  locale: string;
+  /** Draft edits to preview; omitted, the saved ones are read. */
+  edit?: DocumentEdit | null;
+  valueCollector?: ValueCollector;
 };
 
 /** A rendered estimate: the PDF, its file name and what it shows. */
@@ -46,7 +50,7 @@ export type RenderedServiceJobEstimate = {
  */
 export async function renderServiceJobEstimatePdf(
   client: SupabaseClient<Database>,
-  { id, companyId, companyGroupId, locale }: EstimatePdfArgs
+  { id, companyId, companyGroupId, edit, valueCollector }: EstimatePdfArgs
 ): Promise<RenderedServiceJobEstimate | null> {
   const [company, job, lines] = await Promise.all([
     getCompany(client, companyId),
@@ -69,7 +73,7 @@ export async function renderServiceJobEstimatePdf(
     return null;
   }
 
-  const [site, currency, timeZone] = await Promise.all([
+  const [site, currency, timeZone, { template, formats }] = await Promise.all([
     job.data.customerLocationId
       ? client
           .from("customerLocation")
@@ -81,20 +85,25 @@ export async function renderServiceJobEstimatePdf(
           .maybeSingle()
       : null,
     getCurrencyByCode(client, companyGroupId, company.data.baseCurrencyCode),
-    getCompanyTimeZone(client, companyId)
+    getCompanyTimeZone(client, companyId),
+    getPrintedDocument(
+      client,
+      { companyId, documentType: "serviceJobEstimate", documentId: id },
+      edit
+    )
   ]);
 
   const currencyCode = company.data.baseCurrencyCode;
   const decimals = currency.data?.decimalPlaces ?? DEFAULT_CURRENCY_DECIMALS;
   const money = (value: number) =>
-    formatMoney(value, locale, currencyCode, decimals);
+    formatMoney(value, numberLocale(formats), currencyCode, decimals);
   // A unit price is a rate: it keeps the digits past the currency's own.
   const price = new Intl.NumberFormat(
-    locale,
+    numberLocale(formats),
     rateFormatOptions(currencyCode, decimals)
   );
   const date = (value: string | null) =>
-    value ? formatDate(value, undefined, locale) : null;
+    value ? formatDocumentDate(value, formats) : null;
 
   const address = site?.data?.address;
   const siteAddress =
@@ -109,6 +118,7 @@ export async function renderServiceJobEstimatePdf(
 
   // A line with no item is Labor: hours at the job's bill rate.
   const priced = (lines.data ?? []).map((line) => ({
+    id: line.id,
     description: line.description || line.item?.name || line.itemId || "Labor",
     quantity: line.quantity,
     unitPrice: line.unitPrice,
@@ -131,8 +141,9 @@ export async function renderServiceJobEstimatePdf(
     laborWarranty: date(asset?.laborWarrantyEndDate ?? null),
     partsWarranty: date(asset?.partsWarrantyEndDate ?? null),
     lines: priced.map((line) => ({
+      id: line.id,
       description: line.description,
-      quantity: formatQuantity(line.quantity, locale),
+      quantity: formatQuantity(line.quantity, numberLocale(formats)),
       unitPrice: price.format(line.unitPrice),
       amount: money(line.amount),
       isLabor: line.isLabor
@@ -140,9 +151,14 @@ export async function renderServiceJobEstimatePdf(
     total: money(priced.reduce((sum, line) => sum + line.amount, 0))
   };
 
-  await ensureFont();
+  await ensureFont(template.settings.fontFamily);
   const stream = await renderToStream(
-    <ServiceJobEstimatePDF company={company.data as any} estimate={estimate} />
+    <ServiceJobEstimatePDF
+      company={company.data as any}
+      estimate={estimate}
+      template={template}
+      valueCollector={valueCollector}
+    />
   );
   const pdf: Buffer = await new Promise((resolve, reject) => {
     const buffers: Uint8Array[] = [];

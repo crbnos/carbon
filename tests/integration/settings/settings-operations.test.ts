@@ -7,11 +7,17 @@
 // rows. The writes a page makes past RLS are in settings-scoping.test.ts, and
 // one record's custom fields in record-custom-fields.test.ts.
 
+import { Permissions } from "@carbon/database/access";
+import { redis } from "@carbon/kv";
 import {
   BUILT_IN_SECTION_IDS,
   DEFAULT_DOCUMENT_SETTINGS,
   DEFAULT_THEME
 } from "@packages/documents/src/template";
+import {
+  DATE_FORMATS,
+  NUMBER_FORMATS
+} from "@packages/documents/src/utils/formats";
 import {
   clientRefusingWritesTo,
   keyCaller,
@@ -31,7 +37,7 @@ import {
 } from "@tests/helpers/inngest-receiver";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
-import { describe } from "vitest";
+import { describe, vi } from "vitest";
 import * as settings from "~/modules/settings/settings.server";
 import { DataType } from "~/modules/shared/types";
 
@@ -61,6 +67,51 @@ describe("a settings page", () => {
     expect(result).toBeOk();
     expect(await stored(ours)).toEqual({ ...before, kanbanOutput: "label" });
     expect(await stored(otherCompany)).toEqual(theirsBefore);
+  });
+
+  test("changes one document format and leaves the others, and refuses an unknown one", async ({
+    as,
+    company
+  }) => {
+    const ctx = as.employee({ "settings.company": "all" });
+
+    expect(
+      await settings.updateCompanyFormats(ctx, { dateFormat: "dd.MM.yyyy" })
+    ).toBeOk();
+    expect(
+      await company.db
+        .selectFrom("companySettings")
+        .select(["language", "dateFormat", "numberFormat"])
+        .where("id", "=", company.companyId)
+        .executeTakeFirstOrThrow()
+    ).toEqual({
+      language: "en",
+      dateFormat: "dd.MM.yyyy",
+      numberFormat: "1,234.56"
+    });
+
+    // The columns' CHECKs list the same values as the app.
+    for (const dateFormat of DATE_FORMATS) {
+      expect(await settings.updateCompanyFormats(ctx, { dateFormat })).toBeOk();
+    }
+    for (const numberFormat of NUMBER_FORMATS) {
+      expect(
+        await settings.updateCompanyFormats(ctx, { numberFormat })
+      ).toBeOk();
+    }
+
+    expect(
+      await settings.updateCompanyFormats(ctx, {
+        // @ts-expect-error -- not one of the formats
+        dateFormat: "MM-dd"
+      })
+    ).toBeRefused({ category: "validation" });
+    expect(
+      await settings.updateCompanyFormats(
+        as.employee({ "settings.company": ["view"] }),
+        { language: "de" }
+      )
+    ).toBeRefused({ category: "forbidden" });
   });
 
   test("stores the daily MRP time with its seconds, and clears it for the 3-hourly default", async ({
@@ -436,7 +487,7 @@ describe("a printer route", () => {
     // A caller RLS refuses the delete, without an error.
     await settings.removePrinterRoute(
       as.employee(PRINTING, {
-        caller: await keyCaller(company, { "settings.printing": "View" })
+        caller: await keyCaller(company, Permissions.Settings.Printing.View)
       }),
       { id }
     );
@@ -1181,6 +1232,41 @@ describe("a custom field definition", () => {
       listOptions: ["Red", "Blue"],
       tags: []
     });
+  });
+
+  // The cached schema has no expiry: one read while the save waits must not
+  // outlive it.
+  test("saved while a page reads it leaves no old schema in the cache", async ({
+    as,
+    company,
+    connect
+  }) => {
+    const id = await definition(company);
+    const key = `customFields:${company.companyId}::`;
+    const holder = await connect();
+    const saves: ReturnType<typeof settings.updateCustomField>[] = [];
+    await holder.transaction().execute(async (trx) => {
+      await sql`SELECT 1 FROM "customField" WHERE "id" = ${id} FOR UPDATE`.execute(
+        trx
+      );
+      saves.push(
+        settings.updateCustomField(as.employee(FIELDS), { id, name: "Hue" })
+      );
+      await vi.waitUntil(
+        async () => {
+          await sql`SELECT pg_stat_clear_snapshot()`.execute(trx);
+          const waiting = await sql`
+            SELECT 1 FROM pg_stat_activity
+            WHERE pg_backend_pid() = ANY(pg_blocking_pids("pid"))`.execute(trx);
+          return waiting.rows.length === 1;
+        },
+        { timeout: 15_000, interval: 25 }
+      );
+      await redis.set(key, "[]");
+    });
+
+    expect(await saves[0]).toBeOk({ id });
+    expect(await redis.get(key)).toBeNull();
   });
 
   test("of another company is neither changed nor deleted", async ({

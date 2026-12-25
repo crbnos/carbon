@@ -17,7 +17,7 @@ import { useAdditionalValidatorsContext } from "../internal/AdditionalValidators
 import { validationError } from "../server";
 import { useFormContext } from "../userFacingFormContext";
 import { ValidatedForm } from "../ValidatedForm";
-import { answerLater, renderForm } from "./renderForm";
+import { answerLater, renderForm, settle } from "./renderForm";
 
 afterEach(cleanup);
 
@@ -29,8 +29,6 @@ const save = () =>
 // The field that announces this error as its description: the error is on it.
 const fieldWithError = (label: string, error: string) =>
   screen.findByRole("textbox", { name: label, description: error });
-const settle = () =>
-  act(() => new Promise<void>((resolve) => setTimeout(resolve, 150)));
 
 describe("errors from an action that names no form", () => {
   const refused = answerLater(

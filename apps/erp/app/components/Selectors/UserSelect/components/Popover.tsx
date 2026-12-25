@@ -5,7 +5,7 @@
 import { useViewport } from "@carbon/react";
 import type { PropsWithChildren } from "react";
 import { useEffect } from "react";
-import useUserSelectContext from "../provider";
+import useUserSelectContext from "~/components/Selectors/UserSelect/provider";
 
 const Popover = ({ children }: PropsWithChildren) => {
   const { isPhone } = useViewport();

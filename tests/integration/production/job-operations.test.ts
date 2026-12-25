@@ -6,6 +6,7 @@
 // the job and schedule board operations write, and refuse, read back from the
 // rows, and whether the scheduler is told.
 
+import { Permissions } from "@carbon/database/access";
 import { lockMachinePress } from "@carbon/database/machine-time";
 import { clientRefusing, keyCaller } from "@tests/helpers/callers";
 import {
@@ -1516,7 +1517,7 @@ describe("a card on the operations board", () => {
     const { operationId, workCenterId } = await board(company);
     const ctx = as.employee(PRIORITIES, {
       // The board page owns no table: RLS refuses its every write.
-      caller: await keyCaller(company, { "production.priorities": "Edit" })
+      caller: await keyCaller(company, Permissions.Production.Priorities.Edit)
     });
 
     const result = await move(ctx, workCenterId, operationId);
@@ -1656,7 +1657,7 @@ describe("a card on the dates board", () => {
   }) => {
     const { jobId } = await job(company, { deadlineType: "No Deadline" });
     const ctx = as.employee(PRIORITIES, {
-      caller: await keyCaller(company, { "production.priorities": "Edit" })
+      caller: await keyCaller(company, Permissions.Production.Priorities.Edit)
     });
 
     const dated = await move(ctx, company, jobId);
@@ -1767,7 +1768,7 @@ describe("a batch's priority", () => {
   }) => {
     const { batchId, operationId } = await batch(company);
     const ctx = as.employee(BATCHES, {
-      caller: await keyCaller(company, { "production.batches": "Edit" })
+      caller: await keyCaller(company, Permissions.Production.Batches.Edit)
     });
     const set = (priority: number) =>
       production.reprioritizeBatch(ctx, { batchId, priority });

@@ -2,23 +2,11 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { DOCUMENT_DEFINITIONS, mapDocumentDefinitions } from "../documents";
 import { interpolateString, tokensAllEmpty } from "../merge";
-import type { DocumentTemplateType } from "../schema";
-import { issueTexts } from "./issue";
-import { jobTravelerTexts } from "./jobTraveler";
-import { packingSlipTexts } from "./packingSlip";
-import { productionRecordTexts } from "./productionRecord";
-import { purchaseOrderTexts } from "./purchaseOrder";
-import { purchaseReturnOrderTexts } from "./purchaseReturnOrder";
-import { purchasingRfqTexts } from "./purchasingRfq";
-import { quoteTexts } from "./quote";
-import { salesInvoiceTexts } from "./salesInvoice";
-import { salesOrderTexts } from "./salesOrder";
-import { salesReturnOrderTexts } from "./salesReturnOrder";
-import { stockTransferTexts } from "./stockTransfer";
-import { trackingLabelTexts } from "./trackingLabel";
+import type { DocumentTemplate, DocumentTemplateType } from "../schema";
 import type { DocumentTextCatalog, TextCatalog, TextEntry } from "./types";
-import { HIDEABLE_KINDS } from "./types";
+import { HIDEABLE_ROLES } from "./types";
 
 export * from "./issue";
 export * from "./jobTraveler";
@@ -31,6 +19,7 @@ export * from "./quote";
 export * from "./salesInvoice";
 export * from "./salesOrder";
 export * from "./salesReturnOrder";
+export * from "./serviceJobEstimate";
 export * from "./shared";
 export * from "./stockTransfer";
 export * from "./trackingLabel";
@@ -84,21 +73,9 @@ export function makeText<E extends readonly TextEntry[]>(
   return fn;
 }
 
-export const TEXT_CATALOG: TextCatalog = {
-  salesInvoice: salesInvoiceTexts,
-  salesOrder: salesOrderTexts,
-  salesReturnOrder: salesReturnOrderTexts,
-  purchaseOrder: purchaseOrderTexts,
-  purchaseReturnOrder: purchaseReturnOrderTexts,
-  purchasingRfq: purchasingRfqTexts,
-  quote: quoteTexts,
-  packingSlip: packingSlipTexts,
-  stockTransfer: stockTransferTexts,
-  jobTraveler: jobTravelerTexts,
-  productionRecord: productionRecordTexts,
-  issue: issueTexts,
-  trackingLabel: trackingLabelTexts
-};
+export const TEXT_CATALOG: TextCatalog = mapDocumentDefinitions(
+  (definition) => definition.texts
+);
 
 /** The text entries of one block type (or "document") of one document type. */
 export function getTextEntries(
@@ -110,19 +87,55 @@ export function getTextEntries(
 
 /** The document texts that print in the header; the footer panel has the rest. */
 export const HEADER_TEXT_KEYS = [
-  "title",
-  "rentalTitle",
-  "receivingReportTitle",
-  "documentNumber",
-  "salesOrderPrefix",
-  "supplierRmaNumber"
+  ...new Set(
+    Object.values(DOCUMENT_DEFINITIONS).flatMap(
+      (definition): readonly string[] => definition.headerTexts
+    )
+  )
 ];
 
 /** The document texts the footer's own line prints. */
 export const FOOTER_LINE_TEXT_KEYS = ["page", "of", "issueNumber"];
 
 export function isHideable(entry: TextEntry): boolean {
-  return HIDEABLE_KINDS.includes(entry.kind);
+  return HIDEABLE_ROLES.includes(entry.role);
+}
+
+/**
+ * The template without the texts that equal their catalog default, so a
+ * default changed in code reaches every template that never changed it. A key
+ * the catalog does not know is kept, for the validator to refuse.
+ */
+export function withoutDefaultTexts<
+  T extends Pick<DocumentTemplate, "documentType" | "blocks" | "settings">
+>(template: T): T {
+  const keepChanged = <S extends StoredText>(
+    entries: readonly TextEntry[],
+    stored: S
+  ): S => {
+    if (!stored.text) return stored;
+    const defaults = new Map(
+      entries.map((entry) => [entry.key, entry.default])
+    );
+    const { text, ...rest } = stored;
+    const changed = Object.entries(text).filter(
+      ([key, value]) => defaults.get(key) !== value
+    );
+    return (
+      changed.length > 0 ? { ...rest, text: Object.fromEntries(changed) } : rest
+    ) as S;
+  };
+  const { documentType } = template;
+  return {
+    ...template,
+    blocks: template.blocks.map((block) =>
+      keepChanged(getTextEntries(documentType, block.type), block)
+    ),
+    settings: keepChanged(
+      getTextEntries(documentType, "document"),
+      template.settings
+    )
+  } as T;
 }
 
 export * from "./validate";

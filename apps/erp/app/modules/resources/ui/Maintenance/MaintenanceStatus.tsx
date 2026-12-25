@@ -4,7 +4,7 @@
 
 import { Status } from "@carbon/react";
 import { MAINTENANCE_DISPATCH_STATUS_COLOR_MAP } from "@carbon/utils/status-colors";
-import type { maintenanceDispatchStatuses } from "../../resources.models";
+import type { maintenanceDispatchStatuses } from "~/modules/resources/resources.models";
 
 type MaintenanceStatusProps = {
   status?: (typeof maintenanceDispatchStatuses)[number] | null;

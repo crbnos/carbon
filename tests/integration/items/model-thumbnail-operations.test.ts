@@ -14,6 +14,7 @@ import {
 } from "@tests/helpers/company";
 import { type Db } from "@tests/helpers/database";
 import { receivedEvents } from "@tests/helpers/inngest-receiver";
+import { needsAccess } from "@tests/helpers/page-claims";
 import { expect, test as base } from "@tests/helpers/test";
 import { describe } from "vitest";
 import { regenerateModelThumbnail } from "~/modules/documents/documents.server";
@@ -101,7 +102,10 @@ describe("regenerateModelThumbnail", () => {
     const part = await createModelledPart(db, true);
     const result = await regenerate(part, []);
 
-    expect(result).toBeRefused({ category: "forbidden" });
+    expect(result).toBeRefused({
+      category: "forbidden",
+      reason: needsAccess("parts.parts", "Edit")
+    });
     expect(await partThumbnail(part)).toBe(ownThumbnail(part));
     expect(await renders(part.modelUploadId)).toEqual([]);
   });

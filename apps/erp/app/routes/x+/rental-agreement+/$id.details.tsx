@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import {
   Card,
   CardContent,
@@ -28,7 +29,7 @@ import {
   RentalAgreementSummary,
   RentalBillingPeriods,
   RentalDeposits,
-  RentalNextInvoice
+  RentalInvoices
 } from "~/modules/sales/ui/Rentals";
 import { getCompanyTimeZone } from "~/modules/shared/shared.service";
 import { getDatabaseClient } from "~/services/database.server";
@@ -38,9 +39,10 @@ import { path } from "~/utils/path";
  *  there — including every action that returns to the agreement page. A
  *  viewer who cannot edit sees the page. */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, permissions } = await authorize(request, {
-    "sales.rentalAgreements": "View"
-  });
+  const { client, companyId, permissions } = await authorize(
+    request,
+    Permissions.Sales.RentalAgreements.View
+  );
   const { id } = params;
   if (!id) throw new Error("Could not find id");
   const setup = await draftRentalAgreementSetupPath(client, {
@@ -140,12 +142,14 @@ export default function RentalAgreementDetailsRoute() {
         lines={lines}
         invoiceLinks={invoiceLinks}
       />
-      {rentalAgreement.status === "Active" && (
-        <RentalNextInvoice
-          rentalAgreement={rentalAgreement}
-          nextInvoice={nextInvoice}
-        />
-      )}
+      <RentalInvoices
+        rentalAgreement={rentalAgreement}
+        lines={lines}
+        periods={periods}
+        charges={charges}
+        invoiceLinks={invoiceLinks}
+        nextInvoice={nextInvoice}
+      />
       <RentalBillingPeriods
         rentalAgreement={rentalAgreement}
         periods={periods}

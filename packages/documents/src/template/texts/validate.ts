@@ -9,6 +9,8 @@ import {
   allMergeFields,
   getLineMergeFields,
   getMergeFields,
+  itemCustomFieldId,
+  itemCustomFieldToken,
   lockedTokens
 } from "../mergeFields";
 import type { DocumentBlock, DocumentTemplate } from "../schema";
@@ -113,6 +115,24 @@ function authoredTexts(block: DocumentBlock): AuthoredText[] {
   }
 }
 
+/**
+ * Whether `token` is an item custom field the text may print. With no offered
+ * ids (a per-document edit), any well-formed id passes.
+ */
+function isOfferedCustomField(
+  token: string,
+  documentType: string,
+  row: string | undefined,
+  customFieldIds: ReadonlySet<string> | undefined
+): boolean {
+  const id = itemCustomFieldId(token);
+  return (
+    id !== null &&
+    itemCustomFieldToken(documentType, row, id) === token &&
+    (!customFieldIds || customFieldIds.has(id))
+  );
+}
+
 /** What a number and a figure can be apart by and still read as one: "1 5", "1.5". */
 const BETWEEN = String.raw`[\s\p{Cf}.,'’/:()\-]*`;
 const NUMBER_BEFORE_FIGURE = new RegExp(`\\p{N}${BETWEEN}$`, "u");
@@ -132,10 +152,17 @@ const SCALE_AFTER_FIGURE = /^\p{Cf}*[kKmMbB](?![\p{L}\p{N}])/u;
  * a hidden key the catalog does not have, a `{variable}` the document type does
  * not offer, or a figure taken out of the text that prints it. Hiding a figure's
  * column stays allowed: the page then shows no figure rather than a wrong one.
+ * `options.customFieldIds` are the item custom fields the company offers; a template
+ * save passes them, so a `{line.custom.<id>}` of no offered field is refused.
  * Empty means the texts are fine.
  */
 export function validateTemplateText(
-  template: Pick<DocumentTemplate, "documentType" | "blocks" | "settings">
+  template: Pick<DocumentTemplate, "documentType" | "blocks" | "settings">,
+  options: {
+    /** The values one document cannot change; the document type's by default. */
+    locked?: ReadonlySet<string>;
+    customFieldIds?: ReadonlySet<string>;
+  } = {}
 ): TextProblem[] {
   const { documentType } = template;
   const known = new Set(getMergeFields(documentType).map((f) => f.token));
@@ -224,7 +251,11 @@ export function validateTemplateText(
     row?: string
   ) => {
     for (const token of tokensIn(text)) {
-      if (!known.has(token) && !rowTokens(row).includes(token)) {
+      if (
+        !known.has(token) &&
+        !rowTokens(row).includes(token) &&
+        !isOfferedCustomField(token, documentType, row, options.customFieldIds)
+      ) {
         problems.push({
           blockId,
           field,
@@ -314,7 +345,7 @@ export function validateTemplateText(
     ...Object.keys(valueEdits?.document ?? {}),
     ...Object.values(valueEdits?.rows ?? {}).flatMap(Object.keys)
   ];
-  for (const token of lockedTokens(documentType)) {
+  for (const token of options.locked ?? lockedTokens(documentType)) {
     if (changedTokens.includes(token)) {
       problems.push({
         blockId: "document",

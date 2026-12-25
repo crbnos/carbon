@@ -5,6 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { useAction } from "@carbon/query";
 import {
   Badge,
@@ -63,9 +64,10 @@ export const handle: Handle = {
 };
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { companyId, api } = await authorize(request, {
-    "resources.assignments": "View"
-  });
+  const { companyId, api } = await authorize(
+    request,
+    Permissions.Resources.Assignments.View
+  );
 
   const { assignmentId } = params;
   if (!assignmentId) {
@@ -527,11 +529,11 @@ export default function TrainingAssignmentDetailRoute() {
                       key={`${assignment.employeeId}-${assignment.trainingAssignmentId}`}
                       assignment={assignment}
                       isExternal={isExternal}
-                      canRemove={permissions.has({
-                        "resources.assignments": "Full"
-                      })}
+                      canRemove={permissions.has(
+                        Permissions.Resources.Assignments.Full
+                      )}
                       disabled={
-                        !permissions.has({ "resources.assignments": "Edit" })
+                        !permissions.has(Permissions.Resources.Assignments.Edit)
                       }
                       isLast={index === filteredAssignments.length - 1}
                     />

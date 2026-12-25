@@ -35,6 +35,7 @@ import {
   renderSlackMrkdwn
 } from "@carbon/notifications";
 import { chunkArray } from "@carbon/utils/arrays";
+import { CONSOLE_OPERATOR_EMAIL_DOMAIN } from "@carbon/utils/const";
 import { datetime } from "@carbon/utils/datetime";
 import { now } from "@internationalized/date";
 import { NonRetriableError } from "inngest";
@@ -681,7 +682,7 @@ export const notifyFunction = inngest.createFunction(
     const emailAllowed =
       wantsEmail &&
       (await step.run("check-email-plan", () =>
-        emailNotificationsEnabled(client, payload.companyId)
+        emailNotificationsEnabled(payload.companyId)
       ));
 
     if (wantsEmail && !emailAllowed) {
@@ -705,6 +706,8 @@ export const notifyFunction = inngest.createFunction(
               .from("user")
               .select("id, email, fullName")
               .in("id", batch)
+              // A Console Operator's address is synthetic: mail to it bounces.
+              .not("email", "ilike", `%${CONSOLE_OPERATOR_EMAIL_DOMAIN}`)
               .order("id")
         );
         if (error) {

@@ -54,27 +54,28 @@ import { ItemThumbnailUpload } from "~/components/ItemThumnailUpload";
 import { useRouteData } from "~/hooks";
 import { useResolved } from "~/hooks/useResolved";
 import { useSettings } from "~/hooks/useSettings";
+import { itemTrackingTypes } from "~/modules/items/items.models";
+import type { ItemUsedIn } from "~/modules/items/items.service";
+import type {
+  ItemFile,
+  MaterialSummary,
+  PickMethod,
+  SupplierPart
+} from "~/modules/items/types";
+import {
+  FileBadge,
+  ItemDescription,
+  SourcingTypeProperty,
+  ScrapReplacementProperty,
+  TaxableProperty,
+  useIsComponentOfBuyAndMake
+} from "~/modules/items/ui/Item";
 import { methodType } from "~/modules/shared/shared.models";
 import type { action } from "~/routes/x+/items+/update";
 import { useSuppliers } from "~/stores";
 import type { ListItem } from "~/types";
 import { path } from "~/utils/path";
 import { copyToClipboard } from "~/utils/string";
-import { itemTrackingTypes } from "../../items.models";
-import type { ItemUsedIn } from "../../items.service";
-import type {
-  ItemFile,
-  MaterialSummary,
-  PickMethod,
-  SupplierPart
-} from "../../types";
-import {
-  FileBadge,
-  ItemDescription,
-  SourcingTypeProperty,
-  TaxableProperty,
-  useIsComponentOfBuyAndMake
-} from "../Item";
 
 type MaterialPropertiesProps = {
   data?: {
@@ -120,6 +121,7 @@ const MaterialProperties = ({ data }: MaterialPropertiesProps) => {
   // route and returns undefined — harmless, hooks must be called unconditionally.
   const routeDataFromRoute = useRouteData<{
     taxable?: boolean;
+    operatorPicksScrapReplacement?: boolean;
     materialSummary: MaterialSummary;
     files: Promise<ItemFile[]>;
     supplierParts: SupplierPart[];
@@ -208,6 +210,7 @@ const MaterialProperties = ({ data }: MaterialPropertiesProps) => {
         | "itemPostingGroupId"
         | "active"
         | "taxable"
+        | "operatorPicksScrapReplacement"
         | "unitOfMeasureCode"
         | "materialFormId"
         | "materialSubstanceId"
@@ -771,6 +774,13 @@ const MaterialProperties = ({ data }: MaterialPropertiesProps) => {
           itemId={itemId}
           taxable={routeDataFromRoute?.taxable}
           onChange={(value) => onUpdate("taxable", value)}
+        />
+        <ScrapReplacementProperty
+          itemId={itemId}
+          operatorPicksScrapReplacement={
+            routeDataFromRoute?.operatorPicksScrapReplacement
+          }
+          onChange={(value) => onUpdate("operatorPicksScrapReplacement", value)}
         />
         {routeData?.materialSummary?.replenishmentSystem?.includes("Buy") && (
           <ValidatedForm

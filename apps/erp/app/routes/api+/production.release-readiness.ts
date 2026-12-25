@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import type { LoaderFunctionArgs } from "react-router";
 import { data } from "react-router";
 import type { JobReleaseReadiness } from "~/modules/production/production.service";
@@ -14,9 +15,10 @@ import type { JobReleaseReadiness } from "~/modules/production/production.servic
  * left out — their outside operations were handled when they were released.
  */
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId, api } = await authorize(request, {
-    "production.jobs": "View"
-  });
+  const { client, companyId, api } = await authorize(
+    request,
+    Permissions.Production.Jobs.View
+  );
 
   const url = new URL(request.url);
   const batchId = url.searchParams.get("batchId");

@@ -3,11 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { ManifestEntry } from "@carbon/api";
-import { EntitlementError } from "@carbon/ee/entitlements.server";
 import { createCatalogSearch, type McpServerDeps } from "@carbon/ee/mcp";
 import { serveMcpRequest } from "@carbon/ee/mcp.server";
 import { getAppUrl } from "@carbon/env";
-import { Ratelimit, redis } from "@carbon/kv";
+import { EntitlementError } from "@carbon/errors";
 import { addLogContext } from "@carbon/logger/context.server";
 import { datetime } from "@carbon/utils/datetime";
 import { getRequestOrigin } from "@carbon/utils/headers";
@@ -16,9 +15,11 @@ import { getCompanyTimeZone } from "~/modules/shared/shared.service";
 import {
   apiKeyContext,
   findOAuthToken,
-  oauthContext
-} from "../v1+/lib/authenticate.server";
-import type { AuthedContext } from "../v1+/lib/base.server";
+  oauthContext,
+  oauthRatelimit,
+  oauthRateLimitResponse
+} from "~/routes/api+/v1+/lib/authenticate.server";
+import type { AuthedContext } from "~/routes/api+/v1+/lib/base.server";
 
 // The MCP engine lives in `@carbon/ee/mcp.server` and takes the dispatch, the
 // manifest and one catalog search index for the process as injected deps —
@@ -33,8 +34,8 @@ let mcpDeps: Promise<McpDeps> | undefined;
 function loadMcpDeps(): Promise<McpDeps> {
   if (mcpDeps) return mcpDeps;
   const loading: Promise<McpDeps> = Promise.all([
-    import("../v1+/lib/call.server"),
-    import("../v1+/lib/operations.server"),
+    import("~/routes/api+/v1+/lib/call.server"),
+    import("~/routes/api+/v1+/lib/operations.server"),
     import("./lib/tool-metadata.json")
   ]).then(
     ([{ callOperation }, { isListOperation, operationsByName }, json]) => {
@@ -75,36 +76,6 @@ function addCorsHeaders(response: Response): Response {
   return new Response(response.body, {
     status: response.status,
     headers
-  });
-}
-
-/**
- * OAuth (connector) callers get 60 requests/minute — what a company's API keys
- * get in total — but through the app's Redis limiter rather than the
- * Postgres one: `apiKeyRateLimit` has an FK to `apiKey`, so it cannot count a
- * synthetic per-user id, and this route only exists in the Node app where Redis
- * is the house tool (the login limiter is the precedent). Keyed by USER, not by
- * token, so minting extra tokens does not multiply the allowance. Without this,
- * the OAuth branch was the one authenticated path with no rate limit at all —
- * it never touches authorize, where the API-key limit lives.
- */
-const OAUTH_RATE_LIMIT = 60;
-const oauthRatelimit = new Ratelimit({
-  redis,
-  limiter: Ratelimit.slidingWindow(OAUTH_RATE_LIMIT, "1 m")
-});
-
-function make429Response(reset: number, remaining: number): Response {
-  const retryAfterSeconds = Math.max(1, Math.ceil((reset - Date.now()) / 1000));
-  return new Response(JSON.stringify({ error: "Rate limit exceeded" }), {
-    status: 429,
-    headers: {
-      "X-RateLimit-Limit": OAUTH_RATE_LIMIT.toString(),
-      "X-RateLimit-Remaining": remaining.toString(),
-      "X-RateLimit-Reset": reset.toString(),
-      "Retry-After": retryAfterSeconds.toString(),
-      ...corsHeaders
-    }
   });
 }
 
@@ -152,9 +123,7 @@ async function resolveAuth(request: Request): Promise<{
       const identity = await findOAuthToken(token);
       if (identity) {
         const rl = await oauthRatelimit.limit(`mcp-oauth:${identity.userId}`);
-        if (!rl.success) {
-          throw make429Response(rl.reset, rl.remaining);
-        }
+        if (!rl.success) throw oauthRateLimitResponse(rl, corsHeaders);
 
         const ctx = await oauthContext(identity, request);
         if (ctx) return { ctx, request };

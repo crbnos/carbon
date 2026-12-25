@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import { Combobox, useAutofillQuery, ValidatedForm } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import { useAction } from "@carbon/query";
@@ -51,18 +52,20 @@ import {
   useRouteData,
   useUser
 } from "~/hooks";
-import { path } from "~/utils/path";
 import {
-  returnTypes,
-  type SalesReturnType
-} from "../../../service/service.models";
-import {
+  isEscalatedDisposition,
   isSalesReturnOrderLocked,
   isServiceReturnLine,
+  returnLineEscalateGate,
   salesReturnDispositionType,
   salesReturnOrderLineFormValidator,
   type salesReturnOrderLineValidator
-} from "../../sales.models";
+} from "~/modules/sales/sales.models";
+import {
+  returnTypes,
+  type SalesReturnType
+} from "~/modules/service/service.models";
+import { path } from "~/utils/path";
 import type { SalesReturnOrder, SalesReturnOrderLine } from "./types";
 
 type SalesReturnOrderLineFormProps = {
@@ -354,14 +357,12 @@ const SalesReturnOrderLineForm = ({
     if (!line?.id) return;
     setDisposition(value);
     const formData = new FormData();
-    formData.append("lineId", line.id);
     formData.append("disposition", value);
     dispositionFetcher.submit(formData, {
       method: "post",
-      action:
-        value === "Scrap" || value === "Rework"
-          ? path.to.salesReturnOrderLineIssue(orderId, line.id)
-          : path.to.salesReturnOrderLineDisposition(orderId, line.id)
+      action: isEscalatedDisposition(value)
+        ? path.to.salesReturnOrderLineIssue(orderId, line.id)
+        : path.to.salesReturnOrderLineDisposition(orderId, line.id)
     });
   };
 
@@ -385,8 +386,8 @@ const SalesReturnOrderLineForm = ({
   };
 
   const isDisabled = isEditing
-    ? !permissions.has({ "sales.returns": "Edit" })
-    : !permissions.has({ "sales.returns": "Create" });
+    ? !permissions.has(Permissions.Sales.Returns.Edit)
+    : !permissions.has(Permissions.Sales.Returns.Create);
 
   // Once the return is confirmed, the line's item, quantity, price, and
   // restocking fee are locked on the server (they set the credit basis and are
@@ -588,7 +589,7 @@ const SalesReturnOrderLineForm = ({
                         // Not isLocked: full receipt auto-completes the RMA,
                         // and disposition happens after goods arrive.
                         status === "Cancelled" ||
-                        !permissions.has({ "sales.returns": "Edit" }) ||
+                        !permissions.has(Permissions.Sales.Returns.Edit) ||
                         dispositionFetcher.state !== "idle"
                       }
                     >
@@ -596,11 +597,18 @@ const SalesReturnOrderLineForm = ({
                         <SelectValue placeholder={t`Select disposition`} />
                       </SelectTrigger>
                       <SelectContent>
-                        {salesReturnDispositionType.map((option) => (
-                          <SelectItem key={option} value={option}>
-                            {option}
-                          </SelectItem>
-                        ))}
+                        {salesReturnDispositionType
+                          // Scrap and Rework open a quality Issue: the escalate gate too.
+                          .filter(
+                            (option) =>
+                              !isEscalatedDisposition(option) ||
+                              permissions.has(returnLineEscalateGate)
+                          )
+                          .map((option) => (
+                            <SelectItem key={option} value={option}>
+                              {option}
+                            </SelectItem>
+                          ))}
                       </SelectContent>
                     </CarbonSelect>
                   </FormControl>
@@ -630,7 +638,7 @@ const SalesReturnOrderLineForm = ({
                       isLoading={receivingFetcher.state !== "idle"}
                       isDisabled={
                         receivingFetcher.state !== "idle" ||
-                        !permissions.has({ "sales.returns": "Edit" })
+                        !permissions.has(Permissions.Sales.Returns.Edit)
                       }
                       onClick={onToggleReceiving}
                     >

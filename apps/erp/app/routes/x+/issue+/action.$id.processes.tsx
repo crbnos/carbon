@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 import { z } from "zod";
@@ -14,9 +15,10 @@ const updateProcessesSchema = z.object({
 });
 
 export async function action({ request, params }: ActionFunctionArgs) {
-  const { client, userId, companyId } = await authorize(request, {
-    "quality.issues": "Edit"
-  });
+  const { client, userId, companyId } = await authorize(
+    request,
+    Permissions.Quality.Issues.Edit
+  );
 
   const { id } = params;
   if (!id) throw new Error("Could not find id");

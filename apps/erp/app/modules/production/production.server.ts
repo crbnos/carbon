@@ -2,35 +2,65 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import {
-  ConflictRefusal,
-  ForbiddenRefusal,
-  InternalFailure,
-  isServiceError,
-  NotFoundRefusal,
-  refusal,
-  RuleRefusal,
-  UnavailableRefusal,
-  ValidationRefusal
-} from "@carbon/api/refusal";
+import { timerEndPermission, timerStartPermission } from "@carbon/api/postings";
 import { defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
+import { loadDemandStripes } from "@carbon/api/stock-stripes";
 import { fetchAllByIds, type Json } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { classify } from "@carbon/database/database-error";
-import { jobOperationStatus } from "@carbon/database/lifecycle";
+import { jobStatus as jobStatusMachine } from "@carbon/database/lifecycle";
+import { greedyFillAllocation } from "@carbon/database/pick-order";
+import { readPickOrderPool } from "@carbon/database/pick-order-reads";
 import { Result } from "@carbon/database/postgrest";
-import { scrapAllowance } from "@carbon/database/precision";
+import { EPSILON, round, scrapAllowance } from "@carbon/database/precision";
 import {
   loadProductionRecord,
   productionRecordChanged
 } from "@carbon/database/production-record-reads";
+import { workCenterMaterialBlock } from "@carbon/ee/rules.server";
 import { ASSEMBLER_SERVICE_API_KEY, ASSEMBLER_SERVICE_URL } from "@carbon/env";
+import {
+  ConflictError,
+  InternalError,
+  isServiceError,
+  NotFoundError,
+  refusal,
+  RuleError,
+  UnavailableError,
+  ValidationError
+} from "@carbon/errors";
+import { storage } from "@carbon/files";
 import { batchTrigger, trigger } from "@carbon/jobs";
-import { getRequiredScanShortfall } from "@carbon/lib/production/required-scans-read";
-import { JOB_PAUSED_REFUSAL } from "@carbon/lib/production/shop-floor";
+import {
+  inspectionTargetOf,
+  inspectionUploadPath,
+  listInspectionResults,
+  recordInspectionResult as recordResult,
+  resolveInspectionTarget
+} from "@carbon/lib/production/inspection-results";
+import * as issueLots from "@carbon/lib/production/issue-lots.server";
+import * as materialIssue from "@carbon/lib/production/material-issue";
+import {
+  quantityStepOrderRefusal,
+  setJobOperationStatus as setOperationStatus
+} from "@carbon/lib/production/operation-status";
+import {
+  getJobCompletionScanShortfall,
+  getRequiredScanShortfall
+} from "@carbon/lib/production/required-scans-read";
+import {
+  isSerialEntityIncompleteForOperation,
+  JOB_PAUSED_REFUSAL
+} from "@carbon/lib/production/shop-floor";
+import * as stepRecord from "@carbon/lib/production/step-record";
 import * as timer from "@carbon/lib/production/timer";
+import { readUnitHolds } from "@carbon/lib/production/unit-hold-read";
+import {
+  getTrackedEntitiesForOperation,
+  readOperationUnitFacts
+} from "@carbon/lib/production/work-unit-resolve";
 import { trackWorkEvent } from "@carbon/lib/telemetry";
-import { raiseMoment } from "@carbon/lib/workflows";
 import { getLogger } from "@carbon/logger";
 import { runLocationSchedule } from "@carbon/planning";
 import { chunkArray } from "@carbon/utils/arrays";
@@ -38,15 +68,23 @@ import { async } from "@carbon/utils/async";
 import { datetime } from "@carbon/utils/datetime";
 import { getErrorMessage } from "@carbon/utils/errors";
 import { groupBy } from "@carbon/utils/object";
+import { MAX_PHOTO_CAPTURES } from "@carbon/utils/photo-captures";
 import { requireAffected } from "@carbon/utils/require-affected";
 import { sql } from "kysely";
+import { nanoid } from "nanoid";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 import { signRecordFileUrl } from "~/modules/documents/documents.service";
 import {
   cancelOpenPickingListsForJob,
+  getUnitTraceability as readUnitTraceability,
+  getUnitTraceabilityInput,
   issueMaterial,
-  mergeTrackedEntities
+  linkPartToUnit as postPartLink,
+  linkPartToUnitInput,
+  mergeTrackedEntities,
+  reassignTrackedPart as postPartReassignment,
+  reassignTrackedPartInput
 } from "~/modules/inventory/inventory.service";
 import { getDefaultStorageUnitForJob } from "~/modules/inventory/inventory.utils";
 import {
@@ -72,16 +110,21 @@ import {
   slideAnnotationValidator
 } from "~/modules/shared/shared.models";
 import {
+  customFieldValues,
+  stepResultSpecFields
+} from "~/modules/shared/shared.models";
+import {
   getCompanyTimeZone,
   isActiveCompanyEmployee,
   invokeCreate,
   invokePosting,
+  outsideProcessingTargetsRefusal,
+  refuseUnlessOwned,
   setOperationWorkInstruction,
   withOperationStandards,
   updateSortOrder
 } from "~/modules/shared/shared.service";
 import { decodeCursor } from "~/utils/cursor";
-import { customFieldValues } from "../shared/shared.models";
 import {
   type AssemblyModelState,
   assemblyStepComponentsReassignValidator,
@@ -91,6 +134,7 @@ import {
   copyPeopleBoardValidator,
   copyPeopleWeekValidator,
   deadlineTypes,
+  floorOperatorInput,
   getAssemblyModelState,
   getDueDateForColumn,
   isAssemblyPlanRunning,
@@ -122,6 +166,7 @@ import {
   procedureStatus,
   productionEventValidator,
   productionOrderValidator,
+  productionQuantityEditGate,
   productionQuantityValidator,
   SCHEDULED_JOB_STATUSES,
   salesOrderToJobValidator,
@@ -180,7 +225,7 @@ export const replanAfterItemChange = defineServiceFn({
  */
 export const planDraftJob = defineServiceFn({
   input: z.object({ jobId: z.string() }),
-  permission: { "production.jobs": "Edit" },
+  permission: Permissions.Production.Jobs.Edit,
 
   async run(ctx, { jobId }) {
     const companyId = ctx.company.id;
@@ -194,14 +239,14 @@ export const planDraftJob = defineServiceFn({
       .eq("companyId", companyId)
       .maybeSingle();
     if (job.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to read the job",
         cause: job.error
       });
     }
-    if (!job.data) return new NotFoundRefusal({ message: "Job not found" });
+    if (!job.data) return new NotFoundError({ message: "Job not found" });
     if (job.data.status !== "Draft") {
-      return new ConflictRefusal({
+      return new ConflictError({
         message: "Only a Draft job can be planned."
       });
     }
@@ -212,7 +257,7 @@ export const planDraftJob = defineServiceFn({
       { id: jobId, companyId, userId }
     );
     if (recalc.error) {
-      return new InternalFailure({
+      return new InternalError({
         message:
           "The job's materials and operations could not be recalculated, so it was not planned. Recalculate the job and try again.",
         cause: recalc.error
@@ -227,13 +272,13 @@ export const planDraftJob = defineServiceFn({
       fromStatuses: ["Draft"]
     });
     if (flipped.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to plan the job",
         cause: flipped.error
       });
     }
     if (!flipped.updated) {
-      return new ConflictRefusal({
+      return new ConflictError({
         message: "Only a Draft job can be planned."
       });
     }
@@ -270,7 +315,8 @@ export const planDraftJob = defineServiceFn({
  * caller's (one location run, or a notify, after all jobs are released).
  * Validation (`getJobReleaseReadiness`) is the caller's, BEFORE this runs.
  *
- * `purchaseOrdersBySupplierId` maps a supplier to "new" or a Draft PO id; a
+ * `purchaseOrdersBySupplierId` maps a supplier to "new" or the id of one of
+ * its Draft or Planned Outside Processing POs in its currency; a
  * supplier's first "new" PO is reused for the jobs after it, so a batch puts
  * each supplier's outside operations from every member job on one PO. The map
  * is returned with those POs filled in, for a caller releasing job by job.
@@ -282,7 +328,9 @@ export const planDraftJob = defineServiceFn({
  * It stops at the first job that fails, and that is `failure`, not an error:
  * `releasedJobIds` are the jobs that ARE Ready when this returns. After a
  * failure past the status flip (purchase orders, release date) the job is
- * released, and the caller must still schedule it and say so.
+ * released, and the caller must still schedule it and say so. The one error
+ * comes before any job: a chosen PO that cannot take its supplier's outside
+ * processing lines refuses the call (`rule`), and no job changes.
  */
 export const releaseCheckedJobs = defineServiceFn({
   input: z.object({
@@ -290,7 +338,7 @@ export const releaseCheckedJobs = defineServiceFn({
     purchaseOrdersBySupplierId: z.record(z.string(), z.string()),
     source: z.enum(["erp", "kanban", "mrp"]).default("erp")
   }),
-  permission: { "production.jobs": "Edit" },
+  permission: Permissions.Production.Jobs.Edit,
 
   async run(ctx, { jobIds, purchaseOrdersBySupplierId, source }) {
     const companyId = ctx.company.id;
@@ -298,12 +346,21 @@ export const releaseCheckedJobs = defineServiceFn({
     const purchaseOrders = { ...purchaseOrdersBySupplierId };
     const releasedJobIds: string[] = [];
     const warnings: { jobId: string; message: string }[] = [];
-    const report = (failure: (InternalFailure | ConflictRefusal) | null) => ({
+    const report = (failure: (InternalError | ConflictError) | null) => ({
       purchaseOrdersBySupplierId: purchaseOrders,
       releasedJobIds,
       warnings,
       failure
     });
+
+    // A chosen order that cannot take a supplier's outside processing lines
+    // refuses the release before the first job changes.
+    const targetRefusal = await outsideProcessingTargetsRefusal(
+      ctx.asSystem.pg,
+      companyId,
+      purchaseOrders
+    );
+    if (targetRefusal) return new RuleError({ message: targetRefusal });
 
     for (const id of jobIds) {
       const recalc = await service.recalculateJobRequirements(
@@ -313,7 +370,7 @@ export const releaseCheckedJobs = defineServiceFn({
       );
       if (recalc.error) {
         return report(
-          new InternalFailure({
+          new InternalError({
             message: "The job could not be recalculated",
             cause: recalc.error
           })
@@ -352,7 +409,7 @@ export const releaseCheckedJobs = defineServiceFn({
       );
       if (update.error) {
         return report(
-          new InternalFailure({
+          new InternalError({
             message: "The job could not be released",
             cause: update.error
           })
@@ -360,7 +417,7 @@ export const releaseCheckedJobs = defineServiceFn({
       }
       if (!update.updated) {
         return report(
-          new ConflictRefusal({
+          new ConflictError({
             message: "The job is no longer Draft or Planned"
           })
         );
@@ -443,7 +500,7 @@ export const releaseCheckedJobs = defineServiceFn({
       );
       if (purchaseOrder.error) {
         return report(
-          new InternalFailure({
+          new InternalError({
             message: `The job is released, but its purchase orders could not be created: ${getErrorMessage(
               purchaseOrder.error,
               "unknown error"
@@ -474,7 +531,7 @@ export const releaseCheckedJobs = defineServiceFn({
           error: stamped.error
         });
         return report(
-          new InternalFailure({
+          new InternalError({
             message:
               "The job is released, but its release date could not be saved",
             cause: stamped.error
@@ -499,9 +556,9 @@ type JobRef = { jobId: string; readableId: string };
  * recalculated and MRP runs (a failed MRP run does not stop the release), it is
  * set Ready, serial units are numbered when the item's serial number timing is
  * job release, a picking list is created when the company setting for a picking
- * list on release is on, its outside operations are put on Draft purchase
- * orders (a new one, or an existing Draft one you choose), and the release date
- * is stamped. After every job is released, the locations of the released jobs
+ * list on release is on, its outside operations are put on purchase orders (a
+ * new one, or one you choose of the supplier's Draft or Planned Outside
+ * Processing orders in its currency), and the release date is stamped. After every job is released, the locations of the released jobs
  * are scheduled.
  *
  * A job can be released and still return a warning. It is then in `released`
@@ -514,7 +571,8 @@ type JobRef = { jobId: string; readableId: string };
  * - an assembly has no operations
  * - an outside operation has no supplier, or several and none chosen
  * - it is Make to Asset and cannot complete to its asset
- * - a supplier has Draft purchase orders and no choice was sent
+ * - a supplier has Draft or Planned Outside Processing purchase orders and no
+ *   choice was sent
  *
  * @param jobIds - The jobs to release.
  * @param supplierProcessByOperationId - The supplier process to use for each
@@ -522,7 +580,9 @@ type JobRef = { jobId: string; readableId: string };
  * checks run. Refused when the supplier process is for a different process than
  * the operation's, or the operation is not on these jobs.
  * @param purchaseOrdersBySupplierId - For each supplier id, `new` or the id of
- * one of its Draft purchase orders to add the outside operations to.
+ * one of its Draft or Planned Outside Processing purchase orders in its
+ * currency, to add the outside operations to. For any other order, the
+ * outside operations go on a new purchase order.
  * @param carriedPurchaseOrders - The purchase order each supplier went on in an
  * earlier call of the same release, as that call returned it in
  * `purchaseOrdersBySupplierId`. A release of many jobs can run as several
@@ -542,7 +602,7 @@ export const releaseJobs = defineServiceFn({
     carriedPurchaseOrders: z.record(z.string(), z.string()).optional(),
     supplierProcessByOperationId: z.record(z.string(), z.string()).default({})
   }),
-  permission: { "production.jobs": "Edit" },
+  permission: Permissions.Production.Jobs.Edit,
 
   async run(
     ctx,
@@ -570,7 +630,7 @@ export const releaseJobs = defineServiceFn({
         .in("id", batch)
         .eq("companyId", companyId);
       if (page.error) {
-        return new InternalFailure({
+        return new InternalError({
           message: "Failed to load the jobs",
           cause: page.error
         });
@@ -604,10 +664,11 @@ export const releaseJobs = defineServiceFn({
     const readiness = await service.getJobReleaseReadiness(
       client,
       releasable.map((job) => job.id),
-      companyId
+      companyId,
+      ctx.asSystem.supabase
     );
     if (readiness.error || !readiness.data) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to validate the jobs",
         cause: readiness.error
       });
@@ -735,7 +796,7 @@ export const cancelJob = defineServiceFn({
      */
     fromStatuses: z.array(z.enum(jobStatus)).optional()
   }),
-  permission: { "production.jobs": "Edit" },
+  permission: Permissions.Production.Jobs.Edit,
 
   async run(ctx, { jobId, fromStatuses = [...CANCELLABLE_JOB_STATUSES] }) {
     const companyId = ctx.company.id;
@@ -748,7 +809,7 @@ export const cancelJob = defineServiceFn({
       .where("id", "=", jobId)
       .where("companyId", "=", companyId)
       .executeTakeFirst();
-    if (!job) return new NotFoundRefusal({ message: "Job not found" });
+    if (!job) return new NotFoundError({ message: "Job not found" });
 
     const update = await service.updateJobStatus(ctx.asCaller.supabase, {
       id: jobId,
@@ -759,13 +820,13 @@ export const cancelJob = defineServiceFn({
       fromStatuses
     });
     if (update.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update job status",
         cause: update.error
       });
     }
     if (!update.updated) {
-      return new ConflictRefusal({
+      return new ConflictError({
         message: "The job's status changed; cancel it on the job"
       });
     }
@@ -858,7 +919,7 @@ export const pauseJob = defineServiceFn({
     jobId: z.string(),
     stopRunningTimers: z.boolean().optional()
   }),
-  permission: { "production.jobs": "Edit" },
+  permission: Permissions.Production.Jobs.Edit,
 
   async run(ctx, { jobId, stopRunningTimers }) {
     const companyId = ctx.company.id;
@@ -880,19 +941,19 @@ export const pauseJob = defineServiceFn({
       catch: (error) => error
     });
     if (pausedResult.isErr()) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to pause the job",
         cause: pausedResult.error
       });
     }
     const paused = pausedResult.value;
     if ("notFound" in paused)
-      return new NotFoundRefusal({ message: "Job not found" });
-    if ("refused" in paused) return new RuleRefusal({ message: refusal });
+      return new NotFoundError({ message: "Job not found" });
+    if ("refused" in paused) return new RuleError({ message: refusal });
     if ("unconfirmed" in paused) {
       // A conflict, not a rule: the job page tells it apart from a status
       // refusal and asks the person to confirm.
-      return new ConflictRefusal({
+      return new ConflictError({
         message: service.pauseStopsTimersRefusal(paused.unconfirmed)
       });
     }
@@ -937,7 +998,7 @@ export const pauseJob = defineServiceFn({
  */
 export const getJobRunningTimers = defineServiceFn({
   input: z.object({ jobId: z.string() }),
-  permission: { "production.jobs": "View" },
+  permission: Permissions.Production.Jobs.View,
 
   async run(ctx, { jobId }) {
     const timers = await service.getJobRunningTimers(ctx.asCaller.supabase, {
@@ -945,7 +1006,7 @@ export const getJobRunningTimers = defineServiceFn({
       companyId: ctx.company.id
     });
     if (timers.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to read the job's running timers",
         cause: timers.error
       });
@@ -969,7 +1030,7 @@ export const getJobRunningTimers = defineServiceFn({
  */
 export const resumeJob = defineServiceFn({
   input: z.object({ jobId: z.string() }),
-  permission: { "production.jobs": "Edit" },
+  permission: Permissions.Production.Jobs.Edit,
 
   async run(ctx, { jobId }) {
     const companyId = ctx.company.id;
@@ -980,17 +1041,17 @@ export const resumeJob = defineServiceFn({
       companyId
     );
     if (job.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to read the job",
         cause: job.error
       });
     }
-    if (!job.data) return new NotFoundRefusal({ message: "Job not found" });
+    if (!job.data) return new NotFoundError({ message: "Job not found" });
     if (job.data.status !== "Paused") {
-      return new RuleRefusal({ message: "Only a Paused job can be resumed" });
+      return new RuleError({ message: "Only a Paused job can be resumed" });
     }
     if (job.data.item?.itemReplenishment?.manufacturingBlocked) {
-      return new RuleRefusal({ message: "Manufacturing is blocked" });
+      return new RuleError({ message: "Manufacturing is blocked" });
     }
     if (job.data.fixedAssetClassId || job.data.fixedAssetId) {
       const itemError = makeToAssetItemError({
@@ -999,9 +1060,9 @@ export const resumeJob = defineServiceFn({
         itemTrackingType: job.data.item?.itemTrackingType,
         quantity: job.data.quantity
       });
-      if (itemError) return new RuleRefusal({ message: itemError });
+      if (itemError) return new RuleError({ message: itemError });
       if (job.data.salesOrderLineId) {
-        return new RuleRefusal({
+        return new RuleError({
           message:
             "A job linked to a sales order line cannot complete to a fixed asset"
         });
@@ -1060,7 +1121,7 @@ const REOPENED_STATUS = {
  */
 export const reopenJob = defineServiceFn({
   input: z.object({ jobId: z.string() }),
-  permission: { "production.jobs": "Edit" },
+  permission: Permissions.Production.Jobs.Edit,
 
   async run(ctx, { jobId }) {
     const job = await ctx.asCaller.supabase
@@ -1070,15 +1131,15 @@ export const reopenJob = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (job.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to read the job",
         cause: job.error
       });
     }
-    if (!job.data) return new NotFoundRefusal({ message: "Job not found" });
+    if (!job.data) return new NotFoundError({ message: "Job not found" });
     const status = job.data.status;
     if (status !== "Cancelled" && status !== "Completed") {
-      return new RuleRefusal({
+      return new RuleError({
         message: "Only a Cancelled or Completed job can be reopened"
       });
     }
@@ -1105,7 +1166,7 @@ export const reopenJob = defineServiceFn({
  */
 export const closeJob = defineServiceFn({
   input: z.object({ jobId: z.string() }),
-  permission: { "production.jobs": "Edit" },
+  permission: Permissions.Production.Jobs.Edit,
 
   async run(ctx, { jobId }) {
     const toReceive = await service.outsideProcessingToReceiveRefusal(
@@ -1148,7 +1209,9 @@ export const closeJob = defineServiceFn({
  * job's own), backflushes materials, rolls up cost and, for a Make to Asset
  * job, creates the fixed assets. It refuses a quantity of zero or below what
  * was received, a fractional quantity on a serial job, and the Make to Asset
- * rules; its message says what to fix (a `rule` error). Units it takes that
+ * rules; its message says what to fix (a `rule` error). When the company
+ * requires tracked materials issued, it refuses while a serial or batch
+ * material is issued short of its share of `quantityComplete`. Units it takes that
  * have no serial number yet (a deferred serial number timing) are numbered by
  * the same function, so a refused completion spends no numbers. Then the
  * picked material the job did not consume is returned to the warehouse; a
@@ -1165,7 +1228,7 @@ export const completeJob = defineServiceFn({
     locationId: z.string().optional(),
     storageUnitId: z.string().optional()
   }),
-  permission: { "production.jobs": "Edit" },
+  permission: Permissions.Production.Jobs.Edit,
 
   async run(
     ctx,
@@ -1180,6 +1243,17 @@ export const completeJob = defineServiceFn({
   ) {
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
+
+    const scans = await getJobCompletionScanShortfall(ctx.asCaller.supabase, {
+      companyId,
+      jobId,
+      quantityComplete
+    });
+    if (scans.message) {
+      return scans.error
+        ? new InternalError({ message: scans.message, cause: scans.error })
+        : new RuleError({ message: scans.message });
+    }
 
     // It must NOT write job.quantityShipped: that column is advanced only by
     // post-shipment, and the shipment builder ships quantityComplete less it.
@@ -1208,7 +1282,7 @@ export const completeJob = defineServiceFn({
             )
           : await ctx.asCaller.supabase.rpc("complete_job_to_inventory", args);
     if (rpc.error) {
-      return new RuleRefusal({
+      return new RuleError({
         message:
           expectedReceiptPreview && classify(rpc.error)?.kind === "contention"
             ? "The serials available for this receipt changed. Reopen the Complete dialog and review the units."
@@ -1256,7 +1330,8 @@ export const completeJob = defineServiceFn({
  * problem refuses the whole batch before anything changes.
  * `purchaseOrdersBySupplierId` is the planner's PO choice from the Release
  * dialog; unattended callers (bulk release) send none, and a batch that needs
- * a choice — a supplier with Draft POs to pick from — is refused so the
+ * a choice — a supplier with Draft or Planned Outside Processing POs to pick
+ * from — is refused so the
  * planner can release it from its dialog. An unattended release of several
  * batches passes `carriedPurchaseOrders`, the PO each supplier went on in an
  * earlier batch of the same release: that supplier stays on it instead of
@@ -1270,7 +1345,7 @@ export const releaseBatchMemberJobs = defineServiceFn({
     purchaseOrdersBySupplierId: z.record(z.string(), z.string()).optional(),
     carriedPurchaseOrders: z.record(z.string(), z.string()).optional()
   }),
-  permission: { "production.batches": "Edit" },
+  permission: Permissions.Production.Batches.Edit,
 
   async run(
     ctx,
@@ -1285,7 +1360,7 @@ export const releaseBatchMemberJobs = defineServiceFn({
       .in("id", [...new Set(jobIds)])
       .eq("companyId", companyId);
     if (jobs.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to load the batch's jobs",
         cause: jobs.error
       });
@@ -1305,10 +1380,11 @@ export const releaseBatchMemberJobs = defineServiceFn({
     const readiness = await service.getJobReleaseReadiness(
       client,
       toRelease,
-      companyId
+      companyId,
+      ctx.asSystem.supabase
     );
     if (readiness.error || !readiness.data) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to validate the batch's jobs",
         cause: readiness.error
       });
@@ -1318,7 +1394,7 @@ export const releaseBatchMemberJobs = defineServiceFn({
       jobReleaseProblems(job).map((problem) => `${job.jobId}: ${problem}`)
     );
     if (problems.length > 0) {
-      return new RuleRefusal({
+      return new RuleError({
         message: `Fix these jobs before releasing: ${problems.join("; ")}`
       });
     }
@@ -1328,7 +1404,7 @@ export const releaseBatchMemberJobs = defineServiceFn({
       carried: carriedPurchaseOrders
     });
     if (starting.suppliersToChoose.size > 0) {
-      return new RuleRefusal({
+      return new RuleError({
         message:
           "Outside operations need a purchase order choice — open the batch to release it"
       });
@@ -1354,8 +1430,8 @@ export const releaseBatchMemberJobs = defineServiceFn({
  * the job page's checks (any problem refuses the batch untouched), put the
  * batch on the floor, then tell the scheduler. A batch that is not Planned is
  * listed in `skipped`. `purchaseOrdersBySupplierId` is the release dialog's
- * choice; without one, a batch whose suppliers have Draft purchase orders is
- * refused, except for the PO this release itself made: a supplier's
+ * choice; without one, a batch whose suppliers have Draft or Planned Outside
+ * Processing purchase orders is refused, except for the PO this release itself made: a supplier's
  * outside operations from every batch go on the one PO the first batch
  * created. `carriedPurchaseOrders` names the POs an earlier call of the same
  * release made; the result returns the map for the next call.
@@ -1370,7 +1446,7 @@ export const releaseBatches = defineServiceFn({
     purchaseOrdersBySupplierId: z.record(z.string(), z.string()).optional(),
     carriedPurchaseOrders: z.record(z.string(), z.string()).optional()
   }),
-  permission: { "production.batches": "Edit" },
+  permission: Permissions.Production.Batches.Edit,
 
   async run(
     ctx,
@@ -1386,7 +1462,7 @@ export const releaseBatches = defineServiceFn({
       .in("id", ids)
       .eq("companyId", companyId);
     if (batches.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to load the batches",
         cause: batches.error
       });
@@ -1430,7 +1506,7 @@ export const releaseBatches = defineServiceFn({
       )
       .eq("companyId", companyId);
     if (members.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to load the batch members",
         cause: members.error
       });
@@ -1512,14 +1588,14 @@ export const releaseBatches = defineServiceFn({
  */
 export const reorderScheduleOperations = defineServiceFn({
   input: scheduleOperationReorderValidator,
-  permission: { "production.priorities": "Edit" },
+  permission: Permissions.Production.Priorities.Edit,
 
   async run(ctx, { columnId, updates }) {
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
     const invalid = () =>
-      new RuleRefusal({ message: "Invalid scheduling request" });
+      new RuleError({ message: "Invalid scheduling request" });
     const ids = updates.map((u) => u.id);
 
     const [operations, workCenter] = await Promise.all([
@@ -1596,7 +1672,7 @@ export const reorderScheduleOperations = defineServiceFn({
             isJobLocked(j.status) || j.locationId !== destination.locationId
         )
       ) {
-        return new ConflictRefusal({ message: "Job unavailable" });
+        return new ConflictError({ message: "Job unavailable" });
       }
 
       const rows = await sql<{ id: string }>`
@@ -1620,7 +1696,7 @@ export const reorderScheduleOperations = defineServiceFn({
       // An operation that finished, left or changed process since the read:
       // none are written.
       if (rows.rows.length !== ids.length) {
-        return new ConflictRefusal({ message: "Operation unavailable" });
+        return new ConflictError({ message: "Operation unavailable" });
       }
     });
     if (written.isErr()) return written.error;
@@ -1657,13 +1733,13 @@ export const reorderScheduleOperations = defineServiceFn({
  */
 export const moveScheduleJob = defineServiceFn({
   input: scheduleJobUpdateValidator,
-  permission: { "production.priorities": "Edit" },
+  permission: Permissions.Production.Priorities.Edit,
 
   async run(ctx, { id, locationId, columnId, priority }) {
     const companyId = ctx.company.id;
     const dueDate = getDueDateForColumn(columnId);
     if (dueDate === undefined) {
-      return new ValidationRefusal({ message: "Invalid form data" });
+      return new ValidationError({ message: "Invalid form data" });
     }
 
     const current = await ctx.asCaller.supabase
@@ -1675,13 +1751,13 @@ export const moveScheduleJob = defineServiceFn({
       .not("status", "in", `(${JOB_LOCKED_STATUSES.join(",")})`)
       .maybeSingle();
     if (current.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: current.error.message,
         cause: current.error
       });
     }
     if (current.data === null) {
-      return new ConflictRefusal({ message: "Job unavailable or locked" });
+      return new ConflictError({ message: "Job unavailable or locked" });
     }
 
     // Production → Jobs owns the job; this board's permission is the gate.
@@ -1706,9 +1782,9 @@ export const moveScheduleJob = defineServiceFn({
       .select("id")
       .maybeSingle();
     if (error)
-      return new InternalFailure({ message: error.message, cause: error });
+      return new InternalError({ message: error.message, cause: error });
     if (data === null) {
-      return new ConflictRefusal({ message: "Job unavailable or locked" });
+      return new ConflictError({ message: "Job unavailable or locked" });
     }
 
     await service.notifyScheduleInputsChanged(
@@ -1739,7 +1815,7 @@ export const moveScheduleJob = defineServiceFn({
  */
 export const createProductionEvent = defineServiceFn({
   input: productionEventValidator,
-  permission: { "production.jobs": "Create" },
+  permission: Permissions.Production.Jobs.Create,
 
   async run(ctx, { id: _id, ...event }) {
     const foreign = await service.refuseForeignProductionEvent(ctx, event);
@@ -1751,15 +1827,15 @@ export const createProductionEvent = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (operation.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to read the operation",
         cause: operation.error
       });
     }
     if (!operation.data)
-      return new NotFoundRefusal({ message: "Operation not found" });
+      return new NotFoundError({ message: "Operation not found" });
     if (isJobLocked(operation.data.job?.status)) {
-      return new RuleRefusal({ message: JOB_LOCKED_MESSAGE });
+      return new RuleError({ message: JOB_LOCKED_MESSAGE });
     }
 
     // A paused job is on hold: the pause saved its time, and none is logged
@@ -1771,11 +1847,11 @@ export const createProductionEvent = defineServiceFn({
         event: { ...event, workCenterId: event.workCenterId }
       });
       if ("paused" in written)
-        return new RuleRefusal({ message: JOB_PAUSED_REFUSAL });
+        return new RuleError({ message: JOB_PAUSED_REFUSAL });
       if ("busy" in written)
-        return new ConflictRefusal({ message: written.busy });
+        return new ConflictError({ message: written.busy });
       if ("notFound" in written)
-        return new NotFoundRefusal({ message: written.notFound });
+        return new NotFoundError({ message: written.notFound });
       return { id: written.id, postingError: null };
     }
 
@@ -1790,20 +1866,19 @@ export const createProductionEvent = defineServiceFn({
     });
     if (writtenResult.isErr()) {
       if (service.isSecondOpenTimer(writtenResult.error as { code?: string })) {
-        return new RuleRefusal({ message: service.SECOND_OPEN_TIMER_MESSAGE });
+        return new RuleError({ message: service.SECOND_OPEN_TIMER_MESSAGE });
       }
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to insert production event",
         cause: writtenResult.error
       });
     }
     const written = writtenResult.value;
     if ("paused" in written)
-      return new RuleRefusal({ message: JOB_PAUSED_REFUSAL });
-    if ("busy" in written)
-      return new ConflictRefusal({ message: written.busy });
+      return new RuleError({ message: JOB_PAUSED_REFUSAL });
+    if ("busy" in written) return new ConflictError({ message: written.busy });
     if ("notFound" in written)
-      return new NotFoundRefusal({ message: written.notFound });
+      return new NotFoundError({ message: written.notFound });
 
     const postingError = event.endTime
       ? await service.postEndedEvent(ctx, written.id)
@@ -1837,7 +1912,7 @@ export const updateProductionEvent = defineServiceFn({
   input: productionEventValidator.safeExtend({
     id: z.string().min(1, { message: "Production event ID is required" })
   }),
-  permission: { "production.jobs": "Edit" },
+  permission: Permissions.Production.Jobs.Edit,
 
   async run(ctx, { id, ...event }) {
     const foreign = await service.refuseForeignProductionEvent(ctx, event, id);
@@ -1853,11 +1928,11 @@ export const updateProductionEvent = defineServiceFn({
         event: { ...event, workCenterId: event.workCenterId }
       });
       if ("paused" in written)
-        return new RuleRefusal({ message: JOB_PAUSED_REFUSAL });
+        return new RuleError({ message: JOB_PAUSED_REFUSAL });
       if ("busy" in written)
-        return new ConflictRefusal({ message: written.busy });
+        return new ConflictError({ message: written.busy });
       if ("notFound" in written)
-        return new NotFoundRefusal({ message: written.notFound });
+        return new NotFoundError({ message: written.notFound });
       return { id, postingError: null };
     }
 
@@ -1873,20 +1948,19 @@ export const updateProductionEvent = defineServiceFn({
     });
     if (writtenResult.isErr()) {
       if (service.isSecondOpenTimer(writtenResult.error as { code?: string })) {
-        return new RuleRefusal({ message: service.SECOND_OPEN_TIMER_MESSAGE });
+        return new RuleError({ message: service.SECOND_OPEN_TIMER_MESSAGE });
       }
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update production event",
         cause: writtenResult.error
       });
     }
     const written = writtenResult.value;
     if ("paused" in written)
-      return new RuleRefusal({ message: JOB_PAUSED_REFUSAL });
-    if ("busy" in written)
-      return new ConflictRefusal({ message: written.busy });
+      return new RuleError({ message: JOB_PAUSED_REFUSAL });
+    if ("busy" in written) return new ConflictError({ message: written.busy });
     if ("notFound" in written)
-      return new NotFoundRefusal({ message: written.notFound });
+      return new NotFoundError({ message: written.notFound });
 
     const postingError = event.endTime
       ? await service.postEndedEvent(ctx, id)
@@ -1895,17 +1969,13 @@ export const updateProductionEvent = defineServiceFn({
   }
 });
 
-/** Shop-floor time belongs to a person: a key acts as its creator, who did not do the work. */
-const TIMER_NEEDS_SIGN_IN =
-  "Starting or ending a timer needs your own sign-in; API keys can't record shop-floor time";
-
 /**
  * Start a shop-floor timer on a job operation.
  *
  * @remarks
  * Runs what the MES Start button runs, with the same checks, and records the
- * time against the signed-in caller. An API key is refused: it must be the
- * caller's own sign-in (the MCP connector or a session). Refused for
+ * time against the operator: the signed-in caller, or the `employeeId` an API
+ * key names. Refused for
  * Outside Processing, an operation whose job (or batch) is not released to the
  * floor, an operation of a Paused job (its running batch's timer still
  * starts), a work center that does not run the operation's process, a work
@@ -1922,6 +1992,7 @@ const TIMER_NEEDS_SIGN_IN =
  * @param type - The kind of time: `Setup`, `Labor` or `Machine`.
  * @param workCenterId - The work center the time runs on. Defaults to the operation's work center; another must run the operation's process.
  * @param trackedEntityId - The serial unit to run the timer on. A unit not open at the operation is dropped; on the first operation the timer then runs on the next open unit.
+ * @param employeeId - The operator who did the work, by user id. Required with an API key (code `OperatorRequired` without it); a signed-in operator leaves it out.
  * @returns `id`, the started event, `unitId`, the unit it runs on, and `warning`, set when it started before earlier steps finished.
  *
  * @mcp
@@ -1931,18 +2002,17 @@ export const startOperationTimer = defineServiceFn({
     jobOperationId: z.string().min(1),
     type: z.enum(["Setup", "Labor", "Machine"]),
     workCenterId: z.string().optional(),
-    trackedEntityId: z.string().optional()
+    trackedEntityId: z.string().optional(),
+    ...floorOperatorInput
   }),
-  permission: { "production.jobs": "Create" },
+  permission: timerStartPermission,
 
   async run(ctx, input) {
-    if (ctx.actor.type !== "user") {
-      return new ForbiddenRefusal({ message: TIMER_NEEDS_SIGN_IN });
-    }
-    const { deps, postingErrors } = service.operationTimerDeps(ctx);
+    const floor = await service.floorContext(ctx, input.employeeId);
+    const { deps, postingErrors } = service.operationTimerDeps(floor);
     const started = await timer.startOperationTimer(deps, {
-      companyId: ctx.company.id,
-      employeeId: ctx.actor.userId,
+      companyId: floor.company.id,
+      employeeId: floor.auditUserId,
       jobOperationId: input.jobOperationId,
       type: input.type,
       workCenterId: input.workCenterId,
@@ -1971,8 +2041,8 @@ export const startOperationTimer = defineServiceFn({
  * @remarks
  * Runs what the MES pause button runs. Ends the event on its own work center
  * and type; a Machine event is ended with a press, which ends every open
- * Machine event on the work center. Needs the caller's own sign-in (the MCP
- * connector or a session); an API key is refused. Refused when the event has
+ * Machine event on the work center. Ends it as the operator: the signed-in
+ * caller, or the `employeeId` an API key names. Refused when the event has
  * already ended, and for a Setup or Labor event of another operator (Machine
  * time is the machine's: anyone may end it). Refused without `pauseReasonId`
  * when the company requires a pause reason and has at least one. Each event
@@ -1982,6 +2052,7 @@ export const startOperationTimer = defineServiceFn({
  * @param productionEventId - The running event, as `production_startOperationTimer` returned it.
  * @param pauseReasonId - Why the timer is paused, from production_getPauseReasonsList. Required when the company requires a pause reason and has at least one.
  * @param notes - A note on the pause, kept on the event.
+ * @param employeeId - The operator who did the work, by user id. Required with an API key (code `OperatorRequired` without it); a signed-in operator leaves it out.
  * @returns `id`, the event, and `endedEventIds`, every event the End ended.
  *
  * @mcp
@@ -1990,18 +2061,17 @@ export const endOperationTimer = defineServiceFn({
   input: z.object({
     productionEventId: z.string().min(1),
     pauseReasonId: z.string().optional(),
-    notes: z.string().optional()
+    notes: z.string().optional(),
+    ...floorOperatorInput
   }),
-  permission: { "production.jobs": "Edit" },
+  permission: timerEndPermission,
 
-  async run(ctx, { productionEventId, pauseReasonId, notes }) {
-    if (ctx.actor.type !== "user") {
-      return new ForbiddenRefusal({ message: TIMER_NEEDS_SIGN_IN });
-    }
-    const { deps, postingErrors } = service.operationTimerDeps(ctx);
+  async run(ctx, { productionEventId, pauseReasonId, notes, employeeId }) {
+    const floor = await service.floorContext(ctx, employeeId);
+    const { deps, postingErrors } = service.operationTimerDeps(floor);
     const ended = await timer.endOperationTimer(deps, {
-      companyId: ctx.company.id,
-      userId: ctx.actor.userId,
+      companyId: floor.company.id,
+      userId: floor.auditUserId,
       eventId: productionEventId,
       pauseReasonId,
       notes
@@ -2038,7 +2108,7 @@ const jobIdsInput = z.array(z.string()).min(1);
  */
 export const deleteJobs = defineServiceFn({
   input: z.object({ ids: jobIdsInput }),
-  permission: { "production.jobs": "Full" },
+  permission: Permissions.Production.Jobs.Full,
 
   async run(ctx, { ids }) {
     const unique = [...new Set(ids)];
@@ -2063,7 +2133,7 @@ export const deleteJobs = defineServiceFn({
         .in("status", [...JOB_DELETABLE_STATUSES])
         .select("id");
       if (result.error) {
-        return new InternalFailure({
+        return new InternalError({
           message: "Failed to delete the jobs",
           cause: result.error
         });
@@ -2071,7 +2141,7 @@ export const deleteJobs = defineServiceFn({
       deleted.push(...result.data.map((job) => job.id));
     }
     if (deleted.length === 0) {
-      return new RuleRefusal({
+      return new RuleError({
         message:
           recorded === unique.length
             ? "A job with a production record cannot be deleted"
@@ -2098,7 +2168,7 @@ export const deleteJobs = defineServiceFn({
  */
 export const setJobItem = defineServiceFn({
   input: z.object({ ids: jobIdsInput, itemId: z.string() }),
-  permission: { "production.jobs": "Edit" },
+  permission: Permissions.Production.Jobs.Edit,
 
   async run(ctx, { ids, itemId }) {
     const companyId = ctx.company.id;
@@ -2128,12 +2198,12 @@ export const setJobItem = defineServiceFn({
         .maybeSingle()
     ]);
     if (item.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to read the item",
         cause: item.error
       });
     }
-    if (!item.data) return new NotFoundRefusal({ message: "Item not found" });
+    if (!item.data) return new NotFoundError({ message: "Item not found" });
 
     const lotSize = manufacturing.data?.lotSize ?? 0;
     for (const job of jobs) {
@@ -2142,7 +2212,7 @@ export const setJobItem = defineServiceFn({
         itemTrackingType: item.data.itemTrackingType,
         quantity: lotSize === 0 ? job.quantity : lotSize
       });
-      if (itemError) return new RuleRefusal({ message: itemError });
+      if (itemError) return new RuleError({ message: itemError });
     }
 
     const updatedAt = datetime.timestamp();
@@ -2172,7 +2242,7 @@ export const setJobItem = defineServiceFn({
     ]);
     const failed = itemUpdate.error ?? makeMethodUpdate.error;
     if (failed)
-      return new InternalFailure({ message: failed.message, cause: failed });
+      return new InternalError({ message: failed.message, cause: failed });
 
     for (const id of ids) {
       const method = await service.upsertJobMethod(
@@ -2219,7 +2289,7 @@ export const setJobDeadline = defineServiceFn({
     dueDate: z.string().nullable().optional(),
     deadlineType: z.enum(deadlineTypes).optional()
   }),
-  permission: { "production.jobs": "Edit" },
+  permission: Permissions.Production.Jobs.Edit,
 
   async run(ctx, { ids, dueDate, deadlineType }) {
     const companyId = ctx.company.id;
@@ -2314,7 +2384,7 @@ export const setJobQuantity = defineServiceFn({
     quantity: z.number().min(0).optional(),
     scrapQuantity: z.number().min(0).optional()
   }),
-  permission: { "production.jobs": "Edit" },
+  permission: Permissions.Production.Jobs.Edit,
 
   async run(ctx, { ids, quantity, scrapQuantity }) {
     const companyId = ctx.company.id;
@@ -2333,7 +2403,7 @@ export const setJobQuantity = defineServiceFn({
       .in("id", ids)
       .eq("companyId", companyId);
     if (update.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: update.error.message,
         cause: update.error
       });
@@ -2346,7 +2416,7 @@ export const setJobQuantity = defineServiceFn({
         { id, companyId, userId }
       );
       if (recalc.error) {
-        return new InternalFailure({
+        return new InternalError({
           message: "Failed to recalculate job requirements",
           cause: recalc.error
         });
@@ -2373,7 +2443,7 @@ export const setJobSalesOrderLine = defineServiceFn({
     ids: jobIdsInput,
     salesOrderLineId: z.string().nullable()
   }),
-  permission: { "production.jobs": "Edit" },
+  permission: Permissions.Production.Jobs.Edit,
 
   async run(ctx, { ids, salesOrderLineId }) {
     const companyId = ctx.company.id;
@@ -2388,13 +2458,13 @@ export const setJobSalesOrderLine = defineServiceFn({
     };
     if (salesOrderLineId) {
       if (jobs.some((job) => job.consumeToProject)) {
-        return new RuleRefusal({
+        return new RuleError({
           message:
             "A job that consumes to a project cannot be linked to a sales order line"
         });
       }
       if (jobs.some((job) => job.receiveToProjectStock)) {
-        return new RuleRefusal({
+        return new RuleError({
           message:
             "A job that receives into project stock cannot be linked to a sales order line"
         });
@@ -2406,13 +2476,13 @@ export const setJobSalesOrderLine = defineServiceFn({
         .eq("companyId", companyId)
         .maybeSingle();
       if (line.error || !line.data) {
-        return new NotFoundRefusal({
+        return new NotFoundError({
           message: "Sales order line not found",
           cause: line.error
         });
       }
       if (isSalesOrderClosed(line.data.salesOrder?.status)) {
-        return new RuleRefusal({
+        return new RuleError({
           message: "Cannot link a job to a completed or cancelled sales order"
         });
       }
@@ -2433,7 +2503,7 @@ export const setJobSalesOrderLine = defineServiceFn({
       .in("id", ids)
       .eq("companyId", companyId);
     if (update.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: update.error.message,
         cause: update.error
       });
@@ -2465,7 +2535,7 @@ export const setJobChargeNumber = defineServiceFn({
     projectId: z.string().nullable(),
     projectElementId: z.string().nullable()
   }),
-  permission: { "production.jobs": "Edit" },
+  permission: Permissions.Production.Jobs.Edit,
 
   async run(ctx, { ids, projectId, projectElementId }) {
     const companyId = ctx.company.id;
@@ -2478,7 +2548,7 @@ export const setJobChargeNumber = defineServiceFn({
     if (
       jobs.some((job) => job.status !== "Draft" && job.status !== "Planned")
     ) {
-      return new RuleRefusal({
+      return new RuleError({
         message: "The charge number is fixed once the job is released"
       });
     }
@@ -2497,7 +2567,7 @@ export const setJobChargeNumber = defineServiceFn({
           .single()
       : null;
     if (project?.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to read the project",
         cause: project.error
       });
@@ -2521,7 +2591,7 @@ export const setJobChargeNumber = defineServiceFn({
       .in("id", ids)
       .eq("companyId", companyId);
     if (update.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: update.error.message,
         cause: update.error
       });
@@ -2550,7 +2620,7 @@ export const setJobFields = defineServiceFn({
     startDate: z.string().nullable().optional(),
     unitOfMeasureCode: z.string().min(1).optional()
   }),
-  permission: { "production.jobs": "Edit" },
+  permission: Permissions.Production.Jobs.Edit,
 
   async run(ctx, { ids, ...fields }) {
     const jobs = await service.readUnlockedJobs(ctx, ids);
@@ -2575,7 +2645,7 @@ export const setJobFields = defineServiceFn({
       .in("id", ids)
       .eq("companyId", ctx.company.id);
     if (update.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: update.error.message,
         cause: update.error
       });
@@ -2610,7 +2680,7 @@ export const updateJobDetails = defineServiceFn({
     id: z.string(),
     customFields: customFieldsInput
   }),
-  permission: { "production.jobs": "Edit" },
+  permission: Permissions.Production.Jobs.Edit,
 
   async run(ctx, { id, customFields, ...job }) {
     const companyId = ctx.company.id;
@@ -2618,7 +2688,7 @@ export const updateJobDetails = defineServiceFn({
     const jobs = await service.readUnlockedJobs(ctx, [id]);
     if (isServiceError(jobs)) return jobs;
     if (jobs.length === 0)
-      return new NotFoundRefusal({ message: "Job not found" });
+      return new NotFoundError({ message: "Job not found" });
 
     const owned = await service.requireOwnRecords(ctx, [
       ["fixedAssetClass", job.fixedAssetClassId, "fixed asset class"],
@@ -2644,7 +2714,7 @@ export const updateJobDetails = defineServiceFn({
         ...job,
         itemTrackingType: item.data?.itemTrackingType
       });
-      if (itemError) return new RuleRefusal({ message: itemError });
+      if (itemError) return new RuleError({ message: itemError });
     }
 
     const budget = await service.jobBudgetCheck(ctx, { ...job, jobId: id });
@@ -2673,7 +2743,7 @@ export const updateJobDetails = defineServiceFn({
       updatedBy: userId
     });
     if (result.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update job",
         cause: result.error
       });
@@ -2685,7 +2755,7 @@ export const updateJobDetails = defineServiceFn({
       { id, companyId, userId }
     );
     if (recalculate.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to recalculate job requirements",
         cause: recalculate.error
       });
@@ -2710,7 +2780,7 @@ export const configureJob = defineServiceFn({
     jobId: z.string(),
     configuration: z.record(z.string(), z.unknown())
   }),
-  permission: { "production.jobs": "Edit" },
+  permission: Permissions.Production.Jobs.Edit,
 
   async run(ctx, { jobId, configuration }) {
     const companyId = ctx.company.id;
@@ -2745,17 +2815,17 @@ export const configureJob = defineServiceFn({
         .maybeSingle()
     ]);
     if (result.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update job",
         cause: result.error
       });
     }
     if (job.error)
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to get job",
         cause: job.error
       });
-    if (!job.data) return new NotFoundRefusal({ message: "Job not found" });
+    if (!job.data) return new NotFoundError({ message: "Job not found" });
 
     const method = await service.upsertJobMethod(
       ctx.asSystem.supabase,
@@ -2770,7 +2840,7 @@ export const configureJob = defineServiceFn({
       }
     );
     if (method.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update job method",
         cause: method.error
       });
@@ -2801,7 +2871,7 @@ export const configureJob = defineServiceFn({
  */
 export const createJobs = defineServiceFn({
   input: bulkJobValidator.extend({ customFields: customFieldsInput }),
-  permission: { "production.jobs": "Create" },
+  permission: Permissions.Production.Jobs.Create,
 
   async run(ctx, input) {
     const companyId = ctx.company.id;
@@ -2868,7 +2938,7 @@ export const createJobs = defineServiceFn({
       );
     }
     if (failed)
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to insert job",
         cause: failed
       });
@@ -2896,7 +2966,7 @@ export const createJobs = defineServiceFn({
  */
 export const createJob = defineServiceFn({
   input: jobValidator.safeExtend({ customFields: customFieldsInput }),
-  permission: { "production.jobs": "Create" },
+  permission: Permissions.Production.Jobs.Create,
 
   async run(ctx, { id: _id, configuration: configStr, ...job }) {
     const companyId = ctx.company.id;
@@ -2935,7 +3005,7 @@ export const createJob = defineServiceFn({
       { source: "erp" }
     );
     if (created.error || !created.data) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to insert job",
         cause: created.error
       });
@@ -2979,7 +3049,7 @@ export const copyMethodToJob = defineServiceFn({
     parts: methodPartsInput,
     configuration: z.record(z.string(), z.unknown()).optional()
   }),
-  permission: { "production.jobs": "Edit" },
+  permission: Permissions.Production.Jobs.Edit,
 
   async run(ctx, { type, configuration, ...method }) {
     const job = await service.requireJob(ctx, method.targetId);
@@ -3007,7 +3077,7 @@ export const copyMethodToJob = defineServiceFn({
       }
     );
     if (copied.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: copied.error.message ?? "Failed to get job method",
         cause: copied.error
       });
@@ -3039,7 +3109,7 @@ export const copyMethodToMaterial = defineServiceFn({
     parts: methodPartsInput,
     configuration: z.record(z.string(), z.unknown()).optional()
   }),
-  permission: { "production.jobs": "Edit" },
+  permission: Permissions.Production.Jobs.Edit,
 
   async run(ctx, method) {
     const target = await ctx.asCaller.supabase
@@ -3049,13 +3119,13 @@ export const copyMethodToMaterial = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (target.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to read the method",
         cause: target.error
       });
     }
     if (!target.data)
-      return new NotFoundRefusal({ message: "Make method not found" });
+      return new NotFoundError({ message: "Make method not found" });
     const job = await service.requireJob(ctx, target.data.jobId);
     if (isServiceError(job)) return job;
     const refused = await service.jobMethodReplacementRefusal(
@@ -3071,7 +3141,7 @@ export const copyMethodToMaterial = defineServiceFn({
       { ...method, companyId: ctx.company.id, userId: ctx.auditUserId }
     );
     if (copied.error) {
-      return new InternalFailure({
+      return new InternalError({
         message:
           copied.error.message ?? "Failed to update method from job method",
         cause: copied.error
@@ -3117,7 +3187,7 @@ export const createJobMaterial = defineServiceFn({
   // The bill of material sends its new row's id, so the row keeps its key;
   // without one the table makes it.
   input: jobMaterialInput.extend({ id: z.string().min(1).optional() }),
-  permission: { "production.jobs": "Create" },
+  permission: Permissions.Production.Jobs.Create,
 
   async run(ctx, material) {
     const companyId = ctx.company.id;
@@ -3139,7 +3209,7 @@ export const createJobMaterial = defineServiceFn({
       createdBy: userId
     });
     if (insert.error || !insert.data?.id) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to insert job material",
         cause: insert.error
       });
@@ -3158,7 +3228,7 @@ export const createJobMaterial = defineServiceFn({
         }
       );
       if (pulled.error) {
-        return new InternalFailure({
+        return new InternalError({
           message: "Failed to insert job material make method",
           cause: pulled.error
         });
@@ -3192,7 +3262,7 @@ export const createJobMaterial = defineServiceFn({
  */
 export const updateJobMaterial = defineServiceFn({
   input: jobMaterialInput.extend({ id: z.string() }),
-  permission: { "production.jobs": "Create" },
+  permission: Permissions.Production.Jobs.Create,
 
   async run(ctx, { id, ...material }) {
     const companyId = ctx.company.id;
@@ -3214,13 +3284,13 @@ export const updateJobMaterial = defineServiceFn({
       })
     ]);
     if (existing.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to load job material",
         cause: existing.error
       });
     }
     if (!existing.data)
-      return new NotFoundRefusal({ message: "Job material not found" });
+      return new NotFoundError({ message: "Job material not found" });
     if (parents) return parents;
     const wasMakeToOrder = existing.data.methodType === "Make to Order";
 
@@ -3231,7 +3301,7 @@ export const updateJobMaterial = defineServiceFn({
       updatedBy: userId
     });
     if (update.error || !update.data?.id) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update job material",
         cause: update.error
       });
@@ -3250,7 +3320,7 @@ export const updateJobMaterial = defineServiceFn({
         }
       );
       if (pulled.error) {
-        return new InternalFailure({
+        return new InternalError({
           message: "Failed to insert job material make method",
           cause: pulled.error
         });
@@ -3277,7 +3347,7 @@ export const updateJobMaterial = defineServiceFn({
  */
 export const deleteJobMaterial = defineServiceFn({
   input: z.object({ jobId: z.string(), id: z.string() }),
-  permission: { "production.jobs": "Full" },
+  permission: Permissions.Production.Jobs.Full,
 
   async run(ctx, { jobId, id }) {
     const job = await service.requireJob(ctx, jobId);
@@ -3292,7 +3362,7 @@ export const deleteJobMaterial = defineServiceFn({
         .select("id")
     );
     if (deleted.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to delete job material",
         cause: deleted.error
       });
@@ -3314,7 +3384,7 @@ export const deleteJobMaterial = defineServiceFn({
  */
 export const deleteJobMaterials = defineServiceFn({
   input: z.object({ jobId: z.string(), ids: z.array(z.string()).min(1) }),
-  permission: { "production.jobs": "Full" },
+  permission: Permissions.Production.Jobs.Full,
 
   async run(ctx, { jobId, ids }) {
     const job = await service.requireJob(ctx, jobId);
@@ -3326,7 +3396,7 @@ export const deleteJobMaterials = defineServiceFn({
       .eq("jobId", jobId)
       .eq("companyId", ctx.company.id);
     if (deleted.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to delete job materials",
         cause: deleted.error
       });
@@ -3372,7 +3442,7 @@ const newJobOperationInput = jobOperationFields
  */
 export const createJobOperation = defineServiceFn({
   input: newJobOperationInput,
-  permission: { "production.jobs": "Create" },
+  permission: Permissions.Production.Jobs.Create,
 
   async run(ctx, input) {
     const operation = await withOperationStandards(ctx, input);
@@ -3392,7 +3462,7 @@ export const createJobOperation = defineServiceFn({
     const inserted = unwrap(ctx, insert);
     if (isServiceError(inserted)) return inserted;
     if (!inserted)
-      return new InternalFailure({ message: "Failed to insert job operation" });
+      return new InternalError({ message: "Failed to insert job operation" });
 
     const recalculated = await service.recalculateMaterialMethod(ctx, {
       jobId: operation.jobId,
@@ -3416,7 +3486,7 @@ export const createJobOperation = defineServiceFn({
  */
 export const updateJobOperation = defineServiceFn({
   input: jobOperationInput,
-  permission: { "production.jobs": "Create" },
+  permission: Permissions.Production.Jobs.Create,
 
   async run(ctx, operation) {
     const job = await service.requireJob(ctx, operation.jobId);
@@ -3427,7 +3497,7 @@ export const updateJobOperation = defineServiceFn({
       { ...operation, companyId: ctx.company.id, updatedBy: ctx.auditUserId }
     );
     if (update.error || !update.data?.id) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update job operation",
         cause: update.error
       });
@@ -3455,7 +3525,7 @@ export const updateJobOperation = defineServiceFn({
  */
 export const setJobOperationWorkInstruction = defineServiceFn({
   input: z.object({ id: z.string().min(1), text: z.string() }),
-  permission: { "production.jobs": "Edit" },
+  permission: Permissions.Production.Jobs.Edit,
 
   async run(ctx, { id, text }) {
     const operation = await ctx.asCaller.supabase
@@ -3465,13 +3535,13 @@ export const setJobOperationWorkInstruction = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (operation.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to read the job operation",
         cause: operation.error
       });
     }
     if (!operation.data)
-      return new NotFoundRefusal({ message: "Operation not found" });
+      return new NotFoundError({ message: "Operation not found" });
     const job = await service.requireJob(ctx, operation.data.jobId);
     if (isServiceError(job)) return job;
     return setOperationWorkInstruction(ctx, "jobOperation", id, text);
@@ -3489,7 +3559,7 @@ export const setJobOperationWorkInstruction = defineServiceFn({
  */
 export const deleteJobOperation = defineServiceFn({
   input: z.object({ jobId: z.string(), id: z.string() }),
-  permission: { "production.jobs": "Full" },
+  permission: Permissions.Production.Jobs.Full,
 
   async run(ctx, { jobId, id }) {
     const job = await service.requireJob(ctx, jobId);
@@ -3501,13 +3571,13 @@ export const deleteJobOperation = defineServiceFn({
       .eq("jobOperationId", id)
       .eq("companyId", ctx.company.id);
     if (events.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to check for recorded production events",
         cause: events.error
       });
     }
     if ((events.count ?? 0) > 0) {
-      return new RuleRefusal({
+      return new RuleError({
         message:
           "Cannot delete an operation that has recorded production events"
       });
@@ -3523,7 +3593,7 @@ export const deleteJobOperation = defineServiceFn({
         .select("id")
     );
     if (deleted.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: deleted.error.message,
         cause: deleted.error
       });
@@ -3546,7 +3616,7 @@ export const deleteJobOperation = defineServiceFn({
  */
 export const deleteJobOperations = defineServiceFn({
   input: z.object({ jobId: z.string(), ids: z.array(z.string()).min(1) }),
-  permission: { "production.jobs": "Full" },
+  permission: Permissions.Production.Jobs.Full,
 
   async run(ctx, { jobId, ids }) {
     const job = await service.requireJob(ctx, jobId);
@@ -3558,13 +3628,13 @@ export const deleteJobOperations = defineServiceFn({
       .in("jobOperationId", ids)
       .eq("companyId", ctx.company.id);
     if (events.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to check for recorded production events",
         cause: events.error
       });
     }
     if ((events.count ?? 0) > 0) {
-      return new RuleRefusal({
+      return new RuleError({
         message:
           "Cannot delete an operation that has recorded production events"
       });
@@ -3577,7 +3647,7 @@ export const deleteJobOperations = defineServiceFn({
       .eq("jobId", jobId)
       .eq("companyId", ctx.company.id);
     if (deleted.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: deleted.error.message,
         cause: deleted.error
       });
@@ -3608,7 +3678,7 @@ export const reorderJobOperations = defineServiceFn({
     jobId: z.string(),
     orders: z.record(z.string(), z.number())
   }),
-  permission: { "production.jobs": "Edit" },
+  permission: Permissions.Production.Jobs.Edit,
 
   async run(ctx, { jobId, orders }) {
     const job = await service.requireJob(ctx, jobId);
@@ -3623,14 +3693,14 @@ export const reorderJobOperations = defineServiceFn({
           Object.entries(orders).map(([id, sortOrder]) => ({ id, sortOrder }))
         ),
       catch: (cause) =>
-        new InternalFailure({ message: "Failed to update sort order", cause })
+        new InternalError({ message: "Failed to update sort order", cause })
     });
     if (reordered.isErr()) return reordered.error;
     const recalculated = await service.recalculateJob(ctx, jobId, {
       requirements: false
     });
     if (recalculated) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to recalculate dependencies",
         cause: recalculated.cause
       });
@@ -3643,22 +3713,42 @@ export const reorderJobOperations = defineServiceFn({
  * Set a job operation's status; marking it Done can complete the job.
  *
  * @remarks
- * Marking it Done may complete the job (a database trigger), so the picked
- * material the operation (or the job) did not consume is then returned to the
- * warehouse; a failure there leaves the status changed and is returned as
- * `warning`.
+ * Refused as the shop floor refuses it: In Progress on a Paused job, In
+ * Progress or Done while a direct predecessor is unfinished under step order
+ * Block (In Progress is allowed once time is on the operation), and Done while
+ * required tracked parts are not scanned. Setting the status it already has
+ * succeeds without a write. Marking it Done may complete the job (a database
+ * trigger), so the picked material the operation (or the job) did not consume
+ * is then returned to the warehouse; a failure there leaves the status changed
+ * and is returned as `warning`.
  *
  * @mcp
  */
 export const setJobOperationStatus = defineServiceFn({
   input: z.object({ id: z.string(), status: z.enum(jobOperationStatuses) }),
-  permission: { "production.jobs": "Edit" },
+  permission: Permissions.Production.Jobs.Edit,
 
   async run(ctx, { id, status }) {
+    const companyId = ctx.company.id;
+    if (status === "Done") {
+      // As the MES Mark as Done does: the required parts must be scanned.
+      const scans = await getRequiredScanShortfall(ctx.asSystem.supabase, {
+        companyId,
+        jobOperationId: id,
+        parentIsSerial: false,
+        quantity: 0
+      });
+      if (scans.message) {
+        return scans.error
+          ? new InternalError({ message: scans.message, cause: scans.error })
+          : new RuleError({ message: scans.message });
+      }
+    }
+
     const updatedResult = await Result.tryPromise({
       try: () =>
-        service.setJobOperationStatusLocked(ctx.asSystem.pg, {
-          companyId: ctx.company.id,
+        setOperationStatus(ctx.asSystem.pg, {
+          companyId,
           userId: ctx.auditUserId,
           id,
           status
@@ -3666,30 +3756,16 @@ export const setJobOperationStatus = defineServiceFn({
       catch: (error) => error
     });
     if (updatedResult.isErr()) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update status",
         cause: updatedResult.error
       });
     }
     const updated = updatedResult.value;
-    if (!updated) {
-      const current = await ctx.asCaller.supabase
-        .from("jobOperation")
-        .select("status")
-        .eq("id", id)
-        .eq("companyId", ctx.company.id)
-        .maybeSingle();
-      if (current.error) {
-        return new InternalFailure({
-          message: "Failed to update status",
-          cause: current.error
-        });
-      }
-      if (!current.data)
-        return new NotFoundRefusal({ message: "Operation not found" });
-      return new RuleRefusal({
-        message: jobOperationStatus.refusal(current.data.status, status)
-      });
+    if (!updated.ok) {
+      return updated.reason === "notFound"
+        ? new NotFoundError({ message: updated.message })
+        : new RuleError({ message: updated.message });
     }
 
     if (status === "Done") {
@@ -3722,29 +3798,52 @@ export const setJobOperationStatus = defineServiceFn({
  * Report a produced quantity on a job operation and finish it when it reaches its target.
  *
  * @remarks
- * For an operation whose item is not serial or batch tracked; a tracked one is
- * completed per tracked entity at the MES station. In order: the good
- * quantity is recorded (refused on a locked job), the operation's materials
- * are backflushed (`issue`), and when good plus reworked quantity reaches the
- * operation's target it is set Done, which completes the job when it was the
- * last operation. Then its ended production events are posted to the GL and
- * the picked material it did not consume is returned; a failure there is
- * returned as `warning`. A failed backflush leaves the quantity recorded.
- * Refused, before anything is recorded, when the company requires tracked
- * materials issued and the operation's serial or batch materials are short.
+ * In order: the good quantity is recorded (refused on a locked job), the
+ * operation's materials are backflushed (`issue`), and when good plus
+ * reworked quantity reaches the operation's target it is set Done, which
+ * completes the job when it was the last operation. Then its ended production
+ * events are posted to the GL and the picked material it did not consume is
+ * returned; a failure there is returned as `warning`. A failed backflush
+ * leaves the quantity recorded. Refused, before anything is recorded, when
+ * the company requires tracked materials issued and the operation's serial or
+ * batch materials are short (code `ScansRequired`). Recorded against the
+ * operator: the signed-in caller, or the `employeeId` an API key names (an
+ * untracked item without one is recorded against the key's creator).
+ *
+ * A serial or batch tracked item is completed as the MES station completes
+ * it, and an API key must name its operator (code `OperatorRequired`
+ * without it). A batch records `quantity` on the operation's lot, a serial
+ * item one unit at a time (`quantity` 1). First it checks the unit (code
+ * `UnitRequired` when none is named, `UnitNotOpen` when the unit is not open
+ * here; list them with `production_getOperationOpenUnits`) and the
+ * operator's ability (`AbilityRequired`). The unit's label prints at the work
+ * center's printer at the first or last operation, as at the station.
+ *
+ * @param trackedEntityId - The serial unit, or the batch (lot), being completed. Required for a tracked item.
+ * @param notes - A note on the completion, kept with the quantity.
+ * @param setupProductionEventId - The running Setup timer the quantity was made under, from production_startOperationTimer. A tracked item only.
+ * @param laborProductionEventId - The running Labor timer the quantity was made under. A tracked item only.
+ * @param machineProductionEventId - The running Machine timer the quantity was made under. A tracked item only.
+ * @param employeeId - The operator who made the quantity, by user id. Required with an API key for a tracked item; a signed-in operator leaves it out.
+ * @returns `done`, whether the operation is finished, and `trackedEntityId`, the unit or lot completed.
  *
  * @mcp
  */
 export const completeOperation = defineServiceFn({
   input: z.object({
     operationId: z.string(),
-    quantity: z.number().positive()
+    quantity: z.number().positive(),
+    trackedEntityId: z.string().min(1).optional(),
+    notes: z.string().optional(),
+    setupProductionEventId: z.string().min(1).optional(),
+    laborProductionEventId: z.string().min(1).optional(),
+    machineProductionEventId: z.string().min(1).optional(),
+    ...floorOperatorInput
   }),
-  permission: { "production.jobs": "Edit" },
+  permission: Permissions.Production.Jobs.Edit,
 
-  async run(ctx, { operationId, quantity }) {
+  async run(ctx, { operationId, quantity, notes, employeeId, ...linked }) {
     const companyId = ctx.company.id;
-    const userId = ctx.auditUserId;
     const operation = await ctx.asCaller.supabase
       .from("jobOperation")
       .select(
@@ -3754,36 +3853,54 @@ export const completeOperation = defineServiceFn({
       .eq("companyId", companyId)
       .maybeSingle();
     if (operation.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to read the operation",
         cause: operation.error
       });
     }
     if (!operation.data)
-      return new NotFoundRefusal({ message: "Operation not found" });
+      return new NotFoundError({ message: "Operation not found" });
     const method = operation.data.jobMakeMethod;
     if (method?.requiresSerialTracking || method?.requiresBatchTracking) {
-      return new RuleRefusal({
+      return service.completeTrackedOperation(
+        await service.floorContext(ctx, employeeId),
+        {
+          operation: {
+            id: operationId,
+            jobId: operation.data.jobId,
+            status: operation.data.status
+          },
+          trackingType: method.requiresSerialTracking ? "Serial" : "Batch",
+          quantity,
+          notes,
+          ...linked
+        }
+      );
+    }
+    const { trackedEntityId: _unit, ...events } = linked;
+    if (Object.values(events).some(Boolean)) {
+      return new ValidationError({
         message:
-          "This operation's item is serial or batch tracked: complete it per tracked entity at the MES station"
+          "Production events are linked to a tracked item's completion only"
       });
     }
-
-    const scans = await getRequiredScanShortfall(ctx.asSystem.supabase, {
-      companyId,
-      jobOperationId: operationId,
-      parentIsSerial: false,
-      quantity
-    });
+    // A refused operator throws out of the pair: the scan read only reads.
+    const [floor, scans] = await Promise.all([
+      service.floorContext(ctx, employeeId, { required: false }),
+      getRequiredScanShortfall(ctx.asSystem.supabase, {
+        companyId,
+        jobOperationId: operationId,
+        parentIsSerial: false,
+        quantity
+      })
+    ]);
     if (scans.message) {
-      return scans.error
-        ? new InternalFailure({ message: scans.message, cause: scans.error })
-        : new RuleRefusal({ message: scans.message });
+      return service.scanShortfallError(scans.message, scans.error);
     }
 
     // Strict backflush: refuse before the quantity is recorded.
     const check = await invokePosting(
-      ctx,
+      floor,
       "issue",
       { type: "jobOperationDryRun", id: operationId, quantity },
       issueMaterial
@@ -3792,21 +3909,22 @@ export const completeOperation = defineServiceFn({
       return check.error;
     }
 
-    const recorded = await createProductionQuantity(ctx, {
+    const recorded = await createProductionQuantity(floor, {
       jobOperationId: operationId,
       type: "Production",
-      quantity
+      quantity,
+      notes
     });
     if (recorded.isErr()) return recorded.error;
 
     const issued = await invokePosting(
-      ctx,
+      floor,
       "issue",
       { type: "jobOperation", id: operationId, quantity },
       issueMaterial
     );
     if (issued.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: `The quantity is recorded, but its materials were not issued: ${issued.error.message}`,
         cause: issued.error
       });
@@ -3820,94 +3938,621 @@ export const completeOperation = defineServiceFn({
     const target = Number(
       operation.data.targetQuantity ?? operation.data.operationQuantity ?? 0
     );
-    if (accounted < target) return { operationId, done: false, warning: null };
+    if (accounted < target) {
+      return { operationId, done: false, warning: null, trackedEntityId: null };
+    }
 
-    const finishedResult = await Result.tryPromise({
-      try: () =>
-        service.setJobOperationStatusLocked(ctx.asSystem.pg, {
-          companyId,
-          userId,
-          id: operationId,
-          status: "Done"
-        }),
-      catch: (error) => error
+    const finished = await service.finishCompletedOperation(floor, {
+      id: operationId,
+      jobId: operation.data.jobId,
+      status: operation.data.status
     });
-    if (finishedResult.isErr()) {
-      return new InternalFailure({
-        message:
-          "The quantity is recorded, but the operation could not be finished",
-        cause: finishedResult.error
-      });
-    }
-    const finished = finishedResult.value;
-    if (!finished) {
-      return new RuleRefusal({
-        message: `The quantity is recorded, but the operation could not be finished: ${jobOperationStatus.refusal(operation.data.status, "Done")}`
-      });
-    }
-
-    const warnings: string[] = [];
-    const unposted = await ctx.asSystem.supabase
-      .from("productionEvent")
-      .select("id")
-      .eq("jobOperationId", operationId)
-      .eq("companyId", companyId)
-      .not("endTime", "is", null)
-      .eq("postedToGL", false);
-    const postingFailures = unposted.error
-      ? [unposted.error.message]
-      : (
-          await async.map(unposted.data, (event) =>
-            service.postEndedEvent(ctx, event.id)
-          )
-        ).filter((reason) => reason !== null);
-    if (postingFailures.length > 0) {
-      logger.error("Posting an operation's production events failed", {
-        companyId,
-        operationId,
-        failures: postingFailures
-      });
-      warnings.push("its time was not posted to the GL");
-    }
-
-    const sweep = await service.returnPickedRemaindersForOperation(
-      ctx.asSystem.supabase,
-      ctx.asSystem.pg,
-      { jobOperationId: operationId, userId, companyId }
-    );
-    if (sweep.error) {
-      logger.error("Returning picked material failed after an operation", {
-        companyId,
-        operationId,
-        error: sweep.error
-      });
-      warnings.push("its picked material was not returned");
-    }
-
-    await raiseMoment("production.jobOperationCompleted", {
-      outputs: {
-        job: { id: operation.data.jobId },
-        jobOperation: { id: operationId },
-        completedBy: { id: userId }
-      },
-      companyId,
-      actorId: userId
-    });
-    trackWorkEvent("job_operation_finished", {
-      companyId,
-      userId,
-      jobOperationId: operationId,
-      jobId: operation.data.jobId
-    });
-
     return {
       operationId,
       done: true,
-      warning:
-        warnings.length > 0
-          ? `The operation is done, but ${warnings.join(" and ")}.`
-          : null
+      warning: finished.warning,
+      trackedEntityId: null
     };
+  }
+});
+
+const { issuable } = jobStatusMachine.sets;
+/** "Planned, Ready, In Progress or Paused". */
+const ISSUABLE_JOB_STATUSES = `${issuable.slice(0, -1).join(", ")} or ${issuable.at(-1)}`;
+
+/**
+ * Issue an item to a job.
+ *
+ * @remarks
+ * Takes `quantity` of the item from stock at the job's location and issues it
+ * to the job's line for that item, as an operator's issue does. The job must
+ * be Planned, Ready, In Progress or Paused. Make to Order lines are never
+ * issued to; a job with more than one line of the item needs
+ * `jobOperationId`. Refused for a serial-tracked item (its units are scanned
+ * at the station), for more than the line still needs, for an untracked item
+ * when the location holds less than `quantity`, and for a batch item when its
+ * unexpired, unallocated batches at the location hold less. A batch item takes
+ * its batches in the item's pick order. Returns the job and a one-line summary
+ * of what was issued.
+ *
+ * @param jobId - The job to issue to.
+ * @param itemId - The item to issue.
+ * @param quantity - How much to issue, in the line's unit of measure.
+ * @param jobOperationId - The operation whose line takes the item; needed when the job has more than one line of it.
+ *
+ * @mcp
+ */
+export const issueItemToJob = defineServiceFn({
+  input: z.object({
+    jobId: z.string().min(1),
+    itemId: z.string().min(1),
+    quantity: z.number().positive(),
+    jobOperationId: z.string().min(1).optional()
+  }),
+  permission: Permissions.Production.Jobs.Edit,
+  async run(ctx, { jobId, itemId, quantity, jobOperationId }) {
+    const companyId = ctx.company.id;
+    const db = ctx.asSystem.pg;
+
+    const facts = await service.getJobMaterialIssue(db, {
+      companyId,
+      jobId,
+      itemId
+    });
+    if (!facts) {
+      return new NotFoundError({ message: "Job or item not found" });
+    }
+    const { job, item } = facts;
+    const jobName = job.jobId ?? job.id;
+    const itemName = item.readableIdWithRevision ?? item.id;
+
+    if (!jobStatusMachine.is("issuable", job.status)) {
+      return new RuleError({
+        message: `${jobName} is ${job.status}. Only ${ISSUABLE_JOB_STATUSES} jobs take material.`
+      });
+    }
+    const lines = jobOperationId
+      ? facts.lines.filter((line) => line.jobOperationId === jobOperationId)
+      : facts.lines;
+    if (lines.length === 0) {
+      return new RuleError({
+        message: jobOperationId
+          ? `${jobName} has no line for ${itemName} on that operation.`
+          : `${jobName} has no line for ${itemName}.`
+      });
+    }
+    if (lines.length > 1) {
+      return new RuleError({
+        message: jobOperationId
+          ? `${jobName} has more than one line for ${itemName} on that operation.`
+          : `${jobName} has more than one line for ${itemName}. Name the operation.`
+      });
+    }
+    const line = lines[0]!;
+    if (!line.jobOperationId) {
+      return new RuleError({
+        message: `The line for ${itemName} on ${jobName} has no operation to issue to.`
+      });
+    }
+    if (item.itemTrackingType === "Serial") {
+      return new RuleError({
+        message: `${itemName} is serial tracked. Scan its units at the station.`
+      });
+    }
+    if (!job.locationId) {
+      return new RuleError({ message: `${jobName} has no location.` });
+    }
+    // The posting checks again under the line's lock; this names the shortfall first.
+    const stillNeeded = round(
+      Number(line.estimatedQuantity ?? line.quantity ?? 0) -
+        Number(line.quantityIssued ?? 0)
+    );
+    if (round(quantity) - stillNeeded > EPSILON) {
+      return new RuleError({
+        message:
+          stillNeeded > EPSILON
+            ? `${jobName} needs only ${stillNeeded} more ${itemName}.`
+            : `${jobName} already has all its ${itemName}.`
+      });
+    }
+
+    const stripes = await loadDemandStripes(db, companyId, job.projectId);
+    const unit = line.unitOfMeasureCode ? ` ${line.unitOfMeasureCode}` : "";
+    let posting: Parameters<typeof issueMaterial>[1];
+    let batches = "";
+
+    if (item.itemTrackingType !== "Batch") {
+      posting = {
+        type: "partToOperation",
+        id: line.jobOperationId,
+        materialId: line.id,
+        itemId,
+        quantity,
+        adjustmentType: "Negative Adjmt.",
+        refuseOverIssue: true,
+        // A non-inventory item holds no stock to check.
+        refuseShort: item.itemTrackingType === "Inventory"
+      };
+    } else {
+      const pool = await readPickOrderPool(db, {
+        companyId,
+        itemId,
+        locationId: job.locationId,
+        projectIds: stripes,
+        today: datetime
+          .today(await getCompanyTimeZone(db, companyId))
+          .toString()
+      });
+      const fill = greedyFillAllocation(pool.lots, quantity);
+      const filled = round(fill.reduce((sum, lot) => sum + lot.quantity, 0));
+      if (round(quantity) - filled > EPSILON) {
+        return new RuleError({
+          message: `Only ${filled}${unit} of ${itemName} is in batches ${jobName} can take.`
+        });
+      }
+
+      const parentTrackedEntityId = await service.resolveIssueOutput(ctx, {
+        jobOperationId: line.jobOperationId,
+        jobMakeMethodId: line.jobMakeMethodId,
+        jobName
+      });
+      if (parentTrackedEntityId instanceof RuleError)
+        return parentTrackedEntityId;
+
+      posting = {
+        type: "trackedEntitiesToOperation",
+        materialId: line.id,
+        jobOperationId: line.jobOperationId,
+        itemId,
+        parentTrackedEntityId,
+        children: fill.map((lot) => ({
+          trackedEntityId: lot.trackedEntityId,
+          quantity: lot.quantity
+        })),
+        refuseOvershoot: true
+      };
+      batches = ` (${fill.map((lot) => lot.readableId ?? lot.trackedEntityId).join(", ")})`;
+    }
+
+    const posted = await invokePosting(ctx, "issue", posting, issueMaterial);
+    if (posted.error) {
+      return posted.error.status < 500
+        ? posted.error
+        : new InternalError({
+            message: "Failed to issue the material",
+            cause: posted.error
+          });
+    }
+    return {
+      id: job.id,
+      summary: `Issued ${round(quantity)}${unit} of ${itemName}${batches} to ${jobName}.`
+    };
+  }
+});
+
+const refillInputs = {
+  stockTransferId: z.string().min(1),
+  jobId: z.string().min(1),
+  itemId: z.string().min(1),
+  jobOperationId: z.string().min(1).optional()
+};
+const rateField = z.string().trim().min(1);
+const refillPermission = Permissions.all(
+  Permissions.Production.Jobs.Edit,
+  Permissions.Inventory.StockTransfers.View
+);
+
+/**
+ * Consume the previous batch after a refill.
+ *
+ * @remarks
+ * On a completed stock transfer to the job material's bin, issue the previous
+ * batch's full remainder to the job. The first fill and unrelated transfers
+ * issue nothing. An optional numeric job field saves usage per day.
+ *
+ * @param stockTransferId - The completed transfer that refilled the bin.
+ * @param jobId - The job using the batch.
+ * @param itemId - The batch-tracked material.
+ * @param jobOperationId - The operation when the item has several lines.
+ * @param rateField - ID of the active numeric Job custom field for the daily rate.
+ * @mcp
+ */
+export const consumePreviousBatch = defineServiceFn({
+  input: z.object({ ...refillInputs, rateField: rateField.optional() }),
+  permission: refillPermission,
+  async run(ctx, input) {
+    const result = await ctx.transaction((tx) =>
+      service.applyBatchRefill(tx, input, true)
+    );
+    return result.isErr() ? result.error : result.value;
+  }
+});
+
+/**
+ * Recalculate a job's consumption rate after a refill.
+ *
+ * @remarks
+ * Saves the previous load less its pre-refill balance, divided by elapsed days,
+ * in the named numeric Job custom field. Leaves stock unchanged.
+ *
+ * @param stockTransferId - The completed transfer that refilled the bin.
+ * @param jobId - The job using the batch.
+ * @param itemId - The batch-tracked material.
+ * @param jobOperationId - The operation when the item has several lines.
+ * @param rateField - ID of the active numeric Job custom field for the daily rate.
+ * @mcp
+ */
+export const recalculateConsumptionRate = defineServiceFn({
+  input: z.object({ ...refillInputs, rateField }),
+  permission: refillPermission,
+  async run(ctx, input) {
+    const result = await ctx.transaction((tx) =>
+      service.applyBatchRefill(tx, input, false)
+    );
+    return result.isErr() ? result.error : result.value;
+  }
+});
+
+/**
+ * List the units of a tracked job operation that can still be completed.
+ *
+ * @remarks
+ * A serial item lists its units not yet complete at this operation, in the
+ * order they are made; `onHold` marks a unit an open quality issue holds,
+ * which can't be worked until the issue is closed. A batch item lists the
+ * job's open lot. An untracked item lists none. Pass a unit's `id` as
+ * `trackedEntityId` to `production_completeOperation`.
+ *
+ * @returns `trackingType` (`Serial`, `Batch` or null) and `units`, each with `id`, `readableId`, `status` and `onHold`.
+ *
+ * @mcp
+ */
+export const getOperationOpenUnits = defineServiceFn({
+  input: z.object({ operationId: z.string().min(1) }),
+  permission: Permissions.Production.Jobs.View,
+
+  async run(ctx, { operationId }) {
+    const companyId = ctx.company.id;
+    // As the MES reads them: units are inventory rows a production user may
+    // not view. Every read is scoped to the caller's company.
+    const client = ctx.asSystem.supabase;
+    const facts = await readOperationUnitFacts(client, {
+      companyId,
+      operationIds: [operationId]
+    });
+    if (!facts) {
+      return new InternalError({ message: "Failed to read the operation" });
+    }
+    const fact = facts.get(operationId);
+    if (!fact) return new NotFoundError({ message: "Operation not found" });
+
+    const trackingType = fact.serial
+      ? ("Serial" as const)
+      : fact.batch
+        ? ("Batch" as const)
+        : null;
+    if (!trackingType || !fact.jobMakeMethodId) {
+      return { trackingType, units: [] };
+    }
+
+    const units = await getTrackedEntitiesForOperation(client, {
+      jobId: fact.jobId,
+      operationId,
+      jobMakeMethodId: fact.jobMakeMethodId,
+      includeSerialOutputs: fact.serial,
+      companyId
+    });
+    if (units.error) {
+      return new InternalError({
+        message: "Failed to read the operation's units",
+        cause: units.error
+      });
+    }
+    const open = units.data.filter((unit) =>
+      fact.serial
+        ? isSerialEntityIncompleteForOperation(unit, operationId)
+        : unit.status !== "Consumed" && unit.status !== "Scrapped"
+    );
+    const holds = fact.serial
+      ? await readUnitHolds(client, {
+          companyId,
+          unitIds: open.map((unit) => unit.id)
+        })
+      : { data: {}, error: null };
+    if (holds.error) {
+      return new InternalError({
+        message: "Failed to read the units on hold",
+        cause: holds.error
+      });
+    }
+
+    return {
+      trackingType,
+      units: open.map((unit) => ({
+        id: unit.id,
+        readableId: unit.readableId,
+        status: unit.status,
+        onHold: (holds.data[unit.id]?.length ?? 0) > 0
+      }))
+    };
+  }
+});
+
+/**
+ * Issue an untracked material to a job operation, as the MES station does.
+ *
+ * @remarks
+ * Recorded against the operator: the signed-in caller, or the `employeeId`
+ * an API key names (code `OperatorRequired` without it). Runs the
+ * station's checks: the operator's ability (code `AbilityRequired`) and the
+ * work center's rules (code `RuleBlocked`: the message says which; a warning
+ * passes when sent again with `acknowledged`, a block never does). The
+ * posting then moves the stock, and refuses with its own reason (not enough
+ * stock, a locked job). For a serial or batch material, use
+ * `production_issueTrackedJobMaterial`.
+ *
+ * @param materialId - The job material the issue fills. Without it, an unplanned material is added to the operation.
+ * @param adjustmentType - `Negative Adjmt.` issues to the job, `Positive Adjmt.` returns to stock, `Set Quantity` sets the issued quantity.
+ * @param acknowledged - Send true after showing the operator a work center rule's warning.
+ * @param employeeId - The operator who did the work, by user id. Required with an API key (code `OperatorRequired` without it); a signed-in operator leaves it out.
+ * @returns `jobOperationId`.
+ *
+ * @mcp
+ */
+export const issueJobMaterial = defineServiceFn({
+  input: z.object({
+    jobOperationId: z.string().min(1),
+    itemId: z.string().min(1),
+    materialId: z.string().min(1).optional(),
+    quantity: z.number().positive(),
+    adjustmentType: z.enum([
+      "Negative Adjmt.",
+      "Positive Adjmt.",
+      "Set Quantity"
+    ]),
+    acknowledged: z.boolean().optional(),
+    ...floorOperatorInput
+  }),
+  permission: Permissions.Production.Jobs.Edit,
+
+  async run(ctx, { employeeId, ...input }) {
+    const floor = await service.floorContext(ctx, employeeId);
+    const caller = { companyId: floor.company.id, userId: floor.auditUserId };
+    const deps = service.floorWriteDeps(floor);
+    const issued = await materialIssue.issueUntrackedMaterial(
+      {
+        serviceRole: deps.serviceRole,
+        post: deps.post,
+        ruleBlock: (args) =>
+          workCenterMaterialBlock({
+            client: deps.serviceRole,
+            ...caller,
+            ...args
+          })
+      },
+      caller,
+      input
+    );
+    if (!issued.ok) return service.floorError(issued);
+    return { jobOperationId: input.jobOperationId };
+  }
+});
+
+/**
+ * Issue serial or batch tracked material into a unit at a job operation, as
+ * the MES station does.
+ *
+ * @remarks
+ * Recorded against the operator: the signed-in caller, or the `employeeId`
+ * an API key names (code `OperatorRequired` without it). The material goes into `parentTrackedEntityId`:
+ * the serial unit being built (code `UnitRequired` when none is named,
+ * `UnitNotOpen` when it is not open here; list them with
+ * `production_getOperationOpenUnits`), or the batch's lot. Refused for the
+ * operator's ability (code `AbilityRequired`), and with code `OverIssue` when
+ * the material's requirement is already issued: show the operator, then send
+ * again with `allowOverIssue`. `production_getSuggestedIssueLots` names the
+ * lots to send as `children`.
+ *
+ * @param children - The lots or serials taken, each with the quantity taken from it.
+ * @param overrideExpired - Issue an expired lot where the company's policy allows it with a reason (`overrideReason`).
+ * @param employeeId - The operator who did the work, by user id. Required with an API key (code `OperatorRequired` without it); a signed-in operator leaves it out.
+ * @returns `jobOperationId`, `splitEntities` (the lots split by a part issue) and `warning`.
+ *
+ * @mcp
+ */
+export const issueTrackedJobMaterial = defineServiceFn({
+  input: z.object({
+    jobOperationId: z.string().min(1),
+    materialId: z.string().min(1),
+    itemId: z.string().min(1).optional(),
+    parentTrackedEntityId: z.string().min(1).optional(),
+    children: z
+      .array(
+        z.object({
+          trackedEntityId: z.string().min(1),
+          quantity: z.number().positive()
+        })
+      )
+      .min(1),
+    allowOverIssue: z.boolean().optional(),
+    overrideExpired: z.boolean().optional(),
+    overrideReason: z.string().optional(),
+    ...floorOperatorInput
+  }),
+  permission: Permissions.Production.Jobs.Edit,
+
+  async run(ctx, { employeeId, ...input }) {
+    const floor = await service.floorContext(ctx, employeeId);
+    const issued = await materialIssue.issueTrackedMaterial(
+      service.floorWriteDeps(floor),
+      { companyId: floor.company.id, userId: floor.auditUserId },
+      input
+    );
+    if (!issued.ok) return service.floorError(issued);
+    return {
+      jobOperationId: input.jobOperationId,
+      splitEntities: issued.splitEntities,
+      warning: issued.warning ?? null
+    };
+  }
+});
+
+/**
+ * Get the parts recorded into a job's serial unit, to correct them.
+ *
+ * @remarks
+ * The unit's tracked materials (`lines`) and every Consume and Unconsume
+ * recorded on them (`events`), newest first. Only an event that is
+ * `correctable` can be sent to `production_reassignTrackedPart`.
+ *
+ * @param trackedEntityId - The serial unit, by tracked entity id.
+ *
+ * @mcp
+ */
+export const getUnitTraceability = defineServiceFn({
+  input: getUnitTraceabilityInput,
+  permission: Permissions.Production.TraceabilityCorrections.View,
+
+  async run(ctx, input) {
+    return run(ctx, "get-unit-traceability", () =>
+      readUnitTraceability(ctx, input)
+    );
+  }
+});
+
+/**
+ * Link a tracked part into a job's serial unit after the fact.
+ *
+ * @remarks
+ * For a part that is in the unit but was never scanned. Works on a unit that
+ * is complete or received and on a Closed job, never on a Cancelled one or a
+ * scrapped unit. The part leaves stock as an issue takes it, so a quality
+ * hold, an expired lot or stock at another location refuses it. Its cost goes
+ * to WIP, or on a Closed job to production variance. The reason is kept on
+ * the lineage record and in the job's audit log. Returns the part's tracked
+ * entity id, a new one when only some of a lot is linked. To retry safely,
+ * send the same `idempotencyKey`: the first link is returned.
+ *
+ * @param trackedEntityId - The serial unit, by tracked entity id.
+ * @param materialId - The job material the part fills, a line of the unit's own make method.
+ * @param part - The part's lot or serial number, or its tracked entity id.
+ * @param reason - Why the history is corrected.
+ * @param idempotencyKey - Unique per link into the unit, up to 200 characters.
+ *
+ * @mcp
+ */
+export const linkPartToUnit = defineServiceFn({
+  input: linkPartToUnitInput,
+  permission: Permissions.Production.TraceabilityCorrections.Edit,
+
+  async run(ctx, input) {
+    const linked = await run(ctx, "link-part-to-unit", () =>
+      postPartLink(ctx, input)
+    );
+    if (linked instanceof Error) return linked;
+    const { replayed, ...link } = linked;
+    if (replayed) return link;
+    await service.auditTraceabilityCorrection(ctx, {
+      jobId: link.jobId,
+      materialId: input.materialId,
+      diff: {
+        linkedPart: { old: null, new: link.trackedEntityId },
+        unit: { old: null, new: input.trackedEntityId },
+        quantity: { old: null, new: input.quantity },
+        reason: { old: null, new: input.reason }
+      }
+    });
+    return link;
+  }
+});
+
+/**
+ * Move a recorded part to another material line of the same job.
+ *
+ * @remarks
+ * For a Consume or Unconsume that names the wrong line, or one deleted since.
+ * Both lines must be for the same item, and neither or both Make to Order.
+ * The record itself stays: two more take it back and book it on `materialId`,
+ * and both lines' issued quantities follow. Stock and cost do not change.
+ * Refused when a line would end below 0 issued, when the record is already
+ * corrected, and when the part was scrapped out of the unit.
+ *
+ * @param trackedActivityId - The record, from `production_getUnitTraceability`.
+ * @param trackedEntityId - The part on that record, by tracked entity id.
+ * @param materialId - The job material it belongs to.
+ * @param reason - Why the history is corrected.
+ *
+ * @mcp
+ */
+export const reassignTrackedPart = defineServiceFn({
+  input: reassignTrackedPartInput,
+  permission: Permissions.Production.TraceabilityCorrections.Edit,
+
+  async run(ctx, input) {
+    const moved = await run(ctx, "reassign-tracked-part", () =>
+      postPartReassignment(ctx, input)
+    );
+    if (moved instanceof Error) return moved;
+    await service.auditTraceabilityCorrection(ctx, {
+      jobId: moved.jobId,
+      materialId: input.materialId,
+      diff: {
+        jobMaterialId: { old: moved.fromMaterialId, new: input.materialId },
+        part: { old: null, new: input.trackedEntityId },
+        unit: { old: null, new: moved.unitId },
+        reason: { old: null, new: input.reason }
+      }
+    });
+    return moved;
+  }
+});
+
+/**
+ * Suggest the lots to issue a serial or batch tracked material from.
+ *
+ * @remarks
+ * The lots the MES Issue dialog suggests: Available stock at the job's own
+ * location and in its stock stripes (its project's stock first), in the
+ * item's pick order (FEFO or FIFO), never an expired or already allocated
+ * lot, filled up to `quantity`. Send them as `children` to
+ * `production_issueTrackedJobMaterial`. Empty when nothing is in stock there.
+ *
+ * @returns Each lot's `trackedEntityId`, `readableId`, `quantity` to take and where it is.
+ *
+ * @mcp
+ */
+export const getSuggestedIssueLots = defineServiceFn({
+  input: z.object({
+    jobOperationId: z.string().min(1),
+    itemId: z.string().min(1),
+    quantity: z.number().positive()
+  }),
+  permission: Permissions.Production.Jobs.View,
+
+  async run(ctx, input) {
+    const companyId = ctx.company.id;
+    // The operation must be the company's before its job's stock is read.
+    const operation = await ctx.asSystem.supabase
+      .from("jobOperation")
+      .select("id")
+      .eq("id", input.jobOperationId)
+      .eq("companyId", companyId)
+      .maybeSingle();
+    if (operation.error) {
+      return new InternalError({
+        message: "Failed to read the operation",
+        cause: operation.error
+      });
+    }
+    if (!operation.data) {
+      return new NotFoundError({ message: "Operation not found" });
+    }
+    const suggested = await issueLots.suggestIssueLots(
+      ctx.asSystem.supabase,
+      ctx.asSystem.pg,
+      { companyId, ...input }
+    );
+    return suggested.ok ? suggested.lots : service.floorError(suggested);
   }
 });
 
@@ -3924,7 +4569,7 @@ export const completeOperation = defineServiceFn({
  */
 export const setJobOperationDueDate = defineServiceFn({
   input: z.object({ id: z.string(), dueDate: z.string().nullable() }),
-  permission: { "production.jobs": "Edit" },
+  permission: Permissions.Production.Jobs.Edit,
 
   async run(ctx, { id, dueDate }) {
     const update = await ctx.asCaller.supabase
@@ -3940,13 +4585,13 @@ export const setJobOperationDueDate = defineServiceFn({
       .select("id")
       .maybeSingle();
     if (update.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update due date",
         cause: update.error
       });
     }
     if (!update.data)
-      return new NotFoundRefusal({ message: "Operation not found" });
+      return new NotFoundError({ message: "Operation not found" });
     await service.notifyScheduleInputsChanged(
       ctx.company.id,
       "reorder",
@@ -3963,7 +4608,7 @@ export const setJobOperationDueDate = defineServiceFn({
  */
 export const syncJobOperationProcedure = defineServiceFn({
   input: z.object({ operationId: z.string(), procedureId: z.string() }),
-  permission: { "production.jobs": "Edit" },
+  permission: Permissions.Production.Jobs.Edit,
 
   async run(ctx, { operationId, procedureId }) {
     const operation = await ctx.asCaller.supabase
@@ -3973,13 +4618,13 @@ export const syncJobOperationProcedure = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (operation.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to read the operation",
         cause: operation.error
       });
     }
     if (!operation.data)
-      return new NotFoundRefusal({ message: "Operation not found" });
+      return new NotFoundError({ message: "Operation not found" });
     const job = await service.requireJob(ctx, operation.data.jobId);
     if (isServiceError(job)) return job;
 
@@ -3999,7 +4644,7 @@ export const syncJobOperationProcedure = defineServiceFn({
       service.getMethod
     );
     if (sync.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to sync procedure",
         cause: sync.error
       });
@@ -4023,7 +4668,7 @@ export const reprioritizeBatch = defineServiceFn({
     batchId: z.string().min(1),
     priority: z.number().refine(Number.isFinite, "Priority must be finite")
   }),
-  permission: { "production.batches": "Edit" },
+  permission: Permissions.Production.Batches.Edit,
 
   async run(ctx, { batchId, priority }) {
     const client = ctx.asCaller.supabase;
@@ -4040,7 +4685,7 @@ export const reprioritizeBatch = defineServiceFn({
       batch.data.status === "Completing" ||
       batch.data.status === "Completed"
     ) {
-      return new RuleRefusal({
+      return new RuleError({
         message: "Batch unavailable",
         cause: batch.error
       });
@@ -4060,9 +4705,9 @@ export const reprioritizeBatch = defineServiceFn({
       .not("status", "in", "(Done,Canceled)")
       .select("id");
     if (error)
-      return new InternalFailure({ message: error.message, cause: error });
+      return new InternalError({ message: error.message, cause: error });
     if (data.length === 0)
-      return new RuleRefusal({ message: "Batch unavailable" });
+      return new RuleError({ message: "Batch unavailable" });
     return { batchId };
   }
 });
@@ -4081,7 +4726,7 @@ export const reprioritizeBatch = defineServiceFn({
  */
 export const mergeBatchOutputs = defineServiceFn({
   input: z.object({ batchId: z.string().min(1), itemId: z.string() }),
-  permission: { "production.batches": "Edit" },
+  permission: Permissions.Production.Batches.Edit,
 
   async run(ctx, { batchId, itemId }) {
     const client = ctx.asCaller.supabase;
@@ -4093,7 +4738,7 @@ export const mergeBatchOutputs = defineServiceFn({
       .eq("companyId", companyId)
       .maybeSingle();
     if (batch.error || batch.data?.status !== "Completed") {
-      return new RuleRefusal({
+      return new RuleError({
         message: "Only a completed batch's output lots can be merged",
         cause: batch.error
       });
@@ -4105,14 +4750,14 @@ export const mergeBatchOutputs = defineServiceFn({
       companyId
     );
     if (outputs.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to load the output lots",
         cause: outputs.error
       });
     }
     const lots = (outputs.data ?? []).filter((lot) => lot.itemId === itemId);
     if (lots.length < 2)
-      return new RuleRefusal({ message: "No mergeable output lots" });
+      return new RuleError({ message: "No mergeable output lots" });
 
     const merge = await mergeTrackedEntities(
       ctx.asSystem.supabase,
@@ -4124,7 +4769,7 @@ export const mergeBatchOutputs = defineServiceFn({
       }
     );
     if (merge.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: getErrorMessage(merge.error, "Failed to merge lots"),
         cause: merge.error
       });
@@ -4167,7 +4812,7 @@ export const createBatch = defineServiceFn({
       .optional(),
     purchaseOrdersBySupplierId: z.record(z.string(), z.string()).optional()
   }),
-  permission: { "production.batches": "Edit" },
+  permission: Permissions.Production.Batches.Edit,
 
   async run(ctx, { purchaseOrdersBySupplierId, release, ...batch }) {
     const client = ctx.asCaller.supabase;
@@ -4180,7 +4825,7 @@ export const createBatch = defineServiceFn({
       { ...batch, companyId, userId }
     );
     if (result.error) {
-      return new RuleRefusal({
+      return new RuleError({
         message: getErrorMessage(result.error, "Failed to create batch"),
         cause: result.error
       });
@@ -4195,7 +4840,7 @@ export const createBatch = defineServiceFn({
         .in("id", batch.jobOperationIds)
         .eq("companyId", companyId);
       if (ops.error) {
-        return new InternalFailure({
+        return new InternalError({
           message: "Failed to load the operations",
           cause: ops.error
         });
@@ -4230,7 +4875,7 @@ export const createBatch = defineServiceFn({
         { batchId, companyId, userId }
       );
       if (flipped.error) {
-        return new RuleRefusal({
+        return new RuleError({
           message: getErrorMessage(
             flipped.error,
             "Failed to release the batch"
@@ -4260,7 +4905,7 @@ export const createBatch = defineServiceFn({
  */
 export const unreleaseBatch = defineServiceFn({
   input: z.object({ batchId: z.string().min(1) }),
-  permission: { "production.batches": "Edit" },
+  permission: Permissions.Production.Batches.Edit,
 
   async run(ctx, { batchId }) {
     const client = ctx.asCaller.supabase;
@@ -4277,7 +4922,7 @@ export const unreleaseBatch = defineServiceFn({
       { batchId, companyId, userId: ctx.auditUserId }
     );
     if (unreleased.error) {
-      return new RuleRefusal({
+      return new RuleError({
         message: getErrorMessage(unreleased.error, "Failed to unrelease batch"),
         cause: unreleased.error
       });
@@ -4313,7 +4958,7 @@ export const updateBatch = defineServiceFn({
     jobOperationIds: z.array(z.string().min(1)).optional(),
     workCenterId: z.string().optional()
   }),
-  permission: { "production.batches": "Edit" },
+  permission: Permissions.Production.Batches.Edit,
 
   async run(ctx, { type, workCenterId, ...batch }) {
     const result = await service.updateJobOperationBatch(
@@ -4329,7 +4974,7 @@ export const updateBatch = defineServiceFn({
       }
     );
     if (result.error) {
-      return new RuleRefusal({
+      return new RuleError({
         message: getErrorMessage(result.error, `Failed to ${type} batch`),
         cause: result.error
       });
@@ -4348,7 +4993,7 @@ export const updateBatch = defineServiceFn({
  */
 export const dissolveBatches = defineServiceFn({
   input: z.object({ batchIds: z.array(z.string()).min(1) }),
-  permission: { "production.batches": "Edit" },
+  permission: Permissions.Production.Batches.Edit,
 
   async run(ctx, { batchIds }) {
     const ids = [...new Set(batchIds)];
@@ -4361,7 +5006,7 @@ export const dissolveBatches = defineServiceFn({
         .order("id")
     );
     if (batches.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to load the batches",
         cause: batches.error
       });
@@ -4404,7 +5049,7 @@ export const dissolveBatches = defineServiceFn({
  */
 export const assignPerson = defineServiceFn({
   input: peopleAssignmentValidator.omit({ id: true }),
-  permission: { "production.resourcePlanning": "Edit" },
+  permission: Permissions.Production.ResourcePlanning.Edit,
 
   async run(ctx, assignment) {
     const refused = await service.requireBoardReferences(ctx, {
@@ -4447,7 +5092,7 @@ export const assignPerson = defineServiceFn({
  */
 export const unassignPerson = defineServiceFn({
   input: z.object({ id: z.string().min(1) }),
-  permission: { "production.resourcePlanning": "Edit" },
+  permission: Permissions.Production.ResourcePlanning.Edit,
 
   async run(ctx, { id }) {
     const removed = await service.deletePeopleAssignment(
@@ -4456,7 +5101,7 @@ export const unassignPerson = defineServiceFn({
       ctx.company.id
     );
     if (removed.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to remove people member",
         cause: removed.error
       });
@@ -4480,7 +5125,7 @@ export const unassignPerson = defineServiceFn({
  */
 export const restorePersonAssignments = defineServiceFn({
   input: peopleRestoreValidator,
-  permission: { "production.resourcePlanning": "Edit" },
+  permission: Permissions.Production.ResourcePlanning.Edit,
 
   async run(ctx, { rows }) {
     const refused = await service.requireBoardReferences(ctx, {
@@ -4504,7 +5149,7 @@ export const restorePersonAssignments = defineServiceFn({
     );
     if (isServiceError(written)) return written;
     if ("conflict" in written) {
-      return new ConflictRefusal({
+      return new ConflictError({
         message:
           "Can't undo: that day has been booked since. Assign them again instead."
       });
@@ -4527,7 +5172,7 @@ export const restorePersonAssignments = defineServiceFn({
  */
 export const markPersonAbsent = defineServiceFn({
   input: peopleAbsenceValidator.omit({ id: true }),
-  permission: { "production.resourcePlanning": "Edit" },
+  permission: Permissions.Production.ResourcePlanning.Edit,
 
   async run(ctx, absence) {
     const refused = await service.requireBoardReferences(ctx, {
@@ -4543,7 +5188,7 @@ export const markPersonAbsent = defineServiceFn({
       createdBy: ctx.auditUserId
     });
     if (written.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to mark absent",
         cause: written.error
       });
@@ -4573,7 +5218,7 @@ export const markPersonAbsent = defineServiceFn({
  */
 export const clearPersonAbsence = defineServiceFn({
   input: z.object({ id: z.string().min(1), date: z.string().optional() }),
-  permission: { "production.resourcePlanning": "Edit" },
+  permission: Permissions.Production.ResourcePlanning.Edit,
 
   async run(ctx, { id, date }) {
     const cleared = await service.clearPeopleAbsence(
@@ -4582,7 +5227,7 @@ export const clearPersonAbsence = defineServiceFn({
       ctx.company.id
     );
     if (cleared.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to clear absence",
         cause: cleared.error
       });
@@ -4613,7 +5258,7 @@ export const clearPersonAbsence = defineServiceFn({
  */
 export const movePerson = defineServiceFn({
   input: peopleMoveValidator,
-  permission: { "production.resourcePlanning": "Edit" },
+  permission: Permissions.Production.ResourcePlanning.Edit,
 
   async run(ctx, { id, workCenterId }) {
     const refused = await service.requireBoardReferences(ctx, {
@@ -4653,7 +5298,7 @@ export const movePerson = defineServiceFn({
  */
 export const movePersonCell = defineServiceFn({
   input: peopleMoveCellValidator,
-  permission: { "production.resourcePlanning": "Edit" },
+  permission: Permissions.Production.ResourcePlanning.Edit,
 
   async run(ctx, { id, employeeId, date }) {
     const refused = await service.requireBoardReferences(ctx, {
@@ -4674,7 +5319,7 @@ export const movePersonCell = defineServiceFn({
     );
     if (isServiceError(moved)) return moved;
     if ("refused" in moved) {
-      return new RuleRefusal({ message: "This person is absent that day." });
+      return new RuleError({ message: "This person is absent that day." });
     }
     await service.notifyPeopleChange(ctx, "People assignment moved", [
       moved.workCenterId
@@ -4695,7 +5340,7 @@ export const movePersonCell = defineServiceFn({
  */
 export const setPersonDay = defineServiceFn({
   input: peopleDayValidator,
-  permission: { "production.resourcePlanning": "Edit" },
+  permission: Permissions.Production.ResourcePlanning.Edit,
 
   async run(ctx, day) {
     const refused = await service.requireBoardReferences(ctx, {
@@ -4739,7 +5384,7 @@ export const setPersonDay = defineServiceFn({
  */
 export const setPersonHours = defineServiceFn({
   input: peopleHoursValidator,
-  permission: { "production.resourcePlanning": "Edit" },
+  permission: Permissions.Production.ResourcePlanning.Edit,
 
   async run(ctx, { id, hours }) {
     const result = await service.setPeopleAssignmentHours(
@@ -4748,7 +5393,7 @@ export const setPersonHours = defineServiceFn({
       { id, hours: hours ?? null, updatedBy: ctx.auditUserId }
     );
     if (result.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to set hours",
         cause: result.error
       });
@@ -4773,7 +5418,7 @@ export const setPersonHours = defineServiceFn({
  */
 export const setPeopleOvertime = defineServiceFn({
   input: peopleOvertimeBulkValidator,
-  permission: { "production.resourcePlanning": "Edit" },
+  permission: Permissions.Production.ResourcePlanning.Edit,
 
   async run(ctx, overtime) {
     const refused = await service.requireBoardReferences(ctx, {
@@ -4821,7 +5466,7 @@ export const setPeopleOvertime = defineServiceFn({
  */
 export const copyPeopleDay = defineServiceFn({
   input: copyPeopleBoardValidator,
-  permission: { "production.resourcePlanning": "Edit" },
+  permission: Permissions.Production.ResourcePlanning.Edit,
 
   async run(ctx, copy) {
     const refused = await service.requireBoardReferences(ctx, {
@@ -4865,7 +5510,7 @@ export const copyPeopleDay = defineServiceFn({
  */
 export const assignPersonWeek = defineServiceFn({
   input: peopleWeekAssignValidator,
-  permission: { "production.resourcePlanning": "Edit" },
+  permission: Permissions.Production.ResourcePlanning.Edit,
 
   async run(ctx, week) {
     const refused = await service.requireBoardReferences(ctx, {
@@ -4908,7 +5553,7 @@ export const assignPersonWeek = defineServiceFn({
  */
 export const unassignPersonWeek = defineServiceFn({
   input: peopleWeekUnassignValidator,
-  permission: { "production.resourcePlanning": "Edit" },
+  permission: Permissions.Production.ResourcePlanning.Edit,
 
   async run(ctx, week) {
     const refused = await service.requireBoardReferences(ctx, {
@@ -4946,7 +5591,7 @@ export const unassignPersonWeek = defineServiceFn({
  */
 export const movePersonWeek = defineServiceFn({
   input: peopleWeekMoveValidator,
-  permission: { "production.resourcePlanning": "Edit" },
+  permission: Permissions.Production.ResourcePlanning.Edit,
 
   async run(ctx, week) {
     const refused = await service.requireBoardReferences(ctx, {
@@ -4985,7 +5630,7 @@ export const movePersonWeek = defineServiceFn({
  */
 export const copyPeopleWeekBoard = defineServiceFn({
   input: copyPeopleWeekValidator,
-  permission: { "production.resourcePlanning": "Edit" },
+  permission: Permissions.Production.ResourcePlanning.Edit,
 
   async run(ctx, copy) {
     const refused = await service.requireBoardReferences(ctx, {
@@ -5025,7 +5670,7 @@ export const copyPeopleWeekBoard = defineServiceFn({
  */
 export const markPersonAbsentRange = defineServiceFn({
   input: peopleAbsenceRangeValidator,
-  permission: { "production.resourcePlanning": "Edit" },
+  permission: Permissions.Production.ResourcePlanning.Edit,
 
   async run(ctx, range) {
     const refused = await service.requireBoardReferences(ctx, {
@@ -5091,7 +5736,7 @@ export const orderPlannedJobs = defineServiceFn({
       )
       .min(1, "No items were provided to create production orders")
   }),
-  permission: { "production.jobs": "Create" },
+  permission: Permissions.Production.Jobs.Create,
 
   async run(ctx, { locationId, items }) {
     return service.createPlannedJobs(ctx, {
@@ -5134,7 +5779,7 @@ export const updatePlannedJob = defineServiceFn({
       })
     ])
   }),
-  permission: { "production.jobs": "Edit" },
+  permission: Permissions.Production.Jobs.Edit,
 
   async run(ctx, { locationId, job }) {
     const companyId = ctx.company.id;
@@ -5142,7 +5787,7 @@ export const updatePlannedJob = defineServiceFn({
     const target = await service.readPlanningJob(ctx, job.id, locationId);
     if (isServiceError(target)) return target;
     if (!isJobEditableFromPlanning(target.status)) {
-      return new ConflictRefusal({ message: notEditableFromPlanning });
+      return new ConflictError({ message: notEditableFromPlanning });
     }
 
     const saved = await service.updatePlanningJob(ctx.asSystem.supabase, {
@@ -5154,14 +5799,14 @@ export const updatePlannedJob = defineServiceFn({
         : { dueDate: job.value })
     });
     if (saved.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update job",
         cause: saved.error
       });
     }
     // Released (or finished) after the status check above.
     if (!saved.updated)
-      return new ConflictRefusal({ message: notEditableFromPlanning });
+      return new ConflictError({ message: notEditableFromPlanning });
 
     // Saved from here on: a failure below is a warning on a saved edit.
     if (job.field === "quantity") {
@@ -5212,18 +5857,18 @@ export const updatePlannedJob = defineServiceFn({
  */
 export const planJobFromPlanning = defineServiceFn({
   input: z.object({ locationId: z.string(), jobId: z.string().min(1) }),
-  permission: { "production.jobs": "Edit" },
+  permission: Permissions.Production.Jobs.Edit,
 
   async run(ctx, { locationId, jobId }) {
     const target = await service.readPlanningJob(ctx, jobId, locationId);
     if (isServiceError(target)) return target;
     if (target.salesOrderId || target.salesOrderLineId) {
-      return new ConflictRefusal({
+      return new ConflictError({
         message: "This job is for a sales order. Plan it on the job."
       });
     }
     if (target.status !== "Draft") {
-      return new ConflictRefusal({
+      return new ConflictError({
         message: "Only a Draft job can be planned."
       });
     }
@@ -5334,7 +5979,7 @@ export const applyPlanningActions = defineServiceFn({
           companyId
         });
         if (actionRows.error) {
-          return new InternalFailure({
+          return new InternalError({
             message: "Failed to read planning actions",
             cause: actionRows.error
           });
@@ -5470,7 +6115,7 @@ export const applyPlanningActions = defineServiceFn({
           companyId,
           userId,
           planningActionIds: transferIds,
-          canEditProjects: ctx.can({ "projects.projects": "Edit" })
+          canEditProjects: ctx.can(Permissions.Projects.Projects.Edit)
         });
         applied.push(...transferOutcome.applied);
         errors.push(...transferOutcome.errors);
@@ -5714,7 +6359,7 @@ export const firmPlannedOrder = defineServiceFn({
     );
     if (isServiceError(firmed)) return firmed;
     if (!firmed) {
-      return new ConflictRefusal({
+      return new ConflictError({
         message: "The planned order changed since it was read"
       });
     }
@@ -5758,7 +6403,7 @@ export const unfirmPlannedOrder = defineServiceFn({
     );
     if (isServiceError(unfirmed)) return unfirmed;
     if (!unfirmed) {
-      return new ConflictRefusal({
+      return new ConflictError({
         message: "The planned order changed since it was read"
       });
     }
@@ -5783,7 +6428,7 @@ export const updatePlannedOrder = defineServiceFn({
   permission: { anyOf: utils.plannedOrderChangeGate },
   async run(ctx, { id, locationId, quantity, dueDate }) {
     if (quantity === undefined && dueDate === undefined) {
-      return new ValidationRefusal({
+      return new ValidationError({
         message: "Change the quantity or the due date"
       });
     }
@@ -5801,16 +6446,16 @@ export const updatePlannedOrder = defineServiceFn({
     if (updated.isErr()) {
       // a due date no planning week holds: the order would have no week
       if (updated.error instanceof service.PlannedOrderOutsideHorizonError) {
-        return new ValidationRefusal({ message: updated.error.message });
+        return new ValidationError({ message: updated.error.message });
       }
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update the planned order",
         cause: updated.error
       });
     }
     const changed: string[] = updated.value;
     if (changed.length === 0) {
-      return new ConflictRefusal({
+      return new ConflictError({
         message: "The planned order changed since it was read"
       });
     }
@@ -5830,7 +6475,7 @@ export const updatePlannedOrder = defineServiceFn({
  */
 export const dismissProductionPlanningActions = defineServiceFn({
   input: z.object({ planningActionIds: planningActionIdsInput }),
-  permission: { "production.materialPlanning": "Edit" },
+  permission: Permissions.Production.MaterialPlanning.Edit,
 
   async run(ctx, { planningActionIds }) {
     const result = await service.dismissPlanningActions(ctx.asSystem.pg, {
@@ -5858,7 +6503,7 @@ export const dismissProductionPlanningActions = defineServiceFn({
  */
 export const reopenProductionPlanningActions = defineServiceFn({
   input: z.object({ planningActionIds: planningActionIdsInput }),
-  permission: { "production.materialPlanning": "Edit" },
+  permission: Permissions.Production.MaterialPlanning.Edit,
 
   async run(ctx, { planningActionIds }) {
     const result = await service.reopenDismissedPlanningActions(
@@ -5894,7 +6539,7 @@ export const assignProductionPlanningActions = defineServiceFn({
     planningActionIds: planningActionIdsInput,
     assignee: z.string().optional()
   }),
-  permission: { "production.materialPlanning": "Edit" },
+  permission: Permissions.Production.MaterialPlanning.Edit,
 
   async run(ctx, { planningActionIds, assignee }) {
     if (
@@ -5905,7 +6550,7 @@ export const assignProductionPlanningActions = defineServiceFn({
         assignee
       ))
     ) {
-      return new ValidationRefusal({
+      return new ValidationError({
         message: "Choose an employee of this company"
       });
     }
@@ -5932,14 +6577,19 @@ export const assignProductionPlanningActions = defineServiceFn({
  *
  * @remarks
  * Refused when the operation's job is locked (Completed, Closed or
- * Cancelled). A scrap reason is kept only on Scrap. A back-office entry: the
- * work event says it came from the ERP, not the shop floor.
+ * Cancelled), and a good or rework quantity is refused while a direct
+ * predecessor is unfinished under step order Block, since reaching the target
+ * sets the operation Done. A scrap reason is kept only on Scrap. When a scrap
+ * approval rule applies to the scrap's estimated value, only an approver at
+ * that tier may record it, and the approval is recorded with it. A
+ * back-office entry: the work event says it came from the ERP, not the shop
+ * floor.
  *
  * @mcp
  */
 export const createProductionQuantity = defineServiceFn({
   input: productionQuantityValidator,
-  permission: { "production.jobs": "Create" },
+  permission: Permissions.Production.Jobs.Create,
 
   async run(ctx, { id: _id, ...quantity }) {
     const companyId = ctx.company.id;
@@ -5950,31 +6600,68 @@ export const createProductionQuantity = defineServiceFn({
       .eq("companyId", companyId)
       .maybeSingle();
     if (operation.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to read the operation",
         cause: operation.error
       });
     }
     if (!operation.data)
-      return new NotFoundRefusal({ message: "Operation not found" });
+      return new NotFoundError({ message: "Operation not found" });
     if (isJobLocked(operation.data.job?.status)) {
-      return new RuleRefusal({ message: JOB_LOCKED_MESSAGE });
+      return new RuleError({ message: JOB_LOCKED_MESSAGE });
+    }
+    if (quantity.type !== "Scrap") {
+      const outOfOrder = await quantityStepOrderRefusal(ctx.asSystem.pg, {
+        companyId,
+        jobOperationIds: [quantity.jobOperationId]
+      });
+      if (outOfOrder) return new RuleError({ message: outOfOrder });
     }
 
     const scrapReasonId =
       quantity.type === "Scrap" ? quantity.scrapReasonId : undefined;
-    const insert = await service.upsertProductionQuantity(
-      ctx.asCaller.supabase,
-      {
-        ...quantity,
-        // The form names the employee who produced it; else the caller.
-        createdBy: quantity.createdBy || ctx.auditUserId,
-        scrapReasonId,
-        companyId
-      }
+    // A Scrap row can go in as the system, and the reason's foreign key
+    // accepts another company's reason.
+    const reasonRefusal = scrapReasonId
+      ? await refuseUnlessOwned(ctx, "scrapReason", { id: scrapReasonId })
+      : null;
+    if (reasonRefusal) return reasonRefusal;
+    // Read first: a failed read must not leave an approval behind.
+    const writer =
+      quantity.type === "Scrap"
+        ? (await service.scrapQuantityWriter(ctx)).client
+        : ctx.asCaller.supabase;
+    // A scrap approval rule: only an approver at the scrap's tier records it.
+    const approval =
+      quantity.type === "Scrap"
+        ? await service.approveErpScrap(ctx, {
+            type: "operation",
+            jobOperationId: quantity.jobOperationId,
+            quantity: quantity.quantity,
+            scrapReasonId,
+            notes: quantity.notes
+          })
+        : { scrapRequestId: null };
+    if (isServiceError(approval)) return approval;
+
+    const insert = await service.upsertProductionQuantity(writer, {
+      ...quantity,
+      // The form names the employee who produced it; else the caller.
+      createdBy: quantity.createdBy || ctx.auditUserId,
+      scrapReasonId,
+      companyId
+    });
+    await service.settleErpScrapApproval(
+      ctx,
+      approval.scrapRequestId,
+      insert.error
+        ? { error: { status: insert.status, code: insert.error.code } }
+        : insert.data?.id
+          ? "written"
+          : { error: null }
     );
     if (insert.error || !insert.data?.id) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to insert production quantity",
         cause: insert.error
       });
@@ -6006,30 +6693,110 @@ export const createProductionQuantity = defineServiceFn({
  * Correct a recorded production quantity.
  *
  * @remarks
- * Needs Edit on the job's quantities (Production → Jobs) and accounting
- * update, since the quantity feeds the job's costing. A scrap reason is kept
- * only on Scrap. Not published: it needs two modules' permissions.
+ * Needs Edit on the job's quantities (Production → Jobs). A scrap reason is
+ * kept only on Scrap. Scrap the correction adds meets the scrap approval rules,
+ * as in `createProductionQuantity`.
  */
 export const updateProductionQuantity = defineServiceFn({
   input: productionQuantityValidator.safeExtend({ id: z.string() }),
-  permission: { "production.jobs": "Edit", "accounting.reporting": "Edit" },
+  permission: productionQuantityEditGate,
 
   async run(ctx, { id, ...quantity }) {
+    const scrapReasonId =
+      quantity.type === "Scrap" ? quantity.scrapReasonId : undefined;
+    // Scrap added by a correction meets the scrap approval rules for the
+    // added quantity: raised, turned into scrap, or moved to an operation.
+    let approval: { scrapRequestId: string | null } = { scrapRequestId: null };
+    let writer = {
+      ruled: false,
+      client: ctx.asCaller.supabase
+    };
+    // What the row held when the added scrap was valued.
+    let expected:
+      | { type: string; quantity: number; jobOperationId: string }
+      | undefined;
+    if (quantity.type === "Scrap") {
+      // Nor does the reason's foreign key check its company.
+      const reasonRefusal = scrapReasonId
+        ? await refuseUnlessOwned(ctx, "scrapReason", { id: scrapReasonId })
+        : null;
+      if (reasonRefusal) return reasonRefusal;
+      writer = await service.scrapQuantityWriter(ctx);
+    }
+    if (writer.ruled) {
+      const current = await ctx.asCaller.supabase
+        .from("productionQuantity")
+        .select("type, quantity, jobOperationId")
+        .eq("id", id)
+        .eq("companyId", ctx.company.id)
+        .maybeSingle();
+      if (current.error) {
+        return new InternalError({
+          message: "Failed to read the production quantity",
+          cause: current.error
+        });
+      }
+      if (!current.data) {
+        return new NotFoundError({
+          message: "Production quantity not found"
+        });
+      }
+      expected = {
+        type: current.data.type,
+        quantity: Number(current.data.quantity),
+        jobOperationId: current.data.jobOperationId
+      };
+      // Scrap moved to another operation is new scrap there, at its value.
+      const alreadyScrapped =
+        current.data.type === "Scrap" &&
+        current.data.jobOperationId === quantity.jobOperationId
+          ? Number(current.data.quantity)
+          : 0;
+      const added = quantity.quantity - alreadyScrapped;
+      if (added > 0) {
+        const approved = await service.approveErpScrap(ctx, {
+          type: "operation",
+          jobOperationId: quantity.jobOperationId,
+          quantity: added,
+          scrapReasonId,
+          notes: quantity.notes
+        });
+        if (isServiceError(approved)) return approved;
+        approval = approved;
+      }
+    }
+
     const update = await service.upsertProductionQuantity(
-      ctx.asCaller.supabase,
+      writer.client,
       {
         ...quantity,
         id,
-        scrapReasonId:
-          quantity.type === "Scrap" ? quantity.scrapReasonId : undefined,
+        scrapReasonId,
         companyId: ctx.company.id,
         updatedBy: ctx.auditUserId
-      }
+      },
+      expected
+    );
+    const changed = !update.error && !update.data;
+    await service.settleErpScrapApproval(
+      ctx,
+      approval.scrapRequestId,
+      update.error
+        ? { error: { status: update.status, code: update.error.code } }
+        : changed
+          ? "refused"
+          : "written"
     );
     if (update.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update production quantity",
         cause: update.error
+      });
+    }
+    if (changed) {
+      return new ConflictError({
+        message:
+          "This quantity changed while you were editing it. Reload it and save again."
       });
     }
     return { id };
@@ -6053,7 +6820,7 @@ export const setProcedureFields = defineServiceFn({
     processId: z.string().optional(),
     tags: z.array(z.string()).optional()
   }),
-  permission: { "production.procedures": "Edit" },
+  permission: Permissions.Production.Procedures.Edit,
 
   async run(ctx, { ids, content: parsedContent, ...fields }) {
     let update = ctx.asCaller.supabase
@@ -6070,13 +6837,13 @@ export const setProcedureFields = defineServiceFn({
     if (parsedContent !== undefined) update = update.eq("status", "Draft");
     const updated = await update.select("id");
     if (updated.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update procedure",
         cause: updated.error
       });
     }
     if (parsedContent !== undefined && updated.data.length !== ids.length) {
-      return new RuleRefusal({
+      return new RuleError({
         message: "Only a Draft procedure's content can change"
       });
     }
@@ -6103,7 +6870,7 @@ export const createAssemblyInstruction = defineServiceFn({
     itemId: z.string().min(1),
     modelUploadId: z.string().optional()
   }),
-  permission: { "production.assemblies": "Create" },
+  permission: Permissions.Production.Assemblies.Create,
 
   async run(ctx, { itemId, modelUploadId }) {
     const client = ctx.asCaller.supabase;
@@ -6129,7 +6896,7 @@ export const createAssemblyInstruction = defineServiceFn({
 
     const derived = await service.getModelForItem(client, itemId, companyId);
     if (!derived.item) {
-      return new NotFoundRefusal({
+      return new NotFoundError({
         message: "Failed to load the selected item"
       });
     }
@@ -6138,7 +6905,7 @@ export const createAssemblyInstruction = defineServiceFn({
       modelState = derived.modelState;
     }
     if (!model) {
-      return new RuleRefusal({
+      return new RuleError({
         message:
           "The selected item has no 3D model. Upload a STEP file on the item's Model tab first."
       });
@@ -6161,7 +6928,7 @@ export const createAssemblyInstruction = defineServiceFn({
       createdBy: userId
     });
     if (create.error || !create.data?.id) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to create assembly instruction",
         cause: create.error
       });
@@ -6207,7 +6974,7 @@ export const createAssemblyInstruction = defineServiceFn({
  */
 export const replanAssembly = defineServiceFn({
   input: z.object({ id: z.string(), fresh: z.boolean().default(false) }),
-  permission: { "production.assemblies": "Edit" },
+  permission: Permissions.Production.Assemblies.Edit,
 
   async run(ctx, { id, fresh }) {
     const client = ctx.asCaller.supabase;
@@ -6217,7 +6984,7 @@ export const replanAssembly = defineServiceFn({
     const { modelUploadId } = instruction;
 
     if (instruction.modelUpload?.processingStatus !== "Success") {
-      return new RuleRefusal({
+      return new RuleError({
         message: "The model must finish converting before planning"
       });
     }
@@ -6230,7 +6997,7 @@ export const replanAssembly = defineServiceFn({
       modelUploadId
     );
     if (isAssemblyPlanRunning(planJob.data)) {
-      return new ConflictRefusal({
+      return new ConflictError({
         message: "Motion planning is already running"
       });
     }
@@ -6271,7 +7038,7 @@ export const replanAssembly = defineServiceFn({
         .eq("companyId", companyId)
         .or("planConfidence.eq.manual,status.eq.Done");
       if ((locked.count ?? 0) > 0) {
-        return new RuleRefusal({
+        return new RuleError({
           message:
             "Some steps are manually authored or Done — reset or delete them before regenerating"
         });
@@ -6309,7 +7076,7 @@ export const generateAssemblySteps = defineServiceFn({
     id: z.string(),
     mode: z.enum(["generate", "regenerate"]).default("generate")
   }),
-  permission: { "production.assemblies": "Edit" },
+  permission: Permissions.Production.Assemblies.Edit,
 
   async run(ctx, { id, mode }) {
     // The service role: the auto-detected units it materializes need create
@@ -6354,7 +7121,7 @@ export const generateAssemblySteps = defineServiceFn({
       return { planning: true, created: 0, unmappedComponentCount: 0 };
     }
 
-    return new RuleRefusal({
+    return new RuleError({
       message:
         result.reason === "steps-exist"
           ? "Steps already exist — delete them before generating from the plan"
@@ -6380,7 +7147,7 @@ export const generateAssemblySteps = defineServiceFn({
  */
 export const cancelAssemblyJob = defineServiceFn({
   input: z.object({ id: z.string(), kind: z.enum(["convert", "plan"]) }),
-  permission: { "production.assemblies": "Edit" },
+  permission: Permissions.Production.Assemblies.Edit,
 
   async run(ctx, { id, kind }) {
     const client = ctx.asCaller.supabase;
@@ -6402,7 +7169,7 @@ export const cancelAssemblyJob = defineServiceFn({
       .eq("status", "Processing")
       .select("id");
     if (cancelled.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Could not cancel the job",
         cause: cancelled.error
       });
@@ -6445,7 +7212,7 @@ export const cancelAssemblyJob = defineServiceFn({
  */
 export const reconvertAssemblyModel = defineServiceFn({
   input: z.object({ id: z.string() }),
-  permission: { "production.assemblies": "Edit" },
+  permission: Permissions.Production.Assemblies.Edit,
 
   async run(ctx, { id }) {
     const instruction = await service.readInstructionModel(ctx, id);
@@ -6455,7 +7222,7 @@ export const reconvertAssemblyModel = defineServiceFn({
       instruction.modelUploadId
     );
     if (invalidated.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Could not invalidate the model cache",
         cause: invalidated.error
       });
@@ -6481,19 +7248,19 @@ export const reconvertAssemblyModel = defineServiceFn({
  */
 export const convertAssemblyModel = defineServiceFn({
   input: z.object({ id: z.string() }),
-  permission: { "production.assemblies": "Edit" },
+  permission: Permissions.Production.Assemblies.Edit,
 
   async run(ctx, { id }) {
     const instruction = await service.readInstructionModel(ctx, id);
     if (isServiceError(instruction)) return instruction;
     if (!instruction.modelUpload) {
-      return new NotFoundRefusal({
+      return new NotFoundError({
         message: "Could not find the instruction's model"
       });
     }
     const modelState = getAssemblyModelState(instruction.modelUpload);
     if (modelState !== "convertible" && modelState !== "failed") {
-      return new RuleRefusal({
+      return new RuleError({
         message:
           modelState === "processing"
             ? "Model conversion is already in progress"
@@ -6528,7 +7295,7 @@ export const convertAssemblyModel = defineServiceFn({
  */
 export const matchAssemblyBom = defineServiceFn({
   input: z.object({ id: z.string() }),
-  permission: { "production.assemblies": "Edit" },
+  permission: Permissions.Production.Assemblies.Edit,
 
   async run(ctx, { id }) {
     const args = {
@@ -6540,7 +7307,7 @@ export const matchAssemblyBom = defineServiceFn({
       ctx.asCaller.supabase,
       args
     );
-    if ("error" in result) return new RuleRefusal({ message: result.error });
+    if ("error" in result) return new RuleError({ message: result.error });
     const materials = await service.syncAssemblyStepMaterialsFromMappings(
       ctx.asCaller.supabase,
       args
@@ -6565,7 +7332,7 @@ export const mapAssemblyComponent = defineServiceFn({
     geometryHash: z.string().min(1),
     itemId: z.string().min(1)
   }),
-  permission: { "production.assemblies": "Edit" },
+  permission: Permissions.Production.Assemblies.Edit,
 
   async run(ctx, { id, modelUploadId, geometryHash, itemId }) {
     const owned = await service.requireOwnRecords(ctx, [
@@ -6585,7 +7352,7 @@ export const mapAssemblyComponent = defineServiceFn({
       }
     );
     if (upsert.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to map part",
         cause: upsert.error
       });
@@ -6613,7 +7380,7 @@ export const mapAssemblyComponent = defineServiceFn({
  */
 export const reassignAssemblyComponents = defineServiceFn({
   input: assemblyStepComponentsReassignValidator.safeExtend({ id: z.string() }),
-  permission: { "production.assemblies": "Edit" },
+  permission: Permissions.Production.Assemblies.Edit,
 
   async run(ctx, { id, targetStepId, componentNodeIds, mode }) {
     const moved = await service.catchInternal(
@@ -6661,7 +7428,7 @@ export const setAssemblyStepComponents = defineServiceFn({
     stepId: z.string(),
     componentNodeIds: z.array(z.string())
   }),
-  permission: { "production.assemblies": "Edit" },
+  permission: Permissions.Production.Assemblies.Edit,
 
   async run(ctx, { id, stepId, componentNodeIds }) {
     const client = ctx.asCaller.supabase;
@@ -6673,13 +7440,12 @@ export const setAssemblyStepComponents = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (previous.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to read the step",
         cause: previous.error
       });
     }
-    if (!previous.data)
-      return new NotFoundRefusal({ message: "Step not found" });
+    if (!previous.data) return new NotFoundError({ message: "Step not found" });
 
     const update = await service.updateAssemblyStepComponents(client, {
       id: stepId,
@@ -6687,7 +7453,7 @@ export const setAssemblyStepComponents = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (update.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update components",
         cause: update.error
       });
@@ -6732,13 +7498,13 @@ export const syncAssemblyToOperation = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (operation.error || !operation.data) {
-      return new NotFoundRefusal({
+      return new NotFoundError({
         message: "Operation not found",
         cause: operation.error
       });
     }
     if (isJobLocked(operation.data.job?.status)) {
-      return new RuleRefusal({
+      return new RuleError({
         message: "This job is locked — steps can't be synced to it"
       });
     }
@@ -6753,7 +7519,7 @@ export const syncAssemblyToOperation = defineServiceFn({
       catch: (error) => error
     });
     if (synced.isErr()) {
-      return new RuleRefusal({
+      return new RuleError({
         message: getErrorMessage(
           synced.error,
           "Failed to sync assembly to BOP"
@@ -6779,7 +7545,7 @@ export const syncAssemblyToOperation = defineServiceFn({
  */
 export const convertSalesOrderLinesToJobs = defineServiceFn({
   input: z.object({ orderId: z.string() }),
-  permission: { "production.jobs": "Create" },
+  permission: Permissions.Production.Jobs.Create,
   async run(ctx, { orderId }) {
     const companyId = ctx.company.id;
     const owned = await service.requireOwnRecords(ctx, [
@@ -6794,7 +7560,7 @@ export const convertSalesOrderLinesToJobs = defineServiceFn({
       .eq("companyId", companyId)
       .not("itemId", "is", null);
     if (lines.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to read the order lines",
         cause: lines.error
       });
@@ -6807,7 +7573,7 @@ export const convertSalesOrderLinesToJobs = defineServiceFn({
       }
     );
     if (unreleased.error)
-      return new InternalFailure({ message: unreleased.error });
+      return new InternalError({ message: unreleased.error });
 
     const converted = await service.convertSalesOrderLinesToJobs(
       ctx.asSystem.supabase,
@@ -6825,7 +7591,7 @@ export const convertSalesOrderLinesToJobs = defineServiceFn({
       }
     );
     if (converted.error) {
-      return new RuleRefusal({
+      return new RuleError({
         message: `Failed to convert sales order lines to jobs: ${
           typeof converted.error === "string"
             ? converted.error
@@ -6853,7 +7619,7 @@ export const createSalesOrderLineJob = defineServiceFn({
   input: salesOrderToJobValidator.safeExtend({
     customFields: customFieldsInput
   }),
-  permission: { "production.jobs": "Create" },
+  permission: Permissions.Production.Jobs.Create,
   async run(ctx, { id: _id, ...job }) {
     const companyId = ctx.company.id;
     const system = ctx.asSystem.supabase;
@@ -6865,13 +7631,13 @@ export const createSalesOrderLineJob = defineServiceFn({
       .eq("companyId", companyId)
       .maybeSingle();
     if (line.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to read the order line",
         cause: line.error
       });
     }
     if (!line.data) {
-      return new NotFoundRefusal({
+      return new NotFoundError({
         message: "The sales order line could not be found."
       });
     }
@@ -6914,7 +7680,7 @@ export const createSalesOrderLineJob = defineServiceFn({
       }
     );
     if (created.error || !created.data) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to insert job",
         cause: created.error
       });
@@ -6934,7 +7700,7 @@ export const createSalesOrderLineJob = defineServiceFn({
  */
 export const deleteJobOperationStep = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "production.jobs": "Full" },
+  permission: Permissions.Production.Jobs.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6954,7 +7720,7 @@ export const deleteJobOperationStep = defineServiceFn({
  */
 export const deleteJobOperationStepSlide = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "production.jobs": "Full" },
+  permission: Permissions.Production.Jobs.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6974,7 +7740,7 @@ export const deleteJobOperationStepSlide = defineServiceFn({
  */
 export const deleteJobOperationParameter = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "production.jobs": "Full" },
+  permission: Permissions.Production.Jobs.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6994,7 +7760,7 @@ export const deleteJobOperationParameter = defineServiceFn({
  */
 export const deleteJobOperationTool = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "production.jobs": "Full" },
+  permission: Permissions.Production.Jobs.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7014,7 +7780,7 @@ export const deleteJobOperationTool = defineServiceFn({
  */
 export const deleteProcedure = defineServiceFn({
   input: z.looseObject({ procedureId: z.string() }),
-  permission: { "production.procedures": "Full" },
+  permission: Permissions.Production.Procedures.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7034,7 +7800,7 @@ export const deleteProcedure = defineServiceFn({
  */
 export const deleteProcedureStep = defineServiceFn({
   input: z.looseObject({ procedureStepId: z.string() }),
-  permission: { "production.procedures": "Full" },
+  permission: Permissions.Production.Procedures.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7058,7 +7824,7 @@ export const deleteProcedureStep = defineServiceFn({
  */
 export const deleteProcedureParameter = defineServiceFn({
   input: z.looseObject({ procedureParameterId: z.string() }),
-  permission: { "production.procedures": "Full" },
+  permission: Permissions.Production.Procedures.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7086,7 +7852,7 @@ export const deleteProcedureParameter = defineServiceFn({
  */
 export const deleteProductionEvent = defineServiceFn({
   input: z.looseObject({ productionEventId: z.string() }),
-  permission: { "production.jobs": "Full" },
+  permission: Permissions.Production.Jobs.Full,
   async run(ctx, input) {
     const event = await ctx.asCaller.supabase
       .from("productionEvent")
@@ -7095,13 +7861,13 @@ export const deleteProductionEvent = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (event.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to read the event's job",
         cause: event.error
       });
     }
     if (event.data?.jobOperation?.job?.status === "Paused") {
-      return new RuleRefusal({ message: JOB_PAUSED_REFUSAL });
+      return new RuleError({ message: JOB_PAUSED_REFUSAL });
     }
     return unwrap(
       ctx,
@@ -7128,7 +7894,7 @@ export const deleteProductionEvent = defineServiceFn({
  */
 export const deleteProductionQuantity = defineServiceFn({
   input: z.looseObject({ productionQuantityId: z.string() }),
-  permission: { "production.jobs": "Full" },
+  permission: Permissions.Production.Jobs.Full,
   async run(ctx, input) {
     const result = await ctx.transaction((tx) =>
       service.deleteProductionQuantity(tx, input.productionQuantityId)
@@ -7171,7 +7937,7 @@ export const getActiveJobOperationsByLocation = defineServiceFn({
     locationId: z.string(),
     workCenterIds: z.array(z.string()).optional()
   }),
-  permission: { "production.priorities": "View" },
+  permission: Permissions.Production.Priorities.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7198,7 +7964,7 @@ export const getJobsByDateRange = defineServiceFn({
     startDate: z.string(),
     endDate: z.string()
   }),
-  permission: { "production.priorities": "View" },
+  permission: Permissions.Production.Priorities.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7219,7 +7985,7 @@ export const getJobsByDateRange = defineServiceFn({
  */
 export const getUnscheduledJobs = defineServiceFn({
   input: z.looseObject({ locationId: z.string() }),
-  permission: { "production.priorities": "View" },
+  permission: Permissions.Production.Priorities.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7235,7 +8001,7 @@ export const getUnscheduledJobs = defineServiceFn({
  */
 export const getActiveProductionEvents = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "production.jobs": "View" },
+  permission: Permissions.Production.Jobs.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -7257,7 +8023,7 @@ export const getActiveProductionEvents = defineServiceFn({
  */
 export const deletePauseReason = defineServiceFn({
   input: z.looseObject({ pauseReasonId: z.string() }),
-  permission: { "production.pauseReasons": "Full" },
+  permission: Permissions.Production.PauseReasons.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7281,7 +8047,7 @@ export const deletePauseReason = defineServiceFn({
  */
 export const deleteScrapReason = defineServiceFn({
   input: z.looseObject({ scrapReasonId: z.string() }),
-  permission: { "production.scrapReasons": "Full" },
+  permission: Permissions.Production.ScrapReasons.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7315,7 +8081,7 @@ export const getDemandProjections = defineServiceFn({
     locationId: z.string(),
     periodIds: z.array(z.string()).optional()
   }),
-  permission: { "production.demandForecasts": "View" },
+  permission: Permissions.Production.DemandForecasts.View,
   async run(ctx, input) {
     return unwrap(ctx, await service.getDemandProjectionWeeks(ctx, input));
   }
@@ -7360,13 +8126,13 @@ const demandProjectionInput = z.object({
  */
 export const createDemandProjections = defineServiceFn({
   input: demandProjectionInput,
-  permission: { "production.demandForecasts": "Create" },
+  permission: Permissions.Production.DemandForecasts.Create,
   async run(ctx, input) {
     const rows = await service.planDemandProjections(ctx, input);
     if (isServiceError(rows)) return rows;
     const positive = rows.filter((row) => row.forecastQuantity > 0);
     if (positive.length === 0) {
-      return new ValidationRefusal({
+      return new ValidationError({
         message: "No forecast quantities provided"
       });
     }
@@ -7394,7 +8160,7 @@ export const createDemandProjections = defineServiceFn({
  */
 export const updateDemandProjections = defineServiceFn({
   input: demandProjectionInput,
-  permission: { "production.demandForecasts": "Edit" },
+  permission: Permissions.Production.DemandForecasts.Edit,
   async run(ctx, input) {
     const rows = await service.planDemandProjections(ctx, input);
     if (isServiceError(rows)) return rows;
@@ -7420,7 +8186,7 @@ export const deleteDemandProjections = defineServiceFn({
     itemId: z.string().min(1),
     locationId: z.string().min(1)
   }),
-  permission: { "production.demandForecasts": "Full" },
+  permission: Permissions.Production.DemandForecasts.Full,
   async run(ctx, input) {
     const refused = await service.refuseUnlessItemAndLocationOwned(ctx, input);
     if (refused) return refused;
@@ -7457,10 +8223,10 @@ export const getDemandForecastReport = defineServiceFn({
     endDate: z.iso.date().optional(),
     cursor: z.string().min(1).optional()
   }),
-  permission: { "production.demandForecasts": "View" },
+  permission: Permissions.Production.DemandForecasts.View,
   async run(ctx, input) {
     if (input.startDate && input.endDate && input.startDate > input.endDate) {
-      return new ValidationRefusal({
+      return new ValidationError({
         message: "startDate must be on or before endDate"
       });
     }
@@ -7487,7 +8253,7 @@ export const getDemandForecastReport = defineServiceFn({
         !cursorItemId ||
         !cursor.id)
     ) {
-      return new ValidationRefusal({
+      return new ValidationError({
         message: "Invalid demand forecast cursor"
       });
     }
@@ -7534,7 +8300,7 @@ export const getJobDocuments = defineServiceFn({
     quoteLineId: z.string().nullable().optional(),
     itemId: z.string().nullable().optional()
   }),
-  permission: { "production.jobs": "View" },
+  permission: Permissions.Production.Jobs.View,
   async run(ctx, input) {
     return await service.getJobDocuments(
       ctx.asCaller.supabase,
@@ -7564,7 +8330,7 @@ export const getJobDocumentsWithItemId = defineServiceFn({
     }),
     itemId: z.string()
   }),
-  permission: { "production.jobs": "View" },
+  permission: Permissions.Production.Jobs.View,
   async run(ctx, input) {
     return await service.getJobDocumentsWithItemId(
       ctx.asCaller.supabase,
@@ -7582,7 +8348,7 @@ export const getJobDocumentsWithItemId = defineServiceFn({
  */
 export const getJob = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "production.jobs": "View" },
+  permission: Permissions.Production.Jobs.View,
   async run(ctx, input) {
     return unwrap(ctx, await service.getJob(ctx.asCaller.supabase, input.id));
   }
@@ -7599,7 +8365,7 @@ export const getJob = defineServiceFn({
  */
 export const getJobExpediteForecast = defineServiceFn({
   input: z.looseObject({ jobId: z.string() }),
-  permission: { "production.jobs": "View" },
+  permission: Permissions.Production.Jobs.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7621,7 +8387,7 @@ export const getJobExpediteForecast = defineServiceFn({
  */
 export const getJobByOperationId = defineServiceFn({
   input: z.looseObject({ operationId: z.string() }),
-  permission: { "production.jobs": "View" },
+  permission: Permissions.Production.Jobs.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7640,7 +8406,7 @@ export const getJobByOperationId = defineServiceFn({
  */
 export const getJobPurchaseOrderLines = defineServiceFn({
   input: z.looseObject({ jobId: z.string() }),
-  permission: { "production.jobs": "View" },
+  permission: Permissions.Production.Jobs.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7670,7 +8436,7 @@ export const getCompletionJobs = defineServiceFn({
     throughDate: z.string().nullable(),
     search: z.string().nullable()
   }),
-  permission: { "production.outbound": "View" },
+  permission: Permissions.Production.Outbound.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7702,7 +8468,7 @@ export const getCapacityReservationsForResources = defineServiceFn({
       )
       .optional()
   }),
-  permission: { "production.forecast": "View" },
+  permission: Permissions.Production.Forecast.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7729,7 +8495,7 @@ export const getCapacityReservationsForResources = defineServiceFn({
  */
 export const getMaintenanceDowntimeForResources = defineServiceFn({
   input: z.looseObject({ locationId: z.string().optional() }),
-  permission: { "production.forecast": "View" },
+  permission: Permissions.Production.Forecast.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7759,7 +8525,7 @@ export const getJobs = defineServiceFn({
       .optional(),
     offset: z.number().int().default(0)
   }),
-  permission: { "production.jobs": "View" },
+  permission: Permissions.Production.Jobs.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -7779,7 +8545,7 @@ export const getJobs = defineServiceFn({
  */
 export const getJobsBySalesOrderLine = defineServiceFn({
   input: z.looseObject({ salesOrderLineId: z.string() }),
-  permission: { "production.jobs": "View" },
+  permission: Permissions.Production.Jobs.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7817,7 +8583,7 @@ export const getJobsList = defineServiceFn({
       )
       .optional()
   }),
-  permission: { "production.jobs": "View" },
+  permission: Permissions.Production.Jobs.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7857,7 +8623,7 @@ export const getJobMakeMethodById = defineServiceFn({
  */
 export const getRootMakeMethod = defineServiceFn({
   input: z.looseObject({ jobId: z.string() }),
-  permission: { "production.jobs": "View" },
+  permission: Permissions.Production.Jobs.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7888,7 +8654,7 @@ export const getJobMaterialsWithQuantityOnHand = defineServiceFn({
     locationId: z.string(),
     search: z.string().nullable().optional()
   }),
-  permission: { "production.jobs": "View" },
+  permission: Permissions.Production.Jobs.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7910,7 +8676,7 @@ export const getJobMaterialsWithQuantityOnHand = defineServiceFn({
  */
 export const getJobMaterialItemIds = defineServiceFn({
   input: z.looseObject({ jobId: z.string() }),
-  permission: { "production.jobs": "View" },
+  permission: Permissions.Production.Jobs.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7990,7 +8756,7 @@ export const getJobOrderStatusMap = defineServiceFn({
     ),
     asOfDate: z.string().optional()
   }),
-  permission: { "production.jobs": "View" },
+  permission: Permissions.Production.Jobs.View,
   async run(ctx, input) {
     return await service.getJobOrderStatusMap(
       ctx.asCaller.supabase,
@@ -8011,7 +8777,7 @@ export const getJobOrderStatusMap = defineServiceFn({
  */
 export const getJobMethodTree = defineServiceFn({
   input: z.looseObject({ jobId: z.string() }),
-  permission: { "production.jobs": "View" },
+  permission: Permissions.Production.Jobs.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8027,7 +8793,7 @@ export const getJobMethodTree = defineServiceFn({
  */
 export const getJobMaterialsByMethodId = defineServiceFn({
   input: z.looseObject({ jobMakeMethodId: z.string() }),
-  permission: { "production.jobs": "View" },
+  permission: Permissions.Production.Jobs.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8077,7 +8843,7 @@ export const getJobOperations = defineServiceFn({
  */
 export const getJobOperationDependencies = defineServiceFn({
   input: z.looseObject({ jobId: z.string() }),
-  permission: { "production.jobs": "View" },
+  permission: Permissions.Production.Jobs.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8096,7 +8862,7 @@ export const getJobOperationDependencies = defineServiceFn({
  */
 export const getJobOperationAttachments = defineServiceFn({
   input: z.looseObject({ jobOperationIds: z.array(z.string()) }),
-  permission: { "production.jobs": "View" },
+  permission: Permissions.Production.Jobs.View,
   async run(ctx, input) {
     return await service.getJobOperationAttachments(
       ctx.asCaller.supabase,
@@ -8112,7 +8878,7 @@ export const getJobOperationAttachments = defineServiceFn({
  */
 export const getJobOperationsList = defineServiceFn({
   input: z.looseObject({ jobId: z.string() }),
-  permission: { "production.jobs": "View" },
+  permission: Permissions.Production.Jobs.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8159,7 +8925,7 @@ export const getJobOperationStepRecords = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "production.jobs": "View" },
+  permission: Permissions.Production.Jobs.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -8170,6 +8936,356 @@ export const getJobOperationStepRecords = defineServiceFn({
         payload(ctx, input).build()
       )
     );
+  }
+});
+
+const inspectionTargetInput = z
+  .object({
+    serialNumber: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe("The unit's serial number. Use it for a serial part."),
+    jobId: z
+      .string()
+      .min(1)
+      .optional()
+      .describe("The job's id, for a part without serial numbers."),
+    unit: z
+      .number()
+      .int()
+      .min(1)
+      .optional()
+      .describe(
+        "With jobId: which unit of the operation, from 1. Required when the operation makes more than one."
+      ),
+    stepKey: z
+      .string()
+      .trim()
+      .min(1)
+      .describe("The Inspection step's key, set on the step in its method.")
+  })
+  .refine((t) => !!t.serialNumber !== !!t.jobId, {
+    message: "Send either serialNumber or jobId"
+  })
+  .refine((t) => t.unit === undefined || !!t.jobId, {
+    message: "unit goes with jobId: a serial number names its unit"
+  });
+
+/**
+ * Create upload links for an inspection result's files
+ *
+ * @remarks
+ * First of two calls to record a result from a device or station script.
+ * Names the step the same way as `production_recordInspectionResult`, and
+ * returns one signed upload link per file, in the step's own folder. Upload
+ * each file to its `signedUrl` with an HTTP PUT and its content type, then
+ * send each `path` with its `captureId` to `production_recordInspectionResult`.
+ * A link expires after 2 hours. A file that is never recorded is deleted by
+ * the nightly cleanup.
+ *
+ * @param target - The unit and step: `serialNumber` (or `jobId` and `unit`) and `stepKey`.
+ * @param files - One entry per file: its `captureId` (a file id of the step's spec) and `fileName`.
+ * @returns One `{ captureId, path, signedUrl, token }` per file.
+ *
+ * @mcp
+ */
+export const createInspectionResultUploads = defineServiceFn({
+  input: z.object({
+    target: inspectionTargetInput,
+    files: z
+      .array(
+        z.object({
+          captureId: z.string().min(1),
+          fileName: z.string().trim().min(1).max(200)
+        })
+      )
+      .min(1)
+      .max(20)
+  }),
+  permission: Permissions.Production.Jobs.Edit,
+  async run(ctx, input) {
+    const resolved = await resolveInspectionTarget(
+      ctx.asSystem.pg,
+      ctx.company.id,
+      inspectionTargetOf(input.target)
+    );
+    if (resolved.error) {
+      return refusal(resolved.error.category, {
+        message: resolved.error.message
+      });
+    }
+    const { spec, folder } = resolved.data;
+    const captureIds = new Set(spec.files.map((file) => file.id));
+    const unknown = input.files.find((file) => !captureIds.has(file.captureId));
+    if (unknown) {
+      return new ValidationError({
+        message: `File '${unknown.captureId}' is not part of this step`
+      });
+    }
+    const bucket = storage(ctx.asSystem.supabase).company(ctx.company.id);
+    const links = await Promise.all(
+      input.files.map(async (file) => {
+        const path = inspectionUploadPath(folder, file.fileName, nanoid());
+        const signed = await bucket.createSignedUploadUrl(path);
+        return { captureId: file.captureId, path, signed };
+      })
+    );
+    const failed = links.find((link) => link.signed.error);
+    if (failed) {
+      return new InternalError({
+        message: "Could not create an upload link",
+        cause: failed.signed.error
+      });
+    }
+    return links.map((link) => ({
+      captureId: link.captureId,
+      path: link.path,
+      signedUrl: link.signed.data!.signedUrl,
+      token: link.signed.data!.token
+    }));
+  }
+});
+
+/**
+ * Record an inspection result
+ *
+ * @remarks
+ * Records one attempt at one position of one unit on an Inspection step whose
+ * source is `device` or `either`: its verdict, metrics, extra data and files.
+ * Without a `verdict`, Carbon passes the result when every metric is within
+ * the step's limits. Each metric is stored with the limits in force now.
+ * The unit's step passes once the latest attempt at every position passes.
+ *
+ * Safe to retry: send the same `idempotencyKey` (a station can use the raw
+ * file's name) and the first answer comes back with `replayed: true`. The
+ * same key with a different request is refused.
+ *
+ * @param idempotencyKey - Unique per result in the company, up to 200 characters.
+ * @param target - The unit and step: `serialNumber` (or `jobId` and `unit`) and `stepKey`.
+ * @param position - A position key of the step; required when the step has positions.
+ * @param attempt - The attempt number at this position; left out, the next one.
+ * @param metrics - Metric key to number; only keys the step defines.
+ * @param data - Anything else worth keeping (failure mode, settings), up to 64 KB.
+ * @param failureReason - Why a failed result failed, shown to the operator, up to 500 characters. Only on a Fail; left out when the limits fail a result, Carbon names the metrics outside them.
+ * @param files - `{ captureId, path }` per uploaded file, from `production_createInspectionResultUploads`.
+ * @returns The result, its files, and the step's `outcome` for the unit.
+ *
+ * @mcp
+ */
+export const recordInspectionResult = defineServiceFn({
+  input: z.object({
+    idempotencyKey: z.string().trim().min(1).max(200),
+    target: inspectionTargetInput,
+    position: z.string().trim().min(1).nullable().optional(),
+    attempt: z.number().int().min(1).nullable().optional(),
+    occurredAt: z.iso.datetime({ offset: true }).nullable().optional(),
+    verdict: z.enum(["Pass", "Fail"]).nullable().optional(),
+    metrics: z.record(z.string(), z.number().finite()).optional(),
+    data: z.record(z.string(), z.unknown()).nullable().optional(),
+    failureReason: z.string().trim().min(1).max(500).nullable().optional(),
+    files: z
+      .array(
+        z.object({ captureId: z.string().min(1), path: z.string().min(1) })
+      )
+      .max(20)
+      .optional(),
+    source: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .default("api")
+      .describe(
+        "The station or app that sent the result, e.g. 'kolver-seating'."
+      )
+  }),
+  permission: Permissions.Production.Jobs.Edit,
+  async run(ctx, input) {
+    if (input.source === "mes") {
+      return new ValidationError({
+        message: "source 'mes' is reserved for the MES"
+      });
+    }
+    const recorded = await recordResult(
+      { db: ctx.asSystem.pg, client: ctx.asSystem.supabase },
+      {
+        companyId: ctx.company.id,
+        userId: ctx.auditUserId,
+        channel: "api",
+        input: { ...input, target: inspectionTargetOf(input.target) }
+      }
+    );
+    if (recorded.error) {
+      return refusal(recorded.error.category, {
+        message: recorded.error.message
+      });
+    }
+    // A result that decides the unit records its step, which issues the
+    // untracked parts the step owns, as an operator's record does.
+    if (!recorded.data.replayed && recorded.data.outcome.passed !== null) {
+      await service.queueStepRecordBackflush(
+        ctx,
+        recorded.data.result.jobOperationStepId
+      );
+    }
+    return recorded.data;
+  }
+});
+
+/**
+ * List inspection results
+ *
+ * @remarks
+ * Inspection results across jobs, oldest first, for analysis and export. Each
+ * row has its job, step, serial number, position, attempt, verdict, metrics
+ * (with the limits in force when recorded) and extra data. Filter by any mix
+ * of `stepKey`, `jobId`, `serialNumber`, `position`, `verdict` and an
+ * `occurredAt` range. Pages by cursor: pass `nextCursor` to get the next page;
+ * it is null on the last page.
+ *
+ * @param limit - Rows per page, up to 500 (default 100).
+ * @param cursor - The `nextCursor` of the previous page.
+ * @param includeFiles - Also list each result's file paths.
+ *
+ * @mcp read
+ */
+export const getInspectionResults = defineServiceFn({
+  input: z.object({
+    stepKey: z.string().trim().min(1).optional(),
+    jobId: z.string().min(1).optional(),
+    serialNumber: z.string().trim().min(1).optional(),
+    position: z.string().trim().min(1).optional(),
+    verdict: z.enum(["Pass", "Fail"]).optional(),
+    from: z.iso.datetime({ offset: true }).optional(),
+    to: z.iso.datetime({ offset: true }).optional(),
+    limit: z.number().int().min(1).max(500).default(100),
+    cursor: z.string().min(1).optional(),
+    includeFiles: z.boolean().default(false)
+  }),
+  permission: Permissions.Production.Jobs.View,
+  async run(ctx, input) {
+    const { limit, cursor, includeFiles, ...filters } = input;
+    const page = await listInspectionResults(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      filters,
+      limit,
+      cursor,
+      includeFiles
+    });
+    if (page.error) {
+      return refusal(page.error.category, { message: page.error.message });
+    }
+    return page.data;
+  }
+});
+
+/**
+ * Record a work-instruction step's result for one unit.
+ *
+ * @remarks
+ * Runs what the MES record window runs, with the same checks, and records the
+ * result against the operator: the signed-in caller, or the `employeeId` an
+ * API key names (code `OperatorRequired` without it). Recording a
+ * step the unit already has rewrites its result. Refused for a serial part
+ * when no open unit is named (code `UnitRequired`), a unit not open at the
+ * operation (`UnitNotOpen`), a missing required ability (`AbilityRequired`),
+ * a Measurement with no `numericValue`, an Inspection with no result or
+ * without its required photos, and a step that records a result per position
+ * (send those with `production_recordInspectionResult`). Recording a step
+ * queues the issue of one unit's worth of the untracked parts the step owns;
+ * an issue that fails (e.g. not enough stock) never undoes the record, and
+ * the part stays to be issued by hand.
+ *
+ * @param jobOperationStepId - The step, as `production_getJobOperationsByMethodId` lists an operation's steps.
+ * @param trackedEntityId - The serial unit the step is recorded for. Required for a serial part when more than one unit is open.
+ * @param index - The unit (0-based) of a part that is not serial-tracked. Defaults to 0.
+ * @param value - The result of a Value or List step, or a File step's uploaded file.
+ * @param numericValue - The result of a Measurement step.
+ * @param booleanValue - The result of a Checkbox step, or an Inspection's pass (true) or fail (false).
+ * @param userValue - A Person step's person, by user id.
+ * @param employeeId - The operator who did the work, by user id. Required with an API key (code `OperatorRequired` without it); a signed-in operator leaves it out.
+ * @param files - An Inspection step's photos, already uploaded to the company's private bucket under `{companyId}/job/{operationId}/{stepId}/`, each with the `photoCaptureId` it answers. Left out on a re-record, the record keeps its photos.
+ * @returns `id`, the record; `index`, the unit it is keyed by; and `correction`, the correction the result maps to (with the unit's earlier uses of it), or null.
+ *
+ * @mcp
+ */
+export const recordJobOperationStep = defineServiceFn({
+  input: z.object({
+    jobOperationStepId: z.string().min(1),
+    trackedEntityId: z.string().optional(),
+    index: z.number().int().min(0).default(0),
+    value: z.string().optional(),
+    numericValue: z.number().optional(),
+    booleanValue: z.boolean().optional(),
+    userValue: z.string().optional(),
+    files: z
+      .array(
+        z.object({
+          path: z.string().min(1),
+          photoCaptureId: z.string().optional()
+        })
+      )
+      .max(MAX_PHOTO_CAPTURES)
+      .default([]),
+    ...floorOperatorInput
+  }),
+  permission: Permissions.Production.Jobs.Edit,
+
+  async run(ctx, { employeeId, ...input }) {
+    const floor = await service.floorContext(ctx, employeeId);
+    const recorded = await stepRecord.recordStep(
+      service.floorWriteDeps(floor),
+      {
+        ...input,
+        companyId: floor.company.id,
+        userId: floor.auditUserId
+      }
+    );
+    if (!recorded.ok) return service.floorError(recorded);
+    await service.queueStepRecordBackflush(floor, input.jobOperationStepId);
+    return {
+      id: recorded.id,
+      index: recorded.index,
+      correction: recorded.correction
+    };
+  }
+});
+
+/**
+ * Delete a step record.
+ *
+ * @remarks
+ * Runs what the MES record window's delete runs. Deletes only a record the
+ * operator made (the signed-in caller, or the `employeeId` an API key names:
+ * code `OperatorRequired` without it), except a step that records results
+ * per position, whose record any operator may clear with the unit's results;
+ * another person's record, or one that is gone, is not found. Refused when the operator lacks the
+ * operation's required ability (code `AbilityRequired`). The record's photos
+ * go with it. Parts the step's record issued stay issued.
+ *
+ * @param id - The step record, as `production_recordJobOperationStep` or `production_getJobOperationStepRecords` returned it.
+ * @param employeeId - The operator who did the work, by user id. Required with an API key (code `OperatorRequired` without it); a signed-in operator leaves it out.
+ * @returns `id`, the deleted record.
+ *
+ * @mcp destructive
+ */
+export const deleteJobOperationStepRecord = defineServiceFn({
+  input: z.object({
+    id: z.string().min(1),
+    ...floorOperatorInput
+  }),
+  permission: Permissions.Production.Jobs.Edit,
+
+  async run(ctx, input) {
+    const floor = await service.floorContext(ctx, input.employeeId);
+    const deleted = await stepRecord.deleteOperatorStepRecord(
+      service.floorWriteDeps(floor),
+      { id: input.id, companyId: floor.company.id, userId: floor.auditUserId }
+    );
+    if (!deleted.ok) return service.floorError(deleted);
+    return { id: deleted.id };
   }
 });
 
@@ -8186,7 +9302,7 @@ export const getJobOperationStepRecords = defineServiceFn({
  */
 export const getJobOperationStepTimings = defineServiceFn({
   input: z.object({ jobOperationId: z.string() }),
-  permission: { "production.jobs": "View" },
+  permission: Permissions.Production.Jobs.View,
   async run(ctx, input) {
     const timings = unwrap(
       ctx,
@@ -8198,7 +9314,7 @@ export const getJobOperationStepTimings = defineServiceFn({
     );
     if (isServiceError(timings)) return timings;
     if (!timings)
-      return new NotFoundRefusal({ message: "Job operation not found" });
+      return new NotFoundError({ message: "Job operation not found" });
     return timings;
   }
 });
@@ -8210,7 +9326,7 @@ export const getJobOperationStepTimings = defineServiceFn({
  */
 export const getOutsideOperationsByJobId = defineServiceFn({
   input: z.looseObject({ jobId: z.string() }),
-  permission: { "production.jobs": "View" },
+  permission: Permissions.Production.Jobs.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8230,7 +9346,7 @@ export const getOutsideOperationsByJobId = defineServiceFn({
  */
 export const getProcedure = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "production.procedures": "View" },
+  permission: Permissions.Production.Procedures.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8249,7 +9365,7 @@ export const getProcedure = defineServiceFn({
  */
 export const getProcedureVersions = defineServiceFn({
   input: z.looseObject({ name: z.string(), version: z.number() }),
-  permission: { "production.procedures": "View" },
+  permission: Permissions.Production.Procedures.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8279,7 +9395,7 @@ export const getProcedures = defineServiceFn({
       .optional(),
     offset: z.number().int().default(0)
   }),
-  permission: { "production.procedures": "View" },
+  permission: Permissions.Production.Procedures.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -8299,7 +9415,7 @@ export const getProcedures = defineServiceFn({
  */
 export const getProceduresList = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "production.procedures": "View" },
+  permission: Permissions.Production.Procedures.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -8315,7 +9431,7 @@ export const getProceduresList = defineServiceFn({
  */
 export const getProductionEvent = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "production.jobs": "View" },
+  permission: Permissions.Production.Jobs.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8343,7 +9459,7 @@ export const getProductionEvents = defineServiceFn({
       .optional(),
     offset: z.number().int().default(0)
   }),
-  permission: { "production.jobs": "View" },
+  permission: Permissions.Production.Jobs.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -8389,7 +9505,7 @@ export const getProductionPlanning = defineServiceFn({
     actionTypes: z.array(z.string()).optional(),
     actionAssignees: z.array(z.string()).optional()
   }),
-  permission: { "production.materialPlanning": "View" },
+  permission: Permissions.Production.MaterialPlanning.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -8428,7 +9544,7 @@ export const getProductionProjections = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "production.demandForecasts": "View" },
+  permission: Permissions.Production.DemandForecasts.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -8450,7 +9566,7 @@ export const getProductionProjections = defineServiceFn({
  */
 export const getProductionQuantity = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "production.jobs": "View" },
+  permission: Permissions.Production.Jobs.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8478,7 +9594,7 @@ export const getProductionQuantities = defineServiceFn({
       .optional(),
     offset: z.number().int().default(0)
   }),
-  permission: { "production.jobs": "View" },
+  permission: Permissions.Production.Jobs.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -8498,7 +9614,7 @@ export const getProductionQuantities = defineServiceFn({
  */
 export const getProductionDataByOperations = defineServiceFn({
   input: z.looseObject({ jobOperationIds: z.array(z.string()) }),
-  permission: { "production.jobs": "View" },
+  permission: Permissions.Production.Jobs.View,
   async run(ctx, input) {
     return await service.getProductionDataByOperations(
       ctx.asCaller.supabase,
@@ -8530,7 +9646,7 @@ export const getPauseReasonsList = defineServiceFn({
  */
 export const getPauseReason = defineServiceFn({
   input: z.looseObject({ pauseReasonId: z.string() }),
-  permission: { "production.pauseReasons": "View" },
+  permission: Permissions.Production.PauseReasons.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8558,7 +9674,7 @@ export const getPauseReasons = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "production.pauseReasons": "View" },
+  permission: Permissions.Production.PauseReasons.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -8594,7 +9710,7 @@ export const getScrapReasonsList = defineServiceFn({
  */
 export const getScrapReason = defineServiceFn({
   input: z.looseObject({ scrapReasonId: z.string() }),
-  permission: { "production.scrapReasons": "View" },
+  permission: Permissions.Production.ScrapReasons.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8620,7 +9736,7 @@ export const getScrapReasons = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "production.scrapReasons": "View" },
+  permission: Permissions.Production.ScrapReasons.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -8662,7 +9778,7 @@ export const getTrackedEntityByJobId = defineServiceFn({
  */
 export const getTrackedEntitiesByJobId = defineServiceFn({
   input: z.looseObject({ jobId: z.string() }),
-  permission: { "production.jobs": "View" },
+  permission: Permissions.Production.Jobs.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8686,7 +9802,7 @@ export const getTrackedEntitiesByJobId = defineServiceFn({
  */
 export const getJobReceiptSnapshot = defineServiceFn({
   input: z.looseObject({ jobId: z.string() }),
-  permission: { "production.jobs": "View" },
+  permission: Permissions.Production.Jobs.View,
   async run(ctx, input) {
     return await service.getJobReceiptSnapshot(
       ctx.asSystem.pg,
@@ -8718,7 +9834,7 @@ export const getProductionRecord = defineServiceFn({
       .union([z.literal("live"), z.coerce.number().int().positive()])
       .optional()
   }),
-  permission: { "production.jobs": "View" },
+  permission: Permissions.Production.Jobs.View,
   async run(ctx, { jobId, version }) {
     const db = ctx.asSystem.pg;
     const companyId = ctx.company.id;
@@ -8728,7 +9844,7 @@ export const getProductionRecord = defineServiceFn({
       getCompanyTimeZone(db, companyId)
     ]);
     if (!job)
-      return new NotFoundRefusal({ message: "The job could not be found." });
+      return new NotFoundError({ message: "The job could not be found." });
     const reviewed = versions.find((v) => v.status === "Reviewed") ?? null;
     const confirmed = versions.find((v) => v.status === "Confirmed") ?? null;
     const selected =
@@ -8738,7 +9854,7 @@ export const getProductionRecord = defineServiceFn({
           ? reviewed
           : (versions.find((v) => v.version === version) ?? undefined);
     if (selected === undefined) {
-      return new NotFoundRefusal({
+      return new NotFoundError({
         message: "This version of the production record does not exist."
       });
     }
@@ -8753,13 +9869,13 @@ export const getProductionRecord = defineServiceFn({
     if (!selected || comparesConfirmed) {
       live = await loadProductionRecord(db, companyId, jobId, { timeZone });
       if (!live)
-        return new NotFoundRefusal({ message: "The job could not be found." });
+        return new NotFoundError({ message: "The job could not be found." });
     }
     const record = selected
       ? await service.getProductionRecordSnapshot(db, companyId, selected.id)
       : (live?.record ?? null);
     if (!record) {
-      return new NotFoundRefusal({
+      return new NotFoundError({
         message: "This version of the production record does not exist."
       });
     }
@@ -8805,7 +9921,7 @@ export const reviewProductionRecord = defineServiceFn({
     jobId: z.string(),
     correctionReason: z.string().trim().max(2000).optional()
   }),
-  permission: { "production.jobs": "Edit" },
+  permission: Permissions.Production.Jobs.Edit,
   async run(ctx, { jobId, correctionReason }) {
     const timeZone = await getCompanyTimeZone(ctx.asSystem.pg, ctx.company.id);
     const result = await ctx.transaction((tx) =>
@@ -8848,7 +9964,7 @@ export const confirmProductionRecord = defineServiceFn({
     recordId: z.string().min(1),
     snapshotHash: z.string().min(1)
   }),
-  permission: { "production.jobs": "Full" },
+  permission: Permissions.Production.Jobs.Full,
   async run(ctx, { jobId, recordId, snapshotHash }) {
     const timeZone = await getCompanyTimeZone(ctx.asSystem.pg, ctx.company.id);
     const result = await ctx.transaction((tx) =>
@@ -8874,7 +9990,7 @@ export const confirmProductionRecord = defineServiceFn({
  */
 export const recalculateJobRequirements = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "production.jobs": "Edit" },
+  permission: Permissions.Production.Jobs.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8919,7 +10035,7 @@ export const runMRP = defineServiceFn({
     ]),
     id: z.string()
   }),
-  permission: { "production.materialPlanning": "Edit" },
+  permission: Permissions.Production.MaterialPlanning.Edit,
   async run(ctx, { type, id }) {
     return unwrap(
       ctx,
@@ -8959,7 +10075,7 @@ export const updateJobBatchNumber = defineServiceFn({
     trackedEntityId: z.string().min(1),
     value: z.string().nullable()
   }),
-  permission: { "production.jobs": "Edit" },
+  permission: Permissions.Production.Jobs.Edit,
   async run(ctx, input) {
     // As the system, as the job page always wrote it: a unit's row is
     // inventory's under RLS, and the field needs Edit on production.jobs only.
@@ -8975,9 +10091,9 @@ export const updateJobBatchNumber = defineServiceFn({
     if ("error" in result) return unwrap(ctx, result);
     switch (result.status) {
       case "locked":
-        return new RuleRefusal({ message: JOB_LOCKED_MESSAGE });
+        return new RuleError({ message: JOB_LOCKED_MESSAGE });
       case "notUnit":
-        return new NotFoundRefusal({
+        return new NotFoundError({
           message: "The unit is not one of this job's"
         });
       case "renamed":
@@ -8987,27 +10103,29 @@ export const updateJobBatchNumber = defineServiceFn({
 });
 
 /**
- * List what stands between jobs and release, and the Draft purchase orders each outside supplier could use.
+ * List what stands between jobs and release, and the Draft or Planned Outside Processing purchase orders, in its currency, each outside supplier could use.
  *
  * @remarks
  * Returns `jobs`, one entry per job with its blocking problems (nothing to
  * make, manufacturing blocked, assemblies without operations, outside
  * operations without a supplier, Make to Asset errors, materials without a
  * storage unit) and its `supplierIds`, and `suppliers`, each with the Draft
- * purchase orders the outside operations may be added to.
+ * purchase orders the outside operations may be added to. An order with no
+ * currency is in the company's.
  *
  * @mcp read
  */
 export const getJobReleaseReadiness = defineServiceFn({
   input: z.looseObject({ jobIds: z.array(z.string()) }),
-  permission: { "production.jobs": "View" },
+  permission: Permissions.Production.Jobs.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.getJobReleaseReadiness(
         ctx.asCaller.supabase,
         input.jobIds,
-        ctx.company.id
+        ctx.company.id,
+        ctx.asSystem.supabase
       )
     );
   }
@@ -9029,7 +10147,7 @@ export const updateJobMaterialOrder = defineServiceFn({
   input: z.looseObject({
     updates: z.array(z.looseObject({ id: z.string(), order: z.number() }))
   }),
-  permission: { "production.jobs": "Edit" },
+  permission: Permissions.Production.Jobs.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9057,7 +10175,7 @@ export const updateJobOperationStepOrder = defineServiceFn({
   input: z.looseObject({
     updates: z.array(z.looseObject({ id: z.string(), sortOrder: z.number() }))
   }),
-  permission: { "production.jobs": "Edit" },
+  permission: Permissions.Production.Jobs.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9083,7 +10201,7 @@ export const updateJobOperationStepOrder = defineServiceFn({
  */
 export const updateKanbanJob = defineServiceFn({
   input: z.looseObject({ id: z.string(), jobId: z.string().nullable() }),
-  permission: { "inventory.kanbans": "Edit" },
+  permission: Permissions.Inventory.Kanbans.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9112,7 +10230,10 @@ const stepOrderInput = z.object({
  */
 export const updateQuoteOperationStepOrder = defineServiceFn({
   input: stepOrderInput,
-  permission: { "sales.quotes": "Edit", "production.jobs": "Edit" },
+  permission: Permissions.all(
+    Permissions.Sales.Quotes.Edit,
+    Permissions.Production.Jobs.Edit
+  ),
   async run(ctx, { operationId, updates }) {
     await updateSortOrder(ctx.asSystem.pg, {
       table: "quoteOperationStep",
@@ -9147,13 +10268,13 @@ export const updateMethodOperationStepOrder = defineServiceFn({
       id: operationId,
       companyId: ctx.company.id
     });
-    if (!lock.ok) return new RuleRefusal({ message: lock.message });
+    if (!lock.ok) return new RuleError({ message: lock.message });
     const refusal = await methodStepRefusal(
       ctx.asCaller.supabase,
       ctx.company.id,
       { operationId }
     );
-    if (refusal) return new RuleRefusal({ message: refusal });
+    if (refusal) return new RuleError({ message: refusal });
     await updateSortOrder(ctx.asSystem.pg, {
       table: "methodOperationStep",
       column: "sortOrder",
@@ -9182,7 +10303,7 @@ export const updateProcedureStepOrder = defineServiceFn({
   input: z.looseObject({
     updates: z.array(z.looseObject({ id: z.string(), sortOrder: z.number() }))
   }),
-  permission: { "production.procedures": "Edit" },
+  permission: Permissions.Production.Procedures.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9253,7 +10374,7 @@ export const insertJob = defineServiceFn({
       })
       .optional()
   }),
-  permission: { "production.jobs": "Create" },
+  permission: Permissions.Production.Jobs.Create,
   async run(ctx, { options, ...job }) {
     const refusal = await jobCreationRefusal(ctx, job);
     if (refusal) return refusal;
@@ -9311,6 +10432,7 @@ export const createJobOperationStep = defineServiceFn({
     minValue: z.number().nullable().optional(),
     maxValue: z.number().nullable().optional(),
     listValues: z.array(z.string()).optional(),
+    ...stepResultSpecFields,
     sortOrder: z.number().min(0).optional(),
     id: z
       .string()
@@ -9318,7 +10440,7 @@ export const createJobOperationStep = defineServiceFn({
       .optional(),
     updatedAt: z.string().optional()
   }),
-  permission: { "production.jobs": "Create" },
+  permission: Permissions.Production.Jobs.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9360,12 +10482,13 @@ export const updateJobOperationStep = defineServiceFn({
       minValue: z.number().nullable().optional(),
       maxValue: z.number().nullable().optional(),
       listValues: z.array(z.string()).optional(),
+      ...stepResultSpecFields,
       sortOrder: z.number().min(0).optional(),
       id: z.string().describe("The id of the record to change.").optional(),
       updatedAt: z.string().optional()
     })
     .required({ id: true }),
-  permission: { "production.jobs": "Edit" },
+  permission: Permissions.Production.Jobs.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9390,7 +10513,7 @@ export const updateJobOperationStep = defineServiceFn({
  */
 export const duplicateJobOperationStep = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "production.jobs": "Create" },
+  permission: Permissions.Production.Jobs.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9426,7 +10549,7 @@ export const createJobOperationStepSlide = defineServiceFn({
       .optional(),
     updatedAt: z.string().optional()
   }),
-  permission: { "production.jobs": "Create" },
+  permission: Permissions.Production.Jobs.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9463,7 +10586,7 @@ export const updateJobOperationStepSlide = defineServiceFn({
       updatedAt: z.string().optional()
     })
     .required({ id: true }),
-  permission: { "production.jobs": "Edit" },
+  permission: Permissions.Production.Jobs.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9493,7 +10616,7 @@ export const createJobOperationParameter = defineServiceFn({
       .optional(),
     updatedAt: z.string().optional()
   }),
-  permission: { "production.jobs": "Create" },
+  permission: Permissions.Production.Jobs.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9523,7 +10646,7 @@ export const updateJobOperationParameter = defineServiceFn({
       updatedAt: z.string().optional()
     })
     .required({ id: true }),
-  permission: { "production.jobs": "Edit" },
+  permission: Permissions.Production.Jobs.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9554,7 +10677,7 @@ export const createJobOperationTool = defineServiceFn({
       .optional(),
     updatedAt: z.string().optional()
   }),
-  permission: { "production.jobs": "Create" },
+  permission: Permissions.Production.Jobs.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9586,7 +10709,7 @@ export const updateJobOperationTool = defineServiceFn({
       updatedAt: z.string().optional()
     })
     .required({ id: true }),
-  permission: { "production.jobs": "Edit" },
+  permission: Permissions.Production.Jobs.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9621,7 +10744,7 @@ export const setJobMaterialStepLink = defineServiceFn({
     linked: z.boolean(),
     quantity: z.number().nullable().optional()
   }),
-  permission: { "production.jobs": "Edit" },
+  permission: Permissions.Production.Jobs.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9655,7 +10778,7 @@ export const setJobOperationToolStepLink = defineServiceFn({
     jobOperationStepId: z.string(),
     linked: z.boolean()
   }),
-  permission: { "production.jobs": "Edit" },
+  permission: Permissions.Production.Jobs.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9688,11 +10811,8 @@ export const upsertMakeMethodFromJob = defineServiceFn({
   input: saveMethodInput,
   permission: itemRule("Edit", { id: "targetId", from: "makeMethod" }),
   async run(ctx, input) {
-    if (!ctx.can({ "production.jobs": "Edit" })) {
-      return new ForbiddenRefusal({
-        message: "Saving a job's method needs Edit on Jobs"
-      });
-    }
+    const lacking = ctx.lacks(Permissions.Production.Jobs.Edit);
+    if (lacking) return lacking;
     const refusal = await saveMethodRefusal(ctx, input.targetId);
     if (refusal) return refusal;
     return unwrap(
@@ -9720,11 +10840,8 @@ export const upsertMakeMethodFromJobMethod = defineServiceFn({
   input: saveMethodInput,
   permission: itemRule("Edit", { id: "targetId", from: "makeMethod" }),
   async run(ctx, input) {
-    if (!ctx.can({ "production.jobs": "Edit" })) {
-      return new ForbiddenRefusal({
-        message: "Saving a job's method needs Edit on Jobs"
-      });
-    }
+    const lacking = ctx.lacks(Permissions.Production.Jobs.Edit);
+    if (lacking) return lacking;
     const refusal = await saveMethodRefusal(ctx, input.targetId);
     if (refusal) return refusal;
     return unwrap(
@@ -9759,7 +10876,7 @@ export const createProcedure = defineServiceFn({
     content: optionalTiptapDoc,
     copyFromId: z.string().optional()
   }),
-  permission: { "production.procedures": "Create" },
+  permission: Permissions.Production.Procedures.Create,
   async run(ctx, input) {
     // A create only creates: an `id` would make the upsert below change
     // an existing record instead.
@@ -9793,7 +10910,7 @@ export const updateProcedure = defineServiceFn({
       id: z.string().describe("The id of the record to change.").optional()
     })
     .required({ id: true }),
-  permission: { "production.procedures": "Edit" },
+  permission: Permissions.Production.Procedures.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9837,9 +10954,10 @@ export const createProcedureStep = defineServiceFn({
     minValue: z.number().min(0).optional(),
     maxValue: z.number().min(0).optional(),
     listValues: z.array(z.string()).optional(),
+    ...stepResultSpecFields,
     sortOrder: z.number().min(0).optional()
   }),
-  permission: { "production.procedures": "Create" },
+  permission: Permissions.Production.Procedures.Create,
   async run(ctx, input) {
     // A create only creates: an `id` would make the upsert below change
     // an existing record instead.
@@ -9883,11 +11001,12 @@ export const updateProcedureStep = defineServiceFn({
       minValue: z.number().min(0).optional(),
       maxValue: z.number().min(0).optional(),
       listValues: z.array(z.string()).optional(),
+      ...stepResultSpecFields,
       sortOrder: z.number().min(0).optional(),
       id: z.string().describe("The id of the record to change.").optional()
     })
     .required({ id: true }),
-  permission: { "production.procedures": "Edit" },
+  permission: Permissions.Production.Procedures.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9912,7 +11031,7 @@ export const createProcedureParameter = defineServiceFn({
     key: z.string().min(1),
     value: z.string().min(1)
   }),
-  permission: { "production.procedures": "Create" },
+  permission: Permissions.Production.Procedures.Create,
   async run(ctx, input) {
     // A create only creates: an `id` would make the upsert below change
     // an existing record instead.
@@ -9944,7 +11063,7 @@ export const updateProcedureParameter = defineServiceFn({
       id: z.string().describe("The id of the record to change.").optional()
     })
     .required({ id: true }),
-  permission: { "production.procedures": "Edit" },
+  permission: Permissions.Production.Procedures.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9969,7 +11088,7 @@ export const createPauseReason = defineServiceFn({
     name: z.string().min(1),
     customFields: customFieldValues.optional()
   }),
-  permission: { "production.pauseReasons": "Create" },
+  permission: Permissions.Production.PauseReasons.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -9992,7 +11111,7 @@ export const updatePauseReason = defineServiceFn({
     name: z.string().min(1),
     customFields: customFieldValues.optional()
   }),
-  permission: { "production.pauseReasons": "Edit" },
+  permission: Permissions.Production.PauseReasons.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10018,7 +11137,7 @@ export const createScrapReason = defineServiceFn({
       .describe("Leave out. The new record gets its own id.")
       .optional()
   }),
-  permission: { "production.scrapReasons": "Create" },
+  permission: Permissions.Production.ScrapReasons.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10047,7 +11166,7 @@ export const updateScrapReason = defineServiceFn({
       id: z.string().describe("The id of the record to change.").optional()
     })
     .required({ id: true }),
-  permission: { "production.scrapReasons": "Edit" },
+  permission: Permissions.Production.ScrapReasons.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10068,7 +11187,7 @@ export const updateScrapReason = defineServiceFn({
  */
 export const getPeopleAssignments = defineServiceFn({
   input: z.looseObject({ locationId: z.string(), date: z.string() }),
-  permission: { "production.resourcePlanning": "View" },
+  permission: Permissions.Production.ResourcePlanning.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10090,7 +11209,7 @@ export const getPeopleAssignments = defineServiceFn({
  */
 export const getPeopleAbsences = defineServiceFn({
   input: z.looseObject({ date: z.string() }),
-  permission: { "production.resourcePlanning": "View" },
+  permission: Permissions.Production.ResourcePlanning.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10117,7 +11236,7 @@ export const getPeopleAssignmentsRange = defineServiceFn({
     startDate: z.string(),
     endDate: z.string()
   }),
-  permission: { "production.resourcePlanning": "View" },
+  permission: Permissions.Production.ResourcePlanning.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10140,7 +11259,7 @@ export const getPeopleAssignmentsRange = defineServiceFn({
  */
 export const getPeopleAbsencesRange = defineServiceFn({
   input: z.looseObject({ startDate: z.string(), endDate: z.string() }),
-  permission: { "production.resourcePlanning": "View" },
+  permission: Permissions.Production.ResourcePlanning.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10173,7 +11292,7 @@ export const getPeopleCapacityOperations = defineServiceFn({
     startDate: z.string().nullable(),
     endDate: z.string()
   }),
-  permission: { "production.resourcePlanning": "View" },
+  permission: Permissions.Production.ResourcePlanning.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10193,7 +11312,7 @@ export const getPeopleCapacityOperations = defineServiceFn({
  */
 export const getWorkCenterShifts = defineServiceFn({
   input: z.looseObject({ workCenterIds: z.array(z.string()) }),
-  permission: { "production.resourcePlanning": "View" },
+  permission: Permissions.Production.ResourcePlanning.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10220,7 +11339,7 @@ export const getWorkCenterShifts = defineServiceFn({
  */
 export const getWorkCenterReservationsRange = defineServiceFn({
   input: z.looseObject({ startAt: z.string(), endAt: z.string() }),
-  permission: { "production.resourcePlanning": "View" },
+  permission: Permissions.Production.ResourcePlanning.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10240,7 +11359,7 @@ export const getWorkCenterReservationsRange = defineServiceFn({
  */
 export const getLocationEmployees = defineServiceFn({
   input: z.looseObject({ locationId: z.string() }),
-  permission: { "production.resourcePlanning": "View" },
+  permission: Permissions.Production.ResourcePlanning.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10260,7 +11379,7 @@ export const getLocationEmployees = defineServiceFn({
  */
 export const getWorkCenterRequiredAbilities = defineServiceFn({
   input: z.looseObject({ locationId: z.string() }),
-  permission: { "production.resourcePlanning": "View" },
+  permission: Permissions.Production.ResourcePlanning.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10280,7 +11399,7 @@ export const getWorkCenterRequiredAbilities = defineServiceFn({
  */
 export const getActiveEmployeeAbilities = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "production.resourcePlanning": "View" },
+  permission: Permissions.Production.ResourcePlanning.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -10320,7 +11439,7 @@ export const notifyScheduleInputsChanged = defineServiceFn({
     reason: z.string(),
     entityId: z.string().optional()
   }),
-  permission: { "production.jobs": "Edit" },
+  permission: Permissions.Production.Jobs.Edit,
   async run(ctx, input) {
     const sent = await service.notifyScheduleInputsChanged(
       ctx.company.id,
@@ -10329,7 +11448,7 @@ export const notifyScheduleInputsChanged = defineServiceFn({
       input.entityId
     );
     if (!sent)
-      return new UnavailableRefusal({ message: "The scheduler was not told" });
+      return new UnavailableError({ message: "The scheduler was not told" });
   }
 });
 
@@ -10344,7 +11463,7 @@ export const notifyScheduleInputsChanged = defineServiceFn({
  */
 export const getUnbatchedBatchableOperationCount = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "production.jobs": "View" },
+  permission: Permissions.Production.Jobs.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -10373,7 +11492,7 @@ export const getJobOperationBatches = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "production.batches": "View" },
+  permission: Permissions.Production.Batches.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -10395,7 +11514,7 @@ export const getJobOperationBatches = defineServiceFn({
  */
 export const getJobOperationBatchMemberStats = defineServiceFn({
   input: z.looseObject({ batchIds: z.array(z.string()) }),
-  permission: { "production.batches": "View" },
+  permission: Permissions.Production.Batches.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10417,7 +11536,7 @@ export const getJobOperationBatchMemberStats = defineServiceFn({
  */
 export const getJobOperationBatchMembers = defineServiceFn({
   input: z.looseObject({ batchIds: z.array(z.string()) }),
-  permission: { "production.batches": "View" },
+  permission: Permissions.Production.Batches.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10437,7 +11556,7 @@ export const getJobOperationBatchMembers = defineServiceFn({
  */
 export const getBatchOutputLots = defineServiceFn({
   input: z.looseObject({ batchId: z.string() }),
-  permission: { "production.batches": "View" },
+  permission: Permissions.Production.Batches.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10481,7 +11600,7 @@ export const getJobOperationBatchWithMembers = defineServiceFn({
  */
 export const getJobOperationBatchEvents = defineServiceFn({
   input: z.looseObject({ batchId: z.string() }),
-  permission: { "production.batches": "View" },
+  permission: Permissions.Production.Batches.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10501,7 +11620,7 @@ export const getJobOperationBatchEvents = defineServiceFn({
  */
 export const getBatchableOperations = defineServiceFn({
   input: z.looseObject({ locationId: z.string(), processId: z.string() }),
-  permission: { "production.batches": "View" },
+  permission: Permissions.Production.Batches.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10537,7 +11656,7 @@ export const getBatchableProcesses = defineServiceFn({
  */
 export const getAssemblyInstruction = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "production.assemblies": "View" },
+  permission: Permissions.Production.Assemblies.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10566,7 +11685,7 @@ export const getAssemblyInstructions = defineServiceFn({
     limit: z.number().optional(),
     offset: z.number().optional()
   }),
-  permission: { "production.assemblies": "View" },
+  permission: Permissions.Production.Assemblies.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -10585,7 +11704,7 @@ export const getAssemblyInstructions = defineServiceFn({
  */
 export const getAssemblyInstructionsForItem = defineServiceFn({
   input: z.looseObject({ itemId: z.string() }),
-  permission: { "production.assemblies": "View" },
+  permission: Permissions.Production.Assemblies.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10605,7 +11724,7 @@ export const getAssemblyInstructionsForItem = defineServiceFn({
  */
 export const getAssemblyInstructionSteps = defineServiceFn({
   input: z.looseObject({ assemblyInstructionId: z.string() }),
-  permission: { "production.assemblies": "View" },
+  permission: Permissions.Production.Assemblies.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10640,7 +11759,7 @@ export const upsertAssemblyInstruction = defineServiceFn({
     modelUploadId: z.string(),
     itemId: z.string().nullable().optional()
   }),
-  permission: { "production.assemblies": "Edit" },
+  permission: Permissions.Production.Assemblies.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10669,7 +11788,7 @@ export const updateAssemblyInstructionStatus = defineServiceFn({
     id: z.string(),
     data: z.looseObject({ status: z.enum(["Draft", "Published", "Archived"]) })
   }),
-  permission: { "production.assemblies": "Edit" },
+  permission: Permissions.Production.Assemblies.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10696,7 +11815,7 @@ export const getAssemblyInstructionVersions = defineServiceFn({
     id: z.string(),
     rootInstructionId: z.string().nullable().optional()
   }),
-  permission: { "production.assemblies": "View" },
+  permission: Permissions.Production.Assemblies.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10722,7 +11841,7 @@ export const getAssemblyInstructionVersions = defineServiceFn({
  */
 export const copyAssemblyInstructionAsVersion = defineServiceFn({
   input: z.looseObject({ copyFromId: z.string() }),
-  permission: { "production.assemblies": "Create" },
+  permission: Permissions.Production.Assemblies.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10746,7 +11865,7 @@ export const copyAssemblyInstructionAsVersion = defineServiceFn({
  */
 export const activateAssemblyInstructionVersion = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "production.assemblies": "Edit" },
+  permission: Permissions.Production.Assemblies.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10773,7 +11892,7 @@ export const activateAssemblyInstructionVersion = defineServiceFn({
  */
 export const deleteAssemblyInstruction = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "production.assemblies": "Full" },
+  permission: Permissions.Production.Assemblies.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -10823,6 +11942,7 @@ export const upsertAssemblyInstructionStep = defineServiceFn({
     minValue: z.number().nullable().optional(),
     maxValue: z.number().nullable().optional(),
     listValues: z.array(z.string()).nullable().optional(),
+    ...stepResultSpecFields,
     componentNodeIds: z.array(z.string()).optional(),
     motion: z
       .union([
@@ -10914,7 +12034,7 @@ export const upsertAssemblyInstructionStep = defineServiceFn({
     assemblyInstructionId: z.string(),
     sortOrder: z.number().optional()
   }),
-  permission: { "production.assemblies": "Edit" },
+  permission: Permissions.Production.Assemblies.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -11026,7 +12146,7 @@ export const updateAssemblyStepMotion = defineServiceFn({
       .optional(),
     reset: z.boolean().optional()
   }),
-  permission: { "production.assemblies": "Edit" },
+  permission: Permissions.Production.Assemblies.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -11057,7 +12177,7 @@ export const updateAssemblyStepHiddenComponents = defineServiceFn({
     assemblyInstructionId: z.string(),
     hiddenComponentNodeIds: z.array(z.string())
   }),
-  permission: { "production.assemblies": "Edit" },
+  permission: Permissions.Production.Assemblies.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -11084,7 +12204,7 @@ export const makeAssemblySubAssembly = defineServiceFn({
     assemblyInstructionId: z.string(),
     stepId: z.string()
   }),
-  permission: { "production.assemblies": "Edit" },
+  permission: Permissions.Production.Assemblies.Edit,
   async run(ctx, input) {
     return await service.makeAssemblySubAssembly(
       ctx.asSystem.pg,
@@ -11218,7 +12338,7 @@ export const insertAssemblyInstructionStep = defineServiceFn({
     assemblyInstructionId: z.string(),
     parentStepId: z.string().optional()
   }),
-  permission: { "production.assemblies": "Create" },
+  permission: Permissions.Production.Assemblies.Create,
   async run(ctx, input) {
     return await service.insertAssemblyInstructionStep(
       ctx.asSystem.pg,
@@ -11247,7 +12367,7 @@ export const updateAssemblySubAssembly = defineServiceFn({
     title: z.string().optional(),
     usedInStepId: z.string().nullable().optional()
   }),
-  permission: { "production.assemblies": "Edit" },
+  permission: Permissions.Production.Assemblies.Edit,
   async run(ctx, input) {
     return await service.updateAssemblySubAssembly(
       ctx.asSystem.pg,
@@ -11268,7 +12388,7 @@ export const ungroupAssemblySubAssembly = defineServiceFn({
     assemblyInstructionId: z.string(),
     headerId: z.string()
   }),
-  permission: { "production.assemblies": "Edit" },
+  permission: Permissions.Production.Assemblies.Edit,
   async run(ctx, input) {
     return await service.ungroupAssemblySubAssembly(
       ctx.asSystem.pg,
@@ -11293,7 +12413,7 @@ export const deleteAssemblySubAssembly = defineServiceFn({
     assemblyInstructionId: z.string(),
     headerId: z.string()
   }),
-  permission: { "production.assemblies": "Full" },
+  permission: Permissions.Production.Assemblies.Full,
   async run(ctx, input) {
     return await service.deleteAssemblySubAssembly(
       ctx.asSystem.pg,
@@ -11318,7 +12438,7 @@ export const updateAssemblyInstructionStepStatus = defineServiceFn({
     id: z.string(),
     data: z.looseObject({ status: z.enum(["Todo", "Review", "Done"]) })
   }),
-  permission: { "production.assemblies": "Edit" },
+  permission: Permissions.Production.Assemblies.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -11356,7 +12476,7 @@ export const updateAssemblyInstructionStepOrder = defineServiceFn({
       })
     )
   }),
-  permission: { "production.assemblies": "Edit" },
+  permission: Permissions.Production.Assemblies.Edit,
   async run(ctx, input) {
     return await service.updateAssemblyInstructionStepOrder(
       ctx.asSystem.pg,
@@ -11378,7 +12498,7 @@ export const updateAssemblyInstructionStepOrder = defineServiceFn({
  */
 export const deleteAssemblyInstructionStep = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "production.assemblies": "Full" },
+  permission: Permissions.Production.Assemblies.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -11399,7 +12519,7 @@ export const deleteAssemblyInstructionStep = defineServiceFn({
  */
 export const getAssemblyInstructionStepSlides = defineServiceFn({
   input: z.looseObject({ stepIds: z.array(z.string()) }),
-  permission: { "production.assemblies": "View" },
+  permission: Permissions.Production.Assemblies.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -11435,7 +12555,7 @@ export const createAssemblyInstructionStepSlide = defineServiceFn({
       .optional(),
     updatedAt: z.string().optional()
   }),
-  permission: { "production.assemblies": "Create" },
+  permission: Permissions.Production.Assemblies.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -11472,7 +12592,7 @@ export const updateAssemblyInstructionStepSlide = defineServiceFn({
       updatedAt: z.string().optional()
     })
     .required({ id: true }),
-  permission: { "production.assemblies": "Edit" },
+  permission: Permissions.Production.Assemblies.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -11495,7 +12615,7 @@ export const updateAssemblyInstructionStepSlide = defineServiceFn({
  */
 export const deleteAssemblyInstructionStepSlide = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "production.assemblies": "Full" },
+  permission: Permissions.Production.Assemblies.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -11516,7 +12636,7 @@ export const deleteAssemblyInstructionStepSlide = defineServiceFn({
  */
 export const getAssemblyInstructionStepTools = defineServiceFn({
   input: z.looseObject({ stepIds: z.array(z.string()) }),
-  permission: { "production.assemblies": "View" },
+  permission: Permissions.Production.Assemblies.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -11550,7 +12670,7 @@ export const upsertAssemblyInstructionStepTool = defineServiceFn({
     quantity: z.number().optional(),
     sortOrder: z.number().optional()
   }),
-  permission: { "production.assemblies": "Edit" },
+  permission: Permissions.Production.Assemblies.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -11573,7 +12693,7 @@ export const upsertAssemblyInstructionStepTool = defineServiceFn({
  */
 export const deleteAssemblyInstructionStepTool = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "production.assemblies": "Full" },
+  permission: Permissions.Production.Assemblies.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -11594,7 +12714,7 @@ export const deleteAssemblyInstructionStepTool = defineServiceFn({
  */
 export const getAssemblyInstructionStepMaterials = defineServiceFn({
   input: z.looseObject({ stepIds: z.array(z.string()) }),
-  permission: { "production.assemblies": "View" },
+  permission: Permissions.Production.Assemblies.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -11628,7 +12748,7 @@ export const upsertAssemblyInstructionStepMaterial = defineServiceFn({
     quantity: z.number().nullable().optional(),
     sortOrder: z.number().optional()
   }),
-  permission: { "production.assemblies": "Edit" },
+  permission: Permissions.Production.Assemblies.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -11655,7 +12775,7 @@ export const updateAssemblyInstructionStepMaterialOrder = defineServiceFn({
     assemblyInstructionId: z.string(),
     updates: z.array(z.looseObject({ id: z.string(), sortOrder: z.number() }))
   }),
-  permission: { "production.assemblies": "Edit" },
+  permission: Permissions.Production.Assemblies.Edit,
   async run(ctx, input) {
     return await service.updateAssemblyInstructionStepMaterialOrder(
       ctx.asSystem.pg,
@@ -11678,7 +12798,7 @@ export const updateAssemblyInstructionStepMaterialOrder = defineServiceFn({
  */
 export const deleteAssemblyInstructionStepMaterial = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "production.assemblies": "Full" },
+  permission: Permissions.Production.Assemblies.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -11699,7 +12819,7 @@ export const deleteAssemblyInstructionStepMaterial = defineServiceFn({
  */
 export const getAssemblyUnits = defineServiceFn({
   input: z.looseObject({ modelUploadId: z.string() }),
-  permission: { "production.assemblies": "View" },
+  permission: Permissions.Production.Assemblies.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -11731,7 +12851,7 @@ export const upsertAssemblyUnit = defineServiceFn({
     componentNodeIds: z.array(z.string()),
     itemId: z.string().nullable().optional()
   }),
-  permission: { "production.assemblies": "Edit" },
+  permission: Permissions.Production.Assemblies.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -11753,7 +12873,7 @@ export const upsertAssemblyUnit = defineServiceFn({
  */
 export const deleteAssemblyUnit = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "production.assemblies": "Full" },
+  permission: Permissions.Production.Assemblies.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -11776,7 +12896,7 @@ export const deleteAssemblyUnit = defineServiceFn({
  */
 export const getLatestAssemblyPlanJob = defineServiceFn({
   input: z.looseObject({ modelUploadId: z.string() }),
-  permission: { "production.assemblies": "View" },
+  permission: Permissions.Production.Assemblies.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -11801,7 +12921,7 @@ export const getLatestAssemblyPlanJob = defineServiceFn({
  */
 export const getAssemblyPlanJson = defineServiceFn({
   input: z.looseObject({ modelUploadId: z.string() }),
-  permission: { "production.assemblies": "View" },
+  permission: Permissions.Production.Assemblies.View,
   async run(ctx, input) {
     return await service.getAssemblyPlanJson(
       ctx.asCaller.supabase,
@@ -11819,7 +12939,7 @@ export const getAssemblyPlanJson = defineServiceFn({
  */
 export const getAssemblyComponentMappings = defineServiceFn({
   input: z.looseObject({ modelUploadId: z.string() }),
-  permission: { "production.assemblies": "View" },
+  permission: Permissions.Production.Assemblies.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -11842,7 +12962,7 @@ export const getAssemblyComponentMappings = defineServiceFn({
  */
 export const deleteAssemblyComponentMapping = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "production.assemblies": "Full" },
+  permission: Permissions.Production.Assemblies.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -11865,7 +12985,7 @@ export const deleteAssemblyComponentMapping = defineServiceFn({
  */
 export const getFlattenedBomMaterials = defineServiceFn({
   input: z.looseObject({ itemId: z.string() }),
-  permission: { "production.assemblies": "View" },
+  permission: Permissions.Production.Assemblies.View,
   async run(ctx, input) {
     return await service.getFlattenedBomMaterials(
       ctx.asCaller.supabase,
@@ -11891,7 +13011,7 @@ export const getFlattenedBomMaterials = defineServiceFn({
  */
 export const createJobDocumentUploadUrl = defineServiceFn({
   input: z.looseObject({ jobId: z.string(), name: z.string() }),
-  permission: { "production.jobs": "Create" },
+  permission: Permissions.Production.Jobs.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -11921,7 +13041,7 @@ export const createJobDocumentUploadUrl = defineServiceFn({
  */
 export const getJobDocumentDownloadUrl = defineServiceFn({
   input: z.object({ jobId: z.string().min(1), name: z.string().min(1) }),
-  permission: { "production.jobs": "View" },
+  permission: Permissions.Production.Jobs.View,
   async run(ctx, { jobId, name }) {
     return signRecordFileUrl(ctx, {
       folder: "job",

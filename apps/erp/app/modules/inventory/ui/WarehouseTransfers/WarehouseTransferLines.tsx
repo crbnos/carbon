@@ -37,9 +37,12 @@ import { LuArrowRight, LuCirclePlus, LuEllipsisVertical } from "react-icons/lu";
 import { Link, Outlet, useNavigate } from "react-router";
 import { DateTime, EmployeeAvatar, Empty, ItemThumbnail } from "~/components";
 import { useQuantityFormatter } from "~/hooks";
+import type {
+  WarehouseTransfer,
+  WarehouseTransferLine
+} from "~/modules/inventory/types";
 import { useItems } from "~/stores";
 import { path } from "~/utils/path";
-import type { WarehouseTransfer, WarehouseTransferLine } from "../../types";
 import useWarehouseTransferLines from "./useWarehouseTransferLines";
 
 type WarehouseTransferLinesProps = {

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   type ProductionRecordFormat,
   type ProductionRecordLabel,
@@ -49,13 +50,13 @@ import {
 } from "~/components/DocumentEditModal";
 import { usePermissions } from "~/hooks";
 import { getLinkToItemDetails } from "~/modules/items/ui/Item/ItemForm";
-import { useItems } from "~/stores";
-import { path } from "~/utils/path";
-import { isProductionRecordReviewable } from "../../production.models";
+import { isProductionRecordReviewable } from "~/modules/production/production.models";
 import type {
   ProductionRecordPageData,
   ProductionRecordVersion
-} from "../../types";
+} from "~/modules/production/types";
+import { useItems } from "~/stores";
+import { path } from "~/utils/path";
 import ProductionRecordConfirmModal from "./ProductionRecordConfirmModal";
 import ProductionRecordReviewModal from "./ProductionRecordReviewModal";
 import ProductionRecordStatus from "./ProductionRecordStatus";
@@ -92,11 +93,11 @@ export default function ProductionRecordView({
     : null;
 
   const canReview =
-    permissions.has({ "production.jobs": "Edit" }) && isReviewable;
+    permissions.has(Permissions.Production.Jobs.Edit) && isReviewable;
   // Confirm acts on the version on screen, so it shows only on the Reviewed one,
   // and not on a Job reopened since the review (the server refuses it).
   const canConfirm =
-    permissions.has({ "production.jobs": "Full" }) &&
+    permissions.has(Permissions.Production.Jobs.Full) &&
     isReviewable &&
     selected?.status === "Reviewed";
   // Kept after close so the modal's content stays on screen while it animates out.

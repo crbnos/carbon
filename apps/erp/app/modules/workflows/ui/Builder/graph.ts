@@ -12,7 +12,7 @@ import {
   nextNodeName
 } from "@carbon/ee/workflows";
 import { nanoid } from "nanoid";
-import type { BuilderEdge, BuilderNode } from "../../types";
+import type { BuilderEdge, BuilderNode } from "~/modules/workflows/types";
 import { MAX_NODE_CARD_WIDTH, NODE_ACCEPTS_INCOMING } from "./nodes/kinds";
 
 const NODE_WIDTH = MAX_NODE_CARD_WIDTH;

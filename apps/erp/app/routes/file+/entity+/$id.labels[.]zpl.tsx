@@ -16,11 +16,11 @@ import { path } from "~/utils/path";
 import { getEntityLabelData } from "./labels.server";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request);
+  const { client, role, companyId } = await authorize(request);
   const { id } = params;
   if (!id) throw new Error("Could not find id");
 
-  const result = await getEntityLabelData(client, companyId, id);
+  const result = await getEntityLabelData(client, role, companyId, id);
 
   if (result.error) {
     return new Response(result.error, { status: 404 });

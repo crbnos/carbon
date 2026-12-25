@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
-import { holdsGate } from "@carbon/database/access";
+import { holdsGate, Permissions } from "@carbon/database/access";
 import { round } from "@carbon/database/precision";
 import { getLogger } from "@carbon/logger";
 import { useAction, useRevalidator, useTopic } from "@carbon/query";
@@ -61,6 +61,7 @@ import type {
 import type { Handle } from "#/utils/handle";
 import { pageMeta } from "#/utils/meta";
 import { path } from "#/utils/path";
+import { QUEUES } from "#/utils/queues";
 
 const logger = getLogger("mes", "line-feed");
 
@@ -105,15 +106,16 @@ const emptyLineFeed = {
 } satisfies Names & Record<string, unknown>;
 
 export async function loader({ context, request }: LoaderFunctionArgs) {
-  const { client, companyId, permissions } = await authorize(request, {
-    "inventory.pickingLists": "View"
-  });
+  const { client, companyId, permissions } = await authorize(
+    request,
+    QUEUES.lineFeed.gate
+  );
   const locationId = context.get(userContext)?.locationId;
   if (!locationId) return { ...emptyLineFeed, noLocation: true };
   // A hint for the Move buttons; the transfer action checks it again.
   const canTransfer = holdsGate(
     permissions,
-    { "inventory.stockTransfers": "Create" },
+    Permissions.Inventory.StockTransfers.Create,
     companyId
   );
 

@@ -23,7 +23,8 @@ export async function action(args: ActionFunctionArgs) {
   const result = await api.purchasing.addReturnOrderLine({
     ...line,
     purchaseReturnOrderId: orderId,
-    customFields: input.formData && setCustomFields(input.formData)
+    customFields:
+      input.formData && setCustomFields(input.formData, { isCreate: true })
   });
   return respond(args.request, result).redirect(
     result.data

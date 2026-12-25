@@ -4,8 +4,8 @@
 
 import { useShortcutKeys } from "@carbon/react";
 import { useEffect } from "react";
+import { useAgentAvailable } from "~/modules/agent/hooks/useAgentAvailable";
 import { useAgentStore } from "~/stores/agent";
-import { useAgentAvailable } from "../hooks/useAgentAvailable";
 import { AgentPanel } from "./AgentPanel";
 
 /**

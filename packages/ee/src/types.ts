@@ -72,6 +72,11 @@ export type IntegrationSetting = {
     | "array";
   /** Options for 'options' type fields */
   listOptions?: IntegrationSettingOption[];
+  /**
+   * An optional 'options' field's choice that clears its value. A short list
+   * renders as cards, which cannot be deselected; a dropdown clears instead.
+   */
+  noneLabel?: string;
   /** Whether the field is required */
   required: boolean;
   /** Default value for the field */

@@ -32,8 +32,8 @@ import {
   UpgradeOverlayUpgradeButton
 } from "~/components/UpgradeOverlay";
 import { usePlanGate } from "~/hooks/usePlanGate";
+import type { ProjectElementPage } from "~/modules/projects/projects.service";
 import { path } from "~/utils/path";
-import type { ProjectElementPage } from "../../projects.service";
 import {
   PropertyNumber,
   type PropertySave,
@@ -52,7 +52,7 @@ type ElementEarnedValueProps = {
   isDisabled: boolean;
 };
 
-/** True when a control account is an ancestor of the element (C7). */
+/** True when a control account is an ancestor of the element. */
 function hasControlAccountAbove(elementId: string, elements: ListElement[]) {
   const byId = new Map(elements.map((e) => [e.id, e]));
   const seen = new Set<string>([elementId]);

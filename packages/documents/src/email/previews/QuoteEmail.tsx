@@ -4,6 +4,7 @@
 
 import type { Database } from "@carbon/database";
 import type { CompanySettings } from "../../types";
+import { DEFAULT_DOCUMENT_FORMATS } from "../../utils/formats";
 import QuoteEmail from "../QuoteEmail";
 
 const company = {
@@ -42,7 +43,7 @@ export default function QuoteEmailPreview() {
     <QuoteEmail
       company={company}
       companySettings={companySettings}
-      locale="en-US"
+      formats={DEFAULT_DOCUMENT_FORMATS}
       quote={quote}
       recipient={{
         firstName: "Tom",

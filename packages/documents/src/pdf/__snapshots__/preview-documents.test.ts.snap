@@ -31,6 +31,8 @@ exports[`DOCUMENT_PDFS > prints every text of the salesOrder catalog it reaches 
 
 exports[`DOCUMENT_PDFS > prints every text of the salesReturnOrder catalog it reaches 1`] = `[]`;
 
+exports[`DOCUMENT_PDFS > prints every text of the serviceJobEstimate catalog it reaches 1`] = `[]`;
+
 exports[`DOCUMENT_PDFS > prints every text of the stockTransfer catalog it reaches 1`] = `
 [
   "lineItems:any",
@@ -65,7 +67,7 @@ DESCRIPTION OF ISSUE
 Anodized surface shows visible streaking on 12 of 100 parts. Suspected rack contact points during the anodize bath.
 CORRECTIVE ACTION
 Completed by: Dana Cruz
-Completed on: 2026-06-04
+Completed on: Jun 4, 2026
 Re-racked affected parts and re-anodized.
 SUPPLIER CONTAINMENT
 Supplier: Apex Anodizing
@@ -148,6 +150,7 @@ Description Qty Serial/Batch
 WIDGET-100 (C-100 Rev 3)
 Precision Widget, anodized
 10 / 10 EA SN-WIDGET-0001
+Exp. Jan 10, 2027
 BRACKET-22
 Mounting Bracket
 4 / 4 EA
@@ -576,6 +579,36 @@ Acme Manufacturing Co. is registered in United States RMA-000012 Page 1 of 2",
   "TERMS & CONDITIONS
 Returned goods must be received within 30 days of authorization. Items must be in original packaging.
 Acme Manufacturing Co. is registered in United States RMA-000012 Page 2 of 2",
+]
+`;
+
+exports[`DOCUMENT_PDFS > prints the serviceJobEstimate sample 1`] = `
+[
+  "Acme Manufacturing Co.
+1 Industrial Way
+Detroit, MI 48201
+Estimate
+SJ-000318
+CUSTOMER
+Northwind Plant Services
+Riverside Plant
+200 River Rd, Toledo, OH,
+43604
+UNIT
+PUMP-200.A Centrifugal
+Pump
+Serial SN-4471
+WARRANTY
+Labor: Dec 31, 2026
+Parts: None
+DATE
+Jun 1, 2026
+WORK QUANTITY UNIT PRICE AMOUNT
+Diagnose and replace the shaft seal 2.5 h $95.00 / h $237.50
+SEAL-40 Mechanical seal 1 $42.00 $42.00
+Total $279.50
+An estimate, not an invoice. The invoice bills the work done.
+SJ-000318 Page 1 of 1",
 ]
 `;
 

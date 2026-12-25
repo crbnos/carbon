@@ -18,7 +18,8 @@ import type {
   getProductionQuantitiesForJobOperation,
   getRecentJobOperationsByEmployee,
   getTrackedEntitiesByMakeMethodId,
-  getTrackedInputs
+  getTrackedInputs,
+  getUnitStepRecords
 } from "./operations.service";
 import type {
   getInspectionGauges,
@@ -75,6 +76,11 @@ export type JobMakeMethod = NonNullable<
 
 export type JobOperationStep = NonNullable<
   Awaited<ReturnType<typeof getJobOperationProcedure>>["attributes"]
+>[number];
+
+/** One operation's recorded steps of a serial unit. */
+export type UnitStepRecords = NonNullable<
+  Awaited<ReturnType<typeof getUnitStepRecords>>["data"]
 >[number];
 
 export type JobOperationParameter = NonNullable<

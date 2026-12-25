@@ -18,6 +18,14 @@
       "tests": ["tests/integration/accounting/depreciation-run.test.ts"]
     },
     {
+      "file": "apps/erp/app/modules/shared/shared.service.ts",
+      "functions": ["confirmInvoicePostingPeriod"],
+      "tests": [
+        "tests/integration/invoicing/sales-invoice-posting-date.test.ts",
+        "tests/integration/inventory/post-shipment/sales-order-shipment-date.test.ts"
+      ]
+    },
+    {
       "file": "apps/erp/app/modules/inventory/inventory.service.ts",
       "functions": ["issueJobOperationMaterials"],
       "tests": [
@@ -200,6 +208,49 @@
       "file": "packages/planning/src/mrp/planning-action-write.ts",
       "functions": ["writePlanningActions"],
       "tests": ["tests/integration/planning/planned-order-run-race.test.ts"]
+    },
+    {
+      "file": "packages/database/src/access/write.ts",
+      "functions": [
+        "lockActiveAdmins",
+        "lockAdminsIfChanged",
+        "lastAdminBlock"
+      ],
+      "tests": ["tests/integration/users/last-admin-concurrency.ee.test.ts"]
+    },
+    {
+      "file": "packages/ee/src/permissions.server.ts",
+      "functions": [
+        "writeAccess",
+        "writeInTransaction",
+        "lockSubject",
+        "moveEmployee"
+      ],
+      "tests": ["tests/integration/users/last-admin-concurrency.ee.test.ts"]
+    },
+    {
+      "file": "packages/ee/src/permissions.server.ts",
+      "functions": [
+        "writePeopleAccess",
+        "bulkEditPeople",
+        "writeInTransaction",
+        "lockSubject",
+        "applyChange"
+      ],
+      "tests": ["tests/integration/users/access-grants.ee.test.ts"]
+    },
+    {
+      "file": "packages/ee/src/access-write-guards.server.ts",
+      "functions": ["lockSubjectRow"],
+      "tests": [
+        "tests/integration/users/last-admin-concurrency.ee.test.ts",
+        "tests/integration/users/access-grants.ee.test.ts"
+      ]
+    },
+    {
+      "file": "packages/auth/src/services/users.server.ts",
+      "functions": ["deactivateAs"],
+      "tests": ["tests/integration/users/last-admin-concurrency.ee.test.ts"]
     },
     {
       "file": "apps/erp/app/modules/shared/shared.service.ts",

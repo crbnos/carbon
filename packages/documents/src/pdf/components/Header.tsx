@@ -16,7 +16,6 @@ type HeaderProps = {
   documentSubId?: string | null;
   date?: string | null;
   currencyCode?: string | null;
-  locale?: string;
   /** Per-template display options (logo + which fields show). */
   options?: HeaderOptions;
   /**

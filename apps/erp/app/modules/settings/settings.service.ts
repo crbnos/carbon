@@ -5,15 +5,6 @@
 import type { Readable } from "node:stream";
 import { createGunzip } from "node:zlib";
 
-import type { PermissionRule } from "@carbon/api/permissions";
-import {
-  ForbiddenRefusal,
-  InternalFailure,
-  NotFoundRefusal,
-  RuleRefusal,
-  type ServiceError,
-  ValidationRefusal
-} from "@carbon/api/refusal";
 import type { Actor, ServiceContext } from "@carbon/api/service-fn.server";
 import {
   CarbonEdition,
@@ -100,14 +91,11 @@ import {
   getBuiltInSection,
   isBuiltInSectionId,
   isEmptyDocumentEdit,
-  rewriteValueEditRowKeys,
   toDocumentTemplate
 } from "@carbon/documents/template";
 import {
   type PartNumberDisplay,
-  summarizePartNumberDisplay,
-  TAX_CODE_SUMMARY_SELECT,
-  withRevisionSuffix
+  summarizePartNumberDisplay
 } from "@carbon/documents/utils";
 import { generateTestLabelZPL } from "@carbon/documents/zpl";
 import type {
@@ -262,9 +250,25 @@ import {
   companyHasFeature,
   hasIntegrationEarlyAccess
 } from "@carbon/ee/plan.server";
-import { patchRampSettings } from "@carbon/ee/ramp.server";
+import {
+  getRampIntegration,
+  listRampDefaultCodingOptions,
+  rampDefaultCodingChoices,
+  patchRampSettings,
+  RAMP_BILL_CODING_SETTINGS,
+  rampOwnsCodingSurface,
+  readRampSyncGate
+} from "@carbon/ee/ramp.server";
 import { resolveCapabilities } from "@carbon/ee/sync";
 import { flags } from "@carbon/env/flags.server";
+import {
+  ForbiddenError,
+  InternalError,
+  NotFoundError,
+  RuleError,
+  type ServiceError,
+  ValidationError
+} from "@carbon/errors";
 import { isStorageNotFound } from "@carbon/files";
 import { type Events, trigger } from "@carbon/jobs";
 import {
@@ -281,7 +285,6 @@ import {
 import { packBySize } from "@carbon/jobs/events";
 import { allowlistEntry, requiredScopesFor } from "@carbon/jobs/integrations";
 import { redis } from "@carbon/kv";
-import { loadTaxSummary } from "@carbon/lib/sales-invoice-document.server";
 import { getLogger } from "@carbon/logger";
 import type { JSONContent } from "@carbon/react";
 import { indexBy } from "@carbon/utils/arrays";
@@ -303,19 +306,6 @@ import { nanoid } from "nanoid";
 import { data } from "react-router";
 import { extract as tarExtract } from "tar-stream";
 import { z } from "zod";
-import { getPaymentTermsList } from "~/modules/accounting/accounting.service";
-import {
-  getShippingMethodsList,
-  getShippingTermsList,
-  getStockTransfer,
-  getStockTransferLines
-} from "~/modules/inventory/inventory.service";
-import {
-  getSalesInvoice,
-  getSalesInvoiceCustomerDetails,
-  getSalesInvoiceLines,
-  getSalesInvoiceShipment
-} from "~/modules/invoicing/invoicing.service";
 import { canEditChangeNoticeEngineering } from "~/modules/items/items.models";
 import {
   createMakeMethodVersion,
@@ -332,28 +322,7 @@ import {
   upsertPart
 } from "~/modules/items/items.service";
 import { insertEmployeeJob } from "~/modules/people/people.service";
-import {
-  getPurchaseOrder,
-  getPurchaseOrderApproval,
-  getPurchaseOrderLines,
-  getPurchaseOrderLocations,
-  getPurchasingTerms
-} from "~/modules/purchasing/purchasing.service";
 import { upsertLocation } from "~/modules/resources/resources.service";
-import {
-  getQuote,
-  getQuoteCustomerDetails,
-  getQuotePayment,
-  getQuoteShipment,
-  getSalesOrder,
-  getSalesOrderCustomerDetails,
-  getSalesOrderLines,
-  getSalesTerms
-} from "~/modules/sales/sales.service";
-import {
-  getQuoteLinePricesByQuoteId,
-  getQuoteLines
-} from "~/modules/sales/sales.utils";
 import type {
   Integration,
   JobMissingStorageUnit,
@@ -940,7 +909,7 @@ export async function pieceConnectRefusal(
   if (!integration?.active) return "unavailable";
   if (
     !isIntegrationWhitelisted(args.integrationId) &&
-    !(await companyHasFeature(client, args.companyId, {
+    !(await companyHasFeature(args.companyId, {
       feature: "INTEGRATIONS"
     }))
   ) {
@@ -1776,7 +1745,7 @@ export async function getBaseCurrencyChangePreview(
     `.execute(db)
   ]);
   const row = counts.rows[0];
-  if (!row) throw new NotFoundRefusal({ message: "Company not found" });
+  if (!row) throw new NotFoundError({ message: "Company not found" });
   const { baseCurrencyCode, ...relabel } = row;
   return { baseCurrencyCode, blockers, ...relabel };
 }
@@ -2079,7 +2048,7 @@ export async function updateSequence(
     .eq("table", table);
 }
 
-// ── Planning ownership + tolerance (spec §P1.3 / §P1.6) ────────────────────
+// ── Planning ownership + tolerance ────────────────────
 // The responsibleEmployee ladder's configurable rungs: company default →
 // per-location → per-(location, item group). The item-group tier is
 // LOCATION-SPECIFIC, stored sparsely in itemPostingGroupResponsibility — an
@@ -2248,7 +2217,7 @@ export async function unpackBackupArchive(
       const chunks: Buffer[] = [];
       stream.on("data", (c: Buffer) => chunks.push(c));
       stream.on("error", next);
-      stream.on("end", async () => {
+      const store = async () => {
         try {
           const rel = header.name;
           // Reject path traversal; only land files inside this backup's folder.
@@ -2278,7 +2247,8 @@ export async function unpackBackupArchive(
         } catch (err) {
           next(err as Error);
         }
-      });
+      };
+      stream.on("end", () => void store());
     });
     extract.on("finish", resolve);
     extract.on("error", reject);
@@ -2306,12 +2276,11 @@ const log = getLogger("erp", "settings", "backups");
  * reach them. Shared by every backup route gate so they can never diverge.
  */
 export async function canManageBackups(
-  client: SupabaseClient<Database>,
   companyId: string,
   email: string | null | undefined
 ): Promise<boolean> {
   if (canAccessBackups(email)) return true;
-  return companyHasFeature(client, companyId, { feature: "BACKUPS" });
+  return companyHasFeature(companyId, { feature: "BACKUPS" });
 }
 
 // Server-only: enqueues the in-place restore inngest jobs and computes the
@@ -2540,352 +2509,6 @@ export async function revertCompanyTemplate(args: {
 }
 type Client = SupabaseClient<Database>;
 
-export interface PreviewEntity {
-  id: string;
-  label: string;
-}
-
-/** A recent record for the preview picker; `revisionId` only on revised types. */
-type PreviewRow = {
-  id: string | null;
-  readableId: string | null;
-  revisionId?: number | null;
-};
-
-/**
- * The latest handful of records of a document type that supports previewing
- * against a real record; null for any other type. The picker is for sampling,
- * not browsing.
- *
- * Purchase orders and quotes are revised: two revisions share a readable id,
- * so they read `revisionId` for the picker to label them apart. Sales orders
- * are NOT revised (the column exists but nothing writes it).
- */
-async function recentPreviewRows(
-  client: Client,
-  companyId: string,
-  documentType: string
-): Promise<PreviewRow[] | null> {
-  const latest = { ascending: false };
-  switch (documentType) {
-    case "salesInvoice": {
-      const { data, error } = await client
-        .from("salesInvoices")
-        .select("id, invoiceId")
-        .eq("companyId", companyId)
-        .order("createdAt", latest)
-        .limit(6);
-      if (error) throw error;
-      return data.map((row) => ({
-        id: row.id,
-        readableId: row.invoiceId
-      }));
-    }
-    case "salesOrder": {
-      const { data, error } = await client
-        .from("salesOrders")
-        .select("id, salesOrderId")
-        .eq("companyId", companyId)
-        .order("createdAt", latest)
-        .limit(6);
-      if (error) throw error;
-      return data.map((row) => ({
-        id: row.id,
-        readableId: row.salesOrderId
-      }));
-    }
-    case "purchaseOrder": {
-      const { data, error } = await client
-        .from("purchaseOrders")
-        .select("id, purchaseOrderId, revisionId")
-        .eq("companyId", companyId)
-        .order("createdAt", latest)
-        .limit(6);
-      if (error) throw error;
-      return data.map((row) => ({
-        id: row.id,
-        readableId: row.purchaseOrderId,
-        revisionId: row.revisionId
-      }));
-    }
-    case "quote": {
-      const { data, error } = await client
-        .from("quotes")
-        .select("id, quoteId, revisionId")
-        .eq("companyId", companyId)
-        .order("createdAt", latest)
-        .limit(6);
-      if (error) throw error;
-      return data.map((row) => ({
-        id: row.id,
-        readableId: row.quoteId,
-        revisionId: row.revisionId
-      }));
-    }
-    case "stockTransfer": {
-      const { data, error } = await client
-        .from("stockTransfer")
-        .select("id, stockTransferId")
-        .eq("companyId", companyId)
-        .order("createdAt", latest)
-        .limit(6);
-      if (error) throw error;
-      return data.map((row) => ({
-        id: row.id,
-        readableId: row.stockTransferId
-      }));
-    }
-    default:
-      return null;
-  }
-}
-
-/** Recent records of a document type, to populate the preview record picker. */
-export async function listPreviewEntities(
-  client: Client,
-  companyId: string,
-  documentType: string
-): Promise<PreviewEntity[]> {
-  const rows = await recentPreviewRows(client, companyId, documentType);
-  return (rows ?? []).flatMap(({ id, readableId, revisionId }) =>
-    id ? [{ id, label: withRevisionSuffix(readableId, revisionId) || id }] : []
-  );
-}
-
-const emptyThumbnails: Record<string, string | null> = {};
-
-/**
- * The codes a picked quote's or order's lines name, for its tax summary, as the
- * PDF route reads them. Service role: the caller checked `update: settings`,
- * and the tax tables need accounting, sales or purchasing view.
- */
-async function previewTaxCodes(
-  companyId: string,
-  lines: ReadonlyArray<{ taxCodeId: string | null }> | null
-) {
-  const taxCodeIds = [
-    ...new Set(
-      (lines ?? []).flatMap((line) => (line.taxCodeId ? [line.taxCodeId] : []))
-    )
-  ];
-  if (taxCodeIds.length === 0) return null;
-  const taxCodes = await getCarbonServiceRole()
-    .from("taxCode")
-    .select(TAX_CODE_SUMMARY_SELECT)
-    .eq("companyId", companyId)
-    .in("id", taxCodeIds);
-  if (taxCodes.error) throw taxCodes.error;
-  return taxCodes.data;
-}
-
-/**
- * Fetch the real data props a document's PDF needs for a record id, mirroring
- * the live PDF route loaders. Returns null when unsupported / not found, so the
- * preview falls back to sample data.
- */
-export async function buildPreviewProps(
-  client: Client,
-  companyId: string,
-  documentType: string,
-  id: string,
-  locale: string
-): Promise<Record<string, unknown> | null> {
-  const [company, companySettings] = await Promise.all([
-    getCompany(client, companyId),
-    getCompanySettings(client, companyId)
-  ]);
-  if (!company.data) return null;
-  const base = {
-    company: company.data,
-    companySettings: companySettings.data,
-    locale,
-    thumbnails: emptyThumbnails
-  };
-
-  switch (documentType) {
-    case "salesInvoice": {
-      const [
-        invoice,
-        lines,
-        locations,
-        shipment,
-        terms,
-        payment,
-        shipping,
-        shippingTerms,
-        ar
-      ] = await Promise.all([
-        getSalesInvoice(client, id),
-        getSalesInvoiceLines(client, id),
-        getSalesInvoiceCustomerDetails(client, id),
-        getSalesInvoiceShipment(client, id),
-        getSalesTerms(client, companyId),
-        getPaymentTermsList(client, companyId),
-        getShippingMethodsList(client, companyId),
-        getShippingTermsList(client, companyId),
-        getAccountsReceivableBillingAddress(client, companyId)
-      ]);
-      if (!invoice.data) return null;
-      const tax = await loadTaxSummary({
-        // The caller checked `update: settings`; the tax tables need
-        // accounting, sales or purchasing view.
-        taxClient: getCarbonServiceRole(),
-        companyId,
-        invoiceId: id,
-        company: company.data,
-        salesInvoice: invoice.data,
-        lines: lines.data ?? [],
-        headerShipping:
-          (shipment.data?.shippingCost ?? 0) * (invoice.data.exchangeRate ?? 1),
-        currencyDecimals: null
-      });
-      return {
-        ...base,
-        ...tax,
-        salesInvoice: invoice.data,
-        salesInvoiceLines: lines.data ?? [],
-        salesInvoiceLocations: locations.data,
-        salesInvoiceShipment: shipment.data,
-        accountsReceivableBillingAddress: companySettings.data
-          ?.accountsReceivableAddress
-          ? ar.data
-          : null,
-        terms: (terms?.data?.salesTerms ?? {}) as JSONContent,
-        paymentTerms: payment.data ?? [],
-        shippingMethods: shipping.data ?? [],
-        shippingTerms: shippingTerms.data ?? []
-      };
-    }
-    case "salesOrder": {
-      const [order, lines, locations, terms, payment, shipping, ar] =
-        await Promise.all([
-          getSalesOrder(client, id),
-          getSalesOrderLines(client, id),
-          getSalesOrderCustomerDetails(client, id),
-          getSalesTerms(client, companyId),
-          getPaymentTermsList(client, companyId),
-          getShippingMethodsList(client, companyId),
-          getAccountsReceivableBillingAddress(client, companyId)
-        ]);
-      if (!order.data) return null;
-      return {
-        ...base,
-        taxCodes: await previewTaxCodes(companyId, lines.data),
-        taxDate:
-          order.data.orderDate ??
-          datetime.today(company.data.timezone ?? "UTC").toString(),
-        salesOrder: order.data,
-        salesOrderLines: lines.data ?? [],
-        salesOrderLocations: locations.data,
-        accountsReceivableBillingAddress: companySettings.data
-          ?.accountsReceivableAddress
-          ? ar.data
-          : null,
-        terms: (terms?.data?.salesTerms ?? {}) as JSONContent,
-        paymentTerms: payment.data ?? [],
-        shippingMethods: shipping.data ?? []
-      };
-    }
-    case "purchaseOrder": {
-      const [order, lines, locations, terms, payment, ap, approval] =
-        await Promise.all([
-          getPurchaseOrder(client, id),
-          getPurchaseOrderLines(client, id),
-          getPurchaseOrderLocations(client, id),
-          getPurchasingTerms(client, companyId),
-          getPaymentTermsList(client, companyId),
-          getAccountsPayableBillingAddress(client, companyId),
-          getPurchaseOrderApproval(getCarbonServiceRole(), {
-            companyId,
-            purchaseOrderId: id,
-            timezone: company.data.timezone,
-            withSignature: true
-          })
-        ]);
-      if (!order.data) return null;
-      return {
-        ...base,
-        approval,
-        purchaseOrder: order.data,
-        purchaseOrderLines: lines.data ?? [],
-        purchaseOrderLocations: locations.data,
-        accountsPayableBillingAddress: companySettings.data
-          ?.accountsPayableAddress
-          ? ap.data
-          : null,
-        terms: (terms?.data?.purchasingTerms ?? {}) as JSONContent,
-        paymentTerms: payment.data ?? []
-      };
-    }
-    case "quote": {
-      const [
-        quote,
-        lines,
-        prices,
-        locations,
-        payment,
-        shipment,
-        terms,
-        paymentTerms,
-        shipping,
-        timeZone
-      ] = await Promise.all([
-        getQuote(client, id),
-        getQuoteLines(client, id),
-        getQuoteLinePricesByQuoteId(client, id),
-        getQuoteCustomerDetails(client, id),
-        getQuotePayment(client, id),
-        getQuoteShipment(client, id),
-        getSalesTerms(client, companyId),
-        getPaymentTermsList(client, companyId),
-        getShippingMethodsList(client, companyId),
-        getCompanyTimeZone(client, companyId)
-      ]);
-      if (!quote.data) return null;
-      // The document's own stamped rate — never a live lookup, so a reprint
-      // can't silently change. Legacy pre-stamping quotes (null) render at 1,
-      // consistent with their line snapshots' default.
-      const exchangeRate = quote.data.exchangeRate ?? 1;
-      return {
-        ...base,
-        exchangeRate,
-        printDate: datetime.today(timeZone).toString(),
-        // A quote has no document date; its codes are read on today.
-        taxCodes: await previewTaxCodes(companyId, lines.data),
-        taxDate: datetime.today(timeZone).toString(),
-        quote: quote.data,
-        quoteLines: lines.data ?? [],
-        quoteLinePrices: prices.data ?? [],
-        quoteCustomerDetails: locations.data,
-        payment: payment?.data,
-        shipment: shipment?.data,
-        terms: (terms?.data?.salesTerms ?? {}) as JSONContent,
-        paymentTerms: paymentTerms.data ?? [],
-        shippingMethods: shipping.data ?? []
-      };
-    }
-    case "stockTransfer": {
-      const [transfer, lines] = await Promise.all([
-        getStockTransfer(client, id),
-        getStockTransferLines(client, id)
-      ]);
-      if (!transfer.data) return null;
-      const location = await client
-        .from("location")
-        .select("*")
-        .eq("id", transfer.data.locationId)
-        .single();
-      return {
-        ...base,
-        stockTransfer: transfer.data,
-        stockTransferLines: lines.data ?? [],
-        location: location.data
-      };
-    }
-    default:
-      return null;
-  }
-}
 export {
   type ResolvedLabelLogo,
   resolveLabelLogo
@@ -3079,15 +2702,14 @@ export async function getOeeDevicesTabData(
 const INTEGRATION_CACHE_TTL = 3600;
 const PIECE_HEALTHY_CACHE_TTL = 300;
 
+/** Call it after the write: a read in between would cache the old fields, and
+ *  they never expire. */
 export async function clearCustomFieldsCache(companyId?: string) {
   const keys = companyId ? `customFields:${companyId}:*` : "customFields:*";
-  redis.keys(keys).then(function (keys) {
-    const pipeline = redis.pipeline();
-    keys.forEach(function (key) {
-      pipeline.del(key);
-    });
-    return pipeline.exec();
-  });
+  const cached = await redis.keys(keys);
+  const pipeline = redis.pipeline();
+  for (const key of cached) pipeline.del(key);
+  await pipeline.exec();
 }
 
 export async function clearCompanyIntegrationCache(
@@ -3287,18 +2909,16 @@ export async function deleteCustomField(
   id: string,
   companyId: string
 ) {
-  try {
-    clearCustomFieldsCache(companyId);
-  } finally {
-    return requireAffected(
-      client
-        .from("customField")
-        .delete()
-        .eq("id", id)
-        .eq("companyId", companyId)
-        .select("id")
-    );
-  }
+  const result = await requireAffected(
+    client
+      .from("customField")
+      .delete()
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id")
+  );
+  await clearCustomFieldsCache(companyId);
+  return result;
 }
 
 interface CompanyIntegration {
@@ -3599,39 +3219,39 @@ export async function upsertCustomField(
         updatedBy: string;
       })
 ) {
-  try {
-    clearCustomFieldsCache();
-  } finally {
-    if ("createdBy" in customField) {
-      const sortOrders = await client
-        .from("customField")
-        .select("sortOrder")
-        .eq("table", customField.table)
-        .eq("companyId", customField.companyId);
+  if ("createdBy" in customField) {
+    const sortOrders = await client
+      .from("customField")
+      .select("sortOrder")
+      .eq("table", customField.table)
+      .eq("companyId", customField.companyId);
 
-      if (sortOrders.error) return sortOrders;
-      const maxSortOrder = sortOrders.data.reduce((max, item) => {
-        return Math.max(max, item.sortOrder);
-      }, 0);
+    if (sortOrders.error) return sortOrders;
+    const maxSortOrder = sortOrders.data.reduce((max, item) => {
+      return Math.max(max, item.sortOrder);
+    }, 0);
 
-      return client
-        .from("customField")
-        .insert([{ ...customField, sortOrder: maxSortOrder + 1 }])
-        .select("id")
-        .single();
-    }
-    const { id, companyId, ...changes } = customField;
-    return requireAffected(
-      client
-        .from("customField")
-        // Not sanitized: a key left undefined is left out of the JSON, so a
-        // field the update was not given is not written.
-        .update(changes)
-        .eq("id", id)
-        .eq("companyId", companyId)
-        .select("id")
-    );
+    const inserted = await client
+      .from("customField")
+      .insert([{ ...customField, sortOrder: maxSortOrder + 1 }])
+      .select("id")
+      .single();
+    await clearCustomFieldsCache();
+    return inserted;
   }
+  const { id, companyId, ...changes } = customField;
+  const updated = await requireAffected(
+    client
+      .from("customField")
+      // Not sanitized: a key left undefined is left out of the JSON, so a
+      // field the update was not given is not written.
+      .update(changes)
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id")
+  );
+  await clearCustomFieldsCache();
+  return updated;
 }
 
 export async function updateCustomFieldsSortOrder(
@@ -3642,14 +3262,13 @@ export async function updateCustomFieldsSortOrder(
     updatedBy: string;
   }[]
 ) {
-  try {
-    clearCustomFieldsCache();
-  } finally {
-    const updatePromises = updates.map(({ id, sortOrder, updatedBy }) =>
+  const results = await Promise.all(
+    updates.map(({ id, sortOrder, updatedBy }) =>
       client.from("customField").update({ sortOrder, updatedBy }).eq("id", id)
-    );
-    return Promise.all(updatePromises);
-  }
+    )
+  );
+  await clearCustomFieldsCache();
+  return results;
 }
 
 export type IntegrationHealthStatus =
@@ -3944,7 +3563,9 @@ const SYNC_ENTITY_READABLE_ID_SOURCES: Record<
   journalEntry: { table: "journal", column: "journalEntryId" },
   // One table, two entity types — the sweep splits `memo` by party.
   creditMemo: { table: "memo", column: "memoId" },
-  supplierCredit: { table: "memo", column: "memoId" }
+  supplierCredit: { table: "memo", column: "memoId" },
+  invoiceAttachments: { table: "salesInvoice", column: "invoiceId" },
+  billAttachments: { table: "purchaseInvoice", column: "invoiceId" }
 };
 
 const JOURNAL_REVERSAL_SUFFIX = ":reversal";
@@ -4300,7 +3921,7 @@ export function nothingSent(
   input: object
 ): ServiceError | null {
   return Object.keys(sentFields(input)).length === 0
-    ? new ValidationRefusal({ message: "Send at least one setting to change" })
+    ? new ValidationError({ message: "Send at least one setting to change" })
     : null;
 }
 
@@ -4318,7 +3939,7 @@ export async function refuseUnlessCarbonStaff(
   ctx: ServiceContext
 ): Promise<ServiceError | null> {
   if (ctx.actor.type !== "user") {
-    return new ForbiddenRefusal({ message: SANDBOX_STAFF_ONLY });
+    return new ForbiddenError({ message: SANDBOX_STAFF_ONLY });
   }
   const user = await ctx.asSystem.supabase
     .from("user")
@@ -4326,14 +3947,14 @@ export async function refuseUnlessCarbonStaff(
     .eq("id", ctx.actor.userId)
     .single();
   if (user.error) {
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to read the user",
       cause: user.error
     });
   }
   return isInternalEmail(user.data.email)
     ? null
-    : new ForbiddenRefusal({ message: SANDBOX_STAFF_ONLY });
+    : new ForbiddenError({ message: SANDBOX_STAFF_ONLY });
 }
 
 /**
@@ -4369,7 +3990,7 @@ export async function saveCompanySandbox(
       .eq("id", ctx.company.id)
       .select("id")
   );
-  return error ? new InternalFailure({ message: failure, cause: error }) : null;
+  return error ? new InternalError({ message: failure, cause: error }) : null;
 }
 
 /**
@@ -4392,7 +4013,7 @@ export async function saveCompanySettings(
       .eq("id", ctx.company.id)
       .select("id")
   );
-  return error ? new InternalFailure({ message: failure, cause: error }) : null;
+  return error ? new InternalError({ message: failure, cause: error }) : null;
 }
 
 /**
@@ -4723,7 +4344,7 @@ export async function dcaaTimekeepingRefusal(
       companyId,
       error: current.error
     });
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to read the timekeeping settings",
       cause: current.error
     });
@@ -4734,7 +4355,7 @@ export async function dcaaTimekeepingRefusal(
       ? sent.certificationTextExempt
       : current.data?.certificationTextExempt;
   if (!exempt) {
-    return new ValidationRefusal({
+    return new ValidationError({
       message: "DCAA mode needs the certification text for exempt staff"
     });
   }
@@ -4743,7 +4364,7 @@ export async function dcaaTimekeepingRefusal(
       ? sent.certificationTextNonExempt
       : current.data?.certificationTextNonExempt;
   if (!nonExempt) {
-    return new ValidationRefusal({
+    return new ValidationError({
       message: "DCAA mode needs the certification text for non-exempt staff"
     });
   }
@@ -4762,7 +4383,7 @@ export async function dcaaTimekeepingRefusal(
       companyId,
       error: missing.error
     });
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to check the projects' cost objectives",
       cause: missing.error
     });
@@ -4776,7 +4397,7 @@ export async function dcaaTimekeepingRefusal(
       .filter(Boolean)
       .join(", ");
     const more = count > 3 ? ` and ${count - 3} more` : "";
-    return new RuleRefusal({
+    return new RuleError({
       message: `Set a cost objective on ${count} ${
         count === 1 ? "project" : "projects"
       } first${named ? ` (${named}${more})` : ""}`
@@ -4811,7 +4432,7 @@ export async function refuseBaseCurrencyChange(
     companyId
   );
   if (blockers.length === 0) return null;
-  return new RuleRefusal({
+  return new RuleError({
     message: `The base currency can't change: ${blockers
       .map((blocker) => BASE_CURRENCY_BLOCKER_MESSAGES[blocker])
       .join("; ")}.`
@@ -4822,7 +4443,7 @@ export async function refuseBaseCurrencyChange(
 export async function refuseUnlessCanManageCompanies(
   ctx: ServiceContext
 ): Promise<ServiceError | null> {
-  const refused = new ForbiddenRefusal({
+  const refused = new ForbiddenError({
     message: "Managing companies is not available to this account"
   });
   if (ctx.actor.type !== "user") return refused;
@@ -4869,7 +4490,7 @@ export async function createHeadquarters(
     createdBy: ctx.auditUserId
   });
   if (headquarters.error || !headquarters.data?.id) {
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to create headquarters location",
       cause: headquarters.error
     });
@@ -4883,7 +4504,7 @@ export async function createHeadquarters(
     locationId: headquarters.data.id
   });
   if (job.error) {
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to create employee job record",
       cause: job.error
     });
@@ -4939,7 +4560,7 @@ export async function saveIntegrationMetadata(
     updatedBy: ctx.auditUserId
   });
   if (update.error)
-    return new InternalFailure({ message: failure, cause: update.error });
+    return new InternalError({ message: failure, cause: update.error });
   await invalidateIntegrationHealthCache(integrationId, ctx.company.id);
   return null;
 }
@@ -5005,10 +4626,6 @@ export const seedCompanyInput = z.object({
   identityOnly: z.boolean().optional()
 });
 
-export const seedCompanyPermission = "system" satisfies PermissionRule<
-  z.output<typeof seedCompanyInput>
->;
-
 /** Seeds a new company's reference data, groups and admin link, in one transaction. */
 export async function seedCompany(
   ctx: ServiceContext,
@@ -5029,8 +4646,7 @@ export async function seedCompany(
 
   const company = await single(db, "company", { id: companyId });
   if (company.error) throw new Error(company.error.message);
-  if (!company.data)
-    throw new NotFoundRefusal({ message: "Company not found" });
+  if (!company.data) throw new NotFoundError({ message: "Company not found" });
 
   // Idempotency guard. The whole seed runs in a single transaction, so a
   // committed run has inserted `userToCompany(userId, companyId)`. A caller
@@ -5497,7 +5113,7 @@ export async function seedCompany(
 
       // A new company stays Provisional until the activation wizard sets
       // its cutover, so the chart can be imported before anything is
-      // Posted (.ai/specs/implemented/2026-10-12-chart-of-accounts-import.md).
+      // Posted.
 
       // A subsidiary copies the group's fixed asset classes from a sibling,
       // every setting included; a new group seeds them by account number.
@@ -10471,6 +10087,58 @@ export async function getProviderTaxRateOptions(
   }
 }
 
+// The settings page reloads on every Sync Activity filter, and the fields'
+// values change in the other system, not in Carbon: a short TTL keeps those
+// reloads off Ramp. Keyed by environment, as a reconnect does not clear the
+// cache: a move to the other environment never shows the old one's values. A
+// failed read is never cached.
+const RAMP_DEFAULT_CODING_TTL_SECONDS = 60;
+
+/**
+ * The choices of a push-only Ramp install's "Default coding" setting: the
+ * values of the fields Ramp's accounting connection published, read from Ramp
+ * and cached for 60 seconds. The saved value is always among them, so a failed
+ * read cannot clear it on save. Empty for a provider-mode install or none, and
+ * on a failed read (logged).
+ */
+export async function getRampDefaultCodingOptions(
+  serviceRole: SupabaseClient<Database>,
+  companyId: string
+): Promise<Array<{ value: string; label: string }>> {
+  let options: Array<{ value: string; label: string }> = [];
+  let saved: unknown;
+  let read = false;
+  try {
+    const ramp = await getRampIntegration(serviceRole, companyId);
+    if (!ramp || rampOwnsCodingSurface(readRampSyncGate(ramp.metadata))) {
+      return [];
+    }
+    saved = (ramp.metadata as Record<string, unknown>)[
+      RAMP_BILL_CODING_SETTINGS.defaultCoding
+    ];
+    const key = `ramp-default-coding:${companyId}:${ramp.metadata.credentials.environment ?? "production"}`;
+    const cached = await redis.get(key);
+    if (cached) {
+      options = JSON.parse(cached) as typeof options;
+    } else {
+      options = await listRampDefaultCodingOptions(ramp.client);
+      await redis.set(
+        key,
+        JSON.stringify(options),
+        "EX",
+        RAMP_DEFAULT_CODING_TTL_SECONDS
+      );
+    }
+    read = true;
+  } catch (err) {
+    getLogger("erp", "settings", "ramp").error(
+      "Failed to load the Ramp field options for bill coding",
+      { companyId, error: err }
+    );
+  }
+  return rampDefaultCodingChoices(options, saved, read);
+}
+
 /**
  * The directions the company maps tax codes in, for the sync switch's gate:
  * both for Xero, read from the company's country for QuickBooks (sales only
@@ -11007,27 +10675,27 @@ export async function saveDocumentEditRow(
 }
 
 /**
- * Give a new copy of a document the same edits (a quote revision prints like
- * the quote it revises). Nothing happens when the source has none.
+ * Give a document the edits another carries: a quote revision prints like the
+ * quote it revises, and a drafted rental invoice like its agreement's invoice
+ * edit. `mapValueEdits` maps the source's value edits onto the copy's rows.
+ * Nothing happens when the source has none.
  */
 export async function copyDocumentEdit(
   db: Kysely<KyselyDatabase>,
   args: {
     companyId: string;
-    documentType: DocumentEditType;
-    fromId: string;
-    toId: string;
+    from: { documentType: DocumentEditType; documentId: string };
+    to: { documentType: DocumentEditType; documentId: string };
     userId: string;
-    /** The copy's id for each of the record's row ids. */
-    rowIds: ReadonlyMap<string, string>;
+    mapValueEdits: (edits: ValueEdits | undefined) => ValueEdits | undefined;
   }
 ) {
   const source = await db
     .selectFrom("documentEdit")
     .select(["blocks", "settings"])
     .where("companyId", "=", args.companyId)
-    .where("documentType", "=", args.documentType)
-    .where("documentId", "=", args.fromId)
+    .where("documentType", "=", args.from.documentType)
+    .where("documentId", "=", args.from.documentId)
     .executeTakeFirst();
   if (!source) return;
 
@@ -11036,19 +10704,13 @@ export async function copyDocumentEdit(
     .insertInto("documentEdit")
     .values({
       companyId: args.companyId,
-      documentType: args.documentType,
-      documentId: args.toId,
+      documentType: args.to.documentType,
+      documentId: args.to.documentId,
       blocks: jsonb(source.blocks),
-      settings: jsonb(
-        settings.valueEdits
-          ? {
-              ...settings,
-              valueEdits: rewriteValueEditRowKeys(settings.valueEdits, (id) =>
-                args.rowIds.get(id)
-              )
-            }
-          : settings
-      ),
+      settings: jsonb({
+        ...settings,
+        valueEdits: args.mapValueEdits(settings.valueEdits)
+      }),
       createdBy: args.userId
     })
     .onConflict((oc) =>

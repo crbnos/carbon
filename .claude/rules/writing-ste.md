@@ -1,14 +1,14 @@
 ---
 paths:
-  - ".ai/specs/**"
-  - ".ai/plans/**"
-  - ".ai/research/**"
-  - ".ai/runs/**"
+  - ".claude/skills/spec-writing/**"
+  - ".claude/skills/plan/**"
+  - ".claude/skills/research/**"
+  - ".claude/skills/explain/**"
 ---
 
 # Writing style for specs, plans and explainers — "STE-80"
 
-Applies to prose in `.ai/specs/`, `.ai/plans/`, `.ai/research/`, `.ai/runs/`, every `/explain` page, and the hand-off message that presents any of them. STE-80 is about 80% of ASD-STE100 Simplified Technical English. Code, SQL, identifiers, commands and quoted error text stay exact.
+Applies to every spec, plan, research note and run log you write under `.ai/` (git-ignored), every `/explain` page, and the hand-off message that presents any of them. STE-80 is about 80% of ASD-STE100 Simplified Technical English. Code, SQL, identifiers, commands and quoted error text stay exact.
 
 ## Do
 
@@ -36,7 +36,7 @@ Before and after: "Utilize the existing service function to facilitate retrieval
 
 ## Enforcement
 
-STE-80 is a gate, not a guideline. It applies to every file you write or change under `.ai/research/`, `.ai/specs/`, `.ai/plans/` and `.ai/runs/`, and to the message that hands any of them to the human. It applies in every mode: supervised, autonomous `/conductor` and headless runs. STE-80 is the author's job. The human reviews the decisions in a document, never its style.
+STE-80 is a gate, not a guideline. It applies to every research note, spec, plan and run log you write or change under `.ai/`, and to the message that hands any of them to the human. It applies in every mode: supervised, autonomous `/conductor` and headless runs. STE-80 is the author's job. The human reviews the decisions in a document, never its style.
 
 ### Write-time habits
 

@@ -15,10 +15,17 @@ import {
   isEditableValue,
   resolveTemplate
 } from "../template";
+import {
+  DEFAULT_DOCUMENT_FORMATS,
+  type DocumentFormats
+} from "../utils/formats";
 import { DOCUMENT_PDFS } from "./preview-documents";
 import { SAMPLE_SIGNATURE } from "./purchaseOrder.samples";
 
 const documentTypes = Object.keys(DOCUMENT_PDFS) as DocumentTemplateType[];
+
+const US_DATE = /[A-Z][a-z]{2}\s\d{1,2},\s\d{4}|\d{4}-\d\d-\d\d/g;
+const US_AMOUNT = /\d,\d{3}\.\d{2}|\d\.\d{2}(?![\d.])/g;
 
 describe("DOCUMENT_PDFS", () => {
   // Every word a document prints, so a refactor that loses a value, changes a
@@ -29,13 +36,64 @@ describe("DOCUMENT_PDFS", () => {
     async (documentType) => {
       const { Component, sample } = DOCUMENT_PDFS[documentType];
       const pdf = await renderToBuffer(
-        createElement(Component, { locale: "en-US", ...sample }) as ReactElement
+        createElement(Component, {
+          formats: DEFAULT_DOCUMENT_FORMATS,
+          ...sample
+        }) as ReactElement
       );
       const { text } = await extractText(new Uint8Array(pdf));
       expect(text).toMatchSnapshot();
     },
     30000
   );
+
+  // A date or an amount a document formats by itself would stay in US form. The
+  // production record's and the service estimate's values arrive as text; their
+  // renderers format them. A tracking label does not use the formats.
+  it.each(
+    documentTypes.filter(
+      (type) =>
+        type !== "productionRecord" &&
+        type !== "serviceJobEstimate" &&
+        type !== "trackingLabel"
+    )
+  )(
+    "prints every date, amount and quantity of the %s in the given formats",
+    async (documentType) => {
+      const formats: DocumentFormats = {
+        language: "de",
+        dateFormat: "dd.MM.yyyy",
+        numberFormat: "1.234,56"
+      };
+      const halves = withHalfQuantities(DOCUMENT_PDFS[documentType].sample);
+      const before = await printed(documentType, halves);
+      const after = await printed(documentType, { ...halves, formats });
+      expect(after.match(US_DATE) ?? []).toEqual([]);
+      expect(after.match(/\d\d\.\d\d\.\d{4}/g) ?? []).toHaveLength(
+        before.match(US_DATE)?.length ?? 0
+      );
+      expect(after.match(US_AMOUNT) ?? []).toEqual([]);
+      expect(after.match(/\b2\.5\b/g) ?? []).toEqual([]);
+      expect(after.match(/\b2,5\b/g) ?? []).toHaveLength(
+        before.match(/\b2\.5\b/g)?.length ?? 0
+      );
+    },
+    60000
+  );
+
+  /** The sample with every quantity 2.5, the shortest number that shows its decimal sign. */
+  function withHalfQuantities(sample: object): Record<string, unknown> {
+    const halve = (key: string, value: unknown): unknown => {
+      if (Array.isArray(value)) return value.map((item) => halve(key, item));
+      if (value !== null && typeof value === "object") {
+        return Object.fromEntries(
+          Object.entries(value).map(([name, item]) => [name, halve(name, item)])
+        );
+      }
+      return typeof value === "number" && /quantity/i.test(key) ? 2.5 : value;
+    };
+    return halve("", sample) as Record<string, unknown>;
+  }
 
   /** Everything a document prints, with the given props on top of its sample. */
   async function printed(
@@ -45,7 +103,7 @@ describe("DOCUMENT_PDFS", () => {
     const { Component, sample } = DOCUMENT_PDFS[documentType];
     const pdf = await renderToBuffer(
       createElement(Component, {
-        locale: "en-US",
+        formats: DEFAULT_DOCUMENT_FORMATS,
         ...sample,
         ...props
       }) as ReactElement
@@ -83,7 +141,8 @@ describe("DOCUMENT_PDFS", () => {
           name: "Flight unit",
           assetReadableId: "FU-1",
           serialNumber: "SN-9",
-          quantity: "3 EA"
+          quantity: 3,
+          unitOfMeasure: "EA"
         }
       ];
       return [
@@ -201,6 +260,14 @@ describe("DOCUMENT_PDFS", () => {
       },
       { superseded: { version: null, date: null } }
     ],
+    // The sample's unit has a labor warranty and no parts warranty.
+    serviceJobEstimate: (sample) => ({
+      estimate: {
+        ...sample.estimate,
+        laborWarranty: null,
+        partsWarranty: "Jun 30, 2027"
+      }
+    }),
     // Neither the initiator nor the inspector is a known user.
     issue: (sample) => ({
       nonConformance: { ...sample.nonConformance, createdBy: null },
@@ -324,7 +391,7 @@ describe("DOCUMENT_PDFS", () => {
   );
 
   // Every text gets a word of its own, and each must print. A block that prints a
-  // literal instead shows up in this list, whatever the text's kind. What the list
+  // literal instead shows up in this list, whatever the text's role. What the list
   // holds today needs data no sample has: read it before updating it.
   it.each(pageDocuments)(
     "prints every text of the %s catalog it reaches",
@@ -547,7 +614,8 @@ describe("DOCUMENT_PDFS", () => {
           name: "CLIN 0001 Flight unit",
           assetReadableId: "FU-1",
           serialNumber: "SN-9",
-          quantity: "3 EA"
+          quantity: 3,
+          unitOfMeasure: "EA"
         }
       ]
     });
@@ -563,7 +631,7 @@ describe("DOCUMENT_PDFS", () => {
     const { Component, sample } = DOCUMENT_PDFS.salesReturnOrder;
     const pdf = await renderToBuffer(
       createElement(Component, {
-        locale: "en-US",
+        formats: DEFAULT_DOCUMENT_FORMATS,
         ...sample,
         company: { ...sample.company, logoLight: SAMPLE_SIGNATURE }
       }) as ReactElement

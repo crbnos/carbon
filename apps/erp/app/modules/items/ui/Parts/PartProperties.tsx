@@ -42,36 +42,37 @@ import { ReplenishmentSystemIcon } from "~/components/Icons";
 import { ItemThumbnailUpload } from "~/components/ItemThumnailUpload";
 import { useCompanySettings, useRouteData } from "~/hooks";
 import { useResolved } from "~/hooks/useResolved";
-import { methodType } from "~/modules/shared/shared.models";
-import type { action } from "~/routes/x+/items+/update";
-import { useSuppliers } from "~/stores";
-import type { ListItem } from "~/types";
-import { path } from "~/utils/path";
-import { copyToClipboard } from "~/utils/string";
 import {
   type ChangeNoticeChangeType,
   itemReplenishmentSystems,
   itemTrackingTypes
-} from "../../items.models";
+} from "~/modules/items/items.models";
 import type {
   ItemUsedIn,
   UnreleasedChangeOrderItem
-} from "../../items.service";
+} from "~/modules/items/items.service";
 import type {
   ItemFile,
   MakeMethod,
   PartSummary,
   PickMethod,
   SupplierPart
-} from "../../types";
-import { ItemChangeNoticeLock } from "../ChangeNotice/ItemChangeNoticeLock";
+} from "~/modules/items/types";
+import { ItemChangeNoticeLock } from "~/modules/items/ui/ChangeNotice/ItemChangeNoticeLock";
 import {
   FileBadge,
   ItemDescription,
   SourcingTypeProperty,
+  ScrapReplacementProperty,
   TaxableProperty,
   useIsComponentOfBuyAndMake
-} from "../Item";
+} from "~/modules/items/ui/Item";
+import { methodType } from "~/modules/shared/shared.models";
+import type { action } from "~/routes/x+/items+/update";
+import { useSuppliers } from "~/stores";
+import type { ListItem } from "~/types";
+import { path } from "~/utils/path";
+import { copyToClipboard } from "~/utils/string";
 
 export type PartPropertiesData = {
   itemId: string;
@@ -140,6 +141,7 @@ const PartProperties = ({
   // route and returns undefined — harmless, hooks must be called unconditionally.
   const routeDataFromRoute = useRouteData<{
     taxable?: boolean;
+    operatorPicksScrapReplacement?: boolean;
     looseKit?: boolean;
     partSummary: PartSummary;
     files: Promise<ItemFile[]>;
@@ -219,6 +221,7 @@ const PartProperties = ({
       field:
         | "active"
         | "taxable"
+        | "operatorPicksScrapReplacement"
         | "looseKit"
         | "defaultMethodType"
         | "sourcingType"
@@ -847,12 +850,24 @@ const PartProperties = ({
         </ItemChangeNoticeLock>
       )}
       {!embedded && (
-        <TaxableProperty
-          itemId={itemId}
-          taxable={routeDataFromRoute?.taxable}
-          onChange={(value) => onUpdate("taxable", value)}
-          isReadOnly={isReadOnly}
-        />
+        <>
+          <TaxableProperty
+            itemId={itemId}
+            taxable={routeDataFromRoute?.taxable}
+            onChange={(value) => onUpdate("taxable", value)}
+            isReadOnly={isReadOnly}
+          />
+          <ScrapReplacementProperty
+            itemId={itemId}
+            operatorPicksScrapReplacement={
+              routeDataFromRoute?.operatorPicksScrapReplacement
+            }
+            onChange={(value) =>
+              onUpdate("operatorPicksScrapReplacement", value)
+            }
+            isReadOnly={isReadOnly}
+          />
+        </>
       )}
       {/* Manufacturer Part Number is a purchasing attribute — hidden on the CO
           affected-item card; it stays editable on the part page (non-embedded),

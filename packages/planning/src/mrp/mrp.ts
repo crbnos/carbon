@@ -116,10 +116,7 @@ export type MrpResult = { success: true; skipped: boolean };
  */
 export type MrpDeps = {
   /** Whether the company has PLANNING_GROUPS (`companyHasFeature`). */
-  companyHasPlanningGroups: (
-    client: SupabaseClient<Database>,
-    companyId: string
-  ) => Promise<boolean>;
+  companyHasPlanningGroups: (companyId: string) => Promise<boolean>;
   /** The peg writer, run in the planning-action transaction. */
   writeGroupPegs: WriteGroupPegs;
 };
@@ -194,7 +191,7 @@ export async function runMrp(
       );
 
       try {
-        // Persist the planning action messages (spec §P1) in their own atomic
+        // Persist the planning action messages in their own atomic
         // transaction AFTER the forecast/actual write commits — the planning
         // RPCs it reads see only committed data. Errors PROPAGATE: the run must
         // not report success with stale actions (forecasts are committed and
@@ -615,7 +612,7 @@ async function loadMrpInputs(
   // segment exists. The plan is read only when the company has a group.
   const planningGroupsEnabled =
     planningGroupRows.length > 0 &&
-    (await companyHasPlanningGroups(deps, client, companyId));
+    (await companyHasPlanningGroups(deps, companyId));
   const activeGroupIds = new Set(
     planningGroupRows.filter((group) => group.active).map((group) => group.id)
   );
@@ -718,7 +715,7 @@ async function loadMrpInputs(
   if (supplyActualsError) throw supplyActualsError;
 
   // ──────────────────────────────────────────────────────────────
-  // MRP v2: the inputs of planned orders (spec §2a). Every read is
+  // MRP v2: the inputs of planned orders. Every read is
   // company-wide, like every other read of the run: `runMrp` plans the
   // whole company whatever the payload's `type`, so the plannedOrder diff
   // in Phase 7 covers every location of the company.
@@ -1023,12 +1020,11 @@ async function writeMrpPlan(
  */
 async function companyHasPlanningGroups(
   deps: MrpDeps | undefined,
-  client: SupabaseClient<Database>,
   companyId: string
 ): Promise<boolean> {
   if (!deps) return false;
   try {
-    return await deps.companyHasPlanningGroups(client, companyId);
+    return await deps.companyHasPlanningGroups(companyId);
   } catch (err) {
     logger.warning("could not read the planning groups feature", {
       companyId,

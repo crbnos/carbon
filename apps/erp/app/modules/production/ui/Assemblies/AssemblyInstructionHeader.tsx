@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { useAction } from "@carbon/query";
 import {
   Badge,
@@ -25,14 +26,14 @@ import { Confirm } from "~/components/Modals";
 import ConfirmDelete from "~/components/Modals/ConfirmDelete";
 import { usePermissions, useRouteData, useUser } from "~/hooks";
 import { getLinkToItemDetails } from "~/modules/items/ui/Item/ItemForm";
+import type {
+  AssemblyInstruction,
+  AssemblyInstructionVersion
+} from "~/modules/production/types";
 import type { MethodItemType } from "~/modules/shared/types";
 import type { action as reconvertAction } from "~/routes/x+/assembly+/$id.model.invalidate";
 import { useItems } from "~/stores";
 import { path } from "~/utils/path";
-import type {
-  AssemblyInstruction,
-  AssemblyInstructionVersion
-} from "../../types";
 import AssemblyInstructionStatus from "./AssemblyInstructionStatus";
 
 const itemTypesWithDetails = ["Part", "Material", "Tool", "Consumable"];
@@ -77,7 +78,7 @@ function InstructionNameInput() {
   const [name, setName] = useState(instruction?.name ?? "");
   const isEditable =
     instruction?.status === "Draft" &&
-    permissions.has({ "production.assemblies": "Edit" });
+    permissions.has(Permissions.Production.Assemblies.Edit);
 
   const onUpdateName = (value: string) => {
     if (!instruction || !value.trim() || value === instruction.name) return;
@@ -146,7 +147,7 @@ function InstructionPrimaryAction() {
   if (!instruction) return null;
 
   if (instruction.status === "Published") {
-    if (!permissions.has({ "production.assemblies": "Create" })) return null;
+    if (!permissions.has(Permissions.Production.Assemblies.Create)) return null;
     return (
       <RecordAction slot="primary">
         <Button
@@ -164,7 +165,7 @@ function InstructionPrimaryAction() {
     <>
       <RecordAction slot="primary">
         <Button
-          isDisabled={!permissions.has({ "production.assemblies": "Edit" })}
+          isDisabled={!permissions.has(Permissions.Production.Assemblies.Edit)}
           onClick={activateDisclosure.onOpen}
         >
           <Trans>Make Active</Trans>
@@ -213,7 +214,7 @@ const AssemblyInstructionHeader = () => {
       )
   });
   const { onNewVersion, isCreatingVersion } = useNewVersion();
-  const canCreate = permissions.has({ "production.assemblies": "Create" });
+  const canCreate = permissions.has(Permissions.Production.Assemblies.Create);
 
   const [items] = useItems();
   const item = instruction?.itemId
@@ -232,7 +233,7 @@ const AssemblyInstructionHeader = () => {
       )}
       <DropdownMenuItem
         disabled={
-          !permissions.has({ "production.assemblies": "Edit" }) ||
+          !permissions.has(Permissions.Production.Assemblies.Edit) ||
           invalidateFetcher.state !== "idle"
         }
         onClick={() =>
@@ -248,7 +249,7 @@ const AssemblyInstructionHeader = () => {
       <DropdownMenuItem
         shortcut={MENU_ITEM_SHORTCUTS.delete}
         disabled={
-          !permissions.has({ "production.assemblies": "Full" }) ||
+          !permissions.has(Permissions.Production.Assemblies.Full) ||
           !permissions.is("employee")
         }
         destructive

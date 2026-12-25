@@ -4334,8 +4334,10 @@ export type Database = {
           fileTypes: string[] | null;
           hiddenComponentNodeIds: string[];
           id: string;
+          inspectionSpec: Json | null;
           instructionText: string | null;
           isSubAssembly: boolean;
+          key: string | null;
           listValues: string[] | null;
           maxValue: number | null;
           minValue: number | null;
@@ -4373,8 +4375,10 @@ export type Database = {
           fileTypes?: string[] | null;
           hiddenComponentNodeIds?: string[];
           id?: string;
+          inspectionSpec?: Json | null;
           instructionText?: string | null;
           isSubAssembly?: boolean;
+          key?: string | null;
           listValues?: string[] | null;
           maxValue?: number | null;
           minValue?: number | null;
@@ -4411,8 +4415,10 @@ export type Database = {
           fileTypes?: string[] | null;
           hiddenComponentNodeIds?: string[];
           id?: string;
+          inspectionSpec?: Json | null;
           instructionText?: string | null;
           isSubAssembly?: boolean;
+          key?: string | null;
           listValues?: string[] | null;
           maxValue?: number | null;
           minValue?: number | null;
@@ -8796,7 +8802,9 @@ export type Database = {
           certificationTextNonExempt: string | null;
           consoleEnabled: boolean;
           customerPartNumberDisplay: Database["public"]["Enums"]["partNumberDisplay"];
+          dateFormat: string;
           defaultCustomerCc: string[] | null;
+          defaultInvoiceBcc: string[];
           defaultPlanningHorizonDays: number | null;
           defaultResponsibleEmployee: string | null;
           defaultSupplierCc: string[] | null;
@@ -8820,6 +8828,7 @@ export type Database = {
           invoiceNotificationGroup: string[];
           kanbanLabelSize: Database["public"]["Enums"]["kanbanLabelSize"];
           kanbanOutput: Database["public"]["Enums"]["kanbanOutput"];
+          language: string;
           lastMrpRunStartedAt: string | null;
           leaseDefaultDiscountRate: number;
           leaseIncrementalBorrowingRate: number;
@@ -8830,6 +8839,7 @@ export type Database = {
           maintenanceDispatchNotificationGroup: string[] | null;
           materialGeneratedIds: boolean;
           mrpRunTime: string | null;
+          numberFormat: string;
           operationIdleTimeoutMinutes: number | null;
           operationsDispatchNotificationGroup: string[] | null;
           otherDispatchNotificationGroup: string[] | null;
@@ -8910,7 +8920,9 @@ export type Database = {
           certificationTextNonExempt?: string | null;
           consoleEnabled?: boolean;
           customerPartNumberDisplay?: Database["public"]["Enums"]["partNumberDisplay"];
+          dateFormat?: string;
           defaultCustomerCc?: string[] | null;
+          defaultInvoiceBcc?: string[];
           defaultPlanningHorizonDays?: number | null;
           defaultResponsibleEmployee?: string | null;
           defaultSupplierCc?: string[] | null;
@@ -8934,6 +8946,7 @@ export type Database = {
           invoiceNotificationGroup?: string[];
           kanbanLabelSize?: Database["public"]["Enums"]["kanbanLabelSize"];
           kanbanOutput?: Database["public"]["Enums"]["kanbanOutput"];
+          language?: string;
           lastMrpRunStartedAt?: string | null;
           leaseDefaultDiscountRate?: number;
           leaseIncrementalBorrowingRate?: number;
@@ -8944,6 +8957,7 @@ export type Database = {
           maintenanceDispatchNotificationGroup?: string[] | null;
           materialGeneratedIds?: boolean;
           mrpRunTime?: string | null;
+          numberFormat?: string;
           operationIdleTimeoutMinutes?: number | null;
           operationsDispatchNotificationGroup?: string[] | null;
           otherDispatchNotificationGroup?: string[] | null;
@@ -9023,7 +9037,9 @@ export type Database = {
           certificationTextNonExempt?: string | null;
           consoleEnabled?: boolean;
           customerPartNumberDisplay?: Database["public"]["Enums"]["partNumberDisplay"];
+          dateFormat?: string;
           defaultCustomerCc?: string[] | null;
+          defaultInvoiceBcc?: string[];
           defaultPlanningHorizonDays?: number | null;
           defaultResponsibleEmployee?: string | null;
           defaultSupplierCc?: string[] | null;
@@ -9047,6 +9063,7 @@ export type Database = {
           invoiceNotificationGroup?: string[];
           kanbanLabelSize?: Database["public"]["Enums"]["kanbanLabelSize"];
           kanbanOutput?: Database["public"]["Enums"]["kanbanOutput"];
+          language?: string;
           lastMrpRunStartedAt?: string | null;
           leaseDefaultDiscountRate?: number;
           leaseIncrementalBorrowingRate?: number;
@@ -9057,6 +9074,7 @@ export type Database = {
           maintenanceDispatchNotificationGroup?: string[] | null;
           materialGeneratedIds?: boolean;
           mrpRunTime?: string | null;
+          numberFormat?: string;
           operationIdleTimeoutMinutes?: number | null;
           operationsDispatchNotificationGroup?: string[] | null;
           otherDispatchNotificationGroup?: string[] | null;
@@ -19049,10 +19067,10 @@ export type Database = {
           },
           {
             foreignKeyName: "employee_employeeTypeId_fkey";
-            columns: ["employeeTypeId"];
+            columns: ["employeeTypeId", "companyId"];
             isOneToOne: false;
             referencedRelation: "employeeType";
-            referencedColumns: ["id"];
+            referencedColumns: ["id", "companyId"];
           }
         ];
       };
@@ -29107,6 +29125,7 @@ export type Database = {
           mpn: string | null;
           name: string;
           notes: Json | null;
+          operatorPicksScrapReplacement: boolean;
           readableId: string;
           readableIdWithRevision: string | null;
           replenishmentSystem: Database["public"]["Enums"]["itemReplenishmentSystem"];
@@ -29139,6 +29158,7 @@ export type Database = {
           mpn?: string | null;
           name: string;
           notes?: Json | null;
+          operatorPicksScrapReplacement?: boolean;
           readableId: string;
           readableIdWithRevision?: never;
           replenishmentSystem?: Database["public"]["Enums"]["itemReplenishmentSystem"];
@@ -29170,6 +29190,7 @@ export type Database = {
           mpn?: string | null;
           name?: string;
           notes?: Json | null;
+          operatorPicksScrapReplacement?: boolean;
           readableId?: string;
           readableIdWithRevision?: never;
           replenishmentSystem?: Database["public"]["Enums"]["itemReplenishmentSystem"];
@@ -31461,6 +31482,185 @@ export type Database = {
           quantityOnHand?: number;
         };
         Relationships: [];
+      };
+      itemStorage: {
+        Row: {
+          companyId: string;
+          createdAt: string;
+          createdBy: string;
+          itemId: string;
+          storageTypeId: string;
+          updatedAt: string | null;
+          updatedBy: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          companyId: string;
+          createdAt?: string;
+          createdBy: string;
+          itemId: string;
+          storageTypeId: string;
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+        };
+        Update: {
+          companyId?: string;
+          createdAt?: string;
+          createdBy?: string;
+          itemId?: string;
+          storageTypeId?: string;
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "itemStorage_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "itemStorage_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "company";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "itemStorage_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "customFieldTables";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "itemStorage_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "integrations";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "itemStorage_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "itemStorage_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "itemStorage_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "itemStorage_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "itemStorage_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          },
+          {
+            foreignKeyName: "itemStorage_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "consumables";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "itemStorage_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "item";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "itemStorage_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "materials";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "itemStorage_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "parts";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "itemStorage_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "services";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "itemStorage_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "tools";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "itemStorage_storageTypeId_fkey";
+            columns: ["storageTypeId", "companyId"];
+            isOneToOne: false;
+            referencedRelation: "storageType";
+            referencedColumns: ["id", "companyId"];
+          },
+          {
+            foreignKeyName: "itemStorage_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "itemStorage_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "itemStorage_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "itemStorage_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "itemStorage_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          }
+        ];
       };
       itemSupersession: {
         Row: {
@@ -34780,6 +34980,8 @@ export type Database = {
           description: Json | null;
           fileTypes: string[] | null;
           id: string;
+          inspectionSpec: Json | null;
+          key: string | null;
           listValues: string[] | null;
           maxValue: number | null;
           minValue: number | null;
@@ -34804,6 +35006,8 @@ export type Database = {
           description?: Json | null;
           fileTypes?: string[] | null;
           id?: string;
+          inspectionSpec?: Json | null;
+          key?: string | null;
           listValues?: string[] | null;
           maxValue?: number | null;
           minValue?: number | null;
@@ -34827,6 +35031,8 @@ export type Database = {
           description?: Json | null;
           fileTypes?: string[] | null;
           id?: string;
+          inspectionSpec?: Json | null;
+          key?: string | null;
           listValues?: string[] | null;
           maxValue?: number | null;
           minValue?: number | null;
@@ -35299,6 +35505,395 @@ export type Database = {
           },
           {
             foreignKeyName: "jobOperationStepRecordFile_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          }
+        ];
+      };
+      jobOperationStepResult: {
+        Row: {
+          attempt: number;
+          companyId: string;
+          createdAt: string;
+          createdBy: string;
+          data: Json | null;
+          failureReason: string | null;
+          id: string;
+          idempotencyKey: string;
+          jobId: string;
+          jobOperationStepId: string;
+          metrics: NonNullable<Json>;
+          occurredAt: string;
+          position: string | null;
+          requestHash: string;
+          source: string;
+          stepKey: string | null;
+          trackedEntityId: string | null;
+          unitIndex: number;
+          updatedAt: string | null;
+          updatedBy: string | null;
+          verdict: Database["public"]["Enums"]["inspectionStatus"];
+          verdictSource: Database["public"]["Enums"]["inspectionResultVerdictSource"];
+        };
+        ComputedFields: never;
+        Insert: {
+          attempt: number;
+          companyId: string;
+          createdAt?: string;
+          createdBy: string;
+          data?: Json | null;
+          failureReason?: string | null;
+          id?: string;
+          idempotencyKey: string;
+          jobId: string;
+          jobOperationStepId: string;
+          metrics?: NonNullable<Json>;
+          occurredAt: string;
+          position?: string | null;
+          requestHash: string;
+          source: string;
+          stepKey?: string | null;
+          trackedEntityId?: string | null;
+          unitIndex?: number;
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+          verdict: Database["public"]["Enums"]["inspectionStatus"];
+          verdictSource: Database["public"]["Enums"]["inspectionResultVerdictSource"];
+        };
+        Update: {
+          attempt?: number;
+          companyId?: string;
+          createdAt?: string;
+          createdBy?: string;
+          data?: Json | null;
+          failureReason?: string | null;
+          id?: string;
+          idempotencyKey?: string;
+          jobId?: string;
+          jobOperationStepId?: string;
+          metrics?: NonNullable<Json>;
+          occurredAt?: string;
+          position?: string | null;
+          requestHash?: string;
+          source?: string;
+          stepKey?: string | null;
+          trackedEntityId?: string | null;
+          unitIndex?: number;
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+          verdict?: Database["public"]["Enums"]["inspectionStatus"];
+          verdictSource?: Database["public"]["Enums"]["inspectionResultVerdictSource"];
+        };
+        Relationships: [
+          {
+            foreignKeyName: "jobOperationStepResult_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobOperationStepResult_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "company";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobOperationStepResult_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "customFieldTables";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "jobOperationStepResult_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "integrations";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "jobOperationStepResult_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobOperationStepResult_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobOperationStepResult_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobOperationStepResult_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobOperationStepResult_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          },
+          {
+            foreignKeyName: "jobOperationStepResult_jobId_fkey";
+            columns: ["jobId"];
+            isOneToOne: false;
+            referencedRelation: "job";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobOperationStepResult_jobId_fkey";
+            columns: ["jobId"];
+            isOneToOne: false;
+            referencedRelation: "jobReceivedSerial";
+            referencedColumns: ["jobId"];
+          },
+          {
+            foreignKeyName: "jobOperationStepResult_jobId_fkey";
+            columns: ["jobId"];
+            isOneToOne: false;
+            referencedRelation: "jobs";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobOperationStepResult_jobId_fkey";
+            columns: ["jobId"];
+            isOneToOne: false;
+            referencedRelation: "materialRequests";
+            referencedColumns: ["jobId"];
+          },
+          {
+            foreignKeyName: "jobOperationStepResult_jobId_fkey";
+            columns: ["jobId"];
+            isOneToOne: false;
+            referencedRelation: "openProductionOrders";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobOperationStepResult_jobOperationStepId_fkey";
+            columns: ["jobOperationStepId"];
+            isOneToOne: false;
+            referencedRelation: "jobOperationStep";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobOperationStepResult_trackedEntityId_fkey";
+            columns: ["trackedEntityId"];
+            isOneToOne: false;
+            referencedRelation: "jobReceivedSerial";
+            referencedColumns: ["trackedEntityId"];
+          },
+          {
+            foreignKeyName: "jobOperationStepResult_trackedEntityId_fkey";
+            columns: ["trackedEntityId"];
+            isOneToOne: false;
+            referencedRelation: "trackedEntity";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobOperationStepResult_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobOperationStepResult_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobOperationStepResult_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobOperationStepResult_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobOperationStepResult_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          }
+        ];
+      };
+      jobOperationStepResultFile: {
+        Row: {
+          captureId: string;
+          companyId: string;
+          contentType: string | null;
+          createdAt: string;
+          createdBy: string;
+          fileName: string;
+          id: string;
+          label: string;
+          path: string;
+          resultId: string;
+          size: number | null;
+          sortOrder: number;
+          updatedAt: string | null;
+          updatedBy: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          captureId: string;
+          companyId: string;
+          contentType?: string | null;
+          createdAt?: string;
+          createdBy: string;
+          fileName: string;
+          id?: string;
+          label: string;
+          path: string;
+          resultId: string;
+          size?: number | null;
+          sortOrder?: number;
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+        };
+        Update: {
+          captureId?: string;
+          companyId?: string;
+          contentType?: string | null;
+          createdAt?: string;
+          createdBy?: string;
+          fileName?: string;
+          id?: string;
+          label?: string;
+          path?: string;
+          resultId?: string;
+          size?: number | null;
+          sortOrder?: number;
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "jobOperationStepResultFile_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobOperationStepResultFile_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "company";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobOperationStepResultFile_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "customFieldTables";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "jobOperationStepResultFile_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "integrations";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "jobOperationStepResultFile_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobOperationStepResultFile_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobOperationStepResultFile_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobOperationStepResultFile_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobOperationStepResultFile_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          },
+          {
+            foreignKeyName: "jobOperationStepResultFile_resultId_fkey";
+            columns: ["resultId", "companyId"];
+            isOneToOne: false;
+            referencedRelation: "jobOperationStepResult";
+            referencedColumns: ["id", "companyId"];
+          },
+          {
+            foreignKeyName: "jobOperationStepResultFile_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobOperationStepResultFile_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobOperationStepResultFile_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobOperationStepResultFile_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobOperationStepResultFile_updatedBy_fkey";
             columns: ["updatedBy"];
             isOneToOne: false;
             referencedRelation: "userDefaults";
@@ -43457,6 +44052,8 @@ export type Database = {
           description: Json | null;
           fileTypes: string[] | null;
           id: string;
+          inspectionSpec: Json | null;
+          key: string | null;
           listValues: string[] | null;
           maxValue: number | null;
           minValue: number | null;
@@ -43479,6 +44076,8 @@ export type Database = {
           description?: Json | null;
           fileTypes?: string[] | null;
           id?: string;
+          inspectionSpec?: Json | null;
+          key?: string | null;
           listValues?: string[] | null;
           maxValue?: number | null;
           minValue?: number | null;
@@ -43500,6 +44099,8 @@ export type Database = {
           description?: Json | null;
           fileTypes?: string[] | null;
           id?: string;
+          inspectionSpec?: Json | null;
+          key?: string | null;
           listValues?: string[] | null;
           maxValue?: number | null;
           minValue?: number | null;
@@ -54424,6 +55025,8 @@ export type Database = {
           description: Json | null;
           fileTypes: string[] | null;
           id: string;
+          inspectionSpec: Json | null;
+          key: string | null;
           listValues: string[] | null;
           maxValue: number | null;
           minValue: number | null;
@@ -54445,6 +55048,8 @@ export type Database = {
           description?: Json | null;
           fileTypes?: string[] | null;
           id?: string;
+          inspectionSpec?: Json | null;
+          key?: string | null;
           listValues?: string[] | null;
           maxValue?: number | null;
           minValue?: number | null;
@@ -54465,6 +55070,8 @@ export type Database = {
           description?: Json | null;
           fileTypes?: string[] | null;
           id?: string;
+          inspectionSpec?: Json | null;
+          key?: string | null;
           listValues?: string[] | null;
           maxValue?: number | null;
           minValue?: number | null;
@@ -69049,6 +69656,8 @@ export type Database = {
           description: Json | null;
           fileTypes: string[] | null;
           id: string;
+          inspectionSpec: Json | null;
+          key: string | null;
           listValues: string[] | null;
           maxValue: number | null;
           minValue: number | null;
@@ -69070,6 +69679,8 @@ export type Database = {
           description?: Json | null;
           fileTypes?: string[] | null;
           id?: string;
+          inspectionSpec?: Json | null;
+          key?: string | null;
           listValues?: string[] | null;
           maxValue?: number | null;
           minValue?: number | null;
@@ -69090,6 +69701,8 @@ export type Database = {
           description?: Json | null;
           fileTypes?: string[] | null;
           id?: string;
+          inspectionSpec?: Json | null;
+          key?: string | null;
           listValues?: string[] | null;
           maxValue?: number | null;
           minValue?: number | null;
@@ -71121,6 +71734,7 @@ export type Database = {
           customerContactId: string | null;
           customerId: string;
           customerLocationId: string | null;
+          customerReference: string | null;
           customFields: Json | null;
           depositAmount: number;
           discountRate: number;
@@ -71159,6 +71773,7 @@ export type Database = {
           customerContactId?: string | null;
           customerId: string;
           customerLocationId?: string | null;
+          customerReference?: string | null;
           customFields?: Json | null;
           depositAmount?: number;
           discountRate: number;
@@ -71196,6 +71811,7 @@ export type Database = {
           customerContactId?: string | null;
           customerId?: string;
           customerLocationId?: string | null;
+          customerReference?: string | null;
           customFields?: Json | null;
           depositAmount?: number;
           discountRate?: number;
@@ -73939,6 +74555,7 @@ export type Database = {
       salesInvoice: {
         Row: {
           assignee: string | null;
+          automateOn: string | null;
           automationHoldReason: string | null;
           companyId: string;
           createdAt: string;
@@ -73965,6 +74582,8 @@ export type Database = {
           paymentTermId: string | null;
           postingDate: string | null;
           sendError: string | null;
+          sendQueuedAt: string | null;
+          sendVia: string | null;
           sentAt: string | null;
           sentTo: string | null;
           shipmentId: string | null;
@@ -73980,6 +74599,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           assignee?: string | null;
+          automateOn?: string | null;
           automationHoldReason?: string | null;
           companyId: string;
           createdAt?: string;
@@ -74006,6 +74626,8 @@ export type Database = {
           paymentTermId?: string | null;
           postingDate?: string | null;
           sendError?: string | null;
+          sendQueuedAt?: string | null;
+          sendVia?: string | null;
           sentAt?: string | null;
           sentTo?: string | null;
           shipmentId?: string | null;
@@ -74020,6 +74642,7 @@ export type Database = {
         };
         Update: {
           assignee?: string | null;
+          automateOn?: string | null;
           automationHoldReason?: string | null;
           companyId?: string;
           createdAt?: string;
@@ -74046,6 +74669,8 @@ export type Database = {
           paymentTermId?: string | null;
           postingDate?: string | null;
           sendError?: string | null;
+          sendQueuedAt?: string | null;
+          sendVia?: string | null;
           sentAt?: string | null;
           sentTo?: string | null;
           shipmentId?: string | null;
@@ -78219,6 +78844,320 @@ export type Database = {
           },
           {
             foreignKeyName: "scrapReason_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          }
+        ];
+      };
+      scrapRequest: {
+        Row: {
+          companyId: string;
+          createdAt: string;
+          createdBy: string;
+          estimatedValue: number;
+          id: string;
+          itemId: string | null;
+          jobId: string | null;
+          jobMaterialId: string | null;
+          jobOperationBatchId: string | null;
+          jobOperationId: string | null;
+          notes: string | null;
+          postedAt: string | null;
+          quantity: number;
+          scrapReasonId: string | null;
+          trackedEntityId: string | null;
+          updatedAt: string | null;
+          updatedBy: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          companyId: string;
+          createdAt?: string;
+          createdBy: string;
+          estimatedValue?: number;
+          id?: string;
+          itemId?: string | null;
+          jobId?: string | null;
+          jobMaterialId?: string | null;
+          jobOperationBatchId?: string | null;
+          jobOperationId?: string | null;
+          notes?: string | null;
+          postedAt?: string | null;
+          quantity: number;
+          scrapReasonId?: string | null;
+          trackedEntityId?: string | null;
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+        };
+        Update: {
+          companyId?: string;
+          createdAt?: string;
+          createdBy?: string;
+          estimatedValue?: number;
+          id?: string;
+          itemId?: string | null;
+          jobId?: string | null;
+          jobMaterialId?: string | null;
+          jobOperationBatchId?: string | null;
+          jobOperationId?: string | null;
+          notes?: string | null;
+          postedAt?: string | null;
+          quantity?: number;
+          scrapReasonId?: string | null;
+          trackedEntityId?: string | null;
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "scrapRequest_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scrapRequest_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "company";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scrapRequest_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "customFieldTables";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "scrapRequest_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "integrations";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "scrapRequest_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scrapRequest_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scrapRequest_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scrapRequest_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scrapRequest_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          },
+          {
+            foreignKeyName: "scrapRequest_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "consumables";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scrapRequest_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "item";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scrapRequest_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "materials";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scrapRequest_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "parts";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scrapRequest_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "services";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scrapRequest_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "tools";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scrapRequest_jobId_fkey";
+            columns: ["jobId"];
+            isOneToOne: false;
+            referencedRelation: "job";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scrapRequest_jobId_fkey";
+            columns: ["jobId"];
+            isOneToOne: false;
+            referencedRelation: "jobReceivedSerial";
+            referencedColumns: ["jobId"];
+          },
+          {
+            foreignKeyName: "scrapRequest_jobId_fkey";
+            columns: ["jobId"];
+            isOneToOne: false;
+            referencedRelation: "jobs";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scrapRequest_jobId_fkey";
+            columns: ["jobId"];
+            isOneToOne: false;
+            referencedRelation: "materialRequests";
+            referencedColumns: ["jobId"];
+          },
+          {
+            foreignKeyName: "scrapRequest_jobId_fkey";
+            columns: ["jobId"];
+            isOneToOne: false;
+            referencedRelation: "openProductionOrders";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scrapRequest_jobMaterialId_fkey";
+            columns: ["jobMaterialId"];
+            isOneToOne: false;
+            referencedRelation: "jobMaterial";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scrapRequest_jobMaterialId_fkey";
+            columns: ["jobMaterialId"];
+            isOneToOne: false;
+            referencedRelation: "jobMaterialWithMakeMethodId";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scrapRequest_jobMaterialId_fkey";
+            columns: ["jobMaterialId"];
+            isOneToOne: false;
+            referencedRelation: "openJobMaterialLines";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scrapRequest_jobOperationBatchId_fkey";
+            columns: ["jobOperationBatchId", "companyId"];
+            isOneToOne: false;
+            referencedRelation: "jobOperationBatch";
+            referencedColumns: ["id", "companyId"];
+          },
+          {
+            foreignKeyName: "scrapRequest_jobOperationId_fkey";
+            columns: ["jobOperationId"];
+            isOneToOne: false;
+            referencedRelation: "jobOperation";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scrapRequest_jobOperationId_fkey";
+            columns: ["jobOperationId"];
+            isOneToOne: false;
+            referencedRelation: "jobOperationQueueTime";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scrapRequest_jobOperationId_fkey";
+            columns: ["jobOperationId"];
+            isOneToOne: false;
+            referencedRelation: "jobOperationsWithDependencies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scrapRequest_jobOperationId_fkey";
+            columns: ["jobOperationId"];
+            isOneToOne: false;
+            referencedRelation: "jobOperationsWithMakeMethods";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scrapRequest_scrapReasonId_fkey";
+            columns: ["scrapReasonId"];
+            isOneToOne: false;
+            referencedRelation: "scrapReason";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scrapRequest_trackedEntityId_fkey";
+            columns: ["trackedEntityId"];
+            isOneToOne: false;
+            referencedRelation: "jobReceivedSerial";
+            referencedColumns: ["trackedEntityId"];
+          },
+          {
+            foreignKeyName: "scrapRequest_trackedEntityId_fkey";
+            columns: ["trackedEntityId"];
+            isOneToOne: false;
+            referencedRelation: "trackedEntity";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scrapRequest_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scrapRequest_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scrapRequest_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scrapRequest_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scrapRequest_updatedBy_fkey";
             columns: ["updatedBy"];
             isOneToOne: false;
             referencedRelation: "userDefaults";
@@ -95759,10 +96698,10 @@ export type Database = {
           },
           {
             foreignKeyName: "employee_employeeTypeId_fkey";
-            columns: ["employeeTypeId"];
+            columns: ["employeeTypeId", "companyId"];
             isOneToOne: false;
             referencedRelation: "employeeType";
-            referencedColumns: ["id"];
+            referencedColumns: ["id", "companyId"];
           }
         ];
       };
@@ -107671,6 +108610,7 @@ export type Database = {
           customerId: string;
           customerLocationId: string | null;
           customerName: string;
+          customerReference: string | null;
           customFields: Json | null;
           depositAmount: number;
           discountRate: number;
@@ -108517,6 +109457,7 @@ export type Database = {
       salesInvoices: {
         Row: {
           assignee: string | null;
+          automateOn: string | null;
           automationHoldReason: string | null;
           balance: number | null;
           baseStatus: Database["public"]["Enums"]["salesInvoiceStatus"];
@@ -108550,10 +109491,14 @@ export type Database = {
           paymentTermId: string | null;
           paymentTermName: string | null;
           postingDate: string | null;
+          scheduled: boolean | null;
           sendError: string | null;
+          sendQueuedAt: string | null;
+          sendVia: string | null;
           sentAt: string | null;
           sentTo: string | null;
           shipmentId: string | null;
+          state: string | null;
           status: string | null;
           subtotal: number | null;
           tags: string[] | null;
@@ -110201,6 +111146,291 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "userDefaults";
             referencedColumns: ["userId"];
+          }
+        ];
+      };
+      scrapRequests: {
+        Row: {
+          approvalRequestId: string | null;
+          approvalStatus: Database["public"]["Enums"]["approvalStatus"] | null;
+          approvedAt: string | null;
+          approvedBy: string | null;
+          batchReadableId: string | null;
+          companyId: string;
+          createdAt: string;
+          createdBy: string;
+          estimatedValue: number;
+          id: string;
+          itemId: string | null;
+          itemName: string | null;
+          itemReadableId: string | null;
+          jobId: string | null;
+          jobMaterialId: string | null;
+          jobOperationBatchId: string | null;
+          jobOperationId: string | null;
+          jobReadableId: string | null;
+          notes: string | null;
+          operationDescription: string | null;
+          postedAt: string | null;
+          quantity: number;
+          scrapReasonId: string | null;
+          scrapReasonName: string | null;
+          trackedEntityId: string | null;
+          trackedEntityReadableId: string | null;
+        };
+        ComputedFields: never;
+        Relationships: [
+          {
+            foreignKeyName: "approvalRequest_decisionBy_fkey";
+            columns: ["approvedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "approvalRequest_decisionBy_fkey";
+            columns: ["approvedBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "approvalRequest_decisionBy_fkey";
+            columns: ["approvedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "approvalRequest_decisionBy_fkey";
+            columns: ["approvedBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "approvalRequest_decisionBy_fkey";
+            columns: ["approvedBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          },
+          {
+            foreignKeyName: "scrapRequest_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scrapRequest_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "company";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scrapRequest_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "customFieldTables";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "scrapRequest_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "integrations";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "scrapRequest_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scrapRequest_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scrapRequest_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scrapRequest_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scrapRequest_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          },
+          {
+            foreignKeyName: "scrapRequest_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "consumables";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scrapRequest_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "item";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scrapRequest_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "materials";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scrapRequest_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "parts";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scrapRequest_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "services";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scrapRequest_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "tools";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scrapRequest_jobId_fkey";
+            columns: ["jobId"];
+            isOneToOne: false;
+            referencedRelation: "job";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scrapRequest_jobId_fkey";
+            columns: ["jobId"];
+            isOneToOne: false;
+            referencedRelation: "jobReceivedSerial";
+            referencedColumns: ["jobId"];
+          },
+          {
+            foreignKeyName: "scrapRequest_jobId_fkey";
+            columns: ["jobId"];
+            isOneToOne: false;
+            referencedRelation: "jobs";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scrapRequest_jobId_fkey";
+            columns: ["jobId"];
+            isOneToOne: false;
+            referencedRelation: "materialRequests";
+            referencedColumns: ["jobId"];
+          },
+          {
+            foreignKeyName: "scrapRequest_jobId_fkey";
+            columns: ["jobId"];
+            isOneToOne: false;
+            referencedRelation: "openProductionOrders";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scrapRequest_jobMaterialId_fkey";
+            columns: ["jobMaterialId"];
+            isOneToOne: false;
+            referencedRelation: "jobMaterial";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scrapRequest_jobMaterialId_fkey";
+            columns: ["jobMaterialId"];
+            isOneToOne: false;
+            referencedRelation: "jobMaterialWithMakeMethodId";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scrapRequest_jobMaterialId_fkey";
+            columns: ["jobMaterialId"];
+            isOneToOne: false;
+            referencedRelation: "openJobMaterialLines";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scrapRequest_jobOperationBatchId_fkey";
+            columns: ["jobOperationBatchId", "companyId"];
+            isOneToOne: false;
+            referencedRelation: "jobOperationBatch";
+            referencedColumns: ["id", "companyId"];
+          },
+          {
+            foreignKeyName: "scrapRequest_jobOperationId_fkey";
+            columns: ["jobOperationId"];
+            isOneToOne: false;
+            referencedRelation: "jobOperation";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scrapRequest_jobOperationId_fkey";
+            columns: ["jobOperationId"];
+            isOneToOne: false;
+            referencedRelation: "jobOperationQueueTime";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scrapRequest_jobOperationId_fkey";
+            columns: ["jobOperationId"];
+            isOneToOne: false;
+            referencedRelation: "jobOperationsWithDependencies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scrapRequest_jobOperationId_fkey";
+            columns: ["jobOperationId"];
+            isOneToOne: false;
+            referencedRelation: "jobOperationsWithMakeMethods";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scrapRequest_scrapReasonId_fkey";
+            columns: ["scrapReasonId"];
+            isOneToOne: false;
+            referencedRelation: "scrapReason";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scrapRequest_trackedEntityId_fkey";
+            columns: ["trackedEntityId"];
+            isOneToOne: false;
+            referencedRelation: "jobReceivedSerial";
+            referencedColumns: ["trackedEntityId"];
+          },
+          {
+            foreignKeyName: "scrapRequest_trackedEntityId_fkey";
+            columns: ["trackedEntityId"];
+            isOneToOne: false;
+            referencedRelation: "trackedEntity";
+            referencedColumns: ["id"];
           }
         ];
       };
@@ -113629,10 +114859,12 @@ export type Database = {
         Returns: {
           assignee: string;
           batchReadableId: string;
+          completedSeconds: number;
           conflictReason: string;
           customerName: string;
           description: string;
           hasConflict: boolean;
+          hasProductionEvents: boolean;
           id: string;
           itemDescription: string;
           itemReadableId: string;
@@ -113648,6 +114880,7 @@ export type Database = {
           laborUnit: Database["public"]["Enums"]["factor"];
           machineTime: number;
           machineUnit: Database["public"]["Enums"]["factor"];
+          openProductionEvents: Json;
           operationDueDate: string;
           operationOrder: number;
           operationOrderType: Database["public"]["Enums"]["methodOperationOrder"];
@@ -114357,6 +115590,7 @@ export type Database = {
         };
         Returns: {
           availableQuantity: number;
+          projectId: string;
           storageUnitName: string;
           trackedEntityId: string;
         }[];
@@ -116370,6 +117604,15 @@ export type Database = {
         Args: { p_company_id: string };
         Returns: undefined;
       };
+      prevent_direct_scrap_write: {
+        Args: {
+          p_new: Json;
+          p_old: Json;
+          p_operation: string;
+          p_table: string;
+        };
+        Returns: undefined;
+      };
       prevent_invalid_deposit_refund: {
         Args: {
           p_new: Json;
@@ -116515,6 +117758,10 @@ export type Database = {
         Args: { p_receipt_id: string };
         Returns: undefined;
       };
+      request_company_scope: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
       resolve_shelf_life_start_for_receipt: {
         Args: { p_item_id: string; p_receipt_id: string };
         Returns: string;
@@ -116530,6 +117777,24 @@ export type Database = {
       };
       rotate_webhook_signing_secret: {
         Args: { p_company_id: string; p_webhook_id: string };
+        Returns: string;
+      };
+      sales_invoice_agreement_automation: {
+        Args: { p_company_id: string; p_invoice_id: string };
+        Returns: Database["public"]["Enums"]["invoiceAutomation"];
+      };
+      sales_invoice_send_in_flight: {
+        Args: { p_queued_at: string };
+        Returns: boolean;
+      };
+      sales_invoice_state: {
+        Args: {
+          p_agreement_automation: Database["public"]["Enums"]["invoiceAutomation"];
+          si: Omit<
+            Database["public"]["Tables"]["salesInvoice"]["Row"],
+            Database["public"]["Tables"]["salesInvoice"]["ComputedFields"]
+          >;
+        };
         Returns: string;
       };
       save_connection: {
@@ -116578,6 +117843,25 @@ export type Database = {
           p_company_id: string;
           p_entity_types: string[];
           p_limit?: number;
+          p_query: string;
+        };
+        Returns: {
+          description: string;
+          entityId: string;
+          entityType: string;
+          id: number;
+          link: string;
+          metadata: Json;
+          tags: string[];
+          title: string;
+        }[];
+      };
+      search_company_index_scoped: {
+        Args: {
+          p_company_id: string;
+          p_entity_types: string[];
+          p_limit: number;
+          p_link_patterns: string[];
           p_query: string;
         };
         Returns: {
@@ -116845,6 +118129,7 @@ export type Database = {
         Args: { company_id: string; terms: string[] };
         Returns: {
           assignee: string | null;
+          automateOn: string | null;
           automationHoldReason: string | null;
           balance: number | null;
           baseStatus: Database["public"]["Enums"]["salesInvoiceStatus"];
@@ -116878,10 +118163,14 @@ export type Database = {
           paymentTermId: string | null;
           paymentTermName: string | null;
           postingDate: string | null;
+          scheduled: boolean | null;
           sendError: string | null;
+          sendQueuedAt: string | null;
+          sendVia: string | null;
           sentAt: string | null;
           sentTo: string | null;
           shipmentId: string | null;
+          state: string | null;
           status: string | null;
           subtotal: number | null;
           tags: string[] | null;
@@ -117190,6 +118479,10 @@ export type Database = {
           name: string;
           similarity: number;
         }[];
+      };
+      supports_custom_field_merge: {
+        Args: { p_table: string };
+        Returns: boolean;
       };
       sync_add_customer_account_to_group: {
         Args: {
@@ -117962,7 +119255,8 @@ export type Database = {
         | "changeOrder"
         | "projectChangeRequest"
         | "purchaseOrderForceDelete"
-        | "documentForceDelete";
+        | "documentForceDelete"
+        | "scrap";
       approvalStatus: "Pending" | "Approved" | "Rejected" | "Cancelled";
       assemblyInstructionStatus: "Draft" | "Published" | "Archived";
       assemblyStepStatus: "Todo" | "Review" | "Done";
@@ -118276,6 +119570,7 @@ export type Database = {
       inspectionDocumentStatus: "Draft" | "Active" | "Archived";
       inspectionDocumentUsage: "Receipt";
       inspectionLevel: "I" | "II" | "III" | "S1" | "S2" | "S3" | "S4";
+      inspectionResultVerdictSource: "Caller" | "Limits";
       inspectionSampleStatusType: "Pending" | "Passed" | "Failed";
       inspectionSeverity: "Normal" | "Tightened" | "Reduced";
       inspectionSourceDocument: "Receipt" | "Job Operation" | "Manual";
@@ -118552,7 +119847,8 @@ export type Database = {
         | "Printing"
         | "Workflows"
         | "Projects"
-        | "Service";
+        | "Service"
+        | "Mes";
       month:
         | "January"
         | "February"
@@ -118785,7 +120081,12 @@ export type Database = {
       purchasePriceUpdateTiming:
         | "Purchase Invoice Post"
         | "Purchase Order Finalize";
-      purchaseRequisitionStatus: "Open" | "Dismissed" | "Cancelled";
+      purchaseRequisitionStatus:
+        | "Open"
+        | "Ordered"
+        | "Received"
+        | "Dismissed"
+        | "Cancelled";
       purchaseReturnOrderStatus:
         | "Draft"
         | "To Ship"

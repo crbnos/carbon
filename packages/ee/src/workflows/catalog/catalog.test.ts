@@ -2,6 +2,7 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+import { Permissions } from "@carbon/database/access";
 import { describe, expect, it } from "vitest";
 import { gatePages } from "../definition/catalog";
 import {
@@ -10,6 +11,7 @@ import {
 } from "../definition/schema";
 import { t } from "../definition/types";
 import { validateDefinition } from "../definition/validate";
+import { WORKFLOW_ACTIONS } from "./actions";
 import { createWorkflowCatalog, getActionRoute } from "./catalog";
 import { buildCatalogOverlay } from "./custom-fields";
 
@@ -82,6 +84,31 @@ describe("createWorkflowCatalog — WorkflowCatalog conformance", () => {
     expect(catalog.getEvent("purchaseOrder.updated")).toBeUndefined();
   });
 
+  it("answers for a stock transfer's created, status and assignee events", () => {
+    const permission = "inventory.stockTransfers";
+    expect(catalog.getEvent("stockTransfer.created")).toMatchObject({
+      match: { table: "stockTransfer", operation: "INSERT" },
+      permission
+    });
+    for (const field of ["status", "assignee"]) {
+      expect(catalog.getEvent(`stockTransfer.${field}.changed`)).toMatchObject({
+        match: { table: "stockTransfer", operation: "UPDATE", field },
+        permission
+      });
+    }
+  });
+
+  it("answers for the kanban moment with the transfer and its kanban", () => {
+    expect(catalog.getEvent("inventory.kanbanReplenished")).toMatchObject({
+      match: { moment: "inventory.kanbanReplenished" },
+      outputs: {
+        stockTransfer: { kind: "entity", of: "stockTransfer" },
+        kanban: { kind: "entity", of: "kanban" }
+      },
+      permission: "inventory.stockTransfers"
+    });
+  });
+
   it("answers with a hand-written action and its route", () => {
     expect(need(catalog.getAction("notify"), "notify").requireOneOf).toEqual([
       ["user", "role"]
@@ -96,9 +123,9 @@ describe("createWorkflowCatalog — WorkflowCatalog conformance", () => {
   });
 
   it("gives every entity View on the page of its table", () => {
-    expect(need(catalog.getEntity("job"), "job").permission).toEqual({
-      "production.jobs": "View"
-    });
+    expect(need(catalog.getEntity("job"), "job").permission).toEqual(
+      Permissions.Production.Jobs.View
+    );
     expect(
       gatePages(need(catalog.getEntity("item"), "item").permission ?? {})
     ).toEqual([
@@ -134,6 +161,104 @@ describe("validateDefinition against the real catalog", () => {
       validateDefinition(withPath(["supplierId", "name"]), catalog)
     ).toEqual([]);
   });
+
+  // "Did a kanban fire it, and for which item": kanbanId is a composite key the schema does not note.
+  it("accepts a stock transfer's path through its kanban to the item", () => {
+    const definition = define(
+      [
+        trigger(["stockTransfer.created"]),
+        condition("check", [
+          {
+            left: ref("trigger", "record", ["kanbanId", "itemId", "name"]),
+            operator: "eq",
+            right: literal("string", "Bracket")
+          }
+        ])
+      ],
+      [edge("e1", "trigger", "out", "check")]
+    );
+    expect(validateDefinition(definition, catalog)).toEqual([]);
+  });
+
+  function refill(action: string, rateField?: string) {
+    return define(
+      [
+        trigger(["stockTransfer.status.changed"]),
+        condition("check", [
+          {
+            left: ref("trigger", "after", ["status"]),
+            operator: "eq",
+            right: literal("string", "Completed")
+          }
+        ]),
+        {
+          id: "refill",
+          type: "action",
+          name: "refill",
+          position: { x: 0, y: 0 },
+          data: {
+            action,
+            inputs: {
+              stockTransferId: ref("trigger", "record"),
+              jobId: { kind: "literal", type: t.entity("job"), value: "job-1" },
+              itemId: {
+                kind: "literal",
+                type: t.entity("item"),
+                value: "item-1"
+              },
+              ...(rateField ? { rateField: literal("string", rateField) } : {})
+            }
+          }
+        }
+      ],
+      [
+        edge("e1", "trigger", "out", "check"),
+        edge("e2", "check", "if", "refill")
+      ]
+    );
+  }
+
+  it.each([
+    ["job.consumePreviousBatch", "production_consumePreviousBatch", false],
+    [
+      "job.recalculateConsumptionRate",
+      "production_recalculateConsumptionRate",
+      true
+    ]
+  ] as const)(
+    "%s checks both permissions and validates the daily rate field on refill",
+    (id, call, rateRequired) => {
+      expect(WORKFLOW_ACTIONS[id]).toMatchObject({
+        call,
+        batchable: false,
+        inputs: {
+          stockTransferId: { type: t.entity("stockTransfer"), required: true },
+          rateField: {
+            required: rateRequired,
+            options: { provider: "job.numericFields" }
+          }
+        }
+      });
+      const action = need(catalog.getAction(id), id);
+      expect(action.permission).toEqual(
+        Permissions.all(
+          Permissions.Production.Jobs.Edit,
+          Permissions.Inventory.StockTransfers.View
+        )
+      );
+      expect(action.outputs.record).toEqual(t.entity("job"));
+      expect(getActionRoute(id)).toEqual({ call });
+      expect(validateDefinition(refill(id, "field-1"), catalog)).toEqual([]);
+      const issues = validateDefinition(refill(id), catalog);
+      expect(
+        issues.map(({ code, nodeId, field }) => ({ code, nodeId, field }))
+      ).toEqual(
+        rateRequired
+          ? [{ code: "MISSING_INPUT", nodeId: "refill", field: "rateField" }]
+          : []
+      );
+    }
+  );
 });
 
 describe("the per-company overlay", () => {

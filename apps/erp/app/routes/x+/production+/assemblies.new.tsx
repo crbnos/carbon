@@ -4,6 +4,7 @@
 
 import { respond } from "@carbon/api/carbon.server";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import { useRouteDialog } from "@carbon/react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
@@ -13,7 +14,7 @@ import AssemblyInstructionForm from "~/modules/production/ui/Assemblies/Assembly
 import { path } from "~/utils/path";
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  await authorize(request, { "production.assemblies": "Create" });
+  await authorize(request, Permissions.Production.Assemblies.Create);
 
   const url = new URL(request.url);
 

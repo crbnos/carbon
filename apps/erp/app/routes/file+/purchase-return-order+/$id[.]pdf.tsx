@@ -3,14 +3,15 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
-import { getPreferenceHeaders } from "@carbon/utils/headers";
+import { Permissions } from "@carbon/database/access";
 import type { LoaderFunctionArgs } from "react-router";
 import { renderPurchaseReturnOrderPdf } from "~/modules/purchasing/purchasing.pdf";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, companyGroupId } = await authorize(request, {
-    "purchasing.returns": "View"
-  });
+  const { client, companyId, companyGroupId } = await authorize(
+    request,
+    Permissions.Purchasing.Returns.View
+  );
 
   const { id } = params;
   if (!id) throw new Error("Could not find id");
@@ -18,8 +19,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const pdf = await renderPurchaseReturnOrderPdf(client, {
     companyId,
     companyGroupId,
-    purchaseReturnOrderId: id,
-    locale: getPreferenceHeaders(request).locale
+    purchaseReturnOrderId: id
   });
 
   const headers = new Headers({

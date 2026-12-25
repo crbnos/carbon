@@ -18,6 +18,49 @@ Until you pick a record, the preview prints sample data that fills nearly every 
 
 Terms are edited on their own block. A record's notes belong to the record, so a template only sets their heading. The company name and address come from the company record; the Header only chooses whether they print. The header prints the company details left aligned, next to the logo.
 
+## Item values on labels and packing slips
+
+The packing slip's line rows and the tracking label can print facts of the line's item:
+
+| Value | Prints |
+| --- | --- |
+| **"Expiry Date"** | On a packing slip, the expiry of the line's batches, in the document's [date format](#language-and-formats). Each batch or serial number with an expiry also prints *"Exp."* and its date under the number. On a label, the batch's expiry as `YYYY-MM-DD`. |
+| **"Shelf Life Type"** | *Fixed Shelf Life*, *Inherit From Materials* or *Entered At Receipt*, from the item's [shelf-life](/docs/reference/shelf-life) mode; nothing when the item has none. |
+| **Item custom fields** | Any custom field of parts, materials, tools, consumables or services. **Insert value** lists them under **"Item custom fields"**, each with its item type. |
+
+An item custom field prints from the line item's own type, so a material field prints nothing on a part line. Yes/No fields print *Yes* or *No*, dates print in the document's date format (as `Jan 10, 2027` on a label), and user, customer and supplier fields print the name. A packing slip's **Custom Field** block offers the shipment's custom fields.
+
+## Job traveler
+
+The Operations block of the Job Traveler template has two switches:
+
+- **Show work instructions** prints each operation's work instructions and procedure steps under it.
+- **Show QR codes** prints the codes an operator scans in the MES, under **Actions** on each operation. It is on by default. An in-house operation prints **Setup** and **Machine** when it has that kind of time, **Labor** when it has labor time or no time at all, and always **Complete**. Each start code starts that kind of time, and **Complete** completes the operation. An Outside Processing operation prints only **Complete**, and a batched operation prints one **Open in MES** code instead.
+
+Turn **Show QR codes** off when your shop doesn't scan travelers. The Actions row goes away, and a batched operation still prints its batch and how to run it.
+
+## Language and formats
+
+A document prints its dates and numbers the same way for everyone, whatever the language of the browser that opens it. Three settings decide how:
+
+| Setting | What it changes |
+| --- | --- |
+| **Language** | The names of months, such as Dec or déc. English, French, German, Spanish, Italian, Polish, Portuguese or Turkish. |
+| **Date format** | The order and style of a date: Dec 16, 2026, 16 Dec 2026, 16.12.2026, 16/12/2026, 12/16/2026 or 2026-12-16. |
+| **Number format** | The decimal and thousands signs of amounts, and the decimal sign of quantities: 1,234.56, 1.234,56, 1 234,56, 1'234.56 or 12,34,567.89. |
+
+Each one is set in three places, and each place follows the one above until you choose there:
+
+1. The company, in **Settings → Company → Document Language and Formats**.
+2. A document template, under **Language and formats** in its editor.
+3. One document, under **Language and formats** in **Edit document**.
+
+Choose **Follow company** or **Follow template** to go back to following. A document where you pick the same value as its template keeps following the template. Custom fields print as they were entered, except an item custom field's date. The emails that carry a document use that document's formats. Printouts without a template, such as a service job estimate, use the company's. Tracking labels do not use these settings.
+
+The language does not translate the words on a document. Those come from the template, where you can type them in any language.
+
+A PDF that was already saved or sent keeps the formats it was printed with.
+
 ## Figures stay what the record says
 
 Money and quantities always print from the record. A template or a document can reword what surrounds a figure or hide its column, but it cannot remove a figure from a text that prints one, and a number or a sign typed next to a figure is refused, because `1{line.quantity}` would print 15 for 5.
@@ -35,6 +78,7 @@ This guards the words that come with the template. A Rich Text, Key Value, Field
 - A section only this document has: a Rich Text, Key Value, Spacer or Text field block, or one of the record's custom fields. **Remove** takes it off again.
 - The order of the sections. The header stays first, the Summary stays under the line table, and a production record's identification stays under the header.
 - Which parts of the header print: the logo, the company details and the title.
+- The [language and formats](#language-and-formats) of its dates and numbers.
 
 What you do not change keeps following the template, including words or hidden fields the template changes later. **Reset to template** removes this document's changes, also the added sections, the order and the header switches. Once a record is locked, its document opens read-only and prints what was saved.
 
@@ -42,6 +86,8 @@ On a [production record](/docs/reference/production-record), no value can change
 
 A revision of a quote starts with the same changes as the quote it revises. A record converted to another document starts clean.
 
+A [rental agreement](/docs/reference/rental-agreements#invoice-document) has **"Edit invoice document"** in its header menu instead. It edits the sales invoice template for every invoice the agreement drafts from then on, and each new invoice starts with a copy of it. On a rent line, the wording you type for a unit prints on each of that unit's rent lines, with the period below it. The Issue Date and Due Date are fixed on this edit.
+
 <AgentContext>
-Stored in `documentTemplate` (one per document type per company) and `documentEdit` (one per record). See `packages/documents/docs/document-template-customizer.md`.
+Stored in `documentTemplate` (one per document type per company) and `documentEdit` (one per record). Item custom field variables are `{line.custom.<fieldId>}` (packing slip line row) and `{item.custom.<fieldId>}` (tracking label); a save refuses one whose field id the company does not have (a field since deleted included: remove its token to save), or one in another place. The company's language and formats are `companySettings.language`, `dateFormat` and `numberFormat`, set with `settings_updateCompanyFormats`; a template's and a document's own are in `settings.formats`, which holds only the keys set there. See `packages/documents/docs/document-template-customizer.md`.
 </AgentContext>

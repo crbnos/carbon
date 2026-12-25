@@ -3,16 +3,22 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
+import type { Database } from "@carbon/database";
+import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { EPSILON, round } from "@carbon/database/precision";
-import { evaluateLinesForSurface, isBlocked } from "@carbon/ee/rules.server";
-import { getLogger } from "@carbon/logger";
-import { data } from "react-router";
-import { itemScanTotals, planItemScanIssue } from "#/utils/itemScan";
-import { erpPosting } from "./erp";
 import {
-  getJobOperationIssueScope,
-  getSuggestedAllocationForMaterial
-} from "./inventory.service";
+  evaluateLinesForSurface,
+  isBlocked,
+  workCenterMaterialBlock
+} from "@carbon/ee/rules.server";
+import { suggestIssueLots } from "@carbon/lib/production/issue-lots.server";
+import { issueUntrackedMaterial } from "@carbon/lib/production/material-issue";
+import type { PostIssue } from "@carbon/lib/production/refusal";
+import { getLogger } from "@carbon/logger";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { data } from "react-router";
+import type { erpPosting } from "#/services/erp";
+import { itemScanTotals, planItemScanIssue } from "#/utils/itemScan";
 import { issueTrackedEntityValidator } from "./models";
 import {
   abilityBlockRefusal,
@@ -22,153 +28,62 @@ import { resolveWorkUnit } from "./work-unit.server";
 
 const logger = getLogger("mes", "issue");
 
-type Caller = { companyId: string; userId: string };
+type Caller = {
+  companyId: string;
+  userId: string;
+  /** Who the postings run as: the operator's client. */
+  client: SupabaseClient<Database>;
+};
 type Refusal = { success: false; message: string };
 const refuse = (message: string): Refusal => ({ success: false, message });
-
-/**
- * The work center's rules that block a material movement at an operation, or
- * null when none does (or the operation has no work center).
- */
-async function workCenterRuleBlock(
-  { companyId, userId }: Caller,
-  input: {
-    jobOperationId: string;
-    itemId: string;
-    quantity: number;
-    workCenterId: string | null;
-    surface: "materialIssue" | "materialReceive";
-    acknowledged: boolean;
-  }
-) {
-  if (!input.workCenterId) return null;
-  const { jobOperationId, itemId, quantity } = input;
-  const ruleEval = await evaluateLinesForSurface({
-    client: await getCarbonServiceRole(),
-    companyId,
-    userId,
-    targetType: "workCenter",
-    surface: input.surface,
-    lines: [
-      {
-        lineId: jobOperationId,
-        itemId,
-        workCenterId: input.workCenterId,
-        operation: {
-          id: jobOperationId,
-          itemId,
-          quantity,
-          workInstructionId: null
-        },
-        quantity
-      }
-    ]
-  });
-  if (
-    ruleEval.violations.length === 0 ||
-    !isBlocked(ruleEval.violations, input.acknowledged)
-  ) {
-    return null;
-  }
-  return {
-    error: null,
-    data: null,
-    violations: ruleEval.violations,
-    ruleNames: ruleEval.ruleNames
-  };
-}
 
 /**
  * Issues an untracked material to a job operation, behind the gates every
  * caller shares: the operation is the company's, the operator's ability, and
  * the work center's rules (returned as violations until acknowledged).
+ * `postIssue` runs as the caller's client (`issuePosting`).
  */
 export async function issueMaterialToOperation(
-  { companyId, userId }: Caller,
-  input: {
-    jobOperationId: string;
-    itemId: string;
-    materialId?: string;
-    jobOperationStepId?: string;
-    quantity: number;
-    adjustmentType: "Set Quantity" | "Positive Adjmt." | "Negative Adjmt.";
-    acknowledged?: boolean;
-    /** Refuse an issue above what the job requires (an item scan). */
-    refuseOverIssue?: boolean;
-  }
+  caller: Caller,
+  input: Parameters<typeof issueUntrackedMaterial>[2],
+  postIssue: PostIssue
 ) {
-  const { jobOperationId, itemId, quantity, adjustmentType } = input;
-  const serviceRole = await getCarbonServiceRole();
-
-  const { data: jobOperation } = await serviceRole
-    .from("jobOperation")
-    .select("workCenterId")
-    .eq("id", jobOperationId)
-    .eq("companyId", companyId)
-    .maybeSingle();
-  if (!jobOperation) {
-    logger.warning("Job operation not found for company", {
-      companyId,
-      jobOperationId
-    });
-    return refuse("Job operation not found");
-  }
-
-  const refusal = await abilityBlockRefusal(serviceRole, {
-    operationId: jobOperationId,
-    employeeId: userId,
-    companyId
-  });
-  if (refusal) {
-    logger.info("Material issue refused by operation ability", {
-      companyId,
-      jobOperationId,
-      userId
-    });
-    return refuse(refusal);
-  }
-
-  const blocked = await workCenterRuleBlock(
-    { companyId, userId },
+  const { companyId, userId } = caller;
+  const serviceRole = getCarbonServiceRole();
+  const issued = await issueUntrackedMaterial(
     {
-      jobOperationId,
-      itemId,
-      quantity,
-      workCenterId: jobOperation.workCenterId,
-      surface:
-        adjustmentType === "Positive Adjmt."
-          ? "materialReceive"
-          : "materialIssue",
-      acknowledged: input.acknowledged ?? false
-    }
+      serviceRole,
+      post: postIssue,
+      ruleBlock: (args) =>
+        workCenterMaterialBlock({
+          ...args,
+          client: serviceRole,
+          companyId,
+          userId
+        })
+    },
+    caller,
+    input
   );
-  if (blocked) return blocked;
-
-  const issued = await erpPosting(
-    "issue",
-    { companyId, userId },
-    {
-      id: jobOperationId,
-      type: "partToOperation",
-      itemId,
-      materialId: input.materialId,
-      jobOperationStepId: input.jobOperationStepId,
-      quantity,
-      adjustmentType,
-      refuseOverIssue: input.refuseOverIssue
-    }
-  );
-  if (issued.error) {
-    const context = { companyId, jobOperationId, itemId, error: issued.error };
-    if (issued.error.status < 500) {
-      logger.warning("Material issue refused", context);
-      return refuse(issued.error.message);
-    }
-    logger.error("Failed to issue material", context);
-    return refuse("Failed to issue material");
+  if (issued.ok) return { success: true as const };
+  // The Issue dialog shows the rules and asks to acknowledge them.
+  if (issued.ruleBlock) {
+    return {
+      error: null,
+      data: null,
+      violations: issued.ruleBlock.violations,
+      ruleNames: issued.ruleBlock.ruleNames
+    };
   }
-
-  return { success: true as const };
+  if (issued.cause) {
+    logger.error("Failed to issue material", {
+      companyId,
+      userId,
+      jobOperationId: input.jobOperationId,
+      error: issued.cause
+    });
+  }
+  return refuse(issued.message);
 }
 
 /**
@@ -194,9 +109,11 @@ export async function issueScannedItem(
     parentTrackedEntityId?: string;
   },
   deps: {
-    client: Awaited<ReturnType<typeof getCarbonServiceRole>>;
+    serviceRole: Awaited<ReturnType<typeof getCarbonServiceRole>>;
+    /** Runs as `caller.client`. */
     post: typeof erpPosting;
-  } = { client: getCarbonServiceRole(), post: erpPosting }
+    db: () => Kysely<KyselyDatabase>;
+  }
 ): Promise<
   | {
       success: true;
@@ -212,7 +129,7 @@ export async function issueScannedItem(
 > {
   const { companyId } = caller;
   const { jobOperationId, itemId } = input;
-  const serviceRole = deps.client;
+  const { serviceRole } = deps;
 
   const operation = await serviceRole
     .from("jobOperation")
@@ -283,14 +200,18 @@ export async function issueScannedItem(
   }
 
   if (plan.kind === "untracked") {
-    const issued = await issueMaterialToOperation(caller, {
-      jobOperationId,
-      itemId,
-      materialId,
-      quantity: plan.quantity,
-      adjustmentType: "Negative Adjmt.",
-      refuseOverIssue: true
-    });
+    const issued = await issueMaterialToOperation(
+      caller,
+      {
+        jobOperationId,
+        itemId,
+        materialId,
+        quantity: plan.quantity,
+        adjustmentType: "Negative Adjmt.",
+        refuseOverIssue: true
+      },
+      (issue) => deps.post("issue", caller, issue)
+    );
     if ("violations" in issued) {
       return {
         ...refuse(`A rule applies to ${name}. Review it to issue.`),
@@ -308,7 +229,10 @@ export async function issueScannedItem(
   if (refusal) return refuse(refusal);
 
   // The same work-center rules the untracked issue runs.
-  const blocked = await workCenterRuleBlock(caller, {
+  const blocked = await workCenterMaterialBlock({
+    client: serviceRole,
+    companyId,
+    userId: caller.userId,
     jobOperationId,
     itemId,
     quantity: plan.quantity,
@@ -324,19 +248,22 @@ export async function issueScannedItem(
   }
 
   // The lots the picking order takes first, only from the job's own location.
-  const scope = await getJobOperationIssueScope(serviceRole, {
+  const suggested = await suggestIssueLots(serviceRole, deps.db(), {
     jobOperationId,
-    companyId
+    companyId,
+    itemId,
+    quantity: plan.quantity
   });
-  const lots = scope.locationId
-    ? await getSuggestedAllocationForMaterial(serviceRole, {
-        itemId,
-        companyId,
-        locationId: scope.locationId,
-        quantity: plan.quantity,
-        projectIds: scope.stripes
-      })
-    : [];
+  if (!suggested.ok) {
+    logger.error(suggested.message, {
+      companyId,
+      jobOperationId,
+      itemId,
+      error: suggested.cause
+    });
+    return refuse(suggested.message);
+  }
+  const { lots } = suggested;
   const covered = lots.reduce((sum, lot) => sum + lot.quantity, 0);
   if (!parentTrackedEntityId || covered < plan.quantity - EPSILON) {
     return {
@@ -378,10 +305,10 @@ export async function issueScannedItem(
  * part must have been consumed into it.
  */
 export async function unconsumeFromUnit(
-  { companyId, userId }: Caller,
+  { companyId, userId, client }: Caller,
   payload: unknown,
   deps: {
-    client: Awaited<ReturnType<typeof getCarbonServiceRole>>;
+    serviceRole: Awaited<ReturnType<typeof getCarbonServiceRole>>;
     post: typeof erpPosting;
   }
 ) {
@@ -408,7 +335,7 @@ export async function unconsumeFromUnit(
     );
   }
 
-  const serviceRole = deps.client;
+  const { serviceRole } = deps;
 
   // materialReceive surface — return-to-stock from a job operation. Resolve
   // workCenter via jobMaterial → jobOperation. Skip rule eval if material's
@@ -537,7 +464,7 @@ export async function unconsumeFromUnit(
 
   const issued = await deps.post(
     "issue",
-    { companyId, userId },
+    { companyId, userId, client },
     {
       type: "unconsumeTrackedEntities",
       materialId,
@@ -547,9 +474,17 @@ export async function unconsumeFromUnit(
   );
 
   if (issued.error) {
-    logger.error("Failed to issue material", { error: issued.error });
+    const context = { companyId, materialId, error: issued.error };
+    if (issued.error.status < 500) {
+      logger.warning("Unconsume refused", context);
+      return data(
+        { success: false, message: issued.error.message },
+        { status: 400 }
+      );
+    }
+    logger.error("Failed to unconsume material", context);
     return data(
-      { success: false, message: "Failed to issue material" },
+      { success: false, message: "Failed to unconsume material" },
       { status: 400 }
     );
   }

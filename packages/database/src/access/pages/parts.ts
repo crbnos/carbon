@@ -27,6 +27,7 @@ const ITEM_CHILDREN: readonly Child[] = [
     "itemPlanning",
     "itemReplenishment",
     "itemShelfLife",
+    "itemStorage",
     "itemSupersession",
     "itemUnitSalePrice",
     "makeMethod",

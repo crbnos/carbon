@@ -8,6 +8,7 @@ import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import { getCompanyTimeZone } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { getPurchaseOrderDisplayId } from "@carbon/documents/utils";
 import {
   canApproveRequest,
@@ -19,7 +20,6 @@ import { validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import { RecordOutlet, VStack } from "@carbon/react";
 import { datetime } from "@carbon/utils/datetime";
-import { getPreferenceHeaders } from "@carbon/utils/headers";
 import { redirect } from "@carbon/utils/redirect";
 import { isOwnSignaturePath } from "@carbon/utils/signature";
 import { msg } from "@lingui/core/macro";
@@ -92,8 +92,7 @@ export async function action(args: ActionFunctionArgs) {
   const { api } = await authorize(args.request);
   const result = await api.purchasing.decidePurchaseOrderApproval({
     ...input.data,
-    purchaseOrderId: orderId,
-    locale: getPreferenceHeaders(args.request).locale
+    purchaseOrderId: orderId
   });
   // A rejection whose approved version could not be put back still stands;
   // it is flashed as a failure so the approver sees the order needs fixing.
@@ -123,7 +122,7 @@ export const meta: MetaFunction<typeof loader> = ({ data }) =>
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { client, companyId, companyGroupId, userId, api } = await authorize(
     request,
-    { "purchasing.purchaseOrders": "View" },
+    Permissions.Purchasing.PurchaseOrders.View,
     { bypassRls: true }
   );
 

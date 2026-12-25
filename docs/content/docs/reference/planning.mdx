@@ -13,7 +13,7 @@ Planning has two distinct stages:
 2. **Planning views, show and apply.** The production and purchasing planning pages project running stock week by week, show the actions on each row, and let you apply them.
 
 <Callout type="note">
-MRP **suggests, it never auto-orders.** The engine writes forecasts and suggestions; turning a suggestion into a real job or PO, or moving an existing one, is an explicit action you take on the planning page.
+MRP **suggests; by default it never auto-orders.** The engine writes forecasts and suggestions; turning a suggestion into a real job or PO, or moving an existing one, is an explicit action you take on the planning page. The one exception is an item set to [auto-create jobs](#auto-created-jobs) at a location.
 </Callout>
 
 ## When it runs
@@ -110,6 +110,18 @@ The [planning horizon](#planning-horizon) only filters what the planning pages s
 **Make** or **Order** converts the planned orders of the week it orders: each job or PO line created marks the planned order it stands for **"Converted"**. A smaller job or line only reduces its planned order, and the rest stays planned. A larger one also takes the excess off the week's next Planned orders.
 
 A Firm order converts only from its own suggested order, or from a job or line of exactly its quantity. The grid's bulk **Create Jobs** and **Order Items** convert the same way.
+
+## Auto-created jobs
+
+Set **"Auto-create jobs"** on an item's planning tab to let MRP make that item's jobs at that location by itself. It applies to Make suggestions only; purchases always stay suggestions.
+
+| Setting | After each MRP run |
+| --- | --- |
+| **"Off"** (default) | Nothing. Make suggestions stay suggestions. |
+| **"Create"** | The open Make suggestions become **"Planned"** jobs. |
+| **"Create and release"** | The same, then each new job whose release checks pass is released and the location is scheduled. A job that fails its checks stays **"Planned"**. |
+
+A job MRP made shows **"Made by MRP"** in its properties, so you can tell it from one a person made.
 
 <Screenshot label="Production order drawer, Planned Orders section with a Firm order and a Planned order marked Fence" caption="Firm, Unfirm and edit planned orders above the suggested jobs." ratio="wide" />
 

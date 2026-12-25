@@ -49,8 +49,8 @@ type Csv = { fields: string[]; rows: Record<string, unknown>[] };
 
 /**
  * GET — one Government Contracting report as CSV. Labor distribution reads
- * `periodId`, an accounting period; the two R&D tax reports read `taxYear`
- * (decision D9); the others read `from` and `to` (`YYYY-MM-DD`). The reads
+ * `periodId`, an accounting period; the two R&D tax reports read `taxYear`;
+ * the others read `from` and `to` (`YYYY-MM-DD`). The reads
  * use the Kysely client, so the permission check above them is the gate.
  */
 export async function loader({ request, params }: LoaderFunctionArgs) {
@@ -413,8 +413,8 @@ const SECTION_6765_FIELDS = [
 /**
  * Form 6765 Section G in whole dollars: one line per row of
  * `section6765FilingRows` (descending QRE, the aggregate row, then the Total
- * row), then the notes. Column 53 is the sum of columns 50–52 (decision D8,
- * confirmed against the Form 6765 instructions). The aggregate and Total rows
+ * row), then the notes. Column 53 is the sum of columns 50–52
+ * (confirmed against the Form 6765 instructions). The aggregate and Total rows
  * leave 49(a), (b), (d), (e) and (f) blank, as the instructions say.
  */
 function section6765Csv(

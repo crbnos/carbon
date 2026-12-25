@@ -22,10 +22,18 @@ import type { MountEntityType, MountPublishRecord } from "./types";
  */
 export const MOUNT_PUBLISH_MAX_BATCHES = 50;
 
+/**
+ * A run started by a change (push on change) takes smaller batches, so the
+ * NC loop, which waits for the same per-company step, gets in between them
+ * while a bulk import is pushed. Its cap holds as many records as a press.
+ */
+export const MOUNT_CHANGE_PUBLISH_BATCH_SIZE = 50;
+export const MOUNT_CHANGE_PUBLISH_MAX_BATCHES = 200;
+
 export type MountPublishRun = {
   runId: string;
   requestId?: string | null;
-  trigger: "manual" | "schedule";
+  trigger: "manual" | "schedule" | "change";
   startedAt: string;
 };
 
@@ -63,10 +71,14 @@ export function startPublishRecord(
 }
 
 /** Whether the run stops after this batch. */
-export function isFinalBatch(summary: MountPublishSummary, batch: number) {
+export function isFinalBatch(
+  summary: MountPublishSummary,
+  batch: number,
+  maxBatches: number = MOUNT_PUBLISH_MAX_BATCHES
+) {
   if (summary.failed.some((entry) => entry.entityId === "*")) return true;
   if (!summary.more) return true;
-  if (batch + 1 >= MOUNT_PUBLISH_MAX_BATCHES) return true;
+  if (batch + 1 >= maxBatches) return true;
   // A batch that published nothing is failing for a reason the next batch
   // most likely shares — a field Mount requires, a definition deleted. Stop
   // and report rather than walk every record into the same error.

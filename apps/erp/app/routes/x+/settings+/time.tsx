@@ -5,6 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { Hidden, ValidatedForm, validator } from "@carbon/form";
 import { serviceErrorMessage, useAction } from "@carbon/query";
 import {
@@ -42,9 +43,7 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, {
-    "settings.time": "View"
-  });
+  const { api } = await authorize(request, Permissions.Settings.Time.View);
 
   const companySettings = await api.settings.getCompanySettings({});
   if (!companySettings.data) {
@@ -219,11 +218,7 @@ export default function TimeSettingsRoute() {
               <Boolean
                 name="timeCardEnabled"
                 label={t`Track work shifts`}
-                description={
-                  companySettings.timeCardEnabled
-                    ? t`Work shift tracking is active.`
-                    : t`Enable to start tracking work shifts.`
-                }
+                description={t`Employees clock in and out of their shifts.`}
                 bordered
                 isDisabled={timeCardFetcher.state !== "idle"}
                 onChange={(checked) =>

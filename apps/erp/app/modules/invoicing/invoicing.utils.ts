@@ -12,7 +12,7 @@ import {
 import { memoAmounts } from "@carbon/database/tax-components";
 import { parseDate } from "@internationalized/date";
 import { msg } from "@lingui/core/macro";
-import { flatChargeShare } from "../shared/shared.utils";
+import { flatChargeShare } from "~/modules/shared/shared.utils";
 
 /** The fields of a sales invoice line its amounts are built from. */
 export type SalesInvoiceLineMoney = {
@@ -349,7 +349,7 @@ export function memoKeepsStoredTaxRate(
 }
 
 /**
- * The one decision for a memo's stored amounts (spec "Memo tax"), shared by
+ * The one decision for a memo's stored amounts, shared by
  * `upsertMemo` and `MemoForm` so the form shows what a save stores. Stored tax
  * is never dropped silently:
  *
@@ -624,4 +624,63 @@ export function agingCsvTable({
 export function daysPastDue(asOfDate: string, dateDue: string | null) {
   if (!dateDue) return null;
   return Math.max(0, parseDate(asOfDate).compare(parseDate(dateDue)));
+}
+
+/** The `salesInvoices` view's columns an invoice's state badge reads: select
+ *  them with this. The view works the state out (`sales_invoice_state`). */
+export const SALES_INVOICE_STATE_COLUMNS =
+  "state,status,automationHoldReason,automateOn,sentAt,sentTo,sendError" as const;
+
+export type SalesInvoiceState =
+  | "Draft"
+  | "Pending"
+  | "Needs Review"
+  | "Scheduled"
+  | "Posted"
+  | "Voided"
+  | "Sending"
+  | "Not sent"
+  | "Emailed"
+  | "Sent via Stripe";
+
+/** What an invoice's state badge reads (`SALES_INVOICE_STATE_COLUMNS`):
+ *  `state` is one of SalesInvoiceState. */
+export type SalesInvoiceStateFields = {
+  state: string | null;
+  status: string | null;
+  automationHoldReason: string | null;
+  /** The day the daily run posts and sends a draft made early. */
+  automateOn: string | null;
+  sentAt: string | null;
+  sentTo: string | null;
+  sendError: string | null;
+};
+
+/** The status an invoice's status pill shows: a scheduled draft reads
+ *  Scheduled, not Draft. */
+export function salesInvoiceShownStatus(
+  status: string | null,
+  state: string | null
+): string | null {
+  return state === "Scheduled" ? "Scheduled" : status;
+}
+
+/** The states an invoice's status badge already says: a badge beside it
+ *  shows the others. */
+export const STATUS_SHOWN: ReadonlySet<string | null> =
+  new Set<SalesInvoiceState | null>(["Draft", "Pending", "Posted", "Voided"]);
+
+/** A posted invoice not yet sent and not sending can be sent. */
+export const canSendSalesInvoice = (state: string | null) =>
+  state === "Posted" || state === "Not sent";
+
+/** Whether a draft's `automateOn` day has come on the company's `today` (an
+ *  ISO date): the next daily run posts it. */
+export function hasAutomateDayCome(
+  automateOn: string | null,
+  today: string
+): boolean {
+  return (
+    automateOn !== null && parseDate(automateOn).compare(parseDate(today)) <= 0
+  );
 }

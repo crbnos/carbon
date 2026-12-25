@@ -12,10 +12,13 @@ type SalesInvoicingStatusProps = {
 
 const SalesInvoicingStatus = ({ status }: SalesInvoicingStatusProps) => {
   if (!status) return null;
+  // Scheduled is not a stored status: a draft the daily run will post.
   const color =
-    SALES_INVOICE_STATUS_COLOR_MAP[
-      status as Database["public"]["Enums"]["salesInvoiceStatus"]
-    ];
+    status === "Scheduled"
+      ? "blue"
+      : SALES_INVOICE_STATUS_COLOR_MAP[
+          status as Database["public"]["Enums"]["salesInvoiceStatus"]
+        ];
   if (!color) return null;
 
   return <Status color={color}>{status}</Status>;

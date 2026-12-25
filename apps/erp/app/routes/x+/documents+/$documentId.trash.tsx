@@ -5,6 +5,7 @@
 import { assertIsPost, error, notFound } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { moveDocumentToTrash } from "~/modules/documents/documents.service";
@@ -12,7 +13,10 @@ import { path } from "~/utils/path";
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, userId } = await authorize(request, { documents: "Full" });
+  const { client, userId } = await authorize(
+    request,
+    Permissions.Documents.Full
+  );
 
   const { documentId } = params;
   if (!documentId) throw notFound("documentId not found");

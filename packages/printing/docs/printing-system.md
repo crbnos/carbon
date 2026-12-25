@@ -14,6 +14,12 @@ cd tests && pnpm exec vitest list integration/settings/settings-operations
 # ZPL renderers; label sizes and dpi
 cd packages/documents && pnpm exec vitest list src/zpl
 cd packages/utils && pnpm exec vitest list src/labels
+# The pick label: its layout, its PDF, when a line has one, its read, who picked, and the MES downloads
+cd packages/documents && pnpm exec vitest list src/labels src/pdf/PickLabelPDF
+cd packages/database && pnpm exec vitest list src/pick-labels
+cd tests && pnpm exec vitest list integration/inventory/pick-label
+# The page a user needs to print a document
+cd packages/printing && pnpm exec vitest list
 ```
 
 The generate and deliver functions, the printer cache and routing have no tests.
@@ -27,23 +33,26 @@ The generate and deliver functions, the printer cache and routing have no tests.
 - A long QR value shrinks its module until it fits the label (`fitQrModule`).
 - A label type with no built-in renderer and no template fails the job, naming the label type and media size that need a template.
 - The ProxyBox API key never leaves the server: it is read with the service role (`getPrinterApiKey`) only by delivery and `testPrinterRoute`. It is not stored on the job: delivery finds the route by the job's `printerUrl`, so a changed key applies to the next delivery.
+- Both shells read printer routes as the system through `getPrinterChoices`, which returns no `printerUrl`, so printing a label needs only View on the source document's page, which `apps/mes/app/routes/x+/print.tsx` checks. Settings › Printing only manages printers.
 
 ## Where to start reading
 
-- Generate: `packages/jobs/src/inngest/functions/tasks/print-job/index.tsx`, then `resolvers.ts` and `renderers.tsx` (`renderItemWithTemplate`, `renderItemBuiltIn`).
+- Generate: `packages/jobs/src/inngest/functions/tasks/print-job/index.tsx`, then `printers.tsx`: one printer per document type (`documentTypePrinters`) reads the source (`resolvers.ts`) and returns each document with its description, its template data and its built-in render. A new document type is one entry there.
 - Deliver: `packages/jobs/src/inngest/functions/tasks/print-job-deliver.ts`.
 - Which printer: `getPrinterContextForSource`, `resolveContextAssignment`, `getCachedPrinterConfig` (`packages/printing/`).
-- Should a completed unit print a label: `shouldPrintOperationLabel` (`@carbon/database/travelers`), called by `autoPrintOperationLabel` (MES).
+- Should a completed unit print a label: `shouldPrintOperationLabel` (`@carbon/database/travelers`), called by `printOperationLabel` (`@carbon/lib/production/operation-label`), which the MES's `autoPrintOperationLabel` and the ERP's `completeTrackedOperation` bind to their print queue.
 - Travelers: `claimTravelerPrint`, `releaseTravelerPrintClaim`, `printTravelersOnStart` (ERP `inventory.service.ts`, MES `services/printing.server.ts`).
+- A picked line's label: `getPickLabel` and the rule `pickLabelRefusalOf` (`packages/database/src/pick-labels.ts`), read with the company's formats by `loadPickLabelDocument` (`@carbon/lib/pick-label-document.server`), drawn by `generatePickLabelZPL` and `PickLabelPDF` from one layout, `getPickLabelLayout` (`packages/documents/src/labels/`).
 
 ## Domain terms
 
-- Source document → document types — `documentTypeRegistry`: a source (Receipt, Shipment, Kanban, StorageUnit, PickingList, …) maps to `productLabel`, `kanbanCard` or `storageUnitLabel`, each with a default format.
+- Source document → document types — `documentTypeRegistry`: a source (Receipt, Shipment, Kanban, StorageUnit, PickingList, PickingListLine, …) maps to `productLabel`, `pickLabel`, `kanbanCard` or `storageUnitLabel`, each with a default format.
 - Label template — a company's BinderyPress template id per label type and media size (`labelTemplate`). A `productLabel` is a serial or a batch label by the item's tracking type (`getLabelTemplateType`). A template is used only when `BINDERY_PRESS_API_KEY` is set.
 - Traveler — a picking list prints one label per live unit of each job's top-level make method, in serial order (`getPickingListTravelerEntities`).
 - Traveler claim — `pickingList.travelersPrintedAt`, set by one conditional update when the list leaves Draft. Only the call that sets it prints.
 - Operation label — printed at the first operation of a make method unless a printed traveler already carries it, and at the last operation of the top-level make method when the item's serial sequence asks for it.
 - Kanban card in ZPL — needs media of at least 3" x 2" (`canHoldKanbanLabel`); a PDF printer with smaller media prints the company's `kanbanLabelSize`.
+- Pick label — one label per picked picking list line (`pickLabel`, source `PickingListLine`, the inventory context), for every tracking type: the job, its customer and part, the item, the quantity picked (`SHORT: picked of to pick` on a Short line) and the operation it goes to, with the due date and quantities in the company's formats and who made the pick. Its QR code opens the operation in the MES. A line has none when nothing is picked on it, when it or its list is Cancelled, or when its job or item cannot be read; the read names which (`PickLabelRefusal`), a download answers 404 with it and a print records it as a failed job. Printed by hand only, and it has no label template slot. In ZPL it needs media of at least 3" x 2" (`canHoldPickLabel`). A PDF, printed or downloaded, is one page at the media size, or 4" x 2" when the media cannot hold one (`pickLabelPdfPageSize`). Printing it needs Inventory → Picking Lists (`inventory.pickingLists`, View), the page that owns the line. The MES downloads need that page and the MES Picking screen (`mes.picking`, View), and then read the line as the service role, like the print job: a download is the printed label, customer and picker included.
 - Unsent job — a completed job with an empty `printerUrl` was never sent: no printer was found (no location on the request, or no route assigned). Its content waits for a reprint (`processDocumentType`).
 - Job retention — the daily cleanup (`packages/jobs/src/inngest/functions/scheduled/cleanup.ts`) deletes completed jobs after 30 days and failed jobs after 90. A job still generating, queued or printing is never deleted.
 
@@ -51,17 +60,17 @@ The generate and deliver functions, the printer cache and routing have no tests.
 
 - Write a print job outside the `create-print-jobs` step, or give either print function retries.
 - Let a print failure throw out of the business operation that queued it: wrap the auto-print in a try/catch.
-- Add a path in MES that completes a serial or batch unit without calling `autoPrintOperationLabel`: it mints serials with no label.
+- Add a path that completes a serial or batch unit without calling `printOperationLabel`: it mints serials with no label.
 - Print travelers without `claimTravelerPrint`, or keep a claim whose enqueue failed (give it back with `releaseTravelerPrintClaim`).
 - Change a printer route or assignment without `invalidatePrinterCache`.
 
 ## How it connects
 
 - inventory — receipt post, shipment post, kanban create, stock-transfer splits and picking lists queue automatic prints through `autoPrint` (`inventory.service.ts`).
-- MES — completion paths call `autoPrintOperationLabel`; the picking list header has a Print travelers `PrintButton`, which ignores the claim.
+- MES — completion paths call `autoPrintOperationLabel`; the ERP's `production_completeOperation` calls `printOperationLabel` for a tracked item; the picking list header has a Print travelers `PrintButton`, which ignores the claim, and each picked line a Print label `PrintButton`.
 - settings — `savePrinterRoute`, `removePrinterRoute`, `assignPrinter`, `testPrinterRoute` (`settings.server.ts`); assignments live in `companySettings.printing`.
 - documents — the PDF and ZPL renderers; the `trackingLabel` template drives product labels (`packages/documents/docs/document-template-customizer.md`).
-- file routes — `apps/erp/app/routes/file+/*/…labels[.]{pdf,zpl}.tsx` download labels when no printer is set up.
+- file routes — `apps/erp/app/routes/file+/*/…labels[.]{pdf,zpl}.tsx` and the MES's `apps/mes/app/routes/file+` download labels when no printer is set up.
 - Labelary — the print jobs table (`apps/erp/app/modules/settings/ui/Printing/PrintJobsTable.tsx`) previews a ZPL job by posting its content from the browser to the public Labelary API.
 
 ## Typecheck

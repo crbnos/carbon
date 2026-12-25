@@ -5,6 +5,7 @@
 "use client";
 import { useCarbon } from "@carbon/auth";
 import type { Database } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { getCompanyPrivateBucket, storage } from "@carbon/files";
 import { convertHeicToJpeg, isHeic } from "@carbon/files/media";
 import {
@@ -137,6 +138,7 @@ import {
 } from "~/components/Form";
 import AssemblyInstruction from "~/components/Form/AssemblyInstruction";
 import InspectionDocument from "~/components/Form/InspectionDocument";
+import { InspectionResultSpec } from "~/components/Form/InspectionResultSpec";
 import { PhotoCaptures } from "~/components/Form/PhotoCaptures";
 import Procedure from "~/components/Form/Procedure";
 import { useIsDefaultOperationDescription } from "~/components/Form/Process";
@@ -183,6 +185,17 @@ import {
   OperationRowDetails,
   OperationRowTitle
 } from "~/modules/items/ui/Item/MethodRow";
+import {
+  jobOperationValidator,
+  jobOperationValidatorForReleasedJob,
+  procedureSyncValidator,
+  syncAssemblyToBopValidator
+} from "~/modules/production/production.models";
+import {
+  getProductionEventsPage,
+  syncAssemblyToOperationPermission
+} from "~/modules/production/production.utils";
+import type { Job, JobOperation } from "~/modules/production/types";
 import type {
   SlideAnnotation,
   SlideSize
@@ -213,17 +226,6 @@ import type { action as editJobOperationToolAction } from "~/routes/x+/job+/meth
 import type { action as newJobOperationToolAction } from "~/routes/x+/job+/methods+/operation.tool.new";
 import { useItems, usePeople, useTools } from "~/stores";
 import { getPrivateUrl, path } from "~/utils/path";
-import {
-  jobOperationValidator,
-  jobOperationValidatorForReleasedJob,
-  procedureSyncValidator,
-  syncAssemblyToBopValidator
-} from "../../production.models";
-import {
-  getProductionEventsPage,
-  syncAssemblyToOperationPermission
-} from "../../production.utils";
-import type { Job, JobOperation } from "../../types";
 import { JobOperationStatus, JobOperationTags } from "./JobOperationStatus";
 import { OperationDueDatePicker } from "./OperationDueDatePicker";
 
@@ -664,7 +666,7 @@ const JobBillOfProcess = ({
     jobData?.job?.status ?? ""
   );
   const isReadOnly =
-    isDisabled || !permissions.has({ "production.jobs": "Edit" });
+    isDisabled || !permissions.has(Permissions.Production.Jobs.Edit);
 
   const onToggleItem = (id: string) => {
     if (isReadOnly) return;
@@ -729,7 +731,8 @@ const JobBillOfProcess = ({
     .map((item) => item.id);
 
   const onReorder = (items: ItemWithData[]) => {
-    if (!permissions.has({ "production.jobs": "Edit" }) || isDisabled) return;
+    if (!permissions.has(Permissions.Production.Jobs.Edit) || isDisabled)
+      return;
     const newItems = items.map((item, index) => ({
       ...item,
       data: {
@@ -914,7 +917,7 @@ const JobBillOfProcess = ({
         content: (
           <div className="flex flex-col">
             <div>
-              {permissions.has({ "production.jobs": "Edit" }) ? (
+              {permissions.has(Permissions.Production.Jobs.Edit) ? (
                 <Editor
                   label={t`Work Instructions`}
                   initialValue={
@@ -922,7 +925,8 @@ const JobBillOfProcess = ({
                   }
                   onUpload={onUploadImage}
                   onChange={(content) => {
-                    if (!permissions.has({ "production.jobs": "Edit" })) return;
+                    if (!permissions.has(Permissions.Production.Jobs.Edit))
+                      return;
                     setWorkInstructions((prev) => ({
                       ...prev,
                       [item.id]: content
@@ -1130,7 +1134,7 @@ const JobBillOfProcess = ({
               ref={addOperationButtonRef}
               variant="secondary"
               isDisabled={
-                !permissions.has({ "production.jobs": "Edit" }) ||
+                !permissions.has(Permissions.Production.Jobs.Edit) ||
                 selectedItemId !== null ||
                 isDisabled
               }
@@ -1163,7 +1167,7 @@ const JobBillOfProcess = ({
                   <Button
                     variant="secondary"
                     isDisabled={
-                      !permissions.has({ "production.jobs": "Edit" }) ||
+                      !permissions.has(Permissions.Production.Jobs.Edit) ||
                       selectedItemId !== null ||
                       isDisabled
                     }
@@ -1676,12 +1680,19 @@ function StepsForm({
               />
             )}
             {type === "Inspection" && (
-              <PhotoCaptures
-                name="photoCaptures"
-                defaultValue={null}
-                companyId={companyId}
-                isDisabled={isDisabled}
-              />
+              <>
+                <PhotoCaptures
+                  name="photoCaptures"
+                  defaultValue={null}
+                  companyId={companyId}
+                  isDisabled={isDisabled}
+                />
+                <InspectionResultSpec
+                  defaultSpec={null}
+                  defaultKey={null}
+                  isDisabled={isDisabled}
+                />
+              </>
             )}
 
             <SlidesEditor
@@ -2334,12 +2345,19 @@ function StepsListItem({
               />
             )}
             {type === "Inspection" && (
-              <PhotoCaptures
-                name="photoCaptures"
-                defaultValue={attribute.photoCaptures}
-                companyId={company.id}
-                isDisabled={isDisabled}
-              />
+              <>
+                <PhotoCaptures
+                  name="photoCaptures"
+                  defaultValue={attribute.photoCaptures}
+                  companyId={company.id}
+                  isDisabled={isDisabled}
+                />
+                <InspectionResultSpec
+                  defaultSpec={attribute.inspectionSpec}
+                  defaultKey={attribute.key}
+                  isDisabled={isDisabled}
+                />
+              </>
             )}
             <JobStepSlides step={attribute} isDisabled={isDisabled} />
             <JobStepParts
@@ -2876,6 +2894,7 @@ function OperationForm({
   if (!jobId) throw new Error("jobId not found");
 
   const isNew = !!temporaryItems[item.id];
+  const [procedureWasChanged, setProcedureWasChanged] = useState(false);
   const fetcher = useAction<
     typeof createOperationAction | typeof updateOperationAction
   >({
@@ -2886,7 +2905,10 @@ function OperationForm({
         return rest;
       });
       toast.success(isNew ? t`Operation created` : t`Operation updated`);
-      onSubmit();
+      // A new operation stays open: its other tabs unlock only once it is
+      // saved. Creating it already copied the chosen procedure onto it.
+      if (isNew) setProcedureWasChanged(false);
+      else onSubmit();
     }
   });
   const { carbon } = useCarbon();
@@ -2903,7 +2925,6 @@ function OperationForm({
   const setupDisclosure = useDisclosure();
   const costingDisclosure = useDisclosure();
   const procedureDisclosure = useDisclosure();
-  const [procedureWasChanged, setProcedureWasChanged] = useState(false);
   const procedureSyncDisclosure = useDisclosure();
 
   const [processData, setProcessData] = useState<{

@@ -114,6 +114,7 @@ import {
 } from "~/components/Form";
 import AssemblyInstruction from "~/components/Form/AssemblyInstruction";
 import InspectionDocument from "~/components/Form/InspectionDocument";
+import { InspectionResultSpec } from "~/components/Form/InspectionResultSpec";
 import { PhotoCaptures } from "~/components/Form/PhotoCaptures";
 import Procedure from "~/components/Form/Procedure";
 import { useIsDefaultOperationDescription } from "~/components/Form/Process";
@@ -144,6 +145,12 @@ import { useCurrencyDecimals, useImageUpload, useUser } from "~/hooks";
 import { useItemMentions } from "~/hooks/useItemMentions";
 import { useProcessWorkCenter } from "~/hooks/useProcessWorkCenter";
 import { useTags } from "~/hooks/useTags";
+import { methodOperationValidator } from "~/modules/items/items.models";
+import type {
+  ConfigurationParameter,
+  ConfigurationRule,
+  MakeMethod
+} from "~/modules/items/types";
 import {
   AddStepActions,
   AddStepPanel
@@ -167,6 +174,8 @@ import type {
   OperationStepSlide,
   OperationTool
 } from "~/modules/shared/types";
+import type { action as editMethodOperationAction } from "~/routes/x+/items+/methods+/operation.$id";
+import type { action as newMethodOperationAction } from "~/routes/x+/items+/methods+/operation.new";
 import type { action as editMethodOperationParameterAction } from "~/routes/x+/items+/methods+/operation.parameter.$id";
 import type { action as newMethodOperationParameterAction } from "~/routes/x+/items+/methods+/operation.parameter.new";
 import type { action as editMethodOperationStepAction } from "~/routes/x+/items+/methods+/operation.step.$id";
@@ -175,12 +184,6 @@ import type { action as editMethodOperationToolAction } from "~/routes/x+/items+
 import type { action as newMethodOperationToolAction } from "~/routes/x+/items+/methods+/operation.tool.new";
 import { useItems } from "~/stores";
 import { getPrivateUrl, path } from "~/utils/path";
-import { methodOperationValidator } from "../../items.models";
-import type {
-  ConfigurationParameter,
-  ConfigurationRule,
-  MakeMethod
-} from "../../types";
 import { OperationRowDetails, OperationRowTitle } from "./MethodRow";
 import type { ReleaseLockProps } from "./ReleaseLockAlert";
 import ReleaseLockAlert, { getReleaseLockFlags } from "./ReleaseLockAlert";
@@ -982,11 +985,22 @@ function OperationForm({
   onSubmit
 }: OperationFormProps) {
   const { t } = useLingui();
-  const methodOperationFetcher = useFetcher<{
-    id: string;
-    success: boolean;
-    message: string;
-  }>();
+  const isNew = !!temporaryItems[item.id];
+  const methodOperationFetcher = useAction<
+    typeof newMethodOperationAction | typeof editMethodOperationAction
+  >({
+    onSuccess: (data) => {
+      // A failed save answers with no id; its flash says why.
+      if (!data.id) return;
+      setTemporaryItems((prev) => {
+        const { [item.id]: _, ...rest } = prev;
+        return rest;
+      });
+      toast.success(isNew ? t`Operation created` : t`Operation updated`);
+      // A new operation stays open: its other tabs unlock only once it is saved.
+      if (!isNew) onSubmit();
+    }
+  });
   const { company } = useUser();
   const { carbon } = useCarbon();
 
@@ -994,22 +1008,6 @@ function OperationForm({
   const currencyDecimals = useCurrencyDecimals(baseCurrency);
   const formId = useId();
   const keepForProcess = useProcessWorkCenter(formId);
-
-  useEffect(() => {
-    // Remove from temporary items after successful submission
-    if (methodOperationFetcher.data && methodOperationFetcher.data.id) {
-      // Clear temporary item after successful save
-      setTemporaryItems((prev) => {
-        const { [item.id]: _, ...rest } = prev;
-        return rest;
-      });
-
-      if (methodOperationFetcher.data.success) {
-        toast.success(methodOperationFetcher.data.message);
-      }
-      onSubmit();
-    }
-  }, [item.id, methodOperationFetcher.data, setTemporaryItems, onSubmit]);
 
   const machineDisclosure = useDisclosure();
   const laborDisclosure = useDisclosure();
@@ -2429,12 +2427,19 @@ function AttributesForm({
               />
             )}
             {type === "Inspection" && (
-              <PhotoCaptures
-                name="photoCaptures"
-                defaultValue={null}
-                companyId={companyId}
-                isDisabled={isDisabled}
-              />
+              <>
+                <PhotoCaptures
+                  name="photoCaptures"
+                  defaultValue={null}
+                  companyId={companyId}
+                  isDisabled={isDisabled}
+                />
+                <InspectionResultSpec
+                  defaultSpec={null}
+                  defaultKey={null}
+                  isDisabled={isDisabled}
+                />
+              </>
             )}
 
             <SlidesEditor
@@ -2855,12 +2860,19 @@ function AttributesListItem({
               />
             )}
             {type === "Inspection" && (
-              <PhotoCaptures
-                name="photoCaptures"
-                defaultValue={attribute.photoCaptures}
-                companyId={company.id}
-                isDisabled={isDisabled}
-              />
+              <>
+                <PhotoCaptures
+                  name="photoCaptures"
+                  defaultValue={attribute.photoCaptures}
+                  companyId={company.id}
+                  isDisabled={isDisabled}
+                />
+                <InspectionResultSpec
+                  defaultSpec={attribute.inspectionSpec}
+                  defaultKey={attribute.key}
+                  isDisabled={isDisabled}
+                />
+              </>
             )}
             <StepSlides step={attribute} isDisabled={isDisabled} />
             <StepParts
@@ -3187,7 +3199,7 @@ function StepTools({
 
 // Reference images ("slides") for an EXISTING step — upload (one image/slide to the
 // private bucket), caption, delete, persisted immediately via the slide routes. Copied
-// to job/quote by get-method. See .ai/specs/2026-07-14-mes-execution-views.md §4.
+// to job/quote by get-method.
 function StepSlides({
   step,
   isDisabled

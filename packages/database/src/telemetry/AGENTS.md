@@ -1,9 +1,9 @@
 # telemetry
 
-The usage report: one report per company per UTC day, built by the `telemetry` schema in `supabase/migrations/20261216181107_telemetry.sql`. The schema ships with the instance level `off`.
+The usage report: one report per company per UTC day, built by the `telemetry` schema in `supabase/migrations/20261225100500_telemetry.sql`. The schema ships with the instance level `off`.
 
 - `telemetry.report(company, from, to)`, `companies()` and `catalogue(company)` are the interface, with the report format. The rest of the schema is private and can change without its callers.
-- A company's admin includes people's names, or leaves them out, in Settings > Security: `updateUsageReportNames` (`apps/erp/app/modules/settings/settings.server.ts`). The trigger in `20261216181109_telemetry-level-stamp.sql` refuses the change through the API.
+- A company's admin includes people's names, or leaves them out, in Settings > Security: `updateUsageReportNames` (`apps/erp/app/modules/settings/settings.server.ts`). The trigger in `20261225100502_telemetry-level-stamp.sql` refuses the change through the API.
 - `telemetry_reader` is the role Carbon pulls with. `telemetry.open_reader()` takes the `public` schema from it and lets it log in; run it before the role gets a password. After that, a role made later needs `GRANT USAGE ON SCHEMA public`.
 - A hash is the company's own: the same person or part number has another one in another company, so a company that includes names names nobody in the others' reports.
 - At `on`, only the company's own employees get a name. A customer's or supplier's person in a portal is always a hash.

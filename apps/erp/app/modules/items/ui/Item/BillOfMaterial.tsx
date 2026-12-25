@@ -89,6 +89,13 @@ import {
 import { CompactEmpty } from "~/components/Table/components/Compact/CompactEmpty";
 import { useUrlParams, useUser } from "~/hooks";
 import { usePullFromLocationIds } from "~/hooks/usePullFromLocationIds";
+import type { methodOperationValidator } from "~/modules/items/items.models";
+import { methodMaterialValidator } from "~/modules/items/items.models";
+import type {
+  ConfigurationParameter,
+  ConfigurationRule,
+  MakeMethod
+} from "~/modules/items/types";
 import { methodType, sourcingType } from "~/modules/shared/shared.models";
 import type {
   MethodItemType,
@@ -101,13 +108,6 @@ import type { action as updateItemsAction } from "~/routes/x+/items+/update";
 import type { Item as ItemType } from "~/stores";
 import { useItems } from "~/stores";
 import { path } from "~/utils/path";
-import type { methodOperationValidator } from "../../items.models";
-import { methodMaterialValidator } from "../../items.models";
-import type {
-  ConfigurationParameter,
-  ConfigurationRule,
-  MakeMethod
-} from "../../types";
 import { MaterialRowDetails, MaterialRowTitle } from "./MethodRow";
 import type { ReleaseLockProps } from "./ReleaseLockAlert";
 import ReleaseLockAlert, { getReleaseLockFlags } from "./ReleaseLockAlert";

@@ -650,15 +650,7 @@ function ShotList({
  * Photos of views the engineer removed after they were taken. They stay with
  * the record as history: shown here read-only, never replaced by a re-record.
  */
-export function EarlierPhotos({
-  files
-}: {
-  files: { id: string; path: string; label: string }[];
-}) {
-  const { t } = useLingui();
-  const [zoom, setZoom] = useState<{ src: string; caption: string } | null>(
-    null
-  );
+export function EarlierPhotos({ files }: { files: RecordedPhoto[] }) {
   if (files.length === 0) return null;
   return (
     <div className="flex w-full flex-col gap-2">
@@ -670,6 +662,21 @@ export function EarlierPhotos({
           Their views were removed from this step. They stay with the record.
         </Trans>
       </p>
+      <PhotoThumbnails files={files} />
+    </div>
+  );
+}
+
+type RecordedPhoto = { id: string; path: string; label: string };
+
+/** Recorded photos, read-only: each opens full size. */
+export function PhotoThumbnails({ files }: { files: RecordedPhoto[] }) {
+  const { t } = useLingui();
+  const [zoom, setZoom] = useState<{ src: string; caption: string } | null>(
+    null
+  );
+  return (
+    <>
       <ul className="flex flex-wrap gap-2">
         {files.map((file) => (
           <li key={file.id} className="flex w-16 flex-col items-center gap-1">
@@ -700,6 +707,6 @@ export function EarlierPhotos({
         caption={zoom?.caption}
         onClose={() => setZoom(null)}
       />
-    </div>
+    </>
   );
 }

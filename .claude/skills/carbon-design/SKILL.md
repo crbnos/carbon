@@ -140,7 +140,7 @@ Carbon has drift (listed in `references/anti-patterns.md` §3). Decide in this o
 
 ## Relationship to other guidance
 
-- `.claude/rules/conventions-ui.md`, `.ai/ds-rules.md`, `packages/react/AGENTS.md` — component mechanics and hard rules; this skill builds on them and explains the _why_.
+- `.claude/rules/conventions-ui.md`, `packages/react/AGENTS.md` — component mechanics and hard rules; this skill builds on them and explains the _why_.
 - `translate` skill — filling `.po` catalogs after you add strings.
 - `test` / `agent-browser` skills — to look at the real rendered screen during review.
 

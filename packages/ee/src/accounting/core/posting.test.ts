@@ -281,7 +281,7 @@ describe("toDebitSignedAmount", () => {
   });
 });
 
-// ── Dimension pre-flight (Phase 2, spec §3) ─────────────────────────────────
+// ── Dimension pre-flight ─────────────────────────────────────────────────────
 
 const LOCATION_DIM = "dim_loc";
 const ATLANTA = { dimensionId: LOCATION_DIM, valueId: "loc_atl" };
@@ -399,7 +399,7 @@ describe("runJournalEntryPreflight — dimension rule", () => {
   });
 });
 
-// ── Dimension-tuple grouping + rounding residue (spec §4) ───────────────────
+// ── Dimension-tuple grouping + rounding residue ───────────────────
 
 describe("getDimensionTupleKey", () => {
   it("is canonical: sorted by dimensionId, independent of input order", () => {

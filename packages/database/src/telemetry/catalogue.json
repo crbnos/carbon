@@ -781,6 +781,7 @@
     "updatedBy (as a person hash)"
   ],
   "itemShelfLife": ["createdAt", "createdBy (as a person hash)"],
+  "itemStorage": ["createdAt", "createdBy (as a person hash)"],
   "itemSupersession": ["createdAt", "createdBy (as a person hash)"],
   "itemUnitSalePrice": ["createdAt", "createdBy (as a person hash)"],
   "job": [
@@ -864,6 +865,20 @@
     "updatedBy (as a person hash)"
   ],
   "jobOperationStepRecordFile": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "jobOperationStepResult": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "jobOperationStepResultFile": [
     "id",
     "createdAt",
     "createdBy (as a person hash)",
@@ -2025,6 +2040,13 @@
     "updatedBy (as a person hash)"
   ],
   "scrapReason": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "scrapRequest": [
     "id",
     "createdAt",
     "createdBy (as a person hash)",

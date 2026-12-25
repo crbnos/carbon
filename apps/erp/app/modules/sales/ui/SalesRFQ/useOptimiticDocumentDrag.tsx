@@ -4,8 +4,8 @@
 
 import { useFetchers, useParams } from "react-router";
 import type { z } from "zod";
+import { salesRfqDragValidator } from "~/modules/sales/sales.models";
 import { path } from "~/utils/path";
-import { salesRfqDragValidator } from "../../sales.models";
 
 export function useOptimisticDocumentDrag() {
   type PendingItem = ReturnType<typeof useFetchers>[number] & {

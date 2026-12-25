@@ -251,7 +251,8 @@ After the cutover, a document dated before it keeps its status, with some limits
 
 - Pay an invoice from before the cutover as usual. The payment settles its opening line.
 - Void a payment or a memo from before the cutover as usual, except the credit memo below. Carbon posts the reversal today.
-- A sales invoice from before the cutover cannot be voided: issue a credit memo instead. A purchase invoice: record a debit memo instead.
+- An unpaid sales invoice from before the cutover that posted only revenue, shipping and tax can be voided. Carbon posts the reversal today. An invoice that also posted stock, a rental or service-job line, a schedule, a contract, a fixed asset, project billing or an intercompany receivable cannot: issue a credit memo instead.
+- A purchase invoice from before the cutover cannot be voided: record a debit memo instead.
 - A receipt or a shipment from before the cutover cannot be voided: record a return or an inventory adjustment instead.
 - A charge or a reimbursement from before the cutover cannot be voided: record a journal entry to correct it instead.
 - A credit memo from before the cutover that credits a contract or a rental agreement cannot be voided: invoice the customer for the amount instead.
@@ -286,7 +287,7 @@ The setup wizard is `x+/accounting+/activation.tsx` with one route per step (`ac
 The company has no cutover date. Manual journals, reversals, depreciation runs and disposals, revenue recognition and lease runs, intercompany matching and eliminations, and period lock and close all wait for the setup.
 
 ### "The posting date cannot be after today." / "Accounting is enabled. A document posts on today's date."
-After accounting setup, only an eligible [sales order invoice or purchase invoice](/docs/reference/invoices#posting) can post on a past date. Omit `postingDate` to post today.
+After accounting setup, only an eligible [sales order invoice or purchase invoice](/docs/reference/invoices#posting) or a [sales order shipment](/docs/reference/shipments#shipment-date) can post on a past date. Omit `postingDate` to post today.
 
 ### "Posting on a past date needs Edit on Journal Entries."
 The caller needs Edit on Journal Entries in addition to permission to post the invoice or memo.
@@ -297,8 +298,14 @@ The requested posting date differs from the posted memo's date. Before accountin
 ### "Accounting was just set up. Post the document again."
 Accounting was set up while this document was posting, so its journal status changed under it. Post it again; it now posts as Posted.
 
-### "This invoice is from before your accounting cutover. Issue a credit memo instead." / "… Record a debit memo instead."
-A sales or purchase invoice dated before the cutover cannot be voided. Its balance is in the opening journal. Issue a credit memo (sales) or record a debit memo (purchase).
+### "This invoice is from before your accounting cutover and posted more than revenue and tax (…). Issue a credit memo instead."
+A sales invoice dated before the cutover can be voided only when it posted nothing but revenue, shipping and tax. One that also posted stock, a rental or service-job line, a schedule, a contract, a fixed asset, project billing or an intercompany receivable is refused. Issue a credit memo instead.
+
+### "This invoice is from before your accounting cutover, and its receivable no longer matches its lines. Issue a credit memo instead."
+The invoice's receivable was moved to another account since the cutover and not moved back, so Carbon cannot rebuild its posting. Issue a credit memo instead.
+
+### "This invoice is from before your accounting cutover. Record a debit memo instead."
+A purchase invoice dated before the cutover cannot be voided. Its balance is in the opening journal. Record a debit memo instead.
 
 ### "This document is from before your accounting cutover. Record a return or an inventory adjustment instead."
 A receipt or shipment dated before the cutover cannot be voided; the setup reset the stock it moved.
@@ -332,6 +339,15 @@ A Before cutover journal is permanent. Nothing can edit, post, reverse or delete
 
 ### "The accounting cutover is one-way and cannot change" / "The fiscal year start is locked: accounting was set up …"
 After accounting is set up, the cutover date and the fiscal year start month cannot change. The base currency follows its own rule: it locks once the company holds data in it, whether or not accounting is set up. See [base currency](/docs/reference/company-settings#base-currency).
+
+### "The year … is before 1900. Check the date and enter all four digits of the year."
+The posting date's year is before 1900. A date field reads a year typed with one or two digits as a year between 80 years ago and 20 years from now (`25` is 2025, `98` is 1998), so this comes from a year typed with three digits, such as `202`, or from a date sent by CSV import or the API. Enter the year with four digits.
+
+An entry posted with such a date before Carbon refused them, such as `12/16/25` saved as the year 25, shows on balance sheets from 1900 up to your first closed period, or up to today when no period is closed. Its period stays open and stops later periods from closing. To remove it:
+
+1. Open the journal entry and choose **Reverse Entry**. Set the **Reversal Date** to the entry's own posting date, not today, so the two cancel in the same period.
+2. Choose **Copy Entry** on the original, set the correct date on the copy, and post it.
+3. Close the extra period under Accounting → Periods.
 
 ### "Accounting period is closed. Reopen it before posting."
 The posting date falls in a period whose close status is **Closed**. Reopen the period from the accounting periods screen, or change the document's posting date to fall in an Open period, then post again.

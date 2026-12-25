@@ -59,8 +59,13 @@ import { invokePosting } from "~/modules/shared/shared.service";
 const reporting = { "accounting.reporting": ["view"] } satisfies Parameters<
   typeof claims
 >[0];
-const reportingAndPeople = {
+/** The Lines tab lists journal lines: it also needs Journal Entries. */
+const reportingAndJournals = {
   ...reporting,
+  "accounting.journalEntries": ["view"]
+} satisfies Parameters<typeof claims>[0];
+const reportingAndPeople = {
+  ...reportingAndJournals,
   "people.employees": ["view"]
 } satisfies Parameters<typeof claims>[0];
 
@@ -235,7 +240,7 @@ test("a job across two months moves in each what posted in it, an edited time en
     await completeJob(company, job.jobId, 1);
   });
 
-  const caller = as.employee(reporting);
+  const caller = as.employee(reportingAndJournals);
   const opened = await readTied(caller, first);
   expect(opened.wip).toEqual([
     0,
@@ -325,7 +330,7 @@ test("outside processing, scrap and a close with a balance each leave WIP as the
       .execute();
   });
 
-  const caller = as.employee(reporting);
+  const caller = as.employee(reportingAndJournals);
   const month = await readTied(caller, first);
   expect(month.wip).toEqual([
     0,
@@ -506,7 +511,7 @@ test("what production left out of the ledger is on the exceptions list", async (
     ["Time Not Posted", first.day(4), 2, "HUR"],
     ["Material Without Cost", first.day(3), 3, "EA"]
   ]);
-  const month = await readTied(as.employee(reporting), first);
+  const month = await readTied(as.employee(reportingAndJournals), first);
   expect(month.wip).toEqual([0, {}, 0]);
   expect(month.items).toMatchObject([
     { itemId: freeId, quantityConsumed: 3, costConsumed: 0 }
@@ -645,7 +650,7 @@ test("a journal reversed by hand takes the cost out of WIP, counts no units and 
   });
   expect(reversed.error).toBeNull();
 
-  const caller = as.employee(reporting);
+  const caller = as.employee(reportingAndJournals);
   const { rows } = unwrap(await getProductionReportLines(caller, first));
   expect(
     rows
@@ -685,7 +690,9 @@ test("the person is named only to a caller who can view employees", async ({
         (line) => line.employeeId
       )
     );
-  expect(await people(as.employee(reporting))).toEqual(new Set([null]));
+  expect(await people(as.employee(reportingAndJournals))).toEqual(
+    new Set([null])
+  );
   expect(await people(as.employee(reportingAndPeople))).toEqual(
     new Set([USER])
   );
@@ -695,7 +702,7 @@ test("the person is named only to a caller who can view employees", async ({
     filters: [{ column: "employeeId", operator: "eq", value: USER }]
   };
   const refused = await getProductionReportLines(
-    as.employee(reporting),
+    as.employee(reportingAndJournals),
     byPerson
   );
   expect(refused.isErr() && refused.error.message).toBe(
@@ -733,6 +740,26 @@ for (const page of ["accounting.paymentTerms", "parts.parts"] as const) {
   });
 }
 
+test("the Lines tab and its rows are refused to a caller with Reporting and not Journal Entries", async ({
+  as,
+  company
+}) => {
+  const { first } = monthsBefore(company);
+  const period = { startDate: first.startDate, endDate: first.endDate };
+  for (const caller of [as.employee(reporting), as.apiKey(reporting)]) {
+    for (const denied of [
+      await getProductionReportLines(caller, period),
+      await getProductionReportTab(caller, { ...period, tab: "lines" })
+    ]) {
+      expect(denied).toBeRefused({ category: "forbidden" });
+    }
+    // The other tabs still open.
+    expect(
+      await getProductionReportTab(caller, { ...period, tab: "jobs" })
+    ).toBeOk(expect.objectContaining({ tab: "jobs" }));
+  }
+});
+
 test("each tab reads one company's jobs", async ({
   as,
   company,
@@ -749,7 +776,7 @@ test("each tab reads one company's jobs", async ({
     await postedOn(company, first.day(3), () => issueParts(company, job));
   }
 
-  const caller = as.employee(reporting);
+  const caller = as.employee(reportingAndJournals);
   const month = await readTied(caller, first);
   expect(month.jobs.map((job) => job.jobNumber)).toEqual(["J-3", "J-2", "J-1"]);
   const page = unwrap(
@@ -800,7 +827,7 @@ test("a job open when accounting was set up starts from the cutover's item for i
   );
   await completeJob({ ...company, db } as unknown as Company, job.jobId, 1);
 
-  const caller = callersOf(company, client).employee(reporting);
+  const caller = callersOf(company, client).employee(reportingAndJournals);
   const month = await readTied(caller, {
     startDate: company.cutoverDate,
     endDate: company.today

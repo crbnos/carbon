@@ -3,17 +3,6 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { rowRule } from "@carbon/api/permissions";
-import {
-  ConflictRefusal,
-  EntitlementRefusal,
-  InternalFailure,
-  isServiceError,
-  NotFoundRefusal,
-  RuleRefusal,
-  refusal,
-  ValidationRefusal,
-  withFailureMessage
-} from "@carbon/api/refusal";
 import { defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import type { Database } from "@carbon/database";
@@ -22,20 +11,32 @@ import {
   fetchAllRecords,
   getCompanyTimeZone
 } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { setCutoverItemCost as saveCutoverItemCost } from "@carbon/database/accounting-cutover-reads";
 import { fixedAssetStatus, MoveRefusedError } from "@carbon/database/lifecycle";
 import { Result } from "@carbon/database/postgrest";
 import { round } from "@carbon/database/precision";
 import type { RunType } from "@carbon/database/run-type";
-import { EntitlementError } from "@carbon/ee/entitlements.server";
 import { burdenSettingsValidator } from "@carbon/ee/indirect-rates";
 import {
   runIndirectRatePeriod,
   updateBurdenSettings as updateBurdenSettingsEe
 } from "@carbon/ee/indirect-rates.server";
 import { closeEarnedValuePeriod } from "@carbon/ee/project-control.server";
+import {
+  ConflictError,
+  EntitlementError,
+  InternalError,
+  isServiceError,
+  NotFoundError,
+  RuleError,
+  refusal,
+  ValidationError,
+  withFailureMessage
+} from "@carbon/errors";
 import { trigger } from "@carbon/jobs";
 import { getLogger } from "@carbon/logger";
+import { postingYearRefusal } from "@carbon/utils/accounting";
 import { datetime } from "@carbon/utils/datetime";
 import { z } from "zod";
 import {
@@ -46,13 +47,18 @@ import {
   insertSalesOrder,
   resolveSalesDocumentTaxes
 } from "~/modules/sales/sales.service";
+import { customFieldValues } from "~/modules/shared/shared.models";
 import { invokeCreate, invokePosting } from "~/modules/shared/shared.service";
 import { getUserDefaults } from "~/modules/users/users.service";
-import { customFieldValues } from "../shared/shared.models";
 import {
   accountClassMatchesIncomeBalance,
   accountingActivationGate,
+  distinctIntercompanyAccounts,
   fixedAssetClassValidator,
+  isRunJournalSource,
+  journalLinesReadGate,
+  RUN_JOURNAL_SOURCES,
+  reportingViewGate,
   reportPeriodInput,
   reportRowsInput,
   taxAuthorityFields,
@@ -104,7 +110,7 @@ const periodCloseLogger = getLogger("erp", "accounting-period-close");
  */
 export const createDepreciationRun = defineServiceFn({
   input: z.object({ periodEnd: z.string().optional() }),
-  permission: { "accounting.depreciation": "Create" },
+  permission: Permissions.Accounting.Depreciation.Create,
   async run(ctx, input) {
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
@@ -124,7 +130,7 @@ export const createDepreciationRun = defineServiceFn({
       ? monthEndOf(input.periodEnd)
       : getNextPeriodEnd(lastPeriodEnd);
     if (lastPeriodEnd && periodEnd <= lastPeriodEnd) {
-      return new RuleRefusal({
+      return new RuleError({
         message: "The period must end after the last depreciation run"
       });
     }
@@ -134,7 +140,7 @@ export const createDepreciationRun = defineServiceFn({
       companyId,
       periodEnd
     );
-    if (futureError) return new RuleRefusal({ message: futureError });
+    if (futureError) return new RuleError({ message: futureError });
 
     const existing = await client
       .from("depreciationRun")
@@ -142,7 +148,7 @@ export const createDepreciationRun = defineServiceFn({
       .eq("periodEnd", periodEnd)
       .eq("companyId", companyId);
     if (existing.data && existing.data.length > 0) {
-      return new ConflictRefusal({
+      return new ConflictError({
         message: "A depreciation run already exists for this period"
       });
     }
@@ -168,7 +174,7 @@ export const createDepreciationRun = defineServiceFn({
  */
 export const postDepreciationRun = defineServiceFn({
   input: z.object({ depreciationRunId: z.string() }),
-  permission: { "accounting.depreciation": "Edit" },
+  permission: Permissions.Accounting.Depreciation.Edit,
   async run(ctx, { depreciationRunId }) {
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
@@ -181,15 +187,15 @@ export const postDepreciationRun = defineServiceFn({
       .eq("companyId", companyId)
       .maybeSingle();
     if (run.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to get depreciation run",
         cause: run.error
       });
     }
     if (!run.data)
-      return new NotFoundRefusal({ message: "Depreciation run not found" });
+      return new NotFoundError({ message: "Depreciation run not found" });
     if (run.data.status !== "Draft") {
-      return new ConflictRefusal({ message: "Run is not in Draft status" });
+      return new ConflictError({ message: "Run is not in Draft status" });
     }
     const { periodEnd, depreciationRunId: readableId } = run.data;
 
@@ -198,7 +204,7 @@ export const postDepreciationRun = defineServiceFn({
       companyId,
       periodEnd
     );
-    if (futureError) return new RuleRefusal({ message: futureError });
+    if (futureError) return new RuleError({ message: futureError });
 
     const [settings, accountDefaults] = await Promise.all([
       client
@@ -254,7 +260,7 @@ export const postDepreciationRun = defineServiceFn({
         .eq("active", true)
     ]);
     if (lines.error || !lines.data) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to fetch run lines",
         cause: lines.error
       });
@@ -273,13 +279,13 @@ export const postDepreciationRun = defineServiceFn({
       runId: depreciationRunId
     });
     if (!proposal.data) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to calculate depreciation",
         cause: proposal.error
       });
     }
     if (proposal.data.laterPostedRunId) {
-      return new RuleRefusal({
+      return new RuleError({
         message: `${proposal.data.laterPostedRunId} is already posted for a later period and includes these months; delete ${readableId}`
       });
     }
@@ -289,7 +295,7 @@ export const postDepreciationRun = defineServiceFn({
         proposal.data.lines
       )
     ) {
-      return new ConflictRefusal({
+      return new ConflictError({
         message: `Depreciation run ${readableId} is out of date with the fixed assets; recalculate it before posting`
       });
     }
@@ -306,7 +312,7 @@ export const postDepreciationRun = defineServiceFn({
       }
     );
     if (!periods.data) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to get accounting period",
         cause: periods.error
       });
@@ -318,7 +324,7 @@ export const postDepreciationRun = defineServiceFn({
         !assetClass?.depreciationExpenseAccountId ||
         !assetClass?.accumulatedDepreciationAccountId
       ) {
-        return new RuleRefusal({
+        return new RuleError({
           message: `Asset ${line.fixedAsset?.fixedAssetId ?? line.fixedAssetId} is missing depreciation account configuration`
         });
       }
@@ -347,7 +353,7 @@ export const postDepreciationRun = defineServiceFn({
     });
     if (posted.isErr()) {
       return posted.error instanceof service.RunOutOfDateError
-        ? new ConflictRefusal({
+        ? new ConflictError({
             message: posted.error.message,
             cause: posted.error
           })
@@ -372,7 +378,7 @@ export const postDepreciationRun = defineServiceFn({
  */
 export const recalculateDepreciationRun = defineServiceFn({
   input: z.object({ depreciationRunId: z.string() }),
-  permission: { "accounting.depreciation": "Edit" },
+  permission: Permissions.Accounting.Depreciation.Edit,
   async run(ctx, { depreciationRunId }) {
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
@@ -384,15 +390,15 @@ export const recalculateDepreciationRun = defineServiceFn({
       .eq("companyId", companyId)
       .maybeSingle();
     if (run.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to get depreciation run",
         cause: run.error
       });
     }
     if (!run.data)
-      return new NotFoundRefusal({ message: "Depreciation run not found" });
+      return new NotFoundError({ message: "Depreciation run not found" });
     if (run.data.status !== "Draft") {
-      return new ConflictRefusal({ message: "Run is not in Draft status" });
+      return new ConflictError({ message: "Run is not in Draft status" });
     }
     const readableId = run.data.depreciationRunId;
 
@@ -403,13 +409,13 @@ export const recalculateDepreciationRun = defineServiceFn({
       runId: depreciationRunId
     });
     if (!proposal.data) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to calculate depreciation",
         cause: proposal.error
       });
     }
     if (proposal.data.laterPostedRunId) {
-      return new RuleRefusal({
+      return new RuleError({
         message: `${proposal.data.laterPostedRunId} is already posted for a later period and includes these months; delete ${readableId}`
       });
     }
@@ -423,7 +429,7 @@ export const recalculateDepreciationRun = defineServiceFn({
           userId: ctx.auditUserId
         }),
       catch: (cause) =>
-        new InternalFailure({
+        new InternalError({
           message: "Failed to recalculate depreciation run",
           cause
         })
@@ -453,7 +459,7 @@ export const recalculateDepreciationRun = defineServiceFn({
  */
 export const repeatDepreciationRun = defineServiceFn({
   input: z.object({ depreciationRunId: z.string() }),
-  permission: { "accounting.depreciation": "Create" },
+  permission: Permissions.Accounting.Depreciation.Create,
   async run(ctx, { depreciationRunId }) {
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
@@ -465,16 +471,16 @@ export const repeatDepreciationRun = defineServiceFn({
       .eq("companyId", companyId)
       .maybeSingle();
     if (sourceRun.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to load source run",
         cause: sourceRun.error
       });
     }
     if (!sourceRun.data) {
-      return new NotFoundRefusal({ message: "Depreciation run not found" });
+      return new NotFoundError({ message: "Depreciation run not found" });
     }
     if (sourceRun.data.status !== "Posted") {
-      return new RuleRefusal({ message: "Only posted runs can be repeated" });
+      return new RuleError({ message: "Only posted runs can be repeated" });
     }
     const { periodEnd } = sourceRun.data;
 
@@ -486,19 +492,19 @@ export const repeatDepreciationRun = defineServiceFn({
       periodEnd
     });
     if (!proposal.data) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to calculate depreciation",
         cause: proposal.error
       });
     }
     if (proposal.data.laterPostedRunId) {
-      return new RuleRefusal({
+      return new RuleError({
         message: `${proposal.data.laterPostedRunId} is already posted for a later period and includes these months`
       });
     }
     const { lines } = proposal.data;
     if (lines.length === 0) {
-      return new RuleRefusal({
+      return new RuleError({
         message:
           "Every active asset is already covered for this period, or has nothing to depreciate"
       });
@@ -511,7 +517,7 @@ export const repeatDepreciationRun = defineServiceFn({
       createdBy: ctx.auditUserId
     });
     if (created.error || !created.data) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to create repeat depreciation run",
         cause: created.error
       });
@@ -533,7 +539,7 @@ export const repeatDepreciationRun = defineServiceFn({
  */
 export const reverseDepreciationRun = defineServiceFn({
   input: z.object({ depreciationRunId: z.string() }),
-  permission: { "accounting.depreciation": "Edit" },
+  permission: Permissions.Accounting.Depreciation.Edit,
   async run(ctx, { depreciationRunId }) {
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
@@ -551,7 +557,7 @@ export const reverseDepreciationRun = defineServiceFn({
         .order("id")
     );
     if (lines.error || !lines.data) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to load depreciation run",
         cause: lines.error
       });
@@ -574,7 +580,7 @@ export const reverseDepreciationRun = defineServiceFn({
       }
     );
     if (!periods.data) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to get accounting period",
         cause: periods.error
       });
@@ -593,11 +599,11 @@ export const reverseDepreciationRun = defineServiceFn({
     if (reversal.isErr()) {
       return reversal.error instanceof service.RunReversalError ||
         reversal.error instanceof MoveRefusedError
-        ? new RuleRefusal({
+        ? new RuleError({
             message: reversal.error.message,
             cause: reversal.error
           })
-        : new InternalFailure({
+        : new InternalError({
             message: "Failed to reverse depreciation run",
             cause: reversal.error
           });
@@ -632,8 +638,8 @@ export const createRevenueRecognitionRun = defineServiceFn({
   permission: {
     by: "type",
     rules: {
-      "Revenue Recognition": { "accounting.revenueRecognition": "Create" },
-      Lease: { "accounting.leases": "Create" }
+      "Revenue Recognition": Permissions.Accounting.RevenueRecognition.Create,
+      Lease: Permissions.Accounting.Leases.Create
     }
   },
   async run(ctx, { type, periodEnd }) {
@@ -691,14 +697,14 @@ export const postRevenueRecognitionRun = defineServiceFn({
       .eq("companyId", companyId)
       .maybeSingle();
     if (run.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to get the run",
         cause: run.error
       });
     }
-    if (!run.data) return new NotFoundRefusal({ message: "Run not found" });
+    if (!run.data) return new NotFoundError({ message: "Run not found" });
     if (run.data.status !== "Draft") {
-      return new ConflictRefusal({ message: "Run is not in Draft status" });
+      return new ConflictError({ message: "Run is not in Draft status" });
     }
 
     const futureError = await service.futureRunPeriodError(
@@ -706,7 +712,7 @@ export const postRevenueRecognitionRun = defineServiceFn({
       companyId,
       run.data.periodEnd
     );
-    if (futureError) return new RuleRefusal({ message: futureError });
+    if (futureError) return new RuleError({ message: futureError });
 
     // Each row posts in the period of the month it was scheduled for (the
     // run's own period when that month is Closed).
@@ -730,7 +736,7 @@ export const postRevenueRecognitionRun = defineServiceFn({
         .eq("active", true)
     ]);
     if (scheduledLines.error || !scheduledLines.data) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to load revenue recognition run",
         cause: scheduledLines.error
       });
@@ -749,7 +755,7 @@ export const postRevenueRecognitionRun = defineServiceFn({
       }
     );
     if (!periods.data) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to get accounting period",
         cause: periods.error
       });
@@ -778,7 +784,7 @@ export const postRevenueRecognitionRun = defineServiceFn({
     });
     if (posted.isErr()) {
       return posted.error instanceof service.RunOutOfDateError
-        ? new ConflictRefusal({
+        ? new ConflictError({
             message: posted.error.message,
             cause: posted.error
           })
@@ -815,15 +821,14 @@ export const repeatRevenueRecognitionRun = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (sourceRun.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to load source run",
         cause: sourceRun.error
       });
     }
-    if (!sourceRun.data)
-      return new NotFoundRefusal({ message: "Run not found" });
+    if (!sourceRun.data) return new NotFoundError({ message: "Run not found" });
     if (sourceRun.data.status !== "Posted") {
-      return new RuleRefusal({ message: "Only posted runs can be repeated" });
+      return new RuleError({ message: "Only posted runs can be repeated" });
     }
     return service.proposeRunAt(
       ctx,
@@ -862,7 +867,7 @@ export const reverseRevenueRecognitionRun = defineServiceFn({
       .eq("runId", runId)
       .eq("companyId", companyId);
     if (lines.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to load revenue recognition run",
         cause: lines.error
       });
@@ -884,7 +889,7 @@ export const reverseRevenueRecognitionRun = defineServiceFn({
       }
     );
     if (!periods.data) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to get accounting period",
         cause: periods.error
       });
@@ -903,11 +908,11 @@ export const reverseRevenueRecognitionRun = defineServiceFn({
     if (reversal.isErr()) {
       return reversal.error instanceof service.RunReversalError ||
         reversal.error instanceof MoveRefusedError
-        ? new RuleRefusal({
+        ? new RuleError({
             message: reversal.error.message,
             cause: reversal.error
           })
-        : new InternalFailure({
+        : new InternalError({
             message: "Failed to reverse revenue recognition run",
             cause: reversal.error
           });
@@ -989,12 +994,12 @@ export const deleteRevenueRecognitionRun = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (run.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to get the run",
         cause: run.error
       });
     }
-    if (!run.data) return new NotFoundRefusal({ message: "Run not found" });
+    if (!run.data) return new NotFoundError({ message: "Run not found" });
 
     const deleted = await Result.tryPromise({
       try: () =>
@@ -1030,7 +1035,7 @@ export const deleteRevenueRecognitionRun = defineServiceFn({
  */
 export const lockPeriod = defineServiceFn({
   input: z.object({ periodId: z.string() }),
-  permission: { "accounting.accountingPeriods": "Edit" },
+  permission: Permissions.Accounting.AccountingPeriods.Edit,
   async run(ctx, { periodId }) {
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
@@ -1083,7 +1088,7 @@ export const lockPeriod = defineServiceFn({
  */
 export const updateBurdenSettings = defineServiceFn({
   input: burdenSettingsValidator,
-  permission: { "settings.accounting": "Edit" },
+  permission: Permissions.Settings.Accounting.Edit,
   async run(ctx, input) {
     const companyId = ctx.company.id;
     const saved = await Result.tryPromise({
@@ -1097,7 +1102,7 @@ export const updateBurdenSettings = defineServiceFn({
     });
     if (saved.isErr()) {
       if (!(saved.error instanceof EntitlementError)) throw saved.error;
-      return new EntitlementRefusal({
+      return new EntitlementError({
         message: "Upgrade to use indirect rates"
       });
     }
@@ -1107,7 +1112,7 @@ export const updateBurdenSettings = defineServiceFn({
         companyId,
         error: update.error
       });
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to save the burden settings",
         cause: update.error
       });
@@ -1127,12 +1132,12 @@ export const updateBurdenSettings = defineServiceFn({
  */
 export const computePeriodBurden = defineServiceFn({
   input: z.object({ periodId: z.string() }),
-  permission: { "accounting.accountingPeriods": "Edit" },
+  permission: Permissions.Accounting.AccountingPeriods.Edit,
   async run(ctx, { periodId }) {
     const companyId = ctx.company.id;
     const computed = await Result.tryPromise({
       try: () =>
-        runIndirectRatePeriod(ctx.asSystem.pg, ctx.asCaller.supabase, {
+        runIndirectRatePeriod(ctx.asSystem.pg, {
           companyId,
           userId: ctx.auditUserId,
           accountingPeriodId: periodId
@@ -1141,20 +1146,20 @@ export const computePeriodBurden = defineServiceFn({
     });
     if (computed.isErr()) {
       if (computed.error instanceof EntitlementError) {
-        return new EntitlementRefusal({ message: computed.error.message });
+        return new EntitlementError({ message: computed.error.message });
       }
       periodCloseLogger.error("Failed to compute burden", {
         companyId,
         periodId,
         error: computed.error
       });
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to compute burden",
         cause: computed.error
       });
     }
     const result = computed.value;
-    if (result.error) return new RuleRefusal({ message: result.error.message });
+    if (result.error) return new RuleError({ message: result.error.message });
     return { periodId, burdenComputed: true as const };
   }
 });
@@ -1171,12 +1176,12 @@ export const computePeriodBurden = defineServiceFn({
  */
 export const closePeriodEarnedValue = defineServiceFn({
   input: z.object({ periodId: z.string() }),
-  permission: { "accounting.accountingPeriods": "Edit" },
+  permission: Permissions.Accounting.AccountingPeriods.Edit,
   async run(ctx, { periodId }) {
     const companyId = ctx.company.id;
     const closed = await Result.tryPromise({
       try: () =>
-        closeEarnedValuePeriod(ctx.asSystem.pg, ctx.asCaller.supabase, {
+        closeEarnedValuePeriod(ctx.asSystem.pg, {
           companyId,
           userId: ctx.auditUserId,
           accountingPeriodId: periodId
@@ -1185,20 +1190,20 @@ export const closePeriodEarnedValue = defineServiceFn({
     });
     if (closed.isErr()) {
       if (closed.error instanceof EntitlementError) {
-        return new EntitlementRefusal({ message: closed.error.message });
+        return new EntitlementError({ message: closed.error.message });
       }
       periodCloseLogger.error("Failed to close earned value", {
         companyId,
         periodId,
         error: closed.error
       });
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to close earned value",
         cause: closed.error
       });
     }
     const result = closed.value;
-    if (result.error) return new RuleRefusal({ message: result.error.message });
+    if (result.error) return new RuleError({ message: result.error.message });
     return { periodId, ...result.data };
   }
 });
@@ -1213,7 +1218,7 @@ export const closePeriodEarnedValue = defineServiceFn({
  */
 export const unlockPeriod = defineServiceFn({
   input: z.object({ periodId: z.string() }),
-  permission: { "accounting.accountingPeriods": "Edit" },
+  permission: Permissions.Accounting.AccountingPeriods.Edit,
   async run(ctx, { periodId }) {
     const result = await service.unlockAccountingPeriod(ctx.asCaller.supabase, {
       periodId,
@@ -1242,7 +1247,7 @@ export const unlockPeriod = defineServiceFn({
  */
 export const reopenPeriod = defineServiceFn({
   input: z.object({ periodId: z.string() }),
-  permission: { "accounting.accountingPeriods": "Full" },
+  permission: Permissions.Accounting.AccountingPeriods.Full,
   async run(ctx, { periodId }) {
     const result = await service.reopenAccountingPeriod(ctx.asSystem.pg, {
       periodId,
@@ -1270,7 +1275,7 @@ export const reopenPeriod = defineServiceFn({
  */
 export const closePeriod = defineServiceFn({
   input: z.object({ periodId: z.string() }),
-  permission: { "accounting.accountingPeriods": "Edit" },
+  permission: Permissions.Accounting.AccountingPeriods.Edit,
   async run(ctx, { periodId }) {
     const result = await service.closePeriodWithChecklist(
       ctx.asCaller.supabase,
@@ -1308,9 +1313,9 @@ export const createRunForPeriod = defineServiceFn({
   permission: {
     by: "run",
     rules: {
-      "Revenue Recognition": { "accounting.revenueRecognition": "Edit" },
-      Lease: { "accounting.leases": "Edit" },
-      Depreciation: { "accounting.depreciation": "Edit" }
+      "Revenue Recognition": Permissions.Accounting.RevenueRecognition.Edit,
+      Lease: Permissions.Accounting.Leases.Edit,
+      Depreciation: Permissions.Accounting.Depreciation.Edit
     }
   },
   async run(ctx, { periodId, run }) {
@@ -1322,13 +1327,12 @@ export const createRunForPeriod = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (period.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to load the period",
         cause: period.error
       });
     }
-    if (!period.data)
-      return new NotFoundRefusal({ message: "Period not found" });
+    if (!period.data) return new NotFoundError({ message: "Period not found" });
     const periodEnd = period.data.endDate;
 
     if (run !== "Depreciation") {
@@ -1341,7 +1345,7 @@ export const createRunForPeriod = defineServiceFn({
       ctx.company.id,
       periodEnd
     );
-    if (futureError) return new RuleRefusal({ message: futureError });
+    if (futureError) return new RuleError({ message: futureError });
 
     // One Draft per period: recalculate it rather than make another.
     const existingDraft = await client
@@ -1353,7 +1357,7 @@ export const createRunForPeriod = defineServiceFn({
       .limit(1)
       .maybeSingle();
     if (existingDraft.data) {
-      return new ConflictRefusal({
+      return new ConflictError({
         message: `${existingDraft.data.depreciationRunId} is already a draft for this period. Recalculate it instead.`,
         cause: { draftRunId: existingDraft.data.id }
       });
@@ -1376,7 +1380,7 @@ export const createRunForPeriod = defineServiceFn({
  */
 export const closeTaskComplete = defineServiceFn({
   input: z.object({ taskId: z.string(), notes: z.string().optional() }),
-  permission: { "accounting.accountingPeriods": "Edit" },
+  permission: Permissions.Accounting.AccountingPeriods.Edit,
   async run(ctx, { taskId, notes }) {
     const result = await service.completeCloseTask(ctx.asCaller.supabase, {
       taskId,
@@ -1402,7 +1406,7 @@ export const closeTaskComplete = defineServiceFn({
  */
 export const closeTaskSkip = defineServiceFn({
   input: z.object({ taskId: z.string(), skippedReason: z.string() }),
-  permission: { "accounting.accountingPeriods": "Edit" },
+  permission: Permissions.Accounting.AccountingPeriods.Edit,
   async run(ctx, { taskId, skippedReason }) {
     const result = await service.skipCloseTask(ctx.asCaller.supabase, {
       taskId,
@@ -1429,13 +1433,13 @@ export const closeTaskSkip = defineServiceFn({
  */
 export const createJournalEntry = defineServiceFn({
   input: z.object({}),
-  permission: { "accounting.journalEntries": "Create" },
+  permission: Permissions.Accounting.JournalEntries.Create,
   async run(ctx) {
     const created = await invokeCreate(ctx, {
       type: "journalEntry"
     });
     if (created.error || !created.data) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to create journal entry",
         cause: created.error
       });
@@ -1460,7 +1464,7 @@ export const createJournalEntry = defineServiceFn({
  */
 export const copyJournalEntry = defineServiceFn({
   input: z.object({ id: z.string() }),
-  permission: { "accounting.journalEntries": "Edit" },
+  permission: Permissions.Accounting.JournalEntries.Edit,
   async run(ctx, { id }) {
     const db = ctx.asSystem.pg;
     const postingDate = datetime
@@ -1472,8 +1476,7 @@ export const copyJournalEntry = defineServiceFn({
       userId: ctx.auditUserId,
       postingDate
     });
-    if (!copy)
-      return new NotFoundRefusal({ message: "Journal entry not found" });
+    if (!copy) return new NotFoundError({ message: "Journal entry not found" });
     return copy;
   }
 });
@@ -1487,7 +1490,8 @@ export const copyJournalEntry = defineServiceFn({
  * one is updated in place, any other is inserted, and stored lines not sent
  * are deleted. Only a Draft entry of the company can be saved. With `post`
  * the entry is then posted, which refuses an entry whose debits and credits
- * differ, and refuses before the company's accounting cutover.
+ * differ, and refuses before the company's accounting cutover. A posting date
+ * before 1900 is refused.
  *
  * @mcp destructive
  */
@@ -1499,14 +1503,14 @@ export const saveJournalEntry = defineServiceFn({
     lines: z.array(journalLineInput),
     post: z.boolean().optional()
   }),
-  permission: { "accounting.journalEntries": "Edit" },
+  permission: Permissions.Accounting.JournalEntries.Edit,
   async run(ctx, { journalEntryId, postingDate, description, lines, post }) {
     if (!postingDate) {
-      return new ValidationRefusal({ message: "Posting date is required" });
+      return new ValidationError({ message: "Posting date is required" });
     }
     for (const line of lines) {
       if (!line.accountId) {
-        return new ValidationRefusal({
+        return new ValidationError({
           message: "Each line must have an account"
         });
       }
@@ -1514,7 +1518,7 @@ export const saveJournalEntry = defineServiceFn({
         (line.debit <= 0 && line.credit <= 0) ||
         (line.debit > 0 && line.credit > 0)
       ) {
-        return new ValidationRefusal({
+        return new ValidationError({
           message: "Each line must have either a debit or credit amount"
         });
       }
@@ -1572,7 +1576,7 @@ export const takeFixedAssetOutOfService = defineServiceFn({
     fixedAssetId: z.string(),
     reason: z.string().trim().min(1, { message: "Reason is required" })
   }),
-  permission: { "accounting.assets": "Edit" },
+  permission: Permissions.Accounting.Assets.Edit,
   async run(ctx, { fixedAssetId, reason }) {
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
@@ -1597,7 +1601,7 @@ export const takeFixedAssetOutOfService = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (result.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to take the asset out of service",
         cause: result.error
       });
@@ -1624,7 +1628,7 @@ export const takeFixedAssetOutOfService = defineServiceFn({
  */
 export const placeFixedAssetInService = defineServiceFn({
   input: service.placeFixedAssetInServiceInput,
-  permission: { "accounting.assets": "Edit" },
+  permission: Permissions.Accounting.Assets.Edit,
   async run(ctx, input) {
     return run(ctx, "place-fixed-asset-in-service", () =>
       service.placeFixedAssetInService(ctx, input)
@@ -1643,7 +1647,7 @@ export const placeFixedAssetInService = defineServiceFn({
  */
 export const returnFixedAssetToService = defineServiceFn({
   input: z.object({ fixedAssetId: z.string() }),
-  permission: { "accounting.assets": "Edit" },
+  permission: Permissions.Accounting.Assets.Edit,
   async run(ctx, { fixedAssetId }) {
     const result = await service.returnFixedAssetToService(
       ctx.asCaller.supabase,
@@ -1654,7 +1658,7 @@ export const returnFixedAssetToService = defineServiceFn({
       }
     );
     if (result.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to return the asset to service",
         cause: result.error
       });
@@ -1681,7 +1685,7 @@ const PURCHASABLE_ASSET_STATUSES: string[] = ["Draft", "Under Construction"];
  */
 export const purchaseFixedAsset = defineServiceFn({
   input: z.object({ fixedAssetId: z.string(), supplierId: z.string() }),
-  permission: { "purchasing.purchaseOrders": "Create" },
+  permission: Permissions.Purchasing.PurchaseOrders.Create,
   async run(ctx, { fixedAssetId, supplierId }) {
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
@@ -1691,13 +1695,13 @@ export const purchaseFixedAsset = defineServiceFn({
       getUserDefaults(client, ctx.auditUserId, companyId)
     ]);
     if (asset.error || !asset.data) {
-      return new NotFoundRefusal({
+      return new NotFoundError({
         message: "Failed to get fixed asset",
         cause: asset.error
       });
     }
     if (!PURCHASABLE_ASSET_STATUSES.includes(asset.data.status)) {
-      return new RuleRefusal({
+      return new RuleError({
         message: "Only a Draft or Under Construction asset can be purchased"
       });
     }
@@ -1715,7 +1719,7 @@ export const purchaseFixedAsset = defineServiceFn({
       createdBy: ctx.auditUserId
     });
     if (order.error || !order.data) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to create purchase order",
         cause: order.error
       });
@@ -1759,7 +1763,7 @@ export const purchaseFixedAsset = defineServiceFn({
         .delete()
         .eq("id", purchaseOrderId)
         .eq("companyId", companyId);
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to add the asset to the purchase order",
         cause: { line: line.error, cleanup: removed.error }
       });
@@ -1782,7 +1786,7 @@ export const purchaseFixedAsset = defineServiceFn({
  */
 export const sellFixedAsset = defineServiceFn({
   input: z.object({ fixedAssetId: z.string(), customerId: z.string() }),
-  permission: { "sales.salesOrders": "Create" },
+  permission: Permissions.Sales.SalesOrders.Create,
   async run(ctx, { fixedAssetId, customerId }) {
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
@@ -1792,13 +1796,13 @@ export const sellFixedAsset = defineServiceFn({
       getUserDefaults(client, ctx.auditUserId, companyId)
     ]);
     if (asset.error || !asset.data) {
-      return new NotFoundRefusal({
+      return new NotFoundError({
         message: "Failed to get fixed asset",
         cause: asset.error
       });
     }
     if (!fixedAssetStatus.is("sellable", asset.data.status)) {
-      return new RuleRefusal({ message: "Only active assets can be sold" });
+      return new RuleError({ message: "Only active assets can be sold" });
     }
 
     const order = await insertSalesOrder(client, {
@@ -1810,7 +1814,7 @@ export const sellFixedAsset = defineServiceFn({
       createdBy: ctx.auditUserId
     });
     if (order.error || !order.data) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to create sales order",
         cause: order.error
       });
@@ -1847,7 +1851,7 @@ export const sellFixedAsset = defineServiceFn({
         .delete()
         .eq("id", salesOrderId)
         .eq("companyId", companyId);
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to add the asset to the sales order",
         cause: { line: line.error, cleanup: removed.error }
       });
@@ -1875,7 +1879,7 @@ export const disposeFixedAsset = defineServiceFn({
     fixedAssetId: z.string(),
     disposalDate: z.string().min(1, { message: "Disposal date is required" })
   }),
-  permission: { "accounting.assets": "Edit" },
+  permission: Permissions.Accounting.Assets.Edit,
   async run(ctx, { fixedAssetId, disposalDate }) {
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
@@ -1894,13 +1898,13 @@ export const disposeFixedAsset = defineServiceFn({
         .eq("active", true)
     ]);
     if (asset.error || !asset.data.fixedAssetClass) {
-      return new NotFoundRefusal({
+      return new NotFoundError({
         message: "Failed to get asset",
         cause: asset.error
       });
     }
     if (!fixedAssetStatus.next(asset.data.status).includes("Disposed")) {
-      return new RuleRefusal({
+      return new RuleError({
         message: "Only Active or Fully Depreciated assets can be disposed"
       });
     }
@@ -1915,10 +1919,10 @@ export const disposeFixedAsset = defineServiceFn({
       "accounting"
     );
     if (period.error || !period.data) {
-      return new InternalFailure({
-        message: "Failed to get accounting period",
-        cause: period.error
-      });
+      return withFailureMessage(
+        refusal(period.error),
+        "Failed to get accounting period"
+      );
     }
 
     const dimensionId = (entityType: string) =>
@@ -1989,7 +1993,7 @@ export const registerFixedAsset = defineServiceFn({
       .string()
       .min(1, { message: "Depreciation start date is required" })
   }),
-  permission: { "accounting.assets": "Edit" },
+  permission: Permissions.Accounting.Assets.Edit,
   async run(ctx, { fixedAssetId, ...registration }) {
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
@@ -2011,19 +2015,19 @@ export const registerFixedAsset = defineServiceFn({
         .eq("active", true)
     ]);
     if (asset.error || !asset.data?.fixedAssetClass) {
-      return new NotFoundRefusal({
+      return new NotFoundError({
         message: "Failed to get fixed asset",
         cause: asset.error
       });
     }
     if (defaults.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to get the default accounts",
         cause: defaults.error
       });
     }
     if (dimensions.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to resolve dimensions",
         cause: dimensions.error
       });
@@ -2102,7 +2106,7 @@ export const overrideExchangeRate = defineServiceFn({
     currencyCode: z.string().trim().min(1, { message: "Currency is required" }),
     rate: z.number().positive({ message: "Rate must be positive" })
   }),
-  permission: { "accounting.exchangeRates": "Edit" },
+  permission: Permissions.Accounting.ExchangeRates.Edit,
   async run(ctx, { currencyCode, rate }) {
     const client = ctx.asCaller.supabase;
     // The resolver checks base before overrides, so a pin on the base code
@@ -2113,7 +2117,7 @@ export const overrideExchangeRate = defineServiceFn({
       .eq("id", ctx.company.id)
       .single();
     if (company.data?.baseCurrencyCode === currencyCode) {
-      return new RuleRefusal({
+      return new RuleError({
         message: "The base currency's exchange rate is always 1"
       });
     }
@@ -2126,7 +2130,7 @@ export const overrideExchangeRate = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (result.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update exchange rate",
         cause: result.error
       });
@@ -2148,7 +2152,7 @@ export const resetExchangeRate = defineServiceFn({
   input: z.object({
     currencyCode: z.string().min(1, { message: "Currency code is required" })
   }),
-  permission: { "accounting.exchangeRates": "Edit" },
+  permission: Permissions.Accounting.ExchangeRates.Edit,
   async run(ctx, { currencyCode }) {
     const result = await service.deleteExchangeRateOverride(
       ctx.asCaller.supabase,
@@ -2156,7 +2160,7 @@ export const resetExchangeRate = defineServiceFn({
       currencyCode
     );
     if (result.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to reset exchange rate",
         cause: result.error
       });
@@ -2190,7 +2194,7 @@ export const updateCurrency = defineServiceFn({
       .record(z.string(), z.union([z.string(), z.number(), z.boolean()]))
       .optional()
   }),
-  permission: { "accounting.exchangeRates": "Edit" },
+  permission: Permissions.Accounting.ExchangeRates.Edit,
   async run(ctx, input) {
     const companyId = ctx.company.id;
     const { rate, displayedRate } = input;
@@ -2205,7 +2209,7 @@ export const updateCurrency = defineServiceFn({
         companyId
       );
       if (current.error) {
-        return new InternalFailure({
+        return new InternalError({
           message: "Failed to read the current exchange rate",
           cause: current.error
         });
@@ -2234,11 +2238,11 @@ export const updateCurrency = defineServiceFn({
           overrideRate
         }),
       catch: (cause) =>
-        new InternalFailure({ message: "Failed to update currency", cause })
+        new InternalError({ message: "Failed to update currency", cause })
     });
     if (updated.isErr()) return updated.error;
     if (!updated.value)
-      return new NotFoundRefusal({ message: "Currency not found" });
+      return new NotFoundError({ message: "Currency not found" });
     return { currencyId: input.currencyId };
   }
 });
@@ -2260,7 +2264,7 @@ export const updateCurrency = defineServiceFn({
  */
 export const moveAccount = defineServiceFn({
   input: z.object({ accountId: z.string(), parentId: z.string().optional() }),
-  permission: { "accounting.chartOfAccounts": "Edit" },
+  permission: Permissions.Accounting.ChartOfAccounts.Edit,
   async run(ctx, { accountId, parentId }) {
     const client = ctx.asCaller.supabase;
     let update: {
@@ -2277,13 +2281,13 @@ export const moveAccount = defineServiceFn({
         .select("id, parentId, isGroup, class, incomeBalance, accountType")
         .eq("companyGroupId", ctx.company.groupId);
       if (accounts.error) {
-        return new InternalFailure({
+        return new InternalError({
           message: "Failed to get parent account",
           cause: accounts.error
         });
       }
       const refused = accountMoveRefusal(accounts.data, accountId, parentId);
-      if (refused) return new RuleRefusal({ message: refused });
+      if (refused) return new RuleError({ message: refused });
       const parent = accounts.data.find((a) => a.id === parentId);
       const moved = accounts.data.find((a) => a.id === accountId);
       update = {
@@ -2306,7 +2310,7 @@ export const moveAccount = defineServiceFn({
       .select("id")
       .single();
     if (result.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to move account",
         cause: result.error
       });
@@ -2401,7 +2405,7 @@ export const setCutoverItemCost = defineServiceFn({
       itemId: input.itemId,
       unitCost: input.unitCost
     });
-    if (refusal) return new RuleRefusal({ message: refusal });
+    if (refusal) return new RuleError({ message: refusal });
     return { itemId: input.itemId };
   }
 });
@@ -2428,7 +2432,11 @@ export const getAccountLedger = defineServiceFn({
     limit: z.number(),
     offset: z.number()
   }),
-  permission: { "accounting.chartOfAccounts": "View" },
+  // The ledger lists journal lines: journalLinesReadGate, written out for the manifest.
+  permission: Permissions.all(
+    Permissions.Accounting.ChartOfAccounts.View,
+    Permissions.Accounting.JournalEntries.View
+  ),
   async run(ctx, input) {
     return paged(
       ctx,
@@ -2458,7 +2466,7 @@ export const getAccountLedgerSummary = defineServiceFn({
     startDate: z.string().nullable(),
     endDate: z.string().nullable()
   }),
-  permission: { "accounting.chartOfAccounts": "View" },
+  permission: Permissions.Accounting.ChartOfAccounts.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2492,7 +2500,7 @@ export const getFinancialStatementBalances = defineServiceFn({
     endDate: z.string().nullable(),
     includeCurrentYearEarnings: z.boolean().optional()
   }),
-  permission: { "accounting.reporting": "View" },
+  permission: Permissions.Accounting.Reporting.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2536,7 +2544,7 @@ export const getFinancialStatementPeriodSeries = defineServiceFn({
     includeCurrentYearEarnings: z.boolean().optional(),
     translate: z.looseObject({ targetCurrency: z.string() }).optional()
   }),
-  permission: { "accounting.reporting": "View" },
+  permission: Permissions.Accounting.Reporting.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2562,7 +2570,7 @@ export const getFinancialStatementPeriodSeries = defineServiceFn({
  */
 export const getReportPins = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "accounting.reporting": "View" },
+  permission: Permissions.Accounting.Reporting.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -2588,7 +2596,7 @@ export const getReportPins = defineServiceFn({
  */
 export const upsertReportPin = defineServiceFn({
   input: z.looseObject({ reportKey: z.string(), pinned: z.boolean() }),
-  permission: { "accounting.reporting": "Edit" },
+  permission: Permissions.Accounting.Reporting.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2651,7 +2659,7 @@ export const getAccountsInScope = defineServiceFn({
     ]),
     scrapAccountIds: z.array(z.string()).optional()
   }),
-  permission: { "accounting.chartOfAccounts": "View" },
+  permission: Permissions.Accounting.ChartOfAccounts.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2768,7 +2776,7 @@ export const getDimensionPivot = defineServiceFn({
       accountIds: z.array(z.string().min(1)).default([])
     })
   }),
-  permission: { "accounting.dimensions": "View" },
+  permission: Permissions.Accounting.Dimensions.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2873,7 +2881,11 @@ export const getDimensionPivotLines = defineServiceFn({
     columnPeriodEnd: z.string().optional(),
     accountIds: z.array(z.string()).optional()
   }),
-  permission: { "accounting.dimensions": "View" },
+  // The pivot lists journal lines: journalLinesReadGate, written out for the manifest.
+  permission: Permissions.all(
+    Permissions.Accounting.Dimensions.View,
+    Permissions.Accounting.JournalEntries.View
+  ),
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2939,7 +2951,7 @@ export const getPurchaseLinePivot = defineServiceFn({
       accountIds: z.array(z.string().min(1)).default([])
     })
   }),
-  permission: { "accounting.reporting": "View" },
+  permission: Permissions.Accounting.Reporting.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2985,7 +2997,7 @@ export const getPurchaseLinePivotLines = defineServiceFn({
     columnPeriodStart: z.string().optional(),
     columnPeriodEnd: z.string().optional()
   }),
-  permission: { "accounting.reporting": "View" },
+  permission: Permissions.Accounting.Reporting.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3010,7 +3022,7 @@ export const getPurchaseLinePivotLines = defineServiceFn({
  */
 export const getReportViews = defineServiceFn({
   input: z.looseObject({ reportKey: z.string().optional() }),
-  permission: { "accounting.reporting": "View" },
+  permission: Permissions.Accounting.Reporting.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3040,7 +3052,7 @@ export const createReportView = defineServiceFn({
     visibility: z.enum(["Private", "Company"]),
     config: z.record(z.string(), z.json())
   }),
-  permission: { "accounting.reporting": "Create" },
+  permission: Permissions.Accounting.Reporting.Create,
   async run(ctx, input) {
     // A create only creates: an `id` would make the upsert below change
     // an existing record instead.
@@ -3071,7 +3083,7 @@ export const updateReportView = defineServiceFn({
     visibility: z.enum(["Private", "Company"]),
     config: z.record(z.string(), z.json()).optional()
   }),
-  permission: { "accounting.reporting": "Edit" },
+  permission: Permissions.Accounting.Reporting.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3093,7 +3105,7 @@ export const updateReportView = defineServiceFn({
  */
 export const deleteReportView = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "accounting.reporting": "Full" },
+  permission: Permissions.Accounting.Reporting.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3140,7 +3152,7 @@ export const getCompaniesInGroup = defineServiceFn({
  */
 export const deleteAccount = defineServiceFn({
   input: z.looseObject({ accountId: z.string() }),
-  permission: { "accounting.chartOfAccounts": "Full" },
+  permission: Permissions.Accounting.ChartOfAccounts.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3160,7 +3172,7 @@ export const deleteAccount = defineServiceFn({
  */
 export const deletePaymentTerm = defineServiceFn({
   input: z.looseObject({ paymentTermId: z.string() }),
-  permission: { "accounting.paymentTerms": "Full" },
+  permission: Permissions.Accounting.PaymentTerms.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3179,7 +3191,7 @@ export const deletePaymentTerm = defineServiceFn({
  */
 export const getAccount = defineServiceFn({
   input: z.looseObject({ accountId: z.string() }),
-  permission: { "accounting.chartOfAccounts": "View" },
+  permission: Permissions.Accounting.ChartOfAccounts.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3279,7 +3291,7 @@ export const getChartOfAccounts = defineServiceFn({
     startDate: z.string().nullable(),
     endDate: z.string().nullable()
   }),
-  permission: { "accounting.chartOfAccounts": "View" },
+  permission: Permissions.Accounting.ChartOfAccounts.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3301,7 +3313,7 @@ export const getChartOfAccounts = defineServiceFn({
  */
 export const getCurrency = defineServiceFn({
   input: z.looseObject({ currencyId: z.string() }),
-  permission: { "accounting.exchangeRates": "View" },
+  permission: Permissions.Accounting.ExchangeRates.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3319,7 +3331,7 @@ export const getCurrency = defineServiceFn({
  */
 export const getCurrencyByCode = defineServiceFn({
   input: z.looseObject({ currencyCode: z.string() }),
-  permission: { "accounting.exchangeRates": "View" },
+  permission: Permissions.Accounting.ExchangeRates.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3346,7 +3358,7 @@ export const getCurrencyByCode = defineServiceFn({
  */
 export const getExchangeRate = defineServiceFn({
   input: z.looseObject({ currencyCode: z.string() }),
-  permission: { "accounting.exchangeRates": "View" },
+  permission: Permissions.Accounting.ExchangeRates.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3370,7 +3382,7 @@ export const getExchangeRate = defineServiceFn({
  */
 export const getExchangeRates = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "accounting.exchangeRates": "View" },
+  permission: Permissions.Accounting.ExchangeRates.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -3397,7 +3409,7 @@ export const getCurrencies = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "accounting.exchangeRates": "View" },
+  permission: Permissions.Accounting.ExchangeRates.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3420,7 +3432,7 @@ export const getCurrencies = defineServiceFn({
  */
 export const getCurrenciesList = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "accounting.exchangeRates": "View" },
+  permission: Permissions.Accounting.ExchangeRates.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -3443,7 +3455,7 @@ export const getCurrenciesList = defineServiceFn({
  */
 export const getAccountingPeriods = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "accounting.accountingPeriods": "View" },
+  permission: Permissions.Accounting.AccountingPeriods.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -3466,7 +3478,7 @@ export const getAccountingPeriods = defineServiceFn({
  */
 export const getAccountingPeriodDeletability = defineServiceFn({
   input: z.looseObject({ periodId: z.string() }),
-  permission: { "accounting.accountingPeriods": "View" },
+  permission: Permissions.Accounting.AccountingPeriods.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3492,7 +3504,7 @@ export const getAccountingPeriodDeletability = defineServiceFn({
  */
 export const deleteAccountingPeriod = defineServiceFn({
   input: z.looseObject({ periodId: z.string() }),
-  permission: { "accounting.accountingPeriods": "Full" },
+  permission: Permissions.Accounting.AccountingPeriods.Full,
   async run(ctx, input) {
     return await service.deleteAccountingPeriod(
       ctx.asCaller.supabase,
@@ -3512,7 +3524,7 @@ export const deleteAccountingPeriod = defineServiceFn({
  */
 export const getFiscalCalendarCommitted = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "accounting.fiscalYear": "View" },
+  permission: Permissions.Accounting.FiscalYear.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -3543,7 +3555,7 @@ export const createFiscalYearPeriods = defineServiceFn({
     fiscalYear: z.number().int().min(2000).max(2200),
     startMonth: z.number().int().min(1).max(12).optional()
   }),
-  permission: { "accounting.accountingPeriods": "Create" },
+  permission: Permissions.Accounting.AccountingPeriods.Create,
   async run(ctx, input) {
     const created = unwrap(
       ctx,
@@ -3572,7 +3584,7 @@ export const createFiscalYearPeriods = defineServiceFn({
  */
 export const getPeriodCloseChecklist = defineServiceFn({
   input: z.looseObject({ periodId: z.string() }),
-  permission: { "accounting.accountingPeriods": "Edit" },
+  permission: Permissions.Accounting.AccountingPeriods.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3595,7 +3607,7 @@ export const getPeriodCloseChecklist = defineServiceFn({
  */
 export const getDefaultAccounts = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "accounting.defaultAccounts": "View" },
+  permission: Permissions.Accounting.DefaultAccounts.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -3614,7 +3626,7 @@ export const getDefaultAccounts = defineServiceFn({
  */
 export const getScrapAccountIds = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "accounting.reporting": "View" },
+  permission: Permissions.Accounting.Reporting.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -3633,7 +3645,7 @@ export const getScrapAccountIds = defineServiceFn({
  */
 export const getFiscalYearSettings = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "accounting.fiscalYear": "View" },
+  permission: Permissions.Accounting.FiscalYear.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -3649,7 +3661,7 @@ export const getFiscalYearSettings = defineServiceFn({
  */
 export const getPaymentTerm = defineServiceFn({
   input: z.looseObject({ paymentTermId: z.string() }),
-  permission: { "accounting.paymentTerms": "View" },
+  permission: Permissions.Accounting.PaymentTerms.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3673,7 +3685,7 @@ export const getPaymentTerms = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "accounting.paymentTerms": "View" },
+  permission: Permissions.Accounting.PaymentTerms.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -3693,7 +3705,7 @@ export const getPaymentTerms = defineServiceFn({
  */
 export const getPaymentTermsList = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "accounting.paymentTerms": "View" },
+  permission: Permissions.Accounting.PaymentTerms.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -3780,7 +3792,7 @@ export const updateDefaultAccounts = defineServiceFn({
     rightOfUseAmortizationExpenseAccount: z.string().optional(),
     leaseInterestExpenseAccount: z.string().optional()
   }),
-  permission: { "accounting.defaultAccounts": "Edit" },
+  permission: Permissions.Accounting.DefaultAccounts.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3831,7 +3843,7 @@ export const updateFiscalYearSettings = defineServiceFn({
       "December"
     ])
   }),
-  permission: { "accounting.fiscalYear": "Edit" },
+  permission: Permissions.Accounting.FiscalYear.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3898,7 +3910,7 @@ export const createAccount = defineServiceFn({
         "Asset, Liability and Equity are Balance Sheet accounts; Revenue and Expense are Income Statement accounts",
       path: ["class"]
     }),
-  permission: { "accounting.chartOfAccounts": "Create" },
+  permission: Permissions.Accounting.ChartOfAccounts.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3964,7 +3976,7 @@ export const updateAccount = defineServiceFn({
         "Asset, Liability and Equity are Balance Sheet accounts; Revenue and Expense are Income Statement accounts",
       path: ["class"]
     }),
-  permission: { "accounting.chartOfAccounts": "Edit" },
+  permission: Permissions.Accounting.ChartOfAccounts.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3996,7 +4008,7 @@ export const createPaymentTerm = defineServiceFn({
     customFields: customFieldValues.optional(),
     id: z.string().describe("Leave out. The id is generated.").optional()
   }),
-  permission: { "accounting.paymentTerms": "Create" },
+  permission: Permissions.Accounting.PaymentTerms.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4028,7 +4040,7 @@ export const updatePaymentTerm = defineServiceFn({
       id: z.string().describe("The payment term to change.").optional()
     })
     .required({ id: true }),
-  permission: { "accounting.paymentTerms": "Edit" },
+  permission: Permissions.Accounting.PaymentTerms.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4051,7 +4063,7 @@ export const updatePaymentTerm = defineServiceFn({
  */
 export const deleteCostCenter = defineServiceFn({
   input: z.looseObject({ costCenterId: z.string() }),
-  permission: { "accounting.costCenters": "Full" },
+  permission: Permissions.Accounting.CostCenters.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4067,7 +4079,7 @@ export const deleteCostCenter = defineServiceFn({
  */
 export const getCostCenter = defineServiceFn({
   input: z.looseObject({ costCenterId: z.string() }),
-  permission: { "accounting.costCenters": "View" },
+  permission: Permissions.Accounting.CostCenters.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4102,7 +4114,7 @@ export const getCostCentersList = defineServiceFn({
  */
 export const getCostCentersTree = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "accounting.costCenters": "View" },
+  permission: Permissions.Accounting.CostCenters.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -4128,7 +4140,7 @@ export const createCostCenter = defineServiceFn({
     customFields: customFieldValues.optional(),
     id: z.string().describe("Leave out. The id is generated.").optional()
   }),
-  permission: { "accounting.costCenters": "Create" },
+  permission: Permissions.Accounting.CostCenters.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4158,7 +4170,7 @@ export const updateCostCenter = defineServiceFn({
       id: z.string().describe("The cost center to change.").optional()
     })
     .required({ id: true }),
-  permission: { "accounting.costCenters": "Edit" },
+  permission: Permissions.Accounting.CostCenters.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4185,7 +4197,7 @@ export const getDimensions = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "accounting.dimensions": "View" },
+  permission: Permissions.Accounting.Dimensions.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -4205,7 +4217,7 @@ export const getDimensions = defineServiceFn({
  */
 export const getDimension = defineServiceFn({
   input: z.looseObject({ dimensionId: z.string() }),
-  permission: { "accounting.dimensions": "View" },
+  permission: Permissions.Accounting.Dimensions.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4249,7 +4261,7 @@ export const createDimension = defineServiceFn({
     required: z.boolean().optional(),
     dimensionValues: z.array(z.string()).optional()
   }),
-  permission: { "accounting.dimensions": "Create" },
+  permission: Permissions.Accounting.Dimensions.Create,
   async run(ctx, input) {
     const { dimensionValues, ...dimension } = input;
     return unwrap(
@@ -4299,7 +4311,7 @@ export const updateDimension = defineServiceFn({
     id: z.string(),
     dimensionValues: z.array(z.string()).optional()
   }),
-  permission: { "accounting.dimensions": "Edit" },
+  permission: Permissions.Accounting.Dimensions.Edit,
   async run(ctx, input) {
     const { dimensionValues, ...dimension } = input;
     return unwrap(
@@ -4324,7 +4336,7 @@ export const updateDimension = defineServiceFn({
  */
 export const deleteDimension = defineServiceFn({
   input: z.looseObject({ dimensionId: z.string() }),
-  permission: { "accounting.dimensions": "Full" },
+  permission: Permissions.Accounting.Dimensions.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4371,7 +4383,7 @@ export const getActiveDimensionsWithValues = defineServiceFn({
  */
 export const getJournalLineDimensions = defineServiceFn({
   input: z.looseObject({ journalLineIds: z.array(z.string()) }),
-  permission: { "accounting.journalEntries": "View" },
+  permission: Permissions.Accounting.JournalEntries.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4402,7 +4414,7 @@ export const saveJournalLineDimensions = defineServiceFn({
       z.looseObject({ dimensionId: z.string(), valueId: z.string() })
     )
   }),
-  permission: { "accounting.journalEntries": "Edit" },
+  permission: Permissions.Accounting.JournalEntries.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4447,7 +4459,7 @@ export const translateCompanyBalances = defineServiceFn({
       })
     )
   }),
-  permission: { "accounting.intercompany": "Edit" },
+  permission: Permissions.Accounting.Intercompany.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4484,7 +4496,7 @@ export const getIntercompanyTransactions = defineServiceFn({
     offset: z.number().int().default(0),
     status: z.string().nullable().optional()
   }),
-  permission: { "accounting.intercompany": "View" },
+  permission: Permissions.Accounting.Intercompany.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -4506,32 +4518,62 @@ export const getIntercompanyTransactions = defineServiceFn({
  * lines name the target company as the intercompany partner. The transaction
  * starts Unmatched. Returns the new transaction's id.
  *
- * @param sourceCompanyId - The company that books the journal.
- * @param targetCompanyId - The partner company.
- * @param postingDate - The journal date, YYYY-MM-DD. Left out, today in the source company's time zone.
+ * Books the journal on the current company (the source) as the system, so
+ * Intercompany Create is enough. The target company and both accounts must be
+ * of the group.
+ *
+ * @param targetCompanyId - The partner company, another company of the group.
+ * @param postingDate - The journal date, YYYY-MM-DD, from 1900 on. Left out, today in the source company's time zone.
  *
  * @mcp
  */
 export const createIntercompanyTransaction = defineServiceFn({
-  input: z.looseObject({
-    sourceCompanyId: z.string().min(1),
-    targetCompanyId: z.string().min(1),
-    amount: z.number().gt(0),
-    currencyCode: z.string().min(1),
-    description: z.string().min(1),
-    debitAccountId: z.string().min(1),
-    creditAccountId: z.string().min(1),
-    postingDate: z.string().optional()
-  }),
-  permission: { "accounting.intercompany": "Create" },
+  input: z
+    .looseObject({
+      targetCompanyId: z.string().min(1),
+      amount: z.number().gt(0),
+      currencyCode: z.string().min(1),
+      description: z.string().min(1),
+      debitAccountId: z.string().min(1),
+      creditAccountId: z.string().min(1),
+      postingDate: z.string().optional()
+    })
+    .refine(
+      distinctIntercompanyAccounts.check,
+      distinctIntercompanyAccounts.params
+    ),
+  permission: Permissions.Accounting.Intercompany.Create,
   async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.createIntercompanyTransaction(
-        ctx.asCaller.supabase,
-        payload(ctx, input).withGroup().withUser().forUpsert()
-      )
+    // The date is checked before any record is read: a bad year is the
+    // caller's to fix whatever the companies and accounts are.
+    const yearRefusal = input.postingDate
+      ? postingYearRefusal(input.postingDate)
+      : null;
+    if (yearRefusal) return new RuleError({ message: yearRefusal });
+    if (input.targetCompanyId === ctx.company.id) {
+      return new ValidationError({
+        message: "The target company must be another company of the group"
+      });
+    }
+    // Accounts belong to the company group, so `refuseUnlessOwned` (a
+    // company-scoped check) cannot read them.
+    const records = await service.intercompanyAccountClasses(
+      ctx.asSystem.pg,
+      ctx.company.groupId,
+      input
     );
+    if (records.missing) {
+      return new NotFoundError({
+        message: `The ${records.missing} could not be found. It may have been deleted, or it belongs to another company group.`
+      });
+    }
+    return await service.createIntercompanyTransaction(ctx.asSystem.pg, {
+      ...input,
+      accountClasses: records.accountClasses,
+      companyId: ctx.company.id,
+      companyGroupId: ctx.company.groupId,
+      userId: ctx.auditUserId
+    });
   }
 });
 
@@ -4548,7 +4590,7 @@ export const createIntercompanyTransaction = defineServiceFn({
  */
 export const runIntercompanyMatching = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "accounting.intercompany": "Edit" },
+  permission: Permissions.Accounting.Intercompany.Edit,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -4575,7 +4617,7 @@ export const runIntercompanyMatching = defineServiceFn({
  */
 export const generateEliminations = defineServiceFn({
   input: z.looseObject({ regenerate: z.boolean().optional() }),
-  permission: { "accounting.intercompany": "Create" },
+  permission: Permissions.Accounting.Intercompany.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4602,7 +4644,7 @@ export const generateEliminations = defineServiceFn({
  */
 export const getExchangeRateHistory = defineServiceFn({
   input: z.looseObject({ currencyCode: z.string() }),
-  permission: { "accounting.exchangeRates": "View" },
+  permission: Permissions.Accounting.ExchangeRates.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4633,7 +4675,7 @@ export const getJournalEntries = defineServiceFn({
     search: z.string().nullable().optional(),
     status: z.string().nullable().optional()
   }),
-  permission: { "accounting.journalEntries": "View" },
+  permission: Permissions.Accounting.JournalEntries.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -4655,7 +4697,7 @@ export const getJournalEntries = defineServiceFn({
  */
 export const getJournalEntry = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "accounting.journalEntries": "View" },
+  permission: Permissions.Accounting.JournalEntries.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4678,7 +4720,7 @@ export const getJournalEntry = defineServiceFn({
  */
 export const deleteJournalEntry = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "accounting.journalEntries": "Full" },
+  permission: Permissions.Accounting.JournalEntries.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4694,7 +4736,8 @@ export const deleteJournalEntry = defineServiceFn({
  * Sets the entry Posted in the period of its posting date (today in the
  * company's time zone when it has none). Refused before the accounting
  * cutover, for an entry that is not Draft, one with no lines, one whose
- * debits differ from its credits, and a Closed period.
+ * debits differ from its credits, a posting date before 1900, and a Closed
+ * period.
  *
  * @param id - The journal's `id`, not its journal entry number.
  *
@@ -4702,7 +4745,7 @@ export const deleteJournalEntry = defineServiceFn({
  */
 export const postJournalEntry = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "accounting.journalEntries": "Edit" },
+  permission: Permissions.Accounting.JournalEntries.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4737,7 +4780,7 @@ export const reverseJournalEntry = defineServiceFn({
   // The reversal writes as the system, so this gate stands in for the RLS it
   // skips: inserting the journal and its lines (create) and marking the
   // original Reversed (update). Edit is the lowest level that holds both.
-  permission: { "accounting.journalEntries": "Edit" },
+  permission: Permissions.Accounting.JournalEntries.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4766,7 +4809,7 @@ export const getFixedAssetClasses = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "accounting.assetClasses": "View" },
+  permission: Permissions.Accounting.AssetClasses.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -4786,7 +4829,7 @@ export const getFixedAssetClasses = defineServiceFn({
  */
 export const getFixedAssetClass = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "accounting.assetClasses": "View" },
+  permission: Permissions.Accounting.AssetClasses.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4802,7 +4845,7 @@ export const getFixedAssetClass = defineServiceFn({
  */
 export const getFixedAssetClassesList = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "accounting.assetClasses": "View" },
+  permission: Permissions.Accounting.AssetClasses.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -4825,7 +4868,7 @@ export const getFixedAssetClassesList = defineServiceFn({
  */
 export const createFixedAssetClass = defineServiceFn({
   input: fixedAssetClassValidator.omit({ id: true }),
-  permission: { "accounting.assetClasses": "Create" },
+  permission: Permissions.Accounting.AssetClasses.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4847,7 +4890,7 @@ export const createFixedAssetClass = defineServiceFn({
  */
 export const updateFixedAssetClass = defineServiceFn({
   input: fixedAssetClassValidator.partial().extend({ id: z.string() }),
-  permission: { "accounting.assetClasses": "Edit" },
+  permission: Permissions.Accounting.AssetClasses.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4869,7 +4912,7 @@ export const updateFixedAssetClass = defineServiceFn({
  */
 export const deleteFixedAssetClass = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "accounting.assetClasses": "Full" },
+  permission: Permissions.Accounting.AssetClasses.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4905,7 +4948,7 @@ export const getFixedAssets = defineServiceFn({
       .nullable()
       .optional()
   }),
-  permission: { "accounting.assets": "View" },
+  permission: Permissions.Accounting.Assets.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -4925,7 +4968,7 @@ export const getFixedAssets = defineServiceFn({
  */
 export const getFixedAsset = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "accounting.assets": "View" },
+  permission: Permissions.Accounting.Assets.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4972,7 +5015,7 @@ export const insertFixedAsset = defineServiceFn({
     macrsConvention: z.string().nullable().optional(),
     bonusDepreciationPercent: z.number().nullable().optional()
   }),
-  permission: { "accounting.assets": "Create" },
+  permission: Permissions.Accounting.Assets.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5021,7 +5064,7 @@ export const updateFixedAsset = defineServiceFn({
     macrsConvention: z.enum(["Half-Year", "Mid-Quarter"]).nullable().optional(),
     bonusDepreciationPercent: z.number().nullable().optional()
   }),
-  permission: { "accounting.assets": "Edit" },
+  permission: Permissions.Accounting.Assets.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5044,7 +5087,7 @@ export const updateFixedAsset = defineServiceFn({
  */
 export const deleteFixedAsset = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "accounting.assets": "Full" },
+  permission: Permissions.Accounting.Assets.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5064,7 +5107,7 @@ export const deleteFixedAsset = defineServiceFn({
  */
 export const deleteDepreciationRun = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "accounting.depreciation": "Full" },
+  permission: Permissions.Accounting.Depreciation.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5091,7 +5134,7 @@ export const getDepreciationRuns = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "accounting.depreciation": "View" },
+  permission: Permissions.Accounting.Depreciation.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -5111,7 +5154,7 @@ export const getDepreciationRuns = defineServiceFn({
  */
 export const getDepreciationRun = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "accounting.depreciation": "View" },
+  permission: Permissions.Accounting.Depreciation.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5132,7 +5175,7 @@ export const getDepreciationRun = defineServiceFn({
  */
 export const getDepreciationRunLines = defineServiceFn({
   input: z.looseObject({ depreciationRunId: z.string() }),
-  permission: { "accounting.depreciation": "View" },
+  permission: Permissions.Accounting.Depreciation.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5203,13 +5246,24 @@ export const getPeriodRunRelatedItems = defineServiceFn({
     periodEnd: z.string(),
     journalIds: z.array(z.string())
   }),
-  permission: { "accounting.journalEntries": "View" },
+  permission: Permissions.some(
+    Permissions.Accounting.Depreciation.View,
+    Permissions.Accounting.RevenueRecognition.View,
+    Permissions.Accounting.Leases.View
+  ),
   async run(ctx, input) {
+    // The ids come from the caller: name only run journals of a run page it holds.
+    const sourceTypes = Object.keys(RUN_JOURNAL_SOURCES)
+      .filter(isRunJournalSource)
+      .filter((source) =>
+        ctx.can({ [RUN_JOURNAL_SOURCES[source].page]: "View" })
+      );
     return await service.getPeriodRunRelatedItems(
       ctx.asCaller.supabase,
       ctx.company.id,
       input.periodEnd,
-      payload(ctx, input.journalIds).build()
+      input.journalIds,
+      sourceTypes
     );
   }
 });
@@ -5228,7 +5282,7 @@ export const getPeriodRunRelatedItems = defineServiceFn({
  */
 export const getDeferredRevenueWaterfall = defineServiceFn({
   input: z.looseObject({ asOf: z.string() }),
-  permission: { "accounting.reporting": "View" },
+  permission: Permissions.Accounting.Reporting.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5262,7 +5316,7 @@ export const getRentalUtilization = defineServiceFn({
     to: z.string(),
     fixedAssetClassId: z.string().nullable().optional()
   }),
-  permission: { "accounting.reporting": "View" },
+  permission: Permissions.Accounting.Reporting.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5289,7 +5343,7 @@ export const getRentalUtilization = defineServiceFn({
  */
 export const getLeaseNetInvestment = defineServiceFn({
   input: z.looseObject({ asOf: z.string() }),
-  permission: { "accounting.reporting": "View" },
+  permission: Permissions.Accounting.Reporting.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5321,7 +5375,7 @@ export const getLeaseLiabilities = defineServiceFn({
     from: z.string().optional(),
     to: z.string().optional()
   }),
-  permission: { "accounting.reporting": "View" },
+  permission: Permissions.Accounting.Reporting.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5343,7 +5397,7 @@ export const getLeaseLiabilities = defineServiceFn({
  */
 export const getAssetDepreciationHistory = defineServiceFn({
   input: z.looseObject({ fixedAssetId: z.string() }),
-  permission: { "accounting.assets": "View" },
+  permission: Permissions.Accounting.Assets.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5367,7 +5421,7 @@ export const getAssetDepreciationHistory = defineServiceFn({
  */
 export const getFixedAssetDisposal = defineServiceFn({
   input: z.looseObject({ fixedAssetId: z.string() }),
-  permission: { "accounting.assets": "View" },
+  permission: Permissions.Accounting.Assets.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5400,7 +5454,7 @@ export const getFleetAssets = defineServiceFn({
     search: z.string().nullable().optional(),
     fleetStatus: z.string().nullable().optional()
   }),
-  permission: { "accounting.fleet": "View" },
+  permission: Permissions.Accounting.Fleet.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -5422,7 +5476,7 @@ export const getFleetAssets = defineServiceFn({
  */
 export const getFixedAssetTransfers = defineServiceFn({
   input: z.looseObject({ fixedAssetId: z.string() }),
-  permission: { "accounting.assets": "View" },
+  permission: Permissions.Accounting.Assets.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5444,7 +5498,7 @@ export const getFixedAssetTransfers = defineServiceFn({
  */
 export const getFixedAssetCipCosts = defineServiceFn({
   input: z.looseObject({ fixedAssetId: z.string() }),
-  permission: { "accounting.assets": "View" },
+  permission: Permissions.Accounting.Assets.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5471,7 +5525,7 @@ export const getFixedAssetCipCosts = defineServiceFn({
  */
 export const getWorkCenterCapitalCost = defineServiceFn({
   input: z.looseObject({ workCenterId: z.string() }),
-  permission: { "accounting.assets": "View" },
+  permission: Permissions.Accounting.Assets.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5495,7 +5549,7 @@ export const getWorkCenterCapitalCost = defineServiceFn({
  */
 export const invokeAssetTransfer = defineServiceFn({
   input: service.postAssetTransferInput,
-  permission: { "accounting.assets": "Edit" },
+  permission: Permissions.Accounting.Assets.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5532,7 +5586,7 @@ export const getAccountingSyncTieOut = defineServiceFn({
       .nullable()
       .optional()
   }),
-  permission: { "accounting.syncTieOut": "View" },
+  permission: Permissions.Accounting.SyncTieOut.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5561,7 +5615,11 @@ export const getAccountingSyncTieOut = defineServiceFn({
  */
 export const getAccountingSyncTieOutCell = defineServiceFn({
   input: z.looseObject({ cellId: z.string() }),
-  permission: { "accounting.syncTieOut": "View" },
+  // The cell lists journal lines: journalLinesReadGate, written out for the manifest.
+  permission: Permissions.all(
+    Permissions.Accounting.SyncTieOut.View,
+    Permissions.Accounting.JournalEntries.View
+  ),
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5615,7 +5673,7 @@ const taxRegistrationWithFields = taxRegistrationInput.safeExtend({
  */
 export const getTaxCodes = defineServiceFn({
   input: taxPagedInput,
-  permission: { "accounting.taxCodes": "View" },
+  permission: Permissions.Accounting.TaxCodes.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -5658,7 +5716,7 @@ export const getTaxCodesList = defineServiceFn({
  */
 export const getTaxCode = defineServiceFn({
   input: z.object({ taxCodeId: z.string() }),
-  permission: { "accounting.taxCodes": "View" },
+  permission: Permissions.Accounting.TaxCodes.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5678,7 +5736,7 @@ export const getTaxCode = defineServiceFn({
  */
 export const createTaxCode = defineServiceFn({
   input: taxCodeInput,
-  permission: { "accounting.taxCodes": "Create" },
+  permission: Permissions.Accounting.TaxCodes.Create,
   async run(ctx, { components, customFields, ...taxCode }) {
     const result = await service.upsertTaxCode(ctx.asSystem.pg, {
       companyId: ctx.company.id,
@@ -5689,7 +5747,7 @@ export const createTaxCode = defineServiceFn({
       customFields
     });
     if (result.error || !result.data) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to create tax code",
         cause: result.error
       });
@@ -5711,7 +5769,7 @@ export const createTaxCode = defineServiceFn({
  */
 export const updateTaxCode = defineServiceFn({
   input: taxCodeInput.safeExtend({ id: z.string() }),
-  permission: { "accounting.taxCodes": "Edit" },
+  permission: Permissions.Accounting.TaxCodes.Edit,
   async run(ctx, { components, customFields, ...taxCode }) {
     const result = await service.upsertTaxCode(ctx.asSystem.pg, {
       companyId: ctx.company.id,
@@ -5722,7 +5780,7 @@ export const updateTaxCode = defineServiceFn({
       customFields
     });
     if (result.error || !result.data) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update tax code",
         cause: result.error
       });
@@ -5744,7 +5802,7 @@ export const updateTaxCode = defineServiceFn({
  */
 export const deleteTaxCode = defineServiceFn({
   input: z.object({ taxCodeId: z.string() }),
-  permission: { "accounting.taxCodes": "Full" },
+  permission: Permissions.Accounting.TaxCodes.Full,
   async run(ctx, input) {
     const result = await service.deleteTaxCode(
       ctx.asCaller.supabase,
@@ -5755,8 +5813,7 @@ export const deleteTaxCode = defineServiceFn({
         userId: ctx.auditUserId
       }
     );
-    if (result.error !== null)
-      return new RuleRefusal({ message: result.error });
+    if (result.error !== null) return new RuleError({ message: result.error });
     return result.data;
   }
 });
@@ -5816,7 +5873,7 @@ export const resolveLineTaxes = defineServiceFn({
       input
     );
     if (result.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to resolve the line's tax",
         cause: {
           message: result.error
@@ -5834,7 +5891,7 @@ export const resolveLineTaxes = defineServiceFn({
  */
 export const getTaxAuthorities = defineServiceFn({
   input: taxPagedInput,
-  permission: { "accounting.taxAuthorities": "View" },
+  permission: Permissions.Accounting.TaxAuthorities.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -5870,7 +5927,7 @@ export const getTaxAuthoritiesList = defineServiceFn({
  */
 export const getTaxAuthority = defineServiceFn({
   input: z.object({ taxAuthorityId: z.string() }),
-  permission: { "accounting.taxAuthorities": "View" },
+  permission: Permissions.Accounting.TaxAuthorities.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5889,7 +5946,7 @@ export const getTaxAuthority = defineServiceFn({
  */
 export const createTaxAuthority = defineServiceFn({
   input: taxAuthorityInput,
-  permission: { "accounting.taxAuthorities": "Create" },
+  permission: Permissions.Accounting.TaxAuthorities.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5912,7 +5969,7 @@ export const createTaxAuthority = defineServiceFn({
  */
 export const updateTaxAuthority = defineServiceFn({
   input: taxAuthorityInput.safeExtend({ id: z.string() }),
-  permission: { "accounting.taxAuthorities": "Edit" },
+  permission: Permissions.Accounting.TaxAuthorities.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5935,7 +5992,7 @@ export const updateTaxAuthority = defineServiceFn({
  */
 export const deleteTaxAuthority = defineServiceFn({
   input: z.object({ taxAuthorityId: z.string() }),
-  permission: { "accounting.taxAuthorities": "Full" },
+  permission: Permissions.Accounting.TaxAuthorities.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5958,7 +6015,7 @@ export const deleteTaxAuthority = defineServiceFn({
  */
 export const getTaxRegistrations = defineServiceFn({
   input: taxPagedInput,
-  permission: { "accounting.taxRegistrations": "View" },
+  permission: Permissions.Accounting.TaxRegistrations.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -5978,7 +6035,7 @@ export const getTaxRegistrations = defineServiceFn({
  */
 export const getTaxRegistration = defineServiceFn({
   input: z.object({ taxRegistrationId: z.string() }),
-  permission: { "accounting.taxRegistrations": "View" },
+  permission: Permissions.Accounting.TaxRegistrations.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5997,7 +6054,7 @@ export const getTaxRegistration = defineServiceFn({
  */
 export const createTaxRegistration = defineServiceFn({
   input: taxRegistrationWithFields,
-  permission: { "accounting.taxRegistrations": "Create" },
+  permission: Permissions.Accounting.TaxRegistrations.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6020,7 +6077,7 @@ export const createTaxRegistration = defineServiceFn({
  */
 export const updateTaxRegistration = defineServiceFn({
   input: taxRegistrationWithFields.safeExtend({ id: z.string() }),
-  permission: { "accounting.taxRegistrations": "Edit" },
+  permission: Permissions.Accounting.TaxRegistrations.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6042,7 +6099,7 @@ export const updateTaxRegistration = defineServiceFn({
  */
 export const deleteTaxRegistration = defineServiceFn({
   input: z.object({ taxRegistrationId: z.string() }),
-  permission: { "accounting.taxRegistrations": "Full" },
+  permission: Permissions.Accounting.TaxRegistrations.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6073,7 +6130,7 @@ export const getTaxLiability = defineServiceFn({
     endDate: z.string(),
     taxAuthorityId: z.string().nullish()
   }),
-  permission: { "accounting.taxLiability": "View" },
+  permission: Permissions.Accounting.TaxLiability.View,
   async run(ctx, input) {
     return service.getTaxLiability(ctx.asSystem.pg, ctx.company.id, input);
   }
@@ -6098,9 +6155,9 @@ export const getTaxLiability = defineServiceFn({
  */
 export const getSalesDetail = defineServiceFn({
   input: reportRowsInput,
-  permission: { "accounting.reporting": "View" },
+  permission: Permissions.Accounting.Reporting.View,
   async run(ctx, { startDate, endDate, limit, offset, ...query }) {
-    const refused = service.refuseWithoutReporting(ctx);
+    const refused = ctx.lacks(reportingViewGate);
     if (refused) return refused;
     const { rows } = await service.loadSalesDetail(
       ctx.asSystem.pg,
@@ -6129,9 +6186,9 @@ export const getSalesDetail = defineServiceFn({
  */
 export const getSalesDetailSummary = defineServiceFn({
   input: reportPeriodInput,
-  permission: { "accounting.reporting": "View" },
+  permission: Permissions.Accounting.Reporting.View,
   async run(ctx, { startDate, endDate, ...query }) {
-    const refused = service.refuseWithoutReporting(ctx);
+    const refused = ctx.lacks(reportingViewGate);
     if (refused) return refused;
     const { rows, tieOut } = await service.loadSalesDetail(
       ctx.asSystem.pg,
@@ -6154,9 +6211,9 @@ export const getSalesDetailSummary = defineServiceFn({
  */
 export const getSalesDetailReport = defineServiceFn({
   input: reportRowsInput,
-  permission: { "accounting.reporting": "View" },
+  permission: Permissions.Accounting.Reporting.View,
   async run(ctx, { startDate, endDate, limit, offset, ...query }) {
-    const refused = service.refuseWithoutReporting(ctx);
+    const refused = ctx.lacks(reportingViewGate);
     if (refused) return refused;
     const { all, rows, tieOut } = await service.loadSalesDetail(
       ctx.asSystem.pg,
@@ -6197,9 +6254,9 @@ export const getSalesDetailReport = defineServiceFn({
  */
 export const getProductionReport = defineServiceFn({
   input: z.object({ startDate: z.iso.date(), endDate: z.iso.date() }),
-  permission: { "accounting.reporting": "View" },
+  permission: Permissions.Accounting.Reporting.View,
   async run(ctx, { startDate, endDate }) {
-    const refused = service.refuseWithoutReporting(ctx);
+    const refused = ctx.lacks(reportingViewGate);
     if (refused) return refused;
     return service.loadProductionReport(ctx.asSystem.pg, {
       companyId: ctx.company.id,
@@ -6225,9 +6282,9 @@ export const getProductionReport = defineServiceFn({
  */
 export const getProductionReportJobs = defineServiceFn({
   input: reportRowsInput,
-  permission: { "accounting.reporting": "View" },
+  permission: Permissions.Accounting.Reporting.View,
   async run(ctx, { startDate, endDate, limit, offset, ...query }) {
-    const refused = service.refuseWithoutReporting(ctx);
+    const refused = ctx.lacks(reportingViewGate);
     if (refused) return refused;
     const { rows } = await service.loadProductionReportJobs(
       ctx.asSystem.pg,
@@ -6254,9 +6311,9 @@ export const getProductionReportJobs = defineServiceFn({
  */
 export const getProductionReportItems = defineServiceFn({
   input: reportRowsInput,
-  permission: { "accounting.reporting": "View" },
+  permission: Permissions.Accounting.Reporting.View,
   async run(ctx, { startDate, endDate, limit, offset, ...query }) {
-    const refused = service.refuseWithoutReporting(ctx);
+    const refused = ctx.lacks(reportingViewGate);
     if (refused) return refused;
     const { rows } = await service.loadProductionReportItems(
       ctx.asSystem.pg,
@@ -6274,7 +6331,7 @@ export const getProductionReportItems = defineServiceFn({
  * In posting order, with the day the work was done beside the day it posted.
  * The reversal of an edited time entry is one line in the ledger and one row
  * per movement here. People are named only to a caller who can view employees.
- * Needs View on Reporting.
+ * Needs View on Reporting and Journal Entries.
  *
  * @param startDate - The first posting date (YYYY-MM-DD).
  * @param endDate - The last posting date (YYYY-MM-DD).
@@ -6284,15 +6341,17 @@ export const getProductionReportItems = defineServiceFn({
  */
 export const getProductionReportLines = defineServiceFn({
   input: reportRowsInput,
-  permission: { "accounting.reporting": "View" },
+  // The rows are journal lines: journalLinesReadGate, written out for the manifest.
+  permission: Permissions.all(
+    Permissions.Accounting.Reporting.View,
+    Permissions.Accounting.JournalEntries.View
+  ),
   async run(ctx, { startDate, endDate, limit, offset, ...query }) {
-    const refused = service.refuseWithoutReporting(ctx);
-    if (refused) return refused;
     const { rows } = await service.loadProductionReportLines(
       ctx.asSystem.pg,
       { companyId: ctx.company.id, startDate, endDate },
       query,
-      ctx.can({ "people.employees": "View" })
+      ctx.can(Permissions.People.Employees.View)
     );
     return reportPage(rows, { limit, offset });
   }
@@ -6316,9 +6375,9 @@ export const getProductionReportLines = defineServiceFn({
  */
 export const getProductionReportExceptions = defineServiceFn({
   input: reportRowsInput,
-  permission: { "accounting.reporting": "View" },
+  permission: Permissions.Accounting.Reporting.View,
   async run(ctx, { startDate, endDate, limit, offset, ...query }) {
-    const refused = service.refuseWithoutReporting(ctx);
+    const refused = ctx.lacks(reportingViewGate);
     if (refused) return refused;
     const { rows } = await service.loadProductionReportExceptions(
       ctx.asSystem.pg,
@@ -6332,15 +6391,16 @@ export const getProductionReportExceptions = defineServiceFn({
 /**
  * The first load of a Production list: one read of the period for the rows on
  * screen, their totals and the filter lists. Later pages and the downloads
- * call the list's own operation.
+ * call the list's own operation. The Lines tab also needs View on Journal
+ * Entries, as `getProductionReportLines` does.
  */
 export const getProductionReportTab = defineServiceFn({
   input: reportRowsInput.extend({
     tab: z.enum(["jobs", "items", "lines", "exceptions"])
   }),
-  permission: { "accounting.reporting": "View" },
+  permission: Permissions.Accounting.Reporting.View,
   async run(ctx, { tab, startDate, endDate, limit, offset, ...query }) {
-    const refused = service.refuseWithoutReporting(ctx);
+    const refused = ctx.lacks(reportingViewGate);
     if (refused) return refused;
     const db = ctx.asSystem.pg;
     const args = { companyId: ctx.company.id, startDate, endDate };
@@ -6383,11 +6443,13 @@ export const getProductionReportTab = defineServiceFn({
         };
       }
       case "lines": {
+        const lacking = ctx.lacks(journalLinesReadGate);
+        if (lacking) return lacking;
         const { all, rows } = await service.loadProductionReportLines(
           db,
           args,
           query,
-          ctx.can({ "people.employees": "View" })
+          ctx.can(Permissions.People.Employees.View)
         );
         return {
           tab,

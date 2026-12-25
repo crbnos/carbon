@@ -14,6 +14,7 @@ import {
   LuFileText,
   LuList,
   LuPaperclip,
+  LuQrCode,
   LuSettings,
   LuUser
 } from "react-icons/lu";
@@ -52,6 +53,8 @@ type JobOperationStepRecord = {
   createdBy: string;
   updatedAt: string | null;
   updatedBy: string | null;
+  // The unit the record is for; null on a part without serial tracking.
+  serialNumber: string | null;
   // An Inspection record's photos.
   files: StepFile[];
 };
@@ -90,6 +93,17 @@ const JobOperationStepRecordsTable = memo(
           meta: {
             mobile: "P1",
             icon: <LuClipboardList />
+          }
+        },
+        {
+          accessorKey: "serialNumber",
+          header: t`Serial Number`,
+          cell: ({ row }) => row.original.serialNumber,
+          // Looked up for each page, so the query cannot sort by it.
+          enableSorting: false,
+          meta: {
+            mobile: "P2",
+            icon: <LuQrCode />
           }
         },
         {

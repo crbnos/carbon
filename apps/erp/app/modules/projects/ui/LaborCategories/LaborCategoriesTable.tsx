@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Checkbox,
   MENU_ITEM_SHORTCUTS,
@@ -28,9 +29,9 @@ import {
   useUrlParams,
   useBaseCurrency
 } from "~/hooks";
+import type { LaborCategory } from "~/modules/projects/types";
+import { useRdActivityRoleLabels } from "~/modules/projects/ui/RdTax/useRdTaxLabels";
 import { path } from "~/utils/path";
-import type { LaborCategory } from "../../types";
-import { useRdActivityRoleLabels } from "../RdTax/useRdTaxLabels";
 
 type LaborCategoryRow = LaborCategory & {
   rates?: {
@@ -157,7 +158,7 @@ const LaborCategoriesTable = memo(
       (row: LaborCategoryRow) => (
         <MenuItem
           shortcut={MENU_ITEM_SHORTCUTS.edit}
-          disabled={!permissions.has({ "projects.laborCategories": "Edit" })}
+          disabled={!permissions.has(Permissions.Projects.LaborCategories.Edit)}
           onClick={() => navigate(path.to.laborCategory(row.id))}
         >
           <MenuIcon icon={<LuPencil />} />
@@ -173,7 +174,7 @@ const LaborCategoriesTable = memo(
         columns={columns}
         count={count}
         primaryAction={
-          permissions.has({ "projects.laborCategories": "Create" }) && (
+          permissions.has(Permissions.Projects.LaborCategories.Create) && (
             <New label={t`Labor Category`} to={path.to.newLaborCategory} />
           )
         }

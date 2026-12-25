@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getLogger } from "@carbon/logger";
+import { oncePerRequest } from "@carbon/logger/context.server";
 
 const log = getLogger("auth", "events");
 
@@ -74,6 +75,26 @@ export function logAuthEvent(
 }
 
 /**
+ * `permission_denied`, once per request for one refusal (the same user,
+ * company and reason). A refused index route's loader runs twice in one
+ * request (`redirectBeforeLoaders`), and SIEM metric filters count each
+ * `authEvent` line as a refusal. A different reason is another refusal.
+ */
+export function logPermissionDenied(fields: {
+  actor: string;
+  userId: string;
+  companyId: string;
+  reason: string;
+  ip?: string;
+}): void {
+  const { userId, companyId, reason } = fields;
+  oncePerRequest(
+    `authEvent:permission_denied:${userId}:${companyId}:${reason}`,
+    () => logAuthEvent("permission_denied", fields)
+  );
+}
+
+/**
  * The keys a user holds in ONE company, from a key → company ids map: a
  * person's `<page>_<action>` keys (`claimKeys`) or a portal account's
  * `userPermission` keys. Sorted, so a before/after diff is stable.
@@ -98,8 +119,7 @@ function grantedPermissionKeys(
  * Records WHO changed WHOSE permissions in which company, plus the before/after
  * grant set for that company and the derived `granted` / `revoked` deltas.
  * Emitted by `writeAccessGrants` (`@carbon/ee/permissions.server`) when a
- * person's access changes, whether from the access editor or the
- * `update-permissions` job.
+ * person's access changes.
  */
 export function logPermissionChange(fields: {
   /** The acting admin's userId. Falls back to {@link SYSTEM_ACTOR} when absent. */

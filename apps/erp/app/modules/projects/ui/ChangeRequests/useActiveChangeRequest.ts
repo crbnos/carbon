@@ -3,8 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useSearchParams } from "react-router";
+import type { ChangeOperationMark } from "~/modules/projects/projects.models";
 import type { DiffStatus } from "~/modules/shared/shared.utils";
-import type { ChangeOperationMark } from "../../projects.models";
 
 /** The change request the Elements and element pages edit (`?cr=`). */
 export function useActiveChangeRequestId() {

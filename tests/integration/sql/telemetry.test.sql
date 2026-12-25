@@ -1,4 +1,4 @@
--- telemetry: the usage report (20261216181107_telemetry.sql). It ships dormant,
+-- telemetry: the usage report (20261225100500_telemetry.sql). It ships dormant,
 -- validates against its format's JSON Schema at both levels, keeps one hash per
 -- person, never sends a part number, honours what is switched off, never sends a
 -- day it was off or a sandbox company, lets only the app's server change a company's level, refuses

@@ -352,3 +352,37 @@ export function parseTypedTime(input: string): Time | null {
   if (hour > 23) return null;
   return new Time(hour, minute);
 }
+
+/**
+ * The year a person meant by typing one or two digits, by the CLDR rule: the
+ * year ending in those digits within the 100 years that start 80 years before
+ * `currentYear`. In 2026, `25` is 2025 and `98` is 1998. A year of three or
+ * more digits is returned as typed: `202` may be a slip for 2025 or 2026, and
+ * no rule can tell which.
+ */
+export function expandTwoDigitYear(year: number, currentYear: number): number {
+  if (!Number.isInteger(year) || year < 0 || year > 99) return year;
+  const windowStart = currentYear - 80;
+  const expanded = windowStart - (windowStart % 100) + year;
+  return expanded < windowStart ? expanded + 100 : expanded;
+}
+
+/** The years a date field accepts: the first ledger year to well past any plan. */
+export const DATE_YEAR_RANGE = { min: 1900, max: 2199 } as const;
+
+/** What a date field says when its year is outside `DATE_YEAR_RANGE`. */
+export const dateYearRangeMessage = `Enter a year from ${DATE_YEAR_RANGE.min} to ${DATE_YEAR_RANGE.max}`;
+
+/**
+ * Whether a `YYYY-MM-DD` date, or the date part of a timestamp, has a year in
+ * `DATE_YEAR_RANGE`. An empty value passes, so an optional field stays
+ * optional, and so does one that is not a date, for the field's own format
+ * check to refuse.
+ */
+export function isDateInYearRange(value: string | null | undefined): boolean {
+  const year = /^(\d{4,})-\d{2}-\d{2}/.exec(value ?? "")?.[1];
+  if (!year) return true;
+  return (
+    Number(year) >= DATE_YEAR_RANGE.min && Number(year) <= DATE_YEAR_RANGE.max
+  );
+}

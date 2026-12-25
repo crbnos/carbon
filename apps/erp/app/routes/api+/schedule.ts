@@ -5,6 +5,7 @@
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
+import { Permissions } from "@carbon/database/access";
 import { runLocationSchedule } from "@carbon/planning";
 import type { ActionFunctionArgs } from "react-router";
 import { requireCompanyRecord } from "~/modules/shared/shared.service";
@@ -16,9 +17,10 @@ export async function action({ request }: ActionFunctionArgs) {
   const url = new URL(request.url);
   const locationId = url.searchParams.get("location");
 
-  const { companyId, userId } = await authorize(request, {
-    "production.priorities": "Edit"
-  });
+  const { companyId, userId } = await authorize(
+    request,
+    Permissions.Production.Priorities.Edit
+  );
 
   if (!locationId) {
     return { success: false, error: "A location is required to regenerate" };

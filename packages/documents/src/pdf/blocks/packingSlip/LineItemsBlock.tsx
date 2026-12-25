@@ -91,7 +91,7 @@ export function LineItemsBlock({
           const row = data.values.row(
             "unit",
             unit.id,
-            buildPackingSlipRentalUnitVars(unit)
+            buildPackingSlipRentalUnitVars(unit, data)
           );
           return (
             <View
@@ -231,17 +231,27 @@ export function LineItemsBlock({
             >
               {trackedEntitiesForLine.map((entity) => {
                 const qrCodeDataUrl = generateQRCode(entity.id, 8);
+                const entityRow = {
+                  ...row,
+                  ...buildPackingSlipEntityVars(entity, data.formats)
+                };
+                // Empty for a batch with no expiry date.
+                const expiry = t("serialBatchExpiryCell", entityRow);
                 return (
                   <View
                     key={entity.id}
                     style={tw("mb-1 flex flex-row items-center gap-1")}
                   >
-                    <Text style={tw("text-[8px] text-gray-600")}>
-                      {t("serialBatchCell", {
-                        ...row,
-                        ...buildPackingSlipEntityVars(entity)
-                      })}
-                    </Text>
+                    <View style={tw("flex flex-col items-end")}>
+                      <Text style={tw("text-[8px] text-gray-600")}>
+                        {t("serialBatchCell", entityRow)}
+                      </Text>
+                      {expiry ? (
+                        <Text style={tw("text-[7px] text-gray-500")}>
+                          {expiry}
+                        </Text>
+                      ) : null}
+                    </View>
                     <Image
                       src={qrCodeDataUrl}
                       style={{ width: 24, height: 24 }}

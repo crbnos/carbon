@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Badge,
   Button,
@@ -37,17 +38,22 @@ import {
   LuTruck
 } from "react-icons/lu";
 import { Link, useSubmit } from "react-router";
+import {
+  EditDocumentMenuItem,
+  useDocumentEditModal
+} from "~/components/DocumentEditModal";
 import { usePanels } from "~/components/Layout";
 import { Confirm, ConfirmDelete } from "~/components/Modals";
 import { useCompanyToday, usePermissions } from "~/hooks";
 import { ReceiptStatus } from "~/modules/inventory/ui/Receipts";
 import { ShipmentStatus } from "~/modules/inventory/ui/Shipments";
-import { path } from "~/utils/path";
+import { initialInvoicePeriods } from "~/modules/sales/sales.utils";
 import {
   canDeleteRentalAgreement,
   holdsDeposit,
   rentalEquipmentStatus
-} from "../../sales.utils";
+} from "~/modules/sales/sales.utils";
+import { path } from "~/utils/path";
 import RentalInvoiceModal from "./RentalInvoiceModal";
 import { RentalCommencementPreview } from "./RentalLeaseClassification";
 import RentalStatus, { RentalEquipmentStatusBadge } from "./RentalStatus";
@@ -91,12 +97,13 @@ const RentalAgreementHeader = ({
   const [action, setAction] = useState<PendingAction | null>(null);
 
   const id = rentalAgreement.id!;
+  const documentEdit = useDocumentEditModal("rentalAgreementInvoice", id);
   const readableId = rentalAgreement.rentalAgreementId ?? "";
   const status = rentalAgreement.status;
-  const canUpdate = permissions.has({ "sales.rentalAgreements": "Edit" });
+  const canUpdate = permissions.has(Permissions.Sales.RentalAgreements.Edit);
   // Invoicing drafts sales invoices, so it needs the invoicing permission too.
   const canInvoice =
-    canUpdate && permissions.has({ "invoicing.salesInvoices": "Create" });
+    canUpdate && permissions.has(Permissions.Invoicing.SalesInvoices.Create);
 
   const isDraft = status === "Draft";
   const isActive = status === "Active";
@@ -117,31 +124,20 @@ const RentalAgreementHeader = ({
   // Delivering and returning draft inventory documents.
   const canMoveUnits =
     canUpdate &&
-    permissions.has({
-      "inventory.shipments": "Create",
-      "inventory.receipts": "Create"
-    });
+    permissions.has(
+      Permissions.all(
+        Permissions.Inventory.Shipments.Create,
+        Permissions.Inventory.Receipts.Create
+      )
+    );
   const hasPendingUnit = lines.some((line) => line.status === "Pending");
-  // A receipt also holds Pending units (spec Q8).
+  // A receipt also holds Pending units.
   const canReturn = hasUnitOnRent || hasPendingUnit;
   const hasInvoicedPeriod = periods.some(
     (period) => period.status === "Invoiced"
   );
-  // With no Pending period left, the Invoice dialog starts on the due charges.
-  // A unit treated as a sale is never invoiced early, so its periods do not count.
-  const saleLineIds = new Set(
-    lines
-      .filter((line) => line.lessorClassification === "Sale")
-      .map((line) => line.id)
-  );
-  const hasPendingPeriod = periods.some(
-    (period) =>
-      period.status === "Pending" &&
-      !period.isAdjustment &&
-      !saleLineIds.has(period.rentalAgreementLineId)
-  );
   // A commenced sales-type lease has already derecognized its unit; undoing
-  // that is a manual journal in v1, so cancel is refused (spec §4).
+  // that is a manual journal in v1, so cancel is refused.
   const hasCommencedSalesTypeLine =
     !isDraft && lines.some((line) => line.lessorClassification === "Sale");
   // A unit still out past the end date keeps billing at the same rates.
@@ -234,13 +230,18 @@ const RentalAgreementHeader = ({
                 />
               </DropdownMenuTrigger>
               <DropdownMenuContent>
+                {documentEdit.canEdit && (
+                  <EditDocumentMenuItem onSelect={documentEdit.openEditor}>
+                    <Trans>Edit invoice document</Trans>
+                  </EditDocumentMenuItem>
+                )}
                 <DropdownMenuItem
                   destructive
                   disabled={
                     !canDeleteRentalAgreement(rentalAgreement) ||
                     hasDeposit ||
                     depositsFailed ||
-                    !permissions.has({ "sales.rentalAgreements": "Full" })
+                    !permissions.has(Permissions.Sales.RentalAgreements.Full)
                   }
                   onClick={deleteDisclosure.onOpen}
                 >
@@ -469,7 +470,7 @@ const RentalAgreementHeader = ({
         open={invoiceDisclosure.isOpen}
         onClose={invoiceDisclosure.onClose}
         rentalAgreement={rentalAgreement}
-        initialPeriods={hasPendingPeriod ? 1 : 0}
+        initialPeriods={initialInvoicePeriods(lines, periods)}
       />
 
       <ConfirmDelete
@@ -480,6 +481,8 @@ const RentalAgreementHeader = ({
         onCancel={deleteDisclosure.onClose}
         onSubmit={deleteDisclosure.onClose}
       />
+
+      {documentEdit.modal}
     </>
   );
 };

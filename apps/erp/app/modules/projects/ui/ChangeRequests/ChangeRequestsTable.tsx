@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { Button } from "@carbon/react";
 import { Plural, Trans } from "@lingui/react/macro";
 import { useState } from "react";
@@ -10,8 +11,8 @@ import { Link } from "react-router";
 import { Empty } from "~/components";
 import EmployeeAvatar from "~/components/EmployeeAvatar";
 import { useDateFormatter, usePermissions } from "~/hooks";
+import type { ProjectChangeRequestListItem } from "~/modules/projects/types";
 import { path } from "~/utils/path";
-import type { ProjectChangeRequestListItem } from "../../types";
 import ChangeRequestStatus from "./ChangeRequestStatus";
 import { NewChangeRequestModal } from "./NewChangeRequestModal";
 
@@ -29,7 +30,7 @@ const ChangeRequestsTable = ({
 }: ChangeRequestsTableProps) => {
   const permissions = usePermissions();
   const canUpdate =
-    permissions.has({ "projects.projects": "Edit" }) && !isClosed;
+    permissions.has(Permissions.Projects.Projects.Edit) && !isClosed;
   const [isOpening, setIsOpening] = useState(false);
 
   return (

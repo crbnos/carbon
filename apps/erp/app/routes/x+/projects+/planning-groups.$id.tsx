@@ -5,6 +5,7 @@
 import { assertIsPost, error, notFound, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import { useRouteDialog } from "@carbon/react";
@@ -19,9 +20,10 @@ import { path } from "~/utils/path";
 const logger = getLogger("erp", "planning-group");
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api, client, companyId } = await authorize(request, {
-    "projects.planningGroups": "View"
-  });
+  const { api, client, companyId } = await authorize(
+    request,
+    Permissions.Projects.PlanningGroups.View
+  );
 
   const { id } = params;
   if (!id) throw notFound("Planning group ID was not found");

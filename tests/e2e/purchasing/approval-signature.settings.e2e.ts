@@ -13,7 +13,7 @@ import { test } from "../test.ts";
 /** Above what any other test orders, so only this test's order waits. */
 const APPROVAL_ABOVE = 1_000_000;
 /** The rule's card on the approval rules page, by its heading. */
-const RULE = "Purchase Order over $1.00M";
+const RULE = "Purchase Order $1.00M and above";
 
 /** Draws a signature on the profile's pad, a stroke a little different each
  *  time `seed` changes, and saves it. */
@@ -75,13 +75,13 @@ test.describe("purchasing.approval-signature", () => {
     const app = createApp(page, baseURL ?? "");
     await app.goto("/x/settings/purchasing");
     const required = page.getByRole("switch", {
-      name: "Require a Signature to Approve Purchase Orders"
+      name: "Require a signature to approve"
     });
     const wasRequired = await required.isChecked();
     let ruleMade = false;
     try {
       if (!wasRequired) {
-        await ui.press("Require a Signature to Approve Purchase Orders", {
+        await ui.press("Require a signature to approve", {
           saves: true
         });
         await expect(required).toBeChecked();
@@ -130,7 +130,7 @@ test.describe("purchasing.approval-signature", () => {
       if (ruleMade) await deleteApprovalRule({ app, ui }, RULE);
       await app.goto("/x/settings/purchasing");
       if ((await required.isChecked()) !== wasRequired) {
-        await ui.press("Require a Signature to Approve Purchase Orders", {
+        await ui.press("Require a signature to approve", {
           saves: true
         });
         await expect(required).toBeChecked({ checked: wasRequired });

@@ -4,6 +4,7 @@
 
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { getLogger } from "@carbon/logger";
 import type {
   ActionFunctionArgs,
@@ -28,9 +29,10 @@ export const shouldRevalidate: ShouldRevalidateFunction = () => false;
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
   // Read-only: explains the stored prices, writes nothing.
-  const { companyId, api } = await authorize(request, {
-    "sales.quotes": "View"
-  });
+  const { companyId, api } = await authorize(
+    request,
+    Permissions.Sales.Quotes.View
+  );
 
   const { quoteId, lineId } = params;
   if (!quoteId) throw new Error("Could not find quoteId");
@@ -60,9 +62,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 /** Reprice: store what today's rules give, with the trace that explains it. */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(request, {
-    "sales.quotes": "Edit"
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.Sales.Quotes.Edit
+  );
 
   const { quoteId, lineId } = params;
   if (!quoteId) throw new Error("Could not find quoteId");

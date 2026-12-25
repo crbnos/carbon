@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import {
   Button,
@@ -19,7 +20,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useFetcher } from "react-router";
 import { Submit, TextArea } from "~/components/Form";
 import { usePermissions } from "~/hooks";
-import { fixedAssetOutOfServiceValidator } from "../../accounting.models";
+import { fixedAssetOutOfServiceValidator } from "~/modules/accounting/accounting.models";
 
 type FixedAssetOutOfServiceFormProps = {
   open?: boolean;
@@ -70,7 +71,9 @@ const FixedAssetOutOfServiceForm = ({
             <ModalDrawerFooter>
               <HStack>
                 <Submit
-                  isDisabled={!permissions.has({ "accounting.assets": "Edit" })}
+                  isDisabled={
+                    !permissions.has(Permissions.Accounting.Assets.Edit)
+                  }
                 >
                   <Trans>Take Out of Service</Trans>
                 </Submit>

@@ -35,10 +35,28 @@ const DATABASE_WORKERS = getWorkerConcurrency("integration", {
 // rest, one at a time.
 const ALONE = [
   "integration/inventory/receipt-serial-entry.test.ts",
+  // Two cases watch scrapRequest with a trigger of their own.
+  "integration/inventory/scrap-approval.test.ts",
   "integration/platform/authz-helpers.test.ts",
   "integration/platform/authz-sync.test.ts",
   "integration/platform/event-attachments.test.ts"
 ];
+// These sign a user's token with the local stack's JWT secret and call its API;
+// every other file keeps the stubs below, so a route's own client reaches nothing.
+const AS_A_USER = [
+  "integration/production/batch-refill.test.ts",
+  "integration/items/change-notice-new-item-as-user.test.ts",
+  "integration/mes/console-toggle.test.ts",
+  "integration/platform/console-operator-client.test.ts",
+  "integration/users/role-override-counts.ee.test.ts",
+  "integration/users/attribute-value-as-user.test.ts"
+];
+const readEnvLocalFile = (): Record<string, string | undefined> => {
+  const file = ["../apps/erp/.env.local", "../.env.local"]
+    .map((path) => resolve(import.meta.dirname, path))
+    .find(existsSync);
+  return file ? parseEnv(readFileSync(file, "utf8")) : {};
+};
 // The .sql files, run with psql in a Postgres of their own, so their locks
 // hold up none of the tests beside them: one file, its files one at a time.
 const SQL_FILES = "integration/sql/sql.test.ts";
@@ -57,17 +75,18 @@ const STACK_ENV = [
   "SUPABASE_JWT_SECRET",
   "SUPABASE_DB_URL"
 ];
-const localStackEnv = (): Record<string, string> => {
-  const file = ["../apps/erp/.env.local", "../.env.local"]
-    .map((path) => resolve(import.meta.dirname, path))
-    .find(existsSync);
-  const fromFile = file ? parseEnv(readFileSync(file, "utf8")) : {};
-  const stack = Object.fromEntries(
+// The STACK_ENV settings that are set, from this process or else `.env.local`.
+const localStackEnv = (): Record<string, string | undefined> => {
+  const fromFile = readEnvLocalFile();
+  return Object.fromEntries(
     STACK_ENV.flatMap((name) => {
       const value = process.env[name] || fromFile[name];
       return value ? [[name, value]] : [];
     })
   );
+};
+const stack = localStackEnv();
+const databaseEnv = ((): Record<string, string> => {
   const { PORT_API, REDIS_URL, SUPABASE_SERVICE_ROLE_KEY } = stack;
   if (!PORT_API || !SUPABASE_SERVICE_ROLE_KEY) return {};
   const url = `http://127.0.0.1:${PORT_API}`;
@@ -78,8 +97,13 @@ const localStackEnv = (): Record<string, string> => {
     ...(REDIS_URL ? { REDIS_URL } : {}),
     CARBON_TEST_STACK_ENV: JSON.stringify(stack)
   };
-};
-const databaseEnv = localStackEnv();
+})();
+const asAUserEnv = ((): Record<string, string> => {
+  const { SUPABASE_ANON_KEY, SUPABASE_JWT_SECRET } = stack;
+  return SUPABASE_ANON_KEY && SUPABASE_JWT_SECRET
+    ? { SUPABASE_ANON_KEY, SUPABASE_JWT_SECRET }
+    : {};
+})();
 // What every project shares: a file's own environment (`helpers/environment.ts`),
 // and loaded modules. Loading the app's modules afresh for each file was nearly
 // all of the suite's time: the tests ran in 24 of its 400 seconds on CI.
@@ -181,9 +205,21 @@ export default defineConfig({
         test: {
           name: "parallel",
           include: ["integration/**/*.test.ts"],
-          exclude: [...configDefaults.exclude, ...ALONE],
+          exclude: [...configDefaults.exclude, ...ALONE, ...AS_A_USER],
           ...database,
           setupFiles: ["./helpers/vitest-setup.ts"],
+          maxWorkers: DATABASE_WORKERS,
+          sequence: { groupOrder: 1 }
+        }
+      },
+      {
+        ...app,
+        test: {
+          name: "parallel as a user",
+          include: AS_A_USER,
+          ...database,
+          setupFiles: ["./helpers/vitest-setup.ts"],
+          env: { ...database.env, ...asAUserEnv },
           maxWorkers: DATABASE_WORKERS,
           sequence: { groupOrder: 1 }
         }

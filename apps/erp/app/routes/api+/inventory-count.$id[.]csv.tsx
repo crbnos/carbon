@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { round } from "@carbon/database/precision";
 import { CSV_CONTENT_TYPE, encodeCsv } from "@carbon/files/csv";
 import { getLogger } from "@carbon/logger";
@@ -21,9 +22,10 @@ const logger = getLogger("erp", "inventory", "count-csv");
  * blind count leaves out the units not counted yet and the Missing ones.
  */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { companyId } = await authorize(request, {
-    "inventory.inventoryCount": "View"
-  });
+  const { companyId } = await authorize(
+    request,
+    Permissions.Inventory.InventoryCount.View
+  );
   const { id } = params;
   if (!id)
     throw new Response("The inventory count was not found.", { status: 404 });

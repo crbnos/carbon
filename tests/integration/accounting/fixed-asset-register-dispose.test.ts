@@ -154,6 +154,30 @@ describe("registering a fixed asset", () => {
 });
 
 describe("scrapping a fixed asset", () => {
+  test("refuses a disposal date in the year 25, and the asset stays Active", async ({
+    as,
+    company
+  }) => {
+    await stampCutover(company);
+    const id = await addAsset(company, "Active");
+    let result: Awaited<ReturnType<typeof disposeFixedAsset>> | undefined;
+
+    const journals = await newJournals(company, async () => {
+      result = await disposeFixedAsset(as.system(), {
+        fixedAssetId: id,
+        disposalDate: "0025-12-16"
+      });
+    });
+
+    expect(result).toBeRefused({
+      category: "rule",
+      message:
+        "The year 25 is before 1900. Check the date and enter all four digits of the year."
+    });
+    expect(journals).toEqual([]);
+    expect((await assetOf(company, id)).status).toBe("Active");
+  });
+
   test("posts its whole net book value to loss on disposal and makes it Disposed", async ({
     as,
     company

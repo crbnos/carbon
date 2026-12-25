@@ -4,6 +4,7 @@
 
 import { useCarbon } from "@carbon/auth";
 import type { Database, Json } from "@carbon/database";
+import { ownsLooseMaterial } from "@carbon/lib/production/step-backflush";
 import { getLogger } from "@carbon/logger";
 import { PrintButton } from "@carbon/printing/ui";
 import {
@@ -51,6 +52,7 @@ import {
   useViewport
 } from "@carbon/react";
 import { formatDurationMilliseconds } from "@carbon/utils/duration";
+import { recordsResults } from "@carbon/utils/inspection-spec";
 import { distinctItemText } from "@carbon/utils/items";
 import { documentHasImages } from "@carbon/utils/tiptap";
 import type { AssemblyStep, CameraPose, Fastener } from "@carbon/viewer";
@@ -84,6 +86,7 @@ import {
   LuGitPullRequest,
   LuHammer,
   LuHardHat,
+  LuHistory,
   LuListChecks,
   LuListFilter,
   LuPackageSearch,
@@ -101,6 +104,7 @@ import {
   OperationChat,
   useOperationNotes
 } from "#/components/JobOperation/components/Chat";
+import { InspectionResultPanel } from "#/components/JobOperation/components/InspectionResults";
 import { IssueMaterialModal } from "#/components/JobOperation/components/IssueMaterialModal";
 import { MaintenanceDispatch } from "#/components/JobOperation/components/MaintenanceDispatch";
 import {
@@ -121,6 +125,7 @@ import { SerialSelectorModal } from "#/components/JobOperation/components/Serial
 import { StartGateBanners } from "#/components/JobOperation/components/StartGateBanners";
 import { RecordModal } from "#/components/JobOperation/components/Step";
 import { TimerControl } from "#/components/JobOperation/components/TimerControl";
+import { UnitStepRecordsModal } from "#/components/JobOperation/components/UnitStepRecordsModal";
 import {
   PartMentions,
   WorkInstruction
@@ -135,7 +140,6 @@ import { useRealtime, useUser } from "#/hooks";
 import { useAutoStartTimer } from "#/hooks/useAutoStartTimer";
 import { useEventTotals } from "#/hooks/useEventTotals";
 import type { MethodVersion } from "#/services/operations.service";
-import { ownsLooseMaterial } from "#/services/step-backflush";
 import type {
   JobMaterial,
   JobOperationStep,
@@ -244,6 +248,9 @@ type Step = {
   // Assembly → BOP sync provenance: the assemblyInstructionStep this step was
   // synced from. Maps the operator's current step to the animated 3D playback.
   assemblyInstructionStepId?: string | null;
+  // An Inspection step's result spec (`@carbon/utils/inspection-spec`): set,
+  // the step is decided by its results, one per position.
+  inspectionSpec?: unknown;
   jobOperationStepRecord?: StepRecord[];
   jobOperationStepSlide?: Slide[];
 };
@@ -589,6 +596,7 @@ export function AssemblyView({
     setRequestedItem(item);
     needMaterialModal.onOpen();
   };
+  const stepRecordsModal = useDisclosure();
   const scrapParts = useScrapParts(operationId);
   const completeModal = useDisclosure();
   const scrapModal = useDisclosure();
@@ -870,8 +878,7 @@ export function AssemblyView({
   // Serial binds a serial per unit, Batch binds the lot to unit 0, and Inventory binds
   // none — all still page 1..N with per-unit step records. A job can pre-generate more
   // serials than the quantity, so the count caps the entity list.
-  // See apps/mes/app/utils/units.ts + .ai/specs/2026-07-14-mes-execution-views.md
-  // §2 ("unit axis").
+  // See apps/mes/app/utils/units.ts.
   const unitCount = Math.max(
     1,
     Math.round(operation?.operationQuantity ?? trackedEntities.length)
@@ -1137,8 +1144,7 @@ export function AssemblyView({
   const isLastStep = steps.length === 0 || currentStep >= steps.length - 1;
 
   // Reference slides for this step (first-class media, ordered) + "Completed item"
-  // = the finished product (the assembly item's thumbnail). See
-  // .ai/specs/2026-07-14-mes-execution-views.md §4.
+  // = the finished product (the assembly item's thumbnail).
   const stepSlides = (step?.jobOperationStepSlide ?? [])
     .slice()
     .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
@@ -1581,6 +1587,12 @@ export function AssemblyView({
   // Single-quantity operations keep the manual "Complete" flow untouched.
   const isMultiQuantity = unitCount > 1;
   const unitsRemaining = unitCount - quantityComplete;
+  // A result step decided against the unit (a device's results, which no
+  // operator confirmed here) never completes it: the operator fires the
+  // failed position again, or scraps the unit.
+  const resultStepFailed = steps.some(
+    (s) => recordsResults(s.inspectionSpec) && isStepBadResult(s)
+  );
   const autoCompleteSubmittedRef = useRef(false);
   useEffect(() => {
     if (!isMultiQuantity || unitsRemaining <= 0 || writesBlocked) return;
@@ -1594,7 +1606,7 @@ export function AssemblyView({
         ? !isSerialEntityIncompleteForOperation(currentEntity, operationId)
         : currentUnitIndex < quantityComplete;
     if (currentAlreadyBuilt) return;
-    if (!allStepsRecorded) {
+    if (!allStepsRecorded || resultStepFailed) {
       // On a not-yet-finished unit — arm for its eventual completion.
       autoCompleteSubmittedRef.current = false;
       return;
@@ -1646,7 +1658,7 @@ export function AssemblyView({
       );
     }
     // oxlint-disable-next-line react/exhaustive-deps -- transition-detect on all-complete
-  }, [allStepsRecorded, isMultiQuantity, unitsRemaining]);
+  }, [allStepsRecorded, resultStepFailed, isMultiQuantity, unitsRemaining]);
 
   // Re-arm auto-complete when a completion POST fails. complete.tsx returns
   // data({}, flash-error) on any failure (insufficient stock, serial-mint
@@ -2635,6 +2647,14 @@ export function AssemblyView({
                         />
                       </PartMentions>
                     ) : null}
+                    {/* A result step: the position in focus, before and
+                        after the station fires it. */}
+                    {recordsResults(step.inspectionSpec) ? (
+                      <InspectionResultPanel
+                        step={step as unknown as JobOperationStep}
+                        activeStep={shownIndex ?? activeIndex}
+                      />
+                    ) : null}
                   </>
                 ) : (
                   <p className="text-sm text-muted-foreground">
@@ -2944,6 +2964,15 @@ export function AssemblyView({
         onClose={needMaterialModal.onClose}
       />
 
+      {requiresSerialTracking && reviewEntity && (
+        <UnitStepRecordsModal
+          operationId={operationId}
+          unit={reviewEntity}
+          open={stepRecordsModal.isOpen}
+          onClose={stepRecordsModal.onClose}
+        />
+      )}
+
       {operation && !writesBlocked && completeModal.openCount > 0 && (
         <QuantityModal
           key={`complete-${completeModal.openCount}`}
@@ -3085,6 +3114,16 @@ export function AssemblyView({
                   qualityModal.onOpen();
                 }}
               />
+              {requiresSerialTracking && reviewEntity ? (
+                <ActionSheetButton
+                  icon={<LuHistory className="size-4 shrink-0" />}
+                  label={t`Step Records`}
+                  onClick={() => {
+                    actionsSheet.onClose();
+                    stepRecordsModal.onOpen();
+                  }}
+                />
+              ) : null}
               <ActionSheetButton
                 icon={<LuPackageX className="size-4 shrink-0" />}
                 label={t`Scrap parts`}
@@ -3503,9 +3542,11 @@ function StepCompleteAction({
   const record = (step.jobOperationStepRecord ?? []).find(
     (r) => r.index === activeIndex
   );
-  // A record can only be undone by whoever created it (the delete RPC filters
-  // by createdBy) — mirror the operation view and disable undo otherwise.
-  const canUndo = !!record && record.createdBy === user.id;
+  // A result step's record is written by its results (often a device's), so
+  // any operator here may clear it; any other record only by whoever created
+  // it (the delete filters by createdBy) — mirroring the operation view.
+  const resultStep = recordsResults(step.inspectionSpec);
+  const canUndo = !!record && (resultStep || record.createdBy === user.id);
 
   const type = step.type ?? "Task";
 
@@ -3556,6 +3597,20 @@ function StepCompleteAction({
             ? "Recorded"
             : "Completed"}
         </span>
+        {resultStep && (
+          // A decided unit's results stay readable: which position failed,
+          // and why, before firing it again.
+          <Button
+            variant="ghost"
+            size="sm"
+            isIcon
+            aria-label="Results"
+            title="Results"
+            onClick={recordModal.onOpen}
+          >
+            <LuListChecks className="size-3.5 text-muted-foreground" />
+          </Button>
+        )}
         <Button
           variant="ghost"
           size="sm"
@@ -3570,6 +3625,15 @@ function StepCompleteAction({
         >
           <LuUndo2 className="size-3.5 text-muted-foreground" />
         </Button>
+        {resultStep && (
+          <RecordModal
+            open={recordModal.isOpen}
+            attribute={step as unknown as JobOperationStep}
+            activeStep={activeIndex}
+            unitId={unitId}
+            onClose={recordModal.onClose}
+          />
+        )}
       </div>
     );
   }

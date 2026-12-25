@@ -5,9 +5,18 @@
 import { cn } from "@carbon/react";
 import { Handle, type NodeProps, Position, useStore } from "@xyflow/react";
 import { memo } from "react";
-import { NODE_RADIUS, NODE_SIZE } from "../constants";
-import { ACTIVITY_KIND_META, activityKindFor } from "../metadata";
-import { type ActivityNodeData, formatQuantity } from "../utils";
+import {
+  NODE_RADIUS,
+  NODE_SIZE
+} from "~/modules/inventory/ui/Traceability/constants";
+import {
+  ACTIVITY_KIND_META,
+  activityKindFor
+} from "~/modules/inventory/ui/Traceability/metadata";
+import {
+  type ActivityNodeData,
+  formatQuantity
+} from "~/modules/inventory/ui/Traceability/utils";
 
 type Props = NodeProps & {
   data: ActivityNodeData & {

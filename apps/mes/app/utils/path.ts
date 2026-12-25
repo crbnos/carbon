@@ -16,6 +16,12 @@ const file = `/file`;
 // operator chrome (sidebar, pin-in overlay, time-card warning).
 const display = "/display";
 
+/** A label download's path, with the label size asked for when there is one. */
+const labelDownload = (url: string, { labelSize }: { labelSize?: string }) =>
+  generatePath(
+    labelSize ? `${url}?${new URLSearchParams({ labelSize })}` : url
+  );
+
 /** Marks an operation link a traveler scan opened (`?scanned`). */
 export const TRAVELER_PARAM = "scanned";
 
@@ -60,6 +66,8 @@ export const path = {
       modelReoptimize: `${api}/model/reoptimize`,
       pickedAllocation: (jobMaterialId: string) =>
         generatePath(`${api}/picked-allocation?jobMaterialId=${jobMaterialId}`),
+      inspectionResults: (stepId: string, unitIndex: number) =>
+        `${api}/inspection-results?${new URLSearchParams({ stepId, unitIndex: String(unitIndex) })}`,
       qualityIssueTypes: `${api}/quality-issue-types`,
       serialNumbers: (itemId: string, operationId: string) =>
         generatePath(
@@ -75,7 +83,9 @@ export const path = {
         generatePath(
           `${api}/suggested-allocation?itemId=${itemId}&locationId=${locationId}&quantity=${quantity}${operationId ? `&operationId=${operationId}` : ""}`
         ),
-      systemStatus: `${api}/system-status`
+      systemStatus: `${api}/system-status`,
+      unitStepRecords: (operationId: string, trackedEntityId: string) =>
+        `${api}/unit-step-records?${new URLSearchParams({ operationId, trackedEntityId })}`
     },
     assembly: (id: string) => generatePath(`${x}/assembly/${id}`),
     assigned: `${x}/assigned`,
@@ -101,6 +111,7 @@ export const path = {
     endIdleTimers: `${x}/idle-stop`,
     idleHeartbeat: `${x}/idle-heartbeat`,
     erpAccountSecurity: `${ERP_URL}/x/account/security`,
+    erpEmployeeAccounts: `${ERP_URL}/x/users/employees`,
     // The ERP's API routes, through the proxy (`x+/proxy.$.tsx`).
     erpApi: `${x}/proxy/api`,
     erpInspection: (id: string) => `${ERP_URL}/x/inspection/${id}`,
@@ -149,6 +160,14 @@ export const path = {
 
         return generatePath(url);
       },
+      pickingListLineLabelPdf: (
+        id: string,
+        options: { labelSize?: string } = {}
+      ) => labelDownload(`${file}/picking-list-line/${id}/label.pdf`, options),
+      pickingListLineLabelZpl: (
+        id: string,
+        options: { labelSize?: string } = {}
+      ) => labelDownload(`${file}/picking-list-line/${id}/label.zpl`, options),
       pickingListTravelersPdf: (
         id: string,
         { labelSize }: { labelSize?: string } = {}
@@ -278,6 +297,9 @@ export const path = {
     pickingLineQuantity: (id: string) =>
       generatePath(`${x}/picking/${id}/line/quantity`),
     pickingStatus: (id: string) => generatePath(`${x}/picking/${id}/status`),
+    pickingScan: (id: string, code?: string) =>
+      generatePath(`${x}/picking/${id}/scan`) +
+      (code === undefined ? "" : `?code=${encodeURIComponent(code)}`),
     pickingTracked: (id: string, lineId: string) =>
       generatePath(`${x}/picking/${id}/tracked/${lineId}`),
     printingSettings: `${ERP_URL}/x/settings/printing`,
@@ -285,6 +307,7 @@ export const path = {
     qualityIssueNew: `${x}/quality-issue/new`,
     recent: `${x}/recent`,
     record: `${x}/record`,
+    inspectionResult: `${x}/inspection-result`,
     recordDelete: (id: string) => generatePath(`${x}/record/${id}/delete`),
     refreshSession: "/refresh-session",
     requestAccess: "/request-access",

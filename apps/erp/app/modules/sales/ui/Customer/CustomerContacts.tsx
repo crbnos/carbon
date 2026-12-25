@@ -13,6 +13,7 @@ import {
 } from "@carbon/react";
 import { Trans } from "@lingui/react/macro";
 
+import { Permissions } from "@carbon/database/access";
 import { useCallback, useState } from "react";
 import { IoMdAdd } from "react-icons/io";
 import { LuPencil, LuTrash } from "react-icons/lu";
@@ -20,8 +21,8 @@ import { Outlet, useNavigate, useParams } from "react-router";
 import { Contact, New } from "~/components";
 import { ConfirmDelete } from "~/components/Modals";
 import { usePermissions } from "~/hooks";
+import type { CustomerContact } from "~/modules/sales/types";
 import { path } from "~/utils/path";
-import type { CustomerContact } from "../../types";
 
 type CustomerContactsProps = {
   contacts: CustomerContact[];
@@ -32,7 +33,7 @@ const CustomerContacts = ({ contacts }: CustomerContactsProps) => {
   const { customerId } = useParams();
   if (!customerId) throw new Error("customerId not found");
   const permissions = usePermissions();
-  const canEdit = permissions.has({ "sales.customers": "Create" });
+  const canEdit = permissions.has(Permissions.Sales.Customers.Create);
   const isEmpty = contacts === undefined || contacts?.length === 0;
 
   const deleteContactModal = useDisclosure();
@@ -43,7 +44,7 @@ const CustomerContacts = ({ contacts }: CustomerContactsProps) => {
       const actions = [];
 
       actions.push({
-        label: permissions.has({ "sales.customers": "Edit" })
+        label: permissions.has(Permissions.Sales.Customers.Edit)
           ? "Edit Contact"
           : "View Contact",
         icon: <LuPencil />,
@@ -52,7 +53,7 @@ const CustomerContacts = ({ contacts }: CustomerContactsProps) => {
         }
       });
 
-      if (permissions.has({ "sales.customers": "Full" })) {
+      if (permissions.has(Permissions.Sales.Customers.Full)) {
         actions.push({
           label: "Delete Contact",
           destructive: true,
@@ -65,7 +66,7 @@ const CustomerContacts = ({ contacts }: CustomerContactsProps) => {
       }
 
       if (
-        permissions.has({ "users.accounts": "Create" }) &&
+        permissions.has(Permissions.Users.Accounts.Create) &&
         contact.user === null &&
         contact.contact.email
       ) {

@@ -2,14 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { PermissionRule } from "@carbon/api/permissions";
 import { postMaintenanceEventInput } from "@carbon/api/postings";
-import {
-  InternalFailure,
-  NotFoundRefusal,
-  RuleRefusal,
-  ValidationRefusal
-} from "@carbon/api/refusal";
 import type { ServiceContext } from "@carbon/api/service-fn.server";
 import type { Database, Json } from "@carbon/database";
 import { getCompanyTimeZone, journalReference } from "@carbon/database";
@@ -22,6 +15,12 @@ import {
 } from "@carbon/database/journal-posting-status";
 import { Result } from "@carbon/database/postgrest";
 import { EPSILON, round } from "@carbon/database/precision";
+import {
+  InternalError,
+  NotFoundError,
+  RuleError,
+  ValidationError
+} from "@carbon/errors";
 import { storage } from "@carbon/files";
 import { trigger } from "@carbon/jobs";
 import { getLogger } from "@carbon/logger";
@@ -49,10 +48,10 @@ import {
   resolveAccountingPeriod,
   TIME_ENTRY_BEFORE_CUTOVER_ERROR
 } from "~/modules/shared/shared.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import type { GenericQueryFilters, Paging } from "~/utils/query";
 import { LIST_COUNT, listCount, setGenericQueryFilters } from "~/utils/query";
 import { sanitize } from "~/utils/supabase";
-import { invokePosting } from "../shared/shared.service";
 import type {
   failureModeValidator,
   locationValidator,
@@ -2946,7 +2945,7 @@ export async function saveEmployeeAbility(
     expiresAt
   });
   if (upsert.error)
-    return new InternalFailure({ message: failure, cause: upsert.error });
+    return new InternalError({ message: failure, cause: upsert.error });
 
   await notifyScheduleInputsChanged(
     ctx.company.id,
@@ -2976,15 +2975,15 @@ export async function editableDispatch(
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (dispatch.error) {
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to load the dispatch",
       cause: dispatch.error
     });
   }
   if (!dispatch.data)
-    return new NotFoundRefusal({ message: "Dispatch not found" });
+    return new NotFoundError({ message: "Dispatch not found" });
   if (isMaintenanceDispatchLocked(dispatch.data.status)) {
-    return new RuleRefusal({ message: DISPATCH_LOCKED });
+    return new RuleError({ message: DISPATCH_LOCKED });
   }
   return dispatch.data;
 }
@@ -3135,10 +3134,6 @@ export function withoutSupersededEntries(
   };
 }
 
-export const postMaintenanceEventPermission = {
-  "resources.dispatches": "Edit"
-} satisfies PermissionRule<z.output<typeof postMaintenanceEventInput>>;
-
 /**
  * Reconciles maintenance dispatches' labor postings with their time entries —
  * call it after an entry is ended, added, edited or deleted, or a dispatch is
@@ -3175,7 +3170,7 @@ export async function postMaintenanceEvent(
       .forUpdate()
       .execute();
     if (dispatches.length !== dispatchIds.length) {
-      throw new NotFoundRefusal({ message: "Maintenance dispatch not found" });
+      throw new NotFoundError({ message: "Maintenance dispatch not found" });
     }
 
     const [events, priorLines, supersededLines, accountDefaults, dimensions] =
@@ -3371,7 +3366,7 @@ export async function postMaintenanceEvent(
         new Set([accountDefaults.maintenanceAccount])
       );
       if (desired.changed.length > 0) {
-        throw new ValidationRefusal({
+        throw new ValidationError({
           message: TIME_ENTRY_BEFORE_CUTOVER_ERROR
         });
       }
@@ -3468,7 +3463,7 @@ export async function refuseForeignTimecard(
       timecard.employeeId
     ))
   ) {
-    return new RuleRefusal({ message: "Choose an employee of this company" });
+    return new RuleError({ message: "Choose an employee of this company" });
   }
   return refuseUnlessOwned(ctx, "workCenter", { id: timecard.workCenterId });
 }
@@ -3504,9 +3499,9 @@ export function dispatchPatch(
     | (typeof dispatchValueFields)[number]
     | (typeof dispatchTimeFields)[number],
   value: string | null
-): DispatchUpdate | ValidationRefusal {
+): DispatchUpdate | ValidationError {
   const invalid = (name: string) =>
-    new ValidationRefusal({ message: `Invalid ${name}` });
+    new ValidationError({ message: `Invalid ${name}` });
   switch (field) {
     case "priority": {
       const parsed = z.enum(maintenanceDispatchPriority).safeParse(value);
@@ -3560,9 +3555,9 @@ export type TrainingUpdate = Database["public"]["Tables"]["training"]["Update"];
 export function trainingPatch(
   field: Exclude<(typeof trainingFields)[number], "guidePath" | "videoUrl">,
   value: string
-): TrainingUpdate | ValidationRefusal {
+): TrainingUpdate | ValidationError {
   const invalid = (name: string) =>
-    new ValidationRefusal({ message: `Invalid training ${name}` });
+    new ValidationError({ message: `Invalid training ${name}` });
   switch (field) {
     case "content": {
       const parsed = Result.try({

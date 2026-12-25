@@ -5,6 +5,7 @@
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { useRouteDialog } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
@@ -16,16 +17,17 @@ import MaterialTypeForm from "~/modules/items/ui/MaterialTypes/MaterialTypeForm"
 import { getParams, path } from "~/utils/path";
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  await authorize(request, { "parts.types": "Create" });
+  await authorize(request, Permissions.Parts.Types.Create);
 
   return null;
 }
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId } = await authorize(request, {
-    "parts.types": "Create"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Parts.Types.Create
+  );
 
   const formData = await request.formData();
   const modal = formData.get("type") == "modal";
