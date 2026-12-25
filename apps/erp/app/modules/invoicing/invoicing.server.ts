@@ -1315,12 +1315,13 @@ export const checkPurchaseInvoicePostingDate = defineServiceFn({
  * another post holds it) and posted by the `post-purchase-invoice` server
  * function, which receives its lines; with `skipReceiptPost` the receipt is
  * created but not posted, for tracked items, and its id is returned as
- * `receiptId`. When the company updates purchase prices on invoice post, they
- * are updated next. A failed post returns the invoice to Draft; a failed
- * price update is logged and leaves the posted invoice Open. After the post it
- * may queue a Ramp payment-request push (when the post made a Ready request)
- * and fires the purchase-invoice-posted workflow. Returns `postingDate`, the
- * day it posted on.
+ * `receiptId`; goods on no purchase order then need a location. When the
+ * company updates purchase prices on invoice post, they are updated next. A
+ * failed post returns the invoice to Draft; a failed price update is logged
+ * and leaves the posted invoice Open. After the post it may queue a Ramp
+ * payment-request push (when the post made a Ready request) and fires the
+ * purchase-invoice-posted workflow. Returns `postingDate`, the day it posted
+ * on.
  *
  * @param postingDate - The day to post on (YYYY-MM-DD). Left out, today, in the company's time zone. Refused after today. A past date needs Edit on Journal Entries. Once accounting is enabled, a past date is the day the supplier issued the invoice: on or after the accounting cutover, in an open period, it books the journal on that day. Goods on a purchase order line may take that date when they are not yet received, or were received at the invoice's price on or before it. That invoice may not receive stock on a line with no purchase order line, differ in price from its receipt, buy a fixed asset, pay a lease or charge a project; those post today. `invoicing_checkPurchaseInvoicePostingDate` returns the same check without posting. Before accounting is enabled, a past date loads an open invoice: it may not move stock, bill an order line, lease or project, or change a fixed asset. Either way the invoice keeps its due date and its date issued (this date when it has none; before accounting is enabled, also when this date is later).
  * @param ifDateRefused - `today`: when `postingDate` cannot be used, post today instead of refusing. The result's `refusedDate` gives the `reason` and the `rule` (`date`, `line`, `permission` or `disabled`). Before accounting is enabled a past date then posts today and loads no open invoice.
@@ -1524,8 +1525,10 @@ export const postPurchaseInvoice = defineServiceFn({
  * @remarks
  * Refused for an invoice that was never posted, is already voided, or has a
  * payment applied (reverse the payment first). The `post-purchase-invoice`
- * server function reverses its journal and its receipts; its refusal is
- * returned as it is.
+ * server function reverses its journal and its receipts, those posted later
+ * on their own included; it refuses when the stock of such a receipt has left
+ * where it was received. Its refusal is returned as it is. A Draft receipt of
+ * the invoice stays, and can only be deleted.
  *
  * @mcp destructive
  */
@@ -4514,8 +4517,9 @@ const forceDeleteRule = {
  * who can approve, it is approved at once. Approving
  * (`decideDocumentForceDelete`)
  * unapplies what is applied to the document, voids it (or reverses it by
- * journal when the void refuses) and deletes it. Refused only while the
- * document is being posted. One open request per document.
+ * journal when the void refuses) and deletes it. Refused while the document is
+ * being posted, and for a receipt that brought in a purchase invoice's goods
+ * on its own: force delete the invoice. One open request per document.
  *
  * @returns `requestId`, `status` (Pending, or Executed when approved at once)
  * and `documentReadableId`.

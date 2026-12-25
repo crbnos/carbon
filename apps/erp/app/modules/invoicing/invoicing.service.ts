@@ -59,6 +59,7 @@ import {
   negatePosition,
   normalizePosition
 } from "@carbon/database/contract-position";
+import { isCostLayer } from "@carbon/database/cost-relief";
 import {
   loadDepositScope,
   loadPurchaseInvoiceDocumentIds,
@@ -281,8 +282,11 @@ import { toTaxCodeInput } from "~/modules/accounting/accounting.utils";
 import { upsertDocument } from "~/modules/documents/documents.service";
 import {
   postReceipt,
+  postedReceiptsOfInvoice,
   RECEIPT_VOID_STOCK_MOVED_ERROR,
-  removeUnpickedPutAways
+  receivedValueOfInvoicedReceipts,
+  removeUnpickedPutAways,
+  voidInvoicedReceipts
 } from "~/modules/inventory/inventory.service";
 import { getEmployeeJob } from "~/modules/people/people.service";
 import {
@@ -20664,6 +20668,15 @@ export async function postPurchaseInvoice(
           });
         }
 
+        await voidInvoicedReceipts(trx, {
+          companyId,
+          userId,
+          invoiceId,
+          today: voidDate,
+          postingStatus,
+          accountingPeriodId: accountingPeriodIdVoid
+        });
+
         // Before the reversing item ledger rows: on-hand as it stood.
         await applyAverageCostChanges(trx, {
           companyId,
@@ -20942,7 +20955,14 @@ export async function postPurchaseInvoice(
           db,
           "item",
           { id: itemIds, companyId },
-          { columns: ["id", "itemTrackingType", "replenishmentSystem"] }
+          {
+            columns: [
+              "id",
+              "itemTrackingType",
+              "readableIdWithRevision",
+              "replenishmentSystem"
+            ]
+          }
         ),
       () =>
         many(
@@ -21604,6 +21624,17 @@ export async function postPurchaseInvoice(
           // Services are never received, so they must not materialize a
           // receipt document — only the expense + AP entries.
           if (invoiceLine.invoiceLineType !== "Service") {
+            if (
+              skipReceiptPost &&
+              !invoiceLine.locationId &&
+              itemTrackingType !== "Non-Inventory"
+            ) {
+              // Receipts are per location: with none, the goods could never
+              // be received and their cost would stay in work in process.
+              throw new ValidationError({
+                message: `${item?.readableIdWithRevision ?? "A line"}: set a location on its line, so it can be received.`
+              });
+            }
             receiptLineInserts.push({
               itemId: invoiceLine.itemId!,
               lineId: invoiceLine.id,
@@ -22624,15 +22655,40 @@ export async function getForceDeleteDocument(
 /**
  * Why the document cannot be force deleted right now, or null. Force delete
  * is the emergency override: it unapplies what is applied to the document,
- * voids it, and reverses it by journal when the void refuses, so the only
- * refusal is a document still being posted.
+ * voids it, and reverses it by journal when the void refuses. So it refuses
+ * only a document still being posted, and a receipt that brought in a purchase
+ * invoice's goods on its own: their cost layers are the invoice's.
  */
 export async function getForceDeleteRefusal(
-  _db: Kysely<KyselyDatabase> | KyselyTx,
-  { document }: { companyId: string; document: ForceDeleteDocument }
+  db: Kysely<KyselyDatabase> | KyselyTx,
+  { companyId, document }: { companyId: string; document: ForceDeleteDocument }
 ): Promise<string | null> {
   if (document.step === "busy") {
     return `${document.readableId} is being posted. Try again in a moment.`;
+  }
+  if (
+    document.documentType === "receipt" &&
+    document.sourceDocument === "Purchase Invoice" &&
+    document.step === "void"
+  ) {
+    const invoice = await db
+      .selectFrom("purchaseInvoice")
+      .select("invoiceId")
+      .where("id", "=", document.sourceDocumentId ?? "")
+      .where("companyId", "=", companyId)
+      .where((eb) =>
+        eb.exists(
+          eb
+            .selectFrom("itemLedger")
+            .select("itemLedger.id")
+            .where("itemLedger.companyId", "=", companyId)
+            .where("itemLedger.documentId", "=", document.id)
+        )
+      )
+      .executeTakeFirst();
+    if (invoice) {
+      return `${document.readableId} received the goods of purchase invoice ${invoice.invoiceId}. Void or Force Delete the invoice instead: its receipts go with it.`;
+    }
   }
   return null;
 }
@@ -23417,7 +23473,7 @@ const FORCE_DELETE_OWN_SOURCE_TYPES: Record<
   ForceDeleteDocumentType,
   Database["public"]["Enums"]["journalEntrySourceType"][]
 > = {
-  purchaseInvoice: ["Purchase Invoice"],
+  purchaseInvoice: ["Purchase Invoice", "Purchase Receipt"],
   salesInvoice: ["Sales Invoice"],
   receipt: ["Purchase Receipt", "Sales Return Receipt"],
   payment: ["Payment"]
@@ -23428,7 +23484,7 @@ const FORCE_DELETE_JOURNAL_DOCUMENT_TYPES: Record<
   ForceDeleteDocumentType,
   Database["public"]["Enums"]["journalLineDocumentType"][]
 > = {
-  purchaseInvoice: ["Invoice", "Purchase Invoice"],
+  purchaseInvoice: ["Invoice", "Purchase Invoice", "Receipt"],
   salesInvoice: ["Invoice"],
   receipt: ["Receipt", "Purchase Receipt"],
   payment: ["Payment"]
@@ -23506,6 +23562,15 @@ export async function reverseDocumentByJournal(
       !!document.postingDate &&
       isBeforeCutover(document.postingDate, cutoverDate);
 
+    // The receipts a purchase invoice created post stock and a journal of
+    // their own when they were left in Draft for serial or batch numbers.
+    const receiptIds =
+      document.documentType === "purchaseInvoice"
+        ? (await postedReceiptsOfInvoice(tx, companyId, document.id)).map(
+            (receipt) => receipt.id
+          )
+        : [];
+
     // 1. The document's postings, negated. A payment from before the cutover
     // is negated from its posting built again (`reverseBeforeCutover`), which
     // already reflects any unapply since, so its journals are not read.
@@ -23532,7 +23597,7 @@ export async function reverseDocumentByJournal(
                 .selectFrom("journalLine as own")
                 .select("own.journalId")
                 .where("own.companyId", "=", companyId)
-                .where("own.documentId", "=", document.id)
+                .where("own.documentId", "in", [document.id, ...receiptIds])
                 .where(
                   "own.documentType",
                   "in",
@@ -23604,10 +23669,14 @@ export async function reverseDocumentByJournal(
     }
 
     // 2. Stock.
+    if (document.documentType === "purchaseInvoice") {
+      await closeUnreceivedLayers(tx, companyId, document.id);
+    }
     await reverseDocumentStock(tx, {
       companyId,
       userId,
       document,
+      receiptIds,
       reversal,
       description,
       getJournalId,
@@ -23856,6 +23925,103 @@ async function reverseBeforeCutover(
 }
 
 /**
+ * Takes out of a purchase invoice's cost layers the goods its unposted
+ * receipts never brought in. The stock reversal adjusts out only what was
+ * received, so the rest would stay open with no stock behind it.
+ */
+async function closeUnreceivedLayers(
+  tx: Kysely<KyselyDatabase> | KyselyTx,
+  companyId: string,
+  invoiceId: string
+): Promise<void> {
+  const unreceived = await tx
+    .selectFrom("purchaseInvoiceLine as line")
+    .innerJoin("receiptLine", (join) =>
+      join
+        .onRef("receiptLine.lineId", "=", "line.id")
+        .onRef("receiptLine.companyId", "=", "line.companyId")
+    )
+    .innerJoin("receipt", (join) =>
+      join
+        .onRef("receipt.id", "=", "receiptLine.receiptId")
+        .onRef("receipt.companyId", "=", "receiptLine.companyId")
+    )
+    // A receipt line can be split: each invoice line once.
+    .distinctOn("line.id")
+    .select([
+      "line.itemId",
+      "line.quantity",
+      "line.conversionFactor",
+      "receiptLine.unitPrice"
+    ])
+    .where("line.companyId", "=", companyId)
+    .where("line.invoiceId", "=", invoiceId)
+    .where("receipt.sourceDocument", "=", "Purchase Invoice")
+    .where("receipt.sourceDocumentId", "=", invoiceId)
+    .where("receipt.status", "in", ["Draft", "Pending"])
+    .orderBy("line.id")
+    .execute();
+  if (unreceived.length === 0) return;
+  const layers = await tx
+    .selectFrom("costLedger")
+    .select(["id", "itemId", "quantity", "cost", "remainingQuantity"])
+    .where("companyId", "=", companyId)
+    .where("documentType", "=", "Purchase Invoice")
+    .where("documentId", "=", invoiceId)
+    .where("remainingQuantity", ">", 0)
+    // Not the price adjustments of the invoice's order lines.
+    .where(isCostLayer)
+    .orderBy("id")
+    .forUpdate()
+    .execute();
+  const taken = new Map<string, number>();
+  const openIn = (layer: (typeof layers)[number]) =>
+    round(layer.remainingQuantity - (taken.get(layer.id) ?? 0));
+  for (const line of unreceived) {
+    const billed = round(line.quantity * (line.conversionFactor ?? 1));
+    const cost = round(billed * line.unitPrice);
+    // The line's own layer first: its quantity, then its cost. Then what else
+    // the invoice still holds of the item, for units taken from it since.
+    const distance = (layer: (typeof layers)[number]) => [
+      Number(!equals(layer.quantity, billed)),
+      Math.abs(layer.cost - cost),
+      -openIn(layer)
+    ];
+    const candidates = layers
+      .filter((layer) => layer.itemId === line.itemId)
+      .map((layer) => ({ layer, distance: distance(layer) }))
+      .sort(
+        (a, b) =>
+          a.distance
+            .map((value, key) => value - b.distance[key]!)
+            .find(Boolean) ?? 0
+      )
+      .map(({ layer }) => layer);
+    let left = billed;
+    for (const layer of candidates) {
+      const quantity = Math.min(left, openIn(layer));
+      if (quantity <= 0) continue;
+      taken.set(layer.id, (taken.get(layer.id) ?? 0) + quantity);
+      left = round(left - quantity);
+    }
+  }
+  await inOrder(
+    [...taken].map(
+      ([id, quantity]) =>
+        () =>
+          tx
+            .updateTable("costLedger")
+            .set((eb) => ({
+              remainingQuantity: eb("remainingQuantity", "-", quantity)
+            }))
+            .where("id", "=", id)
+            .where("companyId", "=", companyId)
+            .execute()
+    )
+  );
+}
+
+/**
  * Moves back the stock the document moved (its own item ledger rows and,
  * for a receipt, its inspections' transfers and write-offs), netted per
  * item, location, storage unit, serial/batch and project, by adjustment into
@@ -23870,6 +24036,7 @@ async function reverseDocumentStock(
     companyId,
     userId,
     document,
+    receiptIds,
     reversal,
     description,
     getJournalId,
@@ -23878,6 +24045,8 @@ async function reverseDocumentStock(
     companyId: string;
     userId: string;
     document: ForceDeleteDocument;
+    /** The Posted receipts a purchase invoice created. */
+    receiptIds: string[];
     reversal: ForceDeleteReversalAccounting;
     description: string;
     getJournalId: () => Promise<string>;
@@ -23895,7 +24064,11 @@ async function reverseDocumentStock(
           .where("sourceDocumentId", "=", document.id)
           .execute()
       : [];
-  const ledgerDocumentIds = [document.id, ...inspections.map((row) => row.id)];
+  const ledgerDocumentIds = [
+    document.id,
+    ...receiptIds,
+    ...inspections.map((row) => row.id)
+  ];
   const rows = await tx
     .selectFrom("itemLedger")
     .select([
@@ -23905,6 +24078,7 @@ async function reverseDocumentStock(
       "trackedEntityId",
       "projectId",
       "documentType",
+      "documentId",
       "quantity"
     ])
     .where("companyId", "=", companyId)
@@ -23926,6 +24100,12 @@ async function reverseDocumentStock(
         .where("sourceDocumentId", "=", document.id)
         .where("status", "in", inspectionStatus.from("Cancelled"))
         .execute();
+    }
+    const receiptsWithStock = receiptIds.filter((id) =>
+      rows.some((row) => row.documentId === id)
+    );
+    for (const receiptId of receiptsWithStock) {
+      await removeUnpickedPutAways(tx as Trx, companyId, receiptId);
     }
     if (rows.length === 0) return;
 
@@ -24081,15 +24261,25 @@ async function reverseDocumentStock(
     // The negated posting took the stock's original value off inventory; the
     // adjustments took its carrying value off again. Add the original back.
     if (addBackOriginalValue) {
-      const costs = await tx
-        .selectFrom("costLedger")
-        .select(["itemId", (eb) => eb.fn.sum<number>("cost").as("cost")])
-        .where("companyId", "=", companyId)
-        .where("documentId", "=", document.id)
-        .where("itemLedgerType", "<>", "Negative Adjmt.")
-        .where("itemLedgerType", "<>", "Positive Adjmt.")
-        .groupBy("itemId")
-        .execute();
+      // An invoice whose receipts posted on their own holds the layers of
+      // every receipt, posted or still in Draft: only what was received ever
+      // reached inventory.
+      const costs =
+        receiptsWithStock.length > 0
+          ? await receivedValueOfInvoicedReceipts(
+              tx as Trx,
+              companyId,
+              receiptsWithStock
+            )
+          : await tx
+              .selectFrom("costLedger")
+              .select(["itemId", (eb) => eb.fn.sum<number>("cost").as("cost")])
+              .where("companyId", "=", companyId)
+              .where("documentId", "=", document.id)
+              .where("itemLedgerType", "<>", "Negative Adjmt.")
+              .where("itemLedgerType", "<>", "Positive Adjmt.")
+              .groupBy("itemId")
+              .execute();
       const lines = costs.flatMap((row) => {
         const value = toBaseAmount(Number(row.cost ?? 0), 1);
         if (value === 0) return [];

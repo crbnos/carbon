@@ -63,7 +63,8 @@ cd apps/erp && pnpm exec vitest list app/modules/inventory/inventory.receipt-pos
 - Tracked source bin — a serial or batch ships from the bin it holds stock in, not the line's bin. An untracked return line takes held units first (see `apps/erp/app/modules/inventory/docs/inventory-system.md`).
 - Shipped on — the day a sales order shipment left, chosen in the post modal (today by default). Its stock, cost of goods, journal and packing slip take it; a past day must be in an open period on or after the accounting cutover (`pastShipmentDate`). A rental or contract shipment asks the day it was delivered instead.
 - Contract delivery — a `Customer Contract` shipment of part CLINs. It moves no stock and writes no journal; a Fixed Price delivery moves billing. Its packing slip prints as a Receiving Report.
-- Only some sources post — the source enums list more values than the postings handle; others post nothing.
+- Invoiced receipt — a receipt a purchase invoice created for its lines on no purchase order. It posts with the invoice, whose posting then holds the stock rows under the invoice's id. With a serial or batch part it stays Draft, and `postInvoicedReceipt` posts it under the receipt's own id: stock in, Dr inventory / Cr work in process, no cost layer (the invoice wrote it). `voidInvoicedReceipts` takes it back inside the invoice's void.
+- Only some sources post — the source enums list more values than the postings handle. A receipt from another source is refused; a shipment from one posts nothing.
 
 ## Never
 
