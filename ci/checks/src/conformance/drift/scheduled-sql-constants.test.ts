@@ -11,11 +11,16 @@ const pairs = (threshold = 5) => [
     constants: "notification-digest.ts",
     expected: [
       "c.total >= {DIGEST_THRESHOLD}",
-      "interval '{DIGEST_MIN_AGE_MIN} minutes'"
+      "interval '{DIGEST_MIN_AGE_MIN} minutes'",
+      `"event" NOT IN ({NOTIFY_OWNED_EVENTS})`
     ],
     source: {
       file: "notification-digest.ts",
-      contents: `export const DIGEST_THRESHOLD = ${threshold};\nexport const DIGEST_MIN_AGE_MIN = 60;`
+      contents: `export const DIGEST_THRESHOLD = ${threshold};
+export const DIGEST_MIN_AGE_MIN = 60;
+export const NOTIFY_OWNED_EVENTS = [
+  "training-reminder"
+] as const satisfies readonly \`\${NotificationEvent}\`[];`
     }
   },
   {
@@ -43,7 +48,7 @@ const digestSql = (
   total: number
 ) => `CREATE OR REPLACE FUNCTION util.notification_digest_has_work()
 RETURNS boolean AS $$
-  SELECT EXISTS (SELECT 1 WHERE "createdAt" < now() - interval '60 minutes' AND c.total >= ${total})
+  SELECT EXISTS (SELECT 1 WHERE "event" NOT IN ('training-reminder') AND "createdAt" < now() - interval '60 minutes' AND c.total >= ${total})
 $$;`;
 
 const retentionSql = `CREATE OR REPLACE FUNCTION util.workflow_run_retention_has_work()
@@ -71,6 +76,16 @@ describe("scheduledSqlConstants", () => {
   it("flags a constant changed in TypeScript only", () => {
     expect(scheduledSqlDrift([digestSql(5), retentionSql], 10)).toEqual([
       "util.notification_digest_has_work: c.total >= {DIGEST_THRESHOLD}"
+    ]);
+  });
+
+  it("flags an event list that differs from the SQL's", () => {
+    const sql = digestSql(5).replace(
+      "('training-reminder')",
+      "('training-reminder', 'jobs-projected-late')"
+    );
+    expect(scheduledSqlDrift([sql, retentionSql])).toEqual([
+      `util.notification_digest_has_work: "event" NOT IN ({NOTIFY_OWNED_EVENTS})`
     ]);
   });
 
