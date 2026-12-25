@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { Database } from "@carbon/database";
+import { Constants, type Database } from "@carbon/database";
 import { type PageId, pageOfTable } from "@carbon/database/access";
 import { toBaseAmount } from "@carbon/database/accounting-currency";
 import { SALES_INVOICE_SEND_VIAS } from "@carbon/database/invoice-automation";
@@ -617,6 +617,7 @@ export const memoValidator = z
 // ----------------------------------------------------------------------
 
 export const paymentType = ["Receipt", "Disbursement"] as const;
+export const paymentMethods = Constants.public.Enums.paymentMethod;
 export const paymentStatus = ["Draft", "Posted", "Voided"] as const;
 
 export type PaymentType = (typeof paymentType)[number];
@@ -630,7 +631,7 @@ export function isPaymentLocked(status: string | null | undefined): boolean {
 export const CARD_ACCOUNT_TYPE =
   "Credit Card" satisfies Database["public"]["Enums"]["accountType"];
 
-export const paymentValidator = z
+export const paymentUpdateValidator = z
   .object({
     id: zfd.text(z.string().optional()),
     paymentId: zfd.text(z.string().optional()),
@@ -645,13 +646,21 @@ export const paymentValidator = z
     employeeId: zfd.text(z.string().optional()),
     paymentDate: z.string().min(1, { message: "Payment date is required" }),
     currencyCode: z.string().min(1, { message: "Currency is required" }),
-    exchangeRate: zfd.numeric(z.number().positive().default(1)),
+    exchangeRate: zfd.numeric(
+      z
+        .number()
+        .positive()
+        .describe("The exchange rate of the payment currency.")
+        .optional()
+    ),
     // Cash may be 0: a receipt/payment can be a pure credit-application (apply
     // the party's posted credits to invoices with no cash changing hands).
     totalAmount: zfd.numeric(
       z.number().nonnegative({ message: "Total amount cannot be negative" })
     ),
     bankAccount: z.string().min(1, { message: "Bank account is required" }),
+    paymentMethod: zfd.text(z.enum(paymentMethods).nullish()),
+    checkNumber: zfd.text(z.string().trim().nullish()),
     reference: zfd.text(z.string().optional()),
     memo: zfd.text(z.string().optional()),
     // A customer deposit names the document it is held against — at most one
@@ -666,6 +675,10 @@ export const paymentValidator = z
     // post-payment books its unapplied cash on the supplier prepayment
     // account (an asset) instead of inside payables.
     purchaseOrderId: zfd.text(z.string().optional())
+  })
+  .refine((d) => !d.checkNumber || d.paymentMethod === "Check", {
+    message: "A check number requires the Check payment method",
+    path: ["checkNumber"]
   })
   .refine(
     (d) =>
@@ -703,6 +716,11 @@ export const paymentValidator = z
     message: "Only a supplier payment can be a prepayment",
     path: ["purchaseOrderId"]
   });
+
+/** Default the rate to one only on creation. An edit may omit it. */
+export const paymentValidator = paymentUpdateValidator.safeExtend({
+  exchangeRate: zfd.numeric(z.number().positive().default(1))
+});
 
 /**
  * A document a payment can be a deposit for or a refund of, as the payment

@@ -35,8 +35,7 @@ import {
   getPayment,
   getPaymentCurrencyConfiguration,
   getSettlementRelatedItems,
-  type getStagedCreditsForPayment,
-  upsertPayment
+  type getStagedCreditsForPayment
 } from "~/modules/invoicing/invoicing.service";
 import {
   AvailableCreditsTable,
@@ -256,7 +255,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId, api } = await authorize(
+  const { client, companyId, api } = await authorize(
     request,
     Permissions.Invoicing.Payments.Edit
   );
@@ -316,10 +315,9 @@ export async function action({ request, params }: ActionFunctionArgs) {
   }
 
   const { id: _omitId, ...paymentData } = validation.data;
-  const update = await upsertPayment(client, {
+  const update = await api.invoicing.updatePayment({
     ...paymentData,
     id: paymentId,
-    updatedBy: userId,
     customFields: setCustomFields(formData)
   });
   if (update.error) {
@@ -389,6 +387,8 @@ export default function PaymentDetailRoute() {
     exchangeRate: Number(payment.exchangeRate),
     totalAmount: Number(payment.totalAmount ?? 0),
     bankAccount: payment.bankAccount ?? "",
+    paymentMethod: payment.paymentMethod ?? undefined,
+    checkNumber: payment.checkNumber ?? "",
     reference: payment.reference ?? "",
     memo: payment.memo ?? "",
     salesOrderId: payment.salesOrderId ?? "",

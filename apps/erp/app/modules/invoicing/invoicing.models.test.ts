@@ -45,6 +45,25 @@ describe("paymentValidator", () => {
   ])("%s with %o parses: %s", (paymentType, parties, success) => {
     expect(base({ paymentType, ...parties }).success).toBe(success);
   });
+
+  it("keeps a supplier check number as text, including its leading zeros", () => {
+    expect(
+      base({
+        paymentType: "Disbursement",
+        supplierId: "supp1",
+        paymentMethod: "Check",
+        checkNumber: " 004012 "
+      }).data
+    ).toMatchObject({ paymentMethod: "Check", checkNumber: "004012" });
+  });
+
+  it.each([
+    { paymentMethod: "Cheque" },
+    { paymentMethod: "Wire", checkNumber: "004012" },
+    { checkNumber: "004012" }
+  ])("refuses inconsistent payment details %o", (fields) => {
+    expect(base({ customerId: "cust1", ...fields }).success).toBe(false);
+  });
 });
 
 describe("invoiceSettlementValidator", () => {

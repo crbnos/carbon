@@ -409,6 +409,7 @@ import type {
   invoiceSettlementValidator,
   memoValidator,
   PaymentStatusType,
+  paymentUpdateValidator,
   paymentValidator,
   purchaseInvoiceDeliveryValidator,
   purchaseInvoiceLineValidator,
@@ -4319,9 +4320,9 @@ export async function upsertPayment(
         createdBy: string;
         customFields?: NonNullable<Json>;
       })
-    | (Omit<z.infer<typeof paymentValidator>, "id" | "exchangeRate"> & {
-        exchangeRate?: number;
+    | (Omit<z.infer<typeof paymentUpdateValidator>, "id"> & {
         id: string;
+        companyId: string;
         updatedBy: string;
         customFields?: NonNullable<Json>;
       })
@@ -4344,10 +4345,15 @@ export async function upsertPayment(
       .select("id, paymentId")
       .single();
   }
+  const { id, companyId, ...update } = payment;
   return client
     .from("payment")
     .update({
-      ...sanitize(payment),
+      ...sanitize(update),
+      ...("paymentMethod" in update && update.paymentMethod !== "Check"
+        ? { checkNumber: null }
+        : {}),
+      updatedAt: datetime.timestamp(),
       // An edit may fix why the last post failed; the next post says again.
       postError: null,
       customerId: payment.customerId ?? null,
@@ -4361,7 +4367,9 @@ export async function upsertPayment(
       // rejects the update.
       employeeId: payment.employeeId ?? null
     })
-    .eq("id", payment.id)
+    .eq("id", id)
+    .eq("companyId", companyId)
+    .eq("status", "Draft")
     .select("id, paymentId")
     .single();
 }

@@ -15,7 +15,10 @@ import {
 import { operationContext } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
-import { createPayment } from "~/modules/invoicing/invoicing.server";
+import {
+  createPayment,
+  updatePayment
+} from "~/modules/invoicing/invoicing.server";
 
 type Client = Parameters<typeof operationContext>[1];
 
@@ -121,6 +124,54 @@ async function discountedInvoice(
   });
   return { f, invoiceId };
 }
+
+test("a draft keeps its check when details are omitted and clears the number when switched to a wire", async ({
+  db,
+  client
+}) => {
+  const f = await createInvoicedCompany(db);
+  const ctx = operationContext(f, client, "system");
+  const draft = {
+    paymentId: "PAY-1",
+    paymentType: "Receipt" as const,
+    customerId: f.customerId,
+    currencyCode: "EUR",
+    totalAmount: 100,
+    paymentDate: "2026-09-20",
+    bankAccount: f.account("bank")
+  };
+  const created = await createPayment(ctx, {
+    ...draft,
+    exchangeRate: 0.8,
+    paymentMethod: "Check",
+    checkNumber: "004012",
+    seedInvoiceIds: []
+  });
+  expect(created).toBeOk();
+  const { id } = created.unwrap();
+  const saved = () =>
+    db
+      .selectFrom("payment")
+      .select(["paymentMethod", "checkNumber", "exchangeRate"])
+      .where("companyId", "=", f.companyId)
+      .where("id", "=", id)
+      .executeTakeFirstOrThrow();
+
+  expect(await updatePayment(ctx, { ...draft, id, memo: "Deposit" })).toBeOk();
+  expect(await saved()).toEqual({
+    paymentMethod: "Check",
+    checkNumber: "004012",
+    exchangeRate: 0.8
+  });
+  expect(
+    await updatePayment(ctx, { ...draft, id, paymentMethod: "Wire" })
+  ).toBeOk();
+  expect(await saved()).toEqual({
+    paymentMethod: "Wire",
+    checkNumber: null,
+    exchangeRate: 0.8
+  });
+});
 
 test("a payment started from an invoice settles its open balance at the invoice's rate", async ({
   db,

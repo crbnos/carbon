@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Permissions } from "@carbon/database/access";
-import { ValidatedForm } from "@carbon/form";
+import { useControlField, ValidatedForm } from "@carbon/form";
 import { getTestId } from "@carbon/testing";
 import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -17,9 +17,11 @@ import {
   CustomFormFields,
   DatePicker,
   Employee,
+  FormFold,
   Hidden,
   Input,
   Number,
+  Select,
   SelectControlled,
   SequenceOrCustomId,
   Submit,
@@ -37,6 +39,7 @@ import {
   CARD_ACCOUNT_TYPE,
   type DepositDocument,
   isPaymentLocked,
+  paymentMethods,
   paymentValidator
 } from "~/modules/invoicing/invoicing.models";
 import { path } from "~/utils/path";
@@ -89,6 +92,41 @@ export function getApplyCreditHref(args: {
 
 type PaymentFormValues = z.infer<typeof paymentValidator>;
 
+function PaymentMethodFields() {
+  const { t } = useLingui();
+  const [method] =
+    useControlField<PaymentFormValues["paymentMethod"]>("paymentMethod");
+  const labels = {
+    ACH: t`ACH`,
+    Wire: t`Wire`,
+    Check: t`Check`,
+    SEPA: t`SEPA`,
+    Card: t`Card`,
+    Cash: t`Cash`,
+    Other: t`Other`
+  };
+  return (
+    <>
+      <Select
+        name="paymentMethod"
+        label={t`Payment Method`}
+        options={paymentMethods.map((value) => ({
+          value,
+          label: labels[value]
+        }))}
+        isOptional
+      />
+      <div hidden={method !== "Check"}>
+        <Input
+          name="checkNumber"
+          label={t`Check Number`}
+          isDisabled={method !== "Check"}
+        />
+      </div>
+    </>
+  );
+}
+
 // The picker's single value: the ids travel as separate hidden fields
 // (`salesOrderId` / `rentalAgreementId` / `customerContractId` /
 // `purchaseOrderId`, at most one set — the validator and
@@ -132,7 +170,7 @@ type PaymentFormProps = {
 };
 
 /**
- * The payment's own fields, laid flat. On the detail page they sit under the
+ * The payment's own fields. On the detail page they sit under the
  * payment's header; the new-payment page frames them itself. Posting locks
  * them.
  */
@@ -413,6 +451,17 @@ const PaymentForm = ({
         <Input name="reference" label={t`Reference`} />
         <CustomFormFields table="payment" />
       </div>
+      <FormFold
+        title={t`Payment method and check number`}
+        defaultOpen={Boolean(
+          initialValues.paymentMethod || initialValues.checkNumber
+        )}
+        fieldNames={["paymentMethod", "checkNumber"]}
+      >
+        <div className="grid w-full gap-x-8 gap-y-4 grid-cols-1 @xl:grid-cols-2">
+          <PaymentMethodFields />
+        </div>
+      </FormFold>
       <TextArea name="memo" label={t`Memo`} />
       <div className="flex gap-2">
         <Submit

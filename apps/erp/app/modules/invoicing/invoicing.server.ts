@@ -126,6 +126,7 @@ import {
   isPurchaseInvoiceLocked,
   paymentRequestStatusTypes,
   paymentRequestValidator,
+  paymentUpdateValidator,
   paymentValidator,
   purchaseInvoiceValidator,
   reimbursementLinesValidator,
@@ -3945,35 +3946,17 @@ export const getAvailableOnAccountCreditSources = defineServiceFn({
  * @remarks
  * Changes the payment `id` and clears its last post error. A party or
  * deposit document (sales order, rental agreement, customer contract,
- * purchase order) that is not sent is cleared. Does not post the payment.
+ * purchase order) that is not sent is cleared. Omitted payment method and
+ * check number are preserved. Switching away from Check clears the number.
+ * Does not post the payment.
  *
  * @mcp
  */
 export const updatePayment = defineServiceFn({
-  input: z
-    .looseObject({
-      paymentType: z.enum(["Receipt", "Disbursement"]),
-      customerId: z.string().optional(),
-      supplierId: z.string().optional(),
-      employeeId: z.string().optional(),
-      paymentDate: z.string().min(1),
-      currencyCode: z.string().min(1),
-      exchangeRate: z
-        .number()
-        .gt(0)
-        .describe("The exchange rate of the payment currency.")
-        .optional(),
-      totalAmount: z.number().min(0),
-      bankAccount: z.string().min(1),
-      reference: z.string().optional(),
-      memo: z.string().optional(),
-      salesOrderId: z.string().optional(),
-      rentalAgreementId: z.string().optional(),
-      paymentId: z.string().optional(),
-      customFields: customFieldValues.optional(),
-      id: z.string().describe("The payment to change.").optional()
-    })
-    .required({ id: true }),
+  input: paymentUpdateValidator.safeExtend({
+    id: z.string().describe("The payment to change."),
+    customFields: customFieldValues.optional()
+  }),
   permission: Permissions.Invoicing.Payments.Edit,
   async run(ctx, input) {
     return unwrap(
