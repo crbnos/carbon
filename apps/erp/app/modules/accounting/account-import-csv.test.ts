@@ -163,6 +163,13 @@ describe("parseChartCsv", () => {
     ]);
   });
 
+  it("refuses a shifted group when an account name has an unquoted comma", () => {
+    const csv = "Number,Name,Group\n0100,Plant, East,Property";
+    expect(parseChartCsv(csv).errors).toEqual([
+      { code: "wrong-column-count", line: 2 }
+    ]);
+  });
+
   it("names the columns it cannot find", () => {
     expect(parseChartCsv("Number,Description\n1,Cash").errors).toEqual([
       { code: "missing-columns", columns: ["Group"] }
@@ -186,6 +193,25 @@ describe("parseChartCsv", () => {
 });
 
 describe("parseDefaultsCsv", () => {
+  it("only an explicit blank account number clears a default", () => {
+    const csv = "Key,Account Number\nwarrantyExpenseAccount";
+    expect(parseDefaultsCsv(csv)).toEqual({
+      rows: null,
+      errors: [{ code: "wrong-column-count", line: 2 }]
+    });
+    expect(parseDefaultsCsv(csv + ",").rows).toEqual([
+      { line: 2, key: "warrantyExpenseAccount", number: null }
+    ]);
+  });
+
+  it("refuses two account number columns instead of picking the blank one", () => {
+    const csv =
+      "Key,Account Number,account number\nwarrantyExpenseAccount,,0010";
+    expect(parseDefaultsCsv(csv).errors).toEqual([
+      { code: "duplicate-column" }
+    ]);
+  });
+
   it("takes the label when the file has no key column", () => {
     const csv = ["Default,Account Number", "Receivables,1200"].join("\n");
     expect(parseDefaultsCsv(csv).rows).toEqual([

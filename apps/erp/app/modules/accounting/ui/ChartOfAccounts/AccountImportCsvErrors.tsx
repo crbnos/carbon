@@ -24,7 +24,7 @@ export default function AccountImportCsvErrors({
         <ul className="list-disc pl-4">
           {errors.map((error, i) => (
             <li key={i}>
-              <CsvErrorMessage error={error} />
+              <AccountImportCsvErrorMessage error={error} />
             </li>
           ))}
         </ul>
@@ -33,15 +33,24 @@ export default function AccountImportCsvErrors({
   );
 }
 
-function CsvErrorMessage({ error }: { error: AccountImportCsvError }) {
+/** The chart, default accounts and trial balance imports share file errors. */
+export function AccountImportCsvErrorMessage({
+  error
+}: {
+  error: AccountImportCsvError;
+}) {
   const { t } = useLingui();
   switch (error.code) {
     case "empty-file":
       return <Trans>The file has no rows.</Trans>;
     case "unreadable-file":
+      return <Trans>Check the quotation marks in the CSV file.</Trans>;
+    case "duplicate-column":
+      return <Trans>Give each column a unique name.</Trans>;
+    case "wrong-column-count":
       return (
         <Trans>
-          The file is not a valid CSV: a quoted value is never closed.
+          Line {error.line} must have the same number of cells as the header.
         </Trans>
       );
     case "too-large":

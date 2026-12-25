@@ -40,7 +40,7 @@ import {
   type TaxCodeInput,
   type TaxComponentInput
 } from "@carbon/database/tax-components";
-import { parseCsv, parseCsvLines, type CsvLine } from "@carbon/files/csv";
+import { parseCsvLines, type CsvLine } from "@carbon/files/csv";
 import {
   defaultReportRange,
   fiscalYearAndPeriodFor,
@@ -2367,13 +2367,19 @@ export const TRIAL_BALANCE_CSV_COLUMNS = [
 
 type AmountColumn = "debit" | "credit";
 
+type CsvFileError =
+  | { code: "empty-file" }
+  | { code: "unreadable-file" }
+  | { code: "duplicate-column" }
+  | { code: "wrong-column-count"; line: number };
+
 /**
  * Why a CSV was not imported. Each error carries what the editor needs to say
  * it in the user's language. `line` is the line in the file; the header is
  * line 1.
  */
 export type TrialBalanceCsvError =
-  | { code: "empty-file" }
+  | CsvFileError
   | { code: "missing-columns"; columns: string[] }
   | { code: "missing-account-number"; line: number }
   | {
@@ -2431,7 +2437,8 @@ export function parseTrialBalanceAmount(value: unknown): AmountResult {
   if (text === "") return { amount: 0 };
   if (text.includes(",")) return { error: "ambiguous-amount" };
   if (!/^(\d+(\.\d*)?|\.\d+)$/.test(text)) return { error: "invalid-amount" };
-  return { amount: Number(text) };
+  const amount = Number(text);
+  return Number.isFinite(amount) ? { amount } : { error: "invalid-amount" };
 }
 
 /**
@@ -2445,9 +2452,15 @@ export function parseTrialBalanceCsv(
 ):
   | { rows: TrialBalanceCsvRow[]; errors: null }
   | { rows: null; errors: TrialBalanceCsvError[] } {
-  const parsed = parseCsv<Record<string, unknown>>(csv);
+  const file = readCsv(csv);
+  if (file.error) return { rows: null, errors: [file.error] };
+  const columns = {
+    accountNumber: file.header.indexOf("accountNumber"),
+    debit: file.header.indexOf("debit"),
+    credit: file.header.indexOf("credit")
+  };
   const missing = TRIAL_BALANCE_CSV_COLUMNS.filter(
-    (column) => !parsed.fields.includes(column)
+    (column) => columns[column] === -1
   );
   if (missing.length > 0) {
     return {
@@ -2459,9 +2472,8 @@ export function parseTrialBalanceCsv(
   const errors: TrialBalanceCsvError[] = [];
   const rows: TrialBalanceCsvRow[] = [];
   const firstLineByAccount = new Map<string, number>();
-  parsed.rows.forEach((row, index) => {
-    const line = index + 2;
-    const accountNumber = String(row.accountNumber ?? "").trim();
+  file.records.forEach(({ line, cells }) => {
+    const accountNumber = cells[columns.accountNumber];
     if (!accountNumber) {
       errors.push({ code: "missing-account-number", line });
       return;
@@ -2482,14 +2494,15 @@ export function parseTrialBalanceCsv(
 
     const amounts: Partial<Record<AmountColumn, number>> = {};
     for (const column of ["debit", "credit"] as const) {
-      const result = parseTrialBalanceAmount(row[column]);
+      const value = cells[columns[column]] ?? "";
+      const result = parseTrialBalanceAmount(value);
       if ("error" in result) {
         errors.push({
           code: result.error,
           line,
           accountNumber,
           column,
-          value: String(row[column] ?? "").trim()
+          value
         });
       } else {
         amounts[column] = result.amount;
@@ -2644,8 +2657,7 @@ export function defaultAccountsTemplate(
 
 /** Why a file was not read. `line` is the line in the file; the header is 1. */
 export type AccountImportCsvError =
-  | { code: "empty-file" }
-  | { code: "unreadable-file" }
+  | CsvFileError
   | { code: "too-large" }
   | { code: "missing-columns"; columns: string[] }
   | { code: "missing-number"; line: number }
@@ -2723,18 +2735,25 @@ function readCsv(
   csv: string
 ):
   | { header: string[]; records: CsvLine[]; error: null }
-  | { error: AccountImportCsvError } {
+  | { error: CsvFileError } {
   const { lines, errors } = parseCsvLines(csv);
   if (errors.some((e) => e.type === "Quotes")) {
     return { error: { code: "unreadable-file" } };
   }
   const [header, ...records] = lines;
-  if (!header) return { error: { code: "empty-file" } };
-  return {
-    header: header.cells.map(normalize),
-    records,
-    error: null
-  };
+  if (!header || !records.length) return { error: { code: "empty-file" } };
+  const names = header.cells.map(normalize).filter(Boolean);
+  if (new Set(names).size !== names.length) {
+    return { error: { code: "duplicate-column" } };
+  }
+  // A missing cell must never become a blank that clears a mapping or a balance.
+  const invalid = records.find(
+    ({ cells }) => cells.length !== header.cells.length
+  );
+  if (invalid) {
+    return { error: { code: "wrong-column-count", line: invalid.line } };
+  }
+  return { header: header.cells, records, error: null };
 }
 
 // Header names other systems export, in the order they are tried. A column
@@ -2852,15 +2871,16 @@ const SAGE_CHART_TYPES = new Map<string, [AccountType, string]>([
 export function parseChartCsv(csv: string): CsvResult<ChartImportRow> {
   const file = readCsv(csv);
   if (file.error) return { rows: null, errors: [file.error] };
-  const columns = matchColumns(file.header);
+  const header = file.header.map(normalize);
+  const columns = matchColumns(header);
   const sage =
     columns.number !== undefined &&
-    file.header[columns.number] === "account id" &&
+    header[columns.number] === "account id" &&
     columns.name !== undefined &&
-    file.header[columns.name] === "account description" &&
+    header[columns.name] === "account description" &&
     columns.class !== undefined &&
-    file.header[columns.class] === "account type";
-  const inactive = sage ? file.header.indexOf("inactive") : -1;
+    header[columns.class] === "account type";
+  const inactive = sage ? header.indexOf("inactive") : -1;
   const missing = (["number", "name", "group"] as const)
     .filter(
       (field) => columns[field] === undefined && !(sage && field === "group")
@@ -2872,10 +2892,6 @@ export function parseChartCsv(csv: string): CsvResult<ChartImportRow> {
       errors: [{ code: "missing-columns", columns: missing }]
     };
   }
-  if (file.records.length === 0) {
-    return { rows: null, errors: [{ code: "empty-file" }] };
-  }
-
   const errors: AccountImportCsvError[] = [];
   const rows: ChartImportRow[] = [];
   for (const { line, cells } of file.records) {
@@ -2936,11 +2952,11 @@ export function parseDefaultsCsv(csv: string): CsvResult<DefaultImportRow> {
   if (file.error) return { rows: null, errors: [file.error] };
   // The key is what the template writes; a hand-made file may name the
   // default by its label instead.
-  const keyIndex = [
-    file.header.indexOf("key"),
-    file.header.indexOf("default")
-  ].find((i) => i !== -1);
-  const numberIndex = file.header.indexOf("account number");
+  const header = file.header.map(normalize);
+  const keyIndex = [header.indexOf("key"), header.indexOf("default")].find(
+    (i) => i !== -1
+  );
+  const numberIndex = header.indexOf("account number");
   if (keyIndex === undefined || numberIndex === -1) {
     return {
       rows: null,
@@ -2955,10 +2971,6 @@ export function parseDefaultsCsv(csv: string): CsvResult<DefaultImportRow> {
       ]
     };
   }
-  if (file.records.length === 0) {
-    return { rows: null, errors: [{ code: "empty-file" }] };
-  }
-
   const errors: AccountImportCsvError[] = [];
   const rows: DefaultImportRow[] = [];
   for (const { line, cells } of file.records) {

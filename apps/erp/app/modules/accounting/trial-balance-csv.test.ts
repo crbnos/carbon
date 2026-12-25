@@ -13,6 +13,12 @@ const csv = (...lines: string[]) =>
   ["accountNumber,debit,credit", ...lines].join("\n");
 
 describe("parseTrialBalanceAmount", () => {
+  it("refuses a decimal outside the range of finite amounts", () => {
+    expect(parseTrialBalanceAmount("1".repeat(310))).toEqual({
+      error: "invalid-amount"
+    });
+  });
+
   it("reads empty as zero and plain decimals as written", () => {
     expect(parseTrialBalanceAmount("")).toEqual({ amount: 0 });
     expect(parseTrialBalanceAmount(undefined)).toEqual({ amount: 0 });
@@ -23,6 +29,38 @@ describe("parseTrialBalanceAmount", () => {
 });
 
 describe("parseTrialBalanceCsv", () => {
+  it.each(["", csv(), csv("", ",,")])(
+    "refuses a trial balance file with no rows (%j)",
+    (file) => {
+      expect(parseTrialBalanceCsv(file)).toEqual({
+        rows: null,
+        errors: [{ code: "empty-file" }]
+      });
+    }
+  );
+
+  it.each(["0010,100", "0010,1,234.56,"])(
+    "rejects a row with a missing or extra cell (%s)",
+    (row) => {
+      expect(parseTrialBalanceCsv(csv("2000,,100", "", row))).toEqual({
+        rows: null,
+        errors: [{ code: "wrong-column-count", line: 4 }]
+      });
+    }
+  );
+
+  it("refuses an unclosed quote even when the amount looks valid", () => {
+    expect(parseTrialBalanceCsv(csv('1000,,"123')).errors).toEqual([
+      { code: "unreadable-file" }
+    ]);
+  });
+
+  it("matches reordered columns and keeps an explicit zero", () => {
+    expect(
+      parseTrialBalanceCsv("credit,accountNumber,debit\n,0010,0").rows
+    ).toEqual([{ line: 2, accountNumber: "0010", debit: 0, credit: 0 }]);
+  });
+
   it("refuses two spellings of the same GL code", () => {
     expect(
       parseTrialBalanceCsv(csv("01-AP.TX,5,", "01-ap.tx,,5")).errors

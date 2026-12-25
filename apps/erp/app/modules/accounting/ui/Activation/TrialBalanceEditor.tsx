@@ -48,6 +48,7 @@ import {
 import { accountingActivationGate } from "~/modules/accounting/accounting.models";
 import type { TrialBalanceCsvError } from "~/modules/accounting/accounting.utils";
 import type { AccountListItem } from "~/modules/accounting/types";
+import { AccountImportCsvErrorMessage } from "~/modules/accounting/ui/ChartOfAccounts/AccountImportCsvErrors";
 import { activationStepPath, useAccountsById } from "./ActivationSteps";
 
 /** What the trial balance step's action returns when an import fails. */
@@ -426,11 +427,11 @@ function TrialBalanceCsvErrorMessage({
 }) {
   switch (error.code) {
     case "empty-file":
-      return <Trans>The CSV file is empty.</Trans>;
-    case "missing-columns": {
-      const columns = error.columns.join(", ");
-      return <Trans>The CSV has no {columns} column.</Trans>;
-    }
+    case "unreadable-file":
+    case "duplicate-column":
+    case "wrong-column-count":
+    case "missing-columns":
+      return <AccountImportCsvErrorMessage error={error} />;
     case "missing-account-number": {
       const { line } = error;
       return <Trans>Line {line} has no account number.</Trans>;
