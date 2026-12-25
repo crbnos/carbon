@@ -54,6 +54,9 @@ import {
   accountClassMatchesIncomeBalance,
   accountingActivationGate,
   bankAccountInput,
+  bankMatchInput,
+  bankReconciliationInput,
+  newBankReconciliationInput,
   bankStatementLinesInput,
   bankStatementFileInput,
   cashFlowCategoryInput,
@@ -96,6 +99,176 @@ import {
 const runTypes = ["Revenue Recognition", "Lease"] as const satisfies RunType[];
 
 const periodCloseLogger = getLogger("erp", "accounting-period-close");
+
+/**
+ * List the company's reconciliations, newest statement first.
+ *
+ * @mcp read
+ */
+export const getBankReconciliations = defineServiceFn({
+  input: z.object({}),
+  permission: Permissions.all(
+    Permissions.Accounting.BankReconciliation.View,
+    Permissions.Accounting.CompanyBankAccounts.View
+  ),
+  async run(ctx) {
+    const refused = ctx.lacks(
+      Permissions.all(
+        Permissions.Accounting.BankReconciliation.View,
+        Permissions.Accounting.CompanyBankAccounts.View
+      )
+    );
+    if (refused) return refused;
+    return service.getBankReconciliations(ctx.asSystem.pg, ctx.company.id);
+  }
+});
+
+/**
+ * Discard an unmatched reconciliation that has never been completed.
+ *
+ * @mcp destructive
+ */
+export const deleteBankReconciliation = defineServiceFn({
+  input: bankReconciliationInput,
+  permission: Permissions.all(
+    Permissions.Accounting.BankReconciliation.Full,
+    Permissions.Accounting.CompanyBankAccounts.View
+  ),
+  async run(ctx, input) {
+    const result = await ctx.transaction((tx) =>
+      service.deleteBankReconciliation(tx, input)
+    );
+    return result.isErr() ? result.error : result.value;
+  }
+});
+
+/**
+ * Open the next statement for a bank register using the prior cleared balance.
+ *
+ * @mcp
+ */
+export const createBankReconciliation = defineServiceFn({
+  input: newBankReconciliationInput,
+  permission: Permissions.all(
+    Permissions.Accounting.BankReconciliation.Create,
+    Permissions.Accounting.CompanyBankAccounts.View,
+    Permissions.Accounting.JournalEntries.View
+  ),
+  async run(ctx, input) {
+    const result = await ctx.transaction((tx) =>
+      service.createBankReconciliation(tx, input)
+    );
+    return result.isErr() ? result.error : result.value;
+  }
+});
+
+/**
+ * Get the statement, eligible postings, match groups and both balance checks.
+ *
+ * @mcp read
+ */
+export const getBankReconciliation = defineServiceFn({
+  input: bankReconciliationInput,
+  permission: Permissions.all(
+    Permissions.Accounting.BankReconciliation.View,
+    Permissions.Accounting.CompanyBankAccounts.View,
+    Permissions.Accounting.JournalEntries.View
+  ),
+  async run(ctx, input) {
+    const refused = ctx.lacks(
+      Permissions.all(
+        Permissions.Accounting.BankReconciliation.View,
+        Permissions.Accounting.CompanyBankAccounts.View,
+        Permissions.Accounting.JournalEntries.View
+      )
+    );
+    if (refused) return refused;
+    const result = await ctx.transaction((tx) =>
+      service.getBankReconciliation(tx, input)
+    );
+    return result.isErr() ? result.error : result.value;
+  }
+});
+
+/**
+ * Clear a balanced selection of statement lines and ledger postings.
+ *
+ * @mcp
+ */
+export const matchBankReconciliationLines = defineServiceFn({
+  input: bankMatchInput,
+  permission: Permissions.all(
+    Permissions.Accounting.BankReconciliation.Edit,
+    Permissions.Accounting.CompanyBankAccounts.View,
+    Permissions.Accounting.JournalEntries.View
+  ),
+  async run(ctx, input) {
+    const result = await ctx.transaction((tx) =>
+      service.matchBankReconciliationLines(tx, input)
+    );
+    return result.isErr() ? result.error : result.value;
+  }
+});
+
+/**
+ * Remove one match from an in-progress bank reconciliation.
+ *
+ * @mcp
+ */
+export const unmatchBankReconciliationGroup = defineServiceFn({
+  input: bankReconciliationInput.extend({ matchId: z.string().min(1) }),
+  permission: Permissions.all(
+    Permissions.Accounting.BankReconciliation.Edit,
+    Permissions.Accounting.CompanyBankAccounts.View,
+    Permissions.Accounting.JournalEntries.View
+  ),
+  async run(ctx, input) {
+    const result = await ctx.transaction((tx) =>
+      service.unmatchBankReconciliationGroup(tx, input)
+    );
+    return result.isErr() ? result.error : result.value;
+  }
+});
+
+/**
+ * Complete a bank reconciliation after checking the statement and ledger balances.
+ *
+ * @mcp
+ */
+export const completeBankReconciliation = defineServiceFn({
+  input: bankReconciliationInput,
+  permission: Permissions.all(
+    Permissions.Accounting.BankReconciliation.Edit,
+    Permissions.Accounting.CompanyBankAccounts.View,
+    Permissions.Accounting.JournalEntries.View
+  ),
+  async run(ctx, input) {
+    const result = await ctx.transaction((tx) =>
+      service.completeBankReconciliation(tx, input)
+    );
+    return result.isErr() ? result.error : result.value;
+  }
+});
+
+/**
+ * Reopen the latest completed reconciliation outside closed periods.
+ *
+ * @mcp destructive
+ */
+export const reopenBankReconciliation = defineServiceFn({
+  input: bankReconciliationInput,
+  permission: Permissions.all(
+    Permissions.Accounting.BankReconciliation.Full,
+    Permissions.Accounting.CompanyBankAccounts.View,
+    Permissions.Accounting.JournalEntries.View
+  ),
+  async run(ctx, input) {
+    const result = await ctx.transaction((tx) =>
+      service.reopenBankReconciliation(tx, input)
+    );
+    return result.isErr() ? result.error : result.value;
+  }
+});
 
 /**
  * List the company's bank and credit card registers.

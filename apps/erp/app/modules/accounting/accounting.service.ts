@@ -72,6 +72,11 @@ import {
   TAX_RECEIVED_POSTING_DESCRIPTION
 } from "@carbon/database/accounting-posting";
 import {
+  computeReconciliationSummary,
+  suggestExactMatches,
+  validateMatchGroup
+} from "@carbon/database/banking/match-planner";
+import {
   computeExternalLineHash,
   parseBankStatement
 } from "@carbon/database/banking/parse-statement";
@@ -137,6 +142,8 @@ import {
 } from "@carbon/database/legacy-documents";
 import {
   accountingPeriodCloseStatus,
+  bankReconciliationStatus,
+  bankStatementLineMatchStatus,
   chargeStatus,
   customerContractRevenueStatus,
   fixedAssetStatus,
@@ -336,6 +343,9 @@ import type {
   AnalyticsReportDefinition,
   accountValidator,
   bankAccountInput,
+  bankMatchInput,
+  bankReconciliationInput,
+  newBankReconciliationInput,
   bankStatementLinesInput,
   bankStatementFileInput,
   costCenterValidator,
@@ -25584,6 +25594,561 @@ export async function importBankStatement(
       message: "Some bank transactions could not be imported."
     });
   return { status: "committed", ...counts, bankStatementId };
+}
+
+type BankReconciliationKey = z.infer<typeof bankReconciliationInput>;
+
+function bankReconciliations(ctx: ServiceContext, bankAccountId: string) {
+  return ctx.asSystem.pg
+    .selectFrom("bankReconciliation")
+    .where("companyId", "=", ctx.company.id)
+    .where("bankAccountId", "=", bankAccountId);
+}
+
+export function getBankReconciliations(db: Kysely<DB>, companyId: string) {
+  return db
+    .selectFrom("bankReconciliation")
+    .select([
+      "id",
+      "bankAccountId",
+      "reconciliationId",
+      "statementDate",
+      "status",
+      "beginningBalance",
+      "endingStatementBalance"
+    ])
+    .where("companyId", "=", companyId)
+    .orderBy("statementDate", "desc")
+    .orderBy("reconciliationId", "desc")
+    .execute();
+}
+
+export async function deleteBankReconciliation(
+  ctx: ServiceContext,
+  key: BankReconciliationKey
+) {
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  await lockPeriodLifecycle(db, companyId);
+  await lockBankAccount(ctx, key.bankAccountId);
+  const deleted = await db
+    .deleteFrom("bankReconciliation")
+    .where("companyId", "=", companyId)
+    .where("bankAccountId", "=", key.bankAccountId)
+    .where("id", "=", key.id)
+    .where("status", "=", "In Progress")
+    .where("completedAt", "is", null)
+    .where((eb) =>
+      eb.not(
+        eb.exists(
+          eb
+            .selectFrom("bankReconciliationMatch")
+            .select("id")
+            .where("companyId", "=", companyId)
+            .where("bankReconciliationId", "=", key.id)
+        )
+      )
+    )
+    .returning("id")
+    .executeTakeFirst();
+  if (!deleted)
+    throw new RuleError({
+      message:
+        "Only an unmatched reconciliation that has never been completed can be deleted."
+    });
+  return deleted;
+}
+
+export async function createBankReconciliation(
+  ctx: ServiceContext,
+  input: z.infer<typeof newBankReconciliationInput>
+) {
+  const { bankAccountId, statementDate, endingStatementBalance } = input;
+  const { id: companyId } = ctx.company;
+  const db = ctx.asSystem.pg;
+  await lockPeriodLifecycle(db, companyId);
+  const bank = await lockBankAccount(ctx, bankAccountId);
+  const previous = await bankReconciliations(ctx, bankAccountId)
+    .select(["status", "statementDate", "endingStatementBalance"])
+    .orderBy("statementDate", "desc")
+    .limit(1)
+    .executeTakeFirst();
+  const through = previous?.statementDate ?? bank.openingStatementDate;
+  if (
+    !through ||
+    statementDate <= through ||
+    previous?.status === "In Progress"
+  ) {
+    throw new RuleError({
+      message:
+        "Finish the previous reconciliation and choose a later statement date."
+    });
+  }
+  const settings = await db
+    .selectFrom("companySettings")
+    .select("accountingCutoverDate")
+    .where("id", "=", companyId)
+    .executeTakeFirstOrThrow();
+  if (
+    !settings.accountingCutoverDate ||
+    statementDate < settings.accountingCutoverDate ||
+    statementDate >
+      datetime.today(await getCompanyTimeZone(db, companyId)).toString()
+  ) {
+    throw new RuleError({
+      message:
+        "Choose a statement date between accounting activation and today."
+    });
+  }
+  // A Locked period is awaiting its final checks, including this reconciliation.
+  const period = await db
+    .selectFrom("accountingPeriod")
+    .select("id")
+    .where("companyId", "=", companyId)
+    .where("startDate", "<=", statementDate)
+    .where("endDate", ">=", statementDate)
+    .where("closeStatus", "!=", "Closed")
+    .where("closedAt", "is", null)
+    .forShare()
+    .executeTakeFirst();
+  if (!period)
+    throw new RuleError({
+      message: "Select a statement date in an open or locked period."
+    });
+  checkBankAmount(
+    endingStatementBalance,
+    await bankCurrencyDecimals(ctx, bank.currencyCode)
+  );
+  const beginningBalance =
+    previous?.endingStatementBalance ?? bank.openingStatementBalance;
+  const reconciliationId = await withTransaction(db, (trx) =>
+    getNextSequenceInTransaction(trx, "bankReconciliation", companyId)
+  );
+  return db
+    .insertInto("bankReconciliation")
+    .values({
+      ...input,
+      companyId,
+      reconciliationId,
+      accountingPeriodId: period.id,
+      beginningBalance,
+      clearedBalance: beginningBalance,
+      createdBy: ctx.auditUserId
+    })
+    .returning(["id", "reconciliationId"])
+    .executeTakeFirstOrThrow();
+}
+
+// Use the same lock order as close and register edits. The bank row also
+// serializes statement imports, including transactions that arrive during close.
+async function reconciliationContext(
+  ctx: ServiceContext,
+  key: BankReconciliationKey
+) {
+  const { id, bankAccountId } = key;
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  const bank = await lockBankAccount(ctx, bankAccountId);
+  const reconciliation = await bankReconciliations(ctx, bankAccountId)
+    .select([
+      "id",
+      "statementDate",
+      "status",
+      "completedAt",
+      "beginningBalance",
+      "endingStatementBalance",
+      "reconciliationId"
+    ])
+    .where("id", "=", id)
+    .executeTakeFirst();
+  if (!reconciliation)
+    throw new NotFoundError({ message: "Bank reconciliation not found." });
+  const previous = await bankReconciliations(ctx, bankAccountId)
+    .select("statementDate")
+    .where("statementDate", "<", reconciliation.statementDate)
+    .orderBy("statementDate", "desc")
+    .limit(1)
+    .executeTakeFirst();
+  const through = previous?.statementDate ?? bank.openingStatementDate;
+  if (!through || !bank.openingStatementDate)
+    throw new RuleError({ message: "Set the opening statement date." });
+  const account = await db
+    .selectFrom("account")
+    .select("class")
+    .where("companyGroupId", "=", ctx.company.groupId)
+    .where("id", "=", bank.glAccountId)
+    .executeTakeFirstOrThrow();
+  if (!isAccountClass(account.class))
+    throw new RuleError({ message: "The bank account needs a ledger class." });
+  const accountClass = account.class;
+  const currencyDecimals = await bankCurrencyDecimals(ctx, bank.currencyCode);
+  const statementLines = await db
+    .selectFrom("bankStatementLine as s")
+    .leftJoin("bankReconciliationMatchStatementLine as m", (join) =>
+      join
+        .onRef("s.companyId", "=", "m.companyId")
+        .onRef("s.id", "=", "m.bankStatementLineId")
+    )
+    .select([
+      "s.id",
+      "s.transactionDate",
+      "s.amount",
+      "s.currencyCode",
+      "s.memo",
+      "s.reference",
+      "s.checkNumber",
+      "s.counterpartyName",
+      "s.matchStatus as status",
+      "m.matchId"
+    ])
+    .where("s.companyId", "=", companyId)
+    .where("s.bankAccountId", "=", bankAccountId)
+    .where("s.transactionDate", ">", through)
+    .where("s.transactionDate", "<=", reconciliation.statementDate)
+    .orderBy("s.transactionDate")
+    .orderBy("s.id")
+    .execute();
+  const postings = db
+    .selectFrom("journalLine as l")
+    .innerJoin("journal as j", (join) =>
+      join
+        .onRef("j.id", "=", "l.journalId")
+        .onRef("j.companyId", "=", "l.companyId")
+    )
+    .where("l.companyId", "=", companyId)
+    .where("l.accountId", "=", bank.glAccountId)
+    .where("j.status", "in", [...GL_JOURNAL_STATUSES])
+    .where("j.postingDate", "<=", reconciliation.statementDate);
+  // Opening postings are part of the book balance. They are already
+  // covered by the opening statement and cannot clear a second time.
+  const totals = await postings
+    .select(sql<number>`coalesce(sum(l.amount), 0)`.as("book"))
+    .executeTakeFirstOrThrow();
+  const candidates = await postings
+    .leftJoin("bankReconciliationMatchJournalLine as m", (join) =>
+      join
+        .onRef("m.companyId", "=", "l.companyId")
+        .onRef("m.journalLineId", "=", "l.id")
+    )
+    .leftJoin("bankReconciliationMatch as g", (join) =>
+      join
+        .onRef("g.companyId", "=", "m.companyId")
+        .onRef("g.id", "=", "m.matchId")
+    )
+    .leftJoin("bankReconciliation as r", (join) =>
+      join
+        .onRef("r.companyId", "=", "g.companyId")
+        .onRef("r.id", "=", "g.bankReconciliationId")
+    )
+    .leftJoin("payment as p", (join) =>
+      join
+        .onRef("p.companyId", "=", "l.companyId")
+        .onRef("p.id", "=", "l.documentId")
+        .on("l.documentType", "=", "Payment")
+    )
+    .select([
+      "l.id",
+      "l.journalId",
+      "j.postingDate",
+      "l.amount",
+      "l.description",
+      "l.externalDocumentId as reference",
+      "p.checkNumber",
+      "m.matchId",
+      "g.bankReconciliationId"
+    ])
+    .where("j.postingDate", ">", bank.openingStatementDate)
+    .where((eb) =>
+      eb.or([
+        eb("m.id", "is", null),
+        eb("r.statementDate", ">=", reconciliation.statementDate)
+      ])
+    )
+    .orderBy("j.postingDate")
+    .orderBy("l.id")
+    .execute();
+  // A payment that clears next month is still outstanding on this statement.
+  const journalLines = candidates.map(
+    ({ bankReconciliationId, matchId, ...line }) => ({
+      ...line,
+      accountClass,
+      currencyCode: bank.currencyCode,
+      matchId: bankReconciliationId === id ? matchId : null
+    })
+  );
+  return {
+    reconciliation,
+    currencyDecimals,
+    through,
+    statementLines,
+    journalLines,
+    glBookBalanceAtStatementDate: debitSigned(accountClass, totals.book)
+  };
+}
+
+function reconciliationSummary(
+  data: Awaited<ReturnType<typeof reconciliationContext>>
+) {
+  const {
+    reconciliation,
+    currencyDecimals,
+    statementLines,
+    journalLines,
+    glBookBalanceAtStatementDate
+  } = data;
+  return computeReconciliationSummary({
+    currencyDecimals,
+    beginningBalance: reconciliation.beginningBalance,
+    endingStatementBalance: reconciliation.endingStatementBalance,
+    clearedStatementLines: statementLines.filter(
+      (line) => line.status === "Matched" && line.matchId
+    ),
+    unmatchedStatementLineCount: statementLines.filter(
+      (line) =>
+        line.status === "Unmatched" ||
+        (line.status === "Matched" && !line.matchId)
+    ).length,
+    unreconciledJournalLinesAtOrBeforeStatementDate: journalLines.filter(
+      (line) => !line.matchId
+    ),
+    glBookBalanceAtStatementDate
+  });
+}
+
+export async function getBankReconciliation(
+  ctx: ServiceContext,
+  key: BankReconciliationKey
+) {
+  const data = await reconciliationContext(ctx, key);
+  const { reconciliation, currencyDecimals, statementLines, journalLines } =
+    data;
+  return {
+    ...reconciliation,
+    statementLines,
+    journalLines,
+    summary: reconciliationSummary(data),
+    suggestions: suggestExactMatches(
+      statementLines,
+      journalLines.filter((line) => !line.matchId),
+      { currencyDecimals }
+    )
+  };
+}
+
+function requireInProgress(
+  status: Database["public"]["Enums"]["bankReconciliationStatus"]
+) {
+  if (status !== "In Progress")
+    throw new RuleError({
+      message: "Reopen the completed reconciliation before changing it."
+    });
+}
+
+export async function matchBankReconciliationLines(
+  ctx: ServiceContext,
+  input: z.infer<typeof bankMatchInput>
+) {
+  const db = ctx.asSystem.pg;
+  const { bankAccountId, id, statementLineIds, journalLineIds } = input;
+  const companyId = ctx.company.id;
+  const createdBy = ctx.auditUserId;
+  const data = await reconciliationContext(ctx, input);
+  requireInProgress(data.reconciliation.status);
+  const statements = new Set(statementLineIds);
+  const postings = new Set(journalLineIds);
+  const statementLines = data.statementLines.filter(
+    (line) => statements.has(line.id) && !line.matchId
+  );
+  const journalLines = data.journalLines.filter(
+    (line) => postings.has(line.id) && !line.matchId
+  );
+  if (
+    statementLines.length !== statementLineIds.length ||
+    journalLines.length !== journalLineIds.length
+  ) {
+    throw new ConflictError({
+      message: "Select only uncleared lines on this reconciliation."
+    });
+  }
+  const validation = validateMatchGroup({
+    statementLines,
+    journalLines,
+    matchSource: "Manual",
+    currencyDecimals: data.currencyDecimals
+  });
+  if (!validation.valid) throw new RuleError({ message: validation.reason });
+  const match = await db
+    .insertInto("bankReconciliationMatch")
+    .values({ companyId, bankAccountId, bankReconciliationId: id, createdBy })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  const group = { companyId, createdBy, matchId: match.id };
+  await db
+    .insertInto("bankReconciliationMatchStatementLine")
+    .values(
+      statementLineIds.map((bankStatementLineId) => ({
+        ...group,
+        bankAccountId,
+        bankStatementLineId
+      }))
+    )
+    .execute();
+  await db
+    .insertInto("bankReconciliationMatchJournalLine")
+    .values(
+      journalLineIds.map((journalLineId) => ({ ...group, journalLineId }))
+    )
+    .execute();
+  const changed = await db
+    .updateTable("bankStatementLine")
+    .set({
+      matchStatus: "Matched",
+      updatedBy: createdBy,
+      updatedAt: sql`now()`
+    })
+    .where("id", "in", statementLineIds)
+    .where("companyId", "=", companyId)
+    .where("bankAccountId", "=", bankAccountId)
+    .where(
+      "matchStatus",
+      "in",
+      bankStatementLineMatchStatus.from("Matched", ["Unmatched"])
+    )
+    .returning("id")
+    .execute();
+  if (changed.length !== statementLineIds.length)
+    throw new ConflictError({
+      message: "The statement changed. Refresh the reconciliation."
+    });
+  return match;
+}
+
+export async function unmatchBankReconciliationGroup(
+  ctx: ServiceContext,
+  input: BankReconciliationKey & { matchId: string }
+) {
+  const db = ctx.asSystem.pg;
+  const { bankAccountId, id, matchId } = input;
+  const companyId = ctx.company.id;
+  const data = await reconciliationContext(ctx, input);
+  requireInProgress(data.reconciliation.status);
+  const ids = data.statementLines
+    .filter((line) => line.matchId === matchId)
+    .map((line) => line.id);
+  if (!ids.length) throw new NotFoundError({ message: "Match not found." });
+  const changed = await db
+    .updateTable("bankStatementLine")
+    .set({
+      matchStatus: "Unmatched",
+      updatedBy: ctx.auditUserId,
+      updatedAt: sql`now()`
+    })
+    .where("id", "in", ids)
+    .where("companyId", "=", companyId)
+    .where("bankAccountId", "=", bankAccountId)
+    .where(
+      "matchStatus",
+      "in",
+      bankStatementLineMatchStatus.from("Unmatched", ["Matched"])
+    )
+    .returning("id")
+    .execute();
+  if (changed.length !== ids.length)
+    throw new ConflictError({
+      message: "The statement changed. Refresh the reconciliation."
+    });
+  return db
+    .deleteFrom("bankReconciliationMatch")
+    .where("companyId", "=", companyId)
+    .where("bankAccountId", "=", bankAccountId)
+    .where("bankReconciliationId", "=", id)
+    .where("id", "=", matchId)
+    .returning("id")
+    .executeTakeFirstOrThrow();
+}
+
+export async function completeBankReconciliation(
+  ctx: ServiceContext,
+  key: BankReconciliationKey
+) {
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  await lockPeriodLifecycle(db, companyId);
+  const data = await reconciliationContext(ctx, key);
+  requireInProgress(data.reconciliation.status);
+  const summary = reconciliationSummary(data);
+  if (!summary.isBalanced)
+    throw new RuleError({
+      message:
+        "Resolve unmatched transactions and both the statement and ledger differences."
+    });
+  return db
+    .updateTable("bankReconciliation")
+    .set({
+      status: "Completed",
+      completedBy: ctx.auditUserId,
+      completedAt: sql`now()`,
+      clearedBalance: summary.clearedBalance
+    })
+    .where("companyId", "=", companyId)
+    .where("bankAccountId", "=", key.bankAccountId)
+    .where("id", "=", key.id)
+    .where(
+      "status",
+      "in",
+      bankReconciliationStatus.from("Completed", ["In Progress"])
+    )
+    .returning(["id", "status"])
+    .executeTakeFirstOrThrow();
+}
+
+export async function reopenBankReconciliation(
+  ctx: ServiceContext,
+  key: BankReconciliationKey
+) {
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  await lockPeriodLifecycle(db, companyId);
+  const { reconciliation, through } = await reconciliationContext(ctx, key);
+  const later = await bankReconciliations(ctx, key.bankAccountId)
+    .select("id")
+    .where("statementDate", ">", reconciliation.statementDate)
+    .executeTakeFirst();
+  if (later || reconciliation.status !== "Completed")
+    throw new RuleError({
+      message: "Only the latest completed reconciliation can be reopened."
+    });
+  const closed = await db
+    .selectFrom("accountingPeriod")
+    .select("id")
+    .where("companyId", "=", companyId)
+    .where("startDate", "<=", reconciliation.statementDate)
+    .where("endDate", ">", through)
+    .where((eb) =>
+      eb.or([eb("closeStatus", "=", "Closed"), eb("closedAt", "is not", null)])
+    )
+    .executeTakeFirst();
+  if (closed)
+    throw new RuleError({
+      message: "This reconciliation covers a closed accounting period."
+    });
+  return db
+    .updateTable("bankReconciliation")
+    .set({
+      status: "In Progress",
+      reopenedBy: ctx.auditUserId,
+      reopenedAt: sql`now()`
+    })
+    .where("companyId", "=", companyId)
+    .where("bankAccountId", "=", key.bankAccountId)
+    .where("id", "=", key.id)
+    .where(
+      "status",
+      "in",
+      bankReconciliationStatus.from("In Progress", ["Completed"])
+    )
+    .returning(["id", "status"])
+    .executeTakeFirstOrThrow();
 }
 
 // -- Tax codes, authorities and registrations --

@@ -3,13 +3,22 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { createUnbookedCompany } from "@tests/helpers/accounting-activation";
+import { seedBatch } from "@tests/helpers/company";
 import type { Db } from "@tests/helpers/database";
 import { systemServiceOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
 import {
+  completeBankReconciliation,
+  createBankReconciliation,
+  deleteBankReconciliation,
   getBankAccounts,
+  getBankReconciliation,
+  getBankReconciliations,
   importBankStatementFile,
   importBankStatementLines,
+  matchBankReconciliationLines,
+  reopenBankReconciliation,
+  unmatchBankReconciliationGroup,
   upsertBankAccount
 } from "~/modules/accounting/accounting.server";
 
@@ -31,6 +40,157 @@ async function fixture(db: Db) {
   };
   return { ...f, ctx, account, line, sales: f.account("sales") };
 }
+
+async function openReconciliation(db: Db, openingStatementBalance = 0) {
+  const f = await fixture(db);
+  const { ctx, companyId, account, line, sales, today, cutoverDate } = f;
+  const { id: bankAccountId } = (
+    await upsertBankAccount(ctx, { ...account, openingStatementBalance })
+  ).unwrap();
+  await seedBatch({ db }, async (trx) => {
+    await trx
+      .updateTable("companySettings")
+      .set({ accountingCutoverDate: cutoverDate })
+      .where("id", "=", companyId)
+      .execute();
+    await trx
+      .insertInto("sequence")
+      .values({
+        table: "bankReconciliation",
+        name: "Bank Reconciliation",
+        prefix: "BR-",
+        companyId
+      })
+      .execute();
+    const period = await trx
+      .insertInto("accountingPeriod")
+      .values({
+        startDate: cutoverDate,
+        endDate: today,
+        status: "Active",
+        companyId,
+        createdBy: "system"
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    const journal = await trx
+      .insertInto("journal")
+      .values({
+        journalEntryId: "RECEIPT",
+        accountingPeriodId: period.id,
+        companyId,
+        sourceType: "Manual",
+        status: "Posted",
+        postingDate: today,
+        createdBy: "system"
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    await trx
+      .insertInto("journalLine")
+      .values(
+        [
+          { accountId: account.glAccountId, amount: 25 },
+          { accountId: account.glAccountId, amount: 75 },
+          { accountId: sales, amount: 100 }
+        ].map((row) => ({
+          ...row,
+          quantity: 1,
+          journalId: journal.id,
+          journalLineReference: journal.id,
+          companyId
+        }))
+      )
+      .execute();
+  });
+  const batch = {
+    bankAccountId,
+    dryRun: false,
+    lines: [
+      { ...line, amount: 60 },
+      { ...line, externalId: "002", amount: 40 }
+    ]
+  };
+  (await importBankStatementLines(ctx, batch)).unwrap();
+  const statement = {
+    bankAccountId,
+    statementDate: today,
+    endingStatementBalance: openingStatementBalance + 100
+  };
+  const { id } = (await createBankReconciliation(ctx, statement)).unwrap();
+  const key = { bankAccountId, id };
+  const detail = (await getBankReconciliation(ctx, key)).unwrap();
+  const group = {
+    ...key,
+    statementLineIds: detail.statementLines.map((l) => l.id),
+    journalLineIds: detail.journalLines.map((l) => l.id)
+  };
+  return { ...f, batch, key, group, statement, detail };
+}
+
+test("a split deposit clears once, can be undone before completion and freezes the statement until reopened", async ({
+  db
+}) => {
+  const { ctx, group, key, detail, batch, statement } =
+    await openReconciliation(db);
+  expect(detail.journalLines).toHaveLength(2);
+  expect(detail.statementLines).toHaveLength(2);
+  expect((await completeBankReconciliation(ctx, key)).isErr()).toBe(true);
+  expect(
+    (
+      await matchBankReconciliationLines(ctx, {
+        ...group,
+        journalLineIds: group.journalLineIds.slice(1)
+      })
+    ).isErr()
+  ).toBe(true);
+  const { id: matchId } = (
+    await matchBankReconciliationLines(ctx, group)
+  ).unwrap();
+  expect((await matchBankReconciliationLines(ctx, group)).isErr()).toBe(true);
+  expect((await deleteBankReconciliation(ctx, key)).isErr()).toBe(true);
+  (await unmatchBankReconciliationGroup(ctx, { ...key, matchId })).unwrap();
+  const matched = (await matchBankReconciliationLines(ctx, group)).unwrap();
+  const completed = await Promise.all([
+    completeBankReconciliation(ctx, key),
+    completeBankReconciliation(ctx, key)
+  ]);
+  expect(completed.filter((x) => x.isOk())).toHaveLength(1);
+  expect(
+    (await getBankReconciliation(ctx, key)).unwrap().summary
+  ).toMatchObject({ difference: 0, bookVariance: 0, isBalanced: true });
+  expect(
+    (
+      await unmatchBankReconciliationGroup(ctx, { ...key, matchId: matched.id })
+    ).isErr()
+  ).toBe(true);
+  expect((await createBankReconciliation(ctx, statement)).isErr()).toBe(true);
+  expect((await importBankStatementLines(ctx, batch)).unwrap().skipped).toBe(2);
+  expect(
+    (
+      await importBankStatementLines(ctx, {
+        ...batch,
+        lines: [{ ...batch.lines[0]!, externalId: "late" }]
+      })
+    ).isErr()
+  ).toBe(true);
+  (await reopenBankReconciliation(ctx, key)).unwrap();
+  (
+    await unmatchBankReconciliationGroup(ctx, { ...key, matchId: matched.id })
+  ).unwrap();
+  expect((await deleteBankReconciliation(ctx, key)).isErr()).toBe(true);
+});
+
+test("discarding an empty draft releases the date without deleting imported transactions", async ({
+  db
+}) => {
+  const { ctx, key, statement, batch } = await openReconciliation(db);
+  expect((await getBankReconciliations(ctx, {})).unwrap()).toMatchObject([key]);
+  (await deleteBankReconciliation(ctx, key)).unwrap();
+  expect((await getBankReconciliations(ctx, {})).unwrap()).toEqual([]);
+  (await createBankReconciliation(ctx, statement)).unwrap();
+  expect((await importBankStatementLines(ctx, batch)).unwrap().skipped).toBe(2);
+});
 
 test("file and API imports share bank IDs, retain repeated fees and never silently skip a malformed row", async ({
   db
@@ -79,6 +239,17 @@ test("file and API imports share bank IDs, retain repeated fees and never silent
       })
     ).unwrap().skipped
   ).toBe(1);
+});
+
+test("a zero statement difference cannot hide an opening balance missing from the ledger", async ({
+  db
+}) => {
+  const { ctx, key, group } = await openReconciliation(db, 1);
+  (await matchBankReconciliationLines(ctx, group)).unwrap();
+  expect(
+    (await getBankReconciliation(ctx, key)).unwrap().summary
+  ).toMatchObject({ difference: 0, bookVariance: 1, isBalanced: false });
+  expect((await completeBankReconciliation(ctx, key)).isErr()).toBe(true);
 });
 
 test("a register needs a unique active bank leaf in the company's chart and its base currency", async ({

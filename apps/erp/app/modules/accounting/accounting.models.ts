@@ -124,6 +124,45 @@ export const bankStatementFormValidator = bankStatementFileInput
       .optional()
   });
 
+export const newBankReconciliationInput = z.object({
+  bankAccountId: z.string().min(1),
+  statementDate: bankDate,
+  endingStatementBalance: z.number()
+});
+
+export const bankReconciliationInput = z.object({
+  bankAccountId: z.string().min(1),
+  id: z.string().min(1)
+});
+
+const bankLineIds = z
+  .array(z.string().min(1))
+  .min(1)
+  .max(500)
+  .refine((ids) => new Set(ids).size === ids.length, "Select each line once.");
+export const bankMatchInput = bankReconciliationInput.extend({
+  statementLineIds: bankLineIds,
+  journalLineIds: bankLineIds
+});
+
+export const bankReconciliationFormValidator =
+  newBankReconciliationInput.extend({
+    endingStatementBalance: zfd.numeric(
+      newBankReconciliationInput.shape.endingStatementBalance
+    )
+  });
+
+export const bankReconciliationKeyValidator = bankReconciliationInput.omit({
+  id: true
+});
+export const bankMatchFormValidator = bankReconciliationKeyValidator.extend({
+  statementLineIds: zfd.repeatable(bankLineIds),
+  journalLineIds: zfd.repeatable(bankLineIds)
+});
+export const bankUnmatchFormValidator = bankReconciliationKeyValidator.extend({
+  matchId: z.string().min(1)
+});
+
 export const macrsPropertyClasses = [
   "3",
   "5",
