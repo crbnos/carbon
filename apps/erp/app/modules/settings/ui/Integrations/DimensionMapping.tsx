@@ -137,6 +137,17 @@ export function DimensionMapping({
   const slotsFetcher = useAction({
     onSuccess: () => toast.success(t`Updated dimension sync settings`)
   });
+  // The tab answers each row's save: a saved row moves section and unmounts
+  // before its own answer renders. One fetcher drops an answer it is still
+  // waiting for when it posts again, so every row waits while one saves.
+  const valueSave = useAction<DimensionValueSaveData>({
+    onSuccess: ({ data }) =>
+      toast.success(
+        data?.count === 0
+          ? t`Cleared dimension value mapping`
+          : t`Saved dimension value mapping`
+      )
+  });
   const permissions = usePermissions();
   const canUpdate = permissions.has(Permissions.Settings.Integrations.Edit);
   const [showMatchDrawer, setShowMatchDrawer] = useState(false);
@@ -373,6 +384,7 @@ export function DimensionMapping({
           {unmapped.map((value) => (
             <DimensionValueMappingRowForm
               key={`${value.dimensionId}:${value.valueId}`}
+              valueSave={valueSave}
               dimensionId={value.dimensionId}
               dimensionName={dimensionName(value.dimensionId)}
               valueId={value.valueId}
@@ -397,7 +409,10 @@ export function DimensionMapping({
         >
           {mappings.map((mapping) => (
             <DimensionValueMappingRowForm
-              key={mapping.id}
+              // A form keeps the defaults it mounted with: a new key when the
+              // value is re-mapped elsewhere keeps the row showing what is stored.
+              key={`${mapping.id}:${mapping.externalId}`}
+              valueSave={valueSave}
               dimensionId={mapping.dimensionId}
               dimensionName={dimensionName(mapping.dimensionId)}
               valueId={mapping.valueId}
@@ -595,6 +610,8 @@ function MappingSection({
   );
 }
 
+type DimensionValueSaveData = { data: { count: number } | null };
+
 /**
  * One Carbon dimension value → provider option row. Each row is its own
  * ValidatedForm posting intent=upsert-dimension-value-mapping; the
@@ -603,6 +620,7 @@ function MappingSection({
  * account-mapping row form).
  */
 function DimensionValueMappingRowForm({
+  valueSave,
   dimensionId,
   dimensionName,
   valueId,
@@ -612,6 +630,7 @@ function DimensionValueMappingRowForm({
   target,
   canUpdate
 }: {
+  valueSave: ReturnType<typeof useAction<DimensionValueSaveData>>;
   dimensionId: string;
   dimensionName: string;
   valueId: string;
@@ -622,9 +641,6 @@ function DimensionValueMappingRowForm({
   canUpdate: boolean;
 }) {
   const { t } = useLingui();
-  const fetcher = useAction({
-    onSuccess: () => toast.success(t`Saved dimension value mapping`)
-  });
   const [selectedName, setSelectedName] = useState<string | null>(
     currentExternalId ? currentExternalName : null
   );
@@ -659,12 +675,13 @@ function DimensionValueMappingRowForm({
     <ValidatedForm
       validator={dimensionValueMappingUpsertValidator}
       method="post"
-      fetcher={fetcher}
+      fetcher={valueSave}
       defaultValues={{
         intent: "upsert-dimension-value-mapping",
         dimensionId,
         valueId,
-        externalId: currentExternalId ?? undefined
+        externalId: currentExternalId ?? undefined,
+        loadedExternalId: currentExternalId ?? undefined
       }}
       className="flex w-full items-center gap-3 p-3"
     >
@@ -676,6 +693,11 @@ function DimensionValueMappingRowForm({
       <input type="hidden" name="dimensionId" value={dimensionId} />
       <input type="hidden" name="valueId" value={valueId} />
       <input type="hidden" name="externalName" value={selectedName ?? ""} />
+      <input
+        type="hidden"
+        name="loadedExternalId"
+        value={currentExternalId ?? ""}
+      />
       <div className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-sm font-medium">
           {valueLabel ?? valueId}
@@ -708,7 +730,7 @@ function DimensionValueMappingRowForm({
         size="sm"
         variant="secondary"
         className="shrink-0"
-        isDisabled={!canUpdate}
+        isDisabled={!canUpdate || valueSave.isPending}
         hideShortcutKey
       >
         <Trans>Save</Trans>
