@@ -1,0 +1,471 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+import { Permissions } from "@carbon/database/access";
+import {
+  journalLineBankAmount,
+  validateMatchGroup
+} from "@carbon/database/banking/match-planner";
+import { useAction } from "@carbon/query";
+import {
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  Checkbox,
+  DropdownMenuIcon,
+  DropdownMenuItem,
+  Table,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  Tbody,
+  Td,
+  Th,
+  Thead,
+  Tr
+} from "@carbon/react";
+import { Trans, useLingui } from "@lingui/react/macro";
+import { useState } from "react";
+import { LuRotateCcw, LuTrash, LuUpload } from "react-icons/lu";
+import { Link } from "react-router";
+import { DateTime, Hyperlink } from "~/components";
+import { DocumentPage, DocumentPageHeader } from "~/components/DocumentPage";
+import { Confirm } from "~/components/Modals";
+import Money from "~/components/Money";
+import { useCurrencyDecimals, usePermissions } from "~/hooks";
+import type {
+  getBankAccounts,
+  getBankReconciliation
+} from "~/modules/accounting/accounting.service";
+import { path } from "~/utils/path";
+import BankReconciliationStatus from "./BankReconciliationStatus";
+
+type Reconciliation = Awaited<ReturnType<typeof getBankReconciliation>>;
+type WorkspaceProps = {
+  bank: Awaited<ReturnType<typeof getBankAccounts>>[number];
+  reconciliation: Reconciliation;
+};
+type Line =
+  | Reconciliation["statementLines"][number]
+  | Reconciliation["journalLines"][number];
+
+function Lines({
+  title,
+  lines,
+  selected,
+  toggle
+}: {
+  title: string;
+  lines: Line[];
+  selected?: Set<string>;
+  toggle?: (id: string) => void;
+}) {
+  const { t } = useLingui();
+  return (
+    <Card className="min-w-0">
+      <CardHeader>
+        <CardTitle>
+          {title} ({lines.length})
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        {lines.length ? (
+          <Table>
+            <Thead>
+              <Tr>
+                {toggle && (
+                  <Th>
+                    <span className="sr-only">
+                      <Trans>Select</Trans>
+                    </span>
+                  </Th>
+                )}
+                <Th>
+                  <Trans>Date</Trans>
+                </Th>
+                <Th>
+                  <Trans>Description</Trans>
+                </Th>
+                <Th className="text-right">
+                  <Trans>Amount</Trans>
+                </Th>
+              </Tr>
+            </Thead>
+            <Tbody>
+              {lines.map((line) => {
+                const date =
+                  "transactionDate" in line
+                    ? line.transactionDate
+                    : line.postingDate;
+                const label =
+                  ("memo" in line
+                    ? line.memo || line.counterpartyName
+                    : line.description) ||
+                  line.reference ||
+                  t`Transaction`;
+                const amount =
+                  "accountClass" in line
+                    ? journalLineBankAmount(line.accountClass, line.amount)
+                    : line.amount;
+                return (
+                  <Tr key={line.id}>
+                    {toggle && (
+                      <Td>
+                        <Checkbox
+                          aria-label={t`Select ${label} on ${date} for ${amount}`}
+                          isChecked={selected?.has(line.id)}
+                          onCheckedChange={() => toggle(line.id)}
+                        />
+                      </Td>
+                    )}
+                    <Td>
+                      <DateTime value={date} variant="date" />
+                    </Td>
+                    <Td className="max-w-xs">
+                      {"journalId" in line ? (
+                        <Hyperlink to={path.to.journalEntry(line.journalId)}>
+                          {label}
+                        </Hyperlink>
+                      ) : (
+                        <div className="truncate">{label}</div>
+                      )}
+                      <div className="truncate text-xs text-muted-foreground">
+                        {line.checkNumber
+                          ? t`Check ${line.checkNumber}`
+                          : line.reference !== label
+                            ? line.reference
+                            : null}
+                      </div>
+                    </Td>
+                    <Td className="text-right">
+                      <Money value={amount} currency={line.currencyCode} />
+                    </Td>
+                  </Tr>
+                );
+              })}
+            </Tbody>
+          </Table>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            <Trans>No transactions</Trans>
+          </p>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+export default function BankReconciliationWorkspace({
+  bank,
+  reconciliation
+}: WorkspaceProps) {
+  const { t } = useLingui();
+  const permissions = usePermissions();
+  const {
+    id,
+    reconciliationId,
+    status,
+    summary,
+    statementLines,
+    journalLines
+  } = reconciliation;
+  const bankAccountId = bank.id;
+  const currency = bank.currencyCode;
+  const decimals = useCurrencyDecimals(currency);
+  const open = status === "In Progress";
+  const canEdit =
+    open && permissions.has(Permissions.Accounting.BankReconciliation.Edit);
+  const full = permissions.has(Permissions.Accounting.BankReconciliation.Full);
+  const [confirm, setConfirm] = useState<
+    "complete" | "reopen" | "delete" | null
+  >(null);
+  const [selected, setSelected] = useState(new Set<string>());
+  const match = useAction({ onSuccess: () => setSelected(new Set()) });
+  const unmatch = useAction();
+  const busy = match.isPending || unmatch.isPending;
+  const toggle = (lineId: string) =>
+    setSelected((current) => {
+      const next = new Set(current);
+      if (!next.delete(lineId)) next.add(lineId);
+      return next;
+    });
+  const statements = statementLines.filter(
+    (line) => !line.matchId && line.status === "Unmatched"
+  );
+  const postings = journalLines.filter((line) => !line.matchId);
+  const chosenStatements = statements.filter((line) => selected.has(line.id));
+  const chosenPostings = postings.filter((line) => selected.has(line.id));
+  const validation = validateMatchGroup({
+    statementLines: chosenStatements,
+    journalLines: chosenPostings,
+    matchSource: "Manual",
+    currencyDecimals: decimals
+  });
+  const groups = new Map<string, Line[]>();
+  for (const line of [...statementLines, ...journalLines]) {
+    if (!line.matchId) continue;
+    const group = groups.get(line.matchId);
+    if (group) group.push(line);
+    else groups.set(line.matchId, [line]);
+  }
+  const facts = (items: [string, number][]) => (
+    <dl className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
+      {items.map(([label, value]) => (
+        <div key={label}>
+          <dt className="text-xs text-muted-foreground">{label}</dt>
+          <dd className="text-sm font-medium">
+            <Money value={value} currency={currency} />
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+  const title =
+    confirm === "delete"
+      ? t`Delete Reconciliation`
+      : confirm === "reopen"
+        ? t`Reopen Reconciliation`
+        : t`Complete Reconciliation`;
+  return (
+    <DocumentPage
+      header={
+        <DocumentPageHeader
+          title={reconciliationId}
+          status={<BankReconciliationStatus status={status} />}
+          meta={[
+            bank.name,
+            <DateTime
+              key="date"
+              value={reconciliation.statementDate}
+              variant="date"
+            />,
+            currency
+          ]}
+          actions={
+            open && (
+              <>
+                {permissions.has(
+                  Permissions.Accounting.BankReconciliation.Create
+                ) && (
+                  <Button asChild variant="secondary" leftIcon={<LuUpload />}>
+                    <Link
+                      to={`${path.to.importBankStatement}?${new URLSearchParams({ bankAccountId })}`}
+                    >
+                      <Trans>Import Statement</Trans>
+                    </Link>
+                  </Button>
+                )}
+                <Button
+                  isDisabled={!canEdit || !summary.isBalanced || busy}
+                  onClick={() => setConfirm("complete")}
+                >
+                  <Trans>Complete Reconciliation</Trans>
+                </Button>
+              </>
+            )
+          }
+          menuItems={
+            open ? (
+              <DropdownMenuItem
+                destructive
+                disabled={
+                  !full ||
+                  !!reconciliation.completedAt ||
+                  groups.size > 0 ||
+                  busy
+                }
+                onClick={() => setConfirm("delete")}
+              >
+                <DropdownMenuIcon icon={<LuTrash />} />
+                <Trans>Delete Reconciliation</Trans>
+              </DropdownMenuItem>
+            ) : (
+              <DropdownMenuItem
+                disabled={!full}
+                onClick={() => setConfirm("reopen")}
+              >
+                <DropdownMenuIcon icon={<LuRotateCcw />} />
+                <Trans>Reopen Reconciliation</Trans>
+              </DropdownMenuItem>
+            )
+          }
+        />
+      }
+    >
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <Trans>Statement Balance</Trans>
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {facts([
+            [t`Beginning Balance`, summary.beginningBalance],
+            [t`Cleared Deposits`, summary.clearedDeposits],
+            [t`Cleared Withdrawals`, summary.clearedWithdrawals],
+            [t`Cleared Balance`, summary.clearedBalance],
+            [t`Ending Balance`, summary.endingStatementBalance],
+            [t`Difference`, summary.difference]
+          ])}
+        </CardContent>
+      </Card>
+      <Card isCollapsible defaultCollapsed={summary.bookVariance === 0}>
+        <CardHeader>
+          <CardTitle>
+            <Trans>General Ledger Balance</Trans>
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {facts([
+            [t`Deposits in Transit`, summary.depositsInTransit],
+            [t`Outstanding Checks`, summary.outstandingChecks],
+            [t`Adjusted Balance`, summary.adjustedStatementBalance],
+            [t`GL Book Balance`, summary.glBookBalanceAtStatementDate],
+            [t`Difference`, summary.bookVariance]
+          ])}
+        </CardContent>
+      </Card>
+      <Tabs defaultValue={open ? "unmatched" : "matched"}>
+        <TabsList>
+          <TabsTrigger value="unmatched">
+            <Trans>Unmatched</Trans> ({statements.length + postings.length})
+          </TabsTrigger>
+          <TabsTrigger value="matched">
+            <Trans>Matched Groups</Trans> ({groups.size})
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="unmatched" className="space-y-4">
+          {canEdit && (
+            <match.Form
+              method="post"
+              action={path.to.bankReconciliationAction(id, "match")}
+              className="flex flex-wrap items-center gap-4"
+            >
+              <input type="hidden" name="bankAccountId" value={bankAccountId} />
+              {chosenStatements.map((line) => (
+                <input
+                  key={line.id}
+                  type="hidden"
+                  name="statementLineIds"
+                  value={line.id}
+                />
+              ))}
+              {chosenPostings.map((line) => (
+                <input
+                  key={line.id}
+                  type="hidden"
+                  name="journalLineIds"
+                  value={line.id}
+                />
+              ))}
+              <div className="flex-1">
+                {facts([
+                  [t`Statement Selected`, validation.statementTotal],
+                  [t`Ledger Selected`, validation.journalTotal],
+                  [t`Difference`, validation.variance]
+                ])}
+              </div>
+              <Button
+                type="submit"
+                variant="secondary"
+                isDisabled={
+                  busy ||
+                  !validation.valid ||
+                  chosenStatements.length > 500 ||
+                  chosenPostings.length > 500
+                }
+                isLoading={match.isPending}
+              >
+                <Trans>Match Selected</Trans>
+              </Button>
+            </match.Form>
+          )}
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+            <Lines
+              title={t`Bank Statement`}
+              lines={statements}
+              selected={selected}
+              toggle={canEdit && !busy ? toggle : undefined}
+            />
+            <Lines
+              title={t`General Ledger`}
+              lines={postings}
+              selected={selected}
+              toggle={canEdit && !busy ? toggle : undefined}
+            />
+          </div>
+        </TabsContent>
+        <TabsContent value="matched" className="space-y-4">
+          {!groups.size && (
+            <p className="text-sm text-muted-foreground">
+              <Trans>No matched groups</Trans>
+            </p>
+          )}
+          {Array.from(groups, ([matchId, lines], index) => (
+            <div key={matchId} className="space-y-2">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-medium">
+                  <Trans>Match {index + 1}</Trans>
+                </h3>
+                {canEdit && (
+                  <unmatch.Form
+                    method="post"
+                    action={path.to.bankReconciliationAction(id, "unmatch")}
+                  >
+                    <input
+                      type="hidden"
+                      name="bankAccountId"
+                      value={bankAccountId}
+                    />
+                    <input type="hidden" name="matchId" value={matchId} />
+                    <Button
+                      type="submit"
+                      variant="secondary"
+                      isDisabled={busy}
+                      isLoading={unmatch.isPending}
+                    >
+                      <Trans>Unmatch</Trans>
+                    </Button>
+                  </unmatch.Form>
+                )}
+              </div>
+              <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+                <Lines
+                  title={t`Bank Statement`}
+                  lines={lines.filter((line) => "transactionDate" in line)}
+                />
+                <Lines
+                  title={t`General Ledger`}
+                  lines={lines.filter((line) => "postingDate" in line)}
+                />
+              </div>
+            </div>
+          ))}
+        </TabsContent>
+      </Tabs>
+      <Confirm
+        isOpen={confirm !== null}
+        action={
+          confirm ? path.to.bankReconciliationAction(id, confirm) : undefined
+        }
+        title={title}
+        confirmText={title}
+        text={
+          confirm === "delete"
+            ? t`Delete ${reconciliationId}? Imported transactions will stay in the register.`
+            : confirm === "reopen"
+              ? t`Reopen ${reconciliationId} to change its matches?`
+              : t`Complete ${reconciliationId} and lock its matches?`
+        }
+        onSubmit={() => setConfirm(null)}
+        onCancel={() => setConfirm(null)}
+      >
+        <input type="hidden" name="bankAccountId" value={bankAccountId} />
+      </Confirm>
+    </DocumentPage>
+  );
+}

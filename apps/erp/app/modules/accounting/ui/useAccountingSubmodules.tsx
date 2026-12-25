@@ -87,6 +87,21 @@ export default function useAccountingSubmodules() {
         ]
       },
       {
+        name: t`Banking`,
+        routes: [
+          {
+            name: t`Bank Accounts`,
+            to: path.to.companyBankAccounts,
+            icon: <LuLandmark />
+          },
+          {
+            name: t`Bank Reconciliations`,
+            to: path.to.bankReconciliations,
+            icon: <LuScale />
+          }
+        ]
+      },
+      {
         name: t`Closing`,
         routes: [
           {

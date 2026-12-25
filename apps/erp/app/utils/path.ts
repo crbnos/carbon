@@ -630,6 +630,13 @@ export const path = {
     balanceSheet: `${x}/reports/balance-sheet`,
     balanceSheetLedger: (id: string) =>
       generatePath(`${x}/reports/balance-sheet/${id}`),
+    bankReconciliation: (id: string, bankAccountId: string) =>
+      `${generatePath(`${x}/bank-reconciliation/${id}`)}?${new URLSearchParams({ bankAccountId })}`,
+    bankReconciliationAction: (
+      id: string,
+      action: "match" | "unmatch" | "complete" | "reopen" | "delete"
+    ) => generatePath(`${x}/bank-reconciliation/${id}/${action}`),
+    bankReconciliations: `${x}/accounting/bank-reconciliations`,
     batchProperty: (itemId: string) =>
       generatePath(`${x}/inventory/batch-property/${itemId}/property`),
     batchPropertyOrder: (itemId: string) =>
@@ -1979,6 +1986,7 @@ export const path = {
     newAttributeCategory: `${x}/people/attributes/new`,
     newAttributeForCategory: (id: string) =>
       generatePath(`${x}/people/attributes/list/${id}/new`),
+    newBankReconciliation: `${x}/accounting/bank-reconciliations/new`,
     newBatch: `${x}/inventory/batches/new`,
     newBulkJob: `${x}/job/bulk/new`,
     // Create form lives at its own top-level route (like /x/part/new and
