@@ -3163,6 +3163,7 @@ const jobMaterialInput = z.object({
   kit: z.boolean(),
   order: z.number().min(0),
   quantity: z.number().min(0),
+  partsPerUnit: z.number().int().min(1).optional(),
   requiresBatchTracking: z.boolean(),
   requiresSerialTracking: z.boolean(),
   unitCost: z.number().min(0),
@@ -3180,6 +3181,8 @@ const jobMaterialInput = z.object({
  * When the job is already released (not Draft or Planned), the method's
  * requirements and the job's operation dependencies are recalculated; a
  * Draft or Planned job's estimates fill in at release.
+ *
+ * @param partsPerUnit - How many parts one unit of the material makes. Carbon sets quantity to 1 / partsPerUnit.
  *
  * @mcp
  */
@@ -3203,8 +3206,13 @@ export const createJobMaterial = defineServiceFn({
     if (isServiceError(job)) return job;
     if (parents) return parents;
 
+    const quantity = material.partsPerUnit
+      ? 1 / material.partsPerUnit
+      : material.quantity;
     const insert = await service.upsertJobMaterial(system, {
       ...material,
+      quantity,
+      partsPerUnit: material.partsPerUnit,
       companyId,
       createdBy: userId
     });
@@ -3258,6 +3266,8 @@ export const createJobMaterial = defineServiceFn({
  * requirements are recalculated, and for a Make to Order material on an
  * operation the job's operation dependencies too.
  *
+ * @param partsPerUnit - How many parts one unit of the material makes. Carbon sets quantity to 1 / partsPerUnit.
+ *
  * @mcp
  */
 export const updateJobMaterial = defineServiceFn({
@@ -3294,8 +3304,13 @@ export const updateJobMaterial = defineServiceFn({
     if (parents) return parents;
     const wasMakeToOrder = existing.data.methodType === "Make to Order";
 
+    const quantity = material.partsPerUnit
+      ? 1 / material.partsPerUnit
+      : material.quantity;
     const update = await service.upsertJobMaterial(system, {
       ...material,
+      quantity,
+      partsPerUnit: material.partsPerUnit,
       id,
       companyId,
       updatedBy: userId

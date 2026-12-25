@@ -5253,6 +5253,8 @@ export const upsertItemUnitSalePrice = defineServiceFn({
  * control on warn the call goes ahead and `notice` says why it would have
  * been held.
  *
+ * @param partsPerUnit - How many parts one unit of the material makes. Carbon sets quantity to 1 / partsPerUnit.
+ *
  * @mcp
  */
 export const createMethodMaterial = defineServiceFn({
@@ -5275,6 +5277,7 @@ export const createMethodMaterial = defineServiceFn({
     itemId: z.string().optional(),
     methodOperationId: z.string().optional(),
     quantity: z.number().min(0),
+    partsPerUnit: z.number().int().min(1).optional(),
     unitOfMeasureCode: z.string().min(1),
     storageUnitIds: z.record(z.string(), z.unknown()).nullable().optional(),
     customFields: customFieldValues.optional()
@@ -5290,13 +5293,20 @@ export const createMethodMaterial = defineServiceFn({
       [{ kind: "makeMethod", id: input.makeMethodId }]
     );
     if (!lock.ok) return new RuleError({ message: lock.message });
+    const quantity = input.partsPerUnit
+      ? 1 / input.partsPerUnit
+      : input.quantity;
     return service.withLockNotice(
       lock,
       unwrap(
         ctx,
         await service.upsertMethodMaterial(
           ctx.asCaller.supabase,
-          payload(ctx, input).forCreate()
+          payload(ctx, {
+            ...input,
+            quantity,
+            partsPerUnit: input.partsPerUnit
+          }).forCreate()
         )
       )
     );
@@ -5311,6 +5321,8 @@ export const createMethodMaterial = defineServiceFn({
  * and release control enforces it, or a change notice holds it; with release
  * control on warn the call goes ahead and `notice` says why it would have
  * been held.
+ *
+ * @param partsPerUnit - How many parts one unit of the material makes. Carbon sets quantity to 1 / partsPerUnit.
  *
  * @mcp
  */
@@ -5331,6 +5343,7 @@ export const updateMethodMaterial = defineServiceFn({
       itemId: z.string().optional(),
       methodOperationId: z.string().optional(),
       quantity: z.number().min(0),
+      partsPerUnit: z.number().int().min(1).optional(),
       unitOfMeasureCode: z.string().min(1),
       storageUnitIds: z.record(z.string(), z.unknown()).nullable().optional(),
       customFields: customFieldValues.optional()
@@ -5348,13 +5361,20 @@ export const updateMethodMaterial = defineServiceFn({
       ]
     );
     if (!lock.ok) return new RuleError({ message: lock.message });
+    const quantity = input.partsPerUnit
+      ? 1 / input.partsPerUnit
+      : input.quantity;
     return service.withLockNotice(
       lock,
       unwrap(
         ctx,
         await service.upsertMethodMaterial(
           ctx.asCaller.supabase,
-          payload(ctx, input).forUpdate()
+          payload(ctx, {
+            ...input,
+            quantity,
+            partsPerUnit: input.partsPerUnit
+          }).forUpdate()
         )
       )
     );

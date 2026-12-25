@@ -640,6 +640,7 @@ export const quoteMaterialValidator = z
     description: z.string().min(1, { message: "Description is required" }),
     quoteOperationId: zfd.text(z.string().optional()),
     quantity: zfd.numeric(z.number().min(0)),
+    partsPerUnit: zfd.numeric(z.number().int().min(1).optional()),
     storageUnitId: zfd.text(z.string().optional()),
     unitCost: zfd.numeric(z.number().min(0)),
     // Required, not optional-with-default: a form that omits it fails loudly

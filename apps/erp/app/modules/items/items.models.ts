@@ -513,6 +513,7 @@ export const methodMaterialValidator = z.object({
   methodCorrectionId: zfd.text(z.string().nullish()),
   // description: z.string().min(1, { message: "Description is required" }),
   quantity: zfd.numeric(z.number().min(0)),
+  partsPerUnit: zfd.numeric(z.number().int().min(1).optional()),
   unitOfMeasureCode: z
     .string()
     .min(1, { message: "Unit of Measure is required" }),
