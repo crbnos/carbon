@@ -1,0 +1,2432 @@
+{
+  "ability": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "accountingCutoverIgnoredInvoice": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "accountingCutoverItemCost": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "accountingPeriod": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "accountingPeriodBalance": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "accountingSyncOperation": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "accountingSyncTieOut": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "agentMessage": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "agentMessagePart": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "agentThread": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "apiKey": ["id", "createdAt", "createdBy (as a person hash)"],
+  "approvalRequest": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "approvalRule": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "assemblyComponentMapping": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "assemblyInstruction": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "assemblyInstructionStep": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "type",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "assemblyInstructionStepMaterial": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "assemblyInstructionStepSlide": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "assemblyInstructionStepTool": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "assemblyPlanJob": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt"
+  ],
+  "assemblyUnit": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "auditLogArchive": ["id", "createdAt"],
+  "balloon": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "batchProperty": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "capacityReservation": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "changeOrder": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "type",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "changeOrderActionTask": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "changeOrderAffectedItem": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "changeOrderRequiredAction": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "changeOrderSupersession": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "changeOrderType": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "charge": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "type",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "chargeLine": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "company": ["id", "name", "timezone"],
+  "companyUsage": ["id", "createdAt", "updatedAt"],
+  "configurationParameter": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "consumable": [
+    "id (as a record hash)",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "contractFinancingRequest": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "contractFinancingRequestEvent": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "contractor": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "contractorAbility": ["createdAt", "createdBy (as a person hash)"],
+  "costCenter": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "costLedger": ["id", "createdAt"],
+  "customer": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "customerAsset": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "customerBankAccount": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "customerContract": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "customerContractAmendment": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "customerContractFinancing": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "customerContractFinancingRate": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "customerContractFunding": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "customerContractInvoice": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "customerContractInvoiceLine": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "customerContractLaborRate": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "customerContractLedgerEntry": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "customerContractLine": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "customerContractRateCeiling": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "customerContractRevenue": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "customerItemPriceOverride": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "customerItemPriceOverrideBreak": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "customerItemRentalRate": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "customerStatus": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "customerType": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "customField": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "demandActual": ["createdAt", "createdBy (as a person hash)"],
+  "demandForecast": ["createdAt", "createdBy (as a person hash)"],
+  "demandForecastSource": ["id", "createdAt"],
+  "demandProjection": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "department": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "depreciationRun": ["id", "createdAt", "createdBy (as a person hash)"],
+  "document": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "type",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "documentEdit": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "documentExtraction": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "documentSection": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "documentTemplate": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "documentTransaction": ["id", "createdAt", "type"],
+  "earnedValuePeriod": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "employeeType": ["id", "createdAt", "updatedAt"],
+  "enforcementRule": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "enforcementRuleAcknowledgment": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)"
+  ],
+  "enforcementRuleItemAssignment": [
+    "createdAt",
+    "createdBy (as a person hash)"
+  ],
+  "enforcementRuleWorkCenterAssignment": [
+    "createdAt",
+    "createdBy (as a person hash)"
+  ],
+  "eventSystemSubscription": ["id", "createdAt"],
+  "exchangeRateOverride": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "externalIntegrationMapping": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "externalLink": ["id (as a record hash)", "createdAt"],
+  "fixedAsset": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "fixedAssetCipCost": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "fixedAssetClass": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "fixedAssetDisposal": ["id", "createdAt", "createdBy (as a person hash)"],
+  "fixedAssetTransfer": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "type",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "fixedAssetUsageLog": ["id", "createdAt", "createdBy (as a person hash)"],
+  "fixture": [
+    "id (as a record hash)",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "forceDeleteRequest": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "fulfillment": ["id", "createdAt", "createdBy (as a person hash)", "type"],
+  "gauge": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "gaugeCalibrationRecord": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "gaugeType": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "group": ["id", "createdAt", "updatedAt"],
+  "holiday": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "implementationCheckState": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "implementationFieldValue": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "implementationRow": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "indirectExpenseStatement": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)"
+  ],
+  "indirectPool": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "indirectPoolAccount": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "indirectRate": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "indirectRateRun": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "inspection": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "inspectionDocument": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "inspectionDocumentParameter": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "inspectionFeature": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "type",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "inspectionHistory": ["id", "createdAt", "createdBy (as a person hash)"],
+  "inspectionMeasurement": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "inspectionSample": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "inspectionSamplingPlan": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "inspectionTrackedEntity": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "integrationConnection": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "intercompanyEliminationLine": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "inventoryCount": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "inventoryCountLine": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "invite": ["id", "createdAt", "createdBy (as a person hash)"],
+  "invoiceSettlement": ["id", "createdAt", "createdBy (as a person hash)"],
+  "itarCertification": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "item": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "type",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "itemCost": ["createdAt", "createdBy (as a person hash)"],
+  "itemInspectionDocumentAssignment": [
+    "createdAt",
+    "createdBy (as a person hash)"
+  ],
+  "itemLedger": ["id", "createdAt", "createdBy (as a person hash)"],
+  "itemPlanning": ["createdAt", "createdBy (as a person hash)"],
+  "itemPostingGroup": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "itemPostingGroupResponsibility": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "itemRentalRate": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "itemReplenishment": ["createdAt", "createdBy (as a person hash)"],
+  "itemSerialSequence": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "itemShelfLife": ["createdAt", "createdBy (as a person hash)"],
+  "itemStorage": ["createdAt", "createdBy (as a person hash)"],
+  "itemSupersession": ["createdAt", "createdBy (as a person hash)"],
+  "itemUnitSalePrice": ["createdAt", "createdBy (as a person hash)"],
+  "job": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "jobCorrection": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "jobCorrectionTrigger": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "jobMakeMethod": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "jobMaterial": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "jobMaterialScrap": ["id", "createdAt", "createdBy (as a person hash)"],
+  "jobOperation": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "jobOperationBatch": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "jobOperationDependency": ["createdAt"],
+  "jobOperationNote": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "jobOperationParameter": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "jobOperationStep": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "type",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "jobOperationStepRecord": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "jobOperationStepRecordFile": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "jobOperationStepResult": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "jobOperationStepResultFile": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "jobOperationStepSlide": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "jobOperationTool": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "jobOperationTrackedEntity": ["createdAt", "createdBy (as a person hash)"],
+  "jobPause": ["id", "createdAt"],
+  "journal": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "journalLine": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "journalLineDimension": ["id", "createdAt"],
+  "kanban": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "labelTemplate": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "laborCategory": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "laborCategoryRate": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "lease": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "leaseEvent": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "leaseLine": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "leasePayment": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "leaseScheduleLine": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "location": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "machineStateChange": ["id", "createdAt"],
+  "maintenanceDispatch": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "maintenanceDispatchComment": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "maintenanceDispatchEvent": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "maintenanceDispatchItem": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "maintenanceDispatchItemTrackedEntity": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "maintenanceDispatchWorkCenter": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "maintenanceFailureMode": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "type",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "maintenanceSchedule": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "maintenanceScheduleItem": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "makeMethod": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "material": [
+    "id (as a record hash)",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "materialForm": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "materialRequest": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "materialSubstance": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "memo": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "methodCorrection": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "methodCorrectionTrigger": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "methodMaterial": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "methodOperation": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "methodOperationParameter": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "methodOperationStep": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "type",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "methodOperationStepSlide": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "methodOperationTool": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "modelUpload": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "nonConformance": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "nonConformanceActionProcess": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "nonConformanceActionTask": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "nonConformanceApprovalTask": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "nonConformanceCustomer": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "nonConformanceInspection": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)"
+  ],
+  "nonConformanceItem": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "nonConformanceItemTrackedEntity": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "nonConformanceJobOperation": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "nonConformancePurchaseOrderLine": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "nonConformancePurchaseReturnOrderLine": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "nonConformanceReceiptLine": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "nonConformanceRequiredAction": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "nonConformanceReviewer": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "nonConformanceSalesOrderLine": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "nonConformanceSalesReturnOrderLine": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "nonConformanceShipmentLine": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "nonConformanceSupplier": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "nonConformanceTrackedEntity": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "nonConformanceType": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "nonConformanceWorkflow": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "noQuoteReason": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "note": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "notification": ["id", "createdAt"],
+  "notificationDelivery": ["id", "createdAt"],
+  "oauthClient": ["id", "createdAt", "updatedAt"],
+  "oauthCode": ["id", "createdAt"],
+  "oauthToken": ["id", "createdAt"],
+  "part": [
+    "id (as a record hash)",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "partner": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "pauseReason": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "payment": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "paymentRequest": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "paymentTerm": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "peopleAbsence": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "peopleAssignment": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "performanceBasedPaymentEvent": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "periodCloseTask": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "periodCloseTaskDefinition": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "permission": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "pickingList": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "pickingListLine": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "pickMethod": ["createdAt", "createdBy (as a person hash)"],
+  "plannedOrder": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "planningAction": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "type",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "planningGroup": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "pricingRule": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "printerRoute": ["id", "createdAt", "updatedAt"],
+  "printJob": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "procedure": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "procedureParameter": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "procedureStep": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "type",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "process": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "productionEvent": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "type",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "productionQuantity": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "type",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "productionRecord": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "project": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "projectBaseline": ["id", "createdAt", "createdBy (as a person hash)"],
+  "projectBillableItem": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "projectBorrow": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "projectChangeRequest": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "projectChangeRequestComment": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "projectChangeRequestItem": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "projectCostRelief": ["id", "createdAt"],
+  "projectElement": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "type",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "projectElementComment": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "projectElementCost": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "projectElementLabel": ["createdAt", "createdBy (as a person hash)"],
+  "projectElementLabor": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "projectElementLink": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "projectElementMaterial": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "projectExpenseEntry": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "projectLabel": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "projectLedger": ["id", "createdAt", "createdBy (as a person hash)"],
+  "projectMember": ["createdAt", "createdBy (as a person hash)"],
+  "projectMilestone": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "projectPeg": ["id", "createdAt", "createdBy (as a person hash)"],
+  "projectState": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "projectStockTransfer": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "type",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "projectStockTransferLine": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "projectView": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "purchaseInvoice": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "purchaseInvoiceLine": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "purchaseInvoiceStatusHistory": ["id", "createdAt"],
+  "purchaseOrder": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "purchaseOrderForceDeleteRequest": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "purchaseOrderLine": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "purchaseOrderLineVersion": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "purchaseOrderStatusHistory": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)"
+  ],
+  "purchaseOrderTransaction": ["id", "createdAt", "type"],
+  "purchaseOrderVersion": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "purchaseRequisition": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "purchaseReturnOrder": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "purchaseReturnOrderCreditLine": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "purchaseReturnOrderLine": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "purchaseReturnOrderLineTrackedEntity": [
+    "createdAt",
+    "createdBy (as a person hash)"
+  ],
+  "purchasingRfq": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "purchasingRfqLine": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "purchasingRfqSupplier": ["id", "createdAt", "createdBy (as a person hash)"],
+  "pushSubscription": ["id", "createdAt", "updatedAt"],
+  "qualityDocument": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "qualityDocumentStep": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "type",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "quote": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "quoteLinePrice": ["createdAt", "createdBy (as a person hash)"],
+  "quoteMakeMethod": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "quoteMaterial": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "quoteOperation": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "quoteOperationParameter": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "quoteOperationStep": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "type",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "quoteOperationStepSlide": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "quoteOperationTool": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "receipt": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "receiptFixedAssetLine": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "receiptLine": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "reimbursement": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "reimbursementLine": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "reimbursementLineDimension": ["id", "createdAt"],
+  "rentalAgreement": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "rentalAgreementCharge": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "rentalAgreementContact": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "rentalAgreementLine": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "rentalBillingPeriod": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "rentalLeaseScheduleLine": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "reportPin": ["createdAt", "createdBy (as a person hash)"],
+  "reportView": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "returnReason": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "revenueRecognitionRun": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "type",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "revenueRecognitionRunLine": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "revenueRecognitionSchedule": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "type",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "rework": ["id", "createdAt", "updatedAt"],
+  "riskRegister": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "type",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "salesInvoice": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "salesInvoiceFundingAllocation": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "salesInvoiceLine": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "salesInvoiceShipment": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "salesOrder": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "salesOrderLine": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "salesOrderStatusHistory": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)"
+  ],
+  "salesOrderTransaction": ["id", "createdAt", "type"],
+  "salesReturnOrder": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "salesReturnOrderCreditLine": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "salesReturnOrderLine": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "salesReturnOrderLineTrackedEntity": [
+    "createdAt",
+    "createdBy (as a person hash)"
+  ],
+  "salesRfq": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "salesRfqLine": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "scrapReason": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "scrapRequest": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "searchIndexRegistry": ["createdAt"],
+  "service": [
+    "id (as a record hash)",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "serviceJob": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "serviceJobAssignment": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "serviceJobEstimateLine": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "serviceJobItem": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "serviceJobTime": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "shift": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "shipment": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "shipmentFixedAssetLine": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "shipmentLine": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "shippingMethod": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "shippingTerm": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "slackDocumentThread": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "ssoConnection": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "ssoDomain": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "stockTransfer": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "stockTransferLine": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "storageType": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "storageUnit": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "suggestion": ["id", "createdAt"],
+  "supplier": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "supplierBankAccount": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "supplierLedger": ["id", "createdAt"],
+  "supplierPart": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "supplierPartPrice": ["createdAt", "createdBy (as a person hash)"],
+  "supplierProcess": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "supplierQuote": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "supplierQuoteLinePrice": ["createdAt", "createdBy (as a person hash)"],
+  "supplierStage": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "supplierType": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "supplyActual": ["createdAt", "createdBy (as a person hash)"],
+  "supplyForecast": ["createdAt", "createdBy (as a person hash)"],
+  "tableView": ["id", "createdAt", "createdBy (as a person hash)", "type"],
+  "tag": ["createdAt", "createdBy (as a person hash)"],
+  "taxAuthority": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "taxCode": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "taxCodeComponent": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "taxLedger": ["id", "createdAt", "createdBy (as a person hash)"],
+  "taxRegistration": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "timeCardEntry": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "timesheetEntry": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "tool": [
+    "id (as a record hash)",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "trackedActivity": ["id", "createdAt", "createdBy (as a person hash)"],
+  "trackedActivityInput": ["createdAt", "createdBy (as a person hash)"],
+  "trackedActivityOutput": ["createdAt", "createdBy (as a person hash)"],
+  "trackedEntity": ["id", "createdAt", "createdBy (as a person hash)"],
+  "training": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "type",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "trainingAssignment": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "trainingCompletion": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "trainingQuestion": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "type",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "unattributedMachineTime": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "unitOfMeasure": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "user": [
+    "email (staff flag only; an employee's is sent at level on)",
+    "fullName (an employee's, sent at level on)"
+  ],
+  "userAttributeCategory": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "userToCompany": ["userId (as a person hash)"],
+  "warehouse": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "warehouseTransfer": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "warehouseTransferLine": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "webhook": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "workCenter": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "workCenterDevice": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "workCenterLoad": ["id", "createdAt"],
+  "workCenterProcess": ["createdAt", "createdBy (as a person hash)"],
+  "workCenterReplacementPart": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "workCenterShift": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "workflow": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ],
+  "workflowRun": ["id", "createdAt"],
+  "workflowStepRun": ["id", "createdAt"],
+  "workflowTriggerEvent": ["id", "createdAt"],
+  "workflowVersion": [
+    "id",
+    "createdAt",
+    "createdBy (as a person hash)",
+    "updatedAt",
+    "updatedBy (as a person hash)"
+  ]
+}

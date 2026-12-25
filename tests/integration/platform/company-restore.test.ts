@@ -411,6 +411,50 @@ test("a live company's backup restored into a sandbox leaves it a sandbox, with 
   }
 });
 
+type UsageReportLevel = "off" | "anonymous" | "on";
+
+const setUsageReports = (f: Company, usageReportLevel: UsageReportLevel) =>
+  f.db
+    .updateTable("company")
+    .set({ usageReportLevel })
+    .where("id", "=", f.companyId)
+    .execute();
+
+const usageReportsOf = (f: Company) =>
+  f.db
+    .selectFrom("company")
+    .select("usageReportLevel")
+    .where("id", "=", f.companyId)
+    .executeTakeFirstOrThrow()
+    .then((row) => row.usageReportLevel);
+
+// Whether Carbon gets a company's usage reports, and people's names in them, is
+// somebody's choice. An older backup must not undo it.
+test("a restore never changes what a company's usage reports hold", async ({
+  company,
+  client
+}) => {
+  await addGroups(company);
+  const catalog = await getCompanyTableCatalog(company.db);
+  await setUsageReports(company, "on");
+  const named = await backUp(company, client);
+  for (const level of ["anonymous", "off"] as const) {
+    await setUsageReports(company, level);
+    await restoreOwn(company, catalog, named);
+    expect(await usageReportsOf(company)).toBe(level);
+  }
+});
+
+test("another company's backup brings no names into this one's usage reports", async ({
+  company: source,
+  otherCompany: target,
+  client
+}) => {
+  await setUsageReports(source, "on");
+  await restoreForeign(source, target, client);
+  expect(await usageReportsOf(target)).toBe("anonymous");
+});
+
 // A reference kept in JSON or in text has no foreign key to carry it over.
 test("no column of another company's backup, once in, still holds the id of one of its rows", async ({
   company: source,

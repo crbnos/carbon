@@ -14,7 +14,7 @@ cd packages/database && pnpm exec vitest list src/access
 - The exports that need a real database are tested in `tests/integration/`, by module: mostly `platform/` (rows, sequences, authz sync, events, the dataset wipe), `accounting/`, `quality/`, `inventory/` and `production/`.
 - What Postgres alone decides (policies, RLS helpers, SQL functions) is in `tests/integration/sql/`.
 - A subpath whose rule is shared with another package is pinned there too: `packages/utils/src/field-registry.test.ts`, `packages/ee/src/workflows/seed-workflows.test.ts`.
-- `src/datasets/` has its own guide.
+- `src/datasets/` and `src/telemetry/` have their own guides.
 
 ## Rules no test proves yet
 

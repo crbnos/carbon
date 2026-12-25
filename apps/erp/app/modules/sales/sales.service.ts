@@ -16025,7 +16025,7 @@ export async function emailQuote(
   if (!user.data) throw new Error("Failed to get user");
 
   const emailTemplate = QuoteEmail({
-    company: company.data as QuoteEmailProps["company"],
+    company: company.data as unknown as QuoteEmailProps["company"],
     companySettings: companySettings.data,
     formats,
     quote: args.quote as unknown as QuoteEmailProps["quote"],

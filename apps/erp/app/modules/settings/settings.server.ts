@@ -1157,6 +1157,82 @@ export const updateSecuritySettings = defineServiceFn({
   }
 });
 
+/**
+ * Whether the company's usage reports go out, and whether they include
+ * people's names and emails.
+ */
+export const getUsageReportSettings = defineServiceFn({
+  input: z.object({}),
+  permission: Permissions.Settings.Security.View,
+  async run(ctx) {
+    const [settings, sandbox] = await Promise.all([
+      service.getUsageReportSettings(ctx.asSystem.pg, ctx.company.id),
+      getCompanySandbox(ctx.asSystem.supabase, ctx.company.id)
+    ]);
+    if (sandbox.error) {
+      return new InternalError({
+        message: "Failed to read the company",
+        cause: sandbox.error
+      });
+    }
+    if (!settings) {
+      return new NotFoundError({ message: "Company settings not found" });
+    }
+    return {
+      ...settings,
+      companyReports: settings.companyReports && !sandbox.data.enabled
+    };
+  }
+});
+
+/**
+ * Include people's names and emails in the company's usage reports, or leave
+ * them out.
+ *
+ * @remarks
+ * Not published: including names shares personal data, so a person decides it
+ * on the page. Refused where no reports go out: a company switched off, or a
+ * sandbox. A backup restore never changes the choice.
+ */
+export const updateUsageReportNames = defineServiceFn({
+  input: z.object({ includeNames: z.boolean() }),
+  permission: Permissions.Settings.Security.Edit,
+  async run(ctx, { includeNames }) {
+    const sandbox = await getCompanySandbox(
+      ctx.asSystem.supabase,
+      ctx.company.id
+    );
+    if (sandbox.error) {
+      return new InternalError({
+        message: "Failed to read the company",
+        cause: sandbox.error
+      });
+    }
+    const switchedOff = new ConflictError({
+      message: "Usage reports are switched off for this company"
+    });
+    if (sandbox.data.enabled) return switchedOff;
+    const { data, error } = await ctx.asSystem.supabase
+      .from("company")
+      .update({
+        usageReportLevel: includeNames ? "on" : "anonymous",
+        usageReportLevelBy: ctx.auditUserId
+      })
+      .eq("id", ctx.company.id)
+      .neq("usageReportLevel", "off")
+      .select("id")
+      .maybeSingle();
+    if (error) {
+      return new InternalError({
+        message: "Failed to update usage reports",
+        cause: error
+      });
+    }
+    if (!data) return switchedOff;
+    return { includeNames };
+  }
+});
+
 const employeeOrNone = z.string().min(1).nullable();
 
 /**

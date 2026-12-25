@@ -4038,6 +4038,32 @@ export async function saveCompanySettingsIn(
 }
 
 /**
+ * The usage report levels of the instance and the company. The instance's is in
+ * the `telemetry` schema, which only the database owner can read. A sandbox
+ * company's reports never go out, whatever its level: the caller asks
+ * `getCompanySandbox`.
+ */
+export async function getUsageReportSettings(
+  db: Kysely<KyselyDatabase>,
+  companyId: string
+) {
+  const { rows } = await sql<{
+    instanceReports: boolean;
+    instanceNames: boolean;
+    companyReports: boolean;
+    includeNames: boolean;
+  }>`
+    SELECT i."level" <> 'off' AS "instanceReports",
+      i."level" = 'on' AS "instanceNames",
+      c."usageReportLevel" <> 'off' AS "companyReports",
+      c."usageReportLevel" = 'on' AS "includeNames"
+    FROM telemetry.instance i
+    JOIN "company" c ON c."id" = ${companyId}
+  `.execute(db);
+  return rows[0] ?? null;
+}
+
+/**
  * Sets the day the company's planning weeks start on, and moves what the
  * company keeps on its weeks onto the new ones: its demand projections, its
  * open and dismissed planning actions and its Firm planned orders. A

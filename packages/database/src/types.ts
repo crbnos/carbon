@@ -8112,6 +8112,9 @@ export type Database = {
           taxId: string | null;
           timezone: string;
           updatedBy: string | null;
+          usageReportLevel: string;
+          usageReportLevelAt: string | null;
+          usageReportLevelBy: string | null;
           vatNumber: string | null;
           website: string | null;
         };
@@ -8154,6 +8157,9 @@ export type Database = {
           taxId?: string | null;
           timezone?: string;
           updatedBy?: string | null;
+          usageReportLevel?: string;
+          usageReportLevelAt?: string | null;
+          usageReportLevelBy?: string | null;
           vatNumber?: string | null;
           website?: string | null;
         };
@@ -8195,6 +8201,9 @@ export type Database = {
           taxId?: string | null;
           timezone?: string;
           updatedBy?: string | null;
+          usageReportLevel?: string;
+          usageReportLevelAt?: string | null;
+          usageReportLevelBy?: string | null;
           vatNumber?: string | null;
           website?: string | null;
         };
@@ -8282,6 +8291,41 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "integrations";
             referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "company_usageReportLevelBy_fkey";
+            columns: ["usageReportLevelBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "company_usageReportLevelBy_fkey";
+            columns: ["usageReportLevelBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "company_usageReportLevelBy_fkey";
+            columns: ["usageReportLevelBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "company_usageReportLevelBy_fkey";
+            columns: ["usageReportLevelBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "company_usageReportLevelBy_fkey";
+            columns: ["usageReportLevelBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
           }
         ];
       };

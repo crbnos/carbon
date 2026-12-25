@@ -49,6 +49,7 @@ cd apps/erp && pnpm exec vitest list app/modules/settings
 - Responsible employee — who owns an MRP action. The ladder is item, item group at a location, location, company default.
 - Logo — `company` stores a storage path, not a URL. Readers add the prefix.
 - Sandbox — a company with `company.isSandbox`. Its mail reaches only its employees and `company.sandboxRecipients` (`filterOutbound` in `@carbon/jobs`). Both columns are on `company` because a backup never restores that row.
+- Usage report level — `company.usageReportLevel`: what Carbon's daily usage report holds about the company (`packages/database/src/telemetry/AGENTS.md`). On `company`, like the sandbox flag, because a backup never restores that row.
 - Withheld integration — an internal-only integration a customer cannot install yet.
 
 ## Never
@@ -59,6 +60,7 @@ cd apps/erp && pnpm exec vitest list app/modules/settings
 - Write an integration or a custom field definition without clearing its cache (`clearCompanyIntegrationCache`, `clearCustomFieldsCache`).
 - Change `company.baseCurrencyCode` outside `updateCompanyWithBaseCurrencyChange`. The database refuses it.
 - Change `company.isSandbox` outside `updateCompanySandbox`. Only Carbon staff may call it, and the `guard_company_sandbox_flag` trigger refuses the API roles.
+- Change `company.usageReportLevel` outside `updateUsageReportNames`. The `company_usageReportLevel_stamp` trigger refuses the API roles.
 - Redirect a flag-, plan- or environment-gated page to its own module root when it is off: `moduleIndexLoader` can send the person back. Use `path.to.authenticatedRoot`.
 
 ## How it connects

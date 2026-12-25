@@ -97884,6 +97884,15 @@ export default {
             $ref: "#/parameters/rowFilter.company.sandboxRecipients"
           },
           {
+            $ref: "#/parameters/rowFilter.company.usageReportLevel"
+          },
+          {
+            $ref: "#/parameters/rowFilter.company.usageReportLevelAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.company.usageReportLevelBy"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -98060,6 +98069,15 @@ export default {
             $ref: "#/parameters/rowFilter.company.sandboxRecipients"
           },
           {
+            $ref: "#/parameters/rowFilter.company.usageReportLevel"
+          },
+          {
+            $ref: "#/parameters/rowFilter.company.usageReportLevelAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.company.usageReportLevelBy"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -98188,6 +98206,15 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.company.sandboxRecipients"
+          },
+          {
+            $ref: "#/parameters/rowFilter.company.usageReportLevel"
+          },
+          {
+            $ref: "#/parameters/rowFilter.company.usageReportLevelAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.company.usageReportLevelBy"
           },
           {
             $ref: "#/parameters/body.company"
@@ -194704,7 +194731,8 @@ export default {
         "timezone",
         "dimensions",
         "isSandbox",
-        "sandboxRecipients"
+        "sandboxRecipients",
+        "usageReportLevel"
       ],
       properties: {
         id: {
@@ -194888,6 +194916,21 @@ export default {
             type: "string"
           },
           type: "array"
+        },
+        usageReportLevel: {
+          default: "anonymous",
+          format: "text",
+          type: "string"
+        },
+        usageReportLevelAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        usageReportLevelBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
         }
       },
       type: "object"
@@ -261264,6 +261307,24 @@ export default {
     },
     "rowFilter.company.sandboxRecipients": {
       name: "sandboxRecipients",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.company.usageReportLevel": {
+      name: "usageReportLevel",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.company.usageReportLevelAt": {
+      name: "usageReportLevelAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.company.usageReportLevelBy": {
+      name: "usageReportLevelBy",
       required: false,
       in: "query",
       type: "string"
