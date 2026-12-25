@@ -53,6 +53,9 @@ import { getUserDefaults } from "~/modules/users/users.service";
 import {
   accountClassMatchesIncomeBalance,
   accountingActivationGate,
+  bankAccountInput,
+  bankStatementLinesInput,
+  bankStatementFileInput,
   cashFlowCategoryInput,
   checkAccountCashFlow,
   distinctIntercompanyAccounts,
@@ -93,6 +96,91 @@ import {
 const runTypes = ["Revenue Recognition", "Lease"] as const satisfies RunType[];
 
 const periodCloseLogger = getLogger("erp", "accounting-period-close");
+
+/**
+ * List the company's bank and credit card registers.
+ *
+ * @mcp read
+ */
+export const getBankAccounts = defineServiceFn({
+  input: z.object({}),
+  permission: Permissions.Accounting.CompanyBankAccounts.View,
+  async run(ctx) {
+    const refused = ctx.lacks(Permissions.Accounting.CompanyBankAccounts.View);
+    if (refused) return refused;
+    return service.getBankAccounts(ctx.asSystem.pg, ctx.company.id);
+  }
+});
+
+/**
+ * Link a company bank register to an active bank, cash or credit card ledger account.
+ *
+ * @remarks
+ * Supply an id to edit. Opening balances are signed deposits less withdrawals
+ * in the company's base currency. The opening date is the last covered day.
+ *
+ * @mcp
+ */
+export const upsertBankAccount = defineServiceFn({
+  input: bankAccountInput,
+  permission: Permissions.Accounting.CompanyBankAccounts.Create,
+  async run(ctx, input) {
+    if (input.id) {
+      const refused = ctx.lacks(
+        Permissions.Accounting.CompanyBankAccounts.Edit
+      );
+      if (refused) return refused;
+    }
+    if (input.reconciliationRequired === false) {
+      const refused = ctx.lacks(
+        Permissions.Accounting.CompanyBankAccounts.Full
+      );
+      if (refused) return refused;
+    }
+    const result = await ctx.transaction((tx) =>
+      service.upsertBankAccount(tx, input)
+    );
+    return result.isErr() ? result.error : result.value;
+  }
+});
+
+/**
+ * Import up to 500 signed bank transactions with stable bank transaction IDs.
+ *
+ * @remarks
+ * Set dryRun to true to preview. Replays skip identical lines. A changed
+ * transaction with the same ID refuses the entire batch.
+ *
+ * @mcp
+ */
+export const importBankStatementLines = defineServiceFn({
+  input: bankStatementLinesInput,
+  permission: Permissions.all(
+    Permissions.Accounting.BankReconciliation.Create,
+    Permissions.Accounting.CompanyBankAccounts.View
+  ),
+  async run(ctx, input) {
+    const result = await ctx.transaction((tx) =>
+      service.importBankStatement(tx, input)
+    );
+    return result.isErr() ? result.error : result.value;
+  }
+});
+
+/** Parse and import one bank statement from the upload form. */
+export const importBankStatementFile = defineServiceFn({
+  input: bankStatementFileInput,
+  permission: Permissions.all(
+    Permissions.Accounting.BankReconciliation.Create,
+    Permissions.Accounting.CompanyBankAccounts.View
+  ),
+  async run(ctx, input) {
+    const result = await ctx.transaction((tx) =>
+      service.importBankStatement(tx, input)
+    );
+    return result.isErr() ? result.error : result.value;
+  }
+});
 
 // ── Depreciation runs ───────────────────────────────────────────────────────
 /**

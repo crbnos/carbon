@@ -9,6 +9,7 @@ import { Permissions } from "@carbon/database/access";
 import { classOfAccountType } from "@carbon/database/account-import";
 import { CASH_FLOW_CATEGORIES } from "@carbon/database/cash-flow";
 import { isReportDate, postingYearRefusal } from "@carbon/utils/accounting";
+import { isValidIban, isValidSwiftBic } from "@carbon/utils/bank";
 import { dateYearRangeMessage, isDateInYearRange } from "@carbon/utils/date";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
@@ -17,6 +18,111 @@ import {
   itemLedgerTypes
 } from "~/modules/inventory/inventory.models";
 import { months } from "~/modules/shared/shared.models";
+
+const bankCurrency = z.string().trim().length(3).toUpperCase();
+const bankDate = z.iso.date().refine(isReportDate, "Invalid posting date");
+
+export const bankAccountInput = z.object({
+  id: z.string().min(1).optional(),
+  glAccountId: z.string().min(1),
+  name: z.string().trim().min(1).max(200),
+  currencyCode: bankCurrency,
+  institutionName: z.string().trim().max(200).nullish(),
+  accountNumberLast4: z
+    .string()
+    .regex(/^\d{4}$/)
+    .nullish(),
+  iban: z.string().trim().refine(isValidIban, "Invalid IBAN").nullish(),
+  swiftBic: z.string().trim().refine(isValidSwiftBic, "Invalid BIC").nullish(),
+  openingStatementDate: bankDate,
+  openingStatementBalance: z.number(),
+  reconciliationRequired: z.boolean().optional()
+});
+
+export const bankAccountFormValidator = bankAccountInput
+  .omit({ id: true, iban: true, swiftBic: true })
+  .extend({
+    institutionName: zfd
+      .text(bankAccountInput.shape.institutionName)
+      .transform((value) => value || null),
+    accountNumberLast4: zfd
+      .text(bankAccountInput.shape.accountNumberLast4)
+      .transform((value) => value ?? null),
+    openingStatementBalance: zfd.numeric(
+      bankAccountInput.shape.openingStatementBalance
+    ),
+    reconciliationRequired: zfd.checkbox()
+  });
+
+/** Overlapping feeds need stable IDs to distinguish two identical charges
+ * split across calls. File imports can use occurrence order. */
+export const bankStatementLinesInput = z.object({
+  bankAccountId: z.string().min(1),
+  dryRun: z.boolean(),
+  lines: z
+    .array(
+      z.object({
+        externalId: z
+          .string()
+          .trim()
+          .min(1)
+          .max(512)
+          .refine(
+            (id) => !/^(NONREF|NOTPROVIDED|N\/A)$/i.test(id),
+            "A stable transaction ID is required"
+          ),
+        transactionDate: bankDate,
+        valueDate: bankDate.nullish(),
+        amount: z.number(),
+        currencyCode: bankCurrency,
+        counterpartyName: z.string().trim().max(500).nullish(),
+        memo: z.string().trim().max(4096).nullish(),
+        reference: z.string().trim().max(512).nullish(),
+        checkNumber: z.string().trim().max(128).nullish()
+      })
+    )
+    .min(1)
+    .max(500)
+});
+
+const statementColumn = z.string().trim().min(1).max(200);
+export const bankStatementFileInput = z.object({
+  bankAccountId: z.string().min(1),
+  format: z.enum(["CSV", "OFX", "CAMT053", "BAI2", "MT940"]),
+  content: z
+    .string()
+    .min(1)
+    .max(2 * 1024 * 1024),
+  dryRun: z.boolean(),
+  csvMapping: z
+    .object({
+      dateColumn: statementColumn,
+      amountColumn: statementColumn,
+      externalIdColumn: statementColumn.optional(),
+      descriptionColumn: statementColumn.optional(),
+      currencyColumn: statementColumn.optional(),
+      checkNumberColumn: statementColumn.optional(),
+      referenceColumn: statementColumn.optional(),
+      dateFormat: z.enum(["ISO", "MDY", "DMY"]).optional()
+    })
+    .optional()
+});
+
+const csvColumns = bankStatementFileInput.shape.csvMapping.unwrap();
+export const bankStatementFormValidator = bankStatementFileInput
+  .omit({ dryRun: true })
+  .extend({
+    intent: z.enum(["preview", "import"]),
+    csvMapping: csvColumns
+      .extend({
+        externalIdColumn: zfd.text(csvColumns.shape.externalIdColumn),
+        descriptionColumn: zfd.text(csvColumns.shape.descriptionColumn),
+        currencyColumn: zfd.text(csvColumns.shape.currencyColumn),
+        checkNumberColumn: zfd.text(csvColumns.shape.checkNumberColumn),
+        referenceColumn: zfd.text(csvColumns.shape.referenceColumn)
+      })
+      .optional()
+  });
 
 export const macrsPropertyClasses = [
   "3",

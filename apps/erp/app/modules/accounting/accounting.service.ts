@@ -71,6 +71,10 @@ import {
   REIMBURSEMENT_PAYABLE_POSTING_DESCRIPTION,
   TAX_RECEIVED_POSTING_DESCRIPTION
 } from "@carbon/database/accounting-posting";
+import {
+  computeExternalLineHash,
+  parseBankStatement
+} from "@carbon/database/banking/parse-statement";
 import type {
   KyselyDatabase as DB,
   Kysely,
@@ -331,6 +335,9 @@ import type {
   AnalyticsAccountScope,
   AnalyticsReportDefinition,
   accountValidator,
+  bankAccountInput,
+  bankStatementLinesInput,
+  bankStatementFileInput,
   costCenterValidator,
   currencyValidator,
   defaultAccountValidator,
@@ -3885,7 +3892,7 @@ async function setPeriodCloseStatus(
 /** Serializes the close and the reopen of a company's periods. Each checks
  *  its neighbours (no earlier period open, no later period Closed), so a
  *  close and a reopen of adjacent periods running at once could both pass. */
-async function lockPeriodLifecycle(trx: KyselyTx, companyId: string) {
+async function lockPeriodLifecycle(trx: Kysely<DB>, companyId: string) {
   await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`accounting-period-lifecycle:${companyId}`}, 0))`.execute(
     trx
   );
@@ -25250,6 +25257,333 @@ export async function recalculateRevenueRecognitionRun(
       deleted: false
     };
   });
+}
+
+// -- Company banking --
+
+export function getBankAccounts(db: Kysely<DB>, companyId: string) {
+  return db
+    .selectFrom("bankAccount")
+    .select([
+      "id",
+      "name",
+      "glAccountId",
+      "currencyCode",
+      "institutionName",
+      "accountNumberLast4",
+      "openingStatementDate",
+      "openingStatementBalance",
+      "reconciliationRequired",
+      "active"
+    ])
+    .where("companyId", "=", companyId)
+    .orderBy("name")
+    .execute();
+}
+
+async function bankCurrencyDecimals(ctx: ServiceContext, code: string) {
+  // Journal lines store base amounts. Never compare a foreign statement to
+  // those amounts without the bank-currency side of the posting.
+  const currency = await ctx.asSystem.pg
+    .selectFrom("company")
+    .innerJoin("currency", (join) =>
+      join
+        .onRef("currency.companyGroupId", "=", "company.companyGroupId")
+        .onRef("currency.code", "=", "company.baseCurrencyCode")
+    )
+    .select("currency.decimalPlaces")
+    .where("company.id", "=", ctx.company.id)
+    .where("company.companyGroupId", "=", ctx.company.groupId)
+    .where("currency.code", "=", code)
+    .where("currency.active", "=", true)
+    .executeTakeFirst();
+  if (!currency)
+    throw new ValidationError({
+      message: "Use the company's active base currency."
+    });
+  return currency.decimalPlaces;
+}
+
+function checkBankAmount(amount: number, decimals: number) {
+  if (
+    round(amount, decimals) !== amount ||
+    Math.abs(amount) * 10 ** decimals > Number.MAX_SAFE_INTEGER
+  ) {
+    throw new ValidationError({
+      message: "The amount cannot be represented in this currency."
+    });
+  }
+}
+
+async function lockBankAccount(ctx: ServiceContext, id: string) {
+  const account = await ctx.asSystem.pg
+    .selectFrom("bankAccount")
+    .select([
+      "id",
+      "active",
+      "currencyCode",
+      "glAccountId",
+      "openingStatementDate",
+      "openingStatementBalance"
+    ])
+    .where("companyId", "=", ctx.company.id)
+    .where("id", "=", id)
+    .forUpdate()
+    .executeTakeFirst();
+  if (!account) throw new NotFoundError({ message: "Bank account not found." });
+  if (!account.active)
+    throw new RuleError({ message: "This bank account is inactive." });
+  return account;
+}
+
+export async function upsertBankAccount(
+  ctx: ServiceContext,
+  { id, ...input }: z.infer<typeof bankAccountInput>
+) {
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  await lockPeriodLifecycle(db, companyId);
+  const decimals = await bankCurrencyDecimals(ctx, input.currencyCode);
+  checkBankAmount(input.openingStatementBalance, decimals);
+  if (
+    input.openingStatementDate >
+    datetime.today(await getCompanyTimeZone(db, companyId)).toString()
+  ) {
+    throw new ValidationError({
+      message: "The opening statement cannot cover future periods."
+    });
+  }
+  const leaf = await db
+    .selectFrom("account")
+    .select("id")
+    .where("companyGroupId", "=", ctx.company.groupId)
+    .where("id", "=", input.glAccountId)
+    .where("isGroup", "=", false)
+    .where("active", "=", true)
+    .where("accountType", "in", ["Bank", "Cash", "Credit Card"])
+    .forShare()
+    .executeTakeFirst();
+  if (!leaf)
+    throw new ValidationError({
+      message:
+        "Select an active Bank, Cash or Credit Card account in this chart."
+    });
+  if (!id) {
+    return db
+      .insertInto("bankAccount")
+      .values({ ...input, companyId, createdBy: ctx.auditUserId })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+  }
+  const bank = await lockBankAccount(ctx, id);
+  if (
+    bank.glAccountId !== input.glAccountId ||
+    bank.currencyCode !== input.currencyCode ||
+    bank.openingStatementDate !== input.openingStatementDate ||
+    bank.openingStatementBalance !== input.openingStatementBalance
+  ) {
+    const activity = await db
+      .selectFrom("bankStatement")
+      .select("id")
+      .where("companyId", "=", companyId)
+      .where("bankAccountId", "=", id)
+      .unionAll(
+        db
+          .selectFrom("bankReconciliation")
+          .select("id")
+          .where("companyId", "=", companyId)
+          .where("bankAccountId", "=", id)
+      )
+      .unionAll(
+        db
+          .selectFrom("accountingCutoverBankItem")
+          .select("id")
+          .where("companyId", "=", companyId)
+          .where("bankAccountId", "=", id)
+      )
+      .limit(1)
+      .executeTakeFirst();
+    if (activity)
+      throw new RuleError({
+        message:
+          "Bank activity locks the ledger account, currency and opening statement."
+      });
+  }
+  return db
+    .updateTable("bankAccount")
+    .set({ ...input, updatedBy: ctx.auditUserId, updatedAt: sql`now()` })
+    .where("companyId", "=", companyId)
+    .where("id", "=", id)
+    .where("active", "=", true)
+    .returning("id")
+    .executeTakeFirstOrThrow();
+}
+
+function readStatementFile(
+  file: z.infer<typeof bankStatementFileInput>,
+  currencyCode: string,
+  currencyDecimals: number
+) {
+  let statement;
+  try {
+    statement = parseBankStatement({
+      format: file.format,
+      content: file.content,
+      csvMapping: file.csvMapping,
+      currencyCode,
+      currencyDecimals
+    });
+  } catch (cause) {
+    throw new ValidationError({
+      message:
+        cause instanceof Error ? cause.message : "Invalid bank statement.",
+      cause
+    });
+  }
+  if (statement.warnings.length) {
+    throw new ValidationError({ message: statement.warnings[0]! });
+  }
+  if (!statement.lines.length || statement.lines.length > 5000) {
+    throw new ValidationError({
+      message: "Upload a statement with 1 to 5,000 transactions."
+    });
+  }
+  return statement;
+}
+
+export async function importBankStatement(
+  ctx: ServiceContext,
+  input:
+    | z.infer<typeof bankStatementLinesInput>
+    | z.infer<typeof bankStatementFileInput>
+) {
+  const { bankAccountId, dryRun } = input;
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  const createdBy = ctx.auditUserId;
+  // Lock before reading hashes. Two overlapping imports then agree on what
+  // was skipped and the second cannot leave an empty statement behind.
+  const bank = await lockBankAccount(ctx, bankAccountId);
+  const decimals = await bankCurrencyDecimals(ctx, bank.currencyCode);
+  const file =
+    "content" in input
+      ? readStatementFile(input, bank.currencyCode, decimals)
+      : null;
+  const lines = "lines" in input ? input.lines : file!.lines;
+  const hashes = lines.map((line) =>
+    "externalLineHash" in line
+      ? line.externalLineHash
+      : computeExternalLineHash(line)
+  );
+  const stored = await db
+    .selectFrom("bankStatementLine")
+    .select([
+      "externalLineHash",
+      "transactionDate",
+      "valueDate",
+      "amount",
+      "currencyCode",
+      "memo",
+      "reference",
+      "checkNumber",
+      "counterpartyName"
+    ])
+    .where("companyId", "=", companyId)
+    .where("bankAccountId", "=", bankAccountId)
+    .where("externalLineHash", "in", hashes)
+    .execute();
+  const seen = new Map(stored.map((row) => [row.externalLineHash, row]));
+  const latest = await db
+    .selectFrom("bankReconciliation")
+    .select("statementDate")
+    .where("companyId", "=", companyId)
+    .where("bankAccountId", "=", bankAccountId)
+    .where("status", "=", "Completed")
+    .orderBy("statementDate", "desc")
+    .limit(1)
+    .executeTakeFirst();
+  const through = latest?.statementDate ?? bank.openingStatementDate;
+  const pending: typeof stored = [];
+  for (const [index, line] of lines.entries()) {
+    const externalLineHash = hashes[index]!;
+    const row = {
+      externalLineHash,
+      amount: line.amount,
+      transactionDate: line.transactionDate,
+      currencyCode: line.currencyCode,
+      valueDate: line.valueDate ?? null,
+      memo: line.memo ?? null,
+      reference: line.reference ?? null,
+      checkNumber: line.checkNumber ?? null,
+      counterpartyName: line.counterpartyName ?? null
+    };
+    const previous = seen.get(externalLineHash);
+    if (previous) {
+      if (canonicalJson(previous) !== canonicalJson(row)) {
+        throw new ConflictError({
+          message: "A transaction ID has conflicting bank details."
+        });
+      }
+      continue;
+    }
+    if (row.currencyCode !== bank.currencyCode || !row.amount)
+      throw new ValidationError({
+        message: "Use nonzero amounts in the bank account currency."
+      });
+    checkBankAmount(row.amount, decimals);
+    if (through && row.transactionDate <= through)
+      throw new RuleError({
+        message: "A statement already covers this transaction date."
+      });
+    seen.set(externalLineHash, row);
+    pending.push(row);
+  }
+  const counts = {
+    imported: pending.length,
+    skipped: lines.length - pending.length
+  };
+  if (dryRun || !pending.length)
+    return {
+      status: dryRun ? "preview" : "committed",
+      ...counts,
+      bankStatementId: null
+    };
+  const dates = pending.map((row) => row.transactionDate).sort();
+  const statement = await db
+    .insertInto("bankStatement")
+    .values({
+      bankAccountId,
+      companyId,
+      createdBy,
+      statementSource: file ? "Import" : "Feed",
+      format: file?.format ?? "API",
+      openingBalance: file?.openingBalance,
+      closingBalance: file?.closingBalance,
+      startDate: file?.startDate ?? dates[0]!,
+      endDate: file?.endDate ?? dates[dates.length - 1]!,
+      importedLineCount: pending.length
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  const bankStatementId = statement.id;
+  const inserted = await db
+    .insertInto("bankStatementLine")
+    .values(
+      pending.map((row) => ({
+        ...row,
+        companyId,
+        bankAccountId,
+        bankStatementId,
+        createdBy
+      }))
+    )
+    .returning("id")
+    .execute();
+  if (inserted.length !== pending.length)
+    throw new ConflictError({
+      message: "Some bank transactions could not be imported."
+    });
+  return { status: "committed", ...counts, bankStatementId };
 }
 
 // -- Tax codes, authorities and registrations --
