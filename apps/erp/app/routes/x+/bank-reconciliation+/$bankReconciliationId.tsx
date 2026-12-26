@@ -33,27 +33,30 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       Permissions.Accounting.JournalEntries.View
     )
   );
-  const bankAccountId = new URL(request.url).searchParams.get("bankAccountId");
+  const search = new URL(request.url).searchParams;
+  const bankAccountId = search.get("bankAccountId");
+  const openingPage = Number(search.get("openingPage")) || undefined;
   const id = params.bankReconciliationId;
   if (!bankAccountId || !id) throw notFound("Bank reconciliation not found");
   const [banks, reconciliation] = await Promise.all([
     api.accounting.getBankAccounts({}).then(dataOrThrow),
     api.accounting
-      .getBankReconciliation({ id, bankAccountId })
+      .getBankReconciliation({ id, bankAccountId, openingPage })
       .then(dataOrThrow)
   ]);
   const bank = banks.find((row) => row.id === bankAccountId);
   if (!bank) throw notFound("Bank account not found");
-  return { bank, reconciliation };
+  return { bank, reconciliation, openingPage };
 }
 
 export default function BankReconciliationRoute() {
-  const { bank, reconciliation } = useLoaderData<typeof loader>();
+  const { bank, reconciliation, openingPage } = useLoaderData<typeof loader>();
   return (
     <BankReconciliationWorkspace
       key={reconciliation.id}
       bank={bank}
       reconciliation={reconciliation}
+      openingPage={openingPage}
     />
   );
 }

@@ -48,6 +48,7 @@ type Reconciliation = Awaited<ReturnType<typeof getBankReconciliation>>;
 type WorkspaceProps = {
   bank: Awaited<ReturnType<typeof getBankAccounts>>[number];
   reconciliation: Reconciliation;
+  openingPage?: number;
 };
 type Line =
   | Reconciliation["statementLines"][number]
@@ -159,9 +160,89 @@ function Lines({
   );
 }
 
+function useLineSelection() {
+  const [selected, setSelected] = useState(new Set<string>());
+  const toggle = (lineId: string) =>
+    setSelected((current) => {
+      const next = new Set(current);
+      if (!next.delete(lineId)) next.add(lineId);
+      return next;
+    });
+  return { selected, toggle, clear: () => setSelected(new Set()) };
+}
+
+function OpeningItems({ bank, reconciliation, openingPage }: WorkspaceProps) {
+  const { t } = useLingui();
+  const { selected, toggle, clear } = useLineSelection();
+  const save = useAction({ onSuccess: clear });
+  const toPage = (page?: number) =>
+    path.to.bankReconciliation(reconciliation.id, bank.id, page);
+  if (!openingPage)
+    return (
+      <Button asChild variant="secondary">
+        <Link to={toPage(1)}>
+          <Trans>Select Outstanding Opening Items</Trans>
+        </Link>
+      </Button>
+    );
+  return (
+    <save.Form
+      method="post"
+      action={path.to.bankReconciliationAction(reconciliation.id, "opening")}
+      className="space-y-3"
+    >
+      <input type="hidden" name="bankAccountId" value={bank.id} />
+      {Array.from(selected, (id) => (
+        <input type="hidden" key={id} name="journalLineIds" value={id} />
+      ))}
+      <p className="text-sm text-muted-foreground">
+        <Trans>
+          Select checks and deposits still outstanding on the opening statement.
+          Carbon will carry them forward without posting another journal.
+        </Trans>
+      </p>
+      <Lines
+        title={t`Opening Ledger`}
+        lines={reconciliation.openingLines}
+        selected={selected}
+        toggle={save.isPending ? undefined : toggle}
+      />
+      <div className="flex flex-wrap gap-2">
+        {openingPage > 1 && (
+          <Button asChild variant="secondary">
+            <Link to={toPage(openingPage - 1)}>
+              <Trans>Previous</Trans>
+            </Link>
+          </Button>
+        )}
+        {reconciliation.hasMoreOpeningLines && (
+          <Button asChild variant="secondary">
+            <Link to={toPage(openingPage + 1)}>
+              <Trans>Next</Trans>
+            </Link>
+          </Button>
+        )}
+        <Button
+          type="submit"
+          isLoading={save.isPending}
+          isDisabled={!selected.size || selected.size > 500 || save.isPending}
+        >
+          <Trans>Carry Forward</Trans> ({selected.size})
+        </Button>
+        <Button asChild variant="secondary">
+          <Link to={toPage()}>
+            <Trans>Close</Trans>
+          </Link>
+        </Button>
+      </div>
+    </save.Form>
+  );
+}
+
 export default function BankReconciliationWorkspace({
   bank,
-  reconciliation
+  reconciliation,
+  openingPage
 }: WorkspaceProps) {
   const { t } = useLingui();
   const permissions = usePermissions();
@@ -183,16 +264,10 @@ export default function BankReconciliationWorkspace({
   const [confirm, setConfirm] = useState<
     "complete" | "reopen" | "delete" | null
   >(null);
-  const [selected, setSelected] = useState(new Set<string>());
-  const match = useAction({ onSuccess: () => setSelected(new Set()) });
+  const { selected, toggle, clear } = useLineSelection();
+  const match = useAction({ onSuccess: clear });
   const unmatch = useAction();
   const busy = match.isPending || unmatch.isPending;
-  const toggle = (lineId: string) =>
-    setSelected((current) => {
-      const next = new Set(current);
-      if (!next.delete(lineId)) next.add(lineId);
-      return next;
-    });
   const statements = statementLines.filter(
     (line) => !line.matchId && line.status === "Unmatched"
   );
@@ -329,6 +404,13 @@ export default function BankReconciliationWorkspace({
           ])}
         </CardContent>
       </Card>
+      {canEdit && reconciliation.canSelectOpening && (
+        <OpeningItems
+          bank={bank}
+          reconciliation={reconciliation}
+          openingPage={openingPage}
+        />
+      )}
       <Tabs defaultValue={open ? "unmatched" : "matched"}>
         <TabsList>
           <TabsTrigger value="unmatched">

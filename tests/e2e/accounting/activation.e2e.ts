@@ -3,8 +3,9 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { createApp } from "@carbon/testing/helpers";
-import { fullMonthOf, inDays } from "../records/made-up.ts";
-import { test } from "../test.ts";
+import { parseDate } from "@internationalized/date";
+import { fullMonthOf, inDays, thisMonthStart } from "../records/made-up.ts";
+import { expect, test } from "../test.ts";
 
 // The company every test shares is set up for accounting by the setup
 // (`activateAccounting`), with its opening balances: what it leaves is
@@ -32,5 +33,60 @@ test.describe("accounting.activation", () => {
     await ui.sees(/^Accounting since /);
     await app.goto("/x/accounting/periods");
     await ui.in("row", { holding: fullMonthOf(inDays(0)) }).sees("Active");
+  });
+
+  test("the first bank statement can clear a deposit posted before the register was opened", async ({
+    page,
+    baseURL,
+    ui
+  }) => {
+    const app = createApp(page, baseURL ?? "");
+    const dialog = ui.in("dialog");
+    const openingDate = parseDate(thisMonthStart())
+      .subtract({ days: 1 })
+      .toString();
+    await app.goto("/x/accounting/bank-accounts/new");
+    await dialog.type("Name", "Operating");
+    await dialog.choose("GL Account", "1010 Bank - Cash");
+    await dialog.type("Last 4 Digits", "1234");
+    await dialog.type("Opening Statement Date", openingDate);
+    await dialog.press("Save", { saves: true });
+    await ui.sees("Operating");
+
+    await app.goto("/x/accounting/bank-accounts/import");
+    const [year, month, day] = inDays(0).split("-");
+    await dialog.attach("Upload statement", {
+      name: "deposit.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(
+        `Date,Amount,Account\n${month}/${day}/${year},500.00,00001234\n`
+      )
+    });
+    await dialog.type("Account Number or IBAN", "Account");
+    await dialog.press("Preview");
+    await dialog.sees(
+      /Only the last four digits matched/,
+      /New transactions.*1/
+    );
+    await dialog.press("Import Statement", { saves: true });
+    await ui.sees("Operating");
+
+    await app.goto("/x/accounting/bank-reconciliations/new");
+    await dialog.type("Statement Date", inDays(0));
+    await dialog.type("Ending Statement Balance", 500);
+    await dialog.press("Start Reconciliation", { saves: true });
+    await ui.press("Select Outstanding Opening Items");
+    const deposit = page.getByRole("checkbox", {
+      name: /Select Opening Balance/
+    });
+    await deposit.click();
+    await ui.press("Carry Forward (1)", { saves: true });
+    await ui.press("Close");
+    await deposit.click();
+    await page.getByRole("checkbox", { name: /Select Transaction/ }).click();
+    await ui.press("Match Selected", { saves: true });
+    await expect(
+      page.getByRole("button", { name: "Complete Reconciliation" })
+    ).toBeEnabled();
   });
 });

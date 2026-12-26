@@ -630,11 +630,15 @@ export const path = {
     balanceSheet: `${x}/reports/balance-sheet`,
     balanceSheetLedger: (id: string) =>
       generatePath(`${x}/reports/balance-sheet/${id}`),
-    bankReconciliation: (id: string, bankAccountId: string) =>
-      `${generatePath(`${x}/bank-reconciliation/${id}`)}?${new URLSearchParams({ bankAccountId })}`,
+    bankReconciliation: (
+      id: string,
+      bankAccountId: string,
+      openingPage?: number
+    ) =>
+      `${generatePath(`${x}/bank-reconciliation/${id}`)}?${new URLSearchParams({ bankAccountId, ...(openingPage ? { openingPage: String(openingPage) } : {}) })}`,
     bankReconciliationAction: (
       id: string,
-      action: "match" | "unmatch" | "complete" | "reopen" | "delete"
+      action: "match" | "unmatch" | "complete" | "reopen" | "delete" | "opening"
     ) => generatePath(`${x}/bank-reconciliation/${id}/${action}`),
     bankReconciliations: `${x}/accounting/bank-reconciliations`,
     batchProperty: (itemId: string) =>
