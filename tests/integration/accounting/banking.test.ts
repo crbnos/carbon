@@ -241,6 +241,100 @@ test("file and API imports share bank IDs, retain repeated fees and never silent
   ).toBe(1);
 });
 
+test("file preview and import check the selected register even for same-currency statements", async ({
+  db
+}) => {
+  const { ctx, companyId, account, today } = await fixture(db);
+  const { id: bankAccountId } = (
+    await upsertBankAccount(ctx, {
+      ...account,
+      iban: "DE89370400440532013000",
+      accountNumberLast4: "3000"
+    })
+  ).unwrap();
+  const file = {
+    bankAccountId,
+    format: "CSV" as const,
+    csvMapping: {
+      dateColumn: "Date",
+      dateFormat: "ISO" as const,
+      amountColumn: "Amount",
+      accountNumberColumn: "Account"
+    },
+    content: `Date,Amount,Account\n${today},10,****3000`
+  };
+  expect(
+    (await importBankStatementFile(ctx, { ...file, dryRun: true })).unwrap()
+  ).toMatchObject({ accountVerification: "last4", imported: 1 });
+  expect(
+    (
+      await importBankStatementFile(ctx, {
+        ...file,
+        dryRun: true,
+        csvMapping: { ...file.csvMapping, accountNumberColumn: undefined },
+        content: `Date,Amount\n${today},10`
+      })
+    ).unwrap()
+  ).toMatchObject({ accountVerification: "unverified" });
+  for (const dryRun of [true, false]) {
+    const wrongLast4 = await importBankStatementFile(ctx, {
+      ...file,
+      dryRun,
+      content: `Date,Amount,Account\n${today},10,****3001`
+    });
+    expect(wrongLast4).toBeRefused("Validation");
+    const wrongIban = await importBankStatementFile(ctx, {
+      bankAccountId,
+      dryRun,
+      format: "OFX",
+      content: `<CURDEF>USD<BANKACCTFROM><ACCTID>DE89370400440532023000</BANKACCTFROM><BANKTRANLIST><STMTTRN><DTPOSTED>${today.replaceAll("-", "")}<TRNAMT>10</STMTTRN></BANKTRANLIST>`
+    });
+    expect(wrongIban).toBeRefused("Validation");
+  }
+  expect(
+    await db
+      .selectFrom("bankStatement")
+      .select("id")
+      .where("companyId", "=", companyId)
+      .where("bankAccountId", "=", bankAccountId)
+      .execute()
+  ).toEqual([]);
+  expect(
+    (await importBankStatementFile(ctx, { ...file, dryRun: false })).unwrap()
+      .imported
+  ).toBe(1);
+});
+
+test("file preview and import reject duplicate amount headers and pending camt entries", async ({
+  db
+}) => {
+  const { ctx, account, today } = await fixture(db);
+  const { id: bankAccountId } = (
+    await upsertBankAccount(ctx, account)
+  ).unwrap();
+  for (const dryRun of [true, false]) {
+    const csv = await importBankStatementFile(ctx, {
+      bankAccountId,
+      dryRun,
+      format: "CSV",
+      csvMapping: {
+        dateColumn: "Date",
+        dateFormat: "ISO",
+        amountColumn: "Amount"
+      },
+      content: `Date,Amount,Amount\n${today},10,-99`
+    });
+    expect(csv).toBeRefused("Validation");
+    const camt = await importBankStatementFile(ctx, {
+      bankAccountId,
+      dryRun,
+      format: "CAMT053",
+      content: `<Ntry><Amt Ccy="USD">12</Amt><CdtDbtInd>CRDT</CdtDbtInd><Sts><Cd>PDNG</Cd></Sts><BookgDt><Dt>${today}</Dt></BookgDt></Ntry>`
+    });
+    expect(camt).toBeRefused("Validation");
+  }
+});
+
 test("a zero statement difference cannot hide an opening balance missing from the ledger", async ({
   db
 }) => {

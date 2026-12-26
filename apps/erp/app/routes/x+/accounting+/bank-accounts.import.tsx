@@ -5,9 +5,12 @@
 import { respond } from "@carbon/api/carbon.server";
 import { authorize } from "@carbon/auth/auth.server";
 import { Permissions } from "@carbon/database/access";
+import type { ParsedBankStatement } from "@carbon/database/banking/parse-statement";
 import { useControlField, ValidatedForm, validator } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
+  Alert,
+  AlertTitle,
   Button,
   Drawer,
   DrawerBody,
@@ -22,7 +25,7 @@ import {
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
-import { LuFileUp } from "react-icons/lu";
+import { LuFileUp, LuTriangleAlert } from "react-icons/lu";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { useSearchParams } from "react-router";
 import { Combobox, Hidden, Input, Select, Submit } from "~/components/Form";
@@ -61,6 +64,7 @@ export async function action(args: ActionFunctionArgs) {
     return {
       imported,
       skipped,
+      accountVerification: result.data.accountVerification,
       bankAccountId: statement.bankAccountId,
       format: statement.format
     };
@@ -97,6 +101,7 @@ export default function ImportBankStatementRoute() {
   const [reading, setReading] = useState(false);
   const [review, setReview] = useState<{
     bankAccountId: string;
+    accountVerification?: ParsedBankStatement["accountVerification"];
     format: (typeof formats)[number];
     imported: number;
     skipped: number;
@@ -198,6 +203,16 @@ export default function ImportBankStatementRoute() {
                 <p className="break-all">
                   {file?.name} · {formatNames[review.format]}
                 </p>
+                {review.accountVerification !== "full" && (
+                  <Alert variant="warning">
+                    <LuTriangleAlert />
+                    <AlertTitle className="leading-5">
+                      {review.accountVerification === "last4"
+                        ? t`Only the last four digits matched. Check the selected account before importing.`
+                        : t`Carbon could not verify the account number. Check the selected account before importing.`}
+                    </AlertTitle>
+                  </Alert>
+                )}
                 <p>
                   <Trans>New transactions</Trans> · {review.imported}
                 </p>
@@ -276,6 +291,11 @@ function CsvColumns() {
         <Input
           name="csvMapping.currencyColumn"
           label={t`Currency`}
+          isOptional
+        />
+        <Input
+          name="csvMapping.accountNumberColumn"
+          label={t`Account Number or IBAN`}
           isOptional
         />
         <Select

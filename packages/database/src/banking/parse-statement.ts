@@ -48,6 +48,7 @@ export type ParsedBankStatementLine = {
 
 export type ParsedBankStatement = {
   format: BankStatementFormat;
+  accountVerification: "full" | "last4" | "unverified";
   currencyCode: string | null;
   startDate: string | null;
   endDate: string | null;
@@ -185,10 +186,15 @@ function cleanOptional(value: string | null | undefined): string | null {
   return trimmed.length > 0 ? trimmed : null;
 }
 
-type StatementOptions = {
+type StatementAccount = {
+  accountNumber?: string;
+  accountNumberLast4?: string | null;
+  iban?: string | null;
+};
+
+type StatementOptions = StatementAccount & {
   defaultCurrencyCode?: string;
   currencyDecimals?: number;
-  accountNumber?: string;
 };
 
 function statementCurrency(actual?: string | null, expected?: string): string {
@@ -204,14 +210,34 @@ function statementCurrency(actual?: string | null, expected?: string): string {
   return code;
 }
 
-function checkAccount(actual?: string | null, expected?: string) {
-  const normalize = (number?: string | null) =>
-    number?.replace(/\s+/g, "").toUpperCase();
-  if (expected && normalize(actual) !== normalize(expected)) {
+function checkAccount(
+  actual: string | null | undefined,
+  expected: StatementAccount = {}
+): ParsedBankStatement["accountVerification"] {
+  const normalize = (value?: string | null) =>
+    (value ?? "").replace(/\s+/g, "").toUpperCase();
+  const number = normalize(actual);
+  const iban = normalize(expected.iban);
+  // A domestic account number may differ from the IBAN. Only compare like
+  // identifiers, and never let a matching suffix override a full mismatch.
+  const masked = /[*•]|^XX|X{4}\d{4}$/.test(number);
+  const compareIban =
+    iban &&
+    (number === iban ||
+      (!masked && /^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(number)));
+  const last4 = expected.accountNumberLast4 ?? (masked ? iban.slice(-4) : null);
+  const compareLast4 = last4 && /\d{4}$/.test(number);
+  if (
+    (expected.accountNumber && number !== normalize(expected.accountNumber)) ||
+    (compareIban && number !== iban) ||
+    (compareLast4 && number.slice(-4) !== last4)
+  ) {
     throw new Error(
       "The statement does not identify the selected bank account"
     );
   }
+  if (expected.accountNumber || compareIban) return "full";
+  return compareLast4 ? "last4" : "unverified";
 }
 
 function requireSingleAccount(multiple: boolean) {
@@ -535,16 +561,19 @@ function resolveColumnIndex(
 ): number {
   if (column === null || column === undefined) return -1;
   if (typeof column === "number") return column;
-  const target = column.trim().toLowerCase();
-  return headers.findIndex((header) => header.trim().toLowerCase() === target);
+  const target = normalizeText(column);
+  const index = headers.indexOf(target);
+  if (index !== headers.lastIndexOf(target)) {
+    throw new Error(`Duplicate CSV column "${column}"`);
+  }
+  return index;
 }
 
 export function parseCsvStatement(
   content: string,
-  options: {
+  options: StatementAccount & {
     currencyCode: string;
     currencyDecimals?: number;
-    accountNumber?: string;
     mapping: CsvColumnMapping;
   }
 ): ParsedBankStatement {
@@ -557,6 +586,7 @@ export function parseCsvStatement(
   if (rows.length === 0) {
     return {
       format: "CSV",
+      accountVerification: "unverified",
       currencyCode: options.currencyCode.toUpperCase(),
       startDate: null,
       endDate: null,
@@ -568,10 +598,11 @@ export function parseCsvStatement(
   }
 
   const headers = hasHeader ? rows[0]! : [];
+  const normalizedHeaders = headers.map(normalizeText);
   const dataRows = hasHeader ? rows.slice(1) : rows;
   const col = (spec: string | number | null | undefined) => {
     if (spec === null || spec === undefined) return -1;
-    const index = resolveColumnIndex(spec, headers);
+    const index = resolveColumnIndex(spec, normalizedHeaders);
     if (!Number.isSafeInteger(index) || index < 0 || index >= rows[0]!.length) {
       throw new Error(`CSV column "${spec}" was not found`);
     }
@@ -604,9 +635,8 @@ export function parseCsvStatement(
   const signMultiplier =
     options.mapping.amountSignConvention === "inverted" ? -1 : 1;
   const defaultCurrency = statementCurrency(options.currencyCode);
-  const account =
-    options.accountNumber ??
-    (accountIdx >= 0 ? dataRows[0]?.[accountIdx] : undefined);
+  const account = accountIdx >= 0 ? dataRows[0]?.[accountIdx] : undefined;
+  const accountVerification = checkAccount(account, options);
 
   const rawLines: Omit<ParsedBankStatementLine, "externalLineHash">[] = [];
   for (let rowIndex = 0; rowIndex < dataRows.length; rowIndex++) {
@@ -619,7 +649,7 @@ export function parseCsvStatement(
     }
     if (accountIdx >= 0) {
       if (!account?.trim()) throw new Error("Missing CSV account number");
-      checkAccount(cells[accountIdx], account);
+      checkAccount(cells[accountIdx], { accountNumber: account });
     }
     const currencyCode = statementCurrency(cells[currencyIdx], defaultCurrency);
     const rawDate = cells[dateIdx] ?? "";
@@ -690,6 +720,7 @@ export function parseCsvStatement(
   const { startDate, endDate } = computeDateSpan(lines);
   return {
     format: "CSV",
+    accountVerification,
     currencyCode: defaultCurrency,
     startDate,
     endDate,
@@ -736,9 +767,9 @@ export function parseOfxStatement(
   if (/<CORRECT(?:FITID|ACTION)>/i.test(content)) {
     throw new Error("Review OFX corrections before importing the statement");
   }
-  checkAccount(
+  const accountVerification = checkAccount(
     extractOfxTag(content.split(/<BANKTRANLIST>/i)[0]!, "ACCTID"),
-    options?.accountNumber
+    options
   );
   const currencyCode = statementCurrency(
     extractOfxTag(content, "CURDEF"),
@@ -818,6 +849,7 @@ export function parseOfxStatement(
   const span = computeDateSpan(lines);
   return {
     format: "OFX",
+    accountVerification,
     currencyCode,
     startDate: dtStart ?? span.startDate,
     endDate: dtEnd ?? span.endDate,
@@ -885,7 +917,7 @@ export function parseCamt053Statement(
   const accountNumber =
     extractXmlText(acctBlock, "IBAN") ??
     extractXmlText(extractXmlBlocks(acctBlock, "Othr")[0] ?? "", "Id");
-  checkAccount(accountNumber, options?.accountNumber);
+  const accountVerification = checkAccount(accountNumber, options);
   const defaultCurrency = statementCurrency(
     extractXmlText(acctBlock, "Ccy") ??
       camtCurrency(extractXmlTagWithAttrs(content, "Amt")?.attrs),
@@ -913,6 +945,11 @@ export function parseCamt053Statement(
 
   const rawLines: Omit<ParsedBankStatementLine, "externalLineHash">[] = [];
   for (const ntry of extractXmlBlocks(content, "Ntry")) {
+    // Older camt versions use Sts directly, newer ones nest Sts/Cd.
+    const status = extractXmlText(ntry, "Sts");
+    if (status && (extractXmlText(status, "Cd") ?? status) !== "BOOK") {
+      throw new Error("Import only booked camt.053 entries.");
+    }
     const amtTag = extractXmlTagWithAttrs(ntry, "Amt");
     const rawAmount = parseStatementAmount(
       amtTag?.value,
@@ -998,6 +1035,7 @@ export function parseCamt053Statement(
   const span = computeDateSpan(lines);
   return {
     format: "CAMT053",
+    accountVerification,
     currencyCode: defaultCurrency,
     startDate: span.startDate,
     endDate: span.endDate,
@@ -1066,7 +1104,7 @@ export function parseBai2Statement(
   const groups = logical.filter((rec) => rec.code === "02");
   const accounts = logical.filter((rec) => rec.code === "03");
   requireSingleAccount(groups.length > 1 || accounts.length > 1);
-  checkAccount(accounts[0]?.fields[1], options?.accountNumber);
+  const accountVerification = checkAccount(accounts[0]?.fields[1], options);
   const currencyCode = statementCurrency(
     cleanOptional(accounts[0]?.fields[2]) ?? groups[0]?.fields[6],
     options?.defaultCurrencyCode
@@ -1168,6 +1206,7 @@ export function parseBai2Statement(
   const span = computeDateSpan(lines);
   return {
     format: "BAI2",
+    accountVerification,
     currencyCode,
     startDate: span.startDate ?? asOfDate,
     endDate: span.endDate ?? asOfDate,
@@ -1251,7 +1290,7 @@ export function parseMt940Statement(
 
   const accounts = tags.filter(({ tag }) => tag === "25");
   requireSingleAccount(accounts.length > 1);
-  checkAccount(accounts[0]?.body, options?.accountNumber);
+  const accountVerification = checkAccount(accounts[0]?.body, options);
   const balance = (code: string) => {
     const matches = tags.filter(
       ({ tag }) => tag === code + "F" || tag === code + "M"
@@ -1361,6 +1400,7 @@ export function parseMt940Statement(
   const span = computeDateSpan(lines);
   return {
     format: "MT940",
+    accountVerification,
     currencyCode,
     startDate: opening?.date ?? span.startDate,
     endDate: closing?.date ?? span.endDate,
@@ -1371,21 +1411,24 @@ export function parseMt940Statement(
   };
 }
 
-export function parseBankStatement(args: {
-  format: Exclude<BankStatementFormat, "API">;
-  content: string;
-  currencyCode: string;
-  accountNumber?: string;
-  /** The destination bank currency's decimalPlaces. */
-  currencyDecimals?: number;
-  csvMapping?: CsvColumnMapping;
-  invertSign?: boolean;
-  impliedDecimals?: number;
-}): ParsedBankStatement {
+export function parseBankStatement(
+  args: StatementAccount & {
+    format: Exclude<BankStatementFormat, "API">;
+    content: string;
+    currencyCode: string;
+    /** The destination bank currency's decimalPlaces. */
+    currencyDecimals?: number;
+    csvMapping?: CsvColumnMapping;
+    invertSign?: boolean;
+    impliedDecimals?: number;
+  }
+): ParsedBankStatement {
   const options = {
     defaultCurrencyCode: args.currencyCode,
     currencyDecimals: args.currencyDecimals,
-    accountNumber: args.accountNumber
+    accountNumber: args.accountNumber,
+    accountNumberLast4: args.accountNumberLast4,
+    iban: args.iban
   };
   switch (args.format) {
     case "CSV":
@@ -1393,9 +1436,8 @@ export function parseBankStatement(args: {
         throw new Error("csvMapping is required when format is CSV");
       }
       return parseCsvStatement(args.content, {
+        ...options,
         currencyCode: args.currencyCode,
-        currencyDecimals: args.currencyDecimals,
-        accountNumber: args.accountNumber,
         mapping: args.csvMapping
       });
     case "OFX":

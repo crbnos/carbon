@@ -96,6 +96,15 @@ describe("parseStatementAmount", () => {
 });
 
 describe("parseCsvStatement", () => {
+  it("rejects duplicate mapped headers after trimming and folding case", () => {
+    expect(() =>
+      parseCsvStatement("Date,Amount, AMOUNT \n12/03/2026,10,-99", {
+        currencyCode: "USD",
+        mapping: { dateColumn: "Date", amountColumn: "Amount" }
+      })
+    ).toThrow(/duplicate.*amount/i);
+  });
+
   it.each([
     "Date,Value,Account\n2026-10-01,2,0010\n2026-10-01,3,0020",
     "Date,Value,Account\n2026-10-01,1,200,0010",
@@ -233,6 +242,74 @@ describe("parseCsvStatement", () => {
 });
 
 describe("statement destination", () => {
+  it.each([
+    ["CSV", "Date,Amount,Account\n12/03/2026,10,****0010"],
+    ["OFX", "<BANKACCTFROM><ACCTID>XXXX-0010</BANKACCTFROM>"],
+    ["CAMT053", "<Acct><Id><Othr><Id>000010</Id></Othr></Id></Acct>"],
+    ["BAI2", "03,1230010,USD,/"],
+    ["MT940", ":25:•••• 0010"]
+  ] as const)(
+    "checks the last four digits of %s identifiers",
+    (format, content) => {
+      const parse = (accountNumberLast4: string) =>
+        parseBankStatement({
+          format,
+          content,
+          currencyCode: "USD",
+          accountNumberLast4,
+          csvMapping: {
+            dateColumn: "Date",
+            amountColumn: "Amount",
+            accountNumberColumn: "Account"
+          }
+        });
+      expect(parse("0010").accountVerification).toBe("last4");
+      expect(() => parse("1010")).toThrow(/selected bank account/i);
+    }
+  );
+
+  it("compares full IBANs even when the last four digits agree", () => {
+    const parse = (iban: string) =>
+      parseBankStatement({
+        format: "CAMT053",
+        content: "<Acct><Id><IBAN>DE89370400440532013000</IBAN></Id></Acct>",
+        currencyCode: "EUR",
+        iban,
+        accountNumberLast4: "3000"
+      });
+    expect(parse("de89 3704 0044 0532 0130 00").accountVerification).toBe(
+      "full"
+    );
+    expect(() => parse("DE89370400440532023000")).toThrow(
+      /selected bank account/i
+    );
+  });
+
+  it("does not claim a match without comparable identifiers", () => {
+    expect(
+      parseOfxStatement("<CURDEF>USD", { accountNumberLast4: "0010" })
+        .accountVerification
+    ).toBe("unverified");
+    expect(
+      parseOfxStatement("<CURDEF>USD<ACCTID>0010").accountVerification
+    ).toBe("unverified");
+    expect(
+      parseOfxStatement("<CURDEF>USD<ACCTID>AC0010", {
+        iban: "DE89370400440532013000"
+      }).accountVerification
+    ).toBe("unverified");
+  });
+
+  it("checks a masked IBAN against the stored suffix without requiring a separate last four", () => {
+    const parse = (last4: string) =>
+      parseMt940Statement(`:25:DE89 XXXX XXXX XXXX XX${last4}`, {
+        defaultCurrencyCode: "EUR",
+        iban: "DE89370400440532013000"
+      });
+    expect(parse("3000").accountVerification).toBe("last4");
+    expect(() => parse("4000")).toThrow(/selected bank account/i);
+  });
+
   it.each([
     [
       "OFX",
@@ -384,6 +461,21 @@ DATA:OFXSGML
 });
 
 describe("parseCamt053Statement", () => {
+  it.each([
+    "PDNG",
+    "<ns:Cd>PDNG</ns:Cd>",
+    "<Cd>INFO</Cd>",
+    "<Prtry>pending</Prtry>"
+  ])("refuses entries with non-booked status %s", (status) => {
+    const entry = (code: string) =>
+      `<Ntry><Amt Ccy="EUR">12</Amt><CdtDbtInd>CRDT</CdtDbtInd><ns:Sts>${code}</ns:Sts><BookgDt><Dt>2026-10-01</Dt></BookgDt></Ntry>`;
+    const booked = entry("BOOK") + entry("<Cd>BOOK</Cd>");
+    expect(parseCamt053Statement(booked).lines).toHaveLength(2);
+    expect(() => parseCamt053Statement(booked + entry(status))).toThrow(
+      /booked/i
+    );
+  });
+
   it("uses the closing booked balance even when the available balance follows", () => {
     const balance = (code: string, value: number) =>
       `<Bal><Cd>${code}</Cd><Amt Ccy="EUR">${value}</Amt><CdtDbtInd>CRDT</CdtDbtInd></Bal>`;

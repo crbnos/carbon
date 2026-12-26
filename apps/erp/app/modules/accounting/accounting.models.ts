@@ -101,6 +101,7 @@ export const bankStatementFileInput = z.object({
       externalIdColumn: statementColumn.optional(),
       descriptionColumn: statementColumn.optional(),
       currencyColumn: statementColumn.optional(),
+      accountNumberColumn: statementColumn.optional(),
       checkNumberColumn: statementColumn.optional(),
       referenceColumn: statementColumn.optional(),
       dateFormat: z.enum(["ISO", "MDY", "DMY"]).optional()
@@ -118,6 +119,7 @@ export const bankStatementFormValidator = bankStatementFileInput
         externalIdColumn: zfd.text(csvColumns.shape.externalIdColumn),
         descriptionColumn: zfd.text(csvColumns.shape.descriptionColumn),
         currencyColumn: zfd.text(csvColumns.shape.currencyColumn),
+        accountNumberColumn: zfd.text(csvColumns.shape.accountNumberColumn),
         checkNumberColumn: zfd.text(csvColumns.shape.checkNumberColumn),
         referenceColumn: zfd.text(csvColumns.shape.referenceColumn)
       })

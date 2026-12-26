@@ -25384,6 +25384,8 @@ async function lockBankAccount(ctx: ServiceContext, id: string) {
       "id",
       "active",
       "currencyCode",
+      "accountNumberLast4",
+      "iban",
       "glAccountId",
       "openingStatementDate",
       "openingStatementBalance"
@@ -25465,7 +25467,7 @@ export async function upsertBankAccount(
 
 function readStatementFile(
   file: z.infer<typeof bankStatementFileInput>,
-  currencyCode: string,
+  bank: Awaited<ReturnType<typeof lockBankAccount>>,
   currencyDecimals: number
 ) {
   let statement;
@@ -25474,7 +25476,9 @@ function readStatementFile(
       format: file.format,
       content: file.content,
       csvMapping: file.csvMapping,
-      currencyCode,
+      currencyCode: bank.currencyCode,
+      accountNumberLast4: bank.accountNumberLast4,
+      iban: bank.iban,
       currencyDecimals
     });
   } catch (cause) {
@@ -25510,9 +25514,7 @@ export async function importBankStatement(
   const bank = await lockBankAccount(ctx, bankAccountId);
   const decimals = await bankCurrencyDecimals(ctx, bank.currencyCode);
   const file =
-    "content" in input
-      ? readStatementFile(input, bank.currencyCode, decimals)
-      : null;
+    "content" in input ? readStatementFile(input, bank, decimals) : null;
   const lines = "lines" in input ? input.lines : file!.lines;
   const hashes = lines.map((line) =>
     "externalLineHash" in line
@@ -25582,14 +25584,15 @@ export async function importBankStatement(
     seen.set(externalLineHash, row);
     pending.push(row);
   }
-  const counts = {
+  const summary = {
+    ...(file && { accountVerification: file.accountVerification }),
     imported: pending.length,
     skipped: lines.length - pending.length
   };
   if (dryRun || !pending.length)
     return {
       status: dryRun ? "preview" : "committed",
-      ...counts,
+      ...summary,
       bankStatementId: null
     };
   const dates = pending.map((row) => row.transactionDate).sort();
@@ -25627,7 +25630,7 @@ export async function importBankStatement(
     throw new ConflictError({
       message: "Some bank transactions could not be imported."
     });
-  return { status: "committed", ...counts, bankStatementId };
+  return { status: "committed", ...summary, bankStatementId };
 }
 
 type BankReconciliationKey = z.infer<typeof bankReconciliationInput>;
