@@ -108897,6 +108897,12 @@ export default {
             $ref: "#/parameters/rowFilter.accountingCutoverBankItem.updatedAt"
           },
           {
+            $ref: "#/parameters/rowFilter.accountingCutoverBankItem.externalId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverBankItem.journalLineId"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -108995,6 +109001,12 @@ export default {
             $ref: "#/parameters/rowFilter.accountingCutoverBankItem.updatedAt"
           },
           {
+            $ref: "#/parameters/rowFilter.accountingCutoverBankItem.externalId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverBankItem.journalLineId"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -109045,6 +109057,12 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.accountingCutoverBankItem.updatedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverBankItem.externalId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.accountingCutoverBankItem.journalLineId"
           },
           {
             $ref: "#/parameters/body.accountingCutoverBankItem"
@@ -202000,6 +202018,14 @@ export default {
         updatedAt: {
           format: "timestamp with time zone",
           type: "string"
+        },
+        externalId: {
+          format: "text",
+          type: "string"
+        },
+        journalLineId: {
+          format: "text",
+          type: "string"
         }
       },
       type: "object"
@@ -269888,6 +269914,18 @@ export default {
     },
     "rowFilter.accountingCutoverBankItem.updatedAt": {
       name: "updatedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.accountingCutoverBankItem.externalId": {
+      name: "externalId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.accountingCutoverBankItem.journalLineId": {
+      name: "journalLineId",
       required: false,
       in: "query",
       type: "string"

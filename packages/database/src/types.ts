@@ -1697,7 +1697,9 @@ export type Database = {
           createdAt: string;
           createdBy: string;
           description: string;
+          externalId: string | null;
           id: string;
+          journalLineId: string | null;
           paymentMethod: Database["public"]["Enums"]["paymentMethod"] | null;
           reference: string | null;
           transactionDate: string;
@@ -1713,7 +1715,9 @@ export type Database = {
           createdAt?: string;
           createdBy: string;
           description: string;
+          externalId?: string | null;
           id?: string;
+          journalLineId?: string | null;
           paymentMethod?: Database["public"]["Enums"]["paymentMethod"] | null;
           reference?: string | null;
           transactionDate: string;
@@ -1728,7 +1732,9 @@ export type Database = {
           createdAt?: string;
           createdBy?: string;
           description?: string;
+          externalId?: string | null;
           id?: string;
+          journalLineId?: string | null;
           paymentMethod?: Database["public"]["Enums"]["paymentMethod"] | null;
           reference?: string | null;
           transactionDate?: string;
@@ -1805,6 +1811,20 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "userDefaults";
             referencedColumns: ["userId"];
+          },
+          {
+            foreignKeyName: "accountingCutoverBankItem_journalLine_fkey";
+            columns: ["journalLineId", "companyId"];
+            isOneToOne: false;
+            referencedRelation: "journalLine";
+            referencedColumns: ["id", "companyId"];
+          },
+          {
+            foreignKeyName: "accountingCutoverBankItem_journalLine_fkey";
+            columns: ["journalLineId", "companyId"];
+            isOneToOne: false;
+            referencedRelation: "journalLines";
+            referencedColumns: ["id", "companyId"];
           },
           {
             foreignKeyName: "accountingCutoverBankItem_updatedBy_fkey";

@@ -55,6 +55,8 @@ import {
   accountingActivationGate,
   bankAccountInput,
   bankMatchInput,
+  bankReconciliationDetailInput,
+  openingBankItemsInput,
   bankReconciliationInput,
   newBankReconciliationInput,
   bankStatementLinesInput,
@@ -166,7 +168,7 @@ export const createBankReconciliation = defineServiceFn({
  * @mcp read
  */
 export const getBankReconciliation = defineServiceFn({
-  input: bankReconciliationInput,
+  input: bankReconciliationDetailInput,
   permission: Permissions.all(
     Permissions.Accounting.BankReconciliation.View,
     Permissions.Accounting.CompanyBankAccounts.View,
@@ -333,6 +335,31 @@ export const importBankStatementLines = defineServiceFn({
   async run(ctx, input) {
     const result = await ctx.transaction((tx) =>
       service.importBankStatement(tx, input)
+    );
+    return result.isErr() ? result.error : result.value;
+  }
+});
+
+/**
+ * Carry forward outstanding checks and deposits for the first bank reconciliation.
+ *
+ * @remarks
+ * Preview with dryRun. Before activation, send items with stable external IDs
+ * and signed amounts in the register currency. On live books, select existing
+ * journalLineIds that explain the opening difference instead.
+ *
+ * @mcp
+ */
+export const importOpeningUnclearedBankItems = defineServiceFn({
+  input: openingBankItemsInput,
+  permission: Permissions.all(
+    Permissions.Accounting.BankReconciliation.Edit,
+    Permissions.Accounting.CompanyBankAccounts.View,
+    Permissions.Accounting.JournalEntries.View
+  ),
+  async run(ctx, input) {
+    const result = await ctx.transaction((tx) =>
+      service.importOpeningUnclearedBankItems(tx, input)
     );
     return result.isErr() ? result.error : result.value;
   }

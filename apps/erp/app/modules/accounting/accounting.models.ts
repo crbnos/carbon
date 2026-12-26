@@ -147,6 +147,32 @@ export const bankMatchInput = bankReconciliationInput.extend({
   journalLineIds: bankLineIds
 });
 
+const openingBankItem = bankStatementLinesInput.shape.lines.element
+  .pick({
+    externalId: true,
+    transactionDate: true,
+    amount: true,
+    reference: true,
+    checkNumber: true
+  })
+  .extend({ description: z.string().trim().min(1).max(500) });
+
+export const openingBankItemsInput = z
+  .object({
+    bankAccountId: bankReconciliationInput.shape.bankAccountId,
+    dryRun: z.boolean(),
+    items: z.array(openingBankItem).min(1).max(500).optional(),
+    journalLineIds: bankLineIds.optional()
+  })
+  .refine(
+    (input) => !!input.items !== !!input.journalLineIds,
+    "Provide either imported items or existing ledger lines."
+  );
+
+export const bankReconciliationDetailInput = bankReconciliationInput.extend({
+  openingPage: z.number().int().min(1).max(100000).optional()
+});
+
 export const bankReconciliationFormValidator =
   newBankReconciliationInput.extend({
     endingStatementBalance: zfd.numeric(
@@ -161,6 +187,10 @@ export const bankMatchFormValidator = bankReconciliationKeyValidator.extend({
   statementLineIds: zfd.repeatable(bankLineIds),
   journalLineIds: zfd.repeatable(bankLineIds)
 });
+export const openingBankItemsFormValidator =
+  bankReconciliationKeyValidator.extend({
+    journalLineIds: zfd.repeatable(bankLineIds)
+  });
 export const bankUnmatchFormValidator = bankReconciliationKeyValidator.extend({
   matchId: z.string().min(1)
 });

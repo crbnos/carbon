@@ -2,10 +2,11 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { saveOpeningTrialBalance } from "@carbon/database/accounting-cutover-reads";
 import { createUnbookedCompany } from "@tests/helpers/accounting-activation";
-import { seedBatch } from "@tests/helpers/company";
+import { seedBatch, USER, unwrap } from "@tests/helpers/company";
 import type { Db } from "@tests/helpers/database";
-import { systemServiceOf } from "@tests/helpers/handles";
+import { handlesOf, systemServiceOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
 import {
   completeBankReconciliation,
@@ -16,11 +17,14 @@ import {
   getBankReconciliations,
   importBankStatementFile,
   importBankStatementLines,
+  importOpeningUnclearedBankItems,
   matchBankReconciliationLines,
   reopenBankReconciliation,
   unmatchBankReconciliationGroup,
   upsertBankAccount
 } from "~/modules/accounting/accounting.server";
+import { activateAccounting } from "~/modules/accounting/accounting.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 
 async function fixture(db: Db) {
   const f = await createUnbookedCompany(db);
@@ -344,6 +348,227 @@ test("a zero statement difference cannot hide an opening balance missing from th
     (await getBankReconciliation(ctx, key)).unwrap().summary
   ).toMatchObject({ difference: 0, bookVariance: 1, isBalanced: false });
   expect((await completeBankReconciliation(ctx, key)).isErr()).toBe(true);
+});
+
+test("an existing ledger carries a prior check and deposit through the first statement without reposting", async ({
+  db
+}) => {
+  const {
+    ctx,
+    key,
+    group,
+    beforeCutover,
+    companyId,
+    account,
+    line,
+    sales,
+    today
+  } = await openReconciliation(db, 200);
+  const journal = await db
+    .insertInto("journal")
+    .values({
+      companyId,
+      journalEntryId: "PRIOR",
+      status: "Posted",
+      sourceType: "Manual",
+      postingDate: beforeCutover,
+      createdBy: USER
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  const [opening, check, deposit, other] = await db
+    .insertInto("journalLine")
+    .values(
+      [200, -100, 40, 140].map((amount, i) => ({
+        companyId,
+        journalId: journal.id,
+        journalLineReference: "prior-" + i,
+        accountId: i === 3 ? sales : account.glAccountId,
+        amount,
+        quantity: 1
+      }))
+    )
+    .returning("id")
+    .execute();
+  const input = {
+    bankAccountId: key.bankAccountId,
+    journalLineIds: [check!.id, deposit!.id],
+    dryRun: false
+  };
+  const prior = (
+    await getBankReconciliation(ctx, { ...key, openingPage: 1 })
+  ).unwrap();
+  expect(prior.openingLines.map((l) => l.id).sort()).toEqual(
+    [opening!.id, check!.id, deposit!.id].sort()
+  );
+  for (const journalLineIds of [
+    [other!.id],
+    [check!.id],
+    [group.journalLineIds[0]!],
+    [check!.id, check!.id]
+  ]) {
+    expect(
+      (
+        await importOpeningUnclearedBankItems(ctx, { ...input, journalLineIds })
+      ).isErr()
+    ).toBe(true);
+  }
+  expect(
+    (
+      await importOpeningUnclearedBankItems(ctx, { ...input, dryRun: true })
+    ).unwrap()
+  ).toMatchObject({ imported: 2 });
+  expect(
+    (await getBankReconciliation(ctx, key)).unwrap().journalLines
+  ).toHaveLength(2);
+  (await importOpeningUnclearedBankItems(ctx, input)).unwrap();
+  expect(
+    (await importOpeningUnclearedBankItems(ctx, input)).unwrap()
+  ).toMatchObject({ imported: 0, skipped: 2 });
+  (await matchBankReconciliationLines(ctx, group)).unwrap();
+  const detail = (await getBankReconciliation(ctx, key)).unwrap();
+  expect(
+    (await getBankReconciliation(ctx, { ...key, openingPage: 1 }))
+      .unwrap()
+      .openingLines.map((l) => l.id)
+  ).toEqual([opening!.id]);
+  expect(detail.journalLines.map((l) => l.id)).not.toContain(opening!.id);
+  expect(detail.summary).toMatchObject({
+    bookVariance: 0,
+    glBookBalanceAtStatementDate: 240,
+    isBalanced: true
+  });
+  (
+    await unmatchBankReconciliationGroup(ctx, {
+      ...key,
+      matchId: detail.statementLines[0]!.matchId!
+    })
+  ).unwrap();
+  (await deleteBankReconciliation(ctx, key)).unwrap();
+  (
+    await importBankStatementLines(ctx, {
+      bankAccountId: key.bankAccountId,
+      dryRun: false,
+      lines: [{ ...line, amount: -100, externalId: "prior-check" }]
+    })
+  ).unwrap();
+  const next = (
+    await createBankReconciliation(ctx, {
+      bankAccountId: key.bankAccountId,
+      statementDate: today,
+      endingStatementBalance: 200
+    })
+  ).unwrap();
+  const nextKey = { ...key, id: next.id };
+  const clearing = (await getBankReconciliation(ctx, nextKey)).unwrap();
+  (await matchBankReconciliationLines(ctx, { ...group, ...nextKey })).unwrap();
+  (
+    await matchBankReconciliationLines(ctx, {
+      ...nextKey,
+      statementLineIds: [
+        clearing.statementLines.find((l) => l.amount === -100)!.id
+      ],
+      journalLineIds: [check!.id]
+    })
+  ).unwrap();
+  (await completeBankReconciliation(ctx, nextKey)).unwrap();
+  expect((await importOpeningUnclearedBankItems(ctx, input)).isErr()).toBe(
+    true
+  );
+});
+
+test("cutover splits the trial balance into the statement and outstanding lines exactly once", async ({
+  db
+}) => {
+  const company = await createUnbookedCompany(db);
+  const { companyId, beforeCutover, cutoverDate, account } = company;
+  const ctx = systemServiceOf(company.ctx, company.groupId);
+  await db
+    .updateTable("accountDefault")
+    .set({ scrapAccount: account("scrap") })
+    .where("companyId", "=", companyId)
+    .execute();
+  const { id: bankAccountId } = (
+    await upsertBankAccount(ctx, {
+      name: "Operating",
+      currencyCode: "USD",
+      glAccountId: account("bank"),
+      openingStatementBalance: 200,
+      openingStatementDate: beforeCutover
+    })
+  ).unwrap();
+  const input = {
+    bankAccountId,
+    dryRun: false,
+    items: [
+      {
+        externalId: "check-7",
+        transactionDate: beforeCutover,
+        description: "Check",
+        checkNumber: "7",
+        amount: -100
+      },
+      {
+        externalId: "deposit-8",
+        transactionDate: beforeCutover,
+        description: "Deposit",
+        amount: 40
+      }
+    ]
+  };
+  (await importOpeningUnclearedBankItems(ctx, input)).unwrap();
+  expect(
+    (await importOpeningUnclearedBankItems(ctx, input)).unwrap()
+  ).toMatchObject({ imported: 0, skipped: 2 });
+  expect(
+    (
+      await importOpeningUnclearedBankItems(ctx, {
+        ...input,
+        items: [{ ...input.items[0]!, amount: -50 }]
+      })
+    ).isErr()
+  ).toBe(true);
+  const activate = () =>
+    invokePosting(
+      handlesOf(company.ctx),
+      "activate-accounting",
+      { companyId, cutoverDate, confirmation: company.companyName },
+      activateAccounting
+    );
+  expect((await activate()).error?.message).toContain(
+    "differs from the ledger"
+  );
+  await saveOpeningTrialBalance(db, {
+    companyId,
+    cutoverDate,
+    userId: USER,
+    lines: [
+      { accountId: account("bank"), debit: 140, credit: 0 },
+      { accountId: account("retained-earnings"), debit: 0, credit: 140 }
+    ]
+  });
+  const { openingJournalId } = unwrap(await activate());
+  const lines = await db
+    .selectFrom("journalLine")
+    .select(["id", "amount"])
+    .where("companyId", "=", companyId)
+    .where("journalId", "=", openingJournalId!)
+    .where("accountId", "=", account("bank"))
+    .orderBy("amount")
+    .execute();
+  expect(lines.map((l) => l.amount)).toEqual([-100, 40, 200]);
+  const links = await db
+    .selectFrom("accountingCutoverBankItem")
+    .select("journalLineId")
+    .where("companyId", "=", companyId)
+    .orderBy("amount")
+    .execute();
+  expect(links.map((l) => l.journalLineId)).toEqual(
+    lines.slice(0, 2).map((l) => l.id)
+  );
+  expect((await importOpeningUnclearedBankItems(ctx, input)).isErr()).toBe(
+    true
+  );
 });
 
 test("a register needs a unique active bank leaf in the company's chart and its base currency", async ({

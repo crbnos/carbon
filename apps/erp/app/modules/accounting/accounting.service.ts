@@ -49,7 +49,9 @@ import {
 } from "@carbon/database/accounting-currency";
 import {
   ACTIVATION_CUTOVER_PARAM,
+  buildBankOpeningOpenItems,
   buildOpeningJournalLines,
+  validateBankOpeningTieOut,
   isMigrationClearingZero,
   MIGRATION_CLEARING_ACCOUNT_CLASS,
   type OpenItem,
@@ -347,6 +349,8 @@ import type {
   accountValidator,
   bankAccountInput,
   bankMatchInput,
+  bankReconciliationDetailInput,
+  openingBankItemsInput,
   bankReconciliationInput,
   newBankReconciliationInput,
   bankStatementLinesInput,
@@ -23798,6 +23802,89 @@ export type ActivateAccountingResult = {
 
 const OPENING_JOURNAL_DESCRIPTION = "Opening Balance";
 
+// Replace just the bank's trial balance line with the same total in detail.
+// Migration Clearing and the control accounts keep their original totals.
+async function getBankOpeningItems(
+  db: Db,
+  companyId: string,
+  cutoverDate: string,
+  clearing: Awaited<ReturnType<typeof getMigrationClearing>>
+) {
+  const rows = await db
+    .selectFrom("accountingCutoverBankItem as i")
+    .innerJoin("bankAccount as b", (join) =>
+      join
+        .onRef("b.companyId", "=", "i.companyId")
+        .onRef("b.id", "=", "i.bankAccountId")
+    )
+    .innerJoin("company as c", "c.id", "i.companyId")
+    .innerJoin("account as a", (join) =>
+      join
+        .onRef("a.companyGroupId", "=", "c.companyGroupId")
+        .onRef("a.id", "=", "b.glAccountId")
+    )
+    .select([
+      "i.id",
+      "i.companyId",
+      "i.bankAccountId",
+      "i.amount",
+      "i.transactionDate",
+      "i.description",
+      "i.checkNumber",
+      "i.reference",
+      "b.glAccountId",
+      "b.currencyCode",
+      "b.openingStatementDate",
+      "b.openingStatementBalance",
+      "b.active",
+      "a.class",
+      "c.baseCurrencyCode"
+    ])
+    .where("i.companyId", "=", companyId)
+    .forShare()
+    .execute();
+  const items: OpenItem[] = [];
+  for (const group of Map.groupBy(rows, (row) => row.bankAccountId).values()) {
+    const bank = group[0]!;
+    const glAccountClass = bank.class;
+    if (
+      !bank.active ||
+      !bank.openingStatementDate ||
+      !bank.baseCurrencyCode ||
+      !isAccountClass(glAccountClass) ||
+      clearing.controlAccountIds.has(bank.glAccountId)
+    ) {
+      throw new ValidationError({
+        message:
+          "Check the register and trial balance account for outstanding bank items."
+      });
+    }
+    const balance = clearing.trialBalance.find(
+      (line) => line.accountId === bank.glAccountId
+    );
+    try {
+      items.push(
+        ...buildBankOpeningOpenItems({
+          ...bank,
+          cutoverDate,
+          glAccountClass,
+          baseCurrencyCode: bank.baseCurrencyCode,
+          openingStatementDate: bank.openingStatementDate,
+          glBookBalance: balance ? balance.debit - balance.credit : 0,
+          unclearedItems: group.map((row) => ({ ...row, glAccountClass }))
+        })
+      );
+    } catch (cause) {
+      throw new ValidationError({
+        message:
+          cause instanceof Error ? cause.message : "Invalid bank opening.",
+        cause
+      });
+    }
+  }
+  return { items, count: rows.length };
+}
+
 export async function activateAccounting(
   ctx: ServiceContext,
   raw: z.input<typeof activateAccountingInput>
@@ -23866,6 +23953,12 @@ export async function activateAccounting(
       const migrationClearing =
         clearing.migrationClearingAccount ??
         refuse(missingDefaultMessage("migrationClearingAccount"));
+      const bankOpening = await getBankOpeningItems(
+        trx,
+        companyId,
+        cutoverDate,
+        clearing
+      );
       const defaults = await trx
         .selectFrom("accountDefault")
         .selectAll()
@@ -23964,9 +24057,12 @@ export async function activateAccounting(
         .execute();
 
       const openingLines = buildOpeningJournalLines(
-        clearing.items,
+        [...clearing.items, ...bankOpening.items],
         clearing.trialBalance,
-        clearing.controlAccountIds,
+        new Set([
+          ...clearing.controlAccountIds,
+          ...bankOpening.items.map((item) => item.accountId)
+        ]),
         migrationClearing
       );
       // A company with nothing open and no trial balance opens with no
@@ -24021,6 +24117,30 @@ export async function activateAccounting(
             )
             .execute();
         }
+      }
+
+      if (bankOpening.count && openingJournalId) {
+        const linked = await trx
+          .updateTable("accountingCutoverBankItem as i")
+          .from("journalLine as l")
+          .set((eb) => ({
+            journalLineId: eb.ref("l.id"),
+            updatedBy: userId,
+            updatedAt: now
+          }))
+          .where("i.companyId", "=", companyId)
+          .where("i.journalLineId", "is", null)
+          .whereRef("l.companyId", "=", "i.companyId")
+          .where("l.journalId", "=", openingJournalId)
+          .where(
+            "l.documentLineReference",
+            "=",
+            sql<string>`'bank-opening-item:' || i.id`
+          )
+          .returning("i.id")
+          .execute();
+        if (linked.length !== bankOpening.count)
+          refuse("Check the outstanding bank items before activating.");
       }
 
       // Step 8. Periods for the journals that stay. A Superseded journal keeps
@@ -25635,6 +25755,206 @@ export async function importBankStatement(
 
 type BankReconciliationKey = z.infer<typeof bankReconciliationInput>;
 
+function bankPostings(
+  db: Db,
+  companyId: string,
+  glAccountId: string,
+  through: string
+) {
+  return db
+    .selectFrom("journalLine as l")
+    .innerJoin("journal as j", (join) =>
+      join
+        .onRef("j.id", "=", "l.journalId")
+        .onRef("j.companyId", "=", "l.companyId")
+    )
+    .where("l.companyId", "=", companyId)
+    .where("l.accountId", "=", glAccountId)
+    .where("j.status", "in", [...GL_JOURNAL_STATUSES])
+    .where("j.postingDate", "<=", through);
+}
+
+async function bankLedgerClass(ctx: ServiceContext, glAccountId: string) {
+  const account = await ctx.asSystem.pg
+    .selectFrom("account")
+    .select("class")
+    .where("companyGroupId", "=", ctx.company.groupId)
+    .where("id", "=", glAccountId)
+    .executeTakeFirstOrThrow();
+  if (!isAccountClass(account.class))
+    throw new RuleError({ message: "The bank account needs a ledger class." });
+  return account.class;
+}
+
+export async function importOpeningUnclearedBankItems(
+  ctx: ServiceContext,
+  input: z.infer<typeof openingBankItemsInput>
+) {
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  const { bankAccountId, dryRun, items, journalLineIds } = input;
+  // Activation takes this lock exclusively before reading the staged items.
+  const settings = await db
+    .selectFrom("companySettings")
+    .select("accountingCutoverDate")
+    .where("id", "=", companyId)
+    .forShare()
+    .executeTakeFirstOrThrow();
+  const bank = await lockBankAccount(ctx, bankAccountId);
+  const { openingStatementDate, glAccountId, currencyCode } = bank;
+  if (!openingStatementDate)
+    throw new RuleError({ message: "Set the opening statement date." });
+  const decimals = await bankCurrencyDecimals(ctx, currencyCode);
+  const existing = await db
+    .selectFrom("accountingCutoverBankItem")
+    .select([
+      "id",
+      "externalId",
+      "journalLineId",
+      "transactionDate",
+      "description",
+      "amount",
+      "reference",
+      "checkNumber"
+    ])
+    .where("companyId", "=", companyId)
+    .where("bankAccountId", "=", bankAccountId)
+    .execute();
+  const pending: Array<{
+    transactionDate: string;
+    amount: number;
+    description: string;
+    externalId?: string;
+    journalLineId?: string;
+    reference?: string | null;
+    checkNumber?: string | null;
+  }> = [];
+  if (items && !settings.accountingCutoverDate) {
+    const byId = new Map(existing.map((row) => [row.externalId, row]));
+    if (new Set(items.map((row) => row.externalId)).size !== items.length)
+      throw new ValidationError({
+        message: "Each opening item needs a unique transaction ID."
+      });
+    for (const item of items) {
+      checkBankAmount(item.amount, decimals);
+      if (!item.amount || item.transactionDate > openingStatementDate)
+        throw new ValidationError({
+          message:
+            "Enter a nonzero item on or before the opening statement date."
+        });
+      const stored = byId.get(item.externalId);
+      if (!stored) pending.push(item);
+      else if (
+        stored.amount !== item.amount ||
+        stored.transactionDate !== item.transactionDate ||
+        stored.description !== item.description ||
+        stored.checkNumber !== (item.checkNumber ?? null) ||
+        stored.reference !== (item.reference ?? null)
+      )
+        throw new ConflictError({
+          message: "A bank opening item with this ID has different details."
+        });
+    }
+  } else if (journalLineIds && settings.accountingCutoverDate) {
+    const completed = await bankReconciliations(ctx, bankAccountId)
+      .select("id")
+      .where("completedAt", "is not", null)
+      .executeTakeFirst();
+    if (completed)
+      throw new RuleError({
+        message: "This register has already been reconciled."
+      });
+    const glAccountClass = await bankLedgerClass(ctx, glAccountId);
+    const postings = bankPostings(
+      db,
+      companyId,
+      glAccountId,
+      openingStatementDate
+    );
+    const selected = await postings
+      .select([
+        "l.id as journalLineId",
+        "l.amount",
+        "j.postingDate as transactionDate",
+        "l.description",
+        "l.externalDocumentId as reference"
+      ])
+      .where("l.id", "in", journalLineIds)
+      .where("l.amount", "!=", 0)
+      .execute();
+    if (selected.length !== journalLineIds.length)
+      throw new ValidationError({
+        message:
+          "Select only posted lines on this account through the opening date."
+      });
+    const prior = new Set(existing.map((row) => row.journalLineId));
+    for (const line of selected) {
+      if (!prior.has(line.journalLineId))
+        pending.push({
+          ...line,
+          description: line.description || "Opening bank item",
+          amount: debitSigned(glAccountClass, line.amount)
+        });
+    }
+    const totals = await postings
+      .select(sql<number>`coalesce(sum(l.amount),0)`.as("book"))
+      .executeTakeFirstOrThrow();
+    const account = {
+      companyId,
+      bankAccountId,
+      glAccountId,
+      glAccountClass,
+      currencyCode
+    };
+    const tie = validateBankOpeningTieOut({
+      ...account,
+      baseCurrencyCode: currencyCode,
+      cutoverDate: parseDate(openingStatementDate).add({ days: 1 }).toString(),
+      openingStatementDate,
+      openingStatementBalance: bank.openingStatementBalance,
+      glBookBalance: debitSigned(glAccountClass, totals.book),
+      unclearedItems: [...existing, ...pending].map((row) => ({
+        ...account,
+        ...row,
+        id: row.journalLineId!
+      }))
+    });
+    if (!tie.balanced)
+      throw new RuleError({
+        message: `The adjusted opening statement differs from the ledger by ${tie.variance}. Select all outstanding checks and deposits.`
+      });
+  } else {
+    throw new RuleError({
+      message:
+        "Use existing ledger lines after activation and imported items before activation."
+    });
+  }
+  const skipped = (items?.length ?? journalLineIds!.length) - pending.length;
+  if (!dryRun && pending.length) {
+    const inserted = await db
+      .insertInto("accountingCutoverBankItem")
+      .values(
+        pending.map((row) => ({
+          ...row,
+          companyId,
+          bankAccountId,
+          createdBy: ctx.auditUserId
+        }))
+      )
+      .returning("id")
+      .execute();
+    if (inserted.length !== pending.length)
+      throw new ConflictError({
+        message: "Some opening items could not be imported."
+      });
+  }
+  return {
+    status: dryRun ? "preview" : "committed",
+    imported: pending.length,
+    skipped
+  };
+}
+
 function bankReconciliations(ctx: ServiceContext, bankAccountId: string) {
   return ctx.asSystem.pg
     .selectFrom("bankReconciliation")
@@ -25780,7 +26100,7 @@ export async function createBankReconciliation(
 // serializes statement imports, including transactions that arrive during close.
 async function reconciliationContext(
   ctx: ServiceContext,
-  key: BankReconciliationKey
+  key: z.infer<typeof bankReconciliationDetailInput>
 ) {
   const { id, bankAccountId } = key;
   const db = ctx.asSystem.pg;
@@ -25809,15 +26129,7 @@ async function reconciliationContext(
   const through = previous?.statementDate ?? bank.openingStatementDate;
   if (!through || !bank.openingStatementDate)
     throw new RuleError({ message: "Set the opening statement date." });
-  const account = await db
-    .selectFrom("account")
-    .select("class")
-    .where("companyGroupId", "=", ctx.company.groupId)
-    .where("id", "=", bank.glAccountId)
-    .executeTakeFirstOrThrow();
-  if (!isAccountClass(account.class))
-    throw new RuleError({ message: "The bank account needs a ledger class." });
-  const accountClass = account.class;
+  const accountClass = await bankLedgerClass(ctx, bank.glAccountId);
   const currencyDecimals = await bankCurrencyDecimals(ctx, bank.currencyCode);
   const statementLines = await db
     .selectFrom("bankStatementLine as s")
@@ -25845,23 +26157,22 @@ async function reconciliationContext(
     .orderBy("s.transactionDate")
     .orderBy("s.id")
     .execute();
-  const postings = db
-    .selectFrom("journalLine as l")
-    .innerJoin("journal as j", (join) =>
-      join
-        .onRef("j.id", "=", "l.journalId")
-        .onRef("j.companyId", "=", "l.companyId")
-    )
-    .where("l.companyId", "=", companyId)
-    .where("l.accountId", "=", bank.glAccountId)
-    .where("j.status", "in", [...GL_JOURNAL_STATUSES])
-    .where("j.postingDate", "<=", reconciliation.statementDate);
-  // Opening postings are part of the book balance. They are already
-  // covered by the opening statement and cannot clear a second time.
+  const postings = bankPostings(
+    db,
+    companyId,
+    bank.glAccountId,
+    reconciliation.statementDate
+  );
   const totals = await postings
     .select(sql<number>`coalesce(sum(l.amount), 0)`.as("book"))
     .executeTakeFirstOrThrow();
-  const candidates = await postings
+  const registerLines = postings
+    .leftJoin("accountingCutoverBankItem as i", (join) =>
+      join
+        .onRef("i.companyId", "=", "l.companyId")
+        .onRef("i.journalLineId", "=", "l.id")
+        .on("i.bankAccountId", "=", bankAccountId)
+    )
     .leftJoin("bankReconciliationMatchJournalLine as m", (join) =>
       join
         .onRef("m.companyId", "=", "l.companyId")
@@ -25889,12 +26200,20 @@ async function reconciliationContext(
       "j.postingDate",
       "l.amount",
       "l.description",
-      "l.externalDocumentId as reference",
-      "p.checkNumber",
+      sql<string | null>`coalesce(i.reference, l."externalDocumentId")`.as(
+        "reference"
+      ),
+      sql<string | null>`coalesce(i."checkNumber", p."checkNumber")`.as(
+        "checkNumber"
+      ),
       "m.matchId",
       "g.bankReconciliationId"
-    ])
-    .where("j.postingDate", ">", bank.openingStatementDate)
+    ]);
+  const openingDate = bank.openingStatementDate;
+  const candidates = await registerLines
+    .where((eb) =>
+      eb.or([eb("j.postingDate", ">", openingDate), eb("i.id", "is not", null)])
+    )
     .where((eb) =>
       eb.or([
         eb("m.id", "is", null),
@@ -25904,21 +26223,41 @@ async function reconciliationContext(
     .orderBy("j.postingDate")
     .orderBy("l.id")
     .execute();
+  const canSelectOpening =
+    !previous &&
+    !reconciliation.completedAt &&
+    reconciliation.status === "In Progress";
+  const pageSize = 100;
+  const opening =
+    key.openingPage && canSelectOpening
+      ? await registerLines
+          .where("j.postingDate", "<=", openingDate)
+          .where("i.id", "is", null)
+          .where("m.id", "is", null)
+          .where("l.amount", "!=", 0)
+          .orderBy("j.postingDate", "desc")
+          .orderBy("l.id")
+          .offset((key.openingPage - 1) * pageSize)
+          .limit(pageSize + 1)
+          .execute()
+      : [];
   // A payment that clears next month is still outstanding on this statement.
-  const journalLines = candidates.map(
-    ({ bankReconciliationId, matchId, ...line }) => ({
+  const asLines = (rows: typeof candidates) =>
+    rows.map(({ bankReconciliationId, matchId, ...line }) => ({
       ...line,
       accountClass,
       currencyCode: bank.currencyCode,
       matchId: bankReconciliationId === id ? matchId : null
-    })
-  );
+    }));
   return {
     reconciliation,
     currencyDecimals,
     through,
     statementLines,
-    journalLines,
+    journalLines: asLines(candidates),
+    canSelectOpening,
+    openingLines: asLines(opening.slice(0, pageSize)),
+    hasMoreOpeningLines: opening.length > pageSize,
     glBookBalanceAtStatementDate: debitSigned(accountClass, totals.book)
   };
 }
@@ -25954,13 +26293,16 @@ function reconciliationSummary(
 
 export async function getBankReconciliation(
   ctx: ServiceContext,
-  key: BankReconciliationKey
+  key: z.infer<typeof bankReconciliationDetailInput>
 ) {
   const data = await reconciliationContext(ctx, key);
   const { reconciliation, currencyDecimals, statementLines, journalLines } =
     data;
   return {
     ...reconciliation,
+    canSelectOpening: data.canSelectOpening,
+    openingLines: data.openingLines,
+    hasMoreOpeningLines: data.hasMoreOpeningLines,
     statementLines,
     journalLines,
     summary: reconciliationSummary(data),
