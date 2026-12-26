@@ -65,11 +65,21 @@ Carbon resolves posting accounts from one set of company defaults. It does not u
 | Tax Paid | The recoverable share of tax paid on purchases. An asset. |
 | Variance | Differences swept at job close or from purchase price. |
 
-In **Accounting → Default Accounts**, choose active posting accounts of type **Bank** or **Cash** for **Cash & Banking**. **Retained Earnings** and **Migration Clearing** both need an Equity posting account. If a saved choice has the wrong type, the picker marks it **Needs review**. You can save changes to other defaults without replacing it. Correct the mapping before you enable accounting.
+In **Accounting → Default Accounts**, choose active posting accounts for these defaults.
+
+| Default | Account to choose |
+|---|---|
+| Cash & Banking | Bank or Cash |
+| Retained Earnings and Migration Clearing | Equity |
+| Sales and Shipping Revenue | A different Revenue account for each |
+
+If a saved choice has the wrong type, the picker marks it **Needs review**. If an existing bank or Equity default has the wrong type, you can still save changes to other defaults. Correct it before you enable accounting. For **Sales** and **Shipping Revenue**, you must select two different Revenue posting accounts before you save.
+
+**Project WIP**, **Project Expense**, **Contract Loss Provision** and **Warranty Expense** are **Optional until used**. You can enable accounting with these fields empty. If a project or field service transaction needs an account and cannot find one, Carbon stops the posting. Set the account and post again.
 
 A sales invoice line separates shipping, tax, and merchandise.
 
-Line shipping and its share of header-level shipping credit **shipping revenue**; tax credits **Tax Received**; merchandise and add-ons credit **sales**. The sales and shipping-revenue defaults must reference different accounts. Posting fails if both resolve to the sales account. New companies receive account **4040 "Shipping Revenue"** under Revenue; companies joining an existing group inherit the group's shipping default.
+Line shipping and its share of header-level shipping credit **Shipping Revenue**. Tax credits **Tax Received**. Merchandise and add-ons credit **Sales**. Posting fails if Sales and Shipping Revenue use the same account. Carbon's standard chart uses **4050 "Shipping Revenue"** under Revenue. Companies joining an existing group inherit the group's shipping default.
 
 ## Tax codes
 
@@ -158,7 +168,7 @@ Until it is done, the **Reporting**, **Journal Entries**, **Intercompany**, **Ac
 </Step>
 <Step>
 **Readiness.** Choose the cutover date: the first day of the current month, or of one of the 3 months before it. The opening balances are as of the end of the day before. All 6 checks must pass:
-- **Every account default is set**: each default account is set to an active account. A default that falls back to another one, such as Employee Reimbursements Payable, can stay empty. **Migration Clearing** must be an active Equity account that is not a group. Each failing default links to **Accounting → Default Accounts**.
+- **Required account defaults are set.** Each assigned account must be active. Defaults marked **Optional until used** can stay empty. So can defaults with a fallback, such as Employee Reimbursements Payable. Each failing default links to **Accounting → Default Accounts**.
 - **Fiscal year and base currency are set.**
 - **The cutover date is valid**: the first day of a period, not after today, and at most 3 periods before the current one.
 - **No unposted documents dated before the cutover**: no receipt, shipment or invoice that is Draft or Pending, and no Draft payment or memo. Post or delete them.
@@ -235,12 +245,18 @@ For a Sage 50 US chart export, include `Account ID`, `Account Description` and t
 To start from Carbon's chart, press **Download template**. It lists the current accounts in the columns the import reads.
 </Step>
 <Step>
-**Download the default accounts template and fill it in.** It has one row per default account, with the account it uses now in `Current Account`. In `Account Number`, enter the number of the account in your chart that takes it. A row marked `Required` needs a number.
+**Download the default accounts template and fill it in.** Each row shows the current choice in `Current Account`. Where `Required` is `Yes`, enter the matching number from your chart in `Account Number`. Choose Bank or Cash accounts for the bank defaults, Equity posting accounts for Retained Earnings and Migration Clearing, and separate Revenue posting accounts for Sales and Shipping Revenue.
 
-Choose Bank or Cash accounts for the bank defaults. Choose Equity posting accounts for Retained Earnings and Migration Clearing.
+Where `Required` is `No`, choose what to do with the default.
+
+| In the file | When you apply the import |
+|---|---|
+| Omit the row | Each company keeps its current choice. If the import would remove or merge that account, Carbon asks you to add the row and assign or clear the default. |
+| Include the row with a blank `Account Number` | Carbon clears the default for every company in the group. |
+| Enter an `Account Number` | Every company in the group uses the account you select. |
 </Step>
 <Step>
-**Upload the default accounts.** The review lists what the import does, and every error with its file and line number. Fix errors in the files and upload them again.
+**Upload the default accounts.** Fix any errors in the files and upload them again. Check **Optional defaults** for the choices Carbon will keep or clear.
 </Step>
 <Step>
 **Apply.** Carbon applies both files in one step, or nothing. Afterwards the chart's accounts are exactly the rows of your chart.
