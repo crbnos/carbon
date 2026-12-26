@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { dataOrThrow, respond } from "@carbon/api/carbon.server";
-import { assertIsPost, error, notFound, success } from "@carbon/auth";
+import { assertIsPost, error, notFound } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
@@ -19,21 +19,18 @@ import type {
   LoaderFunctionArgs,
   MetaFunction
 } from "react-router";
-import { data, useLoaderData } from "react-router";
+import { useLoaderData } from "react-router";
 import { DocumentPage, DocumentSidebar } from "~/components/DocumentPage";
 import { DocumentForceDeleteBanner } from "~/components/ForceDelete/DocumentForceDelete";
 import {
   isPaymentLocked,
-  paymentValidator
+  paymentUpdateValidator
 } from "~/modules/invoicing/invoicing.models";
 import {
-  checkDepositDocument,
   type getAvailableCreditsForParty,
   getDepositDocuments,
   getDocumentForceDeleteData,
   type getOpenSalesInvoicesForCustomer,
-  getPayment,
-  getPaymentCurrencyConfiguration,
   getSettlementRelatedItems,
   type getStagedCreditsForPayment
 } from "~/modules/invoicing/invoicing.service";
@@ -255,90 +252,37 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, api } = await authorize(
-    request,
-    Permissions.Invoicing.Payments.Edit
-  );
+  const { api } = await authorize(request, Permissions.Invoicing.Payments.Edit);
   const { paymentId } = params;
   if (!paymentId) throw notFound("Missing paymentId");
 
   const formData = await request.formData();
-  const validation = await validator(paymentValidator).validate(formData);
+  const validation = await validator(paymentUpdateValidator).validate(formData);
   if (validation.error) {
     return validationError(validation.error);
   }
 
-  // Only Draft payments are editable; Posted/Voided are immutable.
-  const existing = await getPayment(client, paymentId, companyId);
-  if (existing.error || !existing.data) {
-    throw redirect(
-      path.to.payments,
-      await flash(request, error(existing.error, "Failed to load payment"))
-    );
-  }
-  if (existing.data.status !== "Draft") {
-    throw redirect(
-      path.to.payment(paymentId),
-      await flash(request, error(null, "Only draft payments can be edited"))
-    );
-  }
-
-  // The deposit ids arrive as hidden fields: never trust them to name this
-  // company's, this customer's, open document. The payment's own saved link
-  // stays valid after its document closes.
-  const depositError = await checkDepositDocument(
-    client,
-    companyId,
-    validation.data,
-    existing.data
-  );
-  if (depositError) {
-    return validationError({
-      fieldErrors: { depositDocument: depositError }
-    });
-  }
-
-  try {
-    await getPaymentCurrencyConfiguration(
-      client,
-      companyId,
-      validation.data.currencyCode
-    );
-  } catch (e) {
-    throw redirect(
-      path.to.payment(paymentId),
-      await flash(request, {
-        ...error(e, "Invalid currency configuration"),
-        message: getErrorMessage(e, "Invalid currency configuration")
-      })
-    );
-  }
-
-  const { id: _omitId, ...paymentData } = validation.data;
   const update = await api.invoicing.updatePayment({
-    ...paymentData,
+    ...validation.data,
     id: paymentId,
     customFields: setCustomFields(formData)
   });
-  if (update.error) {
-    return data(
-      {},
-      await flash(request, error(update.error, "Failed to update payment"))
-    );
+  if (update.error?.category === "validation") {
+    return validationError({
+      fieldErrors: { depositDocument: update.error.message }
+    });
   }
-
-  if (formData.get("intent") === "post") {
-    const posted = await api.invoicing.postPayment({ paymentId });
-    return respond(request, posted).redirect(path.to.payment(paymentId), {
-      message: "Payment saved and posted",
-      onError: path.to.payment(paymentId)
+  if (update.error || formData.get("intent") !== "post") {
+    return respond(request, update).redirect(path.to.payment(paymentId), {
+      message: "Payment updated"
     });
   }
 
-  throw redirect(
-    path.to.payment(paymentId),
-    await flash(request, success("Payment updated"))
-  );
+  const posted = await api.invoicing.postPayment({ paymentId });
+  return respond(request, posted).redirect(path.to.payment(paymentId), {
+    message: "Payment saved and posted",
+    onError: path.to.payment(paymentId)
+  });
 }
 
 export default function PaymentDetailRoute() {

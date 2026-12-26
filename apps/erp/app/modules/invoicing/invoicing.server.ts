@@ -1878,33 +1878,12 @@ export const createPayment = defineServiceFn({
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
 
-    // The deposit ids arrive as hidden fields: never trust them to name this
-    // company's, this customer's, open document.
-    const depositError = await service.checkDepositDocument(
+    const refused = await service.paymentDraftRefusal(
       client,
       companyId,
       payment
     );
-    if (depositError) return new ValidationError({ message: depositError });
-
-    const configured = await Result.tryPromise({
-      try: () =>
-        service.getPaymentCurrencyConfiguration(
-          client,
-          companyId,
-          payment.currencyCode
-        ),
-      catch: (error) => error
-    });
-    if (configured.isErr()) {
-      return new RuleError({
-        message: getErrorMessage(
-          configured.error,
-          "Invalid currency configuration"
-        ),
-        cause: configured.error
-      });
-    }
+    if (refused) return refused;
 
     let paymentId = payment.paymentId;
     if (!paymentId) {
@@ -2532,24 +2511,12 @@ export const payReimbursement = defineServiceFn({
       });
     }
 
-    const configured = await Result.tryPromise({
-      try: () =>
-        service.getPaymentCurrencyConfiguration(
-          client,
-          companyId,
-          reimbursement.currencyCode
-        ),
-      catch: (error) => error
-    });
-    if (configured.isErr()) {
-      return new RuleError({
-        message: getErrorMessage(
-          configured.error,
-          "Invalid currency configuration"
-        ),
-        cause: configured.error
-      });
-    }
+    const refused = await service.paymentCurrencyRefusal(
+      client,
+      companyId,
+      reimbursement.currencyCode
+    );
+    if (refused) return refused;
 
     const next = await getNextSequence(client, "payment", companyId);
     if (next.error || !next.data) {
@@ -3944,10 +3911,12 @@ export const getAvailableOnAccountCreditSources = defineServiceFn({
  * Change a payment's party, date, currency, amount and bank account.
  *
  * @remarks
- * Changes the payment `id` and clears its last post error. A party or
+ * Changes the Draft payment `id` and clears its last post error. A party or
  * deposit document (sales order, rental agreement, customer contract,
- * purchase order) that is not sent is cleared. Omitted payment method and
- * check number are preserved. Switching away from Check clears the number.
+ * purchase order) that is not sent is cleared. A new deposit needs an open
+ * document of the same party. A saved deposit may stay after it closes.
+ * The currency must be configured. An omitted exchange rate, payment method
+ * or check number is preserved. Switching away from Check clears the number.
  * Does not post the payment.
  *
  * @mcp
@@ -3959,12 +3928,23 @@ export const updatePayment = defineServiceFn({
   }),
   permission: Permissions.Invoicing.Payments.Edit,
   async run(ctx, input) {
+    const client = ctx.asCaller.supabase;
+    const companyId = ctx.company.id;
+    const saved = unwrap(
+      ctx,
+      await service.getPayment(client, input.id, companyId)
+    );
+    if (isServiceError(saved)) return saved;
+    const refused = await service.paymentDraftRefusal(
+      client,
+      companyId,
+      input,
+      saved
+    );
+    if (refused) return refused;
     return unwrap(
       ctx,
-      await service.upsertPayment(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate()
-      )
+      await service.upsertPayment(client, payload(ctx, input).forUpdate())
     );
   }
 });

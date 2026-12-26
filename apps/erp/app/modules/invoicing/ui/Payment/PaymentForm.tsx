@@ -40,6 +40,7 @@ import {
   type DepositDocument,
   isPaymentLocked,
   paymentMethods,
+  paymentUpdateValidator,
   paymentValidator
 } from "~/modules/invoicing/invoicing.models";
 import { path } from "~/utils/path";
@@ -249,6 +250,7 @@ const PaymentForm = ({
   const takesDeposit = isCustomer
     ? currentType === "Receipt"
     : currentType === "Disbursement";
+  const keepsDocument = isEditing && currentType === initialValues.paymentType;
   const depositOptions = useMemo(() => {
     if (!showDepositPicker) return [];
     return (depositDocuments ?? [])
@@ -256,11 +258,11 @@ const PaymentForm = ({
         (doc) =>
           doc.partyId === partyId &&
           (doc.kind === "purchaseOrder") === isSupplier &&
-          (takesDeposit
-            ? doc.open || (isEditing && depositValue(doc) === initialDeposit)
-            : !doc.refundableCurrencyCodes ||
-              doc.refundableCurrencyCodes.includes(currencyCode) ||
-              (isEditing && depositValue(doc) === initialDeposit))
+          ((keepsDocument && depositValue(doc) === initialDeposit) ||
+            (takesDeposit
+              ? doc.open
+              : !doc.refundableCurrencyCodes ||
+                doc.refundableCurrencyCodes.includes(currencyCode)))
       )
       .map((doc) => ({
         value: depositValue(doc),
@@ -281,7 +283,7 @@ const PaymentForm = ({
     partyId,
     isSupplier,
     takesDeposit,
-    isEditing,
+    keepsDocument,
     currencyCode,
     initialDeposit,
     t
@@ -315,7 +317,7 @@ const PaymentForm = ({
     <ValidatedForm
       data-testid={getTestId("form", "payment")}
       method="post"
-      validator={paymentValidator}
+      validator={isEditing ? paymentUpdateValidator : paymentValidator}
       defaultValues={defaultValues}
       isDisabled={isEditing && isLocked}
       className="flex flex-col gap-4 w-full pt-2 pb-4"

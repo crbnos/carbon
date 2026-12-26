@@ -22,6 +22,17 @@ import {
 
 type Client = Parameters<typeof operationContext>[1];
 
+function draftReceipt(f: InvoicedCompany) {
+  return {
+    paymentType: "Receipt" as const,
+    customerId: f.customerId,
+    currencyCode: "EUR",
+    totalAmount: 100,
+    paymentDate: "2026-09-20",
+    bankAccount: f.account("bank")
+  };
+}
+
 /** A Draft euro receipt at `rate`, started from `invoiceIds`. */
 async function payInvoices(
   f: InvoicedCompany,
@@ -34,14 +45,11 @@ async function payInvoices(
   }: { amount: number; rate: number; paymentDate?: string }
 ) {
   const result = await createPayment(operationContext(f, client, "system"), {
+    ...draftReceipt(f),
     paymentId: "PAY-1",
-    paymentType: "Receipt",
-    customerId: f.customerId,
-    currencyCode: "EUR",
     exchangeRate: rate,
     totalAmount: amount,
     paymentDate,
-    bankAccount: f.account("bank"),
     seedInvoiceIds: invoiceIds
   });
   expect(result).toBeOk({
@@ -131,17 +139,10 @@ test("a draft keeps its check when details are omitted and clears the number whe
 }) => {
   const f = await createInvoicedCompany(db);
   const ctx = operationContext(f, client, "system");
-  const draft = {
-    paymentId: "PAY-1",
-    paymentType: "Receipt" as const,
-    customerId: f.customerId,
-    currencyCode: "EUR",
-    totalAmount: 100,
-    paymentDate: "2026-09-20",
-    bankAccount: f.account("bank")
-  };
+  const draft = draftReceipt(f);
   const created = await createPayment(ctx, {
     ...draft,
+    paymentId: "PAY-1",
     exchangeRate: 0.8,
     paymentMethod: "Check",
     checkNumber: "004012",
@@ -157,6 +158,14 @@ test("a draft keeps its check when details are omitted and clears the number whe
       .where("id", "=", id)
       .executeTakeFirstOrThrow();
 
+  expect(
+    await updatePayment(ctx, {
+      ...draft,
+      id,
+      paymentMethod: "Wire",
+      checkNumber: "004012"
+    })
+  ).toBeRefused({ category: "validation" });
   expect(await updatePayment(ctx, { ...draft, id, memo: "Deposit" })).toBeOk();
   expect(await saved()).toEqual({
     paymentMethod: "Check",
@@ -164,12 +173,93 @@ test("a draft keeps its check when details are omitted and clears the number whe
     exchangeRate: 0.8
   });
   expect(
-    await updatePayment(ctx, { ...draft, id, paymentMethod: "Wire" })
+    await updatePayment(ctx, {
+      ...draft,
+      id,
+      paymentMethod: "Wire",
+      // A blank exchange rate field submits an explicit undefined.
+      exchangeRate: undefined
+    })
   ).toBeOk();
   expect(await saved()).toEqual({
     paymentMethod: "Wire",
     checkNumber: null,
     exchangeRate: 0.8
+  });
+});
+
+test("a draft cannot change to a currency outside its company's configuration", async ({
+  db,
+  client
+}) => {
+  const f = await createInvoicedCompany(db);
+  const id = await f.payment({ noApplication: true });
+  const result = await updatePayment(operationContext(f, client, "system"), {
+    ...draftReceipt(f),
+    id,
+    currencyCode: "GBP"
+  });
+  expect(result).toBeRefused({ category: "rule" });
+  expect(
+    await db
+      .selectFrom("payment")
+      .select(["currencyCode", "exchangeRate"])
+      .where("companyId", "=", f.companyId)
+      .where("id", "=", id)
+      .executeTakeFirstOrThrow()
+  ).toEqual({ currencyCode: "EUR", exchangeRate: 1.1 });
+});
+
+test("a draft can keep its deposit on a closed order but cannot add a new one", async ({
+  db,
+  client
+}) => {
+  const f = await createInvoicedCompany(db);
+  const ctx = operationContext(f, client, "system");
+  const salesOrderId = crypto.randomUUID();
+  await seedBatch(f, (trx) =>
+    trx
+      .insertInto("salesOrder")
+      .values({
+        id: salesOrderId,
+        salesOrderId: "SO-1",
+        status: "Draft",
+        customerId: f.customerId,
+        companyId: f.companyId,
+        currencyCode: "EUR",
+        createdBy: "system"
+      })
+      .execute()
+  );
+  const deposit = { ...draftReceipt(f), salesOrderId };
+  const created = await createPayment(ctx, {
+    ...deposit,
+    paymentId: "PAY-1",
+    exchangeRate: 1.1,
+    seedInvoiceIds: []
+  });
+  expect(created).toBeOk();
+  const { id } = created.unwrap();
+  await seedBatch(f, (trx) =>
+    trx
+      .updateTable("salesOrder")
+      .set({ status: "Closed" })
+      .where("companyId", "=", f.companyId)
+      .where("id", "=", salesOrderId)
+      .execute()
+  );
+  expect(await updatePayment(ctx, { ...deposit, id, memo: "Edited" })).toBeOk();
+  const other = await f.payment({ noApplication: true });
+  const second = { ...deposit, id: other };
+  expect(await updatePayment(ctx, second)).toBeRefused({
+    category: "validation"
+  });
+  // A refund can refer to the order, but cannot become a new deposit.
+  expect(
+    await updatePayment(ctx, { ...second, paymentType: "Disbursement" })
+  ).toBeOk();
+  expect(await updatePayment(ctx, second)).toBeRefused({
+    category: "validation"
   });
 });
 

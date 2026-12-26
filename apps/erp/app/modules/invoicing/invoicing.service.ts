@@ -111,6 +111,7 @@ import {
   PaymentRequestRefusal,
   releasePaymentRequestsOfPayment
 } from "@carbon/database/payment-requests";
+import { Result } from "@carbon/database/postgrest";
 import type { MemoJournalLine } from "@carbon/database/posting";
 import {
   type BuildPaymentJournalInput,
@@ -218,6 +219,7 @@ import { chunkArray } from "@carbon/utils/arrays";
 import { calculateDueDate } from "@carbon/utils/calculate-due-date";
 import { datetime } from "@carbon/utils/datetime";
 import { NOT_APPLIED_CODE } from "@carbon/utils/error-reason";
+import { getErrorMessage } from "@carbon/utils/errors";
 import { classifyIntercompanyPostingLines } from "@carbon/utils/intercompany-capture";
 import { isBillableLeaseStatus } from "@carbon/utils/lease-math";
 import { patchOf } from "@carbon/utils/object";
@@ -3794,6 +3796,27 @@ export async function getPaymentCurrencyConfiguration(
   };
 }
 
+export async function paymentCurrencyRefusal(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  currencyCode: string
+) {
+  const configured = await Result.tryPromise({
+    try: () => getPaymentCurrencyConfiguration(client, companyId, currencyCode),
+    catch: (error) => error
+  });
+  if (configured.isErr()) {
+    return new RuleError({
+      message: getErrorMessage(
+        configured.error,
+        "Invalid currency configuration"
+      ),
+      cause: configured.error
+    });
+  }
+  return null;
+}
+
 /**
  * The documents each target invoice bills, by side: a sales invoice's rental
  * agreements, sales orders and contracts; a purchase invoice's purchase
@@ -4345,11 +4368,14 @@ export async function upsertPayment(
       .select("id, paymentId")
       .single();
   }
-  const { id, companyId, ...update } = payment;
+  // A blank form rate is undefined. Keep it out of sanitize, which would
+  // turn it into a request to clear the saved rate.
+  const { id, companyId, exchangeRate, ...update } = payment;
   return client
     .from("payment")
     .update({
       ...sanitize(update),
+      ...(exchangeRate === undefined ? {} : { exchangeRate }),
       ...("paymentMethod" in update && update.paymentMethod !== "Check"
         ? { checkNumber: null }
         : {}),
@@ -6514,6 +6540,27 @@ export async function getDepositDocuments(
   ];
 }
 
+/** Only a deposit refusal belongs on the form's document picker. */
+export async function paymentDraftRefusal(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  payment: z.infer<typeof paymentUpdateValidator>,
+  saved?: Tables["payment"]["Row"]
+) {
+  if (saved && saved.status !== "Draft") {
+    return new RuleError({ message: "Only draft payments can be edited" });
+  }
+  const depositError = await checkDepositDocument(
+    client,
+    companyId,
+    payment,
+    // Turning a refund into a deposit creates a new deposit.
+    saved?.paymentType === payment.paymentType ? saved : undefined
+  );
+  if (depositError) return new ValidationError({ message: depositError });
+  return paymentCurrencyRefusal(client, companyId, payment.currencyCode);
+}
+
 /**
  * Checks the document a payment names as its deposit or the deposit it
  * refunds: it must be this company's and the payment's party's, and a NEW
@@ -6525,24 +6572,11 @@ export async function getDepositDocuments(
  * picker keeps it listed. Returns the error for the picker's field, or null
  * when the reference is fine (or absent).
  */
-export async function checkDepositDocument(
+async function checkDepositDocument(
   client: SupabaseClient<Database>,
   companyId: string,
-  payment: {
-    paymentType: "Receipt" | "Disbursement";
-    customerId?: string | null;
-    supplierId?: string | null;
-    salesOrderId?: string | null;
-    rentalAgreementId?: string | null;
-    customerContractId?: string | null;
-    purchaseOrderId?: string | null;
-  },
-  saved: {
-    salesOrderId?: string | null;
-    rentalAgreementId?: string | null;
-    customerContractId?: string | null;
-    purchaseOrderId?: string | null;
-  } = {}
+  payment: z.infer<typeof paymentUpdateValidator>,
+  saved?: Tables["payment"]["Row"]
 ): Promise<string | null> {
   const { salesOrderId, rentalAgreementId, customerContractId, customerId } =
     payment;
@@ -6562,7 +6596,7 @@ export async function checkDepositDocument(
       return "The purchase order belongs to a different supplier";
     if (
       payment.paymentType !== "Disbursement" ||
-      payment.purchaseOrderId === saved.purchaseOrderId ||
+      payment.purchaseOrderId === saved?.purchaseOrderId ||
       (OPEN_PURCHASE_ORDER_STATUSES as readonly string[]).includes(
         order.data.status
       )
@@ -6601,10 +6635,10 @@ export async function checkDepositDocument(
   }
 
   const unchanged = salesOrderId
-    ? salesOrderId === saved.salesOrderId
+    ? salesOrderId === saved?.salesOrderId
     : rentalAgreementId
-      ? rentalAgreementId === saved.rentalAgreementId
-      : customerContractId === saved.customerContractId;
+      ? rentalAgreementId === saved?.rentalAgreementId
+      : customerContractId === saved?.customerContractId;
   if (payment.paymentType !== "Receipt" || unchanged) return null;
 
   const status = document.data.status as string;

@@ -9,6 +9,7 @@ import {
   memoPage,
   memoValidator,
   paymentJournalDifference,
+  paymentUpdateValidator,
   paymentValidator,
   purchaseInvoiceRoundingAmount,
   purchaseInvoiceSupplierChange,
@@ -17,16 +18,24 @@ import {
 } from "./invoicing.models";
 
 describe("paymentValidator", () => {
+  const receipt = {
+    paymentType: "Receipt",
+    paymentDate: "2026-05-19",
+    currencyCode: "USD",
+    totalAmount: 100,
+    bankAccount: "acc1"
+  };
   const base = (overrides: Record<string, unknown>) =>
-    paymentValidator.safeParse({
-      paymentType: "Receipt",
-      paymentDate: "2026-05-19",
-      currencyCode: "USD",
-      exchangeRate: 1,
-      totalAmount: 100,
-      bankAccount: "acc1",
-      ...overrides
-    });
+    paymentValidator.safeParse({ ...receipt, ...overrides });
+
+  it.each([{}, { exchangeRate: "" }])(
+    "defaults the rate only when creating a payment with %o",
+    (fields) => {
+      const input = { ...receipt, customerId: "cust1", ...fields };
+      expect(paymentValidator.parse(input).exchangeRate).toBe(1);
+      expect(paymentUpdateValidator.parse(input).exchangeRate).toBeUndefined();
+    }
+  );
 
   // Exactly one party; either direction is legal for a customer or a supplier
   // (refunds), an employee only receives a reimbursement payout.
