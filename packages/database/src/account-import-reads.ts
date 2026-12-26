@@ -20,6 +20,36 @@ import type { KyselyDatabase } from "./client.ts";
 
 type Db = Kysely<KyselyDatabase> | Transaction<KyselyDatabase>;
 
+/** A chart merge and a register edit must respect the same opening and activity locks. */
+export function bankRegisterActivity(db: Db, companyIds: string[]) {
+  return db
+    .selectFrom("bankAccount")
+    .select(["companyId", "glAccountId", "active"])
+    .select(({ or, exists, selectFrom }) =>
+      or([
+        exists(
+          selectFrom("bankStatement as s")
+            .select("s.id")
+            .whereRef("s.companyId", "=", "bankAccount.companyId")
+            .whereRef("s.bankAccountId", "=", "bankAccount.id")
+        ),
+        exists(
+          selectFrom("bankReconciliation as r")
+            .select("r.id")
+            .whereRef("r.companyId", "=", "bankAccount.companyId")
+            .whereRef("r.bankAccountId", "=", "bankAccount.id")
+        ),
+        exists(
+          selectFrom("accountingCutoverBankItem as i")
+            .select("i.id")
+            .whereRef("i.companyId", "=", "bankAccount.companyId")
+            .whereRef("i.bankAccountId", "=", "bankAccount.id")
+        )
+      ]).as("hasActivity")
+    )
+    .where("companyId", "in", companyIds);
+}
+
 /**
  * One SELECT per REFERENCE_POLICY entry, each yielding (accountId, companyId,
  * movable). `movable` is true when a merge would move the row.
@@ -91,14 +121,6 @@ export async function loadAccountImportContext(
       "isSystem",
       "active"
     ])
-    .select(
-      sql<boolean>`EXISTS (
-        SELECT 1 FROM "bankAccount" b
-        JOIN "company" c ON c.id = b."companyId"
-        WHERE b."glAccountId" = "account".id AND b.active
-          AND c."companyGroupId" = ${companyGroupId}
-      )`.as("hasActiveBankRegister")
-    )
     .where("companyGroupId", "=", companyGroupId)
     // Groups are matched by name, case-insensitively: on a tie the oldest wins.
     .orderBy("createdAt", "desc")
@@ -174,17 +196,32 @@ export async function loadAccountImportContext(
     FROM (${sql.join(branches, sql` UNION ALL `)}) AS r
     GROUP BY r."accountId", r."companyId", r.movable`.execute(db);
   const usage: Record<string, AccountUsage> = {};
-  for (const row of references.rows) {
-    const entry = (usage[row.accountId] ??= {
+  const usageOf = (id: string): AccountUsage =>
+    (usage[id] ??= {
       movableReferencesByCompany: {},
       historyReferences: 0
     });
+  for (const row of references.rows) {
+    const entry = usageOf(row.accountId);
     if (row.movable) {
       entry.movableReferencesByCompany[row.companyId] =
         (entry.movableReferencesByCompany[row.companyId] ?? 0) + row.count;
     } else {
       entry.historyReferences += row.count;
     }
+  }
+
+  // Stable order binds the same group-wide register state to preview and apply.
+  const registers = await bankRegisterActivity(db, companyIds)
+    .orderBy("companyId")
+    .orderBy("id")
+    .execute();
+  for (const { glAccountId, companyId, active, hasActivity } of registers) {
+    (usageOf(glAccountId).bankRegisters ??= []).push({
+      companyId,
+      active,
+      hasActivity: Boolean(hasActivity)
+    });
   }
 
   return {

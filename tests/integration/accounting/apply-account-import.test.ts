@@ -436,6 +436,8 @@ describe("confirming a chart import", () => {
   }) => {
     const f = await fixture(db);
     const { companyId, glAccountId } = await f.register("1900");
+    // A different company can use the same GL account as the merge target.
+    await f.register("1010", f.ctx.companyId);
     const rows = importRows();
     const kept = {
       ...rows,
@@ -478,6 +480,78 @@ describe("confirming a chart import", () => {
       .where("companyId", "=", companyId)
       .executeTakeFirstOrThrow();
     expect(bank.glAccountId).toBe(f.account("1010"));
+  });
+
+  test("preview and apply refuse two sibling registers on one GL account", async ({
+    db
+  }) => {
+    const f = await fixture(db);
+    const { glAccountId } = await f.register("1900");
+    await f.register("1010");
+    const input = {
+      ...importRows(),
+      resolutions: { targets: { [glAccountId]: 2 } }
+    };
+    const preview = (
+      await previewChartOfAccountsImport(f.service, input)
+    ).unwrap();
+    expect(preview.errors).toEqual([
+      { code: "bank-register-conflict", line: 2 }
+    ]);
+    expect(preview.confirmationToken).toBeNull();
+    expect((await f.apply(input)).error).toMatchObject({ code: "Validation" });
+  });
+
+  test("a sibling's first statement locks its GL account while a reviewed merge waits", async ({
+    db,
+    connect
+  }) => {
+    const f = await fixture(db);
+    const { id, companyId, glAccountId } = await f.register("1900");
+    const input = {
+      ...importRows(),
+      resolutions: { targets: { [glAccountId]: 2 } }
+    };
+    const preview = (
+      await previewChartOfAccountsImport(f.service, input)
+    ).unwrap();
+    const other = await connect();
+    const waiter = await backendPid(db);
+    let applying: ReturnType<typeof importChartOfAccounts> | undefined;
+    await other.transaction().execute(async (trx) => {
+      await trx
+        .insertInto("bankStatement")
+        .values({
+          companyId,
+          bankAccountId: id,
+          startDate: "2026-01-01",
+          endDate: "2026-01-31",
+          createdBy: USER
+        })
+        .execute();
+      const blocker = await backendPid(trx);
+      applying = importChartOfAccounts(f.service, {
+        ...input,
+        dryRun: false,
+        confirmationToken: preview.confirmationToken!
+      });
+      await waitUntilBlocked(trx, blocker, waiter);
+    });
+    expect(await applying).toBeRefused("Validation");
+    const after = (
+      await previewChartOfAccountsImport(f.service, input)
+    ).unwrap();
+    expect(after.errors).toEqual([
+      { code: "bank-register-has-activity", accountId: glAccountId }
+    ]);
+    expect(after.confirmationToken).toBeNull();
+    const bank = await db
+      .selectFrom("bankAccount")
+      .select("glAccountId")
+      .where("companyId", "=", companyId)
+      .where("id", "=", id)
+      .executeTakeFirstOrThrow();
+    expect(bank.glAccountId).toBe(glAccountId);
   });
 
   test("chart edits only update non-system accounts in the current group", async ({

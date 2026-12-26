@@ -435,7 +435,6 @@ export type ChartAccount = {
   isGroup: boolean;
   isSystem: boolean;
   active: boolean;
-  hasActiveBankRegister?: boolean;
 };
 
 export type AccountUsage = {
@@ -443,6 +442,12 @@ export type AccountUsage = {
   movableReferencesByCompany: Record<string, number>;
   /** Rows it never moves (posted history). None exist before activation. */
   historyReferences: number;
+  /** Even an inactive register reserves its company's posting account. */
+  bankRegisters?: {
+    companyId: string;
+    active: boolean;
+    hasActivity: boolean;
+  }[];
 };
 
 export type AccountImportCompany = {
@@ -503,6 +508,8 @@ export type AccountImportError =
   | { code: "retained-earnings-not-equity"; line: number }
   | { code: "invalid-bank-account"; line: number }
   | { code: "invalid-bank-register"; line: number }
+  | { code: "bank-register-conflict"; line: number }
+  | { code: "bank-register-has-activity"; accountId: string }
   | { code: "invalid-sales-account"; line: number }
   | { code: "invalid-shipping-revenue-account"; line: number }
   | { code: "shipping-same-as-sales"; line: number }
@@ -775,9 +782,16 @@ export function planAccountImport(
 
   // 5. Every other Carbon leaf goes: deleted when nothing uses it, else
   // merged into the row the review picks.
+  const kept = new Set(claimByLine.values());
   for (const leaf of leafById.values()) {
-    if (decided.has(leaf.id)) continue;
+    if (kept.has(leaf.id)) continue;
     const usage = usageOf(leaf.id);
+    // A default can merge a register automatically, before the review picks a target.
+    if (usage.bankRegisters?.some((b) => b.hasActivity)) {
+      errors.push({ code: "bank-register-has-activity", accountId: leaf.id });
+      continue;
+    }
+    if (decided.has(leaf.id)) continue;
     const companyIds = Object.entries(usage.movableReferencesByCompany)
       .filter(([, count]) => count > 0)
       .map(([companyId]) => companyId)
@@ -836,11 +850,10 @@ export function planAccountImport(
     classByLine.set(row.line, rowClass);
   }
 
-  // A register follows its existing leaf or a merge into a different leaf.
-  const registerTargets = new Set(
-    merges
-      .filter((m) => accountById.get(m.sourceId)?.hasActiveBankRegister)
-      .map((m) => m.targetLine)
+  // A final chart line can keep its own register and receive several others.
+  const registerSources = Map.groupBy(
+    merges.filter((m) => usageOf(m.sourceId).bankRegisters?.length),
+    (m) => m.targetLine
   );
 
   // 7. Kept rows update their account; the rest are created.
@@ -857,11 +870,25 @@ export function planAccountImport(
       classOfAccountType(account.accountType) === rowClass
         ? account.accountType
         : DEFAULT_ACCOUNT_TYPE_BY_CLASS[rowClass]);
-    if (
-      (account?.hasActiveBankRegister || registerTargets.has(row.line)) &&
-      !["Bank", "Cash", "Credit Card"].includes(accountType)
-    ) {
-      errors.push({ code: "invalid-bank-register", line: row.line });
+    const sources = registerSources.get(row.line)?.map((m) => m.sourceId) ?? [];
+    if (accountId && usageOf(accountId).bankRegisters?.length)
+      sources.push(accountId);
+    if (sources.length) {
+      const registers = sources.flatMap(
+        (id) => usageOf(id).bankRegisters ?? []
+      );
+      if (
+        sources.some((id) => accountById.get(id)?.class !== rowClass) ||
+        (registers.some((b) => b.active) &&
+          !["Bank", "Cash", "Credit Card"].includes(accountType))
+      ) {
+        errors.push({ code: "invalid-bank-register", line: row.line });
+      }
+      if (
+        new Set(registers.map((b) => b.companyId)).size !== registers.length
+      ) {
+        errors.push({ code: "bank-register-conflict", line: row.line });
+      }
     }
     const change: ChartChange = {
       line: row.line,
@@ -909,7 +936,6 @@ export function planAccountImport(
   }
 
   // 8. Defaults and fixed asset classes, for every company of the group.
-  const kept = new Set(claimByLine.values());
   for (const role of ACCOUNT_DEFAULT_COLUMNS) {
     const toLine = targetByKey.get(role);
     if (toLine !== undefined) {

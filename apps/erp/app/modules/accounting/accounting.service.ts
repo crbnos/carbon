@@ -39,7 +39,10 @@ import {
   ROLE_NAMES,
   requiredRoles
 } from "@carbon/database/account-import";
-import { loadAccountImportContext } from "@carbon/database/account-import-reads";
+import {
+  bankRegisterActivity,
+  loadAccountImportContext
+} from "@carbon/database/account-import-reads";
 import {
   assertExchangeRate,
   toBaseAmount
@@ -16137,6 +16140,12 @@ export async function applyAccountImport(
     await sql`SELECT "id" FROM "account" WHERE "companyGroupId" = ${groupId} ORDER BY "id" FOR UPDATE`.execute(
       trx
     );
+    // Read activity in a fresh statement after any in-flight bank import commits.
+    await sql`SELECT b.id FROM "bankAccount" b
+        JOIN "company" c ON c.id = b."companyId"
+        WHERE c."companyGroupId" = ${groupId} ORDER BY b."companyId", b.id FOR UPDATE OF b`.execute(
+      trx
+    );
 
     const ctx = await loadAccountImportContext(trx, groupId, companyId);
     const plan = planAccountImport(chart, defaults, ctx, resolutions);
@@ -25435,28 +25444,10 @@ export async function upsertBankAccount(
     bank.openingStatementDate !== input.openingStatementDate ||
     bank.openingStatementBalance !== input.openingStatementBalance
   ) {
-    const activity = await db
-      .selectFrom("bankStatement")
-      .select("id")
-      .where("companyId", "=", companyId)
-      .where("bankAccountId", "=", id)
-      .unionAll(
-        db
-          .selectFrom("bankReconciliation")
-          .select("id")
-          .where("companyId", "=", companyId)
-          .where("bankAccountId", "=", id)
-      )
-      .unionAll(
-        db
-          .selectFrom("accountingCutoverBankItem")
-          .select("id")
-          .where("companyId", "=", companyId)
-          .where("bankAccountId", "=", id)
-      )
-      .limit(1)
-      .executeTakeFirst();
-    if (activity)
+    const { hasActivity } = await bankRegisterActivity(db, [companyId])
+      .where("id", "=", id)
+      .executeTakeFirstOrThrow();
+    if (hasActivity)
       throw new RuleError({
         message:
           "Bank activity locks the ledger account, currency and opening statement."

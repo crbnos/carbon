@@ -280,6 +280,75 @@ const lineOf = (rows: ChartImportRow[], number: string) =>
   rows.find((r) => r.number === number)!.line;
 
 describe("planAccountImport", () => {
+  it("reserves a register's line per company, including inactive registers and two incoming merges", () => {
+    const register = { companyId: "c2", active: true, hasActivity: false };
+    const ctx = context({
+      usage: {
+        a1010: { bankRegisters: [{ ...register, active: false }] },
+        a1900: {
+          bankRegisters: [register],
+          movableReferencesByCompany: { c2: 1 }
+        }
+      }
+    });
+    const chart = customerChart();
+    const plan = () =>
+      planAccountImport(chart, defaultsFile(), ctx, { targets: { a1900: 2 } });
+    expect(plan().errors).toContainEqual({
+      code: "bank-register-conflict",
+      line: 2
+    });
+    ctx.usage.a1010!.bankRegisters = [{ ...register, companyId: "c1" }];
+    expect(isApplicable(plan())).toBe(true);
+    ctx.usage.a1910 = { ...ctx.usage.a1900! };
+    ctx.chart = [...ctx.chart, leaf("1910", "Cash box", "Asset", "ca", "Cash")];
+    const duplicate = planAccountImport(chart, defaultsFile(), ctx, {
+      targets: { a1900: 2, a1910: 2 }
+    });
+    expect(duplicate.errors).toContainEqual({
+      code: "bank-register-conflict",
+      line: 2
+    });
+  });
+
+  it("keeps a register's class and refuses to merge its activity even into another asset", () => {
+    const ctx = context({
+      usage: {
+        a1900: {
+          bankRegisters: [{ companyId: "c2", active: true, hasActivity: true }],
+          movableReferencesByCompany: { c2: 1 }
+        }
+      }
+    });
+    const chart = customerChart();
+    const merge = planAccountImport(chart, defaultsFile(), ctx, {
+      targets: { a1900: 2 }
+    });
+    expect(merge.errors).toContainEqual({
+      code: "bank-register-has-activity",
+      accountId: "a1900"
+    });
+    const defaults = ctx.defaultsByCompany.c1!;
+    defaults.bankLocalCurrencyAccount = "a1900";
+    expect(planAccountImport(chart, defaultsFile(), ctx, NONE).errors).toEqual(
+      merge.errors
+    );
+    defaults.bankLocalCurrencyAccount = "a1010";
+    chart.push({
+      line: 13,
+      number: "1900",
+      name: "Card",
+      class: "Liability",
+      accountType: "Credit Card",
+      group: "Cards"
+    });
+    const kept = planAccountImport(chart, defaultsFile(), ctx, NONE);
+    expect(kept.errors).toContainEqual({
+      code: "invalid-bank-register",
+      line: 13
+    });
+  });
+
   it.each([
     ["salesAccount", "10000", "invalid-sales-account"],
     [

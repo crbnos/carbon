@@ -118,8 +118,22 @@ function PlanErrorMessage({
     case "invalid-bank-register":
       return (
         <Trans>
-          Choose Bank, Cash or Credit Card on chart line {error.line}. An active
-          bank register uses this account.
+          Keep the bank register's account class on chart line {error.line}.
+          Choose Bank or Cash for assets or Credit Card for liabilities.
+        </Trans>
+      );
+    case "bank-register-conflict":
+      return (
+        <Trans>
+          Chart line {error.line} would combine two bank registers in one
+          company. Give each register its own account.
+        </Trans>
+      );
+    case "bank-register-has-activity":
+      return (
+        <Trans>
+          Keep {account} in the chart. Its bank register has activity and cannot
+          move to another account.
         </Trans>
       );
     case "invalid-bank-account":
