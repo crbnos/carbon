@@ -1,11 +1,11 @@
 {
   "kind": "carbon-company-backup",
   "version": 1,
-  "schemaVersion": "20261225175212",
+  "schemaVersion": "20261226183357",
   "sourceCompanyId": "schema-baseline",
   "sourceCompanyGroupId": null,
   "sourceCompanyName": null,
-  "exportedAt": "2026-12-25T18:13:04.963Z",
+  "exportedAt": "2026-12-26T18:52:11.017Z",
   "exportedBy": "schema-baseline",
   "label": "schema baseline",
   "includeStorage": "none",
@@ -379,25 +379,6 @@
         "updatedBy",
         "updatedAt",
         "customFields"
-      ]
-    },
-    {
-      "name": "accountingCutoverBankItem",
-      "rows": 0,
-      "columns": [
-        "id",
-        "companyId",
-        "bankAccountId",
-        "transactionDate",
-        "amount",
-        "paymentMethod",
-        "checkNumber",
-        "reference",
-        "description",
-        "createdBy",
-        "createdAt",
-        "updatedBy",
-        "updatedAt"
       ]
     },
     {
@@ -1521,6 +1502,27 @@
         "intercompanyPartnerId",
         "createdBy",
         "accountDefaultRole"
+      ]
+    },
+    {
+      "name": "accountingCutoverBankItem",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "bankAccountId",
+        "transactionDate",
+        "amount",
+        "paymentMethod",
+        "checkNumber",
+        "reference",
+        "description",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt",
+        "externalId",
+        "journalLineId"
       ]
     },
     {

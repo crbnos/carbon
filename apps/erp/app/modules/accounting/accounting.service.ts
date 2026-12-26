@@ -6338,7 +6338,7 @@ export async function upsertAccount(
     | (Omit<z.infer<typeof accountValidator>, "id" | "isGroup"> & {
         isGroup?: boolean;
         id: string;
-        companyGroupId?: string;
+        companyGroupId: string;
         updatedBy: string;
         customFields?: NonNullable<Json>;
       })
@@ -6347,12 +6347,8 @@ export async function upsertAccount(
     return client.from("account").insert([account]).select("*").single();
   }
   // `allowability` is NOT NULL: an update without it keeps the stored value.
-  const {
-    companyGroupId: _companyGroupId,
-    allowability,
-    cashFlowCategory,
-    ...accountUpdate
-  } = account;
+  const { companyGroupId, allowability, cashFlowCategory, ...accountUpdate } =
+    account;
   return client
     .from("account")
     .update({
@@ -6364,6 +6360,8 @@ export async function upsertAccount(
       ...(allowability ? { allowability } : {})
     })
     .eq("id", account.id)
+    .eq("companyGroupId", companyGroupId)
+    .eq("isSystem", false)
     .select("id")
     .single();
 }

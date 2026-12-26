@@ -23,11 +23,17 @@ import { seedBatch } from "@tests/helpers/company";
 import { type Db, testId } from "@tests/helpers/database";
 import { systemServiceOf } from "@tests/helpers/handles";
 import { backendPid, waitUntilBlocked } from "@tests/helpers/row-lock-race";
+import {
+  getTestServiceRoleClient,
+  operationContext
+} from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
 import { type Insertable, type Kysely, sql, type Transaction } from "kysely";
 import { describe } from "vitest";
 import {
   importChartOfAccounts,
+  moveAccount,
+  updateAccount,
   previewChartOfAccountsImport
 } from "~/modules/accounting/accounting.server";
 
@@ -320,6 +326,20 @@ async function fixture(db: Db, { cutover = false } = {}) {
   }
 
   const service = systemServiceOf(ctx, groupId);
+  async function register(number: string, companyId = companies[1]!) {
+    return db
+      .insertInto("bankAccount")
+      .values({
+        companyId,
+        glAccountId: account(number),
+        name: number,
+        currencyCode: "USD",
+        createdBy: USER
+      })
+      .returning(["id", "companyId", "glAccountId"])
+      .executeTakeFirstOrThrow();
+  }
+
   async function apply(
     input: Parameters<typeof previewChartOfAccountsImport>[1]
   ) {
@@ -340,6 +360,7 @@ async function fixture(db: Db, { cutover = false } = {}) {
     db,
     companies,
     service,
+    register,
     apply,
     account,
     ctx,
@@ -414,18 +435,7 @@ describe("confirming a chart import", () => {
     db
   }) => {
     const f = await fixture(db);
-    const companyId = f.companies[1]!;
-    const glAccountId = f.account("1900");
-    await db
-      .insertInto("bankAccount")
-      .values({
-        companyId,
-        glAccountId,
-        name: "Petty cash",
-        currencyCode: "USD",
-        createdBy: USER
-      })
-      .execute();
+    const { companyId, glAccountId } = await f.register("1900");
     const rows = importRows();
     const kept = {
       ...rows,
@@ -470,25 +480,42 @@ describe("confirming a chart import", () => {
     expect(bank.glAccountId).toBe(f.account("1010"));
   });
 
+  test("chart edits only update non-system accounts in the current group", async ({
+    db
+  }) => {
+    const f = await fixture(db);
+    const other = await fixture(db);
+    const ctx = operationContext(
+      { ...f.ctx, groupId: f.service.company.groupId },
+      getTestServiceRoleClient(),
+      USER
+    );
+    const edit = {
+      name: "Operating cash",
+      number: "1900",
+      accountType: "Cash",
+      incomeBalance: "Balance Sheet",
+      class: "Asset",
+      consolidatedRate: "Current"
+    } as const;
+    for (const id of [other.account("1900"), f.account("bs")]) {
+      expect((await updateAccount(ctx, { ...edit, id })).isErr()).toBe(true);
+    }
+    expect(
+      (await updateAccount(ctx, { ...edit, id: f.account("1900") })).isOk()
+    ).toBe(true);
+  });
+
   test("ordinary edits cannot invalidate the posting account of an active bank register", async ({
     db
   }) => {
     const f = await fixture(db);
-    const glAccountId = f.account("1900");
-    const companyId = f.companies[1]!;
-    const bank = {
-      companyId,
-      name: "Petty cash",
-      currencyCode: "USD",
-      createdBy: USER
-    };
-    await db
-      .insertInto("bankAccount")
-      .values({ ...bank, glAccountId })
-      .execute();
+    const { companyId, glAccountId } = await f.register("1900");
     for (const edit of [
       { active: false },
       { isGroup: true },
+      { class: "Liability" },
+      { accountType: "Credit Card" },
       { accountType: "Inventory" },
       { accountType: null }
     ] as const) {
@@ -508,6 +535,56 @@ describe("confirming a chart import", () => {
         .where("companyId", "=", companyId)
         .execute()
     ).rejects.toMatchObject({ code: "23514" });
+    // An older chart may already have a liability type on an asset.
+    await db
+      .updateTable("account")
+      .set({ accountType: "Credit Card" })
+      .where("companyGroupId", "=", f.service.company.groupId)
+      .where("id", "=", f.account("1010"))
+      .execute();
+    await expect(f.register("1010")).rejects.toMatchObject({ code: "23514" });
+  });
+
+  test("moving a sibling's linked cash account to Credit Cards cannot reverse its balance", async ({
+    db
+  }) => {
+    const f = await fixture(db);
+    const groupId = f.service.company.groupId;
+    const { glAccountId: accountId } = await f.register("1900");
+    const parentId = f.account("cards");
+    await db
+      .insertInto("account")
+      .values({
+        id: parentId,
+        name: "Credit Cards",
+        class: "Liability",
+        accountType: "Credit Card",
+        isGroup: true,
+        incomeBalance: "Balance Sheet",
+        parentId: f.account("bs"),
+        companyGroupId: groupId,
+        createdBy: USER
+      })
+      .execute();
+    const ctx = operationContext(
+      { ...f.ctx, groupId },
+      getTestServiceRoleClient(),
+      USER
+    );
+    expect(await moveAccount(ctx, { accountId, parentId })).toBeRefused(
+      "Validation"
+    );
+    const cash = await db
+      .selectFrom("account")
+      .select(["class", "accountType", "parentId"])
+      .where("companyGroupId", "=", groupId)
+      .where("id", "=", accountId)
+      .executeTakeFirstOrThrow();
+    expect(cash).toEqual({
+      class: "Asset",
+      accountType: "Cash",
+      parentId: f.account("assets")
+    });
   });
 
   test("preview writes nothing and only its caller can apply its reviewed chart once", async ({

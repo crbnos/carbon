@@ -5,12 +5,14 @@
 import { claims, testContext } from "@tests/helpers/test-context";
 import { describe, expect, it } from "vitest";
 import {
+  createAccount,
   createFiscalYearPeriods,
   importChartOfAccounts,
   previewChartOfAccountsImport,
   reopenPeriod,
   reverseJournalEntry,
-  saveJournalEntry
+  saveJournalEntry,
+  updateAccount
 } from "~/modules/accounting/accounting.server";
 import { accountMoveRefusal } from "~/modules/accounting/accounting.utils";
 
@@ -56,6 +58,24 @@ describe("saveJournalEntry", () => {
       message: "Each line must have an account"
     });
   });
+});
+
+it("refuses a posting account with an incompatible class on create and update", () => {
+  const account = {
+    name: "Credit Card",
+    accountType: "Credit Card",
+    incomeBalance: "Balance Sheet",
+    class: "Asset",
+    consolidatedRate: "Current"
+  };
+  for (const operation of [createAccount, updateAccount]) {
+    const input =
+      operation === createAccount ? account : { ...account, id: "acc-1" };
+    expect(operation.input.safeParse(input).success).toBe(false);
+    expect(
+      operation.input.safeParse({ ...input, class: "Liability" }).success
+    ).toBe(true);
+  }
 });
 
 describe("chart of accounts import", () => {

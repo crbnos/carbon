@@ -17,7 +17,7 @@ import {
   itemLedgerDocumentTypes,
   itemLedgerTypes
 } from "~/modules/inventory/inventory.models";
-import { months } from "~/modules/shared/shared.models";
+import { customFieldValues, months } from "~/modules/shared/shared.models";
 
 const bankCurrency = z.string().trim().length(3).toUpperCase();
 const bankDate = z.iso.date().refine(isReportDate, "Invalid posting date");
@@ -207,36 +207,8 @@ export const elementsOfCost = [
   "Travel"
 ] as const satisfies readonly Database["public"]["Enums"]["elementOfCost"][];
 
-export const accountTypes = [
-  "Bank",
-  "Cash",
-  "Accounts Receivable",
-  "Accounts Payable",
-  "Inventory",
-  "Fixed Asset",
-  "Accumulated Depreciation",
-  "Other Current Asset",
-  "Other Asset",
-  "Other Current Liability",
-  "Credit Card",
-  "Long Term Liability",
-  "Equity - No Close",
-  "Equity - Close",
-  "Retained Earnings",
-  "Income",
-  "Cost of Goods Sold",
-  "Expense",
-  "Other Income",
-  "Other Expense",
-  "Tax",
-  "Investments"
-] as const;
-
-export const consolidatedRateTypes = [
-  "Average",
-  "Current",
-  "Historical"
-] as const;
+export const accountTypes = Constants.public.Enums.accountType;
+export const consolidatedRateTypes = Constants.public.Enums.glConsolidatedRate;
 
 const costLedgerTypes = [
   "Direct Cost",
@@ -255,17 +227,8 @@ export const journalLineDocumentType = [
   "Return Order"
 ] as const;
 
-export const incomeBalanceTypes = [
-  "Balance Sheet",
-  "Income Statement"
-] as const;
-export const accountClassTypes = [
-  "Asset",
-  "Liability",
-  "Equity",
-  "Revenue",
-  "Expense"
-] as const;
+export const incomeBalanceTypes = Constants.public.Enums.glIncomeBalance;
+export const accountClassTypes = Constants.public.Enums.glAccountClass;
 
 export const financialReportColumns = ["month", "quarter", "year"] as const;
 
@@ -610,14 +573,27 @@ export const cashFlowCategoryInput = z
   .or(z.literal("").transform(() => null))
   .nullish();
 
-export function checkAccountCashFlow(
+function checkAccountFields(
   account: {
+    accountType?: (typeof accountTypes)[number];
+    class: string;
     cashFlowCategory?: string | null;
     incomeBalance: string;
     isGroup?: boolean;
   },
   ctx: z.RefinementCtx
 ) {
+  if (
+    !account.isGroup &&
+    account.accountType &&
+    classOfAccountType(account.accountType) !== account.class
+  ) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["accountType"],
+      message: "Choose an account type that matches the account class"
+    });
+  }
   if (
     account.cashFlowCategory &&
     (account.isGroup || account.incomeBalance !== "Balance Sheet")
@@ -630,6 +606,26 @@ export function checkAccountCashFlow(
     });
   }
 }
+
+export const accountWriteInput = z
+  .looseObject({
+    number: z.string().min(1).nullable().optional(),
+    name: z.string().min(1),
+    parentId: z.string().optional(),
+    isGroup: z.boolean().optional(),
+    accountType: z.enum(accountTypes).optional(),
+    incomeBalance: z.enum(incomeBalanceTypes),
+    class: z.enum(accountClassTypes),
+    consolidatedRate: z.enum(consolidatedRateTypes),
+    cashFlowCategory: cashFlowCategoryInput,
+    customFields: customFieldValues.optional()
+  })
+  .superRefine(checkAccountFields)
+  .refine(accountClassMatchesIncomeBalance, {
+    message:
+      "Asset, Liability and Equity are Balance Sheet accounts. Revenue and Expense are Income Statement accounts",
+    path: ["class"]
+  });
 
 export const accountValidator = z
   .object({
@@ -657,7 +653,7 @@ export const accountValidator = z
     unallowableReason: zfd.text(z.string().trim().optional()),
     elementOfCost: zfd.text(z.enum(elementsOfCost).optional())
   })
-  .superRefine(checkAccountCashFlow)
+  .superRefine(checkAccountFields)
   .refine(
     (data) => {
       if (["Asset", "Liability", "Equity"].includes(data.class)) {
@@ -691,16 +687,6 @@ export const accountValidator = z
     },
     {
       message: "Account type is required for ledger accounts",
-      path: ["accountType"]
-    }
-  )
-  .refine(
-    (data) =>
-      data.isGroup ||
-      !data.accountType ||
-      classOfAccountType(data.accountType) === data.class,
-    {
-      message: "Choose an account type that matches the account class",
       path: ["accountType"]
     }
   );

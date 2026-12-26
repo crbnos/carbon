@@ -51,7 +51,7 @@ import { customFieldValues } from "~/modules/shared/shared.models";
 import { invokeCreate, invokePosting } from "~/modules/shared/shared.service";
 import { getUserDefaults } from "~/modules/users/users.service";
 import {
-  accountClassMatchesIncomeBalance,
+  accountWriteInput,
   accountingActivationGate,
   bankAccountInput,
   bankMatchInput,
@@ -59,8 +59,6 @@ import {
   newBankReconciliationInput,
   bankStatementLinesInput,
   bankStatementFileInput,
-  cashFlowCategoryInput,
-  checkAccountCashFlow,
   distinctIntercompanyAccounts,
   fixedAssetClassValidator,
   isRunJournalSource,
@@ -2576,10 +2574,10 @@ export const moveAccount = defineServiceFn({
       .select("id")
       .single();
     if (result.error) {
-      return new InternalError({
-        message: "Failed to move account",
-        cause: result.error
-      });
+      return withFailureMessage(
+        refusal(result.error),
+        "Failed to move account"
+      );
     }
     return { accountId };
   }
@@ -4156,51 +4154,9 @@ export const updateFiscalYearSettings = defineServiceFn({
  * @mcp
  */
 export const createAccount = defineServiceFn({
-  input: z
-    .looseObject({
-      number: z.string().min(1).nullable().optional(),
-      name: z.string().min(1),
-      parentId: z.string().optional(),
-      isGroup: z.boolean().optional(),
-      accountType: z
-        .enum([
-          "Bank",
-          "Cash",
-          "Accounts Receivable",
-          "Accounts Payable",
-          "Inventory",
-          "Fixed Asset",
-          "Accumulated Depreciation",
-          "Other Current Asset",
-          "Other Asset",
-          "Other Current Liability",
-          "Credit Card",
-          "Long Term Liability",
-          "Equity - No Close",
-          "Equity - Close",
-          "Retained Earnings",
-          "Income",
-          "Cost of Goods Sold",
-          "Expense",
-          "Other Income",
-          "Other Expense",
-          "Tax",
-          "Investments"
-        ])
-        .optional(),
-      incomeBalance: z.enum(["Balance Sheet", "Income Statement"]),
-      class: z.enum(["Asset", "Liability", "Equity", "Revenue", "Expense"]),
-      consolidatedRate: z.enum(["Average", "Current", "Historical"]),
-      cashFlowCategory: cashFlowCategoryInput,
-      customFields: customFieldValues.optional(),
-      id: z.string().describe("Leave out. The id is generated.").optional()
-    })
-    .superRefine(checkAccountCashFlow)
-    .refine(accountClassMatchesIncomeBalance, {
-      message:
-        "Asset, Liability and Equity are Balance Sheet accounts; Revenue and Expense are Income Statement accounts",
-      path: ["class"]
-    }),
+  input: accountWriteInput.safeExtend({
+    id: z.string().describe("Leave out. The id is generated.").optional()
+  }),
   permission: Permissions.Accounting.ChartOfAccounts.Create,
   async run(ctx, input) {
     return unwrap(
@@ -4223,52 +4179,9 @@ export const createAccount = defineServiceFn({
  * @mcp
  */
 export const updateAccount = defineServiceFn({
-  input: z
-    .looseObject({
-      number: z.string().min(1).nullable().optional(),
-      name: z.string().min(1),
-      parentId: z.string().optional(),
-      isGroup: z.boolean().optional(),
-      accountType: z
-        .enum([
-          "Bank",
-          "Cash",
-          "Accounts Receivable",
-          "Accounts Payable",
-          "Inventory",
-          "Fixed Asset",
-          "Accumulated Depreciation",
-          "Other Current Asset",
-          "Other Asset",
-          "Other Current Liability",
-          "Credit Card",
-          "Long Term Liability",
-          "Equity - No Close",
-          "Equity - Close",
-          "Retained Earnings",
-          "Income",
-          "Cost of Goods Sold",
-          "Expense",
-          "Other Income",
-          "Other Expense",
-          "Tax",
-          "Investments"
-        ])
-        .optional(),
-      incomeBalance: z.enum(["Balance Sheet", "Income Statement"]),
-      class: z.enum(["Asset", "Liability", "Equity", "Revenue", "Expense"]),
-      consolidatedRate: z.enum(["Average", "Current", "Historical"]),
-      cashFlowCategory: cashFlowCategoryInput,
-      customFields: customFieldValues.optional(),
-      id: z.string().describe("The account to change.").optional()
-    })
-    .required({ id: true })
-    .superRefine(checkAccountCashFlow)
-    .refine(accountClassMatchesIncomeBalance, {
-      message:
-        "Asset, Liability and Equity are Balance Sheet accounts; Revenue and Expense are Income Statement accounts",
-      path: ["class"]
-    }),
+  input: accountWriteInput.safeExtend({
+    id: z.string().describe("The account to change.")
+  }),
   permission: Permissions.Accounting.ChartOfAccounts.Edit,
   async run(ctx, input) {
     return unwrap(
