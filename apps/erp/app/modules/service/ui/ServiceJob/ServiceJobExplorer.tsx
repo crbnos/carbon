@@ -19,7 +19,8 @@ import {
   MENU_ITEM_SHORTCUTS,
   ScrollArea,
   useDisclosure,
-  VStack
+  VStack,
+  EditIcon
 } from "@carbon/react";
 import { getTestId } from "@carbon/testing";
 import { isServiceJobLocked } from "@carbon/utils/service-job";
@@ -34,7 +35,6 @@ import {
   LuEllipsisVertical,
   LuFileText,
   LuPackageMinus,
-  LuPencil,
   LuReceipt,
   LuSearch,
   LuTrash
@@ -442,7 +442,7 @@ function ServiceJobExplorerChildItem({
                 shortcut={MENU_ITEM_SHORTCUTS.edit}
                 onSelect={() => navigate(editLink)}
               >
-                <DropdownMenuIcon icon={<LuPencil />} />
+                <DropdownMenuIcon icon={<EditIcon />} />
                 <Trans>Edit</Trans>
               </DropdownMenuItem>
             )}

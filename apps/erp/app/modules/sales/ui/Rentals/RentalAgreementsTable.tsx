@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Permissions } from "@carbon/database/access";
-import { MenuIcon, MenuItem, useDisclosure } from "@carbon/react";
+import { MenuIcon, MenuItem, useDisclosure, EditIcon } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { memo, useMemo, useState } from "react";
@@ -12,7 +12,6 @@ import {
   LuCalendar,
   LuCalendarClock,
   LuDollarSign,
-  LuPencil,
   LuSquareUser,
   LuStar,
   LuTrash,
@@ -177,7 +176,7 @@ const RentalAgreementsTable = memo(
               navigate(path.to.rentalAgreement(row.id!));
             }}
           >
-            <MenuIcon icon={<LuPencil />} />
+            <MenuIcon icon={<EditIcon />} />
             <Trans>Edit</Trans>
           </MenuItem>
           <MenuItem

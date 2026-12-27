@@ -48,7 +48,6 @@ cd packages/dev && pnpm exec vitest list
 
 ## Never
 
-- Start one heavy command inside another (`heavy-lock` around the `erp` typecheck). It waits on its own parent, and every worktree waits behind it.
 - Hardcode a port or a compose name. Ports come from the slot; names and shared ports from `src/topology.ts`; `~/.carbon` paths from `src/paths.ts`.
 - Add a database step to a command. Add it to `databaseTasks`.
 - Import `spinner` or `tasks` from `@clack/prompts`, or write app output with `sink.write`. Use `src/ui.ts` and `lineWriter`: a pipe gets one line per step, and a slow reader cannot fill memory.

@@ -32,7 +32,8 @@ import {
   Status,
   Subheading,
   useDisclosure,
-  VStack
+  VStack,
+  EditIcon
 } from "@carbon/react";
 import {
   SALES_RULE_SURFACES,
@@ -44,7 +45,6 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { memo, useCallback } from "react";
 import {
   LuEllipsisVertical,
-  LuPencil,
   LuPlus,
   LuShieldCheck,
   LuTrash
@@ -243,7 +243,7 @@ const SalesRuleCard = memo(({ rule }: { rule: SalesRuleListItem }) => {
                         handleEdit();
                       }}
                     >
-                      <LuPencil className="mr-2 h-4 w-4" />
+                      <EditIcon className="mr-2 h-4 w-4" />
                       <Trans>Edit Rule</Trans>
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />

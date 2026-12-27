@@ -7,7 +7,8 @@ import {
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
   MenuItem,
-  useDisclosure
+  useDisclosure,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -17,7 +18,6 @@ import {
   LuCalendar,
   LuCreditCard,
   LuPackageCheck,
-  LuPencil,
   LuQrCode,
   LuSquareUser,
   LuStar,
@@ -208,7 +208,7 @@ const SalesReturnOrdersTable = memo(
               navigate(path.to.salesReturnOrderDetails(row.id!));
             }}
           >
-            <MenuIcon icon={<LuPencil />} />
+            <MenuIcon icon={<EditIcon />} />
             <Trans>Edit</Trans>
           </MenuItem>
           <MenuItem

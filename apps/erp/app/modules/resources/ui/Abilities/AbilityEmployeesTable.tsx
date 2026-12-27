@@ -8,7 +8,8 @@ import {
   HStack,
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
-  MenuItem
+  MenuItem,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -17,7 +18,6 @@ import {
   LuAward,
   LuCalendarClock,
   LuCalendarDays,
-  LuPencil,
   LuTrash,
   LuUser
 } from "react-icons/lu";
@@ -139,7 +139,7 @@ const AbilityEmployeesTable = memo(
               navigate(path.to.employeeAbility(ability.id, row.id));
             }}
           >
-            <MenuIcon icon={<LuPencil />} />
+            <MenuIcon icon={<EditIcon />} />
             <Trans>Edit Employee Ability</Trans>
           </MenuItem>
           <MenuItem
@@ -167,7 +167,7 @@ const AbilityEmployeesTable = memo(
           <HStack>
             <Button
               variant="secondary"
-              leftIcon={<LuPencil />}
+              leftIcon={<EditIcon />}
               onClick={() => navigate(path.to.abilityDetails(ability.id))}
             >
               <Trans>Edit Ability</Trans>

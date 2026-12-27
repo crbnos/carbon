@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="steel" x1="0.2" y1="0" x2="0.85" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.34" stop-color="#dfe6ea"/>
+      <stop offset="0.6" stop-color="#9aa2a9"/>
+      <stop offset="1" stop-color="#4e5459"/>
+    </linearGradient>
+    <linearGradient id="side" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#5b6167"/>
+      <stop offset="0.3" stop-color="#c3c9cd"/>
+      <stop offset="0.6" stop-color="#9aa2a9"/>
+      <stop offset="1" stop-color="#4e5459"/>
+    </linearGradient>
+    <linearGradient id="dark" x1="0.2" y1="0" x2="0.85" y2="1">
+      <stop offset="0" stop-color="#6e747a"/>
+      <stop offset="0.55" stop-color="#3b4044"/>
+      <stop offset="1" stop-color="#1a1e21"/>
+    </linearGradient>
+    <radialGradient id="shadow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#000" stop-opacity="0.30"/>
+      <stop offset="0.6" stop-color="#000" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <ellipse cx="512" cy="790" rx="340" ry="60" fill="url(#shadow)"/>
+
+  <path d="M232 620 L232 680 A280 120 0 0 0 792 680 L792 620 Z" fill="url(#side)" stroke="#41474c" stroke-width="3"/>
+  <ellipse cx="512" cy="620" rx="280" ry="120" fill="url(#steel)" stroke="#41474c" stroke-width="3"/>
+  <ellipse cx="300" cy="636" rx="16" ry="8" fill="#1a1e21"/>
+  <ellipse cx="724" cy="636" rx="16" ry="8" fill="#1a1e21"/>
+  <path d="M372 470 L372 620 A140 60 0 0 0 652 620 L652 470 Z" fill="url(#side)" stroke="#41474c" stroke-width="3"/>
+  <ellipse cx="512" cy="470" rx="140" ry="60" fill="url(#steel)" stroke="#41474c" stroke-width="3"/>
+  <ellipse cx="512" cy="470" rx="90" ry="38" fill="url(#dark)" stroke="#41474c" stroke-width="3"/>
+  <ellipse cx="512" cy="477" rx="68" ry="27" fill="#9aa2a9" stroke="#41474c" stroke-width="2"/>
+  <ellipse cx="512" cy="620" rx="240" ry="102" fill="none" stroke="#ffffff" stroke-opacity="0.3" stroke-width="3"/>
+</svg>

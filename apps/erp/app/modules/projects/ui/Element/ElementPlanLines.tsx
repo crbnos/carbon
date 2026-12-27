@@ -30,7 +30,8 @@ import {
   TooltipContent,
   TooltipTrigger,
   VStack,
-  MoneyText
+  MoneyText,
+  EditIcon
 } from "@carbon/react";
 import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -45,7 +46,6 @@ import {
   LuChevronDown,
   LuEllipsis,
   LuFactory,
-  LuPencil,
   LuPlus,
   LuShoppingCart,
   LuTrash,
@@ -508,7 +508,7 @@ export function ElementPlanLines({
             disabled={isDisabled}
             onClick={() => editing.open(card)}
           >
-            <DropdownMenuIcon icon={<LuPencil />} />
+            <DropdownMenuIcon icon={<EditIcon />} />
             <Trans>Edit</Trans>
           </DropdownMenuItem>
           {canMakeJob && material && (

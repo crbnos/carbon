@@ -15,7 +15,8 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-  useDisclosure
+  useDisclosure,
+  EditIcon
 } from "@carbon/react";
 import { isConsoleOperatorEmail } from "@carbon/utils/const";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -26,7 +27,6 @@ import {
   LuBriefcase,
   LuMail,
   LuMailCheck,
-  LuPencil,
   LuShield,
   LuShieldCheck,
   LuShieldOff,
@@ -395,7 +395,7 @@ const EmployeesTable = memo(
                     )
                   }
                 >
-                  <MenuIcon icon={<LuPencil />} />
+                  <MenuIcon icon={<EditIcon />} />
                   <Trans>Edit Permissions</Trans>
                 </MenuItem>
                 {/* A hint only: the row has no operator flag or type, so the

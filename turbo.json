@@ -4,6 +4,7 @@
     "affectedUsingTaskInputs": true
   },
   "agentGuidance": false,
+  "globalPassThroughEnv": ["CARBON_HEAVY_LOCK_HOLDER"],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],

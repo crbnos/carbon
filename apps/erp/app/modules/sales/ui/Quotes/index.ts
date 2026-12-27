@@ -3,8 +3,6 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import DeleteQuoteLine from "./DeleteQuoteLine";
-import QuoteBillOfMaterial from "./QuoteBillOfMaterial";
-import QuoteBillOfProcess from "./QuoteBillOfProcess";
 import QuoteBoMExplorer from "./QuoteBoMExplorer";
 import QuoteExplorer from "./QuoteExplorer";
 import QuoteForm from "./QuoteForm";
@@ -23,8 +21,6 @@ import { useLineCosts } from "./useLineCosts";
 
 export {
   DeleteQuoteLine,
-  QuoteBillOfMaterial,
-  QuoteBillOfProcess,
   QuoteBoMExplorer,
   QuoteExplorer,
   QuoteForm,

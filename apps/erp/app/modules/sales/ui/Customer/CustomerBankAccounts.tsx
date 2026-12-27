@@ -16,19 +16,14 @@ import {
   HStack,
   IconButton,
   MENU_ITEM_SHORTCUTS,
-  useDisclosure
+  useDisclosure,
+  EditIcon
 } from "@carbon/react";
 import type { BankCodeLabelKey } from "@carbon/utils/bank";
 import { getBankFieldConfig, maskAccountNumber } from "@carbon/utils/bank";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useCallback, useState } from "react";
-import {
-  LuEllipsisVertical,
-  LuEye,
-  LuEyeOff,
-  LuPencil,
-  LuTrash
-} from "react-icons/lu";
+import { LuEllipsisVertical, LuEye, LuEyeOff, LuTrash } from "react-icons/lu";
 import { Outlet, useNavigate, useParams } from "react-router";
 import { New } from "~/components";
 import { useCountries } from "~/components/Form/Country";
@@ -210,7 +205,7 @@ const CustomerBankAccounts = ({ bankAccounts }: CustomerBankAccountsProps) => {
                           }
                           onClick={() => navigate(account.id)}
                         >
-                          <LuPencil className="mr-2" />
+                          <EditIcon className="mr-2" />
                           <Trans>Edit</Trans>
                         </DropdownMenuItem>
                         <DropdownMenuItem

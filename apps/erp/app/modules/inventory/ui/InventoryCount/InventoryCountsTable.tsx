@@ -9,7 +9,8 @@ import {
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
   MenuItem,
-  useDisclosure
+  useDisclosure,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -19,7 +20,6 @@ import {
   LuCalendar,
   LuClock,
   LuMapPin,
-  LuPencil,
   LuTrash,
   LuUser
 } from "react-icons/lu";
@@ -170,7 +170,7 @@ const InventoryCountsTable = memo(
                 );
               }}
             >
-              <MenuIcon icon={<LuPencil />} />
+              <MenuIcon icon={<EditIcon />} />
               {row.status === "Draft" ? t`Edit Count` : t`View Count`}
             </MenuItem>
             <MenuItem

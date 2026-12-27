@@ -18,7 +18,8 @@ import {
   MenuIcon,
   MenuItem,
   useDebounce,
-  useDisclosure
+  useDisclosure,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Reorder } from "motion/react";
@@ -31,7 +32,6 @@ import {
   LuContainer,
   LuGripVertical,
   LuLink,
-  LuPencil,
   LuSquareUser,
   LuTrash
 } from "react-icons/lu";
@@ -159,7 +159,7 @@ const CustomFieldCategoryDetail = ({
       <>
         <MenuItem shortcut={MENU_ITEM_SHORTCUTS.edit} asChild>
           <Link to={`${fieldId}?${params.toString()}`}>
-            <MenuIcon icon={<LuPencil />} />
+            <MenuIcon icon={<EditIcon />} />
             <Trans>Edit Custom Field</Trans>
           </Link>
         </MenuItem>

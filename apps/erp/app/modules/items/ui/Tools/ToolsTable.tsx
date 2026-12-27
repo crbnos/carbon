@@ -24,7 +24,8 @@ import {
   MenuSubContent,
   MenuSubTrigger,
   useDisclosure,
-  VStack
+  VStack,
+  EditIcon
 } from "@carbon/react";
 import { distinctItemText } from "@carbon/utils/items";
 
@@ -41,7 +42,6 @@ import {
   LuGitPullRequestArrow,
   LuGroup,
   LuLoaderCircle,
-  LuPencil,
   LuTag,
   LuTrash,
   LuTruck,
@@ -626,7 +626,7 @@ const ToolsTable = memo((props: ToolsTableProps) => {
             shortcut={MENU_ITEM_SHORTCUTS.edit}
             onClick={() => navigate(path.to.tool(row.id!))}
           >
-            <MenuIcon icon={<LuPencil />} />
+            <MenuIcon icon={<EditIcon />} />
             <Trans>Edit Tool</Trans>
           </MenuItem>
           {revisions && revisions.length > 1 && (

@@ -3,7 +3,12 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Permissions } from "@carbon/database/access";
-import { MENU_ITEM_SHORTCUTS, MenuIcon, MenuItem } from "@carbon/react";
+import {
+  MENU_ITEM_SHORTCUTS,
+  MenuIcon,
+  MenuItem,
+  EditIcon
+} from "@carbon/react";
 import { formatDate } from "@carbon/utils/date";
 import { formatExchangeRate } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -15,7 +20,6 @@ import {
   LuCalendar,
   LuEuro,
   LuGlobe,
-  LuPencil,
   LuPercent
 } from "react-icons/lu";
 import { useNavigate } from "react-router";
@@ -129,7 +133,7 @@ const ExchangeRatesTable = memo(({ data, count }: ExchangeRatesTableProps) => {
               );
             }}
           >
-            <MenuIcon icon={<LuPencil />} />
+            <MenuIcon icon={<EditIcon />} />
             <Trans>Edit Currency</Trans>
           </MenuItem>
         </>

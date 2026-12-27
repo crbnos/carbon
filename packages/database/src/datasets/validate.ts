@@ -68,6 +68,9 @@ import type {
   JournalEntrySpec,
   JournalLineSpec,
   MakeMethodSpec,
+  MethodChangeRequestSpec,
+  MethodReleaseRequestSpec,
+  MethodStepSpec,
   ProjectElementLinkSpec,
   ProjectPegSpec,
   ProjectSpec,
@@ -285,6 +288,8 @@ export const COVERAGE = {
         "the seed does not create purchase order force delete requests",
       documentForceDelete:
         "the seed does not create document force delete requests",
+      methodChangeRequest:
+        "one dataset shows an open change request; it blocks its version's release, so the others show the release",
       scrap:
         "a scrap approval is signed at the tablet and the seed posts no shop-floor scrap through it"
     }),
@@ -1895,6 +1900,8 @@ export function items(ctx: ValidationCtx): void {
       }
     }
   }
+  for (const method of dataset.items.methods)
+    methodStepsAndCorrections(ctx, method);
   for (const link of dataset.items.supplierLinks) {
     need("supplier", "items.supplierLinks", link.supplier);
     need("item", "items.supplierLinks", link.item);
@@ -2130,6 +2137,203 @@ export function items(ctx: ValidationCtx): void {
           `${where}: revision "${rung}" collides with the active revision of "${spec.item}"`
         );
       }
+    }
+  }
+}
+
+function checkOperationSteps(
+  fail: (message: string) => void,
+  where: string,
+  op: BopOperationSpec
+): Map<string, MethodStepSpec> {
+  const steps = new Map<string, MethodStepSpec>();
+  for (const step of op.steps ?? []) {
+    const at = `${where} step "${step.name}"`;
+    if (steps.has(step.name))
+      fail(`${at}: duplicate step name on the operation`);
+    steps.set(step.name, step);
+    if (step.type === "List" && !step.listValues?.length) {
+      fail(`${at}: a List step needs listValues`);
+    }
+    if (step.type !== "List" && step.listValues !== undefined) {
+      fail(`${at}: listValues on a ${step.type} step`);
+    }
+    const limited = step.minValue !== undefined || step.maxValue !== undefined;
+    if (step.type !== "Measurement" && limited) {
+      fail(`${at}: minValue / maxValue on a ${step.type} step`);
+    }
+    if (
+      step.minValue !== undefined &&
+      step.maxValue !== undefined &&
+      step.minValue > step.maxValue
+    ) {
+      fail(`${at}: minValue is above maxValue`);
+    }
+  }
+  for (const tool of op.tools ?? []) {
+    for (const step of tool.steps ?? []) {
+      if (!steps.has(step)) {
+        fail(
+          `${where} tool "${tool.tool}": step "${step}" is not a step of the operation`
+        );
+      }
+    }
+  }
+  return steps;
+}
+
+/**
+ * Method steps, the parts, kit parts and tools linked to them, and the
+ * corrections their results trigger: each names a step tier 02 can find by
+ * name on the operation it names.
+ */
+export function methodStepsAndCorrections(
+  ctx: ValidationCtx,
+  method: MakeMethodSpec
+): void {
+  const { dataset, fail, need } = ctx;
+  const where = `items.methods "${method.readableId}"`;
+  const stepsByOrder = new Map<number, Map<string, MethodStepSpec>>();
+  const first = Math.min(...method.bop.map((op) => op.order));
+  for (const op of method.bop) {
+    if (op.order === first && op.operationOrder === "With Previous") {
+      fail(
+        `${where} bop order ${op.order}: the first operation has no operation to run with`
+      );
+    }
+    stepsByOrder.set(
+      op.order,
+      checkOperationSteps(fail, `${where} bop order ${op.order}`, op)
+    );
+  }
+  const stepOf = (at: string, order: number | undefined, step: string) => {
+    if (order === undefined) {
+      fail(`${at}: step "${step}" names no operation`);
+      return undefined;
+    }
+    const found = stepsByOrder.get(order)?.get(step);
+    if (!found) fail(`${at}: "${step}" is not a step of bop order ${order}`);
+    return found;
+  };
+
+  for (const line of method.bom) {
+    const at = `${where} bom "${line.component}"`;
+    for (const step of line.steps ?? []) stepOf(at, line.operation, step);
+    if (line.kit && line.steps?.length) {
+      fail(`${at}: a kit line reaches its steps through uses, not steps`);
+    }
+    if (line.uses === undefined) continue;
+    if (!line.kit) fail(`${at}: uses on a line that is not a kit`);
+    const kitMethod = dataset.items.methods.find(
+      (m) => m.readableId === line.component
+    );
+    const kitParts = new Set(kitMethod?.bom.map((l) => l.component) ?? []);
+    for (const use of line.uses) {
+      const useAt = `${at} use "${use.item}"`;
+      if (!kitParts.has(use.item)) {
+        fail(`${useAt}: not a part of the kit "${line.component}"`);
+      }
+      if (!(use.quantity > 0)) fail(`${useAt}: quantity must be positive`);
+      // A kit feeds steps of its own operation or a later one.
+      if (
+        use.operation !== undefined &&
+        line.operation !== undefined &&
+        use.operation < line.operation
+      ) {
+        fail(
+          `${useAt}: operation ${use.operation} is before the kit's operation ${line.operation}`
+        );
+      }
+      stepOf(useAt, use.operation ?? line.operation, use.step);
+    }
+  }
+
+  const bopOrders = new Set(method.bop.map((op) => op.order));
+  const triggered = new Set<string>();
+  const names = new Set<string>();
+  for (const correction of method.corrections ?? []) {
+    const at = `${where} correction "${correction.name}"`;
+    if (names.has(correction.name)) fail(`${at}: duplicate name on the method`);
+    names.add(correction.name);
+    if (correction.maxAttempts !== undefined && !(correction.maxAttempts > 0)) {
+      fail(`${at}: maxAttempts must be positive`);
+    }
+    const goesBack = correction.returnTo === "Earlier Operation";
+    if (goesBack !== (correction.backTo !== undefined)) {
+      fail(
+        `${at}: backTo goes with (and only with) returnTo "Earlier Operation"`
+      );
+    }
+    if (correction.backTo !== undefined && !bopOrders.has(correction.backTo)) {
+      fail(`${at}: backTo ${correction.backTo} is not a bop order`);
+    }
+    if (correction.triggers.length === 0) fail(`${at}: no triggers`);
+    for (const trigger of correction.triggers) {
+      const triggerAt = `${at} trigger "${trigger.step}"`;
+      if (
+        correction.backTo !== undefined &&
+        correction.backTo >= trigger.operation
+      ) {
+        fail(
+          `${triggerAt}: backTo ${correction.backTo} is not before the trigger's operation ${trigger.operation}`
+        );
+      }
+      const step = stepOf(triggerAt, trigger.operation, trigger.step);
+      // One result suggests one correction (the trigger's unique indexes).
+      const result =
+        "listValue" in trigger
+          ? `${trigger.operation}:${trigger.step}:list:${trigger.listValue}`
+          : `${trigger.operation}:${trigger.step}:measure:${trigger.measurementCondition}`;
+      if (triggered.has(result)) {
+        fail(
+          `${triggerAt}: the same result already suggests another correction`
+        );
+      }
+      triggered.add(result);
+      if (!step) continue;
+      if ("listValue" in trigger) {
+        if (step.type !== "List") {
+          fail(
+            `${triggerAt}: a listValue trigger needs a List step, not ${step.type}`
+          );
+        } else if (!step.listValues?.includes(trigger.listValue)) {
+          fail(
+            `${triggerAt}: "${trigger.listValue}" is not one of the step's listValues`
+          );
+        }
+      } else if (step.type !== "Measurement") {
+        fail(
+          `${triggerAt}: a measurementCondition trigger needs a Measurement step, not ${step.type}`
+        );
+      } else if (
+        trigger.measurementCondition === "Below Minimum"
+          ? step.minValue === undefined
+          : step.maxValue === undefined
+      ) {
+        fail(
+          `${triggerAt}: "${trigger.measurementCondition}" needs the step's ${trigger.measurementCondition === "Below Minimum" ? "minValue" : "maxValue"}`
+        );
+      }
+    }
+    if (correction.operations.length === 0) fail(`${at}: no operations`);
+    const orders = new Set<number>();
+    for (const op of correction.operations) {
+      const opAt = `${at} operation order ${op.order}`;
+      if (orders.has(op.order)) fail(`${opAt}: duplicate order`);
+      orders.add(op.order);
+      need("process", opAt, op.process);
+      if (op.workCenter !== undefined) need("workCenter", opAt, op.workCenter);
+      for (const tool of op.tools ?? []) {
+        if (!ctx.ix.toolIds.has(tool.tool)) {
+          fail(`${opAt}: tool "${tool.tool}" is not an items.tools readableId`);
+        }
+      }
+      if (op.inspectionPlan !== undefined || op.procedure !== undefined) {
+        fail(
+          `${opAt}: a correction's operation takes no inspectionPlan or procedure`
+        );
+      }
+      checkOperationSteps(fail, opAt, op);
     }
   }
 }
@@ -3805,12 +4009,13 @@ export function commercial(ctx: ValidationCtx): void {
     fail("purchasing.supplierBankAccounts: must not be empty");
   }
 
-  const poFloors = p.approvalRules
-    .filter((rule) => rule.documentType === "purchaseOrder")
-    .map((rule) => rule.lowerBoundAmount);
-  const supplierRules = p.approvalRules.filter(
-    (rule) => rule.documentType === "supplier"
+  const poFloors = p.approvalRules.flatMap((rule) =>
+    rule.documentType === "purchaseOrder" ? [rule.lowerBoundAmount] : []
   );
+  const supplierFloors = p.approvalRules.flatMap((rule) =>
+    rule.documentType === "supplier" ? [rule.lowerBoundAmount] : []
+  );
+  const methodRuleItems = new Set<string>();
   if (poFloors.length < 2) {
     fail(
       "purchasing.approvalRules: need ≥ 2 purchaseOrder tiers — the rules screen shows a ladder"
@@ -3820,10 +4025,25 @@ export function commercial(ctx: ValidationCtx): void {
     fail("purchasing.approvalRules: two purchaseOrder tiers share a floor");
   }
   // Supplier requests carry no amount, so only a 0-floor rule ever matches them.
-  if (!supplierRules.some((rule) => rule.lowerBoundAmount === 0)) {
+  if (!supplierFloors.includes(0)) {
     fail("purchasing.approvalRules: no supplier rule with lowerBoundAmount 0");
   }
   for (const rule of p.approvalRules) {
+    if (rule.documentType === "methodChangeRequest") {
+      // One rule per item: approvalRule_methodChange_item_key.
+      if (methodRuleItems.has(rule.item)) {
+        fail(
+          `purchasing.approvalRules: two methodChangeRequest rules cover "${rule.item}"`
+        );
+      }
+      methodRuleItems.add(rule.item);
+      if (!dataset.items.methods.some((m) => m.readableId === rule.item)) {
+        fail(
+          `purchasing.approvalRules: "${rule.item}" is not a made part with a method`
+        );
+      }
+      continue;
+    }
     if (rule.lowerBoundAmount < 0) {
       fail(`purchasing.approvalRules: negative floor ${rule.lowerBoundAmount}`);
     }
@@ -3887,6 +4107,22 @@ export function commercial(ctx: ValidationCtx): void {
           `${where}: order total ${po.total} is below the lowest approval tier ${lowestPoFloor}, so finalize would not have asked for approval`
         );
       }
+    } else if ("methodChange" in request) {
+      requestTypes.add("methodChangeRequest");
+      methodChangeRequest(
+        ctx,
+        request.methodChange,
+        methodRuleItems,
+        requested
+      );
+    } else if ("methodRelease" in request) {
+      requestTypes.add("methodRelease");
+      methodReleaseRequest(
+        ctx,
+        request.methodRelease,
+        methodRuleItems,
+        requested
+      );
     } else {
       requestTypes.add("supplier");
       const where = `purchasing.approvalRequests "${request.supplier}"`;
@@ -3910,6 +4146,66 @@ export function commercial(ctx: ValidationCtx): void {
     }
   }
   checkCoverage(fail, { approvalRequestType: requestTypes });
+}
+
+// The request must open where "Submit for approval" would: at an operation
+// that exists, with a real change.
+function methodChangeRequest(
+  ctx: ValidationCtx,
+  spec: MethodChangeRequestSpec,
+  ruleItems: Set<string>,
+  requested: Set<string>
+): void {
+  const { dataset, fail } = ctx;
+  const where = `purchasing.approvalRequests methodChange "${spec.item}"`;
+  methodRequestItem(ctx, where, spec.item, ruleItems, requested);
+  if (spec.message.trim() === "") fail(`${where}: message is empty`);
+  const operations = dataset.items.methods
+    .find((m) => m.readableId === spec.item)
+    ?.bop.filter((op) => op.order === spec.operation);
+  if (operations?.length !== 1) {
+    fail(`${where}: no single bop operation with order ${spec.operation}`);
+  } else if (operations[0]?.description === spec.description) {
+    fail(`${where}: the description is unchanged`);
+  }
+}
+
+// The request must open where "Request release" would, with a note.
+function methodReleaseRequest(
+  ctx: ValidationCtx,
+  spec: MethodReleaseRequestSpec,
+  ruleItems: Set<string>,
+  requested: Set<string>
+): void {
+  const where = `purchasing.approvalRequests methodRelease "${spec.item}"`;
+  methodRequestItem(ctx, where, spec.item, ruleItems, requested);
+  if (spec.note.trim() === "") ctx.fail(`${where}: note is empty`);
+}
+
+// Both requests need the Draft make method of a part a rule covers. An item
+// has one: a version with an open change request is not released.
+function methodRequestItem(
+  { dataset, fail }: ValidationCtx,
+  where: string,
+  item: string,
+  ruleItems: Set<string>,
+  requested: Set<string>
+): void {
+  if (!ruleItems.has(item)) {
+    fail(`${where}: no methodChangeRequest rule covers the item`);
+  }
+  if (requested.has(`method:${item}`)) {
+    fail(`${where}: one request per item`);
+  }
+  requested.add(`method:${item}`);
+  // A change notice versions or releases its items' methods itself.
+  const noticed = dataset.changeOrders.changeOrders.some((co) =>
+    co.affectedItems.some((affected) => affected.item === item)
+  );
+  if (noticed) fail(`${where}: the item is a change notice's affected item`);
+  if (!dataset.items.methods.some((m) => m.readableId === item)) {
+    fail(`${where}: the item has no make method`);
+  }
 }
 
 export function returnOrders(ctx: ValidationCtx): void {
@@ -4433,6 +4729,55 @@ const RELEASED_JOB_STATUSES = new Set([
   "Cancelled"
 ]);
 
+/**
+ * The lots and serials in stock at seed time that a rework job can take: every
+ * onHandTracked entity with a shelf and every unit a Posted receipt line mints,
+ * less those a genealogy or production record consumes.
+ */
+function reworkableStock(
+  dataset: Dataset
+): Map<string, { item: string; quantity: number; available: boolean }> {
+  const stock = new Map<
+    string,
+    { item: string; quantity: number; available: boolean }
+  >();
+  for (const tracked of dataset.inventory.onHandTracked) {
+    if (!tracked.shelf) continue;
+    for (const entity of tracked.entities) {
+      stock.set(entity.readableId, {
+        item: tracked.item,
+        quantity: entity.quantity,
+        available: (entity.status ?? "Available") === "Available"
+      });
+    }
+  }
+  for (const po of dataset.purchasing.purchaseOrders) {
+    if (po.source !== "direct" || po.receipt?.status !== "Posted") continue;
+    for (const line of po.receipt.lines) {
+      if (!(line.receivedQuantity > 0) || line.toShelf === undefined) continue;
+      const minted =
+        line.units ??
+        (line.lotNumber === undefined
+          ? []
+          : [{ readableId: line.lotNumber, quantity: line.receivedQuantity }]);
+      for (const unit of minted) {
+        stock.set(unit.readableId, {
+          item: line.item,
+          quantity: unit.quantity,
+          available: true
+        });
+      }
+    }
+  }
+  for (const input of [
+    ...dataset.production.genealogyInputs,
+    ...dataset.production.productionRecordInputs
+  ]) {
+    stock.delete(input.readableId);
+  }
+  return stock;
+}
+
 export function jobs(ctx: ValidationCtx): void {
   const { dataset, ix, fail, need, needCustomer } = ctx;
   const { orderDateByRef } = ix;
@@ -4546,6 +4891,8 @@ export function jobs(ctx: ValidationCtx): void {
     );
   }
   const jobSerials = new Set<string>();
+  const reworkStock = reworkableStock(dataset);
+  const reworkedUnits = new Set<string>();
   for (const [jobIndex, job] of dataset.production.jobs.entries()) {
     const seen = documentRefs.seenBy.jobs[jobIndex]!;
     const where = `production.jobs "${job.key}"`;
@@ -4570,6 +4917,57 @@ export function jobs(ctx: ValidationCtx): void {
         if (collision !== undefined) {
           fail(`${where}: serials "${serial}" is ${collision}`);
         }
+      }
+    }
+    if (job.reworkUnits !== undefined) {
+      if (job.status !== "Planned") {
+        fail(`${where}: a rework job is seeded Planned, not ${job.status}`);
+      }
+      if (
+        job.serials !== undefined ||
+        job.salesOrder !== undefined ||
+        job.quantityComplete !== undefined ||
+        job.operationOverrides !== undefined ||
+        job.quantities !== undefined ||
+        job.operationNotes !== undefined ||
+        job.loggedTime !== undefined
+      ) {
+        fail(
+          `${where}: a rework job has no method copy, so no serials, sales order, completion, operation detail or logged time`
+        );
+      }
+      if (job.reworkUnits.length === 0) fail(`${where}: reworkUnits is empty`);
+      let total = 0;
+      for (const unit of job.reworkUnits) {
+        const unitWhere = `${where} reworkUnits "${unit.readableId}"`;
+        total += unit.quantity;
+        if (reworkedUnits.has(unit.readableId)) {
+          fail(`${unitWhere}: already on a rework job`);
+        }
+        reworkedUnits.add(unit.readableId);
+        const entity = reworkStock.get(unit.readableId);
+        if (!entity) {
+          fail(
+            `${unitWhere}: not a lot or serial in stock (an onHandTracked entity with a shelf or a Posted receipt unit, not consumed by a genealogy or production record)`
+          );
+          continue;
+        }
+        if (entity.item !== job.item) {
+          fail(
+            `${unitWhere}: is "${entity.item}", not the job's "${job.item}"`
+          );
+        }
+        if (!entity.available) fail(`${unitWhere}: is not Available`);
+        if (!(unit.quantity > 0) || unit.quantity > entity.quantity + EPSILON) {
+          fail(
+            `${unitWhere}: quantity ${unit.quantity} outside 0…${entity.quantity}`
+          );
+        }
+      }
+      if (Math.abs(total - job.quantity) > EPSILON) {
+        fail(
+          `${where}: reworkUnits add up to ${total}, not the job quantity ${job.quantity}`
+        );
       }
     }
     const orderRefs = [job.salesOrder, job.salesOrderLine, job.customer];

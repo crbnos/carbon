@@ -2,23 +2,22 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { ClientOnly, cn } from "@carbon/react";
+import type { TimedEvent } from "@carbon/shop-floor";
+import { ScreenHeaderTimer } from "@carbon/shop-floor/ui";
 import { useLingui } from "@lingui/react/macro";
-import { useEffect, useId, useRef } from "react";
-import { LuPause, LuPlay } from "react-icons/lu";
+import { useEffect, useRef } from "react";
 import { useFetcher } from "react-router";
 import { useTimerGate } from "#/components/JobOperation/hooks/useTimerGate";
 import { useUser } from "#/hooks";
 import { useWorkTypeElapsed } from "#/hooks/useEventTotals";
-import { formatClock, type TimedEvent } from "#/utils/eventTime";
 import { path } from "#/utils/path";
 import { presentFields, type WorkType } from "#/utils/startGates";
-import { timerToggleColor } from "#/utils/timerColor";
 
 /**
  * The assembly and inspection views' single-phase clock: the whole time display
  * is the Start/Pause trigger, and `exclusive` makes a Start end any other open
- * work type of this operator's.
+ * work type of this operator's. `ScreenHeaderTimer` draws it; this is the
+ * form that posts the press.
  */
 export function TimerControl({
   operationId,
@@ -29,8 +28,7 @@ export function TimerControl({
   trackedEntityId,
   unitIndex,
   startDisabled = false,
-  requirePauseReason = false,
-  className
+  requirePauseReason = false
 }: {
   operationId: string;
   workCenterId?: string;
@@ -44,7 +42,6 @@ export function TimerControl({
   startDisabled?: boolean;
   /** Pause opens the pause reason dialog instead of submitting. */
   requirePauseReason?: boolean;
-  className?: string;
 }) {
   const { t } = useLingui();
   const fetcher = useFetcher<unknown>();
@@ -70,7 +67,6 @@ export function TimerControl({
     Labor: t`Labor`,
     Machine: t`Machine`
   }[workType];
-  const elapsedId = useId();
 
   // Optimistic state: flip the moment Start/End is submitted, so the clock
   // stops the instant Pause is pressed rather than after the round trip.
@@ -114,7 +110,7 @@ export function TimerControl({
         {presentFields(fields).map(([name, value]) => (
           <input key={name} type="hidden" name={name} value={value} />
         ))}
-        <button
+        <ScreenHeaderTimer
           ref={timerButtonRef}
           // Disabled while the press is in flight, so a second press can't post
           // again; the effect above gives focus back once it settles.
@@ -125,41 +121,10 @@ export function TimerControl({
             gate.onPress();
           }}
           type={gate.asksPauseReason ? "button" : "submit"}
-          aria-label={
-            active
-              ? t`Pause ${workTypeLabel} timer`
-              : t`Start ${workTypeLabel} timer`
-          }
-          // The elapsed time, which the label above replaces as the name.
-          aria-describedby={elapsedId}
-          className={cn(
-            "flex h-full shrink-0 items-center gap-1 border-l border-border px-2 transition-colors active:scale-[0.98] md:gap-2 md:px-4 disabled:bg-muted disabled:text-muted-foreground",
-            timerToggleColor(active),
-            className
-          )}
-        >
-          <span className="flex flex-col items-end leading-none">
-            <span id={elapsedId} className="text-sm font-medium tabular-nums">
-              {/* The clock moves between the server render and hydration, so the
-                elapsed time is only rendered in the browser. */}
-              <ClientOnly fallback={formatClock(0)}>
-                {() => formatClock(elapsed)}
-              </ClientOnly>
-              {/* The running state, read with the elapsed time. */}
-              <span className="sr-only">
-                {active ? t`, running` : t`, not running`}
-              </span>
-            </span>
-            <span className="text-[0.5625rem] max-md:text-xs uppercase tracking-wider opacity-80">
-              {workTypeLabel}
-            </span>
-          </span>
-          {active ? (
-            <LuPause className="size-4" />
-          ) : (
-            <LuPlay className="size-4" />
-          )}
-        </button>
+          label={workTypeLabel}
+          active={active}
+          elapsedMs={elapsed}
+        />
       </fetcher.Form>
       {gate.dialogs}
     </>

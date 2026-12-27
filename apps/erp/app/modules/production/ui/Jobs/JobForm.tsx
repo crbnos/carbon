@@ -34,7 +34,7 @@ import {
 import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
-import { LuDiamond, LuLayers } from "react-icons/lu";
+import { LuDiamond, LuLayers, LuRotateCcw } from "react-icons/lu";
 import { useFetcher } from "react-router";
 import type { z } from "zod";
 import { ConfiguratorModal } from "~/components/Configurator/ConfiguratorForm";
@@ -74,6 +74,8 @@ import {
 import type { ItemType, MethodItemType } from "~/modules/shared/types";
 import { path } from "~/utils/path";
 import { getDeadlineIcon } from "./Deadline";
+import type { ReworkJobFormValues } from "./ReworkJobForm";
+import ReworkJobForm from "./ReworkJobForm";
 
 type JobFormValues = z.infer<typeof jobValidator> & {
   description: string;
@@ -102,6 +104,8 @@ type JobFormProps = {
   onClose?: () => void;
   /** The item types the job may make; Part and Tool by default. */
   validItemTypes?: ItemType[];
+  /** The Rework tab's starting values. With units, the page opens on it. */
+  rework?: ReworkJobFormValues;
 };
 
 const JobForm = ({
@@ -111,7 +115,8 @@ const JobForm = ({
   type: formType = "card",
   open = true,
   onClose,
-  validItemTypes = ["Part", "Tool"]
+  validItemTypes = ["Part", "Tool"],
+  rework
 }: JobFormProps) => {
   const fetcher = useFetcher<{}>();
   const isModal = formType === "modal";
@@ -403,7 +408,7 @@ const JobForm = ({
 
   return (
     <>
-      <Tabs defaultValue="job">
+      <Tabs defaultValue={rework?.units.length ? "rework" : "job"}>
         <VStack className="w-full items-center relative">
           {!isEditing && !isModal && (
             <TabsList className="absolute top-6 right-4 z-50 max-md:static max-md:self-start max-md:mb-3">
@@ -415,6 +420,12 @@ const JobForm = ({
                 <LuLayers className="mr-1" />
                 Many Jobs
               </TabsTrigger>
+              {rework && (
+                <TabsTrigger value="rework">
+                  <LuRotateCcw className="mr-1" />
+                  <Trans>Rework</Trans>
+                </TabsTrigger>
+              )}
             </TabsList>
           )}
 
@@ -758,6 +769,11 @@ const JobForm = ({
               </ModalCard>
             </ModalCardProvider>
           </TabsContent>
+          {!isEditing && !isModal && rework && (
+            <TabsContent value="rework" className="w-full">
+              <ReworkJobForm initialValues={rework} />
+            </TabsContent>
+          )}
           {!isEditing && !isModal && (
             <TabsContent value="bulk" className="w-full">
               <Card>

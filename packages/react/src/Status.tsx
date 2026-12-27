@@ -8,8 +8,8 @@ import {
   LuCircleCheck,
   LuCircleDashed,
   LuCircleSlash,
+  LuCircleDot,
   LuClock,
-  LuLoaderCircle,
   LuStar
 } from "react-icons/lu";
 import { Badge } from "./Badge";
@@ -41,7 +41,8 @@ const getStatusIcon = (color: string) => {
     case "yellow":
       return <LuClock />;
     case "blue":
-      return <LuLoaderCircle />;
+      // Active, not loading: a static spinner reads as a page still loading.
+      return <LuCircleDot />;
     case "purple":
       return <LuStar />;
     case "gray":

@@ -8,8 +8,9 @@ import { defineMachine } from "./machine";
 type MakeMethodStatus = Database["public"]["Enums"]["makeMethodStatus"];
 
 /**
- * A make method version: activated, archived when another version is
- * activated, and restored from the archive.
+ * A make method version: released (made Active), then archived when the next
+ * release replaces it. An archived version is never switched back on: its
+ * content comes back as a new Draft, released under the next label.
  */
 export const makeMethodStatus = /* @__PURE__ */ defineMachine<MakeMethodStatus>(
   {
@@ -21,8 +22,8 @@ export const makeMethodStatus = /* @__PURE__ */ defineMachine<MakeMethodStatus>(
     moves: {
       Draft: ["Active"],
       Active: ["Archived"],
-      // `activateMethodVersion` restores an archived version.
-      Archived: ["Active"]
+      // Never switched back on: its content comes back as a new Draft.
+      Archived: []
     }
   }
 );

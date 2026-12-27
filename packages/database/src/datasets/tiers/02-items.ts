@@ -11,16 +11,19 @@ import {
   insertRow,
   need,
   one,
+  RICH,
   richWithMentions,
   rows
 } from "../sql.ts";
 import type {
   AssemblySpec,
+  BopOperationSpec,
   AssemblyStepSpec,
   Ctx,
   EnforcementRuleSpec,
   InspectionPlanSpec,
   ItemRef,
+  MakeMethodSpec,
   RuleConditionValue
 } from "../types.ts";
 
@@ -183,6 +186,7 @@ async function seedAssembly(ctx: Ctx, spec: AssemblySpec): Promise<void> {
     ctx.client,
     `SELECT id FROM "methodOperation"
      WHERE "makeMethodId" = $1 AND "companyId" = $2
+       AND "methodCorrectionId" IS NULL
      ORDER BY "order"`,
     [item.makeMethodId, ctx.companyId]
   );
@@ -197,6 +201,192 @@ async function seedAssembly(ctx: Ctx, spec: AssemblySpec): Promise<void> {
      WHERE id = $2 AND "companyId" = $3`,
     [instructionId, operation.id, ctx.companyId]
   );
+}
+
+type SeededOperation = { id: string; stepIds: Record<string, string> };
+
+// One method operation with its tools, parameters and steps. A correction's
+// operation carries its methodCorrectionId, which keeps it off the routing.
+async function seedOperation(
+  ctx: Ctx,
+  makeMethodId: string,
+  op: BopOperationSpec,
+  inspectionPlanIds: Record<string, string>,
+  methodCorrectionId?: string
+): Promise<SeededOperation> {
+  const needItem = (readableId: string) =>
+    need(ctx.refs.items, readableId, "item");
+  const operationId = await addBopOperation(
+    ctx,
+    makeMethodId,
+    need(ctx.refs.processes, op.process),
+    op.workCenter ? need(ctx.refs.workCenters, op.workCenter) : undefined,
+    op.description,
+    op.order,
+    {
+      laborTime: op.laborTime,
+      laborUnit: op.laborUnit,
+      setupTime: op.setupTime,
+      setupUnit: op.setupUnit,
+      machineTime: op.machineTime,
+      machineUnit: op.machineUnit,
+      operationType: op.operationType,
+      // An Outside Processing step with no supplier process blocks job release,
+      // so an unresolved name must stop the seed rather than write null.
+      operationSupplierProcessId: op.supplierProcess
+        ? need(ctx.refs.misc, op.supplierProcess)
+        : undefined,
+      operationLeadTime: op.operationLeadTime,
+      operationUnitCost: op.operationUnitCost,
+      procedureId: op.procedure ? need(ctx.refs.misc, op.procedure) : undefined,
+      inspectionDocumentId: op.inspectionPlan
+        ? need(inspectionPlanIds, op.inspectionPlan, "inspection plan")
+        : undefined,
+      workInstruction: op.workInstruction
+        ? richWithMentions(op.workInstruction, needItem)
+        : undefined,
+      methodCorrectionId,
+      operationOrder: op.operationOrder
+    }
+  );
+  const stepIds: Record<string, string> = {};
+  for (const [index, step] of (op.steps ?? []).entries()) {
+    stepIds[step.name] = await insertId(ctx, "methodOperationStep", {
+      operationId,
+      name: step.name,
+      type: step.type,
+      sortOrder: index + 1,
+      required: step.required ?? false,
+      active: step.active ?? true,
+      unitOfMeasureCode: step.unitOfMeasureCode ?? null,
+      minValue: step.minValue ?? null,
+      maxValue: step.maxValue ?? null,
+      listValues: step.listValues ?? null,
+      description: step.instruction ? RICH(step.instruction) : undefined
+    });
+  }
+  for (const tool of op.tools ?? []) {
+    const toolId = await insertId(ctx, "methodOperationTool", {
+      operationId,
+      toolId: needItem(tool.tool).id,
+      quantity: tool.quantity,
+      order: tool.order
+    });
+    for (const step of tool.steps ?? []) {
+      await ctx.client.query(
+        `INSERT INTO "methodOperationToolStep" ("methodOperationToolId", "methodOperationStepId")
+         VALUES ($1, $2)`,
+        [toolId, need(stepIds, step, "operation step")]
+      );
+    }
+  }
+  for (const parameter of op.parameters ?? []) {
+    await insertRow(ctx, "methodOperationParameter", {
+      operationId,
+      key: parameter.key,
+      value: parameter.value
+    });
+  }
+  return { id: operationId, stepIds };
+}
+
+/**
+ * One method's operations, steps, tools, BOM lines, step links, kit uses and
+ * corrections, written into the make method `mm`.
+ */
+export async function seedMakeMethod(
+  ctx: Ctx,
+  mm: string,
+  method: MakeMethodSpec,
+  inspectionPlanIds: Record<string, string>
+): Promise<void> {
+  const needItem = (id: string): ItemRef => need(ctx.refs.items, id, "item");
+  const opByOrder: Record<string, SeededOperation> = {};
+  for (const op of method.bop) {
+    opByOrder[String(op.order)] = await seedOperation(
+      ctx,
+      mm,
+      op,
+      inspectionPlanIds
+    );
+  }
+  const opAt = (order: number) => need(opByOrder, String(order), "bop order");
+  for (const line of method.bom) {
+    const operation =
+      line.operation === undefined ? undefined : opAt(line.operation);
+    const materialId = await addBomLine(
+      ctx,
+      mm,
+      needItem(line.component),
+      line.quantity,
+      line.order,
+      {
+        methodType: line.methodType,
+        kit: line.kit,
+        methodOperationId: operation?.id
+      }
+    );
+    // NULL quantity: the step uses the whole line.
+    for (const step of line.steps ?? []) {
+      await ctx.client.query(
+        `INSERT INTO "methodMaterialStep" ("methodMaterialId", "methodOperationStepId")
+         VALUES ($1, $2)`,
+        [materialId, need(operation!.stepIds, step, "operation step")]
+      );
+    }
+    for (const use of line.uses ?? []) {
+      await insertRow(ctx, "methodMaterialUse", {
+        kitMaterialId: materialId,
+        itemId: needItem(use.item).id,
+        methodOperationStepId: need(
+          (use.operation === undefined ? operation! : opAt(use.operation))
+            .stepIds,
+          use.step,
+          "operation step"
+        ),
+        quantity: use.quantity
+      });
+    }
+  }
+  for (const [index, correction] of (method.corrections ?? []).entries()) {
+    const correctionId = await insertId(ctx, "methodCorrection", {
+      makeMethodId: mm,
+      name: correction.name,
+      description: correction.description ?? null,
+      returnTo: correction.returnTo,
+      maxAttempts: correction.maxAttempts ?? null,
+      order: index + 1,
+      targetMethodOperationId:
+        correction.backTo === undefined ? null : opAt(correction.backTo).id
+    });
+    for (const trigger of correction.triggers) {
+      await insertRow(ctx, "methodCorrectionTrigger", {
+        methodCorrectionId: correctionId,
+        methodOperationStepId: need(
+          opAt(trigger.operation).stepIds,
+          trigger.step,
+          "operation step"
+        ),
+        listValue: "listValue" in trigger ? trigger.listValue : null,
+        measurementCondition:
+          "measurementCondition" in trigger
+            ? trigger.measurementCondition
+            : null
+      });
+    }
+    for (const op of correction.operations) {
+      await seedOperation(ctx, mm, op, inspectionPlanIds, correctionId);
+    }
+  }
+  // Last: the version's label is the one an item's first release takes.
+  if (method.released) {
+    await ctx.client.query(
+      `UPDATE "makeMethod"
+       SET status = 'Active', "versionLabel" = '1.0.0', "updatedBy" = $3
+       WHERE id = $1 AND "companyId" = $2`,
+      [mm, ctx.companyId, ctx.userId]
+    );
+  }
 }
 
 export async function runTier2(ctx: Ctx): Promise<void> {
@@ -247,8 +437,6 @@ export async function runTier2(ctx: Ctx): Promise<void> {
   // ── BOMs and BOPs ─────────────────────────────────────────────────────────
   ctx.log("BOMs and BOPs");
   const i = ctx.refs.items;
-  const wc = ctx.refs.workCenters;
-  const pr = ctx.refs.processes;
 
   function needItem(id: string): ItemRef {
     const ref = i[id];
@@ -263,73 +451,12 @@ export async function runTier2(ctx: Ctx): Promise<void> {
   }
 
   for (const method of data.methods) {
-    const mm = needMM(i, method.readableId);
-    const opIdByOrder: Record<string, string> = {};
-    for (const op of method.bop) {
-      const operationId = await addBopOperation(
-        ctx,
-        mm,
-        need(pr, op.process),
-        op.workCenter ? need(wc, op.workCenter) : undefined,
-        op.description,
-        op.order,
-        {
-          laborTime: op.laborTime,
-          laborUnit: op.laborUnit,
-          setupTime: op.setupTime,
-          machineTime: op.machineTime,
-          operationType: op.operationType,
-          // An Outside Processing step with no supplier process blocks job release,
-          // so an unresolved name must stop the seed rather than write null.
-          operationSupplierProcessId: op.supplierProcess
-            ? need(ctx.refs.misc, op.supplierProcess)
-            : undefined,
-          operationLeadTime: op.operationLeadTime,
-          operationUnitCost: op.operationUnitCost,
-          procedureId: op.procedure
-            ? need(ctx.refs.misc, op.procedure)
-            : undefined,
-          inspectionDocumentId: op.inspectionPlan
-            ? need(inspectionPlanIds, op.inspectionPlan, "inspection plan")
-            : undefined,
-          workInstruction: op.workInstruction
-            ? richWithMentions(op.workInstruction, needItem)
-            : undefined
-        }
-      );
-      opIdByOrder[String(op.order)] = operationId;
-      for (const tool of op.tools ?? []) {
-        await insertRow(ctx, "methodOperationTool", {
-          operationId,
-          toolId: needItem(tool.tool).id,
-          quantity: tool.quantity
-        });
-      }
-      for (const parameter of op.parameters ?? []) {
-        await insertRow(ctx, "methodOperationParameter", {
-          operationId,
-          key: parameter.key,
-          value: parameter.value
-        });
-      }
-    }
-    for (const line of method.bom) {
-      await addBomLine(
-        ctx,
-        mm,
-        needItem(line.component),
-        line.quantity,
-        line.order,
-        {
-          methodType: line.methodType,
-          kit: line.kit,
-          methodOperationId:
-            line.operation === undefined
-              ? undefined
-              : need(opIdByOrder, String(line.operation), "bop order")
-        }
-      );
-    }
+    await seedMakeMethod(
+      ctx,
+      needMM(i, method.readableId),
+      method,
+      inspectionPlanIds
+    );
   }
 
   if (data.assembly) {
@@ -340,8 +467,8 @@ export async function runTier2(ctx: Ctx): Promise<void> {
   // Authored methods stay Draft (the interceptor's default), so a demo user can
   // open any BOM/BOP and edit it — an Active method is read-only. With no Active
   // version, `activeMakeMethods` falls back to the Draft, so quotes, jobs and MRP
-  // read it all the same. Only a Version change notice (tier 08) promotes its
-  // base to Active, as the app does.
+  // read it all the same. A method marked `released` is Active, and a Version
+  // change notice (tier 08) promotes its base to Active, as the app does.
 
   // ── Supplier parts (which supplier can supply what) ────────────────────────
   ctx.log("supplier parts");
@@ -500,13 +627,15 @@ export async function runTier2(ctx: Ctx): Promise<void> {
           ? await one<{ id: string }>(
               ctx.client,
               `SELECT id FROM "methodMaterial"
-               WHERE "makeMethodId" = $1 AND "itemId" = $2 AND "companyId" = $3`,
+               WHERE "makeMethodId" = $1 AND "itemId" = $2 AND "companyId" = $3
+                 AND "methodCorrectionId" IS NULL`,
               [cfgMethodId, needItem(rule.target.component).id, ctx.companyId]
             )
           : await one<{ id: string }>(
               ctx.client,
               `SELECT id FROM "methodOperation"
                WHERE "makeMethodId" = $1 AND "companyId" = $2
+                 AND "methodCorrectionId" IS NULL
                ORDER BY "order" OFFSET $3 LIMIT 1`,
               [cfgMethodId, ctx.companyId, rule.target.operation - 1]
             );

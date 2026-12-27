@@ -28,7 +28,8 @@ import {
   ModalOverlay,
   ModalTitle,
   useDisclosure,
-  useViewport
+  useViewport,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import {
@@ -52,7 +53,6 @@ import {
   LuArrowDown,
   LuArrowUp,
   LuGripVertical,
-  LuPencil,
   LuSettings2,
   LuTrash,
   LuX
@@ -286,7 +286,7 @@ function SortableListItem<T>({
           </ContextMenuTrigger>
           <ContextMenuContent>
             <ContextMenuItem onClick={() => onSelectItem(item.id)}>
-              <LuPencil className="mr-2 h-4 w-4" />
+              <EditIcon className="mr-2 h-4 w-4" />
               {isReadOnly ? <Trans>View</Trans> : <Trans>Edit</Trans>}
             </ContextMenuItem>
             {canMoveUp && (

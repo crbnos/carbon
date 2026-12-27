@@ -3,157 +3,140 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
-  Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
   cn,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuTrigger,
   Heading,
   HStack,
-  IconButton,
   Separator,
-  SidebarTrigger,
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger
 } from "@carbon/react";
+import { ScreenHeaderAction } from "@carbon/shop-floor/ui";
 import { useLingui } from "@lingui/react/macro";
-import type { ReactNode } from "react";
-import { LuChevronLeft, LuEllipsisVertical } from "react-icons/lu";
-import { Link } from "react-router";
-import { Controls } from "#/components/JobOperation/components/Controls";
+import { Children, type ReactNode } from "react";
+import { LuEllipsisVertical, LuPlus } from "react-icons/lu";
 import { MesAppBar } from "#/components/MesAppBar";
+import { MesBottomBar, MesHeader } from "#/components/MesHeader";
 
 /**
- * The job operation view's frame, for a record a technician works the same
- * way: maintenance dispatches and service jobs. A top bar with the back link
- * and the tabs, a strip with the record id and its facts, one scrolling pane
- * per tab, and the operation view's dock (`Controls`) on the right from `lg`
- * and along the bottom below it. The classes are the operation view's.
+ * The frame of a record a technician works like an operation: maintenance
+ * dispatches and service jobs. The same header as the assembly and
+ * inspection views — back, the record id, its actions and its clock as
+ * full-height segments — then the tabs beside the record's facts, one
+ * scrolling pane per tab, and on phones the actions in a bottom bar.
  */
 export function WorkRecordShell({
   recordId,
+  title,
+  status,
   back,
   tabs,
   tab,
   onTabChange,
   chips,
   menu,
-  dock,
+  actions,
+  clock,
+  bottomBar,
   children
 }: {
   recordId: string;
+  /** What is being worked on, after the record id in the header. */
+  title?: ReactNode;
+  /** The record's status badge: in the header from md, else first chip. */
+  status?: ReactNode;
   back: { to: string; label: ReactNode };
   tabs: { value: string; label: ReactNode; disabled?: boolean }[];
   tab: string;
   onTabChange: (tab: string) => void;
-  /** `WorkRecordChip`s, right of the record id. */
-  chips: ReactNode;
-  /**
-   * The record's ⋮ menu items: beside the record id from md, in the app bar
-   * on phones, as on the job operation view.
-   */
+  /** `WorkRecordChip`s, right of the tabs. */
+  chips?: ReactNode;
+  /** The record's ⋮ menu items. */
   menu?: ReactNode;
-  /** A `WorkRecordDock`, or null when there is nothing to do. */
-  dock: ReactNode;
+  /** `ScreenHeaderAction`s, md and up. */
+  actions?: ReactNode;
+  /** The clock segment, in the header and in the phone app bar. */
+  clock?: ReactNode;
+  /** Phones: the actions in thumb reach. */
+  bottomBar?: ReactNode;
   /** One `WorkRecordPane` per tab. */
   children: ReactNode;
 }) {
   const { t } = useLingui();
-  const renderMenu = ({
-    className,
-    size,
-    align
-  }: {
-    className?: string;
-    size?: "lg";
-    align: "start" | "end";
-  }) =>
-    menu ? (
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <IconButton
-            aria-label={t`More options`}
-            variant="ghost"
-            size={size}
-            className={className}
-            icon={<LuEllipsisVertical />}
-          />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align={align}>{menu}</DropdownMenuContent>
-      </DropdownMenu>
-    ) : null;
+  const menuButton = menu ? (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <ScreenHeaderAction
+          aria-label={t`More options`}
+          icon={<LuEllipsisVertical />}
+        />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">{menu}</DropdownMenuContent>
+    </DropdownMenu>
+  ) : null;
 
   return (
     <Tabs
       value={tab}
       onValueChange={onTabChange}
-      className="grid h-svh md:h-[calc(100svh-1rem)] min-h-0 w-full min-w-0 bg-card grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_auto_minmax(0,1fr)_auto] [grid-template-areas:'header'_'context'_'sep'_'main'_'dock'] lg:grid-cols-[minmax(0,1fr)_auto] lg:grid-rows-[auto_auto_auto_minmax(0,1fr)] lg:[grid-template-areas:'header_header'_'context_context'_'sep_sep'_'main_dock']"
+      className="flex h-svh min-h-0 w-full min-w-0 flex-col overflow-hidden bg-card md:h-[calc(100svh-1rem)]"
     >
-      <div className="[grid-area:header] flex min-w-0 flex-col">
-        <MesAppBar
-          title={recordId}
-          subtitle={back.label}
-          back={{ to: back.to }}
-          actions={renderMenu({ size: "lg", align: "end" })}
-        />
-        <header className="flex h-[var(--header-height)] shrink-0 items-center gap-2 border-b px-2 max-md:h-auto max-md:py-0">
-          <HStack className="w-full justify-between max-md:flex-wrap max-md:gap-y-1">
-            <div className="flex items-center gap-0 max-md:hidden">
-              <SidebarTrigger />
-              <Button
-                asChild
-                variant="ghost"
-                leftIcon={<LuChevronLeft />}
-                className="pl-2"
-              >
-                <Link to={back.to}>{back.label}</Link>
-              </Button>
-            </div>
-            <div className="flex min-w-0 items-center gap-2 overflow-x-auto scrollbar-hide scroll-fade-x max-md:w-full">
-              <TabsList
-                aria-label={t`Record sections`}
-                className="ml-auto shrink-0 max-md:ml-0 max-md:w-full max-md:border-b-0 max-md:[&>*]:flex-1"
-              >
-                {tabs.map((item) => (
-                  <TabsTrigger
-                    key={item.value}
-                    value={item.value}
-                    disabled={item.disabled}
-                  >
-                    {item.label}
-                  </TabsTrigger>
-                ))}
-              </TabsList>
-            </div>
-          </HStack>
-        </header>
-      </div>
+      {/* Phones lead with what is being worked on; the id goes under it. */}
+      <MesAppBar
+        title={title ?? recordId}
+        subtitle={title ? recordId : back.label}
+        back={{ to: back.to }}
+        actions={
+          <>
+            {menuButton}
+            {clock}
+          </>
+        }
+      />
+      <MesHeader
+        title={recordId}
+        subtitle={title}
+        badges={status}
+        back={back}
+        timers={clock}
+      >
+        {menuButton}
+        {actions}
+      </MesHeader>
 
-      <div className="[grid-area:context] flex shrink-0 flex-wrap lg:flex-nowrap items-center justify-start px-4 lg:pl-6 py-2 min-h-[var(--header-height)] bg-card gap-x-2 gap-y-1 md:gap-x-4 w-full min-w-0">
-        <HStack className="min-w-22 shrink-0 justify-between max-md:hidden">
-          {/* The page's h1 at md and up; MesAppBar holds it on phones. */}
-          <Heading as="h1" size="h4">
-            {recordId}
-          </Heading>
-          {renderMenu({ align: "start" })}
-        </HStack>
-        <HStack
-          spacing={0}
-          className="flex w-full lg:w-auto min-w-0 lg:flex-1 justify-start lg:justify-end items-center gap-3 overflow-x-auto lg:overflow-hidden scrollbar-hide scroll-fade-x [&>*]:shrink-0 lg:[&>*:not(.shrink-0)]:shrink max-md:flex-wrap max-md:overflow-visible max-md:gap-y-1 max-md:mask-none max-md:[&>*]:shrink"
+      <div className="flex min-h-9 w-full min-w-0 shrink-0 items-center gap-x-4 gap-y-1 border-b border-border bg-card px-4 py-1.5 max-md:flex-wrap lg:px-5">
+        <TabsList
+          aria-label={t`Record sections`}
+          className="shrink-0 max-md:w-full max-md:[&>*]:flex-1"
         >
-          {chips}
-        </HStack>
+          {tabs.map((item) => (
+            <TabsTrigger
+              key={item.value}
+              value={item.value}
+              disabled={item.disabled}
+            >
+              {item.label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        {/* Phones show the facts only where a tab asks for them (chips). */}
+        {chips ? (
+          <HStack
+            spacing={0}
+            className="flex min-w-0 flex-1 items-center justify-start gap-3 overflow-x-auto lg:overflow-hidden scrollbar-hide scroll-fade-x md:justify-end [&>*]:shrink-0 lg:[&>*:not(.shrink-0)]:shrink max-md:flex-wrap max-md:overflow-visible max-md:gap-y-1 max-md:mask-none"
+          >
+            {status ? <span className="md:hidden">{status}</span> : null}
+            {chips}
+          </HStack>
+        ) : null}
       </div>
-      <Separator className="[grid-area:sep]" />
 
       {children}
-      {dock}
+      {bottomBar ? <MesBottomBar>{bottomBar}</MesBottomBar> : null}
     </Tabs>
   );
 }
@@ -161,13 +144,16 @@ export function WorkRecordShell({
 /** One fact in the strip under the top bar: an icon and a short text. */
 export function WorkRecordChip({
   icon,
-  children,
-  className
+  className,
+  children
 }: {
   icon?: ReactNode;
-  children: ReactNode;
-  /** `shrink-0` keeps a short fact (priority, date) whole when the strip is full. */
+  /**
+   * e.g. `md:hidden` for a fact the header already shows from md, or
+   * `shrink-0` to keep a short fact (priority, date) whole when the strip is full.
+   */
   className?: string;
+  children: ReactNode;
 }) {
   return (
     <HStack className={cn("min-w-0 justify-start space-x-2", className)}>
@@ -193,7 +179,7 @@ export function WorkRecordPane({
   children: ReactNode;
 }) {
   return (
-    <TabsContent value={value} className="[grid-area:main] mt-0 h-full min-h-0">
+    <TabsContent value={value} className="mt-0 min-h-0 flex-1">
       <div className="h-full w-full min-w-0 overflow-y-auto scroll-fade scrollbar-thin scrollbar-track-transparent scrollbar-thumb-accent">
         {children}
       </div>
@@ -226,13 +212,16 @@ export function WorkRecordTitle({
   );
 }
 
-/** The row of stat cards under the title. */
+/**
+ * The record's facts. Phones read them as label · value rows; wider screens
+ * lay them out across, label over value.
+ */
 export function WorkRecordStats({ children }: { children: ReactNode }) {
   return (
-    <div className="flex items-start p-4 lg:p-6">
-      <div className="grid gap-4 grid-cols-2 xl:grid-cols-3 w-full min-w-0">
+    <div className="p-4 lg:p-6">
+      <dl className="grid w-full min-w-0 divide-y divide-border rounded-lg border bg-card md:grid-cols-3 md:divide-x md:divide-y-0">
         {children}
-      </div>
+      </dl>
     </div>
   );
 }
@@ -249,13 +238,18 @@ export function WorkRecordStat({
   children: ReactNode;
 }) {
   return (
-    <Card className={className}>
-      <CardHeader className="flex flex-row items-center gap-2 justify-between">
-        <CardTitle>{title}</CardTitle>
+    <div
+      className={cn(
+        "flex min-w-0 items-center justify-between gap-4 px-4 py-3 md:flex-col md:items-start md:justify-start md:gap-1.5",
+        className
+      )}
+    >
+      <dt className="flex shrink-0 items-center gap-1.5 text-sm text-muted-foreground [&_svg]:size-3.5">
         {icon}
-      </CardHeader>
-      <CardContent>{children}</CardContent>
-    </Card>
+        {title}
+      </dt>
+      <dd className="min-w-0 text-right md:text-left">{children}</dd>
+    </div>
   );
 }
 
@@ -274,7 +268,9 @@ export function WorkRecordSection({
   return (
     <>
       <Separator />
-      <div className="flex flex-col gap-4 p-4 lg:p-6 w-full">
+      {/* Capped so prose and lists keep a readable line length on wide
+          screens. */}
+      <div className="flex w-full max-w-4xl flex-col gap-4 p-4 lg:p-6">
         <HStack className="justify-between w-full">
           <Heading size="h3">{title}</Heading>
           {action}
@@ -288,74 +284,79 @@ export function WorkRecordSection({
   );
 }
 
-/** The bordered panel a section's table sits in. */
-export function WorkRecordTablePanel({ children }: { children: ReactNode }) {
+/**
+ * A section's rows (parts, time entries): a list, not a table, so a row reads
+ * the same at phone width as on a bench screen.
+ */
+export function WorkRecordList({
+  empty,
+  add,
+  children
+}: {
+  /** Shown when there are no rows and nothing to add. */
+  empty?: ReactNode;
+  /** A full-width row under the list; it is also the empty state. */
+  add?: { label: ReactNode; onClick: () => void };
+  children: ReactNode;
+}) {
+  const hasRows = Children.count(children) > 0;
   return (
-    <div className="w-full overflow-hidden rounded-lg border bg-card">
-      {children}
+    <div className="flex w-full flex-col gap-2">
+      {hasRows ? (
+        <ul className="w-full divide-y divide-border overflow-hidden rounded-lg border bg-card">
+          {children}
+        </ul>
+      ) : !add && empty ? (
+        <p className="w-full rounded-lg border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
+          {empty}
+        </p>
+      ) : null}
+      {add && (
+        <button
+          type="button"
+          onClick={add.onClick}
+          className="flex h-12 w-full items-center justify-center gap-2 rounded-lg border border-dashed border-border text-sm font-medium text-muted-foreground transition-colors hover:border-foreground/30 hover:bg-accent hover:text-foreground active:scale-[0.99]"
+        >
+          <LuPlus className="size-4" />
+          {add.label}
+        </button>
+      )}
     </div>
   );
 }
 
-/**
- * The operation view's dock: the record's properties, the clock button with
- * its caption, and the actions. `actions` are the full-width buttons from
- * `lg`; `compactActions` the round buttons below it.
- */
-export function WorkRecordDock({
-  properties = [],
-  clock,
-  caption,
-  actions,
-  compactActions
+export function WorkRecordListItem({
+  leading,
+  title,
+  subtitle,
+  meta,
+  action
 }: {
-  properties?: { label: ReactNode; value: ReactNode }[];
-  clock?: ReactNode;
-  caption?: ReactNode;
-  actions?: ReactNode;
-  compactActions?: ReactNode;
+  leading?: ReactNode;
+  title: ReactNode;
+  subtitle?: ReactNode;
+  /** Right-aligned: a quantity or a duration. */
+  meta?: ReactNode;
+  /** A 44px control at the row's end. */
+  action?: ReactNode;
 }) {
   return (
-    <Controls className="[grid-area:dock]">
-      <div className="flex w-full min-w-0 items-center gap-2 lg:flex-col lg:py-2 max-md:flex-wrap max-md:gap-y-2">
-        {properties.length > 0 && (
-          <dl className="hidden w-full gap-3 rounded-lg border bg-card p-3 lg:grid">
-            {properties.map((property, index) => (
-              <div key={index} className="min-w-0">
-                <dt className="text-xs text-muted-foreground">
-                  {property.label}
-                </dt>
-                <dd className="line-clamp-1 text-sm font-medium">
-                  {property.value}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        )}
-        {clock && (
-          <div className="flex flex-col items-center gap-0.5 md:contents max-md:min-w-0 max-md:flex-1 max-md:flex-row max-md:gap-3">
-            {clock}
-            {caption && (
-              <div
-                className={cn(
-                  "flex flex-col items-center gap-0.5 text-center md:max-lg:hidden",
-                  "max-md:min-w-0 max-md:items-start max-md:gap-0 max-md:text-left max-md:whitespace-nowrap"
-                )}
-              >
-                {caption}
-              </div>
-            )}
-          </div>
-        )}
-        {compactActions && (
-          <div className="flex flex-row lg:hidden items-center gap-2 justify-center">
-            {compactActions}
-          </div>
-        )}
-        {actions && (
-          <div className="hidden w-full flex-col gap-2 lg:flex">{actions}</div>
+    <li className="flex min-h-14 items-center gap-3 px-4 py-2.5">
+      {leading}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate font-medium">{title}</span>
+        {subtitle && (
+          <span className="truncate text-sm text-muted-foreground">
+            {subtitle}
+          </span>
         )}
       </div>
-    </Controls>
+      {meta && (
+        <span className="shrink-0 text-sm tabular-nums text-muted-foreground">
+          {meta}
+        </span>
+      )}
+      {action}
+    </li>
   );
 }

@@ -10,6 +10,7 @@
     "routings",
     "work-centers",
     "jobs",
+    "rework-from-stock",
     "production-record",
     "scheduling",
     "batching",

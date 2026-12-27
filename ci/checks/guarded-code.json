@@ -272,6 +272,30 @@
       ]
     },
     {
+      "file": "apps/erp/app/modules/items/items.service.ts",
+      "functions": [
+        "commitMethodChange",
+        "lockMethodRows",
+        "methodNotEditable"
+      ],
+      "tests": ["tests/integration/items/method-commit-concurrency.test.ts"]
+    },
+    {
+      "file": "packages/database/src/method-revision.ts",
+      "functions": ["stampMethodRevision"],
+      "tests": ["tests/integration/items/method-commit-concurrency.test.ts"]
+    },
+    {
+      "file": "apps/erp/app/modules/items/items.service.ts",
+      "functions": ["upgradeJobMethod"],
+      "tests": ["tests/integration/production/method-upgrade.test.ts"]
+    },
+    {
+      "file": "apps/erp/app/modules/items/items.service.ts",
+      "functions": ["approveMethodChangeRequest"],
+      "tests": ["tests/integration/items/method-change-requests.test.ts"]
+    },
+    {
       "file": "packages/lib/src/production/event-writes.ts",
       "functions": ["startMachineProductionEvent", "readMachineOccupancy"],
       "tests": ["tests/integration/production/machine-occupancy.test.ts"]

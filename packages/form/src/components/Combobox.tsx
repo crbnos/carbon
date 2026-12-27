@@ -15,7 +15,7 @@ import {
 import { getTestId } from "@carbon/testing";
 import type { ReactNode } from "react";
 import { flushSync } from "react-dom";
-import { useField } from "../hooks";
+import { useField, useFieldId } from "../hooks";
 import { useAutoSelectSingleOption } from "../internal/autoSelectSingleOption";
 import { useControlFieldWithValue } from "../internal/controlledValue";
 import { useFormStateContext } from "../internal/formStateContext";
@@ -57,6 +57,7 @@ const Combobox = ({
   emptyMessage,
   ...props
 }: ComboboxProps) => {
+  const fieldId = useFieldId(name);
   const { getInputProps, error, isOptional: fieldIsOptional } = useField(name);
   const [value, setValue] = useControlFieldWithValue<string | undefined>(
     name,
@@ -97,18 +98,18 @@ const Combobox = ({
       isRequired={isRequired}
     >
       {label && inlineField.showLabel && (
-        <FormLabel htmlFor={name} isOptional={resolvedIsOptional}>
+        <FormLabel htmlFor={fieldId} isOptional={resolvedIsOptional}>
           <LabelWithHelp termId={termId}>{label}</LabelWithHelp>
         </FormLabel>
       )}
       <input
         {...getInputProps({
-          id: name,
+          id: fieldId,
           value: value ?? ""
         })}
         type="hidden"
         name={name}
-        id={name}
+        id={fieldId}
       />
       <ComboboxBase
         {...props}

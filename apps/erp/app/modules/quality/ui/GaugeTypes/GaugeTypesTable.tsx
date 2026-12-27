@@ -3,11 +3,16 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Permissions } from "@carbon/database/access";
-import { MENU_ITEM_SHORTCUTS, MenuIcon, MenuItem } from "@carbon/react";
+import {
+  MENU_ITEM_SHORTCUTS,
+  MenuIcon,
+  MenuItem,
+  EditIcon
+} from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { memo, useCallback, useMemo } from "react";
-import { LuCircleGauge, LuPencil, LuTrash } from "react-icons/lu";
+import { LuCircleGauge, LuTrash } from "react-icons/lu";
 import { useNavigate } from "react-router";
 import { Hyperlink, New, Table } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
@@ -61,7 +66,7 @@ const GaugeTypesTable = memo((props: GaugeTypesTableProps) => {
               navigate(`${path.to.gaugeType(row.id)}?${params.toString()}`);
             }}
           >
-            <MenuIcon icon={<LuPencil />} />
+            <MenuIcon icon={<EditIcon />} />
             Edit Type
           </MenuItem>
           <MenuItem

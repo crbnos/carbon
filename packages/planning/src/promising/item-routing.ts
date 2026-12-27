@@ -179,15 +179,25 @@ export async function loadItemRouting(
         "laborUnit",
         "machineTime",
         "machineUnit",
-        "operationLeadTime"
+        "operationLeadTime",
+        "active"
       ])
       .where("makeMethodId", "in", methodIds)
       .where("companyId", "=", companyId)
       .execute()
   ]);
 
+  // An operation that is off is left off a job, and so are its parts: the
+  // lead time ignores both.
+  const offOperationIds = new Set(
+    operationRows.filter((row) => !row.active).map((row) => row.id)
+  );
+
   const materialsByMethod = new Map<string, ItemMethodMaterial[]>();
   for (const row of materialRows) {
+    if (row.methodOperationId && offOperationIds.has(row.methodOperationId)) {
+      continue;
+    }
     const list = materialsByMethod.get(row.makeMethodId) ?? [];
     list.push({
       id: row.id,
@@ -204,6 +214,7 @@ export async function loadItemRouting(
 
   const operationsByMethod = new Map<string, ItemMethodOperation[]>();
   for (const row of operationRows) {
+    if (!row.active) continue;
     const list = operationsByMethod.get(row.makeMethodId) ?? [];
     list.push({
       id: row.id,

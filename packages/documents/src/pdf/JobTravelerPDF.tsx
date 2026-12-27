@@ -37,6 +37,8 @@ type JobOperationWithSteps =
 interface JobTravelerProps extends PDF {
   job: Database["public"]["Views"]["jobs"]["Row"];
   jobMakeMethod?: Database["public"]["Tables"]["jobMakeMethod"]["Row"];
+  /** The release label of the version the job was made from (`1.2.0`); a Draft has none, and its number never prints. */
+  methodVersionLabel?: string | null;
   jobOperations: JobOperationWithSteps[];
   customer: Database["public"]["Tables"]["customer"]["Row"] | null;
   item: Database["public"]["Tables"]["item"]["Row"];
@@ -52,7 +54,10 @@ interface JobTravelerProps extends PDF {
   valueCollector?: ValueCollector;
 }
 
-type PageContentProps = Omit<JobTravelerProps, "meta" | "jobMakeMethod"> & {
+type PageContentProps = Omit<
+  JobTravelerProps,
+  "meta" | "jobMakeMethod" | "methodVersionLabel"
+> & {
   methodRevision?: string | null;
 };
 
@@ -133,7 +138,7 @@ export const JobTravelerPageContent = (props: PageContentProps) => {
 const JobTravelerPDF = ({
   company,
   job,
-  jobMakeMethod,
+  methodVersionLabel,
   jobOperations,
   customer,
   item,
@@ -159,7 +164,7 @@ const JobTravelerPDF = ({
       company,
       jobOperations,
       batchNumber,
-      methodRevision: jobMakeMethod?.version?.toString(),
+      methodRevision: methodVersionLabel ? `v${methodVersionLabel}` : null,
       formats
     })
   );
@@ -192,7 +197,7 @@ const JobTravelerPDF = ({
         includeMaterials={includeMaterials}
         includeOperations={includeOperations}
         materials={materials}
-        methodRevision={jobMakeMethod?.version?.toString()}
+        methodRevision={methodVersionLabel ? `v${methodVersionLabel}` : null}
         template={template}
         sections={sections}
         valueCollector={valueCollector}

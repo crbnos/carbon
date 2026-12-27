@@ -80,8 +80,8 @@ export async function action({ request }: ActionFunctionArgs) {
     documentType: validation.data.documentType,
     enabled: validation.data.enabled,
     approverGroupIds: validation.data.approverGroupIds || [],
-    defaultApproverId: validation.data.defaultApproverId,
-    lowerBoundAmount: validation.data.lowerBoundAmount ?? 0
+    lowerBoundAmount: validation.data.lowerBoundAmount ?? 0,
+    itemId: validation.data.itemId
   });
 
   if (

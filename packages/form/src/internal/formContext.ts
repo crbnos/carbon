@@ -10,6 +10,7 @@ export type InternalFormContextValue = {
   formId: string;
   action?: string;
   subaction?: string;
+  fieldIdPrefix?: string;
   defaultValuesProp?: { [fieldName: string]: any };
   fetcher?: FetcherWithComponents<unknown>;
   validatorSchema?: z.ZodTypeAny;

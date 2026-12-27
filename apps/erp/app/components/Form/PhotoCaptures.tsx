@@ -24,12 +24,16 @@ import {
   toastError,
   VStack
 } from "@carbon/react";
-import type { PhotoCapture } from "@carbon/utils/photo-captures";
+import type {
+  PhotoCapture,
+  PhotoCaptures as PhotoCapturesValue
+} from "@carbon/utils/photo-captures";
 import {
   MAX_PHOTO_CAPTURES,
   PHOTO_CAPTURES_ERRORS,
   PHOTO_MAX_DIMENSION,
-  parsePhotoCaptures
+  parsePhotoCaptures,
+  photoCapturesSchema
 } from "@carbon/utils/photo-captures";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { DragControls } from "motion/react";
@@ -47,13 +51,25 @@ import {
   LuX
 } from "react-icons/lu";
 import { getPrivateUrl } from "~/utils/path";
+import { useCommit } from "./useCommit";
 
 type PhotoCapturesProps = {
   name: string;
   defaultValue: unknown;
   companyId: string;
   isDisabled?: boolean;
+  /**
+   * Commits each change instead of posting a hidden input: an add, remove,
+   * reorder, switch or upload at once, a label when it loses focus. `null`
+   * is no photos and no setting, as a step stores it. The component still
+   * reads `defaultValue` once, so remount it to show a value set elsewhere
+   * (an undo). It must still sit in a ValidatedForm, whose state it reads.
+   */
+  onChange?: (value: PhotoCapturesValue | null) => void;
 };
+
+const stored = (value: PhotoCapturesValue): PhotoCapturesValue | null =>
+  value.items.length === 0 && !value.keepFullResolution ? null : value;
 
 /**
  * The named photos an Inspection step asks the operator for. The whole setup
@@ -65,7 +81,8 @@ export function PhotoCaptures({
   name,
   defaultValue,
   companyId,
-  isDisabled: isDisabledProp = false
+  isDisabled: isDisabledProp = false,
+  onChange
 }: PhotoCapturesProps) {
   const { t } = useLingui();
   const { carbon } = useCarbon();
@@ -81,13 +98,26 @@ export function PhotoCaptures({
   );
   const [uploadingId, setUploadingId] = useState<string | null>(null);
   const [viewingId, setViewingId] = useState<string | null>(null);
+  const [blurredIds, setBlurredIds] = useState<Set<string>>(() => new Set());
   const fileInputRef = useRef<HTMLInputElement>(null);
   const uploadTargetId = useRef<string | null>(null);
-
-  const ownErrorKeys = Object.keys(fieldErrors).filter(
-    (key) => key.startsWith(`${name}.`) || key.startsWith(`${name}[`)
+  const isControlled = onChange !== undefined;
+  const { commit, commitAfterRender } = useCommit(
+    stored({ items, keepFullResolution }),
+    onChange
   );
-  const listError = fieldErrors[`${name}.items`];
+
+  // Uncontrolled, the server's errors; controlled, nothing posts, so the
+  // schema's own, and a label's only once the user has left it.
+  const errors = isControlled
+    ? schemaErrors(name, { items, keepFullResolution }, blurredIds)
+    : fieldErrors;
+  const ownErrorKeys = isControlled
+    ? []
+    : Object.keys(fieldErrors).filter(
+        (key) => key.startsWith(`${name}.`) || key.startsWith(`${name}[`)
+      );
+  const listError = errors[`${name}.items`];
   const listErrorText = (message: string) => {
     switch (message) {
       case PHOTO_CAPTURES_ERRORS.tooMany:
@@ -100,17 +130,27 @@ export function PhotoCaptures({
         return message;
     }
   };
-  const labelError = (index: number) =>
-    fieldErrors[`${name}.items[${index}].label`];
+  const labelError = (index: number) => errors[`${name}.items[${index}].label`];
 
-  const update = (next: (prev: PhotoCapture[]) => PhotoCapture[]) => {
+  // A typed label commits on blur; every other change commits at once.
+  const update = (
+    next: (prev: PhotoCapture[]) => PhotoCapture[],
+    { typed = false }: { typed?: boolean } = {}
+  ) => {
     if (ownErrorKeys.length > 0) clearError(...ownErrorKeys);
     setItems(next);
+    if (!typed) commitAfterRender();
   };
 
-  const updateItem = (id: string, patch: Partial<PhotoCapture>) =>
-    update((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, ...patch } : item))
+  const updateItem = (
+    id: string,
+    patch: Partial<PhotoCapture>,
+    options?: { typed?: boolean }
+  ) =>
+    update(
+      (prev) =>
+        prev.map((item) => (item.id === id ? { ...item, ...patch } : item)),
+      options
     );
 
   const onAdd = () =>
@@ -177,11 +217,16 @@ export function PhotoCaptures({
   const atMax = items.length >= MAX_PHOTO_CAPTURES;
 
   return (
-    <VStack spacing={2} className="w-full border-t pt-4">
-      <Hidden
-        name={name}
-        value={JSON.stringify({ items, keepFullResolution })}
-      />
+    <VStack
+      spacing={2}
+      className={isControlled ? "w-full" : "w-full border-t pt-4"}
+    >
+      {!isControlled && (
+        <Hidden
+          name={name}
+          value={JSON.stringify({ items, keepFullResolution })}
+        />
+      )}
       <input
         ref={fileInputRef}
         type="file"
@@ -190,9 +235,11 @@ export function PhotoCaptures({
         onChange={onFileChange}
       />
       <VStack spacing={1} className="w-full">
-        <Label className="text-xs text-muted-foreground">
-          <Trans>Photos</Trans>
-        </Label>
+        {!isControlled && (
+          <Label className="text-xs text-muted-foreground">
+            <Trans>Photos</Trans>
+          </Label>
+        )}
         <p className="text-xs text-muted-foreground text-pretty">
           {items.length === 0
             ? t`With no photos listed, the operator can attach one optional photo.`
@@ -220,6 +267,13 @@ export function PhotoCaptures({
                   isUploadBlocked={uploadingId !== null}
                   dragControls={dragControls}
                   onChange={(patch) => updateItem(item.id, patch)}
+                  onLabelChange={(label) =>
+                    updateItem(item.id, { label }, { typed: true })
+                  }
+                  onLabelBlur={() => {
+                    setBlurredIds((prev) => new Set(prev).add(item.id));
+                    commit();
+                  }}
                   onChooseImage={() => onChooseImage(item.id)}
                   onViewImage={() => setViewingId(item.id)}
                   onRemove={() =>
@@ -260,7 +314,10 @@ export function PhotoCaptures({
             variant="small"
             checked={keepFullResolution}
             disabled={isDisabled}
-            onCheckedChange={(checked) => setKeepFullResolution(checked)}
+            onCheckedChange={(checked) => {
+              setKeepFullResolution(checked);
+              commitAfterRender();
+            }}
           />
           <Label
             htmlFor={`${name}-keepFullResolution`}
@@ -317,6 +374,8 @@ function PhotoCaptureRow({
   isUploadBlocked,
   dragControls,
   onChange,
+  onLabelChange,
+  onLabelBlur,
   onChooseImage,
   onViewImage,
   onRemove
@@ -329,6 +388,8 @@ function PhotoCaptureRow({
   isUploadBlocked: boolean;
   dragControls: DragControls;
   onChange: (patch: Partial<PhotoCapture>) => void;
+  onLabelChange: (label: string) => void;
+  onLabelBlur: () => void;
   onChooseImage: () => void;
   onViewImage: () => void;
   onRemove: () => void;
@@ -423,7 +484,8 @@ function PhotoCaptureRow({
               value={item.label}
               isInvalid={!!error}
               isDisabled={isDisabled}
-              onChange={(e) => onChange({ label: e.target.value })}
+              onChange={(e) => onLabelChange(e.target.value)}
+              onBlur={onLabelBlur}
             />
           </div>
         </div>
@@ -456,4 +518,33 @@ function PhotoCaptureRow({
       />
     </div>
   );
+}
+
+/**
+ * The schema's errors under the keys the server's would have: the list's at
+ * `{name}.items`, a label's at `{name}.items[i].label`. A label is only
+ * judged once it has been left, so a new row is not red before it is typed.
+ */
+function schemaErrors(
+  name: string,
+  value: PhotoCapturesValue,
+  blurredIds: Set<string>
+): Record<string, string> {
+  const parsed = photoCapturesSchema.safeParse(value);
+  if (parsed.success) return {};
+  const errors: Record<string, string> = {};
+  for (const issue of parsed.error.issues) {
+    const [list, index, field] = issue.path;
+    if (list !== "items") continue;
+    if (index === undefined) {
+      errors[`${name}.items`] ??= issue.message;
+    } else if (
+      field === "label" &&
+      typeof index === "number" &&
+      blurredIds.has(value.items[index]?.id ?? "")
+    ) {
+      errors[`${name}.items[${index}].label`] = issue.message;
+    }
+  }
+  return errors;
 }

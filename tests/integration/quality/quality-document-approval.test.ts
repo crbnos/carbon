@@ -37,7 +37,7 @@ async function waitingDocument(company: Company) {
       .insertInto("approvalRule")
       .values({
         documentType: "qualityDocument",
-        defaultApproverId: USER,
+        approverGroupIds: [USER],
         companyId: company.companyId,
         createdBy: USER
       })

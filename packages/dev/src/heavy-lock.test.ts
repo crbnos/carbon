@@ -59,3 +59,25 @@ it("runs the command straight away in CI, the lock held or not", async () => {
   expect(second.ms).toBeLessThan(900);
   expect((await first).code).toBe(0);
 });
+
+// The erp typecheck runs generate:mcp and tsrs under heavy-lock itself, so a
+// heavy-lock around it would wait forever on its own children.
+it("runs a nested call straight away while its parent holds the lock", async () => {
+  const nested = await run("sh", "-c", `"${script}" true`);
+  expect(nested.code).toBe(0);
+  expect(nested.ms).toBeLessThan(900);
+});
+
+it("still waits when the holder it names has ended", async () => {
+  const ended = spawn("true");
+  await new Promise((r) => ended.on("exit", r));
+  const first = run("sleep", "1.5");
+  await new Promise((r) => setTimeout(r, 300));
+  const second = await runWith(
+    { CI: "", CARBON_HEAVY_LOCK_HOLDER: String(ended.pid) },
+    "true"
+  );
+  expect(second.code).toBe(0);
+  expect(second.ms).toBeGreaterThan(900);
+  expect((await first).code).toBe(0);
+});

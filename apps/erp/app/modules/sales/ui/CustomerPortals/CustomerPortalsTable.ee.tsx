@@ -9,7 +9,8 @@ import {
   Copy,
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
-  MenuItem
+  MenuItem,
+  EditIcon
 } from "@carbon/react";
 import { datetime } from "@carbon/utils/datetime";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -18,7 +19,6 @@ import { memo, useCallback, useMemo } from "react";
 import {
   LuCalendarX,
   LuExternalLink,
-  LuPencil,
   LuSquareUser,
   LuTrash
 } from "react-icons/lu";
@@ -144,7 +144,7 @@ const CustomerPortalsTable = memo(
                 );
               }}
             >
-              <MenuIcon icon={<LuPencil />} />
+              <MenuIcon icon={<EditIcon />} />
               <Trans>Edit Portal</Trans>
             </MenuItem>
             <MenuItem

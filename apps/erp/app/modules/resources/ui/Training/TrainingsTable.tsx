@@ -9,7 +9,8 @@ import {
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
   MenuItem,
-  useDisclosure
+  useDisclosure,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -19,7 +20,6 @@ import {
   LuAward,
   LuBookOpen,
   LuClock,
-  LuPencil,
   LuRepeat,
   LuShapes,
   LuStar,
@@ -218,7 +218,7 @@ const TrainingsTable = memo((props: TrainingsTableProps) => {
               navigate(`${path.to.training(row.id!)}`);
             }}
           >
-            <MenuIcon icon={<LuPencil />} />
+            <MenuIcon icon={<EditIcon />} />
             <Trans>Edit Training</Trans>
           </MenuItem>
           <MenuItem

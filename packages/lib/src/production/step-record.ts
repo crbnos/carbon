@@ -31,7 +31,7 @@ import {
   type StepFileToStore,
   submittedStepFiles
 } from "@carbon/utils/photo-captures";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import {
   deleteUnitInspectionResults,
   inspectionResultLockKey
@@ -275,7 +275,34 @@ export async function getTrackedEntitiesByMakeMethodId(
   client: SupabaseClient<Database>,
   jobMakeMethodId: string,
   companyId: string
-) {
+): Promise<{
+  data: Database["public"]["Tables"]["trackedEntity"]["Row"][] | null;
+  error: PostgrestError | null;
+}> {
+  // A rework job's units are the ones it took from stock, in its own order.
+  const method = await client
+    .from("jobMakeMethod")
+    .select("jobId, parentMaterialId, job!inner(reworkFromStock)")
+    .eq("id", jobMakeMethodId)
+    .eq("companyId", companyId)
+    .maybeSingle();
+  if (method.error) return { data: null, error: method.error };
+  if (method.data?.job?.reworkFromStock && !method.data.parentMaterialId) {
+    const units = await client
+      .from("jobReworkUnit")
+      .select("trackedEntity(*)")
+      .eq("jobId", method.data.jobId)
+      .eq("companyId", companyId)
+      .not("trackedEntityId", "is", null)
+      .order("id", { ascending: true });
+    return {
+      data:
+        units.data?.flatMap((unit) =>
+          unit.trackedEntity ? [unit.trackedEntity] : []
+        ) ?? null,
+      error: units.error
+    };
+  }
   return client
     .from("trackedEntity")
     .select("*")
@@ -297,6 +324,8 @@ export type CorrectionSuggestion = {
     id: string;
     name: string;
     returnTo: string;
+    /** "Back to Op N": the target's 1-based place in the part's routing. */
+    targetOperationPosition: number | null;
     maxAttempts: number | null;
     /** Earlier uses of this correction by the unit. */
     uses: number;
@@ -391,7 +420,9 @@ export async function getCorrectionSuggestion(
     // the operation's other corrections are not offered here.
     client
       .from("jobCorrection")
-      .select("id, name, returnTo, maxAttempts")
+      .select(
+        "id, name, returnTo, targetJobOperationId, maxAttempts, definition"
+      )
       .eq("id", match.jobCorrectionId)
       .eq("jobMakeMethodId", operation.data.jobMakeMethodId)
       .eq("companyId", args.companyId),
@@ -403,6 +434,17 @@ export async function getCorrectionSuggestion(
       .single()
   ]);
   if (corrections.error || jobMakeMethod.error) return null;
+  // A correction that continues with no operations would run nothing, and
+  // `triggerCorrection` refuses it: it is not offered, and the record closes
+  // as for an unmapped result. Re-inspect and Earlier Operation run copies.
+  const startable = corrections.data.filter((correction) => {
+    if (correction.returnTo !== "Continue") return true;
+    const definition = correction.definition as {
+      operations?: unknown[];
+    } | null;
+    return (definition?.operations?.length ?? 0) > 0;
+  });
+  if (startable.length === 0) return null;
 
   // A serial unit is the record's position in the unit axis.
   let trackedEntityId: string | null = null;
@@ -444,16 +486,36 @@ export async function getCorrectionSuggestion(
     }
   }
 
+  const positionById = new Map<string, number>();
+  if (startable.some((correction) => correction.targetJobOperationId)) {
+    const routing = await client
+      .from("jobOperation")
+      .select("id")
+      .eq("jobMakeMethodId", operation.data.jobMakeMethodId)
+      .is("reworkId", null)
+      .eq("companyId", args.companyId)
+      .order("order", { ascending: true });
+    if (routing.error) return null;
+    for (const [i, row] of routing.data.entries()) {
+      positionById.set(row.id, i + 1);
+    }
+  }
+
   return {
     jobId: operation.data.jobId,
     triggeredAtJobOperationId: operation.data.id,
     reason: match.reason,
     trackedEntityId,
     suggestedJobCorrectionId: match.jobCorrectionId,
-    corrections: corrections.data.map((correction) => ({
-      ...correction,
-      uses: uses.get(correction.id) ?? 0
-    }))
+    corrections: startable.map(
+      ({ targetJobOperationId, definition: _definition, ...correction }) => ({
+        ...correction,
+        targetOperationPosition: targetJobOperationId
+          ? (positionById.get(targetJobOperationId) ?? null)
+          : null,
+        uses: uses.get(correction.id) ?? 0
+      })
+    )
   };
 }
 

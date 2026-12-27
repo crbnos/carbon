@@ -8,7 +8,8 @@ import {
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
   MenuItem,
-  useDisclosure
+  useDisclosure,
+  EditIcon
 } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -23,7 +24,6 @@ import {
   LuDna,
   LuMap,
   LuOctagonX,
-  LuPencil,
   LuShieldCheck,
   LuTrash,
   LuUser
@@ -335,7 +335,7 @@ const IssuesTable = memo((props: IssuesTableProps) => {
               navigate(`${path.to.issue(row.id!)}`);
             }}
           >
-            <MenuIcon icon={<LuPencil />} />
+            <MenuIcon icon={<EditIcon />} />
             Edit Issue
           </MenuItem>
           <MenuItem

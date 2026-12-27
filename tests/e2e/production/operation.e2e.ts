@@ -17,7 +17,8 @@ test.describe("production.operation", () => {
       workCenter: await carbon.setup.workCenter()
     });
 
-    await expect(ui.named("Steps")).toBeEnabled();
+    // The operation opens in the inspector, where its steps are added.
+    await expect(ui.named(/^Add step$/)).toBeEnabled();
   });
 
   test("a job released in the ERP is made in the MES", async ({ carbon }) => {

@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Permissions } from "@carbon/database/access";
-import { MenuIcon, MenuItem } from "@carbon/react";
+import { MenuIcon, MenuItem, EditIcon } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import type { ReactNode } from "react";
@@ -18,7 +18,6 @@ import {
   LuKeyRound,
   LuLayers,
   LuPackageCheck,
-  LuPencil,
   LuStar,
   LuWrench
 } from "react-icons/lu";
@@ -167,7 +166,7 @@ const FleetAssetsTable = memo(
               disabled={!permissions.has(Permissions.Accounting.Assets.View)}
               onClick={() => navigate(path.to.fixedAsset(id))}
             >
-              <MenuIcon icon={<LuPencil />} />
+              <MenuIcon icon={<EditIcon />} />
               <Trans>View Asset</Trans>
             </MenuItem>
             {row.fleetStatus === "Available" && (

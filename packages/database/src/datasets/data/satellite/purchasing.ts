@@ -757,11 +757,30 @@ export const satellitePurchasing: PurchasingData = {
       lowerBoundAmount: 25000,
       escalationDays: 3
     },
-    { documentType: "supplier", lowerBoundAmount: 0 }
+    { documentType: "supplier", lowerBoundAmount: 0 },
+    { documentType: "methodChangeRequest", item: "ANT-PATCH-01" },
+    { documentType: "methodChangeRequest", item: "FS-1000" }
   ],
   approvalRequests: [
     { purchaseOrder: "po:needs-approval", requestedOffset: -1 },
-    { supplier: "Ionix Thrusters", requestedOffset: -4 }
+    { supplier: "Ionix Thrusters", requestedOffset: -4 },
+    {
+      methodRelease: {
+        item: "ANT-PATCH-01",
+        note: "Add return loss to the RF test: the last two lots passed gain but drifted on match."
+      },
+      requestedOffset: -2
+    },
+    {
+      methodChange: {
+        item: "FS-1000",
+        operation: 3,
+        description: "Fit shields and finger caps, then spin test",
+        message:
+          "Spin each unit before it is boxed: two came back with a cap rubbing the shield."
+      },
+      requestedOffset: -1
+    }
   ],
   supplierBankAccounts: [
     {

@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="steel" x1="0.2" y1="0" x2="0.85" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.34" stop-color="#dfe6ea"/>
+      <stop offset="0.6" stop-color="#9aa2a9"/>
+      <stop offset="1" stop-color="#4e5459"/>
+    </linearGradient>
+    <linearGradient id="side" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#5b6167"/>
+      <stop offset="0.3" stop-color="#c3c9cd"/>
+      <stop offset="0.6" stop-color="#9aa2a9"/>
+      <stop offset="1" stop-color="#4e5459"/>
+    </linearGradient>
+    <linearGradient id="dark" x1="0.2" y1="0" x2="0.85" y2="1">
+      <stop offset="0" stop-color="#6e747a"/>
+      <stop offset="0.55" stop-color="#3b4044"/>
+      <stop offset="1" stop-color="#1a1e21"/>
+    </linearGradient>
+    <radialGradient id="shadow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#000" stop-opacity="0.30"/>
+      <stop offset="0.6" stop-color="#000" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <ellipse cx="512" cy="830" rx="340" ry="60" fill="url(#shadow)"/>
+
+  <path d="M230 470 L512 600 L794 470 L512 340 Z" fill="url(#steel)" stroke="#41474c" stroke-width="3"/>
+  <path d="M230 470 L230 690 L512 820 L512 600 Z" fill="url(#side)" stroke="#41474c" stroke-width="3"/>
+  <path d="M512 600 L512 820 L794 690 L794 470 Z" fill="#6e747a" stroke="#41474c" stroke-width="3"/>
+  <path d="M371 405 L653 535 M653 405 L371 535" stroke="#3b4044" stroke-width="18" stroke-linecap="round"/>
+  <path d="M371 535 L371 755 M653 535 L653 755" stroke="#3b4044" stroke-width="18"/>
+</svg>

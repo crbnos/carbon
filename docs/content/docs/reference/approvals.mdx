@@ -1,6 +1,6 @@
 ---
 title: Approvals
-description: Route purchase orders, quality documents, suppliers and shop-floor scrap for sign-off before they take effect, with amount-tiered approval rules.
+description: Route purchase orders, quality documents, suppliers, method changes and shop-floor scrap for sign-off before they take effect, with amount-tiered approval rules.
 ---
 
 An **approval** keeps a document pending until an authorized user approves or rejects it. Per-company **approval rules** determine whether approval is required and who can decide. <Term id="purchase-order">Purchase-order</Term> rules can use amount tiers.
@@ -16,11 +16,12 @@ These document types support approval. Each document waits in its pending status
 | Purchase order | "Needs Approval" | recomputed (e.g. "To Receive") | "Rejected" | Yes, the order total |
 | Quality document | "Draft" | "Active" | stays "Draft" | No |
 | Supplier | "Pending" | "Active" | "Rejected" | No |
+| Method change | "Open" | merged into a Draft version | "Rejected" | No, scoped by item |
 | Scrap | none: signed at the tablet | posts at once | not recorded | Yes, the estimated material value |
 
 <Callout type="info">
 Only **purchase orders** and **scrap** use the amount threshold. Quality documents and suppliers match a single
-rule (its minimum is 0), so for them approval is simply on or off.
+rule (its minimum is 0), so for them approval is simply on or off. A method change rule can name one item instead; see [Releases that need approval](/docs/reference/methods#releases-that-need-approval).
 </Callout>
 
 ## Approval rules
@@ -30,7 +31,6 @@ Rules live under **Settings → Approval Rules**, grouped by document type. Each
 <FieldTable>
   <Field name="Minimum amount">The tier floor: approval applies at or above this, up to the next rule's minimum. 0 means every document of the type. (Purchase orders and scrap.)</Field>
   <Field name="Who can approve">Groups **and/or** individual users eligible to decide.</Field>
-  <Field name="Default approver">A named fallback approver for the tier.</Field>
   <Field name="Enabled">Whether the rule is live.</Field>
 </FieldTable>
 
@@ -43,7 +43,7 @@ rule exists for it. Disable or delete the rule and those documents finalize dire
 
 ## Who can approve
 
-A user can decide a request when they are the tier's **default approver**, are listed under **Who can approve**, or belong to an authorized group. They also need the relevant module permission: purchasing for purchase orders and suppliers, quality for quality documents, or settings for editing rules.
+A user can decide a request when the rule lists them under **Who can approve**, or lists a group they belong to. They also need the relevant module permission: purchasing for purchase orders and suppliers, quality for quality documents, or settings for editing rules.
 
 A rule names only active employees. People whose invite is not accepted yet, deactivated people and Console Operator accounts are not offered, and a save that names one is refused on the field. A rule saved before someone was deactivated still names them: its card shows how many of its approvers cannot approve, and the rule cannot be saved again until they are removed.
 

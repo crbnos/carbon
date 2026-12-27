@@ -3,7 +3,12 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Permissions } from "@carbon/database/access";
-import { MENU_ITEM_SHORTCUTS, MenuIcon, MenuItem } from "@carbon/react";
+import {
+  MENU_ITEM_SHORTCUTS,
+  MenuIcon,
+  MenuItem,
+  EditIcon
+} from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { memo, useCallback, useMemo } from "react";
@@ -14,7 +19,6 @@ import {
   LuHouse,
   LuMap,
   LuMapPin,
-  LuPencil,
   LuTrash,
   LuUser
 } from "react-icons/lu";
@@ -153,7 +157,7 @@ const LocationsTable = memo((props: LocationsTableProps) => {
               navigate(`${path.to.location(row.id)}?${params.toString()}`);
             }}
           >
-            <MenuIcon icon={<LuPencil />} />
+            <MenuIcon icon={<EditIcon />} />
             <Trans>Edit Location</Trans>
           </MenuItem>
           <MenuItem

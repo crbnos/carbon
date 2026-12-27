@@ -19,6 +19,7 @@ import {
   methodOperationOrders,
   methodType,
   operationTypes,
+  procedureStepType,
   sourcingType,
   standardFactorType
 } from "~/modules/shared/shared.models";
@@ -670,7 +671,11 @@ export const methodOperationValidator = z
     }
   );
 
-export const correctionReturnTo = ["Re-inspect", "Continue"] as const;
+export const correctionReturnTo = [
+  "Re-inspect",
+  "Continue",
+  "Earlier Operation"
+] as const;
 export const correctionMeasurementConditions = [
   "Below Minimum",
   "Above Maximum"
@@ -683,24 +688,46 @@ export const correctionMeasurementConditions = [
  */
 export const inspectionFailedResult = "Failed";
 
-/** A correction: a rework-only routing on a make method. */
-export const methodCorrectionValidator = z.object({
-  id: zfd.text(z.string().optional()),
-  makeMethodId: z.string().min(1, { message: "Make method is required" }),
-  name: z.string().trim().min(1, { message: "Name is required" }),
-  description: zfd.text(z.string().optional()),
-  returnTo: z.enum(correctionReturnTo, {
-    error: "Return rule is required"
-  }),
-  maxAttempts: zfd.numeric(
-    z
-      .number()
-      .int({ message: "Attempts must be a whole number" })
-      .positive({ message: "Attempts must be at least 1" })
-      .optional()
-  ),
-  order: zfd.numeric(z.number().min(0).optional())
-});
+/**
+ * A correction: a rework-only routing on a make method. "Earlier Operation"
+ * sends the unit back to `targetMethodOperationId`, a routing operation
+ * before the one that triggers it; the other return rules name no operation.
+ */
+export const methodCorrectionValidator = z
+  .object({
+    id: zfd.text(z.string().optional()),
+    makeMethodId: z.string().min(1, { message: "Make method is required" }),
+    name: z.string().trim().min(1, { message: "Name is required" }),
+    description: zfd.text(z.string().optional()),
+    returnTo: z.enum(correctionReturnTo, {
+      error: "Return rule is required"
+    }),
+    targetMethodOperationId: zfd.text(z.string().optional()),
+    maxAttempts: zfd.numeric(
+      z
+        .number()
+        .int({ message: "Attempts must be a whole number" })
+        .positive({ message: "Attempts must be at least 1" })
+        .optional()
+    ),
+    order: zfd.numeric(z.number().min(0).optional())
+  })
+  .refine(
+    (data) =>
+      data.returnTo !== "Earlier Operation" || !!data.targetMethodOperationId,
+    {
+      message: "Operation is required",
+      path: ["targetMethodOperationId"]
+    }
+  )
+  .refine(
+    (data) =>
+      data.returnTo === "Earlier Operation" || !data.targetMethodOperationId,
+    {
+      message: "Only a correction that goes back names an operation",
+      path: ["targetMethodOperationId"]
+    }
+  );
 
 /**
  * Maps one step result to a correction, or clears the mapping when
@@ -1462,7 +1489,7 @@ export const changeNoticeStatusValidator = z.object({
 // Top-to-bottom change content (v2) — affected items + per-item change type +
 // cutover + manual supersession. The user selects affected parts first; each
 // part's edits live on a REAL CO-owned Draft make method edited via the normal
-// BillOfMaterial/BillOfProcess/PartProperties editors (no staged mirror tables).
+// method editor and the PartProperties editor (no staged mirror tables).
 // All validators are flat objects (no discriminated unions / heavy generics) to
 // stay clear of TS2589 when threaded through @carbon/form's `validator()`.
 // =============================================================================
@@ -1589,3 +1616,309 @@ export const changeNoticeTypeValidator = z.object({
   id: zfd.text(z.string().optional()),
   name: z.string().trim().min(1, { message: "Name is required" })
 });
+
+// -----------------------------------------------------------------------------
+// Method commits (.ai/specs/2026-12-09-methods-editor-redesign.md)
+// -----------------------------------------------------------------------------
+
+/** The method a commit writes: an item's make method, or a quote line's or job's root method. */
+export const methodRootValidator = z.object({
+  type: z.enum(["make", "quote", "job"]),
+  id: z.string().min(1),
+  /** A make method's correction: its rows are a level of their own. */
+  correctionId: z.string().min(1).optional()
+});
+
+export const methodEntities = [
+  "operation",
+  "step",
+  "slide",
+  "parameter",
+  "tool",
+  "toolStep",
+  "material",
+  "materialStep",
+  "materialUse",
+  "workInstruction",
+  // A make routing's corrections and the step results that suggest them:
+  // named by their row id (in `lineageId`), as they carry no lineage.
+  "correction",
+  "correctionTrigger"
+] as const;
+
+export const methodEntityValidator = z.enum(methodEntities);
+
+/** A row that exists (`lineageId`), or one created earlier in the same changeset (`ref`). */
+export const entityRefValidator = z.union([
+  z.object({ lineageId: z.string().min(1) }),
+  z.object({ ref: z.string().min(1) })
+]);
+
+/** Where a row goes among its siblings; the server computes `order` or `sortOrder`. */
+export const positionValidator = z.object({
+  after: entityRefValidator.nullable()
+});
+
+const changeFields = z.record(z.string(), z.unknown());
+
+/**
+ * The correction whose own rows a change edits, on a save to an item
+ * method's routing: an existing correction (its id in `lineageId`) or one a
+ * `correction` create of the same save makes (its `ref`). Absent: the routing.
+ */
+const levelField = entityRefValidator.optional();
+
+export const methodChangeValidator = z.discriminatedUnion("op", [
+  z.object({
+    op: z.literal("create"),
+    level: levelField,
+    entity: methodEntityValidator,
+    ref: z.string().min(1),
+    /** The new row's id, when the caller chooses it; unused ids only. */
+    id: z.string().min(1).optional(),
+    /** The new row's lineage, to keep a row an upgrade adds paired with the item's; unused lineages only. */
+    lineageId: z.string().min(1).optional(),
+    parent: entityRefValidator.optional(),
+    position: positionValidator.optional(),
+    fields: changeFields
+  }),
+  z.object({
+    op: z.literal("update"),
+    level: levelField,
+    entity: methodEntityValidator,
+    lineageId: z.string().min(1),
+    fields: changeFields
+  }),
+  z.object({
+    op: z.literal("move"),
+    level: levelField,
+    entity: z.enum(["operation", "step", "material", "tool"]),
+    lineageId: z.string().min(1),
+    /** `operation: null` takes a part off every operation. */
+    to: z.object({ operation: entityRefValidator.nullable().optional() }),
+    position: positionValidator.optional()
+  }),
+  z.object({
+    op: z.literal("delete"),
+    level: levelField,
+    entity: methodEntityValidator,
+    lineageId: z.string().min(1)
+  })
+]);
+
+/**
+ * How a request's base values, conflicts and ticked rows name a row:
+ * `"{entity}:{lineageId}"`, or `"{entity}:{correction}/{lineageId}"` for a
+ * correction's own row, which may share its lineage with a routing row.
+ */
+export function methodRowKey(
+  entity: string,
+  lineageId: string,
+  level?: z.infer<typeof entityRefValidator>
+): string {
+  if (!level) return `${entity}:${lineageId}`;
+  const correction = "lineageId" in level ? level.lineageId : level.ref;
+  return `${entity}:${correction}/${lineageId}`;
+}
+
+export const methodCommitValidator = z.object({
+  root: methodRootValidator,
+  baseRevision: z.number().int().min(0),
+  message: z
+    .string()
+    .trim()
+    .min(1, { message: "Say what changed and why" })
+    .max(500),
+  changes: z.array(methodChangeValidator).min(1).max(2000)
+});
+
+/** A user's unsaved changeset; `baseValues` is keyed `"{row}:{field}"` (`methodRowKey`). */
+export const methodDraftValidator = z.object({
+  root: methodRootValidator,
+  baseRevision: z.number().int().min(0),
+  changes: z.array(methodChangeValidator).max(2000),
+  baseValues: z.record(z.string(), z.unknown())
+});
+
+// -----------------------------------------------------------------------------
+// Method change requests (.ai/specs/implemented/2026-12-10-method-change-requests.md)
+// -----------------------------------------------------------------------------
+
+/** A request covers an item's make method or a job's method; quote methods take no rule. */
+export const methodChangeRequestRootValidator = methodRootValidator.extend({
+  type: z.enum(["make", "job"])
+});
+
+/**
+ * Every updated field carries the value its author edited from: a field
+ * without one would conflict with any target, whatever its value.
+ */
+function requireBaseValues(
+  v: {
+    changes: readonly z.infer<typeof methodChangeValidator>[];
+    baseValues: Record<string, unknown>;
+  },
+  ctx: z.RefinementCtx
+) {
+  for (const change of v.changes) {
+    if (change.op !== "update") continue;
+    for (const field of Object.keys(change.fields)) {
+      const key = `${methodRowKey(change.entity, change.lineageId, change.level)}:${field}`;
+      if (!(key in v.baseValues)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["baseValues", key],
+          message: `No base value for ${key}`
+        });
+      }
+    }
+  }
+}
+
+export const methodChangeRequestSubmitValidator = methodDraftValidator
+  .extend({
+    root: methodChangeRequestRootValidator,
+    message: z
+      .string()
+      .trim()
+      .min(1, { message: "Say what changed and why" })
+      .max(500),
+    /** A retry with the same key returns the request the first call opened. */
+    idempotencyKey: z.string().min(1).max(200).optional()
+  })
+  .superRefine(requireBaseValues);
+
+export const methodChangeApproveValidator = z
+  .object({
+    // Deduped, so one request picked twice still counts as one for `rows`.
+    requestIds: z
+      .array(z.string().min(1))
+      .min(1)
+      .max(100)
+      .transform((ids) => [...new Set(ids)]),
+    /** Row keys (`methodRowKey`) of one request; absent means every row. */
+    rows: z.array(z.string().min(1)).min(1).max(2000).optional(),
+    /**
+     * The approver's pick for each conflict of one request, keyed
+     * `"{row}:{field}"`: keep the method's `current` value or
+     * take the `request`'s. Absent: a conflict returns the request to its author.
+     */
+    resolutions: z
+      .record(z.string().min(1), z.enum(["current", "request"]))
+      .optional()
+  })
+  .refine((v) => !v.rows || v.requestIds.length === 1, {
+    message: "Pick rows of one request only",
+    path: ["rows"]
+  })
+  .refine((v) => !v.resolutions || v.requestIds.length === 1, {
+    message: "Resolve conflicts one request at a time",
+    path: ["resolutions"]
+  });
+
+export const methodChangeDecisionValidator = z.object({
+  requestId: z.string().min(1),
+  notes: z.string().trim().max(2000).optional()
+});
+
+export const methodChangeResubmitValidator = methodDraftValidator
+  .pick({ baseRevision: true, changes: true, baseValues: true })
+  .extend({
+    requestId: z.string().min(1),
+    message: z.string().trim().min(1).max(500)
+  })
+  .superRefine(requireBaseValues);
+
+/** What every commit operation takes besides the method it names. */
+export const methodCommitFieldsValidator = z.object({
+  baseRevision: z.number().int().min(0),
+  message: z
+    .string()
+    .trim()
+    .min(1, { message: "Say what changed and why" })
+    .max(500),
+  changes: z.array(methodChangeValidator).min(1).max(2000),
+  source: z.enum(["Editor", "API"]).default("API"),
+  idempotencyKey: z.string().min(1).max(200).optional()
+});
+
+/** A changeset to preview: what a commit takes, less its message and key. */
+export const methodCommitPreviewValidator = methodCommitFieldsValidator
+  .pick({ baseRevision: true, changes: true })
+  .extend({
+    /** A change request's dry run. */
+    proposal: z.boolean().default(false),
+    /** The changes were made with your own waiting requests in place. */
+    onWaiting: z.boolean().default(false)
+  });
+
+/** A picker's item search: `q` in the item's ID or name, a page at a time. */
+export const itemSearchValidator = z.object({
+  q: z.string().trim().max(100).default(""),
+  types: z
+    .array(
+      z.enum(["Part", "Material", "Tool", "Consumable", "Service", "Fixture"])
+    )
+    .max(6)
+    .default([]),
+  limit: z.coerce
+    .number()
+    .int()
+    .default(20)
+    .transform((limit) => Math.min(50, Math.max(1, limit))),
+  after: z.string().min(1).max(2000).optional(),
+  /** The change notice whose Draft is edited: its own items, still inactive, are listed too. */
+  changeNoticeId: z.string().min(1).max(100).optional()
+});
+
+/** The message the method editor's review asks for before it commits. */
+export const methodCommitMessageValidator = methodCommitFieldsValidator.pick({
+  message: true
+});
+
+/** One row's fields in the method editor. Each field commits to the editor as it changes, so the form never submits. */
+export const methodRowFieldsValidator = z.looseObject({});
+
+/**
+ * The fields a new row needs before the method editor adds it: the planner's
+ * required fields, asked for up front so the user is never shown a refusal
+ * for a row they have only just added.
+ */
+export const methodNewRowValidators = {
+  operation: z.object({
+    processId: z.string().min(1, { message: "Process is required" }),
+    description: zfd.text(z.string().optional()),
+    operationType: z.enum(operationTypes, { error: "Type is required" })
+  }),
+  step: z.object({
+    name: z.string().trim().min(1, { message: "Name is required" }),
+    type: z.enum(procedureStepType, { error: "Type is required" })
+  }),
+  tool: z.object({
+    toolId: z.string().min(1, { message: "Tool is required" }),
+    quantity: zfd.numeric(z.number().min(0))
+  }),
+  parameter: z.object({
+    key: z.string().trim().min(1, { message: "Key is required" }),
+    value: z.string().trim().min(1, { message: "Value is required" })
+  }),
+  material: z.object({
+    itemId: z.string().min(1, { message: "Item is required" }),
+    itemType: z.enum(methodItemType, { error: "Item type is required" }),
+    methodType: z.enum(methodType, { error: "Method type is required" }),
+    quantity: zfd.numeric(z.number().min(0)),
+    unitOfMeasureCode: z
+      .string()
+      .min(1, { message: "Unit of Measure is required" })
+  })
+} as const;
+
+export type MethodNewRowEntity = keyof typeof methodNewRowValidators;
+
+export type MethodRoot = z.infer<typeof methodRootValidator>;
+export type MethodEntity = z.infer<typeof methodEntityValidator>;
+export type EntityRef = z.infer<typeof entityRefValidator>;
+export type Position = z.infer<typeof positionValidator>;
+export type MethodChange = z.infer<typeof methodChangeValidator>;
+export type MethodCommitInput = z.infer<typeof methodCommitValidator>;
+export type MethodDraftInput = z.infer<typeof methodDraftValidator>;

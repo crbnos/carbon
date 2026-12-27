@@ -8,13 +8,13 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   IconButton,
-  MENU_ITEM_SHORTCUTS
+  MENU_ITEM_SHORTCUTS,
+  EditIcon
 } from "@carbon/react";
 import {
   LuBuilding,
   LuChevronRight,
   LuEllipsisVertical,
-  LuPencil,
   LuPlus,
   LuTrash2
 } from "react-icons/lu";
@@ -83,7 +83,7 @@ function DepartmentsRow({
                 shortcut={MENU_ITEM_SHORTCUTS.edit}
                 onClick={() => onEdit(department.id!)}
               >
-                <LuPencil className="mr-2 size-4" />
+                <EditIcon className="mr-2 size-4" />
                 Edit
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => onAddChild(department.id!)}>

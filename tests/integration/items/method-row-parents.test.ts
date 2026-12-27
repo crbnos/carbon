@@ -2,21 +2,15 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// An
-// update of a method's row cannot move it to another parent, nor reach another
-// company's row.
+// An update of a method's row cannot move it to another parent, nor reach
+// another company's row: every update operation goes through commitMethodRows.
 
 import { type Company, createJob, seed, USER } from "@tests/helpers/company";
+import { systemServiceOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
-import {
-  upsertJobMaterial,
-  upsertJobOperation
-} from "~/modules/production/production.service";
-import {
-  upsertQuoteMaterial,
-  upsertQuoteOperation
-} from "~/modules/sales/sales.service";
+import type { MethodRoot } from "~/modules/items/items.models";
+import { commitMethodRows } from "~/modules/items/items.service";
 
 const makeMethodOf = async (company: Company, jobId: string) =>
   (
@@ -123,85 +117,83 @@ async function quoteMethod(company: Company, key: string) {
   };
 }
 
-describe("an update of a quote's method row", () => {
-  const material = {
-    order: 1,
-    itemType: "Part" as const,
-    methodType: "Pull from Inventory" as const,
-    kit: false,
-    description: "Renamed",
-    quantity: 5,
-    unitCost: 0,
-    unitCostSource: "system" as const,
-    unitOfMeasureCode: "EA",
-    updatedBy: USER
-  };
-  const operation = {
-    order: 1,
-    operationOrder: "After Previous" as const,
-    operationType: "Process" as const,
-    description: "Renamed",
-    updatedBy: USER
-  };
-  const materialOf = (company: Company, id: string) =>
-    company.db
-      .selectFrom("quoteMaterial")
-      .select([
-        "quoteId",
-        "quoteLineId",
-        "quoteMakeMethodId",
-        "companyId",
-        "description"
-      ])
-      .where("id", "=", id)
-      .executeTakeFirstOrThrow();
-  const operationOf = (company: Company, id: string) =>
-    company.db
-      .selectFrom("quoteOperation")
-      .select([
-        "quoteId",
-        "quoteLineId",
-        "quoteMakeMethodId",
-        "companyId",
-        "description"
-      ])
-      .where("id", "=", id)
-      .executeTakeFirstOrThrow();
+const contextOf = (company: Company) =>
+  systemServiceOf(
+    { db: company.db, companyId: company.companyId, userId: USER },
+    company.groupId
+  );
 
-  test("keeps the row's parents, whatever the update names", async ({
-    client,
+/** Renames a material and an operation by id, naming other parents too. */
+const renameRows = (
+  company: Company,
+  type: MethodRoot["type"],
+  rows: { materialId: string; operationId: string },
+  parents: Record<string, string>
+) =>
+  Promise.all(
+    (
+      [
+        ["material", rows.materialId],
+        ["operation", rows.operationId]
+      ] as const
+    ).map(([entity, id]) =>
+      commitMethodRows(contextOf(company), {
+        type,
+        on: { entity, id },
+        changes: [
+          {
+            op: "update",
+            entity,
+            id,
+            fields: { description: "Renamed", ...parents }
+          }
+        ],
+        message: "Rename"
+      })
+    )
+  );
+
+const categoryOf = (result: unknown) =>
+  (result as { category?: string }).category;
+
+describe("an update of a quote's method row", () => {
+  const rowOf =
+    (table: "quoteMaterial" | "quoteOperation") =>
+    (company: Company, id: string) =>
+      company.db
+        .selectFrom(table)
+        .select([
+          "quoteId",
+          "quoteLineId",
+          "quoteMakeMethodId",
+          "companyId",
+          "description"
+        ])
+        .where("id", "=", id)
+        .executeTakeFirstOrThrow();
+  const materialOf = rowOf("quoteMaterial");
+  const operationOf = rowOf("quoteOperation");
+
+  test("is refused when it names another method's parents, and the row stays", async ({
     company
   }) => {
     const own = await quoteMethod(company, "own");
     const other = await quoteMethod(company, "other");
-    const kept = {
-      ...own.parents,
-      companyId: company.companyId,
-      description: "Renamed"
-    };
+    const before = [
+      await materialOf(company, own.materialId),
+      await operationOf(company, own.operationId)
+    ];
 
-    const savedMaterial = await upsertQuoteMaterial(client, {
-      ...material,
-      ...other.parents,
-      id: own.materialId,
-      itemId: company.partId,
-      companyId: company.companyId
-    });
-    const savedOperation = await upsertQuoteOperation(client, {
-      ...operation,
-      ...other.parents,
-      id: own.operationId,
-      processId: own.processId,
-      companyId: company.companyId
-    } as never);
+    const results = await renameRows(company, "quote", own, other.parents);
 
-    expect([savedMaterial.error, savedOperation.error]).toEqual([null, null]);
-    expect(await materialOf(company, own.materialId)).toEqual(kept);
-    expect(await operationOf(company, own.operationId)).toEqual(kept);
+    expect(results.map(categoryOf)).toEqual(["rule", "rule"]);
+    expect([
+      await materialOf(company, own.materialId),
+      await operationOf(company, own.operationId)
+    ]).toEqual(before);
   });
 
   test("reaches no row of another company", async ({
-    client,
     company,
     otherCompany
   }) => {
@@ -211,21 +203,9 @@ describe("an update of a quote's method row", () => {
       await operationOf(otherCompany, their.operationId)
     ];
 
-    await upsertQuoteMaterial(client, {
-      ...material,
-      ...their.parents,
-      id: their.materialId,
-      itemId: company.partId,
-      companyId: company.companyId
-    });
-    await upsertQuoteOperation(client, {
-      ...operation,
-      ...their.parents,
-      id: their.operationId,
-      processId: their.processId,
-      companyId: company.companyId
-    } as never);
+    const results = await renameRows(company, "quote", their, {});
 
+    expect(results.map(categoryOf)).toEqual(["notFound", "notFound"]);
     expect([
       await materialOf(otherCompany, their.materialId),
       await operationOf(otherCompany, their.operationId)
@@ -234,43 +214,19 @@ describe("an update of a quote's method row", () => {
 });
 
 describe("an update of a job's method row", () => {
-  const material = {
-    description: "Renamed",
-    itemType: "Part" as const,
-    methodType: "Pull from Inventory" as const,
-    kit: false,
-    order: 1,
-    quantity: 5,
-    requiresBatchTracking: false,
-    requiresSerialTracking: false,
-    unitCost: 0,
-    unitOfMeasureCode: "EA",
-    updatedBy: USER
-  };
-  const operation = {
-    order: 1,
-    operationOrder: "After Previous" as const,
-    operationType: "Process" as const,
-    description: "Renamed",
-    updatedBy: USER
-  };
-  const materialOf = (company: Company, id: string) =>
-    company.db
-      .selectFrom("jobMaterial")
-      .select(["jobId", "jobMakeMethodId", "companyId", "description"])
-      .where("id", "=", id)
-      .executeTakeFirstOrThrow();
-  const operationOf = (company: Company, id: string) =>
-    company.db
-      .selectFrom("jobOperation")
-      .select(["jobId", "jobMakeMethodId", "companyId", "description"])
-      .where("id", "=", id)
-      .executeTakeFirstOrThrow();
+  const rowOf =
+    (table: "jobMaterial" | "jobOperation") => (company: Company, id: string) =>
+      company.db
+        .selectFrom(table)
+        .select(["jobId", "jobMakeMethodId", "companyId", "description"])
+        .where("id", "=", id)
+        .executeTakeFirstOrThrow();
+  const materialOf = rowOf("jobMaterial");
+  const operationOf = rowOf("jobOperation");
   async function jobMethod(company: Company, key: string) {
     const job = await createJob(company, key);
     return {
       ...job,
-      processId: `${company.prefix}-process-${key}`,
       parents: {
         jobId: job.jobId,
         jobMakeMethodId: await makeMethodOf(company, job.jobId)
@@ -278,40 +234,26 @@ describe("an update of a job's method row", () => {
     };
   }
 
-  test("keeps the row's parents, whatever the update names", async ({
-    client,
+  test("is refused when it names another method's parents, and the row stays", async ({
     company
   }) => {
     const own = await jobMethod(company, "1");
     const other = await jobMethod(company, "2");
-    const kept = {
-      ...own.parents,
-      companyId: company.companyId,
-      description: "Renamed"
-    };
+    const before = [
+      await materialOf(company, own.materialId),
+      await operationOf(company, own.operationId)
+    ];
 
-    const savedMaterial = await upsertJobMaterial(client, {
-      ...material,
-      ...other.parents,
-      id: own.materialId,
-      itemId: company.partId,
-      companyId: company.companyId
-    });
-    const savedOperation = await upsertJobOperation(client, company.db, {
-      ...operation,
-      ...other.parents,
-      id: own.operationId,
-      processId: own.processId,
-      companyId: company.companyId
-    } as never);
+    const results = await renameRows(company, "job", own, other.parents);
 
-    expect([savedMaterial.error, savedOperation.error]).toEqual([null, null]);
-    expect(await materialOf(company, own.materialId)).toEqual(kept);
-    expect(await operationOf(company, own.operationId)).toEqual(kept);
+    expect(results.map(categoryOf)).toEqual(["rule", "rule"]);
+    expect([
+      await materialOf(company, own.materialId),
+      await operationOf(company, own.operationId)
+    ]).toEqual(before);
   });
 
   test("reaches no row of another company", async ({
-    client,
     company,
     otherCompany
   }) => {
@@ -321,21 +263,9 @@ describe("an update of a job's method row", () => {
       await operationOf(otherCompany, their.operationId)
     ];
 
-    await upsertJobMaterial(client, {
-      ...material,
-      ...their.parents,
-      id: their.materialId,
-      itemId: company.partId,
-      companyId: company.companyId
-    });
-    await upsertJobOperation(client, company.db, {
-      ...operation,
-      ...their.parents,
-      id: their.operationId,
-      processId: their.processId,
-      companyId: company.companyId
-    } as never);
+    const results = await renameRows(company, "job", their, {});
 
+    expect(results.map(categoryOf)).toEqual(["notFound", "notFound"]);
     expect([
       await materialOf(otherCompany, their.materialId),
       await operationOf(otherCompany, their.operationId)

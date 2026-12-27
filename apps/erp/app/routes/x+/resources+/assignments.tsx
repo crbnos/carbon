@@ -14,7 +14,8 @@ import {
   MenuIcon,
   MenuItem,
   RecordOutlet,
-  VStack
+  VStack,
+  EditIcon
 } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
@@ -27,7 +28,6 @@ import {
   LuCircleCheck,
   LuClock,
   LuEye,
-  LuPencil,
   LuRepeat,
   LuTrash,
   LuTriangleAlert,
@@ -212,7 +212,7 @@ const TrainingAssignmentsTable = memo(
             {permissions.has(Permissions.Resources.Assignments.Edit) && (
               <MenuItem shortcut={MENU_ITEM_SHORTCUTS.edit} asChild>
                 <Link to={path.to.trainingAssignment(assignmentId)}>
-                  <MenuIcon icon={<LuPencil />} />
+                  <MenuIcon icon={<EditIcon />} />
                   <Trans>Edit Assignment</Trans>
                 </Link>
               </MenuItem>

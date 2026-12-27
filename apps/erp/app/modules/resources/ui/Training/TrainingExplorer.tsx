@@ -40,7 +40,8 @@ import {
   useDebounce,
   useDisclosure,
   useShortcutKeyMap,
-  VStack
+  VStack,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { DragControls } from "motion/react";
@@ -55,7 +56,6 @@ import {
   LuEllipsisVertical,
   LuGripVertical,
   LuHash,
-  LuPencil,
   LuSquareCheck,
   LuToggleLeft,
   LuTrash
@@ -436,7 +436,7 @@ function TrainingQuestionItem({
                   onEdit(question);
                 }}
               >
-                <DropdownMenuIcon icon={<LuPencil />} />
+                <DropdownMenuIcon icon={<EditIcon />} />
                 <Trans>Edit Question</Trans>
               </DropdownMenuItem>
               <DropdownMenuItem

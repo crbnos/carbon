@@ -7,12 +7,13 @@ import {
   Checkbox,
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
-  MenuItem
+  MenuItem,
+  EditIcon
 } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { memo, useCallback, useMemo } from "react";
-import { LuListChecks, LuPencil, LuTrash } from "react-icons/lu";
+import { LuListChecks, LuTrash } from "react-icons/lu";
 import { useNavigate } from "react-router";
 import { Hyperlink, New, Table } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
@@ -82,7 +83,7 @@ const ChangeNoticeRequiredActionsTable = memo(
                 );
               }}
             >
-              <MenuIcon icon={<LuPencil />} />
+              <MenuIcon icon={<EditIcon />} />
               {t`Edit Action`}
             </MenuItem>
             <MenuItem

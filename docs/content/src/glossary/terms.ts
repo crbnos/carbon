@@ -215,6 +215,11 @@ export const terms = {
     term: msg`Rework`,
     definition: msg`Sending defective units back to an earlier operation to be corrected instead of scrapping them.`
   },
+  "rework-job": {
+    term: msg`Rework job`,
+    definition: msg`A job that fixes units already in stock. Release issues the units into the job's WIP at their cost; receipt returns the same serial or lot. It is not new supply.`,
+    href: "/docs/reference/rework-from-stock"
+  },
 
   // ── Sales & purchasing ──────────────────────────────────────────────────
   "sales-order": {

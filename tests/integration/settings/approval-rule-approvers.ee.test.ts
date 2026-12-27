@@ -65,10 +65,7 @@ async function people(company: Company) {
   return id;
 }
 
-function newRule(
-  company: Company,
-  approvers: { approverGroupIds: string[]; defaultApproverId?: string }
-) {
+function newRule(company: Company, approvers: { approverGroupIds: string[] }) {
   return {
     companyId: company.companyId,
     createdBy: USER,
@@ -97,8 +94,7 @@ test("a rule naming an active employee is saved", async ({
   const result = await upsertApprovalRule(
     client,
     newRule(company, {
-      approverGroupIds: [id("buyer")],
-      defaultApproverId: id("buyer")
+      approverGroupIds: [id("buyer")]
     })
   );
 
@@ -115,17 +111,14 @@ test("a pending invitee or a deactivated employee is refused on the field that n
   const result = await upsertApprovalRule(
     client,
     newRule(company, {
-      approverGroupIds: [id("buyer"), id("invited")],
-      defaultApproverId: id("gone")
+      approverGroupIds: [id("buyer"), id("invited"), id("gone")]
     })
   );
 
   expect(result.error).toEqual({
-    message:
-      "Not an active employee: Pat Test. Not an active employee: Alex Test",
+    message: "Not an active employee: Pat Test, Alex Test",
     fieldErrors: {
-      approverGroupIds: "Not an active employee: Pat Test",
-      defaultApproverId: "Not an active employee: Alex Test"
+      approverGroupIds: "Not an active employee: Pat Test, Alex Test"
     }
   });
   expect(await ruleCount(company)).toBe(0);

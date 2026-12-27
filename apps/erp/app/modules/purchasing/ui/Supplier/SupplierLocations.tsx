@@ -10,12 +10,13 @@ import {
   CardHeader,
   CardTitle,
   HStack,
-  useDisclosure
+  useDisclosure,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useCallback, useState } from "react";
 import { IoMdAdd } from "react-icons/io";
-import { LuPencil, LuTrash } from "react-icons/lu";
+import { LuTrash } from "react-icons/lu";
 import { Outlet, useNavigate, useParams } from "react-router";
 import { Location, New } from "~/components";
 import { ConfirmDelete } from "~/components/Modals";
@@ -45,7 +46,7 @@ const SupplierLocations = ({ locations }: SupplierLocationsProps) => {
       if (permissions.has(Permissions.Purchasing.Suppliers.Edit)) {
         actions.push({
           label: t`Edit Location`,
-          icon: <LuPencil />,
+          icon: <EditIcon />,
           onClick: () => {
             navigate(location.id);
           }

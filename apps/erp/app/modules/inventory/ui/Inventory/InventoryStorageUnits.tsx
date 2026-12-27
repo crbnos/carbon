@@ -44,7 +44,8 @@ import {
   Input as SearchInput,
   toast,
   useDisclosure,
-  VStack
+  VStack,
+  EditIcon
 } from "@carbon/react";
 import { getTestId } from "@carbon/testing";
 import { INPUT_FORMAT } from "@carbon/utils/format";
@@ -61,7 +62,6 @@ import {
   LuChevronRight,
   LuCoins,
   LuEllipsisVertical,
-  LuPencil,
   LuPrinter,
   LuQrCode,
   LuSearch
@@ -564,7 +564,7 @@ const InventoryStorageUnits = ({
               )
             }
           >
-            <DropdownMenuIcon icon={<LuPencil />} />
+            <DropdownMenuIcon icon={<EditIcon />} />
             <Trans>Update Quantity</Trans>
           </DropdownMenuItem>
           <DropdownMenuItem

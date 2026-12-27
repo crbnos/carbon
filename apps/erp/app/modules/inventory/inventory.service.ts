@@ -23623,6 +23623,7 @@ export async function postShipment(
                   jobOperationIds: [...shippedJobOperationIds]
                 });
                 await trx
+                  // execution-state write
                   .updateTable("jobOperation")
                   .set({ status: "In Progress" })
                   .where("id", "in", [...shippedJobOperationIds])
@@ -25834,6 +25835,7 @@ export async function postShipment(
                   jobOperationIds: [...shippedJobOperationIds]
                 });
                 await trx
+                  // execution-state write
                   .updateTable("jobOperation")
                   .set({ status: "Ready" })
                   .where("id", "in", [...shippedJobOperationIds])
@@ -30056,6 +30058,7 @@ async function pointJobMaterialAtLineside(
 ) {
   if (!line.toStorageUnitId) return;
   await trx
+    // execution-state write
     .updateTable("jobMaterial")
     .set({
       storageUnitId: line.toStorageUnitId,
@@ -30075,6 +30078,7 @@ async function restoreJobMaterialSource(
   companyId: string
 ) {
   await trx
+    // execution-state write
     .updateTable("jobMaterial")
     .set({
       storageUnitId: line.storageUnitId,
@@ -30847,6 +30851,7 @@ export async function applyScrapReplacement(
   const totalScrapped = Number(scrapTotal?.quantity ?? 0);
 
   await trx
+    // execution-state write
     .updateTable("jobOperation")
     .set({
       status: "Ready",
@@ -31119,6 +31124,19 @@ async function issueJobOperationMaterials(
 
     materialsToIssue.push(...materialsToIssueFromKittedChildren);
   }
+  // A kit's part can also be on this operation itself: issue each line once.
+  const uniqueMaterials = [
+    ...new Map(materialsToIssue.map((m) => [m.id, m])).values()
+  ];
+  materialsToIssue.length = 0;
+  materialsToIssue.push(...uniqueMaterials);
+  // A kit's part quantity is per kit: a kit line of 2 needs twice as many per unit.
+  const kitsPerUnit = new Map(
+    kittedChildren.map((kit) => [
+      kit.jobMaterialMakeMethodId,
+      Number(kit.quantity ?? 1)
+    ])
+  );
 
   if (materialsToIssue.length === 0) return { totalMaterialCost: 0 };
 
@@ -31292,7 +31310,9 @@ async function issueJobOperationMaterials(
       Math.max(
         0,
         Math.min(
-          Number(material.quantity) * Math.max(unitsAccounted, quantity),
+          Number(material.quantity) *
+            (kitsPerUnit.get(material.jobMakeMethodId) ?? 1) *
+            Math.max(unitsAccounted, quantity),
           Number(material.estimatedQuantity ?? 0)
         ) - Number(material.quantityIssued ?? 0)
       )
@@ -31811,6 +31831,9 @@ async function createMaterialWipEntries(
       trackedEntityId?: string | null;
       // The stock stripe the movement draws or returns to; null is common.
       projectId?: string | null;
+      // Stamp the cost ledger row with the serial, so the cost follows it
+      // back to stock (a rework job's unit).
+      stampTrackedEntity?: boolean;
     }>;
     jobId: string;
     operationId: string;
@@ -31830,7 +31853,7 @@ async function createMaterialWipEntries(
     // Provisional before the company's accounting cutover, Posted after it.
     postingStatus: AutomaticJournalStatus;
   }
-) {
+): Promise<number[]> {
   const {
     consumptionLedgers,
     jobId,
@@ -31854,6 +31877,8 @@ async function createMaterialWipEntries(
     inventoryLineIndex: number;
     stripeProjectId: string | null;
   }[] = [];
+  // What each consumption cost, by its index, for a caller that records it.
+  const issuedCosts = consumptionLedgers.map(() => 0);
 
   // Cost layer posts on the company business day, matching the caller's
   // itemLedger movement (was defaulting to CURRENT_DATE = UTC).
@@ -31920,7 +31945,7 @@ async function createMaterialWipEntries(
       })
     : new Map<string, { quantity: number | null; amount: number }[]>();
 
-  for (const ledger of consumptionLedgers) {
+  for (const [ledgerIndex, ledger] of consumptionLedgers.entries()) {
     const ledgerQty = Number(ledger.quantity);
     if (ledgerQty === 0) continue;
 
@@ -31939,6 +31964,7 @@ async function createMaterialWipEntries(
         projectId: ledger.projectId ?? null
       });
       cost = cogsResult.totalCost;
+      issuedCosts[ledgerIndex] = cost;
     } else {
       // A return to a consume-to-project job takes back what the project paid
       // (as a Project Issue return does), whatever the item costs today.
@@ -32048,6 +32074,9 @@ async function createMaterialWipEntries(
         remainingQuantity: 0,
         postingDate: today,
         projectId: ledger.projectId ?? null,
+        ...(ledger.stampTrackedEntity
+          ? { trackedEntityId: ledger.trackedEntityId ?? null }
+          : {}),
         companyId
       })
       .execute();
@@ -32062,7 +32091,7 @@ async function createMaterialWipEntries(
     }
   }
 
-  if (journalLineInserts.length === 0) return;
+  if (journalLineInserts.length === 0) return issuedCosts;
 
   // Same hoisted `today` as this function's ledger rows (see above). A
   // Provisional journal has no accounting period.
@@ -32187,6 +32216,539 @@ async function createMaterialWipEntries(
       }))
     });
   }
+  return issuedCosts;
+}
+
+/**
+ * Scrap a rework unit the job holds: the rework failed.
+ *
+ * @remarks
+ * The unit already left stock at the release, so no stock moves. Its issued
+ * cost leaves WIP for scrap (DR scrap, CR WIP); the rework spent on it stays
+ * in WIP for the units received, or for the close. A serial or lot is
+ * scrapped whole and gets a "Scrap" activity that takes it as input.
+ */
+export async function scrapJobReworkUnit(
+  trx: Transaction<KyselyDatabase>,
+  {
+    jobReworkUnitId,
+    quantity,
+    companyId,
+    userId
+  }: {
+    jobReworkUnitId: string;
+    quantity: number;
+    companyId: string;
+    userId: string;
+  }
+): Promise<{ jobId: string }> {
+  const unit = await trx
+    .selectFrom("jobReworkUnit")
+    .selectAll()
+    .where("id", "=", jobReworkUnitId)
+    .where("companyId", "=", companyId)
+    .forUpdate()
+    .executeTakeFirst();
+  if (!unit) throw new NotFoundError({ message: "Rework unit not found" });
+  const job = await trx
+    .selectFrom("job")
+    .select(["id", "jobId", "status", "locationId"])
+    .where("id", "=", unit.jobId)
+    .where("companyId", "=", companyId)
+    .executeTakeFirstOrThrow();
+  if (!["Ready", "In Progress", "Paused"].includes(job.status)) {
+    throw new ValidationError({
+      message: "A rework unit is scrapped only while its job is in progress"
+    });
+  }
+  const held = round(
+    Number(unit.quantityIssued) -
+      Number(unit.quantityReceived) -
+      Number(unit.quantityScrapped)
+  );
+  const scrapping = round(quantity);
+  if (scrapping - held > EPSILON) {
+    throw new ValidationError({
+      message: `The job holds only ${held} of this unit`
+    });
+  }
+  if (unit.trackedEntityId && !equals(scrapping, held)) {
+    throw new ValidationError({
+      message: "A serial or lot is scrapped whole"
+    });
+  }
+
+  if (unit.trackedEntityId) {
+    await trx
+      .updateTable("trackedEntity")
+      .set({ status: "Scrapped" })
+      .where("id", "=", unit.trackedEntityId)
+      .where("companyId", "=", companyId)
+      .where("status", "in", trackedEntityStatus.from("Scrapped"))
+      .execute();
+    const activityId = nanoid();
+    await trx
+      .insertInto("trackedActivity")
+      .values({
+        id: activityId,
+        type: "Scrap",
+        sourceDocument: "Job",
+        sourceDocumentId: job.id,
+        sourceDocumentReadableId: job.jobId ?? "",
+        attributes: { Job: job.id, Employee: userId },
+        companyId,
+        createdBy: userId
+      })
+      .execute();
+    await trx
+      .insertInto("trackedActivityInput")
+      .values({
+        trackedActivityId: activityId,
+        trackedEntityId: unit.trackedEntityId,
+        quantity: scrapping,
+        companyId,
+        createdBy: userId
+      })
+      .execute();
+  }
+
+  await trx
+    .updateTable("jobReworkUnit")
+    .set({
+      quantityScrapped: round(Number(unit.quantityScrapped) + scrapping),
+      updatedBy: userId
+    })
+    .where("id", "=", unit.id)
+    .where("companyId", "=", companyId)
+    .execute();
+
+  const cost = round(Number(unit.issuedUnitCost ?? 0) * scrapping);
+  if (cost <= 0) return { jobId: job.id };
+
+  const { accountDefaults, dimensionMap } = await loadConsumeAccountingContext(
+    trx,
+    companyId
+  );
+  // One transaction connection: its queries run one at a time.
+  // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
+  const postingStatus = await journalPostingStatus(trx, companyId);
+  const today = datetime
+    .today(await getCompanyTimeZone(trx, companyId))
+    .toString();
+  const accountingPeriodId =
+    postingStatus === "Posted"
+      ? await getCurrentAccountingPeriod(companyId, trx, today)
+      : null;
+  const journalEntryId = await sequence.getNextSequence(
+    trx,
+    "journalEntry",
+    companyId
+  );
+  const journal = await trx
+    .insertInto("journal")
+    .values({
+      journalEntryId,
+      accountingPeriodId,
+      description: `Rework Scrap ${job.jobId ?? ""}`.trim(),
+      postingDate: today,
+      companyId,
+      sourceType: "Job Consumption",
+      status: postingStatus,
+      postedAt: datetime.timestamp(),
+      postedBy: userId,
+      createdBy: userId
+    })
+    .returning(["id"])
+    .executeTakeFirstOrThrow();
+  const reference = nanoid();
+  const lines = await trx
+    .insertInto("journalLine")
+    .values(
+      [
+        {
+          accountId: resolveDefaultAccount(
+            accountDefaults,
+            "scrapAccount",
+            postingStatus
+          ).accountId,
+          description: "Scrap Account",
+          amount: debit("asset", cost)
+        },
+        {
+          accountId: accountDefaults.workInProgressAccount,
+          description: "WIP Account",
+          amount: credit("asset", cost)
+        }
+      ].map((line) => ({
+        ...line,
+        quantity: scrapping,
+        documentType: "Scrap" as const,
+        documentId: job.id,
+        documentLineReference: `rework-scrap:${unit.id}`,
+        journalLineReference: reference,
+        journalId: journal.id,
+        companyId
+      }))
+    )
+    .returning(["id"])
+    .execute();
+  const dimensions = [
+    ["Item", unit.itemId],
+    ["Location", job.locationId],
+    ["Employee", userId]
+  ].flatMap(([entityType, valueId]) =>
+    dimensionMap.has(entityType!) && valueId
+      ? lines.map((line) => ({
+          journalLineId: line.id,
+          dimensionId: dimensionMap.get(entityType!)!,
+          valueId,
+          companyId
+        }))
+      : []
+  );
+  if (dimensions.length > 0) {
+    await trx.insertInto("journalLineDimension").values(dimensions).execute();
+  }
+  return { jobId: job.id };
+}
+
+/**
+ * Issue a rework job's units from stock into its WIP. The release calls it in
+ * the transaction that sets the job Ready.
+ *
+ * @remarks
+ * Each unit must still be in stock where it was picked. A serial or lot must
+ * be Available, or On Hold by the nonconformance of the unit's NCR line. A
+ * part of a lot is split off first, and the rework unit then names the split
+ * part. Each unit leaves at its carried cost (`calculateCOGS`): DR WIP, CR
+ * inventory, and the unit records that cost as `issuedUnitCost`. A tracked
+ * unit becomes Consumed, with a "Rework" activity that takes it as input.
+ */
+export async function issueJobReworkUnits(
+  trx: Transaction<KyselyDatabase>,
+  {
+    jobId,
+    companyId,
+    userId
+  }: { jobId: string; companyId: string; userId: string }
+): Promise<void> {
+  const job = await trx
+    .selectFrom("job")
+    .select(["id", "jobId", "itemId", "locationId"])
+    .where("id", "=", jobId)
+    .where("companyId", "=", companyId)
+    .executeTakeFirstOrThrow();
+  const units = await trx
+    .selectFrom("jobReworkUnit")
+    .selectAll()
+    .where("jobId", "=", jobId)
+    .where("companyId", "=", companyId)
+    .orderBy("id")
+    .forUpdate()
+    .execute();
+  const pending = units.filter((unit) => Number(unit.quantityIssued) === 0);
+  if (pending.length === 0) return;
+
+  const entityIds = pending.flatMap((unit) =>
+    unit.trackedEntityId ? [unit.trackedEntityId] : []
+  );
+  const [entities, item, holds] = await Promise.all([
+    entityIds.length > 0
+      ? trx
+          .selectFrom("trackedEntity")
+          .selectAll()
+          .where("id", "in", entityIds)
+          .where("companyId", "=", companyId)
+          .orderBy("id")
+          .forUpdate()
+          .execute()
+      : Promise.resolve([]),
+    trx
+      .selectFrom("item")
+      .select(["readableIdWithRevision", "itemTrackingType"])
+      .where("id", "=", job.itemId)
+      .where("companyId", "=", companyId)
+      .executeTakeFirstOrThrow(),
+    // The NCR holds the unit through its line, or through its header.
+    entityIds.length > 0
+      ? trx
+          .selectFrom("nonConformanceItemTrackedEntity as held")
+          .select([
+            "held.trackedEntityId",
+            "held.nonConformanceItemId as nonConformanceItemId"
+          ])
+          .where("held.trackedEntityId", "in", entityIds)
+          .where("held.companyId", "=", companyId)
+          .unionAll(
+            trx
+              .selectFrom("nonConformanceTrackedEntity as held")
+              .innerJoin("nonConformanceItem as line", (join) =>
+                join
+                  .onRef("line.nonConformanceId", "=", "held.nonConformanceId")
+                  .onRef("line.companyId", "=", "held.companyId")
+              )
+              .select([
+                "held.trackedEntityId",
+                "line.id as nonConformanceItemId"
+              ])
+              .where("held.trackedEntityId", "in", entityIds)
+              .where("held.companyId", "=", companyId)
+          )
+          .execute()
+      : Promise.resolve([])
+  ]);
+  const entityById = new Map(entities.map((entity) => [entity.id, entity]));
+  const heldBy = new Set(
+    holds.map((hold) => `${hold.trackedEntityId}:${hold.nonConformanceItemId}`)
+  );
+
+  // What is on hand at each unit's place: the serial or lot alone, or the
+  // item's untracked stock at the storage unit.
+  const onHandRows = await trx
+    .selectFrom("itemLedger")
+    .select([
+      "locationId",
+      "storageUnitId",
+      "trackedEntityId",
+      (eb) => eb.fn.sum<number>("quantity").as("quantity")
+    ])
+    .where("companyId", "=", companyId)
+    .where("itemId", "=", job.itemId)
+    .where(
+      "locationId",
+      "in",
+      pending.map((unit) => unit.locationId)
+    )
+    .groupBy(["locationId", "storageUnitId", "trackedEntityId"])
+    .execute();
+  const placeKey = (
+    locationId: string | null,
+    storageUnitId: string | null,
+    trackedEntityId: string | null
+  ) => `${locationId}|${storageUnitId ?? ""}|${trackedEntityId ?? ""}`;
+  const onHand = new Map(
+    onHandRows.map((row) => [
+      placeKey(row.locationId, row.storageUnitId, row.trackedEntityId),
+      Number(row.quantity ?? 0)
+    ])
+  );
+
+  const { accountDefaults, dimensionMap } = await loadConsumeAccountingContext(
+    trx,
+    companyId
+  );
+  // One transaction connection: its queries run one at a time.
+  // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
+  const postingStatus = await journalPostingStatus(trx, companyId);
+  const companyToday = datetime
+    .today(await getCompanyTimeZone(trx, companyId))
+    .toString();
+
+  // Check every unit and build its rows, then write each table once.
+  const activityId = nanoid();
+  const activities: Insertable<KyselyDatabase["trackedActivity"]>[] = [
+    {
+      id: activityId,
+      type: "Rework",
+      sourceDocument: "Job",
+      sourceDocumentId: jobId,
+      sourceDocumentReadableId: job.jobId ?? "",
+      attributes: { Job: jobId, Employee: userId },
+      companyId,
+      createdBy: userId
+    }
+  ];
+  const splitEntities: Insertable<KyselyDatabase["trackedEntity"]>[] = [];
+  const activityInputs: Database["public"]["Tables"]["trackedActivityInput"]["Insert"][] =
+    [];
+  const activityOutputs: Database["public"]["Tables"]["trackedActivityOutput"]["Insert"][] =
+    [];
+  const lotRemainders: { id: string; quantity: number }[] = [];
+  const consumedIds: string[] = [];
+  const ledgerInserts: ItemLedgerInsert[] = [];
+  const issued: {
+    id: string;
+    trackedEntityId: string | null;
+    quantity: number;
+  }[] = [];
+
+  for (const unit of pending) {
+    const quantity = round(Number(unit.quantity));
+    const entity = unit.trackedEntityId
+      ? entityById.get(unit.trackedEntityId)
+      : undefined;
+    const name = entity?.readableId ?? item.readableIdWithRevision ?? "";
+    const stocked =
+      onHand.get(
+        placeKey(unit.locationId, unit.storageUnitId, unit.trackedEntityId)
+      ) ?? 0;
+    if (
+      (unit.trackedEntityId && !entity) ||
+      stocked - quantity < -EPSILON ||
+      (entity && round(Number(entity.quantity)) - quantity < -EPSILON)
+    ) {
+      throw new ValidationError({ message: `${name} is not in stock` });
+    }
+    if (
+      entity &&
+      entity.status !== "Available" &&
+      !(
+        entity.status === "On Hold" &&
+        unit.nonConformanceItemId &&
+        heldBy.has(`${entity.id}:${unit.nonConformanceItemId}`)
+      )
+    ) {
+      throw new ValidationError({
+        message: `${name} is ${entity.status} and cannot be reworked`
+      });
+    }
+
+    // A part of a lot is split off, and the rework unit names that part.
+    let issuedEntityId = unit.trackedEntityId;
+    if (entity && !isFullDraw(round(Number(entity.quantity)), quantity)) {
+      issuedEntityId = nanoid();
+      const split = buildBatchSplitRecords({
+        parent: {
+          id: entity.id,
+          readableId: entity.readableId,
+          quantity: round(Number(entity.quantity)),
+          sourceDocument: entity.sourceDocument,
+          sourceDocumentId: entity.sourceDocumentId,
+          sourceDocumentReadableId: entity.sourceDocumentReadableId,
+          itemId: entity.itemId ?? entity.sourceDocumentId,
+          expirationDate: entity.expirationDate ?? null,
+          attributes: entity.attributes as Record<string, unknown> | null
+        },
+        drawQuantity: quantity,
+        childId: issuedEntityId,
+        splitActivityId: nanoid(),
+        activitySourceDocument: "Job",
+        activitySourceDocumentId: jobId,
+        bin: { storageUnitId: unit.storageUnitId, locationId: unit.locationId },
+        itemLedgerItemId: job.itemId,
+        companyId,
+        userId,
+        postingDate: companyToday,
+        childStatus: "Consumed"
+      });
+      activities.push(
+        split.activityInsert as Insertable<KyselyDatabase["trackedActivity"]>
+      );
+      splitEntities.push(
+        split.childEntityInsert as Insertable<KyselyDatabase["trackedEntity"]>
+      );
+      activityInputs.push(split.activityInputInsert);
+      activityOutputs.push(split.activityOutputInsert);
+      lotRemainders.push({
+        id: entity.id,
+        quantity: split.parentUpdate.quantity
+      });
+      ledgerInserts.push(...(split.ledgerInserts as ItemLedgerInsert[]));
+    } else if (entity) {
+      consumedIds.push(entity.id);
+    }
+
+    if (issuedEntityId) {
+      activityInputs.push({
+        trackedActivityId: activityId,
+        trackedEntityId: issuedEntityId,
+        quantity,
+        companyId,
+        createdBy: userId
+      });
+    }
+    ledgerInserts.push({
+      postingDate: companyToday,
+      entryType: "Consumption",
+      documentType: "Job Consumption",
+      documentId: jobId,
+      companyId,
+      itemId: job.itemId,
+      quantity: -quantity,
+      locationId: unit.locationId,
+      storageUnitId: unit.storageUnitId,
+      trackedEntityId: issuedEntityId,
+      createdBy: userId
+    });
+    issued.push({ id: unit.id, trackedEntityId: issuedEntityId, quantity });
+  }
+
+  await trx.insertInto("trackedActivity").values(activities).execute();
+  if (splitEntities.length > 0) {
+    await trx.insertInto("trackedEntity").values(splitEntities).execute();
+  }
+  if (lotRemainders.length > 0) {
+    await sql`
+      UPDATE "trackedEntity" AS entity
+      SET "quantity" = remainder.quantity
+      FROM (VALUES ${sql.join(
+        lotRemainders.map((lot) => sql`(${lot.id}, ${lot.quantity}::numeric)`)
+      )}) AS remainder(id, quantity)
+      WHERE entity."id" = remainder.id AND entity."companyId" = ${companyId}
+    `.execute(trx);
+  }
+  if (consumedIds.length > 0) {
+    await trx
+      .updateTable("trackedEntity")
+      .set({ status: "Consumed" })
+      .where("id", "in", consumedIds)
+      .where("companyId", "=", companyId)
+      .where("status", "in", trackedEntityStatus.from("Consumed"))
+      .execute();
+  }
+  if (activityInputs.length > 0) {
+    await trx
+      .insertInto("trackedActivityInput")
+      .values(activityInputs)
+      .execute();
+  }
+  if (activityOutputs.length > 0) {
+    await trx
+      .insertInto("trackedActivityOutput")
+      .values(activityOutputs)
+      .execute();
+  }
+  await trx.insertInto("itemLedger").values(ledgerInserts).execute();
+
+  // One journal for the release: DR WIP, CR inventory, each unit at its cost.
+  const costs = await createMaterialWipEntries(trx, {
+    consumptionLedgers: issued.map((unit) => ({
+      itemId: job.itemId,
+      quantity: -unit.quantity,
+      trackedEntityId: unit.trackedEntityId,
+      // Lots are never stamped: a lot shares the item's layers.
+      stampTrackedEntity: item.itemTrackingType === "Serial"
+    })),
+    jobId,
+    operationId: jobId,
+    description: "Rework Issue",
+    wipAccount: accountDefaults.workInProgressAccount,
+    rawMaterialsAccount: accountDefaults.rawMaterialsAccount,
+    finishedGoodsAccount: accountDefaults.finishedGoodsAccount,
+    dimensionMap,
+    jobLocationId: job.locationId,
+    db: trx,
+    companyId,
+    userId,
+    postingStatus
+  });
+
+  await sql`
+    UPDATE "jobReworkUnit" AS unit
+    SET "trackedEntityId" = issued."trackedEntityId",
+        "quantityIssued" = issued.quantity,
+        "issuedUnitCost" = issued."unitCost",
+        "updatedBy" = ${userId}
+    FROM (VALUES ${sql.join(
+      issued.map(
+        (unit, index) =>
+          sql`(${unit.id}, ${unit.trackedEntityId}, ${unit.quantity}::numeric, ${
+            unit.quantity > 0 ? (costs[index] ?? 0) / unit.quantity : 0
+          }::numeric)`
+      )
+    )}) AS issued(id, "trackedEntityId", quantity, "unitCost")
+    WHERE unit."id" = issued.id AND unit."companyId" = ${companyId}
+  `.execute(trx);
 }
 
 // Each child's quantity is its own persist boundary — it becomes one
@@ -33156,6 +33718,46 @@ async function startTrackedEntityUnit(
   });
 }
 
+/**
+ * A rework job's units in unit-axis order: the serials and lots it took from
+ * stock, as `jobReworkUnit` lists them. Null when the make method is not a
+ * rework job's own.
+ */
+async function getReworkUnitAxis(
+  db: Kysely<KyselyDatabase>,
+  args: { companyId: string; jobMakeMethodId: string | null }
+) {
+  if (!args.jobMakeMethodId) return null;
+  const method = await db
+    .selectFrom("jobMakeMethod")
+    .innerJoin("job", (join) =>
+      join
+        .onRef("job.id", "=", "jobMakeMethod.jobId")
+        .onRef("job.companyId", "=", "jobMakeMethod.companyId")
+    )
+    .select([
+      "job.id as jobId",
+      "job.reworkFromStock",
+      "jobMakeMethod.parentMaterialId"
+    ])
+    .where("jobMakeMethod.id", "=", args.jobMakeMethodId)
+    .where("jobMakeMethod.companyId", "=", args.companyId)
+    .executeTakeFirst();
+  if (!method?.reworkFromStock || method.parentMaterialId) return null;
+  return db
+    .selectFrom("jobReworkUnit")
+    .innerJoin("trackedEntity", (join) =>
+      join
+        .onRef("trackedEntity.id", "=", "jobReworkUnit.trackedEntityId")
+        .onRef("trackedEntity.companyId", "=", "jobReworkUnit.companyId")
+    )
+    .selectAll("trackedEntity")
+    .where("jobReworkUnit.jobId", "=", method.jobId)
+    .where("jobReworkUnit.companyId", "=", args.companyId)
+    .orderBy("jobReworkUnit.id")
+    .execute();
+}
+
 // The per-operation tracked-consumption write sequence, extracted verbatim from
 // the trackedEntitiesToOperation case so trackedEntitiesToBatch can run it once
 // per member inside ONE transaction. Reads run against `trx`, so sequential
@@ -33368,6 +33970,7 @@ async function consumeTrackedEntitiesIntoOperation(
         .executeTakeFirst();
 
       const newJobMaterial = await trx
+        // execution-state write
         .insertInto("jobMaterial")
         .values({
           companyId,
@@ -33431,6 +34034,7 @@ async function consumeTrackedEntitiesIntoOperation(
       .executeTakeFirst();
 
     const newJobMaterial = await trx
+      // execution-state write
       .insertInto("jobMaterial")
       .values({
         companyId,
@@ -33458,6 +34062,7 @@ async function consumeTrackedEntitiesIntoOperation(
     // (assembly view), so it shows on that step rather than as General.
     if (jobOperationStepId) {
       await trx
+        // execution-state write
         .insertInto("jobMaterialStep")
         .values({
           jobMaterialId: actualMaterialId,
@@ -33865,6 +34470,7 @@ async function consumeTrackedEntitiesIntoOperation(
     // over-issue reads the material unlocked, and a write of that read would
     // drop an issue that committed since.
     const updated = await trx
+      // execution-state write
       .updateTable("jobMaterial")
       .set((eb) => ({
         quantityIssued: sql<number>`coalesce(${eb.ref("quantityIssued")}, 0) + ${totalChildQuantity}`
@@ -34598,6 +35204,7 @@ export async function reassignTrackedPart(
       )
       .execute();
     await trx
+      // execution-state write
       .updateTable("jobMaterial")
       .set((eb) => ({
         quantityIssued: sql<number>`coalesce(${eb.ref("quantityIssued")}, 0) + CASE "id" WHEN ${receivingId} THEN ${quantity}::numeric ELSE ${-quantity}::numeric END`,
@@ -35153,6 +35760,7 @@ async function scrapConsumedEntity(
   if (!entity.kitReadableId) {
     // Consumed into the material: its requirement reopens.
     await trx
+      // execution-state write
       .updateTable("jobMaterial")
       .set((eb) => ({
         quantityIssued: sql<number>`greatest(0, ${eb.ref("quantityIssued")} - ${quantity})`
@@ -35209,6 +35817,7 @@ async function requireReplacementPart(
     .executeTakeFirst();
   if (existing) {
     await trx
+      // execution-state write
       .updateTable("jobMaterial")
       .set((eb) => ({
         estimatedQuantity: sql<number>`coalesce(${eb.ref("estimatedQuantity")}, 0) + ${quantity}`
@@ -35219,6 +35828,7 @@ async function requireReplacementPart(
     return;
   }
   await trx
+    // execution-state write
     .insertInto("jobMaterial")
     .values({
       companyId,
@@ -36538,6 +37148,7 @@ async function issuePartToOperation(
     }
 
     await trx
+      // execution-state write
       .updateTable("jobMaterial")
       .set({
         // A positive adjustment returns material to inventory, so it
@@ -36631,6 +37242,7 @@ async function issuePartToOperation(
       .executeTakeFirst();
 
     const newJobMaterial = await trx
+      // execution-state write
       .insertInto("jobMaterial")
       .values({
         companyId,
@@ -36655,6 +37267,7 @@ async function issuePartToOperation(
     // view), so it shows on that step rather than as a General material.
     if (jobOperationStepId && newJobMaterial?.id) {
       await trx
+        // execution-state write
         .insertInto("jobMaterialStep")
         .values({
           jobMaterialId: newJobMaterial.id,
@@ -36938,17 +37551,25 @@ export async function issueMaterial(
       // position here is the `index` step records are stored under, so the
       // tiebreakers are not optional — `createdAt` ties for bulk-minted serials
       // and Postgres breaks a tie by physical row order, which any UPDATE moves.
-      const trackedEntities = await many(
-        db,
-        "trackedEntity",
-        {
-          attributes: contains({
-            "Job Make Method": jobOperation.jobMakeMethodId
-          }),
-          companyId
-        },
-        { orderBy: ["createdAt", "readableId", "id"] }
-      );
+      // A rework job's units are the ones it took from stock, in the order
+      // they were added, as `readOperationUnits` lists them for the MES.
+      const reworkUnits = await getReworkUnitAxis(db, {
+        companyId,
+        jobMakeMethodId: jobOperation.jobMakeMethodId
+      });
+      const trackedEntities = reworkUnits
+        ? { data: reworkUnits }
+        : await many(
+            db,
+            "trackedEntity",
+            {
+              attributes: contains({
+                "Job Make Method": jobOperation.jobMakeMethodId
+              }),
+              companyId
+            },
+            { orderBy: ["createdAt", "readableId", "id"] }
+          );
 
       if (!trackedEntities.data || trackedEntities.data.length === 0) {
         throw new NotFoundError({ message: "Tracked entities not found" });
@@ -38640,6 +39261,7 @@ export async function issueMaterial(
         const reopenedLines = [...reopened].filter(([, n]) => n > 0);
         if (reopenedLines.length > 0) {
           await trx
+            // execution-state write
             .updateTable("jobMaterial")
             .set((eb) => ({
               quantityIssued: sql<number>`greatest(0, ${eb.ref("quantityIssued")} - CASE "id" ${sql.join(
@@ -39002,6 +39624,7 @@ export async function issueMaterial(
             Number(material.quantityIssued) || 0
           );
           await trx
+            // execution-state write
             .updateTable("jobMaterial")
             .set({
               quantityIssued: Math.max(
@@ -39908,6 +40531,7 @@ export async function issueMaterial(
         const totalChildQuantity = roundedChildTotal(children);
 
         await trx
+          // execution-state write
           .updateTable("jobMaterial")
           .set((eb) => ({
             quantityIssued: sql<number>`greatest(0, coalesce(${eb.ref("quantityIssued")}, 0) - ${totalChildQuantity})`

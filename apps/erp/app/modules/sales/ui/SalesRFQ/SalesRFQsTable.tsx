@@ -8,7 +8,8 @@ import {
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
   MenuItem,
-  useDisclosure
+  useDisclosure,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -17,7 +18,6 @@ import {
   LuBookMarked,
   LuCalendar,
   LuMap,
-  LuPencil,
   LuQrCode,
   LuSquareUser,
   LuStar,
@@ -257,7 +257,7 @@ const SalesRFQsTable = memo((props: SalesRFQsTableProps) => {
           shortcut={MENU_ITEM_SHORTCUTS.edit}
           onClick={() => navigate(path.to.salesRfqDetails(row.id!))}
         >
-          <MenuIcon icon={<LuPencil />} />
+          <MenuIcon icon={<EditIcon />} />
           <Trans>Edit</Trans>
         </MenuItem>
         <MenuItem

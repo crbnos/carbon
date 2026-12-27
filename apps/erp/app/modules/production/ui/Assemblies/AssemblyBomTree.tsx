@@ -30,7 +30,8 @@ import {
   TooltipContent,
   TooltipTrigger,
   toast,
-  VStack
+  VStack,
+  EditIcon
 } from "@carbon/react";
 import type { AssemblyGraphIndex, ComponentGroup } from "@carbon/viewer";
 import {
@@ -55,7 +56,6 @@ import {
   LuListPlus,
   LuListX,
   LuMerge,
-  LuPencil,
   LuSearch,
   LuSettings,
   LuSparkles,
@@ -1189,7 +1189,7 @@ function UnitListRow({
         {canUpdate && (
           <IconButton
             aria-label={t`Edit component group ${unit.name}`}
-            icon={<LuPencil />}
+            icon={<EditIcon />}
             variant="ghost"
             size="sm"
             className="md:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus:opacity-100"

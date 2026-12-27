@@ -45,7 +45,8 @@ import {
   useDebounce,
   useDisclosure,
   useShortcutKeyMap,
-  VStack
+  VStack,
+  EditIcon
 } from "@carbon/react";
 import { Editor } from "@carbon/react/Editor";
 import { parseInspectionSpec } from "@carbon/utils/inspection-spec";
@@ -62,7 +63,6 @@ import {
   LuGripVertical,
   LuMaximize2,
   LuMinimize2,
-  LuPencil,
   LuTrash
 } from "react-icons/lu";
 import { useFetcher, useParams } from "react-router";
@@ -601,7 +601,7 @@ function ProcedureStepItem({
                   onEdit(attribute);
                 }}
               >
-                <DropdownMenuIcon icon={<LuPencil />} />
+                <DropdownMenuIcon icon={<EditIcon />} />
                 Edit Step
               </DropdownMenuItem>
               <DropdownMenuItem
@@ -698,7 +698,7 @@ function ProcedureParameterItem({
                   onEdit(parameter);
                 }}
               >
-                <DropdownMenuIcon icon={<LuPencil />} />
+                <DropdownMenuIcon icon={<EditIcon />} />
                 Edit Parameter
               </DropdownMenuItem>
               <DropdownMenuItem

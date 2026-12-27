@@ -34,6 +34,7 @@ cd packages/utils && pnpm exec vitest list src/inspection-entry.test.ts
 - Lots opened at receipt: `postReceipt`. Receipt decisions: `rejectInspection`, `partialInspection`.
 - The hold: `check_inspection_hold` and the other `check_*inspection*` handlers in `packages/database/src/event-system/handlers/`; `lotClaimableAtUnit`.
 - The MES outcome of a Job Operation lot: `apps/mes/app/routes/x+/inspection-lot.$id.disposition.tsx`.
+- The MES lot screen: `@carbon/shop-floor/ui` inspection parts (`packages/shop-floor/src/ui/inspection/`), mounted by `InspectionView` and `ManualInspectionView` (`apps/mes/app/components/Inspection/`). The method editor's shop floor preview draws the same parts on a sample lot.
 - What may be put away: `getReceiptPutAwayStock`, `getReceiptPutAwayLines`.
 
 ## Domain terms

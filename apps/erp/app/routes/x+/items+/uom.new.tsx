@@ -67,9 +67,20 @@ export async function action({ request }: ActionFunctionArgs) {
     );
   }
 
-  // The modal's form reads `{ data, error }` (`UnitOfMeasureForm`).
+  // The modal's form reads `{ data, error }` (`UnitOfMeasureForm`); the
+  // picker that opened it selects the new unit by its code.
   return modal
-    ? data({ data: insertUnitOfMeasure.value, error: null }, { status: 201 })
+    ? data(
+        {
+          data: {
+            id: insertUnitOfMeasure.value.id,
+            code: d.code,
+            name: d.name
+          },
+          error: null
+        },
+        { status: 201 }
+      )
     : redirect(
         `${path.to.uoms}?${getParams(request)}`,
         await flash(request, success("Unit of measure created"))

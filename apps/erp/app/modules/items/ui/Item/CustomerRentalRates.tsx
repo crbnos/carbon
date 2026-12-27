@@ -22,10 +22,11 @@ import {
   Td,
   Th,
   Thead,
-  Tr
+  Tr,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { LuEllipsisVertical, LuPencil, LuTrash } from "react-icons/lu";
+import { LuEllipsisVertical, LuTrash } from "react-icons/lu";
 import { useNavigate } from "react-router";
 import { DateTime, New } from "~/components";
 import Money from "~/components/Money";
@@ -168,7 +169,7 @@ const CustomerRentalRates = ({ itemId, rates }: CustomerRentalRatesProps) => {
                             )
                           }
                         >
-                          <DropdownMenuIcon icon={<LuPencil />} />
+                          <DropdownMenuIcon icon={<EditIcon />} />
                           <Trans>Edit</Trans>
                         </DropdownMenuItem>
                         <DropdownMenuItem

@@ -29,7 +29,8 @@ import {
   Status,
   toast,
   useDisclosure,
-  VStack
+  VStack,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -41,7 +42,6 @@ import {
   LuContainer,
   LuEllipsisVertical,
   LuHash,
-  LuPencil,
   LuPrinter,
   LuRefreshCw,
   LuSettings,
@@ -344,7 +344,7 @@ const KanbansTable = memo(
             {permissions.has(Permissions.Inventory.Kanbans.Edit) && (
               <DropdownMenuItem shortcut={MENU_ITEM_SHORTCUTS.edit} asChild>
                 <Link to={`${path.to.kanban(kanban.id)}?${params}`}>
-                  <DropdownMenuIcon icon={<LuPencil />} />
+                  <DropdownMenuIcon icon={<EditIcon />} />
                   <Trans>Edit</Trans>
                 </Link>
               </DropdownMenuItem>

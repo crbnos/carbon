@@ -10,7 +10,8 @@ import {
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
   MenuItem,
-  useInterval
+  useInterval,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
@@ -20,7 +21,6 @@ import {
   LuCalendar,
   LuClock,
   LuMapPin,
-  LuPencil,
   LuRadar,
   LuTrash,
   LuUser
@@ -234,7 +234,7 @@ const TimecardsTable = memo((props: TimecardsTableProps) => {
               navigate(`${path.to.timecard(row.id!)}?${params.toString()}`)
             }
           >
-            <MenuIcon icon={<LuPencil />} />
+            <MenuIcon icon={<EditIcon />} />
             <Trans>Edit Timecard</Trans>
           </MenuItem>
           <MenuItem

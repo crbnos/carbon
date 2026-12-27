@@ -8,7 +8,8 @@ import {
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
   MenuItem,
-  useDisclosure
+  useDisclosure,
+  EditIcon
 } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -21,7 +22,6 @@ import {
   LuCalendar,
   LuCircleGauge,
   LuGitPullRequestArrow,
-  LuPencil,
   LuSignal,
   LuTrash,
   LuUser
@@ -322,7 +322,7 @@ const ChangeNoticesTable = memo(
                 navigate(path.to.changeNotice(row.id!));
               }}
             >
-              <MenuIcon icon={<LuPencil />} />
+              <MenuIcon icon={<EditIcon />} />
               {t`Edit Change Notice`}
             </MenuItem>
             <MenuItem

@@ -34,7 +34,8 @@ import {
   Th,
   Thead,
   Tr,
-  useViewport
+  useViewport,
+  EditIcon
 } from "@carbon/react";
 import {
   formatDate,
@@ -53,7 +54,6 @@ import {
   LuChevronLeft,
   LuChevronRight,
   LuEllipsisVertical,
-  LuPencil,
   LuPlay,
   LuTrash
 } from "react-icons/lu";
@@ -311,7 +311,7 @@ export default function MESTimecardPage() {
           shortcut={MENU_ITEM_SHORTCUTS.edit}
           onClick={() => startEdit(entry)}
         >
-          <DropdownMenuIcon icon={<LuPencil />} />
+          <DropdownMenuIcon icon={<EditIcon />} />
           <Trans>Edit</Trans>
         </DropdownMenuItem>
         <DropdownMenuItem

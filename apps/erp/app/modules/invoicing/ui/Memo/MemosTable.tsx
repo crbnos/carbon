@@ -7,7 +7,8 @@ import {
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
   MenuItem,
-  useDisclosure
+  useDisclosure,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -19,7 +20,6 @@ import {
   LuEye,
   LuHash,
   LuLandmark,
-  LuPencil,
   LuTrash,
   LuUser
 } from "react-icons/lu";
@@ -98,7 +98,7 @@ const MemosTable = memo((props: MemosTableProps) => {
           }
           onClick={() => navigate(path.to.memo(row.id))}
         >
-          <MenuIcon icon={row.status === "Draft" ? <LuPencil /> : <LuEye />} />
+          <MenuIcon icon={row.status === "Draft" ? <EditIcon /> : <LuEye />} />
           {row.status === "Draft" ? (
             <Trans>Edit Memo</Trans>
           ) : (

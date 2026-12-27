@@ -8,10 +8,11 @@ import {
   Button,
   DropdownMenuIcon,
   DropdownMenuItem,
-  useDisclosure
+  useDisclosure,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { LuBanknote, LuCheckCheck, LuPencil, LuTicketX } from "react-icons/lu";
+import { LuBanknote, LuCheckCheck, LuTicketX } from "react-icons/lu";
 import { Form, Link, useMatch, useNavigation, useParams } from "react-router";
 import { DateTime, EmployeeAvatar } from "~/components";
 import { DocumentPageHeader } from "~/components/DocumentPage";
@@ -128,7 +129,7 @@ const ReimbursementHeader = () => {
           isEditing ? undefined : (
             <>
               {isDraft && canUpdate && (
-                <Button variant="secondary" leftIcon={<LuPencil />} asChild>
+                <Button variant="secondary" leftIcon={<EditIcon />} asChild>
                   <Link to={path.to.reimbursementEdit(reimbursement.id)}>
                     <Trans>Edit</Trans>
                   </Link>

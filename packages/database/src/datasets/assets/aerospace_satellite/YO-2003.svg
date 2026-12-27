@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="steel" x1="0.2" y1="0" x2="0.85" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.34" stop-color="#dfe6ea"/>
+      <stop offset="0.6" stop-color="#9aa2a9"/>
+      <stop offset="1" stop-color="#4e5459"/>
+    </linearGradient>
+    <linearGradient id="side" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#5b6167"/>
+      <stop offset="0.3" stop-color="#c3c9cd"/>
+      <stop offset="0.6" stop-color="#9aa2a9"/>
+      <stop offset="1" stop-color="#4e5459"/>
+    </linearGradient>
+    <linearGradient id="dark" x1="0.2" y1="0" x2="0.85" y2="1">
+      <stop offset="0" stop-color="#6e747a"/>
+      <stop offset="0.55" stop-color="#3b4044"/>
+      <stop offset="1" stop-color="#1a1e21"/>
+    </linearGradient>
+    <radialGradient id="shadow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#000" stop-opacity="0.30"/>
+      <stop offset="0.6" stop-color="#000" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <ellipse cx="512" cy="700" rx="320" ry="50" fill="url(#shadow)"/>
+  <g transform="rotate(-18 512 512)">
+  <path d="M262 452 L742 452 A27 60 0 0 1 742 572 L262 572 A27 60 0 0 1 262 452 Z" fill="url(#steel)" stroke="#41474c" stroke-width="3"/>
+  <path d="M290 452 Q306 512 290 572" fill="none" stroke="#4e5459" stroke-opacity="0.65" stroke-width="5"/>
+  <path d="M314 452 Q330 512 314 572" fill="none" stroke="#4e5459" stroke-opacity="0.65" stroke-width="5"/>
+  <path d="M338 452 Q354 512 338 572" fill="none" stroke="#4e5459" stroke-opacity="0.65" stroke-width="5"/>
+  <path d="M362 452 Q378 512 362 572" fill="none" stroke="#4e5459" stroke-opacity="0.65" stroke-width="5"/>
+  <path d="M386 452 Q402 512 386 572" fill="none" stroke="#4e5459" stroke-opacity="0.65" stroke-width="5"/>
+  <path d="M410 452 Q426 512 410 572" fill="none" stroke="#4e5459" stroke-opacity="0.65" stroke-width="5"/>
+  <path d="M434 452 Q450 512 434 572" fill="none" stroke="#4e5459" stroke-opacity="0.65" stroke-width="5"/>
+  <path d="M458 452 Q474 512 458 572" fill="none" stroke="#4e5459" stroke-opacity="0.65" stroke-width="5"/>
+  <path d="M482 452 Q498 512 482 572" fill="none" stroke="#4e5459" stroke-opacity="0.65" stroke-width="5"/>
+  <path d="M506 452 Q522 512 506 572" fill="none" stroke="#4e5459" stroke-opacity="0.65" stroke-width="5"/>
+  <path d="M530 452 Q546 512 530 572" fill="none" stroke="#4e5459" stroke-opacity="0.65" stroke-width="5"/>
+  <path d="M554 452 Q570 512 554 572" fill="none" stroke="#4e5459" stroke-opacity="0.65" stroke-width="5"/>
+  <path d="M578 452 Q594 512 578 572" fill="none" stroke="#4e5459" stroke-opacity="0.65" stroke-width="5"/>
+  <path d="M602 452 Q618 512 602 572" fill="none" stroke="#4e5459" stroke-opacity="0.65" stroke-width="5"/>
+  <path d="M626 452 Q642 512 626 572" fill="none" stroke="#4e5459" stroke-opacity="0.65" stroke-width="5"/>
+  <path d="M650 452 Q666 512 650 572" fill="none" stroke="#4e5459" stroke-opacity="0.65" stroke-width="5"/>
+  <path d="M674 452 Q690 512 674 572" fill="none" stroke="#4e5459" stroke-opacity="0.65" stroke-width="5"/>
+  <path d="M698 452 Q714 512 698 572" fill="none" stroke="#4e5459" stroke-opacity="0.65" stroke-width="5"/>
+  <path d="M722 452 Q738 512 722 572" fill="none" stroke="#4e5459" stroke-opacity="0.65" stroke-width="5"/>
+  <ellipse cx="742" cy="512" rx="27" ry="60" fill="#dfe6ea" stroke="#41474c" stroke-width="3"/>
+  <path d="M742 484 L754 498 L754 526 L742 540 L730 526 L730 498 Z" fill="#1a1e21"/>
+  </g>
+</svg>

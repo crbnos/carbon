@@ -96,9 +96,9 @@ export async function createBuyer(db: Db, setup: Setup = {}) {
     `.execute(trx);
     if (setup.approver !== undefined) {
       await sql`
-        INSERT INTO "approvalRule" ("documentType", "defaultApproverId", "lowerBoundAmount",
+        INSERT INTO "approvalRule" ("documentType", "approverGroupIds", "lowerBoundAmount",
           "companyId", "createdBy")
-        VALUES ('purchaseOrder', ${setup.approver}, 0, ${companyId}, 'system')
+        VALUES ('purchaseOrder', ARRAY[${setup.approver}]::text[], 0, ${companyId}, 'system')
       `.execute(trx);
     }
     if (setup.pendingRequest) {

@@ -19,7 +19,7 @@ import { getDatabaseClient } from "~/services/database.server";
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(
+  const { caller, client, companyId, userId } = await authorize(
     request,
     Permissions.Parts.ChangeNotices.Edit
   );
@@ -71,6 +71,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     client,
     getDatabaseClient(),
     {
+      inPerson: caller === "session",
       id,
       changeType,
       companyId,

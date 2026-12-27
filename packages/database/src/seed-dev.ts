@@ -15,7 +15,9 @@
  * An email that belongs to no company bootstraps a brand new user + company
  * first, which is what `crbn up` relies on for test@carbon.ms. Every run also
  * adds a second Admin, `<local>+admin2@<domain>` (`devSecondAdminEmail`), so an
- * Admin-approved request can be decided by someone other than the requester.
+ * Admin-approved request can be decided by someone other than the requester,
+ * names the seeded user John Doe, and adds the demo people Jane Smith
+ * (`+jane`) and Maria Garcia (`+maria`) as Admins (`DEV_DEMO_PEOPLE`).
  *
  * After the seed commits it runs MRP and the scheduler through
  * `@carbon/jobs`'s `plan:company` (skip with `--skip-plan`).
@@ -33,9 +35,12 @@ import { fileURLToPath } from "node:url";
 import { getProcessPool } from "./client.ts";
 import {
   bootstrap,
+  DEV_DEMO_PEOPLE,
   DEV_PASSWORD,
+  devAliasEmail,
   devSecondAdminEmail,
-  ensureDevAdmin
+  ensureDevAdmin,
+  nameDevUser
 } from "./datasets/bootstrap.ts";
 import { loadEnv, parseSeedArgs } from "./datasets/cli.ts";
 import { applyDataset, datasetKeys, getDataset } from "./datasets/index.ts";
@@ -76,6 +81,15 @@ async function main() {
       firstName: "Second",
       lastName: "Admin"
     });
+    await nameDevUser(client, userId, { firstName: "John", lastName: "Doe" });
+    for (const person of DEV_DEMO_PEOPLE) {
+      await ensureDevAdmin(client, {
+        companyId,
+        email: devAliasEmail(email, person.alias),
+        firstName: person.firstName,
+        lastName: person.lastName
+      });
+    }
 
     const dataset = getDataset(datasetKey);
     if (!dataset) throw new Error(`Seed: no such dataset: ${datasetKey}`);
@@ -103,6 +117,7 @@ Dev environment seeded successfully!
 
   Email:      ${email}
   2nd Admin:  ${secondAdminEmail}
+  Demo:       ${DEV_DEMO_PEOPLE.map((p) => devAliasEmail(email, p.alias)).join(", ")}
   Password:   ${DEV_PASSWORD} (only set when the user was just created)
   Company ID: ${companyId}
 `);

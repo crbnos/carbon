@@ -11,7 +11,8 @@ import {
   MenuItem,
   Popover,
   PopoverContent,
-  PopoverTrigger
+  PopoverTrigger,
+  EditIcon
 } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -23,7 +24,6 @@ import {
   LuBoxes,
   LuCalendar,
   LuCopy,
-  LuPencil,
   LuSquareUser,
   LuTag,
   LuToggleLeft,
@@ -445,7 +445,7 @@ const PricingRulesTable = memo((props: PricingRulesTableProps) => {
               navigate(`${path.to.pricingRule(row.id)}?${params.toString()}`);
             }}
           >
-            <MenuIcon icon={<LuPencil />} />
+            <MenuIcon icon={<EditIcon />} />
             {t`Edit Pricing Rule`}
           </MenuItem>
           <MenuItem

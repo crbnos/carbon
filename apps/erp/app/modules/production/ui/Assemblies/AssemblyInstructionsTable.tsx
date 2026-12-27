@@ -13,7 +13,8 @@ import {
   PopoverTrigger,
   Status,
   useDisclosure,
-  VStack
+  VStack,
+  EditIcon
 } from "@carbon/react";
 import { getItemById, getItemReadableId } from "@carbon/utils/items";
 import { useLingui } from "@lingui/react/macro";
@@ -27,7 +28,6 @@ import {
   LuCircleCheck,
   LuEllipsisVertical,
   LuGitPullRequest,
-  LuPencil,
   LuSquareStack,
   LuTrash
 } from "react-icons/lu";
@@ -268,7 +268,7 @@ const AssemblyInstructionsTable = memo(
                 navigate(path.to.assemblyInstruction(row.id!));
               }}
             >
-              <MenuIcon icon={<LuPencil />} />
+              <MenuIcon icon={<EditIcon />} />
               Edit Instruction
             </MenuItem>
             <MenuItem

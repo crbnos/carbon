@@ -725,11 +725,19 @@ export const defensePurchasing: PurchasingData = {
       lowerBoundAmount: 25000,
       escalationDays: 3
     },
-    { documentType: "supplier", lowerBoundAmount: 0 }
+    { documentType: "supplier", lowerBoundAmount: 0 },
+    { documentType: "methodChangeRequest", item: "ANT-BLADE-01" }
   ],
   approvalRequests: [
     { purchaseOrder: "po:needs-approval", requestedOffset: -1 },
-    { supplier: "Ironclad Motor Co", requestedOffset: -4 }
+    { supplier: "Ironclad Motor Co", requestedOffset: -4 },
+    {
+      methodRelease: {
+        item: "ANT-BLADE-01",
+        note: "Add a radome bond check to the RF test: two blades came back with lifted radomes."
+      },
+      requestedOffset: -2
+    }
   ],
   supplierBankAccounts: [
     {

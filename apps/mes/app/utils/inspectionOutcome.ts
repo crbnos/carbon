@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { isUnsampleableEntityStatus } from "@carbon/shop-floor";
 import { isUnitOnHold, type UnitHolds } from "./unitHold";
 import { completedAtOperation } from "./workUnit";
 
@@ -26,12 +27,6 @@ export function inspectionEntityEligible(
       (includeHeld && held && entity.status === "Rejected")) &&
     (includeHeld || !held) &&
     !completedAtOperation(entity, operationId)
-  );
-}
-
-export function isUnsampleableEntityStatus(status: string | null | undefined) {
-  return (
-    status === "Consumed" || status === "Rejected" || status === "Scrapped"
   );
 }
 

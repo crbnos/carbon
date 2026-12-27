@@ -12,7 +12,7 @@ import {
 } from "@carbon/react";
 import { getTestId } from "@carbon/testing";
 
-import { useField } from "../hooks";
+import { useField, useFieldId } from "../hooks";
 import { useControlFieldWithValue } from "../internal/controlledValue";
 import { useFormStateContext } from "../internal/formStateContext";
 import { useInlineField } from "../internal/inlineField";
@@ -44,6 +44,7 @@ const SelectControlled = ({
   onConfigure,
   ...props
 }: SelectProps) => {
+  const fieldId = useFieldId(name);
   const { getInputProps, error, isOptional: fieldIsOptional } = useField(name);
   const formState = useFormStateContext();
   const isDisabled = formState.isDisabled || props.isDisabled;
@@ -71,7 +72,7 @@ const SelectControlled = ({
     <FormControl data-testid={getTestId("field", name)} isInvalid={!!error}>
       {label && inlineField.showLabel && (
         <FormLabel
-          htmlFor={name}
+          htmlFor={fieldId}
           isConfigured={isConfigured}
           isOptional={resolvedIsOptional}
           onConfigure={onConfigure}
@@ -81,12 +82,12 @@ const SelectControlled = ({
       )}
       <input
         {...getInputProps({
-          id: name,
+          id: fieldId,
           value: controlValue ?? ""
         })}
         type="hidden"
         name={name}
-        id={name}
+        id={fieldId}
       />
       <SelectBase
         {...props}

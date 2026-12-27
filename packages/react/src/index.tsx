@@ -169,6 +169,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger
 } from "./Dropdown";
+import { EditIcon } from "./EditIcon";
 import {
   Enumerable,
   EnumerableAsText,
@@ -628,6 +629,7 @@ export {
   RichText,
   hasOpenDialog,
   hasWorkInstruction,
+  EditIcon,
   IconButton,
   Input,
   InputGroup,

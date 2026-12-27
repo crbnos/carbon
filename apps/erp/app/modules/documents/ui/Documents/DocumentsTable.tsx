@@ -23,7 +23,8 @@ import {
   PopoverTrigger,
   PrefetchLink,
   useDisclosure,
-  useViewport
+  useViewport,
+  EditIcon
 } from "@carbon/react";
 import { filterEmpty } from "@carbon/utils/arrays";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -36,7 +37,6 @@ import {
   LuDownload,
   LuExternalLink,
   LuFileText,
-  LuPencil,
   LuPin,
   LuRuler,
   LuTag,
@@ -471,7 +471,7 @@ const DocumentsTable = memo(
             disabled={canUpdate(row)}
             onClick={() => edit(row)}
           >
-            <MenuIcon icon={<LuPencil />} />
+            <MenuIcon icon={<EditIcon />} />
             <Trans>Edit</Trans>
           </MenuItem>
           <MenuItem

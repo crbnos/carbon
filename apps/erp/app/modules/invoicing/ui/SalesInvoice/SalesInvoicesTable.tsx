@@ -9,7 +9,8 @@ import {
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
   MenuItem,
-  useDisclosure
+  useDisclosure,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -22,7 +23,6 @@ import {
   LuCreditCard,
   LuDollarSign,
   LuHash,
-  LuPencil,
   LuQrCode,
   LuStar,
   LuTrash,
@@ -413,7 +413,7 @@ const SalesInvoicesTable = memo((props: SalesInvoicesTableProps) => {
           disabled={!permissions.has(Permissions.Invoicing.SalesInvoices.View)}
           onClick={() => navigate(path.to.salesInvoice(row.id!))}
         >
-          <MenuIcon icon={<LuPencil />} />
+          <MenuIcon icon={<EditIcon />} />
           <Trans>Edit</Trans>
         </MenuItem>
         <MenuItem

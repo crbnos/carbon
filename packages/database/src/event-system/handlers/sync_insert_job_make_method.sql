@@ -24,6 +24,9 @@ BEGIN
   )
   RETURNING "id" INTO v_job_make_method_id;
 
+  -- A rework job makes no new units: it reworks units already in stock.
+  IF COALESCE((p_new->>'reworkFromStock')::boolean, false) THEN RETURN; END IF;
+
   INSERT INTO "trackedEntity" (
     "sourceDocument", "sourceDocumentId", "sourceDocumentReadableId",
     "quantity", "status", "companyId", "createdBy", "attributes", "itemId"

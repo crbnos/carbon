@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { useField } from "@carbon/form";
+import { useField, useFieldId } from "@carbon/form";
 import {
   FormControl,
   FormErrorMessage,
@@ -24,6 +24,7 @@ export type EmployeesProps = {
 } & UserSelectProps;
 
 const Employees = ({ name, label, helperText, ...props }: EmployeesProps) => {
+  const fieldId = useFieldId(name);
   const {
     error,
     defaultValue,
@@ -40,7 +41,7 @@ const Employees = ({ name, label, helperText, ...props }: EmployeesProps) => {
   return (
     <FormControl data-testid={getTestId("field", name)} isInvalid={!!error}>
       {label && (
-        <FormLabel htmlFor={name} isOptional={fieldIsOptional}>
+        <FormLabel htmlFor={fieldId} isOptional={fieldIsOptional}>
           {label}
         </FormLabel>
       )}

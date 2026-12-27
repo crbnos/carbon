@@ -21,7 +21,7 @@ import { getDatabaseClient } from "~/services/database.server";
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(
+  const { caller, client, companyId, userId } = await authorize(
     request,
     Permissions.Parts.ChangeNotices.Edit
   );
@@ -63,6 +63,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
       );
     }
     const add = await addChangeNoticeAffectedItem(client, getDatabaseClient(), {
+      inPerson: caller === "session",
       changeNoticeId: changeOrderId,
       changeType: "New Part",
       // A net-new affected item is always a Part.
@@ -103,6 +104,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
   }
 
   const add = await addChangeNoticeAffectedItem(client, getDatabaseClient(), {
+    inPerson: caller === "session",
     changeNoticeId: changeOrderId,
     itemId,
     changeType,

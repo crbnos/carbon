@@ -9,14 +9,15 @@ import {
   CardHeader,
   CardTitle,
   HStack,
-  useDisclosure
+  useDisclosure,
+  EditIcon
 } from "@carbon/react";
 import { Trans } from "@lingui/react/macro";
 
 import { Permissions } from "@carbon/database/access";
 import { useCallback, useState } from "react";
 import { IoMdAdd } from "react-icons/io";
-import { LuPencil, LuTrash } from "react-icons/lu";
+import { LuTrash } from "react-icons/lu";
 import { Outlet, useNavigate, useParams } from "react-router";
 import { Contact, New } from "~/components";
 import { ConfirmDelete } from "~/components/Modals";
@@ -47,7 +48,7 @@ const CustomerContacts = ({ contacts }: CustomerContactsProps) => {
         label: permissions.has(Permissions.Sales.Customers.Edit)
           ? "Edit Contact"
           : "View Contact",
-        icon: <LuPencil />,
+        icon: <EditIcon />,
         onClick: () => {
           navigate(contact.id);
         }

@@ -72,6 +72,8 @@ type ToolFormProps = {
   type?: "card" | "modal";
   open?: boolean;
   onClose?: () => void;
+  /** A modal's tool, once saved. */
+  onCreated?: (id: string) => void;
 };
 
 const SIZE_LIMIT = getFileSizeLimit("CAD_MODEL_UPLOAD");
@@ -84,7 +86,8 @@ const ToolForm = ({
   initialValues,
   type = "card",
   open = true,
-  onClose
+  onClose,
+  onCreated
 }: ToolFormProps) => {
   const { t } = useLingui();
   const { company } = useUser();
@@ -95,8 +98,10 @@ const ToolForm = ({
   // A modal closed by hand mid-save already ran onClose: skip it and the toast.
   // A failed save shows the route's flash, so there is no onError.
   const fetcher = useAction<PostgrestResponse<{ id: string }>>({
-    onSuccess: () => {
+    onSuccess: (result) => {
       if (type !== "modal" || !open) return;
+      const created = (result as { data?: { id?: unknown } | null }).data;
+      if (created && typeof created.id === "string") onCreated?.(created.id);
       onClose?.();
       toast.success(t`Created tool`);
     }
@@ -217,7 +222,7 @@ const ToolForm = ({
     initialValues.replenishmentSystem ?? "Buy"
   );
   const [defaultMethodType, setDefaultMethodType] = useState<string>(
-    initialValues.defaultMethodType ?? "Purchase to Order"
+    initialValues.defaultMethodType ?? "Pull from Inventory"
   );
   const itemReplenishmentSystemOptions =
     itemReplenishmentSystems.map((itemReplenishmentSystem) => ({
@@ -312,11 +317,12 @@ const ToolForm = ({
                   options={itemReplenishmentSystemOptions}
                   onChange={(newValue) => {
                     setReplenishmentSystem(newValue?.value ?? "Buy");
-                    if (newValue?.value === "Buy") {
-                      setDefaultMethodType("Purchase to Order");
-                    } else {
-                      setDefaultMethodType("Make to Order");
-                    }
+                    // A bought tool is kept in stock and checked out.
+                    setDefaultMethodType(
+                      newValue?.value === "Make"
+                        ? "Make to Order"
+                        : "Pull from Inventory"
+                    );
                   }}
                 />
                 <Select
@@ -332,7 +338,9 @@ const ToolForm = ({
                   replenishmentSystem={replenishmentSystem}
                   value={defaultMethodType}
                   onChange={(newValue) =>
-                    setDefaultMethodType(newValue?.value ?? "Purchase to Order")
+                    setDefaultMethodType(
+                      newValue?.value ?? "Pull from Inventory"
+                    )
                   }
                 />
 

@@ -9,7 +9,8 @@ import {
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
   MenuItem,
-  useDisclosure
+  useDisclosure,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -20,7 +21,6 @@ import {
   LuCoins,
   LuEye,
   LuHash,
-  LuPencil,
   LuTrash,
   LuUser
 } from "react-icons/lu";
@@ -79,7 +79,7 @@ const PaymentsTable = memo((props: PaymentsTableProps) => {
           }
           onClick={() => navigate(path.to.payment(row.id))}
         >
-          <MenuIcon icon={row.status === "Draft" ? <LuPencil /> : <LuEye />} />
+          <MenuIcon icon={row.status === "Draft" ? <EditIcon /> : <LuEye />} />
           {row.status === "Draft" ? (
             <Trans>Edit Payment</Trans>
           ) : (

@@ -2,12 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { useCarbon } from "@carbon/auth";
-import type { Database } from "@carbon/database";
 import { Permissions } from "@carbon/database/access";
 import { Button, HStack } from "@carbon/react";
-import { patchOf } from "@carbon/utils/object";
 import { useLingui } from "@lingui/react/macro";
+import type { PostgrestSingleResponse } from "@supabase/supabase-js";
 import type { ColumnDef } from "@tanstack/react-table";
 import { memo, useCallback, useMemo } from "react";
 import { AiOutlinePartition } from "react-icons/ai";
@@ -25,7 +23,7 @@ import { useFetcher, useFetchers, useParams } from "react-router";
 import { Hyperlink, Table } from "~/components";
 import { EditableNumber } from "~/components/Editable";
 import { Enumerable } from "~/components/Enumerable";
-import { usePermissions, useUser } from "~/hooks";
+import { usePermissions } from "~/hooks";
 import type { JobOperation } from "~/modules/production/types";
 import { operationTypes } from "~/modules/shared/shared.models";
 import { path } from "~/utils/path";
@@ -39,13 +37,6 @@ type JobOperationsTableProps = {
   // Whether a scrap approval rule is on: Qty. Scrapped is then not typed here.
   scrapNeedsApproval: boolean;
 };
-
-const editableOperationQuantities = [
-  "operationQuantity",
-  "quantityScrapped",
-  "quantityComplete",
-  "quantityReworked"
-] as const;
 
 const JobOperationsTable = memo((props: JobOperationsTableProps) => {
   const { data, count, nextCursor, scrapNeedsApproval } = props;
@@ -161,23 +152,18 @@ const JobOperationsTable = memo((props: JobOperationsTableProps) => {
     ];
   }, [jobId, t]);
 
-  const { carbon } = useCarbon();
-  const { id: userId } = useUser();
   const onCellEdit = useCallback(
-    async (id: string, value: unknown, row: JobOperation) => {
-      if (!carbon) throw new Error("Carbon client not found");
-      const field = editableOperationQuantities.find((name) => name === id);
-      if (!field || typeof value !== "number") {
-        throw new Error(`${id} cannot be set to ${String(value)}`);
-      }
-      const patch: Database["public"]["Tables"]["jobOperation"]["Update"] =
-        patchOf(field, value);
-      return await carbon
-        .from("jobOperation")
-        .update({ ...patch, updatedBy: userId })
-        .eq("id", row.id!);
+    async (column: string, value: unknown, row: JobOperation) => {
+      const response = await fetch(path.to.jobOperationQuantity(row.id!), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ column, value: Number(value) })
+      });
+      return {
+        error: response.ok ? null : new Error("Failed to save the quantity")
+      } as unknown as PostgrestSingleResponse<unknown>;
     },
-    [carbon, userId]
+    []
   );
 
   // While a scrap rule is on, scrap is recorded on the job's Quantities, which

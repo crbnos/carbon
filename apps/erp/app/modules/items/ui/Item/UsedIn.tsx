@@ -29,7 +29,8 @@ import {
   TooltipContent,
   TooltipTrigger,
   useDisclosure,
-  VStack
+  VStack,
+  EditIcon
 } from "@carbon/react";
 import { getReadableIdWithRevision } from "@carbon/utils/items";
 import type { MessageDescriptor } from "@lingui/core";
@@ -41,7 +42,6 @@ import { flushSync } from "react-dom";
 import {
   LuChevronRight,
   LuEllipsisVertical,
-  LuPencil,
   LuPlus,
   LuSearch,
   LuShieldX,
@@ -430,7 +430,7 @@ export function RevisionsItem({
                             });
                           }}
                         >
-                          <DropdownMenuIcon icon={<LuPencil />} />
+                          <DropdownMenuIcon icon={<EditIcon />} />
                           Edit
                         </DropdownMenuItem>
                         <DropdownMenuItem
@@ -663,12 +663,7 @@ function getUseInLink(
       if (!child.documentId) return "#";
       return path.to.maintenanceDispatch(child.documentId);
     case "methodMaterials":
-      if (!child.documentId || !child.itemType) return "#";
-      return getPathToMakeMethod(
-        child.itemType,
-        child.documentParentId!,
-        child.documentId
-      );
+      return getPathToMakeMethod(child.documentId);
     case "purchaseOrderLines":
       if (!child.documentId) return "#";
       return path.to.purchaseOrder(child.documentId);

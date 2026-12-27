@@ -9,7 +9,8 @@ import {
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
   MenuItem,
-  useDisclosure
+  useDisclosure,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -22,7 +23,6 @@ import {
   LuClock,
   LuFileText,
   LuHash,
-  LuPencil,
   LuTrash,
   LuUser
 } from "react-icons/lu";
@@ -399,7 +399,7 @@ const ShipmentsTable = memo((props: ShipmentsTableProps) => {
               );
             }}
           >
-            <MenuIcon icon={<LuPencil />} />
+            <MenuIcon icon={<EditIcon />} />
             {row.postingDate ? t`View Shipment` : t`Edit Shipment`}
           </MenuItem>
           <MenuItem

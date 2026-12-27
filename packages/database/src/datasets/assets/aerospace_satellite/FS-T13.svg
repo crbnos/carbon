@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="steel" x1="0.2" y1="0" x2="0.85" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.34" stop-color="#dfe6ea"/>
+      <stop offset="0.6" stop-color="#9aa2a9"/>
+      <stop offset="1" stop-color="#4e5459"/>
+    </linearGradient>
+    <linearGradient id="side" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#5b6167"/>
+      <stop offset="0.3" stop-color="#c3c9cd"/>
+      <stop offset="0.6" stop-color="#9aa2a9"/>
+      <stop offset="1" stop-color="#4e5459"/>
+    </linearGradient>
+    <linearGradient id="dark" x1="0.2" y1="0" x2="0.85" y2="1">
+      <stop offset="0" stop-color="#6e747a"/>
+      <stop offset="0.55" stop-color="#3b4044"/>
+      <stop offset="1" stop-color="#1a1e21"/>
+    </linearGradient>
+    <radialGradient id="shadow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#000" stop-opacity="0.30"/>
+      <stop offset="0.6" stop-color="#000" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <ellipse cx="480" cy="770" rx="320" ry="50" fill="url(#shadow)"/>
+
+  <path d="M560 420 L640 420 L660 700 L580 710 Z" fill="url(#side)" stroke="#41474c" stroke-width="3"/>
+  <path d="M584 706 L656 698 L660 750 L590 756 Z" fill="url(#steel)" stroke="#41474c" stroke-width="3"/>
+  <path d="M594 756 L656 750 L656 772 L596 778 Z" fill="url(#dark)" stroke="#41474c" stroke-width="3"/>
+  <path d="M520 430 Q498 540 538 640 L560 630 Q530 540 548 430 Z" fill="url(#dark)" stroke="#41474c" stroke-width="3"/>
+  <path d="M370 360 L640 360 Q672 360 672 392 L672 430 L370 430 Z" fill="url(#steel)" stroke="#41474c" stroke-width="3"/>
+  <rect x="160" y="384" width="212" height="22" fill="url(#steel)" stroke="#41474c" stroke-width="3"/>
+  <rect x="136" y="387" width="26" height="16" rx="3" fill="url(#dark)" stroke="#41474c" stroke-width="3"/>
+  <rect x="340" y="374" width="32" height="42" fill="url(#side)" stroke="#41474c" stroke-width="3"/>
+  <path d="M384 372 L650 372" stroke="#ffffff" stroke-opacity="0.4" stroke-width="3"/>
+</svg>

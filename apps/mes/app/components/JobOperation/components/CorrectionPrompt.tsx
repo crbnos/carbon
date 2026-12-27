@@ -16,6 +16,7 @@ import {
   ModalTitle,
   VStack
 } from "@carbon/react";
+import { CorrectionSummary } from "@carbon/shop-floor/ui";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { triggerCorrectionValidator } from "#/services/models";
 import type { CorrectionSuggestion } from "#/services/operations.service";
@@ -88,16 +89,13 @@ export function CorrectionPrompt({
         />
         <VStack spacing={4}>
           {correction && (
-            <div className="flex w-full flex-col rounded-md border p-3">
-              <span className="font-medium">{correction.name}</span>
-              <span className="text-sm text-muted-foreground">
-                {correction.returnTo === "Continue"
-                  ? t`Then continues to the next operation`
-                  : t`Then re-inspects here`}
-                {correction.maxAttempts !== null &&
-                  ` · ${t`Used ${correction.uses} of ${correction.maxAttempts}`}`}
-              </span>
-            </div>
+            <CorrectionSummary
+              name={correction.name}
+              returnTo={correction.returnTo}
+              targetOperation={correction.targetOperationPosition}
+              uses={correction.uses}
+              maxAttempts={correction.maxAttempts}
+            />
           )}
           {overLimit && (
             <Alert variant="destructive">

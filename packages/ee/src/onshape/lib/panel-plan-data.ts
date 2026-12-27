@@ -162,7 +162,8 @@ export async function loadReleasedRevisions(
 }
 
 /**
- * Per item with an Active method, the Draft a push would reuse. Throws on a
+ * Per item with an Active method, the Draft a push would reuse, never one
+ * waiting on its release. Throws on a
  * failed read, which would otherwise make every push mint another version.
  */
 export async function loadReusableDrafts(
@@ -188,7 +189,31 @@ export async function loadReusableDrafts(
       `Failed to read Draft make methods: ${drafts.error.message}`
     );
   }
-  const draftIds = (drafts.data ?? []).map((draft) => draft.id);
+  // A Draft waiting on its release holds still for its approver: the push
+  // makes a new Draft rather than reuse it. Release requests are service-only.
+  const pending = await selectInBatches(
+    (drafts.data ?? []).map((draft) => draft.id),
+    (batch) =>
+      serviceRole
+        .from("approvalRequest")
+        .select("documentId")
+        .eq("companyId", companyId)
+        .eq("documentType", "methodRelease")
+        .eq("status", "Pending")
+        .in("documentId", batch)
+  );
+  if (pending.error) {
+    throw new Error(
+      `Failed to read the release requests: ${pending.error.message}`
+    );
+  }
+  const releasePending = new Set(
+    (pending.data ?? []).map((request) => request.documentId)
+  );
+  const open = (drafts.data ?? []).filter(
+    (draft) => !releasePending.has(draft.id)
+  );
+  const draftIds = open.map((draft) => draft.id);
   const markers = await selectInBatches(draftIds, (batch) =>
     serviceRole
       .from("externalIntegrationMapping")
@@ -212,7 +237,7 @@ export async function loadReusableDrafts(
   }));
 
   const draftsByItemId = new Map<string, DraftCandidate[]>();
-  for (const draft of drafts.data ?? []) {
+  for (const draft of open) {
     if (!draft.itemId) continue;
     const list = draftsByItemId.get(draft.itemId) ?? [];
     list.push({

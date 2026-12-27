@@ -4,6 +4,7 @@
 
 import { unique } from "@carbon/testing/helpers";
 import { kanbanForm } from "../records/inventory/kanban.ts";
+import type { MethodPart } from "../records/items/method.ts";
 import { type Carbon, test } from "../test.ts";
 
 test.describe("inventory.non-nettable-storage", () => {
@@ -156,7 +157,7 @@ test.describe("inventory.non-nettable-storage", () => {
  *  with no stock, so its picking list stays open. */
 async function jobTaking(
   carbon: Carbon,
-  material: { readableId: string },
+  material: MethodPart,
   quantity: number
 ) {
   const part = await carbon.part.create({ replenishmentSystem: "Make" });

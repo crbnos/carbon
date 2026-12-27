@@ -26,6 +26,8 @@ export const approvalDocumentType = [
   "changeOrder",
   "purchaseOrderForceDelete",
   "documentForceDelete",
+  "methodChangeRequest",
+  "methodRelease",
   "scrap"
 ] as const;
 
@@ -40,8 +42,16 @@ export const approvalDocumentTypeLabel: Record<ApprovalDocumentType, string> = {
   changeOrder: "Change Notice",
   purchaseOrderForceDelete: "Purchase Order Force Delete",
   documentForceDelete: "Force Delete",
+  methodChangeRequest: "Method change",
+  methodRelease: "Method release",
   scrap: "Scrap"
 };
+
+/**
+ * Document types whose approval runs ERP work the generic approve cannot: a
+ * method release activates the version. Their own operations decide them.
+ */
+export const documentDecidedTypes: ApprovalDocumentType[] = ["methodRelease"];
 
 /**
  * Document types approved by the company's Admins (other than the one who
@@ -101,7 +111,7 @@ export function listedPersonCanApprove(person: {
   });
 }
 
-export type RuleApproverField = "approverGroupIds" | "defaultApproverId";
+export type RuleApproverField = "approverGroupIds";
 
 /**
  * Field errors for the approvers a rule names, empty when every one may
@@ -110,10 +120,7 @@ export type RuleApproverField = "approverGroupIds" | "defaultApproverId";
  * found.
  */
 export function ruleApproverFieldErrors(
-  rule: {
-    approverGroupIds?: string[] | null;
-    defaultApproverId?: string | null;
-  },
+  rule: { approverGroupIds?: string[] | null },
   groupIds: ReadonlySet<string>,
   people: ReadonlyMap<string, RuleApprover>
 ): Partial<Record<RuleApproverField, string>> {
@@ -123,10 +130,6 @@ export function ruleApproverFieldErrors(
   );
   const approversError = approverError(approvers, people);
   if (approversError) errors.approverGroupIds = approversError;
-  if (rule.defaultApproverId) {
-    const defaultError = approverError([rule.defaultApproverId], people);
-    if (defaultError) errors.defaultApproverId = defaultError;
-  }
   return errors;
 }
 
@@ -207,9 +210,10 @@ export const approvalRuleValidator = z.object({
   approverGroupIds: z.array(
     z.string().min(1, { message: "Invalid selection" })
   ),
-  defaultApproverId: zfd.text(z.string().optional()),
   // 0 is a real floor: every document of the type needs approval.
   lowerBoundAmount: zfd.numeric(z.number().min(0).default(0)).optional(),
+  /** Scopes a `methodChangeRequest` rule to one item; empty is the fallback rule. */
+  itemId: zfd.text(z.string().optional()),
   enabled: zfd.checkbox()
 });
 

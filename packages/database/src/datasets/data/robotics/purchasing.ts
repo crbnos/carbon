@@ -732,11 +732,19 @@ export const roboticsPurchasing: PurchasingData = {
       lowerBoundAmount: 25000,
       escalationDays: 3
     },
-    { documentType: "supplier", lowerBoundAmount: 0 }
+    { documentType: "supplier", lowerBoundAmount: 0 },
+    { documentType: "methodChangeRequest", item: "ARM-LINK-001" }
   ],
   approvalRequests: [
     { purchaseOrder: "po:needs-approval", requestedOffset: -1 },
-    { supplier: "Voltaic Drive Systems", requestedOffset: -4 }
+    { supplier: "Voltaic Drive Systems", requestedOffset: -4 },
+    {
+      methodRelease: {
+        item: "ARM-LINK-001",
+        note: "Torque-mark the drive module bolts so the next station can see they were checked."
+      },
+      requestedOffset: -2
+    }
   ],
   supplierBankAccounts: [
     {

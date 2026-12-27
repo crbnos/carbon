@@ -77,6 +77,19 @@ export const JOBS: JobSpec[] = [
     priority: 12
   },
   {
+    // Reseal two stocked cylinders that weep at the rod seal.
+    key: "rework-cylinder",
+    item: "CYL-HYD-40",
+    status: "Planned",
+    quantity: 2,
+    deadlineType: "Soft Deadline",
+    dueDateOffset: 14,
+    reworkUnits: [
+      { readableId: "CYL40-SN-0105", quantity: 1 },
+      { readableId: "CYL40-SN-0106", quantity: 1 }
+    ]
+  },
+  {
     key: "draft",
     item: "MCH-END-CAP",
     status: "Draft",

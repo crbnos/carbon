@@ -18,7 +18,7 @@ import {
   TooltipTrigger,
   VStack
 } from "@carbon/react";
-import { useLingui } from "@lingui/react/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { nanoid } from "nanoid";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -176,8 +176,8 @@ export function SlidePinOverlay({ pins }: { pins: SlideAnnotation[] }) {
  * slide shows the picture with its numbered pins; a model slide shows the 3D model's
  * thumbnail (or a placeholder) with a 3D badge — pins are image-only. Shared by the
  * create form (draft buffer, attached after the step is saved) and the edit form
- * (persisted immediately via the slide routes). Used by both the item method editor
- * (BillOfProcess) and the job editor (JobBillOfProcess).
+ * (persisted immediately via the slide routes). Used by the method editor
+ * (InspectorStep) and job assemblies (AssemblyStepSlides).
  */
 export function SlidesEditor({
   slides,
@@ -189,7 +189,8 @@ export function SlidesEditor({
   onModelFileChange,
   onRemove,
   onCaptionBlur,
-  onAnnotationsChange
+  onAnnotationsChange,
+  variant = "standalone"
 }: {
   slides: EditorSlide[];
   isDisabled: boolean;
@@ -202,6 +203,8 @@ export function SlidesEditor({
   onRemove: (index: number) => void;
   onCaptionBlur: (index: number, caption: string) => void;
   onAnnotationsChange: (index: number, annotations: SlideAnnotation[]) => void;
+  /** "section": inside a titled section, so no label or top rule of its own. */
+  variant?: "standalone" | "section";
 }) {
   const { t } = useLingui();
   const [annotatingIndex, setAnnotatingIndex] = useState<number | null>(null);
@@ -243,10 +246,22 @@ export function SlidesEditor({
     <VStack
       ref={containerRef}
       spacing={2}
-      className="w-full col-span-2 max-md:col-span-full border-t pt-4"
+      className={cn(
+        "w-full col-span-2 max-md:col-span-full",
+        variant === "standalone" && "border-t pt-4"
+      )}
     >
-      <div className="flex w-full items-center justify-between">
-        <Label className="text-xs text-muted-foreground">Slides</Label>
+      <div
+        className={cn(
+          "flex w-full items-center",
+          variant === "standalone" ? "justify-between" : "justify-end"
+        )}
+      >
+        {variant === "standalone" && (
+          <Label className="text-xs text-muted-foreground">
+            <Trans>Slides</Trans>
+          </Label>
+        )}
         {!isDisabled && (
           <div className="flex items-center gap-2">
             <input

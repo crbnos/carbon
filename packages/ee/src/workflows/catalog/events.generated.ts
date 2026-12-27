@@ -1166,7 +1166,8 @@ export const WORKFLOW_ENTITIES: Record<string, Record<string, ValueType>> = {
     receiveToProjectStock: { kind: "primitive", of: "boolean" },
     planningGroupId: { kind: "primitive", of: "string" },
     customerContractLineId: { kind: "primitive", of: "string" },
-    createdByMrp: { kind: "primitive", of: "boolean" }
+    createdByMrp: { kind: "primitive", of: "boolean" },
+    reworkFromStock: { kind: "primitive", of: "boolean" }
   },
   jobOperation: {
     id: { kind: "primitive", of: "string" },
@@ -1214,7 +1215,9 @@ export const WORKFLOW_ENTITIES: Record<string, Record<string, ValueType>> = {
     readyAt: { kind: "primitive", of: "date" },
     inspectionDocumentId: { kind: "primitive", of: "string" },
     projectedCompletionAt: { kind: "primitive", of: "date" },
-    jobOperationBatchId: { kind: "primitive", of: "string" }
+    jobOperationBatchId: { kind: "primitive", of: "string" },
+    lineageId: { kind: "primitive", of: "string" },
+    operationVersion: { kind: "primitive", of: "number" }
   },
   kanban: {
     id: { kind: "primitive", of: "string" },

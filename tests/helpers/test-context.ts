@@ -81,7 +81,8 @@ export function testContext({
   caller = unreachable("caller's client"),
   system = unreachable("service-role client"),
   pg = unreachable("database"),
-  kv = unreachable("cache")
+  kv = unreachable("cache"),
+  inPerson = actor.type === "user"
 }: {
   actor?: Actor;
   company?: { id: string; groupId: string };
@@ -89,6 +90,8 @@ export function testContext({
   system?: unknown;
   pg?: unknown;
   kv?: unknown;
+  /** A person in the app, as an employee is unless the test says it is their AI client. */
+  inPerson?: boolean;
 } = {}) {
   return createServiceContext({
     actor,
@@ -96,6 +99,7 @@ export function testContext({
     caller: caller as never,
     system: () => system as never,
     pg: () => pg as never,
-    kv: () => kv as never
+    kv: () => kv as never,
+    inPerson
   });
 }

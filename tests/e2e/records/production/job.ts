@@ -12,15 +12,19 @@ import {
 } from "@carbon/testing/helpers";
 import type {
   bulkJobValidator,
-  jobMaterialValidator,
   jobCompleteValidator,
   jobValidator
 } from "~/modules/production/production.models";
+import {
+  addMethodPart,
+  type MethodPart,
+  openMethod,
+  saveMethod,
+  selectRow
+} from "../items/method.ts";
 import { laterDate } from "../made-up.ts";
 
 export const newJob = form<TestFormInput<typeof jobValidator>>("job");
-const newMaterial =
-  form<TestFormInput<typeof jobMaterialValidator>>("job.material");
 const completion =
   form<TestFormInput<typeof jobCompleteValidator>>("job.complete");
 
@@ -57,20 +61,33 @@ export class Job extends TestRecord<Made<typeof create>> {
   }
 
   /** Adds `quantity` of a part from stock to what one of the job takes,
-   *  used at its first operation or at the one described `operation`. */
+   *  used at the one operation described `operation`, or at none: the job
+   *  issues those at its first. */
   async addMaterial(input: {
-    part: { readableId: string };
+    part: MethodPart;
     quantity: number;
     operation?: string;
   }) {
     await this.app.goto(this.page);
-    await this.ui.press("Add Item");
-    if (input.operation) await this.ui.press("Expand Operation");
-    await this.ui.save(newMaterial, {
-      itemId: input.part.readableId,
-      quantity: input.quantity,
-      jobOperationId: input.operation
-    });
+    await addMethodPart(this.ui, input);
+  }
+
+  /** Sets the labor time of each operation on its method, then saves every
+   *  change as one revision. */
+  async retimeOperations(
+    times: {
+      operation: { entered: { description: string } };
+      laborTime: number;
+    }[]
+  ) {
+    const { ui } = this;
+    await this.app.goto(this.page);
+    await openMethod(ui);
+    for (const { operation, laborTime } of times) {
+      await selectRow(ui, operation.entered.description);
+      await ui.type("Labor", laborTime);
+    }
+    await saveMethod(ui);
   }
 
   /** Releases the job to the shop floor. A job needs an operation first. */
@@ -205,6 +222,38 @@ export class BulkJobs extends TestRecord<Made<typeof createBulkJobs>> {
         `/x/production/jobs?filter=itemId:eq:${this.made.part.id}`
       );
       await this.ui.sees(...dates);
+    }
+  };
+}
+
+async function createReworkJob(
+  { app, ui }: RecordContext,
+  { part, serial }: { part: { readableId: string }; serial: string }
+) {
+  await app.goto("/x/job/new");
+  await ui.press("Rework");
+  const rework = ui.form("job.rework");
+  await rework.choose("Item", part.readableId);
+  await rework.press("Add unit");
+  await rework.choose("Serial or lot", serial);
+  await rework.submit();
+  return {
+    id: await ui.recordId("job"),
+    readableId: await ui.title(),
+    serial
+  };
+}
+
+/** A job that reworks a serial already in stock. */
+export class ReworkJob extends TestRecord<Made<typeof createReworkJob>> {
+  static readonly recordName = "reworkJob";
+  static readonly create = createReworkJob;
+
+  readonly assert = {
+    /** Its page marks it a rework job and lists the serial it takes. */
+    reworks: async () => {
+      await this.app.goto(`/x/job/${this.made.id}/details`);
+      await this.ui.sees("Rework", "Units to rework", this.made.serial);
     }
   };
 }

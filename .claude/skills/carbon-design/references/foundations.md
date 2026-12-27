@@ -170,7 +170,7 @@ Shadows: recipe shadows (`shadow-button-base`, dark inset stacks) live in primit
 | Person (created by, assignee) | `LuUser`; customer `LuSquareUser`; supplier `LuContainer` |
 | Quantity / number | `LuHash` |
 | Location | `LuMapPin`; tags `LuTag`; item group `LuGroup`; email `LuMail` |
-| Edit / Delete | `LuPencil` / `LuTrash` |
+| Edit / Delete | `EditIcon` (`@carbon/react`, never a pencil) / `LuTrash` |
 | Add | `LuCirclePlus` (buttons), `LuPlus` (compact) |
 | More options | `LuEllipsisVertical` (never horizontal) |
 | Explorer / Properties toggles | `LuPanelLeft` / `LuPanelRight` |

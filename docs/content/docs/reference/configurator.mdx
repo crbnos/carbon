@@ -28,7 +28,7 @@ Parameters can be sorted into **groups** so the order form reads as sections (Di
 
 A **rule** binds a method field to code that computes its value from the parameters (`configurationRuleValidator`, `items.models.ts:369`).
 
-Rules attach per-field right on the embedded [method](/docs/reference/methods) editors. On the bill of materials each component exposes configurable fields — `itemId` (swap the component), `quantity`, `unitOfMeasureCode`, and `methodType` (`BillOfMaterial.tsx:841,866,890,1043`); on the bill of process, operation fields like the work center, process, and setup/labor/machine times. A field with a rule shows a "configured" marker instead of a static value.
+Rules attach per-field in the [method editor](/docs/reference/methods): select a row of a configurable item's method and each field that takes a rule shows a rule button (`InspectorRules.tsx`). A component exposes `itemId` (swap the component), `quantity`, `unitOfMeasureCode`, and `methodType`; an operation exposes fields like the work center, process, and setup/labor/machine times. A field with a rule shows a "configured" marker instead of a static value.
 
 You author the code in a **Monaco editor** (`ConfigurationEditor.tsx`) that generates the function skeleton and type definitions for you from the parameters, with a **Run** button to test the output before saving. The code is the body of a `configure(params)` function; `params` holds your parameters by key, and you `return` the value for that field:
 

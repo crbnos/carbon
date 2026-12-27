@@ -15,8 +15,6 @@ export async function action(args: ActionFunctionArgs) {
   const { api } = await authorize(args.request);
   const result = await api.items.createMethodVersion(input.data);
   if (result.error) return result;
-  const { id, itemId, type } = result.data;
-  // Only parts, tools and services have make methods.
-  const methodItemType = type as Parameters<typeof getPathToMakeMethod>[0];
-  throw redirect(getPathToMakeMethod(methodItemType, itemId, id));
+  // The new Draft opens in the method editor.
+  throw redirect(getPathToMakeMethod(result.data.id));
 }

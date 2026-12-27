@@ -27,7 +27,7 @@ async function gatedNotice(
       .insertInto("approvalRule")
       .values({
         documentType: "changeOrder",
-        defaultApproverId: USER,
+        approverGroupIds: [USER],
         companyId: company.companyId,
         createdBy: USER
       })

@@ -3,7 +3,12 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Permissions } from "@carbon/database/access";
-import { MENU_ITEM_SHORTCUTS, MenuIcon, MenuItem } from "@carbon/react";
+import {
+  MENU_ITEM_SHORTCUTS,
+  MenuIcon,
+  MenuItem,
+  EditIcon
+} from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { memo, useCallback, useMemo } from "react";
@@ -12,7 +17,6 @@ import {
   LuCalendar,
   LuChartNoAxesColumnIncreasing,
   LuMapPin,
-  LuPencil,
   LuServer,
   LuShieldCheck,
   LuSquareUser,
@@ -223,7 +227,7 @@ const ServiceJobsTable = memo(({ data, count }: ServiceJobsTableProps) => {
         shortcut={MENU_ITEM_SHORTCUTS.edit}
         onClick={() => navigate(path.to.serviceJob(row.id))}
       >
-        <MenuIcon icon={<LuPencil />} />
+        <MenuIcon icon={<EditIcon />} />
         <Trans>Edit Job</Trans>
       </MenuItem>
     ),

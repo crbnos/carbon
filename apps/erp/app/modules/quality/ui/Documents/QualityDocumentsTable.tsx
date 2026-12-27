@@ -15,7 +15,8 @@ import {
   PopoverContent,
   PopoverTrigger,
   toast,
-  useDisclosure
+  useDisclosure,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -27,7 +28,6 @@ import {
   LuEllipsisVertical,
   LuFolderUp,
   LuGitPullRequest,
-  LuPencil,
   LuTag,
   LuTrash,
   LuUser
@@ -206,7 +206,7 @@ const QualityDocumentsTable = memo(
                 navigate(`${path.to.qualityDocument(row.id!)}`);
               }}
             >
-              <MenuIcon icon={<LuPencil />} />
+              <MenuIcon icon={<EditIcon />} />
               Edit Document
             </MenuItem>
             <MenuItem

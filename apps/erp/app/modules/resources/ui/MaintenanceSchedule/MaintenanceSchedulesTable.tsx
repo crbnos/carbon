@@ -10,7 +10,8 @@ import {
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
   MenuItem,
-  Status
+  Status,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -22,7 +23,6 @@ import {
   LuChartNoAxesColumnIncreasing,
   LuClock,
   LuMapPin,
-  LuPencil,
   LuPower,
   LuToggleRight,
   LuTrash
@@ -261,7 +261,7 @@ const MaintenanceSchedulesTable = memo(
                 );
               }}
             >
-              <MenuIcon icon={<LuPencil />} />
+              <MenuIcon icon={<EditIcon />} />
               <Trans>Edit Schedule</Trans>
             </MenuItem>
             <MenuItem

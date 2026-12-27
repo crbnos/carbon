@@ -15,12 +15,13 @@ import {
   DropdownMenuTrigger,
   HStack,
   IconButton,
-  MENU_ITEM_SHORTCUTS
+  MENU_ITEM_SHORTCUTS,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useMemo } from "react";
-import { LuEllipsisVertical, LuPencil, LuTrash } from "react-icons/lu";
+import { LuEllipsisVertical, LuTrash } from "react-icons/lu";
 import { useNavigate } from "react-router";
 import { CustomerAvatar, New } from "~/components";
 import { EditableText } from "~/components/Editable";
@@ -68,7 +69,7 @@ const CustomerParts = ({ customerParts, itemId }: CustomerPartsProps) => {
                     }
                     disabled={!canEdit}
                   >
-                    <DropdownMenuIcon icon={<LuPencil />} />
+                    <DropdownMenuIcon icon={<EditIcon />} />
                     Edit Customer Part
                   </DropdownMenuItem>
                   <DropdownMenuItem

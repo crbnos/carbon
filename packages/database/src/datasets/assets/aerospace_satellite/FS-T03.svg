@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="steel" x1="0.2" y1="0" x2="0.85" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.34" stop-color="#dfe6ea"/>
+      <stop offset="0.6" stop-color="#9aa2a9"/>
+      <stop offset="1" stop-color="#4e5459"/>
+    </linearGradient>
+    <linearGradient id="side" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#5b6167"/>
+      <stop offset="0.3" stop-color="#c3c9cd"/>
+      <stop offset="0.6" stop-color="#9aa2a9"/>
+      <stop offset="1" stop-color="#4e5459"/>
+    </linearGradient>
+    <linearGradient id="dark" x1="0.2" y1="0" x2="0.85" y2="1">
+      <stop offset="0" stop-color="#6e747a"/>
+      <stop offset="0.55" stop-color="#3b4044"/>
+      <stop offset="1" stop-color="#1a1e21"/>
+    </linearGradient>
+    <radialGradient id="shadow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#000" stop-opacity="0.30"/>
+      <stop offset="0.6" stop-color="#000" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <ellipse cx="530" cy="780" rx="360" ry="50" fill="url(#shadow)"/>
+
+  <path d="M200 380 L860 380 L860 430 L200 430 Z" fill="url(#steel)" stroke="#41474c" stroke-width="3"/>
+  <g stroke="#41474c" stroke-width="2"><path d="M220 380 L220 408"/><path d="M230 380 L230 396"/><path d="M240 380 L240 396"/><path d="M250 380 L250 396"/><path d="M260 380 L260 396"/><path d="M270 380 L270 408"/><path d="M280 380 L280 396"/><path d="M290 380 L290 396"/><path d="M300 380 L300 396"/><path d="M310 380 L310 396"/><path d="M320 380 L320 408"/><path d="M330 380 L330 396"/><path d="M340 380 L340 396"/><path d="M350 380 L350 396"/><path d="M360 380 L360 396"/><path d="M370 380 L370 408"/><path d="M380 380 L380 396"/><path d="M390 380 L390 396"/><path d="M400 380 L400 396"/><path d="M410 380 L410 396"/><path d="M420 380 L420 408"/><path d="M430 380 L430 396"/><path d="M440 380 L440 396"/><path d="M450 380 L450 396"/><path d="M460 380 L460 396"/><path d="M470 380 L470 408"/><path d="M480 380 L480 396"/><path d="M490 380 L490 396"/><path d="M500 380 L500 396"/><path d="M510 380 L510 396"/><path d="M520 380 L520 408"/><path d="M530 380 L530 396"/><path d="M540 380 L540 396"/><path d="M550 380 L550 396"/><path d="M560 380 L560 396"/><path d="M570 380 L570 408"/><path d="M580 380 L580 396"/><path d="M590 380 L590 396"/><path d="M600 380 L600 396"/><path d="M610 380 L610 396"/><path d="M620 380 L620 408"/><path d="M630 380 L630 396"/><path d="M640 380 L640 396"/><path d="M650 380 L650 396"/><path d="M660 380 L660 396"/><path d="M670 380 L670 408"/><path d="M680 380 L680 396"/><path d="M690 380 L690 396"/><path d="M700 380 L700 396"/><path d="M710 380 L710 396"/><path d="M720 380 L720 408"/><path d="M730 380 L730 396"/><path d="M740 380 L740 396"/><path d="M750 380 L750 396"/><path d="M760 380 L760 396"/><path d="M770 380 L770 408"/><path d="M780 380 L780 396"/><path d="M790 380 L790 396"/><path d="M800 380 L800 396"/><path d="M810 380 L810 396"/><path d="M820 380 L820 408"/><path d="M830 380 L830 396"/><path d="M840 380 L840 396"/></g>
+  <path d="M200 380 L250 380 L250 700 L225 740 L200 700 Z" fill="url(#side)" stroke="#41474c" stroke-width="3"/>
+  <path d="M380 340 L560 340 L560 470 L380 470 Z" fill="url(#dark)" stroke="#41474c" stroke-width="3"/>
+  <path d="M400 360 L540 360 L540 410 L400 410 Z" fill="#c3c9cd" stroke="#1a1e21" stroke-width="3"/>
+  <path d="M380 470 L430 470 L430 700 L405 740 L380 700 Z" fill="url(#side)" stroke="#41474c" stroke-width="3"/>
+  <circle cx="440" cy="445" r="9" fill="#9aa2a9"/><circle cx="500" cy="445" r="9" fill="#9aa2a9"/>
+</svg>

@@ -12,7 +12,8 @@ import {
   DropdownMenuSeparator,
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
-  MenuItem
+  MenuItem,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -21,7 +22,6 @@ import {
   LuBookMarked,
   LuCheck,
   LuCode,
-  LuPencil,
   LuToggleLeft,
   LuToggleRight,
   LuTrash
@@ -153,7 +153,7 @@ const UnitOfMeasuresTable = memo(
                 navigate(`${path.to.uom(row.id)}?${params.toString()}`);
               }}
             >
-              <MenuIcon icon={<LuPencil />} />
+              <MenuIcon icon={<EditIcon />} />
               <Trans>Edit Unit of Measure</Trans>
             </MenuItem>
             <MenuItem

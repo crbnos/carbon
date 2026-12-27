@@ -7,6 +7,7 @@ import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { Permissions } from "@carbon/database/access";
+import { jobStatus } from "@carbon/database/lifecycle";
 import { validationError, validator } from "@carbon/form";
 import type { JSONContent } from "@carbon/react";
 import {
@@ -21,6 +22,7 @@ import {
   useMount,
   VStack
 } from "@carbon/react";
+import { datetime } from "@carbon/utils/datetime";
 import { redirect } from "@carbon/utils/redirect";
 import { Suspense } from "react";
 import { LuShoppingCart } from "react-icons/lu";
@@ -34,16 +36,18 @@ import {
 } from "~/components";
 import { usePanels } from "~/components/Layout";
 import { usePermissions, useRouteData } from "~/hooks";
+import { MethodSummary } from "~/modules/items/ui/MethodEditor/MethodSummary";
 import {
   JOB_LOCKED_MESSAGE,
   jobFormRefusalField,
   jobValidator
 } from "~/modules/production/production.models";
-import { getJobCorrections } from "~/modules/production/production.service";
+import {
+  getJobCorrections,
+  getJobReworkUnits
+} from "~/modules/production/production.service";
 import type { Job, JobPurchaseOrderLine } from "~/modules/production/types";
 import {
-  JobBillOfMaterial,
-  JobBillOfProcess,
   JobDocuments,
   JobEstimatesVsActuals,
   JobNotes,
@@ -51,6 +55,11 @@ import {
 } from "~/modules/production/ui/Jobs";
 import JobCorrections from "~/modules/production/ui/Jobs/JobCorrections";
 import JobMakeMethodTools from "~/modules/production/ui/Jobs/JobMakeMethodTools";
+import {
+  JobLiveProvider,
+  JobOperationSummary
+} from "~/modules/production/ui/Jobs/JobMethodPanels";
+import JobReworkUnits from "~/modules/production/ui/Jobs/JobReworkUnits";
 import PurchasingStatus from "~/modules/purchasing/ui/PurchaseOrder/PurchasingStatus";
 import { requireCompanyRecord } from "~/modules/shared/shared.service";
 import { useItems } from "~/stores";
@@ -72,11 +81,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   // so the job must be this company's. The check runs beside the reads it
   // guards, not before them: it rejects the whole batch, and nothing read here
   // is returned unless it passes.
-  const [, job, rootMethod, tags] = await Promise.all([
+  const [, job, rootMethod] = await Promise.all([
     requireCompanyRecord(client, "job", companyId, { id: jobId }),
     api.production.getJob({ id: jobId }),
-    api.production.getRootMakeMethod({ jobId }),
-    api.shared.getTagsList({ table: "operation" })
+    api.production.getRootMakeMethod({ jobId })
   ]);
   if (job.error) {
     throw redirect(
@@ -85,8 +93,19 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     );
   }
 
+  const reworkUnits = job.data.reworkFromStock
+    ? await getJobReworkUnits(client, jobId, companyId)
+    : null;
+  if (reworkUnits?.error) {
+    throw redirect(
+      path.to.jobs,
+      await flash(request, error(reworkUnits.error, "Failed to load units"))
+    );
+  }
+
   if (rootMethod.error) {
     return {
+      reworkUnits: reworkUnits?.data ?? null,
       notes: (job.data?.notes ?? {}) as JSONContent,
       purchaseOrderLines: api.production.getJobPurchaseOrderLines({ jobId }),
       materials: [],
@@ -97,22 +116,33 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       productionData: Promise.resolve({
         quantities: [],
         events: [],
-        notes: []
+        notes: [],
+        asOf: datetime.timestamp()
       }),
-      tags: []
+      methodSummary: null
     };
   }
 
   const methodId = rootMethod.data.id;
 
-  const [materials, operations, makeMethod, corrections] = await Promise.all([
-    api.production.getJobMaterialsByMethodId({ jobMakeMethodId: methodId }),
-    api.production.getJobOperationsByMethodId({ jobMakeMethodId: methodId }),
-    api.production.getJobMakeMethodById({ jobMakeMethodId: methodId }),
-    getJobCorrections(client, methodId, companyId)
-  ]);
+  const root = { type: "job" as const, id: methodId };
+  const [materials, operations, makeMethod, corrections, methodSummary] =
+    await Promise.all([
+      api.production.getJobMaterialsByMethodId({ jobMakeMethodId: methodId }),
+      api.production.getJobOperationsByMethodId({ jobMakeMethodId: methodId }),
+      api.production.getJobMakeMethodById({ jobMakeMethodId: methodId }),
+      getJobCorrections(client, methodId, companyId),
+      api.items.getMethodSummary({ root })
+    ]);
+  if (methodSummary.error) {
+    throw redirect(
+      path.to.jobs,
+      await flash(request, error(methodSummary.error, "Failed to load method"))
+    );
+  }
 
   return {
+    reworkUnits: reworkUnits?.data ?? null,
     notes: (job.data?.notes ?? {}) as JSONContent,
     purchaseOrderLines: api.production.getJobPurchaseOrderLines({ jobId }),
     materials:
@@ -145,8 +175,11 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       .getProductionDataByOperations({
         jobOperationIds: operations?.data?.map((o) => o.id) ?? []
       })
-      .then(dataOrThrow),
-    tags: tags.data ?? []
+      .then(dataOrThrow)
+      // The instant open events are measured to: the server and the browser
+      // render the same actual times.
+      .then((data) => ({ ...data, asOf: datetime.timestamp() })),
+    methodSummary: methodSummary.data
   };
 }
 
@@ -182,6 +215,8 @@ export async function action(args: ActionFunctionArgs) {
   });
 }
 
+type JobDetailsData = ReturnType<typeof useLoaderData<typeof loader>>;
+
 export default function JobDetailsRoute() {
   const {
     notes,
@@ -190,13 +225,15 @@ export default function JobDetailsRoute() {
     operations,
     makeMethod,
     productionData,
-    tags,
     files,
-    corrections
+    corrections,
+    methodSummary,
+    reworkUnits
   } = useLoaderData<typeof loader>();
   const { jobId } = useParams();
   if (!jobId) throw new Error("Could not find jobId");
   const permissions = usePermissions();
+  const canEdit = permissions.has(Permissions.Production.Jobs.Edit);
 
   const { setIsExplorerCollapsed, isExplorerCollapsed } = usePanels();
 
@@ -209,8 +246,7 @@ export default function JobDetailsRoute() {
   const jobData = useRouteData<{ job: Job }>(path.to.job(jobId));
 
   if (!jobData) throw new Error("Could not find job data");
-
-  const methodId = makeMethod?.id;
+  const job = jobData.job;
 
   return (
     <div className="h-full w-full items-start overflow-y-auto scrollbar-hide">
@@ -219,38 +255,29 @@ export default function JobDetailsRoute() {
 
         <JobNotes
           id={jobId}
-          title={jobData?.job.jobId ?? ""}
-          subTitle={jobData?.job.itemReadableIdWithRevision ?? ""}
+          title={job.jobId ?? ""}
+          subTitle={job.itemReadableIdWithRevision ?? ""}
           notes={notes}
         />
 
-        {methodId && (
-          <>
-            <JobBillOfProcess
-              key={`bop:${methodId}`}
-              jobMakeMethodId={methodId}
-              materials={materials}
-              // @ts-expect-error
-              operations={operations}
-              locationId={jobData?.job?.locationId ?? ""}
-              tags={tags}
-              itemId={makeMethod.itemId}
-              salesOrderLineId={jobData?.job.salesOrderLineId ?? ""}
-              customerId={jobData?.job.customerId ?? ""}
-            />
-            <JobBillOfMaterial
-              key={`bom:${methodId}`}
-              jobMakeMethodId={methodId}
-              // @ts-expect-error
-              materials={materials}
-              // @ts-expect-error
-              operations={operations}
-            />
-            <JobCorrections
-              key={`corrections:${methodId}`}
-              corrections={corrections}
-            />
-          </>
+        {reworkUnits && (
+          <JobReworkUnitsSection
+            jobId={jobId}
+            job={job}
+            units={reworkUnits}
+            canEdit={canEdit}
+          />
+        )}
+
+        {makeMethod?.id && (
+          <JobMethodSection
+            methodId={makeMethod.id}
+            job={job}
+            operations={operations}
+            methodSummary={methodSummary}
+            corrections={corrections}
+            canEdit={canEdit}
+          />
         )}
         <Suspense>
           <Await resolve={purchaseOrderLines}>
@@ -278,6 +305,7 @@ export default function JobDetailsRoute() {
                 productionEvents={resolvedProductionData.events}
                 productionQuantities={resolvedProductionData.quantities}
                 notes={resolvedProductionData.notes}
+                asOf={resolvedProductionData.asOf}
               />
             )}
           </Await>
@@ -287,28 +315,95 @@ export default function JobDetailsRoute() {
           {(resolvedFiles) => (
             <JobDocuments
               files={resolvedFiles}
-              jobId={jobData.job.id ?? ""}
+              jobId={job.id ?? ""}
               bucket="parts"
-              itemId={makeMethod?.itemId ?? jobData.job.itemId}
-              modelUpload={{ ...jobData.job }}
+              itemId={makeMethod?.itemId ?? job.itemId}
+              modelUpload={{ ...job }}
             />
           )}
         </DeferredFiles>
 
-        <CadModel
-          isReadOnly={!permissions.has(Permissions.Production.Jobs.Edit)}
-          metadata={{
-            jobId: jobData?.job?.id ?? undefined,
-            itemId: jobData?.job?.itemId ?? undefined
-          }}
-          modelUpload={jobData?.job ?? null}
-          title="CAD Model"
-          uploadClassName="aspect-square min-h-[420px] max-h-[70vh]"
-          viewerClassName="aspect-square min-h-[420px] max-h-[70vh]"
-        />
-        <JobRiskRegister jobId={jobId} itemId={jobData?.job?.itemId ?? ""} />
+        <JobCadModel job={job} isReadOnly={!canEdit} />
+        <JobRiskRegister jobId={jobId} itemId={job.itemId ?? ""} />
       </VStack>
     </div>
+  );
+}
+
+function JobReworkUnitsSection({
+  jobId,
+  job,
+  units,
+  canEdit
+}: {
+  jobId: string;
+  job: Job;
+  units: NonNullable<JobDetailsData["reworkUnits"]>;
+  canEdit: boolean;
+}) {
+  return (
+    <JobReworkUnits
+      jobId={jobId}
+      itemId={job.itemId ?? ""}
+      locationId={job.locationId ?? ""}
+      trackingType={job.itemTrackingType ?? null}
+      status={job.status ?? ""}
+      units={units}
+      canEdit={canEdit}
+    />
+  );
+}
+
+function JobMethodSection({
+  methodId,
+  job,
+  operations,
+  methodSummary,
+  corrections,
+  canEdit
+}: {
+  methodId: string;
+  job: Job;
+  operations: JobDetailsData["operations"];
+  methodSummary: JobDetailsData["methodSummary"];
+  corrections: JobDetailsData["corrections"];
+  canEdit: boolean;
+}) {
+  return (
+    <>
+      {methodSummary && (
+        <JobLiveProvider operations={operations} job={job}>
+          <MethodSummary
+            root={{ type: "job", id: methodId }}
+            summary={methodSummary}
+            operationSummary={JobOperationSummary}
+            isDisabled={
+              !canEdit || jobStatus.is("locked", methodSummary.status as never)
+            }
+          />
+        </JobLiveProvider>
+      )}
+      <JobCorrections
+        key={`corrections:${methodId}`}
+        corrections={corrections}
+      />
+    </>
+  );
+}
+
+function JobCadModel({ job, isReadOnly }: { job: Job; isReadOnly: boolean }) {
+  return (
+    <CadModel
+      isReadOnly={isReadOnly}
+      metadata={{
+        jobId: job.id ?? undefined,
+        itemId: job.itemId ?? undefined
+      }}
+      modelUpload={job}
+      title="CAD Model"
+      uploadClassName="aspect-square min-h-[420px] max-h-[70vh]"
+      viewerClassName="aspect-square min-h-[420px] max-h-[70vh]"
+    />
   );
 }
 

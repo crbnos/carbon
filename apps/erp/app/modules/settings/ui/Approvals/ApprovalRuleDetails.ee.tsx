@@ -118,17 +118,6 @@ const ApprovalRuleDetails = memo(
             )}
           </FieldItem>
 
-          {/* Default Approver */}
-          <FieldItem icon={LuUser} label={t`Default Approver`}>
-            {rule.defaultApproverId ? (
-              <EmployeeAvatar employeeId={rule.defaultApproverId} />
-            ) : (
-              <p className="text-sm text-muted-foreground leading-relaxed">
-                <Trans>Not set</Trans>
-              </p>
-            )}
-          </FieldItem>
-
           {/* Escalation Days */}
           {rule.escalationDays !== null &&
             rule.escalationDays !== undefined && (

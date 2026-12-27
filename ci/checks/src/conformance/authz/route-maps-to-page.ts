@@ -99,6 +99,8 @@ export const routeMapsToPage = defineCheck({
         "Shared by the five item pages; the item's type picks the page.",
       "/x/items/methods/":
         "Shared by the item pages that have a method; the item's type picks the page.",
+      "/x/method/":
+        "The method editor of an item, quote line or job; the method's root type picks the page.",
       "/x/items/revisions/":
         "Shared by the five item pages; the item's type picks the page.",
       "/x/items/rules/":

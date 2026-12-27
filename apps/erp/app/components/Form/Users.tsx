@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { TermId } from "@carbon/content/glossary";
-import { useField } from "@carbon/form";
+import { useField, useFieldId } from "@carbon/form";
 import {
   FormControl,
   FormErrorMessage,
@@ -37,6 +37,7 @@ const Users = ({
   verbose = false,
   ...props
 }: UsersProps) => {
+  const fieldId = useFieldId(name);
   const {
     error,
     defaultValue,
@@ -63,7 +64,7 @@ const Users = ({
   return (
     <FormControl data-testid={getTestId("field", name)} isInvalid={!!error}>
       {label && (
-        <FormLabel htmlFor={name} isOptional={fieldIsOptional}>
+        <FormLabel htmlFor={fieldId} isOptional={fieldIsOptional}>
           <LabelWithHelp termId={termId}>{label}</LabelWithHelp>
         </FormLabel>
       )}

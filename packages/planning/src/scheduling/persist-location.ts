@@ -44,6 +44,7 @@ async function updatePlacements(
   const value = (column: PlacementColumn) =>
     sql`v.${sql.ref(column)}::${sql.raw(PLACEMENT_CASTS[column])}`;
 
+  // execution-state write: the scheduler's placement, re-derived every run
   await sql`
     update "jobOperation" as o
     set ${sql.join([
@@ -165,6 +166,7 @@ export async function persistLocationWrites(
 
     const links = writes.flatMap((w) => w.materialLinks);
     for (const rows of chunks(links)) {
+      // execution-state write: the scheduler re-derives each part's operation every run
       await sql`
         update "jobMaterial" as m
         set "jobOperationId" = v."jobOperationId"
@@ -209,6 +211,7 @@ export async function persistLocationWrites(
     // Never re-open work that is finished (Done/Canceled) or in flight (In
     // Progress/Paused): only Waiting/Todo become Ready.
     for (const ids of chunks(writes.flatMap((w) => w.readyOperationIds))) {
+      // execution-state write
       await trx
         .updateTable("jobOperation")
         .set({ status: "Ready" })

@@ -3,8 +3,9 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { ComboboxProps } from "@carbon/form";
-import { CreatableCombobox } from "@carbon/form";
+import { CreatableCombobox, FieldEmptyState } from "@carbon/form";
 import { useLoaderQuery } from "@carbon/query";
+import { useLingui } from "@lingui/react/macro";
 import { useMemo, useRef } from "react";
 import { Enumerable } from "~/components/Enumerable";
 import { useDrawerItem, useUser } from "~/hooks";
@@ -35,14 +36,34 @@ const WorkCenter = (props: WorkCenterSelectProps) => {
   const { defaults } = useUser();
   const triggerRef = useRef<HTMLButtonElement>(null);
 
-  const { options, workCenterFetcher } = useWorkCenters({
+  const { t } = useLingui();
+  const { options, workCenterFetcher, total } = useWorkCenters({
     processId: props?.processId,
     locationId: props?.locationId
   });
 
-  const emptyMessage = useEmptyState("workCenter", {
+  const noneYet = useEmptyState("workCenter", {
     onCreate: () => create.open("")
   });
+  // The company has work centers, but the process or location leaves none:
+  // "No work centers yet" would be wrong, and would hide what to change.
+  const emptyMessage =
+    total > 0 && options.length === 0 ? (
+      <FieldEmptyState
+        title={
+          props?.processId
+            ? t`No work center runs this process`
+            : t`No work center at this location`
+        }
+        description={
+          props?.processId
+            ? t`Add the process to a work center, or create a work center that runs it.`
+            : t`Create a work center at this location.`
+        }
+      />
+    ) : (
+      noneYet
+    );
 
   return (
     <>
@@ -139,5 +160,8 @@ export const useWorkCenters = (args: {
     [workCenterFetcher.data, processId, locationId]
   );
 
-  return { options, workCenterFetcher };
+  // Before any filter: how many work centers the company has.
+  const total = workCenterFetcher.data?.data?.length ?? 0;
+
+  return { options, workCenterFetcher, total };
 };

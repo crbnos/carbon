@@ -406,7 +406,8 @@ export async function action({ request }: ActionFunctionArgs) {
   // The review lists a BOM the push will not write: a change notice's Draft, or
   // a locked released revision. Apply checks again.
   const refusals = await loadMethodWriteRefusals(
-    client,
+    serviceRole,
+    getDatabaseClient(),
     companyId,
     [...methodByItemId.entries()].map(([itemId, method]) => ({
       itemId,

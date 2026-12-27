@@ -443,6 +443,94 @@ async function seedScrapOfTwoLots(ctx: Ctx): Promise<void> {
   }
 }
 
+// An Ordered requisition's CHECK keeps the order line it was ordered on.
+async function seedOrderedRequisition(ctx: Ctx): Promise<void> {
+  const item = await createItem(ctx, {
+    readableId: "REQ-WIPE-1",
+    name: "REQ-WIPE-1",
+    type: "Part"
+  });
+  const supplierId = await insertId(ctx, "supplier", {
+    name: "Requisition supplier",
+    currencyCode: "USD"
+  });
+  const supplierInteractionId = await insertId(ctx, "supplierInteraction", {
+    supplierId
+  });
+  const purchaseOrderId = await insertId(ctx, "purchaseOrder", {
+    purchaseOrderId: "PO-REQ-WIPE",
+    supplierId,
+    supplierInteractionId
+  });
+  const purchaseOrderLineId = await insertId(ctx, "purchaseOrderLine", {
+    purchaseOrderId,
+    purchaseOrderLineType: "Part",
+    itemId: item.id,
+    purchaseQuantity: 1
+  });
+  await insertRow(ctx, "purchaseRequisition", {
+    locationId: ctx.locationId,
+    itemId: item.id,
+    quantity: 1,
+    neededBy: DATE,
+    status: "Ordered",
+    purchaseOrderLineId
+  });
+}
+
+// A method's change request, revision and draft each name exactly one root.
+async function seedMethodHistory(ctx: Ctx): Promise<void> {
+  const item = await createItem(ctx, {
+    readableId: "METHOD-WIPE-1",
+    name: "METHOD-WIPE-1",
+    type: "Part",
+    replenishment: "Make"
+  });
+  const makeMethodId = item.makeMethodId;
+  if (!makeMethodId) throw new Error("a Make part has a make method");
+  const changeRequestId = await insertId(ctx, "methodChangeRequest", {
+    itemId: item.id,
+    makeMethodId
+  });
+  await insertRow(ctx, "methodRevision", {
+    makeMethodId,
+    revision: 1,
+    baseRevision: 0,
+    source: "Editor",
+    message: "Wipe test",
+    changes: JSON.stringify([]),
+    idempotencyKey: "method-wipe",
+    changeRequestId
+  });
+  await insertRow(ctx, "methodDraft", {
+    makeMethodId,
+    userId: ctx.userId,
+    baseRevision: 1,
+    changes: JSON.stringify([])
+  });
+}
+
+// Each of these CHECKs needs a foreign key the FK-nulling pass would clear,
+// so the wipe deletes the rows before that pass.
+test.for([
+  ["an Ordered requisition", "purchaseRequisition", seedOrderedRequisition],
+  ["a method's revisions", "methodRevision", seedMethodHistory],
+  ["a method's change requests", "methodChangeRequest", seedMethodHistory],
+  ["a method's drafts", "methodDraft", seedMethodHistory]
+] as const)("wipes %s", async ([, table, seed], { demo: { ctx, wipe } }) => {
+  const handle = await ctx();
+  await seed(handle);
+
+  await wipe();
+
+  const left = await one<{ count: number }>(
+    handle.client,
+    `SELECT count(*)::int AS count FROM ${quote(table)} WHERE "companyId" = $1`,
+    [handle.companyId]
+  );
+  expect(left.count).toBe(0);
+});
+
 // Nulling the foreign key gives these rows one index key, so the wipe deletes
 // them before its FK-nulling pass.
 test.for([

@@ -28,6 +28,7 @@ import {
   toastError,
   VStack
 } from "@carbon/react";
+import { PassFailButtons } from "@carbon/shop-floor/ui";
 import {
   acceptsFile,
   INSPECTION_SPEC_LIMITS,
@@ -60,7 +61,6 @@ import {
   LuTriangleAlert
 } from "react-icons/lu";
 import { DateTime } from "#/components";
-import { PassFailButtons } from "#/components/Inspection/PassFail";
 import { useUser } from "#/hooks";
 import type { CorrectionSuggestion } from "#/services/operations.service";
 import type { JobOperationStep } from "#/services/types";

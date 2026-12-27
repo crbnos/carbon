@@ -3,11 +3,11 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { toastServiceError, useAction } from "@carbon/query";
-import { Button, HStack, Input } from "@carbon/react";
+import { Button, HStack, Input, EditIcon } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { FormEvent } from "react";
 import { useState } from "react";
-import { LuCirclePlay, LuPencil } from "react-icons/lu";
+import { LuCirclePlay } from "react-icons/lu";
 import { getYouTubeVideoId } from "~/modules/resources/resources.models";
 import type { action } from "~/routes/x+/training+/update";
 import { path } from "~/utils/path";
@@ -150,7 +150,7 @@ const TrainingVideo = ({
         </HStack>
         <Button
           variant="secondary"
-          leftIcon={<LuPencil />}
+          leftIcon={<EditIcon />}
           isDisabled={!canEdit}
           onClick={() => {
             setLink(videoUrl);

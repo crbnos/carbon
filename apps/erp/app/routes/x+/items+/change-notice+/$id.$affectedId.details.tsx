@@ -40,16 +40,14 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   if (!affectedId) throw new Error("Could not find affectedId");
 
   // Company locations feed the embedded PartProperties pick-method editor.
-  const [locations, partTags, operationTags] = await Promise.all([
+  const [locations, partTags] = await Promise.all([
     api.resources.getLocationsList({}),
-    api.shared.getTagsList({ table: "part" }),
-    api.shared.getTagsList({ table: "operation" })
+    api.shared.getTagsList({ table: "part" })
   ]);
   // Only the pickers read these, so a failed read degrades them, not the page.
   for (const [name, result] of Object.entries({
     locations,
-    partTags,
-    operationTags
+    partTags
   })) {
     if (result.error)
       logger.error("Failed to load change notice item options", {
@@ -63,8 +61,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     changeNoticeId: id,
     affectedId,
     locations: locations.data ?? [],
-    partTags: partTags.data ?? [],
-    operationTags: operationTags.data ?? []
+    partTags: partTags.data ?? []
   });
 
   if (draft.error) {
@@ -80,8 +77,24 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     );
   }
 
+  // The Draft's method at a glance, as on the item's page.
+  const makeMethod = draft.data?.makeMethod;
+  const methodSummary = makeMethod
+    ? await api.items.getMethodSummary({
+        root: { type: "make", id: makeMethod.id }
+      })
+    : null;
+  // Reading it needs View on the item's page: without it, a link to the editor shows.
+  if (methodSummary?.error)
+    logger.error("Failed to load the change notice item's method summary", {
+      changeNoticeId: id,
+      affectedId,
+      error: methodSummary.error
+    });
+
   return {
-    draft: draft.data satisfies Omit<AffectedItemDraft, "diff"> | null
+    draft: draft.data satisfies Omit<AffectedItemDraft, "diff"> | null,
+    methodSummary: methodSummary?.data ?? null
   };
 }
 
@@ -94,7 +107,7 @@ export default function ChangeNoticeAffectedItemRoute() {
   const { id, affectedId } = useParams();
   if (!id) throw new Error("Could not find id");
 
-  const { draft } = useLoaderData<typeof loader>();
+  const { draft, methodSummary } = useLoaderData<typeof loader>();
   const routeData = useRouteData<{
     changeNotice: ChangeNotice;
     affectedItems: AffectedItemListEntry[];
@@ -126,6 +139,7 @@ export default function ChangeNoticeAffectedItemRoute() {
         key={affected.affectedItem.id}
         changeOrderId={id}
         affected={affected}
+        methodSummary={methodSummary}
         isDisabled={isDisabled}
         disabledReason={disabledReason}
       />

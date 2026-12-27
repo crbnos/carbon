@@ -5,6 +5,8 @@
 import { openai } from "@ai-sdk/openai";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { Database } from "@carbon/database";
+import { type KyselyDatabase, withTransaction } from "@carbon/database/client";
+import { stampMethodRevision } from "@carbon/database/method-revision";
 import { storage } from "@carbon/files";
 import { supportedModelTypes } from "@carbon/files/cad";
 import { TiptapText } from "@carbon/files/markdown";
@@ -16,6 +18,7 @@ import { openAiCategorizationModel } from "@carbon/utils/llm";
 import { stripSpecialCharacters } from "@carbon/utils/string";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { generateText, Output } from "ai";
+import type { Kysely } from "kysely";
 import { nanoid } from "nanoid";
 import { z } from "zod";
 import type {
@@ -36,6 +39,14 @@ import type {
 import { calculatePromisedDate } from "./utils";
 
 const logger = getLogger("ee", "paperless-parts");
+
+// Every method an import writes is stamped as one Sync commit, so an editor
+// holding the method's older revision gets a conflict.
+const IMPORT_STAMP = {
+  source: "Sync",
+  message: "Imported from Paperless Parts",
+  summary: { op: "sync", source: "paperless-parts" }
+} as const;
 
 async function lookupEntityByPaperlessId(
   carbon: SupabaseClient<Database>,
@@ -2042,6 +2053,7 @@ async function downloadAndUploadThumbnail(
  */
 export async function createPartFromComponent(
   carbon: SupabaseClient<Database>,
+  db: Kysely<KyselyDatabase>,
   args: {
     companyId: string;
     createdBy: string;
@@ -2175,7 +2187,7 @@ export async function createPartFromComponent(
       if (!childComponent) continue;
 
       try {
-        const { itemId: childItemId } = await getOrCreatePart(carbon, {
+        const { itemId: childItemId } = await getOrCreatePart(carbon, db, {
           companyId,
           createdBy,
           component: childComponent as any,
@@ -2428,33 +2440,20 @@ export async function createPartFromComponent(
 
   const makeMethodId = makeMethod.data?.id;
 
-  if (makeMethodId) {
-    if (operations.length) {
-      const operationInsert = await carbon.from("methodOperation").insert(
-        operations.map((operation) => ({
-          ...operation,
-          makeMethodId
-        }))
-      );
-      if (operationInsert.error) {
-        logger.error("Failed to create method operations", {
-          error: operationInsert.error
-        });
-      }
-    }
-
-    if (materials.length) {
-      const materialInsert = await carbon.from("methodMaterial").insert(
-        materials.map((material) => ({
-          ...material,
-          makeMethodId
-        }))
-      );
-      if (materialInsert.error) {
-        logger.error("Failed to create method materials", {
-          error: materialInsert.error
-        });
-      }
+  if (makeMethodId && (operations.length || materials.length)) {
+    try {
+      await writeImportedItemMethod(db, {
+        makeMethodId,
+        operations,
+        materials,
+        companyId,
+        createdBy
+      });
+    } catch (error) {
+      logger.error("Failed to create the method of an imported part", {
+        makeMethodId,
+        error
+      });
     }
   }
 
@@ -2462,10 +2461,71 @@ export async function createPartFromComponent(
 }
 
 /**
+ * Write an imported part's operations and materials to its new make method,
+ * stamped as one Sync commit in the same transaction.
+ *
+ * @throws When a write fails; nothing is written.
+ */
+async function writeImportedItemMethod(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    makeMethodId: string;
+    operations: Omit<
+      Database["public"]["Tables"]["methodOperation"]["Insert"],
+      "makeMethodId"
+    >[];
+    materials: Omit<
+      Database["public"]["Tables"]["methodMaterial"]["Insert"],
+      "makeMethodId"
+    >[];
+    companyId: string;
+    createdBy: string;
+  }
+): Promise<void> {
+  const { makeMethodId, operations, materials, companyId, createdBy } = args;
+  await withTransaction(db, async (tx) => {
+    await stampMethodRevision(tx, {
+      root: { type: "make", id: makeMethodId },
+      ...IMPORT_STAMP,
+      userId: createdBy,
+      companyId
+    });
+
+    if (operations.length) {
+      await tx
+        .insertInto("methodOperation")
+        .values(
+          operations.map((operation) => ({
+            ...operation,
+            workInstruction: JSON.stringify(operation.workInstruction ?? {}),
+            makeMethodId,
+            companyId
+          }))
+        )
+        .execute();
+    }
+
+    if (materials.length) {
+      await tx
+        .insertInto("methodMaterial")
+        .values(
+          materials.map((material) => ({
+            ...material,
+            makeMethodId,
+            companyId
+          }))
+        )
+        .execute();
+    }
+  });
+}
+
+/**
  * Get or create part from Paperless Parts component
  */
 export async function getOrCreatePart(
   carbon: SupabaseClient<Database>,
+  db: Kysely<KyselyDatabase>,
   args: {
     companyId: string;
     createdBy: string;
@@ -2578,7 +2638,7 @@ export async function getOrCreatePart(
   }
 
   // If not found, create new part
-  return createPartFromComponent(carbon, args);
+  return createPartFromComponent(carbon, db, args);
 }
 
 let servicePrefix = "Service: ";
@@ -2630,6 +2690,7 @@ async function getOrCreateProcess(
  */
 export async function insertOrderLines(
   carbon: SupabaseClient<Database>,
+  db: Kysely<KyselyDatabase>,
   args: {
     salesOrderId: string;
     opportunityId: string;
@@ -2718,7 +2779,7 @@ export async function insertOrderLines(
     // Process only root components for sales order lines
     for (const component of rootComponents) {
       try {
-        const { itemId } = await getOrCreatePart(carbon, {
+        const { itemId } = await getOrCreatePart(carbon, db, {
           companyId,
           createdBy,
           component: component as any,
@@ -2879,11 +2940,370 @@ export async function insertOrderLines(
   }
 }
 
+type QuoteMethodRow<T extends "quoteOperation" | "quoteMaterial"> = Omit<
+  Database["public"]["Tables"][T]["Insert"],
+  "quoteId" | "quoteLineId" | "quoteMakeMethodId" | "companyId" | "createdBy"
+>;
+
+/** The rows an imported quote method gets, resolved before any is written. */
+type QuoteMethodPlan = {
+  operations: QuoteMethodRow<"quoteOperation">[];
+  rawMaterial: QuoteMethodRow<"quoteMaterial"> | null;
+  made: {
+    material: QuoteMethodRow<"quoteMaterial">;
+    method: QuoteMethodPlan;
+  }[];
+  picked: QuoteMethodRow<"quoteMaterial">[];
+};
+
+/**
+ * Resolve a Paperless Parts component tree into the quote method rows it
+ * imports as. The processes, materials and parts it needs are found or
+ * created here, outside the method's transaction: they call out to other
+ * services, and the transaction holds the method's lock.
+ */
+async function planQuoteMethod(
+  carbon: SupabaseClient<Database>,
+  db: Kysely<KyselyDatabase>,
+  comp: QuoteComponent,
+  ctx: {
+    componentsIndex: Map<number, QuoteComponent>;
+    companyId: string;
+    createdBy: string;
+    defaultMethodType: "Purchase to Order" | "Pull from Inventory";
+    defaultTrackingType: "Inventory" | "Non-Inventory" | "Batch";
+    billOfProcessBlackList: string[];
+    getOperationRates: (processId: string) => {
+      laborRate: number;
+      overheadRate: number;
+      machineRate: number;
+    };
+  }
+): Promise<QuoteMethodPlan> {
+  const {
+    componentsIndex,
+    companyId,
+    createdBy,
+    defaultMethodType,
+    defaultTrackingType,
+    billOfProcessBlackList
+  } = ctx;
+  const plan: QuoteMethodPlan = {
+    operations: [],
+    rawMaterial: null,
+    made: [],
+    picked: []
+  };
+  let materialOrder = 1;
+
+  if (Array.isArray(comp.shop_operations) && comp.shop_operations.length > 0) {
+    let operationOrder = 1;
+
+    for (const operation of comp.shop_operations) {
+      if (operation.category !== "operation") continue;
+
+      const operationName =
+        operation.operation_definition_name ?? operation.name;
+
+      if (operationName && billOfProcessBlackList.length > 0) {
+        const isBlacklisted = billOfProcessBlackList.some((bl) =>
+          operationName.toLowerCase().includes(bl.toLowerCase())
+        );
+        if (isBlacklisted) continue;
+      }
+
+      const process = await getOrCreateProcess(
+        carbon,
+        operation,
+        companyId,
+        createdBy
+      );
+      if (!process) continue;
+
+      const operationRates = ctx.getOperationRates(process.id);
+
+      plan.operations.push({
+        processId: process.id,
+        order: operation.position ?? operationOrder++,
+        operationType: process.processType,
+        description: operationName ?? `Operation ${operationOrder}`,
+        setupTime: (operation.setup_time ?? 0) * 60,
+        setupUnit: "Total Minutes",
+        laborTime: 0,
+        laborUnit: "Minutes/Piece",
+        machineTime: (operation.runtime ?? 0) * 60,
+        machineUnit: "Minutes/Piece",
+        laborRate: operationRates.laborRate,
+        overheadRate: operationRates.overheadRate,
+        machineRate: operationRates.machineRate,
+        workInstruction: operation.notes
+          ? TiptapText(operation.notes, { format: "text" }).toDocument()
+          : {}
+      });
+    }
+  }
+
+  // A raw material is always bought or picked: it gets no child method.
+  if (comp.material?.display_name || comp.material?.name) {
+    try {
+      const materialResult = await getOrCreateMaterial(carbon, {
+        input: comp as any,
+        createdBy,
+        companyId,
+        defaultMethodType,
+        defaultTrackingType
+      });
+
+      if (materialResult) {
+        const materialItemResult = await carbon
+          .from("item")
+          .select("readableId, name")
+          .eq("id", materialResult.itemId)
+          .eq("companyId", companyId)
+          .single();
+
+        plan.rawMaterial = {
+          itemId: materialResult.itemId,
+          itemType: "Material",
+          methodType: defaultMethodType,
+          description:
+            materialItemResult.data?.name ??
+            comp.material?.display_name ??
+            comp.material?.name ??
+            "",
+          quantity: materialResult.quantity,
+          unitCost: 0,
+          unitOfMeasureCode: materialResult.unitOfMeasureCode,
+          order: materialOrder++
+        };
+      }
+    } catch (error) {
+      logger.error("Failed to create quote material for component", {
+        partUuid: comp.part_uuid,
+        error
+      });
+    }
+  }
+
+  if (Array.isArray(comp.children) && comp.children.length > 0) {
+    type Child = {
+      childRef: ComponentChild;
+      childComponent: QuoteComponent;
+      childItemId: string;
+    };
+    const madeChildren: Child[] = [];
+    const pickedOrBoughtChildren: Child[] = [];
+
+    for (const childRef of comp.children) {
+      if (!childRef?.child_id) continue;
+      const childComponent = componentsIndex.get(childRef.child_id);
+      if (!childComponent) continue;
+
+      try {
+        const { itemId: childItemId } = await getOrCreatePart(carbon, db, {
+          companyId,
+          createdBy,
+          component: childComponent as any,
+          componentsIndex: componentsIndex as any,
+          defaultMethodType,
+          defaultTrackingType,
+          billOfProcessBlackList
+        });
+
+        const childMethodType =
+          (childComponent as any)?.obtain_method === "purchased" ||
+          (childComponent as any)?.type === "purchased"
+            ? "Purchase to Order"
+            : "Make to Order";
+
+        (childMethodType === "Make to Order"
+          ? madeChildren
+          : pickedOrBoughtChildren
+        ).push({ childRef, childComponent, childItemId });
+      } catch (err) {
+        logger.error("Failed to get or create part for child component", {
+          childRef,
+          error: err
+        });
+      }
+    }
+
+    const childItemIds = [
+      ...new Set(
+        [...madeChildren, ...pickedOrBoughtChildren].map((c) => c.childItemId)
+      )
+    ];
+    const childNames = new Map<string, string>();
+    if (childItemIds.length > 0) {
+      const childItems = await carbon
+        .from("item")
+        .select("id, name")
+        .in("id", childItemIds)
+        .eq("companyId", companyId);
+      if (childItems.error) {
+        logger.error("Failed to read the names of child components", {
+          error: childItems.error
+        });
+      }
+      for (const item of childItems.data ?? []) {
+        childNames.set(item.id, item.name);
+      }
+    }
+
+    for (const { childComponent, childItemId } of madeChildren) {
+      const material: QuoteMethodRow<"quoteMaterial"> = {
+        itemId: childItemId,
+        itemType: "Part",
+        methodType: "Make to Order",
+        description:
+          childNames.get(childItemId) ??
+          (childComponent as any).description ??
+          "",
+        quantity:
+          madeChildren.find((c) => c.childItemId === childItemId)?.childRef
+            .quantity ??
+          (childComponent as any)?.innate_quantity ??
+          1,
+        unitCost: 0,
+        unitOfMeasureCode: "EA",
+        order: materialOrder++
+      };
+      plan.made.push({
+        material,
+        method: await planQuoteMethod(carbon, db, childComponent, ctx)
+      });
+    }
+
+    for (const {
+      childRef,
+      childComponent,
+      childItemId
+    } of pickedOrBoughtChildren) {
+      plan.picked.push({
+        itemId: childItemId,
+        itemType: "Part",
+        methodType: "Pull from Inventory",
+        description:
+          childNames.get(childItemId) ??
+          (childComponent as any).description ??
+          "",
+        quantity:
+          childRef.quantity ?? (childComponent as any)?.innate_quantity ?? 1,
+        unitCost: 0,
+        unitOfMeasureCode: "EA",
+        order: materialOrder++
+      });
+    }
+  }
+
+  return plan;
+}
+
+/**
+ * Write an imported quote line's method, its child methods included, stamped
+ * as one Sync commit on the line's root method in the same transaction.
+ *
+ * @throws When a write fails; nothing is written.
+ */
+async function writeImportedQuoteMethod(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    plan: QuoteMethodPlan;
+    quoteId: string;
+    quoteLineId: string;
+    quoteMakeMethodId: string;
+    companyId: string;
+    createdBy: string;
+  }
+): Promise<void> {
+  const { quoteId, quoteLineId, companyId, createdBy } = args;
+  await withTransaction(db, async (tx) => {
+    await stampMethodRevision(tx, {
+      root: { type: "quote", id: args.quoteMakeMethodId },
+      ...IMPORT_STAMP,
+      userId: createdBy,
+      companyId
+    });
+
+    const write = async (
+      plan: QuoteMethodPlan,
+      quoteMakeMethodId: string
+    ): Promise<void> => {
+      const scope = {
+        quoteId,
+        quoteLineId,
+        quoteMakeMethodId,
+        companyId,
+        createdBy
+      };
+
+      if (plan.operations.length > 0) {
+        await tx
+          .insertInto("quoteOperation")
+          .values(
+            plan.operations.map((operation) => ({
+              ...operation,
+              workInstruction: JSON.stringify(operation.workInstruction ?? {}),
+              ...scope
+            }))
+          )
+          .execute();
+      }
+
+      if (plan.rawMaterial) {
+        await tx
+          .insertInto("quoteMaterial")
+          .values({ ...plan.rawMaterial, ...scope })
+          .execute();
+      }
+
+      if (plan.made.length > 0) {
+        // A trigger creates each made material's child quoteMakeMethod.
+        const inserted = await tx
+          .insertInto("quoteMaterial")
+          .values(plan.made.map(({ material }) => ({ ...material, ...scope })))
+          .returning("id")
+          .execute();
+        const childMethods = await tx
+          .selectFrom("quoteMakeMethod")
+          .select(["id", "parentMaterialId"])
+          .where(
+            "parentMaterialId",
+            "in",
+            inserted.map((m) => m.id)
+          )
+          .where("companyId", "=", companyId)
+          .execute();
+        const methodByMaterial = new Map(
+          childMethods.map((m) => [m.parentMaterialId, m.id])
+        );
+        for (const [index, { method }] of plan.made.entries()) {
+          const materialId = inserted[index]?.id;
+          const childMethodId = materialId
+            ? methodByMaterial.get(materialId)
+            : undefined;
+          if (childMethodId) await write(method, childMethodId);
+        }
+      }
+
+      if (plan.picked.length > 0) {
+        await tx
+          .insertInto("quoteMaterial")
+          .values(plan.picked.map((material) => ({ ...material, ...scope })))
+          .execute();
+      }
+    };
+
+    await write(args.plan, args.quoteMakeMethodId);
+  });
+}
+
 /**
  * Insert quote lines from Paperless Parts quote items
  */
 export async function insertQuoteLines(
   carbon: SupabaseClient<Database>,
+  db: Kysely<KyselyDatabase>,
   args: {
     quoteId: string;
     opportunityId: string | undefined;
@@ -3004,7 +3424,7 @@ export async function insertQuoteLines(
 
     for (const component of rootComponents) {
       try {
-        const { itemId } = await getOrCreatePart(carbon, {
+        const { itemId } = await getOrCreatePart(carbon, db, {
           companyId,
           createdBy,
           component: component as any,
@@ -3106,341 +3526,43 @@ export async function insertQuoteLines(
             .from("quoteMakeMethod")
             .select("id")
             .eq("quoteLineId", quoteLineId)
+            .eq("companyId", companyId)
             .is("parentMaterialId", null)
             .single();
 
           const rootQuoteMakeMethodId = makeMethodResult.data?.id;
 
           if (rootQuoteMakeMethodId) {
-            // Recursive function to traverse component tree and add operations/materials
-            async function traverseComponent(
-              comp: QuoteComponent,
-              quoteMakeMethodId: string
-            ) {
-              let materialOrder = 1;
-
-              // 1. Insert quote operations from shop_operations FIRST
-              if (
-                Array.isArray(comp.shop_operations) &&
-                comp.shop_operations.length > 0
-              ) {
-                let operationOrder = 1;
-
-                for (const operation of comp.shop_operations) {
-                  if (operation.category !== "operation") continue;
-
-                  const operationName =
-                    operation.operation_definition_name ?? operation.name;
-
-                  // Check blacklist
-                  if (operationName && billOfProcessBlackList.length > 0) {
-                    const isBlacklisted = billOfProcessBlackList.some((bl) =>
-                      operationName.toLowerCase().includes(bl.toLowerCase())
-                    );
-                    if (isBlacklisted) continue;
-                  }
-
-                  // Get or create process
-                  const process = await getOrCreateProcess(
-                    carbon,
-                    operation,
-                    companyId,
-                    createdBy
-                  );
-                  if (!process) continue;
-
-                  // Get labor and overhead rates for this operation
-                  const operationRates = getOperationRates(process.id);
-
-                  const quoteOperation: Database["public"]["Tables"]["quoteOperation"]["Insert"] =
-                    {
-                      quoteId,
-                      quoteLineId,
-                      quoteMakeMethodId,
-                      processId: process.id,
-                      order: operation.position ?? operationOrder++,
-                      operationType: process.processType,
-                      description:
-                        operationName ?? `Operation ${operationOrder}`,
-                      setupTime: (operation.setup_time ?? 0) * 60,
-                      setupUnit: "Total Minutes",
-                      laborTime: 0,
-                      laborUnit: "Minutes/Piece",
-                      machineTime: (operation.runtime ?? 0) * 60,
-                      machineUnit: "Minutes/Piece",
-                      laborRate: operationRates.laborRate,
-                      overheadRate: operationRates.overheadRate,
-                      machineRate: operationRates.machineRate,
-                      workInstruction: operation.notes
-                        ? TiptapText(operation.notes, {
-                            format: "text"
-                          }).toDocument()
-                        : {},
-                      companyId,
-                      createdBy
-                    };
-
-                  const opResult = await carbon
-                    .from("quoteOperation")
-                    .insert(quoteOperation);
-
-                  if (opResult.error) {
-                    logger.error(
-                      "Failed to insert quote operation {operationName}",
-                      { operationName, error: opResult.error }
-                    );
-                  }
-                }
-              }
-
-              // 2. Insert raw material from component.material (always Buy/Pick, no child quoteMakeMethod)
-              if (comp.material?.display_name || comp.material?.name) {
-                try {
-                  const materialResult = await getOrCreateMaterial(carbon, {
-                    input: comp as any,
-                    createdBy,
-                    companyId,
-                    defaultMethodType,
-                    defaultTrackingType
-                  });
-
-                  if (materialResult) {
-                    const materialItemResult = await carbon
-                      .from("item")
-                      .select("readableId, name")
-                      .eq("id", materialResult.itemId)
-                      .single();
-
-                    const quoteMaterial: Database["public"]["Tables"]["quoteMaterial"]["Insert"] =
-                      {
-                        quoteId,
-                        quoteLineId,
-                        quoteMakeMethodId,
-                        itemId: materialResult.itemId,
-                        itemType: "Material",
-                        methodType: defaultMethodType,
-                        description:
-                          materialItemResult.data?.name ??
-                          comp.material?.display_name ??
-                          comp.material?.name ??
-                          "",
-                        quantity: materialResult.quantity,
-                        unitCost: 0,
-                        unitOfMeasureCode: materialResult.unitOfMeasureCode,
-                        order: materialOrder++,
-                        companyId,
-                        createdBy
-                      };
-
-                    await carbon.from("quoteMaterial").insert(quoteMaterial);
-                  }
-                } catch (error) {
-                  logger.error(
-                    "Failed to create quote material for component",
-                    {
-                      partUuid: comp.part_uuid,
-                      error
-                    }
-                  );
-                }
-              }
-
-              // 3. Process child components - separate into Make vs non-Make
-              if (Array.isArray(comp.children) && comp.children.length > 0) {
-                const madeChildren: {
-                  childRef: ComponentChild;
-                  childComponent: QuoteComponent;
-                  childItemId: string;
-                }[] = [];
-                const pickedOrBoughtChildren: {
-                  childRef: ComponentChild;
-                  childComponent: QuoteComponent;
-                  childItemId: string;
-                }[] = [];
-
-                // First pass: categorize children
-                for (const childRef of comp.children) {
-                  if (!childRef?.child_id) continue;
-                  const childComponent = componentsIndex.get(childRef.child_id);
-                  if (!childComponent) continue;
-
-                  try {
-                    const { itemId: childItemId } = await getOrCreatePart(
-                      carbon,
-                      {
-                        companyId,
-                        createdBy,
-                        component: childComponent as any,
-                        componentsIndex: componentsIndex as any,
-                        defaultMethodType,
-                        defaultTrackingType,
-                        billOfProcessBlackList
-                      }
-                    );
-
-                    const childMethodType =
-                      (childComponent as any)?.obtain_method === "purchased" ||
-                      (childComponent as any)?.type === "purchased"
-                        ? "Purchase to Order"
-                        : "Make to Order";
-
-                    if (childMethodType === "Make to Order") {
-                      madeChildren.push({
-                        childRef,
-                        childComponent,
-                        childItemId
-                      });
-                    } else {
-                      pickedOrBoughtChildren.push({
-                        childRef,
-                        childComponent,
-                        childItemId
-                      });
-                    }
-                  } catch (err) {
-                    logger.error(
-                      "Failed to get or create part for child component",
-                      {
-                        childRef,
-                        error: err
-                      }
-                    );
-                  }
-                }
-
-                // 4. Insert "Make" materials first - a trigger will create quoteMakeMethod for each
-                if (madeChildren.length > 0) {
-                  const madeMaterialInserts: Database["public"]["Tables"]["quoteMaterial"]["Insert"][] =
-                    [];
-
-                  for (const { childComponent, childItemId } of madeChildren) {
-                    const childItemResult = await carbon
-                      .from("item")
-                      .select("readableId, name")
-                      .eq("id", childItemId)
-                      .single();
-
-                    madeMaterialInserts.push({
-                      quoteId,
-                      quoteLineId,
-                      quoteMakeMethodId,
-                      itemId: childItemId,
-                      itemType: "Part",
-                      methodType: "Make to Order",
-                      description:
-                        childItemResult.data?.name ??
-                        (childComponent as any).description ??
-                        "",
-                      quantity:
-                        madeChildren.find((c) => c.childItemId === childItemId)
-                          ?.childRef.quantity ??
-                        (childComponent as any)?.innate_quantity ??
-                        1,
-                      unitCost: 0,
-                      unitOfMeasureCode: "EA",
-                      order: materialOrder++,
-                      companyId,
-                      createdBy
-                    });
-                  }
-
-                  const madeMaterialResult = await carbon
-                    .from("quoteMaterial")
-                    .insert(madeMaterialInserts)
-                    .select("id");
-
-                  if (madeMaterialResult.error) {
-                    logger.error("Failed to insert made materials", {
-                      error: madeMaterialResult.error
-                    });
-                  } else if (madeMaterialResult.data) {
-                    // Query for auto-created quoteMakeMethod records
-                    const childQuoteMakeMethods = await carbon
-                      .from("quoteMakeMethod")
-                      .select("id, parentMaterialId")
-                      .in(
-                        "parentMaterialId",
-                        madeMaterialResult.data.map((m) => m.id)
-                      );
-
-                    if (childQuoteMakeMethods.data) {
-                      // Create mapping from parentMaterialId to quoteMakeMethodId
-                      const materialIdToQuoteMakeMethodId: Record<
-                        string,
-                        string
-                      > = {};
-                      for (const qmm of childQuoteMakeMethods.data) {
-                        if (qmm.parentMaterialId && qmm.id) {
-                          materialIdToQuoteMakeMethodId[qmm.parentMaterialId] =
-                            qmm.id;
-                        }
-                      }
-
-                      // Recursively process each "Make" child
-                      for (const [
-                        index,
-                        { childComponent }
-                      ] of madeChildren.entries()) {
-                        const materialId = madeMaterialResult.data[index]?.id;
-                        const childQuoteMakeMethodId = materialId
-                          ? materialIdToQuoteMakeMethodId[materialId]
-                          : null;
-
-                        if (childQuoteMakeMethodId) {
-                          await traverseComponent(
-                            childComponent,
-                            childQuoteMakeMethodId
-                          );
-                        }
-                      }
-                    }
-                  }
-                }
-
-                // 5. Insert non-Make (Buy/Pick) materials
-                if (pickedOrBoughtChildren.length > 0) {
-                  for (const {
-                    childRef,
-                    childComponent,
-                    childItemId
-                  } of pickedOrBoughtChildren) {
-                    const childItemResult = await carbon
-                      .from("item")
-                      .select("readableId, name")
-                      .eq("id", childItemId)
-                      .single();
-
-                    const childMaterial: Database["public"]["Tables"]["quoteMaterial"]["Insert"] =
-                      {
-                        quoteId,
-                        quoteLineId,
-                        quoteMakeMethodId,
-                        itemId: childItemId,
-                        itemType: "Part",
-                        methodType: "Pull from Inventory",
-                        description:
-                          childItemResult.data?.name ??
-                          (childComponent as any).description ??
-                          "",
-                        quantity:
-                          childRef.quantity ??
-                          (childComponent as any)?.innate_quantity ??
-                          1,
-                        unitCost: 0,
-                        unitOfMeasureCode: "EA",
-                        order: materialOrder++,
-                        companyId,
-                        createdBy
-                      };
-
-                    await carbon.from("quoteMaterial").insert(childMaterial);
-                  }
-                }
-              }
+            const plan = await planQuoteMethod(carbon, db, component, {
+              componentsIndex,
+              companyId,
+              createdBy,
+              defaultMethodType,
+              defaultTrackingType,
+              billOfProcessBlackList,
+              getOperationRates
+            });
+            try {
+              await writeImportedQuoteMethod(db, {
+                plan,
+                quoteId,
+                quoteLineId,
+                quoteMakeMethodId: rootQuoteMakeMethodId,
+                companyId,
+                createdBy
+              });
+            } catch (error) {
+              logger.error("Failed to import the method of a quote line", {
+                quoteLineId,
+                partUuid: component.part_uuid,
+                error
+              });
             }
-
-            // Start traversing from the root component
-            await traverseComponent(component, rootQuoteMakeMethodId);
+          } else if (makeMethodResult.error) {
+            logger.error("Failed to read the make method of a quote line", {
+              quoteLineId,
+              error: makeMethodResult.error
+            });
           }
         }
 

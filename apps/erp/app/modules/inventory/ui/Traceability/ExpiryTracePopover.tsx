@@ -6,7 +6,8 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-  Subheading
+  Subheading,
+  EditIcon
 } from "@carbon/react";
 import {
   getLocalTimeZone,
@@ -21,7 +22,6 @@ import {
   LuCalendarCheck,
   LuExternalLink,
   LuLayers,
-  LuPencil,
   LuShieldCheck
 } from "react-icons/lu";
 import { Link } from "react-router";
@@ -59,7 +59,7 @@ const STEP_ICON: Record<ExpiryTraceStep["step"], ReactNode> = {
   Source: <LuBlocks className="size-3.5" />,
   Policy: <LuShieldCheck className="size-3.5" />,
   Inputs: <LuLayers className="size-3.5" />,
-  Override: <LuPencil className="size-3.5" />,
+  Override: <EditIcon className="size-3.5" />,
   Resolved: <LuCalendarCheck className="size-3.5" />
 };
 

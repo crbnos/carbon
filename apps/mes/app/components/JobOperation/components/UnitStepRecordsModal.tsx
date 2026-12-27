@@ -16,11 +16,11 @@ import {
   ModalTitle,
   Spinner
 } from "@carbon/react";
+import { ProcedureStepTypeIcon } from "@carbon/shop-floor/ui";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { LuPaperclip } from "react-icons/lu";
 import { DateTime } from "#/components";
 import EmployeeAvatar from "#/components/EmployeeAvatar";
-import { ProcedureStepTypeIcon } from "#/components/Icons";
 import type { loader as unitStepRecordsLoader } from "#/routes/api+/unit-step-records";
 import type { UnitStepRecords } from "#/services/types";
 import { getPrivateUrl, path } from "#/utils/path";

@@ -108,13 +108,13 @@ test.beforeEach(async ({ db }) => {
       .returning("id")
       .executeTakeFirstOrThrow();
     sourceMethodId = method.id;
+    // A Draft: a save-back writes into no Active version.
     targetMethodId = (
       await trx
-        .updateTable("makeMethod")
-        .set({ status: "Active" })
+        .selectFrom("makeMethod")
+        .select("id")
         .where("itemId", "=", targetItemId)
         .where("companyId", "=", f.companyId)
-        .returning("id")
         .executeTakeFirstOrThrow()
     ).id;
 

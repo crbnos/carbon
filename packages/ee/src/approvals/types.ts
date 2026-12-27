@@ -34,6 +34,8 @@ export type ApprovalRequestForApproveCheck = {
   companyId: string;
   requestedBy?: string;
   approverId?: string | null;
+  /** The document under approval. A `methodChangeRequest` check reads its item from it. */
+  documentId?: string;
 };
 
 export type ApprovalRequestForCancelCheck = {

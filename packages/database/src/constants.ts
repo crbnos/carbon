@@ -50,7 +50,9 @@ export const Constants = {
         "projectChangeRequest",
         "purchaseOrderForceDelete",
         "documentForceDelete",
-        "scrap"
+        "scrap",
+        "methodChangeRequest",
+        "methodRelease"
       ],
       approvalStatus: ["Pending", "Approved", "Rejected", "Cancelled"],
       assemblyInstructionStatus: ["Draft", "Published", "Archived"],
@@ -120,7 +122,7 @@ export const Constants = {
       contractRevenueStatus: ["Planned", "Recognized", "Recognized Externally"],
       contractRevenueType: ["One-time", "Recurring"],
       correctionMeasurementCondition: ["Below Minimum", "Above Maximum"],
-      correctionReturnTo: ["Re-inspect", "Continue"],
+      correctionReturnTo: ["Re-inspect", "Continue", "Earlier Operation"],
       costLedgerType: [
         "Direct Cost",
         "Revaluation",
@@ -659,7 +661,24 @@ export const Constants = {
       materialRequestStatus: ["Open", "Resolved", "Dismissed", "Cancelled"],
       memoDirection: ["Credit", "Debit"],
       memoStatus: ["Draft", "Posted", "Voided"],
+      methodChangeRequestStatus: [
+        "Open",
+        "Returned",
+        "Approved",
+        "Rejected",
+        "Withdrawn"
+      ],
+      methodChangeSize: ["Patch", "Minor", "Major"],
       methodOperationOrder: ["After Previous", "With Previous"],
+      methodRevisionSource: [
+        "Editor",
+        "API",
+        "Sync",
+        "Copy",
+        "Upgrade",
+        "Change Notice",
+        "Approval"
+      ],
       methodType: ["Purchase to Order", "Pull from Inventory", "Make to Order"],
       modelProcessingStatus: [
         "Idle",

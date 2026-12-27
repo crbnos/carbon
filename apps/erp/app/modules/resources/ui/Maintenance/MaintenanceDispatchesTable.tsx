@@ -8,7 +8,8 @@ import {
   HStack,
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
-  MenuItem
+  MenuItem,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -20,7 +21,6 @@ import {
   LuChartNoAxesColumnIncreasing,
   LuCircleAlert,
   LuDna,
-  LuPencil,
   LuStar,
   LuTrash,
   LuUser
@@ -359,7 +359,7 @@ const MaintenanceDispatchesTable = memo(
                 navigate(path.to.maintenanceDispatch(row.id));
               }}
             >
-              <MenuIcon icon={<LuPencil />} />
+              <MenuIcon icon={<EditIcon />} />
               <Trans>Edit Dispatch</Trans>
             </MenuItem>
             <MenuItem

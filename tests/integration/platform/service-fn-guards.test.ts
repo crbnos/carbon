@@ -114,13 +114,13 @@ test.beforeAll(async ({ db: connection }) => {
         }
       ])
       .execute();
-    // The item's insert trigger creates its make method.
+    // The item's insert trigger creates its make method, a Draft: only the
+    // revision's release holds it, not its own status.
     const method = await trx
-      .updateTable("makeMethod")
-      .set({ status: "Active" })
+      .selectFrom("makeMethod")
+      .select("id")
       .where("itemId", "=", ids.released)
       .where("companyId", "=", companyId)
-      .returning("id")
       .executeTakeFirstOrThrow();
     releasedMethodId = method.id;
     await trx

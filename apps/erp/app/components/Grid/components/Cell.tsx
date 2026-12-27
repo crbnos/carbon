@@ -3,11 +3,11 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getLogger } from "@carbon/logger";
-import { cn, Td } from "@carbon/react";
+import { cn, Td, EditIcon } from "@carbon/react";
 import type { Cell as CellType } from "@tanstack/react-table";
 import { flexRender } from "@tanstack/react-table";
 import { memo, useState } from "react";
-import { LuPencil } from "react-icons/lu";
+
 import type { EditableTableCellComponent } from "~/components/Editable";
 import { getAccessorKey } from "~/components/Grid/utils";
 import { CellContent } from "~/components/Table/components/CellContent";
@@ -104,7 +104,7 @@ const Cell = <T extends object>({
         <div ref={ref}>
           <CellContent cell={cell} />
           {showEditAffordance && (
-            <LuPencil
+            <EditIcon
               aria-hidden
               className="pointer-events-none absolute right-1.5 top-1/2 size-3 -translate-y-1/2 text-muted-foreground opacity-0 transition-opacity duration-150 group-hover/cell:opacity-60"
             />

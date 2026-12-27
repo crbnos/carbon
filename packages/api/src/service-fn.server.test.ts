@@ -8,6 +8,7 @@ import {
   toDatabaseError
 } from "@carbon/database/postgrest";
 import {
+  defineServiceError,
   InternalError,
   isServiceError,
   NotFoundError,
@@ -145,6 +146,30 @@ describe("the gate", () => {
 });
 
 describe("toResult", () => {
+  it("sends a refusal's own fields as details, never its cause", () => {
+    class MethodChanged extends defineServiceError(
+      "MethodChanged",
+      "conflict"
+    )<{
+      head: number;
+    }> {}
+    const error = new MethodChanged({
+      message: "The method changed",
+      cause: new Error("internal text"),
+      head: 4
+    });
+    expect(toResult(QueryResult.err(error))).toEqual({
+      data: null,
+      error: {
+        category: "conflict",
+        message: "The method changed",
+        status: 409,
+        code: "MethodChanged",
+        details: { head: 4 }
+      }
+    });
+  });
+
   it("passes a value through", () => {
     expect(toResult(QueryResult.ok(1))).toEqual({
       data: 1,

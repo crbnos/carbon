@@ -38,6 +38,7 @@ import {
   withTransaction
 } from "@carbon/database/client";
 import { accountingSyncOperationStatus } from "@carbon/database/lifecycle";
+import { stampMethodRevision } from "@carbon/database/method-revision";
 import { single } from "@carbon/database/rows";
 import {
   accountDefaults,
@@ -308,6 +309,7 @@ import { extract as tarExtract } from "tar-stream";
 import { z } from "zod";
 import { canEditChangeNoticeEngineering } from "~/modules/items/items.models";
 import {
+  approvalGuardedMethods,
   createMakeMethodVersion,
   createRevision,
   deleteChangeNotice,
@@ -5279,17 +5281,26 @@ const onshapeDraftMethodLogger = getLogger(
 /**
  * Why the assembly push, or the sync connection's BOM sync (`syncMakeMethod`),
  * must not write a parent's BOM, per item id: `methodWriteRefusal`. A Draft a
- * change notice holds is the notice's to change, whatever its stage. A
+ * change notice holds is the notice's to change, whatever its stage. A Draft
+ * waiting on its release holds still for the approver, as a commit does. A
+ * method an approval rule covers changes by an approved request only: a sync
+ * fills an empty one, the first of a new item, and writes no other. A
  * released (Production) revision follows `plmReleaseControl` through
  * `getLockVerdict`, as the BOM editor's `checkRevisionLock` does: `enforce`
- * refuses, `warn` and `off` write. Two reads in all, not one per method.
+ * refuses, `warn` and `off` write. A fixed number of reads, not one per method.
+ * `serviceRole`: release requests are service-only.
  */
 export async function loadMethodWriteRefusals(
-  client: Client,
+  serviceRole: Client,
+  db: Kysely<KyselyDatabase>,
   companyId: string,
   targets: Array<{
     itemId: string;
-    method: { changeOrderId?: string | null };
+    method: {
+      id?: string | null;
+      status?: string | null;
+      changeOrderId?: string | null;
+    };
     revisionStatus: ItemRevisionStatus | null | undefined;
   }>
 ): Promise<Map<string, string>> {
@@ -5301,20 +5312,56 @@ export async function loadMethodWriteRefusals(
         .filter((id): id is string => !!id)
     )
   ];
+  // Only a Draft takes a release request; an Active method is written
+  // through a Draft, which `methodWriteRefusal` does not see.
+  const draftIds = [
+    ...new Set(
+      targets
+        .filter((target) => target.method.status !== "Active")
+        .map((target) => target.method.id)
+        .filter((id): id is string => !!id)
+    )
+  ];
   const anyProduction = targets.some(
     (target) =>
       !target.method.changeOrderId && target.revisionStatus === "Production"
   );
-  const [notices, settings] = await Promise.all([
+  const [guarded, notices, pending, settings] = await Promise.all([
+    approvalGuardedMethods(
+      db,
+      targets.flatMap((target) => target.method.id ?? []),
+      companyId,
+      { withContent: true }
+    ),
     selectInBatches(changeOrderIds, (batch) =>
-      client
+      serviceRole
         .from("changeOrder")
         .select("id, changeOrderId")
         .eq("companyId", companyId)
         .in("id", batch)
     ),
-    anyProduction ? getCompanySettings(client, companyId) : null
+    selectInBatches(draftIds, (batch) =>
+      serviceRole
+        .from("approvalRequest")
+        .select("documentId")
+        .eq("companyId", companyId)
+        .eq("documentType", "methodRelease")
+        .eq("status", "Pending")
+        .in("documentId", batch)
+    ),
+    anyProduction ? getCompanySettings(serviceRole, companyId) : null
   ]);
+  // A refusal that cannot be read would write into a version an approver is
+  // reviewing: fail the push instead.
+  if (pending.error) {
+    throw new Error(
+      `Failed to read the release requests: ${pending.error.message}`
+    );
+  }
+  const releasePending = new Set(
+    (pending.data ?? []).map((request) => request.documentId)
+  );
+  const needsApproval = new Set(guarded.map((method) => method.makeMethodId));
   // The notice's number is for the message only; the refusal stands without it.
   const noticeNumber = new Map(
     (notices.data ?? []).map((notice) => [notice.id, notice.changeOrderId])
@@ -5324,7 +5371,15 @@ export async function loadMethodWriteRefusals(
   for (const target of targets) {
     const changeOrderId = target.method.changeOrderId;
     const reason = methodWriteRefusal(
-      { changeOrderId, revisionStatus: target.revisionStatus },
+      {
+        changeOrderId,
+        revisionStatus: target.revisionStatus,
+        releasePending:
+          !!target.method.id &&
+          target.method.status !== "Active" &&
+          releasePending.has(target.method.id),
+        needsApproval: !!target.method.id && needsApproval.has(target.method.id)
+      },
       {
         noticeNumber: changeOrderId ? noticeNumber.get(changeOrderId) : null,
         releaseControl
@@ -5534,6 +5589,23 @@ export type OwnedMethodLine = {
 };
 const onshapePushLogger = getLogger("erp", "settings", "onshape", "push");
 
+/** One commit per make method an Onshape push writes, in its transaction and in id order. */
+async function stampOnshapePush(
+  trx: Kysely<KyselyDatabase>,
+  makeMethodIds: string[],
+  args: { companyId: string; userId: string }
+) {
+  for (const id of [...new Set(makeMethodIds)].sort()) {
+    await stampMethodRevision(trx, {
+      root: { type: "make", id },
+      source: "Sync",
+      message: "Synced from Onshape",
+      summary: { op: "sync", source: "onshape" },
+      ...args
+    });
+  }
+}
+
 /**
  * Replace an item's Onshape link in one transaction: delete any row for this
  * item or this externalId, then insert. Both unique indexes need the deletes first.
@@ -5595,8 +5667,10 @@ export async function swapItemMapping(
 }
 
 /**
- * Insert BOM lines and their ownership rows in one transaction. A line without
+ * Insert BOM lines and their ownership rows, both or neither. A line without
  * its ownership row reads as manual, so the next push keeps it and adds a copy.
+ * Joins a caller's transaction, which stamps the method; run alone, it stamps
+ * in its own. Throws, so a caller's transaction rolls back with it.
  */
 export async function insertOwnedMethodLines(
   db: Kysely<KyselyDatabase>,
@@ -5605,123 +5679,288 @@ export async function insertOwnedMethodLines(
     userId: string;
     lines: OwnedMethodLine[];
   }
+): Promise<string[]> {
+  const { companyId, userId, lines } = args;
+  if (lines.length === 0) return [];
+  const standalone = !db.isTransaction;
+  const now = datetime.timestamp();
+  return withTransaction(db, async (trx) => {
+    if (standalone) {
+      await stampOnshapePush(
+        trx,
+        lines.map((line) => line.row.makeMethodId),
+        { companyId, userId }
+      );
+    }
+    const inserted = await trx
+      .insertInto("methodMaterial")
+      .values(
+        lines.map((line) => ({
+          ...line.row,
+          companyId,
+          createdBy: userId,
+          updatedBy: userId
+        }))
+      )
+      .returning("id")
+      .execute();
+    // Mappings pair with lines by index (RETURNING follows VALUES order).
+    if (inserted.length !== lines.length) {
+      throw new Error(
+        `wrote ${inserted.length} of ${lines.length} lines; nothing was kept`
+      );
+    }
+    const mappings = await trx
+      .insertInto("externalIntegrationMapping")
+      .values(
+        lines.map((line, index) => ({
+          entityType: "methodMaterial",
+          entityId: inserted[index]!.id,
+          integration: ONSHAPE_V2_INTEGRATION_ID,
+          metadata: line.metadata as Json,
+          lastSyncedAt: now,
+          companyId,
+          createdBy: userId,
+          updatedBy: userId
+        }))
+      )
+      .returning("id")
+      .execute();
+    return mappings.map((mapping) => mapping.id);
+  });
+}
+
+/** The columns Onshape owns on a BOM line it writes. */
+type OnshapeLineColumns = {
+  itemId: string;
+  quantity: number;
+  order: number;
+  materialMakeMethodId: string | null;
+};
+
+/**
+ * Set the Onshape-owned columns of a method's lines in one statement. Operation,
+ * scrap, tags, kit and customFields are kept. Throws when a line is no longer
+ * on the method: the push read it before the method's lock.
+ */
+async function setOnshapeLineColumns(
+  trx: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    userId: string;
+    makeMethodId: string;
+    lines: Array<{ lineId: string } & OnshapeLineColumns>;
+  }
+): Promise<void> {
+  const { companyId, userId, makeMethodId, lines } = args;
+  if (lines.length === 0) return;
+  const values = lines.map(
+    (line) =>
+      sql`(${line.lineId}::text, ${line.itemId}::text, ${line.quantity}::numeric, ${line.order}::double precision, ${line.materialMakeMethodId}::text)`
+  );
+  const { rows } = await sql<{ id: string }>`
+    UPDATE "methodMaterial" AS m
+    SET "itemId" = v."itemId",
+      "quantity" = v."quantity",
+      "order" = v."order",
+      "materialMakeMethodId" = v."materialMakeMethodId",
+      "updatedBy" = ${userId},
+      "updatedAt" = ${datetime.timestamp()}
+    FROM (VALUES ${sql.join(values)}) AS v("id", "itemId", "quantity", "order", "materialMakeMethodId")
+    WHERE m."id" = v."id"
+      AND m."companyId" = ${companyId}
+      AND m."makeMethodId" = ${makeMethodId}
+    RETURNING m."id"`.execute(trx);
+  if (rows.length !== lines.length) {
+    throw new Error(
+      `${lines.length - rows.length} of ${lines.length} lines are no longer on the method`
+    );
+  }
+}
+
+/**
+ * Take over manual lines of one method: set the Onshape-owned columns and write
+ * their ownership rows, both or neither. Operation, scrap, tags and kit are
+ * kept. Joins a caller's transaction, which stamps the method; run alone, it
+ * stamps in its own. Throws, so a caller's transaction rolls back with it.
+ * Returns the ownership row ids in the order of `lines`.
+ */
+export async function claimManualMethodLines(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    userId: string;
+    makeMethodId: string;
+    lines: Array<{
+      lineId: string;
+      update: OnshapeLineColumns;
+      metadata: Record<string, unknown>;
+    }>;
+  }
+): Promise<string[]> {
+  const { companyId, userId, makeMethodId, lines } = args;
+  if (lines.length === 0) return [];
+  const standalone = !db.isTransaction;
+  const now = datetime.timestamp();
+  return withTransaction(db, async (trx) => {
+    if (standalone) {
+      await stampOnshapePush(trx, [makeMethodId], { companyId, userId });
+    }
+    await setOnshapeLineColumns(trx, {
+      companyId,
+      userId,
+      makeMethodId,
+      lines: lines.map((line) => ({ lineId: line.lineId, ...line.update }))
+    });
+    const mappings = await trx
+      .insertInto("externalIntegrationMapping")
+      .values(
+        lines.map((line) => ({
+          entityType: "methodMaterial",
+          entityId: line.lineId,
+          integration: ONSHAPE_V2_INTEGRATION_ID,
+          metadata: line.metadata as Json,
+          lastSyncedAt: now,
+          companyId,
+          createdBy: userId,
+          updatedBy: userId
+        }))
+      )
+      .returning("id")
+      .execute();
+    return mappings.map((mapping) => mapping.id);
+  });
+}
+
+/** One method's line writes from an Onshape push. */
+export type OnshapeMethodLineWrites = {
+  /** Owned lines Onshape changed, with their refreshed ownership metadata. */
+  updates: Array<
+    {
+      lineId: string;
+      mappingId: string;
+      metadata: Record<string, unknown>;
+    } & OnshapeLineColumns
+  >;
+  /** Manual lines taken over. */
+  claims: Array<{
+    lineId: string;
+    update: OnshapeLineColumns;
+    metadata: Record<string, unknown>;
+  }>;
+  inserts: OwnedMethodLine[];
+  /** Lines to delete: owned lines Onshape no longer lists, or a release's copies. */
+  removeLineIds: string[];
+  /** Ownership rows that go with the deleted lines. */
+  removeMappingIds: string[];
+};
+
+/**
+ * Write one method's Onshape lines as one commit: the stamp first (a commit
+ * locks the method before its rows), then every line and ownership row. All
+ * or nothing: on failure no line of the method is written and its revision
+ * does not move. Returns the ownership row ids of the claimed and inserted
+ * lines; the updated lines keep theirs.
+ */
+export async function writeOnshapeMethodLines(
+  db: Kysely<KyselyDatabase>,
+  args: OnshapeMethodLineWrites & {
+    companyId: string;
+    userId: string;
+    makeMethodId: string;
+  }
 ): Promise<
   { mappingIds: string[]; error: null } | { mappingIds: null; error: string }
 > {
-  const { companyId, userId, lines } = args;
-  if (lines.length === 0) return { mappingIds: [], error: null };
+  const { companyId, userId, makeMethodId, updates, claims, inserts } = args;
+  const removeLineIds = [...new Set(args.removeLineIds)];
+  const removeMappingIds = [...new Set(args.removeMappingIds)];
+  if (
+    updates.length +
+      claims.length +
+      inserts.length +
+      removeLineIds.length +
+      removeMappingIds.length ===
+    0
+  ) {
+    return { mappingIds: [], error: null };
+  }
   const now = datetime.timestamp();
   try {
-    const mappingIds = await db.transaction().execute(async (trx) => {
-      const inserted = await trx
-        .insertInto("methodMaterial")
-        .values(
-          lines.map((line) => ({
-            ...line.row,
-            companyId,
-            createdBy: userId,
-            updatedBy: userId
-          }))
-        )
-        .returning("id")
-        .execute();
-      // Mappings pair with lines by index (RETURNING follows VALUES order).
-      if (inserted.length !== lines.length) {
-        throw new Error(
-          `wrote ${inserted.length} of ${lines.length} lines; nothing was kept`
-        );
+    const mappingIds = await withTransaction(db, async (trx) => {
+      await stampOnshapePush(trx, [makeMethodId], { companyId, userId });
+      if (removeLineIds.length > 0) {
+        await trx
+          .deleteFrom("methodMaterial")
+          .where("id", "in", removeLineIds)
+          .where("makeMethodId", "=", makeMethodId)
+          .where("companyId", "=", companyId)
+          .execute();
       }
-      const mappings = await trx
-        .insertInto("externalIntegrationMapping")
-        .values(
-          lines.map((line, index) => ({
-            entityType: "methodMaterial",
-            entityId: inserted[index]!.id,
-            integration: ONSHAPE_V2_INTEGRATION_ID,
-            metadata: line.metadata as Json,
-            lastSyncedAt: now,
-            companyId,
-            createdBy: userId,
-            updatedBy: userId
-          }))
-        )
-        .returning("id")
-        .execute();
-      return mappings.map((mapping) => mapping.id);
+      if (removeMappingIds.length > 0) {
+        await trx
+          .deleteFrom("externalIntegrationMapping")
+          .where("id", "in", removeMappingIds)
+          .where("integration", "=", ONSHAPE_V2_INTEGRATION_ID)
+          .where("companyId", "=", companyId)
+          .execute();
+      }
+      await setOnshapeLineColumns(trx, {
+        companyId,
+        userId,
+        makeMethodId,
+        lines: updates
+      });
+      if (updates.length > 0) {
+        const values = updates.map(
+          (line) =>
+            sql`(${line.mappingId}::text, ${JSON.stringify(line.metadata)}::jsonb)`
+        );
+        const { rows } = await sql<{ id: string }>`
+          UPDATE "externalIntegrationMapping" AS m
+          SET "metadata" = v."metadata",
+            "lastSyncedAt" = ${now},
+            "updatedBy" = ${userId},
+            "updatedAt" = ${now}
+          FROM (VALUES ${sql.join(values)}) AS v("id", "metadata")
+          WHERE m."id" = v."id"
+            AND m."companyId" = ${companyId}
+            AND m."integration" = ${ONSHAPE_V2_INTEGRATION_ID}
+          RETURNING m."id"`.execute(trx);
+        if (rows.length !== updates.length) {
+          throw new Error(
+            `${updates.length - rows.length} of ${updates.length} Onshape links are gone`
+          );
+        }
+      }
+      const claimed = await claimManualMethodLines(trx, {
+        companyId,
+        userId,
+        makeMethodId,
+        lines: claims
+      });
+      // One transaction connection: its writes run one at a time.
+      // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
+      const inserted = await insertOwnedMethodLines(trx, {
+        companyId,
+        userId,
+        lines: inserts
+      });
+      return [...claimed, ...inserted];
     });
     return { mappingIds, error: null };
   } catch (error) {
     onshapePushLogger.error("Failed to write Onshape BOM lines", {
       companyId,
-      count: lines.length,
+      makeMethodId,
       error
     });
     return {
       mappingIds: null,
-      error: error instanceof Error ? error.message : "line insert failed"
-    };
-  }
-}
-
-/**
- * Take over a manual line in one transaction: set the Onshape-owned columns and
- * write its ownership row. Operation, scrap, tags and kit are kept.
- */
-export async function claimManualMethodLine(
-  db: Kysely<KyselyDatabase>,
-  args: {
-    companyId: string;
-    userId: string;
-    lineId: string;
-    update: {
-      itemId: string;
-      quantity: number;
-      order: number;
-      materialMakeMethodId: string | null;
-    };
-    metadata: Record<string, unknown>;
-  }
-): Promise<
-  { mappingId: string; error: null } | { mappingId: null; error: string }
-> {
-  const { companyId, userId, lineId } = args;
-  const now = datetime.timestamp();
-  try {
-    const mappingId = await db.transaction().execute(async (trx) => {
-      const updated = await trx
-        .updateTable("methodMaterial")
-        .set({ ...args.update, updatedBy: userId, updatedAt: now })
-        .where("id", "=", lineId)
-        .where("companyId", "=", companyId)
-        .returning("id")
-        .executeTakeFirst();
-      if (!updated) throw new Error("the line no longer exists");
-      const mapping = await trx
-        .insertInto("externalIntegrationMapping")
-        .values({
-          entityType: "methodMaterial",
-          entityId: lineId,
-          integration: ONSHAPE_V2_INTEGRATION_ID,
-          metadata: args.metadata as Json,
-          lastSyncedAt: now,
-          companyId,
-          createdBy: userId,
-          updatedBy: userId
-        })
-        .returning("id")
-        .executeTakeFirstOrThrow();
-      return mapping.id;
-    });
-    return { mappingId, error: null };
-  } catch (error) {
-    onshapePushLogger.error("Failed to take over a BOM line for Onshape", {
-      companyId,
-      lineId,
-      error
-    });
-    return {
-      mappingId: null,
-      error: error instanceof Error ? error.message : "line takeover failed"
+      error:
+        error instanceof Error && error.message
+          ? error.message
+          : "the lines could not be written"
     };
   }
 }
@@ -7411,10 +7650,12 @@ export async function pushOnshapeAssembly(
           methodByItemId.get(childItem.id))
         : null;
 
-  // Not written: a change notice's Draft, or a released revision under
-  // `enforce`. Rechecked here; the plan only listed them.
+  // Not written: a change notice's Draft, a Draft waiting on its release, or
+  // a released revision under `enforce`. Rechecked here; the plan only listed
+  // them.
   const refusalByItemId = await loadMethodWriteRefusals(
-    client,
+    serviceRole,
+    ctx.asSystem.pg,
     companyId,
     plan.methods.flatMap((planned) => {
       const parentItem = itemByReadableId.get(planned.parentPartNumber);
@@ -7632,12 +7873,14 @@ export async function pushOnshapeAssembly(
     }
     // Mapping rows this method still owns; any other is cleared as an orphan.
     const liveMappingIds: string[] = [];
-    const pendingInserts: Array<{
-      row: OwnedMethodLine["row"];
-      metadata: Record<string, unknown>;
-    }> = [];
-
-    summary.methodsTouched += 1;
+    // The method's writes, planned here and written as one commit below.
+    const writes: OnshapeMethodLineWrites = {
+      updates: [],
+      claims: [],
+      inserts: [],
+      removeLineIds: [],
+      removeMappingIds: []
+    };
 
     let order = 0;
     for (const write of planned.writes) {
@@ -7655,7 +7898,6 @@ export async function pushOnshapeAssembly(
 
       const childMade = isAssemblyByPartNumber.get(write.partNumber) === true;
       const childMethod = childMethodFor(childItem, childMade);
-      const lineSyncedAt = datetime.timestamp();
       const lineMetadata = {
         makeMethodId: methodId,
         documentId,
@@ -7663,60 +7905,34 @@ export async function pushOnshapeAssembly(
         partNumber: write.partNumber,
         index: write.index
       };
+      const columns = {
+        itemId: childItem.id,
+        quantity: write.quantity,
+        order,
+        materialMakeMethodId: childMethod?.id ?? null
+      };
 
       // Onshape owns quantity, order and the child-method pointer; method type,
       // sourcing and unit come from the item, at insert only.
       const reuse = reusableByItemId.get(childItem.id)?.shift();
       if (reuse) {
+        liveMappingIds.push(reuse.mappingId);
+        order += 1;
         // Unchanged lines are not written, so the audit log shows no edit.
         const unchanged =
           reuse.quantity === write.quantity &&
-          reuse.order === order &&
-          reuse.materialMakeMethodId === (childMethod?.id ?? null);
+          reuse.order === columns.order &&
+          reuse.materialMakeMethodId === columns.materialMakeMethodId;
         if (unchanged) {
-          liveMappingIds.push(reuse.mappingId);
-          order += 1;
           summary.linesUnchanged += 1;
           continue;
         }
-        const updated = await client
-          .from("methodMaterial")
-          .update({
-            quantity: write.quantity,
-            materialMakeMethodId: childMethod?.id ?? null,
-            order,
-            updatedBy: userId,
-            updatedAt: lineSyncedAt
-          })
-          .eq("id", reuse.lineId)
-          .eq("companyId", companyId);
-        if (updated.error) {
-          summary.errors.push(
-            `${parentLabel} → ${write.partNumber}: ${updated.error.message}`
-          );
-          // Keep its ownership row, or the next push reads it as manual.
-          liveMappingIds.push(reuse.mappingId);
-          order += 1;
-          continue;
-        }
-        const remapped = await serviceRole
-          .from("externalIntegrationMapping")
-          .update({
-            metadata: lineMetadata,
-            lastSyncedAt: lineSyncedAt,
-            updatedBy: userId,
-            updatedAt: lineSyncedAt
-          })
-          .eq("id", reuse.mappingId)
-          .eq("companyId", companyId);
-        if (remapped.error) {
-          summary.errors.push(
-            `${parentLabel} → ${write.partNumber}: line updated but its Onshape link was not refreshed (${remapped.error.message})`
-          );
-        }
-        liveMappingIds.push(reuse.mappingId);
-        order += 1;
-        summary.linesWritten += 1;
+        writes.updates.push({
+          lineId: reuse.lineId,
+          mappingId: reuse.mappingId,
+          metadata: lineMetadata,
+          ...columns
+        });
         continue;
       }
 
@@ -7728,32 +7944,16 @@ export async function pushOnshapeAssembly(
       const claim =
         queue && claimIndex >= 0 ? queue.splice(claimIndex, 1)[0] : undefined;
       if (claim) {
-        const claimed = await claimManualMethodLine(db, {
-          companyId,
-          userId,
+        writes.claims.push({
           lineId: claim.lineId,
-          update: {
-            itemId: childItem.id,
-            quantity: write.quantity,
-            order,
-            materialMakeMethodId: childMethod?.id ?? null
-          },
+          update: columns,
           metadata: lineMetadata
         });
-        if (claimed.error !== null) {
-          summary.errors.push(
-            `${parentLabel} → ${write.partNumber}: the line added by hand was not taken over (${claimed.error})`
-          );
-          continue;
-        }
-        liveMappingIds.push(claimed.mappingId);
         order += 1;
-        summary.linesWritten += 1;
-        summary.linesTakenOver += 1;
         continue;
       }
 
-      pendingInserts.push({
+      writes.inserts.push({
         row: {
           itemId: childItem.id,
           quantity: write.quantity,
@@ -7774,45 +7974,29 @@ export async function pushOnshapeAssembly(
       order += 1;
     }
 
-    if (pendingInserts.length > 0) {
-      const written = await insertOwnedMethodLines(db, {
-        companyId,
-        userId,
-        lines: pendingInserts.map((pending) => ({
-          row: pending.row,
-          metadata: pending.metadata
-        }))
-      });
-      if (written.error !== null) {
-        summary.errors.push(
-          `${parentLabel}: ${pendingInserts.length} new lines were not written (${written.error})`
-        );
-      } else {
-        summary.linesWritten += pendingInserts.length;
-        liveMappingIds.push(...written.mappingIds);
-      }
+    // Anything still queued is a component the Onshape BOM no longer has.
+    for (const row of [...reusableByItemId.values()].flat()) {
+      writes.removeLineIds.push(row.lineId);
+      writes.removeMappingIds.push(row.mappingId);
     }
 
-    // Anything still queued is a component the Onshape BOM no longer has.
-    const removed = [...reusableByItemId.values()].flat();
-    if (removed.length > 0) {
-      for (const batch of chunkFilterValues(removed.map((row) => row.lineId))) {
-        const removedLines = await client
-          .from("methodMaterial")
-          .delete()
-          .eq("companyId", companyId)
-          .in("id", batch);
-        if (removedLines.error) {
-          summary.errors.push(
-            `${parentLabel}: could not remove the lines Onshape no longer lists (${removedLines.error.message})`
-          );
-          const failed = new Set(batch);
-          for (const row of removed) {
-            if (failed.has(row.lineId)) liveMappingIds.push(row.mappingId);
-          }
-        }
-      }
+    const written = await writeOnshapeMethodLines(db, {
+      companyId,
+      userId,
+      makeMethodId: methodId,
+      ...writes
+    });
+    if (written.error !== null) {
+      summary.errors.push(
+        `${parentLabel}: no lines were written (${written.error})`
+      );
+      continue;
     }
+    summary.methodsTouched += 1;
+    summary.linesWritten +=
+      writes.updates.length + writes.claims.length + writes.inserts.length;
+    summary.linesTakenOver += writes.claims.length;
+    liveMappingIds.push(...written.mappingIds);
 
     // Orphans are filtered here: a `not in` filter puts every live id in the URL.
     const methodMappings = await serviceRole
@@ -9087,6 +9271,27 @@ export async function pushOnshapeRelease(
     baseMethodId: string | null;
   };
   const bomTargets: BomTarget[] = [];
+  const isCreated = (item: { partNumber: string; revision: string }) =>
+    created.some(
+      (entry) =>
+        entry.partNumber === item.partNumber && entry.revision === item.revision
+    );
+  // A revision that was there before the push changes by an approved request
+  // only, once it has content; one this push made is filled.
+  const guardedMethodIds = new Set(
+    (
+      await approvalGuardedMethods(
+        db,
+        modelItems.flatMap((item) => {
+          const target = revisionItemByPartNumber.get(item.partNumber);
+          const method = target && methodByItemId.get(target.id);
+          return method && !isCreated(item) ? [method.id] : [];
+        }),
+        companyId,
+        { withContent: true }
+      )
+    ).map((method) => method.makeMethodId)
+  );
   for (const item of bomReadFailure
     ? []
     : modelItems.filter((candidate) => candidate.elementType === 1)) {
@@ -9102,6 +9307,12 @@ export async function pushOnshapeRelease(
     if (method.status === "Active") {
       summary.skipped.push(
         `${label}: make method is released in Carbon, so its BOM was left as it is`
+      );
+      continue;
+    }
+    if (guardedMethodIds.has(method.id)) {
+      summary.skipped.push(
+        `${label}: changes to its make method need approval, so its BOM was left as it is`
       );
       continue;
     }
@@ -9250,8 +9461,8 @@ export async function pushOnshapeRelease(
     }
   }
 
-  // Delete the revision's copies of the base's Onshape lines (manual lines stay),
-  // then the lines a previous push of this release wrote.
+  // Read what each target replaces: the revision's copies of the base's
+  // Onshape lines, and the lines a previous push of this release wrote.
   const baseMethodIdByTargetMethodId = new Map<string, string>(
     bomTargets.flatMap((target): Array<[string, string]> =>
       target.baseMethodId ? [[target.methodId, target.baseMethodId]] : []
@@ -9276,7 +9487,7 @@ export async function pushOnshapeRelease(
         selectInBatches(targetMethodIds, (batch) =>
           serviceRole
             .from("externalIntegrationMapping")
-            .select("id, entityId")
+            .select("id, entityId, metadata")
             .eq("companyId", companyId)
             .eq("integration", ONSHAPE_V2_INTEGRATION_ID)
             .eq("entityType", "methodMaterial")
@@ -9305,63 +9516,38 @@ export async function pushOnshapeRelease(
     bomTargets.length = 0;
   }
 
-  const toDelete = (copies?.data ?? [])
-    .filter((line) => {
-      const baseMethodId = baseMethodIdByTargetMethodId.get(line.makeMethodId);
-      return (
-        !!baseMethodId &&
-        copiedKeysByBaseMethodId.get(baseMethodId)?.has(lineKey(line))
-      );
-    })
-    .map((line) => line.id);
-  for (const batch of bomReadFailure ? [] : chunkFilterValues(toDelete)) {
-    const deduped = await client
-      .from("methodMaterial")
-      .delete()
-      .eq("companyId", companyId)
-      .in("id", batch);
-    if (deduped.error) {
-      summary.errors.push(
-        `Could not remove the lines copied from the base revisions (${deduped.error.message}); released BOMs may contain duplicates`
-      );
+  // Per target method: the revision's copies of the base's Onshape lines
+  // (manual lines stay), and the lines and ownership rows a previous push of
+  // this release wrote. Each method's are deleted in its own commit below.
+  const copiedLineIdsByMethodId = new Map<string, string[]>();
+  for (const line of copies?.data ?? []) {
+    const baseMethodId = baseMethodIdByTargetMethodId.get(line.makeMethodId);
+    if (
+      !baseMethodId ||
+      !copiedKeysByBaseMethodId.get(baseMethodId)?.has(lineKey(line))
+    ) {
+      continue;
     }
+    const ids = copiedLineIdsByMethodId.get(line.makeMethodId) ?? [];
+    ids.push(line.id);
+    copiedLineIdsByMethodId.set(line.makeMethodId, ids);
   }
-
-  if (mapped && !bomReadFailure) {
-    const failedLineIds = new Set<string>();
-    for (const batch of chunkFilterValues(
-      mapped.data.map((mapping) => mapping.entityId)
-    )) {
-      const removedLines = await client
-        .from("methodMaterial")
-        .delete()
-        .eq("companyId", companyId)
-        .in("id", batch);
-      if (removedLines.error) {
-        for (const id of batch) failedLineIds.add(id);
-        summary.errors.push(
-          `Could not replace the lines a previous release push wrote (${removedLines.error.message}); this push may add a second copy of them`
-        );
-      }
-    }
-    for (const batch of chunkFilterValues(
-      mapped.data
-        .filter((mapping) => !failedLineIds.has(mapping.entityId))
-        .map((mapping) => mapping.id)
-    )) {
-      const removedMappings = await serviceRole
-        .from("externalIntegrationMapping")
-        .delete()
-        .eq("companyId", companyId)
-        .in("id", batch);
-      if (removedMappings.error) {
-        summary.errors.push(
-          `Could not clear the ownership records for the replaced released lines (${removedMappings.error.message})`
-        );
-      }
-    }
+  const mappedByMethodId = new Map<
+    string,
+    { lineIds: string[]; mappingIds: string[] }
+  >();
+  for (const mapping of mapped?.data ?? []) {
+    const makeMethodId = (mapping.metadata as { makeMethodId?: unknown } | null)
+      ?.makeMethodId;
+    if (typeof makeMethodId !== "string") continue;
+    const entry = mappedByMethodId.get(makeMethodId) ?? {
+      lineIds: [],
+      mappingIds: []
+    };
+    entry.lineIds.push(mapping.entityId);
+    entry.mappingIds.push(mapping.id);
+    mappedByMethodId.set(makeMethodId, entry);
   }
-  summary.methodsTouched += bomTargets.length;
 
   // One level only: a sub-assembly gets its lines from its own release item.
   for (const target of bomTargets) {
@@ -9421,18 +9607,30 @@ export async function pushOnshapeRelease(
         }
       });
     }
-    const written = await insertOwnedMethodLines(db, {
+    const copiedLineIds = copiedLineIdsByMethodId.get(methodId) ?? [];
+    const previous = mappedByMethodId.get(methodId);
+    const written = await writeOnshapeMethodLines(db, {
       companyId,
       userId,
-      lines
+      makeMethodId: methodId,
+      updates: [],
+      claims: [],
+      inserts: lines,
+      removeLineIds: [...copiedLineIds, ...(previous?.lineIds ?? [])],
+      removeMappingIds: previous?.mappingIds ?? []
     });
     if (written.error !== null) {
       summary.errors.push(
-        `${label}: the released BOM lines were not written (${written.error}); push the release again`
+        `${label}: no lines were written (${written.error}); push the release again${
+          copiedLineIds.length > 0
+            ? ". It still carries its base revision's lines — check its bill of materials before pushing again."
+            : ""
+        }`
       );
-    } else {
-      summary.linesWritten += lines.length;
+      continue;
     }
+    summary.methodsTouched += 1;
+    summary.linesWritten += lines.length;
   }
 
   // An item holds one Onshape link: a reused revision linked to its part or
@@ -9501,9 +9699,10 @@ export async function pushOnshapeRelease(
   if (makeDefault && !changeNotice) {
     for (const entry of created) {
       if (!entry.baseItemId) continue; // brand-new item: it is the only revision
-      const updated = await updateDefaultRevision(client, {
+      const updated = await updateDefaultRevision(ctx.asSystem.pg, {
         id: entry.itemId,
-        updatedBy: userId
+        updatedBy: userId,
+        companyId
       });
       if (updated.error) {
         summary.errors.push(

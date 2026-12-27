@@ -14,7 +14,7 @@ import {
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
-import { useFetcher } from "react-router";
+import { Link, useFetcher } from "react-router";
 import { CadModel, DeferredFiles } from "~/components";
 import { DatePicker, Hidden, Select, Submit } from "~/components/Form";
 import type { SupersessionMode } from "~/modules/items/items.models";
@@ -25,13 +25,12 @@ import {
   supersessionModeMeta,
   supersessionModes
 } from "~/modules/items/items.models";
-import type { ChangeNoticeAffectedItemWithLabel } from "~/modules/items/items.service";
-import {
-  BillOfMaterial,
-  BillOfProcess,
-  ItemDocuments,
-  SupplierParts
-} from "~/modules/items/ui/Item";
+import type {
+  ChangeNoticeAffectedItemWithLabel,
+  MethodSummary as MethodSummaryData
+} from "~/modules/items/items.service";
+import { ItemDocuments, SupplierParts } from "~/modules/items/ui/Item";
+import { MethodSummary } from "~/modules/items/ui/MethodEditor/MethodSummary";
 import PartProperties from "~/modules/items/ui/Parts/PartProperties";
 import { path } from "~/utils/path";
 import type { AffectedItemDraft } from "./affectedItem.types";
@@ -55,18 +54,20 @@ const changeTypeOptions = changeNoticeChangeTypes.map((c) => ({
  * unwrapped from a single card into as many standalone cards as the change needs
  * (no tabs). Change Type comes first (carrying the item identity + remove), then
  * Part Supersession (cutover) right under it, the read-only Changes diff,
- * Properties, Supplier Parts, the method cards (BillOfMaterial / BillOfProcess,
- * which self-card), then Files + CAD Model (Revision / New Part) after the method
- * cards.
+ * Properties, Supplier Parts, the method summary (edited in the method editor),
+ * then Files + CAD Model (Revision / New Part) after it.
  */
 export default function AffectedItemDetail({
   changeOrderId,
   affected,
+  methodSummary,
   isDisabled,
   disabledReason
 }: {
   changeOrderId: string;
   affected: AffectedItemDraft;
+  /** The Draft's method at a glance; null when it could not be read. */
+  methodSummary: MethodSummaryData | null;
   isDisabled: boolean;
   // Why the change notice is locked, surfaced by the read-only affordances.
   disabledReason?: string;
@@ -250,42 +251,31 @@ export default function AffectedItemDetail({
         />
       )}
 
-      {/* Bill of Materials + Bill of Process — each renders its own card. */}
+      {/* The Draft's method, edited in the method editor. */}
       {showBomBop &&
-        (affected.makeMethod ? (
-          <>
-            <BillOfProcess
-              key={`bop:${affected.makeMethod.id}`}
-              makeMethod={affected.makeMethod}
-              materials={affected.methodMaterials}
-              // @ts-expect-error mapped loader shape (mirrors the part route)
-              operations={affected.methodOperations}
-              configurable={affected.configurable}
-              configurationRules={affected.configurationRules}
-              parameters={affected.parameters}
-              tags={affected.tags}
-              revisionStatus={affected.revisionStatus}
-              releaseControl={affected.releaseControl ?? undefined}
-              isDisabled={isDisabled}
-              disabledReason={disabledReason}
-            />
-            <BillOfMaterial
-              key={`bom:${affected.makeMethod.id}`}
-              makeMethod={affected.makeMethod}
-              parentItemId={affected.draftItemId}
-              // @ts-expect-error mapped loader shape (mirrors the part route)
-              materials={affected.methodMaterials}
-              operations={affected.methodOperations}
-              configurable={affected.configurable}
-              configurationRules={affected.configurationRules}
-              parameters={affected.parameters}
-              replenishmentSystem={label?.replenishmentSystem ?? undefined}
-              revisionStatus={affected.revisionStatus}
-              releaseControl={affected.releaseControl ?? undefined}
-              isDisabled={isDisabled}
-              disabledReason={disabledReason}
-            />
-          </>
+        (affected.makeMethod && methodSummary ? (
+          <MethodSummary
+            root={{ type: "make", id: affected.makeMethod.id }}
+            summary={methodSummary}
+            isDisabled={isDisabled}
+          />
+        ) : affected.makeMethod ? (
+          <Card>
+            <CardContent>
+              <p className="text-sm text-muted-foreground py-2">
+                <Trans>
+                  Could not load this method.{" "}
+                  <Link
+                    to={path.to.method("make", affected.makeMethod.id)}
+                    className="underline"
+                  >
+                    Open it in the method editor
+                  </Link>
+                  .
+                </Trans>
+              </p>
+            </CardContent>
+          </Card>
         ) : (
           <Card>
             <CardContent>

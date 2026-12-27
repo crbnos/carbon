@@ -101,6 +101,10 @@ import {
   trackedEntityStatus
 } from "@carbon/database/lifecycle";
 import {
+  stampMakeMethods,
+  stampMethodRevision
+} from "@carbon/database/method-revision";
+import {
   type BinStock,
   chooseHeldStockBin,
   chooseSourceBin,
@@ -193,7 +197,6 @@ import {
   ConflictError,
   ForbiddenError,
   InternalError,
-  isServiceError,
   NotFoundError,
   RateLimitedError,
   RuleError,
@@ -299,8 +302,15 @@ import {
 import {
   getChangeNoticeEngineeringLocks,
   getLockVerdict,
+  labelReleasedVersion,
+  raiseChangedOperationVersions,
+  requireNoOpenRequests,
+  approvalGuardedMethods,
+  approvalSkippedMessage,
   type LockCheck,
-  type ReleaseControl
+  type MethodRelease,
+  type ReleaseControl,
+  snapshotMakeMethod
 } from "~/modules/items/items.service";
 import { getMethod } from "~/modules/production/production.service";
 import {
@@ -1375,7 +1385,7 @@ export function workInstructionFromText(text: string) {
  * editor's `@` writes. A number that names no part of the company, or a bare
  * number with several revisions, refuses the whole text.
  */
-async function withPartLinks(ctx: ServiceContext, doc: JSONContent) {
+export async function withPartLinks(ctx: ServiceContext, doc: JSONContent) {
   const refs = partMentionRefs(doc);
   if (refs.length === 0) return doc;
   if (refs.length > MAX_PART_LINKS) {
@@ -1425,45 +1435,6 @@ async function withPartLinks(ctx: ServiceContext, doc: JSONContent) {
     });
   }
   return linkPartMentions(doc, found);
-}
-
-/**
- * Replaces one operation's work instruction, as the caller. The text is
- * Markdown, its `@[part number]`s linked, stored as the editor's document;
- * empty text clears it. An id the caller cannot see, or of another company, is
- * `notFound`.
- */
-export async function setOperationWorkInstruction(
-  ctx: ServiceContext,
-  table: "jobOperation" | "methodOperation" | "quoteOperation",
-  id: string,
-  text: string
-) {
-  const workInstruction = await withPartLinks(
-    ctx,
-    workInstructionFromText(text)
-  );
-  if (isServiceError(workInstruction)) return workInstruction;
-  const updated = await ctx.asCaller.supabase
-    .from(table as "jobOperation")
-    .update({
-      workInstruction,
-      updatedBy: ctx.auditUserId,
-      updatedAt: datetime.timestamp()
-    })
-    .eq("id", id)
-    .eq("companyId", ctx.company.id)
-    .select("id")
-    .maybeSingle();
-  if (updated.error) {
-    return new InternalError({
-      message: "Failed to save the work instruction",
-      cause: updated.error
-    });
-  }
-  if (!updated.data)
-    return new NotFoundError({ message: "Operation not found" });
-  return { id: updated.data.id };
 }
 
 export async function getCustomFieldsCacheKey(args?: {
@@ -5167,6 +5138,9 @@ async function writeGroup(
     // Versions this file creates. A blank version still resolves against the
     // versions that existed before the import, whatever the row order.
     const createdIds = new Map<number, string>();
+    // Versions this import may fill, once checked: its own rows are not
+    // content the approval rule guards.
+    const fillable = new Set<string>();
 
     for (const [version, bucket] of g.versions) {
       const target = pickMethodImportTarget(methods, version);
@@ -5220,6 +5194,21 @@ async function writeGroup(
         });
         continue;
       }
+      // An import is no change request: under an approval rule it fills an
+      // empty version only.
+      const guarded = fillable.has(makeMethodId)
+        ? []
+        : await approvalGuardedMethods(trx, [makeMethodId], companyId, {
+            withContent: true
+          });
+      if (guarded.length > 0) {
+        issues.push({
+          row: rowOf(firstIndexOf(bucket)),
+          reason: approvalSkippedMessage(guarded)
+        });
+        continue;
+      }
+      fillable.add(makeMethodId);
       const addedBefore = totalMethodRows(added);
 
       // The import appends to the routing and the bill of materials. A
@@ -5557,6 +5546,20 @@ async function writeGroup(
       // "warn" and say so; the import says so for each part it wrote into.
       if (lock.warn && totalMethodRows(added) > addedBefore) {
         warnings.add(`Part ${partLabel}: ${lock.message}`);
+      }
+      // The version is locked above, so its commit can come after its rows.
+      if (totalMethodRows(added) > addedBefore) {
+        await stampMethodRevision(trx, {
+          root: { type: "make", id: makeMethodId },
+          source: "Copy",
+          message: "Imported from a file",
+          summary: {
+            op: "import",
+            rows: totalMethodRows(added) - addedBefore
+          },
+          userId,
+          companyId
+        });
       }
     }
 
@@ -10103,6 +10106,108 @@ export async function lockItemMakeMethods(
     .execute();
 }
 
+/**
+ * Makes a version Active in the transaction that locked its item's versions
+ * (`versions`, from `lockItemMakeMethods`): archives the Active version it
+ * replaces, records its snapshot and label, and points the lines that pull
+ * another Draft or Active version of the item at it. Every release of a
+ * version writes through here, so none goes Active without a snapshot and a
+ * label, or while a change request on it is Open.
+ */
+export async function releaseLockedMakeMethod(
+  trx: Kysely<DB>,
+  args: {
+    makeMethodId: string;
+    versions: Awaited<ReturnType<typeof lockItemMakeMethods>>;
+    companyId: string;
+    userId: string;
+  }
+): Promise<MethodRelease> {
+  const { makeMethodId, versions, companyId, userId } = args;
+  const current = versions.find((version) => version.id === makeMethodId);
+  if (!current) throw new NotFoundError({ message: "Make method not found" });
+  if (!makeMethodStatus.can(current.status, "Active")) {
+    throw new ValidationError({
+      message: makeMethodStatus.refusal(current.status, "Active")
+    });
+  }
+  await requireNoOpenRequests(trx, makeMethodId, companyId);
+  const others = versions.filter((version) => version.id !== makeMethodId);
+  const activeMakeMethodIds = others
+    .filter((version) => version.status === "Active")
+    .map((version) => version.id);
+  const relatedMakeMethodIds = others
+    .filter(
+      (version) => version.status === "Active" || version.status === "Draft"
+    )
+    .map((version) => version.id);
+
+  if (activeMakeMethodIds.length > 0) {
+    await trx
+      .updateTable("makeMethod")
+      .set({ status: "Archived" })
+      .where("id", "in", activeMakeMethodIds)
+      .where("companyId", "=", companyId)
+      .where("status", "in", makeMethodStatus.from("Archived", ["Active"]))
+      .execute();
+  }
+
+  await trx
+    .updateTable("makeMethod")
+    .set({ status: "Active" })
+    .where("id", "=", makeMethodId)
+    .where("companyId", "=", companyId)
+    // The status read under the lock the caller holds.
+    .where("status", "=", current.status)
+    .execute();
+  await snapshotMakeMethod(trx, { makeMethodId, companyId, userId });
+  // The version it replaces is the newest Active one (one at most).
+  const replaced = others
+    .filter((version) => version.status === "Active")
+    .sort((a, b) => Number(b.version) - Number(a.version))[0];
+  const released = await labelReleasedVersion(trx, {
+    makeMethodId,
+    replacedMakeMethodId: replaced?.id ?? null,
+    companyId
+  });
+  if (replaced) {
+    await raiseChangedOperationVersions(trx, {
+      makeMethodId,
+      replacedMakeMethodId: replaced.id,
+      companyId
+    });
+  }
+
+  if (relatedMakeMethodIds.length > 0) {
+    // Stamp first: a commit locks the method before its rows.
+    const parents = await trx
+      .selectFrom("methodMaterial")
+      .select("makeMethodId")
+      .distinct()
+      .where("materialMakeMethodId", "in", relatedMakeMethodIds)
+      .where("companyId", "=", companyId)
+      .execute();
+    await stampMakeMethods(
+      trx,
+      parents.map((p) => p.makeMethodId),
+      {
+        source: "Sync",
+        message: "Updated to the component's active version",
+        summary: { op: "sync", source: "activation", makeMethodId },
+        userId,
+        companyId
+      }
+    );
+    await trx
+      .updateTable("methodMaterial")
+      .set({ materialMakeMethodId: makeMethodId })
+      .where("materialMakeMethodId", "in", relatedMakeMethodIds)
+      .where("companyId", "=", companyId)
+      .execute();
+  }
+  return released;
+}
+
 /** `id` for the three document-to-invoice conversions, `convertedId` for the rest. */
 export type ConvertResult = { id?: string; convertedId?: string };
 
@@ -10146,6 +10251,7 @@ export async function convertDocument(
   const companyId = ctx.company.id;
   const userId = ctx.auditUserId;
   let convertedId = "";
+  let release: MethodRelease | undefined;
 
   convertDocumentLogger.info("convert", { type, id, companyId, userId });
 
@@ -10173,63 +10279,19 @@ export async function convertDocument(
       if (draftQuotes.error) throw new Error(draftQuotes.error.message);
       if (draftJobs.error) throw new Error(draftJobs.error.message);
 
-      await db.transaction().execute(async (trx) => {
+      release = await db.transaction().execute(async (trx) => {
         // The statuses are read under the lock: an activation that waited
         // for another archives the version that one made Active.
         const versions = await lockItemMakeMethods(trx, {
           itemIds: [itemId],
           companyId
         });
-        const current = versions.find((version) => version.id === makeMethodId);
-        if (!current)
-          throw new NotFoundError({ message: "Make method not found" });
-        if (!makeMethodStatus.can(current.status, "Active")) {
-          throw new ValidationError({
-            message: makeMethodStatus.refusal(current.status, "Active")
-          });
-        }
-        const others = versions.filter(
-          (version) => version.id !== makeMethodId
-        );
-        const activeMakeMethodIds = others
-          .filter((version) => version.status === "Active")
-          .map((version) => version.id);
-        const relatedMakeMethodIds = others
-          .filter(
-            (version) =>
-              version.status === "Active" || version.status === "Draft"
-          )
-          .map((version) => version.id);
-
-        if (activeMakeMethodIds.length > 0) {
-          await trx
-            .updateTable("makeMethod")
-            .set({ status: "Archived" })
-            .where("id", "in", activeMakeMethodIds)
-            .where("companyId", "=", companyId)
-            .where(
-              "status",
-              "in",
-              makeMethodStatus.from("Archived", ["Active"])
-            )
-            .execute();
-        }
-
-        await trx
-          .updateTable("makeMethod")
-          .set({ status: "Active" })
-          .where("id", "=", makeMethodId)
-          .where("companyId", "=", companyId)
-          .execute();
-
-        if (relatedMakeMethodIds.length > 0) {
-          await trx
-            .updateTable("methodMaterial")
-            .set({ materialMakeMethodId: makeMethodId })
-            .where("materialMakeMethodId", "in", relatedMakeMethodIds)
-            .where("companyId", "=", companyId)
-            .execute();
-        }
+        return releaseLockedMakeMethod(trx, {
+          makeMethodId,
+          versions,
+          companyId,
+          userId
+        });
       });
 
       break;
@@ -12377,7 +12439,7 @@ export async function convertDocument(
       throw new Error(`Invalid type  ${type}`);
   }
 
-  return { convertedId };
+  return { convertedId, release };
 }
 
 const createDocumentLogger = getLogger("erp", "shared", "create");

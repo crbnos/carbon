@@ -25,7 +25,7 @@ import { useLingui } from "@lingui/react/macro";
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
 import { forwardRef } from "react";
 import { LuX } from "react-icons/lu";
-import { useControlField, useField } from "../hooks";
+import { useControlField, useField, useFieldId } from "../hooks";
 import { useAutoSelectSingleOption } from "../internal/autoSelectSingleOption";
 import { useFormStateContext } from "../internal/formStateContext";
 import { useInlineField } from "../internal/inlineField";
@@ -69,6 +69,7 @@ const Select = ({
   emptyMessage,
   ...props
 }: SelectProps) => {
+  const fieldId = useFieldId(name);
   const { getInputProps, error, isOptional: fieldIsOptional } = useField(name);
   const [value, setValue] = useControlField<string | undefined>(name);
   const formState = useFormStateContext();
@@ -108,7 +109,7 @@ const Select = ({
     >
       {label && inlineField.showLabel && (
         <FormLabel
-          htmlFor={name}
+          htmlFor={fieldId}
           isOptional={resolvedIsOptional}
           isConfigured={isConfigured}
           onConfigure={onConfigure}
@@ -121,12 +122,12 @@ const Select = ({
 
       <input
         {...getInputProps({
-          id: name,
+          id: fieldId,
           value: value ?? ""
         })}
         type="hidden"
         name={name}
-        id={name}
+        id={fieldId}
       />
       <SelectBase
         {...props}

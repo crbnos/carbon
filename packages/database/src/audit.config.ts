@@ -307,7 +307,7 @@ export const auditConfig = {
       }
     },
 
-    // Who may approve what: thresholds, approvers and default approver.
+    // Who may approve what: thresholds and approvers.
     approvalRule: {
       label: "Approval Rule",
       tables: {
@@ -317,12 +317,8 @@ export const auditConfig = {
             "documentType",
             "lowerBoundAmount",
             "approverGroupIds",
-            "defaultApproverId",
             "enabled"
-          ],
-          snapshotFields: {
-            defaultApproverId: { table: "user", displayColumns: ["fullName"] }
-          }
+          ]
         }
       }
     },

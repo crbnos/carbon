@@ -20,7 +20,7 @@ import {
 } from "@carbon/react";
 import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { PostgrestResponse } from "@supabase/supabase-js";
+import type { PostgrestSingleResponse } from "@supabase/supabase-js";
 import { useState } from "react";
 import type { z } from "zod";
 import {
@@ -43,13 +43,16 @@ type UnitOfMeasureFormProps = {
   type?: "modal" | "drawer";
   open?: boolean;
   onClose: (data?: { id: string; name: string }) => void;
+  /** Called with the new unit once the modal form has created it. */
+  onCreated?: (unit: { code: string; name: string }) => void;
 };
 
 const UnitOfMeasureForm = ({
   initialValues,
   open = true,
   type = "drawer",
-  onClose
+  onClose,
+  onCreated
 }: UnitOfMeasureFormProps) => {
   const permissions = usePermissions();
   const { t } = useLingui();
@@ -59,10 +62,15 @@ const UnitOfMeasureForm = ({
   // A modal closed by hand mid-save already ran onClose: skip it and the toast.
   // A failed save comes back as {} with the route's flash: no new row means it
   // failed, and the flash is its one toast, so there is no onError.
-  const fetcher = useAction<PostgrestResponse<{ id: string }>>({
+  const fetcher = useAction<
+    PostgrestSingleResponse<{ id: string; code: string; name: string }>
+  >({
     onSuccess: (data) => {
       if (type !== "modal" || !open || !data.data) return;
-      onClose?.();
+      if (initialValues.id === undefined)
+        onCreated?.({ code: data.data.code, name: data.data.name });
+      // With the new unit: a picker that opened the modal does not reopen.
+      onClose?.({ id: data.data.id, name: data.data.name });
       toast.success(t`Created unit of measure`);
     }
   });

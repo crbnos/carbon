@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { TermId } from "@carbon/content/glossary";
-import { useControlField, useField } from "@carbon/form";
+import { useControlField, useField, useFieldId } from "@carbon/form";
 import {
   Button,
   CommandTrigger,
@@ -79,6 +79,7 @@ const ConversionFactor = forwardRef<
     ref
   ) => {
     const { t } = useLingui();
+    const fieldId = useFieldId(name);
     const {
       getInputProps,
       error,
@@ -220,17 +221,17 @@ const ConversionFactor = forwardRef<
         isRequired={isRequired}
       >
         {label && (
-          <FormLabel htmlFor={name} isOptional={resolvedIsOptional}>
+          <FormLabel htmlFor={fieldId} isOptional={resolvedIsOptional}>
             <LabelWithHelp termId={termId}>{label}</LabelWithHelp>
           </FormLabel>
         )}
         <input
           {...getInputProps({
-            id: name
+            id: fieldId
           })}
           type="hidden"
           name={name}
-          id={name}
+          id={fieldId}
           value={controlValue}
         />
         <Modal

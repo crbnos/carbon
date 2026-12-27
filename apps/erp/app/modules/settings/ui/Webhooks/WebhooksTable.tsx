@@ -30,7 +30,8 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-  useDisclosure
+  useDisclosure,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useNumberFormatter } from "@react-aria/i18n";
@@ -41,7 +42,6 @@ import {
   LuCode,
   LuDatabase,
   LuFileText,
-  LuPencil,
   LuPercent,
   LuTable2,
   LuTag,
@@ -183,7 +183,7 @@ const WebhooksTable = memo((props: WebhooksTableProps) => {
               navigate(`${path.to.webhook(row.id!)}?${params?.toString()}`);
             }}
           >
-            <MenuIcon icon={<LuPencil />} />
+            <MenuIcon icon={<EditIcon />} />
             <Trans>Edit Webhook</Trans>
           </MenuItem>
           <MenuItem

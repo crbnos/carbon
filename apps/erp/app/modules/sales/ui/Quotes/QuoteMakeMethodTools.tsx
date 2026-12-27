@@ -492,8 +492,8 @@ const QuoteMakeMethodTools = () => {
                   <LuTriangleAlert className="h-4 w-4" />
                   <AlertTitle>
                     <Trans>
-                      This will overwrite the existing manufacturing method and
-                      the latest versions of all subassemblies.
+                      This will overwrite the target manufacturing method. Each
+                      subassembly is saved to a Draft version of its item.
                     </Trans>
                   </AlertTitle>
                 </Alert>

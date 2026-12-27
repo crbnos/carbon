@@ -4,7 +4,6 @@
 
 import type { approvalRuleValidator } from "@carbon/ee/approvals";
 import {
-  any,
   form,
   type RecordContext,
   type TestFormInput
@@ -19,7 +18,7 @@ export async function requireSupplierApproval({ app, ui }: RecordContext) {
   const rule = ui.form("approvalRule");
   await rule.press("Who Can Approve");
   await rule.press("All Employees");
-  await ui.save(newRule, { defaultApproverId: any, enabled: true });
+  await ui.save(newRule, { enabled: true });
 }
 
 /** Makes a purchase order above `amount` wait for an approval, which any
@@ -30,9 +29,6 @@ export async function requirePurchaseOrderApproval(
 ) {
   await app.goto("/x/settings/approval-rules/new?type=purchaseOrder");
   const rule = ui.form("approvalRule");
-  // The default approver before the approvers: the approvers' list stays open
-  // over the fields below it once a company has many groups.
-  await rule.choose("Default Approver", any);
   await rule.press("Who Can Approve");
   await rule.press("All Employees");
   await ui.save(newRule, { lowerBoundAmount: amount, enabled: true });
@@ -59,4 +55,19 @@ export async function deleteApprovalRule(
   await ui.in("group", rule).press("More options");
   await ui.press("Delete Rule");
   await ui.press("Delete", { saves: true });
+}
+
+/** Makes a change to the method of the item listed as `item` (its ID) wait
+ *  for `approver`, by the name the people picker lists them by. */
+export async function requireMethodChangeApproval(
+  { app, ui }: RecordContext,
+  { item, approver }: { item: string; approver: string }
+) {
+  await app.goto("/x/settings/approval-rules/new?type=methodChangeRequest");
+  const rule = ui.form("approvalRule");
+  // The approvers last: their list stays open over the fields below it.
+  await rule.choose("Item", item);
+  await rule.search("Who Can Approve", approver);
+  await ui.press(approver);
+  await ui.save(newRule, { enabled: true });
 }

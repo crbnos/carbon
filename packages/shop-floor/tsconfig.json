@@ -1,0 +1,4 @@
+{
+  "extends": "@carbon/config/tsconfig/react-library.json",
+  "include": ["src"]
+}

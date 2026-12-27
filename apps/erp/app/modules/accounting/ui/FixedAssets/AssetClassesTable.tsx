@@ -7,19 +7,14 @@ import {
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
   MenuItem,
-  useDisclosure
+  useDisclosure,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import type { ReactNode } from "react";
 import { memo, useCallback, useMemo, useState } from "react";
-import {
-  LuBookMarked,
-  LuCalendar,
-  LuPencil,
-  LuPercent,
-  LuTrash
-} from "react-icons/lu";
+import { LuBookMarked, LuCalendar, LuPercent, LuTrash } from "react-icons/lu";
 import { useNavigate } from "react-router";
 import { Hyperlink, Table } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
@@ -133,7 +128,7 @@ const AssetClassesTable = memo(
             }
             onClick={() => navigate(path.to.assetClass(row.id))}
           >
-            <MenuIcon icon={<LuPencil />} />
+            <MenuIcon icon={<EditIcon />} />
             <Trans>Edit Asset Class</Trans>
           </MenuItem>
           <MenuItem

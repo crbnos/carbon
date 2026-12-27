@@ -3,7 +3,12 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { ComboboxProps } from "@carbon/form";
-import { useControlField, useField, useInlineField } from "@carbon/form";
+import {
+  useControlField,
+  useField,
+  useFieldId,
+  useInlineField
+} from "@carbon/form";
 import { RefreshRate, useLoaderQuery } from "@carbon/query";
 import {
   Button,
@@ -240,6 +245,7 @@ const Item = ({
   };
   const triggerRef = useRef<HTMLButtonElement>(null);
 
+  const fieldId = useFieldId(name);
   const { getInputProps, error, isOptional: fieldIsOptional } = useField(name);
   const [value, setValue] = useControlField<string | undefined>(name);
   const resolvedIsOptional = isOptional ?? fieldIsOptional ?? false;
@@ -323,7 +329,7 @@ const Item = ({
       >
         {type && inlineField.showLabel && (
           <FormLabel
-            htmlFor={name}
+            htmlFor={fieldId}
             isConfigured={isConfigured}
             isOptional={resolvedIsOptional}
             onConfigure={onConfigure}
@@ -333,11 +339,11 @@ const Item = ({
         )}
         <input
           {...getInputProps({
-            id: name
+            id: fieldId
           })}
           type="hidden"
           name={name}
-          id={name}
+          id={fieldId}
           value={value}
         />
         <input

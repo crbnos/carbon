@@ -13,7 +13,8 @@ import {
   HStack,
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
-  MenuItem
+  MenuItem,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -24,7 +25,6 @@ import {
   LuCheck,
   LuFactory,
   LuLayers,
-  LuPencil,
   LuPower,
   LuQrCode,
   LuRedoDot,
@@ -357,7 +357,7 @@ const ProcessesTable = memo((props: ProcessesTableProps) => {
               navigate(`${path.to.process(row.id!)}?${params.toString()}`);
             }}
           >
-            <MenuIcon icon={<LuPencil />} />
+            <MenuIcon icon={<EditIcon />} />
             <Trans>Edit Process</Trans>
           </MenuItem>
           {row.active ? (

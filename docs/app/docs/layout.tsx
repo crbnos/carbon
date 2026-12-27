@@ -87,6 +87,7 @@ const REFERENCE_GROUPS: { label: string; slugs: string[] }[] = [
     label: "Production",
     slugs: [
       "jobs",
+      "rework-from-stock",
       "production-record",
       "scheduling",
       "batching",

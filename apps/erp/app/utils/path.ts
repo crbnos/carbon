@@ -83,6 +83,8 @@ export const path = {
       generatePath(`${x}/quality/gauges/activate/${id}`),
     activeMethodVersion: (id: string) =>
       generatePath(`${x}/items/methods/versions/activate/${id}`),
+    discardMethodVersion: (id: string) =>
+      generatePath(`${x}/items/methods/versions/discard/${id}`),
     addAndIssueMaintenanceDispatchItem: (dispatchId: string) =>
       generatePath(`${x}/maintenance/${dispatchId}/add-and-issue`),
     addAndIssueServiceJobItem: (jobId: string) =>
@@ -185,6 +187,8 @@ export const path = {
         ),
       inspectionDocuments: (itemId: string) =>
         generatePath(`${api}/quality/inspection-documents/${itemId}`),
+      inspectionPlan: (inspectionDocumentId: string) =>
+        generatePath(`${api}/quality/inspection-plan/${inspectionDocumentId}`),
       inspectionTrackedEntities: (itemId: string) =>
         generatePath(`${api}/quality/inspection-tracked-entities/${itemId}`),
       integrationConnect: (piece: string) =>
@@ -241,6 +245,22 @@ export const path = {
         generatePath(`${api}/items/quantities/${locationId}`),
       itemRecipeProcesses: (itemId: string) =>
         generatePath(`${api}/items/${itemId}/recipe-processes`),
+      itemSearch: (search: {
+        q: string;
+        types?: string[];
+        limit?: number;
+        after?: string | null;
+        changeNoticeId?: string | null;
+      }) =>
+        `${api}/items/search?${new URLSearchParams({
+          q: search.q,
+          ...(search.types?.length ? { types: search.types.join(",") } : {}),
+          ...(search.limit ? { limit: String(search.limit) } : {}),
+          ...(search.after ? { after: search.after } : {}),
+          ...(search.changeNoticeId
+            ? { changeNoticeId: search.changeNoticeId }
+            : {})
+        })}`,
       itemSerialCosts: (itemId: string, locationId: string) =>
         `${generatePath(`${api}/items/${itemId}/serial-costs`)}?${new URLSearchParams(
           { locationId }
@@ -255,12 +275,18 @@ export const path = {
         generatePath(
           `${api}/production/methods/${id}/bom.csv?withOperations=${withOperations}`
         ),
+      jobOperationEvents: (operationId: string, limit: number) =>
+        `${generatePath(`${api}/production/job-operation/${operationId}/events`)}?limit=${limit}`,
+      jobOperationNotes: (operationId: string) =>
+        generatePath(`${api}/production/job-operation/${operationId}/notes`),
       jobProductionRecordCsv: (jobId: string, version?: number) =>
         `${generatePath(`${api}/job/${jobId}/record.csv`)}${version ? `?version=${version}` : ""}`,
       jobProductionRecordJson: (jobId: string, version?: number) =>
         `${generatePath(`${api}/job/${jobId}/record.json`)}${version ? `?version=${version}` : ""}`,
       jobReceipts: (jobId: string) =>
         generatePath(`${api}/production/job/${jobId}/receipts`),
+      jobStepRecords: (stepId: string) =>
+        generatePath(`${api}/production/job-step/${stepId}/records`),
       jobSalesOrderLines: (jobId: string) =>
         generatePath(`${api}/production/job/${jobId}/sales-order-lines`),
       jobSupplierCurrencies: (jobId: string) =>
@@ -302,6 +328,56 @@ export const path = {
       messagingNotify: `${api}/messaging/notify`,
       modelArtifacts: (modelUploadId: string) =>
         generatePath(`${api}/model/artifacts/${modelUploadId}`),
+      methodCommit: (rootType: string, rootId: string, revision: number) =>
+        generatePath(
+          `${api}/methods/${rootType}/${rootId}/commits/${revision}`
+        ),
+      methodCommitPreview: (rootType: string, rootId: string) =>
+        generatePath(`${api}/methods/${rootType}/${rootId}/commits/preview`),
+      methodCommits: (rootType: string, rootId: string) =>
+        generatePath(`${api}/methods/${rootType}/${rootId}/commits`),
+      methodChangeRequest: (requestId: string) =>
+        generatePath(`${api}/methods/requests/${requestId}`),
+      methodChangeRequestAction: (
+        requestId: string,
+        action: "reject" | "withdraw" | "resubmit" | "preview"
+      ) => generatePath(`${api}/methods/requests/${requestId}/${action}`),
+      methodChangeRequests: (rootType: string, rootId: string) =>
+        generatePath(`${api}/methods/${rootType}/${rootId}/requests`),
+      methodChangeRequestsApprove: `${api}/methods/requests/approve`,
+      methodDocument: (rootType: string, rootId: string) =>
+        generatePath(`${api}/methods/${rootType}/${rootId}/document`),
+      methodWaiting: (rootType: string, rootId: string, requestId?: string) =>
+        `${generatePath(`${api}/methods/${rootType}/${rootId}/waiting`)}${
+          requestId ? `?${new URLSearchParams({ request: requestId })}` : ""
+        }`,
+      methodCorrectionDocuments: (
+        makeMethodId: string,
+        correctionIds: readonly string[]
+      ) =>
+        `${generatePath(`${api}/methods/make/${makeMethodId}/corrections`)}?${new URLSearchParams(
+          correctionIds.map((id) => ["id", id])
+        )}`,
+      methodVersions: (makeMethodId: string) =>
+        generatePath(`${api}/methods/make/${makeMethodId}/versions`),
+      methodEditability: (makeMethodId: string) =>
+        generatePath(`${api}/methods/make/${makeMethodId}/editability`),
+      methodItemVersions: (itemId: string) =>
+        generatePath(`${api}/methods/item/${itemId}/versions`),
+      methodApproval: (rootType: string, rootId: string) =>
+        generatePath(`${api}/methods/${rootType}/${rootId}/approval`),
+      methodDraft: (rootType: string, rootId: string) =>
+        generatePath(`${api}/methods/${rootType}/${rootId}/draft`),
+      methodRelease: (makeMethodId: string) =>
+        generatePath(`${api}/methods/release/${makeMethodId}`),
+      methodReleases: (itemId: string) =>
+        generatePath(`${api}/methods/releases/${itemId}`),
+      methodRollout: (makeMethodId: string) =>
+        generatePath(`${api}/methods/make/${makeMethodId}/rollout`),
+      methodVersionDiff: (makeMethodId: string, fromMakeMethodId: string) =>
+        `${generatePath(`${api}/methods/make/${makeMethodId}/diff`)}?${new URLSearchParams(
+          { from: fromMakeMethodId }
+        )}`,
       modelConvertStatus: (modelUploadId: string) =>
         generatePath(`${api}/model/convert-status/${modelUploadId}`),
       modelDownload: (modelUploadId: string) =>
@@ -1034,16 +1110,6 @@ export const path = {
     deleteItemPostingGroup: (id: string) =>
       generatePath(`${x}/items/groups/delete/${id}`),
     deleteJob: (id: string) => generatePath(`${x}/job/${id}/delete`),
-    deleteJobMaterials: (jobId: string) =>
-      generatePath(`${x}/job/methods/${jobId}/material/delete`),
-    deleteJobOperationParameter: (id: string) =>
-      generatePath(`${x}/job/methods/operation/parameter/delete/${id}`),
-    deleteJobOperationStep: (id: string) =>
-      generatePath(`${x}/job/methods/operation/step/delete/${id}`),
-    deleteJobOperationStepSlide: (id: string) =>
-      generatePath(`${x}/job/methods/operation/step/slide/delete/${id}`),
-    deleteJobOperationTool: (id: string) =>
-      generatePath(`${x}/job/methods/operation/tool/delete/${id}`),
     copyJournalEntry: (id: string) =>
       generatePath(`${x}/journal-entry/${id}/copy`),
     deleteJournalEntry: (id: string) =>
@@ -1077,15 +1143,6 @@ export const path = {
       generatePath(`${x}/material/${itemId}/purchasing/${id}/delete`),
     deleteMaterialType: (id: string) =>
       generatePath(`${x}/items/types/delete/${id}`),
-    deleteMethodMaterials: `${x}/items/methods/material/delete`,
-    deleteMethodOperationParameter: (id: string) =>
-      generatePath(`${x}/items/methods/operation/parameter/delete/${id}`),
-    deleteMethodOperationStep: (id: string) =>
-      generatePath(`${x}/items/methods/operation/step/delete/${id}`),
-    deleteMethodOperationStepSlide: (id: string) =>
-      generatePath(`${x}/items/methods/operation/step/slide/delete/${id}`),
-    deleteMethodOperationTool: (id: string) =>
-      generatePath(`${x}/items/methods/operation/tool/delete/${id}`),
     deleteNoQuoteReason: (id: string) =>
       generatePath(`${x}/sales/no-quote-reasons/delete/${id}`),
     deleteNote: (id: string) => generatePath(`${x}/shared/notes/${id}/delete`),
@@ -1142,14 +1199,6 @@ export const path = {
       generatePath(`${x}/quote/${id}/${lineId}/delete`),
     deleteQuoteLineCost: (quoteId: string, lineId: string) =>
       generatePath(`${x}/quote/${quoteId}/${lineId}/cost/delete`),
-    deleteQuoteMaterials: (quoteId: string, lineId: string) =>
-      generatePath(`${x}/quote/methods/${quoteId}/${lineId}/material/delete`),
-    deleteQuoteOperationParameter: (id: string) =>
-      generatePath(`${x}/quote/methods/operation/parameter/delete/${id}`),
-    deleteQuoteOperationStep: (id: string) =>
-      generatePath(`${x}/quote/methods/operation/step/delete/${id}`),
-    deleteQuoteOperationTool: (id: string) =>
-      generatePath(`${x}/quote/methods/operation/tool/delete/${id}`),
     deleteReceipt: (id: string) => generatePath(`${x}/receipt/${id}/delete`),
     deleteRentalAgreement: (id: string) =>
       generatePath(`${x}/rental-agreement/${id}/delete`),
@@ -1284,10 +1333,6 @@ export const path = {
       generatePath(`${x}/documents/search/view/${id}`),
     download: (token: string) => `/download/${token}`,
     downloadError: (reason: string) => `/download/error?reason=${reason}`,
-    duplicateJobOperationStep: (id: string) =>
-      generatePath(`${x}/job/methods/operation/step/duplicate/${id}`),
-    duplicateMethodOperationStep: (id: string) =>
-      generatePath(`${x}/items/methods/operation/step/duplicate/${id}`),
     duplicatePriceList: `${x}/sales/price-list/duplicate`,
     editMaintenanceDispatchEvent: (dispatchId: string, eventId: string) =>
       generatePath(`${x}/maintenance/${dispatchId}/event/${eventId}`),
@@ -1753,37 +1798,25 @@ export const path = {
     jobMaterial: (jobId: string, id: string) =>
       generatePath(`${x}/job/methods/${jobId}/material/${id}`),
     jobMaterials: (id: string) => generatePath(`${x}/job/${id}/materials`),
-    jobMaterialsOrder: `${x}/job/methods/material/order`,
+    jobReworkUnits: (id: string) => generatePath(`${x}/job/${id}/rework-units`),
+    jobReworkUnitScrap: (id: string, unitId: string) =>
+      generatePath(`${x}/job/${id}/rework-units/${unitId}/scrap`),
     jobMethod: (jobId: string, methodId: string) =>
       generatePath(`${x}/job/${jobId}/method/${methodId}`),
     jobMethodGet: `${x}/job/methods/get`,
     jobMethodSave: `${x}/job/methods/save`,
-    jobOperation: (jobId: string, id: string) =>
-      generatePath(`${x}/job/methods/${jobId}/operation/${id}`),
     jobOperationDueDate: `${x}/job/methods/operation/due-date`,
-    jobOperationParameter: (id: string) =>
-      generatePath(`${x}/job/methods/operation/parameter/${id}`),
     jobOperationProcedureSync: `${x}/job/methods/operation/procedure/sync`,
     jobOperationStatus: `${x}/job/methods/operation/status`,
-    jobOperationStep: (id: string) =>
-      generatePath(`${x}/job/methods/operation/step/${id}`),
-    jobOperationStepMaterial: `${x}/job/methods/operation/step/material`,
-    jobOperationStepOrder: (operationId: string) =>
-      generatePath(`${x}/job/methods/operation/${operationId}/step/order`),
     jobInspectionResults: (id: string) =>
       generatePath(`${x}/job/${id}/inspection-results`),
     jobInspectionResultsCsv: (id: string) =>
       generatePath(`${x}/job/${id}/inspection-results.csv`),
     jobOperationStepRecords: (id: string) =>
       generatePath(`${x}/job/${id}/steps`),
-    jobOperationStepTool: `${x}/job/methods/operation/step/tool`,
     jobOperations: (id: string) => generatePath(`${x}/job/${id}/operations`),
-    jobOperationsDelete: (jobId: string) =>
-      generatePath(`${x}/job/methods/${jobId}/operation/delete`),
-    jobOperationsOrder: (jobId: string) =>
-      generatePath(`${x}/job/methods/${jobId}/operation/order`),
-    jobOperationTool: (id: string) =>
-      generatePath(`${x}/job/methods/operation/tool/${id}`),
+    jobOperationQuantity: (id: string) =>
+      generatePath(`${x}/job/methods/operation/${id}/quantity`),
     jobProductionEvent: (jobId: string, eventId: string) =>
       generatePath(`${x}/job/${jobId}/events/${eventId}`),
     jobProductionEvents: (id: string) => generatePath(`${x}/job/${id}/events`),
@@ -1865,8 +1898,6 @@ export const path = {
     maintenanceSchedule: (id: string) =>
       generatePath(`${x}/resources/scheduled-maintenance/${id}`),
     maintenanceSchedules: `${x}/resources/scheduled-maintenance`,
-    makeMethodGet: `${x}/items/methods/get`,
-    makeMethodSave: `${x}/items/methods/save`,
     manualPrint: `${x}/print`,
     markTrainingComplete: `${x}/resources/assignments/complete`,
     markTrainingIncomplete: `${x}/resources/assignments/uncomplete`,
@@ -1921,30 +1952,10 @@ export const path = {
     memoNew: `${x}/credits/new`,
     memoPost: (id: string) => generatePath(`${x}/credits/${id}/post`),
     memoVoid: (id: string) => generatePath(`${x}/credits/${id}/void`),
-    methodCorrection: (id: string) =>
-      generatePath(`${x}/items/methods/correction/${id}`),
-    methodCorrectionDelete: (id: string) =>
-      generatePath(`${x}/items/methods/correction/delete/${id}`),
-    methodCorrectionTrigger: `${x}/items/methods/correction/trigger`,
-    methodMaterial: (id: string) =>
-      generatePath(`${x}/items/methods/material/${id}`),
+    method: (rootType: string, rootId: string) =>
+      generatePath(`${x}/method/${rootType}/${rootId}`),
     methodMaterials: `${x}/items/methods/materials`,
-    methodMaterialsOrder: `${x}/items/methods/material/order`,
-    methodOperation: (id: string) =>
-      generatePath(`${x}/items/methods/operation/${id}`),
-    methodOperationParameter: (id: string) =>
-      generatePath(`${x}/items/methods/operation/parameter/${id}`),
-    methodOperationStep: (id: string) =>
-      generatePath(`${x}/items/methods/operation/step/${id}`),
-    methodOperationStepMaterial: `${x}/items/methods/operation/step/material`,
-    methodOperationStepOrder: (operationId: string) =>
-      generatePath(`${x}/items/methods/operation/${operationId}/step/order`),
-    methodOperationStepTool: `${x}/items/methods/operation/step/tool`,
     methodOperations: `${x}/items/methods/operations`,
-    methodOperationsDelete: `${x}/items/methods/operation/delete`,
-    methodOperationsOrder: `${x}/items/methods/operation/order`,
-    methodOperationTool: (id: string) =>
-      generatePath(`${x}/items/methods/operation/tool/${id}`),
     mfa: "/mfa",
     mfaEnroll: "/api/mfa/enroll",
     mfaUnenroll: "/api/mfa/unenroll",
@@ -1977,6 +1988,7 @@ export const path = {
       generatePath(`${x}/people/attributes/list/${id}/new`),
     newBatch: `${x}/inventory/batches/new`,
     newBulkJob: `${x}/job/bulk/new`,
+    newReworkJob: `${x}/job/rework/new`,
     // Create form lives at its own top-level route (like /x/part/new and
     // /x/sales-order/new) so it renders with the app sidebar rather than nested
     // under the Items module layout.
@@ -2047,14 +2059,6 @@ export const path = {
     newIssueWorkflow: `${x}/issue-workflow/new`,
     newItemPostingGroup: `${x}/items/groups/new`,
     newJob: `${x}/job/new`,
-    newJobMaterial: (jobId: string) =>
-      generatePath(`${x}/job/methods/${jobId}/material/new`),
-    newJobOperation: (jobId: string) =>
-      generatePath(`${x}/job/methods/${jobId}/operation/new`),
-    newJobOperationParameter: `${x}/job/methods/operation/parameter/new`,
-    newJobOperationStep: `${x}/job/methods/operation/step/new`,
-    newJobOperationStepSlide: `${x}/job/methods/operation/step/slide/new`,
-    newJobOperationTool: `${x}/job/methods/operation/tool/new`,
     newJournalEntry: `${x}/accounting/journals/new`,
     newKanban: `${x}/inventory/kanbans/new`,
     newLaborCategory: `${x}/projects/labor-categories/new`,
@@ -2075,13 +2079,6 @@ export const path = {
     newMaterialSupplier: (id: string) =>
       generatePath(`${x}/material/${id}/purchasing/new`),
     newMaterialType: `${x}/items/types/new`,
-    newMethodCorrection: `${x}/items/methods/correction/new`,
-    newMethodMaterial: `${x}/items/methods/material/new`,
-    newMethodOperation: `${x}/items/methods/operation/new`,
-    newMethodOperationParameter: `${x}/items/methods/operation/parameter/new`,
-    newMethodOperationStep: `${x}/items/methods/operation/step/new`,
-    newMethodOperationStepSlide: `${x}/items/methods/operation/step/slide/new`,
-    newMethodOperationTool: `${x}/items/methods/operation/tool/new`,
     newNoQuoteReason: `${x}/sales/no-quote-reasons/new`,
     newNote: `${x}/shared/notes/new`,
     newOperationBatch: `${x}/production/batches/new`,
@@ -2130,13 +2127,6 @@ export const path = {
     newQuoteLine: (id: string) => generatePath(`${x}/quote/${id}/new`),
     newQuoteLineCost: (id: string, lineId: string) =>
       generatePath(`${x}/quote/${id}/${lineId}/cost/new`),
-    newQuoteMaterial: (quoteId: string, lineId: string) =>
-      generatePath(`${x}/quote/methods/${quoteId}/${lineId}/material/new`),
-    newQuoteOperation: (quoteId: string, lineId: string) =>
-      generatePath(`${x}/quote/methods/${quoteId}/${lineId}/operation/new`),
-    newQuoteOperationParameter: `${x}/quote/methods/operation/parameter/new`,
-    newQuoteOperationStep: `${x}/quote/methods/operation/step/new`,
-    newQuoteOperationTool: `${x}/quote/methods/operation/tool/new`,
     newReceipt: `${x}/receipt/new`,
     newRentalAgreement: `${x}/rental-agreement/new`,
     newRentalAgreementCharge: (id: string) =>
@@ -2590,21 +2580,8 @@ export const path = {
       generatePath(`${x}/quote/${quoteId}/${lineId}/update-precision`),
     quoteMaterial: (quoteId: string, lineId: string, id: string) =>
       generatePath(`${x}/quote/methods/${quoteId}/${lineId}/material/${id}`),
-    quoteMaterialsOrder: `${x}/quote/methods/material/order`,
     quoteMethodGet: `${x}/quote/methods/get`,
     quoteMethodSave: `${x}/quote/methods/save`,
-    quoteOperation: (quoteId: string, lineId: string, id: string) =>
-      generatePath(`${x}/quote/methods/${quoteId}/${lineId}/operation/${id}`),
-    quoteOperationParameter: (id: string) =>
-      generatePath(`${x}/quote/methods/operation/parameter/${id}`),
-    quoteOperationStep: (id: string) =>
-      generatePath(`${x}/quote/methods/operation/step/${id}`),
-    quoteOperationStepOrder: (operationId: string) =>
-      generatePath(`${x}/quote/methods/operation/${operationId}/step/order`),
-    quoteOperationsDelete: `${x}/quote/methods/operation/delete`,
-    quoteOperationsOrder: `${x}/quote/methods/operation/order`,
-    quoteOperationTool: (id: string) =>
-      generatePath(`${x}/quote/methods/operation/tool/${id}`),
     quotePayment: (id: string) => generatePath(`${x}/quote/${id}/payment`),
     quoteShipment: (id: string) => generatePath(`${x}/quote/${id}/shipment`),
     quoteStatus: (id: string) => generatePath(`${x}/quote/${id}/status`),

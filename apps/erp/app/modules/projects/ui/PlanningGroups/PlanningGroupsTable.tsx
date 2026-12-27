@@ -7,7 +7,8 @@ import {
   Checkbox,
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
-  MenuItem
+  MenuItem,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -19,7 +20,6 @@ import {
   LuListOrdered,
   LuMapPin,
   LuPackageOpen,
-  LuPencil,
   LuTrash,
   LuUsers
 } from "react-icons/lu";
@@ -158,7 +158,7 @@ const PlanningGroupsTable = memo(
             }
             onClick={() => navigate(path.to.planningGroup(row.id))}
           >
-            <MenuIcon icon={<LuPencil />} />
+            <MenuIcon icon={<EditIcon />} />
             <Trans>Edit Planning Group</Trans>
           </MenuItem>
           <MenuItem

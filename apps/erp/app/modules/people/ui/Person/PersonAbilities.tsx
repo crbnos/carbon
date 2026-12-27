@@ -10,10 +10,11 @@ import {
   CardHeader,
   CardTitle,
   HStack,
-  IconButton
+  IconButton,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { LuCirclePlus, LuPencil } from "react-icons/lu";
+import { LuCirclePlus } from "react-icons/lu";
 import { Link, useNavigate } from "react-router";
 import { DateTime } from "~/components";
 import { usePermissions } from "~/hooks";
@@ -102,7 +103,7 @@ const PersonAbilities = ({ personId, abilities }: PersonAbilitiesProps) => {
                               : t`Edit ability`
                           }
                           variant="ghost"
-                          icon={<LuPencil />}
+                          icon={<EditIcon />}
                           onClick={() => navigate(editPath)}
                         />
                       )}

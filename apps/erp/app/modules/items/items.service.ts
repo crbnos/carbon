@@ -2,8 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { createHash } from "node:crypto";
 import { type GateLevel, type RowHop, rowRule } from "@carbon/api/permissions";
 import { type ServiceContext } from "@carbon/api/service-fn.server";
+import { payload, unwrap } from "@carbon/api/service-tools.server";
 import { error } from "@carbon/auth";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
@@ -16,8 +18,11 @@ import {
 } from "@carbon/database";
 import {
   type Action,
+  type AnyOfGate,
+  ITEM_PAGES,
   ITEM_TYPE_PAGES,
-  type PageGate
+  type PageGate,
+  Permissions
 } from "@carbon/database/access";
 import {
   type ExpressionBuilder,
@@ -32,23 +37,47 @@ import { toJson } from "@carbon/database/json";
 import {
   changeOrderActionTaskStatus,
   changeOrderStatus,
-  makeMethodStatus
+  jobStatus,
+  approvalRequestStatus,
+  methodChangeRequestStatus
 } from "@carbon/database/lifecycle";
+import {
+  getRevisionRootId,
+  insertMethodRevision,
+  METHOD_REVISION_COLUMN as ROOT_COLUMN,
+  stampMakeMethods,
+  stampMethodRevision
+} from "@carbon/database/method-revision";
 import { type DatabaseClient, Result } from "@carbon/database/postgrest";
 import { deleteUnusedPmiInspectionPlans } from "@carbon/database/quality";
-import { insertRows, many, maybeSingle, newIds } from "@carbon/database/rows";
 import {
+  insertRows,
+  many,
+  maybeSingle,
+  newIds,
+  updateRowsById
+} from "@carbon/database/rows";
+import {
+  canApproveMethodChanges,
+  canApproveRequest,
+  getApproverUserIdsForRule,
+  getMethodChangeRule,
   hasPendingApproval,
+  itemsUnderMethodChangeRule,
   pendingApprovalDocumentIds
 } from "@carbon/ee/approvals.server";
+import { decideApprovalRequest } from "@carbon/ee/approvals/document.server";
 import {
   ConflictError,
+  defineServiceError,
   ForbiddenError,
   InternalError,
   isServiceError,
   NotFoundError,
+  refusal,
   RuleError,
-  type ServiceError
+  type ServiceError,
+  ValidationError
 } from "@carbon/errors";
 import {
   isUnsafeStoragePath,
@@ -57,33 +86,29 @@ import {
 } from "@carbon/files";
 import { supportedModelTypes } from "@carbon/files/cad";
 import { trigger } from "@carbon/jobs";
+import { inngest } from "@carbon/lib/inngest";
 import { getLogger } from "@carbon/logger";
 import { oncePerRead } from "@carbon/logger/context.server";
 import { NotificationEvent } from "@carbon/notifications";
-import type { JSONContent } from "@carbon/react";
 import { pluckUnique, withPathIds } from "@carbon/utils/arrays";
 import { datetime } from "@carbon/utils/datetime";
-import {
-  inspectionSpecColumn,
-  stepKeyColumn
-} from "@carbon/utils/inspection-spec";
 import {
   getReadableIdWithRevision,
   getMaterialId,
   getMaterialDescription
 } from "@carbon/utils/items";
 import { pick } from "@carbon/utils/object";
-import { photoCapturesColumn } from "@carbon/utils/photo-captures";
 import { planDemandForecast } from "@carbon/utils/planning-sizing";
 import { requireAffected } from "@carbon/utils/require-affected";
 import { searchFilter } from "@carbon/utils/supabase";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
-import { sql, type Transaction } from "kysely";
+import { type RawBuilder, sql, type Transaction } from "kysely";
 import { nanoid } from "nanoid";
 import { data } from "react-router";
 import { z } from "zod";
 import { createDocumentUploadUrl } from "~/modules/documents/documents.service";
 import { makeToAssetItemError } from "~/modules/production/production.models";
+import type { JobCorrectionDefinition } from "~/modules/production/production.service";
 import * as productionPostings from "~/modules/production/production.service";
 import type { nonConformancePriority } from "~/modules/quality/quality.models";
 import {
@@ -91,29 +116,21 @@ import {
   loadMethodWriteRefusals
 } from "~/modules/settings/settings.service";
 import type {
-  operationParameterValidator,
-  operationStepSlideValidator,
-  operationStepValidator,
-  operationToolValidator
+  newStepPartValidator,
+  newStepSlideValidator
 } from "~/modules/shared/shared.models";
-import { normalizeOperationSourceIds } from "~/modules/shared/shared.models";
 import * as sharedPostings from "~/modules/shared/shared.service";
 import {
   invokePosting,
   updateSortOrder
 } from "~/modules/shared/shared.service";
-import {
-  BASE_IGNORED_FIELDS,
-  comparedFields,
-  diffRows,
-  valuesEqual
-} from "~/modules/shared/shared.utils";
-import type {
-  MethodItemType,
-  MethodType,
-  SourcingType
-} from "~/modules/shared/types";
+import type { MethodType, SourcingType } from "~/modules/shared/types";
 import type { ListItem } from "~/types";
+import {
+  buildKeysetFilter,
+  type Cursor,
+  type KeysetSort
+} from "~/utils/cursor";
 import type { GenericQueryFilters, Paging } from "~/utils/query";
 import {
   listCount,
@@ -144,7 +161,6 @@ import {
   type customerPartValidator,
   EACH_UNIT_OF_MEASURE_CODE,
   type getMethodValidator,
-  inspectionFailedResult,
   type itemCostValidator,
   type itemManufacturingValidator,
   type itemPlanningValidator,
@@ -154,7 +170,11 @@ import {
   type itemTrackingTypes,
   type itemUnitSalePriceValidator,
   type itemValidator,
+  type MethodChange,
+  type MethodDraftInput,
   type MethodDiffEntry,
+  type MethodEntity,
+  type MethodRoot,
   type materialDimensionValidator,
   type materialFinishValidator,
   type materialFormValidator,
@@ -162,11 +182,6 @@ import {
   type materialSubstanceValidator,
   type materialTypeValidator,
   type materialValidator,
-  type methodCorrectionTriggerValidator,
-  type methodCorrectionValidator,
-  type methodMaterialValidator,
-  type methodOperationValidator,
-  type OperationChildrenDiff,
   type OperationDiffEntry,
   type partValidator,
   type pickMethodSortMethods,
@@ -180,7 +195,78 @@ import {
   type toolValidator,
   type unitOfMeasureValidator
 } from "./items.models";
-import { getConfigurationParameters, getNextRevision } from "./items.utils";
+import {
+  bumpVersionLabel,
+  changedOperationLineages,
+  newDraftRefusal,
+  changeSizeBetween,
+  changeSizeOf,
+  changeSizeOfChangeset,
+  type MethodChangeSize,
+  conflictField,
+  buildMethodSnapshot,
+  getNextRevision,
+  mergeMethodUpgrade,
+  METHOD_ROOT_TABLES,
+  METHOD_ROW_ENTITIES,
+  type MethodCommitPreview,
+  type MethodCommitSummary,
+  type MethodConflict,
+  methodConflictValues,
+  type MethodDocument,
+  type MethodFlowCorrection,
+  type MethodLabels,
+  type MethodReworkRun,
+  type MethodPlan,
+  type MethodPlanContext,
+  type MethodRecorded,
+  type MethodRefusal,
+  type MethodRevisionSource,
+  type MethodRolloutJob,
+  methodReferences,
+  methodRolloutState,
+  type MethodRootType,
+  type MethodCommitEntry,
+  type MethodDraftState,
+  type MethodRow,
+  type MethodRowEntity,
+  type MethodSnapshot,
+  type MethodTableName,
+  correctionLevelIds,
+  type MethodCorrectionRows,
+  type MethodLevelsPlan,
+  planMethodLevels,
+  type RevisionChange,
+  withItemDefaults,
+  materialItemIds,
+  type UpgradeConflict,
+  CHILD_SOURCE_KEY,
+  type ChildrenByOperationId,
+  correlate,
+  type DiffMethodResult,
+  diffMethod,
+  emptyChildren,
+  MATERIAL_SOURCE_KEY,
+  type OperationChildren,
+  OPERATION_SOURCE_KEY,
+  type ConflictResolution,
+  type RequestConflict,
+  requestConflicts,
+  resolveRequestConflicts,
+  type Row,
+  resolveCreatedRefs,
+  selectRequestRows,
+  withCreatedLineages,
+  snapshotChanges,
+  type MethodLevels,
+  methodDocumentJson,
+  plannedMethod,
+  requestObstacles,
+  touchedRowKeys,
+  type WaitingMethod,
+  type WaitingRequest,
+  waitingId
+} from "./items.utils";
 
 const PARTS_LIST_COLUMNS =
   "active,defaultMethodType,description,itemTrackingType,name,replenishmentSystem,unitOfMeasureCode,revision,readableId,readableIdWithRevision,id,companyId,thumbnailPath,supplierIds,revisions,customFields,tags,itemPostingGroupId,createdBy,createdAt,updatedBy,updatedAt,supersessionMode,mpn,suppliers" as const;
@@ -982,15 +1068,6 @@ export async function deleteMaterialSubstance(
   );
 }
 
-export async function deleteMethodMaterial(
-  client: SupabaseClient<Database>,
-  id: string
-) {
-  return requireAffected(
-    client.from("methodMaterial").delete().eq("id", id).select("id")
-  );
-}
-
 export async function assertMethodOperationIsDraft(
   client: SupabaseClient<Database>,
   operationId: string
@@ -1011,55 +1088,6 @@ export async function assertMethodOperationIsDraft(
       `Cannot modify steps on a method version with status "${status}". Only Draft versions can be modified.`
     );
   }
-}
-
-export async function deleteMethodOperation(
-  client: SupabaseClient<Database>,
-  methodOperationId: string
-) {
-  return requireAffected(
-    client
-      .from("methodOperation")
-      .delete()
-      .eq("id", methodOperationId)
-      .select("id")
-  );
-}
-
-export async function deleteMethodOperationStep(
-  client: SupabaseClient<Database>,
-  id: string
-) {
-  return requireAffected(
-    client.from("methodOperationStep").delete().eq("id", id).select("id")
-  );
-}
-
-export async function deleteMethodOperationStepSlide(
-  client: SupabaseClient<Database>,
-  id: string
-) {
-  return requireAffected(
-    client.from("methodOperationStepSlide").delete().eq("id", id).select("id")
-  );
-}
-
-export async function deleteMethodOperationParameter(
-  client: SupabaseClient<Database>,
-  id: string
-) {
-  return requireAffected(
-    client.from("methodOperationParameter").delete().eq("id", id).select("id")
-  );
-}
-
-export async function deleteMethodOperationTool(
-  client: SupabaseClient<Database>,
-  id: string
-) {
-  return requireAffected(
-    client.from("methodOperationTool").delete().eq("id", id).select("id")
-  );
 }
 
 export function deleteUnitOfMeasure(client: DatabaseClient, id: string) {
@@ -2150,69 +2178,10 @@ export async function getMethodOperationsByMakeMethodId(
         "*, methodOperationTool(*, methodOperationToolStep(methodOperationStepId)), methodOperationParameter(*), methodOperationStep(*, methodOperationStepSlide(*))"
       )
       .eq("makeMethodId", makeMethodId)
-      // Corrections list their own operations (getMethodCorrectionOperations).
+      // A correction's operations belong to the correction, not the method.
       .is("methodCorrectionId", null)
       .order("order", { ascending: true })
   );
-}
-
-/**
- * Everything the Corrections editor shows for a make method: its corrections,
- * their result mappings, operations and materials.
- */
-export async function getMethodCorrectionsData(
-  client: SupabaseClient<Database>,
-  makeMethodId: string,
-  companyId: string
-) {
-  const [corrections, triggers, operations, materials] = await Promise.all([
-    getMethodCorrections(client, makeMethodId, companyId),
-    getMethodCorrectionTriggers(client, makeMethodId, companyId),
-    getMethodCorrectionOperations(client, makeMethodId),
-    getMethodCorrectionMaterials(client, makeMethodId)
-  ]);
-  const error =
-    corrections.error ?? triggers.error ?? operations.error ?? materials.error;
-  if (error) return { data: null, error };
-  return {
-    data: {
-      corrections: corrections.data ?? [],
-      triggers: triggers.data ?? [],
-      operations: operations.data ?? [],
-      materials: materials.data ?? []
-    },
-    error: null
-  };
-}
-
-/** The operations of a make method's corrections, with their children. */
-export async function getMethodCorrectionOperations(
-  client: SupabaseClient<Database>,
-  makeMethodId: string
-) {
-  return client
-    .from("methodOperation")
-    .select(
-      "*, methodOperationTool(*, methodOperationToolStep(methodOperationStepId)), methodOperationParameter(*), methodOperationStep(*, methodOperationStepSlide(*))"
-    )
-    .eq("makeMethodId", makeMethodId)
-    .not("methodCorrectionId", "is", null)
-    .order("order", { ascending: true });
-}
-
-/** The materials of a make method's corrections. */
-export async function getMethodCorrectionMaterials(
-  client: SupabaseClient<Database>,
-  makeMethodId: string
-) {
-  return client
-    .from("methodMaterial")
-    .select(
-      "*, item(name, itemTrackingType, replenishmentSystem, defaultMethodType, sourcingType), methodMaterialStep(methodOperationStepId, quantity)"
-    )
-    .eq("makeMethodId", makeMethodId)
-    .not("methodCorrectionId", "is", null)
-    .order("order", { ascending: true });
 }
 
 type Method =
@@ -2516,6 +2485,64 @@ export async function getItemMpnsList(
       .neq("mpn", "")
       .order("mpn")
   );
+}
+
+/** The order of an item search, which its page cursors are cut for. */
+export const ITEM_SEARCH_ORDER: KeysetSort[] = [
+  { column: "readableIdWithRevision", ascending: true }
+];
+
+/**
+ * One page of the company's active items whose ID or name holds `q`, in
+ * `ITEM_SEARCH_ORDER` after `after`, and one row more when a next page exists.
+ * With `changeNoticeId`, that notice's affected items are listed even while
+ * inactive: a new part stays inactive until the notice releases it, and only
+ * the notice's own Drafts may use it before then.
+ */
+export async function searchItems(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  args: {
+    q: string;
+    types: Database["public"]["Enums"]["itemType"][];
+    limit: number;
+    after: Cursor | null;
+    changeNoticeId?: string;
+  }
+) {
+  let noticeItemIds: string[] = [];
+  if (args.changeNoticeId) {
+    const affected = await client
+      .from("changeOrderAffectedItem")
+      .select("itemId, newItemId")
+      .eq("changeOrderId", args.changeNoticeId)
+      .eq("companyId", companyId);
+    if (affected.error) return { data: null, error: affected.error };
+    noticeItemIds = affected.data.flatMap((a) =>
+      a.newItemId ? [a.itemId, a.newItemId] : [a.itemId]
+    );
+  }
+  let query = client
+    .from("item")
+    .select(
+      "id, readableIdWithRevision, name, type, unitOfMeasureCode, itemTrackingType, looseKit, defaultMethodType"
+    )
+    .eq("companyId", companyId);
+  query =
+    noticeItemIds.length > 0
+      ? query.or(
+          `active.eq.true,id.in.(${noticeItemIds.map((id) => `"${id}"`).join(",")})`
+        )
+      : query.eq("active", true);
+  if (args.q) query = query.or(searchFilter(["readableId", "name"], args.q));
+  if (args.types.length > 0) query = query.in("type", args.types);
+  if (args.after) {
+    query = query.or(buildKeysetFilter(ITEM_SEARCH_ORDER, args.after, "id"));
+  }
+  return query
+    .order("readableIdWithRevision")
+    .order("id")
+    .limit(args.limit + 1);
 }
 
 export async function getPartsList(
@@ -2904,43 +2931,65 @@ export async function updateConfigurationParameterGroupOrder(
 }
 
 export async function updateDefaultRevision(
-  client: SupabaseClient<Database>,
-  data: {
-    id: string;
-    updatedBy: string;
+  db: Kysely<KyselyDatabase>,
+  data: { id: string; updatedBy: string; companyId: string }
+): Promise<{ data: { id: string } | null; error: { message: string } | null }> {
+  try {
+    return await withTransaction(db, async (tx) => {
+      const item = await tx
+        .selectFrom("item")
+        .select(["readableId", "type"])
+        .where("id", "=", data.id)
+        .where("companyId", "=", data.companyId)
+        .executeTakeFirst();
+      if (!item) return { data: null, error: { message: "Item not found" } };
+      const active = await tx
+        .selectFrom("activeMakeMethods")
+        .select("id")
+        .where("itemId", "=", data.id)
+        .where("companyId", "=", data.companyId)
+        .executeTakeFirst();
+      const revisions = tx
+        .selectFrom("item")
+        .select("id")
+        .where("readableId", "=", item.readableId)
+        .where("type", "=", item.type)
+        .where("companyId", "=", data.companyId);
+      // Stamp first: a commit locks the method before its rows, and so must this.
+      const methods = await tx
+        .selectFrom("methodMaterial")
+        .select("makeMethodId")
+        .distinct()
+        .where("itemId", "in", revisions)
+        .where("companyId", "=", data.companyId)
+        .execute();
+      const makeMethodIds = methods.map((m) => m.makeMethodId);
+      if (makeMethodIds.length === 0)
+        return { data: { id: data.id }, error: null };
+      await stampMakeMethods(tx, makeMethodIds, {
+        source: "Sync",
+        message: "Updated to the item's default revision",
+        summary: { op: "sync", source: "item", itemIds: [data.id] },
+        userId: data.updatedBy,
+        companyId: data.companyId
+      });
+      await tx
+        .updateTable("methodMaterial")
+        .set({
+          itemId: data.id,
+          materialMakeMethodId: active?.id ?? null,
+          updatedBy: data.updatedBy,
+          updatedAt: datetime.timestamp()
+        })
+        .where("itemId", "in", revisions)
+        .where("makeMethodId", "in", makeMethodIds)
+        .where("companyId", "=", data.companyId)
+        .execute();
+      return { data: { id: data.id }, error: null };
+    });
+  } catch (error) {
+    return { data: null, error: error as { message: string } };
   }
-) {
-  const [item, makeMethod] = await Promise.all([
-    client
-      .from("item")
-      .select("id,readableId, readableIdWithRevision, type, companyId")
-      .eq("id", data.id)
-      .single(),
-    client
-      .from("activeMakeMethods")
-      .select("id, version")
-      .eq("itemId", data.id)
-      .maybeSingle()
-  ]);
-  if (item.error) return item;
-  const { readableId, type, companyId } = item.data;
-  if (!companyId) return item;
-  const relatedItems = await client
-    .from("item")
-    .select("id")
-    .eq("readableId", readableId)
-    .eq("type", type)
-    .eq("companyId", companyId);
-
-  const itemIds = relatedItems.data?.map((item) => item.id) ?? [];
-
-  return client
-    .from("methodMaterial")
-    .update({
-      itemId: item.data.id,
-      materialMakeMethodId: makeMethod.data?.id
-    })
-    .in("itemId", itemIds);
 }
 
 /**
@@ -3843,7 +3892,8 @@ async function writeItemStorage(
  *
  * sourcingType and defaultMethodType are item-level properties; method
  * materials are read-only mirrors. Only mirrors on Draft make methods are
- * touched — Active and Archived methods are frozen. The write only:
+ * touched — Active and Archived methods are frozen, and so is a Draft waiting
+ * on its release. The write only:
  * `setItemSourcing` derives the interlocked fields first.
  */
 export async function updateItemMethodAndSourcing(
@@ -3900,8 +3950,8 @@ export async function updateItemMethodAndSourcing(
 /**
  * Mirrors an item's sourcingType/methodType onto every methodMaterial that
  * references it. Operates on a caller-supplied transaction so it composes with
- * the item update above. Only method materials on Draft make methods are
- * touched.
+ * the item update above. Only method materials on Draft make methods not
+ * waiting on their release are touched.
  */
 async function cascadeSourcingAndMethodTypeToMethodMaterials(
   trx: KyselyTx,
@@ -3942,6 +3992,45 @@ async function cascadeSourcingAndMethodTypeToMethodMaterials(
   };
   if (args.newSourcingType) baseSet.sourcingType = args.newSourcingType;
 
+  // Stamp first: a commit locks the method before its rows, and so must this.
+  const methods = await trx
+    .selectFrom("methodMaterial")
+    .select("makeMethodId")
+    .distinct()
+    .where("itemId", "in", args.itemIds)
+    .where("companyId", "=", args.companyId)
+    .where(onDraftMakeMethod)
+    .execute();
+  const candidateIds = [...new Set(methods.map((m) => m.makeMethodId))].sort();
+  if (candidateIds.length === 0) return;
+  // A Draft waiting on its release holds still for its approver, as a commit
+  // does (`methodNotEditable`): its lines keep their sourcing, and the item
+  // still saves. Read under the methods' row locks, in the id order
+  // `stampMakeMethods` takes them: a release request is inserted under the
+  // same lock, so it lands before this read or after the cascade.
+  await trx
+    .selectFrom("makeMethod")
+    .select("id")
+    .where("id", "in", candidateIds)
+    .where("companyId", "=", args.companyId)
+    .orderBy("id")
+    .forUpdate()
+    .execute();
+  const held = new Set(
+    (await pendingMethodReleases(trx, candidateIds, args.companyId)).map(
+      (method) => method.makeMethodId
+    )
+  );
+  const makeMethodIds = candidateIds.filter((id) => !held.has(id));
+  if (makeMethodIds.length === 0) return;
+  await stampMakeMethods(trx, makeMethodIds, {
+    source: "Sync",
+    message: "Updated from the item's sourcing",
+    summary: { op: "sync", source: "item", itemIds: args.itemIds },
+    userId: args.userId,
+    companyId: args.companyId
+  });
+
   await trx
     .updateTable("methodMaterial")
     .set((eb) => ({
@@ -3950,7 +4039,7 @@ async function cascadeSourcingAndMethodTypeToMethodMaterials(
         ? {
             methodType: "Make to Order" as const,
             // materialMakeMethodId points at the component item's active make
-            // method (mirrors upsertMethodMaterial). Resolved with a correlated
+            // method (mirrors methodMaterialSourcing). Resolved with a correlated
             // subquery so a single statement covers every item; null when the
             // component has no active make method.
             materialMakeMethodId: eb
@@ -3969,6 +4058,7 @@ async function cascadeSourcingAndMethodTypeToMethodMaterials(
           : {})
     }))
     .where("itemId", "in", args.itemIds)
+    .where("makeMethodId", "in", makeMethodIds)
     .where("companyId", "=", args.companyId)
     .where(onDraftMakeMethod)
     .execute();
@@ -5083,13 +5173,18 @@ export async function upsertItemUnitSalePrice(
 
 /**
  * A new Draft version of a make method with `copyFromId`'s header, bill of
- * materials and bill of process. With `activate`, a Draft source is set Active
- * first, so the new Draft never outranks it. The insert, the activation and the
- * copy run in one transaction, or in the one `db` already is: a failed copy
- * leaves no empty version and no source set Active. Kysely bypasses RLS, so the
- * caller's client is checked for what the makeMethod policies ask; the copy then
- * runs as the system, since the method line policies ask for no more than
- * create on the item's page, while get-method's own gate asks for production update.
+ * materials and bill of process. With `activate`, a Draft source while no
+ * other version is Active is released first, so the new Draft never outranks
+ * it: as any release, through `releaseLockedMakeMethod` (snapshot, label),
+ * and a release request waiting on it is approved by it. Under an approval
+ * rule on the item only an approver of the rule (`createdBy`) releases it, in
+ * person; anyone else is refused before anything is written. The insert, the release
+ * and the copy run in one transaction, or in the one `db` already is: a failed
+ * copy leaves no empty version and no source released. Kysely bypasses RLS, so
+ * the caller's client is checked for what the makeMethod policies ask; the
+ * copy then runs as the system, since the method line policies ask for no
+ * more than create on the item's page, while get-method's own gate asks for
+ * production update.
  */
 export async function createMakeMethodVersion(
   client: SupabaseClient<Database>,
@@ -5101,6 +5196,14 @@ export async function createMakeMethodVersion(
     activate?: boolean;
     /** The change notice the new Draft belongs to; else the source's. */
     changeOrderId?: string;
+    /**
+     * A person started this Draft: refuse it while the item has a Draft. A
+     * writer that makes a Draft of its own (a change notice, Save Method, a
+     * sync) leaves it unset.
+     */
+    oneDraft?: boolean;
+    /** `ctx.inPerson`: a release an approval rule covers needs it. */
+    inPerson?: boolean;
     companyId: string;
     createdBy: string;
   }
@@ -5110,6 +5213,12 @@ export async function createMakeMethodVersion(
         id: string;
         itemId: string;
         type: Database["public"]["Tables"]["item"]["Row"]["type"];
+        /** The source's release, when `activate` released it. */
+        released: {
+          release: MethodRelease;
+          /** The release request it approved, for its author to hear. */
+          approvedRequest: { id: string; requestedBy: string } | null;
+        } | null;
       };
       error: null;
     }
@@ -5119,7 +5228,9 @@ export async function createMakeMethodVersion(
 
   const source = await client
     .from("makeMethod")
-    .select("itemId, status, customFields, tags, changeOrderId, ...item(type)")
+    .select(
+      "itemId, status, version, customFields, tags, changeOrderId, ...item(type)"
+    )
     .eq("id", copyFromId)
     .eq("companyId", companyId)
     .single();
@@ -5143,23 +5254,61 @@ export async function createMakeMethodVersion(
       "update"
     );
     if (canActivate.error) return { data: null, error: canActivate.error };
+    const refused = await sourceReleaseRefusal(db, {
+      makeMethodId: copyFromId,
+      itemId: source.data.itemId,
+      version: source.data.version,
+      companyId,
+      userId: createdBy,
+      inPerson: args.inPerson === true
+    });
+    if (refused) return { data: null, error: refused };
   }
 
   const created = await Result.tryPromise({
     try: () =>
       withTransaction(db, async (trx) => {
         // Read under the lock an activation takes: the source goes Active only
-        // while no other version of the item is.
+        // while it is a Draft and no other version of the item is Active.
+        const versions =
+          activate || args.oneDraft
+            ? await sharedPostings.lockItemMakeMethods(trx, {
+                itemIds: [source.data.itemId],
+                companyId
+              })
+            : [];
         const setActive =
           activate &&
-          !(
-            await sharedPostings.lockItemMakeMethods(trx, {
-              itemIds: [source.data.itemId],
-              companyId
-            })
-          ).some(
-            (method) => method.id !== copyFromId && method.status === "Active"
-          );
+          versions.some(
+            (method) => method.id === copyFromId && method.status === "Draft"
+          ) &&
+          !versions.some((method) => method.status === "Active");
+        // A source set Active meanwhile, or archived behind a newer Active, is
+        // not outranked by the new Draft either: nothing to release.
+        const released = setActive
+          ? {
+              release: await sharedPostings.releaseLockedMakeMethod(trx, {
+                makeMethodId: copyFromId,
+                versions,
+                companyId,
+                userId: createdBy
+              }),
+              // The version is released: a request waiting on it is decided by it.
+              approvedRequest: await closeMethodRelease(trx, {
+                makeMethodId: copyFromId,
+                to: "Approved",
+                userId: createdBy,
+                companyId
+              })
+            }
+          : null;
+
+        const refusal = newDraftRefusal(versions, {
+          oneDraft: args.oneDraft === true,
+          // A source this call released is no longer a Draft.
+          releasedId: setActive ? copyFromId : null
+        });
+        if (refusal) throw new RuleError({ message: refusal });
 
         const draft = await trx
           .insertInto("makeMethod")
@@ -5176,18 +5325,6 @@ export async function createMakeMethodVersion(
           .returning("id")
           .executeTakeFirstOrThrow();
 
-        if (setActive) {
-          // A source set Active meanwhile, or archived behind a newer Active, is
-          // not outranked by the new Draft either: nothing to refuse.
-          await trx
-            .updateTable("makeMethod")
-            .set({ status: "Active" })
-            .where("id", "=", copyFromId)
-            .where("companyId", "=", companyId)
-            .where("status", "in", makeMethodStatus.from("Active", ["Draft"]))
-            .execute();
-        }
-
         const copy = await copyMakeMethod(getCarbonServiceRole(), trx, {
           sourceId: copyFromId,
           targetId: draft.id,
@@ -5202,7 +5339,7 @@ export async function createMakeMethodVersion(
         });
         if (copy.error) throw copy.error;
 
-        return draft.id;
+        return { id: draft.id, released };
       }),
     catch: (error) => error
   });
@@ -5224,12 +5361,168 @@ export async function createMakeMethodVersion(
 
   return {
     data: {
-      id: created.value,
+      id: created.value.id,
       itemId: source.data.itemId,
-      type: source.data.type
+      type: source.data.type,
+      released: created.value.released
     },
     error: null
   };
+}
+
+/**
+ * Deletes a Draft with its operations, parts and saved changes.
+ * Lines of other methods that pull it as a sub-assembly are pointed at
+ * `fallbackId`: the item's Active version, else its newest other one.
+ * @throws NotFoundError when the version is not the company's.
+ * @throws RuleError when it is not a Draft, a change notice owns it, a
+ * release request waits on it, or it is the item's only version.
+ */
+export async function discardMethodVersion(
+  db: Kysely<KyselyDatabase>,
+  args: { makeMethodId: string; companyId: string; userId: string }
+): Promise<{ id: string; fallbackId: string }> {
+  const { makeMethodId, companyId, userId } = args;
+  return withTransaction(db, async (trx) => {
+    const versions = await lockVersionsOf(trx, makeMethodId, companyId);
+    const draft = versions.find((version) => version.id === makeMethodId);
+    const refuse = (message: string) => new RuleError({ message });
+    if (draft?.status !== "Draft") {
+      throw refuse(
+        "Only a draft can be discarded. A released version is kept."
+      );
+    }
+    if (draft.changeOrderId) {
+      throw refuse(
+        "A change notice owns this draft. Remove it from the notice to discard it."
+      );
+    }
+    const others = versions.filter((version) => version.id !== makeMethodId);
+    const fallback =
+      others.find((version) => version.status === "Active") ??
+      others.toSorted((a, b) => Number(b.version) - Number(a.version))[0];
+    if (!fallback) {
+      throw refuse(
+        "This is the item's only method, so it cannot be discarded."
+      );
+    }
+    const pending = await pendingMethodReleases(trx, [makeMethodId], companyId);
+    if (pending.length > 0) {
+      throw refuse(
+        "A release request is waiting on this draft. Withdraw it before discarding the draft."
+      );
+    }
+
+    // Before the delete, which would take these lines with it.
+    const parents = await trx
+      .selectFrom("methodMaterial")
+      .select("makeMethodId")
+      .distinct()
+      .where("materialMakeMethodId", "=", makeMethodId)
+      .where("makeMethodId", "!=", makeMethodId)
+      .where("companyId", "=", companyId)
+      .execute();
+    if (parents.length > 0) {
+      // Stamp first: a commit locks the method before its rows.
+      await stampMakeMethods(
+        trx,
+        parents.map((parent) => parent.makeMethodId),
+        {
+          source: "Sync",
+          message: "Updated when the component's draft was discarded",
+          summary: { op: "sync", source: "discard", makeMethodId },
+          userId,
+          companyId
+        }
+      );
+      await trx
+        .updateTable("methodMaterial")
+        .set({ materialMakeMethodId: fallback.id })
+        .where("materialMakeMethodId", "=", makeMethodId)
+        .where("makeMethodId", "!=", makeMethodId)
+        .where("companyId", "=", companyId)
+        .execute();
+    }
+
+    // A part on the draft may be restricted by its own item's delete rule.
+    // deleted with its method
+    await trx
+      .deleteFrom("methodMaterial")
+      .where("makeMethodId", "=", makeMethodId)
+      .where("companyId", "=", companyId)
+      .execute();
+    const deleted = await trx
+      .deleteFrom("makeMethod")
+      .where("id", "=", makeMethodId)
+      .where("companyId", "=", companyId)
+      .where("status", "=", "Draft")
+      .returning("id")
+      .execute();
+    if (deleted.length === 0)
+      throw refuse("That version is no longer a draft.");
+    return { id: makeMethodId, fallbackId: fallback.id };
+  });
+}
+
+/** Every version of the item `makeMethodId` belongs to, under the activation lock. */
+async function lockVersionsOf(
+  trx: Kysely<KyselyDatabase>,
+  makeMethodId: string,
+  companyId: string
+) {
+  const method = await trx
+    .selectFrom("makeMethod")
+    .select("itemId")
+    .where("id", "=", makeMethodId)
+    .where("companyId", "=", companyId)
+    .executeTakeFirst();
+  if (!method) {
+    throw new NotFoundError({ message: "That version no longer exists." });
+  }
+  return sharedPostings.lockItemMakeMethods(trx, {
+    itemIds: [method.itemId],
+    companyId
+  });
+}
+
+/**
+ * Why `userId` may not release a Draft version on the way to a new one, or
+ * null. Under an approval rule on the item, only an approver of the rule, in
+ * person, releases a version (`activateMethodVersion`); no rule, or another version
+ * already Active (nothing is released), and anyone may.
+ */
+async function sourceReleaseRefusal(
+  db: Kysely<KyselyDatabase>,
+  input: {
+    makeMethodId: string;
+    itemId: string;
+    version: number;
+    companyId: string;
+    userId: string;
+    inPerson: boolean;
+  }
+): Promise<ServiceError | null> {
+  const { makeMethodId, itemId, companyId, userId } = input;
+  const active = await db
+    .selectFrom("makeMethod")
+    .select("id")
+    .where("itemId", "=", itemId)
+    .where("companyId", "=", companyId)
+    .where("status", "=", "Active")
+    .executeTakeFirst();
+  if (active) return null;
+  const system = getCarbonServiceRole();
+  const covered = await methodReleaseRule(system, db, makeMethodId, companyId);
+  if (
+    !covered ||
+    (input.inPerson &&
+      (await canApproveMethodChanges(system, companyId, itemId, userId)))
+  ) {
+    return null;
+  }
+  return new ForbiddenError({
+    message: `Release v${input.version} before you start a new version: request its release, or ask an approver.`
+  });
 }
 
 /**
@@ -5312,866 +5605,6 @@ async function resolveMethodMaterialStorageUnitIds(
   }
 
   return current;
-}
-
-/** An API call may leave out `kit`, and sends `storageUnitIds` unchecked: the write normalizes it. */
-type MethodMaterialWrite = Omit<
-  z.infer<typeof methodMaterialValidator>,
-  "id" | "kit" | "storageUnitIds"
-> & {
-  kit?: boolean;
-  storageUnitIds?: Record<string, unknown> | null;
-};
-
-export async function upsertMethodMaterial(
-  client: SupabaseClient<Database>,
-
-  methodMaterial:
-    | (MethodMaterialWrite & {
-        id?: string;
-        companyId: string;
-        createdBy: string;
-        customFields?: NonNullable<Json>;
-      })
-    | (MethodMaterialWrite & {
-        id: string;
-        updatedBy: string;
-        customFields?: NonNullable<Json>;
-      })
-) {
-  // The MCP/API path skips methodMaterialValidator, and the insert spreads the
-  // id over the column default — so a blank id was stored as "" and the next
-  // blank create collided with it. A create may leave the id out: the column
-  // default makes one.
-  const blankId = methodMaterial.id !== undefined && !methodMaterial.id.trim();
-  if (blankId || ("updatedBy" in methodMaterial && !methodMaterial.id)) {
-    return {
-      data: null,
-      error: { message: "Material ID is required" }
-    };
-  }
-  if ("createdBy" in methodMaterial) {
-    const refusal = await correctionMembershipRefusal(client, {
-      methodCorrectionId: methodMaterial.methodCorrectionId,
-      makeMethodId: methodMaterial.makeMethodId,
-      companyId: methodMaterial.companyId
-    });
-    if (refusal) return refusal;
-  }
-
-  // sourcingType and methodType are item-level properties (edited in the
-  // item's Properties sidebar). A methodMaterial is a read-only mirror of its
-  // component item, so derive both from the item rather than trusting the
-  // submitted form values.
-  if (methodMaterial.itemId) {
-    const item = await client
-      .from("item")
-      .select("defaultMethodType, sourcingType")
-      .eq("id", methodMaterial.itemId)
-      .single();
-
-    if (item.error) return item;
-    methodMaterial.methodType =
-      item.data.defaultMethodType ?? methodMaterial.methodType;
-    methodMaterial.sourcingType = item.data.sourcingType;
-  }
-
-  let materialMakeMethodId: string | null = null;
-  if (methodMaterial.methodType === "Make to Order") {
-    const makeMethod = await client
-      .from("activeMakeMethods")
-      .select("id, version")
-      .eq("itemId", methodMaterial.itemId!)
-      .single();
-
-    if (makeMethod.error) return makeMethod;
-    materialMakeMethodId = makeMethod.data?.id;
-  }
-
-  if ("createdBy" in methodMaterial) {
-    // On create, an omitted / null storageUnitIds normalizes to `{}`, then the
-    // child item's default location/storage-unit picks seed any locations the
-    // caller didn't specify. Respects supplied values; adds sensible defaults.
-    const seededStorageUnitIds = await resolveMethodMaterialStorageUnitIds(
-      client,
-      {
-        itemId: methodMaterial.itemId,
-        companyId: methodMaterial.companyId,
-        current: normalizeStorageUnitIds(methodMaterial.storageUnitIds)
-      }
-    );
-    return client
-      .from("methodMaterial")
-      .insert([
-        {
-          ...methodMaterial,
-          itemId: methodMaterial.itemId!,
-          storageUnitIds: seededStorageUnitIds,
-          materialMakeMethodId
-        }
-      ])
-      .select("id")
-      .single();
-  }
-  // On update, an OMITTED storageUnitIds preserves the stored value (drop the key
-  // so `sanitize` can't null it), while an explicit null / {} / map is written —
-  // null and {} both clear it. The web form always submits the field, so its
-  // behavior is unchanged; only the MCP/API caller can omit it.
-  // Membership in a correction is set on create and never moved by an update.
-  if ("updatedBy" in methodMaterial) {
-    delete (methodMaterial as { methodCorrectionId?: string })
-      .methodCorrectionId;
-  }
-  if (methodMaterial.storageUnitIds === undefined) {
-    const { storageUnitIds: _omitted, ...preserved } = methodMaterial;
-    return client
-      .from("methodMaterial")
-      .update(sanitize({ ...preserved, materialMakeMethodId }))
-      .eq("id", methodMaterial.id)
-      .select("id")
-      .single();
-  }
-  return client
-    .from("methodMaterial")
-    .update(
-      sanitize({
-        ...methodMaterial,
-        materialMakeMethodId,
-        storageUnitIds: normalizeStorageUnitIds(methodMaterial.storageUnitIds)
-      })
-    )
-    .eq("id", methodMaterial.id)
-    .select("id")
-    .single();
-}
-
-export async function upsertMethodOperation(
-  client: SupabaseClient<Database>,
-
-  methodOperation:
-    | (Omit<z.infer<typeof methodOperationValidator>, "id"> & {
-        companyId: string;
-        createdBy: string;
-        customFields?: NonNullable<Json>;
-      })
-    | (z.infer<typeof methodOperationValidator> & {
-        companyId: string;
-        createdBy: string;
-        customFields?: NonNullable<Json>;
-      })
-    | (Omit<z.infer<typeof methodOperationValidator>, "id"> & {
-        id: string;
-        updatedBy: string;
-        customFields?: NonNullable<Json>;
-      })
-) {
-  if ("createdBy" in methodOperation) {
-    const refusal = await correctionMembershipRefusal(client, {
-      methodCorrectionId: methodOperation.methodCorrectionId,
-      makeMethodId: methodOperation.makeMethodId,
-      companyId: methodOperation.companyId
-    });
-    if (refusal) return refusal;
-    return client
-      .from("methodOperation")
-      .insert([normalizeOperationSourceIds(methodOperation)])
-      .select("id")
-      .single();
-  }
-  // Membership in a correction is set on create and never moved by an update:
-  // an edit form that leaves the field out must not pull a correction
-  // operation into the normal routing.
-  const { methodCorrectionId: _membership, ...update } = methodOperation;
-  return client
-    .from("methodOperation")
-    .update(sanitize(normalizeOperationSourceIds(update)))
-    .eq("id", methodOperation.id)
-    .select("id")
-    .single();
-}
-
-/**
- * Refuses a new operation or material that names a correction of another make
- * method: the foreign key only checks that the correction exists.
- */
-async function correctionMembershipRefusal(
-  client: SupabaseClient<Database>,
-  args: {
-    methodCorrectionId?: string | null;
-    makeMethodId: string;
-    companyId: string;
-  }
-) {
-  if (!args.methodCorrectionId) return null;
-  const correction = await client
-    .from("methodCorrection")
-    .select("id")
-    .eq("id", args.methodCorrectionId)
-    .eq("makeMethodId", args.makeMethodId)
-    .eq("companyId", args.companyId)
-    .maybeSingle();
-  if (correction.error) return { data: null, error: correction.error };
-  if (!correction.data) {
-    return {
-      data: null,
-      error: { message: "The correction is not on this make method" }
-    };
-  }
-  return null;
-}
-
-/** A make method's corrections, in display order. */
-export async function getMethodCorrections(
-  client: SupabaseClient<Database>,
-  makeMethodId: string,
-  companyId: string
-) {
-  return client
-    .from("methodCorrection")
-    .select("*")
-    .eq("makeMethodId", makeMethodId)
-    .eq("companyId", companyId)
-    .order("order", { ascending: true })
-    .order("createdAt", { ascending: true });
-}
-
-/** The step-result mappings of a make method's corrections. */
-export async function getMethodCorrectionTriggers(
-  client: SupabaseClient<Database>,
-  makeMethodId: string,
-  companyId: string
-) {
-  const corrections = await getMethodCorrections(
-    client,
-    makeMethodId,
-    companyId
-  );
-  if (corrections.error) return { data: null, error: corrections.error };
-  if (corrections.data.length === 0) return { data: [], error: null };
-
-  return client
-    .from("methodCorrectionTrigger")
-    .select("*")
-    .eq("companyId", companyId)
-    .in(
-      "methodCorrectionId",
-      corrections.data.map((correction) => correction.id)
-    );
-}
-
-export async function upsertMethodCorrection(
-  client: SupabaseClient<Database>,
-  correction:
-    | (Omit<z.infer<typeof methodCorrectionValidator>, "id"> & {
-        companyId: string;
-        createdBy: string;
-      })
-    | (Omit<z.infer<typeof methodCorrectionValidator>, "id"> & {
-        id: string;
-        companyId: string;
-        updatedBy: string;
-      })
-) {
-  if ("createdBy" in correction) {
-    return client
-      .from("methodCorrection")
-      .insert([
-        {
-          ...correction,
-          maxAttempts: correction.maxAttempts ?? null,
-          order: correction.order ?? 1
-        }
-      ])
-      .select("id")
-      .single();
-  }
-  // The make method a correction belongs to never changes, and an update
-  // only matches the correction on the make method the caller checked.
-  const { makeMethodId, companyId, ...update } = correction;
-  return client
-    .from("methodCorrection")
-    .update(
-      sanitize({
-        ...update,
-        updatedAt: new Date().toISOString()
-      })
-    )
-    .eq("id", correction.id)
-    .eq("makeMethodId", makeMethodId)
-    .eq("companyId", companyId)
-    .select("id")
-    .single();
-}
-
-/**
- * Why a make method's corrections can't change now, or null when they can:
- * like its operations, they change only while the method is a draft and
- * not release-locked.
- */
-export async function methodCorrectionEditRefusal(
-  client: SupabaseClient<Database>,
-  makeMethodId: string,
-  companyId: string
-): Promise<string | null> {
-  const makeMethod = await client
-    .from("makeMethod")
-    .select("status")
-    .eq("id", makeMethodId)
-    .eq("companyId", companyId)
-    .maybeSingle();
-  if (makeMethod.error || !makeMethod.data) return "Make method not found";
-  if (makeMethod.data.status !== "Draft") {
-    return "Corrections change only on a draft make method";
-  }
-  const lock = await checkRevisionLock(client, {
-    kind: "makeMethod",
-    id: makeMethodId,
-    companyId
-  });
-  return lock.ok ? null : lock.message;
-}
-
-/** Deletes a correction with its operations, materials and mappings. */
-export async function deleteMethodCorrection(
-  client: SupabaseClient<Database>,
-  id: string,
-  companyId: string
-) {
-  return requireAffected(
-    client
-      .from("methodCorrection")
-      .delete()
-      .eq("id", id)
-      .eq("companyId", companyId)
-      .select("id")
-  );
-}
-
-/**
- * Maps one step result to a correction, replacing any earlier mapping of that
- * result, or clears it when `methodCorrectionId` is empty. The correction must
- * belong to the step's make method, the result must suit the step type, and a
- * step inside a correction can't map to one (no corrections mid-correction).
- */
-export async function setMethodCorrectionTrigger(
-  client: SupabaseClient<Database>,
-  trigger: z.infer<typeof methodCorrectionTriggerValidator> & {
-    companyId: string;
-    userId: string;
-  }
-) {
-  const { companyId, userId, methodOperationStepId, methodCorrectionId } =
-    trigger;
-  const listValue = trigger.listValue ?? null;
-  const measurementCondition = trigger.measurementCondition ?? null;
-
-  const step = await client
-    .from("methodOperationStep")
-    .select("id, type, listValues, minValue, maxValue, operationId")
-    .eq("id", methodOperationStepId)
-    .eq("companyId", companyId)
-    .single();
-  if (step.error) return { data: null, error: step.error };
-
-  const operation = await client
-    .from("methodOperation")
-    .select("makeMethodId, methodCorrectionId")
-    .eq("id", step.data.operationId)
-    .eq("companyId", companyId)
-    .single();
-  if (operation.error) return { data: null, error: operation.error };
-
-  if (operation.data.methodCorrectionId) {
-    return {
-      data: null,
-      error: {
-        message: "A step inside a correction can't start another correction"
-      }
-    };
-  }
-
-  if (listValue !== null) {
-    if (step.data.type !== "List" && step.data.type !== "Inspection") {
-      return {
-        data: null,
-        error: { message: "Only List and Inspection steps map values" }
-      };
-    }
-    // An Inspection maps its fail, not a list value.
-    if (step.data.type === "Inspection") {
-      if (listValue !== inspectionFailedResult) {
-        return {
-          data: null,
-          error: { message: "An Inspection step maps only a failed result" }
-        };
-      }
-    } else if (!(step.data.listValues ?? []).includes(listValue)) {
-      return {
-        data: null,
-        error: { message: `"${listValue}" is not a value of this step` }
-      };
-    }
-  } else {
-    if (step.data.type !== "Measurement") {
-      return {
-        data: null,
-        error: { message: "Only Measurement steps map out-of-range results" }
-      };
-    }
-    const bound =
-      measurementCondition === "Below Minimum"
-        ? step.data.minValue
-        : step.data.maxValue;
-    if (bound === null || bound === undefined) {
-      return {
-        data: null,
-        error: {
-          message:
-            measurementCondition === "Below Minimum"
-              ? "Set a minimum on the step first"
-              : "Set a maximum on the step first"
-        }
-      };
-    }
-  }
-
-  if (methodCorrectionId) {
-    const correction = await client
-      .from("methodCorrection")
-      .select("id")
-      .eq("id", methodCorrectionId)
-      .eq("companyId", companyId)
-      .eq("makeMethodId", operation.data.makeMethodId)
-      .maybeSingle();
-    if (correction.error) return { data: null, error: correction.error };
-    if (!correction.data) {
-      return {
-        data: null,
-        error: { message: "The correction is not on this make method" }
-      };
-    }
-  }
-
-  const existing = client
-    .from("methodCorrectionTrigger")
-    .delete()
-    .eq("methodOperationStepId", methodOperationStepId)
-    .eq("companyId", companyId);
-  const cleared = await (listValue !== null
-    ? existing.eq("listValue", listValue)
-    : existing.eq("measurementCondition", measurementCondition!));
-  if (cleared.error) return { data: null, error: cleared.error };
-
-  if (!methodCorrectionId) return { data: null, error: null };
-
-  return client
-    .from("methodCorrectionTrigger")
-    .insert({
-      methodOperationStepId,
-      methodCorrectionId,
-      listValue,
-      measurementCondition,
-      companyId,
-      createdBy: userId
-    })
-    .select("id")
-    .single();
-}
-
-export async function upsertMethodOperationStep(
-  client: SupabaseClient<Database>,
-  methodOperationStep:
-    | (Omit<
-        z.infer<typeof operationStepValidator>,
-        "id" | "minValue" | "maxValue"
-      > & {
-        minValue?: number | null;
-        maxValue?: number | null;
-        companyId: string;
-        createdBy: string;
-      })
-    | (Omit<
-        z.infer<typeof operationStepValidator>,
-        "id" | "minValue" | "maxValue"
-      > & {
-        id: string;
-        minValue?: number | null;
-        maxValue?: number | null;
-        updatedBy: string;
-        updatedAt?: string;
-      })
-) {
-  if ("createdBy" in methodOperationStep) {
-    const { photoCaptures, inspectionSpec, key, ...step } = methodOperationStep;
-    return client
-      .from("methodOperationStep")
-      .insert({
-        ...step,
-        ...photoCapturesColumn(step.type, photoCaptures),
-        ...inspectionSpecColumn(step.type, inspectionSpec),
-        ...stepKeyColumn(key)
-      })
-      .select("id")
-      .single();
-  }
-
-  const { photoCaptures, inspectionSpec, key, ...step } = methodOperationStep;
-  return client
-    .from("methodOperationStep")
-    .update(
-      sanitize({
-        ...step,
-        ...photoCapturesColumn(step.type, photoCaptures),
-        ...inspectionSpecColumn(step.type, inspectionSpec),
-        ...stepKeyColumn(key)
-      })
-    )
-    .eq("id", step.id)
-    .select("id")
-    .single();
-}
-
-/**
- * Clone a step within the same operation: a "(copy)" appended after all siblings,
- * carrying its reference slides (image + caption + size + annotations, incl. tool
- * hotspots). Sequential supabase writes — a step is created first, then its slides,
- * so a slide-copy failure surfaces without a half-written step blocking the editor.
- */
-export async function duplicateMethodOperationStep(
-  client: SupabaseClient<Database>,
-  args: { id: string; companyId: string; createdBy: string }
-): Promise<{ data: { id: string } | null; error: PostgrestError | null }> {
-  const source = await client
-    .from("methodOperationStep")
-    .select("*")
-    .eq("id", args.id)
-    .single();
-  if (source.error || !source.data) {
-    return { data: null, error: source.error };
-  }
-  const src = source.data;
-
-  // Append after the highest sortOrder in the operation.
-  const siblings = await client
-    .from("methodOperationStep")
-    .select("sortOrder")
-    .eq("operationId", src.operationId);
-  const nextSortOrder =
-    (siblings.data ?? []).reduce(
-      (max, s) => Math.max(max, s.sortOrder ?? 0),
-      0
-    ) + 1;
-
-  const insert = await client
-    .from("methodOperationStep")
-    .insert({
-      operationId: src.operationId,
-      name: `${src.name} (copy)`,
-      description: src.description,
-      type: src.type,
-      unitOfMeasureCode: src.unitOfMeasureCode,
-      minValue: src.minValue,
-      maxValue: src.maxValue,
-      listValues: src.listValues,
-      photoCaptures: src.photoCaptures,
-
-      inspectionSpec: src.inspectionSpec,
-      sortOrder: nextSortOrder,
-      companyId: args.companyId,
-      createdBy: args.createdBy
-    })
-    .select("id")
-    .single();
-  if (insert.error || !insert.data) {
-    return { data: null, error: insert.error };
-  }
-  const newStepId = insert.data.id;
-
-  // select("*") (not an explicit column list) so `size`/`annotations` — added by the
-  // step-slide migration — resolve once types are regenerated, without a bad column in
-  // the select string poisoning the whole row type before then.
-  const slides = await client
-    .from("methodOperationStepSlide")
-    .select("*")
-    .eq("stepId", args.id);
-  if (slides.error) {
-    return { data: null, error: slides.error };
-  }
-  if (slides.data && slides.data.length > 0) {
-    const slideRows = slides.data.map((s) => ({
-      stepId: newStepId,
-      imagePath: s.imagePath,
-      modelUploadId: s.modelUploadId,
-      caption: s.caption,
-      sortOrder: s.sortOrder,
-      size: s.size,
-      annotations: s.annotations,
-      companyId: args.companyId,
-      createdBy: args.createdBy
-    }));
-    const slideInsert = await client
-      .from("methodOperationStepSlide")
-      .insert(slideRows);
-    if (slideInsert.error) {
-      return { data: null, error: slideInsert.error };
-    }
-  }
-
-  // Copy step-scoped tool links. A tool with NO join rows is operation-level (shown on
-  // every step) and needs nothing copied; only tools scoped to this specific step carry
-  // a row here, and those must be repointed at the clone or the copy silently loses them.
-  const toolLinks = await client
-    .from("methodOperationToolStep")
-    .select("methodOperationToolId")
-    .eq("methodOperationStepId", args.id);
-  if (toolLinks.error) {
-    return { data: null, error: toolLinks.error };
-  }
-  if (toolLinks.data && toolLinks.data.length > 0) {
-    const toolLinkInsert = await client.from("methodOperationToolStep").insert(
-      toolLinks.data.map((l) => ({
-        methodOperationToolId: l.methodOperationToolId,
-        methodOperationStepId: newStepId
-      }))
-    );
-    if (toolLinkInsert.error) {
-      return { data: null, error: toolLinkInsert.error };
-    }
-  }
-
-  // Copy step-scoped part/material links (same operation-level-vs-scoped semantics as tools).
-  // Pre-migration schema: no quantity column — copy the bare links instead.
-  let materialLinks = await client
-    .from("methodMaterialStep")
-    .select("methodMaterialId, quantity")
-    .eq("methodOperationStepId", args.id);
-  if (isMissingQuantityColumn(materialLinks.error)) {
-    materialLinks = (await client
-      .from("methodMaterialStep")
-      .select("methodMaterialId")
-      .eq("methodOperationStepId", args.id)) as unknown as typeof materialLinks;
-  }
-  if (materialLinks.error) {
-    return { data: null, error: materialLinks.error };
-  }
-  if (materialLinks.data && materialLinks.data.length > 0) {
-    const materialLinkInsert = await client.from("methodMaterialStep").insert(
-      materialLinks.data.map((l) => ({
-        methodMaterialId: l.methodMaterialId,
-        methodOperationStepId: newStepId,
-        ...(l.quantity != null ? { quantity: l.quantity } : {})
-      }))
-    );
-    if (materialLinkInsert.error) {
-      return { data: null, error: materialLinkInsert.error };
-    }
-  }
-
-  return { data: { id: newStepId }, error: null };
-}
-
-export async function upsertMethodOperationStepSlide(
-  client: SupabaseClient<Database>,
-  slide:
-    | (Omit<
-        z.infer<typeof operationStepSlideValidator>,
-        "id" | "annotations"
-      > & {
-        annotations?: z.infer<
-          typeof operationStepSlideValidator
-        >["annotations"];
-        companyId: string;
-        createdBy: string;
-      })
-    | (Omit<
-        z.infer<typeof operationStepSlideValidator>,
-        "id" | "annotations"
-      > & {
-        annotations?: z.infer<
-          typeof operationStepSlideValidator
-        >["annotations"];
-        id: string;
-        updatedBy: string;
-        updatedAt?: string;
-      })
-) {
-  if ("createdBy" in slide) {
-    return client
-      .from("methodOperationStepSlide")
-      .insert(slide)
-      .select("id")
-      .single();
-  }
-
-  return client
-    .from("methodOperationStepSlide")
-    .update(sanitize(slide))
-    .eq("id", slide.id)
-    .select("id")
-    .single();
-}
-
-export async function upsertMethodOperationParameter(
-  client: SupabaseClient<Database>,
-  methodOperationParameter:
-    | (Omit<z.infer<typeof operationParameterValidator>, "id"> & {
-        companyId: string;
-        createdBy: string;
-      })
-    | (Omit<z.infer<typeof operationParameterValidator>, "id"> & {
-        id: string;
-        updatedBy: string;
-        updatedAt?: string;
-      })
-) {
-  if ("createdBy" in methodOperationParameter) {
-    return client
-      .from("methodOperationParameter")
-      .insert(methodOperationParameter)
-      .select("id")
-      .single();
-  }
-
-  return client
-    .from("methodOperationParameter")
-    .update(sanitize(methodOperationParameter))
-    .eq("id", methodOperationParameter.id)
-    .select("id")
-    .single();
-}
-
-export async function upsertMethodOperationTool(
-  client: SupabaseClient<Database>,
-  methodOperationTool:
-    | (Omit<z.infer<typeof operationToolValidator>, "id"> & {
-        companyId: string;
-        createdBy: string;
-      })
-    | (Omit<z.infer<typeof operationToolValidator>, "id"> & {
-        id: string;
-        updatedBy: string;
-        updatedAt?: string;
-      })
-) {
-  if ("createdBy" in methodOperationTool) {
-    return client
-      .from("methodOperationTool")
-      .insert(methodOperationTool)
-      .select("id")
-      .single();
-  }
-
-  return client
-    .from("methodOperationTool")
-    .update(sanitize(methodOperationTool))
-    .eq("id", methodOperationTool.id)
-    .select("id")
-    .single();
-}
-
-/**
- * Toggle a single part↔step link from the STEP side (the step editor's Parts picker).
- * `linked` true = link the material to the step, false = unlink. Idempotent on link.
- * `quantity` is the per-step share of the BOM line (NULL = the full line quantity);
- * re-linking an existing link updates the quantity, so the same call edits a split.
- */
-export async function setMethodMaterialStepLink(
-  client: SupabaseClient<Database>,
-  args: {
-    methodMaterialId: string;
-    methodOperationStepId: string;
-    linked: boolean;
-    quantity?: number | null;
-  }
-) {
-  if (args.linked) {
-    return client.from("methodMaterialStep").upsert(
-      [
-        {
-          methodMaterialId: args.methodMaterialId,
-          methodOperationStepId: args.methodOperationStepId,
-          // Omit the column when unset so the default link path still works
-          // against a pre-migration schema (see isMissingQuantityColumn).
-          ...(args.quantity != null ? { quantity: args.quantity } : {})
-        }
-      ],
-      {
-        onConflict: "methodMaterialId,methodOperationStepId"
-      }
-    );
-  }
-  return client
-    .from("methodMaterialStep")
-    .delete()
-    .eq("methodMaterialId", args.methodMaterialId)
-    .eq("methodOperationStepId", args.methodOperationStepId);
-}
-
-/**
- * Toggle a single tool↔step link from the STEP side (the step editor's Tools picker).
- * Takes the tool ITEM id: the picker offers the whole tool library, and choosing a
- * tool implicitly ensures the operation-level tool row exists (quantity 1 — the same
- * row the operation's Tools tab would create) before linking it to the step. Unlink
- * removes only the step link; the operation tool row stays (the Tools tab owns it).
- * Twin of setMethodMaterialStepLink.
- */
-export async function setMethodOperationToolStepLink(
-  client: SupabaseClient<Database>,
-  args: {
-    operationId: string;
-    toolId: string;
-    methodOperationStepId: string;
-    linked: boolean;
-    companyId: string;
-    createdBy: string;
-  }
-) {
-  const existingTool = await client
-    .from("methodOperationTool")
-    .select("id")
-    .eq("operationId", args.operationId)
-    .eq("toolId", args.toolId)
-    .order("createdAt", { ascending: true })
-    .limit(1)
-    .maybeSingle();
-  if (existingTool.error) return existingTool;
-  let methodOperationToolId = existingTool.data?.id;
-
-  if (args.linked) {
-    if (!methodOperationToolId) {
-      const created = await client
-        .from("methodOperationTool")
-        .insert({
-          operationId: args.operationId,
-          toolId: args.toolId,
-          quantity: 1,
-          companyId: args.companyId,
-          createdBy: args.createdBy
-        })
-        .select("id")
-        .single();
-      if (created.error) return created;
-      methodOperationToolId = created.data.id;
-    }
-    return client.from("methodOperationToolStep").upsert(
-      [
-        {
-          methodOperationToolId,
-          methodOperationStepId: args.methodOperationStepId
-        }
-      ],
-      {
-        onConflict: "methodOperationToolId,methodOperationStepId",
-        ignoreDuplicates: true
-      }
-    );
-  }
-  if (!methodOperationToolId) return { data: null, error: null };
-  return client
-    .from("methodOperationToolStep")
-    .delete()
-    .eq("methodOperationToolId", methodOperationToolId)
-    .eq("methodOperationStepId", args.methodOperationStepId);
 }
 
 type MaterialPropertyPlan = {
@@ -8036,6 +7469,51 @@ type DraftMethodResult = {
 };
 
 /**
+ * The gate of the item a change mints when it is made, Create on its page: a
+ * Revision or Replacement Part makes a new item of the affected item's type,
+ * and so does a bought item's Version, which becomes a Revision. The item is
+ * named directly or by its affected-item row. Null when the change mints none,
+ * or the item is not this company's (the write answers that). The database
+ * refuses the mint too, but names no page.
+ */
+export async function changeNoticeNewItemGate(
+  client: SupabaseClient<Database>,
+  args: ({ itemId: string } | { affectedItemId: string }) & {
+    changeType: ChangeNoticeChangeType;
+    companyId: string;
+  }
+): Promise<{ data: PageGate | null; error: PostgrestError | null }> {
+  if (args.changeType === "New Part") return { data: null, error: null };
+  let itemId: string | null;
+  if ("itemId" in args) {
+    itemId = args.itemId;
+  } else {
+    const affected = await client
+      .from("changeOrderAffectedItem")
+      .select("itemId")
+      .eq("id", args.affectedItemId)
+      .eq("companyId", args.companyId)
+      .maybeSingle();
+    if (affected.error) return { data: null, error: affected.error };
+    itemId = affected.data?.itemId ?? null;
+  }
+  if (!itemId) return { data: null, error: null };
+  const item = await client
+    .from("item")
+    .select("type, replenishmentSystem")
+    .eq("id", itemId)
+    .eq("companyId", args.companyId)
+    .maybeSingle();
+  if (item.error || !item.data) return { data: null, error: item.error };
+  const mints =
+    args.changeType !== "Version" || item.data.replenishmentSystem === "Buy";
+  return {
+    data: mints ? itemPageGate(item.data.type, "Create") : null,
+    error: null
+  };
+}
+
+/**
  * Create the CO-owned Draft make method for an affected item per its change type.
  */
 export async function createChangeNoticeDraftMethod(
@@ -8049,6 +7527,8 @@ export async function createChangeNoticeDraftMethod(
     // knows the target revision (e.g. the value typed in the new-revision
     // modal). Omitted → the next revision is auto-computed.
     revision?: string;
+    /** `ctx.inPerson`: releasing a covered base Draft needs it. */
+    inPerson: boolean;
     companyId: string;
     userId: string;
   }
@@ -8072,7 +7552,9 @@ export async function createChangeNoticeDraftMethod(
     // outrank the base draft in `activeMakeMethods` — which falls back to the
     // highest-version draft when there is no Active — and `get-method` would hand
     // the CO's UNRELEASED edits to jobs/quotes. Freezing the base as Active keeps
-    // production on the current method until the CO is released.
+    // production on the current method until the CO is released. The base is
+    // released as any version is (snapshot, label); under an approval rule on
+    // the item only an approver may, so anyone else is refused here.
     // `createMakeMethodVersion` activates only a Draft base, and writes the new
     // Draft with the CO's id and its BoM/BoP rows in one transaction. Number it
     // above ALL existing versions (maxVersion + 1), not the Active one, so a
@@ -8084,6 +7566,7 @@ export async function createChangeNoticeDraftMethod(
       const res = await createMakeMethodVersion(client, db, {
         copyFromId: base.id,
         activate: true,
+        inPerson: input.inPerson,
         changeOrderId: changeNoticeId,
         version: nextVersion,
         companyId,
@@ -8099,6 +7582,10 @@ export async function createChangeNoticeDraftMethod(
         const latest = await getActiveMakeMethodId(client, itemId, companyId);
         nextVersion = (latest?.maxVersion ?? nextVersion) + 1;
         continue;
+      }
+      // Under an approval rule, only an approver releases the base Draft.
+      if (isServiceError(res.error) && res.error.category === "forbidden") {
+        return { data: null, error: ruleError(res.error.message) };
       }
       return {
         data: null,
@@ -8351,6 +7838,7 @@ async function deleteChangeNoticeDrafts(
 
   // One draft may use another's item, which a bill of material restricts.
   // Only the drafts' own materials: any other use still refuses the delete.
+  // deleted with its method
   await trx
     .deleteFrom("methodMaterial")
     .where("companyId", "=", companyId)
@@ -8430,51 +7918,6 @@ async function discardChangeNoticeDrafts(
 }
 
 /**
- * The gate of the item a change mints when it is made, Create on its page: a
- * Revision or Replacement Part makes a new item of the affected item's type,
- * and so does a bought item's Version, which becomes a Revision. The item is
- * named directly or by its affected-item row. Null when the change mints none,
- * or the item is not this company's (the write answers that). The database
- * refuses the mint too, but names no page.
- */
-export async function changeNoticeNewItemGate(
-  client: SupabaseClient<Database>,
-  args: ({ itemId: string } | { affectedItemId: string }) & {
-    changeType: ChangeNoticeChangeType;
-    companyId: string;
-  }
-): Promise<{ data: PageGate | null; error: PostgrestError | null }> {
-  if (args.changeType === "New Part") return { data: null, error: null };
-  let itemId: string | null;
-  if ("itemId" in args) {
-    itemId = args.itemId;
-  } else {
-    const affected = await client
-      .from("changeOrderAffectedItem")
-      .select("itemId")
-      .eq("id", args.affectedItemId)
-      .eq("companyId", args.companyId)
-      .maybeSingle();
-    if (affected.error) return { data: null, error: affected.error };
-    itemId = affected.data?.itemId ?? null;
-  }
-  if (!itemId) return { data: null, error: null };
-  const item = await client
-    .from("item")
-    .select("type, replenishmentSystem")
-    .eq("id", itemId)
-    .eq("companyId", args.companyId)
-    .maybeSingle();
-  if (item.error || !item.data) return { data: null, error: item.error };
-  const mints =
-    args.changeType !== "Version" || item.data.replenishmentSystem === "Buy";
-  return {
-    data: mints ? itemPageGate(item.data.type, "Create") : null,
-    error: null
-  };
-}
-
-/**
  * Add an affected item to a CO: insert the row, then spin its CO-owned Draft
  * make method per the change type and write the draft refs back. Rolls the row
  * back if draft creation fails (get-method runs its own transaction — G2).
@@ -8501,6 +7944,8 @@ export async function addChangeNoticeAffectedItem(
       replenishmentSystem: "Buy" | "Make" | "Buy and Make";
       itemTrackingType?: (typeof itemTrackingTypes)[number];
     };
+    /** `ctx.inPerson`: releasing a covered base Draft needs it. */
+    inPerson: boolean;
     companyId: string;
     userId: string;
   }
@@ -8613,6 +8058,7 @@ export async function addChangeNoticeAffectedItem(
     itemId,
     changeType: effectiveChangeType,
     revision,
+    inPerson: input.inPerson,
     companyId,
     userId
   });
@@ -8655,6 +8101,8 @@ export async function updateChangeNoticeAffectedItemChangeType(
   input: {
     id: string;
     changeType: ChangeNoticeChangeType;
+    /** `ctx.inPerson`: releasing a covered base Draft needs it. */
+    inPerson: boolean;
     companyId: string;
     userId: string;
   }
@@ -8703,6 +8151,7 @@ export async function updateChangeNoticeAffectedItemChangeType(
     changeNoticeId: previous.changeOrderId,
     itemId: previous.itemId,
     changeType,
+    inPerson: input.inPerson,
     companyId,
     userId
   });
@@ -8885,10 +8334,10 @@ export async function getChangeNoticeAffectedItems(
 }
 
 /**
- * One affected item with its CO-owned Draft make method's rows shaped as the
- * embedded BillOfMaterial / BillOfProcess editors expect (same assembly as
- * x+/part+/$itemId.make.$makeMethodId). Loaded for the open item only: a
- * change notice can hold hundreds of items.
+ * One affected item with its CO-owned Draft make method and, for an item whose
+ * attributes the notice edits, the draft item's part data. The method itself is
+ * edited in the method editor. Loaded for the open item only: a change notice
+ * can hold hundreds of items.
  */
 export async function getChangeNoticeAffectedItemDraft(
   client: SupabaseClient<Database>,
@@ -8898,7 +8347,6 @@ export async function getChangeNoticeAffectedItemDraft(
     affectedId: string;
     locations: ListItem[];
     partTags: { name: string }[];
-    operationTags: { name: string }[];
   }
 ) {
   const affected = await getChangeNoticeAffectedItems(
@@ -8921,14 +8369,6 @@ export async function getChangeNoticeAffectedItemDraft(
         affectedItem,
         draftItemId,
         makeMethod: null,
-        methodMaterials: [],
-        methodOperations: [],
-        tags: [],
-        configurable: false,
-        configurationRules: [],
-        parameters: [],
-        revisionStatus: null,
-        releaseControl: null,
         partData: null
       },
       error: null
@@ -8943,19 +8383,8 @@ export async function getChangeNoticeAffectedItemDraft(
       affectedItem.changeType === "Replacement Part" ||
       affectedItem.changeType === "New Part") &&
     affectedItem.item?.type === "Part";
-  const [
-    makeMethod,
-    methodMaterials,
-    methodOperations,
-    manufacturing,
-    revisionLock,
-    part
-  ] = await Promise.all([
+  const [makeMethod, part] = await Promise.all([
     getMakeMethodById(client, draftMakeMethodId, companyId),
-    getMethodMaterialsByMakeMethod(client, draftMakeMethodId),
-    getMethodOperationsByMakeMethodId(client, draftMakeMethodId),
-    getItemManufacturing(client, draftItemId, companyId),
-    getRevisionLock(client, { itemId: draftItemId, companyId }),
     needsAttributes
       ? Promise.all([
           getPart(client, draftItemId, companyId),
@@ -8965,13 +8394,8 @@ export async function getChangeNoticeAffectedItemDraft(
       : null
   ]);
 
-  // An empty editor must mean an empty draft, never a failed read.
   const failed =
-    makeMethod.error ??
-    methodMaterials.error ??
-    methodOperations.error ??
-    manufacturing.error ??
-    part?.find((result) => result.error)?.error;
+    makeMethod.error ?? part?.find((result) => result.error)?.error;
   if (failed) return { data: null, error: failed };
 
   const partSummary = part?.[0].data;
@@ -8988,58 +8412,11 @@ export async function getChangeNoticeAffectedItemDraft(
       }
     : null;
 
-  const config = manufacturing.data?.requiresConfiguration
-    ? await Promise.all([
-        getConfigurationParameters(client, draftItemId, companyId),
-        getConfigurationRules(client, draftItemId, companyId)
-      ]).then(([{ parameters }, configurationRules]) => ({
-        parameters,
-        configurationRules
-      }))
-    : {
-        parameters: [] as Awaited<
-          ReturnType<typeof getConfigurationParameters>
-        >["parameters"],
-        configurationRules: [] as Awaited<
-          ReturnType<typeof getConfigurationRules>
-        >
-      };
-
   return {
     data: {
       affectedItem,
       draftItemId,
       makeMethod: makeMethod.data,
-      methodMaterials:
-        methodMaterials.data?.map((m) => ({
-          ...m,
-          description: m.item?.name ?? "",
-          methodOperationId: m.methodOperationId ?? undefined,
-          methodType: m.methodType as MethodType,
-          itemType: m.itemType as MethodItemType
-        })) ?? [],
-      methodOperations:
-        methodOperations.data?.map((operation) => ({
-          ...operation,
-          description: operation.description ?? "",
-          procedureId: operation.procedureId ?? undefined,
-          assemblyInstructionId: operation.assemblyInstructionId ?? undefined,
-          inspectionDocumentId: operation.inspectionDocumentId ?? undefined,
-          operationSupplierProcessId:
-            operation.operationSupplierProcessId ?? undefined,
-          operationMinimumCost: operation.operationMinimumCost ?? 0,
-          operationLeadTime: operation.operationLeadTime ?? 0,
-          operationUnitCost: operation.operationUnitCost ?? 0,
-          tags: operation.tags ?? [],
-          workCenterId: operation.workCenterId ?? undefined,
-          workInstruction: operation.workInstruction as JSONContent | null
-        })) ?? [],
-      tags: args.operationTags,
-      configurable: manufacturing.data?.requiresConfiguration ?? false,
-      configurationRules: config.configurationRules,
-      parameters: config.parameters,
-      revisionStatus: revisionLock.revisionStatus,
-      releaseControl: revisionLock.releaseControl,
       partData
     },
     error: null
@@ -9451,272 +8828,6 @@ export async function setChangeNoticeActionTasks(
   return { data: null, error: null };
 }
 
-// =============================================================================
-// Change Notices — the reusable method-diff engine (Q5 git-style end-state).
-//
-// `diffMethod` is a PURE function (no DB access, unit-testable): it compares two
-// method snapshots (a `base` = the current live method, a `target` = the CO's
-// staged desired end-state) and classifies every material / operation as
-// added / removed / modified / unchanged, plus a column-by-column attribute diff.
-// The same shape is reused for the pre-release "tips" (staged-vs-live) and the
-// post-release oldRev↔newRev redline (Task 17).
-//
-// `getChangeNoticeDiff` is the DB-facing wrapper: for each affected item it reads
-// the current source method live + the staged rows, runs `diffMethod`, and also
-// returns the manual supersession declarations. Reads are flat selects + JS
-// stitch (no composite-FK PostgREST embeds — the erp TS2589 budget; see lessons).
-// =============================================================================
-
-// A plain record — DB rows are passed straight through; the engine is generic
-// over the shape and only reads the compared field subset + the identity keys.
-type Row = Record<string, unknown>;
-
-// Materials are matched by identity: a staged/target row's `sourceMaterialId`
-// links it to a base row's `id`. Operations use `sourceOperationId`. Operation
-// CHILDREN (steps / parameters / tools) use `sourceId` (the staged child's
-// pointer at the live child it was copied from; NULL ⇒ added child line).
-const MATERIAL_SOURCE_KEY = "sourceMaterialId";
-const OPERATION_SOURCE_KEY = "sourceOperationId";
-const CHILD_SOURCE_KEY = "sourceId";
-
-// Never compared — the change-notice linkage columns, on top of the shared
-// audit / tenancy set (`BASE_IGNORED_FIELDS`). The compared set for every staged
-// entity is derived as (staged row keys − both sets), so adding a mirrored
-// business column to a staged table automatically includes it in the diff; only
-// genuine noise columns need listing here.
-const ITEM_IGNORED_FIELDS = [
-  "changeOrderId",
-  "affectedItemId",
-  "sourceMaterialId",
-  "sourceOperationId",
-  "sourceId",
-  "stagedOperationId",
-  // v2: base and draft rows live on different real methods/operations, so these
-  // linkage columns always differ and must never count as a business change.
-  "makeMethodId",
-  "operationId"
-];
-
-const ITEM_COMPARE_IGNORED: ReadonlySet<string> = new Set([
-  ...BASE_IGNORED_FIELDS,
-  ...ITEM_IGNORED_FIELDS
-]);
-
-// Match target rows to base rows by the given source-pointer key (see
-// `diffRows` in `../shared/shared.utils`), ignoring the change-notice linkage columns.
-function diffItemRows(base: Row[], target: Row[], sourceKey: string) {
-  return diffRows(base, target, {
-    key: sourceKey,
-    ignoredFields: ITEM_IGNORED_FIELDS
-  });
-}
-
-// -----------------------------------------------------------------------------
-// Operation children (steps / parameters / tools)
-// -----------------------------------------------------------------------------
-
-/**
- * The three staged child buckets for a single operation, keyed by the staged
- * operation's id. Both the live (base) children and the staged (target) children
- * share this shape.
- */
-export type OperationChildren = {
-  steps: Row[];
-  parameters: Row[];
-  tools: Row[];
-};
-
-// OperationChildrenDiff and OperationDiffEntry now live in items.models
-// (imported + re-exported above) so ChangeNoticeItemDiff can reference them
-// without a circular import. Their shape is unchanged (Row = Record<string,
-// unknown>, the same as MethodDiffEntry's generic here).
-
-/**
- * Base/target children keyed by operation id. For target (staged) operations the
- * key is the staged operation's own id; for base (live) operations it's the live
- * operation's id. Matching a staged operation to its base children goes through
- * the operation's `sourceOperationId`.
- */
-export type ChildrenByOperationId = Record<string, OperationChildren>;
-
-function emptyChildren(): OperationChildren {
-  return { steps: [], parameters: [], tools: [] };
-}
-
-// Diff one operation's children. `base`/`target` are the live/staged child
-// buckets; each bucket is matched by `sourceId` over its own compare-field set.
-function diffOperationChildren(
-  base: OperationChildren,
-  target: OperationChildren
-): OperationChildrenDiff {
-  return {
-    steps: diffItemRows(base.steps, target.steps, CHILD_SOURCE_KEY),
-    parameters: diffItemRows(
-      base.parameters,
-      target.parameters,
-      CHILD_SOURCE_KEY
-    ),
-    tools: diffItemRows(base.tools, target.tools, CHILD_SOURCE_KEY)
-  };
-}
-
-// Diff operations AND, when child buckets are supplied, attach a per-operation
-// child diff. Matches operations exactly like diffRows (by `sourceOperationId`);
-// for each entry it pairs the base children (via the matched base operation id)
-// with the target children (via the staged operation id) and runs
-// `diffOperationChildren`. When no child maps are supplied it degrades to the
-// plain operation diff (identical to `diffRows`), so existing callers/tests are
-// unaffected.
-function diffOperations(
-  base: Row[],
-  target: Row[],
-  baseChildren?: ChildrenByOperationId,
-  targetChildren?: ChildrenByOperationId
-): OperationDiffEntry[] {
-  const entries = diffItemRows(
-    base,
-    target,
-    OPERATION_SOURCE_KEY
-  ) as OperationDiffEntry[];
-
-  if (!baseChildren && !targetChildren) return entries;
-
-  for (const entry of entries) {
-    const baseId = (entry.before as { id?: string } | null)?.id;
-    const targetId = (entry.after as { id?: string } | null)?.id;
-    const baseKids = (baseId && baseChildren?.[baseId]) || emptyChildren();
-    const targetKids =
-      (targetId && targetChildren?.[targetId]) || emptyChildren();
-    entry.children = diffOperationChildren(baseKids, targetKids);
-  }
-
-  return entries;
-}
-
-// Column-by-column diff of two attribute objects. Every key present in either
-// object (minus the ignored audit/linkage set) is compared; each changed column
-// becomes one MethodDiffEntry whose `changedFields` holds the single field. When
-// nothing changed a single "unchanged" entry is returned so callers can render
-// "no attribute changes" uniformly.
-function diffAttributes(
-  base: Row | null,
-  target: Row | null
-): MethodDiffEntry<Row>[] {
-  const b = base ?? {};
-  const t = target ?? {};
-  // Net-new item (a New Part has no predecessor): surface every attribute as an
-  // addition — the whole item is new — mirroring how a BOM/BOP with no base
-  // method renders all of its rows as `added`. The viewer draws the full property
-  // list in green rather than per-field old→new pairs.
-  if (!base && target) {
-    return [{ status: "added", before: null, after: target }];
-  }
-  // Compare only the columns the CO staged (target), minus audit/linkage — the
-  // live source select carries extra columns (e.g. modelUploadId) the staged row
-  // doesn't mirror, and comparing those against `undefined` would be spurious.
-  const keys = target ? comparedFields(target, ITEM_COMPARE_IGNORED) : [];
-
-  const entries: MethodDiffEntry<Row>[] = [];
-  for (const key of keys) {
-    if (valuesEqual(b[key], t[key])) continue;
-    entries.push({
-      status: "modified",
-      before: base,
-      after: target,
-      changedFields: {
-        [key]: { before: b[key] ?? null, after: t[key] ?? null }
-      }
-    });
-  }
-
-  if (entries.length === 0) {
-    return [{ status: "unchanged", before: base, after: target }];
-  }
-  return entries;
-}
-
-// Supplier parts of a draft item against the item it was drafted from. A
-// Revision draft starts with a copy of the source revision's supplier parts
-// (createRevision), so only what the user changed on the CO line shows: a
-// supplier has at most one supplier part per item, so the supplier pairs the
-// two sides. A Replacement Part or New Part draft starts with none — a null
-// base — and every supplier part is an addition.
-function diffSupplierParts(
-  base: Row[] | null,
-  target: Row[]
-): MethodDiffEntry<Row>[] {
-  // The two sides are different items by construction; that is not a change.
-  const withoutItem = ({ itemId: _itemId, ...row }: Row): Row => row;
-  const baseRows = (base ?? []).map(withoutItem);
-  const targetRows = target.map(withoutItem);
-  correlate(baseRows, targetRows, "supplierId", CHILD_SOURCE_KEY);
-  return diffItemRows(baseRows, targetRows, CHILD_SOURCE_KEY);
-}
-
-// -----------------------------------------------------------------------------
-// The pure diff engine
-// -----------------------------------------------------------------------------
-
-export type DiffMethodInput = {
-  baseMaterials: Row[];
-  targetMaterials: Row[];
-  baseOperations: Row[];
-  targetOperations: Row[];
-  baseAttributes?: Row | null;
-  targetAttributes?: Row | null;
-  // Optional per-operation children (steps/parameters/tools), keyed by operation
-  // id (live op id for base, staged op id for target). When omitted, operation
-  // entries carry no `children` and the result is identical to the pre-Task-16
-  // shape.
-  baseOperationChildren?: ChildrenByOperationId;
-  targetOperationChildren?: ChildrenByOperationId;
-  // Optional supplier parts of the draft item (target) and of the item it was
-  // drafted from (base). A null/omitted base means the draft started with none,
-  // so every target supplier part is an addition.
-  baseSupplierParts?: Row[] | null;
-  targetSupplierParts?: Row[];
-};
-
-export type DiffMethodResult = {
-  materials: MethodDiffEntry<Row>[];
-  // Operations may carry an optional child-level diff (see OperationDiffEntry).
-  // OperationDiffEntry is a superset of MethodDiffEntry<Row>, so consumers typed
-  // against MethodDiffEntry<Row>[] keep working.
-  operations: OperationDiffEntry[];
-  attributes: MethodDiffEntry<Row>[];
-  supplierParts: MethodDiffEntry<Row>[];
-};
-
-/**
- * PURE. Compares two method snapshots. No DB access — the caller supplies plain
- * rows (live method rows as `base`, CO-staged rows as `target`), and optionally
- * the per-operation child buckets to also diff steps/parameters/tools, and the
- * two items' supplier parts.
- */
-export function diffMethod(input: DiffMethodInput): DiffMethodResult {
-  return {
-    materials: diffItemRows(
-      input.baseMaterials,
-      input.targetMaterials,
-      MATERIAL_SOURCE_KEY
-    ),
-    operations: diffOperations(
-      input.baseOperations,
-      input.targetOperations,
-      input.baseOperationChildren,
-      input.targetOperationChildren
-    ),
-    attributes: diffAttributes(
-      input.baseAttributes ?? null,
-      input.targetAttributes ?? null
-    ),
-    supplierParts: diffSupplierParts(
-      input.baseSupplierParts ?? null,
-      input.targetSupplierParts ?? []
-    )
-  };
-}
-
 // -----------------------------------------------------------------------------
 // DB-facing wrapper
 // -----------------------------------------------------------------------------
@@ -9830,36 +8941,6 @@ async function readMethodsRows(
   for (const r of tools.data as Row[]) childrenOf(r)?.tools.push(r);
 
   return { data: byMethod, error: null };
-}
-
-// The v2 draft method is created by copying the base method, so it initially
-// mirrors the base 1:1 with NO back-pointer ids. We reconstruct the source
-// pointers the pure engine expects by matching each target row to a base row on
-// a natural key (materials → component itemId, operations → order, children →
-// name/key/toolId), first-unmatched-wins. An unmatched target row is an add; an
-// unmatched base row is a remove.
-function correlate(
-  base: Row[],
-  target: Row[],
-  keyField: string,
-  sourceKey: string
-): void {
-  const usedBaseIds = new Set<string>();
-  for (const t of target) {
-    const key = t[keyField];
-    const match = base.find(
-      (b) =>
-        b[keyField] === key &&
-        typeof b.id === "string" &&
-        !usedBaseIds.has(b.id)
-    );
-    if (match && typeof match.id === "string") {
-      usedBaseIds.add(match.id);
-      t[sourceKey] = match.id;
-    } else {
-      t[sourceKey] = null;
-    }
-  }
 }
 
 // Several items' attribute rows, keyed by item id; the item group lives on
@@ -10713,17 +9794,27 @@ export function getLockVerdict(lock: {
 
 /**
  * Why a CAD sync must not write this BOM, or null: a change notice's Draft at
- * any stage, or a Production revision under `enforce` (`checkRevisionLock`).
+ * any stage, a Draft waiting on its release (`methodNotEditable`), a method
+ * whose changes need approval, or a Production revision under `enforce` (`checkRevisionLock`).
  */
 export function methodWriteRefusal(
   target: {
     changeOrderId: string | null | undefined;
     revisionStatus: ItemRevisionStatus | null | undefined;
+    releasePending?: boolean;
+    /** An approval rule covers it and it has content (`approvalGuardedMethods`). */
+    needsApproval?: boolean;
   },
   context: { noticeNumber?: string | null; releaseControl: ReleaseControl }
 ): string | null {
   if (target.changeOrderId) {
     return `its make method is a Draft on ${context.noticeNumber ? `change notice ${context.noticeNumber}` : "a change notice"}. Change the BOM there.`;
+  }
+  if (target.releasePending) {
+    return "its make method is waiting for release approval. Withdraw the request to change it.";
+  }
+  if (target.needsApproval) {
+    return "changes to its make method need approval. Change the BOM in the method editor and submit it for approval.";
   }
   const verdict = getLockVerdict({
     isLocked: target.revisionStatus === "Production",
@@ -10908,31 +9999,6 @@ export async function checkRevisionLock(
  * The first refusal among several locks, else the first warning. An update
  * that can move a row checks both the method it leaves and the one it joins.
  */
-/**
- * The one make method that every row in `ids` belongs to, or null when the
- * rows are missing or span several methods. A bulk bill of material or bill of
- * process write checks one method's lock, so its rows must share it.
- */
-export async function getSingleMakeMethodId(
-  client: SupabaseClient<Database>,
-  companyId: string,
-  table: "methodMaterial" | "methodOperation",
-  ids: string[]
-) {
-  const rows = await client
-    .from(table)
-    .select("makeMethodId")
-    .in("id", ids)
-    .eq("companyId", companyId);
-  const makeMethodIds = new Set(
-    (rows.data ?? []).map((row) => row.makeMethodId)
-  );
-  return {
-    data: makeMethodIds.size === 1 ? [...makeMethodIds][0] : null,
-    error: rows.error
-  };
-}
-
 export async function checkRevisionLocks(
   client: SupabaseClient<Database>,
   companyId: string,
@@ -11320,6 +10386,8 @@ export async function applyChangeNotice(
   args: {
     changeNoticeId: string;
     userId: string;
+    /** `ctx.inPerson`: a release only an approver may make needs it. */
+    inPerson: boolean;
     companyId: string;
   }
 ): Promise<{ data: { id: string } | null; error: { message: string } | null }> {
@@ -11337,6 +10405,14 @@ export async function applyChangeNotice(
   if (cn.data.status !== "Implementation") {
     return { data: null, error: { message: changeNoticeUpdatedElsewhere } };
   }
+
+  const unapproved = await changeNoticeReleaseRefusal(db, {
+    changeNoticeId,
+    companyId,
+    userId,
+    inPerson: args.inPerson
+  });
+  if (unapproved) return { data: null, error: ruleError(unapproved) };
 
   // Load the affected items with change type + draft refs + cutover config.
   // v2: the draft make method already holds the edited BOM/BOP; release just
@@ -11402,6 +10478,103 @@ export async function applyChangeNotice(
   }
 
   return { data: { id: changeNoticeId }, error: null };
+}
+
+/**
+ * Why a change notice may not release the methods it drafted, or null. Under
+ * an approval rule on a drafted method's item, the notice's own approval is
+ * the release's: its latest decided request is Approved. A notice no rule
+ * gated (none was asked) releases such a method only in the hands of an
+ * approver of the item's rule, in person, as Make Active does.
+ */
+export async function changeNoticeReleaseRefusal(
+  db: Kysely<KyselyDatabase>,
+  input: {
+    changeNoticeId: string;
+    companyId: string;
+    userId: string;
+    inPerson: boolean;
+  }
+): Promise<string | null> {
+  const { changeNoticeId, companyId, userId } = input;
+  // The Drafts the notice still holds: a released one has its id cleared.
+  const drafts = await db
+    .selectFrom("makeMethod as m")
+    .innerJoin("item as i", (join) =>
+      join
+        .onRef("i.id", "=", "m.itemId")
+        .onRef("i.companyId", "=", "m.companyId")
+    )
+    .select(["m.itemId", "i.readableIdWithRevision"])
+    .distinct()
+    .where("m.changeOrderId", "=", changeNoticeId)
+    .where("m.companyId", "=", companyId)
+    .where("m.status", "=", "Draft")
+    .orderBy("i.readableIdWithRevision")
+    .execute();
+  if (drafts.length === 0) return null;
+  const latest = await db
+    .selectFrom("approvalRequest")
+    .select("status")
+    .where("documentType", "=", "changeOrder")
+    .where("documentId", "=", changeNoticeId)
+    .where("companyId", "=", companyId)
+    .where("status", "!=", "Cancelled")
+    .orderBy("requestedAt", "desc")
+    .limit(1)
+    .executeTakeFirst();
+  if (latest?.status === "Approved") return null;
+
+  const system = getCarbonServiceRole();
+  // A notice drafts few items: one rule read and one approver check each.
+  const unapproved = await Promise.all(
+    drafts.map(async (draft) => {
+      const rule = await getMethodChangeRule(system, companyId, draft.itemId);
+      if (rule.error) {
+        throw new InternalError({
+          message: "Failed to read the method approval rule",
+          cause: rule.error
+        });
+      }
+      if (!rule.data) return null;
+      const approves =
+        input.inPerson &&
+        (await canApproveMethodChanges(
+          system,
+          companyId,
+          draft.itemId,
+          userId
+        ));
+      return approves ? null : (draft.readableIdWithRevision ?? draft.itemId);
+    })
+  );
+  const items = unapproved.filter((id): id is string => id !== null);
+  if (items.length === 0) return null;
+  return `The release of ${items.join(", ")} needs approval: approve this change notice, or ask an approver of ${items.length === 1 ? "that item" : "those items"} to release it.`;
+}
+
+/**
+ * Why a caller that is not a person in the app may not approve a change
+ * notice, or null: its approval releases the methods it drafts, so where a
+ * rule covers one of them a person decides.
+ */
+export async function noticeApprovalRefusal(
+  ctx: ServiceContext,
+  changeNoticeId: string
+): Promise<ForbiddenError | null> {
+  const drafts = await ctx.asSystem.pg
+    .selectFrom("makeMethod")
+    .select("id")
+    .where("changeOrderId", "=", changeNoticeId)
+    .where("companyId", "=", ctx.company.id)
+    .where("status", "=", "Draft")
+    .execute();
+  const guarded = await approvalGuardedMethods(
+    ctx.asSystem.pg,
+    drafts.map((draft) => draft.id),
+    ctx.company.id
+  );
+  return guarded.length > 0 ? refuseUnlessInPerson(ctx) : null;
 }
 
 // -----------------------------------------------------------------------------
@@ -11474,6 +10647,14 @@ async function releaseAffectedItem(
       }
     };
   }
+  // The notice released the version: a release request waiting on it is
+  // decided by it, so none is left pointing at an Active version.
+  await closeMethodRelease(db, {
+    makeMethodId: draftMakeMethodId,
+    to: "Approved",
+    userId,
+    companyId
+  });
 
   // Reveal the new item for Revision / New Part (Version edits the same item).
   if (newItemId) {
@@ -11979,7 +11160,9 @@ async function copyMakeMethodOperations(
     targetMakeMethodId,
     companyId,
     userId,
-    stepIdMap
+    stepIdMap,
+    // A correction that goes back to an earlier operation points at the copy's.
+    operationIdMap: Object.fromEntries(newOperationId)
   });
 }
 
@@ -12027,6 +11210,32 @@ export function pickSyncDraft<
     if (!chosen || (draft.version ?? 0) > (chosen.version ?? 0)) chosen = draft;
   }
   return chosen;
+}
+
+/**
+ * `drafts` less those waiting on their release: the approver reviews the
+ * version as it was asked for, so a sync makes a new Draft instead.
+ */
+async function withoutPendingRelease<T extends { id: string }>(
+  db: Kysely<KyselyDatabase>,
+  drafts: readonly T[],
+  companyId: string
+): Promise<T[]> {
+  if (drafts.length === 0) return [];
+  const pending = await db
+    .selectFrom("approvalRequest")
+    .select("documentId")
+    .where("documentType", "=", "methodRelease")
+    .where("status", "=", "Pending")
+    .where(
+      "documentId",
+      "in",
+      drafts.map((draft) => draft.id)
+    )
+    .where("companyId", "=", companyId)
+    .execute();
+  const held = new Set(pending.map((request) => request.documentId));
+  return drafts.filter((draft) => !held.has(draft.id));
 }
 
 /** Syncs an external CAD structure (Onshape) into a make method's BOM, per `type`. */
@@ -12146,11 +11355,14 @@ export async function syncMakeMethod(
       // Refused as the Onshape panel refuses them (`methodWriteRefusal`).
       const refusalByItemId = await loadMethodWriteRefusals(
         ctx.asSystem.supabase,
+        db,
         companyId,
         [
           {
             itemId: topLevelItemId,
             method: {
+              id: topLevelMakeMethod.data.id,
+              status: topLevelMakeMethod.data.status,
               changeOrderId:
                 topLevelMakeMethod.data.status === "Active"
                   ? null
@@ -12164,6 +11376,8 @@ export async function syncMakeMethod(
                   {
                     itemId: method.itemId,
                     method: {
+                      id: method.id,
+                      status: method.status,
                       changeOrderId:
                         changeOrderIdByMethodId.get(method.id) ?? null
                     },
@@ -12197,7 +11411,9 @@ export async function syncMakeMethod(
           { itemId: topLevelItemId, status: "Draft", companyId },
           { columns: ["id", "version", "changeOrderId"] }
         );
-        const existingDraft = pickSyncDraft(drafts.data);
+        const existingDraft = pickSyncDraft(
+          await withoutPendingRelease(db, drafts.data, companyId)
+        );
 
         if (existingDraft) {
           // Use the existing Draft
@@ -12358,6 +11574,8 @@ export async function syncMakeMethod(
               .where("methodCorrectionId", "is", null)
               .execute();
 
+            // Each make method the sync writes is a root: one commit each.
+            const writtenMethodIds = new Set([activeMakeMethodId]);
             // Track newly created items and make methods to avoid duplicate inserts
             const newlyCreatedItemsByPartId = new Map<string, string>();
             const newlyCreatedMakeMethodsByItemId = new Map<
@@ -12577,13 +11795,17 @@ export async function syncMakeMethod(
                   } else {
                     // Active - check if there's already a Draft we can use
                     const existingDraft = pickSyncDraft(
-                      await trx
-                        .selectFrom("makeMethod")
-                        .select(["id", "version", "changeOrderId"])
-                        .where("itemId", "=", itemId)
-                        .where("status", "=", "Draft")
-                        .where("companyId", "=", companyId)
-                        .execute()
+                      await withoutPendingRelease(
+                        trx,
+                        await trx
+                          .selectFrom("makeMethod")
+                          .select(["id", "version", "changeOrderId"])
+                          .where("itemId", "=", itemId)
+                          .where("status", "=", "Draft")
+                          .where("companyId", "=", companyId)
+                          .execute(),
+                        companyId
+                      )
                     );
 
                     logger.info("Checked for an existing draft make method", {
@@ -12740,6 +11962,7 @@ export async function syncMakeMethod(
                 .execute();
 
               if (materialMakeMethodId && !refusal) {
+                writtenMethodIds.add(materialMakeMethodId);
                 await trx
                   .deleteFrom("methodMaterial")
                   .where("makeMethodId", "=", materialMakeMethodId)
@@ -12758,6 +11981,20 @@ export async function syncMakeMethod(
             for await (const node of tree) {
               await traverseTree(node, activeMakeMethodId, index);
               index++;
+            }
+            // The methods are locked above (lockItemMakeMethods), or new in
+            // this transaction, so the stamps can come last.
+            for (const id of [...writtenMethodIds].sort()) {
+              // In id order on the transaction, so two syncs never deadlock.
+              // react-doctor-disable-next-line react-doctor/async-await-in-loop
+              await stampMethodRevision(trx, {
+                root: { type: "make", id },
+                source: "Sync",
+                message: "Synced from Onshape",
+                summary: { op: "sync", source: "onshape", makeMethodId },
+                userId,
+                companyId
+              });
             }
           });
       }
@@ -12792,67 +12029,6 @@ export function changeNoticeRefusal(
     return new RuleError({ message: error.message });
   }
   return new InternalError({ message: fallback, cause: error });
-}
-
-/**
- * Write a drag-sort of one make method's materials or operations: one
- * statement, scoped to the company and the method, all or nothing.
- */
-export async function reorderMethodRows(
-  ctx: ServiceContext,
-  table: "methodMaterial" | "methodOperation",
-  updates: { id: string; order: number }[]
-) {
-  if (updates.length === 0) return { ids: [] as string[], notice: undefined };
-  const companyId = ctx.company.id;
-  // Both tables carry makeMethodId; the cast only gives supabase-js one table to type.
-  const rows = await ctx.asCaller.supabase
-    .from(table as "methodMaterial")
-    .select("makeMethodId")
-    .in(
-      "id",
-      updates.map((update) => update.id)
-    )
-    .eq("companyId", companyId);
-  if (rows.error) {
-    return new InternalError({
-      message: "Failed to update sort order",
-      cause: rows.error
-    });
-  }
-  const [makeMethodId, ...others] = pluckUnique(
-    rows.data,
-    (row) => row.makeMethodId
-  );
-  if (
-    !makeMethodId ||
-    others.length > 0 ||
-    rows.data.length !== updates.length
-  ) {
-    return new RuleError({
-      message: "The rows must belong to one make method"
-    });
-  }
-
-  const lock = await checkRevisionLock(ctx.asCaller.supabase, {
-    kind: "makeMethod",
-    id: makeMethodId,
-    companyId
-  });
-  if (!lock.ok) return new RuleError({ message: lock.message });
-
-  await updateSortOrder(ctx.asSystem.pg, {
-    table,
-    column: "order",
-    companyId,
-    userId: ctx.auditUserId,
-    parent: { column: "makeMethodId", id: makeMethodId },
-    updates: updates.map(({ id, order }) => ({ id, sortOrder: order }))
-  });
-  return {
-    ids: updates.map((update) => update.id),
-    notice: lock.warn ? lock.message : undefined
-  };
 }
 
 /**
@@ -12922,17 +12098,50 @@ export async function jobCreationRefusal(
 }
 
 /**
- * Why a job's method cannot be saved onto make method `targetId`, or null:
- * the item's revision is released and release control enforces it, or a
- * change notice holds the method. The same lock as the items' Save Method.
+ * Why a job's or quote's method cannot be saved onto `targetId`, or null: what
+ * a commit to that version refuses (`methodNotEditable`), and any version of
+ * an item an approval rule covers. Only a Draft takes it, outside a locked
+ * change notice, a waiting release request and the release control. `targetId` is a make method, or an item whose
+ * `activeMakeMethods` version the save writes. `saveBackMethod` checks the
+ * release request again under the version's row lock.
  */
-export async function saveMethodRefusal(ctx: ServiceContext, targetId: string) {
-  const lock = await checkRevisionLock(ctx.asSystem.supabase, {
-    kind: "makeMethod",
-    id: targetId,
-    companyId: ctx.company.id
-  });
-  return lock.ok ? null : new RuleError({ message: lock.message });
+export function saveMethodRefusal(ctx: ServiceContext, targetId: string) {
+  return methodSaveRefusal(ctx.asSystem.pg, targetId, ctx.company.id);
+}
+
+/** {@link saveMethodRefusal}, from a service function's handles. */
+export async function methodSaveRefusal(
+  db: Kysely<KyselyDatabase>,
+  targetId: string,
+  companyId: string
+) {
+  const makeMethodId = await methodTargetId(db, targetId, companyId);
+  // No version to write into: the save itself says so.
+  if (!makeMethodId) return null;
+  const refusal = await versionStateRefusal(db, makeMethodId, companyId);
+  if (refusal) return refusal;
+  const guarded = await approvalGuardedMethods(db, [makeMethodId], companyId);
+  return guarded.length > 0 ? approvalSkippedRefusal(guarded) : null;
+}
+
+/** Why an item's version takes no change at all, approved or not, or null (`methodNotEditable`). */
+async function versionStateRefusal(
+  db: Kysely<KyselyDatabase>,
+  makeMethodId: string,
+  companyId: string
+): Promise<ServiceError | null> {
+  const editable = await methodNotEditable(
+    db,
+    { type: "make", id: makeMethodId },
+    companyId
+  );
+  if (editable.releasePending) {
+    return new MethodReleasePending({
+      message: RELEASE_PENDING_MESSAGE,
+      error: "release_pending"
+    });
+  }
+  return editable.refusal ? new RuleError({ message: editable.refusal }) : null;
 }
 
 // Demand projection
@@ -13312,4 +12521,6011 @@ export function generatedMaterialUpdateRefusal(
   return generated
     ? `Material IDs are generated from the properties: this change makes the material ${generated.readableId}, named ${generated.name}. Leave out readableId and name, or send these; change the name in a call that changes no property`
     : `Material IDs are generated from the properties: this material is ${readableId}. Leave out readableId, or send it`;
+}
+
+// Method commits: the pure engine (document types, planner, merge) is in items.utils.ts.
+
+/** SHA-256 of the snapshot as JSON with sorted keys: equal content, equal hash. */
+export function hashMethodSnapshot(snapshot: MethodSnapshot): string {
+  const canonical = (value: unknown): unknown =>
+    Array.isArray(value)
+      ? value.map(canonical)
+      : value && typeof value === "object" && !(value instanceof Date)
+        ? Object.fromEntries(
+            Object.keys(value)
+              .sort()
+              .map((key) => [
+                key,
+                canonical((value as Record<string, unknown>)[key])
+              ])
+          )
+        : value;
+  return createHash("sha256")
+    .update(JSON.stringify(canonical(snapshot)))
+    .digest("hex");
+}
+
+/**
+ * A make method's content as a release compares it: its routing, and each of
+ * its corrections with that correction's own rows (`readCorrectionDocuments`).
+ * Null when the method is not the company's.
+ */
+export async function readMakeMethodSnapshot(
+  db: Kysely<KyselyDatabase>,
+  makeMethodId: string,
+  companyId: string
+): Promise<MethodSnapshot | null> {
+  const doc = await readMethodDocument(
+    db,
+    { type: "make", id: makeMethodId },
+    companyId
+  );
+  if (!doc) return null;
+  const correctionDocs = await readCorrectionDocuments(
+    db,
+    makeMethodId,
+    (doc.correctionRows?.correction ?? []).map((c) => c.id),
+    companyId
+  );
+  return buildMethodSnapshot(doc, correctionDocs);
+}
+
+/**
+ * Records a make method's content as its version snapshot, the base a job or
+ * quote copied from it upgrades from. Run it in the activation's transaction:
+ * an Active version no longer changes. A second call keeps the first snapshot.
+ * @throws NotFoundError when the method is not in the company.
+ */
+export async function snapshotMakeMethod(
+  db: Kysely<KyselyDatabase>,
+  args: { makeMethodId: string; companyId: string; userId: string }
+): Promise<void> {
+  const { makeMethodId, companyId, userId } = args;
+  const snapshot = await readMakeMethodSnapshot(db, makeMethodId, companyId);
+  if (!snapshot) throw new NotFoundError({ message: "Make method not found" });
+  await sql`
+    INSERT INTO "methodVersionSnapshot"
+      ("companyId", "makeMethodId", "itemId", "version", "revision", "contentHash", "snapshot", "createdBy")
+    SELECT m."companyId", m.id, m."itemId", m.version, m.revision,
+      ${hashMethodSnapshot(snapshot)}, ${JSON.stringify(snapshot)}::jsonb, ${userId}
+    FROM "makeMethod" m
+    WHERE m.id = ${makeMethodId} AND m."companyId" = ${companyId}
+    ON CONFLICT ("makeMethodId", "companyId") DO NOTHING`.execute(db);
+}
+
+/** What a release did: the label the version took and how far it moved from the one it replaced. */
+export type MethodRelease = {
+  versionLabel: string;
+  changeSize: MethodChangeSize;
+  /** The Active version this one replaced; null for the item's first release. */
+  replaced: { makeMethodId: string; version: number } | null;
+};
+
+/**
+ * Labels a version made Active, in the activation's transaction, after
+ * `snapshotMakeMethod`: the replaced version's label bumped by the largest
+ * change between the two snapshots (`changeSizeBetween`). No change at all is
+ * a Patch. The item's first release is 1.0.0.
+ */
+export async function labelReleasedVersion(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    makeMethodId: string;
+    replacedMakeMethodId: string | null;
+    companyId: string;
+  }
+): Promise<MethodRelease> {
+  const { makeMethodId, replacedMakeMethodId, companyId } = args;
+  const ids = [
+    makeMethodId,
+    ...(replacedMakeMethodId ? [replacedMakeMethodId] : [])
+  ];
+  const rows = await db
+    .selectFrom("makeMethod as m")
+    .leftJoin("methodVersionSnapshot as s", (join) =>
+      join
+        .onRef("s.makeMethodId", "=", "m.id")
+        .onRef("s.companyId", "=", "m.companyId")
+    )
+    .select(["m.id", "m.version", "m.versionLabel", "s.snapshot"])
+    .where("m.id", "in", ids)
+    .where("m.companyId", "=", companyId)
+    .execute();
+  const next = rows.find((row) => row.id === makeMethodId);
+  if (!next) throw new NotFoundError({ message: "Make method not found" });
+  const prev = replacedMakeMethodId
+    ? rows.find((row) => row.id === replacedMakeMethodId)
+    : undefined;
+  const changeSize: MethodChangeSize =
+    (prev?.snapshot && next.snapshot
+      ? changeSizeBetween(
+          prev.snapshot as MethodSnapshot,
+          next.snapshot as MethodSnapshot
+        )
+      : prev
+        ? "Major"
+        : null) ?? "Patch";
+  const versionLabel =
+    next.versionLabel ??
+    (prev
+      ? bumpVersionLabel(
+          prev.versionLabel ?? `${Number(prev.version)}.0.0`,
+          changeSize
+        )
+      : "1.0.0");
+  if (versionLabel !== next.versionLabel) {
+    await db
+      .updateTable("makeMethod")
+      .set({ versionLabel })
+      .where("id", "=", makeMethodId)
+      .where("companyId", "=", companyId)
+      .execute();
+  }
+  return {
+    versionLabel,
+    changeSize,
+    replaced: prev
+      ? { makeMethodId: prev.id, version: Number(prev.version) }
+      : null
+  };
+}
+
+/**
+ * Numbers a released version's operations from the version it replaces: an
+ * operation it changed (`changedOperationLineages`) takes that version's
+ * number plus one, one it did not change keeps it, and one that version does
+ * not have starts at 1. The numbers come from the replaced version, not the
+ * Draft's own, so a Draft copied from an older version (a revert) continues
+ * the release line. Run it in the activation's transaction, after
+ * `snapshotMakeMethod`. Without both snapshots there is nothing to
+ * compare, and every operation keeps the replaced version's number.
+ */
+export async function raiseChangedOperationVersions(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    makeMethodId: string;
+    replacedMakeMethodId: string;
+    companyId: string;
+  }
+): Promise<void> {
+  const { makeMethodId, replacedMakeMethodId, companyId } = args;
+  const snapshots = await db
+    .selectFrom("methodVersionSnapshot")
+    .select(["makeMethodId", "snapshot"])
+    .where("makeMethodId", "in", [makeMethodId, replacedMakeMethodId])
+    .where("companyId", "=", companyId)
+    .execute();
+  const of = (id: string) =>
+    snapshots.find((row) => row.makeMethodId === id)?.snapshot as
+      | MethodSnapshot
+      | undefined;
+  const base = of(replacedMakeMethodId);
+  const next = of(makeMethodId);
+  const changed = base && next ? changedOperationLineages(base, next) : [];
+  // Written by the release as the label is, not by an edit: the number is
+  // not content, so no revision records it.
+  // execution-state write
+  await db
+    .updateTable("methodOperation as o")
+    .set((eb) => ({
+      operationVersion: eb.fn.coalesce(
+        eb
+          .selectFrom("methodOperation as was")
+          .select((was) =>
+            was(
+              "was.operationVersion",
+              "+",
+              changed.length > 0
+                ? was
+                    .case()
+                    .when("was.lineageId", "in", changed)
+                    .then(1)
+                    .else(0)
+                    .end()
+                : 0
+            ).as("operationVersion")
+          )
+          .where("was.makeMethodId", "=", replacedMakeMethodId)
+          .where("was.companyId", "=", companyId)
+          .whereRef("was.lineageId", "=", "o.lineageId")
+          .limit(1),
+        eb.lit(1)
+      )
+    }))
+    .where("o.makeMethodId", "=", makeMethodId)
+    .where("o.companyId", "=", companyId)
+    .execute();
+}
+
+/**
+ * What making a Draft version Active would release: the label and the size of
+ * the change from the item's Active version (`labelReleasedVersion`). Null
+ * when the version is not a Draft or not the company's. Read only.
+ */
+export async function previewVersionRelease(
+  db: Kysely<KyselyDatabase>,
+  makeMethodId: string,
+  companyId: string
+): Promise<{ versionLabel: string; changeSize: MethodChangeSize } | null> {
+  const draft = await db
+    .selectFrom("makeMethod")
+    .select(["itemId", "status"])
+    .where("id", "=", makeMethodId)
+    .where("companyId", "=", companyId)
+    .executeTakeFirst();
+  if (!draft || draft.status !== "Draft") return null;
+  const active = await db
+    .selectFrom("makeMethod as m")
+    .leftJoin("methodVersionSnapshot as s", (join) =>
+      join
+        .onRef("s.makeMethodId", "=", "m.id")
+        .onRef("s.companyId", "=", "m.companyId")
+    )
+    .select(["m.version", "m.versionLabel", "s.snapshot"])
+    .where("m.itemId", "=", draft.itemId)
+    .where("m.companyId", "=", companyId)
+    .where("m.status", "=", "Active")
+    .orderBy("m.version", "desc")
+    .executeTakeFirst();
+  if (!active) return { versionLabel: "1.0.0", changeSize: "Major" };
+  const next = await readMakeMethodSnapshot(db, makeMethodId, companyId);
+  if (!next) return null;
+  const changeSize: MethodChangeSize = active.snapshot
+    ? (changeSizeBetween(active.snapshot as MethodSnapshot, next) ?? "Patch")
+    : "Major";
+  return {
+    versionLabel: bumpVersionLabel(
+      active.versionLabel ?? `${Number(active.version)}.0.0`,
+      changeSize
+    ),
+    changeSize
+  };
+}
+
+const ROOT_QUERIES: Record<
+  MethodRootType,
+  (
+    ids: string[],
+    correctionIds: readonly string[] | undefined,
+    companyId: string
+  ) => ReturnType<typeof sql>
+> = {
+  // A correction must be one of this method's; each is a level of its own.
+  make: (ids, correctionIds, companyId) => sql`
+    SELECT m.id, m.id AS "revisionRootId", m.revision, m.status::text AS status, m."itemId",
+      i."readableIdWithRevision" AS "readableId", i.name AS "itemName", m.version::float8 AS version, i.type::text AS "itemType",
+      ${correctionIds ? sql`jsonb_build_object('methodCorrectionId', c.id)` : sql`'{}'::jsonb`} AS scope
+      ${correctionIds ? sql`, c.id AS "correctionId"` : sql``}
+    FROM "makeMethod" m
+    JOIN item i ON i.id = m."itemId" AND i."companyId" = m."companyId"
+    ${correctionIds ? sql`JOIN "methodCorrection" c ON c.id = ANY(${[...correctionIds]}::text[]) AND c."makeMethodId" = m.id AND c."companyId" = m."companyId"` : sql``}
+    WHERE m.id = ANY(${ids}::text[]) AND m."companyId" = ${companyId}`,
+  quote: (ids, _, companyId) => sql`
+    SELECT m.id, r.id AS "revisionRootId", r.revision, q.status::text AS status, m."itemId",
+      q."quoteId" AS "readableId", i.name AS "itemName", NULL::float8 AS version, NULL::text AS "itemType",
+      jsonb_build_object('quoteId', m."quoteId", 'quoteLineId', m."quoteLineId") AS scope
+    FROM "quoteMakeMethod" m
+    LEFT JOIN item i ON i.id = m."itemId" AND i."companyId" = m."companyId"
+    JOIN "quoteMakeMethod" r ON r."quoteLineId" = m."quoteLineId"
+      AND r."parentMaterialId" IS NULL AND r."companyId" = m."companyId"
+    JOIN quote q ON q.id = m."quoteId" AND q."companyId" = m."companyId"
+    WHERE m.id = ANY(${ids}::text[]) AND m."companyId" = ${companyId}`,
+  job: (ids, _, companyId) => sql`
+    SELECT m.id, r.id AS "revisionRootId", r.revision, j.status::text AS status, m."itemId",
+      j."jobId" AS "readableId", i.name AS "itemName", NULL::float8 AS version, NULL::text AS "itemType",
+      jsonb_build_object('jobId', m."jobId") AS scope
+    FROM "jobMakeMethod" m
+    LEFT JOIN item i ON i.id = m."itemId" AND i."companyId" = m."companyId"
+    JOIN "jobMakeMethod" r ON r."jobId" = m."jobId"
+      AND r."parentMaterialId" IS NULL AND r."companyId" = m."companyId"
+    JOIN job j ON j.id = m."jobId" AND j."companyId" = m."companyId"
+    WHERE m.id = ANY(${ids}::text[]) AND m."companyId" = ${companyId}`
+};
+
+/** A make level's rows: its correction's, or only the method's own. */
+function correctionFilter(root: MethodRoot, alias: "" | "o." | "r.") {
+  return correctionsFilter(
+    root.type,
+    root.correctionId ? [root.correctionId] : undefined,
+    alias
+  );
+}
+
+/** A make level's rows: those of any of `correctionIds`, or, without them, only the method's own. */
+function correctionsFilter(
+  type: MethodRootType,
+  correctionIds: readonly string[] | undefined,
+  alias: "" | "o." | "r."
+) {
+  if (type !== "make") return sql``;
+  const column = sql.raw(`${alias}"methodCorrectionId"`);
+  return correctionIds
+    ? sql`AND ${column} = ANY(${[...correctionIds]}::text[])`
+    : sql`AND ${column} IS NULL`;
+}
+
+const OPERATION_COLUMNS = [
+  "id",
+  "lineageId",
+  "order",
+  "operationOrder",
+  "operationType",
+  "description",
+  "processId",
+  "workCenterId",
+  "procedureId",
+  "assemblyInstructionId",
+  "inspectionDocumentId",
+  "setupTime",
+  "setupUnit",
+  "laborTime",
+  "laborUnit",
+  "machineTime",
+  "machineUnit",
+  "operationSupplierProcessId",
+  "operationMinimumCost",
+  "operationLeadTime",
+  "operationUnitCost",
+  "workInstruction",
+  "tags",
+  "customFields",
+  "operationVersion"
+] as const;
+const RATE_COLUMNS = ["laborRate", "machineRate", "overheadRate"] as const;
+const STEP_COLUMNS = [
+  "id",
+  "lineageId",
+  "operationId",
+  "sortOrder",
+  "name",
+  "description",
+  "type",
+  "required",
+  "unitOfMeasureCode",
+  "minValue",
+  "maxValue",
+  "listValues",
+  "fileTypes",
+  "photoCaptures",
+  "inspectionSpec",
+  "key"
+] as const;
+const SLIDE_COLUMNS = [
+  "id",
+  "lineageId",
+  "stepId",
+  "sortOrder",
+  "imagePath",
+  "caption",
+  "size",
+  "annotations",
+  "modelUploadId"
+] as const;
+const PARAMETER_COLUMNS = [
+  "id",
+  "lineageId",
+  "operationId",
+  "key",
+  "value"
+] as const;
+const TOOL_COLUMNS = [
+  "id",
+  "lineageId",
+  "operationId",
+  "order",
+  "toolId",
+  "quantity"
+] as const;
+const MATERIAL_COLUMNS = [
+  "id",
+  "lineageId",
+  "order",
+  "itemId",
+  "itemType",
+  "methodType",
+  "kit",
+  "quantity",
+  "scrapQuantity",
+  "unitOfMeasureCode",
+  "customFields"
+] as const;
+
+/**
+ * The columns a method document reads of each row table: what the planner,
+ * the snapshot and the editor read. An item method's every content column is
+ * read, because its snapshot is the base a job upgrades from.
+ */
+const DOCUMENT_COLUMNS = {
+  methodOperation: [
+    ...OPERATION_COLUMNS,
+    "makeMethodId",
+    "methodCorrectionId",
+    // Off: only an item's method has it; jobs and quotes leave the row out.
+    "active"
+  ],
+  quoteOperation: [...OPERATION_COLUMNS, ...RATE_COLUMNS, "quoteMakeMethodId"],
+  jobOperation: [...OPERATION_COLUMNS, ...RATE_COLUMNS, "jobMakeMethodId"],
+  methodOperationStep: [...STEP_COLUMNS, "assemblyInstructionStepId", "active"],
+  quoteOperationStep: STEP_COLUMNS,
+  jobOperationStep: [...STEP_COLUMNS, "assemblyInstructionStepId"],
+  methodOperationStepSlide: SLIDE_COLUMNS,
+  quoteOperationStepSlide: SLIDE_COLUMNS,
+  jobOperationStepSlide: SLIDE_COLUMNS,
+  methodOperationParameter: PARAMETER_COLUMNS,
+  quoteOperationParameter: PARAMETER_COLUMNS,
+  jobOperationParameter: PARAMETER_COLUMNS,
+  methodOperationTool: TOOL_COLUMNS,
+  quoteOperationTool: TOOL_COLUMNS,
+  jobOperationTool: TOOL_COLUMNS,
+  methodMaterial: [
+    ...MATERIAL_COLUMNS,
+    "makeMethodId",
+    "methodCorrectionId",
+    "methodOperationId",
+    "materialMakeMethodId",
+    "tags",
+    "productionQuantity",
+    "sourcingType",
+    "storageUnitIds"
+  ],
+  quoteMaterial: [
+    ...MATERIAL_COLUMNS,
+    "quoteMakeMethodId",
+    "quoteOperationId",
+    "tags",
+    "description",
+    "productionQuantity",
+    "storageUnitId",
+    "unitCost",
+    "unitCostSource"
+  ],
+  jobMaterial: [
+    ...MATERIAL_COLUMNS,
+    "jobMakeMethodId",
+    "jobOperationId",
+    "description",
+    "estimatedQuantity",
+    // The planner refuses to delete or move a part the floor has issued.
+    "quantityIssued",
+    "requiresBatchTracking",
+    "requiresSerialTracking",
+    "storageUnitId",
+    "unitCost"
+  ],
+  // An item method's routing document: `correctionRows`.
+  methodCorrection: [
+    "id",
+    "name",
+    "description",
+    "returnTo",
+    "targetMethodOperationId",
+    "maxAttempts",
+    "order"
+  ],
+  methodCorrectionTrigger: [
+    "id",
+    "methodCorrectionId",
+    "methodOperationStepId",
+    "listValue",
+    "measurementCondition"
+  ]
+} as const;
+type DocumentTable = keyof typeof DOCUMENT_COLUMNS;
+type ColumnOf<T> = T extends keyof KyselyDatabase
+  ? keyof KyselyDatabase[T] & string
+  : never;
+/**
+ * Columns no document reads, besides `companyId` and the audit columns: the
+ * ids `root.scope` already holds, and a job's schedule and floor state.
+ */
+type UnreadColumns = {
+  methodCorrection: "makeMethodId";
+  quoteOperation: "quoteId" | "quoteLineId";
+  quoteMaterial: "quoteId" | "quoteLineId";
+  jobOperation:
+    | "jobId"
+    | "assignee"
+    | "conflictReason"
+    | "dueDate"
+    | "hasConflict"
+    | "jobOperationBatchId"
+    | "manuallyScheduled"
+    | "operationQuantity"
+    | "priority"
+    | "projectedCompletionAt"
+    | "quantityComplete"
+    | "quantityReworked"
+    | "quantityScrapped"
+    | "readyAt"
+    | "reworkId"
+    | "startDate"
+    | "status"
+    | "targetQuantity";
+  jobOperationStep: "nonConformanceActionId" | "nonConformanceInvestigationId";
+  jobMaterial:
+    | "jobId"
+    | "defaultStorageUnit"
+    | "itemScrapPercentage"
+    | "quantityToIssue"
+    | "substitutedFromItemId"
+    | "substitutionFactor";
+};
+type UndecidedColumn = {
+  [T in DocumentTable]:
+    | Exclude<
+        ColumnOf<T>,
+        | (typeof DOCUMENT_COLUMNS)[T][number]
+        | "companyId"
+        | "createdAt"
+        | "createdBy"
+        | "updatedAt"
+        | "updatedBy"
+        | (T extends keyof UnreadColumns ? UnreadColumns[T] : never)
+      >
+    | Exclude<(typeof DOCUMENT_COLUMNS)[T][number], ColumnOf<T>>;
+}[DocumentTable];
+// A column added to a method table fails the typecheck here until it is read
+// or listed in UnreadColumns, so a snapshot never silently loses content.
+void ([] as UndecidedColumn[] satisfies never[]);
+
+type MethodLabelKind = Exclude<keyof MethodLabels, "storageUnits">;
+
+/** The columns of each row entity that name another record, and the labels they fill. */
+const LABELLED_COLUMNS: Partial<
+  Record<MethodRowEntity, readonly (readonly [string, MethodLabelKind])[]>
+> = {
+  operation: [
+    ["processId", "processes"],
+    ["workCenterId", "workCenters"],
+    ["procedureId", "procedures"],
+    ["operationSupplierProcessId", "supplierProcesses"]
+  ],
+  tool: [["toolId", "items"]],
+  material: [["itemId", "items"]]
+};
+
+const LABEL_TABLES = {
+  processes: "process",
+  workCenters: "workCenter",
+  procedures: "procedure"
+} as const;
+
+/**
+ * The label of the record `id` names, as a scalar subquery on its primary key:
+ * it runs in the statement that reads the row, not as a query of its own.
+ */
+function labelOf(
+  kind: MethodLabelKind,
+  id: RawBuilder<unknown>,
+  companyId: RawBuilder<unknown>
+) {
+  if (kind === "items") {
+    return sql`(SELECT jsonb_build_object('readableIdWithRevision', lbl."readableIdWithRevision", 'name', lbl.name, 'unitOfMeasureCode', lbl."unitOfMeasureCode", 'itemTrackingType', lbl."itemTrackingType", 'looseKit', lbl."looseKit",
+        'makeMethodId', (SELECT amm.id FROM "activeMakeMethods" amm WHERE amm."itemId" = lbl.id AND amm."companyId" = lbl."companyId" LIMIT 1))
+      FROM item lbl WHERE lbl.id = ${id} AND lbl."companyId" = ${companyId})`;
+  }
+  if (kind === "supplierProcesses") {
+    return sql`(SELECT s.name FROM "supplierProcess" lbl
+      JOIN supplier s ON s.id = lbl."supplierId" AND s."companyId" = lbl."companyId"
+      WHERE lbl.id = ${id} AND lbl."companyId" = ${companyId})`;
+  }
+  return sql`(SELECT lbl.name FROM ${sql.table(LABEL_TABLES[kind])} lbl WHERE lbl.id = ${id} AND lbl."companyId" = ${companyId})`;
+}
+
+const emptyMethodLabels = (): MethodLabels => ({
+  items: {},
+  processes: {},
+  workCenters: {},
+  procedures: {},
+  supplierProcesses: {},
+  storageUnits: {}
+});
+
+/**
+ * One entity's rows of one company where `column` is in `ids`, with the
+ * document's columns and a label for each record a row names, which goes into
+ * `labels`.
+ */
+async function readMethodRows(
+  db: Kysely<KyselyDatabase>,
+  type: MethodRootType,
+  entity: MethodRowEntity,
+  where: { column: string; ids: readonly string[]; and?: RawBuilder<unknown> },
+  orderBy: string,
+  companyId: string,
+  labels: MethodLabels
+): Promise<MethodRow[]> {
+  if (where.ids.length === 0) return [];
+  const table = METHOD_ROOT_TABLES[type].rows[entity] as DocumentTable;
+  const labelled = LABELLED_COLUMNS[entity] ?? [];
+  const { rows } = await sql<MethodRow>`
+    SELECT ${sql.join([
+      ...DOCUMENT_COLUMNS[table].map((column) => sql.ref(`r.${column}`)),
+      ...labelled.map(
+        ([column, kind]) =>
+          sql`${labelOf(kind, sql.ref(`r.${column}`), sql.ref("r.companyId"))} AS ${sql.id(`label:${column}`)}`
+      )
+    ])}
+    FROM ${sql.table(table)} r
+    WHERE ${sql.ref(`r.${where.column}`)} = ANY(${[...where.ids]}::text[])
+      AND r."companyId" = ${companyId} ${where.and ?? sql``}
+    ORDER BY ${sql.ref(`r.${orderBy}`)}, r.id
+  `.execute(db);
+  for (const row of rows) {
+    for (const [column, kind] of labelled) {
+      const label = row[`label:${column}`];
+      delete row[`label:${column}`];
+      if (label != null) labels[kind][row[column] as string] = label as never;
+    }
+  }
+  return rows;
+}
+
+/**
+ * One make-method level with every row a commit can touch: operations, steps,
+ * slides, parameters, tools, materials, and their links and points of use.
+ * A job document also carries what the floor has recorded, and every document
+ * the contents of its kit lines and the labels of what its rows name. A
+ * bounded number of queries, none per row.
+ */
+export async function readMethodDocument(
+  db: Kysely<KyselyDatabase>,
+  root: MethodRoot,
+  companyId: string
+): Promise<MethodDocument | null> {
+  const docs = await readMethodDocuments(
+    db,
+    root.type,
+    [root.id],
+    companyId,
+    root.correctionId
+  );
+  return docs.get(root.id) ?? null;
+}
+
+/**
+ * Many levels of one root type, in the queries one level takes: each table is
+ * read once for every level and its rows grouped by level in memory. A
+ * level of another company is absent from the result. `recorded`,
+ * `kitContents` and `labels` hold the whole batch's, keyed by id, so a
+ * document reads only its own.
+ */
+export async function readMethodDocuments(
+  db: Kysely<KyselyDatabase>,
+  type: MethodRootType,
+  ids: readonly string[],
+  companyId: string,
+  correctionId?: string
+): Promise<Map<string, MethodDocument>> {
+  if (!correctionId) return readDocuments(db, type, ids, companyId);
+  const byCorrection = await readDocuments(db, type, ids, companyId, [
+    correctionId
+  ]);
+  return new Map([...byCorrection.values()].map((doc) => [doc.root.id, doc]));
+}
+
+/**
+ * The own documents of corrections of one item method, by correction id, in
+ * the queries one level takes. A correction of another method is absent.
+ */
+export async function readCorrectionDocuments(
+  db: Kysely<KyselyDatabase>,
+  makeMethodId: string,
+  correctionIds: readonly string[],
+  companyId: string
+): Promise<Map<string, MethodDocument>> {
+  if (correctionIds.length === 0) return new Map();
+  return readDocuments(db, "make", [makeMethodId], companyId, correctionIds);
+}
+
+/**
+ * The documents of `ids`, keyed by level id; with `correctionIds`, the own
+ * documents of those corrections of the make methods `ids`, keyed by
+ * correction id.
+ */
+async function readDocuments(
+  db: Kysely<KyselyDatabase>,
+  type: MethodRootType,
+  ids: readonly string[],
+  companyId: string,
+  correctionIds?: readonly string[]
+): Promise<Map<string, MethodDocument>> {
+  const documents = new Map<string, MethodDocument>();
+  if (ids.length === 0) return documents;
+  const t = METHOD_ROOT_TABLES[type];
+  const head = await ROOT_QUERIES[type](
+    [...ids],
+    correctionIds,
+    companyId
+  ).execute(db);
+  const roots = head.rows as (Omit<MethodDocument["root"], "type"> & {
+    correctionId?: string;
+  })[];
+  if (roots.length === 0) return documents;
+  const levelIds = [...new Set(roots.map((row) => row.id))];
+  const labels = emptyMethodLabels();
+  const rowsOf = (
+    entity: MethodRowEntity,
+    column: string,
+    parentIds: readonly string[],
+    orderBy: string,
+    and?: RawBuilder<unknown>
+  ) =>
+    readMethodRows(
+      db,
+      type,
+      entity,
+      { column, ids: parentIds, and },
+      orderBy,
+      companyId,
+      labels
+    );
+
+  const correction = correctionsFilter(type, correctionIds, "r.");
+  const [operations, materials] = await Promise.all([
+    rowsOf("operation", t.level, levelIds, "order", correction),
+    rowsOf("material", t.level, levelIds, "order", correction)
+  ]);
+  const operationIds = operations.map((row) => row.id);
+  const materialIds = materials.map((row) => row.id);
+
+  const [
+    steps,
+    parameters,
+    tools,
+    materialSteps,
+    materialUses,
+    corrections,
+    rework,
+    childMethods
+  ] = await Promise.all([
+    rowsOf("step", "operationId", operationIds, "sortOrder"),
+    rowsOf("parameter", "operationId", operationIds, "key"),
+    rowsOf("tool", "operationId", operationIds, "order"),
+    materialIds.length === 0
+      ? []
+      : sql<MethodDocument["materialSteps"][number]>`
+            SELECT ${sql.ref(t.materialStep.material)} AS "materialId",
+              ${sql.ref(t.materialStep.step)} AS "stepId", quantity
+            FROM ${sql.table(t.materialStep.table)}
+            WHERE ${sql.ref(t.materialStep.material)} = ANY(${materialIds}::text[])`
+          .execute(db)
+          .then((r) => r.rows),
+    materialIds.length === 0
+      ? []
+      : sql<
+          MethodDocument["materialUses"][number] & {
+            label: MethodLabels["items"][string] | null;
+          }
+        >`
+            SELECT u.id, u."kitMaterialId", u."itemId",
+              ${sql.ref(`u.${t.materialUse.step}`)} AS "stepId", u.quantity,
+              ${labelOf("items", sql.ref("u.itemId"), sql.ref("u.companyId"))} AS label
+            FROM ${sql.table(t.materialUse.table)} u
+            WHERE u."kitMaterialId" = ANY(${materialIds}::text[]) AND u."companyId" = ${companyId}`
+          .execute(db)
+          .then((r) => r.rows),
+    // A correction's own document and a quote carry no corrections.
+    correctionIds || type === "quote"
+      ? { flows: new Map<string, MethodFlowCorrection[]>(), rows: undefined }
+      : type === "make"
+        ? readMakeCorrections(db, levelIds, companyId, labels)
+        : readJobCorrections(db, levelIds, companyId, labels).then((flows) => ({
+            flows,
+            rows: undefined
+          })),
+    type === "job"
+      ? readJobRework(db, operationIds, companyId)
+      : ([] as MethodReworkRun[]),
+    readChildMethods(db, type, materialIds, companyId)
+  ]);
+  const stepIds = steps.map((row) => row.id);
+  const toolIds = tools.map((row) => row.id);
+  const [slides, toolSteps, kitContents, recorded] = await Promise.all([
+    rowsOf("slide", "stepId", stepIds, "sortOrder"),
+    toolIds.length === 0
+      ? []
+      : sql<MethodDocument["toolSteps"][number]>`
+          SELECT ${sql.ref(t.toolStep.tool)} AS "toolId", ${sql.ref(t.toolStep.step)} AS "stepId"
+          FROM ${sql.table(t.toolStep.table)}
+          WHERE ${sql.ref(t.toolStep.tool)} = ANY(${toolIds}::text[])`
+          .execute(db)
+          .then((r) => r.rows),
+    readKitContents(db, type, materials, companyId, labels),
+    type === "job"
+      ? readJobRecorded(db, operationIds, stepIds, materials, companyId)
+      : Promise.resolve(undefined),
+    readStorageUnitLabels(db, materials, companyId, labels)
+  ]);
+
+  for (const { correctionId, ...root } of roots) {
+    documents.set(correctionId ?? root.id, {
+      root: { ...root, type, revision: Number(root.revision) },
+      rows: {
+        operation: [],
+        step: [],
+        slide: [],
+        parameter: [],
+        tool: [],
+        material: []
+      },
+      toolSteps: [],
+      materialSteps: [],
+      materialUses: [],
+      recorded,
+      kitContents,
+      labels,
+      corrections: corrections.flows.get(root.id) ?? [],
+      ...(corrections.rows && {
+        correctionRows: corrections.rows.get(root.id) ?? {
+          correction: [],
+          correctionTrigger: []
+        }
+      }),
+      rework: [],
+      childMethods: {}
+    });
+  }
+  // Each row's level, through its parent: rows arrive in read order, so each
+  // level's arrays keep the order one level's read gives.
+  const levelOf = new Map<string, MethodDocument>();
+  const place = (
+    entity: MethodRowEntity,
+    rows: MethodRow[],
+    parentOf: (row: MethodRow) => MethodDocument | undefined
+  ) => {
+    for (const row of rows) {
+      const doc = parentOf(row);
+      if (!doc) continue;
+      doc.rows[entity].push(row);
+      levelOf.set(row.id, doc);
+    }
+  };
+  const byLevel = (row: MethodRow) =>
+    documents.get(
+      (correctionIds ? row.methodCorrectionId : row[t.level]) as string
+    );
+  const byParent = (column: string) => (row: MethodRow) =>
+    levelOf.get(row[column] as string);
+  place("operation", operations, byLevel);
+  place("material", materials, byLevel);
+  place("step", steps, byParent("operationId"));
+  place("parameter", parameters, byParent("operationId"));
+  place("tool", tools, byParent("operationId"));
+  place("slide", slides, byParent("stepId"));
+
+  for (const link of toolSteps) levelOf.get(link.toolId)?.toolSteps.push(link);
+  for (const link of materialSteps) {
+    levelOf.get(link.materialId)?.materialSteps.push({
+      ...link,
+      quantity: link.quantity === null ? null : Number(link.quantity)
+    });
+  }
+  for (const { label, ...use } of materialUses) {
+    if (label) labels.items[use.itemId] = label;
+    levelOf
+      .get(use.kitMaterialId)
+      ?.materialUses.push({ ...use, quantity: Number(use.quantity) });
+  }
+  for (const run of rework)
+    levelOf.get(run.triggeredAtOperationId)?.rework.push(run);
+  for (const [materialId, levelId] of Object.entries(childMethods)) {
+    const doc = levelOf.get(materialId);
+    if (doc) doc.childMethods[materialId] = levelId;
+  }
+  return documents;
+}
+
+/**
+ * The names of the bins the material lines pull from, into `labels`: a make
+ * method line holds a bin per location (`storageUnitIds`), a quote or job
+ * line one (`storageUnitId`).
+ */
+async function readStorageUnitLabels(
+  db: Kysely<KyselyDatabase>,
+  materials: readonly MethodRow[],
+  companyId: string,
+  labels: MethodLabels
+): Promise<void> {
+  const ids = new Set<string>();
+  for (const material of materials) {
+    const many = material.storageUnitIds;
+    if (many && typeof many === "object")
+      for (const id of Object.values(many)) if (id) ids.add(String(id));
+    if (material.storageUnitId) ids.add(String(material.storageUnitId));
+  }
+  if (ids.size === 0) return;
+  const rows = await db
+    .selectFrom("storageUnit")
+    .select(["id", "name"])
+    .where("id", "in", [...ids])
+    .where("companyId", "=", companyId)
+    .execute();
+  for (const row of rows) labels.storageUnits[row.id] = row.name;
+}
+
+/**
+ * The labels of the records a draft's changes name. The head's labels cover
+ * only saved rows, so without these a reopened draft shows a line it added as
+ * an empty pick instead of by its item.
+ */
+async function labelMethodChanges(
+  db: Kysely<KyselyDatabase>,
+  changes: readonly MethodChange[],
+  companyId: string
+): Promise<MethodLabels> {
+  const labels = emptyMethodLabels();
+  const idsOf = new Map<MethodLabelKind, Set<string>>();
+  const materials: MethodRow[] = [];
+  for (const change of changes) {
+    if (change.op !== "create" && change.op !== "update") continue;
+    const fields = change.fields as Record<string, unknown>;
+    const entity = change.entity as MethodRowEntity;
+    for (const [column, kind] of LABELLED_COLUMNS[entity] ?? []) {
+      const id = fields[column];
+      if (typeof id !== "string" || id === "") continue;
+      const ids = idsOf.get(kind) ?? new Set<string>();
+      ids.add(id);
+      idsOf.set(kind, ids);
+    }
+    if (entity === "material") materials.push(fields as MethodRow);
+  }
+  // One statement per kind of record, whatever the number of changes.
+  await Promise.all([
+    ...[...idsOf].map(async ([kind, ids]) => {
+      const { rows } = await sql<{ id: string; label: unknown }>`
+        SELECT x.id, ${labelOf(kind, sql`x.id`, sql`${companyId}`)} AS label
+        FROM unnest(${[...ids]}::text[]) AS x(id)`.execute(db);
+      const into = labels[kind] as Record<string, unknown>;
+      for (const row of rows) if (row.label !== null) into[row.id] = row.label;
+    }),
+    readStorageUnitLabels(db, materials, companyId, labels)
+  ]);
+  return labels;
+}
+
+type CorrectionTrigger = MethodFlowCorrection["triggers"][number];
+
+const groupBy = <T>(rows: readonly T[], keyOf: (row: T) => string) => {
+  const groups = new Map<string, T[]>();
+  for (const row of rows) {
+    const key = keyOf(row);
+    const group = groups.get(key);
+    if (group) group.push(row);
+    else groups.set(key, [row]);
+  }
+  return groups;
+};
+
+/**
+ * The corrections of make-method levels, with their operations, steps, tools,
+ * materials and triggers, by level id. Their operations and materials share
+ * the method's tables, so each is read by `methodCorrectionId`.
+ */
+async function readMakeCorrections(
+  db: Kysely<KyselyDatabase>,
+  levelIds: readonly string[],
+  companyId: string,
+  labels: MethodLabels
+): Promise<{
+  flows: Map<string, MethodFlowCorrection[]>;
+  /** The rows a routing commit plans on (`correctionRows`). */
+  rows: Map<string, MethodCorrectionRows>;
+}> {
+  const byLevel = new Map<string, MethodFlowCorrection[]>();
+  const rowsByLevel = new Map<string, MethodCorrectionRows>();
+  if (levelIds.length === 0) return { flows: byLevel, rows: rowsByLevel };
+  const corrections = await db
+    .selectFrom("methodCorrection")
+    .select([...DOCUMENT_COLUMNS.methodCorrection, "makeMethodId"])
+    .where("makeMethodId", "in", levelIds)
+    .where("companyId", "=", companyId)
+    .orderBy("order")
+    .orderBy("id")
+    .execute();
+  if (corrections.length === 0) return { flows: byLevel, rows: rowsByLevel };
+  const correctionIds = corrections.map((row) => row.id);
+  const rowsOf = (
+    entity: MethodRowEntity,
+    column: string,
+    ids: readonly string[],
+    orderBy: string
+  ) =>
+    readMethodRows(
+      db,
+      "make",
+      entity,
+      { column, ids },
+      orderBy,
+      companyId,
+      labels
+    );
+
+  const [triggers, operations, materials] = await Promise.all([
+    db
+      .selectFrom("methodCorrectionTrigger")
+      .select(DOCUMENT_COLUMNS.methodCorrectionTrigger)
+      .where("methodCorrectionId", "in", correctionIds)
+      .where("companyId", "=", companyId)
+      .orderBy("id")
+      .execute(),
+    rowsOf("operation", "methodCorrectionId", correctionIds, "order"),
+    rowsOf("material", "methodCorrectionId", correctionIds, "order")
+  ]);
+  const operationIds = operations.map((row) => row.id);
+  const [steps, tools] = await Promise.all([
+    rowsOf("step", "operationId", operationIds, "sortOrder"),
+    rowsOf("tool", "operationId", operationIds, "toolId")
+  ]);
+
+  const stepsOf = groupBy(steps, (row) => row.operationId as string);
+  const toolsOf = groupBy(tools, (row) => row.operationId as string);
+  const operationsOf = groupBy(
+    operations,
+    (row) => row.methodCorrectionId as string
+  );
+  const materialsOf = groupBy(
+    materials,
+    (row) => row.methodCorrectionId as string
+  );
+  const triggersOf = groupBy(triggers, (row) => row.methodCorrectionId);
+
+  for (const correction of corrections) {
+    const flow: MethodFlowCorrection = {
+      id: correction.id,
+      name: correction.name,
+      returnTo: correction.returnTo,
+      targetOperationKey: correction.targetMethodOperationId,
+      maxAttempts: correction.maxAttempts,
+      operations: (operationsOf.get(correction.id) ?? []).map((row) => ({
+        key: row.id,
+        order: Number(row.order),
+        operationOrder:
+          row.operationOrder as MethodFlowCorrection["operations"][number]["operationOrder"],
+        operationType:
+          row.operationType as MethodFlowCorrection["operations"][number]["operationType"],
+        description: (row.description as string | null) ?? null,
+        processId: (row.processId as string | null) ?? null,
+        workCenterId: (row.workCenterId as string | null) ?? null,
+        operationSupplierProcessId:
+          (row.operationSupplierProcessId as string | null) ?? null,
+        steps: (stepsOf.get(row.id) ?? []).map((step) => ({
+          name: step.name as string,
+          type: step.type as MethodFlowCorrection["operations"][number]["steps"][number]["type"]
+        })),
+        toolCount: toolsOf.get(row.id)?.length ?? 0
+      })),
+      materials: (materialsOf.get(correction.id) ?? []).map((row) => ({
+        itemId: row.itemId as string,
+        quantity: Number(row.quantity),
+        operationKey: (row.methodOperationId as string | null) ?? null
+      })),
+      triggers: (triggersOf.get(correction.id) ?? []).map(
+        (trigger): CorrectionTrigger => ({
+          stepId: trigger.methodOperationStepId,
+          listValue: trigger.listValue,
+          measurementCondition: trigger.measurementCondition
+        })
+      )
+    };
+    const list = byLevel.get(correction.makeMethodId);
+    if (list) list.push(flow);
+    else byLevel.set(correction.makeMethodId, [flow]);
+    const { makeMethodId, ...row } = correction;
+    const levelRows = rowsByLevel.get(makeMethodId) ?? {
+      correction: [],
+      correctionTrigger: []
+    };
+    levelRows.correction.push({
+      ...row,
+      maxAttempts: row.maxAttempts === null ? null : Number(row.maxAttempts),
+      order: Number(row.order)
+    });
+    levelRows.correctionTrigger.push(...(triggersOf.get(correction.id) ?? []));
+    rowsByLevel.set(makeMethodId, levelRows);
+  }
+  return { flows: byLevel, rows: rowsByLevel };
+}
+
+/**
+ * The correction snapshots of job make-method levels, by level id. A job
+ * correction holds its operations and materials as a `definition`, so the
+ * names of what it names are read here, apart from the job's own rows.
+ */
+async function readJobCorrections(
+  db: Kysely<KyselyDatabase>,
+  levelIds: readonly string[],
+  companyId: string,
+  labels: MethodLabels
+): Promise<Map<string, MethodFlowCorrection[]>> {
+  const byLevel = new Map<string, MethodFlowCorrection[]>();
+  if (levelIds.length === 0) return byLevel;
+  const corrections = await db
+    .selectFrom("jobCorrection")
+    .select([
+      "id",
+      "jobMakeMethodId",
+      "name",
+      "returnTo",
+      "targetJobOperationId",
+      "maxAttempts",
+      "order",
+      "definition"
+    ])
+    .where("jobMakeMethodId", "in", levelIds)
+    .where("companyId", "=", companyId)
+    .orderBy("order")
+    .orderBy("id")
+    .execute();
+  if (corrections.length === 0) return byLevel;
+  const triggers = await db
+    .selectFrom("jobCorrectionTrigger")
+    .select([
+      "jobCorrectionId",
+      "jobOperationStepId",
+      "listValue",
+      "measurementCondition"
+    ])
+    .where(
+      "jobCorrectionId",
+      "in",
+      corrections.map((row) => row.id)
+    )
+    .where("companyId", "=", companyId)
+    .orderBy("id")
+    .execute();
+  const triggersOf = groupBy(triggers, (row) => row.jobCorrectionId);
+
+  const text = (value: unknown) => (typeof value === "string" ? value : null);
+  const processIds = new Set<string>();
+  const workCenterIds = new Set<string>();
+  const itemIds = new Set<string>();
+  for (const correction of corrections) {
+    const definition = correction.definition as JobCorrectionDefinition;
+    const list = byLevel.get(correction.jobMakeMethodId) ?? [];
+    byLevel.set(correction.jobMakeMethodId, list);
+    const operations = (definition.operations ?? []).map((entry, index) => {
+      const operation = entry.operation;
+      const processId = text(operation.processId);
+      const workCenterId = text(operation.workCenterId);
+      if (processId && !labels.processes[processId]) processIds.add(processId);
+      if (workCenterId && !labels.workCenters[workCenterId]) {
+        workCenterIds.add(workCenterId);
+      }
+      return {
+        key: entry.key,
+        order: index + 1,
+        operationOrder:
+          operation.operationOrder as MethodFlowCorrection["operations"][number]["operationOrder"],
+        operationType:
+          operation.operationType as MethodFlowCorrection["operations"][number]["operationType"],
+        description: text(operation.description),
+        processId,
+        workCenterId,
+        operationSupplierProcessId: text(operation.operationSupplierProcessId),
+        steps: (entry.steps ?? []).map((step) => ({
+          name: step.row.name as string,
+          type: step.row
+            .type as MethodFlowCorrection["operations"][number]["steps"][number]["type"]
+        })),
+        toolCount: entry.tools?.length ?? 0
+      };
+    });
+    const materials = (definition.materials ?? []).map((material) => {
+      if (!labels.items[material.itemId]) itemIds.add(material.itemId);
+      return {
+        itemId: material.itemId,
+        quantity: Number(material.quantity),
+        operationKey: material.operationKey ?? null
+      };
+    });
+    list.push({
+      id: correction.id,
+      name: correction.name,
+      returnTo: correction.returnTo,
+      targetOperationKey: correction.targetJobOperationId,
+      maxAttempts: correction.maxAttempts,
+      operations,
+      materials,
+      triggers: (triggersOf.get(correction.id) ?? []).map(
+        (trigger): CorrectionTrigger => ({
+          stepId: trigger.jobOperationStepId,
+          listValue: trigger.listValue,
+          measurementCondition: trigger.measurementCondition
+        })
+      )
+    });
+  }
+
+  const [processes, workCenters, items] = await Promise.all([
+    processIds.size === 0
+      ? []
+      : db
+          .selectFrom("process")
+          .select(["id", "name"])
+          .where("id", "in", [...processIds])
+          .where("companyId", "=", companyId)
+          .execute(),
+    workCenterIds.size === 0
+      ? []
+      : db
+          .selectFrom("workCenter")
+          .select(["id", "name"])
+          .where("id", "in", [...workCenterIds])
+          .where("companyId", "=", companyId)
+          .execute(),
+    itemIds.size === 0
+      ? []
+      : db
+          .selectFrom("item")
+          .select([
+            "id",
+            "readableIdWithRevision",
+            "name",
+            "unitOfMeasureCode",
+            "itemTrackingType",
+            "looseKit"
+          ])
+          .where("id", "in", [...itemIds])
+          .where("companyId", "=", companyId)
+          .execute()
+  ]);
+  for (const row of processes) labels.processes[row.id] = row.name;
+  for (const row of workCenters) labels.workCenters[row.id] = row.name;
+  for (const row of items) {
+    // A generated column, so never null in practice; with none, the flow shows the item id.
+    if (row.readableIdWithRevision === null) continue;
+    labels.items[row.id] = {
+      readableIdWithRevision: row.readableIdWithRevision,
+      name: row.name,
+      unitOfMeasureCode: row.unitOfMeasureCode,
+      itemTrackingType: row.itemTrackingType,
+      looseKit: row.looseKit
+    };
+  }
+  return byLevel;
+}
+
+/** The rework that ran from a job's operations, oldest first, with the operations each added. */
+async function readJobRework(
+  db: Kysely<KyselyDatabase>,
+  operationIds: readonly string[],
+  companyId: string
+): Promise<MethodReworkRun[]> {
+  if (operationIds.length === 0) return [];
+  const runs = await db
+    .selectFrom("rework")
+    .select([
+      "id",
+      "triggeredAtJobOperationId",
+      "targetJobOperationId",
+      "jobCorrectionId",
+      "quantity",
+      "reason"
+    ])
+    .where("triggeredAtJobOperationId", "in", operationIds)
+    .where("companyId", "=", companyId)
+    .orderBy("createdAt")
+    .orderBy("id")
+    .execute();
+  if (runs.length === 0) return [];
+  const added = await db
+    .selectFrom("jobOperation")
+    .select(["id", "reworkId"])
+    .where(
+      "reworkId",
+      "in",
+      runs.map((run) => run.id)
+    )
+    .where("companyId", "=", companyId)
+    .orderBy("order")
+    .orderBy("id")
+    .execute();
+  const addedOf = groupBy(added, (row) => row.reworkId as string);
+  return runs.map((run) => ({
+    id: run.id,
+    triggeredAtOperationId: run.triggeredAtJobOperationId,
+    targetOperationId: run.targetJobOperationId,
+    correctionId: run.jobCorrectionId,
+    quantity: Number(run.quantity),
+    reason: run.reason,
+    operationIds: (addedOf.get(run.id) ?? []).map((row) => row.id)
+  }));
+}
+
+/**
+ * The child make-method level of each Make part, by material id. A make
+ * method's material row already holds it as `materialMakeMethodId`.
+ */
+async function readChildMethods(
+  db: Kysely<KyselyDatabase>,
+  type: MethodRootType,
+  materialIds: readonly string[],
+  companyId: string
+): Promise<Record<string, string>> {
+  if (type === "make" || materialIds.length === 0) return {};
+  const children =
+    type === "quote"
+      ? await db
+          .selectFrom("quoteMakeMethod")
+          .select(["id", "parentMaterialId"])
+          .where("parentMaterialId", "in", materialIds)
+          .where("companyId", "=", companyId)
+          .execute()
+      : await db
+          .selectFrom("jobMakeMethod")
+          .select(["id", "parentMaterialId"])
+          .where("parentMaterialId", "in", materialIds)
+          .where("companyId", "=", companyId)
+          .execute();
+  const childOf: Record<string, string> = {};
+  for (const child of children) {
+    if (child.parentMaterialId) childOf[child.parentMaterialId] = child.id;
+  }
+  return childOf;
+}
+
+type KitRow = {
+  kitId: string;
+  itemId: string;
+  quantity: string;
+  label: MethodLabels["items"][string] | null;
+};
+
+/**
+ * The parts inside each kit line, with their labels put into `labels`. A BOM
+ * kit's parts are its child method's materials; a loose kit's are its item's
+ * active method's. One query each.
+ */
+async function readKitContents(
+  db: Kysely<KyselyDatabase>,
+  type: MethodRootType,
+  materials: MethodRow[],
+  companyId: string,
+  labels: MethodLabels
+): Promise<Map<string, Map<string, number>>> {
+  const contents = new Map<string, Map<string, number>>();
+  const add = (row: KitRow) => {
+    if (row.label) labels.items[row.itemId] = row.label;
+    const parts = contents.get(row.kitId) ?? new Map<string, number>();
+    parts.set(row.itemId, (parts.get(row.itemId) ?? 0) + Number(row.quantity));
+    contents.set(row.kitId, parts);
+  };
+  const kitIds = materials.filter((m) => m.kit === true).map((m) => m.id);
+  // Every line, kit lines too: a kit line picked from stock has no method of
+  // its own, so a loose kit item's parts are its only contents.
+  const others = materials.map((m) => ({ id: m.id, itemId: m.itemId }));
+  const t = METHOD_ROOT_TABLES[type];
+  const label = labelOf("items", sql.ref("c.itemId"), sql.ref("c.companyId"));
+
+  const [bom, loose] = await Promise.all([
+    kitIds.length === 0
+      ? { rows: [] as KitRow[] }
+      : type === "make"
+        ? sql<KitRow>`
+            SELECT k.id AS "kitId", c."itemId", c.quantity, ${label} AS label
+            FROM "methodMaterial" k
+            JOIN "methodMaterial" c ON c."makeMethodId" = k."materialMakeMethodId"
+              AND c."companyId" = k."companyId" AND c."methodCorrectionId" IS NULL
+            WHERE k.id = ANY(${kitIds}::text[]) AND k."companyId" = ${companyId}`.execute(
+            db
+          )
+        : sql<KitRow>`
+            SELECT mm."parentMaterialId" AS "kitId", c."itemId", c.quantity, ${label} AS label
+            FROM ${sql.table(t.root)} mm
+            JOIN ${sql.table(t.rows.material)} c
+              ON c.${sql.ref(t.level)} = mm.id AND c."companyId" = mm."companyId"
+            WHERE mm."parentMaterialId" = ANY(${kitIds}::text[]) AND mm."companyId" = ${companyId}`.execute(
+            db
+          ),
+    // A loose kit holds the parts of its item's newest Active method.
+    others.length === 0
+      ? { rows: [] as KitRow[] }
+      : sql<KitRow>`
+          SELECT l.id AS "kitId", c."itemId", c.quantity, ${label} AS label
+          FROM jsonb_to_recordset(${JSON.stringify(others)}::jsonb) AS l(id text, "itemId" text)
+          JOIN item i ON i.id = l."itemId" AND i."companyId" = ${companyId} AND i."looseKit"
+          JOIN LATERAL (
+            SELECT id FROM "makeMethod"
+            WHERE "itemId" = i.id AND "companyId" = ${companyId} AND status = 'Active'
+            ORDER BY version DESC LIMIT 1
+          ) am ON true
+          JOIN "methodMaterial" c ON c."makeMethodId" = am.id
+            AND c."companyId" = ${companyId} AND c."methodCorrectionId" IS NULL`.execute(
+          db
+        )
+  ]);
+  for (const row of bom.rows) add(row);
+  const fromBom = new Set(contents.keys());
+  for (const row of loose.rows) if (!fromBom.has(row.kitId)) add(row);
+  return contents;
+}
+
+type TrackedIssuedRow = {
+  materialId: string;
+  readableId: string;
+  quantity: number;
+};
+
+async function readJobRecorded(
+  db: Kysely<KyselyDatabase>,
+  operationIds: string[],
+  stepIds: string[],
+  materials: MethodRow[],
+  companyId: string
+): Promise<MethodRecorded> {
+  const materialIds = materials.map((m) => m.id);
+  const [events, records, tracked] = await Promise.all([
+    operationIds.length === 0
+      ? { rows: [] as { id: string }[] }
+      : sql<{ id: string }>`
+          SELECT DISTINCT "jobOperationId" AS id FROM "productionEvent"
+          WHERE "jobOperationId" = ANY(${operationIds}::text[]) AND "companyId" = ${companyId}
+          UNION
+          SELECT DISTINCT "jobOperationId" FROM "productionQuantity"
+          WHERE "jobOperationId" = ANY(${operationIds}::text[]) AND "companyId" = ${companyId}`.execute(
+          db
+        ),
+    stepIds.length === 0
+      ? { rows: [] as { id: string }[] }
+      : sql<{ id: string }>`
+          SELECT DISTINCT "jobOperationStepId" AS id FROM "jobOperationStepRecord"
+          WHERE "jobOperationStepId" = ANY(${stepIds}::text[]) AND "companyId" = ${companyId}`.execute(
+          db
+        ),
+    // What a Consume scanned into each line, less what an Unconsume gave
+    // back; a scrapped lot or serial is no longer in the unit. Each activity
+    // names its line in the "Job Material" attribute (GIN-indexed).
+    materialIds.length === 0
+      ? { rows: [] as TrackedIssuedRow[] }
+      : sql<TrackedIssuedRow>`
+          WITH line AS (SELECT unnest(${materialIds}::text[]) AS id),
+          moved AS (
+            SELECT line.id AS "materialId", i."trackedEntityId", i.quantity
+            FROM line
+            JOIN "trackedActivity" ta ON ta."companyId" = ${companyId} AND ta.type = 'Consume'
+              AND ta.attributes @> jsonb_build_object('Job Material', line.id)
+            JOIN "trackedActivityInput" i ON i."trackedActivityId" = ta.id AND i."companyId" = ta."companyId"
+            UNION ALL
+            SELECT line.id, o."trackedEntityId", -o.quantity
+            FROM line
+            JOIN "trackedActivity" ta ON ta."companyId" = ${companyId} AND ta.type = 'Unconsume'
+              AND ta.attributes @> jsonb_build_object('Job Material', line.id)
+            JOIN "trackedActivityOutput" o ON o."trackedActivityId" = ta.id AND o."companyId" = ta."companyId"
+          )
+          SELECT m."materialId", COALESCE(te."readableId", te.id) AS "readableId",
+            SUM(m.quantity)::float8 AS quantity
+          FROM moved m
+          JOIN "trackedEntity" te ON te.id = m."trackedEntityId" AND te."companyId" = ${companyId}
+          WHERE te.status <> 'Scrapped'
+          GROUP BY m."materialId", te.id, te."readableId"
+          HAVING SUM(m.quantity) > 0
+          ORDER BY m."materialId", 2, te.id`.execute(db)
+  ]);
+  const trackedIssued = new Map(
+    [...groupBy(tracked.rows, (row) => row.materialId)].map(([id, rows]) => [
+      id,
+      rows.map((row) => ({
+        readableId: row.readableId,
+        quantity: Number(row.quantity)
+      }))
+    ])
+  );
+  return {
+    operationIdsWithEvents: new Set(events.rows.map((row) => row.id)),
+    stepIdsWithRecords: new Set(records.rows.map((row) => row.id)),
+    materialIssued: new Map(
+      materials
+        .filter((m) => Number(m.quantityIssued ?? 0) > 0)
+        .map((m) => [m.id, Number(m.quantityIssued)])
+    ),
+    trackedIssued
+  };
+}
+
+/**
+ * Lock the rows a changeset touches, in id order, one statement per table.
+ * Taken after the root lock and before the document read, so the planner
+ * decides on committed values: a floor writer (a step record, an issue) that
+ * holds one of these rows finishes first, and its row is then read.
+ */
+export async function lockMethodRows(
+  tx: Kysely<KyselyDatabase>,
+  root: MethodRoot,
+  changes: readonly MethodChange[],
+  companyId: string
+): Promise<void> {
+  const t = METHOD_ROOT_TABLES[root.type];
+  const lineages = new Map<MethodRowEntity, Set<string>>();
+  for (const change of changes) {
+    if (change.op === "create") continue;
+    const entity =
+      change.entity === "workInstruction" ? "operation" : change.entity;
+    if (!(METHOD_ROW_ENTITIES as readonly string[]).includes(entity)) continue;
+    const set = lineages.get(entity as MethodRowEntity) ?? new Set<string>();
+    set.add(change.lineageId);
+    lineages.set(entity as MethodRowEntity, set);
+  }
+  const correction = correctionFilter(root, "o.");
+  const levelOperations = sql`SELECT o.id FROM ${sql.table(t.rows.operation)} o
+    WHERE o.${sql.ref(t.level)} = ${root.id} AND o."companyId" = ${companyId} ${correction}`;
+  const scope: Record<MethodRowEntity, ReturnType<typeof sql>> = {
+    operation: sql`r.id IN (${levelOperations})`,
+    material: sql`r.${sql.ref(t.level)} = ${root.id} ${correctionFilter(root, "r.")}`,
+    step: sql`r."operationId" IN (${levelOperations})`,
+    parameter: sql`r."operationId" IN (${levelOperations})`,
+    tool: sql`r."operationId" IN (${levelOperations})`,
+    slide: sql`r."stepId" IN (SELECT s.id FROM ${sql.table(t.rows.step)} s
+      WHERE s."operationId" IN (${levelOperations}))`
+  };
+  for (const entity of METHOD_ROW_ENTITIES) {
+    const ids = lineages.get(entity);
+    if (!ids) continue;
+    await sql`
+      SELECT r.id FROM ${sql.table(t.rows[entity])} r
+      WHERE r."lineageId" = ANY(${[...ids]}::text[]) AND r."companyId" = ${companyId}
+        AND ${scope[entity]}
+      ORDER BY r.id
+      FOR UPDATE
+    `.execute(tx);
+  }
+}
+
+/**
+ * The open jobs of a released version's item that run an older version, or
+ * name none, one page at a time by job method id, each with the merge an
+ * upgrade would apply. Reads the page's methods in one batch and the
+ * snapshots once. Null when the version has no snapshot.
+ */
+export async function getMethodRollout(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  {
+    makeMethodId,
+    after,
+    limit
+  }: { makeMethodId: string; after?: string; limit: number }
+): Promise<{
+  target: {
+    makeMethodId: string;
+    itemId: string;
+    version: number;
+    versionLabel: string | null;
+  };
+  jobs: MethodRolloutJob[];
+  nextAfter: string | null;
+} | null> {
+  const target = await db
+    .selectFrom("methodVersionSnapshot as s")
+    .innerJoin("makeMethod as m", (join) =>
+      join
+        .onRef("m.id", "=", "s.makeMethodId")
+        .onRef("m.companyId", "=", "s.companyId")
+    )
+    .select(["s.id", "s.itemId", "s.version", "s.snapshot", "m.versionLabel"])
+    .where("s.makeMethodId", "=", makeMethodId)
+    .where("s.companyId", "=", companyId)
+    .executeTakeFirst();
+  if (!target) return null;
+
+  const { rows } = await sql<{
+    jobMakeMethodId: string;
+    jobId: string;
+    readableId: string;
+    status: string;
+    revision: number;
+    baseSnapshotId: string | null;
+    fromVersion: number | null;
+    fromVersionLabel: string | null;
+  }>`
+    SELECT jm.id AS "jobMakeMethodId", jm."jobId", j."jobId" AS "readableId",
+      j.status::text AS status, jm.revision,
+      s.id AS "baseSnapshotId", s.version AS "fromVersion",
+      fm."versionLabel" AS "fromVersionLabel"
+    FROM "jobMakeMethod" jm
+    JOIN job j ON j.id = jm."jobId" AND j."companyId" = jm."companyId"
+    LEFT JOIN "methodVersionSnapshot" s ON s.id = jm."sourceSnapshotId"
+      AND s."companyId" = jm."companyId" AND s."itemId" = jm."itemId"
+    LEFT JOIN "makeMethod" fm ON fm.id = s."makeMethodId" AND fm."companyId" = s."companyId"
+    WHERE jm."companyId" = ${companyId} AND jm."itemId" = ${target.itemId}
+      AND jm."parentMaterialId" IS NULL
+      AND j.status::text <> ALL(${[...jobStatus.sets.locked]}::text[])
+      AND (s.id IS NULL OR s.version < ${target.version})
+      ${after ? sql`AND jm.id > ${after}` : sql``}
+    ORDER BY jm.id
+    LIMIT ${limit + 1}
+  `.execute(db);
+  const page = rows.slice(0, limit);
+  const baseIds = [...new Set(page.flatMap((row) => row.baseSnapshotId ?? []))];
+  const [bases, documents] = await Promise.all([
+    baseIds.length === 0
+      ? []
+      : db
+          .selectFrom("methodVersionSnapshot")
+          .select(["id", "snapshot"])
+          .where("id", "in", baseIds)
+          .where("companyId", "=", companyId)
+          .execute(),
+    readMethodDocuments(
+      db,
+      "job",
+      page.map((row) => row.jobMakeMethodId),
+      companyId
+    )
+  ]);
+  const baseOf = new Map(
+    bases.map((row) => [row.id, row.snapshot as MethodSnapshot])
+  );
+  const theirs = target.snapshot as MethodSnapshot;
+
+  const jobs = page.flatMap((row): MethodRolloutJob[] => {
+    const doc = documents.get(row.jobMakeMethodId);
+    if (!doc) return [];
+    const base = row.baseSnapshotId
+      ? baseOf.get(row.baseSnapshotId)
+      : undefined;
+    const merge = base ? mergeMethodUpgrade(base, theirs, doc) : null;
+    return [
+      {
+        jobId: row.jobId,
+        readableId: row.readableId,
+        status: row.status,
+        jobMakeMethodId: row.jobMakeMethodId,
+        revision: Number(row.revision),
+        fromVersion: base ? Number(row.fromVersion) : null,
+        fromVersionLabel: base ? row.fromVersionLabel : null,
+        state: methodRolloutState(doc, merge),
+        changeCount: merge?.changes.length ?? 0,
+        conflicts: merge?.conflicts ?? []
+      }
+    ];
+  });
+  return {
+    target: {
+      makeMethodId,
+      itemId: target.itemId,
+      version: Number(target.version),
+      versionLabel: target.versionLabel
+    },
+    jobs,
+    nextAfter:
+      rows.length > limit ? page[page.length - 1]!.jobMakeMethodId : null
+  };
+}
+
+/**
+ * Queues one upgrade per job to a released version, the jobs of the version's
+ * item only, and returns at once. `upgradeJobMethods` and the rollout of a
+ * Patch release both queue through it.
+ */
+export async function queueJobMethodUpgrades(
+  db: Kysely<KyselyDatabase>,
+  input: {
+    makeMethodId: string;
+    jobs: { jobId: string; expectedRevision: number }[];
+    keepJobOnConflict: boolean;
+    userId: string;
+    companyId: string;
+  }
+): Promise<{ queued: string[]; notFound: string[] }> {
+  if (input.jobs.length === 0) return { queued: [], notFound: [] };
+  const found = await db
+    .selectFrom("jobMakeMethod as jm")
+    .innerJoin("methodVersionSnapshot as s", (join) =>
+      join
+        .onRef("s.itemId", "=", "jm.itemId")
+        .onRef("s.companyId", "=", "jm.companyId")
+        .on("s.makeMethodId", "=", input.makeMethodId)
+    )
+    .select(["jm.jobId", "s.id as snapshotId"])
+    .where(
+      "jm.jobId",
+      "in",
+      input.jobs.map((j) => j.jobId)
+    )
+    .where("jm.parentMaterialId", "is", null)
+    .where("jm.companyId", "=", input.companyId)
+    .execute();
+  const snapshotOf = new Map(found.map((r) => [r.jobId, r.snapshotId]));
+  const queued = input.jobs.filter((j) => snapshotOf.has(j.jobId));
+  if (queued.length > 0) {
+    // Each attempt is its own event; the commit's key, the job and the
+    // version, makes sure only one of them upgrades the job.
+    await inngest.send(
+      queued.map((job) => ({
+        id: `method-upgrade:${job.jobId}:${snapshotOf.get(job.jobId)}:${job.expectedRevision}:${input.keepJobOnConflict}`,
+        name: "carbon/method-upgrade" as const,
+        data: {
+          ...job,
+          makeMethodId: input.makeMethodId,
+          keepJobOnConflict: input.keepJobOnConflict,
+          userId: input.userId,
+          companyId: input.companyId
+        }
+      }))
+    );
+  }
+  return {
+    queued: queued.map((j) => j.jobId),
+    notFound: input.jobs
+      .filter((j) => !snapshotOf.has(j.jobId))
+      .map((j) => j.jobId)
+  };
+}
+
+/**
+ * After a Patch release, upgrades the open jobs made from the version it
+ * replaced that take it as it is (`ready`, `ready_unstarted`). A job that
+ * needs review, or names no version, is left for Roll Out to Jobs. Answers
+ * how many were queued and how many need review.
+ */
+export async function rollOutPatchRelease(
+  db: Kysely<KyselyDatabase>,
+  input: {
+    makeMethodId: string;
+    replacedVersion: number;
+    userId: string;
+    companyId: string;
+  }
+): Promise<{ upgraded: number; needsReview: number }> {
+  const ready: { jobId: string; expectedRevision: number }[] = [];
+  let needsReview = 0;
+  let after: string | undefined;
+  do {
+    const page = await getMethodRollout(db, input.companyId, {
+      makeMethodId: input.makeMethodId,
+      after,
+      limit: 100
+    });
+    if (!page) break;
+    for (const job of page.jobs) {
+      if (job.fromVersion !== input.replacedVersion) continue;
+      if (job.state === "ready" || job.state === "ready_unstarted") {
+        ready.push({ jobId: job.jobId, expectedRevision: job.revision });
+      } else if (job.state === "needs_review") {
+        needsReview += 1;
+      }
+    }
+    after = page.nextAfter ?? undefined;
+  } while (after);
+  let upgraded = 0;
+  for (let i = 0; i < ready.length; i += 100) {
+    const { queued } = await queueJobMethodUpgrades(db, {
+      makeMethodId: input.makeMethodId,
+      jobs: ready.slice(i, i + 100),
+      keepJobOnConflict: false,
+      userId: input.userId,
+      companyId: input.companyId
+    });
+    upgraded += queued.length;
+  }
+  return { upgraded, needsReview };
+}
+
+/** Why a job cannot take a released version as it is. */
+export type MethodUpgradeRefusal =
+  | { ok: false; error: "no_base"; message: string }
+  | { ok: false; error: "stale"; head: number }
+  | { ok: false; error: "needs_review"; conflicts: UpgradeConflict[] };
+
+/**
+ * Brings an open job's method up to a released version of its item: a
+ * three-way merge from the version it was copied from, committed as one
+ * `Upgrade` revision that keeps every row the two share. Conflicts refuse the
+ * upgrade unless `keepJobOnConflict`, which keeps the job's side and records
+ * each as an exception. Safe to retry: the key is the job and the version.
+ */
+export async function upgradeJobMethod(
+  db: Kysely<KyselyDatabase>,
+  input: {
+    jobId: string;
+    makeMethodId: string;
+    expectedRevision: number;
+    keepJobOnConflict: boolean;
+    userId: string;
+    companyId: string;
+  }
+): Promise<MethodCommitResult | MethodUpgradeRefusal> {
+  const { companyId } = input;
+  const row = await db
+    .selectFrom("jobMakeMethod as jm")
+    .innerJoin("methodVersionSnapshot as to", (join) =>
+      join
+        .onRef("to.itemId", "=", "jm.itemId")
+        .onRef("to.companyId", "=", "jm.companyId")
+        .on("to.makeMethodId", "=", input.makeMethodId)
+    )
+    .leftJoin("methodVersionSnapshot as from", (join) =>
+      join
+        .onRef("from.id", "=", "jm.sourceSnapshotId")
+        .onRef("from.companyId", "=", "jm.companyId")
+        .onRef("from.itemId", "=", "jm.itemId")
+    )
+    .select([
+      "jm.id as rootId",
+      "to.id as toSnapshotId",
+      "to.version as toVersion",
+      "to.snapshot as theirs",
+      "from.id as fromSnapshotId",
+      "from.snapshot as base"
+    ])
+    .where("jm.jobId", "=", input.jobId)
+    .where("jm.parentMaterialId", "is", null)
+    .where("jm.companyId", "=", companyId)
+    .executeTakeFirst();
+  if (!row) return { ok: false, error: "not_found" };
+  const idempotencyKey = `upgrade:${input.jobId}:${row.toSnapshotId}`;
+  // A retry after the commit finds it by its key, before the job is read again.
+  const done = await revisionByKey(db, companyId, idempotencyKey);
+  if (done) {
+    return {
+      ok: true,
+      revision: done.revision,
+      changes: done.changes,
+      created: {},
+      replayed: true
+    };
+  }
+  if (!row.fromSnapshotId || !row.base) {
+    return {
+      ok: false,
+      error: "no_base",
+      message: "This job names no released version to upgrade from"
+    };
+  }
+
+  const root: MethodRoot = { type: "job", id: row.rootId };
+  const doc = await readMethodDocument(db, root, companyId);
+  if (!doc) return { ok: false, error: "not_found" };
+  if (doc.root.revision !== input.expectedRevision) {
+    return { ok: false, error: "stale", head: doc.root.revision };
+  }
+  const merge = mergeMethodUpgrade(
+    row.base as MethodSnapshot,
+    row.theirs as MethodSnapshot,
+    doc
+  );
+  if (merge.conflicts.length > 0 && !input.keepJobOnConflict) {
+    return { ok: false, error: "needs_review", conflicts: merge.conflicts };
+  }
+  const fromSnapshotId = row.fromSnapshotId;
+  return withTransaction(db, async (trx) => {
+    const committed = await commitMethodChange(trx, {
+      root,
+      baseRevision: input.expectedRevision,
+      changes: merge.changes,
+      message: `Upgrade to version ${row.toVersion}`,
+      source: "Upgrade",
+      idempotencyKey,
+      userId: input.userId,
+      companyId,
+      upgrade: {
+        fromSnapshotId,
+        toSnapshotId: row.toSnapshotId,
+        exceptions: merge.conflicts.map((c) => c.message)
+      }
+    });
+    if (!committed.ok) return committed;
+    // A snapshot does not hold the operation versions: the job takes them
+    // from the released method, operation by operation.
+    await trx
+      .updateTable("jobOperation as jo")
+      .from("methodOperation as mo")
+      .set((eb) => ({ operationVersion: eb.ref("mo.operationVersion") }))
+      .whereRef("mo.lineageId", "=", "jo.lineageId")
+      .whereRef("mo.companyId", "=", "jo.companyId")
+      .where("mo.makeMethodId", "=", input.makeMethodId)
+      .where("jo.jobMakeMethodId", "=", row.rootId)
+      .where("jo.companyId", "=", companyId)
+      .execute();
+    return committed;
+  });
+}
+
+export type MethodCommitResult =
+  | {
+      ok: true;
+      revision: number;
+      changes: RevisionChange[];
+      created: MethodPlan["created"];
+      /** True when an earlier call with the same idempotency key made the commit. */
+      replayed: boolean;
+      /** The release-control warning, when the company warns rather than refuses. */
+      warning?: string;
+    }
+  | {
+      ok: false;
+      error: "revision_conflict";
+      head: number;
+      commits: MethodCommitSummary[];
+      conflicts: MethodConflict[];
+    }
+  | { ok: false; error: "change_refused"; refusals: MethodRefusal[] }
+  | { ok: false; error: "method_not_editable"; message: string }
+  /** A release request waits on the version: withdraw it to change the version. */
+  | { ok: false; error: "release_pending"; message: string }
+  | { ok: false; error: "idempotency_key_reused" }
+  | { ok: false; error: "not_found" };
+
+/** Carries a refused commit out of its savepoint, so the revision bump rolls back. */
+class MethodCommitRefused extends Error {
+  constructor(readonly result: Extract<MethodCommitResult, { ok: false }>) {
+    super(result.error);
+  }
+}
+
+/**
+ * Run `fn` in its own transaction, or in a savepoint of the caller's: a throw
+ * then undoes only this commit, and the caller's transaction goes on.
+ */
+async function inSavepoint<T>(
+  db: Kysely<KyselyDatabase>,
+  fn: (tx: Kysely<KyselyDatabase>) => Promise<T>
+): Promise<T> {
+  if (!db.isTransaction) return db.transaction().execute(fn);
+  await sql`SAVEPOINT method_commit`.execute(db);
+  try {
+    const result = await fn(db);
+    await sql`RELEASE SAVEPOINT method_commit`.execute(db);
+    return result;
+  } catch (error) {
+    await sql`ROLLBACK TO SAVEPOINT method_commit`.execute(db);
+    throw error;
+  }
+}
+
+/**
+ * Lock the method's parent `FOR SHARE` (the job, the quote, or the item of a
+ * make method) so its status cannot move while the commit runs. It is taken
+ * before the revision root, the order a method import takes the item and its
+ * make methods in, so the two never wait on each other.
+ */
+async function lockMethodParent(
+  tx: Kysely<KyselyDatabase>,
+  root: MethodRoot,
+  companyId: string
+) {
+  const parent =
+    root.type === "job" ? "job" : root.type === "quote" ? "quote" : "item";
+  const fk = `${parent}Id`;
+  await sql`
+    SELECT 1 FROM ${sql.table(METHOD_ROOT_TABLES[root.type].root)} m
+    JOIN ${sql.table(parent)} p ON p.id = m.${sql.ref(fk)} AND p."companyId" = m."companyId"
+    WHERE m.id = ${root.id} AND m."companyId" = ${companyId}
+    FOR SHARE OF p`.execute(tx);
+}
+
+/**
+ * Why the method may not take commits, or null, read under the parent and
+ * root locks the commit already holds. An item method
+ * takes commits while Draft, outside a locked change notice, and past the
+ * release control; a quote's while the quote is Draft; a job's until it is
+ * Completed, Cancelled or Closed.
+ */
+async function methodNotEditable(
+  tx: Kysely<KyselyDatabase>,
+  root: MethodRoot,
+  companyId: string
+): Promise<{
+  refusal: string | null;
+  warning?: string;
+  releasePending?: true;
+}> {
+  if (root.type === "quote" || root.type === "job") {
+    const parent = root.type === "job" ? "job" : "quote";
+    const { rows } = await sql<{ status: string }>`
+      SELECT p.status::text AS status
+      FROM ${sql.table(METHOD_ROOT_TABLES[root.type].root)} m
+      JOIN ${sql.table(parent)} p ON p.id = m.${sql.ref(`${parent}Id`)} AND p."companyId" = m."companyId"
+      WHERE m.id = ${root.id} AND m."companyId" = ${companyId}`.execute(tx);
+    const status = rows[0]?.status;
+    if (root.type === "quote") {
+      return {
+        refusal:
+          status === "Draft"
+            ? null
+            : "A quote's method changes only while the quote is Draft"
+      };
+    }
+    return {
+      refusal:
+        status && !jobStatus.is("locked", status as never)
+          ? null
+          : "A job's method does not change once the job is Completed, Cancelled or Closed"
+    };
+  }
+
+  return (
+    (await makeMethodsNotEditable(tx, [root.id], companyId)).get(root.id) ?? {
+      refusal: "The method is not found"
+    }
+  );
+}
+
+/**
+ * Why an item make method takes no commits: `status` (Active or Archived),
+ * `releasePending`, `changeNoticeApproval` (its notice waits on approval at
+ * Engineering Complete), `changeNoticeLocked` (its notice is in
+ * Implementation or closed), `changeNoticeUnreadable` (its notice could not
+ * be read: fail closed) or `revisionLock` (a Production revision under
+ * `enforce`).
+ */
+export type MethodLockReason =
+  | "status"
+  | "releasePending"
+  | "changeNoticeApproval"
+  | "changeNoticeLocked"
+  | "changeNoticeUnreadable"
+  | "revisionLock";
+
+type MethodEditability = {
+  refusal: string | null;
+  reason?: MethodLockReason;
+  warning?: string;
+  releasePending?: true;
+  /** The change notice that owns the Draft, locked or not. */
+  changeNotice?: {
+    id: string;
+    readableId: string | null;
+    status: string | null;
+  };
+};
+
+/**
+ * `methodNotEditable` for several item make methods, in a fixed number of
+ * reads: make method id -> why it may not take a write, or null. A version
+ * takes writes while Draft, not waiting on its release, outside a locked
+ * change notice, and past the release control. A missing id has no entry.
+ * Read it under the versions' row locks: a release request is inserted under
+ * them, so it lands before the read or after the write.
+ */
+export async function makeMethodsNotEditable(
+  tx: Kysely<KyselyDatabase>,
+  makeMethodIds: readonly string[],
+  companyId: string
+): Promise<Map<string, MethodEditability>> {
+  const ids = [...new Set(makeMethodIds)];
+  const result = new Map<string, MethodEditability>();
+  if (ids.length === 0) return result;
+  const { rows } = await sql<{
+    id: string;
+    status: string;
+    changeOrderId: string | null;
+    changeOrderStatus: string | null;
+    changeOrderReadableId: string | null;
+    revisionStatus: ItemRevisionStatus | null;
+    releaseControl: ReleaseControl | null;
+  }>`
+    SELECT m.id, m.status::text AS status, m."changeOrderId", co.status::text AS "changeOrderStatus",
+      co."changeOrderId" AS "changeOrderReadableId",
+      i."revisionStatus", cs."plmReleaseControl"::text AS "releaseControl"
+    FROM "makeMethod" m
+    JOIN item i ON i.id = m."itemId" AND i."companyId" = m."companyId"
+    LEFT JOIN "changeOrder" co ON co.id = m."changeOrderId" AND co."companyId" = m."companyId"
+    LEFT JOIN "companySettings" cs ON cs.id = m."companyId"
+    WHERE m.id IN (${sql.join(ids)}) AND m."companyId" = ${companyId}`.execute(
+    tx
+  );
+  const drafts = rows.filter((method) => method.status === "Draft");
+  // The approver approves the version they reviewed: it holds still until
+  // they decide or the author withdraws.
+  const pending = new Set(
+    (
+      await pendingMethodReleases(
+        tx,
+        drafts.map((method) => method.id),
+        companyId
+      )
+    ).map((method) => method.makeMethodId)
+  );
+  const noticeLocks = await getChangeNoticeEngineeringLocks(
+    companyId,
+    drafts.flatMap((method) =>
+      method.changeOrderId
+        ? [{ id: method.changeOrderId, status: method.changeOrderStatus }]
+        : []
+    )
+  );
+  for (const method of rows) {
+    if (method.status !== "Draft") {
+      result.set(method.id, {
+        refusal:
+          "An Active or Archived version does not change: make a new version",
+        reason: "status"
+      });
+      continue;
+    }
+    const changeNotice = method.changeOrderId
+      ? {
+          id: method.changeOrderId,
+          readableId: method.changeOrderReadableId,
+          status: method.changeOrderStatus
+        }
+      : undefined;
+    if (pending.has(method.id)) {
+      result.set(method.id, {
+        refusal: RELEASE_PENDING_MESSAGE,
+        reason: "releasePending",
+        releasePending: true,
+        changeNotice
+      });
+      continue;
+    }
+    if (changeNotice && !changeNotice.status) {
+      // Fail closed: a notice that cannot be read cannot prove the Draft free.
+      result.set(method.id, {
+        refusal: "The change notice that owns this Draft could not be read",
+        reason: "changeNoticeUnreadable",
+        changeNotice
+      });
+      continue;
+    }
+    const locked = changeNotice ? noticeLocks.get(changeNotice.id) : null;
+    if (changeNotice && locked) {
+      result.set(method.id, {
+        refusal: locked,
+        // Past engineering, or waiting on its approval at Engineering Complete.
+        reason: canEditChangeNoticeEngineering(changeNotice.status)
+          ? "changeNoticeApproval"
+          : "changeNoticeLocked",
+        changeNotice
+      });
+      continue;
+    }
+    const verdict = getLockVerdict({
+      isLocked: method.revisionStatus === "Production",
+      releaseControl: method.releaseControl ?? "enforce"
+    });
+    result.set(
+      method.id,
+      verdict.ok
+        ? {
+            refusal: null,
+            warning: verdict.warn ? verdict.message : undefined,
+            changeNotice
+          }
+        : {
+            refusal: verdict.message ?? LOCKED_REVISION_MESSAGE,
+            reason: "revisionLock",
+            changeNotice
+          }
+    );
+  }
+  return result;
+}
+
+/** The version a write into `targetId` takes: the make method itself, or the item's `activeMakeMethods` version. */
+async function methodTargetId(
+  db: Kysely<KyselyDatabase>,
+  targetId: string,
+  companyId: string
+): Promise<string | null> {
+  if (isMakeMethodId(targetId)) return targetId;
+  const active = await db
+    .selectFrom("activeMakeMethods")
+    .select("id")
+    .where("itemId", "=", targetId)
+    .where("companyId", "=", companyId)
+    .executeTakeFirst();
+  return active?.id ?? null;
+}
+
+/**
+ * Why a get-method may not write into an item's make method version, or null:
+ * the commit's own predicate (`methodNotEditable`), so an Active or Archived
+ * version and a Draft waiting on its release are refused as a commit is. The
+ * target is `targetId` itself, or the version an item target's copy writes
+ * (`activeMakeMethods`). Run it in the copy's transaction: it takes the
+ * version's row lock first, as a commit's revision bump does, so a release
+ * request lands before the check or after the copy.
+ */
+export async function methodCopyTargetRefusal(
+  tx: Kysely<KyselyDatabase>,
+  targetId: string,
+  companyId: string
+): Promise<string | null> {
+  const makeMethodId = await methodTargetId(tx, targetId, companyId);
+  // No version to write into: the copy itself says so.
+  if (!makeMethodId) return null;
+  await tx
+    .selectFrom("makeMethod")
+    .select("id")
+    .where("id", "=", makeMethodId)
+    .where("companyId", "=", companyId)
+    .forUpdate()
+    .execute();
+  const editable = await methodNotEditable(
+    tx,
+    { type: "make", id: makeMethodId },
+    companyId
+  );
+  return editable.refusal;
+}
+
+/**
+ * Whether an item make method takes commits, for the method editor to show
+ * the lock a commit enforces: the commit's own rule (`makeMethodsNotEditable`),
+ * read without the row locks, so a hint; the commit decides. Null when the
+ * version is not found.
+ */
+export async function getMakeMethodEditability(
+  db: Kysely<KyselyDatabase>,
+  makeMethodId: string,
+  companyId: string
+) {
+  const verdict = (
+    await makeMethodsNotEditable(db, [makeMethodId], companyId)
+  ).get(makeMethodId);
+  if (!verdict) return null;
+  return {
+    editable: verdict.refusal === null,
+    reason: verdict.reason ?? null,
+    message: verdict.refusal,
+    warning: verdict.warning ?? null,
+    changeNotice: verdict.changeNotice ?? null
+  };
+}
+
+/**
+ * The backstop of a get-method into an item make method version, whoever
+ * calls it: under the version's row lock, an Active or Archived version, a
+ * Draft waiting on its release and a Draft its change notice locks take no
+ * copy (`makeMethodsNotEditable`), nor does one with content whose item an
+ * approval rule covers: a new version and an empty one take it. The revision lock stays the operation's
+ * (`checkRevisionLock` in `copyMethod`): release control `warn` lets a copy
+ * through with a notice, and a new version is drafted from a released one.
+ */
+export async function requireMethodCopyTarget(
+  trx: Kysely<KyselyDatabase>,
+  makeMethodId: string,
+  companyId: string
+) {
+  await trx
+    .selectFrom("makeMethod")
+    .select("id")
+    .where("id", "=", makeMethodId)
+    .where("companyId", "=", companyId)
+    .forUpdate()
+    .execute();
+  const verdict = (
+    await makeMethodsNotEditable(trx, [makeMethodId], companyId)
+  ).get(makeMethodId);
+  if (!verdict) throw new NotFoundError({ message: "Method not found" });
+  if (!verdict.refusal || verdict.reason === "revisionLock") {
+    const guarded = await approvalGuardedMethods(
+      trx,
+      [makeMethodId],
+      companyId,
+      { withContent: true }
+    );
+    if (guarded.length > 0) throw approvalSkippedRefusal(guarded);
+    return;
+  }
+  if (verdict.releasePending) {
+    throw new MethodReleasePending({
+      message: verdict.refusal,
+      error: "release_pending"
+    });
+  }
+  throw new RuleError({ message: verdict.refusal });
+}
+
+/**
+ * Of item make methods, the ones whose item an approval rule covers, with the
+ * item's part number: no write reaches them but an approved request. With
+ * `withContent`, only those that hold an operation or a part: a copy or an
+ * import may fill an empty version, whose release is still approved. Read it
+ * under the versions' row locks, so the content is what the write would meet.
+ */
+export async function approvalGuardedMethods(
+  db: Kysely<KyselyDatabase>,
+  makeMethodIds: readonly string[],
+  companyId: string,
+  { withContent = false }: { withContent?: boolean } = {}
+): Promise<{ makeMethodId: string; itemId: string; readableId: string }[]> {
+  if (makeMethodIds.length === 0) return [];
+  const { rows } = await sql<{
+    makeMethodId: string;
+    itemId: string;
+    readableId: string;
+    hasContent: boolean;
+  }>`
+    SELECT m.id AS "makeMethodId", m."itemId",
+      coalesce(i."readableIdWithRevision", i."readableId") AS "readableId",
+      (EXISTS (SELECT 1 FROM "methodOperation" o
+         WHERE o."makeMethodId" = m.id AND o."companyId" = m."companyId")
+       OR EXISTS (SELECT 1 FROM "methodMaterial" l
+         WHERE l."makeMethodId" = m.id AND l."companyId" = m."companyId")) AS "hasContent"
+    FROM "makeMethod" m
+    JOIN item i ON i.id = m."itemId" AND i."companyId" = m."companyId"
+    WHERE m.id = ANY(${[...new Set(makeMethodIds)]}::text[])
+      AND m."companyId" = ${companyId}
+    ORDER BY m.id`.execute(db);
+  const candidates = withContent ? rows.filter((m) => m.hasContent) : rows;
+  const covered = await itemsUnderMethodChangeRule(
+    getCarbonServiceRole(),
+    companyId,
+    candidates.map((method) => method.itemId)
+  );
+  if (covered.error) {
+    throw new InternalError({
+      message: "Failed to read the method approval rule",
+      cause: covered.error
+    });
+  }
+  return candidates
+    .filter((method) => covered.data.has(method.itemId))
+    .map(({ hasContent: _, ...method }) => method);
+}
+
+/** Why a write that would skip a change request is refused: the items it meets, and the way to do it. */
+export const approvalSkippedMessage = (
+  guarded: readonly { readableId: string }[]
+) =>
+  `Changes to ${[...new Set(guarded.map((m) => m.readableId))].join(", ")} need approval. Make the change in the method editor and submit it for approval.`;
+
+export const approvalSkippedRefusal = (
+  guarded: readonly { readableId: string }[]
+) =>
+  new MethodApprovalRequired({
+    message: approvalSkippedMessage(guarded),
+    error: "approval_required"
+  });
+
+/** The (entity, lineage, field) each change writes, to match against later commits. */
+function touchedFields(changes: readonly MethodChange[]) {
+  const touched: { entity: MethodEntity; lineageId: string; field: string }[] =
+    [];
+  for (const change of changes) {
+    if (change.op === "create") {
+      if (change.parent && "lineageId" in change.parent) {
+        const parentEntity =
+          change.entity === "slide"
+            ? "step"
+            : change.entity === "material"
+              ? "operation"
+              : change.entity === "operation"
+                ? null
+                : change.entity === "materialUse" ||
+                    change.entity === "toolStep" ||
+                    change.entity === "materialStep" ||
+                    change.entity === "correctionTrigger"
+                  ? "step"
+                  : "operation";
+        if (parentEntity)
+          touched.push({
+            entity: parentEntity,
+            lineageId: change.parent.lineageId,
+            field: "*"
+          });
+      }
+      continue;
+    }
+    const entity =
+      change.entity === "workInstruction" ? "operation" : change.entity;
+    if (change.op === "update") {
+      for (const field of Object.keys(change.fields))
+        touched.push({
+          entity,
+          lineageId: change.lineageId,
+          field: conflictField(entity, field)
+        });
+    } else
+      touched.push({
+        entity,
+        lineageId: change.lineageId,
+        field: change.op === "move" ? "position" : "*"
+      });
+  }
+  return touched;
+}
+
+/**
+ * The changes of a changeset that commits after its base also made: the
+ * same field of the same row, or any change to a row a later commit deleted.
+ */
+export function conflictsSince(
+  changes: readonly MethodChange[],
+  later: readonly { revision: number; changes: RevisionChange[] }[]
+): MethodConflict[] {
+  const written = new Map<string, number>();
+  const deleted = new Map<string, number>();
+  for (const commit of later) {
+    for (const entry of commit.changes) {
+      const entity =
+        entry.entity === "workInstruction" ? "operation" : entry.entity;
+      const row = `${entity}:${entry.lineageId}`;
+      if (entry.op === "delete") deleted.set(row, commit.revision);
+      else if (entry.op === "move")
+        written.set(`${row}:position`, commit.revision);
+      else
+        for (const field of Object.keys(entry.fields ?? {}))
+          written.set(`${row}:${field}`, commit.revision);
+    }
+  }
+  const conflicts: MethodConflict[] = [];
+  const seen = new Set<string>();
+  for (const { entity, lineageId, field } of touchedFields(changes)) {
+    const row = `${entity}:${lineageId}`;
+    const deletedAt = deleted.get(row);
+    const writtenAt =
+      field === "*"
+        ? [...written].find(([key]) => key.startsWith(`${row}:`))?.[1]
+        : written.get(`${row}:${field}`);
+    const key = deletedAt !== undefined ? row : `${row}:${field}`;
+    if (seen.has(key)) continue;
+    if (deletedAt !== undefined) {
+      seen.add(key);
+      conflicts.push({ entity, lineageId, revision: deletedAt });
+    } else if (writtenAt !== undefined && field !== "*") {
+      seen.add(key);
+      conflicts.push({ entity, lineageId, field, revision: writtenAt });
+    }
+  }
+  return conflicts;
+}
+
+/** Insert rows that share their columns in one statement each: `insertRows` writes NULL, not the default, for a key a row leaves out. */
+async function insertByShape(
+  tx: Kysely<KyselyDatabase>,
+  table: MethodTableName,
+  rows: Record<string, unknown>[]
+) {
+  const shapes = new Map<string, Record<string, unknown>[]>();
+  for (const row of rows) {
+    const key = Object.keys(row)
+      .filter((k) => row[k] !== undefined)
+      .sort()
+      .join(",");
+    shapes.set(key, [...(shapes.get(key) ?? []), row]);
+  }
+  for (const group of shapes.values())
+    // One transaction connection: its writes run one at a time.
+    // react-doctor-disable-next-line react-doctor/async-await-in-loop
+    await insertRows(tx, table, group as never);
+}
+
+/**
+ * Fills material lines from their items (`withItemDefaults`): one read of the
+ * items, their cost and, on a job, their storage unit at the job's location.
+ */
+async function withMaterialItemDefaults(
+  tx: Kysely<KyselyDatabase>,
+  doc: MethodDocument,
+  changes: readonly MethodChange[],
+  companyId: string
+): Promise<readonly MethodChange[]> {
+  const lineItems = new Map<string, unknown>(
+    doc.rows.material.map((row) => [row.lineageId, row.itemId])
+  );
+  // A line made earlier in the same changes, by the lineage it was given.
+  for (const change of changes)
+    if (
+      change.op === "create" &&
+      change.entity === "material" &&
+      change.lineageId &&
+      !lineItems.has(change.lineageId)
+    )
+      lineItems.set(change.lineageId, change.fields.itemId);
+  const itemIdOf = (lineageId: string) => {
+    const itemId = lineItems.get(lineageId);
+    return typeof itemId === "string" ? itemId : undefined;
+  };
+  const itemIds = materialItemIds(changes, itemIdOf);
+  if (itemIds.length === 0) return changes;
+  const jobId = doc.root.type === "job" ? doc.root.scope.jobId : undefined;
+  const rows = await tx
+    .selectFrom("item")
+    .leftJoin("itemCost", (join) =>
+      join
+        .onRef("itemCost.itemId", "=", "item.id")
+        .onRef("itemCost.companyId", "=", "item.companyId")
+    )
+    .leftJoin("pickMethod", (join) =>
+      join
+        .onRef("pickMethod.itemId", "=", "item.id")
+        .onRef("pickMethod.companyId", "=", "item.companyId")
+        .on("pickMethod.locationId", "=", (eb) =>
+          eb
+            .selectFrom("job")
+            .select("job.locationId")
+            .where("job.id", "=", jobId ?? null)
+            .where("job.companyId", "=", companyId)
+        )
+    )
+    .select([
+      "item.id",
+      "item.itemTrackingType",
+      "item.defaultMethodType",
+      "itemCost.unitCost",
+      "pickMethod.defaultStorageUnitId",
+      (eb) =>
+        eb
+          .selectFrom("activeMakeMethods")
+          .select("activeMakeMethods.id")
+          .whereRef("activeMakeMethods.itemId", "=", "item.id")
+          .whereRef("activeMakeMethods.companyId", "=", "item.companyId")
+          .as("makeMethodId")
+    ])
+    .where("item.companyId", "=", companyId)
+    .where("item.id", "in", itemIds)
+    .execute();
+  return withItemDefaults(
+    doc.root.type,
+    changes,
+    new Map(
+      rows.map((row) => [
+        row.id,
+        {
+          itemTrackingType: row.itemTrackingType,
+          defaultMethodType: row.defaultMethodType,
+          unitCost: row.unitCost == null ? null : Number(row.unitCost),
+          storageUnitId: row.defaultStorageUnitId,
+          makeMethodId: row.makeMethodId ?? null
+        }
+      ])
+    ),
+    itemIdOf
+  );
+}
+
+/**
+ * What a plan reads beyond its documents (`MethodPlanContext`): the processes
+ * of each work center the changeset names or an operation keeps, and the
+ * parts in each kit line the changeset creates, as `readKitContents` would
+ * read them once saved: an item method's kit its chosen version
+ * (`materialMakeMethodId`), a quote's or job's the item's `activeMakeMethods`
+ * version its child method copies; else a loose kit item's newest Active
+ * method. Two queries at most.
+ */
+async function readPlanContext(
+  db: Kysely<KyselyDatabase>,
+  docs: readonly MethodDocument[],
+  changes: readonly MethodChange[],
+  companyId: string
+): Promise<Omit<MethodPlanContext, "newId">> {
+  const copiesItemMethod = docs[0]?.root.type !== "make";
+  const workCenterIds = new Set<string>();
+  for (const doc of docs)
+    for (const row of doc.rows.operation)
+      if (typeof row.workCenterId === "string")
+        workCenterIds.add(row.workCenterId);
+  const kits: {
+    ref: string;
+    itemId: string;
+    kit: boolean;
+    methodId: string | null;
+  }[] = [];
+  for (const change of changes) {
+    if (change.op !== "create" && change.op !== "update") continue;
+    const { workCenterId } = change.fields;
+    if (change.entity === "operation" && typeof workCenterId === "string")
+      workCenterIds.add(workCenterId);
+    if (
+      change.op === "create" &&
+      change.entity === "material" &&
+      typeof change.fields.itemId === "string"
+    )
+      kits.push({
+        ref: change.ref,
+        itemId: change.fields.itemId,
+        kit: change.fields.kit === true,
+        methodId:
+          typeof change.fields.materialMakeMethodId === "string"
+            ? change.fields.materialMakeMethodId
+            : null
+      });
+  }
+
+  const [processes, contents] = await Promise.all([
+    workCenterIds.size === 0
+      ? []
+      : db
+          .selectFrom("workCenterProcess")
+          .select(["workCenterId", "processId"])
+          .where("companyId", "=", companyId)
+          .where("workCenterId", "in", [...workCenterIds])
+          .execute(),
+    kits.length === 0
+      ? []
+      : sql<{ ref: string; itemId: string; quantity: number }>`
+          SELECT k.ref, c."itemId", c.quantity
+          FROM jsonb_to_recordset(${JSON.stringify(kits)}::jsonb)
+            AS k(ref text, "itemId" text, kit boolean, "methodId" text)
+          JOIN item i ON i.id = k."itemId" AND i."companyId" = ${companyId}
+          JOIN LATERAL (
+            SELECT COALESCE(
+              (SELECT mm.id FROM "makeMethod" mm
+                WHERE k.kit AND mm.id = k."methodId" AND mm."companyId" = ${companyId}),
+              (SELECT am.id FROM "activeMakeMethods" am
+                WHERE k.kit AND k."methodId" IS NULL AND ${copiesItemMethod}
+                  AND am."itemId" = i.id AND am."companyId" = ${companyId}),
+              (SELECT mm.id FROM "makeMethod" mm
+                WHERE i."looseKit" AND mm."itemId" = i.id
+                  AND mm."companyId" = ${companyId} AND mm.status = 'Active'
+                ORDER BY mm.version DESC LIMIT 1)
+            ) AS id
+          ) m ON m.id IS NOT NULL
+          JOIN "methodMaterial" c ON c."makeMethodId" = m.id
+            AND c."companyId" = ${companyId} AND c."methodCorrectionId" IS NULL`
+          .execute(db)
+          .then((r) => r.rows)
+  ]);
+
+  const workCenterProcesses = new Map<string, Set<string>>(
+    [...workCenterIds].map((id) => [id, new Set<string>()])
+  );
+  for (const row of processes)
+    workCenterProcesses.get(row.workCenterId)?.add(row.processId);
+  const newKitContents = new Map<string, Map<string, number>>();
+  for (const row of contents) {
+    const parts = newKitContents.get(row.ref) ?? new Map<string, number>();
+    parts.set(row.itemId, (parts.get(row.itemId) ?? 0) + Number(row.quantity));
+    newKitContents.set(row.ref, parts);
+  }
+  return { workCenterProcesses, newKitContents };
+}
+
+/** Write a plan: inserts parents first, then updates, then deletes children first. */
+async function applyMethodWrites(
+  tx: Kysely<KyselyDatabase>,
+  type: MethodRootType,
+  plan: MethodPlan,
+  audit: { companyId: string; userId: string; now: string }
+) {
+  const t = METHOD_ROOT_TABLES[type];
+  const createdBy = { companyId: audit.companyId, createdBy: audit.userId };
+  for (const entity of [
+    "operation",
+    "material",
+    "step",
+    "parameter",
+    "tool",
+    "slide"
+  ] as const) {
+    const inserts = plan.rows[entity].inserts;
+    if (inserts.length > 0)
+      // Parents first: a child row's foreign key names a row written before it.
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop
+      await insertByShape(
+        tx,
+        t.rows[entity],
+        inserts.map((row) => ({ ...row, ...createdBy }))
+      );
+  }
+  if (plan.toolSteps.inserts.length > 0) {
+    await insertRows(
+      tx,
+      t.toolStep.table,
+      plan.toolSteps.inserts.map((l) => ({
+        [t.toolStep.tool]: l.toolId,
+        [t.toolStep.step]: l.stepId
+      })) as never
+    );
+  }
+  if (plan.materialSteps.inserts.length > 0) {
+    await insertRows(
+      tx,
+      t.materialStep.table,
+      plan.materialSteps.inserts.map((l) => ({
+        [t.materialStep.material]: l.materialId,
+        [t.materialStep.step]: l.stepId,
+        quantity: l.quantity
+      })) as never
+    );
+  }
+  if (plan.materialUses.inserts.length > 0) {
+    await insertRows(
+      tx,
+      t.materialUse.table,
+      plan.materialUses.inserts.map((u) => ({
+        id: u.id,
+        kitMaterialId: u.kitMaterialId,
+        itemId: u.itemId,
+        [t.materialUse.step]: u.stepId,
+        quantity: u.quantity,
+        ...createdBy
+      })) as never
+    );
+  }
+
+  const stamp = { updatedBy: audit.userId, updatedAt: audit.now };
+  for (const entity of METHOD_ROW_ENTITIES) {
+    const updates = plan.rows[entity].updates;
+    if (updates.length > 0) {
+      // One transaction connection: its writes run one at a time.
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop
+      await updateRowsById(
+        tx,
+        t.rows[entity],
+        audit.companyId,
+        updates.map((u) => ({
+          id: u.id,
+          data: { ...u.data, ...stamp }
+        })) as never
+      );
+    }
+  }
+  if (plan.materialUses.updates.length > 0) {
+    await updateRowsById(
+      tx,
+      t.materialUse.table,
+      audit.companyId,
+      plan.materialUses.updates.map((u) => ({
+        id: u.id,
+        data: { quantity: u.quantity, ...stamp }
+      })) as never
+    );
+  }
+  if (plan.materialSteps.updates.length > 0) {
+    await sql`
+      UPDATE ${sql.table(t.materialStep.table)} AS l SET quantity = v.quantity
+      FROM jsonb_to_recordset(${JSON.stringify(plan.materialSteps.updates)}::jsonb)
+        AS v("materialId" text, "stepId" text, quantity numeric)
+      WHERE l.${sql.ref(t.materialStep.material)} = v."materialId" AND l.${sql.ref(t.materialStep.step)} = v."stepId"
+        AND l.${sql.ref(t.materialStep.material)} IN (
+          SELECT id FROM ${sql.table(t.rows.material)} WHERE "companyId" = ${audit.companyId})`.execute(
+      tx
+    );
+  }
+
+  if (plan.materialUses.deletes.length > 0) {
+    await sql`DELETE FROM ${sql.table(t.materialUse.table)}
+      WHERE id = ANY(${plan.materialUses.deletes}::text[]) AND "companyId" = ${audit.companyId}`.execute(
+      tx
+    );
+  }
+  for (const [links, spec, a] of [
+    [
+      plan.toolSteps.deletes.map((l) => [l.toolId, l.stepId]),
+      t.toolStep,
+      t.toolStep.tool
+    ],
+    [
+      plan.materialSteps.deletes.map((l) => [l.materialId, l.stepId]),
+      t.materialStep,
+      t.materialStep.material
+    ]
+  ] as const) {
+    if (links.length === 0) continue;
+    const parent = a === t.toolStep.tool ? t.rows.tool : t.rows.material;
+    await sql`
+      DELETE FROM ${sql.table(spec.table)} AS l
+      USING jsonb_to_recordset(${JSON.stringify(links.map(([x, y]) => ({ a: x, b: y })))}::jsonb) AS v(a text, b text)
+      WHERE l.${sql.ref(a)} = v.a AND l.${sql.ref(spec.step)} = v.b
+        AND l.${sql.ref(a)} IN (SELECT id FROM ${sql.table(parent)} WHERE "companyId" = ${audit.companyId})`.execute(
+      tx
+    );
+  }
+  for (const entity of [
+    "slide",
+    "step",
+    "parameter",
+    "tool",
+    "material",
+    "operation"
+  ] as const) {
+    const ids = plan.rows[entity].deletes;
+    if (ids.length === 0) continue;
+    await sql`DELETE FROM ${sql.table(t.rows[entity])}
+      WHERE id = ANY(${ids}::text[]) AND "companyId" = ${audit.companyId}`.execute(
+      tx
+    );
+  }
+}
+
+/**
+ * Write a save that spans a routing and its corrections' own rows: the
+ * routing's rows, then the corrections it makes or changes, then each
+ * correction level's rows (a new correction's first operations need its
+ * row), then the triggers (deletes first, so a result can move to another
+ * correction), then the corrections it deletes.
+ */
+async function applyLevelWrites(
+  tx: Kysely<KyselyDatabase>,
+  type: MethodRootType,
+  makeMethodId: string,
+  plan: MethodLevelsPlan,
+  audit: { companyId: string; userId: string; now: string }
+) {
+  const [routing, ...levels] = plan.levels;
+  const { corrections, correctionTriggers: triggers } = routing!.plan;
+  const createdBy = { companyId: audit.companyId, createdBy: audit.userId };
+  const stamp = { updatedBy: audit.userId, updatedAt: audit.now };
+  await applyMethodWrites(tx, type, routing!.plan, audit);
+  if (corrections.inserts.length > 0)
+    await insertRows(
+      tx,
+      "methodCorrection",
+      corrections.inserts.map((row) => ({ ...row, makeMethodId, ...createdBy }))
+    );
+  if (corrections.updates.length > 0)
+    await updateRowsById(
+      tx,
+      "methodCorrection",
+      audit.companyId,
+      corrections.updates.map((u) => ({
+        id: u.id,
+        data: { ...u.data, ...stamp }
+      }))
+    );
+  for (const level of levels)
+    await applyMethodWrites(tx, type, level.plan, audit);
+  if (triggers.deletes.length > 0)
+    await sql`DELETE FROM "methodCorrectionTrigger"
+      WHERE id = ANY(${triggers.deletes}::text[]) AND "companyId" = ${audit.companyId}`.execute(
+      tx
+    );
+  if (triggers.inserts.length > 0)
+    await insertRows(
+      tx,
+      "methodCorrectionTrigger",
+      triggers.inserts.map((row) => ({ ...row, ...createdBy }))
+    );
+  if (triggers.updates.length > 0)
+    await updateRowsById(
+      tx,
+      "methodCorrectionTrigger",
+      audit.companyId,
+      triggers.updates.map((u) => ({ id: u.id, data: { ...u.data, ...stamp } }))
+    );
+  if (corrections.deletes.length > 0)
+    await sql`DELETE FROM "methodCorrection"
+      WHERE id = ANY(${corrections.deletes}::text[]) AND "makeMethodId" = ${makeMethodId}
+        AND "companyId" = ${audit.companyId}`.execute(tx);
+}
+
+/**
+ * Lock the rows a changeset changes on each level it names: the routing's
+ * (or the root's own level), and each existing correction's.
+ */
+async function lockLevelRows(
+  tx: Kysely<KyselyDatabase>,
+  root: MethodRoot,
+  changes: readonly MethodChange[],
+  companyId: string
+) {
+  const byLevel = new Map<string, MethodChange[]>();
+  for (const change of changes) {
+    if (change.level && !("lineageId" in change.level)) continue;
+    const key = change.level?.lineageId ?? "";
+    byLevel.set(key, [...(byLevel.get(key) ?? []), change]);
+  }
+  for (const [correctionId, levelChanges] of [...byLevel].sort(([a], [b]) =>
+    a.localeCompare(b)
+  ))
+    await lockMethodRows(
+      tx,
+      correctionId ? { ...root, correctionId } : root,
+      levelChanges,
+      companyId
+    );
+}
+
+/** One make-method level's commits after `baseRevision`, oldest first. */
+async function commitsSince(
+  db: Kysely<KyselyDatabase>,
+  type: MethodRootType,
+  revisionRootId: string,
+  baseRevision: number,
+  companyId: string
+) {
+  const { rows } = await sql<
+    MethodCommitSummary & { changes: RevisionChange[] }
+  >`
+    SELECT revision, "createdBy", "createdAt", message, source::text AS source, changes
+    FROM "methodRevision"
+    WHERE ${sql.ref(ROOT_COLUMN[type])} = ${revisionRootId} AND "companyId" = ${companyId}
+      AND revision > ${baseRevision}
+    ORDER BY revision`.execute(db);
+  return rows;
+}
+
+/** The commit an idempotency key made, with the method and user it was for. */
+async function revisionByKey(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  key: string
+) {
+  const { rows } = await sql<{
+    revision: number;
+    changes: RevisionChange[];
+    createdBy: string;
+    makeMethodId: string | null;
+    quoteMakeMethodId: string | null;
+    jobMakeMethodId: string | null;
+  }>`
+    SELECT revision, changes, "createdBy", "makeMethodId", "quoteMakeMethodId", "jobMakeMethodId"
+    FROM "methodRevision"
+    WHERE "companyId" = ${companyId} AND "idempotencyKey" = ${key}`.execute(db);
+  return rows[0];
+}
+
+/**
+ * Refusals for ids a changeset names that are not rows of the company, read
+ * in one statement. The engine writes without row-level security.
+ */
+async function foreignReferences(
+  db: Kysely<KyselyDatabase>,
+  changes: readonly MethodChange[],
+  companyId: string
+): Promise<MethodRefusal[]> {
+  const wanted = methodReferences(changes);
+  if (wanted.size === 0) return [];
+  const { rows } = await sql<{ t: string; id: string }>`${sql.join(
+    [...wanted].map(
+      ([
+        table,
+        ids
+      ]) => sql`SELECT ${table}::text AS t, id FROM ${sql.table(table)}
+        WHERE id = ANY(${[...ids.keys()]}::text[]) AND "companyId" = ${companyId}`
+    ),
+    sql` UNION ALL `
+  )}`.execute(db);
+  const found = new Set(rows.map((r) => `${r.t}:${r.id}`));
+  const refusals: MethodRefusal[] = [];
+  for (const [table, ids] of wanted)
+    for (const [id, at] of ids)
+      if (!found.has(`${table}:${id}`))
+        refusals.push({
+          code: "foreign_reference",
+          entity: at.entity,
+          key: at.key,
+          message: `The ${at.field} ${id} is not found`
+        });
+  return refusals;
+}
+
+/** The own documents of the corrections a save to an item method's routing edits or deletes. */
+function readLevelDocuments(
+  db: Kysely<KyselyDatabase>,
+  doc: MethodDocument,
+  changes: readonly MethodChange[],
+  companyId: string
+) {
+  return doc.correctionRows
+    ? readCorrectionDocuments(
+        db,
+        doc.root.id,
+        correctionLevelIds(changes),
+        companyId
+      )
+    : Promise.resolve(new Map<string, MethodDocument>());
+}
+
+/**
+ * The one way a method's rows change (spec section 2). Locks the revision
+ * parent `FOR SHARE`, then locks the revision root and checks the base in one
+ * UPDATE, then the touched rows `FOR UPDATE` in id order, plans against rows
+ * read under those locks, and writes the rows and one `methodRevision` row. A
+ * refusal or conflict writes nothing. The same idempotency key returns the
+ * first commit when it was for the same method and user, and is refused when
+ * it was not. Lock order: parent, root, rows by id.
+ */
+export async function commitMethodChange(
+  db: Kysely<KyselyDatabase>,
+  input: {
+    root: MethodRoot;
+    baseRevision: number;
+    changes: readonly MethodChange[];
+    message: string;
+    source: MethodRevisionSource;
+    idempotencyKey: string;
+    userId: string;
+    companyId: string;
+    upgrade?: {
+      fromSnapshotId: string;
+      toSnapshotId: string;
+      exceptions: string[];
+    };
+    approval?: { changeRequestId: string; approvedBy: string };
+  }
+): Promise<MethodCommitResult> {
+  const { root, companyId } = input;
+  const replay = async (): Promise<MethodCommitResult | null> => {
+    const done = await revisionByKey(db, companyId, input.idempotencyKey);
+    if (!done) return null;
+    const revisionRootId = await getRevisionRootId(db, root, companyId);
+    const level = root.id === revisionRootId ? undefined : root.id;
+    const same =
+      done[ROOT_COLUMN[root.type]] === revisionRootId &&
+      done.createdBy === input.userId &&
+      done.changes[0]?.methodId === level;
+    return same
+      ? {
+          ok: true,
+          revision: done.revision,
+          changes: done.changes,
+          created: {},
+          replayed: true
+        }
+      : { ok: false, error: "idempotency_key_reused" };
+  };
+  const first = await replay();
+  if (first) return first;
+
+  try {
+    return await inSavepoint(db, async (tx) => {
+      const revisionRootId = await getRevisionRootId(tx, root, companyId);
+      if (!revisionRootId)
+        throw new MethodCommitRefused({ ok: false, error: "not_found" });
+      const t = METHOD_ROOT_TABLES[root.type];
+
+      const foreign = await foreignReferences(tx, input.changes, companyId);
+      if (foreign.length > 0) {
+        throw new MethodCommitRefused({
+          ok: false,
+          error: "change_refused",
+          refusals: foreign
+        });
+      }
+      await lockMethodParent(tx, root, companyId);
+
+      const { rows: bumped } = await sql<{ revision: number }>`
+        UPDATE ${sql.table(t.root)} SET revision = revision + 1
+        WHERE id = ${revisionRootId} AND "companyId" = ${companyId} AND revision = ${input.baseRevision}
+        RETURNING revision`.execute(tx);
+      if (bumped.length === 0) {
+        const { rows: head } = await sql<{ revision: number }>`
+          SELECT revision FROM ${sql.table(t.root)}
+          WHERE id = ${revisionRootId} AND "companyId" = ${companyId}`.execute(
+          tx
+        );
+        const later = await commitsSince(
+          tx,
+          root.type,
+          revisionRootId,
+          input.baseRevision,
+          companyId
+        );
+        throw new MethodCommitRefused({
+          ok: false,
+          error: "revision_conflict",
+          head: head[0]?.revision ?? input.baseRevision,
+          commits: later.map(({ changes: _, ...summary }) => summary),
+          conflicts: conflictsSince(input.changes, later)
+        });
+      }
+      const revision = bumped[0]!.revision;
+
+      const editable = await methodNotEditable(tx, root, companyId);
+      if (editable.refusal) {
+        throw new MethodCommitRefused({
+          ok: false,
+          error: editable.releasePending
+            ? "release_pending"
+            : "method_not_editable",
+          message: editable.refusal
+        });
+      }
+      await lockLevelRows(tx, root, input.changes, companyId);
+      const doc = await readMethodDocument(tx, root, companyId);
+      if (!doc)
+        throw new MethodCommitRefused({ ok: false, error: "not_found" });
+
+      const changes = await withMaterialItemDefaults(
+        tx,
+        doc,
+        input.changes,
+        companyId
+      );
+      const levels = await readLevelDocuments(tx, doc, changes, companyId);
+      const plan = planMethodLevels(doc, changes, {
+        newId: (prefix) => `${prefix}_${nanoid(22)}`,
+        levels,
+        ...(await readPlanContext(
+          tx,
+          [doc, ...levels.values()],
+          changes,
+          companyId
+        ))
+      });
+      if (plan.refusals.length > 0) {
+        throw new MethodCommitRefused({
+          ok: false,
+          error: "change_refused",
+          refusals: plan.refusals
+        });
+      }
+
+      const now = datetime.timestamp();
+      await applyLevelWrites(tx, root.type, root.id, plan, {
+        companyId,
+        userId: input.userId,
+        now
+      });
+      const level = {
+        ...(root.id !== revisionRootId && { methodId: root.id }),
+        ...(root.correctionId && { correctionId: root.correctionId })
+      };
+      const recorded =
+        Object.keys(level).length === 0
+          ? plan.changes
+          : plan.changes.map((c) => ({ ...c, ...level }));
+      await insertMethodRevision(tx, {
+        type: root.type,
+        revisionRootId,
+        revision,
+        baseRevision: input.baseRevision,
+        source: input.source,
+        message: input.message,
+        changes: recorded,
+        idempotencyKey: input.idempotencyKey,
+        userId: input.userId,
+        companyId,
+        upgrade: input.upgrade,
+        approval: input.approval,
+        changeSize: changeSizeOf(recorded)
+      });
+      // The version an upgraded job or quote now runs, so its next upgrade merges from it.
+      if (input.upgrade && root.type !== "make") {
+        // Its version number moves with it: the job page and the shop floor
+        // name the version by that number.
+        await sql`UPDATE ${sql.table(t.root)} SET
+            "sourceSnapshotId" = ${input.upgrade.toSnapshotId},
+            "version" = (SELECT s.version FROM "methodVersionSnapshot" s
+              WHERE s.id = ${input.upgrade.toSnapshotId} AND s."companyId" = ${companyId})
+          WHERE id = ${revisionRootId} AND "companyId" = ${companyId}`.execute(
+          tx
+        );
+      }
+      if (input.source === "Editor") {
+        await sql`DELETE FROM "methodDraft"
+          WHERE "userId" = ${input.userId} AND "companyId" = ${companyId}
+            AND ${sql.ref(ROOT_COLUMN[root.type])} = ${root.id}`.execute(tx);
+      }
+      return {
+        ok: true,
+        revision,
+        changes: recorded,
+        created: plan.created,
+        replayed: false,
+        warning: editable.warning
+      } as const;
+    });
+  } catch (error) {
+    if (!(error instanceof MethodCommitRefused)) {
+      // A retry that lost the race to its own first attempt: the key holds its commit.
+      if (classify(error)?.kind === "duplicate") {
+        const again = await replay();
+        if (again) return again;
+      }
+      throw error;
+    }
+    if (error.result.error === "revision_conflict") {
+      const again = await replay();
+      if (again) return again;
+    }
+    return error.result;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Waiting requests: an author keeps editing on top of the changes they sent
+// for approval, so their editor and its dry run read the method with those
+// changes in place. Nothing here writes.
+// ---------------------------------------------------------------------------
+
+type WaitingChange = {
+  id: string;
+  readableId: string;
+  message: string;
+  submittedAt: string;
+  changes: MethodRequestChanges;
+};
+
+/** An author's Open requests on one method, oldest first: all of them, or those sent before `before`. */
+async function readWaitingChanges(
+  db: Kysely<KyselyDatabase>,
+  input: {
+    root: MethodRequestRoot;
+    createdBy: string;
+    before?: string;
+    companyId: string;
+  }
+): Promise<WaitingChange[]> {
+  const { root, before, companyId } = input;
+  let query = db
+    .selectFrom("methodChangeRequest")
+    .select(["id", "readableId", "message", "submittedAt", "changes"])
+    .where("companyId", "=", companyId)
+    .where("createdBy", "=", input.createdBy)
+    .where("status", "=", "Open")
+    .where(
+      root.type === "job" ? "jobMakeMethodId" : "makeMethodId",
+      "=",
+      root.id
+    );
+  if (before)
+    query = query.where(
+      sql<boolean>`("submittedAt", "id") < (SELECT "submittedAt", "id" FROM "methodChangeRequest" WHERE "id" = ${before} AND "companyId" = ${companyId})`
+    );
+  const rows = await query
+    .orderBy("submittedAt", "asc")
+    .orderBy("id", "asc")
+    .execute();
+  return rows as unknown as WaitingChange[];
+}
+
+type LaidRequest = {
+  request: WaitingChange;
+  /** The method with this request and those before it in place. */
+  after: MethodLevels;
+  /** The rows it touches; empty when it is not in place. */
+  rows: string[];
+  problem: WaitingRequest["problem"];
+};
+
+/**
+ * Lay requests over a method, oldest first, each planned on the one before as
+ * approving them in turn would plan it. One the method no longer has the rows
+ * for, or that a rule refuses, is left out. `levels` holds the own documents
+ * of the corrections the requests name.
+ */
+async function layRequests(
+  db: Kysely<KyselyDatabase>,
+  method: MethodLevels,
+  requests: readonly WaitingChange[],
+  companyId: string
+): Promise<LaidRequest[]> {
+  if (requests.length === 0) return [];
+  // One read for every request: a create's ref is its own request's, so each
+  // is told apart by its request's place.
+  const all = requests.flatMap((r) => r.changes.changes);
+  const filled = await withMaterialItemDefaults(db, method.doc, all, companyId);
+  const lists: MethodChange[][] = [];
+  let from = 0;
+  for (const { changes } of requests) {
+    lists.push(filled.slice(from, from + changes.changes.length));
+    from += changes.changes.length;
+  }
+  const context = await readPlanContext(
+    db,
+    [method.doc, ...method.levels.values()],
+    lists.flatMap((changes, i) =>
+      changes.map((change) =>
+        change.op === "create"
+          ? { ...change, ref: `${i}/${change.ref}` }
+          : change
+      )
+    ),
+    companyId
+  );
+
+  let made = 0;
+  let current = method;
+  return requests.map((request, i): LaidRequest => {
+    const changes = lists[i]!;
+    const prefix = `${i}/`;
+    const newKitContents = new Map(
+      [...(context.newKitContents ?? [])].flatMap(([ref, contents]) =>
+        ref.startsWith(prefix)
+          ? [[ref.slice(prefix.length), contents] as const]
+          : []
+      )
+    );
+    const obstacles = requestObstacles(current, {
+      changes,
+      baseValues: request.changes.baseValues
+    });
+    const plan = planMethodLevels(current.doc, changes, {
+      ...context,
+      newKitContents,
+      levels: current.levels,
+      newId: (idPrefix) => waitingId(idPrefix, ++made)
+    });
+    // An obstacle with no field is a row the method does not have.
+    const isMissingRow = [...obstacles].some((key) => key.endsWith(":"));
+    if (plan.refusals.length > 0 || isMissingRow)
+      return { request, after: current, rows: [], problem: "unplaced" };
+    current = plannedMethod(current, plan, newKitContents);
+    return {
+      request,
+      after: current,
+      rows: touchedRowKeys(plan.changes, current.doc),
+      problem: obstacles.size > 0 ? "changed" : null
+    };
+  });
+}
+
+/** What a request builds on that no approver has decided yet. */
+type RequestBase = {
+  /** The author's earlier Open requests it cannot be approved before, oldest first. */
+  waitsFor: { id: string; readableId: string }[];
+  /** The method the request was made on: with its author's earlier requests in place when it waits for one. */
+  method: MethodLevels;
+};
+
+/**
+ * The requests that must be approved before this one: those whose changes,
+ * once in place, clear what stands between it and the method. Two requests
+ * that do not touch are approved in any order.
+ */
+async function readRequestBase(
+  db: Kysely<KyselyDatabase>,
+  input: {
+    doc: MethodDocument;
+    root: MethodRequestRoot;
+    requestId: string;
+    createdBy: string;
+    changes: MethodRequestChanges;
+    companyId: string;
+  }
+): Promise<RequestBase> {
+  const { doc, changes, companyId } = input;
+  const earlier = await readWaitingChanges(db, {
+    root: input.root,
+    createdBy: input.createdBy,
+    before: input.requestId,
+    companyId
+  });
+  const levels = await readLevelDocuments(
+    db,
+    doc,
+    [...earlier.flatMap((r) => r.changes.changes), ...changes.changes],
+    companyId
+  );
+  const method = { doc, levels };
+  let left = requestObstacles(method, changes);
+  if (earlier.length === 0 || left.size === 0) return { waitsFor: [], method };
+  const waitsFor: RequestBase["waitsFor"] = [];
+  const laid = await layRequests(db, method, earlier, companyId);
+  for (const { request, after } of laid) {
+    const now = requestObstacles(after, changes);
+    if ([...left].some((key) => !now.has(key)))
+      waitsFor.push({ id: request.id, readableId: request.readableId });
+    left = now;
+  }
+  return {
+    waitsFor,
+    method: waitsFor.length > 0 ? laid.at(-1)!.after : method
+  };
+}
+
+/** Every correction's own document of an item method: what the editor opens beside its routing. */
+const readAllLevels = (
+  db: Kysely<KyselyDatabase>,
+  doc: MethodDocument,
+  companyId: string
+) =>
+  readCorrectionDocuments(
+    db,
+    doc.root.id,
+    (doc.correctionRows?.correction ?? []).map((c) => c.id),
+    companyId
+  );
+
+/**
+ * A method with waiting requests in place: the caller's own, or, with
+ * `request`, those that request waits for. Null when there are none, so the
+ * reader shows the saved method.
+ */
+export async function readWaitingMethod(
+  db: Kysely<KyselyDatabase>,
+  input: {
+    root: MethodRequestRoot;
+    userId: string;
+    request?: {
+      id: string;
+      createdBy: string;
+      changes: MethodRequestChanges;
+    };
+    companyId: string;
+  }
+): Promise<WaitingMethod | null> {
+  const { root, request, companyId } = input;
+  const read = async (
+    tx: Kysely<KyselyDatabase>
+  ): Promise<WaitingMethod | null> => {
+    const waiting = await readWaitingChanges(tx, {
+      root,
+      createdBy: request?.createdBy ?? input.userId,
+      before: request?.id,
+      companyId
+    });
+    if (waiting.length === 0) return null;
+    const doc = await readMethodDocument(tx, root, companyId);
+    if (!doc) return null;
+    if (request) {
+      const base = await readRequestBase(tx, {
+        doc,
+        root,
+        requestId: request.id,
+        createdBy: request.createdBy,
+        changes: request.changes,
+        companyId
+      });
+      if (base.waitsFor.length === 0) return null;
+    }
+    const levels = await readAllLevels(tx, doc, companyId);
+    const laid = await layRequests(tx, { doc, levels }, waiting, companyId);
+    const { doc: laidDoc, levels: laidLevels } = laid.at(-1)!.after;
+    const names = await labelMethodChanges(
+      tx,
+      waiting.flatMap((r) => r.changes.changes),
+      companyId
+    );
+    const labels = Object.fromEntries(
+      Object.entries(names).map(([name, byId]) => [
+        name,
+        { ...byId, ...laidDoc.labels[name as keyof MethodLabels] }
+      ])
+    ) as MethodLabels;
+    return {
+      document: methodDocumentJson({ ...laidDoc, labels }),
+      correctionDocuments: Object.fromEntries(
+        [...laidLevels].map(([id, own]) => [id, methodDocumentJson(own)])
+      ),
+      requests: laid.map(({ request: r, rows, problem }) => ({
+        id: r.id,
+        readableId: r.readableId,
+        message: r.message,
+        submittedAt: r.submittedAt,
+        rows,
+        problem
+      }))
+    };
+  };
+  // One snapshot, so no request is both waiting and already in the method.
+  return db
+    .transaction()
+    .setIsolationLevel("repeatable read")
+    .setAccessMode("read only")
+    .execute(read);
+}
+
+/** The method a dry run plans on, with the own documents of the corrections it needs. */
+async function methodWithWaiting(
+  tx: Kysely<KyselyDatabase>,
+  input: {
+    doc: MethodDocument;
+    root: MethodRoot;
+    changes: readonly MethodChange[];
+    waitingOf?: string;
+    companyId: string;
+  }
+): Promise<MethodLevels> {
+  const { doc, root, changes, waitingOf, companyId } = input;
+  const waiting =
+    waitingOf && root.type !== "quote"
+      ? await readWaitingChanges(tx, {
+          root: { type: root.type, id: root.id },
+          createdBy: waitingOf,
+          companyId
+        })
+      : [];
+  const levels = await readLevelDocuments(
+    tx,
+    doc,
+    [...waiting.flatMap((r) => r.changes.changes), ...changes],
+    companyId
+  );
+  const laid = await layRequests(tx, { doc, levels }, waiting, companyId);
+  return laid.at(-1)?.after ?? { doc, levels };
+}
+
+/**
+ * What `commitMethodChange` would do with the changeset, without its locks or
+ * writes: the plan against the head revision, every refusal, and each field a
+ * commit after the base also changed. It reads one snapshot in a read-only
+ * transaction, so it writes nothing and is safe to repeat. With `waitingOf`,
+ * the plan is made on the method with that author's Open requests in place,
+ * and the approval of one of them is no one else's change.
+ */
+export async function previewMethodCommit(
+  db: Kysely<KyselyDatabase>,
+  input: {
+    root: MethodRoot;
+    baseRevision: number;
+    changes: readonly MethodChange[];
+    proposal?: boolean;
+    waitingOf?: string;
+    /** The method to plan on, when the caller has it. */
+    method?: MethodLevels;
+  },
+  companyId: string
+): Promise<
+  | MethodCommitPreview
+  | Extract<MethodCommitResult, { error: "not_found" | "method_not_editable" }>
+> {
+  const { root, baseRevision, changes, waitingOf, proposal = false } = input;
+  const read = async (tx: Kysely<KyselyDatabase>) => {
+    const saved =
+      input.method?.doc ?? (await readMethodDocument(tx, root, companyId));
+    if (!saved) return { ok: false, error: "not_found" } as const;
+    const base =
+      input.method ??
+      (await methodWithWaiting(tx, {
+        doc: saved,
+        root,
+        changes,
+        waitingOf,
+        companyId
+      }));
+    const { doc } = base;
+    const [editable, foreign, commits] = await Promise.all([
+      methodNotEditable(tx, root, companyId),
+      foreignReferences(tx, changes, companyId),
+      commitsSince(
+        tx,
+        root.type,
+        doc.root.revisionRootId,
+        baseRevision,
+        companyId
+      )
+    ]);
+    if (editable.refusal && !proposal) {
+      return {
+        ok: false,
+        error: "method_not_editable",
+        message: editable.refusal
+      } as const;
+    }
+    const withDefaults = await withMaterialItemDefaults(
+      tx,
+      doc,
+      changes,
+      companyId
+    );
+    const { levels } = base;
+    const later = commits.filter(
+      (c) => c.source !== "Approval" || c.createdBy !== waitingOf
+    );
+    const plan = planMethodLevels(doc, withDefaults, {
+      newId: (prefix) => `${prefix}_${nanoid(22)}`,
+      levels,
+      ...(await readPlanContext(
+        tx,
+        [doc, ...levels.values()],
+        withDefaults,
+        companyId
+      ))
+    });
+    return {
+      head: doc.root.revision,
+      diff: plan.changes,
+      refusals: [...foreign, ...plan.refusals],
+      conflicts: methodConflictValues(
+        changes,
+        later,
+        conflictsSince(changes, later)
+      ),
+      ...(editable.warning && { warning: editable.warning })
+    };
+  };
+  // One snapshot for the document, the later commits and the references,
+  // so the review never pairs a plan with conflicts from another moment.
+  return db.isTransaction
+    ? read(db)
+    : db
+        .transaction()
+        .setIsolationLevel("repeatable read")
+        .setAccessMode("read only")
+        .execute(read);
+}
+
+/**
+ * What approving a request would do to `target`: the plan of its changes (or
+ * the ticked `rows`) on the target's head, and each field the target changed
+ * under the request, which would return it to its author. A request that
+ * builds on earlier ones of its author still waiting (`waitsFor`) is planned
+ * with those in place. One read-only snapshot, so the plan and the conflicts
+ * are of one moment.
+ */
+export async function previewMethodChangeRequest(
+  db: Kysely<KyselyDatabase>,
+  input: {
+    target: MethodRequestRoot;
+    requestId: string;
+    createdBy: string;
+    changes: MethodRequestChanges;
+    rows?: readonly string[];
+  },
+  companyId: string
+): Promise<
+  | (MethodCommitPreview & {
+      requestConflicts: RequestConflict[];
+      waitsFor: RequestBase["waitsFor"];
+    })
+  | Extract<MethodCommitResult, { error: "not_found" | "method_not_editable" }>
+> {
+  const read = async (tx: Kysely<KyselyDatabase>) => {
+    const saved = await readMethodDocument(tx, input.target, companyId);
+    if (!saved) return { ok: false, error: "not_found" } as const;
+    const { changes, baseValues } = input.changes;
+    const { waitsFor, method } = await readRequestBase(tx, {
+      doc: saved,
+      root: input.target,
+      requestId: input.requestId,
+      createdBy: input.createdBy,
+      changes: input.changes,
+      companyId
+    });
+    const { doc, levels } = method;
+    const { approved } = input.rows
+      ? selectRequestRows(doc, changes, new Set(input.rows), levels)
+      : { approved: changes };
+    const preview = await previewMethodCommit(
+      tx,
+      {
+        root: input.target,
+        baseRevision: doc.root.revision,
+        changes: approved,
+        proposal: true,
+        method
+      },
+      companyId
+    );
+    if (!("diff" in preview)) return preview;
+    return {
+      ...preview,
+      waitsFor,
+      requestConflicts: requestConflicts(doc, approved, baseValues, levels)
+    };
+  };
+  return db
+    .transaction()
+    .setIsolationLevel("repeatable read")
+    .setAccessMode("read only")
+    .execute(read);
+}
+
+/** A commit to a Draft version whose release waits on an approver; `error` tells the client why. */
+export class MethodReleasePending extends defineServiceError(
+  "MethodReleasePending",
+  "rule"
+)<{ error: "release_pending" }> {}
+
+export const RELEASE_PENDING_MESSAGE =
+  "This version is waiting for release approval. Withdraw the request to change it.";
+
+/** A direct commit to a method an approval rule covers; `error` tells the client to submit a request. */
+export class MethodApprovalRequired extends defineServiceError(
+  "MethodApprovalRequired",
+  "rule"
+)<{ error: "approval_required" }> {}
+
+/**
+ * The refusal of a direct commit to a method an approval rule covers: every
+ * path that commits on a caller's behalf asks this first, so no change skips
+ * the request.
+ */
+async function approvalRequiredRefusal(
+  ctx: ServiceContext,
+  root: MethodRoot
+): Promise<ServiceError | null> {
+  const covered = await methodApprovalRule(
+    ctx.asSystem.supabase,
+    ctx.asSystem.pg,
+    root,
+    ctx.company.id
+  );
+  if (!covered) return null;
+  // A version that takes no change takes no request either: say that instead.
+  const state =
+    root.type === "make"
+      ? await versionStateRefusal(ctx.asSystem.pg, root.id, ctx.company.id)
+      : null;
+  return (
+    state ??
+    new MethodApprovalRequired({
+      message: "This method needs approval. Submit the change for approval.",
+      error: "approval_required"
+    })
+  );
+}
+
+/** Commit through the engine as a service function: the caller's user, a generated key when none is sent. */
+export async function runMethodCommit(
+  ctx: ServiceContext,
+  root: MethodRoot,
+  input: {
+    baseRevision: number;
+    message: string;
+    changes: MethodChange[];
+    source: "Editor" | "API";
+    idempotencyKey?: string;
+  }
+) {
+  const refused = await approvalRequiredRefusal(ctx, root);
+  if (refused) return refused;
+  const result = await commitMethodChange(ctx.asSystem.pg, {
+    root,
+    baseRevision: input.baseRevision,
+    changes: input.changes,
+    message: input.message,
+    source: input.source,
+    // A caller's key never meets a key the server makes (`approval:`, `upgrade:`).
+    idempotencyKey: input.idempotencyKey
+      ? `user:${input.idempotencyKey}`
+      : `api:${nanoid()}`,
+    userId: ctx.auditUserId,
+    companyId: ctx.company.id
+  });
+  return methodCommitOutcome(ctx, result);
+}
+
+// ---------------------------------------------------------------------------
+// Method change requests: a proposed changeset an approver merges (spec
+// `.ai/specs/implemented/2026-12-10-method-change-requests.md`). Every block below runs in
+// the caller's transaction and locks the request row first; notifications are
+// the caller's, after commit.
+
+/** What a request carries: its changes and the values its author edited from. */
+export type MethodRequestChanges = {
+  changes: MethodChange[];
+  baseValues: Record<string, unknown>;
+};
+
+type MethodChangeRequestStatus =
+  Database["public"]["Enums"]["methodChangeRequestStatus"];
+
+/** The roots a request can name: an item's make method, or a job's. */
+export type MethodRequestRoot = { type: "make" | "job"; id: string };
+
+/** The method a request names; an item request whose version was deleted names none. */
+export function methodRequestRootOf(request: {
+  makeMethodId: string | null;
+  jobMakeMethodId: string | null;
+}): MethodRequestRoot {
+  return request.jobMakeMethodId
+    ? { type: "job", id: request.jobMakeMethodId }
+    : { type: "make", id: request.makeMethodId ?? "" };
+}
+
+/**
+ * What an API key needs to propose or decide a method change: Edit on the
+ * method's page, or on any method page when the request is not read yet.
+ */
+export function methodRequestKeyGate(
+  type?: MethodRequestRoot["type"]
+): PageGate | AnyOfGate {
+  const items = ITEM_PAGES.map((page) => ({ [page]: "Edit" }) as PageGate);
+  if (type === "job") return Permissions.Production.Jobs.Edit;
+  if (type === "make") return { anyOf: items };
+  return { anyOf: [...items, Permissions.Production.Jobs.Edit] };
+}
+
+/**
+ * Run request blocks in one transaction, joining the caller's. The refusal a
+ * block throws rolls it back and comes back as the result.
+ */
+export async function inMethodRequestTransaction<R>(
+  ctx: ServiceContext,
+  fn: (tx: Kysely<KyselyDatabase>) => Promise<R>
+): Promise<R | ServiceError> {
+  try {
+    return await withTransaction(ctx.asSystem.pg, fn);
+  } catch (error) {
+    if (isServiceError(error)) return error;
+    throw error;
+  }
+}
+
+/**
+ * Tell people about a request, after its transaction commits. The link opens
+ * the method, so the document id names the root as well as the request.
+ */
+export async function notifyMethodChangeRequest(input: {
+  event:
+    | NotificationEvent.ApprovalRequested
+    | NotificationEvent.ApprovalApproved
+    | NotificationEvent.ApprovalRejected;
+  companyId: string;
+  root: MethodRequestRoot;
+  requestId: string;
+  userIds: readonly string[];
+  from: string;
+}): Promise<void> {
+  const userIds = input.userIds.filter((id) => id !== input.from);
+  if (userIds.length === 0) return;
+  await trigger("notify", {
+    event: input.event,
+    companyId: input.companyId,
+    documentId: `${input.root.type}:${input.root.id}:${input.requestId}`,
+    documentType: "methodChangeRequest",
+    recipient: { type: "users", userIds },
+    from: input.from
+  }).catch((error) =>
+    logger.error("Failed to notify about a method change request", {
+      companyId: input.companyId,
+      requestId: input.requestId,
+      error
+    })
+  );
+}
+
+/** The approvers a request waits on, from the rule that covers its item. */
+export async function methodChangeApproverIds(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  itemId: string
+): Promise<string[]> {
+  const rule = await getMethodChangeRule(client, companyId, itemId);
+  if (rule.error || !rule.data) {
+    if (rule.error) {
+      logger.error("Failed to read the method change rule", {
+        companyId,
+        itemId,
+        error: rule.error
+      });
+    }
+    return [];
+  }
+  return getApproverUserIdsForRule(client, rule.data);
+}
+
+/** Refused unless the caller may view the request's method: its job, or its item. */
+export function methodRequestViewRefusal(
+  ctx: ServiceContext,
+  request: { jobMakeMethodId: string | null; itemId: string }
+) {
+  return request.jobMakeMethodId
+    ? ctx.check(methodRootRule("View", "job"), {
+        id: request.jobMakeMethodId
+      })
+    : ctx.check(itemRule("View", { id: "itemId" }), {
+        itemId: request.itemId
+      });
+}
+
+/** Whether the user approves this request's item; one rule covers every request of an item. */
+export function canApproveMethodChange(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  requestId: string,
+  userId: string
+) {
+  return canApproveRequest(
+    client,
+    {
+      amount: null,
+      documentType: "methodChangeRequest",
+      companyId,
+      documentId: requestId
+    },
+    userId
+  );
+}
+
+/** The item whose rule covers a method: a make method's own, a job's item for a job. */
+export async function methodRequestScope(
+  db: Kysely<KyselyDatabase>,
+  root: MethodRequestRoot,
+  companyId: string
+): Promise<{ itemId: string; itemReadableId: string } | null> {
+  const row =
+    root.type === "make"
+      ? await db
+          .selectFrom("makeMethod as m")
+          .innerJoin("item as i", "i.id", "m.itemId")
+          .select(["i.id as itemId", "i.readableId as itemReadableId"])
+          .where("m.id", "=", root.id)
+          .where("m.companyId", "=", companyId)
+          .executeTakeFirst()
+      : await db
+          .selectFrom("jobMakeMethod as jm")
+          .innerJoin("job as j", "j.id", "jm.jobId")
+          .innerJoin("item as i", "i.id", "j.itemId")
+          .select(["i.id as itemId", "i.readableId as itemReadableId"])
+          .where("jm.id", "=", root.id)
+          .where("jm.companyId", "=", companyId)
+          .executeTakeFirst();
+  return row ?? null;
+}
+
+/**
+ * The rule a change to a method waits on, with its item; null when it saves
+ * directly. It covers an item's Draft, its corrections too, and a job's
+ * method; an approver's own change waits as anyone's does. A quote's method
+ * takes no rule.
+ */
+export async function methodApprovalRule(
+  client: SupabaseClient<Database>,
+  db: Kysely<KyselyDatabase>,
+  root: MethodRoot,
+  companyId: string
+) {
+  if (root.type === "quote") return null;
+  return methodRuleOf(client, db, { type: root.type, id: root.id }, companyId);
+}
+
+/**
+ * The refusal of a decision only a person makes, for a caller that is not one
+ * in the app: an AI connected as an approver drafts and submits, and the
+ * person approves.
+ */
+export function refuseUnlessInPerson(
+  ctx: Pick<ServiceContext, "inPerson">
+): ForbiddenError | null {
+  return ctx.inPerson
+    ? null
+    : new ForbiddenError({
+        message:
+          "Only a person signed in to Carbon approves this. Ask an approver to decide it in the app."
+      });
+}
+
+/** The rule that approves making a version of an item Active, with its item; null when anyone with Edit may. */
+export function methodReleaseRule(
+  client: SupabaseClient<Database>,
+  db: Kysely<KyselyDatabase>,
+  makeMethodId: string,
+  companyId: string
+) {
+  return methodRuleOf(
+    client,
+    db,
+    { type: "make", id: makeMethodId },
+    companyId
+  );
+}
+
+async function methodRuleOf(
+  client: SupabaseClient<Database>,
+  db: Kysely<KyselyDatabase>,
+  root: MethodRequestRoot,
+  companyId: string
+) {
+  const scope = await methodRequestScope(
+    db,
+    { type: root.type, id: root.id },
+    companyId
+  );
+  if (!scope) return null;
+  const rule = await getMethodChangeRule(client, companyId, scope.itemId);
+  if (rule.error) {
+    throw new InternalError({ message: rule.error.message, cause: rule });
+  }
+  return rule.data ? { scope, rule: rule.data } : null;
+}
+
+/**
+ * Lock the item version a request names, before anything reads it: a release
+ * reads the version's Open requests under the same lock, so a request lands
+ * before the release sees it or is refused after. A job's method has none.
+ */
+async function lockRequestVersion(
+  tx: Kysely<KyselyDatabase>,
+  root: MethodRequestRoot,
+  companyId: string
+) {
+  if (root.type !== "make") return;
+  await tx
+    .selectFrom("makeMethod")
+    .select("id")
+    .where("id", "=", root.id)
+    .where("companyId", "=", companyId)
+    .forUpdate()
+    .execute();
+}
+
+/** Refuse a request on an item version that takes no commits: no approval could merge it. */
+async function requireRequestVersion(
+  tx: Kysely<KyselyDatabase>,
+  root: MethodRequestRoot,
+  companyId: string
+) {
+  if (root.type !== "make") return;
+  const verdict = (await makeMethodsNotEditable(tx, [root.id], companyId)).get(
+    root.id
+  );
+  if (!verdict) throw new NotFoundError({ message: "Method not found" });
+  if (verdict.releasePending) {
+    throw new MethodReleasePending({
+      message: RELEASE_PENDING_MESSAGE,
+      error: "release_pending"
+    });
+  }
+  if (verdict.refusal) throw new RuleError({ message: verdict.refusal });
+}
+
+/** A request's changes to one correction's own rows, each naming it: the request keeps no level of its own. */
+export const onRootLevel = (
+  root: { correctionId?: string },
+  changes: MethodChange[]
+): MethodChange[] => {
+  const { correctionId } = root;
+  return correctionId
+    ? changes.map((change) => ({
+        ...change,
+        level: { lineageId: correctionId }
+      }))
+    : changes;
+};
+
+/** A request's changes as it keeps them: each new row has its lineage from here on. */
+const requestChanges = (input: MethodRequestChanges): MethodRequestChanges => ({
+  ...input,
+  changes: withCreatedLineages(
+    input.changes,
+    () => `lin_${crypto.randomUUID().replaceAll("-", "")}`
+  )
+});
+
+/**
+ * Insert an Open request and its Pending approval request. The readable id
+ * `<item>-CR-<n>` counts across every item that shares the item's readable id
+ * (its revisions, another type), as the unique index does, under a lock on
+ * that readable id. A retry with the same `idempotencyKey` finds the request
+ * the first call opened, read under the same lock, and inserts nothing.
+ */
+export async function insertMethodChangeRequest(
+  tx: Kysely<KyselyDatabase>,
+  input: {
+    root: MethodRequestRoot;
+    scope: { itemId: string; itemReadableId: string };
+    baseRevision: number;
+    changes: MethodRequestChanges;
+    message: string;
+    idempotencyKey?: string;
+    userId: string;
+    companyId: string;
+  }
+): Promise<{ id: string; readableId: string; replayed: boolean }> {
+  const { scope, companyId } = input;
+  await lockRequestVersion(tx, input.root, companyId);
+  await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`mcr:${companyId}:${scope.itemReadableId}`}, 0))`.execute(
+    tx
+  );
+  if (input.idempotencyKey) {
+    const first = await tx
+      .selectFrom("methodChangeRequest")
+      .select(["id", "readableId"])
+      .where("companyId", "=", companyId)
+      .where("createdBy", "=", input.userId)
+      .where("idempotencyKey", "=", input.idempotencyKey)
+      .executeTakeFirst();
+    if (first) return { ...first, replayed: true };
+  }
+  await requireRequestVersion(tx, input.root, companyId);
+  const last = await tx
+    .selectFrom("methodChangeRequest")
+    .select(
+      sql<number>`coalesce(max((regexp_match("readableId", '-CR-(\\d+)$'))[1]::int), 0)`.as(
+        "n"
+      )
+    )
+    .where("companyId", "=", companyId)
+    .where("itemId", "in", (eb) =>
+      eb
+        .selectFrom("item")
+        .select("id")
+        .where("readableId", "=", scope.itemReadableId)
+        .where("companyId", "=", companyId)
+    )
+    .executeTakeFirstOrThrow();
+  const request = await tx
+    .insertInto("methodChangeRequest")
+    .values({
+      companyId,
+      readableId: `${scope.itemReadableId}-CR-${last.n + 1}`,
+      itemId: scope.itemId,
+      makeMethodId: input.root.type === "make" ? input.root.id : null,
+      jobMakeMethodId: input.root.type === "job" ? input.root.id : null,
+      baseRevision: input.baseRevision,
+      changes: toJson(requestChanges(input.changes)),
+      message: input.message,
+      idempotencyKey: input.idempotencyKey ?? null,
+      createdBy: input.userId
+    })
+    .returning(["id", "readableId"])
+    .executeTakeFirstOrThrow();
+  await openMethodChangeApproval(tx, {
+    requestId: request.id,
+    userId: input.userId,
+    companyId
+  });
+  return { ...request, replayed: false };
+}
+
+/** A Pending approval request for a change request, in the caller's transaction. */
+export function openMethodChangeApproval(
+  tx: Kysely<KyselyDatabase>,
+  input: { requestId: string; userId: string; companyId: string }
+) {
+  return tx
+    .insertInto("approvalRequest")
+    .values({
+      documentType: "methodChangeRequest",
+      documentId: input.requestId,
+      requestedBy: input.userId,
+      createdBy: input.userId,
+      companyId: input.companyId
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+}
+
+/** Lock a request for a status move; refused when it is not in the company or cannot move to `to`. */
+async function lockMethodChangeRequest(
+  tx: Kysely<KyselyDatabase>,
+  requestId: string,
+  companyId: string,
+  to: MethodChangeRequestStatus
+) {
+  const request = await tx
+    .selectFrom("methodChangeRequest")
+    .selectAll()
+    .where("id", "=", requestId)
+    .where("companyId", "=", companyId)
+    .forUpdate()
+    .executeTakeFirst();
+  if (!request) {
+    throw new NotFoundError({ message: "The change request is not found" });
+  }
+  // `can` allows a move to the state a row is in; a request never moves in place.
+  if (
+    request.status === to ||
+    !methodChangeRequestStatus.can(request.status, to)
+  ) {
+    throw new RuleError({
+      message: methodChangeRequestStatus.refusal(request.status, to)
+    });
+  }
+  return {
+    ...request,
+    changes: request.changes as unknown as MethodRequestChanges
+  };
+}
+
+/** The request's Pending approval request, locked; refused when it has none. */
+async function lockPendingApproval(
+  tx: Kysely<KyselyDatabase>,
+  requestId: string,
+  companyId: string
+): Promise<string> {
+  const pending = await tx
+    .selectFrom("approvalRequest")
+    .select("id")
+    .where("documentType", "=", "methodChangeRequest")
+    .where("documentId", "=", requestId)
+    .where("companyId", "=", companyId)
+    .where("status", "=", "Pending")
+    .orderBy("requestedAt", "desc")
+    .limit(1)
+    .forUpdate()
+    .executeTakeFirst();
+  if (!pending) {
+    throw new RuleError({
+      message: "The change request has no pending approval"
+    });
+  }
+  return pending.id;
+}
+
+/** Record the approver's decision on the request's approval request; refused when they may not decide it. */
+async function decideMethodChangeApproval(
+  tx: Kysely<KyselyDatabase>,
+  input: {
+    requestId: string;
+    approvalRequestId: string;
+    approverId: string;
+    companyId: string;
+    decision: "Approved" | "Rejected";
+    notes?: string;
+  }
+) {
+  const decided = await decideApprovalRequest(getCarbonServiceRole(), tx, {
+    documentType: "methodChangeRequest",
+    documentId: input.requestId,
+    companyId: input.companyId,
+    userId: input.approverId,
+    approvalRequestId: input.approvalRequestId,
+    decision: input.decision,
+    notes: input.notes
+  });
+  if (decided.error) {
+    throw refusal(
+      decided.error.code === "forbidden"
+        ? "forbidden"
+        : decided.error.code === "not-found"
+          ? "notFound"
+          : "internal",
+      { message: decided.error.message, cause: decided.error }
+    );
+  }
+}
+
+/**
+ * Merge a request, or the rows an approver ticked, into its method. A
+ * conflict with the method returns the request to its author and commits
+ * nothing, unless the approver picked, per conflict, the method's value or
+ * the request's (`resolutions`). Rows not ticked go back to the author too.
+ * One that builds on an earlier request of its author still Open is refused,
+ * naming it, and stays Open.
+ * The revision is the author's, with the approver on it. An item request
+ * merges into the version it names, while that is a Draft.
+ */
+export async function approveMethodChangeRequest(
+  tx: Kysely<KyselyDatabase>,
+  input: {
+    requestId: string;
+    rows?: readonly string[];
+    /**
+     * The approver's pick for each conflict, by `requestConflictKey`. Absent:
+     * a conflict returns the request to its author.
+     */
+    resolutions?: Readonly<Record<string, ConflictResolution>>;
+    approverId: string;
+    companyId: string;
+  }
+): Promise<
+  | { outcome: "conflict"; conflicts: RequestConflict[] }
+  | {
+      outcome: "approved" | "partial";
+      revision: number;
+      /** The method merged into. */
+      makeMethodId: string;
+    }
+> {
+  const { requestId, companyId } = input;
+  const request = await lockMethodChangeRequest(
+    tx,
+    requestId,
+    companyId,
+    "Approved"
+  );
+  const approvalRequestId = await lockPendingApproval(tx, requestId, companyId);
+
+  const root = methodRequestRootOf(request);
+  if (!root.id) {
+    throw new RuleError({
+      message: "The version this request names was deleted. Reject it."
+    });
+  }
+  const target: MethodRoot = root;
+
+  const doc = await readMethodDocument(tx, target, companyId);
+  if (!doc) throw new NotFoundError({ message: "The method is not found" });
+
+  const { changes, baseValues } = request.changes;
+  const levels = await readLevelDocuments(tx, doc, changes, companyId);
+  const { approved, remaining } = input.rows
+    ? selectRequestRows(doc, changes, new Set(input.rows), levels)
+    : { approved: changes, remaining: [] };
+  if (approved.length === 0) {
+    throw new ValidationError({
+      message: "Tick at least one row to approve"
+    });
+  }
+  // Before the conflicts: one an earlier request of the author clears is not
+  // someone else's change, and would send this request back for nothing.
+  const { waitsFor } = await readRequestBase(tx, {
+    doc,
+    root,
+    requestId,
+    createdBy: request.createdBy,
+    changes: { changes: approved, baseValues },
+    companyId
+  });
+  if (waitsFor.length > 0) {
+    throw new RuleError({
+      message: `Approve ${waitsFor.map((r) => r.readableId).join(", ")} first: ${request.readableId} builds on it.`
+    });
+  }
+
+  let merged = approved;
+  if (input.resolutions) {
+    const resolved = resolveRequestConflicts(
+      doc,
+      approved,
+      baseValues,
+      input.resolutions,
+      levels
+    );
+    if ("error" in resolved) {
+      throw new ValidationError({ message: resolved.error });
+    }
+    if (resolved.changes.length === 0) {
+      throw new ValidationError({
+        message:
+          "Every change keeps the current value: reject the request instead"
+      });
+    }
+    merged = resolved.changes;
+  }
+
+  const conflicts = input.resolutions
+    ? []
+    : requestConflicts(doc, approved, baseValues, levels);
+  if (conflicts.length > 0) {
+    await tx
+      .updateTable("methodChangeRequest")
+      .set({
+        status: "Returned",
+        conflicts: toJson(conflicts),
+        updatedBy: input.approverId,
+        updatedAt: sql`now()`
+      })
+      .where("id", "=", requestId)
+      .where("companyId", "=", companyId)
+      .where("status", "in", methodChangeRequestStatus.from("Returned"))
+      .execute();
+    await tx
+      .updateTable("approvalRequest")
+      .set({
+        status: "Cancelled",
+        updatedBy: input.approverId,
+        updatedAt: sql`now()`
+      })
+      .where("id", "=", approvalRequestId)
+      .where("companyId", "=", companyId)
+      .where("status", "in", approvalRequestStatus.from("Cancelled"))
+      .execute();
+    return { outcome: "conflict", conflicts };
+  }
+
+  const result = await commitMethodChange(tx, {
+    root: target,
+    baseRevision: doc.root.revision,
+    changes: merged,
+    message: request.message,
+    source: "Approval",
+    idempotencyKey: `approval:${requestId}:${approvalRequestId}`,
+    userId: request.createdBy,
+    companyId,
+    approval: { changeRequestId: requestId, approvedBy: input.approverId }
+  });
+  if (!result.ok) {
+    if (result.error === "revision_conflict") {
+      throw new ConflictError({
+        message: "The method changed while you approved. Try again.",
+        cause: result
+      });
+    }
+    throw refusal(result.error === "not_found" ? "notFound" : "rule", {
+      message:
+        result.error === "change_refused"
+          ? result.refusals.map((r) => r.message).join("; ")
+          : result.error === "method_not_editable" ||
+              result.error === "release_pending"
+            ? result.message
+            : "The change cannot be merged",
+      cause: result
+    });
+  }
+
+  const to = remaining.length > 0 ? "Returned" : "Approved";
+  await tx
+    .updateTable("methodChangeRequest")
+    .set({
+      status: to,
+      ...(remaining.length > 0
+        ? {
+            changes: toJson({
+              changes: resolveCreatedRefs(remaining, result.created),
+              baseValues
+            })
+          }
+        : {}),
+      conflicts: null,
+      decidedBy: input.approverId,
+      decidedAt: sql`now()`,
+      updatedBy: input.approverId,
+      updatedAt: sql`now()`
+    })
+    .where("id", "=", requestId)
+    .where("companyId", "=", companyId)
+    .where("status", "in", methodChangeRequestStatus.from(to))
+    .execute();
+  await decideMethodChangeApproval(tx, {
+    requestId,
+    approvalRequestId,
+    approverId: input.approverId,
+    companyId,
+    decision: "Approved"
+  });
+  return {
+    outcome: remaining.length > 0 ? "partial" : "approved",
+    revision: result.revision,
+    makeMethodId: target.id
+  };
+}
+
+/** Reject a request; nothing merges. */
+export async function rejectMethodChangeRequest(
+  tx: Kysely<KyselyDatabase>,
+  input: {
+    requestId: string;
+    notes?: string;
+    approverId: string;
+    companyId: string;
+  }
+): Promise<{ requestedBy: string; root: MethodRequestRoot }> {
+  const { requestId, companyId } = input;
+  const request = await lockMethodChangeRequest(
+    tx,
+    requestId,
+    companyId,
+    "Rejected"
+  );
+  const approvalRequestId = await lockPendingApproval(tx, requestId, companyId);
+  await tx
+    .updateTable("methodChangeRequest")
+    .set({
+      status: "Rejected",
+      decisionNotes: input.notes ?? null,
+      decidedBy: input.approverId,
+      decidedAt: sql`now()`,
+      updatedBy: input.approverId,
+      updatedAt: sql`now()`
+    })
+    .where("id", "=", requestId)
+    .where("companyId", "=", companyId)
+    .where("status", "in", methodChangeRequestStatus.from("Rejected"))
+    .execute();
+  await decideMethodChangeApproval(tx, {
+    requestId,
+    approvalRequestId,
+    approverId: input.approverId,
+    companyId,
+    decision: "Rejected",
+    notes: input.notes
+  });
+  return { requestedBy: request.createdBy, root: methodRequestRootOf(request) };
+}
+
+/**
+ * Whether the caller may withdraw another person's request because no one can
+ * decide it: no rule covers its method any more, and they may edit the method.
+ * An Open request would else block the version's release for good.
+ */
+export async function mayWithdrawUndecidable(
+  ctx: ServiceContext,
+  request: { makeMethodId: string | null; jobMakeMethodId: string | null }
+): Promise<boolean> {
+  const root = methodRequestRootOf(request);
+  if (!root.id) return false;
+  const covered = await methodApprovalRule(
+    ctx.asSystem.supabase,
+    ctx.asSystem.pg,
+    root,
+    ctx.company.id
+  );
+  if (covered) return false;
+  return !(await ctx.check(methodRootRule("Edit", root.type), root));
+}
+
+/** The author, or one who may (`othersMay`), takes a request back; its pending approval is cancelled. */
+export async function withdrawMethodChangeRequest(
+  tx: Kysely<KyselyDatabase>,
+  input: {
+    requestId: string;
+    userId: string;
+    /** No rule covers the method any more, and the caller may edit it. */
+    othersMay?: boolean;
+    companyId: string;
+  }
+): Promise<void> {
+  const { requestId, companyId, userId } = input;
+  const request = await lockMethodChangeRequest(
+    tx,
+    requestId,
+    companyId,
+    "Withdrawn"
+  );
+  if (request.createdBy !== userId && !input.othersMay) {
+    throw new ForbiddenError({ message: "Only the author can withdraw it" });
+  }
+  await tx
+    .updateTable("methodChangeRequest")
+    .set({ status: "Withdrawn", updatedBy: userId, updatedAt: sql`now()` })
+    .where("id", "=", requestId)
+    .where("companyId", "=", companyId)
+    .where("status", "in", methodChangeRequestStatus.from("Withdrawn"))
+    .execute();
+  await tx
+    .updateTable("approvalRequest")
+    .set({ status: "Cancelled", updatedBy: userId, updatedAt: sql`now()` })
+    .where("documentType", "=", "methodChangeRequest")
+    .where("documentId", "=", requestId)
+    .where("companyId", "=", companyId)
+    .where("status", "in", approvalRequestStatus.from("Cancelled"))
+    .execute();
+}
+
+/** The author sends a returned request again, with new changes; it opens a new approval. */
+export async function resubmitMethodChangeRequest(
+  tx: Kysely<KyselyDatabase>,
+  input: {
+    requestId: string;
+    baseRevision: number;
+    changes: MethodRequestChanges;
+    message: string;
+    userId: string;
+    companyId: string;
+  }
+): Promise<{ itemId: string; root: MethodRequestRoot }> {
+  const { requestId, companyId, userId } = input;
+  const request = await lockMethodChangeRequest(
+    tx,
+    requestId,
+    companyId,
+    "Open"
+  );
+  if (request.createdBy !== userId) {
+    throw new ForbiddenError({ message: "Only the author can resubmit it" });
+  }
+  const root = methodRequestRootOf(request);
+  await lockRequestVersion(tx, root, companyId);
+  await requireRequestVersion(tx, root, companyId);
+  await tx
+    .updateTable("methodChangeRequest")
+    .set({
+      status: "Open",
+      baseRevision: input.baseRevision,
+      changes: toJson(requestChanges(input.changes)),
+      message: input.message,
+      conflicts: null,
+      submittedAt: sql`now()`,
+      updatedBy: userId,
+      updatedAt: sql`now()`
+    })
+    .where("id", "=", requestId)
+    .where("companyId", "=", companyId)
+    .where("status", "in", methodChangeRequestStatus.from("Open"))
+    .execute();
+  await openMethodChangeApproval(tx, { requestId, userId, companyId });
+  return { itemId: request.itemId, root };
+}
+
+/**
+ * A method's requests, oldest first, one page at a time: an item's (its make
+ * methods') or a job method's. `after` is the last id of the previous page.
+ * The changes stay on the server; a row carries their count and their size.
+ */
+export async function getMethodChangeRequestPage(
+  db: Kysely<KyselyDatabase>,
+  input: {
+    companyId: string;
+    root: { type: "make"; itemId: string } | { type: "job"; id: string };
+    statuses: readonly MethodChangeRequestStatus[];
+    after?: string;
+    limit: number;
+  }
+) {
+  let query = db
+    .selectFrom("methodChangeRequest as r")
+    .leftJoin("user as u", "u.id", "r.createdBy")
+    .select([
+      "r.id",
+      "r.readableId",
+      "r.status",
+      "r.message",
+      "r.submittedAt",
+      "r.createdBy",
+      "u.fullName as createdByName",
+      "r.makeMethodId",
+      "r.jobMakeMethodId",
+      "r.decidedBy",
+      "r.decidedAt",
+      sql<number>`jsonb_array_length(r."changes"->'changes')`.as("changeCount"),
+      sql<MethodChange[]>`r."changes"->'changes'`.as("changeset")
+    ])
+    .where("r.companyId", "=", input.companyId)
+    .where("r.status", "in", [...input.statuses]);
+  query =
+    input.root.type === "make"
+      ? query
+          .where("r.itemId", "=", input.root.itemId)
+          .where("r.jobMakeMethodId", "is", null)
+      : query.where("r.jobMakeMethodId", "=", input.root.id);
+  if (input.after) {
+    const after = input.after;
+    query = query.where(
+      sql<boolean>`(r."submittedAt", r."id") > (SELECT "submittedAt", "id" FROM "methodChangeRequest" WHERE "id" = ${after} AND "companyId" = ${input.companyId})`
+    );
+  }
+  const rows = await query
+    .orderBy("r.submittedAt", "asc")
+    .orderBy("r.id", "asc")
+    .limit(input.limit)
+    .execute();
+  return rows.map(({ changeset, ...row }) => ({
+    ...row,
+    changeSize: changeSizeOfChangeset(changeset ?? [])
+  }));
+}
+
+/** One request with its changes, its pending approval and the names a review shows. */
+export function getMethodChangeRequestById(
+  db: Kysely<KyselyDatabase>,
+  input: { companyId: string; requestId: string }
+) {
+  return db
+    .selectFrom("methodChangeRequest as r")
+    .leftJoin("user as a", "a.id", "r.createdBy")
+    .leftJoin("user as d", "d.id", "r.decidedBy")
+    .leftJoin("approvalRequest as p", (join) =>
+      join
+        .onRef("p.documentId", "=", "r.id")
+        .onRef("p.companyId", "=", "r.companyId")
+        .on("p.documentType", "=", "methodChangeRequest")
+        .on("p.status", "=", "Pending")
+    )
+    .selectAll("r")
+    .select([
+      "a.fullName as createdByName",
+      "d.fullName as decidedByName",
+      "p.id as approvalRequestId"
+    ])
+    .where("r.id", "=", input.requestId)
+    .where("r.companyId", "=", input.companyId)
+    .executeTakeFirst();
+}
+
+/** The method's revision root, when the method is in the company. */
+async function historyRootOf(
+  db: Kysely<KyselyDatabase>,
+  root: MethodRoot,
+  companyId: string
+): Promise<string | null> {
+  // getRevisionRootId trusts a make method id; a read must not.
+  if (root.type !== "make") return getRevisionRootId(db, root, companyId);
+  const method = await db
+    .selectFrom("makeMethod")
+    .select("id")
+    .where("id", "=", root.id)
+    .where("companyId", "=", companyId)
+    .executeTakeFirst();
+  return method?.id ?? null;
+}
+
+function methodCommitsQuery(
+  db: Kysely<KyselyDatabase>,
+  type: MethodRoot["type"],
+  revisionRootId: string,
+  companyId: string
+) {
+  return db
+    .selectFrom("methodRevision as r")
+    .leftJoin("user as u", "u.id", "r.createdBy")
+    .leftJoin("user as ap", "ap.id", "r.approvedBy")
+    .leftJoin("methodChangeRequest as cr", (join) =>
+      join
+        .onRef("cr.id", "=", "r.changeRequestId")
+        .onRef("cr.companyId", "=", "r.companyId")
+    )
+    .select([
+      "r.revision",
+      "r.baseRevision",
+      "r.source",
+      "r.message",
+      "r.createdBy",
+      "u.fullName as createdByName",
+      "r.createdAt",
+      "r.fromSnapshotId",
+      "r.toSnapshotId",
+      "r.changeRequestId",
+      "cr.readableId as changeRequestReadableId",
+      "r.approvedBy",
+      "ap.fullName as approvedByName",
+      "r.changeSize"
+    ])
+    .where(`r.${ROOT_COLUMN[type]}`, "=", revisionRootId)
+    .where("r.companyId", "=", companyId);
+}
+
+/**
+ * A method's commits, newest first, one page at a time. `before` is the last
+ * revision of the previous page. Null when the method is not in the company.
+ */
+export async function getMethodCommits(
+  db: Kysely<KyselyDatabase>,
+  root: MethodRoot,
+  companyId: string,
+  page: { before?: number; limit: number }
+): Promise<{ commits: MethodCommitEntry[]; nextBefore: number | null } | null> {
+  const revisionRootId = await historyRootOf(db, root, companyId);
+  if (!revisionRootId) return null;
+  const rows = (await methodCommitsQuery(
+    db,
+    root.type,
+    revisionRootId,
+    companyId
+  )
+    .$if(page.before !== undefined, (query) =>
+      query.where("r.revision", "<", page.before!)
+    )
+    .orderBy("r.revision", "desc")
+    .limit(page.limit + 1)
+    .execute()) as unknown as MethodCommitEntry[];
+  const commits = rows.slice(0, page.limit);
+  return {
+    commits,
+    nextBefore: rows.length > page.limit ? commits.at(-1)!.revision : null
+  };
+}
+
+/** One commit with its changes and upgrade exceptions; null when there is none. */
+export async function getMethodCommit(
+  db: Kysely<KyselyDatabase>,
+  root: MethodRoot,
+  companyId: string,
+  revision: number
+): Promise<
+  (MethodCommitEntry & { changes: unknown[]; exceptions: unknown }) | null
+> {
+  const revisionRootId = await historyRootOf(db, root, companyId);
+  if (!revisionRootId) return null;
+  const row = await methodCommitsQuery(db, root.type, revisionRootId, companyId)
+    .select(["r.changes", "r.exceptions"])
+    .where("r.revision", "=", revision)
+    .executeTakeFirst();
+  return (row ?? null) as
+    | (MethodCommitEntry & { changes: unknown[]; exceptions: unknown })
+    | null;
+}
+
+/**
+ * The diff between two released versions of one item, paired by lineage.
+ * Null when either version has no snapshot or they are of different items.
+ */
+export async function diffMethodVersions(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  versions: { fromMakeMethodId: string; toMakeMethodId: string }
+): Promise<DiffMethodResult | null> {
+  const rows = await db
+    .selectFrom("methodVersionSnapshot")
+    .select(["makeMethodId", "itemId", "snapshot"])
+    .where("makeMethodId", "in", [
+      versions.fromMakeMethodId,
+      versions.toMakeMethodId
+    ])
+    .where("companyId", "=", companyId)
+    .execute();
+  const of = (id: string) => rows.find((row) => row.makeMethodId === id);
+  const from = of(versions.fromMakeMethodId);
+  const to = of(versions.toMakeMethodId);
+  if (!from || !to || from.itemId !== to.itemId) return null;
+  const base = snapshotDiffRows(from.snapshot as MethodSnapshot);
+  const target = snapshotDiffRows(to.snapshot as MethodSnapshot);
+  return diffMethod({
+    pairBy: "lineageId",
+    baseMaterials: base.materials,
+    targetMaterials: target.materials,
+    baseOperations: base.operations,
+    targetOperations: target.operations,
+    baseOperationChildren: base.children,
+    targetOperationChildren: target.children
+  });
+}
+
+/** A snapshot as the diff's rows: a lineage stands in for each row's id. */
+function snapshotDiffRows(snapshot: MethodSnapshot) {
+  const asRow = (row: Record<string, unknown>) => ({
+    ...row,
+    id: row.lineage,
+    lineageId: row.lineage
+  });
+  const operations = snapshot.rows.operation.map(asRow);
+  const children: ChildrenByOperationId = Object.fromEntries(
+    operations.map((op) => [
+      op.id as string,
+      { steps: [], parameters: [], tools: [] } as OperationChildren
+    ])
+  );
+  for (const [entity, kind] of [
+    ["step", "steps"],
+    ["parameter", "parameters"],
+    ["tool", "tools"]
+  ] as const) {
+    for (const row of snapshot.rows[entity]) {
+      children[row.operation as string]?.[kind].push(asRow(row));
+    }
+  }
+  return {
+    materials: snapshot.rows.material.map(asRow),
+    operations,
+    children
+  };
+}
+
+/** The gate of a method root at `level`: its item's page, or the quote or job page. */
+export function methodRootRule<const L extends GateLevel>(
+  level: L,
+  type: MethodRoot["type"]
+) {
+  if (type === "quote") return { "sales.quotes": level } as const;
+  if (type === "job") return { "production.jobs": level } as const;
+  return itemRule(level, {
+    id: "id",
+    from: "makeMethod",
+    path: [["itemId", "item"]]
+  });
+}
+
+/**
+ * Saves the user's draft of a method, replacing the one before. A draft is
+ * private and is not a commit. Null when the method is not in the company.
+ */
+export async function saveMethodDraft(
+  db: Kysely<KyselyDatabase>,
+  input: MethodDraftInput,
+  userId: string,
+  companyId: string
+): Promise<{ updatedAt: string } | null> {
+  if (!(await historyRootOf(db, input.root, companyId))) return null;
+  const { rows } = await sql<{ updatedAt: string }>`
+    INSERT INTO "methodDraft"
+      ("companyId", "userId", ${sql.ref(ROOT_COLUMN[input.root.type])}, "baseRevision", "changes", "updatedAt")
+    VALUES (${companyId}, ${userId}, ${input.root.id}, ${input.baseRevision},
+      ${JSON.stringify({ changes: input.changes, baseValues: input.baseValues })}::jsonb, NOW())
+    ON CONFLICT ("userId", COALESCE("makeMethodId", "quoteMakeMethodId", "jobMakeMethodId"))
+    DO UPDATE SET "baseRevision" = EXCLUDED."baseRevision",
+      "changes" = EXCLUDED."changes", "updatedAt" = NOW()
+    RETURNING "updatedAt"`.execute(db);
+  return rows[0] ?? null;
+}
+
+/** Deletes the user's draft of a method. True when there was one. */
+export async function discardMethodDraft(
+  db: Kysely<KyselyDatabase>,
+  root: MethodRoot,
+  userId: string,
+  companyId: string
+): Promise<boolean> {
+  const { rows } = await sql<{ id: string }>`
+    DELETE FROM "methodDraft"
+    WHERE "userId" = ${userId} AND "companyId" = ${companyId}
+      AND ${sql.ref(ROOT_COLUMN[root.type])} = ${root.id}
+    RETURNING id`.execute(db);
+  return rows.length > 0;
+}
+
+/** The user's draft of a method and its other recent editors, in one read. */
+export async function getMethodDraft(
+  db: Kysely<KyselyDatabase>,
+  root: MethodRoot,
+  userId: string,
+  companyId: string
+): Promise<MethodDraftState> {
+  const { rows } = await sql<{
+    userId: string;
+    name: string | null;
+    baseRevision: number;
+    changes: { changes: MethodChange[]; baseValues: Record<string, unknown> };
+    updatedAt: string;
+  }>`
+    SELECT d."userId", u."fullName" AS name, d."baseRevision", d."changes", d."updatedAt"
+    FROM "methodDraft" d
+    LEFT JOIN "user" u ON u.id = d."userId"
+    WHERE d."companyId" = ${companyId}
+      AND ${sql.ref(`d.${ROOT_COLUMN[root.type]}`)} = ${root.id}
+      AND (d."userId" = ${userId} OR d."updatedAt" > NOW() - INTERVAL '15 minutes')
+    ORDER BY d."updatedAt" DESC`.execute(db);
+  const own = rows.find((row) => row.userId === userId);
+  return {
+    draft: own
+      ? {
+          baseRevision: own.baseRevision,
+          changes: own.changes.changes,
+          baseValues: own.changes.baseValues,
+          updatedAt: own.updatedAt,
+          labels: await labelMethodChanges(db, own.changes.changes, companyId)
+        }
+      : null,
+    editors: rows
+      .filter((row) => row.userId !== userId)
+      .map(({ userId, name, updatedAt }) => ({ userId, name, updatedAt }))
+  };
+}
+
+/** One method level at a glance: what a summary card shows, not the document. */
+export type MethodSummary = {
+  /** The status that locks the method: the make method's, the quote's or the job's. */
+  status: string;
+  itemId: string;
+  operations: {
+    id: string;
+    order: number;
+    description: string | null;
+    processName: string | null;
+    workCenterName: string | null;
+    stepCount: number;
+  }[];
+  materialCount: number;
+  /** Changes in the user's unsaved draft of this level; 0 without one. */
+  draftChangeCount: number;
+};
+
+/**
+ * One method level's operations with their step counts, its material count
+ * and the size of the user's draft, in one statement. Null when the level is
+ * not in the company, or the correction is not one of its method's.
+ */
+export async function getMethodSummary(
+  db: Kysely<KyselyDatabase>,
+  root: MethodRoot,
+  userId: string,
+  companyId: string
+): Promise<MethodSummary | null> {
+  const t = METHOD_ROOT_TABLES[root.type];
+  const { rows } = await sql<MethodSummary>`
+    WITH head AS (${ROOT_QUERIES[root.type]([root.id], root.correctionId ? [root.correctionId] : undefined, companyId)})
+    SELECT head.status, head."itemId",
+      COALESCE((
+        SELECT jsonb_agg(jsonb_build_object(
+          'id', o.id, 'order', o."order", 'description', o.description,
+          'processName', p.name, 'workCenterName', w.name,
+          'stepCount', (
+            SELECT count(*)::int FROM ${sql.table(t.rows.step)} s
+            WHERE s."operationId" = o.id AND s."companyId" = o."companyId")
+        ) ORDER BY o."order", o.id)
+        FROM ${sql.table(t.rows.operation)} o
+        LEFT JOIN "process" p ON p.id = o."processId" AND p."companyId" = o."companyId"
+        LEFT JOIN "workCenter" w ON w.id = o."workCenterId" AND w."companyId" = o."companyId"
+        WHERE ${sql.ref(`o.${t.level}`)} = head.id AND o."companyId" = ${companyId}
+          ${correctionFilter(root, "o.")}
+      ), '[]'::jsonb) AS operations,
+      (SELECT count(*)::int FROM ${sql.table(t.rows.material)} r
+        WHERE ${sql.ref(`r.${t.level}`)} = head.id AND r."companyId" = ${companyId}
+          ${correctionFilter(root, "r.")}) AS "materialCount",
+      COALESCE((
+        SELECT jsonb_array_length(d.changes->'changes') FROM "methodDraft" d
+        WHERE ${sql.ref(`d.${ROOT_COLUMN[root.type]}`)} = head.id
+          AND d."userId" = ${userId} AND d."companyId" = ${companyId}
+      ), 0) AS "draftChangeCount"
+    FROM head`.execute(db);
+  return rows[0] ?? null;
+}
+
+type RevisionConflictResult = Extract<
+  MethodCommitResult,
+  { error: "revision_conflict" }
+>;
+
+/** A commit made against an older revision; its fields are the later commits to review. */
+export class MethodRevisionConflict extends defineServiceError(
+  "MethodRevisionConflict",
+  "conflict"
+)<Pick<RevisionConflictResult, "head" | "commits" | "conflicts">> {}
+
+/** A commit whose changes the planner refused, each with its reason. */
+export class MethodChangesRefused extends defineServiceError(
+  "MethodChangesRefused",
+  "rule"
+)<{ refusals: MethodRefusal[] }> {}
+
+/** A commit's result as a service function returns it: the revision, or a refusal whose cause holds the details. */
+export function methodCommitOutcome(
+  ctx: ServiceContext,
+  result: MethodCommitResult
+) {
+  if (result.ok) return result;
+  switch (result.error) {
+    case "revision_conflict": {
+      const { head, commits, conflicts } = result;
+      return new MethodRevisionConflict({
+        message: `The method changed since revision ${head - commits.length}: review the later commits`,
+        cause: result,
+        head,
+        commits,
+        conflicts
+      });
+    }
+    case "change_refused":
+      return new MethodChangesRefused({
+        message: result.refusals.map((r) => r.message).join("; "),
+        cause: result,
+        refusals: result.refusals
+      });
+    case "method_not_editable":
+      return new RuleError({ message: result.message, cause: result });
+    case "release_pending":
+      return new MethodReleasePending({
+        message: result.message,
+        cause: result,
+        error: "release_pending"
+      });
+    case "idempotency_key_reused":
+      return new ValidationError({
+        message:
+          "This idempotency key was used for another method or user: send a new key",
+        cause: result
+      });
+    case "not_found":
+      return new NotFoundError({
+        message: "The method is not found",
+        cause: result
+      });
+  }
+}
+
+/** A row named by id, or a row created earlier in the same changeset. */
+type MethodRowRef = { id: string } | { ref: string };
+
+/**
+ * A change that names rows by id, as the per-row operations' callers do. A
+ * link (`toolStep`, `materialStep`, `materialUse`) is named by its two row ids
+ * joined with `:` (a use: kit line, item, step).
+ */
+export type MethodRowChange =
+  | {
+      op: "create";
+      entity: MethodEntity;
+      ref: string;
+      /** A chosen id: an update when the row exists (an upsert), else the new row's id. */
+      id?: string;
+      parent?: MethodRowRef;
+      position?: { after: MethodRowRef | null };
+      fields: Record<string, unknown>;
+    }
+  | {
+      op: "update";
+      entity: MethodEntity;
+      id: string;
+      fields: Record<string, unknown>;
+    }
+  | {
+      op: "move";
+      entity: "operation" | "step" | "material" | "tool";
+      id: string;
+      to: { operation?: MethodRowRef | null };
+      position?: { after: MethodRowRef | null };
+    }
+  | { op: "delete"; entity: MethodEntity; id: string };
+
+const LINK_ENTITIES = new Set<MethodEntity>([
+  "toolStep",
+  "materialStep",
+  "materialUse"
+]);
+
+/** Every row id a row change names, in its ids, refs and link keys. */
+function rowIdsOf(changes: readonly MethodRowChange[]): Set<string> {
+  const ids = new Set<string>();
+  const visit = (value: unknown) => {
+    if (!value || typeof value !== "object") return;
+    const record = value as Record<string, unknown>;
+    if (typeof record.id === "string" && Object.keys(record).length === 1) {
+      ids.add(record.id);
+      return;
+    }
+    Object.values(record).forEach(visit);
+  };
+  for (const change of changes) {
+    if (change.op === "create") {
+      if (change.id) ids.add(change.id);
+    } else {
+      for (const part of LINK_ENTITIES.has(change.entity)
+        ? change.id.split(":")
+        : [change.id])
+        ids.add(part);
+    }
+    visit({ ...change, id: undefined });
+  }
+  return ids;
+}
+
+/** The change with each row id swapped for its lineage; a part of a link key that is no row (a use's item) stays. */
+function toLineageChange(
+  change: MethodRowChange,
+  lineageOf: Map<string, string>
+): MethodChange {
+  const swap = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(swap);
+    if (!value || typeof value !== "object") return value;
+    const record = value as Record<string, unknown>;
+    if (typeof record.id === "string" && Object.keys(record).length === 1)
+      return { lineageId: lineageOf.get(record.id) };
+    return Object.fromEntries(
+      Object.entries(record).map(([k, v]) => [k, swap(v)])
+    );
+  };
+  if (change.op === "create") {
+    const { id, ...rest } = change;
+    return { ...(swap(rest) as object), ...(id && { id }) } as MethodChange;
+  }
+  const { id, ...rest } = change;
+  const lineageId = LINK_ENTITIES.has(change.entity)
+    ? id
+        .split(":")
+        .map((part) => lineageOf.get(part) ?? part)
+        .join(":")
+    : lineageOf.get(id)!;
+  return { ...(swap(rest) as object), lineageId } as MethodChange;
+}
+
+/** The make-method level a row of `entity` sits on: one indexed read up its parents. */
+async function methodLevelOfRow(
+  db: Kysely<KyselyDatabase>,
+  type: MethodRootType,
+  entity: MethodRowEntity,
+  id: string,
+  companyId: string
+): Promise<{ level: string; correctionId: string | null } | null> {
+  const t = METHOD_ROOT_TABLES[type];
+  const op = t.rows.operation;
+  const correction =
+    type === "make"
+      ? sql`, o."methodCorrectionId" AS "correctionId"`
+      : sql`, NULL AS "correctionId"`;
+  const level = sql`${sql.ref(`o.${t.level}`)} AS level ${correction}`;
+  const query =
+    entity === "operation" || entity === "material"
+      ? sql<{ level: string; correctionId: string | null }>`SELECT ${level}
+          FROM ${sql.table(t.rows[entity])} o WHERE o.id = ${id} AND o."companyId" = ${companyId}`
+      : entity === "slide"
+        ? sql<{ level: string; correctionId: string | null }>`SELECT ${level}
+            FROM ${sql.table(t.rows.slide)} x
+            JOIN ${sql.table(t.rows.step)} s ON s.id = x."stepId" AND s."companyId" = x."companyId"
+            JOIN ${sql.table(op)} o ON o.id = s."operationId" AND o."companyId" = s."companyId"
+            WHERE x.id = ${id} AND x."companyId" = ${companyId}`
+        : sql<{ level: string; correctionId: string | null }>`SELECT ${level}
+            FROM ${sql.table(t.rows[entity])} x
+            JOIN ${sql.table(op)} o ON o.id = x."operationId" AND o."companyId" = x."companyId"
+            WHERE x.id = ${id} AND x."companyId" = ${companyId}`;
+  const { rows } = await query.execute(db);
+  return rows[0] ?? null;
+}
+
+/**
+ * Commit changes that name rows by id at the method's head revision: the
+ * write path of the per-row operations, whose callers hold no revision. Ids
+ * become lineages in one read; a commit that lands in between is retried on
+ * the new head, at most 3 times, since each change states its whole intent.
+ *
+ * @param on - The level: a make-method id, or any row of the level
+ */
+export async function commitMethodRows(
+  ctx: ServiceContext,
+  input: {
+    type: MethodRootType;
+    on:
+      | { method: string; correctionId?: string }
+      | { entity: MethodRowEntity; id: string };
+    changes: MethodRowChange[];
+    message: string;
+  }
+) {
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  const t = METHOD_ROOT_TABLES[input.type];
+
+  const level =
+    "method" in input.on
+      ? { level: input.on.method, correctionId: input.on.correctionId ?? null }
+      : await methodLevelOfRow(
+          db,
+          input.type,
+          input.on.entity,
+          input.on.id,
+          companyId
+        );
+  if (!level) return new NotFoundError({ message: "The method is not found" });
+
+  const ids = [...rowIdsOf(input.changes)];
+  const lineageOf = new Map<string, string>();
+  if (ids.length > 0) {
+    // A correction and a trigger are named by their id in both.
+    const idKeyed =
+      input.type === "make"
+        ? (["methodCorrection", "methodCorrectionTrigger"] as const).map(
+            (table) => sql`SELECT id, id AS "lineageId" FROM ${sql.table(table)}
+              WHERE id = ANY(${ids}) AND "companyId" = ${companyId}`
+          )
+        : [];
+    const { rows } = await sql<{ id: string; lineageId: string }>`
+      ${sql.join(
+        [
+          ...METHOD_ROW_ENTITIES.map(
+            (
+              entity
+            ) => sql`SELECT id, "lineageId" FROM ${sql.table(t.rows[entity])}
+            WHERE id = ANY(${ids}) AND "companyId" = ${companyId}`
+          ),
+          ...idKeyed
+        ],
+        sql` UNION ALL `
+      )}`.execute(db);
+    for (const row of rows) lineageOf.set(row.id, row.lineageId);
+  }
+  // An upsert: a create that names a row already there updates it.
+  const rowChanges = input.changes.map((c): MethodRowChange =>
+    c.op === "create" && c.id && lineageOf.has(c.id)
+      ? { op: "update", entity: c.entity, id: c.id, fields: c.fields }
+      : c
+  );
+  const missing = rowChanges.find(
+    (c) =>
+      c.op !== "create" && !LINK_ENTITIES.has(c.entity) && !lineageOf.has(c.id)
+  );
+  if (missing) {
+    return new NotFoundError({
+      message: `The ${missing.entity} is not found`
+    });
+  }
+
+  const root: MethodRoot = {
+    type: input.type,
+    id: level.level,
+    ...(level.correctionId && { correctionId: level.correctionId })
+  };
+  const refused = await approvalRequiredRefusal(ctx, root);
+  if (refused) return refused;
+  const changes = rowChanges.map((c) => toLineageChange(c, lineageOf));
+  const idempotencyKey = `api:${nanoid()}`;
+  let result: MethodCommitResult = { ok: false, error: "not_found" };
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const rootId = await getRevisionRootId(db, root, companyId);
+    if (!rootId) break;
+    const { rows } = await sql<{ revision: number }>`
+      SELECT revision FROM ${sql.table(t.root)}
+      WHERE id = ${rootId} AND "companyId" = ${companyId}`.execute(db);
+    result = await commitMethodChange(db, {
+      root,
+      baseRevision: rows[0]?.revision ?? 0,
+      changes,
+      message: input.message,
+      source: "API",
+      idempotencyKey,
+      userId: ctx.auditUserId,
+      companyId
+    });
+    if (result.ok || result.error !== "revision_conflict") break;
+  }
+  return methodCommitOutcome(ctx, result);
+}
+
+/** The keys a per-row operation sends that are no field: ids, parents, the level and audit columns. */
+const METHOD_ROW_KEYS = new Set([
+  "id",
+  "companyId",
+  "createdBy",
+  "createdAt",
+  "updatedBy",
+  "updatedAt",
+  "makeMethodId",
+  "methodCorrectionId",
+  "methodOperationId",
+  "operationId",
+  "stepId"
+]);
+
+/**
+ * The fields of a per-row operation's input, as its upsert wrote them: a
+ * create leaves an unset field to its default, and an update clears a key it
+ * sends without a value (`sanitize`).
+ */
+export function methodRowFields(
+  input: Record<string, unknown>,
+  mode: "create" | "update"
+): Record<string, unknown> {
+  const fields = Object.fromEntries(
+    Object.entries(input).filter(
+      ([key, value]) =>
+        !METHOD_ROW_KEYS.has(key) && (mode === "update" || value !== undefined)
+    )
+  );
+  return mode === "update" ? sanitize(fields) : fields;
+}
+
+/**
+ * The creates for the slides and parts a new step is made with, under the
+ * step created as `ref: "step"` in the same change.
+ */
+export function newStepChildChanges({
+  slides = [],
+  parts = []
+}: {
+  slides?: z.infer<typeof newStepSlideValidator>[];
+  parts?: z.infer<typeof newStepPartValidator>[];
+}): MethodRowChange[] {
+  return [
+    ...slides.map((slide, index): MethodRowChange => ({
+      op: "create",
+      entity: "slide",
+      ref: `slide${index}`,
+      parent: { ref: "step" },
+      fields: { ...slide, sortOrder: index + 1 }
+    })),
+    ...parts.map(({ materialId, quantity }, index): MethodRowChange => ({
+      op: "create",
+      entity: "materialStep",
+      ref: `part${index}`,
+      parent: { ref: "step" },
+      fields: {
+        material: { id: materialId },
+        ...(quantity != null && { quantity })
+      }
+    }))
+  ];
+}
+
+/**
+ * A method material's sourcing as the bill of material writes it: the method
+ * and sourcing type of the component item, the active make method of a Make
+ * to Order part, and on create the item's default storage units. An update
+ * that leaves `storageUnitIds` out keeps the stored map.
+ */
+export async function methodMaterialSourcing(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  material: {
+    itemId?: string;
+    methodType: string;
+    sourcingType: string;
+    storageUnitIds?: unknown;
+  },
+  mode: "create" | "update"
+) {
+  let { methodType, sourcingType } = material;
+  if (material.itemId) {
+    const item = await client
+      .from("item")
+      .select("defaultMethodType, sourcingType")
+      .eq("id", material.itemId)
+      .eq("companyId", companyId)
+      .single();
+    if (item.error) return { data: null, error: item.error };
+    methodType = item.data.defaultMethodType ?? methodType;
+    sourcingType = item.data.sourcingType;
+  }
+
+  let materialMakeMethodId: string | null = null;
+  if (methodType === "Make to Order") {
+    const makeMethod = await client
+      .from("activeMakeMethods")
+      .select("id")
+      .eq("itemId", material.itemId!)
+      .single();
+    if (makeMethod.error) return { data: null, error: makeMethod.error };
+    materialMakeMethodId = makeMethod.data?.id ?? null;
+  }
+
+  const storageUnitIds =
+    mode === "create"
+      ? await resolveMethodMaterialStorageUnitIds(client, {
+          itemId: material.itemId,
+          companyId,
+          current: normalizeStorageUnitIds(material.storageUnitIds)
+        })
+      : material.storageUnitIds === undefined
+        ? undefined
+        : normalizeStorageUnitIds(material.storageUnitIds);
+
+  return {
+    data: {
+      methodType,
+      sourcingType,
+      materialMakeMethodId,
+      ...(storageUnitIds !== undefined && { storageUnitIds })
+    },
+    error: null
+  };
+}
+
+/**
+ * Commit a per-row operation's changes to an item method and answer `value`
+ * of the commit, with the release-control warning as `notice` when the
+ * company warns, as `withLockNotice` gives it.
+ */
+export async function commitItemMethodRows<T>(
+  ctx: ServiceContext,
+  input: {
+    on:
+      | { method: string; correctionId?: string }
+      | { entity: MethodRowEntity; id: string };
+    changes: MethodRowChange[];
+    message: string;
+  },
+  value: (commit: Extract<MethodCommitResult, { ok: true }>) => T
+) {
+  const result = await commitMethodRows(ctx, { type: "make", ...input });
+  if (isServiceError(result)) return result;
+  const lock: LockCheck = result.warning
+    ? { ok: true, warn: true, message: result.warning }
+    : { ok: true, warn: false };
+  return withLockNotice(lock, value(result));
+}
+
+/**
+ * The changes that copy a step within its operation: a "(copy)" after its
+ * siblings, with its slides and the tools and parts scoped to it. A tool or
+ * part with no step link is the operation's, on every step, and needs none.
+ */
+export async function methodStepCopy(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  stepId: string
+) {
+  const [step, slides, tools, parts] = await Promise.all([
+    client
+      .from("methodOperationStep")
+      .select(
+        "name, operationId, description, type, unitOfMeasureCode, minValue, maxValue, listValues, photoCaptures, inspectionSpec"
+      )
+      .eq("id", stepId)
+      .eq("companyId", companyId)
+      .maybeSingle(),
+    client
+      .from("methodOperationStepSlide")
+      .select("imagePath, modelUploadId, caption, sortOrder, size, annotations")
+      .eq("stepId", stepId)
+      .eq("companyId", companyId),
+    client
+      .from("methodOperationToolStep")
+      .select("methodOperationToolId")
+      .eq("methodOperationStepId", stepId),
+    client
+      .from("methodMaterialStep")
+      .select("methodMaterialId, quantity")
+      .eq("methodOperationStepId", stepId)
+  ]);
+  const error = step.error ?? slides.error ?? tools.error ?? parts.error;
+  if (error) return { data: null, error };
+  if (!step.data) return { data: null, error: null };
+
+  const { name, operationId, ...fields } = step.data;
+  const parent = { ref: "step" };
+  const changes: MethodRowChange[] = [
+    {
+      op: "create",
+      entity: "step",
+      ref: "step",
+      parent: { id: operationId },
+      fields: { ...fields, name: `${name} (copy)` }
+    },
+    ...(slides.data ?? []).map((slide, index): MethodRowChange => ({
+      op: "create",
+      entity: "slide",
+      ref: `slide:${index}`,
+      parent,
+      fields: slide
+    })),
+    ...(tools.data ?? []).map((link, index): MethodRowChange => ({
+      op: "create",
+      entity: "toolStep",
+      ref: `tool:${index}`,
+      parent,
+      fields: { tool: { id: link.methodOperationToolId } }
+    })),
+    ...(parts.data ?? []).map((link, index): MethodRowChange => ({
+      op: "create",
+      entity: "materialStep",
+      ref: `part:${index}`,
+      parent,
+      fields: {
+        material: { id: link.methodMaterialId },
+        ...(link.quantity != null && { quantity: link.quantity })
+      }
+    }))
+  ];
+  return { data: { name, changes }, error: null };
+}
+
+/** How many of a method's change requests wait on an approver or their author: an item's, or a job method's. */
+export async function getMethodRequestSummary(
+  db: Kysely<KyselyDatabase>,
+  scope: { type: "make"; itemId: string } | { type: "job"; id: string },
+  companyId: string
+): Promise<{ openCount: number }> {
+  const count = await db
+    .selectFrom("methodChangeRequest")
+    .select((eb) => eb.fn.countAll<string>().as("count"))
+    .where("companyId", "=", companyId)
+    .where("status", "in", [...methodChangeRequestStatus.sets.authorOwns])
+    .where((eb) =>
+      scope.type === "make"
+        ? eb.and([
+            eb("itemId", "=", scope.itemId),
+            eb("jobMakeMethodId", "is", null)
+          ])
+        : eb("jobMakeMethodId", "=", scope.id)
+    )
+    .executeTakeFirstOrThrow();
+  return { openCount: Number(count.count) };
+}
+
+// ---------------------------------------------------------------------------
+// Release requests: under an approval rule, making an item's Draft version
+// Active is one request an approver decides (`approvalRequest`, documentType
+// `methodRelease`, documentId the version). While it is Pending the Draft
+// takes no commits (`methodNotEditable`).
+
+/** The names of the people a release of the item waits on, by name. */
+export async function methodReleaseApproverNames(
+  client: SupabaseClient<Database>,
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  itemId: string
+): Promise<string[]> {
+  const ids = await methodChangeApproverIds(client, companyId, itemId);
+  if (ids.length === 0) return [];
+  const users = await db
+    .selectFrom("user")
+    .select(["fullName", "email"])
+    .where("id", "in", ids)
+    .orderBy("fullName")
+    .execute();
+  return users.map((u) => u.fullName ?? u.email);
+}
+
+/** The version's Pending release request; null when none waits. */
+export async function pendingMethodRelease(
+  db: Kysely<KyselyDatabase>,
+  makeMethodId: string,
+  companyId: string
+): Promise<{ id: string; requestedBy: string } | null> {
+  const row = await db
+    .selectFrom("approvalRequest")
+    .select(["id", "requestedBy"])
+    .where("documentType", "=", "methodRelease")
+    .where("documentId", "=", makeMethodId)
+    .where("companyId", "=", companyId)
+    .where("status", "=", "Pending")
+    .orderBy("requestedAt", "desc")
+    .limit(1)
+    .executeTakeFirst();
+  return row ?? null;
+}
+
+/**
+ * Of `makeMethodIds`, the versions waiting on their release, each with its
+ * item's part number. One read for a write into several methods.
+ */
+export async function pendingMethodReleases(
+  db: Kysely<KyselyDatabase>,
+  makeMethodIds: readonly string[],
+  companyId: string
+): Promise<{ makeMethodId: string; readableId: string }[]> {
+  if (makeMethodIds.length === 0) return [];
+  const rows = await db
+    .selectFrom("approvalRequest as r")
+    .innerJoin("makeMethod as m", (join) =>
+      join
+        .onRef("m.id", "=", "r.documentId")
+        .onRef("m.companyId", "=", "r.companyId")
+    )
+    .innerJoin("item as i", (join) =>
+      join
+        .onRef("i.id", "=", "m.itemId")
+        .onRef("i.companyId", "=", "m.companyId")
+    )
+    .select(["m.id as makeMethodId", "i.readableIdWithRevision as readableId"])
+    .distinct()
+    .where("r.documentType", "=", "methodRelease")
+    .where("r.status", "=", "Pending")
+    .where("r.documentId", "in", [...makeMethodIds])
+    .where("r.companyId", "=", companyId)
+    .orderBy("m.id")
+    .execute();
+  return rows.map((row) => ({
+    makeMethodId: row.makeMethodId,
+    readableId: row.readableId ?? row.makeMethodId
+  }));
+}
+
+/**
+ * Refuse a release while change requests on the version are Open: it would
+ * go out without them, and an Active version takes none. Call it under the
+ * version's row lock, which a new request takes first.
+ */
+export async function requireNoOpenRequests(
+  tx: Kysely<KyselyDatabase>,
+  makeMethodId: string,
+  companyId: string
+) {
+  const { count } = await tx
+    .selectFrom("methodChangeRequest")
+    .select((eb) => eb.fn.countAll<string>().as("count"))
+    .where("companyId", "=", companyId)
+    .where("makeMethodId", "=", makeMethodId)
+    .where("status", "=", "Open")
+    .executeTakeFirstOrThrow();
+  const open = Number(count);
+  if (open === 0) return;
+  throw new RuleError({
+    message:
+      open === 1
+        ? "1 change request is open on this version. Decide it before the release."
+        : `${open} change requests are open on this version. Decide them before the release.`
+  });
+}
+
+/**
+ * Ask for a Draft version's release: write its release note and a Pending
+ * request, under the version's row lock. A commit bumps the same row, so it
+ * lands before the request or sees it and is refused.
+ */
+export async function insertMethodReleaseRequest(
+  tx: Kysely<KyselyDatabase>,
+  input: {
+    makeMethodId: string;
+    note: string;
+    userId: string;
+    companyId: string;
+  }
+): Promise<{ id: string }> {
+  const { makeMethodId, companyId, userId } = input;
+  const version = await tx
+    .selectFrom("makeMethod")
+    .select("status")
+    .where("id", "=", makeMethodId)
+    .where("companyId", "=", companyId)
+    .forUpdate()
+    .executeTakeFirst();
+  if (!version) throw new NotFoundError({ message: "Method not found" });
+  if (version.status !== "Draft") {
+    throw new RuleError({ message: "Only a Draft version is released" });
+  }
+  if (await pendingMethodRelease(tx, makeMethodId, companyId)) {
+    throw new ConflictError({
+      message: "This version is already waiting for release approval"
+    });
+  }
+  await requireNoOpenRequests(tx, makeMethodId, companyId);
+  await setMethodReleaseNote(tx, input);
+  return tx
+    .insertInto("approvalRequest")
+    .values({
+      documentType: "methodRelease",
+      documentId: makeMethodId,
+      requestedBy: userId,
+      companyId,
+      createdBy: userId
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+}
+
+/** Write a Draft version's release note; a released version keeps the one it has. */
+export async function setMethodReleaseNote(
+  db: Kysely<KyselyDatabase>,
+  input: {
+    makeMethodId: string;
+    note: string;
+    userId: string;
+    companyId: string;
+  }
+) {
+  await db
+    .updateTable("makeMethod")
+    .set({
+      releaseNote: input.note || null,
+      updatedBy: input.userId,
+      updatedAt: sql`now()`
+    })
+    .where("id", "=", input.makeMethodId)
+    .where("companyId", "=", input.companyId)
+    .where("status", "=", "Draft")
+    .execute();
+}
+
+/**
+ * Decide the version's Pending release request: Approved by the release
+ * that activated it, Rejected or Cancelled (withdrawn) without one. Null
+ * when none was Pending.
+ */
+export async function closeMethodRelease(
+  db: Kysely<KyselyDatabase>,
+  input: {
+    makeMethodId: string;
+    to: "Approved" | "Rejected" | "Cancelled";
+    userId: string;
+    notes?: string | null;
+    companyId: string;
+  }
+): Promise<{ id: string; requestedBy: string } | null> {
+  const decided = input.to !== "Cancelled";
+  const row = await db
+    .updateTable("approvalRequest")
+    .set({
+      status: input.to,
+      ...(decided && {
+        decisionBy: input.userId,
+        decisionAt: sql`now()`,
+        decisionNotes: input.notes || null
+      }),
+      updatedBy: input.userId,
+      updatedAt: sql`now()`
+    })
+    .where("documentType", "=", "methodRelease")
+    .where("documentId", "=", input.makeMethodId)
+    .where("companyId", "=", input.companyId)
+    .where("status", "in", approvalRequestStatus.from(input.to, ["Pending"]))
+    .returning(["id", "requestedBy"])
+    .executeTakeFirst();
+  return row ?? null;
+}
+
+/**
+ * What releasing a Draft version changes: each row from the item's Active
+ * version to the Draft, paired by lineage. Empty when the item has no Active
+ * version (the first release) or the Draft is not found.
+ */
+export async function methodReleaseChanges(
+  db: Kysely<KyselyDatabase>,
+  makeMethodId: string,
+  companyId: string
+): Promise<RevisionChange[]> {
+  const draft = await db
+    .selectFrom("makeMethod")
+    .select("itemId")
+    .where("id", "=", makeMethodId)
+    .where("companyId", "=", companyId)
+    .executeTakeFirst();
+  if (!draft) return [];
+  const active = await db
+    .selectFrom("makeMethod as m")
+    .leftJoin("methodVersionSnapshot as s", (join) =>
+      join
+        .onRef("s.makeMethodId", "=", "m.id")
+        .onRef("s.companyId", "=", "m.companyId")
+    )
+    .select(["m.id", "s.snapshot"])
+    .where("m.itemId", "=", draft.itemId)
+    .where("m.companyId", "=", companyId)
+    .where("m.status", "=", "Active")
+    .where("m.id", "!=", makeMethodId)
+    .orderBy("m.version", "desc")
+    .executeTakeFirst();
+  if (!active) return [];
+  const [base, next] = await Promise.all([
+    active.snapshot
+      ? (active.snapshot as MethodSnapshot)
+      : readMakeMethodSnapshot(db, active.id, companyId),
+    readMakeMethodSnapshot(db, makeMethodId, companyId)
+  ]);
+  if (!base || !next) return [];
+  return snapshotChanges(base, next);
+}
+
+export type MethodReleaseRequest = {
+  id: string;
+  makeMethodId: string;
+  version: number;
+  /** The label the version took, or will take when a Pending Draft is released. */
+  versionLabel: string | null;
+  /** How far a Pending Draft moves from the Active version; null once decided. */
+  changeSize: MethodChangeSize | null;
+  status: Database["public"]["Enums"]["approvalStatus"];
+  requestedBy: string;
+  requestedByName: string | null;
+  requestedAt: string;
+  note: string | null;
+  decisionBy: string | null;
+  decisionByName: string | null;
+  decisionAt: string | null;
+  decisionNotes: string | null;
+};
+
+/**
+ * The release requests of an item's versions, newest first, or of one
+ * version. A Pending request carries the label and size its release would
+ * have (`previewVersionRelease`); a version has at most one Pending request.
+ */
+export async function getMethodReleaseRequests(
+  db: Kysely<KyselyDatabase>,
+  scope: { itemId: string } | { makeMethodId: string },
+  companyId: string
+): Promise<MethodReleaseRequest[]> {
+  const rows = await db
+    .selectFrom("approvalRequest as ar")
+    .innerJoin("makeMethod as m", (join) =>
+      join
+        .onRef("m.id", "=", "ar.documentId")
+        .onRef("m.companyId", "=", "ar.companyId")
+    )
+    .leftJoin("user as u", "u.id", "ar.requestedBy")
+    .leftJoin("user as d", "d.id", "ar.decisionBy")
+    .select([
+      "ar.id",
+      "m.id as makeMethodId",
+      "m.version",
+      "m.versionLabel",
+      "m.status as methodStatus",
+      "m.releaseNote",
+      "ar.status",
+      "ar.requestedBy",
+      "u.fullName as requestedByName",
+      "ar.requestedAt",
+      "ar.decisionBy",
+      "d.fullName as decisionByName",
+      "ar.decisionAt",
+      "ar.decisionNotes"
+    ])
+    .where("ar.documentType", "=", "methodRelease")
+    .where("ar.companyId", "=", companyId)
+    .$if("itemId" in scope, (q) =>
+      q.where("m.itemId", "=", (scope as { itemId: string }).itemId)
+    )
+    .$if("makeMethodId" in scope, (q) =>
+      q.where("m.id", "=", (scope as { makeMethodId: string }).makeMethodId)
+    )
+    .orderBy("ar.requestedAt", "desc")
+    .orderBy("ar.id", "desc")
+    .execute();
+  // One Pending request per Draft version, and an item has few Drafts.
+  const pendingDrafts = [
+    ...new Set(
+      rows
+        .filter((r) => r.status === "Pending" && r.methodStatus === "Draft")
+        .map((r) => r.makeMethodId)
+    )
+  ];
+  const previews = new Map(
+    await Promise.all(
+      pendingDrafts.map(
+        async (id) =>
+          [id, await previewVersionRelease(db, id, companyId)] as const
+      )
+    )
+  );
+  return rows.map((row) => {
+    const preview =
+      row.status === "Pending" ? previews.get(row.makeMethodId) : null;
+    return {
+      id: row.id,
+      makeMethodId: row.makeMethodId,
+      version: Number(row.version),
+      versionLabel: preview?.versionLabel ?? row.versionLabel,
+      changeSize: preview?.changeSize ?? null,
+      status: row.status,
+      requestedBy: row.requestedBy,
+      requestedByName: row.requestedByName ?? null,
+      requestedAt: String(row.requestedAt),
+      // The version keeps one note: its latest request's.
+      note: row.releaseNote,
+      decisionBy: row.decisionBy,
+      decisionByName: row.decisionByName ?? null,
+      decisionAt: row.decisionAt === null ? null : String(row.decisionAt),
+      decisionNotes: row.decisionNotes
+    };
+  });
+}
+
+/** The open jobs a Draft's release leaves on the item's Active version; null when there is none. */
+export async function draftJobImpact(
+  db: Kysely<KyselyDatabase>,
+  itemId: string,
+  companyId: string
+): Promise<{ openJobs: number; fromVersionLabel: string | null } | null> {
+  const active = await db
+    .selectFrom("makeMethod")
+    .select(["id", "versionLabel"])
+    .where("itemId", "=", itemId)
+    .where("companyId", "=", companyId)
+    .where("status", "=", "Active")
+    .orderBy("version", "desc")
+    .executeTakeFirst();
+  if (!active) return null;
+  return {
+    openJobs: await countJobsOnVersion(db, companyId, active.id),
+    fromVersionLabel: active.versionLabel
+  };
+}
+
+/**
+ * The open jobs made from a released version: each job not done or cancelled
+ * (`jobStatus.sets.locked`) whose top-level method was copied from the
+ * version's snapshot. 0 when the version has no snapshot.
+ */
+export async function countJobsOnVersion(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  makeMethodId: string
+): Promise<number> {
+  const { rows } = await sql<{ openJobs: number }>`
+    SELECT count(DISTINCT jm."jobId")::int AS "openJobs"
+    FROM "methodVersionSnapshot" s
+    JOIN "jobMakeMethod" jm ON jm."sourceSnapshotId" = s.id
+      AND jm."companyId" = s."companyId" AND jm."itemId" = s."itemId"
+    JOIN job j ON j.id = jm."jobId" AND j."companyId" = jm."companyId"
+    WHERE s."makeMethodId" = ${makeMethodId} AND s."companyId" = ${companyId}
+      AND jm."parentMaterialId" IS NULL
+      AND j.status::text <> ALL(${[...jobStatus.sets.locked]}::text[])
+  `.execute(db);
+  return Number(rows[0]?.openJobs ?? 0);
+}
+
+/**
+ * Make a version Active: its release note, the activation (snapshot, label),
+ * the Patch rollout, and the version's Pending release request marked
+ * Approved. The caller checked who may release it.
+ */
+export async function releaseMethodVersion(
+  ctx: ServiceContext,
+  input: { id: string; releaseNote?: string; decisionNotes?: string }
+) {
+  const lock = await checkRevisionLocks(ctx.asSystem.supabase, ctx.company.id, [
+    { kind: "makeMethod", id: input.id }
+  ]);
+  if (!lock.ok) return new RuleError({ message: lock.message });
+  if (input.releaseNote !== undefined) {
+    await setMethodReleaseNote(ctx.asSystem.pg, {
+      makeMethodId: input.id,
+      note: input.releaseNote,
+      userId: ctx.auditUserId,
+      companyId: ctx.company.id
+    });
+  }
+  const activated = unwrap(
+    ctx,
+    await activateMethodVersion(
+      ctx.asCaller.supabase,
+      ctx.asSystem.pg,
+      payload(ctx, { id: input.id }).withUser().build()
+    )
+  );
+  if (isServiceError(activated)) return activated;
+  // The version is released: a request waiting on it is decided by it.
+  const approvedRequest = await closeMethodRelease(ctx.asSystem.pg, {
+    makeMethodId: input.id,
+    to: "Approved",
+    userId: ctx.auditUserId,
+    notes: input.decisionNotes,
+    companyId: ctx.company.id
+  });
+  if (approvedRequest) {
+    await notifyMethodRelease(ctx, {
+      event: NotificationEvent.ApprovalApproved,
+      makeMethodId: input.id,
+      userIds: [approvedRequest.requestedBy]
+    });
+  }
+  const { release } = activated;
+  // A Patch changes only words: the jobs made from the replaced version take it as they are.
+  // The version is Active either way: a rollout that fails leaves the jobs for Roll Out to Jobs.
+  let rollout = { upgraded: 0, needsReview: 0 };
+  if (release?.changeSize === "Patch" && release.replaced) {
+    const rolled = await Result.tryPromise({
+      try: () =>
+        rollOutPatchRelease(ctx.asSystem.pg, {
+          makeMethodId: input.id,
+          replacedVersion: release.replaced!.version,
+          userId: ctx.auditUserId,
+          companyId: ctx.company.id
+        }),
+      catch: (error) => error
+    });
+    if (rolled.isErr()) {
+      logger.error("The rollout of a Patch release failed", {
+        makeMethodId: input.id,
+        companyId: ctx.company.id,
+        error: rolled.error
+      });
+    } else {
+      rollout = rolled.value;
+    }
+  }
+  return withLockNotice(lock, { ...activated, rollout });
+}
+
+/** Tell people about a release request, after it is written. The link opens the version's method. */
+export async function notifyMethodRelease(
+  ctx: ServiceContext,
+  input: {
+    event:
+      | NotificationEvent.ApprovalRequested
+      | NotificationEvent.ApprovalApproved
+      | NotificationEvent.ApprovalRejected;
+    makeMethodId: string;
+    userIds: readonly string[];
+  }
+) {
+  const userIds = input.userIds.filter((id) => id !== ctx.auditUserId);
+  if (userIds.length === 0) return;
+  const notified = await Result.tryPromise({
+    try: () =>
+      trigger("notify", {
+        event: input.event,
+        companyId: ctx.company.id,
+        documentId: input.makeMethodId,
+        documentType: "methodRelease",
+        recipient: { type: "users", userIds: [...userIds] },
+        from: ctx.auditUserId
+      }),
+    catch: (error) => error
+  });
+  if (notified.isErr()) {
+    logger.error("Failed to notify about a method release request", {
+      companyId: ctx.company.id,
+      makeMethodId: input.makeMethodId,
+      error: notified.error
+    });
+  }
 }

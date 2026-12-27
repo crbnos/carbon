@@ -25,6 +25,7 @@ export default defineConfig({
         "docs/content/src/glossary",
         "packages/onboarding/src",
         "packages/account/src",
+        "packages/shop-floor/src",
         "packages/ee/src/workflows"
       ],
       exclude: ["**/*.server.*", "**/*.test.*", "**/*.spec.*"]
@@ -36,7 +37,8 @@ export default defineConfig({
         "packages/react/src",
         "packages/form/src",
         "packages/printing/src/ui",
-        "packages/account/src"
+        "packages/account/src",
+        "packages/shop-floor/src"
       ],
       exclude: ["**/*.server.*", "**/*.test.*", "**/*.spec.*"]
     }

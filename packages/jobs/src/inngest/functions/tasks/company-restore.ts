@@ -450,17 +450,16 @@ async function writeRestoreMarker(
   const written = existing
     ? await client
         .from("externalIntegrationMapping")
-        .update({
-          metadata,
-          externalId: metadata.snapshotPath ?? ""
-        })
+        .update({ metadata })
         .eq("id", existing.id)
         .eq("companyId", companyId)
     : await client.from("externalIntegrationMapping").insert({
         entityType: "restore",
         entityId: restoreRunId,
         integration: RESTORE_INTEGRATION,
-        externalId: metadata.snapshotPath ?? "",
+        // Unique per run: the table's unique index covers externalId, and a
+        // run that failed before its snapshot keeps its row.
+        externalId: restoreRunId,
         metadata,
         companyId,
         createdBy: userId ?? ""

@@ -7,7 +7,8 @@ import {
   Checkbox,
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
-  MenuItem
+  MenuItem,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -16,7 +17,6 @@ import {
   LuBookMarked,
   LuCalculator,
   LuCheck,
-  LuPencil,
   LuPercent,
   LuTag,
   LuTrash,
@@ -163,7 +163,7 @@ const TaxCodesTable = memo(({ data, count }: TaxCodesTableProps) => {
               navigate(`${path.to.taxCode(row.id)}?${params.toString()}`);
             }}
           >
-            <MenuIcon icon={<LuPencil />} />
+            <MenuIcon icon={<EditIcon />} />
             <Trans>Edit Tax Code</Trans>
           </MenuItem>
           <MenuItem

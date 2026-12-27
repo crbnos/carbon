@@ -24,7 +24,8 @@ import {
   MenuSubContent,
   MenuSubTrigger,
   useDisclosure,
-  VStack
+  VStack,
+  EditIcon
 } from "@carbon/react";
 import { distinctItemText } from "@carbon/utils/items";
 
@@ -41,7 +42,6 @@ import {
   LuGitPullRequestArrow,
   LuGroup,
   LuLoaderCircle,
-  LuPencil,
   LuTag,
   LuTrash,
   LuTruck,
@@ -654,7 +654,7 @@ const PartsTable = memo((props: PartsTableProps) => {
             shortcut={MENU_ITEM_SHORTCUTS.edit}
             onClick={() => navigate(path.to.part(row.id!))}
           >
-            <MenuIcon icon={<LuPencil />} />
+            <MenuIcon icon={<EditIcon />} />
             <Trans>Edit Part</Trans>
           </MenuItem>
           {revisions && revisions.length > 1 && (

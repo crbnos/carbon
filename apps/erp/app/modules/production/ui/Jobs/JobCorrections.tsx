@@ -60,7 +60,11 @@ export default function JobCorrections({
                 <Badge variant="outline">
                   {correction.returnTo === "Continue"
                     ? t`Then continue`
-                    : t`Then re-inspect`}
+                    : correction.returnTo === "Earlier Operation"
+                      ? correction.targetOperationPosition !== null
+                        ? t`Back to Op ${correction.targetOperationPosition}`
+                        : t`Back to a removed operation`
+                      : t`Then re-inspect`}
                 </Badge>
                 {correction.maxAttempts !== null && (
                   <Badge variant="secondary">

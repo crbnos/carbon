@@ -26,6 +26,7 @@ Applies when you write demo data, change a tier, add an industry, or change how 
 - Write every date as a day offset from the anchor. Timecards count working days back (`workdaysBack`) and use wall-clock times in the company's zone. Month boundaries come from `previousMonthEnd` and `monthBack`.
 - Date a Draft journal no earlier than `NOT_CLOSED_MIN_OFFSET`, and a posted journal, payment, memo or disposal no earlier than `OPEN_PERIOD_MIN_OFFSET`.
 - Put every job and work center at the plant. The applying user is the only person: create no other `user` row.
+- Demo people are the dev seed's, not a dataset's: `seed-dev.ts` names the applying user John Doe and adds Admins `+admin2`, `+jane` (Jane Smith) and `+maria` (Maria Garcia) to the dev company (`DEV_DEMO_PEOPLE`). Onboarding adds none.
 - Seed a posted document together with every row its posting writes: ledger rows with the posting's own `entryType` and `documentType`, settlements, tracked entities, and its journal built with the posting's builders (`helpers/post-documents.ts`).
 - Seed payments in USD at rate 1. Put exchange rates in `exchangeRateOverride`, as foreign units per 1 base unit.
 - Insert a Reversed journal as Posted, then set `reversedById`.

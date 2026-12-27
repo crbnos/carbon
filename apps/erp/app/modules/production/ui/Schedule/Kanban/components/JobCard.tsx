@@ -20,7 +20,8 @@ import {
   MENU_ITEM_SHORTCUTS,
   Tooltip,
   TooltipContent,
-  TooltipTrigger
+  TooltipTrigger,
+  EditIcon
 } from "@carbon/react";
 import { useSortable } from "@dnd-kit/sortable";
 import { parseDate } from "@internationalized/date";
@@ -37,7 +38,6 @@ import {
   LuFlashlightOff,
   LuFolderKanban,
   LuGripVertical,
-  LuPencil,
   LuStar,
   LuTriangleAlert,
   LuUsers
@@ -321,7 +321,7 @@ const JobCardBody = memo(function JobCardBody({
                 {item.link && (
                   <DropdownMenuItem shortcut={MENU_ITEM_SHORTCUTS.edit} asChild>
                     <Link to={item.link}>
-                      <DropdownMenuIcon icon={<LuPencil />} />
+                      <DropdownMenuIcon icon={<EditIcon />} />
                       Edit Job
                     </Link>
                   </DropdownMenuItem>

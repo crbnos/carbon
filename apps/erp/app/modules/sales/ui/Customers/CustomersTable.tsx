@@ -21,7 +21,8 @@ import {
   MenuIcon,
   MenuItem,
   toast,
-  useDisclosure
+  useDisclosure,
+  EditIcon
 } from "@carbon/react";
 import { asColor } from "@carbon/utils/color";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -33,7 +34,6 @@ import {
   LuEuro,
   LuGlobe,
   LuHash,
-  LuPencil,
   LuPhone,
   LuPrinter,
   LuShapes,
@@ -377,7 +377,7 @@ const CustomersTable = memo(
             shortcut={MENU_ITEM_SHORTCUTS.edit}
             onClick={() => navigate(path.to.customer(row.id!))}
           >
-            <MenuIcon icon={<LuPencil />} />
+            <MenuIcon icon={<EditIcon />} />
             <Trans>Edit</Trans>
           </MenuItem>
           <MenuItem

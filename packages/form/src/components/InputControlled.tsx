@@ -25,7 +25,7 @@ import {
 import { getTestId } from "@carbon/testing";
 import type { ChangeEvent, ReactNode } from "react";
 import { forwardRef, useEffect, useRef, useState } from "react";
-import { useField } from "../hooks";
+import { useField, useFieldId } from "../hooks";
 import { useControlFieldWithValue } from "../internal/controlledValue";
 import { useFormStateContext } from "../internal/formStateContext";
 import { useInlineField } from "../internal/inlineField";
@@ -82,6 +82,7 @@ const InputControlled = forwardRef<HTMLInputElement, FormInputControlledProps>(
     const isDisabled = formState.isDisabled || isDisabledProp;
     const isReadOnly = formState.isReadOnly || isReadOnlyProp;
     const { validate } = useFormContext();
+    const fieldId = useFieldId(name);
     const {
       getInputProps,
       error,
@@ -162,7 +163,7 @@ const InputControlled = forwardRef<HTMLInputElement, FormInputControlledProps>(
       >
         {label && (
           <FormLabel
-            htmlFor={name}
+            htmlFor={fieldId}
             isOptional={resolvedIsOptional}
             isConfigured={isConfigured}
             onConfigure={onConfigure}
@@ -183,7 +184,7 @@ const InputControlled = forwardRef<HTMLInputElement, FormInputControlledProps>(
                 inputRef.current = node;
               }}
               {...getInputProps({
-                id: name,
+                id: fieldId,
                 ...rest,
                 value: controlValue
               })}
@@ -216,7 +217,7 @@ const InputControlled = forwardRef<HTMLInputElement, FormInputControlledProps>(
                 inputRef.current = node;
               }}
               {...getInputProps({
-                id: name,
+                id: fieldId,
                 ...rest,
                 value: controlValue
               })}

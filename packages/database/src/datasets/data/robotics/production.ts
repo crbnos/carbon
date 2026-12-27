@@ -75,6 +75,19 @@ export const JOBS: JobSpec[] = [
     priority: 12
   },
   {
+    // Replace the brake connector on two stocked servos.
+    key: "rework-servo",
+    item: "MOT-AC-750W",
+    status: "Planned",
+    quantity: 2,
+    deadlineType: "Soft Deadline",
+    dueDateOffset: 14,
+    reworkUnits: [
+      { readableId: "MOT750-SN-0053", quantity: 1 },
+      { readableId: "MOT750-SN-0054", quantity: 1 }
+    ]
+  },
+  {
     key: "draft",
     item: "CTRL-100",
     status: "Draft",

@@ -17,11 +17,12 @@ import {
   TooltipContent,
   TooltipTrigger,
   useDisclosure,
-  useViewport
+  useViewport,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useRef, useState } from "react";
-import { LuLock, LuPencil } from "react-icons/lu";
+import { LuLock } from "react-icons/lu";
 import { useFetcher } from "react-router";
 import { VersionMenu } from "~/components";
 import {
@@ -149,7 +150,7 @@ function WorkflowTitle({
       }}
     >
       <Heading className={headingClassName}>{name}</Heading>
-      <LuPencil className="size-3 shrink-0 text-muted-foreground md:opacity-0 transition-opacity group-hover/title:opacity-100 group-focus-within/title:opacity-100 focus-visible:opacity-100 max-md:size-4" />
+      <EditIcon className="size-3 shrink-0 text-muted-foreground md:opacity-0 transition-opacity group-hover/title:opacity-100 group-focus-within/title:opacity-100 focus-visible:opacity-100 max-md:size-4" />
     </button>
   );
 }

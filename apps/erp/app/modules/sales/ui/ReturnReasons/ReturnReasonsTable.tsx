@@ -8,12 +8,13 @@ import {
   Checkbox,
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
-  MenuItem
+  MenuItem,
+  EditIcon
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { memo, useCallback, useMemo } from "react";
-import { LuBookMarked, LuCircleSlash, LuPencil, LuTrash } from "react-icons/lu";
+import { LuBookMarked, LuCircleSlash, LuTrash } from "react-icons/lu";
 import { useNavigate } from "react-router";
 import { Hyperlink, New, Table } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
@@ -93,7 +94,7 @@ const ReturnReasonsTable = memo((props: ReturnReasonsTableProps) => {
               navigate(`${path.to.returnReason(row.id)}?${params.toString()}`);
             }}
           >
-            <MenuIcon icon={<LuPencil />} />
+            <MenuIcon icon={<EditIcon />} />
             <Trans>Edit Reason</Trans>
           </MenuItem>
           <MenuItem

@@ -23,7 +23,8 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-  useDisclosure
+  useDisclosure,
+  EditIcon
 } from "@carbon/react";
 import { WeekHoursChart, weekHoursTones } from "@carbon/react/WeekHours";
 import { formatDurationHours } from "@carbon/utils/duration";
@@ -39,7 +40,6 @@ import {
   LuCircleAlert,
   LuEllipsis,
   LuLock,
-  LuPencil,
   LuPlus,
   LuSend,
   LuTreePalm
@@ -938,7 +938,7 @@ function BarAccessory({
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem onClick={onCorrect}>
-              <DropdownMenuIcon icon={<LuPencil />} />
+              <DropdownMenuIcon icon={<EditIcon />} />
               <Trans>Correct</Trans>
             </DropdownMenuItem>
           </DropdownMenuContent>

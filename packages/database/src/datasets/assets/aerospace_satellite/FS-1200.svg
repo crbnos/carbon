@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="steel" x1="0.2" y1="0" x2="0.85" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.34" stop-color="#dfe6ea"/>
+      <stop offset="0.6" stop-color="#9aa2a9"/>
+      <stop offset="1" stop-color="#4e5459"/>
+    </linearGradient>
+    <linearGradient id="side" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#5b6167"/>
+      <stop offset="0.3" stop-color="#c3c9cd"/>
+      <stop offset="0.6" stop-color="#9aa2a9"/>
+      <stop offset="1" stop-color="#4e5459"/>
+    </linearGradient>
+    <linearGradient id="dark" x1="0.2" y1="0" x2="0.85" y2="1">
+      <stop offset="0" stop-color="#6e747a"/>
+      <stop offset="0.55" stop-color="#3b4044"/>
+      <stop offset="1" stop-color="#1a1e21"/>
+    </linearGradient>
+    <radialGradient id="shadow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#000" stop-opacity="0.30"/>
+      <stop offset="0.6" stop-color="#000" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <ellipse cx="512" cy="790" rx="360" ry="60" fill="url(#shadow)"/>
+
+  <path d="M200 380 L824 380 L824 760 L200 760 Z" fill="none" stroke="#41474c" stroke-width="4" stroke-dasharray="14 10"/>
+  <path d="M240 520 L240 560 A130 58.5 0 0 0 500 560 L500 520 Z" fill="url(#side)" stroke="#41474c" stroke-width="3"/>
+  <ellipse cx="370" cy="520" rx="130" ry="58.5" fill="url(#steel)" stroke="#41474c" stroke-width="3"/>
+  <ellipse cx="370" cy="520" rx="100" ry="45" fill="none" stroke="#ffffff" stroke-opacity="0.35" stroke-width="2"/>
+  <path d="M608 600 L608 680 A46 20.7 0 0 0 700 680 L700 600 Z" fill="url(#side)" stroke="#41474c" stroke-width="3"/>
+  <ellipse cx="654" cy="600" rx="46" ry="20.7" fill="url(#steel)" stroke="#41474c" stroke-width="3"/>
+  <path d="M524 520 L524 560 A130 58.5 0 0 0 784 560 L784 520 Z" fill="url(#side)" stroke="#41474c" stroke-width="3"/>
+  <ellipse cx="654" cy="520" rx="130" ry="58.5" fill="url(#steel)" stroke="#41474c" stroke-width="3"/>
+  <ellipse cx="654" cy="520" rx="100" ry="45" fill="none" stroke="#ffffff" stroke-opacity="0.35" stroke-width="2"/>
+</svg>
