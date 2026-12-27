@@ -10923,7 +10923,7 @@ export async function purchaseOrderEmail(
       )
     : null;
   const template = PurchaseOrderEmail({
-    company: company.data as Parameters<
+    company: company.data as unknown as Parameters<
       typeof PurchaseOrderEmail
     >[0]["company"],
     currencyDecimals: currency?.data?.decimalPlaces ?? null,

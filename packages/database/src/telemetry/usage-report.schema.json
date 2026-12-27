@@ -1,0 +1,230 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Carbon usage report, version 1",
+  "description": "One company's work over whole UTC days, built by telemetry.report() on the instance from its own database. People appear as a fixed 16-character hash of their user id, different in each company; a named report adds the names and emails of the company's own employees. No report holds a part number.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "version",
+    "mode",
+    "level",
+    "named_since",
+    "schema_version",
+    "hash_set",
+    "generated_at",
+    "period",
+    "company",
+    "tables",
+    "excluded",
+    "people",
+    "created",
+    "changed",
+    "bulk",
+    "census",
+    "counts"
+  ],
+  "properties": {
+    "format": { "const": "carbon-usage-report" },
+    "version": { "const": 1 },
+    "mode": { "enum": ["anonymized", "named"] },
+    "level": {
+      "description": "The company's effective level: the lower of the instance's and the company's.",
+      "enum": ["anonymous", "on"]
+    },
+    "environment": { "enum": ["cloud", "byoc", "self-hosted", "controlled"] },
+    "named_since": {
+      "description": "The day the company switched to level on; null in an anonymized report.",
+      "anyOf": [{ "$ref": "#/$defs/day" }, { "type": "null" }]
+    },
+    "schema_version": {
+      "description": "The newest database migration applied.",
+      "type": ["string", "null"]
+    },
+    "hash_set": {
+      "description": "Which key made the hashes, without giving it away: reports with different keys must not be mixed.",
+      "$ref": "#/$defs/hash"
+    },
+    "generated_at": { "$ref": "#/$defs/timestamp" },
+    "period": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["from", "to"],
+      "properties": {
+        "from": { "$ref": "#/$defs/day" },
+        "to": { "$ref": "#/$defs/day" }
+      }
+    },
+    "company": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": ["string", "null"] },
+        "timezone": { "type": "string" }
+      }
+    },
+    "tables": {
+      "description": "Every table the report read, with rows or not.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/table" }
+    },
+    "excluded": {
+      "description": "What is switched off for this company: a whole table, or one field of it.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["table"],
+        "properties": {
+          "table": { "$ref": "#/$defs/table" },
+          "column": {
+            "enum": ["id", "createdBy", "type", "updatedAt", "updatedBy"]
+          }
+        }
+      }
+    },
+    "people": {
+      "description": "The company's members, unless switched off, and everyone the rows name.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["hash", "staff"],
+        "properties": {
+          "hash": { "$ref": "#/$defs/hash" },
+          "staff": {
+            "description": "True for a carbon.ms email address; the address itself is sent only at level on.",
+            "type": "boolean"
+          },
+          "name": { "type": "string" },
+          "email": { "type": "string" }
+        }
+      }
+    },
+    "created": {
+      "description": "Each record created in the period, except on a table's busy days.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["table", "id", "at"],
+        "properties": {
+          "table": { "$ref": "#/$defs/table" },
+          "id": { "$ref": "#/$defs/record" },
+          "at": { "$ref": "#/$defs/timestamp" },
+          "by": { "$ref": "#/$defs/by" },
+          "type": { "type": "string" }
+        }
+      }
+    },
+    "changed": {
+      "description": "Each record whose latest change falls in the period, except on a table's busy days.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["table", "id", "at"],
+        "properties": {
+          "table": { "$ref": "#/$defs/table" },
+          "id": { "$ref": "#/$defs/record" },
+          "at": { "$ref": "#/$defs/timestamp" },
+          "by": { "$ref": "#/$defs/by" }
+        }
+      }
+    },
+    "bulk": {
+      "description": "A table's busy days, and every day of a table without a readable id, as counts per hour, person and type.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["table", "op", "day", "hour", "n"],
+        "properties": {
+          "table": { "$ref": "#/$defs/table" },
+          "op": { "enum": ["created", "changed"] },
+          "day": { "$ref": "#/$defs/day" },
+          "hour": { "type": "integer", "minimum": 0, "maximum": 23 },
+          "by": { "$ref": "#/$defs/by" },
+          "type": { "type": "string" },
+          "n": { "type": "integer", "minimum": 1 }
+        }
+      }
+    },
+    "census": {
+      "description": "How many records exist at the period's end, per table, type and UTC creation day.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["table", "day", "n"],
+        "properties": {
+          "table": { "$ref": "#/$defs/table" },
+          "type": { "type": "string" },
+          "day": { "$ref": "#/$defs/day" },
+          "n": { "type": "integer", "minimum": 1 }
+        }
+      }
+    },
+    "counts": {
+      "description": "The length of each list, so a cut-off report is refused.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tables", "people", "created", "changed", "bulk", "census"],
+      "properties": {
+        "tables": { "type": "integer", "minimum": 0 },
+        "people": { "type": "integer", "minimum": 0 },
+        "created": { "type": "integer", "minimum": 0 },
+        "changed": { "type": "integer", "minimum": 0 },
+        "bulk": { "type": "integer", "minimum": 0 },
+        "census": { "type": "integer", "minimum": 0 }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "mode": { "const": "anonymized" } } },
+      "then": {
+        "properties": {
+          "level": { "const": "anonymous" },
+          "named_since": { "type": "null" },
+          "people": {
+            "items": {
+              "not": {
+                "anyOf": [{ "required": ["name"] }, { "required": ["email"] }]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "mode": { "const": "named" } } },
+      "then": {
+        "properties": {
+          "level": { "const": "on" },
+          "named_since": { "$ref": "#/$defs/day" }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "day": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+    "timestamp": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}[T ]\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+-]\\d{2}(:?\\d{2})?)$"
+    },
+    "hash": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+    "record": {
+      "description": "The record's id, the same in every report. A fixed 16-character hash where the id is a part number (part, material, tool, consumable, fixture, service) or opens a public link (externalLink).",
+      "type": "string",
+      "minLength": 1
+    },
+    "by": {
+      "description": "A person's hash, the same in every report of the company, or system for work no person did.",
+      "anyOf": [{ "$ref": "#/$defs/hash" }, { "const": "system" }]
+    },
+    "table": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,62}$" }
+  }
+}

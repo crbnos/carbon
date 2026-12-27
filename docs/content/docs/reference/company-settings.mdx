@@ -24,6 +24,7 @@ Edited under **Settings → Company**:
   <Field name="selectedModules" type="text[]">Which modules this company turned on during onboarding.</Field>
   <Field name="industryId / customIndustryDescription" type="text">The industry chosen at onboarding.</Field>
   <Field name="auditLogEnabled" type="boolean">Whether change history is recorded. See [audit log](/docs/reference/audit-log).</Field>
+  <Field name="usageReportLevel" type="enum">The company's level for Carbon's daily usage report, which no instance sends until Carbon switches it on there. A report says which records were created and changed, and when, never what is in them. `anonymous` (the default) shows each person as a code, `on` adds employees' names and emails, and `off` sends nothing. Where reports are sent, names are switched on and off in **Settings → System → Security**, not on this page. The API refuses a direct write to this column. A sandbox company is never reported, and restoring a backup never changes the level.</Field>
 </FieldTable>
 
 A user can belong to multiple companies and switch between them with the company picker. Each company has independent settings, currency, and numbering. A company with a `parentCompanyId` is a subsidiary; see [intercompany accounting](/docs/reference/intercompany) for consolidation and elimination.
