@@ -24,11 +24,9 @@ import { Link, useNavigate } from "react-router";
 import { DateTime, Hyperlink, New, Table } from "~/components";
 import Money from "~/components/Money";
 import { usePermissions, useUrlParams } from "~/hooks";
-import type { getBankAccounts } from "~/modules/accounting/accounting.service";
+import type { BankAccount } from "~/modules/accounting/types";
 import { useAccountsById } from "~/modules/accounting/ui/Activation/ActivationSteps";
 import { path } from "~/utils/path";
-
-type BankAccount = Awaited<ReturnType<typeof getBankAccounts>>[number];
 
 export default function BankAccountsTable({ data }: { data: BankAccount[] }) {
   const { t } = useLingui();

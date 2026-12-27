@@ -6,6 +6,7 @@ import { dataOrThrow } from "@carbon/api/carbon.server";
 import { authorize } from "@carbon/auth/auth.server";
 import { Permissions } from "@carbon/database/access";
 import { RecordOutlet, VStack } from "@carbon/react";
+import { indexByMapped } from "@carbon/utils/arrays";
 import { msg } from "@lingui/core/macro";
 import type { LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
@@ -30,7 +31,11 @@ export async function loader({ request }: LoaderFunctionArgs) {
     api.accounting.getBankAccounts({}).then(dataOrThrow),
     api.accounting.getBankReconciliations({}).then(dataOrThrow)
   ]);
-  const names = new Map(banks.map((bank) => [bank.id, bank.name]));
+  const names = indexByMapped(
+    banks,
+    (bank) => bank.id,
+    (bank) => bank.name
+  );
   const open = new Set(
     reconciliations
       .filter((r) => r.status === "In Progress")

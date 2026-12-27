@@ -13,11 +13,12 @@ import { getDayOfWeek, parseDate } from "@internationalized/date";
 import { assertCurrencyDecimals } from "../accounting-currency";
 import { type AccountClass, debitSigned } from "../ledger";
 import { EPSILON, equals, round, SCALE } from "../precision";
+import type { Enums } from "../types";
 
-export type BankMatchSource = "Manual" | "Exact" | "Rule" | "PreCleared";
-export type BankStatementLineStatus = "Unmatched" | "Matched" | "Excluded";
-export type BankRuleDirection = "Inflow" | "Outflow" | "Both";
-export type BankRuleActionType = "SuggestJournal" | "AutoMatch" | "Exclude";
+export type BankMatchSource = Enums<"bankMatchSource">;
+export type BankStatementLineStatus = Enums<"bankStatementLineStatus">;
+export type BankRuleDirection = Enums<"bankRuleDirection">;
+export type BankRuleActionType = Enums<"bankRuleActionType">;
 
 export type StatementLineCandidate = {
   id: string;
@@ -124,7 +125,8 @@ export type ReconciliationSummary = {
 };
 
 function normalizeZero(value: number, decimals = SCALE): number {
-  const rounded = round(value, decimals);
+  // Restore the ledger sum before currency rounding so float noise cannot move a half-cent tie.
+  const rounded = round(decimals < SCALE ? round(value) : value, decimals);
   return rounded === 0 ? 0 : rounded;
 }
 
@@ -457,7 +459,6 @@ function matchesRule(
   line: StatementLineCandidate,
   rule: BankMatchingRuleInput
 ): boolean {
-  if (!rule.active) return false;
   if (rule.direction === "Inflow" && line.amount <= 0) return false;
   if (rule.direction === "Outflow" && line.amount >= 0) return false;
 
@@ -533,7 +534,7 @@ export function evaluateMatchingRules(
   statementLines: readonly StatementLineCandidate[],
   rules: readonly BankMatchingRuleInput[]
 ): RuleEvaluationResult[] {
-  const orderedRules = [...rules]
+  const orderedRules = rules
     .filter((rule) => rule.active)
     .sort((a, b) => a.priority - b.priority || a.id.localeCompare(b.id));
 

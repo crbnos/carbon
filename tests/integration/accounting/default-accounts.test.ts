@@ -3,6 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { createInvoicedCompany } from "@tests/helpers/payment";
+import {
+  backendPid,
+  waitUntilAnyBlockedBy
+} from "@tests/helpers/row-lock-race";
 import { expect, test } from "@tests/helpers/test";
 import {
   defaultAccountValidator,
@@ -15,6 +19,7 @@ import {
 
 test("Sales and Shipping Revenue require distinct active Revenue leaves in the company's group", async ({
   client,
+  connect,
   db
 }) => {
   const otherCompany = await createInvoicedCompany(db);
@@ -130,6 +135,27 @@ test("Sales and Shipping Revenue require distinct active Revenue leaves in the c
   expect(await stored()).toMatchObject({
     salesAccount: shipping,
     salesShippingRevenueAccount: custom
+  });
+  // An older client omits Shipping. A concurrent change must not make its new Sales account illegal.
+  const next = await account("next");
+  const holder = await connect();
+  const { edit } = await holder.transaction().execute(async (trx) => {
+    await trx
+      .updateTable("accountDefault")
+      .set({ salesShippingRevenueAccount: next })
+      .where("companyId", "=", company.companyId)
+      .executeTakeFirstOrThrow();
+    let settled = false;
+    const edit = save({ salesAccount: next }).finally(() => {
+      settled = true;
+    });
+    await waitUntilAnyBlockedBy(db, await backendPid(trx), () => settled);
+    return { edit };
+  });
+  expect((await edit).error).toMatchObject({ code: "CARBON_NOT_APPLIED" });
+  expect(await stored()).toMatchObject({
+    salesAccount: shipping,
+    salesShippingRevenueAccount: next
   });
   expect(await stored(otherCompany.companyId)).toEqual(theirs);
 });

@@ -8,15 +8,11 @@
 // posted balances enter the calculation) and builds Operating, Investing,
 // Financing, FX Effect on Cash, and Cash Summary sections.
 
+import { Constants } from "./constants";
 import { debitSigned, isAccountClass } from "./ledger";
 import { EPSILON, equals, round } from "./precision";
 
-export const CASH_FLOW_CATEGORIES = [
-  "Operating",
-  "Investing",
-  "Financing",
-  "Cash"
-] as const;
+export const CASH_FLOW_CATEGORIES = Constants.public.Enums.cashFlowCategory;
 
 export type CashFlowCategory = (typeof CASH_FLOW_CATEGORIES)[number];
 
@@ -54,14 +50,6 @@ export function defaultCashFlowCategory(
     case "Equity - Close":
     case "Retained Earnings":
       return "Financing";
-    case "Accumulated Depreciation":
-    case "Accounts Receivable":
-    case "Accounts Payable":
-    case "Inventory":
-    case "Other Current Asset":
-    case "Other Current Liability":
-    case "Credit Card":
-    case "Tax":
     default:
       return "Operating";
   }
@@ -293,9 +281,11 @@ export function buildIndirectCashFlowSeries(
   const endingCash = zeroByBucket(bucketKeys);
 
   for (const account of accounts) {
-    if (account.isGroup) continue;
-    if (account.isSystem) continue;
-    if (account.id === NET_INCOME_ACCOUNT_ID || account.id === "__net_income__")
+    if (
+      account.isGroup ||
+      account.isSystem ||
+      account.id === NET_INCOME_ACCOUNT_ID
+    )
       continue;
     if (args.excludeAccountIds?.has(account.id)) continue;
     if (!isAccountClass(account.class)) {

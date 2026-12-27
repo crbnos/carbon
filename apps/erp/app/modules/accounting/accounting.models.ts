@@ -6,7 +6,10 @@ import type { Database } from "@carbon/database";
 import { Constants } from "@carbon/database";
 import type { GateLevel } from "@carbon/database/access";
 import { Permissions } from "@carbon/database/access";
-import { classOfAccountType } from "@carbon/database/account-import";
+import {
+  classOfAccountType,
+  incomeBalanceOf
+} from "@carbon/database/account-import";
 import { CASH_FLOW_CATEGORIES } from "@carbon/database/cash-flow";
 import { isReportDate, postingYearRefusal } from "@carbon/utils/accounting";
 import { isValidIban, isValidSwiftBic } from "@carbon/utils/bank";
@@ -88,7 +91,7 @@ export const bankStatementLinesInput = z.object({
 const statementColumn = z.string().trim().min(1).max(200);
 export const bankStatementFileInput = z.object({
   bankAccountId: z.string().min(1),
-  format: z.enum(["CSV", "OFX", "CAMT053", "BAI2", "MT940"]),
+  format: z.enum(Constants.public.Enums.bankStatementFormat).exclude(["API"]),
   content: z
     .string()
     .min(1)
@@ -555,30 +558,17 @@ export const groupAccountValidator = z
       error: "Class is required"
     })
   })
-  .refine(
-    (data) => {
-      if (["Asset", "Liability", "Equity"].includes(data.class)) {
-        return data.incomeBalance === "Balance Sheet";
-      }
-      return true;
-    },
-    {
-      message: "Asset, Liability and Equity are Balance Sheet accounts",
-      path: ["class"]
-    }
-  )
-  .refine(
-    (data) => {
-      if (["Revenue", "Expense"].includes(data.class)) {
-        return data.incomeBalance === "Income Statement";
-      }
-      return true;
-    },
-    {
-      message: "Revenue and Expense are Income Statement accounts",
-      path: ["class"]
-    }
-  );
+  .superRefine((account, ctx) => {
+    if (accountClassMatchesIncomeBalance(account)) return;
+    ctx.addIssue({
+      code: "custom",
+      path: ["class"],
+      message:
+        incomeBalanceOf(account.class) === "Balance Sheet"
+          ? "Asset, Liability and Equity are Balance Sheet accounts"
+          : "Revenue and Expense are Income Statement accounts"
+    });
+  });
 
 export const moveAccountValidator = z.object({
   id: z.string().min(1),
@@ -588,15 +578,10 @@ export const moveAccountValidator = z.object({
 /** Asset, Liability and Equity are Balance Sheet accounts; Revenue and
  *  Expense are Income Statement accounts. */
 export function accountClassMatchesIncomeBalance(account: {
-  class: string;
+  class: (typeof accountClassTypes)[number];
   incomeBalance: string;
 }) {
-  return (
-    account.incomeBalance ===
-    (["Revenue", "Expense"].includes(account.class)
-      ? "Income Statement"
-      : "Balance Sheet")
-  );
+  return account.incomeBalance === incomeBalanceOf(account.class);
 }
 
 /** The form sends "" to clear. An omitted field keeps the stored override. */
@@ -659,24 +644,10 @@ export const accountWriteInput = z
     path: ["class"]
   });
 
-export const accountValidator = z
-  .object({
-    id: zfd.text(z.string().optional()),
+export const accountValidator = groupAccountValidator
+  .safeExtend({
     number: z.string().min(1, { message: "Number is required" }).nullish(),
-    name: z.string().trim().min(1, { message: "Name is required" }),
-    parentId: zfd.text(z.string().optional()),
     isGroup: zfd.checkbox(),
-    accountType: z
-      .enum(accountTypes, {
-        error: "Account type is required"
-      })
-      .optional(),
-    incomeBalance: z.enum(incomeBalanceTypes, {
-      error: "Income balance is required"
-    }),
-    class: z.enum(accountClassTypes, {
-      error: "Class is required"
-    }),
     consolidatedRate: z.enum(consolidatedRateTypes),
     cashFlowCategory: cashFlowCategoryInput,
     // Empty keeps the stored value; a new account takes the column default,
@@ -686,42 +657,10 @@ export const accountValidator = z
     elementOfCost: zfd.text(z.enum(elementsOfCost).optional())
   })
   .superRefine(checkAccountFields)
-  .refine(
-    (data) => {
-      if (["Asset", "Liability", "Equity"].includes(data.class)) {
-        return data.incomeBalance === "Balance Sheet";
-      }
-      return true;
-    },
-    {
-      message: "Asset, Liability and Equity are Balance Sheet accounts",
-      path: ["class"]
-    }
-  )
-  .refine(
-    (data) => {
-      if (["Revenue", "Expense"].includes(data.class)) {
-        return data.incomeBalance === "Income Statement";
-      }
-      return true;
-    },
-    {
-      message: "Revenue and Expense are Income Statement accounts",
-      path: ["class"]
-    }
-  )
-  .refine(
-    (data) => {
-      if (!data.isGroup) {
-        return !!data.accountType;
-      }
-      return true;
-    },
-    {
-      message: "Account type is required for ledger accounts",
-      path: ["accountType"]
-    }
-  );
+  .refine((account) => account.isGroup || !!account.accountType, {
+    message: "Account type is required for ledger accounts",
+    path: ["accountType"]
+  });
 
 export const fiscalYearSettingsValidator = z.object({
   startMonth: z.enum(months, {

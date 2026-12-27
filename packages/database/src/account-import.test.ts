@@ -685,22 +685,32 @@ describe("planAccountImport", () => {
     });
   });
 
-  it("leaves an unchanged account out of the updates", () => {
-    const chart: ChartImportRow[] = [
-      ...customerChart(),
-      {
-        line: 50,
-        number: "1900",
-        name: "Petty Cash",
-        class: "Asset",
-        accountType: "Cash",
-        group: "Current Assets"
-      }
-    ];
-    const plan = planAccountImport(chart, defaultsFile(), context(), NONE);
-    expect(plan.claims).toContainEqual({ line: 50, accountId: "a1900" });
-    expect(plan.updates.map((u) => u.accountId)).not.toContain("a1900");
-  });
+  it.each([
+    ["Balance Sheet", false],
+    ["Income Statement", true]
+  ] as const)(
+    "updates Petty Cash on the %s only if the statement is wrong",
+    (incomeBalance, changed) => {
+      const chart: ChartImportRow[] = [
+        ...customerChart(),
+        {
+          line: 50,
+          number: "1900",
+          name: "Petty Cash",
+          class: "Asset",
+          accountType: "Cash",
+          group: "Current Assets"
+        }
+      ];
+      const ctx = context();
+      ctx.chart = ctx.chart.map((row) =>
+        row.id === "a1900" ? { ...row, incomeBalance } : row
+      );
+      const plan = planAccountImport(chart, defaultsFile(), ctx, NONE);
+      expect(plan.claims).toContainEqual({ line: 50, accountId: "a1900" });
+      expect(plan.updates.some((u) => u.accountId === "a1900")).toBe(changed);
+    }
+  );
 
   it("refuses a row whose type belongs to another class", () => {
     const chart = customerChart().map((r) =>

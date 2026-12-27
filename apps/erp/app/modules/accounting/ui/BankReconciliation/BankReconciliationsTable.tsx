@@ -16,11 +16,11 @@ import {
 import { DateTime, Hyperlink, New, Table } from "~/components";
 import Money from "~/components/Money";
 import { useBaseCurrency, usePermissions, useUrlParams } from "~/hooks";
-import type { getBankReconciliations } from "~/modules/accounting/accounting.service";
+import type { BankReconciliationListItem } from "~/modules/accounting/types";
 import { path } from "~/utils/path";
 import BankReconciliationStatus from "./BankReconciliationStatus";
 
-type Row = Awaited<ReturnType<typeof getBankReconciliations>>[number] & {
+type Row = BankReconciliationListItem & {
   bankName: string;
 };
 

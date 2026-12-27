@@ -24,16 +24,15 @@ import {
 } from "@carbon/database";
 import { Permissions } from "@carbon/database/access";
 import {
-  ACCOUNT_TYPES,
   type AccountImportContext,
   type AccountImportPlan,
-  type AccountType,
   BANK_AND_EQUITY_DEFAULTS,
   consolidatedRateForClass,
   defaultAccountError,
   FIXED_ASSET_CLASS_COLUMNS,
   incomeBalanceOf,
   isApplicable,
+  isBankRegisterAccount,
   planAccountImport,
   REFERENCE_POLICY,
   ROLE_NAMES,
@@ -239,7 +238,12 @@ import {
   toDisplayDebit,
   toStoredAmount
 } from "@carbon/utils/accounting";
-import { chunkArray } from "@carbon/utils/arrays";
+import {
+  chunkArray,
+  indexBy,
+  indexByMapped,
+  pluckUnique
+} from "@carbon/utils/arrays";
 import { formatDate, getDateNYearsAgo } from "@carbon/utils/date";
 import { datetime } from "@carbon/utils/datetime";
 import { earnsInterest } from "@carbon/utils/lessor-lease";
@@ -381,6 +385,8 @@ import type {
   taxRegistrationValidator
 } from "./accounting.models";
 import {
+  accountClassTypes,
+  accountTypes,
   cashFlowCategoryInput,
   CONSTRUCTION_IN_PROGRESS_ENABLED,
   isRunJournalSource,
@@ -465,7 +471,6 @@ import type {
   ChartPeriodSeries,
   GeneralLedgerLine,
   PeriodCell,
-  Transaction,
   TranslatedBalance
 } from "./types";
 import { NET_INCOME_ACCOUNT_ID } from "./types";
@@ -1223,6 +1228,51 @@ const INVALID_RETAINED_EARNINGS = {
     "Set Retained Earnings to an active Equity posting account to report prior fiscal years."
 };
 
+function reportAccounts(
+  client: SupabaseClient<Database>,
+  companyGroupId: string
+) {
+  return fetchAll<Database["public"]["Views"]["accounts"]["Row"]>(() =>
+    client
+      .from("accounts")
+      .select("*")
+      .eq("companyGroupId", companyGroupId)
+      .order("number")
+      .order("id")
+  );
+}
+
+function retainedEarningsDefault(
+  client: SupabaseClient<Database>,
+  companyId: string
+) {
+  return client
+    .from("accountDefault")
+    .select("retainedEarningsAccount")
+    .eq("companyId", companyId)
+    .maybeSingle();
+}
+
+function withAccountBalances(
+  accounts: Database["public"]["Views"]["accounts"]["Row"][] | null,
+  balances:
+    | Database["public"]["Functions"]["accountTreeBalances"]["Returns"]
+    | null
+) {
+  const byId = indexBy(balances, (row) => row.accountId);
+  return (accounts ?? [])
+    .filter((a): a is typeof a & { id: string } => a.id !== null)
+    .map((account) => {
+      const row = byId.get(account.id);
+      return {
+        ...account,
+        netChange: row?.netChange ?? 0,
+        balance: row?.balance ?? 0,
+        balanceAtDate: row?.balanceAtDate ?? 0
+      };
+    });
+}
+
 export async function getFinancialStatementBalances(
   client: SupabaseClient<Database>,
   companyGroupId: string,
@@ -1232,8 +1282,6 @@ export async function getFinancialStatementBalances(
     endDate: string | null;
     // Balance sheet only: append a computed "Net Income" equity line.
     includeCurrentYearEarnings?: boolean;
-    // Optional 1-12 fiscal year start month (resolved from fiscalYearSettings if omitted).
-    fiscalStartMonth?: number;
   }
 ) {
   const toDate =
@@ -1242,97 +1290,59 @@ export async function getFinancialStatementBalances(
       .today(companyId ? await getCompanyTimeZone(client, companyId) : "UTC")
       .toString();
 
-  let accountsQuery = client
-    .from("accounts")
-    .select("*")
-    .eq("companyGroupId", companyGroupId)
-    .order("number", { ascending: true })
-    .order("id", { ascending: true });
-
-  const balancesQuery = client.rpc("accountTreeBalancesByCompany", {
+  const balanceArgs = {
     p_company_group_id: companyGroupId,
     p_company_id: companyId ?? undefined,
     from_date:
-      args.startDate ?? getDateNYearsAgo(50).toISOString().split("T")[0],
+      args.startDate ??
+      datetime.today("UTC").subtract({ years: 50 }).toString(),
     to_date: toDate
-  });
+  };
 
-  const shouldClosePriorFy = Boolean(
-    args.includeCurrentYearEarnings && companyId
-  );
-
-  let fiscalStartMonth = args.fiscalStartMonth;
-  if (shouldClosePriorFy && fiscalStartMonth == null && companyId) {
+  let priorFyEnd: string | null = null;
+  if (args.includeCurrentYearEarnings && companyId) {
     const resolved = await getReportFiscalStartMonth(companyGroupId, companyId);
     if (resolved.error) {
       return { data: null, error: resolved.error };
     }
-    fiscalStartMonth = resolved.data;
+    priorFyEnd = priorFiscalYearEndDate(toDate, resolved.data);
   }
-
-  const priorFyEnd =
-    shouldClosePriorFy && fiscalStartMonth != null
-      ? priorFiscalYearEndDate(toDate, fiscalStartMonth)
-      : null;
 
   const [accountsResponse, balancesResponse, priorFyClosed, defaultsResponse] =
     await Promise.all([
-      fetchAll<Database["public"]["Views"]["accounts"]["Row"]>(
-        () => accountsQuery
-      ),
+      reportAccounts(client, companyGroupId),
       fetchAll<
         Database["public"]["Functions"]["accountTreeBalancesByCompany"]["Returns"][number]
-      >(() => balancesQuery.order("accountId", { ascending: true })),
+      >(() =>
+        client
+          .rpc("accountTreeBalancesByCompany", balanceArgs)
+          .order("accountId")
+      ),
       priorFyEnd && companyId
         ? cumulativeBalancesAt(client, companyGroupId, companyId, priorFyEnd)
-        : Promise.resolve({
-            data: {} as Record<string, number>,
-            error: null as { message: string } | null
-          }),
-      shouldClosePriorFy && companyId
-        ? client
-            .from("accountDefault")
-            .select("retainedEarningsAccount")
-            .eq("companyId", companyId)
-            .maybeSingle()
-        : Promise.resolve({
-            data: null as { retainedEarningsAccount: string | null } | null,
-            error: null as { message: string } | null
-          })
+        : null,
+      priorFyEnd && companyId
+        ? retainedEarningsDefault(client, companyId)
+        : null
     ]);
 
   if (accountsResponse.error)
     return { data: null, error: accountsResponse.error };
   if (balancesResponse.error)
     return { data: null, error: balancesResponse.error };
-  if (priorFyClosed.error) return { data: null, error: priorFyClosed.error };
-  if (defaultsResponse.error)
+  if (priorFyClosed?.error) return { data: null, error: priorFyClosed.error };
+  if (defaultsResponse?.error)
     return { data: null, error: defaultsResponse.error };
 
-  const balancesByAccountId = (
-    balancesResponse.data as unknown as (Transaction & { accountId: string })[]
-  ).reduce<Record<string, Transaction>>((acc, row) => {
-    acc[row.accountId] = {
-      number: row.number,
-      netChange: row.netChange,
-      balance: row.balance,
-      balanceAtDate: row.balanceAtDate
-    };
-    return acc;
-  }, {});
+  let mapped = withAccountBalances(
+    accountsResponse.data,
+    balancesResponse.data
+  );
 
-  let mapped = (accountsResponse.data ?? [])
-    .filter((a): a is typeof a & { id: string } => a.id !== null)
-    .map((account) => ({
-      ...account,
-      netChange: balancesByAccountId[account.id]?.netChange ?? 0,
-      balance: balancesByAccountId[account.id]?.balance ?? 0,
-      balanceAtDate: balancesByAccountId[account.id]?.balanceAtDate ?? 0
-    }));
-
-  if (shouldClosePriorFy) {
+  if (priorFyClosed) {
     const closed = closeBalanceSheetPriorFiscalYears(mapped, {
-      retainedEarningsAccountId: defaultsResponse.data?.retainedEarningsAccount,
+      retainedEarningsAccountId:
+        defaultsResponse?.data?.retainedEarningsAccount,
       closedAtEnd: priorFyClosed.data
     });
     if (!closed) return { data: null, error: INVALID_RETAINED_EARNINGS };
@@ -1885,13 +1895,6 @@ export async function getFinancialStatementPeriodSeries(
   // Adding these dates to the main series would change its netChange boundaries.
   const priorEnds = [...missingEnds].sort();
 
-  const accountsQuery = client
-    .from("accounts")
-    .select("*")
-    .eq("companyGroupId", companyGroupId)
-    .order("number", { ascending: true })
-    .order("id", { ascending: true });
-
   // PostgREST appends each order to the builder, so start fresh on every page.
   const readSeries = (start: string, periodEnds: string[]) =>
     fetchAll<
@@ -1907,24 +1910,13 @@ export async function getFinancialStatementPeriodSeries(
 
   const [accountsResponse, seriesResponse, defaultsResponse, priorSeries] =
     await Promise.all([
-      fetchAll<Database["public"]["Views"]["accounts"]["Row"]>(
-        () => accountsQuery
-      ),
+      reportAccounts(client, companyGroupId),
       // The bucket cap can move the start forward from the requested date.
       readSeries(
         args.buckets[0]!.start,
         args.buckets.map((b) => b.end)
       ),
-      shouldClosePriorFy
-        ? client
-            .from("accountDefault")
-            .select("retainedEarningsAccount")
-            .eq("companyId", companyId)
-            .maybeSingle()
-        : Promise.resolve({
-            data: null as { retainedEarningsAccount: string | null } | null,
-            error: null as { message: string } | null
-          }),
+      shouldClosePriorFy ? retainedEarningsDefault(client, companyId) : null,
       priorEnds.length ? readSeries(priorEnds[0]!, priorEnds) : null
     ]);
 
@@ -1938,7 +1930,7 @@ export async function getFinancialStatementPeriodSeries(
   if (seriesResponse.error) {
     return { data: null, ctaByBucket: {}, error: seriesResponse.error };
   }
-  if (defaultsResponse.error) {
+  if (defaultsResponse?.error) {
     return { data: null, ctaByBucket: {}, error: defaultsResponse.error };
   }
   if (priorSeries?.error) {
@@ -1976,38 +1968,27 @@ export async function getFinancialStatementPeriodSeries(
     }));
 
   if (shouldClosePriorFy) {
-    const externalClosedByDate = new Map<string, Record<string, number>>();
-    for (const row of priorSeries?.data ?? []) {
-      const snapshot = externalClosedByDate.get(row.periodEnd) ?? {};
-      snapshot[row.accountId] = Number(row.balanceAtDate ?? 0);
-      externalClosedByDate.set(row.periodEnd, snapshot);
-    }
-    const closedByBucketKey: Record<string, Record<string, number>> = {};
-    for (const bucket of args.buckets) {
-      const priorFyEnd = priorFyEndByBucketKey.get(bucket.key);
-      if (!priorFyEnd) continue;
-      const external = externalClosedByDate.get(priorFyEnd);
-      if (external) {
-        closedByBucketKey[bucket.key] = external;
-        continue;
+    // Buckets in the same fiscal year share one closing snapshot.
+    const closedByDate = new Map<string, Record<string, number>>();
+    for (const end of priorFyEndByBucketKey.values()) closedByDate.set(end, {});
+    for (const rows of [seriesResponse.data, priorSeries?.data]) {
+      for (const row of rows ?? []) {
+        const snapshot = closedByDate.get(row.periodEnd);
+        if (snapshot) snapshot[row.accountId] = Number(row.balanceAtDate ?? 0);
       }
-      const sourceBucketKey = keyByEnd.get(priorFyEnd);
-      if (!sourceBucketKey) continue;
-      const snapshot: Record<string, number> = {};
-      for (const account of mapped) {
-        const balanceAtDate = account.periods[sourceBucketKey]?.balanceAtDate;
-        if (balanceAtDate) {
-          snapshot[account.id] = balanceAtDate;
-        }
-      }
-      closedByBucketKey[bucket.key] = snapshot;
     }
+    const closedByBucketKey = Object.fromEntries(
+      Array.from(priorFyEndByBucketKey, ([key, end]) => [
+        key,
+        closedByDate.get(end)!
+      ])
+    );
 
     const closed = closeBalanceSheetSeriesPriorFiscalYears(mapped, {
       includeLedgerClose: args.includeLedgerClose,
       bucketKeys,
       retainedEarningsAccountId:
-        defaultsResponse.data?.retainedEarningsAccount ??
+        defaultsResponse?.data?.retainedEarningsAccount ??
         args.fallbackRetainedEarningsAccountId,
       closedByBucketKey
     });
@@ -2155,16 +2136,18 @@ export async function getConsolidatedPeriodSeries(
   const elimIds = new Set((elimRows ?? []).map((c) => c.id));
 
   // Each elimination entity inherits its parent's default regardless of selection order.
-  const parentByElimination = new Map(
-    (elimRows ?? [])
-      .filter((row) => allIds.includes(row.id))
-      .map((row) => [row.id, row.parentCompanyId])
+  const selectedEliminations = (elimRows ?? []).filter((row) =>
+    allIds.includes(row.id)
   );
-  const parentIds = [
-    ...new Set(
-      [...parentByElimination.values()].filter((id): id is string => !!id)
-    )
-  ];
+  const parentByElimination = indexByMapped(
+    selectedEliminations,
+    (row) => row.id,
+    (row) => row.parentCompanyId
+  );
+  const parentIds = pluckUnique(
+    selectedEliminations,
+    (row) => row.parentCompanyId
+  );
   const retainedByParent = new Map<string, string | null>();
   if (args.includeCurrentYearEarnings && parentIds.length) {
     const parentDefaults = await fetchAllByIds(parentIds, (batch) =>
@@ -3271,8 +3254,9 @@ export async function getChartOfAccounts(
   const balanceArgs = {
     p_company_group_id: companyGroupId,
     from_date:
-      args.startDate ?? getDateNYearsAgo(50).toISOString().split("T")[0],
-    to_date: args.endDate ?? new Date().toISOString().split("T")[0]
+      args.startDate ??
+      datetime.today("UTC").subtract({ years: 50 }).toString(),
+    to_date: args.endDate ?? datetime.today("UTC").toString()
   };
 
   const [accountsResponse, balancesResponse] = await Promise.all([
@@ -3297,23 +3281,9 @@ export async function getChartOfAccounts(
   if (balancesResponse.error)
     return { data: null, error: balancesResponse.error };
 
-  const balancesByAccountId = new Map(
-    (balancesResponse.data ?? []).map((row) => [row.accountId, row])
-  );
-
   return {
     data: applyRootSignCorrection(
-      accountsResponse.data
-        .filter((a): a is typeof a & { id: string } => a.id !== null)
-        .map((account) => {
-          const row = balancesByAccountId.get(account.id);
-          return {
-            ...account,
-            netChange: row?.netChange ?? 0,
-            balance: row?.balance ?? 0,
-            balanceAtDate: row?.balanceAtDate ?? 0
-          };
-        })
+      withAccountBalances(accountsResponse.data, balancesResponse.data)
     ),
     error: null
   };
@@ -6223,10 +6193,16 @@ export async function updateDefaultAccounts(
   // Leave legacy selections alone on unrelated edits, even if another user
   // corrects one between the read and this write.
   for (const role of validation.unchanged ?? []) delete row[role];
-  return client
+  let update = client
     .from("accountDefault")
     .update(row)
     .eq("companyId", defaultAccounts.companyId);
+  // An older caller omits Shipping. Its Sales choice is valid only against the Shipping we checked.
+  if (defaultAccounts.salesShippingRevenueAccount === undefined) {
+    update = update.eq("salesShippingRevenueAccount", validation.shippingId);
+  }
+  const { error } = await requireAffected(update.select("companyId"));
+  return { data: null, error };
 }
 
 /** Validate Sales, Shipping and changed bank and Equity defaults against the company's chart. */
@@ -6248,9 +6224,8 @@ export async function validateDefaultIncomeAccounts(
       .single(),
     getDefaultAccounts(client, defaultAccounts.companyId)
   ]);
-  if (company.error || stored.error) {
-    return { error: company.error ?? stored.error };
-  }
+  if (company.error) return { error: company.error };
+  if (stored.error) return { error: stored.error };
   if (!company.data?.companyGroupId || !stored.data) {
     return { error: { message: "Company account defaults not found" } };
   }
@@ -6284,7 +6259,7 @@ export async function validateDefaultIncomeAccounts(
       ])
     ]);
   if (accounts.error) return { error: accounts.error };
-  const byId = new Map(accounts.data.map((account) => [account.id, account]));
+  const byId = indexBy(accounts.data, (account) => account.id);
   if (
     defaultAccountError("salesShippingRevenueAccount", byId.get(shippingId))
   ) {
@@ -6317,7 +6292,7 @@ export async function validateDefaultIncomeAccounts(
       };
     }
   }
-  return { error: null, unchanged };
+  return { error: null, unchanged, shippingId };
 }
 
 export async function updateFiscalYearSettings(
@@ -15896,12 +15871,8 @@ const chartRows = z
       line: z.number().int(),
       number: text(),
       name: text(),
-      class: z
-        .enum(["Asset", "Liability", "Equity", "Revenue", "Expense"])
-        .nullable(),
-      accountType: z
-        .enum(ACCOUNT_TYPES as [AccountType, ...AccountType[]])
-        .nullable(),
+      class: z.enum(accountClassTypes).nullable(),
+      accountType: z.enum(accountTypes).nullable(),
       cashFlowCategory: cashFlowCategoryInput,
       group: text()
     })
@@ -16012,9 +15983,7 @@ export async function previewAccountImport(
   };
 }
 
-function chartImportCounts(
-  plan: AccountImportPlan
-): ApplyAccountImportResult["counts"] {
+function chartImportCounts(plan: AccountImportPlan) {
   return {
     updated: plan.updates.length,
     created: plan.creates.length,
@@ -16022,10 +15991,6 @@ function chartImportCounts(
     deleted: plan.deletes.length
   };
 }
-
-export type ApplyAccountImportResult = {
-  counts: { updated: number; created: number; merged: number; deleted: number };
-};
 
 type ChartRow = z.infer<typeof applyAccountImportInput>["chart"][number];
 
@@ -25539,15 +25504,14 @@ export async function upsertBankAccount(
   }
   const leaf = await db
     .selectFrom("account")
-    .select("id")
+    .select(["accountType", "class"])
     .where("companyGroupId", "=", ctx.company.groupId)
     .where("id", "=", input.glAccountId)
     .where("isGroup", "=", false)
     .where("active", "=", true)
-    .where("accountType", "in", ["Bank", "Cash", "Credit Card"])
     .forShare()
     .executeTakeFirst();
-  if (!leaf)
+  if (!leaf || !isBankRegisterAccount(leaf))
     throw new ValidationError({
       message:
         "Select an active Bank, Cash or Credit Card account in this chart."
@@ -25658,12 +25622,9 @@ export async function importBankStatement(
     .where("bankAccountId", "=", bankAccountId)
     .where("externalLineHash", "in", hashes)
     .execute();
-  const seen = new Map(stored.map((row) => [row.externalLineHash, row]));
-  const latest = await db
-    .selectFrom("bankReconciliation")
+  const seen = indexBy(stored, (row) => row.externalLineHash);
+  const latest = await bankReconciliations(ctx, bankAccountId)
     .select("statementDate")
-    .where("companyId", "=", companyId)
-    .where("bankAccountId", "=", bankAccountId)
     .where("status", "=", "Completed")
     .orderBy("statementDate", "desc")
     .limit(1)
@@ -25830,7 +25791,7 @@ export async function importOpeningUnclearedBankItems(
     checkNumber?: string | null;
   }> = [];
   if (items && !settings.accountingCutoverDate) {
-    const byId = new Map(existing.map((row) => [row.externalId, row]));
+    const byId = indexBy(existing, (row) => row.externalId);
     if (new Set(items.map((row) => row.externalId)).size !== items.length)
       throw new ValidationError({
         message: "Each opening item needs a unique transaction ID."
@@ -26098,9 +26059,9 @@ export async function createBankReconciliation(
 
 // Use the same lock order as close and register edits. The bank row also
 // serializes statement imports, including transactions that arrive during close.
-async function reconciliationContext(
+async function lockReconciliation(
   ctx: ServiceContext,
-  key: z.infer<typeof bankReconciliationDetailInput>
+  key: BankReconciliationKey
 ) {
   const { id, bankAccountId } = key;
   const db = ctx.asSystem.pg;
@@ -26129,15 +26090,39 @@ async function reconciliationContext(
   const through = previous?.statementDate ?? bank.openingStatementDate;
   if (!through || !bank.openingStatementDate)
     throw new RuleError({ message: "Set the opening statement date." });
-  const accountClass = await bankLedgerClass(ctx, bank.glAccountId);
-  const currencyDecimals = await bankCurrencyDecimals(ctx, bank.currencyCode);
-  const statementLines = await db
+  const statements = db
     .selectFrom("bankStatementLine as s")
     .leftJoin("bankReconciliationMatchStatementLine as m", (join) =>
       join
         .onRef("s.companyId", "=", "m.companyId")
         .onRef("s.id", "=", "m.bankStatementLineId")
     )
+    .where("s.companyId", "=", companyId)
+    .where("s.bankAccountId", "=", bankAccountId)
+    .where("s.transactionDate", ">", through)
+    .where("s.transactionDate", "<=", reconciliation.statementDate);
+  return {
+    bank,
+    reconciliation,
+    through,
+    openingDate: bank.openingStatementDate,
+    isFirst: !previous,
+    statements
+  };
+}
+
+async function reconciliationContext(
+  ctx: ServiceContext,
+  key: z.infer<typeof bankReconciliationDetailInput>
+) {
+  const { id, bankAccountId } = key;
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  const { bank, reconciliation, openingDate, isFirst, statements } =
+    await lockReconciliation(ctx, key);
+  const accountClass = await bankLedgerClass(ctx, bank.glAccountId);
+  const currencyDecimals = await bankCurrencyDecimals(ctx, bank.currencyCode);
+  const statementLines = await statements
     .select([
       "s.id",
       "s.transactionDate",
@@ -26150,10 +26135,6 @@ async function reconciliationContext(
       "s.matchStatus as status",
       "m.matchId"
     ])
-    .where("s.companyId", "=", companyId)
-    .where("s.bankAccountId", "=", bankAccountId)
-    .where("s.transactionDate", ">", through)
-    .where("s.transactionDate", "<=", reconciliation.statementDate)
     .orderBy("s.transactionDate")
     .orderBy("s.id")
     .execute();
@@ -26209,7 +26190,6 @@ async function reconciliationContext(
       "m.matchId",
       "g.bankReconciliationId"
     ]);
-  const openingDate = bank.openingStatementDate;
   const candidates = await registerLines
     .where((eb) =>
       eb.or([eb("j.postingDate", ">", openingDate), eb("i.id", "is not", null)])
@@ -26224,7 +26204,7 @@ async function reconciliationContext(
     .orderBy("l.id")
     .execute();
   const canSelectOpening =
-    !previous &&
+    isFirst &&
     !reconciliation.completedAt &&
     reconciliation.status === "In Progress";
   const pageSize = 100;
@@ -26252,7 +26232,6 @@ async function reconciliationContext(
   return {
     reconciliation,
     currencyDecimals,
-    through,
     statementLines,
     journalLines: asLines(candidates),
     canSelectOpening,
@@ -26323,6 +26302,37 @@ function requireInProgress(
     });
 }
 
+async function setStatementMatchStatus(
+  ctx: ServiceContext,
+  bankAccountId: string,
+  statementLineIds: string[],
+  status: "Matched" | "Unmatched"
+) {
+  const changed = await ctx.asSystem.pg
+    .updateTable("bankStatementLine")
+    .set({
+      matchStatus: status,
+      updatedBy: ctx.auditUserId,
+      updatedAt: sql`now()`
+    })
+    .where("id", "in", statementLineIds)
+    .where("companyId", "=", ctx.company.id)
+    .where("bankAccountId", "=", bankAccountId)
+    .where(
+      "matchStatus",
+      "in",
+      bankStatementLineMatchStatus.from(status, [
+        status === "Matched" ? "Unmatched" : "Matched"
+      ])
+    )
+    .returning("id")
+    .execute();
+  if (changed.length !== statementLineIds.length)
+    throw new ConflictError({
+      message: "The statement changed. Refresh the reconciliation."
+    });
+}
+
 export async function matchBankReconciliationLines(
   ctx: ServiceContext,
   input: z.infer<typeof bankMatchInput>
@@ -26378,27 +26388,12 @@ export async function matchBankReconciliationLines(
       journalLineIds.map((journalLineId) => ({ ...group, journalLineId }))
     )
     .execute();
-  const changed = await db
-    .updateTable("bankStatementLine")
-    .set({
-      matchStatus: "Matched",
-      updatedBy: createdBy,
-      updatedAt: sql`now()`
-    })
-    .where("id", "in", statementLineIds)
-    .where("companyId", "=", companyId)
-    .where("bankAccountId", "=", bankAccountId)
-    .where(
-      "matchStatus",
-      "in",
-      bankStatementLineMatchStatus.from("Matched", ["Unmatched"])
-    )
-    .returning("id")
-    .execute();
-  if (changed.length !== statementLineIds.length)
-    throw new ConflictError({
-      message: "The statement changed. Refresh the reconciliation."
-    });
+  await setStatementMatchStatus(
+    ctx,
+    bankAccountId,
+    statementLineIds,
+    "Matched"
+  );
   return match;
 }
 
@@ -26409,33 +26404,19 @@ export async function unmatchBankReconciliationGroup(
   const db = ctx.asSystem.pg;
   const { bankAccountId, id, matchId } = input;
   const companyId = ctx.company.id;
-  const data = await reconciliationContext(ctx, input);
-  requireInProgress(data.reconciliation.status);
-  const ids = data.statementLines
-    .filter((line) => line.matchId === matchId)
-    .map((line) => line.id);
-  if (!ids.length) throw new NotFoundError({ message: "Match not found." });
-  const changed = await db
-    .updateTable("bankStatementLine")
-    .set({
-      matchStatus: "Unmatched",
-      updatedBy: ctx.auditUserId,
-      updatedAt: sql`now()`
-    })
-    .where("id", "in", ids)
-    .where("companyId", "=", companyId)
-    .where("bankAccountId", "=", bankAccountId)
-    .where(
-      "matchStatus",
-      "in",
-      bankStatementLineMatchStatus.from("Unmatched", ["Matched"])
-    )
-    .returning("id")
+  const { reconciliation, statements } = await lockReconciliation(ctx, input);
+  requireInProgress(reconciliation.status);
+  const lines = await statements
+    .select("s.id")
+    .where("m.matchId", "=", matchId)
     .execute();
-  if (changed.length !== ids.length)
-    throw new ConflictError({
-      message: "The statement changed. Refresh the reconciliation."
-    });
+  if (!lines.length) throw new NotFoundError({ message: "Match not found." });
+  await setStatementMatchStatus(
+    ctx,
+    bankAccountId,
+    lines.map((line) => line.id),
+    "Unmatched"
+  );
   return db
     .deleteFrom("bankReconciliationMatch")
     .where("companyId", "=", companyId)
@@ -26488,7 +26469,7 @@ export async function reopenBankReconciliation(
   const db = ctx.asSystem.pg;
   const companyId = ctx.company.id;
   await lockPeriodLifecycle(db, companyId);
-  const { reconciliation, through } = await reconciliationContext(ctx, key);
+  const { reconciliation, through } = await lockReconciliation(ctx, key);
   const later = await bankReconciliations(ctx, key.bankAccountId)
     .select("id")
     .where("statementDate", ">", reconciliation.statementDate)

@@ -11,11 +11,10 @@ import {
   parseCsvStatement,
   parseMt940Statement,
   parseOfxStatement,
-  parseStatementAmount,
-  sha256Hex
+  parseStatementAmount
 } from "./parse-statement";
 
-describe("sha256Hex & computeExternalLineHash", () => {
+describe("computeExternalLineHash", () => {
   it("keeps a bank ID stable across corrections and distinguishes small amounts without an ID", () => {
     const line = {
       transactionDate: "2026-10-01",
@@ -35,12 +34,18 @@ describe("sha256Hex & computeExternalLineHash", () => {
     );
   });
 
-  it("matches standard NIST SHA-256 vectors", () => {
-    expect(sha256Hex("")).toBe(
-      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  it("recognizes stored transactions by bank ID or repeated fee number", () => {
+    const fee = {
+      transactionDate: "2026-10-15",
+      currencyCode: "USD",
+      amount: -25,
+      memo: "Wire Fee"
+    };
+    expect(computeExternalLineHash({ ...fee, externalId: "bank-55" })).toBe(
+      "141d67e34fda012edb01568403ed32a735071db303370e663b09fdece0b71447"
     );
-    expect(sha256Hex("abc")).toBe(
-      "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    expect(computeExternalLineHash({ ...fee, occurrenceIndex: 1 })).toBe(
+      "1a9a46e9abf3ad920e869f67623c66fedc299bca0af093ae43ce80fd35440db1"
     );
   });
 
@@ -373,6 +378,33 @@ describe("statement destination", () => {
 });
 
 describe("parseOfxStatement", () => {
+  it("refuses a repeated bank ID with a different value date", () => {
+    const entry = (date: string) =>
+      `<STMTTRN><DTPOSTED>20261005<TRNAMT>5<FITID>42<DTUSER>${date}</STMTTRN>`;
+    expect(() =>
+      parseOfxStatement("<CURDEF>USD" + entry("20261006") + entry("20261007"))
+    ).toThrow(/conflict/i);
+  });
+
+  it("refuses a truncated transaction after a complete one", () => {
+    expect(() =>
+      parseOfxStatement(
+        "<CURDEF>USD<STMTTRN><DTPOSTED>20261005<TRNAMT>5</STMTTRN><STMTTRN><TRNAMT>500"
+      )
+    ).toThrow(/incomplete/i);
+  });
+
+  it("does not import a foreign amount or balance as the statement currency", () => {
+    const result = parseOfxStatement(
+      "<CURDEF>USD<STMTTRN><DTPOSTED>20261005<TRNAMT>EUR 100</STMTTRN>"
+    );
+    expect(result.lines).toEqual([]);
+    expect(result.warnings).toHaveLength(1);
+    expect(() =>
+      parseOfxStatement("<CURDEF>USD<LEDGERBAL><BALAMT>EUR 100</LEDGERBAL>")
+    ).toThrow(/balance/i);
+  });
+
   it("routes explicit OFX corrections to review instead of importing replacements as new transactions", () => {
     expect(() =>
       parseOfxStatement(
@@ -461,6 +493,26 @@ DATA:OFXSGML
 });
 
 describe("parseCamt053Statement", () => {
+  it("refuses a truncated entry after a complete one", () => {
+    expect(() =>
+      parseCamt053Statement(
+        '<Ntry><Amt Ccy="USD">5</Amt><CdtDbtInd>CRDT</CdtDbtInd><BookgDt><Dt>2026-10-05</Dt></BookgDt></Ntry><ns:Ntry><ns:Amt>'
+      )
+    ).toThrow(/incomplete/i);
+  });
+
+  it("does not import a foreign amount or balance as the statement currency", () => {
+    const amount = '<Amt Ccy="USD">EUR 100</Amt><CdtDbtInd>CRDT</CdtDbtInd>';
+    const result = parseCamt053Statement(
+      `<Ntry>${amount}<BookgDt><Dt>2026-10-05</Dt></BookgDt></Ntry>`
+    );
+    expect(result.lines).toEqual([]);
+    expect(result.warnings).toHaveLength(1);
+    expect(() =>
+      parseCamt053Statement(`<Bal><Cd>CLBD</Cd>${amount}</Bal>`)
+    ).toThrow(/balance/i);
+  });
+
   it.each([
     "PDNG",
     "<ns:Cd>PDNG</ns:Cd>",

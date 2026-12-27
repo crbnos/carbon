@@ -49,6 +49,7 @@ import {
   type PeriodPostingSource,
   toStoredAmount
 } from "@carbon/utils/accounting";
+import { indexBy } from "@carbon/utils/arrays";
 import {
   CalendarDate,
   endOfMonth,
@@ -62,6 +63,7 @@ import {
   type macrsConventions,
   type macrsPropertyClasses
 } from "~/modules/accounting/accounting.models";
+import type { PeriodCell } from "./types";
 
 /**
  * Display figures for one depreciation-run line: the accumulated depreciation
@@ -2002,7 +2004,7 @@ export function priorFiscalYearEndDate(
     .toString();
 }
 
-export type BalanceSheetCloseAccount = {
+type BalanceSheetAccount = {
   id: string;
   active?: boolean | null;
   parentId: string | null;
@@ -2010,39 +2012,27 @@ export type BalanceSheetCloseAccount = {
   incomeBalance: string | null;
   isGroup: boolean | null;
   isSystem?: boolean | null;
+};
+
+export type BalanceSheetCloseAccount = BalanceSheetAccount & {
   balanceAtDate: number;
   netChange: number;
 };
 
-export type BalanceSheetSeriesCloseAccount = Omit<
-  BalanceSheetCloseAccount,
-  "balanceAtDate" | "netChange"
-> & {
-  periods: Record<
-    string,
-    { netChange: number; balanceAtDate: number; yearEndClose?: number }
-  >;
+export type BalanceSheetSeriesCloseAccount = BalanceSheetAccount & {
+  periods: Record<string, PeriodCell>;
 };
 
-function isStatementRoot(account: {
-  isGroup: boolean | null;
-  isSystem?: boolean | null;
-  parentId: string | null;
-}): boolean {
+function isStatementRoot(account: BalanceSheetAccount): boolean {
   return Boolean(
     account.isGroup && (account.isSystem ?? account.parentId === null)
   );
 }
 
-function findValidRetainedEarnings<
-  T extends Pick<
-    BalanceSheetCloseAccount,
-    "id" | "isGroup" | "class" | "incomeBalance" | "active"
-  >
->(
-  accounts: T[],
+function findValidRetainedEarnings(
+  accounts: BalanceSheetAccount[],
   retainedEarningsAccountId: string | null | undefined
-): T | undefined {
+) {
   if (!retainedEarningsAccountId) return undefined;
   return accounts.find(
     (a) =>
@@ -2057,10 +2047,7 @@ function findValidRetainedEarnings<
 // Before the first fiscal close an unconfigured chart can still be reported.
 // Once it has prior income, leaving it in current earnings would misstate both years.
 function hasPriorIncome(
-  accounts: Pick<
-    BalanceSheetCloseAccount,
-    "id" | "isGroup" | "incomeBalance"
-  >[],
+  accounts: BalanceSheetAccount[],
   balances: Record<string, number>
 ) {
   return accounts.some(
@@ -2071,16 +2058,9 @@ function hasPriorIncome(
   );
 }
 
-function addHierarchyDelta<
-  T extends {
-    id: string;
-    parentId: string | null;
-    isGroup: boolean | null;
-    isSystem?: boolean | null;
-  }
->(
+function addHierarchyDelta(
   deltas: Map<string, number>,
-  byId: Map<string, T>,
+  byId: Map<string, BalanceSheetAccount>,
   accountId: string,
   delta: number
 ): void {
@@ -2096,15 +2076,10 @@ function addHierarchyDelta<
   }
 }
 
-function computeVirtualCloseDeltas<
-  T extends Pick<
-    BalanceSheetCloseAccount,
-    "id" | "parentId" | "class" | "incomeBalance" | "isGroup" | "isSystem"
-  >
->(
-  accounts: T[],
-  byId: Map<string, T>,
-  retainedEarnings: T,
+function computeVirtualCloseDeltas(
+  accounts: BalanceSheetAccount[],
+  byId: Map<string, BalanceSheetAccount>,
+  retainedEarnings: BalanceSheetAccount,
   closedAtEnd: Record<string, number>
 ): Map<string, number> {
   const deltas = new Map<string, number>();
@@ -2157,7 +2132,7 @@ export function closeBalanceSheetPriorFiscalYears<
   if (!retainedEarnings)
     return hasPriorIncome(accounts, args.closedAtEnd) ? null : accounts;
 
-  const byId = new Map(accounts.map((account) => [account.id, account]));
+  const byId = indexBy(accounts, (account) => account.id);
   const deltas = computeVirtualCloseDeltas(
     accounts,
     byId,
@@ -2205,7 +2180,7 @@ export function closeBalanceSheetSeriesPriorFiscalYears<
       : accounts;
   }
 
-  const byId = new Map(accounts.map((account) => [account.id, account]));
+  const byId = indexBy(accounts, (account) => account.id);
   const deltasByAccount = new Map<string, Map<string, number>>();
 
   for (const key of args.bucketKeys) {

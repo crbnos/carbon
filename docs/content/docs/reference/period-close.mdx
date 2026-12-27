@@ -33,11 +33,15 @@ The gate lives in `getOrCreateAccountingPeriod`, which every posting path calls 
   <Field name="Open">Everything posts normally.</Field>
 </FieldTable>
 
-A database trigger (`check_accounting_period_open`) is the hard backstop underneath the service check: it rejects any `INSERT`, `DELETE`, or period-move of a <Term>journal</Term> into or out of a **Closed** period, so even a service-role job or posting can't slip a posting into a closed month. (Locked semantics need actor identity, so they're enforced at the service layer; the trigger only guards the Closed invariant.) The one exception the trigger allows: a `Posted → Reversed` status flip, since the offsetting reversal lands in an open period. A `Draft → Posted` or `Provisional → Posted` change is a posting, so the trigger checks it like an insert.
+The database also blocks adding, deleting or moving a <Term>journal</Term> into or out of a **"Closed"** period. That includes posting a draft or provisional journal.
+
+You can still reverse a posted journal if the offsetting entry lands in an open period. The original journal stays in the closed period and changes from **"Posted"** to **"Reversed"**.
 
 ## The close checklist
 
-Closing runs through a persisted checklist — a company-level template of task definitions (`periodCloseTaskDefinition`) plus per-period instances (`periodCloseTask`) materialized the first time you open a period's close screen. Fifteen system tasks seed with every company: twelve Auto checks and three Action tasks. They can be deactivated but never deleted. All fifteen are required by default. Each task has a **type** (`Auto`, `Action`, or `Manual`) and Auto tasks carry a **severity**.
+When you first open **Close Period**, Carbon creates the checklist from your company’s template. The default template has 16 required tasks, with 13 automatic checks and three actions. You can deactivate a system task but you cannot delete it.
+
+<Screenshot label="Close Period checklist with Reconcile bank accounts open and blocking the close" />
 
 <FieldTable>
   <Field name="Auto" type="Task type">A readiness evaluator the system runs live — the task shows Done when the check passes, Open when it fails. You don't tick these; they reflect real state.</Field>
@@ -62,6 +66,7 @@ The seeded checks, from `computePeriodReadiness`:
 | --- | --- | --- |
 | Post pending operational documents | Blocker | Unposted receipts, shipments, invoices, payments or memos would post into this period. |
 | Post or re-date draft journal entries | Blocker | Draft journal entries are dated in this period. |
+| Reconcile bank accounts | Blocker | An active bank account with **Require Reconciliation** enabled has neither an opening statement nor a **"Completed"** reconciliation dated on or after period end. This check passes automatically when external posting sync is enabled. |
 | Trial balance in balance for the period | Blocker | Any posted journal has unequal debits and credits. |
 | Post depreciation runs covering the period | Warning | Depreciation is due for this period or a Draft depreciation run ends in it. |
 | Recognize revenue for the period | Warning | Revenue is due by period end or is held in a Draft recognition run. |
@@ -72,6 +77,8 @@ The seeded checks, from `computePeriodReadiness`:
 | External GL sync complete | Blocker | A posted journal lacks a completed, excluded or skipped sync disposition for an enabled accounting integration. It passes when no integration has sync enabled. |
 | Timesheets complete | Warning | In DCAA timekeeping mode, entries remain unposted or scheduled work days have no time entered. It passes in Standard mode. |
 | Invoice shipped sales orders | Warning | A sales order shipment posted in this period has net shipped quantity not covered by cumulative posted invoice quantity by period end. Partial invoicing leaves the task Open. Posted uninvoiced returns reduce the quantity to bill, except returns for service or warranty. Those returns do not reduce it, so the warning may remain Open after they post. Invoice coverage applies to the oldest shipments first. |
+
+To clear **Reconcile bank accounts**, go to **Accounting → Banking → Bank Reconciliations**. Match the statement transactions and select **Complete Reconciliation**. A reconciliation still **"In Progress"** leaves the check open.
 
 The remaining three seeded tasks are **Lock the period**, **Review negative on-hand inventory** and **Review financial statements**, all Actions. **Close Period** is the final close action, not a seeded checklist task. Checks that do not apply to the company pass automatically. A run preview error keeps the affected run check Open.
 

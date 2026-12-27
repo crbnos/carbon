@@ -21,6 +21,7 @@ import {
   LabelWithHelp,
   useCloseRoute
 } from "@carbon/react";
+import { indexBy } from "@carbon/utils/arrays";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useCallback, useMemo, useState } from "react";
 import { LuDownload } from "react-icons/lu";
@@ -666,16 +667,14 @@ const AccountDefaultsForm = ({
   );
   const categoryGroups = useAccountDefaultGroups();
 
-  const accountsById = useMemo(() => {
-    const map = new Map<string, AccountListItem>();
-    for (const account of [
-      ...balanceSheetAccounts,
-      ...incomeStatementAccounts
-    ]) {
-      map.set(account.id, account);
-    }
-    return map;
-  }, [balanceSheetAccounts, incomeStatementAccounts]);
+  const accountsById = useMemo(
+    () =>
+      indexBy(
+        [...balanceSheetAccounts, ...incomeStatementAccounts],
+        (account) => account.id
+      ),
+    [balanceSheetAccounts, incomeStatementAccounts]
+  );
 
   const accountOptions = useMemo(() => {
     const toOption = (c: AccountListItem) => ({

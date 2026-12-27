@@ -8,6 +8,9 @@ import type {
   getAccount,
   getAccountingPeriods,
   getAccountsList,
+  getBankAccounts,
+  getBankReconciliation,
+  getBankReconciliations,
   getCostCenters,
   getCostCentersTree,
   getCurrencies,
@@ -43,6 +46,16 @@ export type AccountIncomeBalance =
 export type AccountClass = Database["public"]["Enums"]["glAccountClass"];
 
 export type AccountType = Database["public"]["Enums"]["accountType"];
+
+export type BankAccount = Awaited<ReturnType<typeof getBankAccounts>>[number];
+
+export type BankReconciliation = Awaited<
+  ReturnType<typeof getBankReconciliation>
+>;
+
+export type BankReconciliationListItem = Awaited<
+  ReturnType<typeof getBankReconciliations>
+>[number];
 
 export type Chart = Account & Transaction;
 

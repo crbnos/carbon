@@ -38,21 +38,20 @@ import { Confirm } from "~/components/Modals";
 import Money from "~/components/Money";
 import { useCurrencyDecimals, usePermissions } from "~/hooks";
 import type {
-  getBankAccounts,
-  getBankReconciliation
-} from "~/modules/accounting/accounting.service";
+  BankAccount,
+  BankReconciliation
+} from "~/modules/accounting/types";
 import { path } from "~/utils/path";
 import BankReconciliationStatus from "./BankReconciliationStatus";
 
-type Reconciliation = Awaited<ReturnType<typeof getBankReconciliation>>;
 type WorkspaceProps = {
-  bank: Awaited<ReturnType<typeof getBankAccounts>>[number];
-  reconciliation: Reconciliation;
+  bank: BankAccount;
+  reconciliation: BankReconciliation;
   openingPage?: number;
 };
 type Line =
-  | Reconciliation["statementLines"][number]
-  | Reconciliation["journalLines"][number];
+  | BankReconciliation["statementLines"][number]
+  | BankReconciliation["journalLines"][number];
 
 function Lines({
   title,

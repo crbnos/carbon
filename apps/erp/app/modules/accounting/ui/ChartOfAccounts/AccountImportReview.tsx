@@ -23,6 +23,7 @@ import {
   Thead,
   Tr
 } from "@carbon/react";
+import { indexBy, indexByMapped } from "@carbon/utils/arrays";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { LuTriangleAlert } from "react-icons/lu";
@@ -271,14 +272,20 @@ export default function AccountImportReview({
   onTarget
 }: AccountImportReviewProps) {
   const { t } = useLingui();
-  const rowByLine = new Map(rows.map((r) => [r.line, r]));
+  const rowByLine = indexBy(rows, (row) => row.line);
   const rowLabel = (line: number) => {
     const row = rowByLine.get(line);
     return row ? `${row.number} ${row.name}` : String(line);
   };
-  const companyName = new Map(companies.map((c) => [c.id, c.name]));
-  const targets = new Map(
-    plan.roleMoves.map(({ role, toLine }) => [role, toLine])
+  const companyName = indexByMapped(
+    companies,
+    (c) => c.id,
+    (c) => c.name
+  );
+  const targets = indexByMapped(
+    plan.roleMoves,
+    (move) => move.role,
+    (move) => move.toLine
   );
   const rowOptions = rows.map((r) => ({
     label: `${r.number} ${r.name}`,

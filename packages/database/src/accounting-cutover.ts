@@ -624,11 +624,8 @@ export function validateBankOpeningTieOut(
 }
 
 /**
- * Converts a bank account's opening statement balance and staged uncleared
- * items into `OpenItem` rows for the `D - 1` `Opening Balance` journal:
- * - One `"Opening Statement Balance"` line (marked `PreCleared` during enable),
- * - One individual uncleared line per staged check or deposit in transit so
- *   post-cutover bank statements match them directly via `bankReconciliationMatchJournalLine`.
+ * Split the opening journal into the statement balance and one line per outstanding check or deposit.
+ * Only lines linked to outstanding items can match a later statement.
  * @throws If the bank opening does not reconcile to its GL account.
  */
 export function buildBankOpeningOpenItems(args: BankOpening): OpenItem[] {

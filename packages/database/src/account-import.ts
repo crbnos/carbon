@@ -396,6 +396,19 @@ export function classOfAccountType(type: AccountType): AccountClass {
   return CLASS_OF_TYPE[type];
 }
 
+/** A register posts to a Bank or Cash asset or a Credit Card liability. */
+export function isBankRegisterAccount(
+  account: Pick<ChartAccount, "class" | "accountType">
+) {
+  const { accountType } = account;
+  return (
+    (accountType === "Bank" ||
+      accountType === "Cash" ||
+      accountType === "Credit Card") &&
+    account.class === classOfAccountType(accountType)
+  );
+}
+
 const key = (value: string) => value.trim().toLowerCase();
 
 /** Use only for matching. Preserve the customer's original number in the chart. */
@@ -880,7 +893,7 @@ export function planAccountImport(
       if (
         sources.some((id) => accountById.get(id)?.class !== rowClass) ||
         (registers.some((b) => b.active) &&
-          !["Bank", "Cash", "Credit Card"].includes(accountType))
+          !isBankRegisterAccount({ class: rowClass, accountType }))
       ) {
         errors.push({ code: "invalid-bank-register", line: row.line });
       }
@@ -928,6 +941,7 @@ export function planAccountImport(
       (account.number ?? "") !== row.number ||
       account.name !== row.name ||
       account.class !== rowClass ||
+      account.incomeBalance !== incomeBalanceOf(rowClass) ||
       account.accountType !== accountType ||
       (account.cashFlowCategory ?? null) !== change.cashFlowCategory ||
       key(currentGroup) !== key(row.group) ||

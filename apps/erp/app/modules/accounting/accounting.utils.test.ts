@@ -1179,7 +1179,7 @@ describe("accountClassMatchesIncomeBalance", () => {
     ["Equity", "Income Statement", false],
     ["Revenue", "Balance Sheet", false],
     ["Expense", "Balance Sheet", false]
-  ])("%s on the %s is %s", (accountClass, incomeBalance, expected) => {
+  ] as const)("%s on the %s is %s", (accountClass, incomeBalance, expected) => {
     expect(
       accountClassMatchesIncomeBalance({ class: accountClass, incomeBalance })
     ).toBe(expected);

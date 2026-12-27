@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Permissions } from "@carbon/database/access";
+import { isBankRegisterAccount } from "@carbon/database/account-import";
 import { ValidatedForm } from "@carbon/form";
 import {
   Drawer,
@@ -30,11 +31,9 @@ import {
   useRouteData
 } from "~/hooks";
 import { bankAccountFormValidator } from "~/modules/accounting/accounting.models";
-import type { getBankAccounts } from "~/modules/accounting/accounting.service";
+import type { BankAccount } from "~/modules/accounting/types";
 import { useAccountsById } from "~/modules/accounting/ui/Activation/ActivationSteps";
 import { path } from "~/utils/path";
-
-type BankAccount = Awaited<ReturnType<typeof getBankAccounts>>[number];
 
 type BankAccountFormProps = {
   account?: BankAccount;
@@ -62,13 +61,7 @@ export default function BankAccountForm({
       .map((bank) => bank.glAccountId)
   );
   const options = Array.from(accounts.values())
-    .filter(
-      ({ id, accountType }) =>
-        !linked.has(id) &&
-        (accountType === "Bank" ||
-          accountType === "Cash" ||
-          accountType === "Credit Card")
-    )
+    .filter((row) => !linked.has(row.id) && isBankRegisterAccount(row))
     .map(({ id, number, name }) => ({ value: id, label: `${number} ${name}` }));
   const canSave =
     permissions.has(

@@ -34,6 +34,41 @@ describe("journalLineBankAmount & businessDaysBetween", () => {
 });
 
 describe("validateMatchGroup", () => {
+  it.each(["Asset", "Liability"] as const)(
+    "agrees with the ledger at a half-cent boundary on a %s account",
+    (accountClass) => {
+      // 0.70 + 0.095 is exactly 0.795 in the ledger, just below it in JS.
+      const journalLines = [
+        { id: "a", accountClass, amount: 0.7 },
+        { id: "b", accountClass, amount: 0.095 }
+      ];
+      const amount = accountClass === "Asset" ? 0.8 : -0.8;
+      expect(
+        validateMatchGroup({
+          currencyDecimals: 2,
+          matchSource: "Manual",
+          statementLines: [{ id: "s", amount, status: "Unmatched" }],
+          journalLines
+        })
+      ).toMatchObject({ valid: true, journalTotal: amount });
+      expect(
+        computeReconciliationSummary({
+          currencyDecimals: 2,
+          beginningBalance: 0,
+          endingStatementBalance: 0,
+          clearedStatementLines: [],
+          unreconciledJournalLinesAtOrBeforeStatementDate: journalLines,
+          glBookBalanceAtStatementDate:
+            accountClass === "Asset" ? 0.795 : -0.795
+        })
+      ).toMatchObject({
+        adjustedStatementBalance: amount,
+        bookVariance: 0,
+        isBalanced: true
+      });
+    }
+  );
+
   it("never pre-clears a non-finite ledger amount", () => {
     expect(
       validateMatchGroup({

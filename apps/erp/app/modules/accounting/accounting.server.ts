@@ -61,6 +61,7 @@ import {
   newBankReconciliationInput,
   bankStatementLinesInput,
   bankStatementFileInput,
+  defaultAccountValidator,
   distinctIntercompanyAccounts,
   fixedAssetClassValidator,
   isRunJournalSource,
@@ -135,10 +136,7 @@ export const deleteBankReconciliation = defineServiceFn({
     Permissions.Accounting.CompanyBankAccounts.View
   ),
   async run(ctx, input) {
-    const result = await ctx.transaction((tx) =>
-      service.deleteBankReconciliation(tx, input)
-    );
-    return result.isErr() ? result.error : result.value;
+    return ctx.transaction((tx) => service.deleteBankReconciliation(tx, input));
   }
 });
 
@@ -155,10 +153,7 @@ export const createBankReconciliation = defineServiceFn({
     Permissions.Accounting.JournalEntries.View
   ),
   async run(ctx, input) {
-    const result = await ctx.transaction((tx) =>
-      service.createBankReconciliation(tx, input)
-    );
-    return result.isErr() ? result.error : result.value;
+    return ctx.transaction((tx) => service.createBankReconciliation(tx, input));
   }
 });
 
@@ -183,10 +178,7 @@ export const getBankReconciliation = defineServiceFn({
       )
     );
     if (refused) return refused;
-    const result = await ctx.transaction((tx) =>
-      service.getBankReconciliation(tx, input)
-    );
-    return result.isErr() ? result.error : result.value;
+    return ctx.transaction((tx) => service.getBankReconciliation(tx, input));
   }
 });
 
@@ -203,10 +195,9 @@ export const matchBankReconciliationLines = defineServiceFn({
     Permissions.Accounting.JournalEntries.View
   ),
   async run(ctx, input) {
-    const result = await ctx.transaction((tx) =>
+    return ctx.transaction((tx) =>
       service.matchBankReconciliationLines(tx, input)
     );
-    return result.isErr() ? result.error : result.value;
   }
 });
 
@@ -223,10 +214,9 @@ export const unmatchBankReconciliationGroup = defineServiceFn({
     Permissions.Accounting.JournalEntries.View
   ),
   async run(ctx, input) {
-    const result = await ctx.transaction((tx) =>
+    return ctx.transaction((tx) =>
       service.unmatchBankReconciliationGroup(tx, input)
     );
-    return result.isErr() ? result.error : result.value;
   }
 });
 
@@ -243,10 +233,9 @@ export const completeBankReconciliation = defineServiceFn({
     Permissions.Accounting.JournalEntries.View
   ),
   async run(ctx, input) {
-    const result = await ctx.transaction((tx) =>
+    return ctx.transaction((tx) =>
       service.completeBankReconciliation(tx, input)
     );
-    return result.isErr() ? result.error : result.value;
   }
 });
 
@@ -263,10 +252,7 @@ export const reopenBankReconciliation = defineServiceFn({
     Permissions.Accounting.JournalEntries.View
   ),
   async run(ctx, input) {
-    const result = await ctx.transaction((tx) =>
-      service.reopenBankReconciliation(tx, input)
-    );
-    return result.isErr() ? result.error : result.value;
+    return ctx.transaction((tx) => service.reopenBankReconciliation(tx, input));
   }
 });
 
@@ -310,10 +296,7 @@ export const upsertBankAccount = defineServiceFn({
       );
       if (refused) return refused;
     }
-    const result = await ctx.transaction((tx) =>
-      service.upsertBankAccount(tx, input)
-    );
-    return result.isErr() ? result.error : result.value;
+    return ctx.transaction((tx) => service.upsertBankAccount(tx, input));
   }
 });
 
@@ -333,10 +316,7 @@ export const importBankStatementLines = defineServiceFn({
     Permissions.Accounting.CompanyBankAccounts.View
   ),
   async run(ctx, input) {
-    const result = await ctx.transaction((tx) =>
-      service.importBankStatement(tx, input)
-    );
-    return result.isErr() ? result.error : result.value;
+    return ctx.transaction((tx) => service.importBankStatement(tx, input));
   }
 });
 
@@ -358,10 +338,9 @@ export const importOpeningUnclearedBankItems = defineServiceFn({
     Permissions.Accounting.JournalEntries.View
   ),
   async run(ctx, input) {
-    const result = await ctx.transaction((tx) =>
+    return ctx.transaction((tx) =>
       service.importOpeningUnclearedBankItems(tx, input)
     );
-    return result.isErr() ? result.error : result.value;
   }
 });
 
@@ -373,10 +352,7 @@ export const importBankStatementFile = defineServiceFn({
     Permissions.Accounting.CompanyBankAccounts.View
   ),
   async run(ctx, input) {
-    const result = await ctx.transaction((tx) =>
-      service.importBankStatement(tx, input)
-    );
-    return result.isErr() ? result.error : result.value;
+    return ctx.transaction((tx) => service.importBankStatement(tx, input));
   }
 });
 
@@ -4032,80 +4008,15 @@ export const getPaymentTermsList = defineServiceFn({
  * Update the company's default posting accounts.
  *
  * @remarks
- * Saves the accounts sent. An optional account sent as an empty string is
- * cleared. Sales and Shipping Revenue must use distinct active Revenue
- * leaf accounts in the company group.
+ * Omit an optional account to keep its current mapping. Send an empty
+ * string to clear a project, warranty, service or other optional mapping.
+ * Sales and Shipping Revenue must use distinct active Revenue leaf
+ * accounts in the company group. Omit Shipping Revenue to keep it.
  *
  * @mcp
  */
 export const updateDefaultAccounts = defineServiceFn({
-  input: z.looseObject({
-    rawMaterialsAccount: z.string().min(1),
-    finishedGoodsAccount: z.string().min(1),
-    goodsReceivedNotInvoicedAccount: z.string().min(1),
-    workInProgressAccount: z.string().min(1),
-    receivablesAccount: z.string().min(1),
-    bankCashAccount: z.string().min(1),
-    bankLocalCurrencyAccount: z.string().min(1),
-    bankForeignCurrencyAccount: z.string().min(1),
-    assetAquisitionCostAccount: z.string().min(1),
-    assetAquisitionCostOnDisposalAccount: z.string().min(1),
-    accumulatedDepreciationAccount: z.string().min(1),
-    accumulatedDepreciationOnDisposalAccount: z.string().min(1),
-    prepaymentAccount: z.string().min(1),
-    supplierPrepaymentAccount: z.string().min(1),
-    payablesAccount: z.string().min(1),
-    employeeReimbursementsPayableAccount: z.string().optional(),
-    taxReceivedAccount: z.string().min(1),
-    taxPaidAccount: z.string().min(1),
-    reverseChargeSalesTaxPayableAccount: z.string().min(1),
-    retainedEarningsAccount: z.string().min(1),
-    currencyTranslationAccount: z.string().min(1),
-    deferredTaxLiabilityAccountId: z.string().min(1),
-    migrationClearingAccount: z.string().optional(),
-    deferredRevenueAccount: z.string().optional(),
-    contractAssetAccount: z.string().optional(),
-    netInvestmentInLeasesAccount: z.string().optional(),
-    rightOfUseAssetAccount: z.string().optional(),
-    accumulatedRightOfUseAmortizationAccount: z.string().optional(),
-    leaseLiabilityAccount: z.string().optional(),
-    salesAccount: z.string().min(1),
-    salesShippingRevenueAccount: z.string().min(1).optional(),
-    salesDiscountAccount: z.string().min(1),
-    costOfGoodsSoldAccount: z.string().min(1),
-    purchaseVarianceAccount: z.string().min(1),
-    inventoryAdjustmentVarianceAccount: z.string().min(1),
-    scrapAccount: z.string().optional(),
-    materialVarianceAccount: z.string().min(1),
-    laborAndMachineVarianceAccount: z.string().min(1),
-    overheadVarianceAccount: z.string().min(1),
-    lotSizeVarianceAccount: z.string().min(1),
-    subcontractingVarianceAccount: z.string().min(1),
-    laborAbsorptionAccount: z.string().min(1),
-    overheadAbsorptionAccount: z.string().optional(),
-    indirectCostAccount: z.string().min(1),
-    maintenanceAccount: z.string().min(1),
-    assetDepreciationExpenseAccount: z.string().min(1),
-    assetGainOnDisposalAccount: z.string().min(1),
-    assetLossOnDisposalAccount: z.string().min(1),
-    serviceChargeAccount: z.string().min(1),
-    interestAccount: z.string().min(1),
-    supplierPaymentDiscountAccount: z.string().min(1),
-    customerPaymentDiscountAccount: z.string().min(1),
-    customerWriteOffAccount: z.string().min(1),
-    supplierWriteOffAccount: z.string().min(1),
-    realizedExchangeGainAccount: z.string().min(1),
-    realizedExchangeLossAccount: z.string().min(1),
-    roundingAccount: z.string().min(1),
-    deferredTaxExpenseAccountId: z.string().min(1),
-    rentalIncomeAccount: z.string().optional(),
-    leaseRevenueAccount: z.string().optional(),
-    leaseInterestIncomeAccount: z.string().optional(),
-    operatingLeaseExpenseAccount: z.string().optional(),
-    variableLeaseExpenseAccount: z.string().optional(),
-    rightOfUseAmortizationExpenseAccount: z.string().optional(),
-    leaseInterestExpenseAccount: z.string().optional()
-  }),
+  input: z.looseObject(defaultAccountValidator.shape),
   permission: Permissions.Accounting.DefaultAccounts.Edit,
   async run(ctx, input) {
     return unwrap(

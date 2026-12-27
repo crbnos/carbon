@@ -4,6 +4,7 @@
 
 import { claims, testContext } from "@tests/helpers/test-context";
 import { describe, expect, it } from "vitest";
+import { defaultAccountValidator } from "~/modules/accounting/accounting.models";
 import {
   createAccount,
   createFiscalYearPeriods,
@@ -12,7 +13,8 @@ import {
   reopenPeriod,
   reverseJournalEntry,
   saveJournalEntry,
-  updateAccount
+  updateAccount,
+  updateDefaultAccounts
 } from "~/modules/accounting/accounting.server";
 import { accountMoveRefusal } from "~/modules/accounting/accounting.utils";
 
@@ -75,6 +77,26 @@ it("refuses a posting account with an incompatible class on create and update", 
     expect(
       operation.input.safeParse({ ...input, class: "Liability" }).success
     ).toBe(true);
+  }
+});
+
+it("accepts omitted or cleared project and service defaults and rejects non-string account IDs", () => {
+  const input = Object.fromEntries(
+    Object.keys(defaultAccountValidator.shape).map((key) => [key, key])
+  );
+  const schema = updateDefaultAccounts.input;
+  for (const key of [
+    "projectWorkInProgressAccount",
+    "contractLossProvisionAccount",
+    "projectExpenseAccount",
+    "warrantyExpenseAccount",
+    "costOfServiceAccount",
+    "serviceRevenueAccount"
+  ]) {
+    const { [key]: _, ...omitted } = input;
+    expect(schema.parse(omitted)).toEqual(omitted);
+    expect(schema.parse({ ...input, [key]: "" })[key]).toBe("");
+    expect(schema.safeParse({ ...input, [key]: 123 }).success).toBe(false);
   }
 });
 
