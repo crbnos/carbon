@@ -60,6 +60,7 @@ import { logPermissionDenied } from "./auth-events.server";
 import { getCompanyPlanId, isCarbonOwnedCompany } from "./company.server";
 import { resolveConsolePinIn } from "./console-pin.server";
 import {
+  isConsoleForCompany,
   refusalOutcome,
   routeRefusalReason,
   sessionAccess,
@@ -386,7 +387,7 @@ async function authenticate(
   const authSession = await requireAuthSession(request);
   const { accessToken, companyId, companyGroupId, email, userId } = authSession;
   addLogContext({ companyId, userId });
-  const consoleMode = authSession.console === companyId;
+  const consoleMode = isConsoleForCompany(authSession.console, companyId);
   // A terminal's session in another company (a switch that kept `console`):
   // no pin stands there, so it acts for no one, as an unpinned terminal.
   const strandedConsole = Boolean(authSession.console) && !consoleMode;
