@@ -10,7 +10,8 @@ import {
   distributeRoundingResidual,
   round,
   SCALE,
-  scrapAllowance
+  scrapAllowance,
+  sumAtScale
 } from "./precision.ts";
 
 describe("round", () => {
@@ -18,6 +19,18 @@ describe("round", () => {
     expect(round(Infinity)).toBe(Infinity);
     expect(round(-Infinity)).toBe(-Infinity);
     expect(Number.isNaN(round(NaN))).toBe(true);
+  });
+});
+
+describe("sumAtScale", () => {
+  it("preserves a half-cent through cancellation and rounds away from zero", () => {
+    expect(sumAtScale([1e12, -0.005, -1e12], 2)).toBe(-0.01);
+    expect(sumAtScale([0.005, -1e-7], 2)).toBe(0);
+  });
+
+  it("refuses totals that cannot retain every minor unit", () => {
+    expect(sumAtScale([Number.MAX_SAFE_INTEGER, 1], 0)).toBeNaN();
+    expect(sumAtScale([90_000_000_000_000, 0.01], 2)).toBeNaN();
   });
 });
 

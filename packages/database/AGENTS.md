@@ -30,7 +30,7 @@ cd packages/database && pnpm exec vitest list src/access
 
 - Previous load and daily usage: `src/refill-reads.ts`.
 - Each `package.json` export maps to one file.
-- In `src/banking/`, `parse-statement.ts` runs on the server and `match-planner.ts` reconciles lines.
+- In `src/banking/`, `parse-statement.ts` runs on the server and `match-planner.ts` reconciles lines. Use `sumAtScale` in `src/precision.ts` to round a decimal sum once at currency precision.
 - GL code matching and consolidation rates live in `src/account-import.ts`.
 - A Postgres handle, the pool, a transaction: `getProcessPool`, `withTransaction` (`src/client.ts`).
 - PostgREST-shaped reads and writes over Kysely: `selectRows` (`src/rows.ts`).

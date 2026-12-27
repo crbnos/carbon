@@ -12,7 +12,7 @@
 import { getDayOfWeek, parseDate } from "@internationalized/date";
 import { assertCurrencyDecimals } from "../accounting-currency";
 import { type AccountClass, debitSigned } from "../ledger";
-import { EPSILON, equals, round, SCALE } from "../precision";
+import { EPSILON, equals, round, SCALE, sumAtScale } from "../precision";
 import type { Enums } from "../types";
 
 export type BankMatchSource = Enums<"bankMatchSource">;
@@ -125,8 +125,7 @@ export type ReconciliationSummary = {
 };
 
 function normalizeZero(value: number, decimals = SCALE): number {
-  // Restore the ledger sum before currency rounding so float noise cannot move a half-cent tie.
-  const rounded = round(decimals < SCALE ? round(value) : value, decimals);
+  const rounded = round(value, decimals);
   return rounded === 0 ? 0 : rounded;
 }
 
@@ -248,15 +247,13 @@ export function validateMatchGroup(args: {
     journalIds.add(line.id);
   }
 
-  const statementTotal = normalizeZero(
-    args.statementLines.reduce((sum, line) => sum + line.amount, 0),
+  const statementTotal = sumAtScale(
+    args.statementLines.map((line) => line.amount),
     decimals
   );
-  const journalTotal = normalizeZero(
-    args.journalLines.reduce(
-      (sum, line) =>
-        sum + journalLineBankAmount(line.accountClass, line.amount),
-      0
+  const journalTotal = sumAtScale(
+    args.journalLines.map((line) =>
+      journalLineBankAmount(line.accountClass, line.amount)
     ),
     decimals
   );
@@ -265,7 +262,7 @@ export function validateMatchGroup(args: {
     return {
       valid: false,
       code: "InvalidAmount",
-      reason: "Match amounts must be finite",
+      reason: "Match amounts must be finite and fit the bank currency",
       statementTotal: 0,
       journalTotal: 0,
       variance: 0
@@ -582,51 +579,47 @@ export function computeReconciliationSummary(args: {
 }): ReconciliationSummary {
   const decimals = args.currencyDecimals ?? SCALE;
   assertCurrencyDecimals(decimals);
-  const settle = (value: number) => normalizeZero(value, decimals);
-  let clearedDeposits = 0;
-  let clearedWithdrawals = 0;
-  for (const line of args.clearedStatementLines) {
-    if (!Number.isFinite(line.amount))
-      throw new Error("Invalid statement amount");
-    if (line.amount > 0) clearedDeposits += line.amount;
-    else if (line.amount < 0) clearedWithdrawals += Math.abs(line.amount);
-  }
-  const clearedNet = settle(clearedDeposits - clearedWithdrawals);
-  const clearedBalance = settle(args.beginningBalance + clearedNet);
-  const difference = settle(args.endingStatementBalance - clearedBalance);
-
-  let depositsInTransit = 0;
-  let outstandingChecks = 0;
-  for (const line of args.unreconciledJournalLinesAtOrBeforeStatementDate) {
-    const bankAmt = journalLineBankAmount(line.accountClass, line.amount);
-    if (!Number.isFinite(bankAmt)) throw new Error("Invalid journal amount");
-    if (bankAmt > 0) depositsInTransit += bankAmt;
-    else if (bankAmt < 0) outstandingChecks += Math.abs(bankAmt);
-  }
-  const adjustedStatementBalance = settle(
-    args.endingStatementBalance + depositsInTransit - outstandingChecks
+  const settle = (amounts: number[]) => {
+    const total = sumAtScale(amounts, decimals);
+    if (!Number.isFinite(total))
+      throw new Error("Invalid reconciliation amount");
+    return total;
+  };
+  const deposits = (amounts: number[]) => settle(amounts.filter((n) => n > 0));
+  const withdrawals = (amounts: number[]) =>
+    Math.abs(settle(amounts.filter((n) => n < 0)));
+  const cleared = args.clearedStatementLines.map((line) => line.amount);
+  const outstanding = args.unreconciledJournalLinesAtOrBeforeStatementDate.map(
+    (line) => journalLineBankAmount(line.accountClass, line.amount)
   );
-  const glBookBalanceAtStatementDate = settle(
+  const clearedBalance = settle([args.beginningBalance, ...cleared]);
+  const difference = settle([args.endingStatementBalance, -clearedBalance]);
+  const adjustedStatementBalance = settle([
+    args.endingStatementBalance,
+    ...outstanding
+  ]);
+  const glBookBalanceAtStatementDate = settle([
     args.glBookBalanceAtStatementDate
-  );
-  const bookVariance = settle(
-    adjustedStatementBalance - glBookBalanceAtStatementDate
-  );
+  ]);
+  const bookVariance = settle([
+    adjustedStatementBalance,
+    -glBookBalanceAtStatementDate
+  ]);
 
   return {
-    beginningBalance: settle(args.beginningBalance),
-    endingStatementBalance: settle(args.endingStatementBalance),
-    clearedDeposits: settle(clearedDeposits),
-    clearedWithdrawals: settle(clearedWithdrawals),
-    clearedNet,
+    beginningBalance: settle([args.beginningBalance]),
+    endingStatementBalance: settle([args.endingStatementBalance]),
+    clearedDeposits: deposits(cleared),
+    clearedWithdrawals: withdrawals(cleared),
+    clearedNet: settle(cleared),
     clearedBalance,
     difference,
     isBalanced:
       equals(difference, 0) &&
       equals(bookVariance, 0) &&
       (args.unmatchedStatementLineCount ?? 0) === 0,
-    depositsInTransit: settle(depositsInTransit),
-    outstandingChecks: settle(outstandingChecks),
+    depositsInTransit: deposits(outstanding),
+    outstandingChecks: withdrawals(outstanding),
     adjustedStatementBalance,
     glBookBalanceAtStatementDate,
     bookVariance

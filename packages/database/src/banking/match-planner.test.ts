@@ -37,35 +37,46 @@ describe("validateMatchGroup", () => {
   it.each(["Asset", "Liability"] as const)(
     "agrees with the ledger at a half-cent boundary on a %s account",
     (accountClass) => {
-      // 0.70 + 0.095 is exactly 0.795 in the ledger, just below it in JS.
-      const journalLines = [
-        { id: "a", accountClass, amount: 0.7 },
-        { id: "b", accountClass, amount: 0.095 }
-      ];
-      const amount = accountClass === "Asset" ? 0.8 : -0.8;
-      expect(
-        validateMatchGroup({
-          currencyDecimals: 2,
-          matchSource: "Manual",
-          statementLines: [{ id: "s", amount, status: "Unmatched" }],
-          journalLines
-        })
-      ).toMatchObject({ valid: true, journalTotal: amount });
-      expect(
-        computeReconciliationSummary({
-          currencyDecimals: 2,
-          beginningBalance: 0,
-          endingStatementBalance: 0,
-          clearedStatementLines: [],
-          unreconciledJournalLinesAtOrBeforeStatementDate: journalLines,
-          glBookBalanceAtStatementDate:
-            accountClass === "Asset" ? 0.795 : -0.795
-        })
-      ).toMatchObject({
-        adjustedStatementBalance: amount,
-        bookVariance: 0,
-        isBalanced: true
-      });
+      // 0.70 + 0.095 is a true tie. 0.794999 only ties after rounding twice.
+      for (const [currencyDecimals, amounts, expected] of [
+        [0, [4.499999], 4],
+        [2, [0.794999], 0.79],
+        [2, [0.795], 0.8],
+        [2, [0.7, 0.095], 0.8],
+        [2, [0.004, 0.004], 0.01],
+        [3, [1.234499], 1.234]
+      ] as const) {
+        const journalLines = amounts.map((amount, i) => ({
+          id: String(i),
+          accountClass,
+          amount
+        }));
+        const amount = accountClass === "Asset" ? expected : -expected;
+        expect(
+          validateMatchGroup({
+            currencyDecimals,
+            matchSource: "Manual",
+            statementLines: [{ id: "s", amount, status: "Unmatched" }],
+            journalLines
+          })
+        ).toMatchObject({ valid: true, journalTotal: amount });
+        expect(
+          computeReconciliationSummary({
+            currencyDecimals,
+            beginningBalance: 0,
+            endingStatementBalance: 0,
+            clearedStatementLines: [],
+            unreconciledJournalLinesAtOrBeforeStatementDate: journalLines,
+            glBookBalanceAtStatementDate: amount
+          })
+        ).toMatchObject({
+          depositsInTransit: accountClass === "Asset" ? expected : 0,
+          outstandingChecks: accountClass === "Liability" ? expected : 0,
+          adjustedStatementBalance: amount,
+          bookVariance: 0,
+          isBalanced: true
+        });
+      }
     }
   );
 
@@ -199,6 +210,19 @@ describe("suggestExactMatches", () => {
     accountClass: "Asset",
     amount: 100
   };
+
+  it("suggests only the correct cent just below a half-cent boundary", () => {
+    expect(
+      suggestExactMatches(
+        [
+          { ...deposit, amount: 0.8 },
+          { ...deposit, id: "s2", amount: 0.79 }
+        ],
+        [{ ...receipt, amount: 0.794999 }],
+        { currencyDecimals: 2 }
+      )
+    ).toMatchObject([{ statementLineId: "s2", amount: 0.79 }]);
+  });
 
   it.each([
     [{ checkNumber: "4012" }, { checkNumber: "4013" }],
@@ -351,6 +375,7 @@ describe("evaluateMatchingRules & computeReconciliationSummary", () => {
   it.each([
     { book: 400, unmatched: 0, variance: -300 },
     { book: 100, unmatched: 2, variance: 0 },
+    { book: 99.999499, unmatched: 0, variance: 0.001 },
     { book: 100.001, unmatched: 0, variance: -0.001 }
   ])(
     "refuses completion with book balance $book and $unmatched unresolved lines",
