@@ -323,6 +323,7 @@ export async function runTier2(ctx: Ctx): Promise<void> {
         {
           methodType: line.methodType,
           kit: line.kit,
+          partsPerUnit: line.partsPerUnit,
           methodOperationId:
             line.operation === undefined
               ? undefined

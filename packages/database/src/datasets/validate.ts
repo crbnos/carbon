@@ -1858,6 +1858,19 @@ export function items(ctx: ValidationCtx): void {
           `${where} bom "${line.component}": operation ${line.operation} is not a bop order`
         );
       }
+      // The trigger rewrites quantity to 1 / partsPerUnit; the authored number
+      // must already agree, since the stock and cost rules here read it.
+      if (line.partsPerUnit !== undefined) {
+        if (!Number.isInteger(line.partsPerUnit) || line.partsPerUnit < 1) {
+          fail(
+            `${where} bom "${line.component}": partsPerUnit ${line.partsPerUnit} is not a whole number of 1 or more`
+          );
+        } else if (Math.abs(line.quantity - 1 / line.partsPerUnit) > 1e-9) {
+          fail(
+            `${where} bom "${line.component}": quantity ${line.quantity} is not 1 / partsPerUnit ${line.partsPerUnit}`
+          );
+        }
+      }
     }
     for (const op of method.bop) {
       need("process", `${where} bop order ${op.order}`, op.process);

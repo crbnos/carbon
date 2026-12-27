@@ -676,7 +676,8 @@ export const METHODS: MakeMethodSpec[] = [
   {
     readableId: "ANT-PATCH-01",
     bom: [
-      { component: "MAT-CF-LAM", quantity: 0.125, order: 1 },
+      // Eight patch substrates are cut from one laminate sheet.
+      { component: "MAT-CF-LAM", quantity: 1 / 8, partsPerUnit: 8, order: 1 },
       { component: "MAT-KAPTON", quantity: 0.25, order: 2 }
     ],
     bop: [

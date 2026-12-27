@@ -175,6 +175,16 @@ export const MATERIALS: ItemSpec[] = [
     leadTime: 12
   },
   {
+    // Bought by the full sheet (about 28 lb at the 0.090 sheet's price per pound).
+    readableId: "MAT-AL5052-063",
+    name: "Aluminum 5052-H32 Sheet 0.063 in, 48 x 96",
+    type: "Material",
+    standardCost: 84,
+    unitOfMeasureCode: "EA",
+    leadTime: 12,
+    thumbnail: "MAT-AL5052-SHT"
+  },
+  {
     readableId: "MAT-SS304-BAR",
     name: "Stainless 304 Round Bar 1.500 in",
     type: "Material",
@@ -649,7 +659,14 @@ export const METHODS: MakeMethodSpec[] = [
     readableId: "FAB-ENCL-PNL",
     bom: [
       { component: "MAT-AL5052-SHT", quantity: 22, order: 1 },
-      { component: "HW-SHCS-M6", quantity: 16, order: 2 }
+      { component: "HW-SHCS-M6", quantity: 16, order: 2 },
+      // The thin access covers: one 48 x 96 sheet nests the covers of four sets.
+      {
+        component: "MAT-AL5052-063",
+        quantity: 1 / 4,
+        partsPerUnit: 4,
+        order: 3
+      }
     ],
     bop: [
       {
@@ -784,6 +801,12 @@ export const SUPPLIER_LINKS: SupplierLinkSpec[] = [
     supplier: "Rock River Metals",
     item: "MAT-AL5052-SHT",
     price: 2.95,
+    leadTime: 12
+  },
+  {
+    supplier: "Rock River Metals",
+    item: "MAT-AL5052-063",
+    price: 84,
     leadTime: 12
   },
   {
