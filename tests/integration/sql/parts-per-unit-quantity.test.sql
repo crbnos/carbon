@@ -1,6 +1,6 @@
--- Parts per unit (20261225082420_parts-per-unit-trigger.sql): a material line
--- with partsPerUnit takes its quantity from it, 1 / partsPerUnit, whoever writes
--- the row; a line without it keeps the quantity it was given; and the CHECK
+-- Parts per unit (util.set_quantity_from_parts_per_unit): a material line with
+-- partsPerUnit takes its quantity from it, 1 / partsPerUnit unrounded, whoever
+-- writes the row; a line without it keeps the quantity it was given; and the CHECK
 -- refuses a partsPerUnit below 1. Covers methodMaterial, quoteMaterial and
 -- jobMaterial. Every fixture row is confined to the rolled-back transaction.
 \set ON_ERROR_STOP on
@@ -98,9 +98,22 @@ BEGIN
   EXCEPTION WHEN check_violation THEN
     raised := true;
   END;
-  PERFORM pg_temp.expect('quote partsPerUnit 0 is refused', raised, true);
+  PERFORM pg_temp.expect('quote update to partsPerUnit 0 is refused', raised, true);
 
-  -- 5. methodMaterial and jobMaterial derive the quantity the same way.
+  -- 5. An insert with partsPerUnit 0 fails the CHECK too, not the trigger.
+  raised := false;
+  BEGIN
+    INSERT INTO "quoteMaterial"
+      ("quoteId", "quoteLineId", "quoteMakeMethodId", "itemId", "description",
+       "quantity", "partsPerUnit", "methodType", "companyId", "createdBy")
+    VALUES (quote_id, quote_line_id, quote_make_method_id, material, 'Sheet',
+       0.5, 0, 'Pull from Inventory', company, 'system');
+  EXCEPTION WHEN check_violation THEN
+    raised := true;
+  END;
+  PERFORM pg_temp.expect('quote insert with partsPerUnit 0 is refused', raised, true);
+
+  -- 6. methodMaterial and jobMaterial derive the quantity the same way.
   INSERT INTO "makeMethod" ("itemId", "version", "companyId", "createdBy")
   VALUES (item, 999, company, 'system')
   RETURNING "id" INTO make_method_id;
