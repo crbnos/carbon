@@ -142,6 +142,7 @@
     "@supabase/supabase-js": "catalog:",
     "better-result": "catalog:",
     "dotenv": "16.3.1",
+    "fast-xml-parser": "5.12.1",
     "kysely": "catalog:",
     "libpg-query": "18.1.5",
     "nanoid": "catalog:",

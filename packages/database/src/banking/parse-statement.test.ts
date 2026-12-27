@@ -378,6 +378,45 @@ describe("statement destination", () => {
 });
 
 describe("parseOfxStatement", () => {
+  const credit = (amount: number) =>
+    `<STMTTRN><DTPOSTED>20261005</DTPOSTED><TRNAMT>${amount}</TRNAMT><FITID>00${amount}</FITID><CHECKNUM>0007</CHECKNUM></STMTTRN>`;
+  const statement = (entries: string) =>
+    `<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><CURDEF>USD</CURDEF><BANKTRANLIST>${entries}</BANKTRANLIST></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>`;
+
+  it("reads OFX tags with whitespace and ignores transactions in comments and CDATA", () => {
+    const second = credit(100)
+      .replaceAll("STMTTRN>", "STMTTRN >")
+      .replace("0007", "000&#55;");
+    const xml = statement(
+      `${credit(5)}<!--${credit(90)}-->${second}<![CDATA[${credit(200)}]]>`
+    );
+    expect(parseOfxStatement(xml).lines).toMatchObject([
+      { amount: 5, externalId: "005", checkNumber: "0007" },
+      { amount: 100, externalId: "00100", checkNumber: "0007" }
+    ]);
+  });
+
+  it.each([
+    statement(credit(5).replace("</TRNAMT>", "")),
+    statement(credit(5)).replaceAll(/<\/?BANKTRANLIST>/g, ""),
+    statement(credit(5).replace("0007", "&unknown;")),
+    statement(credit(5) + "<STMTTRNP><TRNAMT>100</TRNAMT></STMTTRNP>"),
+    "<!DOCTYPE OFX>" + statement(credit(5))
+  ])("refuses incomplete, unbooked or unsafe OFX documents", (xml) => {
+    expect(() => parseOfxStatement(xml)).toThrow();
+  });
+
+  it("keeps legacy SGML leaf text without reading embedded transactions", () => {
+    const item = "<STMTTRN><DTPOSTED>20261005<TRNAMT>5<NAME>A & B</STMTTRN>";
+    const xml = statement(`${item}<!--${item}--><![CDATA[${item}]]>`).replace(
+      "</CURDEF>",
+      ""
+    );
+    expect(parseOfxStatement(xml).lines.map((line) => line.memo)).toEqual([
+      "A & B"
+    ]);
+  });
+
   it("refuses a repeated bank ID with a different value date", () => {
     const entry = (date: string) =>
       `<STMTTRN><DTPOSTED>20261005<TRNAMT>5<FITID>42<DTUSER>${date}</STMTTRN>`;
@@ -493,6 +532,38 @@ DATA:OFXSGML
 });
 
 describe("parseCamt053Statement", () => {
+  const credit = (amount: number) =>
+    `<Ntry><Amt Ccy="USD">${amount}</Amt><CdtDbtInd>CRDT</CdtDbtInd><BookgDt><Dt>2026-10-05</Dt></BookgDt></Ntry>`;
+
+  it("counts only real camt.053 entries before deduplication", () => {
+    const item = credit(5).replace(
+      "</Ntry>",
+      "<NtryRef>0001</NtryRef><NtryDtls><TxDtls/><TxDtls/></NtryDtls></Ntry>"
+    );
+    const parse = (count: number) =>
+      parseCamt053Statement(
+        `<Stmt><TxsSummry><TtlNtries><NbOfNtries>${count}</NbOfNtries></TtlNtries></TxsSummry>${item}<!--${credit(100)}-->${item}<![CDATA[${credit(200)}]]></Stmt>`
+      );
+    expect(parse(2).lines.map((line) => line.externalId)).toEqual(["0001"]);
+    expect(() => parse(1)).toThrow(/count/i);
+  });
+
+  it("rejects an incomplete camt.053 page", () => {
+    expect(() =>
+      parseCamt053Statement(
+        `<Stmt><StmtPgntn><PgNb>1</PgNb><LastPgInd>false</LastPgInd></StmtPgntn>${credit(5)}</Stmt>`
+      )
+    ).toThrow(/page/i);
+  });
+
+  it("rejects a second entry from an unrelated XML namespace", () => {
+    expect(() =>
+      parseCamt053Statement(
+        `<Stmt>${credit(5)}${credit(100).replace("<Ntry>", '<Ntry xmlns="urn:other">')}</Stmt>`
+      )
+    ).toThrow();
+  });
+
   it("refuses a truncated entry after a complete one", () => {
     expect(() =>
       parseCamt053Statement(

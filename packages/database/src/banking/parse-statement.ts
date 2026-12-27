@@ -13,6 +13,7 @@
 
 import { createHash } from "node:crypto";
 import { CalendarDate, parseDate } from "@internationalized/date";
+import { XMLParser } from "fast-xml-parser";
 import { assertCurrencyDecimals } from "../accounting-currency";
 import { round, SCALE } from "../precision";
 import { currencies } from "../seed-data";
@@ -639,26 +640,122 @@ export function parseCsvStatement(
   };
 }
 
-// -- 2. OFX / QFX / QBO Parser (SGML v1 & XML v2) --
+// Repeated elements retain document order. Never coerce identifiers such as 0007.
+type XmlNode = { [tag: string]: XmlNode[] } & {
+  "#text"?: string;
+  "@_Ccy"?: string;
+};
 
-function extractOfxTag(block: string, tag: string): string | null {
-  const xmlRegex = new RegExp(`<${tag}>([^<]*)</${tag}>`, "i");
-  const xmlMatch = xmlRegex.exec(block);
-  if (xmlMatch) return decodeXmlEntities(xmlMatch[1]!.trim());
-
-  const sgmlRegex = new RegExp(`<${tag}>([^<\\r\\n]*)`, "i");
-  const sgmlMatch = sgmlRegex.exec(block);
-  if (sgmlMatch) return decodeXmlEntities(sgmlMatch[1]!.trim());
-  return null;
+function child(parent: XmlNode | undefined, tag: string, alternative?: string) {
+  const nodes = parent?.[tag];
+  const other = alternative ? parent?.[alternative] : undefined;
+  requireSingleAccount((nodes?.length ?? 0) + (other?.length ?? 0) > 1);
+  return nodes?.[0] ?? other?.[0];
 }
 
-function decodeXmlEntities(value: string): string {
-  return value
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'");
+function field(parent: XmlNode | undefined, tag: string) {
+  return cleanOptional(child(parent, tag)?.["#text"]);
+}
+
+const unknownEntity = /&(?!(?:amp|apos|quot|lt|gt|#\d+|#x[\da-fA-F]+);)/g;
+const xmlLiterals =
+  /<!--[\s\S]*?(?:-->|$)|<!\[CDATA\[[\s\S]*?(?:\]\]>|$)|<\?[\s\S]*?(?:\?>|$)/g;
+
+function statementXml(content: string, entry: "Ntry" | "STMTTRN") {
+  // Enable numeric references without admitting HTML entities or custom DTDs.
+  const markup = content.replace(xmlLiterals, " ");
+  if (
+    /<!\s*(DOCTYPE|ENTITY)\b/i.test(markup) ||
+    markup.search(unknownEntity) >= 0
+  )
+    throw new Error("Unsupported XML declaration or entity in bank statement.");
+
+  // Only legacy fragments can contain multiple root elements.
+  const fragment =
+    !/^<(?:\?(?:xml|OFX)\s|(?:[\w.-]+:)?(?:OFX|Document)\b)/i.test(content);
+  const scopes: Record<string, string>[] = [];
+  let namespace: string | undefined;
+  let count = 0;
+  const parser = new XMLParser({
+    ignoreAttributes: false,
+    ignoreDeclaration: true,
+    ignorePiTags: true,
+    jPath: false,
+    transformTagName(tag) {
+      const local = tag.replace(/^[^:]+:/, "");
+      return entry === "STMTTRN" ? local.toUpperCase() : local;
+    },
+    parseTagValue: false,
+    alwaysCreateTextNode: true,
+    trimValues: false,
+    htmlEntities: true,
+    isArray: (_name, _path, _leaf, attribute) => !attribute,
+    maxNestedTags: 64,
+    updateTag(name, path, attrs) {
+      // A foreign element with the same local name cannot supply a bank field.
+      if (typeof path !== "string") {
+        const depth = path.getDepth();
+        const prefix = path.getCurrentNamespace();
+        scopes.length = depth - 1;
+        scopes.push(attrs);
+        const key = prefix ? `@_xmlns:${prefix}` : "@_xmlns";
+        const uri = scopes.findLast((scope) => key in scope)?.[key];
+        if (depth === (fragment ? 2 : 1)) namespace = uri;
+        if (uri !== namespace) throw new Error("Mixed statement namespaces");
+      }
+      if (name === "STMTTRNP" || name === "BANKTRANLISTP")
+        throw new Error("Pending OFX transactions");
+      if (name === entry) count++;
+      return name;
+    }
+  });
+  const document = fragment ? `<FRAGMENT>${content}</FRAGMENT>` : content;
+  let root: XmlNode;
+  try {
+    root = parser.parse(document, true);
+  } catch {
+    throw new Error("Invalid or incomplete bank statement XML.");
+  }
+  return {
+    root: fragment ? root.FRAGMENT![0]! : root,
+    entries(parent: XmlNode) {
+      const lines = parent[entry] ?? [];
+      if (lines.length !== count)
+        throw new Error(
+          "Unexpected bank statement entry outside the transaction list."
+        );
+      return lines;
+    }
+  };
+}
+
+// -- 2. OFX / QFX / QBO Parser (SGML v1 & XML v2) --
+
+function ofxXml(content: string) {
+  const header = /^OFXHEADER:\s*1/i.test(content);
+  const fragment =
+    /^<(?:OFX|CURDEF|(?:BANK|CC)ACCTFROM|(?:CC)?STMTRS|BANKTRANLIST|STMTTRN)\b/i.test(
+      content
+    );
+  if (
+    !header &&
+    (!fragment ||
+      /<\/(?:CURDEF|TRNAMT|ACCTID|DTPOSTED)\s*>/i.test(
+        content.replace(xmlLiterals, "")
+      ))
+  )
+    return content;
+  // Only SGML permits omitted leaf end tags. Never retry broken XML as SGML.
+  const leaf = /<([\w.-]+)\s*>([^<]*)(?=<|$)(?!<\/\1\s*>)/;
+  return content
+    .slice(content.indexOf("<"))
+    .replace(
+      new RegExp(`${xmlLiterals.source}|${leaf.source}`, "gi"),
+      (match, tag: string, text: string) =>
+        text?.trim()
+          ? `<${tag}>${text.replace(unknownEntity, "&amp;")}</${tag}>`
+          : match
+    );
 }
 
 export function parseOfxStatement(
@@ -666,74 +763,58 @@ export function parseOfxStatement(
   options?: StatementOptions & { invertSign?: boolean }
 ): ParsedBankStatement {
   const warnings: string[] = [];
-  requireSingleAccount(
-    (content.match(/<(?:CC)?STMTRS>/gi)?.length ?? 0) > 1 ||
-      (content.match(/<(?:BANK|CC)ACCTFROM>/gi)?.length ?? 0) > 1 ||
-      (content.match(/<BANKTRANLIST>/gi)?.length ?? 0) > 1 ||
-      (content.match(/<CURDEF>/gi)?.length ?? 0) > 1
-  );
-  if (/<CORRECT(?:FITID|ACTION)>/i.test(content)) {
-    throw new Error("Review OFX corrections before importing the statement");
-  }
-  const accountVerification = checkAccount(
-    extractOfxTag(content.split(/<BANKTRANLIST>/i)[0]!, "ACCTID"),
-    options
-  );
+  const { root, entries } = statementXml(ofxXml(content.trim()), "STMTTRN");
+  const ofx = child(root, "OFX") ?? root;
+  const messages = child(ofx, "BANKMSGSRSV1", "CREDITCARDMSGSRSV1") ?? ofx;
+  const response = child(messages, "STMTTRNRS", "CCSTMTTRNRS") ?? messages;
+  const statement = child(response, "STMTRS", "CCSTMTRS") ?? response;
+  const account = child(statement, "BANKACCTFROM", "CCACCTFROM") ?? statement;
+  const list = child(statement, "BANKTRANLIST");
+  if (root.OFX && !list) throw new Error("Missing OFX transaction list.");
+  const accountVerification = checkAccount(field(account, "ACCTID"), options);
   const currencyCode = statementCurrency(
-    extractOfxTag(content, "CURDEF"),
+    field(statement, "CURDEF"),
     options?.defaultCurrencyCode
   );
   const signMultiplier = options?.invertSign ? -1 : 1;
-
-  const dtStart = parseStatementDate(extractOfxTag(content, "DTSTART"));
-  const dtEnd = parseStatementDate(extractOfxTag(content, "DTEND"));
-  const ledgerBlock =
-    /<LEDGERBAL>([\s\S]*?)(?:<\/LEDGERBAL>|<AVAILBAL>|<\/STMTRS>|<\/CCSTMTRS>|$)/i.exec(
-      content
-    )?.[1];
-  const rawClosing = ledgerBlock
-    ? parseStatementAmount(
-        extractOfxTag(ledgerBlock, "BALAMT"),
-        options?.currencyDecimals,
-        currencyCode
-      )
-    : null;
-  if (ledgerBlock && rawClosing === null)
+  const dtStart = parseStatementDate(field(list, "DTSTART"));
+  const dtEnd = parseStatementDate(field(list, "DTEND"));
+  const ledger = child(statement, "LEDGERBAL");
+  const rawClosing = parseStatementAmount(
+    field(ledger, "BALAMT"),
+    options?.currencyDecimals,
+    currencyCode
+  );
+  if (ledger && rawClosing === null)
     throw new Error("Invalid OFX ledger balance");
   const closingBalance =
     rawClosing !== null ? rawClosing * signMultiplier : null;
 
   const rawLines: Omit<ParsedBankStatementLine, "externalLineHash">[] = [];
-  const trnRegex =
-    /<STMTTRN>([\s\S]*?)(?=<\/STMTTRN>|<STMTTRN>|<\/BANKTRANLIST>)/gi;
-  const transactions = [...content.matchAll(trnRegex)];
-  if (transactions.length !== (content.match(/<STMTTRN>/gi)?.length ?? 0))
-    throw new Error("Incomplete OFX transaction");
-  for (const match of transactions) {
-    const block = match[1]!;
-    const rawDate = extractOfxTag(block, "DTPOSTED");
+  for (const block of entries(list ?? statement)) {
+    if (block.CORRECTFITID || block.CORRECTACTION)
+      throw new Error("Review OFX corrections before importing the statement");
+    const rawDate = field(block, "DTPOSTED");
     const transactionDate = parseStatementDate(rawDate);
     const rawAmount = parseStatementAmount(
-      extractOfxTag(block, "TRNAMT"),
+      field(block, "TRNAMT"),
       options?.currencyDecimals,
       currencyCode
     );
-    const currencyBlock = /<CURRENCY>([\s\S]*?)<\/CURRENCY>/i.exec(block)?.[1];
-    if (currencyBlock)
-      statementCurrency(extractOfxTag(currencyBlock, "CURSYM"), currencyCode);
+    statementCurrency(field(child(block, "CURRENCY"), "CURSYM"), currencyCode);
     if (!transactionDate || rawAmount === null) {
       warnings.push("Skipped OFX <STMTTRN> with missing date or amount");
       continue;
     }
 
     const amount = rawAmount * signMultiplier;
-    const valueDate = parseStatementDate(extractOfxTag(block, "DTUSER"));
-    const fitId = cleanOptional(extractOfxTag(block, "FITID"));
-    const name = cleanOptional(extractOfxTag(block, "NAME"));
-    const memo = cleanOptional(extractOfxTag(block, "MEMO"));
-    const checkNumber = cleanOptional(extractOfxTag(block, "CHECKNUM"));
-    const reference = cleanOptional(extractOfxTag(block, "REFNUM"));
-    const trnType = cleanOptional(extractOfxTag(block, "TRNTYPE"));
+    const valueDate = parseStatementDate(field(block, "DTUSER"));
+    const fitId = field(block, "FITID");
+    const name = field(block, "NAME");
+    const memo = field(block, "MEMO");
+    const checkNumber = field(block, "CHECKNUM");
+    const reference = field(block, "REFNUM");
+    const trnType = field(block, "TRNTYPE");
 
     rawLines.push({
       transactionDate,
@@ -774,36 +855,6 @@ export function parseOfxStatement(
 
 // -- 3. ISO 20022 camt.053 XML Parser --
 
-function extractXmlBlocks(xml: string, localTag: string): string[] {
-  const regex = new RegExp(
-    `<(?:[A-Za-z0-9_-]+:)?${localTag}\\b[^>]*>([\\s\\S]*?)</(?:[A-Za-z0-9_-]+:)?${localTag}>`,
-    "g"
-  );
-  const blocks: string[] = [];
-  let m: RegExpExecArray | null;
-  while ((m = regex.exec(xml)) !== null) {
-    blocks.push(m[1]!);
-  }
-  return blocks;
-}
-
-function extractXmlTagWithAttrs(
-  xml: string,
-  localTag: string
-): { attrs: string; value: string } | null {
-  const regex = new RegExp(
-    `<(?:[A-Za-z0-9_-]+:)?${localTag}\\b([^>]*)>([\\s\\S]*?)</(?:[A-Za-z0-9_-]+:)?${localTag}>`
-  );
-  const m = regex.exec(xml);
-  if (!m) return null;
-  return { attrs: m[1] ?? "", value: decodeXmlEntities(m[2]!.trim()) };
-}
-
-function extractXmlText(xml: string, localTag: string): string | null {
-  const found = extractXmlTagWithAttrs(xml, localTag);
-  return found ? cleanOptional(found.value) : null;
-}
-
 function camtSignedAmount(amount: number, indicator: string | null): number {
   const direction = indicator?.toUpperCase();
   if (amount < 0 || (direction !== "DBIT" && direction !== "CRDT")) {
@@ -812,8 +863,8 @@ function camtSignedAmount(amount: number, indicator: string | null): number {
   return direction === "DBIT" && amount !== 0 ? -amount : amount;
 }
 
-function camtCurrency(attributes?: string) {
-  return attributes && /\bCcy\s*=\s*["']([^"']+)["']/i.exec(attributes)?.[1];
+function camtDate(parent: XmlNode | undefined) {
+  return parseStatementDate(field(parent, "Dt") ?? field(parent, "DtTm"));
 }
 
 export function parseCamt053Statement(
@@ -821,35 +872,58 @@ export function parseCamt053Statement(
   options?: StatementOptions
 ): ParsedBankStatement {
   const warnings: string[] = [];
-  const accounts = extractXmlBlocks(content, "Acct");
-  requireSingleAccount(
-    accounts.length > 1 || extractXmlBlocks(content, "Stmt").length > 1
-  );
-  const acctBlock = accounts[0] ?? "";
+  const { root, entries } = statementXml(content.trim(), "Ntry");
+  const document = child(root, "Document") ?? root;
+  const message = child(document, "BkToCstmrStmt") ?? document;
+  const statement = child(message, "Stmt") ?? message;
+  const account = child(statement, "Acct");
+  const accountId = child(account, "Id") ?? account;
   const accountNumber =
-    extractXmlText(acctBlock, "IBAN") ??
-    extractXmlText(extractXmlBlocks(acctBlock, "Othr")[0] ?? "", "Id");
+    field(accountId, "IBAN") ?? field(child(accountId, "Othr"), "Id");
   const accountVerification = checkAccount(accountNumber, options);
+  const balances = statement.Bal ?? [];
+  const transactions = entries(statement);
+  for (const page of [
+    child(child(message, "GrpHdr"), "MsgPgntn"),
+    child(statement, "StmtPgntn")
+  ]) {
+    if (
+      page &&
+      (field(page, "PgNb") !== "1" ||
+        !["true", "1"].includes(field(page, "LastPgInd") ?? ""))
+    )
+      throw new Error("Upload a complete single-page camt.053 statement.");
+  }
+  const summary = child(child(statement, "TxsSummry"), "TtlNtries");
+  const count = field(summary, "NbOfNtries");
+  if (
+    count !== null &&
+    (!/^\d+$/.test(count) || Number(count) !== transactions.length)
+  )
+    throw new Error("The camt.053 entry count does not match the statement.");
   const defaultCurrency = statementCurrency(
-    extractXmlText(acctBlock, "Ccy") ??
-      camtCurrency(extractXmlTagWithAttrs(content, "Amt")?.attrs),
+    field(account, "Ccy") ??
+      child(balances[0] ?? transactions[0], "Amt")?.["@_Ccy"],
     options?.defaultCurrencyCode
   );
-
-  let openingBalance: number | null = null;
-  let closingBalance: number | null = null;
-  for (const balBlock of extractXmlBlocks(content, "Bal")) {
-    const code = extractXmlText(balBlock, "Cd")?.toUpperCase();
-    // Available funds (CLAV) can differ from the booked closing balance.
-    if (code !== "OPBD" && code !== "PRCD" && code !== "CLBD") continue;
-    const amtTag = extractXmlTagWithAttrs(balBlock, "Amt");
-    statementCurrency(camtCurrency(amtTag?.attrs), defaultCurrency);
-    const amt = parseStatementAmount(
-      amtTag?.value,
+  function amountOf(node: XmlNode) {
+    const amount = child(node, "Amt");
+    statementCurrency(amount?.["@_Ccy"], defaultCurrency);
+    return parseStatementAmount(
+      amount?.["#text"],
       options?.currencyDecimals,
       defaultCurrency
     );
-    const ind = extractXmlText(balBlock, "CdtDbtInd");
+  }
+  let openingBalance: number | null = null;
+  let closingBalance: number | null = null;
+  for (const balance of balances) {
+    const type = child(balance, "Tp") ?? balance;
+    const code = field(child(type, "CdOrPrtry") ?? type, "Cd")?.toUpperCase();
+    // Available funds (CLAV) can differ from the booked closing balance.
+    if (code !== "OPBD" && code !== "PRCD" && code !== "CLBD") continue;
+    const amt = amountOf(balance);
+    const ind = field(balance, "CdtDbtInd");
     if (amt === null) throw new Error("Invalid camt.053 booked balance");
     if (code === "OPBD" || (code === "PRCD" && openingBalance === null)) {
       openingBalance = camtSignedAmount(amt, ind);
@@ -860,68 +934,44 @@ export function parseCamt053Statement(
   }
 
   const rawLines: Omit<ParsedBankStatementLine, "externalLineHash">[] = [];
-  const entries = extractXmlBlocks(content, "Ntry");
-  if (entries.length !== (content.match(/<(?:[\w-]+:)?Ntry\b/g)?.length ?? 0))
-    throw new Error("Incomplete camt.053 entry");
-  for (const ntry of entries) {
+  for (const ntry of transactions) {
     // Older camt versions use Sts directly, newer ones nest Sts/Cd.
-    const status = extractXmlText(ntry, "Sts");
-    if (status && (extractXmlText(status, "Cd") ?? status) !== "BOOK") {
+    const status = child(ntry, "Sts");
+    if (status && (field(status, "Cd") ?? status["#text"]?.trim()) !== "BOOK")
       throw new Error("Import only booked camt.053 entries.");
-    }
-    const amtTag = extractXmlTagWithAttrs(ntry, "Amt");
-    const rawAmount = parseStatementAmount(
-      amtTag?.value,
-      options?.currencyDecimals,
-      defaultCurrency
-    );
-    const currencyCode = statementCurrency(
-      camtCurrency(amtTag?.attrs),
-      defaultCurrency
-    );
-    const cdtDbtInd = extractXmlText(ntry, "CdtDbtInd");
-
-    const bookgBlock = extractXmlBlocks(ntry, "BookgDt")[0] ?? "";
-    const valBlock = extractXmlBlocks(ntry, "ValDt")[0] ?? "";
-    const transactionDate =
-      parseStatementDate(
-        extractXmlText(bookgBlock, "Dt") ?? extractXmlText(bookgBlock, "DtTm")
-      ) ??
-      parseStatementDate(
-        extractXmlText(valBlock, "Dt") ?? extractXmlText(valBlock, "DtTm")
-      );
-    const valueDate = parseStatementDate(
-      extractXmlText(valBlock, "Dt") ?? extractXmlText(valBlock, "DtTm")
-    );
-
+    const rawAmount = amountOf(ntry);
+    const cdtDbtInd = field(ntry, "CdtDbtInd");
+    const valueDate = camtDate(child(ntry, "ValDt"));
+    const transactionDate = camtDate(child(ntry, "BookgDt")) ?? valueDate;
     if (!transactionDate || rawAmount === null) {
       warnings.push("Skipped camt.053 <Ntry> with missing date or amount");
       continue;
     }
 
     const amount = camtSignedAmount(rawAmount, cdtDbtInd);
-    const acctSvcrRef = bankReference(extractXmlText(ntry, "AcctSvcrRef"));
-    const ntryRef = bankReference(extractXmlText(ntry, "NtryRef"));
-    const txBlock = extractXmlBlocks(ntry, "TxDtls")[0] ?? ntry;
-    const endToEndId = extractXmlText(txBlock, "EndToEndId");
-    const checkNumber = extractXmlText(txBlock, "ChqNb");
-    const ustrd = extractXmlBlocks(txBlock, "Ustrd")
-      .map((s) => decodeXmlEntities(s.trim()))
-      .filter(Boolean)
-      .join(" ");
-    const addtlInfo = extractXmlText(ntry, "AddtlNtryInf");
-
-    const rltdPties = extractXmlBlocks(txBlock, "RltdPties")[0] ?? "";
-    const partyBlock =
+    const tx = (ntry.NtryDtls?.[0] ?? ntry).TxDtls?.[0] ?? ntry;
+    const refs = child(tx, "Refs") ?? tx;
+    const acctSvcrRef = bankReference(
+      field(ntry, "AcctSvcrRef") ?? field(refs, "AcctSvcrRef")
+    );
+    const ntryRef = bankReference(field(ntry, "NtryRef"));
+    const endToEndId = field(refs, "EndToEndId");
+    const checkNumber = field(refs, "ChqNb");
+    const memo =
+      cleanOptional(
+        (child(tx, "RmtInf") ?? tx).Ustrd?.map((line) => line["#text"]?.trim())
+          .filter(Boolean)
+          .join(" ")
+      ) ?? field(ntry, "AddtlNtryInf");
+    const parties = child(tx, "RltdPties");
+    const debtor = child(parties, "Dbtr");
+    const creditor = child(parties, "Cdtr");
+    const party =
       cdtDbtInd?.toUpperCase() === "CRDT"
-        ? (extractXmlBlocks(rltdPties, "Dbtr")[0] ??
-          extractXmlBlocks(rltdPties, "Cdtr")[0] ??
-          "")
-        : (extractXmlBlocks(rltdPties, "Cdtr")[0] ??
-          extractXmlBlocks(rltdPties, "Dbtr")[0] ??
-          "");
-    const counterpartyName = extractXmlText(partyBlock, "Nm");
-
+        ? (debtor ?? creditor)
+        : (creditor ?? debtor);
+    const counterpartyName = field(child(party, "Pty") ?? party, "Nm");
+    const currencyCode = defaultCurrency;
     const reference =
       cleanOptional(
         endToEndId && endToEndId !== "NOTPROVIDED" ? endToEndId : null
@@ -935,7 +985,7 @@ export function parseCamt053Statement(
       amount,
       currencyCode,
       counterpartyName,
-      memo: cleanOptional(ustrd) ?? addtlInfo,
+      memo,
       reference,
       checkNumber,
       externalId: acctSvcrRef ?? ntryRef,
@@ -946,7 +996,7 @@ export function parseCamt053Statement(
         endToEndId,
         checkNumber,
         counterpartyName,
-        memo: cleanOptional(ustrd) ?? addtlInfo
+        memo
       }
     });
   }

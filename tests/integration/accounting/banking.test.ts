@@ -245,6 +245,53 @@ test("file and API imports share bank IDs, retain repeated fees and never silent
   ).toBe(1);
 });
 
+test("OFX import counts real entries once and rejects a truncated file before writing", async ({
+  db
+}) => {
+  const { ctx, account, today, companyId } = await fixture(db);
+  const { id: bankAccountId } = (
+    await upsertBankAccount(ctx, { ...account, accountNumberLast4: "1234" })
+  ).unwrap();
+  const credit = (n: number) =>
+    `<STMTTRN${n === 100 ? " " : ""}><DTPOSTED>${today.replaceAll("-", "")}</DTPOSTED><TRNAMT>${n}</TRNAMT><FITID>${n}</FITID></STMTTRN>`;
+  const content = `<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><CURDEF>USD</CURDEF><BANKACCTFROM><ACCTID>98761234</ACCTID></BANKACCTFROM><BANKTRANLIST>${credit(5)}<!--${credit(90)}-->${credit(100)}</BANKTRANLIST></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>`;
+  const file = {
+    bankAccountId,
+    format: "OFX" as const,
+    content,
+    dryRun: false
+  };
+  for (const dryRun of [true, false]) {
+    expect(
+      await importBankStatementFile(ctx, {
+        ...file,
+        dryRun,
+        content: content.slice(0, -7)
+      })
+    ).toBeRefused("Validation");
+    expect(
+      (await importBankStatementFile(ctx, { ...file, dryRun })).unwrap()
+        .imported
+    ).toBe(2);
+  }
+  expect((await importBankStatementFile(ctx, file)).unwrap().skipped).toBe(2);
+  expect(
+    await db
+      .selectFrom("bankStatementLine")
+      .select("amount")
+      .where("companyId", "=", companyId)
+      .orderBy("amount")
+      .execute()
+  ).toEqual([{ amount: 5 }, { amount: 100 }]);
+  expect(
+    await db
+      .selectFrom("bankStatement")
+      .select("id")
+      .where("companyId", "=", companyId)
+      .execute()
+  ).toHaveLength(1);
+});
+
 test("file preview and import check the selected register even for same-currency statements", async ({
   db
 }) => {

@@ -2245,6 +2245,9 @@ importers:
       dotenv:
         specifier: 16.3.1
         version: 16.3.1
+      fast-xml-parser:
+        specifier: 5.12.1
+        version: 5.12.1
       kysely:
         specifier: 'catalog:'
         version: 0.28.17(patch_hash=fa1f6908c05a1fbf68379248ec33b9902cbd4dc67b340f3fa1297af879185e1a)
