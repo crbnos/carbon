@@ -4,6 +4,7 @@
 
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { periodCloseTaskDefinitions } from "@carbon/database/seed-data";
+import { systemServiceOf } from "@tests/helpers/handles";
 import { createInvoicedCompany } from "@tests/helpers/payment";
 import {
   deadlocked,
@@ -13,9 +14,15 @@ import {
   succeeded,
   unexpectedRefusals
 } from "@tests/helpers/race";
+import {
+  backendPid,
+  pausingAfterSelect,
+  waitUntilBlocked
+} from "@tests/helpers/row-lock-race";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 import { vi } from "vitest";
+import { reopenBankReconciliation } from "~/modules/accounting/accounting.server";
 import {
   closeAccountingPeriod,
   computePeriodReadiness,
@@ -79,8 +86,9 @@ async function prepareClose(
   };
 }
 
-test("close requires a completed statement through period end for each of this company's banks", async ({
+test("close requires each company bank's completed statement through period end and prevents concurrent reopening", async ({
   client,
+  connect,
   db,
   otherCompany
 }) => {
@@ -127,7 +135,7 @@ test("close requires a completed statement through period end for each of this c
   await db
     .insertInto("bankAccount")
     .values([
-      bank,
+      { ...bank, openingStatementDate: "2026-08-31" },
       savings,
       {
         ...bank,
@@ -163,16 +171,42 @@ test("close requires a completed statement through period end for each of this c
   expect(refused.error?.message).toBe(
     '"Reconcile bank accounts" has unresolved blocking issues'
   );
-  await db
+  const { id } = await db
     .updateTable("bankReconciliation")
     .set({ status: "Completed" })
     .where("companyId", "=", companyId)
     .where("reconciliationId", "=", statement.reconciliationId)
-    .execute();
-  expect(await closeAccountingPeriod(client, db, args)).toEqual({
+    .returning("id")
+    .executeTakeFirstOrThrow();
+
+  // Try to reopen after the close has read its bank check, before it commits.
+  const other = await connect();
+  const ctx = systemServiceOf({ ...args, db: other }, company.groupId);
+  const [closer, waiter] = await Promise.all([
+    backendPid(db),
+    backendPid(other)
+  ]);
+  let reopening: ReturnType<typeof reopenBankReconciliation> | undefined;
+  const closing = pausingAfterSelect(db, "bankAccount", async () => {
+    reopening = reopenBankReconciliation(ctx, { id, bankAccountId: bank.id });
+    await waitUntilBlocked(await connect(), closer, waiter);
+  });
+  expect(await closeAccountingPeriod(client, closing, args)).toEqual({
     data: { id: args.periodId },
     error: null
   });
+  expect(await reopening).toBeRefused({
+    category: "rule",
+    message: expect.stringContaining("closed accounting period")
+  });
+  expect(
+    await db
+      .selectFrom("bankReconciliation")
+      .select("status")
+      .where("companyId", "=", companyId)
+      .where("id", "=", id)
+      .executeTakeFirstOrThrow()
+  ).toEqual({ status: "Completed" });
 });
 
 test("bank readiness counts only required active banks after their opening statement and skips external posting sync", async ({

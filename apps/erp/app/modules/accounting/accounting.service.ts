@@ -26081,6 +26081,8 @@ async function lockReconciliation(
     .executeTakeFirst();
   if (!reconciliation)
     throw new NotFoundError({ message: "Bank reconciliation not found." });
+  const accountClass = await bankLedgerClass(ctx, bank.glAccountId);
+  const currencyDecimals = await bankCurrencyDecimals(ctx, bank.currencyCode);
   const previous = await bankReconciliations(ctx, bankAccountId)
     .select("statementDate")
     .where("statementDate", "<", reconciliation.statementDate)
@@ -26103,6 +26105,8 @@ async function lockReconciliation(
     .where("s.transactionDate", "<=", reconciliation.statementDate);
   return {
     bank,
+    accountClass,
+    currencyDecimals,
     reconciliation,
     through,
     openingDate: bank.openingStatementDate,
@@ -26118,10 +26122,15 @@ async function reconciliationContext(
   const { id, bankAccountId } = key;
   const db = ctx.asSystem.pg;
   const companyId = ctx.company.id;
-  const { bank, reconciliation, openingDate, isFirst, statements } =
-    await lockReconciliation(ctx, key);
-  const accountClass = await bankLedgerClass(ctx, bank.glAccountId);
-  const currencyDecimals = await bankCurrencyDecimals(ctx, bank.currencyCode);
+  const {
+    bank,
+    accountClass,
+    currencyDecimals,
+    reconciliation,
+    openingDate,
+    isFirst,
+    statements
+  } = await lockReconciliation(ctx, key);
   const statementLines = await statements
     .select([
       "s.id",
@@ -26145,7 +26154,11 @@ async function reconciliationContext(
     reconciliation.statementDate
   );
   const totals = await postings
-    .select(sql<number>`coalesce(sum(l.amount), 0)`.as("book"))
+    .select(
+      sql<number>`round(coalesce(sum(l.amount), 0), ${currencyDecimals})`.as(
+        "book"
+      )
+    )
     .executeTakeFirstOrThrow();
   const registerLines = postings
     .leftJoin("accountingCutoverBankItem as i", (join) =>
@@ -26232,6 +26245,8 @@ async function reconciliationContext(
   return {
     reconciliation,
     currencyDecimals,
+    accountClass,
+    bank,
     statementLines,
     journalLines: asLines(candidates),
     canSelectOpening,
@@ -26299,6 +26314,53 @@ function requireInProgress(
   if (status !== "In Progress")
     throw new RuleError({
       message: "Reopen the completed reconciliation before changing it."
+    });
+}
+
+// Check NUMERIC before committing. Separate sums avoid multiplying M:N lines,
+// and checking each group catches errors that cancel in the statement total.
+async function assertBankMatches(
+  ctx: ServiceContext,
+  data: Awaited<ReturnType<typeof reconciliationContext>>,
+  matchId?: string
+) {
+  const { bank, reconciliation, currencyDecimals, accountClass } = data;
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  const postings = bankPostings(
+    db,
+    companyId,
+    bank.glAccountId,
+    reconciliation.statementDate
+  ).select(["l.id", "l.amount"]);
+  const { rows } = await sql`
+    SELECT g.id FROM "bankReconciliationMatch" g
+    CROSS JOIN LATERAL (
+      SELECT round(sum(s.amount), ${currencyDecimals}) AS total,
+             bool_and(s."currencyCode" = ${bank.currencyCode}) AS valid
+      FROM "bankReconciliationMatchStatementLine" m
+      JOIN "bankStatementLine" s ON s."companyId" = m."companyId" AND s.id = m."bankStatementLineId"
+      WHERE m."companyId" = g."companyId" AND m."matchId" = g.id
+    ) statement
+    CROSS JOIN LATERAL (
+      SELECT round(sum(p.amount), ${currencyDecimals}) * ${debitSigned(accountClass, 1)} AS total,
+             count(p.id) = count(*) AS valid
+      FROM "bankReconciliationMatchJournalLine" m
+      LEFT JOIN (${postings}) p ON p.id = m."journalLineId"
+      WHERE m."companyId" = g."companyId" AND m."matchId" = g.id
+    ) ledger
+    WHERE g."companyId" = ${companyId} AND g."bankAccountId" = ${bank.id}
+      AND g."bankReconciliationId" = ${reconciliation.id}
+      ${matchId ? sql`AND g.id = ${matchId}` : sql``}
+      AND (NOT ledger.valid OR ledger.total IS NULL OR NOT statement.valid
+        OR (statement.total IS NULL AND g."matchSource" <> 'PreCleared')
+        OR statement.total <> ledger.total)
+    LIMIT 1
+  `.execute(db);
+  if (rows.length)
+    throw new RuleError({
+      message:
+        "Review the bank match group. Its statement and posted ledger amounts must agree."
     });
 }
 
@@ -26388,6 +26450,7 @@ export async function matchBankReconciliationLines(
       journalLineIds.map((journalLineId) => ({ ...group, journalLineId }))
     )
     .execute();
+  await assertBankMatches(ctx, data, match.id);
   await setStatementMatchStatus(
     ctx,
     bankAccountId,
@@ -26436,6 +26499,7 @@ export async function completeBankReconciliation(
   await lockPeriodLifecycle(db, companyId);
   const data = await reconciliationContext(ctx, key);
   requireInProgress(data.reconciliation.status);
+  await assertBankMatches(ctx, data);
   const summary = reconciliationSummary(data);
   if (!summary.isBalanced)
     throw new RuleError({

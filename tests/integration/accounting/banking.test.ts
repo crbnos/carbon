@@ -94,9 +94,10 @@ async function openReconciliation(db: Db, openingStatementBalance = 0) {
       .insertInto("journalLine")
       .values(
         [
-          { accountId: account.glAccountId, amount: 25 },
-          { accountId: account.glAccountId, amount: 75 },
-          { accountId: sales, amount: 100 }
+          // The posted sum rounds to 100.00. Rounding to five places first gives 100.01.
+          { accountId: account.glAccountId, amount: 0.794999 },
+          { accountId: account.glAccountId, amount: 99.21 },
+          { accountId: sales, amount: 100.004999 }
         ].map((row) => ({
           ...row,
           quantity: 1,
@@ -183,6 +184,33 @@ test("a split deposit clears once, can be undone before completion and freezes t
     await unmatchBankReconciliationGroup(ctx, { ...key, matchId: matched.id })
   ).unwrap();
   expect((await deleteBankReconciliation(ctx, key)).isErr()).toBe(true);
+});
+
+test("an inactive bank currency prevents undoing a match or reopening a statement", async ({
+  db
+}) => {
+  const { ctx, groupId, group, key } = await openReconciliation(db);
+  const { id: matchId } = (
+    await matchBankReconciliationLines(ctx, group)
+  ).unwrap();
+  const setActive = (active: boolean) =>
+    db
+      .updateTable("currency")
+      .set({ active })
+      .where("companyGroupId", "=", groupId)
+      .where("code", "=", "USD")
+      .execute();
+  await setActive(false);
+  expect(
+    await unmatchBankReconciliationGroup(ctx, { ...key, matchId })
+  ).toBeRefused("Validation");
+  await setActive(true);
+  (await completeBankReconciliation(ctx, key)).unwrap();
+  await setActive(false);
+  expect(await reopenBankReconciliation(ctx, key)).toBeRefused("Validation");
+  expect((await getBankReconciliations(ctx, {})).unwrap()).toMatchObject([
+    { status: "Completed" }
+  ]);
 });
 
 test("discarding an empty draft releases the date without deleting imported transactions", async ({
@@ -384,6 +412,43 @@ test("file preview and import reject duplicate amount headers and pending camt e
     });
     expect(camt).toBeRefused("Validation");
   }
+});
+
+test("completion refuses offsetting errors in earlier match groups even when both balances tie", async ({
+  db
+}) => {
+  const { ctx, companyId, key, group } = await openReconciliation(db);
+  (await matchBankReconciliationLines(ctx, group)).unwrap();
+  // Reproduce two old groups with unequal sides but an unchanged total.
+  const { id: matchId } = await db
+    .insertInto("bankReconciliationMatch")
+    .values({
+      companyId,
+      bankAccountId: key.bankAccountId,
+      bankReconciliationId: key.id,
+      createdBy: USER
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  await db
+    .updateTable("bankReconciliationMatchJournalLine")
+    .set({ matchId })
+    .where("companyId", "=", companyId)
+    .where("journalLineId", "=", group.journalLineIds[0]!)
+    .execute();
+  await db
+    .updateTable("bankReconciliationMatchStatementLine")
+    .set({ matchId })
+    .where("companyId", "=", companyId)
+    .where("bankStatementLineId", "=", group.statementLineIds[0]!)
+    .execute();
+  expect(
+    (await getBankReconciliation(ctx, key)).unwrap().summary.isBalanced
+  ).toBe(true);
+  expect(await completeBankReconciliation(ctx, key)).toBeRefused({
+    category: "rule",
+    message: expect.stringContaining("match group")
+  });
 });
 
 test("a zero statement difference cannot hide an opening balance missing from the ledger", async ({
