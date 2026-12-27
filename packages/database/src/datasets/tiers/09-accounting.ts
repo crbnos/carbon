@@ -2,6 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { isBankRegisterAccount } from "../../account-import.ts";
+import { GL_JOURNAL_STATUSES } from "../../accounting-posting.ts";
+import { computeExternalLineHash } from "../../banking/parse-statement.ts";
 import { round } from "../../precision.ts";
 import {
   PROJECT_BASELINE_FORMAT_VERSION,
@@ -35,6 +38,7 @@ import {
   insertId,
   insertMaybe,
   insertRow,
+  kyselyOn,
   maybeOne,
   need,
   nextSequence,
@@ -119,12 +123,6 @@ export async function runTier9(ctx: Ctx): Promise<void> {
     accountIdByClass.set(line.accountClass, row.id);
     return row.id;
   };
-
-  const defaults = await one<{ bankCashAccount: string | null }>(
-    client,
-    `SELECT "bankCashAccount" FROM "accountDefault" WHERE "companyId" = $1`,
-    [companyId]
-  );
 
   // Before the journals, so the journal_check_period_open trigger vets every
   // seeded posting date against the seeded close state.
@@ -285,9 +283,6 @@ export async function runTier9(ctx: Ctx): Promise<void> {
   // Also journals the Posted return credits tier 04 wrote.
   await postMemos(ctx, posting);
 
-  if (data.payments.length > 0 && !defaults.bankCashAccount) {
-    throw new Error("Seed: accountDefault.bankCashAccount is not set");
-  }
   for (const spec of data.payments) {
     const isReceipt = spec.type === "Receipt";
     const paymentDate = resolveDate(ctx.anchor, spec.dateOffset);
@@ -305,7 +300,9 @@ export async function runTier9(ctx: Ctx): Promise<void> {
         : need(ctx.refs.suppliers, spec.supplier ?? "", "supplier"),
       currencyCode: "USD",
       exchangeRate: 1,
-      bankAccount: defaults.bankCashAccount,
+      bankAccount: posting.defaults.bankCashAccount,
+      paymentMethod: spec.paymentMethod,
+      checkNumber: spec.checkNumber,
       paymentDate,
       postingDate: posted ? paymentDate : undefined,
       totalAmount: spec.amount,
@@ -381,6 +378,8 @@ export async function runTier9(ctx: Ctx): Promise<void> {
       }))
     });
   }
+
+  await seedBankReconciliation(ctx, posting);
 
   for (const spec of data.exchangeRateOverrides) {
     ctx.log(`exchange rate override ${spec.currencyCode}`);
@@ -537,6 +536,106 @@ export async function runTier9(ctx: Ctx): Promise<void> {
     }
     ctx.refs.documents["depreciationRun:draft"] = run;
   }
+}
+
+async function seedBankReconciliation(ctx: Ctx, posting: PostingContext) {
+  const { bankAccount, payments } = ctx.dataset.accounting;
+  const cash = payments.filter((p) => p.status !== "Draft" && p.amount > 0);
+  if (!bankAccount || !cash.length) return;
+
+  const db = kyselyOn(ctx.client);
+  const { companyId, companyGroupId, anchor } = ctx;
+  const glAccountId = posting.defaults.bankCashAccount;
+  // An existing company can have a different base currency or cash mapping.
+  const account = await db
+    .selectFrom("account as a")
+    .innerJoin("company as c", "c.companyGroupId", "a.companyGroupId")
+    .innerJoin("currency as cur", (join) =>
+      join
+        .onRef("cur.companyGroupId", "=", "c.companyGroupId")
+        .onRef("cur.code", "=", "c.baseCurrencyCode")
+    )
+    .select(["a.class", "a.accountType", "cur.decimalPlaces"])
+    .where("a.companyGroupId", "=", companyGroupId)
+    .where("a.id", "=", glAccountId)
+    .where("c.id", "=", companyId)
+    .where("cur.code", "=", "USD")
+    .where("cur.active", "=", true)
+    .executeTakeFirst();
+  if (!account || !isBankRegisterAccount(account)) return;
+
+  // Journals survive a wipe. Carry their opening balance forward, but only
+  // include cash from this apply in the statement.
+  const start = Math.min(...cash.map((p) => p.dateOffset));
+  const openingStatementDate = resolveDate(anchor, start - 1);
+  const { balance } = await one<{ balance: string }>(
+    ctx.client,
+    `SELECT COALESCE(SUM(l.amount), 0) AS balance
+     FROM "journalLine" l JOIN journal j
+       ON j.id = l."journalId" AND j."companyId" = l."companyId"
+     WHERE l."companyId" = $1 AND l."accountId" = $2
+       AND j."postingDate" <= $3 AND j.status = ANY($4)`,
+    [companyId, glAccountId, openingStatementDate, GL_JOURNAL_STATUSES]
+  );
+  const beginningBalance = round(Number(balance), account.decimalPlaces);
+  const bankAccountId = await insertId(ctx, "bankAccount", {
+    ...bankAccount,
+    glAccountId,
+    currencyCode: "USD",
+    openingStatementDate,
+    openingStatementBalance: beginningBalance,
+    reconciliationRequired: false
+  });
+  const lines = cash.map((p) => {
+    const line = {
+      transactionDate: resolveDate(anchor, p.dateOffset),
+      amount: p.type === "Receipt" ? p.amount : -p.amount,
+      currencyCode: "USD",
+      reference: p.reference,
+      checkNumber: p.checkNumber,
+      memo: p.customer ?? p.supplier
+    };
+    return {
+      ...line,
+      externalLineHash: computeExternalLineHash({ ...line, externalId: p.key })
+    };
+  });
+  const statementDate = anchor.toString();
+  const endingStatementBalance = round(
+    lines.reduce((sum, line) => sum + line.amount, beginningBalance),
+    account.decimalPlaces
+  );
+  const bankStatementId = await insertId(ctx, "bankStatement", {
+    bankAccountId,
+    statementSource: "Feed",
+    format: "API",
+    startDate: resolveDate(anchor, start),
+    endDate: statementDate,
+    openingBalance: beginningBalance,
+    closingBalance: endingStatementBalance,
+    importedLineCount: lines.length
+  });
+  await db
+    .insertInto("bankStatementLine")
+    .values(
+      lines.map((line) => ({
+        ...line,
+        companyId,
+        bankAccountId,
+        bankStatementId,
+        createdBy: ctx.userId
+      }))
+    )
+    .execute();
+  await insertRow(ctx, "bankReconciliation", {
+    bankAccountId,
+    reconciliationId: await nextSequence(ctx, "bankReconciliation"),
+    accountingPeriodId: periodFor(posting, statementDate),
+    statementDate,
+    beginningBalance,
+    clearedBalance: beginningBalance,
+    endingStatementBalance
+  });
 }
 
 async function seedJournal(

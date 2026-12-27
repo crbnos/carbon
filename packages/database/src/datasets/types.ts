@@ -2211,7 +2211,16 @@ export type PaymentSpec = {
   applies: { invoiceKey: string; amount: number }[];
   /** applyCreditsToInvoices shape. */
   credits?: { memoKey: string; invoiceKey: string; amount: number }[];
-};
+} & (
+  | { paymentMethod: "Check"; checkNumber: string }
+  | {
+      paymentMethod?: Exclude<
+        Database["public"]["Enums"]["paymentMethod"],
+        "Check"
+      >;
+      checkNumber?: never;
+    }
+);
 
 /**
  * Posted credit/debit memo. The memo table has no invoice column, so the tie is
@@ -2525,6 +2534,8 @@ export type BillingAddressSpec = {
 export type AccountingData = {
   fixedAssets: FixedAssetSpec[];
   journalEntries: JournalEntrySpec[];
+  /** A statement for the posted cash payments on the company's default register. */
+  bankAccount?: { name: string; accountNumberLast4: string };
   payments: PaymentSpec[];
   memos: MemoSpec[];
   projects: ProjectSpec[];

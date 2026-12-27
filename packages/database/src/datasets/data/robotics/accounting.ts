@@ -370,6 +370,7 @@ export const PAYMENTS: PaymentSpec[] = [
     customer: "Lakeshore Automotive",
     dateOffset: -46,
     amount: 700,
+    paymentMethod: "ACH",
     reference: "ACH 5530-1187",
     applies: [{ invoiceKey: "paid", amount: 700 }]
   },
@@ -379,6 +380,7 @@ export const PAYMENTS: PaymentSpec[] = [
     customer: "Alpine Research Institute",
     dateOffset: -15,
     amount: 2040,
+    paymentMethod: "Wire",
     reference: "WIRE 40917 — grant drawdown",
     applies: [{ invoiceKey: "partial", amount: 2040 }]
   },
@@ -398,6 +400,7 @@ export const PAYMENTS: PaymentSpec[] = [
     supplier: "Northgate Electronics",
     dateOffset: -34,
     amount: 1858,
+    paymentMethod: "ACH",
     reference: "ACH 7712-0093",
     applies: [{ invoiceKey: "paid", amount: 1858 }]
   },
@@ -407,6 +410,8 @@ export const PAYMENTS: PaymentSpec[] = [
     supplier: "Kestrel Motion",
     dateOffset: -11,
     amount: 2300,
+    paymentMethod: "Check",
+    checkNumber: "20318",
     reference: "CHK 20318",
     applies: [{ invoiceKey: "partial", amount: 2300 }]
   },
@@ -429,6 +434,7 @@ export const PAYMENTS: PaymentSpec[] = [
     customer: "Cascade Integration Group",
     dateOffset: -1,
     amount: 465,
+    paymentMethod: "ACH",
     reference: "ACH advice 2217 — servo motor",
     applies: []
   },
@@ -439,6 +445,7 @@ export const PAYMENTS: PaymentSpec[] = [
     supplier: "Ironbark Metals",
     dateOffset: 0,
     amount: 195,
+    paymentMethod: "ACH",
     reference: "ACH batch 0930 — billet",
     applies: []
   }
@@ -918,6 +925,7 @@ export const CLOSE_TASKS: PeriodCloseTaskSpec[] = [
 export const roboticsAccounting: AccountingData = {
   fixedAssets: FIXED_ASSETS,
   journalEntries: JOURNAL_ENTRIES,
+  bankAccount: { name: "Operating checking", accountNumberLast4: "2420" },
   payments: PAYMENTS,
   memos: MEMOS,
   projects: PROJECTS,
