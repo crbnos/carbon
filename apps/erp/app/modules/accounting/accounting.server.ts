@@ -4004,19 +4004,34 @@ export const getPaymentTermsList = defineServiceFn({
   }
 });
 
+const nullableDefaultAccount = z
+  .string()
+  .nullable()
+  .transform((id) => id ?? "")
+  .optional();
+
 /**
  * Update the company's default posting accounts.
  *
  * @remarks
- * Omit an optional account to keep its current mapping. Send an empty
- * string to clear a project, warranty, service or other optional mapping.
+ * Send an account ID to set a mapping. Omit an optional account to keep
+ * its mapping. Send an empty string to clear a nullable mapping. Project,
+ * contract loss, warranty and service mappings also accept null to clear.
  * Sales and Shipping Revenue must use distinct active Revenue leaf
  * accounts in the company group. Omit Shipping Revenue to keep it.
  *
  * @mcp
  */
 export const updateDefaultAccounts = defineServiceFn({
-  input: z.looseObject(defaultAccountValidator.shape),
+  input: z.looseObject({
+    ...defaultAccountValidator.shape,
+    projectWorkInProgressAccount: nullableDefaultAccount,
+    contractLossProvisionAccount: nullableDefaultAccount,
+    projectExpenseAccount: nullableDefaultAccount,
+    warrantyExpenseAccount: nullableDefaultAccount,
+    costOfServiceAccount: nullableDefaultAccount,
+    serviceRevenueAccount: nullableDefaultAccount
+  }),
   permission: Permissions.Accounting.DefaultAccounts.Edit,
   async run(ctx, input) {
     return unwrap(

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { callersOf } from "@tests/helpers/callers";
 import { createInvoicedCompany } from "@tests/helpers/payment";
 import {
   backendPid,
@@ -12,6 +13,7 @@ import {
   defaultAccountValidator,
   defaultIncomeAcountValidator
 } from "~/modules/accounting/accounting.models";
+import { updateDefaultAccounts as updateDefaults } from "~/modules/accounting/accounting.server";
 import {
   getDefaultAccounts,
   updateDefaultAccounts
@@ -244,67 +246,50 @@ test("editing other defaults preserves legacy mappings but bank and equity repla
   });
 });
 
-test("an omitted warranty account stays set and blank optional accounts clear", async ({
+test("the defaults API keeps omitted mappings and clears them with null or a blank", async ({
   client,
   db
 }) => {
   const company = await createInvoicedCompany(db);
-  const shipping = `${company.companyId}-shipping`;
-  await db
-    .insertInto("account")
-    .values({
-      id: shipping,
-      name: "shipping",
-      class: "Revenue",
-      incomeBalance: "Income Statement",
-      companyGroupId: company.groupId,
-      createdBy: "system"
-    } as never)
-    .execute();
-  await db
-    .updateTable("accountDefault")
-    .set({
-      salesShippingRevenueAccount: shipping,
-      warrantyExpenseAccount: company.account("loss"),
-      serviceRevenueAccount: company.account("control")
-    })
-    .where("companyId", "=", company.companyId)
-    .execute();
-  const before = (await getDefaultAccounts(client, company.companyId))
-    .data as Record<string, string | null>;
-  const { warrantyExpenseAccount: _, ...accounts } = Object.fromEntries(
-    Object.keys(defaultAccountValidator.shape).map((key) => [
-      key,
-      before[key] ?? company.account("control")
-    ])
-  );
-
-  const save = (changes: Record<string, string>) =>
-    updateDefaultAccounts(client, {
-      ...defaultAccountValidator.parse({
-        ...accounts,
-        migrationClearingAccount: "",
-        ...changes
-      }),
-      companyId: company.companyId,
-      updatedBy: "system"
-    });
-  expect((await save({})).error).toBeNull();
-  expect(
-    (await getDefaultAccounts(client, company.companyId)).data
-      ?.warrantyExpenseAccount
-  ).toBe(company.account("loss"));
-
-  // The defaults form posts a cleared optional field as "", and each
-  // column is a foreign key to an account.
-  const cleared = await save({
-    warrantyExpenseAccount: "",
-    serviceRevenueAccount: "",
-    costOfServiceAccount: ""
+  const as = callersOf(company, client);
+  const editor = as.employee({ "accounting.defaultAccounts": "all" });
+  const stored = async () =>
+    (await getDefaultAccounts(client, company.companyId)).data!;
+  const mappings = {
+    warrantyExpenseAccount: company.account("loss"),
+    serviceRevenueAccount: company.account("sales"),
+    costOfServiceAccount: company.account("discount")
+  };
+  const input = defaultAccountValidator.parse({
+    ...Object.fromEntries(
+      Object.entries(await stored()).map(([key, value]) => [
+        key,
+        value ?? company.account("control")
+      ])
+    ),
+    salesShippingRevenueAccount: company.account("gain"),
+    migrationClearingAccount: "",
+    ...mappings
   });
-  expect(cleared.error).toBeNull();
-  const after = (await getDefaultAccounts(client, company.companyId)).data;
-  expect(after).toMatchObject({
+  expect(await updateDefaults(editor, input)).toBeOk();
+  expect(await stored()).toMatchObject(mappings);
+  const { warrantyExpenseAccount: _, ...omitted } = input;
+  expect(await updateDefaults(editor, omitted)).toBeOk();
+  expect(await stored()).toMatchObject(mappings);
+
+  const clear = {
+    ...input,
+    warrantyExpenseAccount: null,
+    serviceRevenueAccount: "",
+    costOfServiceAccount: null
+  };
+  expect(await updateDefaults(as.employee({}), clear)).toBeRefused("Forbidden");
+  expect(
+    await updateDefaults(editor, { ...clear, serviceRevenueAccount: "missing" })
+  ).toBeRefused();
+  expect(await stored()).toMatchObject(mappings);
+  expect(await updateDefaults(editor, clear)).toBeOk();
+  expect(await stored()).toMatchObject({
     warrantyExpenseAccount: null,
     serviceRevenueAccount: null,
     costOfServiceAccount: null

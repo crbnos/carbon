@@ -80,7 +80,7 @@ it("refuses a posting account with an incompatible class on create and update", 
   }
 });
 
-it("accepts omitted or cleared project and service defaults and rejects non-string account IDs", () => {
+it("accepts null to clear only the six legacy project and service defaults", () => {
   const input = Object.fromEntries(
     Object.keys(defaultAccountValidator.shape).map((key) => [key, key])
   );
@@ -96,7 +96,17 @@ it("accepts omitted or cleared project and service defaults and rejects non-stri
     const { [key]: _, ...omitted } = input;
     expect(schema.parse(omitted)).toEqual(omitted);
     expect(schema.parse({ ...input, [key]: "" })[key]).toBe("");
-    expect(schema.safeParse({ ...input, [key]: 123 }).success).toBe(false);
+    expect(schema.parse({ ...input, [key]: null })[key]).toBe("");
+    for (const value of [123, [], {}]) {
+      expect(schema.safeParse({ ...input, [key]: value }).success).toBe(false);
+    }
+  }
+  for (const patch of [
+    { salesAccount: null },
+    { salesAccount: undefined },
+    { scrapAccount: null }
+  ]) {
+    expect(schema.safeParse({ ...input, ...patch }).success).toBe(false);
   }
 });
 
