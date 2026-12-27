@@ -11,7 +11,7 @@ cd packages/ee && pnpm exec vitest list src/paperless-parts -t materialLineFromP
 # The trigger and the check, in SQL (runs under crbn test)
 grep -o "expect('[^']*'" tests/integration/sql/parts-per-unit-quantity.test.sql
 # The copies, the quote price and the published operation
-cd tests && pnpm exec vitest list integration/production/parts-per-unit-copy integration/sales/quote-material-parts-per-unit
+cd tests && pnpm exec vitest list integration/production/parts-per-unit-copy integration/sales/quote-material-parts-per-unit integration/integrations/onshape-bom-parts-per-unit
 # The quote form, in the browser
 grep -o 'test("[^"]*"' tests/e2e/sales/quote-material-parts-per-unit.e2e.ts
 ```
@@ -42,6 +42,7 @@ None. Each rule of this feature has a test above.
 - production — `getMethod` copies the column; a superseded or configured line drops it.
 - sales — the quote form shows the cost per part; the reprice reads the derived `quantity`.
 - `@carbon/ee` — the Paperless Parts import writes a whole count of parts per sheet as `partsPerUnit`.
+- settings — the Onshape push owns a line's quantity, so its writes drop `partsPerUnit` (`claimManualMethodLine`, `pushOnshapeAssembly`).
 - datasets — every demo dataset has one line with it.
 
 ## Typecheck
