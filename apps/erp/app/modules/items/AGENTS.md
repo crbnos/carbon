@@ -87,5 +87,6 @@ pnpm exec turbo run typecheck --filter=erp
 
 - `apps/erp/app/modules/items/docs/material-tables.md`: Material Tables
 - `apps/erp/app/modules/items/docs/method-material-sourcing.md`: Method Material Sourcing
+- `apps/erp/app/modules/items/docs/parts-per-unit.md`: Parts per Unit
 - `apps/erp/app/modules/items/docs/revision-system.md`: Revision System
 - `apps/erp/app/modules/items/docs/supersession-system.md`: Item Supersession
