@@ -1,0 +1,165 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+// A quote material can say how many parts one unit of it makes (parts per
+// unit, as for parts nested on a sheet). Its quantity is 1 / parts per unit,
+// so the line is priced at the cost of one part.
+
+import { NO_ORIGIN } from "@carbon/utils/headers";
+import { type Company, USER, seedBatch } from "@tests/helpers/company";
+import { addPart } from "@tests/helpers/method";
+import { expect, test } from "@tests/helpers/test";
+import { claims } from "@tests/helpers/test-context";
+import * as sales from "~/modules/sales/sales.server";
+import { callOperation } from "~/routes/api+/v1+/lib/call.server";
+
+/** Rounds away the last digits of a numeric fraction read back as a float. */
+const exact = (value: number | string | null) =>
+  value === null ? null : Number(Number(value).toFixed(10));
+
+/**
+ * A Draft quote with one made line of the company's assembly, for 100 at a
+ * unit-price precision of 4, priced by the system with no markups. Its method
+ * has no operations and no material yet, so its cost is only what a test adds.
+ */
+async function quoteOfHundred(company: Company) {
+  const { companyId } = company;
+  const quoteId = `${company.prefix}-quote`;
+  const quoteLineId = `${quoteId}-line`;
+  const sheetId = await addPart(company, "sheet");
+  await seedBatch(company, async (trx) => {
+    await trx
+      .insertInto("quote")
+      .values({
+        id: quoteId,
+        quoteId: "Q-1",
+        customerId: company.customerId,
+        status: "Draft",
+        currencyCode: "USD",
+        exchangeRate: 1,
+        companyId,
+        createdBy: USER
+      })
+      .execute();
+    await trx
+      .insertInto("quotePayment")
+      .values({ id: quoteId, companyId })
+      .execute();
+    await trx
+      .insertInto("quoteShipment")
+      .values({ id: quoteId, companyId })
+      .execute();
+    await trx
+      .insertInto("quoteLine")
+      .values({
+        id: quoteLineId,
+        quoteId,
+        itemId: company.assemblyId,
+        description: "Assembly",
+        methodType: "Make to Order",
+        unitOfMeasureCode: "EA",
+        quantity: [100],
+        unitPricePrecision: 4,
+        companyId,
+        createdBy: USER
+      })
+      .execute();
+    await trx
+      .insertInto("quoteLinePrice")
+      .values({
+        quoteId,
+        quoteLineId,
+        quantity: 100,
+        unitPrice: 0,
+        leadTime: 0,
+        companyId,
+        createdBy: USER
+      })
+      .execute();
+  });
+  // The line's insert made its method.
+  const { id: quoteMakeMethodId } = await company.db
+    .selectFrom("quoteMakeMethod")
+    .select("id")
+    .where("quoteLineId", "=", quoteLineId)
+    .where("parentMaterialId", "is", null)
+    .where("companyId", "=", companyId)
+    .executeTakeFirstOrThrow();
+  return {
+    sheetId,
+    quoteLineId,
+    /** A sheet at 184.925, 72 parts to the sheet, as the form sends it. */
+    sheet: {
+      quoteId,
+      quoteLineId,
+      quoteMakeMethodId,
+      order: 1,
+      itemType: "Material" as const,
+      methodType: "Pull from Inventory" as const,
+      itemId: sheetId,
+      description: "Sheet",
+      quantity: 0.5,
+      partsPerUnit: 72,
+      unitCost: 184.925,
+      unitCostSource: "manual" as const,
+      unitOfMeasureCode: "EA"
+    }
+  };
+}
+
+test("a quote line with a material of 72 parts to the sheet is priced at the cost of one part", async ({
+  as,
+  company
+}) => {
+  const quote = await quoteOfHundred(company);
+
+  const created = await sales.createQuoteMaterial(as.system(), quote.sheet);
+
+  expect(created.isOk()).toBe(true);
+  const price = await company.db
+    .selectFrom("quoteLinePrice")
+    .select("unitPrice")
+    .where("quoteLineId", "=", quote.quoteLineId)
+    .where("quantity", "=", 100)
+    .where("companyId", "=", company.companyId)
+    .executeTakeFirstOrThrow();
+  // One sheet at 184.925 makes 72 parts: 184.925 / 72 = 2.568402… a part,
+  // 2.5684 at the line's 4 places. Half a sheet, as typed, would be 92.4625.
+  expect(Number(price.unitPrice)).toBe(2.5684);
+});
+
+test("createQuoteMaterial called through MCP with parts per unit 72 saves both columns", async ({
+  client,
+  company
+}) => {
+  const quote = await quoteOfHundred(company);
+
+  // The MCP route runs every tool through callOperation, with the caller's
+  // context: here an API key holding every right in sales.
+  const called = await callOperation(
+    "sales_createQuoteMaterial",
+    {
+      client,
+      userId: USER,
+      companyId: company.companyId,
+      companyGroupId: company.groupId,
+      authKind: "api-key",
+      permissions: claims({ sales: "all" }, company.companyId),
+      role: null,
+      origin: NO_ORIGIN
+    },
+    quote.sheet
+  );
+
+  expect(called.success).toBe(true);
+  const rows = await company.db
+    .selectFrom("quoteMaterial")
+    .select(["partsPerUnit", "quantity"])
+    .where("quoteLineId", "=", quote.quoteLineId)
+    .where("companyId", "=", company.companyId)
+    .execute();
+  expect(
+    rows.map((row) => ({ ...row, quantity: exact(row.quantity) }))
+  ).toEqual([{ partsPerUnit: 72, quantity: exact(1 / 72) }]);
+});

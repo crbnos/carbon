@@ -15,10 +15,9 @@ import {
   seedBatch,
   USER
 } from "@tests/helpers/company";
-import { addPart } from "@tests/helpers/method";
+import { addPart, setMethod } from "@tests/helpers/method";
 import { expect, test } from "@tests/helpers/test";
 import { getMethod } from "~/modules/production/production.service";
-import * as sales from "~/modules/sales/sales.server";
 
 const ALL_PARTS = {
   billOfMaterial: true,
@@ -157,6 +156,7 @@ async function sheetMethod(company: Company) {
     targetId,
     quoteId,
     line,
+    sourceMethodId: methodIds.source,
     targetMethodId: methodIds.target
   };
 }
@@ -175,6 +175,7 @@ async function linesOf(
     .select(["itemId", "partsPerUnit", "quantity"])
     .where(column as "jobId", "=", value)
     .where("companyId", "=", company.companyId)
+    .orderBy("itemId")
     .execute();
   return rows.map((row) => ({ ...row, quantity: exact(row.quantity) }));
 }
@@ -197,6 +198,46 @@ const toQuoteLine = (
     targetId: `${sheet.quoteId}:${sheet.line(key)}`,
     parts: ALL_PARTS
   });
+
+/** `itemId` is superseded by `to`, `factor` of them for each one, from
+ *  `EFFECTIVE` on. */
+const supersede = (
+  company: Company,
+  itemId: string,
+  {
+    to,
+    mode = "Prefer New",
+    factor = 2
+  }: { to: string; mode?: "Prefer New" | "Consume First"; factor?: number }
+) =>
+  seedBatch(company, (trx) =>
+    trx
+      .insertInto("itemSupersession")
+      .values({
+        itemId,
+        successorItemId: to,
+        supersessionMode: mode,
+        successorEffectivityDate: EFFECTIVE,
+        conversionFactor: factor,
+        companyId: company.companyId,
+        createdBy: USER
+      })
+      .execute()
+  );
+
+/** A job of the assembly that starts the day the successors may be used. */
+async function jobOnEffectiveDay(company: Company, key: string) {
+  const job = await createJob(company, key);
+  await seedBatch(company, (trx) =>
+    trx
+      .updateTable("job")
+      .set({ startDate: EFFECTIVE })
+      .where("id", "=", job.jobId)
+      .where("companyId", "=", company.companyId)
+      .execute()
+  );
+  return job;
+}
 
 test("a method line with parts per unit keeps it on a quote line, a job, and back on the item", async ({
   as,
@@ -313,33 +354,228 @@ test("a quote line copied to another quote line keeps parts per unit", async ({
   ).toEqual(kept(sheet));
 });
 
-test("a superseded material on a job drops parts per unit and keeps the factored quantity", async ({
+/**
+ * Each copy onto a job: what it is copied from, made before the sheet is
+ * superseded, and the copy onto a job that starts once the successor may be
+ * used.
+ */
+const supersededCopies = {
+  itemToJob:
+    async () => (ctx: ServiceContext, company: Company, jobId: string) =>
+      getMethod(ctx, {
+        type: "itemToJob",
+        sourceId: company.assemblyId,
+        targetId: jobId,
+        parts: ALL_PARTS
+      }),
+  jobToJob: async (ctx: ServiceContext, company: Company) => {
+    const source = await createJob(company, "source");
+    await getMethod(ctx, {
+      type: "itemToJob",
+      sourceId: company.assemblyId,
+      targetId: source.jobId,
+      parts: ALL_PARTS
+    });
+    return (ctx: ServiceContext, _: Company, jobId: string) =>
+      getMethod(ctx, {
+        type: "jobToJob",
+        sourceId: source.jobId,
+        targetId: jobId,
+        parts: ALL_PARTS
+      });
+  },
+  quoteLineToJob: async (
+    ctx: ServiceContext,
+    company: Company,
+    sheet: Sheet
+  ) => {
+    await toQuoteLine(ctx, company, sheet, "a");
+    return (ctx: ServiceContext, _: Company, jobId: string) =>
+      getMethod(ctx, {
+        type: "quoteLineToJob",
+        sourceId: `${sheet.quoteId}:${sheet.line("a")}`,
+        targetId: jobId,
+        parts: ALL_PARTS
+      });
+  },
+  itemToJobMakeMethod:
+    async () =>
+    async (ctx: ServiceContext, company: Company, jobId: string) => {
+      const { id } = await company.db
+        .selectFrom("jobMakeMethod")
+        .select("id")
+        .where("jobId", "=", jobId)
+        .where("parentMaterialId", "is", null)
+        .where("companyId", "=", company.companyId)
+        .executeTakeFirstOrThrow();
+      return getMethod(ctx, {
+        type: "itemToJobMakeMethod",
+        sourceId: company.assemblyId,
+        targetId: id,
+        parts: ALL_PARTS
+      });
+    }
+} satisfies Record<
+  string,
+  (
+    ctx: ServiceContext,
+    company: Company,
+    sheet: Sheet
+  ) => Promise<
+    (ctx: ServiceContext, company: Company, jobId: string) => Promise<unknown>
+  >
+>;
+
+test.for(Object.keys(supersededCopies) as (keyof typeof supersededCopies)[])(
+  "a superseded material copied by %s drops parts per unit and keeps the factored quantity",
+  async (path, { as, company }) => {
+    const sheet = await sheetMethod(company);
+    const ctx = as.system();
+    const copy = await supersededCopies[path](ctx, company, sheet);
+    const successorId = await addPart(company, "half sheet");
+    await supersede(company, sheet.sheetId, { to: successorId });
+    const { jobId } = await jobOnEffectiveDay(company, "superseded");
+
+    await copy(ctx, company, jobId);
+
+    // Two half sheets for each sheet: 2 / 26 a part, which 26 parts per unit
+    // would reset to 1 / 26.
+    expect(await linesOf(company, "jobMaterial", "jobId", jobId)).toEqual([
+      { itemId: successorId, partsPerUnit: null, quantity: exact(2 / 26) }
+    ]);
+  }
+);
+
+test("a quantity a configuration rule sets drops parts per unit on a job and on a quote line", async ({
   as,
   company
 }) => {
   const sheet = await sheetMethod(company);
-  const successorId = await addPart(company, "half sheet");
-  const { jobId } = await createJob(company, "superseded");
+  const ctx = as.system();
   await seedBatch(company, async (trx) => {
+    const { id } = await trx
+      .selectFrom("methodMaterial")
+      .select("id")
+      .where("makeMethodId", "=", sheet.sourceMethodId)
+      .where("companyId", "=", company.companyId)
+      .executeTakeFirstOrThrow();
     await trx
-      .insertInto("itemSupersession")
+      .insertInto("configurationRule")
       .values({
-        itemId: sheet.sheetId,
-        successorItemId: successorId,
-        supersessionMode: "Prefer New",
-        successorEffectivityDate: EFFECTIVE,
-        conversionFactor: 2,
+        itemId: company.assemblyId,
+        field: `quantity:${id}`,
+        code: "return params.sheets;",
+        companyId: company.companyId,
+        updatedBy: USER
+      })
+      .execute();
+  });
+  const configuration = { sheets: 2 };
+  const { jobId } = await createJob(company, "configured");
+
+  await getMethod(ctx, {
+    type: "itemToJob",
+    sourceId: company.assemblyId,
+    targetId: jobId,
+    configuration,
+    parts: ALL_PARTS
+  });
+  await getMethod(ctx, {
+    type: "itemToQuoteLine",
+    sourceId: company.assemblyId,
+    targetId: `${sheet.quoteId}:${sheet.line("a")}`,
+    configuration,
+    parts: ALL_PARTS
+  });
+
+  // Two sheets for each assembly, as configured, which 26 parts per unit
+  // would reset to 1 / 26.
+  const configured = [
+    { itemId: sheet.sheetId, partsPerUnit: null, quantity: 2 }
+  ];
+  expect({
+    job: await linesOf(company, "jobMaterial", "jobId", jobId),
+    quoteLine: await linesOf(
+      company,
+      "quoteMaterial",
+      "quoteLineId",
+      sheet.line("a")
+    )
+  }).toEqual({ job: configured, quoteLine: configured });
+});
+
+test("a made line swapped for its made successor drops parts per unit and keeps the factored quantity", async ({
+  as,
+  company
+}) => {
+  const oldFrameId = await addPart(company, "old frame", { make: true });
+  const frameId = await addPart(company, "frame", { make: true });
+  const rodId = await addPart(company, "rod");
+  await setMethod(company, oldFrameId, {
+    operation: "Bolt",
+    uses: [{ itemId: rodId, quantity: 4 }]
+  });
+  await setMethod(company, frameId, {
+    operation: "Weld",
+    uses: [{ itemId: rodId, quantity: 4 }]
+  });
+  const tableId = await addPart(company, "table", { make: true });
+  const tableMethodId = await setMethod(company, tableId, {
+    operation: "Assemble",
+    uses: [{ itemId: oldFrameId, quantity: 1, methodType: "Make to Order" }]
+  });
+  // Four tables from one frame.
+  await seedBatch(company, (trx) =>
+    trx
+      .updateTable("methodMaterial")
+      .set({ partsPerUnit: 4 })
+      .where("makeMethodId", "=", tableMethodId)
+      .where("companyId", "=", company.companyId)
+      .execute()
+  );
+  await supersede(company, oldFrameId, { to: frameId });
+  const { jobId } = await jobOnEffectiveDay(company, "made");
+
+  await getMethod(as.system(), {
+    type: "itemToJob",
+    sourceId: tableId,
+    targetId: jobId,
+    parts: ALL_PARTS
+  });
+
+  // Two new frames for each old one: 2 / 4 a table, which 4 parts per unit
+  // would reset to 1 / 4.
+  expect(await linesOf(company, "jobMaterial", "jobId", jobId)).toEqual([
+    { itemId: frameId, partsPerUnit: null, quantity: 0.5 },
+    { itemId: rodId, partsPerUnit: null, quantity: 4 }
+  ]);
+});
+
+test("a line pulled back onto a predecessor in stock to be consumed first drops parts per unit and keeps the factored quantity", async ({
+  as,
+  company
+}) => {
+  const sheet = await sheetMethod(company);
+  const oldSheetId = await addPart(company, "old sheet");
+  // Two sheets for each old sheet, which is used up first.
+  await supersede(company, oldSheetId, {
+    to: sheet.sheetId,
+    mode: "Consume First"
+  });
+  await seedBatch(company, (trx) =>
+    trx
+      .insertInto("itemLedger")
+      .values({
+        entryType: "Positive Adjmt.",
+        itemId: oldSheetId,
+        quantity: 1,
+        locationId: company.locationId,
         companyId: company.companyId,
         createdBy: USER
       })
-      .execute();
-    await trx
-      .updateTable("job")
-      .set({ startDate: EFFECTIVE })
-      .where("id", "=", jobId)
-      .where("companyId", "=", company.companyId)
-      .execute();
-  });
+      .execute()
+  );
+  const { jobId } = await jobOnEffectiveDay(company, "consume first");
 
   await getMethod(as.system(), {
     type: "itemToJob",
@@ -348,53 +584,62 @@ test("a superseded material on a job drops parts per unit and keeps the factored
     parts: ALL_PARTS
   });
 
-  // Two half sheets for each sheet: 2 / 26 a part, which 26 parts per unit
+  // Half an old sheet for each sheet: 1 / 52 a part, which 26 parts per unit
   // would reset to 1 / 26.
   expect(await linesOf(company, "jobMaterial", "jobId", jobId)).toEqual([
-    { itemId: successorId, partsPerUnit: null, quantity: exact(2 / 26) }
+    { itemId: oldSheetId, partsPerUnit: null, quantity: exact(1 / 52) }
   ]);
 });
 
-test("an operation with parts per unit 72 stores quantity 1/72", async ({
+test("a method copied to another version keeps parts per unit on its lines and its corrections' lines", async ({
   as,
   company
 }) => {
   const sheet = await sheetMethod(company);
-  const ctx = as.system();
-  await toQuoteLine(ctx, company, sheet, "a");
-  const { id: quoteMakeMethodId } = await company.db
-    .selectFrom("quoteMakeMethod")
-    .select("id")
-    .where("quoteLineId", "=", sheet.line("a"))
-    .where("parentMaterialId", "is", null)
-    .where("companyId", "=", company.companyId)
-    .executeTakeFirstOrThrow();
-
-  const result = await sales.createQuoteMaterial(ctx, {
-    quoteId: sheet.quoteId,
-    quoteLineId: sheet.line("a"),
-    quoteMakeMethodId,
-    order: 2,
-    itemType: "Material",
-    methodType: "Pull from Inventory",
-    itemId: sheet.sheetId,
-    description: "Sheet",
-    quantity: 0.5,
-    partsPerUnit: 72,
-    unitCost: 184.925,
-    unitCostSource: "manual",
-    unitOfMeasureCode: "EA"
+  const offcutId = await addPart(company, "offcut");
+  await seedBatch(company, async (trx) => {
+    const correction = await trx
+      .insertInto("methodCorrection")
+      .values({
+        makeMethodId: sheet.sourceMethodId,
+        name: "Too short",
+        companyId: company.companyId,
+        createdBy: USER
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    await trx
+      .insertInto("methodMaterial")
+      .values({
+        makeMethodId: sheet.sourceMethodId,
+        methodCorrectionId: correction.id,
+        itemId: offcutId,
+        itemType: "Part",
+        quantity: 1,
+        partsPerUnit: 12,
+        unitOfMeasureCode: "EA",
+        companyId: company.companyId,
+        createdBy: USER
+      })
+      .execute();
   });
 
-  const { id } = result.unwrap() as { id: string };
-  const row = await company.db
-    .selectFrom("quoteMaterial")
-    .select(["partsPerUnit", "quantity"])
-    .where("id", "=", id)
-    .where("companyId", "=", company.companyId)
-    .executeTakeFirstOrThrow();
-  expect({ ...row, quantity: exact(row.quantity) }).toEqual({
-    partsPerUnit: 72,
-    quantity: exact(1 / 72)
+  await getMethod(as.system(), {
+    type: "makeMethodToMakeMethod",
+    sourceId: sheet.sourceMethodId,
+    targetId: sheet.targetMethodId,
+    parts: ALL_PARTS
   });
+
+  expect(
+    await linesOf(
+      company,
+      "methodMaterial",
+      "makeMethodId",
+      sheet.targetMethodId
+    )
+  ).toEqual([
+    { itemId: offcutId, partsPerUnit: 12, quantity: exact(1 / 12) },
+    ...kept(sheet)
+  ]);
 });
