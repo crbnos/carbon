@@ -82,6 +82,7 @@ import PartNumberDisplay, {
   type PartNumberParty,
   usePartNumberDisplayOptions
 } from "./PartNumberDisplay";
+import { CostPerPart, PartsPerUnit } from "./PartsPerUnit";
 import PaymentTerm from "./PaymentTerm";
 import Procedure from "./Procedure";
 import Process from "./Process";
@@ -182,8 +183,10 @@ export {
   MultiSelect,
   Number,
   NumberControlled,
+  CostPerPart,
   Part,
   PartNumberDisplay,
+  PartsPerUnit,
   type PartNumberParty,
   Password,
   PaymentTerm,

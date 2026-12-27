@@ -37,8 +37,8 @@ import {
   useViewport
 } from "@carbon/react";
 import { getTestId } from "@carbon/testing";
-import { SCALE_FORMAT } from "@carbon/utils/format";
-import { getItemReadableId } from "@carbon/utils/items";
+import { INPUT_FORMAT } from "@carbon/utils/format";
+import { getItemReadableId, partsPerUnitQuantity } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { motion } from "motion/react";
 import { nanoid } from "nanoid";
@@ -70,6 +70,7 @@ import {
   Item,
   Location,
   NumberControlled,
+  PartsPerUnit,
   Select,
   StorageUnit,
   Submit,
@@ -966,16 +967,12 @@ function MaterialForm({
         <NumberControlled
           name="quantity"
           label={t`Quantity`}
-          value={
-            itemData.partsPerUnit
-              ? 1 / itemData.partsPerUnit
-              : itemData.quantity
-          }
-          isReadOnly={!!itemData.partsPerUnit}
-          formatOptions={SCALE_FORMAT}
+          value={partsPerUnitQuantity(itemData).quantity}
+          isReadOnly={itemData.partsPerUnit !== undefined}
+          formatOptions={INPUT_FORMAT.quantity}
           onChange={(quantity) => {
             setItemData((d) => ({ ...d, quantity }));
-            if (!globalThis.Number.isNaN(quantity)) saveDraft({ quantity });
+            if (!Number.isNaN(quantity)) saveDraft({ quantity });
           }}
           isConfigured={rulesByField.has(key("quantity"))}
           onConfigure={
@@ -991,22 +988,12 @@ function MaterialForm({
               : undefined
           }
         />
-        <NumberControlled
-          name="partsPerUnit"
-          label={t`Parts per unit`}
-          helperText={t`How many parts one unit of this item makes. Leave empty to enter a quantity.`}
-          value={itemData.partsPerUnit ?? globalThis.Number.NaN}
-          minValue={1}
-          step={1}
-          onChange={(value) => {
-            const partsPerUnit = globalThis.Number.isNaN(value)
-              ? undefined
-              : value;
-            const quantity = partsPerUnit
-              ? 1 / partsPerUnit
-              : itemData.quantity;
-            setItemData((d) => ({ ...d, partsPerUnit, quantity }));
-            saveDraft({ partsPerUnit, quantity });
+        <PartsPerUnit
+          value={itemData.partsPerUnit}
+          quantity={itemData.quantity}
+          onChange={(line) => {
+            setItemData((d) => ({ ...d, ...line }));
+            saveDraft(line);
           }}
         />
         <UnitOfMeasure
@@ -1460,13 +1447,8 @@ function makeItem(
             ? material.sourcingType
             : undefined
         }
-        quantity={
-          material.partsPerUnit ? (
-            <Trans>{material.partsPerUnit} per unit</Trans>
-          ) : (
-            material.quantity
-          )
-        }
+        quantity={material.quantity}
+        partsPerUnit={material.partsPerUnit}
         itemType={material.itemType}
       />
     ),

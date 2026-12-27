@@ -29,14 +29,17 @@ import {
   useDebounce,
   useDisclosure
 } from "@carbon/react";
-import { INPUT_FORMAT, SCALE_FORMAT } from "@carbon/utils/format";
-import { distinctItemText, getItemReadableId } from "@carbon/utils/items";
+import { INPUT_FORMAT } from "@carbon/utils/format";
+import {
+  distinctItemText,
+  getItemReadableId,
+  partsPerUnitQuantity
+} from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useNumberFormatter } from "@react-aria/i18n";
 import { motion } from "motion/react";
 import { nanoid } from "nanoid";
 import type { Dispatch, SetStateAction } from "react";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import {
   LuArrowLeft,
   LuChevronDown,
@@ -51,11 +54,13 @@ import { useFetchers, useParams } from "react-router";
 import type { z } from "zod";
 import { MethodIcon } from "~/components";
 import {
+  CostPerPart,
   DefaultMethodType,
   Hidden,
   InputControlled,
   Item,
   NumberControlled,
+  PartsPerUnit,
   Select,
   StorageUnit,
   Submit,
@@ -168,13 +173,8 @@ function makeItem(
         trackingType={material.item?.itemTrackingType}
         methodType={material.methodType}
         isKit={material.kit}
-        quantity={
-          material.partsPerUnit ? (
-            <Trans>{material.partsPerUnit} per unit</Trans>
-          ) : (
-            material.quantity
-          )
-        }
+        quantity={material.quantity}
+        partsPerUnit={material.partsPerUnit}
         itemType={material.itemType}
       />
     ),
@@ -595,11 +595,6 @@ function MaterialForm({
 
   const baseCurrency = company?.baseCurrencyCode ?? "USD";
   const currencyDecimals = useCurrencyDecimals(baseCurrency);
-  const rateFormat = useMemo(
-    () => INPUT_FORMAT.rate(baseCurrency, currencyDecimals),
-    [baseCurrency, currencyDecimals]
-  );
-  const rateFormatter = useNumberFormatter(rateFormat);
 
   const [itemType, setItemType] = useState<MethodItemType>(item.data.itemType);
   const [itemData, setItemData] = useState<{
@@ -807,27 +802,18 @@ function MaterialForm({
         <NumberControlled
           name="quantity"
           label={t`Quantity`}
-          value={
-            itemData.partsPerUnit
-              ? 1 / itemData.partsPerUnit
-              : itemData.quantity
-          }
-          isReadOnly={!!itemData.partsPerUnit}
-          formatOptions={SCALE_FORMAT}
+          value={partsPerUnitQuantity(itemData).quantity}
+          isReadOnly={itemData.partsPerUnit !== undefined}
+          formatOptions={INPUT_FORMAT.quantity}
           onChange={onQuantityChange}
         />
-        <NumberControlled
-          name="partsPerUnit"
-          label={t`Parts per unit`}
-          helperText={t`How many parts one unit of this item makes. Leave empty to enter a quantity.`}
-          value={itemData.partsPerUnit ?? Number.NaN}
-          minValue={1}
-          step={1}
-          onChange={(value) => {
-            const partsPerUnit = Number.isNaN(value) ? undefined : value;
-            setItemData((d) => ({ ...d, partsPerUnit }));
-            // The derived quantity re-prices a buy-to-order line.
-            if (partsPerUnit) void onQuantityChange(1 / partsPerUnit);
+        <PartsPerUnit
+          value={itemData.partsPerUnit}
+          quantity={itemData.quantity}
+          onChange={(line) => {
+            setItemData((d) => ({ ...d, partsPerUnit: line.partsPerUnit }));
+            // A new quantity re-prices a buy-to-order line.
+            void onQuantityChange(line.quantity);
           }}
         />
         <UnitOfMeasure
@@ -856,7 +842,7 @@ function MaterialForm({
               label={t`Unit Cost`}
               value={itemData.unitCost}
               minValue={0}
-              formatOptions={rateFormat}
+              formatOptions={INPUT_FORMAT.rate(baseCurrency, currencyDecimals)}
               onChange={(newValue) =>
                 setItemData((d) => ({
                   ...d,
@@ -865,16 +851,10 @@ function MaterialForm({
                 }))
               }
             />
-            {!!itemData.unitCost && !!itemData.partsPerUnit && (
-              <p className="flex justify-between gap-2 text-xs text-muted-foreground">
-                <span>{t`Cost per part`}</span>
-                <span className="tabular-nums">
-                  {rateFormatter.format(
-                    itemData.unitCost / itemData.partsPerUnit
-                  )}
-                </span>
-              </p>
-            )}
+            <CostPerPart
+              unitCost={itemData.unitCost}
+              partsPerUnit={itemData.partsPerUnit}
+            />
           </div>
         )}
       </div>
