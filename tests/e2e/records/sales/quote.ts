@@ -15,6 +15,7 @@ import {
 } from "@carbon/testing/helpers";
 import type {
   quoteLineValidator,
+  quoteMaterialValidator,
   quoteValidator
 } from "~/modules/sales/sales.models";
 import { laterDate } from "../made-up.ts";
@@ -23,6 +24,9 @@ import { type Customer, SalesOrder } from "./sales-order.ts";
 
 const newQuote = form<TestFormInput<typeof quoteValidator>>("quote");
 const newLine = form<TestFormInput<typeof quoteLineValidator>>("quote.line");
+export const quoteMaterial =
+  form<TestFormInput<typeof quoteMaterialValidator>>("quote.material");
+export type QuoteMaterialInput = TestFormInput<typeof quoteMaterialValidator>;
 
 async function create(
   { app, ui }: RecordContext,
@@ -60,6 +64,43 @@ export class Quote extends TestRecord<Made<typeof create>> {
       description: faker.commerce.productDescription()
     });
     await priceOne(this.ui, price);
+  }
+
+  /** A line of one made `assembly`, with `material` on its bill of
+   *  materials, filled with `input`. Returns the line's page. */
+  async addMaterial({
+    assembly,
+    material,
+    ...input
+  }: Omit<QuoteMaterialInput, "itemId"> & {
+    assembly: { readableId: string };
+    material: { readableId: string };
+  }) {
+    const { ui } = this;
+    await this.app.goto(this.page);
+    await ui.press("Add Line Item");
+    await ui.save(newLine, {
+      itemId: assembly.readableId,
+      description: faker.commerce.productDescription()
+    });
+    // The new line opens; the explorer links it by its part ID.
+    const href = await ui
+      .named(assembly.readableId)
+      .first()
+      .getAttribute("href");
+    if (!href?.match(/^\/x\/quote\/[^/]+\/[^/]+\/details$/)) {
+      throw new Error(`no line of ${assembly.readableId} is linked: ${href}`);
+    }
+    // A new material opens with its form.
+    await ui.press("Add Item");
+    await ui.save(quoteMaterial, { itemId: material.readableId, ...input });
+    return href;
+  }
+
+  /** Opens the line's only material, with its form. */
+  async openMaterial(line: string) {
+    await this.app.goto(line);
+    await this.ui.press("Edit");
   }
 
   /** Sends it to the customer. */

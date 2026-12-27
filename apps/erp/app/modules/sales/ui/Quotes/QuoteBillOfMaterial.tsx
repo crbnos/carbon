@@ -29,6 +29,7 @@ import {
   useDebounce,
   useDisclosure
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { INPUT_FORMAT } from "@carbon/utils/format";
 import {
   distinctItemText,
@@ -765,6 +766,7 @@ function MaterialForm({
       validator={quoteMaterialValidator}
       className="w-full flex flex-col gap-y-4"
       fetcher={methodMaterialFetcher}
+      data-testid={getTestId("form", "quote.material")}
     >
       <div>
         <Hidden name="id" />
