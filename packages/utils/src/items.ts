@@ -7,6 +7,18 @@ type Item = {
   readableIdWithRevision: string;
 };
 
+/** A parts per unit a line can store: a value of 1 or more. 0, NaN, a fraction
+ *  below 1, null and undefined are no parts per unit. */
+export function validPartsPerUnit(
+  partsPerUnit: number | null | undefined
+): number | undefined {
+  return partsPerUnit !== null &&
+    partsPerUnit !== undefined &&
+    partsPerUnit >= 1
+    ? partsPerUnit
+    : undefined;
+}
+
 /**
  * The quantity and parts per unit a material line stores. With parts per unit
  * (how many parts one unit of the material makes, such as 72 from one sheet),
@@ -19,12 +31,7 @@ export function partsPerUnitQuantity(line: {
   quantity: number;
   partsPerUnit?: number | null;
 }): { quantity: number; partsPerUnit: number | undefined } {
-  const partsPerUnit =
-    line.partsPerUnit !== null &&
-    line.partsPerUnit !== undefined &&
-    line.partsPerUnit >= 1
-      ? line.partsPerUnit
-      : undefined;
+  const partsPerUnit = validPartsPerUnit(line.partsPerUnit);
   return {
     quantity: partsPerUnit === undefined ? line.quantity : 1 / partsPerUnit,
     partsPerUnit

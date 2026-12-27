@@ -814,8 +814,11 @@ function MaterialForm({
           quantity={itemData.quantity}
           onChange={(line) => {
             setItemData((d) => ({ ...d, partsPerUnit: line.partsPerUnit }));
-            // A new quantity re-prices a buy-to-order line.
-            void onQuantityChange(line.quantity);
+            // A new parts per unit is a new quantity, which re-prices a
+            // buy-to-order line. Clearing it keeps the quantity, so no re-price.
+            if (line.partsPerUnit !== undefined) {
+              void onQuantityChange(line.quantity);
+            }
           }}
         />
         <UnitOfMeasure

@@ -7,7 +7,8 @@ import {
   distinctItemText,
   partLinkLabel,
   partsPerUnitQuantity,
-  resolveItemRefs
+  resolveItemRefs,
+  validPartsPerUnit
 } from "./items";
 
 describe("distinctItemText", () => {
@@ -149,5 +150,12 @@ describe("partsPerUnitQuantity", () => {
         partsPerUnit: undefined
       });
     }
+  });
+});
+
+describe("validPartsPerUnit", () => {
+  it("keeps a value of 1 or more", () => {
+    expect(validPartsPerUnit(1)).toBe(1);
+    expect(validPartsPerUnit(72)).toBe(72);
   });
 });

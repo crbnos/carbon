@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { partsPerUnitQuantity } from "@carbon/utils/items";
+import { partsPerUnitQuantity, validPartsPerUnit } from "@carbon/utils/items";
 import { useLingui } from "@lingui/react/macro";
 import Money from "~/components/Money";
 import { useBaseCurrency } from "~/hooks/useCurrencyFormatter";
@@ -51,10 +51,7 @@ type CostPerPartProps = {
 export function CostPerPart({ unitCost, partsPerUnit }: CostPerPartProps) {
   const { t } = useLingui();
   const baseCurrency = useBaseCurrency();
-  const { partsPerUnit: parts } = partsPerUnitQuantity({
-    quantity: 0,
-    partsPerUnit
-  });
+  const parts = validPartsPerUnit(partsPerUnit);
   if (parts === undefined || !unitCost) return null;
   return (
     <p className="flex justify-between gap-2 text-xs text-muted-foreground">
