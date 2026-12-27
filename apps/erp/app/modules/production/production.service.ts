@@ -20744,6 +20744,19 @@ async function copyConfigurationRules(
     .execute();
 }
 
+/**
+ * The parts per unit a copied material line keeps. The quantity trigger holds a
+ * line's quantity at 1 / partsPerUnit, so a line whose quantity the copy set
+ * another way (a supersession factor, a configuration rule) drops it: kept, it
+ * would make the trigger undo that quantity.
+ */
+function keptPartsPerUnit(
+  partsPerUnit: number | null | undefined,
+  quantityRescaled: boolean
+): number | null {
+  return quantityRescaled ? null : (partsPerUnit ?? null);
+}
+
 export async function getMethod(
   ctx: ServiceContext,
   raw: z.input<typeof getMethodInput>
@@ -22065,15 +22078,13 @@ export async function getMethod(
                   ? childTargetQuantity
                   : childTotalWithScrap;
 
-              // The trigger forces quantity = 1 / partsPerUnit, so a row whose
-              // quantity was set another way drops partsPerUnit: a completed
-              // supersession scales it by the successor's factor, and a
+              // A completed supersession scales the quantity by its factor; a
               // configuration rule's quantity differs from the BOM's default.
-              const partsPerUnit =
+              const partsPerUnit = keptPartsPerUnit(
+                child.data.partsPerUnit,
                 substitutedFromItemId !== null ||
-                quantityBeforeSupersession !== child.data.quantity
-                  ? null
-                  : (child.data.partsPerUnit ?? null);
+                  !equals(quantityBeforeSupersession, child.data.quantity)
+              );
 
               return {
                 jobId,
@@ -22912,11 +22923,10 @@ export async function getMethod(
                 description:
                   supersession?.description ?? child.data.description,
                 quantity: quantityPerParent,
-                // A swap scales the quantity by its factor, and the trigger
-                // would reset it to 1 / partsPerUnit.
-                partsPerUnit: supersession
-                  ? null
-                  : (child.data.partsPerUnit ?? null),
+                partsPerUnit: keptPartsPerUnit(
+                  child.data.partsPerUnit,
+                  !!supersession
+                ),
                 scrapQuantity: childScrapQuantity,
                 estimatedQuantity: childEstimatedQuantity,
                 requiresBatchTracking:
@@ -23794,13 +23804,11 @@ export async function getMethod(
                 methodType,
                 description,
                 quantity,
-                // The trigger forces quantity = 1 / partsPerUnit, so a
-                // configuration rule's quantity (it differs from the BOM's
-                // default) drops partsPerUnit.
-                partsPerUnit:
-                  quantity !== child.data.quantity
-                    ? null
-                    : (child.data.partsPerUnit ?? null),
+                // A configuration rule's quantity differs from the BOM's default.
+                partsPerUnit: keptPartsPerUnit(
+                  child.data.partsPerUnit,
+                  !equals(quantity, child.data.quantity)
+                ),
                 storageUnitId: quoteLocationId
                   ? // @ts-ignore: storageUnitIds is a dynamic object with location keys
                     (child.data.storageUnitIds?.[quoteLocationId] as string) ||
@@ -24829,11 +24837,10 @@ export async function getMethod(
                         child.data.jobMakeMethodId
                       ]!,
                 quantity: quantityPerParent,
-                // A swap scales the quantity by its factor, and the trigger
-                // would reset it to 1 / partsPerUnit.
-                partsPerUnit: supersession
-                  ? null
-                  : (sourceMaterial?.partsPerUnit ?? null),
+                partsPerUnit: keptPartsPerUnit(
+                  sourceMaterial?.partsPerUnit,
+                  !!supersession
+                ),
                 scrapQuantity: childScrapQuantity,
                 estimatedQuantity: childEstimatedQuantity,
                 itemScrapPercentage,
@@ -25994,11 +26001,10 @@ export async function getMethod(
                         child.data.quoteMakeMethodId
                       ]!,
                 quantity: quantityPerParent,
-                // A swap scales the quantity by its factor, and the trigger
-                // would reset it to 1 / partsPerUnit.
-                partsPerUnit: supersession
-                  ? null
-                  : (child.data.partsPerUnit ?? null),
+                partsPerUnit: keptPartsPerUnit(
+                  child.data.partsPerUnit,
+                  !!supersession
+                ),
                 scrapQuantity: childScrapQuantity,
                 estimatedQuantity: childEstimatedQuantity,
                 itemScrapPercentage,
@@ -27639,8 +27645,7 @@ async function swapMadeSubAssembly(opts: {
     .set({
       ...itemFields,
       quantity: (material?.quantity ?? 0) * madeRedirect.factor,
-      // The successor is a different item, so the predecessor's parts per unit no
-      // longer applies, and it would make the trigger undo the factor.
+      // The swap rescales the quantity; see keptPartsPerUnit.
       partsPerUnit: null,
       estimatedQuantity: targetQuantity,
       scrapQuantity,
@@ -27781,8 +27786,7 @@ async function settleConsumeFirstLines(opts: {
       .set({
         ...fields,
         ...quantities,
-        // quantities rescales by the factor; a kept parts per unit would make the
-        // trigger set the quantity back.
+        // The swap rescales the quantity; see keptPartsPerUnit.
         partsPerUnit: null,
         ...provenance
       })
