@@ -19154,6 +19154,9 @@ export type JobCorrectionDefinition = {
     methodType: Database["public"]["Enums"]["methodType"];
     description: string;
     quantity: number;
+    /** The method line's parts per unit. Absent in a snapshot taken before it
+     *  was recorded. */
+    partsPerUnit?: number | null;
     unitOfMeasureCode: string;
     order: number;
     operationKey: string | null;
@@ -19234,6 +19237,7 @@ async function snapshotJobCorrections(
         "methodMaterial.itemType",
         "methodMaterial.methodType",
         "methodMaterial.quantity",
+        "methodMaterial.partsPerUnit",
         "methodMaterial.unitOfMeasureCode",
         "methodMaterial.order",
         "methodMaterial.methodOperationId",
@@ -19357,6 +19361,7 @@ async function snapshotJobCorrections(
           methodType: material.methodType,
           description: material.name,
           quantity: Number(material.quantity),
+          partsPerUnit: material.partsPerUnit,
           unitOfMeasureCode: material.unitOfMeasureCode,
           order: Number(material.order),
           operationKey: material.methodOperationId,
@@ -31719,6 +31724,7 @@ async function insertCorrectionOperations(
             methodType: material.methodType,
             description: material.description,
             quantity: material.quantity,
+            partsPerUnit: material.partsPerUnit ?? null,
             estimatedQuantity: material.quantity * input.quantity,
             unitOfMeasureCode: material.unitOfMeasureCode,
             storageUnitId: binByMaterial[index] ?? null,

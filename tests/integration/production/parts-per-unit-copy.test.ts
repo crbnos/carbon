@@ -15,9 +15,13 @@ import {
   seedBatch,
   USER
 } from "@tests/helpers/company";
+import { systemServiceOf } from "@tests/helpers/handles";
 import { addPart, setMethod } from "@tests/helpers/method";
 import { expect, test } from "@tests/helpers/test";
-import { getMethod } from "~/modules/production/production.service";
+import {
+  getMethod,
+  triggerCorrection
+} from "~/modules/production/production.service";
 
 const ALL_PARTS = {
   billOfMaterial: true,
@@ -641,5 +645,93 @@ test("a method copied to another version keeps parts per unit on its lines and i
   ).toEqual([
     { itemId: offcutId, partsPerUnit: 12, quantity: exact(1 / 12) },
     ...kept(sheet)
+  ]);
+});
+
+test("a correction's material line keeps parts per unit on the job it reworks", async ({
+  as,
+  company
+}) => {
+  const rodId = await addPart(company, "rod");
+  const offcutId = await addPart(company, "offcut");
+  const bracketId = await addPart(company, "bracket", { make: true });
+  const methodId = await setMethod(company, bracketId, {
+    operation: "Cut",
+    uses: [{ itemId: rodId, quantity: 2 }]
+  });
+  // A bracket cut too short is recut from an offcut, 26 brackets to it.
+  await seedBatch(company, async (trx) => {
+    const correction = await trx
+      .insertInto("methodCorrection")
+      .values({
+        makeMethodId: methodId,
+        name: "Too short",
+        companyId: company.companyId,
+        createdBy: USER
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    await trx
+      .insertInto("methodOperation")
+      .values({
+        makeMethodId: methodId,
+        methodCorrectionId: correction.id,
+        processId: `${company.prefix}-Cut`,
+        description: "Recut",
+        companyId: company.companyId,
+        createdBy: USER
+      })
+      .execute();
+    await trx
+      .insertInto("methodMaterial")
+      .values({
+        makeMethodId: methodId,
+        methodCorrectionId: correction.id,
+        itemId: offcutId,
+        itemType: "Part",
+        methodType: "Pull from Inventory",
+        quantity: 1,
+        partsPerUnit: 26,
+        unitOfMeasureCode: "EA",
+        companyId: company.companyId,
+        createdBy: USER
+      })
+      .execute();
+  });
+  const { jobId } = await createJob(company, "correction", 4);
+  await getMethod(as.system(), {
+    type: "itemToJob",
+    sourceId: bracketId,
+    targetId: jobId,
+    parts: ALL_PARTS
+  });
+  const [cut, correction] = await Promise.all([
+    company.db
+      .selectFrom("jobOperation")
+      .select("id")
+      .where("jobId", "=", jobId)
+      .where("description", "=", "Cut")
+      .where("companyId", "=", company.companyId)
+      .executeTakeFirstOrThrow(),
+    company.db
+      .selectFrom("jobCorrection")
+      .select("id")
+      .where("jobId", "=", jobId)
+      .where("companyId", "=", company.companyId)
+      .executeTakeFirstOrThrow()
+  ]);
+
+  await triggerCorrection(systemServiceOf(company.ctx, company.groupId), {
+    jobId,
+    triggeredAtJobOperationId: cut.id,
+    jobCorrectionId: correction.id,
+    reason: "Too short",
+    quantity: 2
+  });
+
+  // The recut's offcut is 1 / 26 of an offcut a bracket, as the method says.
+  expect(await linesOf(company, "jobMaterial", "jobId", jobId)).toEqual([
+    { itemId: offcutId, partsPerUnit: 26, quantity: exact(1 / 26) },
+    { itemId: rodId, partsPerUnit: null, quantity: 2 }
   ]);
 });
