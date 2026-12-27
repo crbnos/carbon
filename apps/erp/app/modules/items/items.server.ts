@@ -37,6 +37,7 @@ import { loadBuildable } from "@carbon/planning";
 import { chunkArray, pluckUnique } from "@carbon/utils/arrays";
 import { datetime } from "@carbon/utils/datetime";
 import { getErrorMessage } from "@carbon/utils/errors";
+import { partsPerUnitQuantity } from "@carbon/utils/items";
 import { requireAffected } from "@carbon/utils/require-affected";
 import { z } from "zod";
 import { flattenTree } from "~/components/TreeView";
@@ -5253,7 +5254,7 @@ export const upsertItemUnitSalePrice = defineServiceFn({
  * control on warn the call goes ahead and `notice` says why it would have
  * been held.
  *
- * @param partsPerUnit - How many parts one unit of the material makes. Carbon sets quantity to 1 / partsPerUnit.
+ * @param partsPerUnit - How many parts one unit of the material makes. Carbon sets quantity to 1 / partsPerUnit at the storage scale.
  *
  * @mcp
  */
@@ -5293,9 +5294,6 @@ export const createMethodMaterial = defineServiceFn({
       [{ kind: "makeMethod", id: input.makeMethodId }]
     );
     if (!lock.ok) return new RuleError({ message: lock.message });
-    const quantity = input.partsPerUnit
-      ? 1 / input.partsPerUnit
-      : input.quantity;
     return service.withLockNotice(
       lock,
       unwrap(
@@ -5304,8 +5302,7 @@ export const createMethodMaterial = defineServiceFn({
           ctx.asCaller.supabase,
           payload(ctx, {
             ...input,
-            quantity,
-            partsPerUnit: input.partsPerUnit
+            ...partsPerUnitQuantity(input)
           }).forCreate()
         )
       )
@@ -5322,7 +5319,7 @@ export const createMethodMaterial = defineServiceFn({
  * control on warn the call goes ahead and `notice` says why it would have
  * been held.
  *
- * @param partsPerUnit - How many parts one unit of the material makes. Carbon sets quantity to 1 / partsPerUnit.
+ * @param partsPerUnit - How many parts one unit of the material makes. Carbon sets quantity to 1 / partsPerUnit at the storage scale.
  *
  * @mcp
  */
@@ -5361,9 +5358,6 @@ export const updateMethodMaterial = defineServiceFn({
       ]
     );
     if (!lock.ok) return new RuleError({ message: lock.message });
-    const quantity = input.partsPerUnit
-      ? 1 / input.partsPerUnit
-      : input.quantity;
     return service.withLockNotice(
       lock,
       unwrap(
@@ -5372,8 +5366,7 @@ export const updateMethodMaterial = defineServiceFn({
           ctx.asCaller.supabase,
           payload(ctx, {
             ...input,
-            quantity,
-            partsPerUnit: input.partsPerUnit
+            ...partsPerUnitQuantity(input)
           }).forUpdate()
         )
       )

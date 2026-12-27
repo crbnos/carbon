@@ -3,7 +3,12 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { distinctItemText, partLinkLabel, resolveItemRefs } from "./items";
+import {
+  distinctItemText,
+  partLinkLabel,
+  partsPerUnitQuantity,
+  resolveItemRefs
+} from "./items";
 
 describe("distinctItemText", () => {
   it("keeps a name that differs from the readable id", () => {
@@ -116,5 +121,33 @@ describe("resolveItemRefs", () => {
     expect(resolveItemRefs(["RW-999"], [item("RW-010")]).unknown).toEqual([
       "RW-999"
     ]);
+  });
+});
+
+describe("partsPerUnitQuantity", () => {
+  it("stores 1 / partsPerUnit, unrounded", () => {
+    expect(partsPerUnitQuantity({ quantity: 0.5, partsPerUnit: 72 })).toEqual({
+      quantity: 1 / 72,
+      partsPerUnit: 72
+    });
+  });
+
+  it("keeps the given quantity when there is no parts per unit", () => {
+    expect(partsPerUnitQuantity({ quantity: 0.2 })).toEqual({
+      quantity: 0.2,
+      partsPerUnit: undefined
+    });
+    expect(partsPerUnitQuantity({ quantity: 0.2, partsPerUnit: null })).toEqual(
+      { quantity: 0.2, partsPerUnit: undefined }
+    );
+  });
+
+  it("reads 0, NaN and a value below 1 as no parts per unit", () => {
+    for (const partsPerUnit of [0, Number.NaN, 0.5, -3]) {
+      expect(partsPerUnitQuantity({ quantity: 2, partsPerUnit })).toEqual({
+        quantity: 2,
+        partsPerUnit: undefined
+      });
+    }
   });
 });

@@ -67,6 +67,7 @@ import { chunkArray } from "@carbon/utils/arrays";
 import { async } from "@carbon/utils/async";
 import { datetime } from "@carbon/utils/datetime";
 import { getErrorMessage } from "@carbon/utils/errors";
+import { partsPerUnitQuantity } from "@carbon/utils/items";
 import { groupBy } from "@carbon/utils/object";
 import { MAX_PHOTO_CAPTURES } from "@carbon/utils/photo-captures";
 import { requireAffected } from "@carbon/utils/require-affected";
@@ -3182,7 +3183,7 @@ const jobMaterialInput = z.object({
  * requirements and the job's operation dependencies are recalculated; a
  * Draft or Planned job's estimates fill in at release.
  *
- * @param partsPerUnit - How many parts one unit of the material makes. Carbon sets quantity to 1 / partsPerUnit.
+ * @param partsPerUnit - How many parts one unit of the material makes. Carbon sets quantity to 1 / partsPerUnit at the storage scale.
  *
  * @mcp
  */
@@ -3206,13 +3207,9 @@ export const createJobMaterial = defineServiceFn({
     if (isServiceError(job)) return job;
     if (parents) return parents;
 
-    const quantity = material.partsPerUnit
-      ? 1 / material.partsPerUnit
-      : material.quantity;
     const insert = await service.upsertJobMaterial(system, {
       ...material,
-      quantity,
-      partsPerUnit: material.partsPerUnit,
+      ...partsPerUnitQuantity(material),
       companyId,
       createdBy: userId
     });
@@ -3266,7 +3263,7 @@ export const createJobMaterial = defineServiceFn({
  * requirements are recalculated, and for a Make to Order material on an
  * operation the job's operation dependencies too.
  *
- * @param partsPerUnit - How many parts one unit of the material makes. Carbon sets quantity to 1 / partsPerUnit.
+ * @param partsPerUnit - How many parts one unit of the material makes. Carbon sets quantity to 1 / partsPerUnit at the storage scale.
  *
  * @mcp
  */
@@ -3304,13 +3301,9 @@ export const updateJobMaterial = defineServiceFn({
     if (parents) return parents;
     const wasMakeToOrder = existing.data.methodType === "Make to Order";
 
-    const quantity = material.partsPerUnit
-      ? 1 / material.partsPerUnit
-      : material.quantity;
     const update = await service.upsertJobMaterial(system, {
       ...material,
-      quantity,
-      partsPerUnit: material.partsPerUnit,
+      ...partsPerUnitQuantity(material),
       id,
       companyId,
       updatedBy: userId

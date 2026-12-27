@@ -49,6 +49,7 @@ import { getStripeConnectAccountId } from "@carbon/stripe/send-sales-invoice.ser
 import { colorNames } from "@carbon/utils/color";
 import { datetime } from "@carbon/utils/datetime";
 import { getErrorMessage } from "@carbon/utils/errors";
+import { partsPerUnitQuantity } from "@carbon/utils/items";
 import { patchOf } from "@carbon/utils/object";
 import { invoiceAutomationPosts } from "@carbon/utils/rental-invoice-plan";
 import { requireAffected } from "@carbon/utils/require-affected";
@@ -4205,7 +4206,7 @@ const quoteMaterialInput = z.object({
  * (when that fails the material is kept and `warning` says so). Then the
  * line is repriced.
  *
- * @param partsPerUnit - How many parts one unit of the material makes. Carbon sets quantity to 1 / partsPerUnit.
+ * @param partsPerUnit - How many parts one unit of the material makes. Carbon sets quantity to 1 / partsPerUnit at the storage scale.
  *
  * @mcp
  */
@@ -4224,13 +4225,9 @@ export const createQuoteMaterial = defineServiceFn({
     });
     if (refused) return refused;
 
-    const quantity = material.partsPerUnit
-      ? 1 / material.partsPerUnit
-      : material.quantity;
     const inserted = await service.upsertQuoteMaterial(serviceRole, {
       ...material,
-      quantity,
-      partsPerUnit: material.partsPerUnit,
+      ...partsPerUnitQuantity(material),
       companyId: ctx.company.id,
       createdBy: ctx.auditUserId,
       customFields
@@ -4286,7 +4283,7 @@ export const createQuoteMaterial = defineServiceFn({
  * company's and the line's. A material never moves to another line. Then the
  * line is repriced.
  *
- * @param partsPerUnit - How many parts one unit of the material makes. Carbon sets quantity to 1 / partsPerUnit.
+ * @param partsPerUnit - How many parts one unit of the material makes. Carbon sets quantity to 1 / partsPerUnit at the storage scale.
  *
  * @mcp
  */
@@ -4308,13 +4305,9 @@ export const updateQuoteMaterial = defineServiceFn({
       }));
     if (refused) return refused;
 
-    const quantity = material.partsPerUnit
-      ? 1 / material.partsPerUnit
-      : material.quantity;
     const updated = await service.upsertQuoteMaterial(ctx.asSystem.supabase, {
       ...material,
-      quantity,
-      partsPerUnit: material.partsPerUnit,
+      ...partsPerUnitQuantity(material),
       companyId: ctx.company.id,
       updatedBy: ctx.auditUserId,
       customFields
