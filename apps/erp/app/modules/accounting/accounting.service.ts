@@ -25428,7 +25428,11 @@ export function getBankAccounts(db: Kysely<DB>, companyId: string) {
     .execute();
 }
 
-async function bankCurrencyDecimals(ctx: ServiceContext, code: string) {
+async function bankCurrencyDecimals(
+  ctx: ServiceContext,
+  code: string,
+  lockCompany = false
+) {
   // Journal lines store base amounts. Never compare a foreign statement to
   // those amounts without the bank-currency side of the posting.
   const currency = await ctx.asSystem.pg
@@ -25443,6 +25447,7 @@ async function bankCurrencyDecimals(ctx: ServiceContext, code: string) {
     .where("company.companyGroupId", "=", ctx.company.groupId)
     .where("currency.code", "=", code)
     .where("currency.active", "=", true)
+    .$if(lockCompany, (q) => q.forShare("company"))
     .executeTakeFirst();
   if (!currency)
     throw new ValidationError({
@@ -25492,7 +25497,8 @@ export async function upsertBankAccount(
   const db = ctx.asSystem.pg;
   const companyId = ctx.company.id;
   await lockPeriodLifecycle(db, companyId);
-  const decimals = await bankCurrencyDecimals(ctx, input.currencyCode);
+  // A new register has no row for a concurrent base change to lock yet.
+  const decimals = await bankCurrencyDecimals(ctx, input.currencyCode, true);
   checkBankAmount(input.openingStatementBalance, decimals);
   if (
     input.openingStatementDate >

@@ -1386,13 +1386,14 @@ export const updatePlanningSettings = defineServiceFn({
  * transaction. Returns `baseCurrencyCode` (the current base) and `blockers`,
  * the reasons it cannot change now (empty when it can): `ledger-has-
  * amounts`, `has-documents`, `has-stock-or-costs`, `has-fixed-assets`,
- * `group-has-data` (a parent whose group holds data) or `accounting-
+ * `has-bank-activity`, `group-has-data` (a parent whose group holds data) or `accounting-
  * integration`. A change converts nothing. The counts are the stored amounts
  * that keep their numbers and are read in the new currency (`itemCosts`,
  * `itemPrices`, `workCenterRates`, `approvalRules`), and the records set to
  * the current base that move to the new one in `updateCompanyDetails`,
  * unless it keeps them (`customers`, `suppliers`, `supplierParts`,
- * `bankAccounts`). Changes nothing.
+ * `bankAccounts`). Empty company bank registers (`bankRegisters`) always
+ * follow the new base. Changes nothing.
  *
  * @param companyId - A company of the caller's group; the caller's own when omitted.
  *
@@ -1513,14 +1514,14 @@ export const updateSandboxRecipients = defineServiceFn({
  * A change converts nothing: stored amounts keep their numbers. In the same
  * transaction it deletes every exchange-rate override (denominated in the
  * old base), makes the new base active in the group's currencies, moves the
- * item price ladders and the rental rates to it and, unless
- * `keepRecordCurrencies`, moves the customers, suppliers, supplier parts and
- * bank accounts set to the old base. When the company is the top company of
+ * item price ladders, rental rates and empty company bank registers to it.
+ * Unless `keepRecordCurrencies` is set, customers, suppliers, supplier parts
+ * and their bank accounts follow. When the company is the top company of
  * its group, it also clears the group's historical exchange rates. The
  * company's cached time zone is dropped, so a new one applies at once.
  *
  * @param baseCurrencyCode - The new base currency; omit it to keep the current one.
- * @param keepRecordCurrencies - On a base currency change, leave customers, suppliers, supplier parts and bank accounts in the old base.
+ * @param keepRecordCurrencies - On a base currency change, leave customers, suppliers, supplier parts and their bank accounts in the old base.
  *
  * @mcp
  */

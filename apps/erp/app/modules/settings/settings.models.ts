@@ -233,6 +233,7 @@ export const baseCurrencyChangeBlockers = [
   "has-documents",
   "has-stock-or-costs",
   "has-fixed-assets",
+  "has-bank-activity",
   "group-has-data",
   "accounting-integration"
 ] as const;

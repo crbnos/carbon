@@ -158,6 +158,11 @@
     },
     {
       "file": "apps/erp/app/modules/settings/settings.service.ts",
+      "functions": ["updateCompanyWithBaseCurrencyChange"],
+      "tests": ["tests/integration/settings/base-currency-change.test.ts"]
+    },
+    {
+      "file": "apps/erp/app/modules/settings/settings.service.ts",
       "functions": ["updateRecordCustomFields"],
       "tests": ["tests/integration/settings/record-custom-fields.test.ts"]
     },

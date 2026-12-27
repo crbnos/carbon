@@ -71,6 +71,9 @@ test.describe("accounting.activation", () => {
     await dialog.press("Import Statement", { saves: true });
     await ui.sees("Operating");
 
+    await app.goto("/x/settings/company");
+    await ui.sees("A company bank register has an opening balance or activity");
+
     await app.goto("/x/accounting/bank-reconciliations/new");
     await dialog.type("Statement Date", inDays(0));
     await dialog.type("Ending Statement Balance", 500);

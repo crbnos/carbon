@@ -1717,6 +1717,7 @@ export async function getBaseCurrencyChangePreview(
       suppliers: number;
       supplierParts: number;
       bankAccounts: number;
+      bankRegisters: number;
     }>`
       SELECT
         c."baseCurrencyCode",
@@ -1736,6 +1737,7 @@ export async function getBaseCurrencyChangePreview(
           WHERE "companyId" = c."id" AND "currencyCode" = c."baseCurrencyCode") AS "suppliers",
         (SELECT count(*)::int FROM "supplierPart"
           WHERE "companyId" = c."id" AND "currencyCode" = c."baseCurrencyCode") AS "supplierParts",
+        (SELECT count(*)::int FROM "bankAccount" WHERE "companyId" = c."id") AS "bankRegisters",
         (SELECT count(*)::int FROM "customerBankAccount"
           WHERE "companyId" = c."id" AND "currencyCode" = c."baseCurrencyCode")
           + (SELECT count(*)::int FROM "supplierBankAccount"
@@ -1797,10 +1799,22 @@ export async function updateCompanyWithBaseCurrencyChange(
       .selectFrom("company")
       .select(["baseCurrencyCode", "companyGroupId", "parentCompanyId"])
       .where("id", "=", companyId)
-      .forUpdate()
+      // Allow an in-flight statement to finish its company foreign key check.
+      .forNoKeyUpdate()
       .executeTakeFirstOrThrow();
     const oldBase = current.baseCurrencyCode;
     const newBase = fields.baseCurrencyCode ?? oldBase;
+
+    // Wait for imports before the company trigger checks bank activity.
+    if (newBase !== oldBase) {
+      await trx
+        .selectFrom("bankAccount")
+        .select("id")
+        .where("companyId", "=", companyId)
+        .orderBy("id")
+        .forUpdate()
+        .execute();
+    }
 
     await trx
       .updateTable("company")
@@ -1812,6 +1826,13 @@ export async function updateCompanyWithBaseCurrencyChange(
     if (newBase === oldBase) return;
 
     const restamp = { currencyCode: newBase, updatedBy: company.updatedBy };
+    // Only empty registers can reach here. They always use the company base.
+    await trx
+      .updateTable("bankAccount")
+      .set(restamp)
+      .where("companyId", "=", companyId)
+      .where("openingStatementBalance", "=", 0)
+      .execute();
     await trx
       .deleteFrom("exchangeRateOverride")
       .where("companyId", "=", companyId)
@@ -4390,6 +4411,8 @@ const BASE_CURRENCY_BLOCKER_MESSAGES: Record<
   "has-documents": "quotes, orders, invoices or other documents exist",
   "has-stock-or-costs": "stock has been received, moved or used",
   "has-fixed-assets": "fixed assets exist",
+  "has-bank-activity":
+    "a company bank register has an opening balance or activity",
   "group-has-data": "another company in the group has transactions",
   "accounting-integration": "an accounting or spend integration is connected"
 };

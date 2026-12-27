@@ -5,7 +5,9 @@
 // A base currency change relabels: every amount keeps its number, and the rows
 // written in the old base follow it to the new one in the same transaction.
 
+import { createUnbookedCompany } from "@tests/helpers/accounting-activation";
 import { testId, type Db } from "@tests/helpers/database";
+import { backendPid, waitUntilBlocked } from "@tests/helpers/row-lock-race";
 import { expect, test } from "@tests/helpers/test";
 import {
   getBaseCurrencyChangePreview,
@@ -339,6 +341,83 @@ test("the preview counts every record the keep switch keeps, bank accounts inclu
     supplierParts: preview.supplierParts,
     bankAccounts: preview.bankAccounts
   }).toEqual({ customers: 1, suppliers: 1, supplierParts: 1, bankAccounts: 1 });
+});
+
+async function createRegister(db: Db) {
+  const { companyId, account, today } = await createUnbookedCompany(db);
+  const { id } = await db
+    .insertInto("bankAccount")
+    .values({
+      companyId,
+      name: "Operating",
+      glAccountId: account("bank"),
+      currencyCode: "USD",
+      createdBy: USER
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  return { companyId, id, today };
+}
+
+test("an empty company register follows the base even when supplier currencies stay put", async ({
+  db
+}) => {
+  const { companyId } = await createRegister(db);
+  expect(await getBaseCurrencyChangePreview(db, companyId)).toMatchObject({
+    bankRegisters: 1,
+    blockers: []
+  });
+  await change(db, companyId, "CAD", true);
+  expect(
+    await db
+      .selectFrom("bankAccount")
+      .select("currencyCode")
+      .where("companyId", "=", companyId)
+      .execute()
+  ).toEqual([{ currencyCode: "CAD" }]);
+});
+
+test("a first statement that commits during a base change keeps the original currency", async ({
+  db,
+  connect
+}) => {
+  const { companyId, id, today } = await createRegister(db);
+  const writer = await connect();
+  const monitor = await connect();
+  const [blocker, waiter] = await Promise.all([
+    backendPid(db),
+    backendPid(writer)
+  ]);
+  let changing!: Promise<void>;
+  await db.transaction().execute(async (trx) => {
+    await trx
+      .selectFrom("bankAccount")
+      .select("id")
+      .where("companyId", "=", companyId)
+      .where("id", "=", id)
+      .forUpdate()
+      .execute();
+    let finished = false;
+    changing = change(writer, companyId, "CAD").finally(() => {
+      finished = true;
+    });
+    await waitUntilBlocked(monitor, blocker, waiter, () => finished);
+    await trx
+      .insertInto("bankStatement")
+      .values({
+        companyId,
+        bankAccountId: id,
+        startDate: today,
+        endDate: today,
+        createdBy: USER
+      })
+      .execute();
+  });
+  await expect(changing).rejects.toThrow("has-bank-activity");
+  expect(await getBaseCurrencyChangePreview(db, companyId)).toMatchObject({
+    baseCurrencyCode: "USD",
+    blockers: ["has-bank-activity"]
+  });
 });
 
 test("a direct write of the base currency, outside the change path, is refused", async ({

@@ -25,6 +25,7 @@ export function BaseCurrencyField({ change }: BaseCurrencyFieldProps) {
     "has-documents": t`Quotes, orders, invoices or other documents exist`,
     "has-stock-or-costs": t`Stock has been received, moved or used`,
     "has-fixed-assets": t`Fixed assets exist`,
+    "has-bank-activity": t`A company bank register has an opening balance or activity`,
     "group-has-data": t`Another company in the group has transactions`,
     "accounting-integration": t`An accounting or spend integration is connected`
   };
@@ -53,7 +54,7 @@ export function BaseCurrencyField({ change }: BaseCurrencyFieldProps) {
     one: `Keep # record in ${fromCode}`,
     other: `Keep # records in ${fromCode}`
   })}`;
-  const keepDescription = t`Customers, suppliers, supplier parts and bank accounts set to ${fromCode}. Otherwise they move to ${toCode}.`;
+  const keepDescription = t`Customers, suppliers, supplier parts and their bank accounts set to ${fromCode}. Otherwise they move to ${toCode}.`;
 
   return (
     <div className="flex w-full flex-col gap-2">
@@ -87,6 +88,15 @@ export function BaseCurrencyField({ change }: BaseCurrencyFieldProps) {
           <AlertTitle>
             <Trans>Changing the base currency converts no amounts</Trans>
           </AlertTitle>
+          {pending.bankRegisters > 0 && (
+            <AlertDescription>
+              <Plural
+                value={pending.bankRegisters}
+                one={`Saving moves # empty company bank register to ${toCode}.`}
+                other={`Saving moves # empty company bank registers to ${toCode}.`}
+              />
+            </AlertDescription>
+          )}
           {keptAmounts > 0 && (
             <AlertDescription>
               <p>

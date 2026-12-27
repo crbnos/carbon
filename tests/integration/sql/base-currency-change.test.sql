@@ -181,6 +181,22 @@ BEGIN
   ASSERT (SELECT "baseCurrencyCode" FROM company WHERE id = subsidiary_id) = 'GBP',
     'The API role left the base currency as it was';
   RAISE NOTICE 'PASS an API role never changes the base currency, even with the setting on';
+
+  INSERT INTO "bankAccount" ("companyId", name, "currencyCode", "glAccountId", "createdBy")
+    VALUES (subsidiary_id, 'Operating', 'GBP', cash_id, 'system');
+  ASSERT NOT EXISTS (SELECT 1 FROM base_currency_change_blockers(subsidiary_id)),
+    'An empty register can follow its company';
+  UPDATE "bankAccount" SET "openingStatementBalance" = 1 WHERE "companyId" = subsidiary_id;
+  ASSERT ARRAY(SELECT reason FROM base_currency_change_blockers(subsidiary_id))
+    = ARRAY['has-bank-activity'], 'An opening balance holds the register currency';
+  ASSERT ARRAY(SELECT reason FROM base_currency_change_blockers(company_id))
+    = ARRAY['group-has-data'], 'A subsidiary bank balance holds the consolidation currency';
+  BEGIN
+    UPDATE company SET "baseCurrencyCode" = 'EUR' WHERE id = subsidiary_id;
+    RAISE EXCEPTION 'The base currency changed with a bank balance';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM NOT LIKE '%base currency is locked: has-bank-activity%' THEN RAISE; END IF;
+  END;
 END
 $proof$;
 
