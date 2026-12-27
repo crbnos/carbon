@@ -6,11 +6,19 @@
 // unit, as for parts nested on a sheet). Its quantity is 1 / parts per unit,
 // so the line is priced at the cost of one part.
 
+import type { ServiceContext } from "@carbon/api/service-fn.server";
 import { NO_ORIGIN } from "@carbon/utils/headers";
-import { type Company, USER, seedBatch } from "@tests/helpers/company";
+import {
+  type Company,
+  createJob,
+  USER,
+  seedBatch
+} from "@tests/helpers/company";
 import { addPart } from "@tests/helpers/method";
 import { expect, test } from "@tests/helpers/test";
 import { claims } from "@tests/helpers/test-context";
+import * as items from "~/modules/items/items.server";
+import * as production from "~/modules/production/production.server";
 import * as sales from "~/modules/sales/sales.server";
 import { callOperation } from "~/routes/api+/v1+/lib/call.server";
 
@@ -163,3 +171,115 @@ test("createQuoteMaterial called through MCP with parts per unit 72 saves both c
     rows.map((row) => ({ ...row, quantity: exact(row.quantity) }))
   ).toEqual([{ partsPerUnit: 72, quantity: exact(1 / 72) }]);
 });
+
+/**
+ * Each operation that adds a material line: the line it would add with the
+ * given parts per unit, and the lines the target holds afterwards.
+ */
+const materialWrites = {
+  createQuoteMaterial: async (company: Company) => {
+    const quote = await quoteOfHundred(company);
+    return {
+      write: (ctx: ServiceContext, partsPerUnit: number) =>
+        sales.createQuoteMaterial(ctx, { ...quote.sheet, partsPerUnit }),
+      lines: () =>
+        company.db
+          .selectFrom("quoteMaterial")
+          .select("id")
+          .where("quoteLineId", "=", quote.quoteLineId)
+          .where("companyId", "=", company.companyId)
+          .execute()
+    };
+  },
+  createMethodMaterial: async (company: Company) => {
+    const sheetId = await addPart(company, "sheet");
+    const { id: makeMethodId } = await company.db
+      .selectFrom("makeMethod")
+      .select("id")
+      .where("itemId", "=", company.assemblyId)
+      .where("companyId", "=", company.companyId)
+      .executeTakeFirstOrThrow();
+    return {
+      write: (ctx: ServiceContext, partsPerUnit: number) =>
+        items.createMethodMaterial(ctx, {
+          makeMethodId,
+          order: 1,
+          itemType: "Material",
+          methodType: "Pull from Inventory",
+          sourcingType: "Specified",
+          itemId: sheetId,
+          quantity: 1,
+          partsPerUnit,
+          unitOfMeasureCode: "EA"
+        }),
+      lines: () =>
+        company.db
+          .selectFrom("methodMaterial")
+          .select("id")
+          .where("makeMethodId", "=", makeMethodId)
+          .where("itemId", "=", sheetId)
+          .execute()
+    };
+  },
+  createJobMaterial: async (company: Company) => {
+    const sheetId = await addPart(company, "sheet");
+    const { jobId } = await createJob(company);
+    const { id: jobMakeMethodId } = await company.db
+      .selectFrom("jobMakeMethod")
+      .select("id")
+      .where("jobId", "=", jobId)
+      .where("companyId", "=", company.companyId)
+      .executeTakeFirstOrThrow();
+    return {
+      write: (ctx: ServiceContext, partsPerUnit: number) =>
+        production.createJobMaterial(ctx, {
+          jobId,
+          jobMakeMethodId,
+          description: "Sheet",
+          itemType: "Material",
+          methodType: "Pull from Inventory",
+          itemId: sheetId,
+          kit: false,
+          order: 1,
+          quantity: 1,
+          partsPerUnit,
+          requiresBatchTracking: false,
+          requiresSerialTracking: false,
+          unitCost: 0,
+          unitOfMeasureCode: "EA"
+        }),
+      lines: () =>
+        company.db
+          .selectFrom("jobMaterial")
+          .select("id")
+          .where("jobId", "=", jobId)
+          .where("itemId", "=", sheetId)
+          .execute()
+    };
+  }
+} satisfies Record<
+  string,
+  (company: Company) => Promise<{
+    write: (ctx: ServiceContext, partsPerUnit: number) => Promise<unknown>;
+    lines: () => Promise<{ id: string }[]>;
+  }>
+>;
+
+// A unit makes at least one whole part: 0 would divide by zero, and 2.5
+// parts to a sheet is no layout anyone nests.
+test.for(
+  (Object.keys(materialWrites) as (keyof typeof materialWrites)[]).flatMap(
+    (operation) =>
+      [0, 2.5].map((partsPerUnit) => [operation, partsPerUnit] as const)
+  )
+)(
+  "a material operation refuses parts per unit below 1 or not whole: %s with %s",
+  async ([operation, partsPerUnit], { as, company }) => {
+    const target = await materialWrites[operation](company);
+
+    const result = await target.write(as.system(), partsPerUnit);
+
+    expect(result).toBeRefused({ category: "validation" });
+    expect(await target.lines()).toEqual([]);
+  }
+);
