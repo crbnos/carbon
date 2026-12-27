@@ -4,7 +4,7 @@
 
 import type { Database } from "@carbon/database";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { calculatePromisedDate } from "./utils";
+import { calculatePromisedDate, materialLineFromPartsPerSheet } from "./utils";
 
 type Holiday = Database["public"]["Tables"]["holiday"]["Row"];
 
@@ -86,5 +86,34 @@ describe("calculatePromisedDate", () => {
     expect(
       localDay(calculatePromisedDate(leadTime, holidays.map(holiday)))
     ).toBe(expected);
+  });
+});
+
+describe("materialLineFromPartsPerSheet", () => {
+  it("writes a whole count as partsPerUnit, with its quantity", () => {
+    expect(materialLineFromPartsPerSheet(26, 1)).toEqual({
+      quantity: 1 / 26,
+      partsPerUnit: 26
+    });
+  });
+
+  it("keeps the derived quantity, and no partsPerUnit, for a count that is not whole", () => {
+    expect(materialLineFromPartsPerSheet(26.6, 1)).toEqual({
+      quantity: 1 / 26.6,
+      partsPerUnit: null
+    });
+    expect(materialLineFromPartsPerSheet(0.5, 1)).toEqual({
+      quantity: 2,
+      partsPerUnit: null
+    });
+  });
+
+  it("takes the fallback quantity when there is no count", () => {
+    for (const partsPerSheet of [undefined, null, 0, Number.NaN]) {
+      expect(materialLineFromPartsPerSheet(partsPerSheet, 4)).toEqual({
+        quantity: 4,
+        partsPerUnit: null
+      });
+    }
   });
 });

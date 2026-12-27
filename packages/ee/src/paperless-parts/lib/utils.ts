@@ -3,6 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import type { Database } from "@carbon/database";
+import { partsPerUnitQuantity } from "@carbon/utils/items";
 import { CalendarDate, getLocalTimeZone, today } from "@internationalized/date";
 
 export function calculatePromisedDate(
@@ -43,4 +44,29 @@ export function calculatePromisedDate(
   }
 
   return currentDate.toDate(timeZone).toISOString();
+}
+
+/**
+ * The material line the import writes from the parts per sheet the AI read. A
+ * whole count of 1 or more becomes partsPerUnit, and the quantity is what the
+ * line stores for it. Any other value keeps the quantity the import always
+ * derived (1 / value) and no partsPerUnit: rounding 26.6
+ * to 27 would claim a nest nobody counted and cost the material lower. With no
+ * value, the line takes the fallback quantity.
+ */
+export function materialLineFromPartsPerSheet(
+  partsPerSheet: number | null | undefined,
+  fallbackQuantity: number
+): { quantity: number; partsPerUnit: number | null } {
+  if (!partsPerSheet || partsPerSheet <= 0) {
+    return { quantity: fallbackQuantity, partsPerUnit: null };
+  }
+  if (Number.isInteger(partsPerSheet) && partsPerSheet >= 1) {
+    const line = partsPerUnitQuantity({
+      quantity: fallbackQuantity,
+      partsPerUnit: partsPerSheet
+    });
+    return { quantity: line.quantity, partsPerUnit: line.partsPerUnit ?? null };
+  }
+  return { quantity: 1 / partsPerSheet, partsPerUnit: null };
 }

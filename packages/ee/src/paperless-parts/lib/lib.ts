@@ -5,7 +5,6 @@
 import { openai } from "@ai-sdk/openai";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { Database } from "@carbon/database";
-import { round } from "@carbon/database/precision";
 import { storage } from "@carbon/files";
 import { supportedModelTypes } from "@carbon/files/cad";
 import { TiptapText } from "@carbon/files/markdown";
@@ -34,7 +33,7 @@ import type {
   OrderSchema,
   SalesPersonSchema
 } from "./schemas";
-import { calculatePromisedDate } from "./utils";
+import { calculatePromisedDate, materialLineFromPartsPerSheet } from "./utils";
 
 const logger = getLogger("ee", "paperless-parts");
 
@@ -626,17 +625,11 @@ export async function getOrCreateMaterial(
       return null;
     }
 
-    // Use quantity from material properties AI determination, fallback to input quantity
-    const quantity = materialPropertiesResult.quantity
-      ? 1 / materialPropertiesResult.quantity
-      : args.input.quantities?.[0]?.quantity || 1;
-    // The AI value is parts per sheet. A fraction below 1 is not a parts-per-unit
-    // count, so it stays null and the line keeps its plain quantity.
-    const partsPerUnit =
-      materialPropertiesResult.quantity &&
-      materialPropertiesResult.quantity >= 1
-        ? round(materialPropertiesResult.quantity, 0)
-        : null;
+    // The AI value is parts per sheet; without one, the input quantity.
+    const { quantity, partsPerUnit } = materialLineFromPartsPerSheet(
+      materialPropertiesResult.quantity,
+      args.input.quantities?.[0]?.quantity || 1
+    );
 
     let materialQuery = carbon
       .from("material")
