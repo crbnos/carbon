@@ -4183,6 +4183,9 @@ importers:
       '@carbon/utils':
         specifier: workspace:*
         version: link:../packages/utils
+      '@inngest/test':
+        specifier: 1.0.0
+        version: 1.0.0(inngest@4.27.0)
       '@internationalized/date':
         specifier: 'catalog:'
         version: 3.12.0
