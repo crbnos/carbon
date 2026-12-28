@@ -5,12 +5,14 @@
 // A company's statements in another currency: each period at its own rates.
 // The translation arithmetic is in `accounting.translation.test.ts`.
 import { computeReportPeriodBuckets } from "@carbon/utils/accounting";
-import { type Db } from "@tests/helpers/database";
+import { insertCompany, newCompany } from "@tests/helpers/company";
+import { type Db, withoutTriggers } from "@tests/helpers/database";
 import { createInvoicedCompany } from "@tests/helpers/payment";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 import {
   applyCtaToReportPeriodSeries,
+  getConsolidatedPeriodSeries,
   getFinancialStatementBalances,
   getFinancialStatementPeriodSeries
 } from "~/modules/accounting/accounting.service";
@@ -82,6 +84,7 @@ async function createStatement(db: Db) {
           { id: id("cash"), class: "Asset", parentId: id("assets") },
           { id: id("equity"), class: "Equity", ...group, parentId: id("bs") },
           { id: id("cta"), class: "Equity", parentId: id("equity") },
+          { id: id("retained"), class: "Equity", parentId: id("equity") },
           {
             id: id("is"),
             class: "Revenue",
@@ -161,7 +164,10 @@ async function createStatement(db: Db) {
       .execute();
     await trx
       .updateTable("accountDefault")
-      .set({ currencyTranslationAccount: id("cta") })
+      .set({
+        currencyTranslationAccount: id("cta"),
+        retainedEarningsAccount: id("retained")
+      })
       .where("companyId", "=", f.companyId)
       .execute();
   });
@@ -251,6 +257,90 @@ test("a company's statements translate each period at its own rates and close wi
       )
       .execute();
   }
+});
+
+test("eliminations close with the parent in April, keeping January earnings net of intercompany profit", async ({
+  client,
+  db
+}) => {
+  const parent = await createStatement(db);
+  const shell = { ...newCompany(), groupId: parent.groupId };
+  await withoutTriggers(db, async (trx) => {
+    await trx
+      .insertInto("fiscalYearSettings")
+      .values({
+        companyId: parent.companyId,
+        startMonth: "April",
+        updatedBy: "system"
+      })
+      .onConflict((oc) =>
+        oc.column("companyId").doUpdateSet({ startMonth: "April" })
+      )
+      .execute();
+    await insertCompany(trx, shell, { joinsGroup: true });
+    await trx
+      .updateTable("company")
+      .set({
+        isEliminationEntity: true,
+        parentCompanyId: parent.companyId,
+        baseCurrencyCode: SOURCE
+      })
+      .where("id", "=", shell.companyId)
+      .execute();
+    const journal = await trx
+      .insertInto("journal")
+      .values({
+        journalEntryId: shell.account("elimination"),
+        companyId: shell.companyId,
+        sourceType: "Manual",
+        status: "Posted",
+        postingDate: "2091-12-31",
+        createdBy: "system"
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    await trx
+      .insertInto("journalLine")
+      .values(
+        ["cash", "sales"].map((name) => ({
+          companyId: shell.companyId,
+          journalId: journal.id,
+          journalLineReference: shell.account(name),
+          accountId: parent.id(name),
+          amount: -40
+        }))
+      )
+      .execute();
+  });
+
+  const report = await getConsolidatedPeriodSeries(
+    client,
+    parent.groupId,
+    [parent.companyId],
+    SOURCE,
+    {
+      buckets: computeReportPeriodBuckets(
+        "2092-01-01",
+        "2092-04-30",
+        "month",
+        4
+      ),
+      includeCurrentYearEarnings: true
+    }
+  );
+  expect(report.error).toBeNull();
+  // The parent earned 80, of which 40 was intercompany profit.
+  const periods = (id: string) =>
+    report.data?.find((row) => row.id === id)?.periods;
+  // Assert the public row ID independently of the report implementation.
+  expect(periods("net-income")).toMatchObject({
+    "2092-01": { translatedBalance: 40 },
+    "2092-04": { translatedBalance: 0 }
+  });
+  expect(periods(parent.id("retained"))).toMatchObject({
+    "2092-01": { translatedBalance: 0 },
+    "2092-04": { translatedBalance: 40 }
+  });
 });
 
 test("a statement with no rate for its currency is refused, not partly translated", async ({

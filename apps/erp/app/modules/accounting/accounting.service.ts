@@ -663,15 +663,33 @@ export async function getReportFiscalStartMonth(
   companyGroupId: string,
   companyId: string
 ) {
-  const { data, error } = await getCarbonServiceRole()
-    .from("fiscalYearSettings")
-    .select("startMonth, company!inner(companyGroupId)")
-    .eq("companyId", companyId)
-    .eq("company.companyGroupId", companyGroupId)
-    .maybeSingle();
+  const { data, error } = await getReportFiscalStartMonths(companyGroupId, [
+    companyId
+  ]);
+  if (error) return { data: null, error };
+  return { data: data.get(companyId) ?? 1, error: null };
+}
+
+async function getReportFiscalStartMonths(
+  companyGroupId: string,
+  companyIds: string[]
+) {
+  const system = getCarbonServiceRole();
+  const { data, error } = await fetchAllByIds(companyIds, (batch) =>
+    system
+      .from("fiscalYearSettings")
+      .select("companyId, startMonth, company!inner(companyGroupId)")
+      .in("companyId", batch)
+      .eq("company.companyGroupId", companyGroupId)
+      .order("companyId")
+  );
   if (error) return { data: null, error };
   return {
-    data: months.indexOf(data?.startMonth ?? "January") + 1,
+    data: indexByMapped(
+      data,
+      (row) => row.companyId,
+      (row) => MONTH_NUMBER[row.startMonth] ?? 1
+    ),
     error: null
   };
 }
@@ -2135,7 +2153,8 @@ export async function getConsolidatedPeriodSeries(
   }
   const elimIds = new Set((elimRows ?? []).map((c) => c.id));
 
-  // Each elimination entity inherits its parent's default regardless of selection order.
+  // An elimination entity has no books setup. Close it on its parent's
+  // calendar so intercompany profit and its elimination move together.
   const selectedEliminations = (elimRows ?? []).filter((row) =>
     allIds.includes(row.id)
   );
@@ -2149,14 +2168,25 @@ export async function getConsolidatedPeriodSeries(
     (row) => row.parentCompanyId
   );
   const retainedByParent = new Map<string, string | null>();
-  if (args.includeCurrentYearEarnings && parentIds.length) {
-    const parentDefaults = await fetchAllByIds(parentIds, (batch) =>
-      client
-        .from("accountDefault")
-        .select("companyId, retainedEarningsAccount")
-        .in("companyId", batch)
-        .order("companyId")
+  let fiscalStartMonths = new Map<string, number>();
+  if (args.includeCurrentYearEarnings) {
+    const calendarIds = pluckUnique(
+      allIds,
+      (id) => parentByElimination.get(id) ?? id
     );
+    const [parentDefaults, calendars] = await Promise.all([
+      fetchAllByIds(parentIds, (batch) =>
+        client
+          .from("accountDefault")
+          .select("companyId, retainedEarningsAccount")
+          .in("companyId", batch)
+          .order("companyId")
+      ),
+      getReportFiscalStartMonths(companyGroupId, calendarIds)
+    ]);
+    if (calendars.error)
+      return { data: null, ctaByBucket: {}, error: calendars.error.message };
+    fiscalStartMonths = calendars.data;
     if (parentDefaults.error) {
       return {
         data: null,
@@ -2171,6 +2201,7 @@ export async function getConsolidatedPeriodSeries(
   const results = await Promise.all(
     allIds.map(async (id) => {
       const readClient = elimIds.has(id) ? eliminationClient : client;
+      const parentId = parentByElimination.get(id);
       const series = await getFinancialStatementPeriodSeries(
         readClient,
         companyGroupId,
@@ -2181,9 +2212,10 @@ export async function getConsolidatedPeriodSeries(
             ? {
                 closePriorFiscalYears: true,
                 includeLedgerClose: true,
-                fallbackRetainedEarningsAccountId: retainedByParent.get(
-                  parentByElimination.get(id) ?? ""
-                )
+                fiscalStartMonth: fiscalStartMonths.get(parentId ?? id) ?? 1,
+                fallbackRetainedEarningsAccountId: parentId
+                  ? retainedByParent.get(parentId)
+                  : undefined
               }
             : {})
         }
