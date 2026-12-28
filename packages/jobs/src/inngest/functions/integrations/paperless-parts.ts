@@ -14,7 +14,9 @@ import {
   getPaperlessParts,
   insertOrderLines,
   insertQuoteLines,
-  OrderSchema
+  OrderSchema,
+  removeImportedQuote,
+  removeImportedSalesOrder
 } from "@carbon/ee/paperless-parts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
@@ -364,15 +366,32 @@ export const paperlessPartsFunction = inngest.createFunction(
         const quoteId = insert.data?.[0]?.id;
         if (!quoteId) return insert;
 
-        // Create the mapping for the new quote
-        await carbon.from("externalIntegrationMapping").insert({
-          entityType: "quote",
-          entityId: quoteId,
-          integration: "paperlessId",
-          externalId: quotePayload.uuid,
-          companyId: payload.companyId,
-          allowDuplicateExternalId: false
-        });
+        // Create the mapping for the new quote. Without it a replay would
+        // import the quote a second time.
+        const quoteMapping = await carbon
+          .from("externalIntegrationMapping")
+          .insert({
+            entityType: "quote",
+            entityId: quoteId,
+            integration: "paperlessId",
+            externalId: quotePayload.uuid,
+            companyId: payload.companyId,
+            allowDuplicateExternalId: false
+          });
+        if (quoteMapping.error) {
+          logger.error("Failed to map the quote to Paperless Parts", {
+            error: quoteMapping.error
+          });
+          await removeImportedQuote(carbon, {
+            quoteId,
+            companyId: payload.companyId
+          });
+          result = {
+            success: false,
+            message: "Failed to map the quote to Paperless Parts"
+          };
+          break;
+        }
 
         const [quoteShipment, quotePayment, quoteExternalLink] =
           await Promise.all([
@@ -405,15 +424,24 @@ export const paperlessPartsFunction = inngest.createFunction(
           ]);
 
         if (quoteShipment.error) {
-          await deleteQuote(carbon, quoteId);
+          await removeImportedQuote(carbon, {
+            quoteId,
+            companyId: payload.companyId
+          });
           return quoteShipment;
         }
         if (quotePayment.error) {
-          await deleteQuote(carbon, quoteId);
+          await removeImportedQuote(carbon, {
+            quoteId,
+            companyId: payload.companyId
+          });
           return quotePayment;
         }
         if (quoteOpportunity.error) {
-          await deleteQuote(carbon, quoteId);
+          await removeImportedQuote(carbon, {
+            quoteId,
+            companyId: payload.companyId
+          });
           return quoteOpportunity;
         }
         if (quoteExternalLink.data) {
@@ -439,10 +467,13 @@ export const paperlessPartsFunction = inngest.createFunction(
           logger.info("Quote lines successfully created");
         } catch (error) {
           logger.error("Failed to insert quote lines", { error });
-          await deleteQuote(carbon, quoteId);
+          await removeImportedQuote(carbon, {
+            quoteId,
+            companyId: payload.companyId
+          });
           result = {
             success: false,
-            message: "Failed to insert quote lines"
+            message: `Failed to insert quote lines: ${errorMessage(error)}`
           };
           break;
         }
@@ -664,15 +695,32 @@ export const paperlessPartsFunction = inngest.createFunction(
           break;
         }
 
-        // Create the mapping for the new sales order
-        await carbon.from("externalIntegrationMapping").insert({
-          entityType: "salesOrder",
-          entityId: salesOrderId,
-          integration: "paperlessId",
-          externalId: orderData.uuid,
-          companyId: payload.companyId,
-          allowDuplicateExternalId: false
-        });
+        // Create the mapping for the new sales order. Without it a replay
+        // would import the order a second time.
+        const salesOrderMapping = await carbon
+          .from("externalIntegrationMapping")
+          .insert({
+            entityType: "salesOrder",
+            entityId: salesOrderId,
+            integration: "paperlessId",
+            externalId: orderData.uuid,
+            companyId: payload.companyId,
+            allowDuplicateExternalId: false
+          });
+        if (salesOrderMapping.error) {
+          logger.error("Failed to map the sales order to Paperless Parts", {
+            error: salesOrderMapping.error
+          });
+          await removeImportedSalesOrder(carbon, {
+            salesOrderId,
+            companyId: payload.companyId
+          });
+          result = {
+            success: false,
+            message: "Failed to map the sales order to Paperless Parts"
+          };
+          break;
+        }
 
         const [orderShipment, orderPayment] = await Promise.all([
           carbon.from("salesOrderShipment").insert([
@@ -708,7 +756,10 @@ export const paperlessPartsFunction = inngest.createFunction(
           logger.error("Failed to create shipment", {
             error: orderShipment.error
           });
-          await deleteSalesOrder(carbon, salesOrderId);
+          await removeImportedSalesOrder(carbon, {
+            salesOrderId,
+            companyId: payload.companyId
+          });
           result = {
             success: false,
             message: "Failed to create shipment"
@@ -719,7 +770,10 @@ export const paperlessPartsFunction = inngest.createFunction(
           logger.error("Failed to create payment", {
             error: orderPayment.error
           });
-          await deleteSalesOrder(carbon, salesOrderId);
+          await removeImportedSalesOrder(carbon, {
+            salesOrderId,
+            companyId: payload.companyId
+          });
           result = {
             success: false,
             message: "Failed to create payment"
@@ -743,10 +797,13 @@ export const paperlessPartsFunction = inngest.createFunction(
           logger.info("Order lines successfully created");
         } catch (error) {
           logger.error("Failed to insert order lines", { error });
-          await deleteSalesOrder(carbon, salesOrderId);
+          await removeImportedSalesOrder(carbon, {
+            salesOrderId,
+            companyId: payload.companyId
+          });
           result = {
             success: false,
-            message: "Failed to insert order lines"
+            message: `Failed to insert order lines: ${errorMessage(error)}`
           };
           break;
         }
@@ -838,16 +895,8 @@ async function getCustomerShipping(
     .single();
 }
 
-async function deleteQuote(client: SupabaseClient<Database>, quoteId: string) {
-  return client.from("quote").delete().eq("id", quoteId);
-}
-
-async function deleteSalesOrder(
-  client: SupabaseClient<Database>,
-  salesOrderId: string
-) {
-  return client.from("salesOrder").delete().eq("id", salesOrderId);
-}
+const errorMessage = (error: unknown) =>
+  error instanceof Error ? error.message : String(error);
 
 async function upsertExternalLink(
   client: SupabaseClient<Database>,
