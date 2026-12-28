@@ -4191,6 +4191,8 @@ export const copyItemMethodToQuoteMaterial = defineServiceFn({
 
 const quoteMaterialInput = z.object({
   ...quoteMaterialValidator.shape,
+  // An API caller clears the count with null, as the methods reference says.
+  partsPerUnit: z.number().int().min(1).nullable().optional(),
   kit: z.boolean().default(false),
   quoteId: z.string(),
   quoteLineId: z.string(),

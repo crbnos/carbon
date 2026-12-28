@@ -785,7 +785,9 @@ function MaterialForm({
     saveDraft({
       itemType: value as MethodItemType,
       itemId: "",
-      description: ""
+      description: "",
+      quantity: 1,
+      partsPerUnit: undefined
     });
 
     setItemData({

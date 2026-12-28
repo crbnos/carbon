@@ -137,6 +137,101 @@ test("a quote line with a material of 72 parts to the sheet is priced at the cos
   expect(Number(price.unitPrice)).toBe(2.5684);
 });
 
+// The form sends no partsPerUnit once the field is emptied, and an API caller
+// sends null: either way the line goes back to the quantity it is given.
+test.for([
+  ["left out", {}],
+  ["null", { partsPerUnit: null }]
+] as const)(
+  "a quote material updated with parts per unit %s keeps the quantity it is given",
+  async ([, cleared], { as, company }) => {
+    const quote = await quoteOfHundred(company);
+    expect(
+      (await sales.createQuoteMaterial(as.system(), quote.sheet)).isOk()
+    ).toBe(true);
+    const { id } = await company.db
+      .selectFrom("quoteMaterial")
+      .select("id")
+      .where("quoteLineId", "=", quote.quoteLineId)
+      .where("companyId", "=", company.companyId)
+      .executeTakeFirstOrThrow();
+    const { partsPerUnit: _, ...sheet } = quote.sheet;
+
+    const updated = await sales.updateQuoteMaterial(as.system(), {
+      ...sheet,
+      ...cleared,
+      id,
+      quantity: 0.2
+    });
+
+    expect(updated.isOk()).toBe(true);
+    const row = await company.db
+      .selectFrom("quoteMaterial")
+      .select(["partsPerUnit", "quantity"])
+      .where("id", "=", id)
+      .executeTakeFirstOrThrow();
+    expect({ ...row, quantity: exact(row.quantity) }).toEqual({
+      partsPerUnit: null,
+      quantity: 0.2
+    });
+  }
+);
+
+test("a method material updated with parts per unit null keeps the quantity it is given", async ({
+  as,
+  company
+}) => {
+  const sheetId = await addPart(company, "sheet");
+  const { id: makeMethodId } = await company.db
+    .selectFrom("makeMethod")
+    .select("id")
+    .where("itemId", "=", company.assemblyId)
+    .where("companyId", "=", company.companyId)
+    .executeTakeFirstOrThrow();
+  const line = {
+    makeMethodId,
+    order: 1,
+    itemType: "Material" as const,
+    methodType: "Pull from Inventory" as const,
+    sourcingType: "Specified" as const,
+    itemId: sheetId,
+    unitOfMeasureCode: "EA"
+  };
+  expect(
+    (
+      await items.createMethodMaterial(as.system(), {
+        ...line,
+        quantity: 1,
+        partsPerUnit: 72
+      })
+    ).isOk()
+  ).toBe(true);
+  const { id } = await company.db
+    .selectFrom("methodMaterial")
+    .select("id")
+    .where("makeMethodId", "=", makeMethodId)
+    .where("itemId", "=", sheetId)
+    .executeTakeFirstOrThrow();
+
+  const updated = await items.updateMethodMaterial(as.system(), {
+    ...line,
+    id,
+    quantity: 0.2,
+    partsPerUnit: null
+  });
+
+  expect(updated.isOk()).toBe(true);
+  const row = await company.db
+    .selectFrom("methodMaterial")
+    .select(["partsPerUnit", "quantity"])
+    .where("id", "=", id)
+    .executeTakeFirstOrThrow();
+  expect({ ...row, quantity: exact(row.quantity) }).toEqual({
+    partsPerUnit: null,
+    quantity: 0.2
+  });
+});
+
 test("createQuoteMaterial called through MCP with parts per unit 72 saves both columns", async ({
   client,
   company

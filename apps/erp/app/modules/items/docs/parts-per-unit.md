@@ -6,12 +6,12 @@ How many parts one unit of a material makes, such as 72 parts from one sheet, on
 
 ```bash
 # The quantity helpers
-cd packages/utils && pnpm exec vitest list src/items.test.ts -t partsPerUnitQuantity
-cd packages/ee && pnpm exec vitest list src/paperless-parts -t materialLineFromPartsPerSheet
+(cd packages/utils && pnpm exec vitest list src/items.test.ts -t partsPerUnitQuantity)
+(cd packages/ee && pnpm exec vitest list src/paperless-parts -t materialLineFromPartsPerSheet)
 # The trigger and the check, in SQL (runs under crbn test)
 grep -o "expect('[^']*'" tests/integration/sql/parts-per-unit-quantity.test.sql
 # The copies, the quote price and the published operation
-cd tests && pnpm exec vitest list integration/production/parts-per-unit-copy integration/sales/quote-material-parts-per-unit integration/integrations/onshape-bom-parts-per-unit
+(cd tests && pnpm exec vitest list integration/production/parts-per-unit-copy integration/sales/quote-material-parts-per-unit integration/integrations/onshape-bom-parts-per-unit)
 # The quote form, in the browser
 grep -o 'test("[^"]*"' tests/e2e/sales/quote-material-parts-per-unit.e2e.ts
 ```

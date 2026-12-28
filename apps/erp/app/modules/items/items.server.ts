@@ -5278,7 +5278,7 @@ export const createMethodMaterial = defineServiceFn({
     itemId: z.string().optional(),
     methodOperationId: z.string().optional(),
     quantity: z.number().min(0),
-    partsPerUnit: z.number().int().min(1).optional(),
+    partsPerUnit: z.number().int().min(1).nullable().optional(),
     unitOfMeasureCode: z.string().min(1),
     storageUnitIds: z.record(z.string(), z.unknown()).nullable().optional(),
     customFields: customFieldValues.optional()
@@ -5340,7 +5340,7 @@ export const updateMethodMaterial = defineServiceFn({
       itemId: z.string().optional(),
       methodOperationId: z.string().optional(),
       quantity: z.number().min(0),
-      partsPerUnit: z.number().int().min(1).optional(),
+      partsPerUnit: z.number().int().min(1).nullable().optional(),
       unitOfMeasureCode: z.string().min(1),
       storageUnitIds: z.record(z.string(), z.unknown()).nullable().optional(),
       customFields: customFieldValues.optional()

@@ -3164,7 +3164,7 @@ const jobMaterialInput = z.object({
   kit: z.boolean(),
   order: z.number().min(0),
   quantity: z.number().min(0),
-  partsPerUnit: z.number().int().min(1).optional(),
+  partsPerUnit: z.number().int().min(1).nullable().optional(),
   requiresBatchTracking: z.boolean(),
   requiresSerialTracking: z.boolean(),
   unitCost: z.number().min(0),
