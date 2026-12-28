@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { createApp } from "@carbon/testing/helpers";
-import { parseDate } from "@internationalized/date";
+import { endOfMonth, parseDate } from "@internationalized/date";
 import { fullMonthOf, inDays, thisMonthStart } from "../records/made-up.ts";
 import { expect, test } from "../test.ts";
 
@@ -88,8 +88,22 @@ test.describe("accounting.activation", () => {
     await deposit.click();
     await page.getByRole("checkbox", { name: /Select Transaction/ }).click();
     await ui.press("Match Selected", { saves: true });
+    await ui.press("Complete Reconciliation");
+    await dialog.press("Complete Reconciliation", { saves: true });
+    await ui.sees("Completed");
+    await page.reload();
+    await ui.sees("Completed");
     await expect(
-      page.getByRole("button", { name: "Complete Reconciliation" })
-    ).toBeEnabled();
+      page.getByRole("button", { name: "Match Selected" })
+    ).toHaveCount(0);
+    await app.goto("/x/accounting/periods");
+    await ui.press(fullMonthOf(inDays(0)));
+    // A statement through today covers this period only on its last day.
+    const statementDate = parseDate(inDays(0));
+    await ui
+      .in("row", { holding: "Reconcile bank accounts" })
+      .sees(
+        statementDate.compare(endOfMonth(statementDate)) === 0 ? "Done" : "Open"
+      );
   });
 });

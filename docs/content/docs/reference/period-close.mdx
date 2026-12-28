@@ -66,7 +66,7 @@ The seeded checks, from `computePeriodReadiness`:
 | --- | --- | --- |
 | Post pending operational documents | Blocker | Unposted receipts, shipments, invoices, payments or memos would post into this period. |
 | Post or re-date draft journal entries | Blocker | Draft journal entries are dated in this period. |
-| Reconcile bank accounts | Blocker | An active bank account with **Require Reconciliation** enabled has neither an opening statement nor a **"Completed"** reconciliation dated on or after period end. This check passes automatically when external posting sync is enabled. |
+| Reconcile bank accounts | Blocker | An active bank with **Require Reconciliation** enabled needs coverage through period end. An opening statement can cover the period. Otherwise the latest completed reconciliation must cover the period and still agree with the ledger. External posting sync makes this check pass automatically. |
 | Trial balance in balance for the period | Blocker | Any posted journal has unequal debits and credits. |
 | Post depreciation runs covering the period | Warning | Depreciation is due for this period or a Draft depreciation run ends in it. |
 | Recognize revenue for the period | Warning | Revenue is due by period end or is held in a Draft recognition run. |
@@ -78,7 +78,9 @@ The seeded checks, from `computePeriodReadiness`:
 | Timesheets complete | Warning | In DCAA timekeeping mode, entries remain unposted or scheduled work days have no time entered. It passes in Standard mode. |
 | Invoice shipped sales orders | Warning | A sales order shipment posted in this period has net shipped quantity not covered by cumulative posted invoice quantity by period end. Partial invoicing leaves the task Open. Posted uninvoiced returns reduce the quantity to bill, except returns for service or warranty. Those returns do not reduce it, so the warning may remain Open after they post. Invoice coverage applies to the oldest shipments first. |
 
-To clear **Reconcile bank accounts**, go to **Accounting → Banking → Bank Reconciliations**. Match the statement transactions and select **Complete Reconciliation**. A reconciliation still **"In Progress"** leaves the check open.
+To clear **Reconcile bank accounts**, go to **Accounting → Banking → Bank Reconciliations**. [Match the statement transactions](/docs/reference/accounting#bank-accounts-and-reconciliation) and select **Complete Reconciliation**. A statement through March 20 cannot clear the March 31 close.
+
+Carbon checks the ledger again at close. If a backdated adjustment changed the opening balance, review the posting. If it belongs among the outstanding opening items, reopen the first reconciliation while it is still the latest one, carry forward the missing items and complete it again.
 
 The remaining three seeded tasks are **Lock the period**, **Review negative on-hand inventory** and **Review financial statements**, all Actions. **Close Period** is the final close action, not a seeded checklist task. Checks that do not apply to the company pass automatically. A run preview error keeps the affected run check Open.
 

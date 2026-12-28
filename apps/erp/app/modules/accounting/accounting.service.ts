@@ -4330,38 +4330,39 @@ export type PeriodCloseUnpostedDocument = {
 
 const UNPOSTED_DOCUMENT_LIMIT = 25;
 
-async function countUnreconciledBankAccounts(
+function requiredBankAccountsAtClose(
   db: Kysely<KyselyDatabase>,
   companyId: string,
   endDate: string
 ) {
-  const { count } = await db
-    .selectFrom("bankAccount as bank")
-    .select((eb) => eb.fn.countAll().as("count"))
-    .where("bank.companyId", "=", companyId)
-    .where("bank.active", "=", true)
-    .where("bank.reconciliationRequired", "=", true)
-    // The opening statement already covers its date and all earlier periods.
-    .where((eb) =>
-      eb.or([
-        eb("bank.openingStatementDate", "is", null),
-        eb("bank.openingStatementDate", "<", endDate)
-      ])
-    )
-    .where(({ not, exists, selectFrom }) =>
-      not(
-        exists(
-          selectFrom("bankReconciliation as r")
-            .select("r.id")
+  return (
+    db
+      .selectFrom("bankAccount as bank")
+      .leftJoinLateral(
+        (eb) =>
+          eb
+            .selectFrom("bankReconciliation as r")
+            .select(["r.statementDate", "r.endingStatementBalance"])
             .whereRef("r.companyId", "=", "bank.companyId")
             .whereRef("r.bankAccountId", "=", "bank.id")
             .where("r.status", "=", "Completed")
             .where("r.statementDate", ">=", endDate)
-        )
+            .orderBy("r.statementDate", "desc")
+            .limit(1)
+            .as("covered"),
+        (join) => join.onTrue()
       )
-    )
-    .executeTakeFirstOrThrow();
-  return Number(count);
+      .where("bank.companyId", "=", companyId)
+      .where("bank.active", "=", true)
+      .where("bank.reconciliationRequired", "=", true)
+      // The opening statement already covers its date and all earlier periods.
+      .where((eb) =>
+        eb.or([
+          eb("bank.openingStatementDate", "is", null),
+          eb("bank.openingStatementDate", "<", endDate)
+        ])
+      )
+  );
 }
 
 /**
@@ -5310,9 +5311,45 @@ export async function computePeriodReadiness(
     draftDepreciationRuns
   });
 
-  const unreconciledBanks = externalGlSync.postingSyncEnabled
-    ? 0
-    : await countUnreconciledBankAccounts(db, companyId, endDate);
+  let unreconciledBanks = 0;
+  if (!externalGlSync.postingSyncEnabled) {
+    const { count } = await requiredBankAccountsAtClose(db, companyId, endDate)
+      .select((eb) => eb.fn.countAll().as("count"))
+      // A journal can still post after completion. Recheck the book and adjusted
+      // statement under the close lock, rounding each total once as in the workspace.
+      .where((eb) =>
+        eb.or([
+          eb("covered.statementDate", "is", null),
+          sql<boolean>`NOT EXISTS (
+        SELECT 1 FROM "company" c
+        JOIN "account" a ON a."companyGroupId" = c."companyGroupId" AND a.id = bank."glAccountId"
+        JOIN "currency" cur ON cur."companyGroupId" = c."companyGroupId" AND cur.code = bank."currencyCode"
+        CROSS JOIN LATERAL (
+          SELECT coalesce(sum(l.amount), 0) AS book,
+            coalesce(sum(l.amount) FILTER (WHERE
+              (bank."openingStatementDate" IS NULL OR j."postingDate" > bank."openingStatementDate" OR i.id IS NOT NULL)
+              AND cleared.id IS NULL), 0) AS outstanding
+          FROM "journalLine" l
+          JOIN "journal" j ON j."companyId" = l."companyId" AND j.id = l."journalId"
+          LEFT JOIN "accountingCutoverBankItem" i ON i."companyId" = l."companyId"
+            AND i."bankAccountId" = bank.id AND i."journalLineId" = l.id
+          LEFT JOIN "bankReconciliationMatchJournalLine" m ON m."companyId" = l."companyId" AND m."journalLineId" = l.id
+          LEFT JOIN "bankReconciliationMatch" g ON g."companyId" = m."companyId" AND g.id = m."matchId"
+          LEFT JOIN "bankReconciliation" cleared ON cleared."companyId" = g."companyId"
+            AND cleared.id = g."bankReconciliationId" AND cleared."statementDate" <= covered."statementDate"
+          WHERE l."companyId" = bank."companyId" AND l."accountId" = bank."glAccountId"
+            AND j.status IN (${sql.join(GL_JOURNAL_STATUSES)}) AND j."postingDate" <= covered."statementDate"
+        ) totals
+        WHERE c.id = bank."companyId"
+          AND round(totals.book, cur."decimalPlaces") =
+              round(totals.outstanding + covered."endingStatementBalance" *
+                CASE WHEN a.class = 'Liability' THEN -1 ELSE 1 END, cur."decimalPlaces")
+      )`
+        ])
+      )
+      .executeTakeFirstOrThrow();
+    unreconciledBanks = Number(count);
+  }
 
   // Read last, and only in DCAA mode (see the helper).
   const timesheets = await getPeriodTimesheetReadiness(
@@ -25877,7 +25914,7 @@ export async function importOpeningUnclearedBankItems(
   } else if (journalLineIds && settings.accountingCutoverDate) {
     const completed = await bankReconciliations(ctx, bankAccountId)
       .select("id")
-      .where("completedAt", "is not", null)
+      .where("status", "=", "Completed")
       .executeTakeFirst();
     if (completed)
       throw new RuleError({
@@ -26289,10 +26326,7 @@ async function reconciliationContext(
     .orderBy("j.postingDate")
     .orderBy("l.id")
     .execute();
-  const canSelectOpening =
-    isFirst &&
-    !reconciliation.completedAt &&
-    reconciliation.status === "In Progress";
+  const canSelectOpening = isFirst && reconciliation.status === "In Progress";
   const pageSize = 100;
   const opening =
     key.openingPage && canSelectOpening

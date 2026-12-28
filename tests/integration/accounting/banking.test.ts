@@ -23,7 +23,10 @@ import {
   unmatchBankReconciliationGroup,
   upsertBankAccount
 } from "~/modules/accounting/accounting.server";
-import { activateAccounting } from "~/modules/accounting/accounting.service";
+import {
+  activateAccounting,
+  computePeriodReadiness
+} from "~/modules/accounting/accounting.service";
 import { invokePosting } from "~/modules/shared/shared.service";
 
 async function fixture(db: Db) {
@@ -460,6 +463,80 @@ test("a zero statement difference cannot hide an opening balance missing from th
     (await getBankReconciliation(ctx, key)).unwrap().summary
   ).toMatchObject({ difference: 0, bookVariance: 1, isBalanced: false });
   expect((await completeBankReconciliation(ctx, key)).isErr()).toBe(true);
+});
+
+test("a late posting before the register opening blocks close until it is carried forward on the reopened statement", async ({
+  db,
+  client
+}) => {
+  const {
+    ctx,
+    group,
+    key,
+    account,
+    sales,
+    companyId,
+    cutoverDate,
+    today,
+    beforeCutover
+  } = await openReconciliation(db);
+  (await matchBankReconciliationLines(ctx, group)).unwrap();
+  (await completeBankReconciliation(ctx, key)).unwrap();
+  const check = async () => {
+    const empty = { count: 0, amount: 0, error: null };
+    const { checks } = await computePeriodReadiness(
+      client,
+      db,
+      companyId,
+      cutoverDate,
+      today,
+      { revenue: empty, lease: empty, depreciation: empty }
+    );
+    return checks.find(
+      (c) => c.autoCheckKey === "bank-reconciliation-complete"
+    );
+  };
+  expect(await check()).toMatchObject({ failing: false });
+  const journal = await db
+    .insertInto("journal")
+    .values({
+      companyId,
+      journalEntryId: "PRIOR",
+      status: "Posted",
+      sourceType: "Manual",
+      postingDate: beforeCutover,
+      createdBy: USER
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  const [deposit] = await db
+    .insertInto("journalLine")
+    .values(
+      [account.glAccountId, sales].map((accountId) => ({
+        companyId,
+        journalId: journal.id,
+        journalLineReference: journal.id,
+        accountId,
+        amount: 10,
+        quantity: 1
+      }))
+    )
+    .returning("id")
+    .execute();
+  expect(
+    (await getBankReconciliation(ctx, key)).unwrap().summary.bookVariance
+  ).toBe(-10);
+  expect(await check()).toMatchObject({ failing: true, count: 1 });
+  (await reopenBankReconciliation(ctx, key)).unwrap();
+  (
+    await importOpeningUnclearedBankItems(ctx, {
+      bankAccountId: key.bankAccountId,
+      journalLineIds: [deposit!.id],
+      dryRun: false
+    })
+  ).unwrap();
+  (await completeBankReconciliation(ctx, key)).unwrap();
+  expect(await check()).toMatchObject({ failing: false });
 });
 
 test("an opening difference explained by 501 checks is carried forward in one balanced selection", async ({
