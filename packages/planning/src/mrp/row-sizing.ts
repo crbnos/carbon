@@ -140,6 +140,22 @@ export type DeriveChangeActionsInput = {
   toleranceDays: number;
   todayDate: string;
   /**
+   * The most days an order may land after a need and still cover it
+   * (`companySettings.reschedulePullInLimitDays`). An order further away is
+   * left on its date for the needs of its own weeks, and the earlier need is
+   * new supply's. SAP's rescheduling horizon. Absent or null: no limit.
+   *
+   * Only when new supply could arrive first: an order landing no later than
+   * a new one could (`earliestNewSupplyDate`, and today plus the lead time)
+   * is the need's best cover at any distance, and keeps its Expedite.
+   */
+  pullInLimitDays?: number | null;
+  /**
+   * The first date a NEW order can arrive (the start of the first week the
+   * time fence lets one into). Absent: today plus the lead time.
+   */
+  earliestNewSupplyDate?: string;
+  /**
    * How the item's policy sizes one order (`orderSizingRules`). A Decrease
    * never takes an order below its minimum or off a whole multiple — a Fixed
    * Reorder Quantity order stays a multiple of that quantity. Absent: none.
@@ -192,6 +208,82 @@ function daysLate(
   );
 }
 
+/** The pull-in limit a company's planning starts with. */
+export const DEFAULT_PULL_IN_LIMIT_DAYS = 14;
+
+/**
+ * A company's pull-in limit from its settings row: its value, null for no
+ * limit, the default when the row is missing.
+ */
+export function pullInLimitOf(
+  settings: { reschedulePullInLimitDays: number | null } | undefined
+): number | null {
+  if (!settings) return DEFAULT_PULL_IN_LIMIT_DAYS;
+  const days = settings.reschedulePullInLimitDays;
+  return days === null ? null : Math.max(0, Number(days) || 0);
+}
+
+/** The pull-in limit as the coverage walk reads it (`pullInLimitDays`). */
+type PullIn = {
+  limitDays: number;
+  todayDate: string;
+  /** No new order arrives before this: an order landing by then is kept. */
+  earliestNewArrival: string;
+};
+
+/**
+ * The pull-in limit for the walk, or undefined for no limit. A new order
+ * arrives a lead time from today at the earliest, and no sooner than the
+ * time fence lets it (`earliestNewSupplyDate`).
+ */
+function pullInOf(input: {
+  pullInLimitDays?: number | null;
+  toleranceDays: number;
+  todayDate: string;
+  leadTimeDays?: number;
+  earliestNewSupplyDate?: string;
+}): PullIn | undefined {
+  if (input.pullInLimitDays === undefined || input.pullInLimitDays === null) {
+    return undefined;
+  }
+  const byLeadTime = addDays(
+    input.todayDate,
+    Math.max(input.leadTimeDays ?? 0, 0)
+  );
+  return {
+    // A limit under the tolerance would turn away an order the tolerance
+    // calls on time: such an order is neither expedited nor replaced.
+    limitDays: Math.max(input.pullInLimitDays, input.toleranceDays),
+    todayDate: input.todayDate,
+    earliestNewArrival: input.earliestNewSupplyDate
+      ? laterDate(byLeadTime, input.earliestNewSupplyDate)
+      : byLeadTime
+  };
+}
+
+/**
+ * The order lands too far after the need to cover it: more than the limit,
+ * and later than a new order could arrive. The need is then new supply's.
+ */
+function isBeyondPullIn(
+  order: OpenSupplyOrder,
+  need: { startDate: string },
+  pullIn: PullIn
+): boolean {
+  return (
+    daysLate(order, need, pullIn.todayDate) > pullIn.limitDays &&
+    daysBetween(order.dueDate, pullIn.earliestNewArrival) > 0
+  );
+}
+
+type CoverageInput = Pick<
+  DeriveChangeActionsInput,
+  "onHand" | "demandPeriods" | "openOrders" | "periods" | "policyFloor"
+> & {
+  /** Absent: an order covers a need at any distance. */
+  pullIn?: PullIn;
+};
+
 type OrderCoverage = {
   order: OpenSupplyOrder;
   consumed: number;
@@ -204,14 +296,16 @@ type OrderCoverage = {
  * projection read: the policy floor first (it is needed now), then demand,
  * each drawing down on-hand first, then the earliest open orders. The first
  * requirement an order covers is its need date.
+ *
+ * With a pull-in limit, an order landing more than the limit after a need
+ * does not cover it when a new order could arrive sooner: the walk leaves
+ * that shortfall to new supply and the order to the needs of its own weeks.
+ * The orders are in date order, so the first one too far away means every
+ * later one is too.
  */
-function walkOrderCoverage(
-  input: Pick<
-    DeriveChangeActionsInput,
-    "onHand" | "demandPeriods" | "openOrders" | "periods" | "policyFloor"
-  >
-): OrderCoverage[] {
-  const { onHand, demandPeriods, openOrders, periods, policyFloor } = input;
+function walkOrderCoverage(input: CoverageInput): OrderCoverage[] {
+  const { onHand, demandPeriods, openOrders, periods, policyFloor, pullIn } =
+    input;
 
   // An order due after the last planning week is outside what this walk can
   // judge: the demand it was raised for is not loaded (MRP plans further out
@@ -247,6 +341,11 @@ function walkOrderCoverage(
         cursor++;
         continue;
       }
+      if (need && pullIn && isBeyondPullIn(state.order, need, pullIn)) {
+        // new supply covers what is still short here
+        balance = 0;
+        break;
+      }
       const take = Math.min(available, -balance);
       state.consumed += take;
       balance += take;
@@ -274,10 +373,7 @@ function walkOrderCoverage(
  * dated need (unneeded, or holding only the policy floor) are absent.
  */
 export function firstNeedPeriodByOrder(
-  input: Pick<
-    DeriveChangeActionsInput,
-    "onHand" | "demandPeriods" | "openOrders" | "periods" | "policyFloor"
-  >,
+  input: CoverageInput,
   /**
    * With these, a FROZEN order late by more than the tolerance is left out:
    * it gets no Expedite, so it lands when it lands, and the projection must
@@ -329,7 +425,7 @@ export function deriveChangeActions(
   const periodFor = (dateIso: string): { id: string; startDate: string } =>
     periods[weekIndexOn(periods, dateIso)] ?? { id: "", startDate: dateIso };
 
-  const orders = walkOrderCoverage(input);
+  const orders = walkOrderCoverage({ ...input, pullIn: pullInOf(input) });
 
   const actions: ChangeCandidate[] = [];
   for (const { order, consumed, holdsFloor, firstNeed } of orders) {
@@ -746,6 +842,8 @@ export type RowSizingInput = {
   preferredSupplierId: string | null;
   toleranceDays: number;
   todayDate: string;
+  /** `DeriveChangeActionsInput.pullInLimitDays`. */
+  pullInLimitDays?: number | null;
   /**
    * The first period a NEW order can arrive in (a planning time fence). Each
    * earlier period is sized on the stock it will have then: a shortfall no
@@ -753,6 +851,12 @@ export type RowSizingInput = {
    * as it stands.
    */
   earliestNewSupplyIndex?: number;
+  /**
+   * The first date a NEW order can arrive (the fence end plus the lead
+   * time). The pull-in limit keeps an order landing by then: it is the
+   * need's best cover. Unset: the start of `earliestNewSupplyIndex`'s week.
+   */
+  earliestNewSupplyDate?: string;
 };
 
 export type RowSizingResult = {
@@ -821,7 +925,17 @@ export function sizeRowSupply(input: RowSizingInput): RowSizingResult {
       quantity: demandByPeriod.get(p.id) ?? 0
     }));
 
-  const coverageInput = {
+  const earliestNewSupplyDate =
+    input.earliestNewSupplyDate ??
+    (input.earliestNewSupplyIndex !== undefined
+      ? periods[input.earliestNewSupplyIndex]?.startDate
+      : undefined);
+  const coverageInput: CoverageInput = {
+    pullIn: pullInOf({
+      ...input,
+      leadTimeDays: Number(policy.leadTime) || 0,
+      earliestNewSupplyDate
+    }),
     onHand: input.onHand + drawTotal,
     demandPeriods,
     openOrders,
@@ -875,6 +989,8 @@ export function sizeRowSupply(input: RowSizingInput): RowSizingResult {
     ...coverageInput,
     toleranceDays,
     todayDate,
+    pullInLimitDays: input.pullInLimitDays,
+    earliestNewSupplyDate,
     orderRules,
     leadTimeDays: leadTime
   });

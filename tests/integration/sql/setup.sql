@@ -53,13 +53,15 @@ INSERT INTO "workflowVersion" (id, "workflowId", "versionNumber", "companyId", "
 -- Where a trigger sends an event; pg_net only queues it, and the test rolls back.
 SELECT vault.create_secret('http://127.0.0.1:9/e/test', 'inngest_event_url')
  WHERE NOT EXISTS (SELECT 1 FROM vault.secrets WHERE name = 'inngest_event_url');
--- Realtime makes a partition a day; no Realtime runs here. The snapshot keeps
--- the days Realtime made when it was built, so a day after the last of them a
--- broadcast has nowhere to go and realtime.send only warns: catch every day.
+-- Realtime makes a partition a day; no Realtime runs here. The snapshot's base
+-- holds the ones Realtime made when it was built, the day before to three days
+-- after, so a later day has none: a broadcast goes to the default partition.
 DO $partition$
 BEGIN
-  IF (SELECT partdefid FROM pg_partitioned_table
-       WHERE partrelid = 'realtime.messages'::regclass) = 0 THEN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_partitioned_table
+    WHERE partrelid = 'realtime.messages'::regclass AND partdefid <> 0
+  ) THEN
     CREATE TABLE realtime.messages_sql_tests PARTITION OF realtime.messages DEFAULT;
   END IF;
 END;

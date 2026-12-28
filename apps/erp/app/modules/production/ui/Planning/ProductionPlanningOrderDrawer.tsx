@@ -64,6 +64,7 @@ import {
 } from "~/modules/production/ui/Planning/useDrawerOrders";
 import { useJobPlanningRelease } from "~/modules/production/ui/Planning/useJobPlanningRelease";
 import { usePastStartToast } from "~/modules/production/ui/Planning/usePastStartToast";
+import { useSuggestedPlannedOrders } from "~/modules/production/ui/Planning/useSuggestedPlannedOrders";
 import type { loader as openJobsLoader } from "~/routes/api+/production.planning-open-jobs";
 import type { action as bulkUpdateAction } from "~/routes/x+/production+/planning.update";
 import { path } from "~/utils/path";
@@ -144,12 +145,19 @@ type ProductionPlanningOrderDrawerProps = {
   /** Bumped by the grid each time it drops a row's draft (an Apply on a
    *  planned order re-runs MRP): closes a cell editor left open. */
   draftVersion?: number;
-  /** The item's Make planned orders, as the Planned Orders section reads
+  /** The item's Make planned orders, as the drawer reads
    *  them: the suggested jobs stand for them. */
   onPlannedOrdersLoaded: (
     item: ProductionPlanningItem,
     orders: DrawerPlannedOrder[]
   ) => void;
+  /** The suggested jobs MRP offers the row, before the planner's draft: the
+   *  planned orders they stand for keep their Firm / Unfirm there. */
+  suggestedOrders: ProductionOrder[];
+  /** The row's planned orders the page holds, as the drawer read them. */
+  reportedPlannedOrders: DrawerPlannedOrder[] | undefined;
+  /** The planner changed the row's suggested jobs (a draft). */
+  hasDraft: boolean;
   locationId: string;
   periods: { id: string; startDate: string; endDate: string }[];
   isOpen: boolean;
@@ -171,6 +179,9 @@ export const ProductionPlanningOrderDrawer = memo(
     onPlanReran,
     draftVersion = 0,
     onPlannedOrdersLoaded,
+    suggestedOrders,
+    hasDraft,
+    reportedPlannedOrders,
     locationId,
     periods,
     isOpen,
@@ -185,7 +196,7 @@ export const ProductionPlanningOrderDrawer = memo(
       bumpSuggestionsVersion,
       reseedSuggestions,
       onPlannedOrdersRead,
-      // an action on a planned order sits on its row in the Planned Orders grid
+      // an action on a planned order sits on its row in Not being ordered
       orderActions: jobActions
     } = useDrawerSuggestions({
       row,
@@ -248,6 +259,34 @@ export const ProductionPlanningOrderDrawer = memo(
     // Bumped after a Draft job is planned or released here, or an order is
     // placed, to read the list again.
     const [openJobsVersion, setOpenJobsVersion] = useState(0);
+
+    // ── Planned orders: Firm / Unfirm on the suggested jobs that stand for
+    // one, and the item's other planned orders below them ──────────────────
+    const {
+      plannedOrders,
+      firm: suggestedFirm,
+      suggestedIds,
+      orders: drawerOrders,
+      shownOrders,
+      stopDraft
+    } = useSuggestedPlannedOrders<ProductionPlanningItem, ProductionOrder>({
+      isOpen,
+      row,
+      orderType: "Make",
+      locationId,
+      todayIso: locationToday,
+      suggestedOrders,
+      orders,
+      hasDraft,
+      setOrders,
+      reseed: reseedAfterReplan,
+      refreshKey: openJobsVersion,
+      onOrdersLoaded: onPlannedOrdersRead,
+      reportedOrders: reportedPlannedOrders,
+      actions,
+      actionHandlers,
+      isOrdering: fetcher.state !== "idle"
+    });
 
     // Only while open: the drawer stays mounted on its last item so it can
     // slide out.
@@ -501,8 +540,12 @@ export const ProductionPlanningOrderDrawer = memo(
     );
 
     const onSuggestedOrdersChange = useCallback(
-      (next: ProductionOrder[]) => setOrders(row, next),
-      [row, setOrders]
+      (next: ProductionOrder[]) => {
+        // the planner's own rows now: a later plan no longer rebuilds them
+        stopDraft();
+        setOrders(row, next);
+      },
+      [row, setOrders, stopDraft]
     );
 
     // "N More After <fence>": move this row's fence out to the last suggested
@@ -546,12 +589,15 @@ export const ProductionPlanningOrderDrawer = memo(
           isASAP: false,
           periodId: periods[0].id
         };
+        stopDraft();
         setOrders(row, [...orders, newOrder]);
       }
-    }, [row, orders, setOrders, periods, locationToday]);
+    }, [row, orders, setOrders, periods, locationToday, stopDraft]);
 
     const onSubmit = useCallback(
       (id: string, orders: ProductionOrder[]) => {
+        // the order converts planned orders: what is left is a new plan
+        stopDraft();
         const ordersWithPeriods = orders.map((order) => {
           // If no due date or due date is before first period, use first period
           return {
@@ -580,7 +626,7 @@ export const ProductionPlanningOrderDrawer = memo(
           encType: "application/json"
         });
       },
-      [fetcher, locationId, periods, row.planningSegmentId]
+      [fetcher, locationId, periods, row.planningSegmentId, stopDraft]
     );
 
     // Memoize drawer content
@@ -612,22 +658,6 @@ export const ProductionPlanningOrderDrawer = memo(
               />
 
               <DeferredDrawerSections>
-                <DrawerPlannedOrders
-                  title={<Trans>Planned Orders</Trans>}
-                  isOpen={isOpen}
-                  itemId={row.id ?? ""}
-                  locationId={locationId}
-                  planningSegmentId={row.planningSegmentId}
-                  orderType="Make"
-                  updatePath={path.to.bulkUpdateProductionPlanning}
-                  todayIso={locationToday}
-                  actions={actions}
-                  actionHandlers={actionHandlers}
-                  refreshKey={openJobsVersion}
-                  onOrdersLoaded={onPlannedOrdersRead}
-                  onReplanned={reseedAfterReplan}
-                />
-
                 <SuggestedOrdersGrid<ProductionOrder>
                   title={<Trans>Suggested Jobs</Trans>}
                   titleAction={
@@ -640,7 +670,7 @@ export const ProductionPlanningOrderDrawer = memo(
                       />
                     )
                   }
-                  orders={orders}
+                  orders={shownOrders}
                   leadTime={row.leadTime ?? 0}
                   todayIso={locationToday}
                   quantityHeader={t`Quantity`}
@@ -648,6 +678,17 @@ export const ProductionPlanningOrderDrawer = memo(
                   resetKey={suggestionsVersion + draftVersion}
                   onChange={onSuggestedOrdersChange}
                   onAdd={onAddOrder}
+                  firm={suggestedFirm}
+                />
+
+                <DrawerPlannedOrders
+                  title={<Trans>Not being ordered</Trans>}
+                  plannedOrders={plannedOrders}
+                  suggestedIds={suggestedIds}
+                  horizonDate={horizonDate}
+                  todayIso={locationToday}
+                  actions={actions}
+                  actionHandlers={actionHandlers}
                 />
 
                 <OpenOrdersGrid
@@ -684,9 +725,9 @@ export const ProductionPlanningOrderDrawer = memo(
             </Button>
             <Button
               variant="primary"
-              onClick={() => onSubmit(row.id, orders)}
-              disabled={fetcher.state !== "idle" || orders.length === 0}
-              isDisabled={fetcher.state !== "idle" || orders.length === 0}
+              onClick={() => onSubmit(row.id, drawerOrders)}
+              disabled={fetcher.state !== "idle" || drawerOrders.length === 0}
+              isDisabled={fetcher.state !== "idle" || drawerOrders.length === 0}
               isLoading={fetcher.state !== "idle"}
             >
               <Trans>Make</Trans>
@@ -696,7 +737,8 @@ export const ProductionPlanningOrderDrawer = memo(
       ),
       [
         row,
-        orders,
+        drawerOrders,
+        shownOrders,
         locationId,
         fetcher.state,
         onClose,
@@ -705,7 +747,6 @@ export const ProductionPlanningOrderDrawer = memo(
         onSuggestedOrdersChange,
         suggestionsVersion,
         draftVersion,
-        reseedAfterReplan,
         lastBeyondFenceDate,
         beyondFenceOrders,
         onIncludeBeyondFence,
@@ -716,15 +757,15 @@ export const ProductionPlanningOrderDrawer = memo(
         onOpenJobsChange,
         actionHandlers,
         actions,
-        isOpen,
         chartOrders,
         locationToday,
         horizonDate,
         isHorizonOverridden,
         onHorizonDateChange,
         horizonLabel,
-        openJobsVersion,
-        onPlannedOrdersRead,
+        plannedOrders,
+        suggestedFirm,
+        suggestedIds,
         t
       ]
     );

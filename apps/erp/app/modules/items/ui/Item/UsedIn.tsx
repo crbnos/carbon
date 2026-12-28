@@ -49,11 +49,11 @@ import {
   LuTruck
 } from "react-icons/lu";
 import { Link, useParams } from "react-router";
-import { z } from "zod";
 import { Hyperlink, MethodIcon } from "~/components";
 import { Confirm } from "~/components/Modals";
 import { LevelLine } from "~/components/TreeView";
 import { usePermissions } from "~/hooks";
+import { itemRevisionsValidator } from "~/modules/items/items.models";
 import { getNextRevision } from "~/modules/items/items.utils";
 import type { ChangeNoticeStatus as ChangeNoticeStatusType } from "~/modules/items/types";
 import ChangeNoticeStatus from "~/modules/items/ui/ChangeNotice/ChangeNoticeStatus";
@@ -144,15 +144,6 @@ export type UsedInNode = {
   }[];
 };
 
-const revisionValidator = z.array(
-  z.object({
-    id: z.string(),
-    revision: z.string(),
-    methodType: z.string(),
-    type: z.string()
-  })
-);
-
 export type JobMaterialUsage = {
   byMaterialId: Record<string, number>;
   byJobId: Record<string, number>;
@@ -185,13 +176,13 @@ export function UsedInTree({
   const jobQuantities = jobMaterialUsage?.byJobId ?? {};
 
   const revisions = (
-    revisionValidator.safeParse(revisionsJson)?.data ?? []
+    itemRevisionsValidator.safeParse(revisionsJson)?.data ?? []
   )?.map((r) => ({
     id: r.id,
     documentReadableId: getReadableIdWithRevision(itemReadableId, r.revision),
-    methodType: r.methodType,
+    methodType: r.methodType ?? undefined,
     type: r.type,
-    revision: r.revision
+    revision: r.revision ?? undefined
   }));
 
   return (

@@ -1761,13 +1761,9 @@ export async function getMaterials(
     })
     .or(`companyId.eq.${companyId},companyId.is.null`);
 
-  query = setSearchFilter(query, args.search, [
-    "readableIdWithRevision",
-    "name",
-    "description",
-    "supplierIds",
-    "mpn"
-  ]);
+  // A row's other columns are one item's; "searchText" holds every size's, so
+  // a search finds the material by any of its sizes.
+  query = setSearchFilter(query, args.search, ["searchText"]);
 
   if (args.supplierId) {
     query = query.contains("suppliers", [args.supplierId]);
