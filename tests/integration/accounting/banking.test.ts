@@ -1060,6 +1060,50 @@ test("only one undo can remove an unmatched file and release its transaction IDs
   });
 });
 
+for (const addNewLine of [false, true]) {
+  test(`a committed feed protects a CSV transaction from undo ${addNewLine ? "with a new line" : "on replay alone"}`, async ({
+    db
+  }) => {
+    const { ctx, account, line } = await fixture(db);
+    const { id: bankAccountId } = (
+      await upsertBankAccount(ctx, account)
+    ).unwrap();
+    const file = (
+      await importBankStatementFile(ctx, {
+        bankAccountId,
+        dryRun: false,
+        format: "CSV",
+        csvMapping: {
+          dateColumn: "Date",
+          amountColumn: "Amount",
+          externalIdColumn: "ID",
+          dateFormat: "ISO"
+        },
+        content: `Date,Amount,ID\n${line.transactionDate},${line.amount},${line.externalId}`
+      })
+    ).unwrap();
+    const lines = addNewLine ? [line, { ...line, externalId: "002" }] : [line];
+    const feed = (dryRun: boolean) =>
+      importBankStatementLines(ctx, { bankAccountId, lines, dryRun });
+    const removable = async () =>
+      (await getRemovableBankStatementImports(ctx, {})).unwrap();
+    (await feed(true)).unwrap();
+    expect(await removable()).toHaveLength(1);
+    expect((await feed(false)).unwrap()).toMatchObject({
+      skipped: 1,
+      imported: lines.length - 1
+    });
+    expect(await removable()).toEqual([]);
+    expect(
+      await deleteBankStatementImport(ctx, {
+        bankAccountId,
+        bankStatementId: file.bankStatementId!
+      })
+    ).toBeRefused("Rule");
+    expect((await feed(false)).unwrap().skipped).toBe(lines.length);
+  });
+}
+
 test("undo rejects feeds and keeps every line of a partly matched file", async ({
   db
 }) => {

@@ -7201,6 +7201,7 @@ export type Database = {
           createdBy: string;
           currencyCode: string;
           externalLineHash: string;
+          feedConfirmedAt: string | null;
           id: string;
           matchStatus: Database["public"]["Enums"]["bankStatementLineStatus"];
           memo: string | null;
@@ -7223,6 +7224,7 @@ export type Database = {
           createdBy: string;
           currencyCode: string;
           externalLineHash: string;
+          feedConfirmedAt?: string | null;
           id?: string;
           matchStatus?: Database["public"]["Enums"]["bankStatementLineStatus"];
           memo?: string | null;
@@ -7244,6 +7246,7 @@ export type Database = {
           createdBy?: string;
           currencyCode?: string;
           externalLineHash?: string;
+          feedConfirmedAt?: string | null;
           id?: string;
           matchStatus?: Database["public"]["Enums"]["bankStatementLineStatus"];
           memo?: string | null;

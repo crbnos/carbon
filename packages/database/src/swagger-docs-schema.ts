@@ -15429,6 +15429,9 @@ export default {
             $ref: "#/parameters/rowFilter.bankStatementLine.updatedAt"
           },
           {
+            $ref: "#/parameters/rowFilter.bankStatementLine.feedConfirmedAt"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -15545,6 +15548,9 @@ export default {
             $ref: "#/parameters/rowFilter.bankStatementLine.updatedAt"
           },
           {
+            $ref: "#/parameters/rowFilter.bankStatementLine.feedConfirmedAt"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -15613,6 +15619,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.bankStatementLine.updatedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.feedConfirmedAt"
           },
           {
             $ref: "#/parameters/body.bankStatementLine"
@@ -157660,6 +157669,10 @@ export default {
         updatedAt: {
           format: "timestamp with time zone",
           type: "string"
+        },
+        feedConfirmedAt: {
+          format: "timestamp with time zone",
+          type: "string"
         }
       },
       type: "object"
@@ -220317,6 +220330,12 @@ export default {
     },
     "rowFilter.bankStatementLine.updatedAt": {
       name: "updatedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankStatementLine.feedConfirmedAt": {
+      name: "feedConfirmedAt",
       required: false,
       in: "query",
       type: "string"

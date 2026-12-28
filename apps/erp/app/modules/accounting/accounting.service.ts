@@ -25884,6 +25884,34 @@ export async function importBankStatement(
     imported: pending.length,
     skipped: rows.length - pending.length
   };
+  // Even a replay with no new rows can be the first feed confirmation
+  // of a file transaction. A conflicting batch must never confirm a subset.
+  if (!dryRun && !file && stored.length) {
+    const now = datetime.timestamp();
+    await db
+      .updateTable("bankStatementLine")
+      .set({ feedConfirmedAt: now, updatedBy: createdBy, updatedAt: now })
+      .where("companyId", "=", companyId)
+      .where("bankAccountId", "=", bankAccountId)
+      .where(
+        "externalLineHash",
+        "in",
+        stored.map((line) => line.externalLineHash)
+      )
+      .where("feedConfirmedAt", "is", null)
+      .where(
+        "bankStatementId",
+        "in",
+        db
+          .selectFrom("bankStatement")
+          .select("id")
+          .where("companyId", "=", companyId)
+          .where("bankAccountId", "=", bankAccountId)
+          .where("statementSource", "=", "Import")
+      )
+      .returning("id")
+      .execute();
+  }
   if (dryRun || !pending.length)
     return {
       status: dryRun ? "preview" : "committed",
@@ -25941,6 +25969,7 @@ function removableBankStatements(db: Db, companyId: string) {
       .where("s.companyId", "=", companyId)
       .where("s.statementSource", "=", "Import")
       .where("l.matchStatus", "=", "Unmatched")
+      .where("l.feedConfirmedAt", "is", null)
       .where(({ not, exists, selectFrom }) =>
         not(
           exists(
@@ -25971,7 +26000,7 @@ function removableBankStatements(db: Db, companyId: string) {
         )
       )
       .groupBy(["s.companyId", "s.id", "l.currencyCode"])
-      // Reject the whole file if any line is missing, matched or closed.
+      // Reject the whole file if even one line is protected or missing.
       .having(sql<boolean>`count(*) = s."importedLineCount"`)
       .select([
         "s.id",
@@ -25998,7 +26027,7 @@ export function getRemovableBankStatementImports(db: Db, companyId: string) {
 
 /**
  * Undo a whole upload without removing transactions skipped as duplicates.
- * @throws If any transaction is missing, matched or covered by a closed period or completed statement.
+ * @throws If any transaction is missing, matched, confirmed by a feed or closed.
  */
 export async function deleteBankStatementImport(
   ctx: ServiceContext,
@@ -26015,7 +26044,7 @@ export async function deleteBankStatementImport(
   if (!statement)
     throw new RuleError({
       message:
-        "Only fully unmatched file imports outside closed periods and completed reconciliations can be removed."
+        "Only unmatched file imports outside closed periods and completed reconciliations can be removed. A feed confirmation protects the entire file."
     });
   const deleted = await db
     .deleteFrom("bankStatementLine")
@@ -26023,6 +26052,7 @@ export async function deleteBankStatementImport(
     .where("bankAccountId", "=", bankAccountId)
     .where("bankStatementId", "=", bankStatementId)
     .where("matchStatus", "=", "Unmatched")
+    .where("feedConfirmedAt", "is", null)
     .returning("id")
     .execute();
   if (deleted.length !== statement.importedLineCount)
