@@ -48,8 +48,9 @@ export function PlanningHorizonCard({
             <Trans>
               Material planning shows only the actions and suggested orders due
               within this many days from today, so far-out needs stay out of the
-              way until they matter. An item's own planning horizon overrides
-              this default.
+              way until they matter. It only changes what you see: MRP still
+              plans the rest. An item's own planning horizon overrides this
+              default.
             </Trans>
           </CardDescription>
         </CardHeader>
@@ -58,6 +59,7 @@ export function PlanningHorizonCard({
             <Number
               name="days"
               label={t`Default horizon (days)`}
+              termId="planning-horizon"
               minValue={0}
               maxValue={3650}
               helperText={t`Leave empty, or enter 0, to show everything MRP plans.`}

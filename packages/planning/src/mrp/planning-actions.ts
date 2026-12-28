@@ -86,6 +86,7 @@ import {
   DAYS_PER_PERIOD,
   daysBetween,
   laterDate,
+  pullInLimitOf,
   weekIndexOn
 } from "./row-sizing.ts";
 
@@ -435,7 +436,11 @@ export async function generatePlanningActions(
   const [settings, locations, periodRows] = await Promise.all([
     db
       .selectFrom("companySettings")
-      .select(["rescheduleToleranceDays", "planReorderPointItemsFromStock"])
+      .select([
+        "rescheduleToleranceDays",
+        "reschedulePullInLimitDays",
+        "planReorderPointItemsFromStock"
+      ])
       .where("id", "=", companyId)
       .executeTakeFirst(),
     db
@@ -460,6 +465,7 @@ export async function generatePlanningActions(
   ]);
 
   const toleranceDays = Number(settings?.rescheduleToleranceDays ?? 7);
+  const pullInLimitDays = pullInLimitOf(settings);
   const periods = periodRows.map((p) => ({
     id: p.id,
     startDate: toIsoDate(p.startDate as unknown as string | Date)!
@@ -708,6 +714,7 @@ export async function generatePlanningActions(
         onHand: onHandByItemLocation.get(key) ?? 0,
         draws: drawsByItemLocation.get(key) ?? [],
         toleranceDays,
+        pullInLimitDays,
         todayDate,
         engine: engineRowOf(args.plannedOrders, key)
       });
