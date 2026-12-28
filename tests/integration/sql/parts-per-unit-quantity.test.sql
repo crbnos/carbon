@@ -35,18 +35,26 @@ DECLARE
   job_material_id text;
   raised boolean;
 BEGIN
-  -- Fixture: a company with a location, a customer and an item.
-  SELECT i."companyId", l."id", c."id", i."id"
-  INTO company, location, customer, item
-  FROM "item" i
-  JOIN "location" l ON l."companyId" = i."companyId"
-  JOIN "customer" c ON c."companyId" = i."companyId"
-  ORDER BY i."companyId", i."id", l."id", c."id"
+  -- Fixture: a company with a location and a customer. The part is the test's
+  -- own: a seeded item may have no active make method, and the quoteLine
+  -- interceptor then writes a NULL quoteMakeMethod version.
+  SELECT l."companyId", l."id", c."id"
+  INTO company, location, customer
+  FROM "location" l
+  JOIN "customer" c ON c."companyId" = l."companyId"
+  ORDER BY l."companyId", l."id", c."id"
   LIMIT 1;
 
-  IF item IS NULL THEN
+  IF company IS NULL THEN
     RAISE EXCEPTION 'test needs a seeded company';
   END IF;
+
+  INSERT INTO "item"
+    ("readableId", "name", "type", "itemTrackingType", "replenishmentSystem",
+     "defaultMethodType", "companyId", "createdBy")
+  VALUES ('PPU-TEST-PART', 'Parts per unit test part', 'Part', 'Inventory', 'Make',
+     'Make to Order', company, 'system')
+  RETURNING "id" INTO item;
 
   INSERT INTO "item" ("readableId", "name", "type", "itemTrackingType", "companyId", "createdBy")
   VALUES ('PPU-TEST-SHEET', 'Parts per unit test sheet', 'Material', 'Inventory', company, 'system')
@@ -64,8 +72,8 @@ BEGIN
   VALUES (quote_id, item, 'Parts per unit test', company, 'system')
   RETURNING "id" INTO quote_line_id;
 
-  INSERT INTO "quoteMakeMethod" ("quoteId", "quoteLineId", "itemId", "companyId", "createdBy")
-  VALUES (quote_id, quote_line_id, item, company, 'system')
+  INSERT INTO "quoteMakeMethod" ("quoteId", "quoteLineId", "itemId", "version", "companyId", "createdBy")
+  VALUES (quote_id, quote_line_id, item, 1, company, 'system')
   RETURNING "id" INTO quote_make_method_id;
 
   -- 1. An insert with partsPerUnit 72 stores 1/72, whatever quantity it sent.
