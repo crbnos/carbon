@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { App, Ui } from "@carbon/testing/helpers";
+import { type App, type Ui, unique } from "@carbon/testing/helpers";
 import type { Page } from "@playwright/test";
 import {
   deleteApprovalRule,
@@ -76,7 +76,10 @@ test.describe("production.scrap-approval", () => {
     try {
       await requireScrapApproval({ app, ui });
       ruleMade = true;
-      const approver = await carbon.employee.create();
+      // The employee search also returns pending invites with the same seeded name.
+      const approver = await carbon.employee.create({
+        lastName: unique("Approver")
+      });
       await approver.join();
       const pin = await setConsolePin(page, app, ui, approver);
       const { job, operation } = await releasedJob(carbon);
