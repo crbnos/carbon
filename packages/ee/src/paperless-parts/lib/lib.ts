@@ -151,7 +151,9 @@ async function createPaperlessMapping(
       .delete()
       .eq("entityType", entityType)
       .eq("entityId", entityId)
-      .eq("integration", integration),
+      .eq("integration", integration)
+      // A part's entityId is its readableId, which other companies share.
+      .eq("companyId", companyId),
     `Failed to clear the ${entityType} mapping`
   );
 

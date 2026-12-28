@@ -283,6 +283,48 @@ test("a part whose bill of materials fails to save is removed, so the next impor
   });
 });
 
+// A part's mapping is keyed by its readableId, which another company can share.
+test("importing a part leaves another company's mapping for the same part number alone", async ({
+  client,
+  company,
+  otherCompany
+}) => {
+  const partNumber = `${company.prefix}-BRACKET`;
+  await seedBatch(otherCompany, (trx) =>
+    trx
+      .insertInto("externalIntegrationMapping")
+      .values({
+        entityType: "part",
+        entityId: partNumber,
+        integration: "paperlessPartsId",
+        externalId: `${otherCompany.prefix}-bracket-uuid`,
+        companyId: otherCompany.companyId
+      })
+      .execute()
+  );
+  const [root, screw] = bracket(company).components!;
+
+  await createPartFromComponent(client, {
+    companyId: company.companyId,
+    createdBy: USER,
+    component: root as never,
+    componentsIndex: new Map([[2, screw]]) as never,
+    defaultMethodType: "Pull from Inventory",
+    defaultTrackingType: "Inventory"
+  });
+
+  const theirs = await otherCompany.db
+    .selectFrom("externalIntegrationMapping")
+    .select("externalId")
+    .where("entityType", "=", "part")
+    .where("entityId", "=", partNumber)
+    .where("companyId", "=", otherCompany.companyId)
+    .execute();
+  expect(theirs).toEqual([
+    { externalId: `${otherCompany.prefix}-bracket-uuid` }
+  ]);
+});
+
 test("an order import whose line fails to save fails", async ({
   client,
   company
