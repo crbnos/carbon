@@ -26,7 +26,8 @@ import {
   Td,
   Th,
   Thead,
-  Tr
+  Tr,
+  TruncatedTooltipText
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
@@ -72,9 +73,9 @@ function Lines({
           {title} ({lines.length})
         </CardTitle>
       </CardHeader>
-      <CardContent>
+      <CardContent className={lines.length ? "px-4 max-md:px-2" : undefined}>
         {lines.length ? (
-          <Table>
+          <Table className="[&_td]:px-2 [&_th]:px-2">
             <Thead>
               <Tr>
                 {toggle && (
@@ -125,13 +126,18 @@ function Lines({
                     <Td>
                       <DateTime value={date} variant="date" />
                     </Td>
-                    <Td className="max-w-xs">
+                    <Td className="w-full max-w-0">
                       {"journalId" in line ? (
                         <Hyperlink to={path.to.journalEntry(line.journalId)}>
                           {label}
                         </Hyperlink>
                       ) : (
-                        <div className="truncate">{label}</div>
+                        <TruncatedTooltipText
+                          className="block truncate"
+                          tooltip={label}
+                        >
+                          {label}
+                        </TruncatedTooltipText>
                       )}
                       <div className="truncate text-xs text-muted-foreground">
                         {line.checkNumber
@@ -238,6 +244,7 @@ function OpeningItems({ bank, reconciliation, openingPage }: WorkspaceProps) {
   );
 }
 
+/** Show the statement and ledger side by side, with completed matches locked. */
 export default function BankReconciliationWorkspace({
   bank,
   reconciliation,
@@ -410,7 +417,7 @@ export default function BankReconciliationWorkspace({
           openingPage={openingPage}
         />
       )}
-      <Tabs defaultValue={open ? "unmatched" : "matched"}>
+      <Tabs key={status} defaultValue={open ? "unmatched" : "matched"}>
         <TabsList>
           <TabsTrigger value="unmatched">
             <Trans>Unmatched</Trans> ({statements.length + postings.length})
@@ -419,7 +426,7 @@ export default function BankReconciliationWorkspace({
             <Trans>Matched Groups</Trans> ({groups.size})
           </TabsTrigger>
         </TabsList>
-        <TabsContent value="unmatched" className="space-y-4">
+        <TabsContent value="unmatched" className="mt-3 space-y-4">
           {canEdit && (
             <match.Form
               method="post"
@@ -480,7 +487,7 @@ export default function BankReconciliationWorkspace({
             />
           </div>
         </TabsContent>
-        <TabsContent value="matched" className="space-y-4">
+        <TabsContent value="matched" className="mt-3 space-y-4">
           {!groups.size && (
             <p className="text-sm text-muted-foreground">
               <Trans>No matched groups</Trans>

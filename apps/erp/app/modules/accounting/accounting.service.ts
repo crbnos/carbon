@@ -25591,8 +25591,7 @@ export async function recalculateRevenueRecognitionRun(
   });
 }
 
-// -- Company banking --
-
+/** List the company's registers without exposing full bank identifiers. */
 export function getBankAccounts(db: Kysely<DB>, companyId: string) {
   return db
     .selectFrom("bankAccount")
@@ -25680,6 +25679,10 @@ async function lockBankAccount(
   return account;
 }
 
+/**
+ * Create a register or update its settings in the caller's transaction.
+ * @throws If the register is invalid or activity has locked the opening details.
+ */
 export async function upsertBankAccount(
   ctx: ServiceContext,
   { id, ...input }: z.infer<typeof bankAccountInput>
@@ -25779,6 +25782,10 @@ function readStatementFile(
   return statement;
 }
 
+/**
+ * Preview or commit the new transactions from one bank file or feed batch.
+ * @throws If a line conflicts with an earlier import or fails register checks.
+ */
 export async function importBankStatement(
   ctx: ServiceContext,
   input:
@@ -25793,14 +25800,24 @@ export async function importBankStatement(
   // was skipped and the second cannot leave an empty statement behind.
   const bank = await lockBankAccount(ctx, bankAccountId);
   const decimals = await bankCurrencyDecimals(ctx, bank.currencyCode);
-  const file =
-    "content" in input ? readStatementFile(input, bank, decimals) : null;
-  const lines = "lines" in input ? input.lines : file!.lines;
-  const hashes = lines.map((line) =>
-    "externalLineHash" in line
-      ? line.externalLineHash
-      : computeExternalLineHash(line)
-  );
+  const source =
+    "content" in input ? readStatementFile(input, bank, decimals) : input;
+  const file = "format" in source ? source : null;
+  // Compare only persisted fields. A file and a feed may describe the same line.
+  const rows = source.lines.map((line) => ({
+    externalLineHash:
+      "externalLineHash" in line
+        ? line.externalLineHash
+        : computeExternalLineHash(line),
+    amount: line.amount,
+    transactionDate: line.transactionDate,
+    currencyCode: line.currencyCode,
+    valueDate: line.valueDate ?? null,
+    memo: line.memo ?? null,
+    reference: line.reference ?? null,
+    checkNumber: line.checkNumber ?? null,
+    counterpartyName: line.counterpartyName ?? null
+  }));
   const stored = await db
     .selectFrom("bankStatementLine")
     .select([
@@ -25816,7 +25833,11 @@ export async function importBankStatement(
     ])
     .where("companyId", "=", companyId)
     .where("bankAccountId", "=", bankAccountId)
-    .where("externalLineHash", "in", hashes)
+    .where(
+      "externalLineHash",
+      "in",
+      rows.map((row) => row.externalLineHash)
+    )
     .execute();
   const seen = indexBy(stored, (row) => row.externalLineHash);
   const latest = await bankReconciliations(ctx, bankAccountId)
@@ -25827,20 +25848,8 @@ export async function importBankStatement(
     .executeTakeFirst();
   const through = latest?.statementDate ?? bank.openingStatementDate;
   const pending: typeof stored = [];
-  for (const [index, line] of lines.entries()) {
-    const externalLineHash = hashes[index]!;
-    const row = {
-      externalLineHash,
-      amount: line.amount,
-      transactionDate: line.transactionDate,
-      currencyCode: line.currencyCode,
-      valueDate: line.valueDate ?? null,
-      memo: line.memo ?? null,
-      reference: line.reference ?? null,
-      checkNumber: line.checkNumber ?? null,
-      counterpartyName: line.counterpartyName ?? null
-    };
-    const previous = seen.get(externalLineHash);
+  for (const row of rows) {
+    const previous = seen.get(row.externalLineHash);
     if (previous) {
       if (canonicalJson(previous) !== canonicalJson(row)) {
         throw new ConflictError({
@@ -25858,7 +25867,7 @@ export async function importBankStatement(
       throw new RuleError({
         message: "A statement already covers this transaction date."
       });
-    seen.set(externalLineHash, row);
+    seen.set(row.externalLineHash, row);
     pending.push(row);
   }
   const summary = {
@@ -25871,7 +25880,7 @@ export async function importBankStatement(
         }))
       }),
     imported: pending.length,
-    skipped: lines.length - pending.length
+    skipped: rows.length - pending.length
   };
   if (dryRun || !pending.length)
     return {
@@ -25977,6 +25986,7 @@ function removableBankStatements(db: Db, companyId: string) {
   );
 }
 
+/** List uploads whose transactions are all still eligible for removal. */
 export function getRemovableBankStatementImports(db: Db, companyId: string) {
   return removableBankStatements(db, companyId)
     .orderBy("s.createdAt", "desc")
@@ -25984,6 +25994,10 @@ export function getRemovableBankStatementImports(db: Db, companyId: string) {
     .execute();
 }
 
+/**
+ * Undo a whole upload without removing transactions skipped as duplicates.
+ * @throws If any transaction is missing, matched or covered by a closed period or completed statement.
+ */
 export async function deleteBankStatementImport(
   ctx: ServiceContext,
   { bankAccountId, bankStatementId }: z.infer<typeof bankStatementImportKey>
@@ -26057,6 +26071,10 @@ async function bankLedgerClass(ctx: ServiceContext, glAccountId: string) {
   return account.class;
 }
 
+/**
+ * Stage outstanding items before activation or link existing ledger lines after it.
+ * @throws If the items are ineligible or the selected postings do not explain the opening difference.
+ */
 export async function importOpeningUnclearedBankItems(
   ctx: ServiceContext,
   input: z.infer<typeof openingBankItemsInput>
@@ -26263,6 +26281,7 @@ function bankReconciliations(ctx: ServiceContext, bankAccountId: string) {
     .where("bankAccountId", "=", bankAccountId);
 }
 
+/** List the company's reconciliations with the latest statements first. */
 export function getBankReconciliations(db: Kysely<DB>, companyId: string) {
   return db
     .selectFrom("bankReconciliation")
@@ -26281,6 +26300,10 @@ export function getBankReconciliations(db: Kysely<DB>, companyId: string) {
     .execute();
 }
 
+/**
+ * Discard a draft without deleting the register's transactions.
+ * @throws If the reconciliation has matches or was ever completed.
+ */
 export async function deleteBankReconciliation(
   ctx: ServiceContext,
   key: BankReconciliationKey
@@ -26317,6 +26340,10 @@ export async function deleteBankReconciliation(
   return deleted;
 }
 
+/**
+ * Start a reconciliation from the last covered statement balance.
+ * @throws If a draft is open or the statement date or balance is invalid.
+ */
 export async function createBankReconciliation(
   ctx: ServiceContext,
   input: z.infer<typeof newBankReconciliationInput>
@@ -26458,11 +26485,14 @@ async function lockReconciliation(
 
 async function reconciliationLines(
   ctx: ServiceContext,
-  key: z.infer<typeof bankReconciliationDetailInput>,
-  mode: "read" | "write",
-  selection?: z.infer<typeof bankMatchInput>
+  key:
+    | z.infer<typeof bankReconciliationDetailInput>
+    | z.infer<typeof bankMatchInput>,
+  mode: "read" | "write"
 ) {
   const { id, bankAccountId } = key;
+  const selection = "statementLineIds" in key ? key : null;
+  const openingPage = "openingPage" in key ? key.openingPage : undefined;
   const db = ctx.asSystem.pg;
   const companyId = ctx.company.id;
   const {
@@ -26475,12 +26505,13 @@ async function reconciliationLines(
     statements
   } = await lockReconciliation(ctx, key, mode);
   if (selection) requireInProgress(reconciliation.status);
-  const statementLines = await statements
-    .$if(!!selection, (q) =>
-      q
-        .where("s.id", "in", selection!.statementLineIds)
-        .where("m.matchId", "is", null)
-    )
+  const statementLines = await (
+    selection
+      ? statements
+          .where("s.id", "in", selection.statementLineIds)
+          .where("m.matchId", "is", null)
+      : statements
+  )
     .select([
       "s.id",
       "s.transactionDate",
@@ -26545,12 +26576,13 @@ async function reconciliationLines(
       "m.matchId",
       "g.bankReconciliationId"
     ]);
-  const candidates = await registerLines
-    .$if(!!selection, (q) =>
-      q
-        .where("l.id", "in", selection!.journalLineIds)
-        .where("m.matchId", "is", null)
-    )
+  const candidates = await (
+    selection
+      ? registerLines
+          .where("l.id", "in", selection.journalLineIds)
+          .where("m.matchId", "is", null)
+      : registerLines
+  )
     .where((eb) =>
       eb.or([eb("j.postingDate", ">", openingDate), eb("i.id", "is not", null)])
     )
@@ -26566,7 +26598,7 @@ async function reconciliationLines(
   const canSelectOpening = isFirst && reconciliation.status === "In Progress";
   const pageSize = 100;
   const opening =
-    key.openingPage && canSelectOpening
+    openingPage && canSelectOpening
       ? await registerLines
           .where("j.postingDate", "<=", openingDate)
           .where("i.id", "is", null)
@@ -26574,7 +26606,7 @@ async function reconciliationLines(
           .where("l.amount", "!=", 0)
           .orderBy("j.postingDate", "desc")
           .orderBy("l.id")
-          .offset((key.openingPage - 1) * pageSize)
+          .offset((openingPage - 1) * pageSize)
           .limit(pageSize + 1)
           .execute()
       : [];
@@ -26599,14 +26631,13 @@ async function reconciliationLines(
   };
 }
 
-// Only the workspace and completion need a full book balance. Matching
-// locks the same register and reads just the selected, still-eligible rows.
 async function reconciliationContext(
   ctx: ServiceContext,
   key: z.infer<typeof bankReconciliationDetailInput>,
   mode: "read" | "write"
 ) {
   const data = await reconciliationLines(ctx, key, mode);
+  // Matching needs only the selected rows. The workspace and completion need the full book.
   const { book } = await bankPostings(
     ctx.asSystem.pg,
     ctx.company.id,
@@ -26621,6 +26652,7 @@ async function reconciliationContext(
     .executeTakeFirstOrThrow();
   return {
     ...data,
+    outstanding: data.journalLines.filter((line) => !line.matchId),
     glBookBalanceAtStatementDate: debitSigned(data.accountClass, book)
   };
 }
@@ -26632,7 +26664,7 @@ function reconciliationSummary(
     reconciliation,
     currencyDecimals,
     statementLines,
-    journalLines,
+    outstanding,
     glBookBalanceAtStatementDate
   } = data;
   return computeReconciliationSummary({
@@ -26647,13 +26679,15 @@ function reconciliationSummary(
         line.status === "Unmatched" ||
         (line.status === "Matched" && !line.matchId)
     ).length,
-    unreconciledJournalLinesAtOrBeforeStatementDate: journalLines.filter(
-      (line) => !line.matchId
-    ),
+    unreconciledJournalLinesAtOrBeforeStatementDate: outstanding,
     glBookBalanceAtStatementDate
   });
 }
 
+/**
+ * Read the statement and ledger as of the statement date, including later clearings as outstanding.
+ * @throws If the register is unavailable or its opening date or currency is invalid.
+ */
 export async function getBankReconciliation(
   ctx: ServiceContext,
   key: z.infer<typeof bankReconciliationDetailInput>
@@ -26672,11 +26706,9 @@ export async function getBankReconciliation(
     suggestions:
       key.includeSuggestions === false
         ? []
-        : suggestExactMatches(
-            statementLines,
-            journalLines.filter((line) => !line.matchId),
-            { currencyDecimals }
-          )
+        : suggestExactMatches(statementLines, data.outstanding, {
+            currencyDecimals
+          })
   };
 }
 
@@ -26767,6 +26799,10 @@ async function setStatementMatchStatus(
     });
 }
 
+/**
+ * Clear a group of statement and ledger lines in the same register.
+ * @throws If a selected line is no longer eligible or the posted totals differ.
+ */
 export async function matchBankReconciliationLines(
   ctx: ServiceContext,
   input: z.infer<typeof bankMatchInput>
@@ -26775,7 +26811,7 @@ export async function matchBankReconciliationLines(
   const { bankAccountId, id, statementLineIds, journalLineIds } = input;
   const companyId = ctx.company.id;
   const createdBy = ctx.auditUserId;
-  const data = await reconciliationLines(ctx, input, "write", input);
+  const data = await reconciliationLines(ctx, input, "write");
   const { statementLines, journalLines } = data;
   if (
     statementLines.length !== statementLineIds.length ||
@@ -26824,6 +26860,10 @@ export async function matchBankReconciliationLines(
   return match;
 }
 
+/**
+ * Release both sides of a match so they can be selected again.
+ * @throws If the group is missing or the reconciliation is locked.
+ */
 export async function unmatchBankReconciliationGroup(
   ctx: ServiceContext,
   input: BankReconciliationKey & { matchId: string }
@@ -26854,6 +26894,10 @@ export async function unmatchBankReconciliationGroup(
     .executeTakeFirstOrThrow();
 }
 
+/**
+ * Lock a reconciliation after checking every group and both balances.
+ * @throws If a match is invalid, a statement line remains open or the balances differ.
+ */
 export async function completeBankReconciliation(
   ctx: ServiceContext,
   key: BankReconciliationKey
@@ -26890,6 +26934,10 @@ export async function completeBankReconciliation(
     .executeTakeFirstOrThrow();
 }
 
+/**
+ * Allow edits to the latest completed reconciliation without discarding its matches.
+ * @throws If a later reconciliation exists or a covered period is closed.
+ */
 export async function reopenBankReconciliation(
   ctx: ServiceContext,
   key: BankReconciliationKey
