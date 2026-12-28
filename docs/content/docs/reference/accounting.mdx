@@ -90,13 +90,14 @@ In **Accounting → Banking → Bank Accounts**, create a register for each comp
 3. For CSV, map the columns and check **Date Format** and **Positive Amounts**. Choose **Withdrawals or charges** if a positive amount on the file means money out. With **YYYY-MM-DD**, enter March 4 as `2026-03-04`.
 4. Select **Preview**. Check the account, the first new dates and amounts, and the counts of new and skipped transactions. A last-four match alone cannot identify an account with certainty. Select **Import Statement**.
 5. In **Bank Reconciliations**, start a reconciliation with the statement date and ending balance. For the first reconciliation on existing books, use **Select Outstanding Opening Items** to carry forward all checks and deposits still outstanding on the opening date. The selection must explain the entire opening difference. Carbon uses the original postings.
-6. Select matching bank and ledger lines, then **Match Selected**. One deposit can match several receipts. To correct a match, open **Matched Groups** and select **Unmatch**. When every bank line is matched and both differences are zero, select **Complete Reconciliation**.
+6. Select matching bank and ledger lines, then **Match Selected**. One deposit can match several receipts. To correct a match, open **Matched Groups** and select **Unmatch**.
+7. When every bank line is matched and both differences are zero, select **Complete Reconciliation**. Carbon opens **Matched Groups** for review and locks the matches.
 
 ### Correct an import
 
 With Full access to Bank Reconciliations, open **Import Statement** and select the bank before choosing a file. Expand **Undo a statement import**, verify the dates and total, then select **Undo Import** and **Remove Import**. Upload the corrected file. Carbon removes only the rows that file added. Skipped duplicates and feed transactions stay in place.
 
-All imported lines must be unmatched and outside completed reconciliations and closed periods. You can reopen only the latest completed reconciliation, and only if it covers no closed period. Deleting a draft reconciliation leaves imported transactions in the register.
+All imported lines must be unmatched and outside completed reconciliations and closed periods. To unlock matches, select **More options → Reopen Reconciliation**. This requires Full access. You can reopen only the latest reconciliation on the register, and only if it covers no closed period. Deleting a draft reconciliation leaves imported transactions in the register.
 
 ### Opening items before activation
 
@@ -179,7 +180,9 @@ Setting up accounting opens your books in Carbon at a **cutover date**.
 
 Carbon takes the open items it already knows (for example invoices, unapplied payments, goods received but not invoiced, open jobs, stock and fixed assets) and your prior system's trial balance, and posts one opening journal from them. Open it from **Settings → Accounting** with **Set up accounting**.
 
-Until it is done, the **Reporting**, **Journal Entries**, **Intercompany**, **Accounting Periods**, **Depreciation** and **Assets** pages are blurred behind an overlay that reads "Accounting is not set up for this company." and has a **Set up accounting** button. You need permission to view accounting to open the wizard, and to update accounting to save a step or enable. Editing an Average item's unit cost on the Inventory step needs permission to update parts, because it changes the item. Editing a FIFO or LIFO item's cost there needs permission to update accounting setup.
+Until it is done, the **Reporting**, **Journal Entries**, **Intercompany**, **Accounting Periods**, **Depreciation** and **Assets** pages are blurred behind an overlay that reads "Accounting is not set up for this company." and has a **Set up accounting** button.
+
+You need permission to view accounting to open the wizard, and to update accounting to save a step or enable. Editing an Average item's unit cost on the Inventory step needs permission to update parts, because it changes the item. Editing a FIFO or LIFO item's cost there needs permission to update accounting setup.
 
 <Screenshot label="Set Up Accounting wizard: the Readiness step with the cutover date picker and the readiness checklist" caption="Every check must pass before you can continue." />
 
@@ -197,7 +200,9 @@ Until it is done, the **Reporting**, **Journal Entries**, **Intercompany**, **Ac
 - **No posted opening balance**: the company has no Posted Opening Balance journal.
 </Step>
 <Step>
-**Inventory.** Each item's on-hand quantity at the cutover date across all locations, and its unit cost. An Average item opens at its unit cost, and editing it changes the item's unit cost. A FIFO or LIFO item opens at the value of its cost layers dated before the cutover, unless you enter another cost. The page then marks the row **Edited** and shows the layer value in its tooltip; the reset button goes back to the layer value. An entered cost changes only the opening stock value, never the item's own unit cost. A Standard item opens at its standard cost and cannot be edited. The page totals the opening value per inventory account.
+**Inventory.** Each item's on-hand quantity at the cutover date across all locations, and its unit cost. An Average item opens at its unit cost, and editing it changes the item's unit cost.
+
+A FIFO or LIFO item opens at the value of its cost layers dated before the cutover, unless you enter another cost. The page then marks the row **Edited** and shows the layer value in its tooltip; the reset button goes back to the layer value. An entered cost changes only the opening stock value, never the item's own unit cost. A Standard item opens at its standard cost and cannot be edited. The page totals the opening value per inventory account.
 </Step>
 <Step>
 **Fixed assets.** Each asset on the books the day before the cutover, with its cost, accumulated depreciation and net book value as of that day. No depreciation run happens before the cutover, so enter each asset's accumulated depreciation here.
@@ -209,7 +214,9 @@ Keep account numbers as text. Carbon treats `01-AP.TX` and `01-ap.tx` as the sam
 
 An import replaces the whole trial balance and saves nothing when a row has an error. **Save Trial Balance** keeps it as a Draft Opening Balance journal, which the opening journal replaces when you enable.
 
-Accounts marked **Control** (receivables, payables, inventory, work in process and the others Carbon opens from its own records) are only compared: the **Migration Clearing** table shows, per control account, the trial balance amount, Carbon's opening total and the difference. Each supplier-prepayment control account must reconcile with the trial balance before you can enable accounting, even when Migration Clearing totals zero. If a difference remains, the **Enable** page links back to **Trial Balance**.
+Accounts marked **Control** (receivables, payables, inventory, work in process and the others Carbon opens from its own records) are only compared: the **Migration Clearing** table shows, per control account, the trial balance amount, Carbon's opening total and the difference.
+
+Each supplier-prepayment control account must reconcile with the trial balance before you can enable accounting, even when Migration Clearing totals zero. If a difference remains, the **Enable** page links back to **Trial Balance**.
 </Step>
 <Step>
 **Enable.** The summary lists the documents posted before Carbon kept journals, per type, when there are any (see below). Migration Clearing must total zero and every readiness check must pass. Type the company name and press **Enable accounting**.
