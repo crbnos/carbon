@@ -681,33 +681,81 @@ export function planInventoryReset(
   });
 }
 
-/** A cost layer dated before the cutover, with its cost adjustments included. */
-export type LayerBeforeCutover = { quantity: number; cost: number };
+/** A layer with its adjustments, or a negative quantity that relieved stock. */
+export type LayerBeforeCutover = {
+  quantity: number;
+  cost: number;
+  postingDate?: string;
+  projectId?: string | null;
+  trackedEntityId?: string | null;
+};
 
 /**
- * The value of an item's stock at the cutover, replayed from its layers
- * dated before the cutover (oldest first). Relief before the cutover took
- * the oldest layers for FIFO and the newest for LIFO, so the stock left sits
- * in the newest layers for FIFO and the oldest for LIFO. Today's remaining
- * quantity cannot answer this: relief after the cutover has changed it.
- * A quantity no layer covers is valued at `fallbackUnitCost`.
+ * Replay one item's movements in the order they were entered. Today's
+ * remaining quantities include movements after the cutover. Each project
+ * draws only from its own stock, as it does in `calculateCOGS`.
  */
 export function unitCostAtCutover(
-  layers: LayerBeforeCutover[],
+  rows: LayerBeforeCutover[],
   onHandAtCutover: number,
-  costingMethod: "FIFO" | "LIFO",
+  costingMethod: CostingMethod,
   fallbackUnitCost: number
 ): number {
   if (onHandAtCutover <= EPSILON) return fallbackUnitCost;
-  const ordered = costingMethod === "FIFO" ? [...layers].reverse() : layers;
+  const layers: ReliefLayer[] = [];
+  const events: ReliefEvent[] = [];
+  const methodByItem = new Map<string, CostingMethod>();
+  const fallbackUnitCostByItem = new Map<string, number>();
+  for (const [index, row] of rows.entries()) {
+    const itemId = row.projectId ?? "";
+    const id = String(index);
+    if (row.quantity > EPSILON) {
+      const layer = {
+        id,
+        postingDate: row.postingDate,
+        quantity: row.quantity,
+        cost: row.cost,
+        remainingQuantity: row.quantity,
+        trackedEntityId: row.trackedEntityId ?? null,
+        children: []
+      };
+      layers.push(layer);
+      events.push({ kind: "layer", itemId, layer });
+    } else if (row.quantity < -EPSILON) {
+      methodByItem.set(itemId, costingMethod);
+      fallbackUnitCostByItem.set(itemId, fallbackUnitCost);
+      events.push({
+        kind: "relief",
+        itemId,
+        key: id,
+        quantity: -row.quantity,
+        trackedEntityIds: row.trackedEntityId ? [row.trackedEntityId] : []
+      });
+    }
+  }
+  const { remainingById } = replayReliefs({
+    events,
+    methodByItem,
+    fallbackUnitCostByItem
+  });
+  // Value the units still held first. A job return opens no layer, so
+  // those units take the cost of the last stock relieved.
+  layers.sort((a, b) =>
+    (a.postingDate ?? "").localeCompare(b.postingDate ?? "")
+  );
+  if (costingMethod === "FIFO") layers.reverse();
   let toCover = onHandAtCutover;
   let value = 0;
-  for (const layer of ordered) {
-    if (toCover <= EPSILON) break;
-    if (layer.quantity <= EPSILON) continue;
-    const take = Math.min(toCover, layer.quantity);
-    value += (take * layer.cost) / layer.quantity;
-    toCover -= take;
+  for (const held of [true, false]) {
+    for (const layer of layers) {
+      if (toCover <= EPSILON) break;
+      const remaining = remainingById.get(layer.id) ?? 0;
+      const available = held ? remaining : layer.quantity - remaining;
+      if (available <= EPSILON) continue;
+      const take = Math.min(toCover, available);
+      value += (take * layer.cost) / layer.quantity;
+      toCover -= take;
+    }
   }
   if (toCover > EPSILON) value += toCover * fallbackUnitCost;
   return round(value / onHandAtCutover);

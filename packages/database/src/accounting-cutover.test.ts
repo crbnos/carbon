@@ -498,6 +498,41 @@ describe("unitCostAtCutover", () => {
     expect(unitCostAtCutover(layers, 5, "LIFO", 0)).toBe(12);
   });
 
+  it("a FIFO sale can only take backdated stock if the return was already reversed", () => {
+    const receipt = { quantity: 5, cost: 60, postingDate: "2026-11-05" };
+    const restored = { quantity: 5, cost: 40, postingDate: "2026-11-02" };
+    const sale = { quantity: -5, cost: -60, postingDate: "2026-11-06" };
+    expect(unitCostAtCutover([receipt, sale, restored], 5, "FIFO", 0)).toBe(8);
+    expect(unitCostAtCutover([receipt, restored, sale], 5, "FIFO", 0)).toBe(12);
+  });
+
+  it("a shipment leaves common stock and the other project's stock untouched", () => {
+    // Five common units at 8 and five for A at 10 remain after B ships.
+    const rows = [
+      { quantity: 5, cost: 40 },
+      { quantity: 5, cost: 50, projectId: "a" },
+      { quantity: 5, cost: 60, projectId: "b" },
+      { quantity: -5, cost: -60, projectId: "b" }
+    ];
+    expect(unitCostAtCutover(rows, 10, "FIFO", 0)).toBe(9);
+  });
+
+  it("takes a sold serial's own cost before other FIFO layers", () => {
+    const serial = { quantity: 1, cost: 60, trackedEntityId: "serial" };
+    const sold = { quantity: -1, cost: -60, trackedEntityId: "serial" };
+    expect(unitCostAtCutover([...layers, serial, sold], 8, "FIFO", 0)).toBe(15);
+  });
+
+  it("a job return takes the last units relieved even when the oldest layer was entered last", () => {
+    // Of six issued at 4 × 10 + 2 × 20, three come back at 2 × 20 + 1 × 10.
+    const rows = [
+      { quantity: 4, cost: 80, postingDate: "2026-11-05" },
+      { quantity: 4, cost: 40, postingDate: "2026-11-02" },
+      { quantity: -6, cost: -80, postingDate: "2026-11-06" }
+    ];
+    expect(unitCostAtCutover(rows, 5, "FIFO", 0)).toBe(18);
+  });
+
   it("values the quantity no layer covers at the fallback cost", () => {
     // 10 on hand: 80 + 40 + 2 × 15.
     expect(unitCostAtCutover(layers, 10, "FIFO", 15)).toBe(15);

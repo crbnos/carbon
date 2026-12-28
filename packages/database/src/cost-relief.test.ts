@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import {
   type ReliefChild,
+  type ReliefEvent,
   type ReliefLayer,
   relieveLayers,
   replayReliefs
@@ -120,6 +121,49 @@ describe("relieveLayers", () => {
 });
 
 describe("replayReliefs", () => {
+  it.each([
+    { method: "FIFO", second: 40, left: "latest" },
+    { method: "LIFO", second: 70, left: "restored" }
+  ] as const)(
+    "$method keeps past sales fixed and breaks posting date ties by entry order",
+    ({ method, second, left }) => {
+      const receive = (
+        stock: ReliefLayer,
+        postingDate: string
+      ): ReliefEvent => ({
+        kind: "layer",
+        itemId: "part",
+        layer: { ...stock, postingDate }
+      });
+      const ship = (key: string): ReliefEvent => ({
+        kind: "relief",
+        itemId: "part",
+        key,
+        ...anonymous(5)
+      });
+      // Five units sold at 12 before the return restored five at 8.
+      // The next receipt at 14 shares the original receipt's date.
+      const { costByKey, remainingById } = replayReliefs({
+        events: [
+          receive(layer("original", 10, 120), "2026-11-05"),
+          ship("first"),
+          receive(layer("restored", 5, 40), "2026-11-02"),
+          receive(layer("latest", 5, 70), "2026-11-05"),
+          ship("second"),
+          ship("third")
+        ],
+        methodByItem: new Map([["part", method]]),
+        fallbackUnitCostByItem: new Map([["part", 0]])
+      });
+      expect(Object.fromEntries(costByKey)).toEqual({
+        first: 60,
+        second,
+        third: 60
+      });
+      expect(remainingById.get(left)).toBe(5);
+    }
+  );
+
   it("opens each layer in turn and relieves each quantity against what is open then", () => {
     const { costByKey, remainingById } = replayReliefs({
       events: [

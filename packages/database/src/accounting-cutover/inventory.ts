@@ -5,12 +5,9 @@
 // Inventory at the cutover.
 
 import { sql } from "kysely";
-import {
-  type LayerBeforeCutover,
-  unitCostAtCutover
-} from "../accounting-cutover";
+import { unitCostAtCutover } from "../accounting-cutover";
 import { withTransaction } from "../client";
-import { isCostLayer } from "../cost-relief";
+import { isCostLayer, isCostRelief } from "../cost-relief";
 import { readAccountingCutoverDate } from "../journal-posting-status";
 import { EPSILON, round } from "../precision";
 import type { Database } from "../types";
@@ -140,7 +137,7 @@ export async function getCutoverInventoryValuation(
  * location and its unit cost (`openingUnitCost`): the standard cost for a
  * Standard item; for a FIFO or LIFO item, the cost typed on the Inventory
  * step (`accountingCutoverItemCost`), else the value of its stock at the
- * cutover replayed from the layers dated before it (`unitCostAtCutover`); for
+ * cutover replayed from movements dated before it (`unitCostAtCutover`); for
  * an Average item, `itemCost.unitCost`. The inventory account follows the
  * item's replenishment, as the postings resolve it.
  */
@@ -161,6 +158,66 @@ export async function inventoryFor(
 ): Promise<CutoverInventoryItem[]> {
   const rows = await inventoryRowsFor(db, args);
   return rows.map(({ type: _type, ...item }) => item);
+}
+
+/**
+ * A receipt or invoice void takes its own layers back. The document can
+ * also be gone after a force delete. Only drop stock when the item ledger
+ * confirms the reversal was complete before the cutover. A live receipt
+ * can receive and return equal quantities of the same item.
+ */
+function reversedBeforeCutover(
+  db: CutoverDb,
+  { companyId, cutoverDate }: CutoverArgs
+) {
+  const reversed = db
+    .selectFrom("itemLedger")
+    .select(["documentId", "itemId"])
+    .where("companyId", "=", companyId)
+    .where("documentId", "is not", null)
+    .groupBy(["documentId", "itemId"])
+    .having(sql`abs(sum("quantity"))`, "<", EPSILON)
+    .having(sql`max("postingDate")`, "<", cutoverDate);
+  return db
+    .selectFrom("costLedger as posted")
+    .innerJoin(reversed.as("reversed"), (join) =>
+      join
+        .onRef("reversed.documentId", "=", "posted.documentId")
+        .onRef("reversed.itemId", "=", "posted.itemId")
+    )
+    .leftJoin("receipt", (join) =>
+      join
+        .onRef("receipt.companyId", "=", "posted.companyId")
+        .onRef("receipt.id", "=", "posted.documentId")
+        .on("posted.documentType", "in", [
+          "Purchase Receipt",
+          "Sales Return Receipt"
+        ])
+        .on("receipt.status", "!=", "Voided")
+    )
+    .leftJoin("purchaseInvoice", (join) =>
+      join
+        .onRef("purchaseInvoice.companyId", "=", "posted.companyId")
+        .onRef("purchaseInvoice.id", "=", "posted.documentId")
+        .on("posted.documentType", "=", "Purchase Invoice")
+        .on("purchaseInvoice.status", "!=", "Voided")
+    )
+    .select((eb) => [
+      "posted.documentId as reversedDocument",
+      "posted.itemId as reversedItem",
+      eb.fn.min("posted.createdAt").as("postedAt")
+    ])
+    .where("posted.companyId", "=", companyId)
+    .where("posted.documentType", "in", [
+      "Purchase Receipt",
+      "Sales Return Receipt",
+      "Purchase Invoice"
+    ])
+    .where("posted.adjustment", "=", false)
+    .where("posted.appliesToCostLedgerId", "is", null)
+    .where("receipt.id", "is", null)
+    .where("purchaseInvoice.id", "is", null)
+    .groupBy(["posted.documentId", "posted.itemId"]);
 }
 
 async function inventoryRowsFor(
@@ -211,14 +268,49 @@ async function inventoryRowsFor(
       .having(sql`sum("itemLedger"."quantity")`, "<>", 0)
       .orderBy("item.readableId")
       .execute(),
-    // Every layer `calculateCOGS` relieves (`isCostLayer`), dated before the
-    // cutover, oldest first, with the cost adjustments posted against it
-    // before the cutover.
+    // Include the invoice adjustments posted before the cutover.
     db
       .selectFrom("costLedger")
+      .where("costLedger.companyId", "=", companyId)
+      .where("costLedger.postingDate", "<", cutoverDate)
+      .where(
+        "costLedger.itemId",
+        "in",
+        db
+          .selectFrom("itemCost")
+          .select("itemId")
+          .where("companyId", "=", companyId)
+          .where("costingMethod", "in", ["FIFO", "LIFO"])
+      )
+      .where((eb) => eb.or([isCostLayer(eb), isCostRelief(eb)]))
+      .leftJoin(
+        reversedBeforeCutover(db, { companyId, cutoverDate }).as("voided"),
+        (join) =>
+          join
+            .onRef("voided.reversedDocument", "=", "costLedger.documentId")
+            .onRef("voided.reversedItem", "=", "costLedger.itemId")
+      )
+      // Keep a returned line and its restoration. They draw from and
+      // replenish other layers. Drop the original inbound and its reversal.
+      .where((eb) =>
+        eb.or([
+          eb("voided.postedAt", "is", null),
+          eb.and([
+            eb("costLedger.quantity", "<", 0),
+            eb("costLedger.createdAt", "=", eb.ref("voided.postedAt"))
+          ]),
+          eb.and([
+            eb("costLedger.quantity", ">", 0),
+            eb("costLedger.createdAt", ">", eb.ref("voided.postedAt"))
+          ])
+        ])
+      )
       .select((eb) => [
         "costLedger.itemId",
         "costLedger.quantity",
+        "costLedger.postingDate",
+        "costLedger.projectId",
+        "costLedger.trackedEntityId",
         sql<number>`${eb.ref("costLedger.cost")} + coalesce(${eb
           .selectFrom("costLedger as child")
           .select((child) => child.fn.sum<number>("child.cost").as("cost"))
@@ -226,11 +318,8 @@ async function inventoryRowsFor(
           .whereRef("child.companyId", "=", "costLedger.companyId")
           .where("child.postingDate", "<", cutoverDate)}, 0)`.as("cost")
       ])
-      .where("costLedger.companyId", "=", companyId)
-      .where("costLedger.postingDate", "<", cutoverDate)
-      .where(isCostLayer)
-      .orderBy("costLedger.postingDate")
       .orderBy("costLedger.createdAt")
+      .orderBy("costLedger.entryNumber")
       .execute(),
     db
       .selectFrom("accountingCutoverItemCost")
@@ -242,13 +331,7 @@ async function inventoryRowsFor(
     typedCosts.map((row) => [row.itemId, Number(row.unitCost)])
   );
 
-  const layersByItem = new Map<string, LayerBeforeCutover[]>();
-  for (const layer of layers) {
-    if (!layer.itemId) continue;
-    const list = layersByItem.get(layer.itemId) ?? [];
-    list.push({ quantity: Number(layer.quantity), cost: Number(layer.cost) });
-    layersByItem.set(layer.itemId, list);
-  }
+  const layersByItem = Map.groupBy(layers, (layer) => layer.itemId);
 
   return onHand.map((row) => {
     // Every item has an itemCost row (its interceptor writes one); one

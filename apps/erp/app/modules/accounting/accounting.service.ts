@@ -23173,8 +23173,8 @@ export async function resetAndRecostInventory(
     }))
   );
 
-  // The FIFO and LIFO items' layers and movements after the cutover, in the
-  // order they were posted, and the layers' invoice write-ups.
+  // Replay movements in the order they were posted. A backdated layer
+  // changes the order of stock available only from the moment it was posted.
   const layeredItems = trx
     .selectFrom("itemCost")
     .select("itemId")
@@ -23209,7 +23209,6 @@ export async function resetAndRecostInventory(
           "projectId"
         ])
         .where((eb) => eb.or([isCostLayer(eb), isCostRelief(eb)]))
-        .orderBy("postingDate")
         .orderBy("createdAt")
         .orderBy("entryNumber")
         .execute(),
@@ -23304,6 +23303,7 @@ export async function resetAndRecostInventory(
         layer: {
           id: openingKey(layer.itemId, layer.projectId),
           itemId: poolKey(layer.itemId, layer.projectId),
+          postingDate: cutoverDate,
           quantity: layer.quantity,
           cost: layer.cost,
           remainingQuantity: layer.quantity,
@@ -23323,6 +23323,7 @@ export async function resetAndRecostInventory(
           layer: {
             id: row.id,
             itemId: pool,
+            postingDate: row.postingDate,
             quantity: Number(row.quantity),
             cost: Number(row.cost),
             remainingQuantity: Number(row.quantity),
