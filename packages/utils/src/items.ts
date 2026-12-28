@@ -7,12 +7,20 @@ type Item = {
   readableIdWithRevision: string;
 };
 
-/** `readableId.revision`, or the bare readableId for revision "0" / none. */
+/**
+ * Whether a revision is an item's initial one: "0", blank or none. A material
+ * size is a revision, so an initial revision is a material with no size.
+ */
+export const isInitialRevision = (
+  revision?: string | null
+): revision is "0" | "" | null | undefined => !revision || revision === "0";
+
+/** `readableId.revision`, or the bare readableId for the initial revision. */
 export const getReadableIdWithRevision = (
   readableId: string,
   revision?: string | null
 ) => {
-  if (revision && revision !== "0") {
+  if (!isInitialRevision(revision)) {
     return `${readableId}.${revision}`;
   }
 

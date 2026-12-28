@@ -86403,6 +86403,9 @@ export default {
             $ref: "#/parameters/rowFilter.materials.suppliers"
           },
           {
+            $ref: "#/parameters/rowFilter.materials.searchText"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -189060,6 +189063,10 @@ export default {
             type: "string"
           },
           type: "array"
+        },
+        searchText: {
+          format: "text",
+          type: "string"
         }
       },
       type: "object"
@@ -254854,6 +254861,12 @@ export default {
     },
     "rowFilter.materials.suppliers": {
       name: "suppliers",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.materials.searchText": {
+      name: "searchText",
       required: false,
       in: "query",
       type: "string"
