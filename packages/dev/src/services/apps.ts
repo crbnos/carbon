@@ -2,13 +2,20 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { existsSync, readFileSync } from "node:fs";
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  rmSync
+} from "node:fs";
 import { homedir } from "node:os";
 import { delimiter } from "node:path";
 import { stripVTControlCharacters } from "node:util";
+import { log } from "@clack/prompts";
 import { parse } from "dotenv";
 import { execa, type ResultPromise } from "execa";
-import { dirname, join } from "pathe";
+import { dirname, join, resolve } from "pathe";
 import pc from "picocolors";
 import { STACK_STATE_ENV } from "../../stack-state.js";
 import { APPS, ROUTE_STYLE, ROUTES, type RouteName } from "../constants.js";
@@ -501,10 +508,23 @@ export function spawnStripeListener(root: string): ResultPromise {
 
 /**
  * Skip when node_modules/.modules.yaml is newer than pnpm-lock.yaml (pnpm's
- * post-install marker). Returns true when install actually ran.
+ * post-install marker) and the hoisted links are sound. Returns true when
+ * install actually ran.
  */
 export async function installDeps(root: string): Promise<boolean> {
-  if (depsInSync(root)) return false;
+  const strayLink = findStrayHoistedLink(root);
+  if (strayLink === null && depsInSync(root)) return false;
+
+  if (strayLink !== null) {
+    log.warn(
+      `node_modules is damaged (the link to ${strayLink} leaves this checkout or is broken): rebuilding its links`
+    );
+    // pnpm trusts its own record of the last install, so `pnpm install`, even
+    // with --force, keeps a bad link. Without the folder and that record it
+    // links everything again.
+    rmSync(hoistedDir(root), { recursive: true, force: true });
+    rmSync(installedLockfile(root), { force: true });
+  }
 
   const r = await execa("pnpm", ["install", "--prefer-offline"], {
     cwd: root,
@@ -521,7 +541,46 @@ export async function installDeps(root: string): Promise<boolean> {
 function depsInSync(root: string): boolean {
   const lockfile = join(root, "pnpm-lock.yaml");
   const marker = join(root, "node_modules", ".modules.yaml");
-  return isAtLeastAsNew(marker, lockfile);
+  // An install that repairs the links and is interrupted leaves the marker
+  // fresh, but no record of what is installed.
+  return (
+    existsSync(installedLockfile(root)) && isAtLeastAsNew(marker, lockfile)
+  );
+}
+
+const installedLockfile = (root: string) =>
+  join(root, "node_modules", ".pnpm", "lock.yaml");
+
+const hoistedDir = (root: string) =>
+  join(root, "node_modules", ".pnpm", "node_modules");
+
+/**
+ * The first package in pnpm's hoisted folder whose link is broken or leads out
+ * of this checkout, or null. A package that does not declare a dependency
+ * (tunnel-rat and react) finds it only there. A link into another worktree
+ * works until that worktree is deleted, so it is refused while it still works.
+ */
+export function findStrayHoistedLink(root: string): string | null {
+  const dir = hoistedDir(root);
+  if (!existsSync(dir)) return null;
+  const inside = `${resolve(root)}/`;
+  const names = readdirSync(dir).flatMap((name) =>
+    name.startsWith("@")
+      ? readdirSync(join(dir, name)).map((pkg) => `${name}/${pkg}`)
+      : [name]
+  );
+  for (const name of names) {
+    const link = join(dir, name);
+    let target: string;
+    try {
+      target = resolve(dirname(link), readlinkSync(link));
+    } catch {
+      // Not a link: `.bin`, for one.
+      continue;
+    }
+    if (!target.startsWith(inside) || !existsSync(target)) return name;
+  }
+  return null;
 }
 
 export async function syncEnvSymlinks(root: string) {

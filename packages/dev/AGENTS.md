@@ -20,6 +20,7 @@ cd packages/dev && pnpm exec vitest list
 - `crbn migrate` and `crbn restore` wake a sleeping stack (`wakeIfAsleep`).
 - Portless calls run one at a time (`runPortless`); parallel writes race the routes file.
 - `crbn restore` refuses a stack that is not fully booted (`serviceSchemasReady`).
+- `crbn up` rebuilds pnpm's hoisted links when one is broken or leaves the checkout (`installDeps`). `pnpm install`, even with `--force`, keeps them.
 
 ## Where to start reading
 

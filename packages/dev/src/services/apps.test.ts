@@ -8,6 +8,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -17,6 +18,7 @@ import type { PortMap } from "../worktree.js";
 import {
   assemblerCargoTargetDir,
   cargoBinary,
+  findStrayHoistedLink,
   spawnApps,
   spawnEmailPreview,
   stopAuxApps,
@@ -252,5 +254,51 @@ describe("cargoBinary", () => {
   it("is null when Rust is not installed", () => {
     const home = mkdtempSync(join(tmpdir(), "cargo-home-"));
     expect(cargoBinary({ PATH: "", CARGO_HOME: home })).toBeNull();
+  });
+});
+
+// A checkout beside a deleted worktree once kept 2,000 links into it: every
+// dev server then died with "Cannot find module 'react'".
+describe("findStrayHoistedLink", () => {
+  let parent: string;
+  let root: string;
+  let hoisted: string;
+
+  beforeEach(() => {
+    parent = mkdtempSync(join(tmpdir(), "hoisted-links-"));
+    root = join(parent, "carbon");
+    hoisted = join(root, "node_modules/.pnpm/node_modules");
+    mkdirSync(join(hoisted, "@types"), { recursive: true });
+    mkdirSync(join(hoisted, ".bin"));
+    mkdirSync(join(root, "node_modules/.pnpm/react@18/node_modules/react"), {
+      recursive: true
+    });
+    mkdirSync(join(root, "ci"));
+    symlinkSync("../react@18/node_modules/react", join(hoisted, "react"));
+    symlinkSync("../../../ci", join(hoisted, "checks"));
+  });
+
+  afterEach(() => rmSync(parent, { recursive: true, force: true }));
+
+  it("accepts links to this checkout's packages and workspaces", () => {
+    expect(findStrayHoistedLink(root)).toBeNull();
+  });
+
+  it("accepts a checkout with nothing installed", () => {
+    expect(findStrayHoistedLink(join(parent, "new"))).toBeNull();
+  });
+
+  it("finds a link whose package is gone, in a scope too", () => {
+    symlinkSync(
+      "../../node@26/node_modules/@types/node",
+      join(hoisted, "@types/node")
+    );
+    expect(findStrayHoistedLink(root)).toBe("@types/node");
+  });
+
+  it("finds a link into another worktree that still exists", () => {
+    mkdirSync(join(parent, "carbon-other/zod"), { recursive: true });
+    symlinkSync("../../../../carbon-other/zod", join(hoisted, "zod"));
+    expect(findStrayHoistedLink(root)).toBe("zod");
   });
 });
