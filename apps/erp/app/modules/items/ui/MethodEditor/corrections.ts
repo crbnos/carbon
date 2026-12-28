@@ -98,7 +98,7 @@ export function likelyEarlierOperation(
 }
 
 /** PURE. An operation's live steps that are on: the ones the shop floor runs, in order. */
-function runSteps(m: MethodModel, operation: RowKey): RowKey[] {
+export function runSteps(m: MethodModel, operation: RowKey): RowKey[] {
   return (m.children.get(groupKey(operation, "step")) ?? EMPTY_KEYS).filter(
     (key) =>
       !isGone(m, key) &&
@@ -106,7 +106,11 @@ function runSteps(m: MethodModel, operation: RowKey): RowKey[] {
   );
 }
 
-/** PURE. A step's number among the steps its operation runs; null when it is off or gone. */
+/**
+ * PURE. A step's number among the steps its operation runs, as the shop floor
+ * and the flow number it; null when it is off or gone. Every view of the
+ * editor shows this one, never the place in the list.
+ */
 export function stepNumber(m: MethodModel, step: RowKey): number | null {
   const operation = m.parent.get(step);
   if (!operation || isGone(m, step)) return null;

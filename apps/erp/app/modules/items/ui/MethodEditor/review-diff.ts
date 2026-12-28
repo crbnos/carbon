@@ -13,11 +13,13 @@ import {
   newTriggerName,
   type RevisionChange
 } from "~/modules/items/items.utils";
+import { stepNumber } from "./corrections";
 import {
   correctionNumbers,
   EMPTY_KEYS,
   EMPTY_TRIGGERS,
   groupKey,
+  isGone,
   isCorrectionKey,
   issueKey,
   levelLineage,
@@ -734,7 +736,12 @@ export function reviewGroups(
       if (k.startsWith("operation:")) return k;
     return null;
   };
-  const stepNumber = (step: RowKey) => {
+  const stepNumberOf = (step: RowKey) => {
+    if (model.rows.has(step) && !isGone(model, step)) {
+      const number = stepNumber(model, step);
+      return number === null ? null : String(number);
+    }
+    // Removed: the place it had.
     const group = groupKey(model.parent.get(step) ?? null, "step");
     let i = (model.children.get(group) ?? EMPTY_KEYS).indexOf(step);
     if (i < 0) i = (model.baseChildren.get(group) ?? EMPTY_KEYS).indexOf(step);
@@ -899,9 +906,9 @@ export function reviewGroups(
           ? triggerName(lineageId, fields)
           : rowName(entity, values),
       step: link
-        ? stepNumber(link.step)
+        ? stepNumberOf(link.step)
         : entity === "step"
-          ? stepNumber(rowKey("step", lineageId, level))
+          ? stepNumberOf(rowKey("step", lineageId, level))
           : null,
       stepName: link ? text(valuesOf(link.step)?.name) : null,
       move: null,

@@ -55,19 +55,19 @@ import {
   LuArrowDown,
   LuArrowRightLeft,
   LuChevronRight,
-  LuCornerDownRight,
   LuCopy,
+  LuCornerDownRight,
   LuEllipsis,
+  LuEye,
+  LuEyeOff,
   LuGitFork,
   LuGripVertical,
   LuHammer,
   LuPackage,
   LuPlus,
-  LuWrench,
   LuTrash,
   LuTriangleAlert,
-  LuEye,
-  LuEyeOff
+  LuWrench
 } from "react-icons/lu";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { useShallow } from "zustand/react/shallow";
@@ -77,7 +77,12 @@ import { canWriteField } from "~/modules/items/items.utils";
 import { POINTER_SENSOR_OPTIONS } from "~/utils/drag-sensors";
 import { path } from "~/utils/path";
 import { BomView } from "./BomView";
-import { correctionTriggers, uniqueCorrectionName } from "./corrections";
+import {
+  correctionTriggers,
+  runSteps,
+  stepNumber,
+  uniqueCorrectionName
+} from "./corrections";
 import { ReturnText, useResultText } from "./InspectorCorrection";
 import {
   IssuedQuantity,
@@ -94,6 +99,7 @@ import { nextSelection, useSelection } from "./selection";
 import {
   useChildren,
   useCorrectionNumber,
+  useIsLocked,
   useLabels,
   useLevel,
   useLinkQuantity,
@@ -107,23 +113,22 @@ import {
   useRow,
   useRowChange,
   useRowIssues,
-  useIsLocked,
   useRowWaiting
 } from "./state/hooks";
 import {
   afterForDrop,
+  type CorrectionValues,
   type DropAt,
   EMPTY_KEYS,
   groupKey,
-  type CorrectionValues,
   isCorrectionKey,
   isLevelRoot,
+  listedRows,
   type MethodModel,
   type MovableEntity,
   nextCorrectionOrder,
   type RowKey,
   type RowPlace,
-  listedRows,
   rowsListedUnder,
   rowValues,
   savedOperationLabel
@@ -983,13 +988,14 @@ export function MethodTree({
 
   if (view === FLOW) {
     return (
-      <div className="flex min-h-0 flex-1 flex-col">
-        <div className="flex items-center gap-2 py-2 pr-3 pl-3.5">
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        {/* Over the canvas, so the flow shows through it as it is panned. */}
+        <div className="absolute inset-x-0 top-0 z-10 flex h-12 items-center gap-2 border-b border-border/60 bg-card/60 pr-3 pl-3.5 backdrop-blur-md">
           {toolbar}
           <ViewSwitch view={view} onChange={setView} />
           <MethodWarningsButton isDisabled={isDisabled} />
         </div>
-        <MethodFlow onSelect={selectOne} onOpenChild={openChild} />
+        <MethodFlow onSelect={selectOne} onOpenChild={openChild} underToolbar />
       </div>
     );
   }
@@ -1233,12 +1239,11 @@ const Operation = memo(function Operation({
           tabStop={tabStop}
           onSelect={handlers.onSelect}
         />
-        {steps.map((stepKey, index) => (
+        {steps.map((stepKey) => (
           <Step
             key={stepKey}
             opKey={opKey}
             stepKey={stepKey}
-            number={index + 1}
             operationOff={off}
             selected={selected}
             tabStop={tabStop}
@@ -1248,7 +1253,6 @@ const Operation = memo(function Operation({
         <AddStep
           opKey={opKey}
           number={number}
-          stepCount={steps.length}
           isDisabled={isDisabled}
           select={handlers.select}
         />
@@ -1412,18 +1416,17 @@ function LaborTime({
 function AddStep({
   opKey,
   number,
-  stepCount,
   isDisabled,
   select
 }: {
   opKey: RowKey;
   number: string;
-  stepCount: number;
   isDisabled: boolean;
   select: RowHandlers["select"];
 }) {
   const { t } = useLingui();
   const create = useMethodEditor((s) => s.create);
+  const running = useMethodEditor((s) => runSteps(s.model, opKey).length);
   const end = useDropPlace(
     `drop:steps-end:${opKey}`,
     useMemo<DropTarget>(
@@ -1462,7 +1465,7 @@ function AddStep({
         <LuPlus className="size-3" />
       </span>
       <Trans>
-        Add step {stepCount + 1} to Op {number}
+        Add step {running + 1} to Op {number}
       </Trans>
     </button>
   );
@@ -1526,7 +1529,6 @@ function StepsReveal({
 const Step = memo(function Step({
   opKey,
   stepKey,
-  number,
   operationOff,
   selected,
   tabStop,
@@ -1534,7 +1536,6 @@ const Step = memo(function Step({
 }: {
   opKey: RowKey;
   stepKey: RowKey;
-  number: number;
   /** A step of an operation that is off is off too. */
   operationOff: boolean;
   selected: ReadonlySet<RowKey>;
@@ -1542,6 +1543,7 @@ const Step = memo(function Step({
   onSelect: RowHandlers["onSelect"];
 }) {
   const row = useRow(stepKey);
+  const number = useMethodEditor((s) => stepNumber(s.model, stepKey));
   if (!row) return null;
   const name = text(row.values.name);
   const isSelected = selected.has(stepKey);
@@ -1580,7 +1582,8 @@ const Step = memo(function Step({
                 : "border-muted-foreground/25 text-muted-foreground/60")
           )}
         >
-          {number}
+          {/* Off or removed: the floor does not run it, so it has no number. */}
+          {number ?? "–"}
         </span>
         <span
           className={cn(

@@ -530,18 +530,16 @@ function TriggeredBy({
 function StepPlace({ step }: { step: RowKey }) {
   const operation = useMethodEditor((s) => s.model.parent.get(step) ?? null);
   const number = useOperationNumber(operation);
-  const index = useMethodEditor((s) =>
-    operation
-      ? (
-          s.model.children.get(groupKey(operation, "step")) ?? EMPTY_KEYS
-        ).indexOf(step) + 1
-      : 0
-  );
+  const at = useMethodEditor((s) => stepNumber(s.model, step));
   return (
     <span className="shrink-0 rounded border border-border px-1.5 font-mono text-[11px] text-muted-foreground">
-      <Trans>
-        Op {number} · {index}
-      </Trans>
+      {at === null ? (
+        <Trans>Op {number}</Trans>
+      ) : (
+        <Trans>
+          Op {number} · {at}
+        </Trans>
+      )}
     </span>
   );
 }

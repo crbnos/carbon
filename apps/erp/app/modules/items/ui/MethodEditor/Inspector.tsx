@@ -42,6 +42,7 @@ import {
 } from "react-icons/lu";
 import { useShallow } from "zustand/react/shallow";
 import { canWriteField } from "~/modules/items/items.utils";
+import { stepNumber } from "./corrections";
 import { text } from "./field-values";
 import { CorrectionFields } from "./InspectorCorrection";
 import { RowForm } from "./InspectorForm";
@@ -514,12 +515,8 @@ function useTitledTexts(
   const { t } = useLingui();
   const v = row.values;
   const op = useOperationNumber(row.entity === "operation" ? row.key : parent);
-  const stepNumber = useMethodEditor((s) =>
-    row.entity === "step" && parent
-      ? (s.model.children.get(groupKey(parent, "step")) ?? []).indexOf(
-          row.key
-        ) + 1
-      : 0
+  const at = useMethodEditor((s) =>
+    row.entity === "step" ? stepNumber(s.model, row.key) : null
   );
   if (row.entity === "correction")
     return [
@@ -535,7 +532,7 @@ function useTitledTexts(
     ];
   if (row.entity === "step")
     return [
-      t`Step ${stepNumber} · Op ${op}`,
+      at === null ? t`Step · Op ${op}` : t`Step ${at} · Op ${op}`,
       text(v.type),
       text(v.name) || t`Untitled step`
     ];

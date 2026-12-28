@@ -17,9 +17,14 @@ import {
 import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
+import XYFlowStyle from "@xyflow/react/dist/style.css?url";
 import { type ReactNode, useMemo } from "react";
 import { LuArrowLeft } from "react-icons/lu";
-import type { LoaderFunctionArgs, MetaFunction } from "react-router";
+import type {
+  LinksFunction,
+  LoaderFunctionArgs,
+  MetaFunction
+} from "react-router";
 import { Link, useLoaderData } from "react-router";
 import { usePermissions } from "~/hooks";
 import {
@@ -76,6 +81,14 @@ const forJob =
   (column: "id" | "jobId") =>
   ({ data }: { data?: { jobId: string | null } }) =>
     data?.jobId ? `${column}=eq.${data.jobId}` : false;
+
+/**
+ * A link, not an import in the flow: an imported stylesheet is missing when the
+ * editor is opened from another page, and the canvas stays blank.
+ */
+export const links: LinksFunction = () => [
+  { rel: "stylesheet", href: XYFlowStyle }
+];
 
 export const handle: Handle = {
   appBarSubtitle: msg`Method`,

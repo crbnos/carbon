@@ -11,6 +11,7 @@ import type {
   MethodDocument,
   MethodRecorded
 } from "~/modules/items/items.utils";
+import { stepNumber } from "./corrections";
 import {
   correctionNumbers,
   EMPTY_KEYS,
@@ -26,8 +27,8 @@ import {
 /** A step linked to a line, with its share: null for the line's whole quantity. */
 export type MaterialStepUse = {
   step: RowKey;
-  /** The step's place in its operation, from 1. */
-  number: number;
+  /** Its number on the shop floor; null when the step is hidden there. */
+  number: number | null;
   quantity: number | null;
 };
 
@@ -128,11 +129,15 @@ export function buildMaterialsList(
   const opsWithUses = new Set<RowKey | null>();
   for (const op of opKeys) {
     const steps = model.children.get(groupKey(op, "step")) ?? EMPTY_KEYS;
-    steps.forEach((step, i) => {
+    steps.forEach((step) => {
       for (const link of model.links.get(step) ?? []) {
         if (link.entity !== "materialStep" || isGone(model, link.target))
           continue;
-        const use = { step, number: i + 1, quantity: link.quantity };
+        const use = {
+          step,
+          number: stepNumber(model, step),
+          quantity: link.quantity
+        };
         const list = stepsOf.get(link.target);
         if (list) list.push(use);
         else stepsOf.set(link.target, [use]);

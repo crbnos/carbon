@@ -28,7 +28,6 @@ import {
   ReactFlowProvider,
   useReactFlow
 } from "@xyflow/react";
-import "@xyflow/react/dist/style.css";
 import {
   type MouseEvent,
   type ReactNode,
@@ -81,6 +80,8 @@ const FIT_PADDING = {
   bottom: 0.15,
   left: "140px"
 } as const;
+/** Fit under the toolbar that lies over the canvas (`underToolbar`): its height, then clear of it. */
+const FIT_PADDING_UNDER_TOOLBAR = { ...FIT_PADDING, top: "96px" } as const;
 /** How far below the lowest lane the first back channel runs, and the step between channels. */
 const BACK_CHANNEL_GAP = 28;
 const BACK_CHANNEL_STEP = 22;
@@ -512,7 +513,10 @@ const OPENING_COLUMNS = 4;
  * Shows the start of the flow, every lane of its first columns, when boxes
  * come or go: not on every edit.
  */
-function useFitOnChange(layout: MethodFlowLayout) {
+function useFitOnChange(
+  layout: MethodFlowLayout,
+  padding: typeof FIT_PADDING | typeof FIT_PADDING_UNDER_TOOLBAR
+) {
   const { fitView } = useReactFlow();
   const count = layout.nodes.length;
   const opening = useMemo(
@@ -526,19 +530,25 @@ function useFitOnChange(layout: MethodFlowLayout) {
   useEffect(() => {
     if (opening.length === 0) return;
     const timer = setTimeout(
-      () => fitView({ nodes: opening, padding: FIT_PADDING, maxZoom: 1 }),
+      () => fitView({ nodes: opening, padding, maxZoom: 1 }),
       50
     );
     return () => clearTimeout(timer);
-  }, [opening, fitView]);
+  }, [opening, fitView, padding]);
 }
 
 type MethodFlowProps = {
   onSelect: (key: RowKey) => void;
   onOpenChild: (childMethodId: string) => void;
+  /** A see-through toolbar lies over the canvas's top edge: the controls and the fit keep clear of it. */
+  underToolbar?: boolean;
 };
 
-function MethodFlowInner({ onSelect, onOpenChild }: MethodFlowProps) {
+function MethodFlowInner({
+  onSelect,
+  onOpenChild,
+  underToolbar = false
+}: MethodFlowProps) {
   const { t } = useLingui();
   const { fitView } = useReactFlow();
   const [params] = useSearchParams();
@@ -550,7 +560,8 @@ function MethodFlowInner({ onSelect, onOpenChild }: MethodFlowProps) {
     [layout, warnings, onSelect, onOpenChild]
   );
   const measured = useMeasuredNodes(nodes);
-  useFitOnChange(layout);
+  const padding = underToolbar ? FIT_PADDING_UNDER_TOOLBAR : FIT_PADDING;
+  useFitOnChange(layout, padding);
   // A node with no click handler on the canvas gets no pointer events, so the
   // box click is handled here, and the buttons inside a box receive theirs.
   const onNodeClick = useCallback(
@@ -598,7 +609,10 @@ function MethodFlowInner({ onSelect, onOpenChild }: MethodFlowProps) {
           zoomable
           className="!bg-card !border-border max-md:!hidden"
         />
-        <Panel position="top-left" className="flex gap-2">
+        <Panel
+          position="top-left"
+          className={cn("flex gap-2", underToolbar && "!top-12")}
+        >
           {back && (
             <Link
               to={back}
@@ -610,7 +624,7 @@ function MethodFlowInner({ onSelect, onOpenChild }: MethodFlowProps) {
           )}
           <button
             type="button"
-            onClick={() => fitView({ padding: FIT_PADDING })}
+            onClick={() => fitView({ padding })}
             className="flex h-7 items-center gap-1.5 rounded-md border border-border bg-card px-2 text-xs font-medium hover:bg-accent/60"
             aria-label={t`Fit the flow in view`}
           >

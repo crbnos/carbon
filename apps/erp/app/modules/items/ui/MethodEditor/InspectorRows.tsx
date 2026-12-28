@@ -54,6 +54,7 @@ import {
 } from "~/modules/shared/shared.models";
 import { path } from "~/utils/path";
 import { useAddRow } from "./AddRowPicker";
+import { stepNumber } from "./corrections";
 import { options, text } from "./field-values";
 import {
   Field,
@@ -478,13 +479,8 @@ function OperationSteps({ operation }: { operation: RowKey }) {
     >
       {steps.length > 0 ? (
         <ol className="flex flex-col divide-y divide-border rounded-lg border border-border">
-          {steps.map((step, i) => (
-            <StepItem
-              key={step}
-              step={step}
-              number={i + 1}
-              onSelect={() => select([step])}
-            />
+          {steps.map((step) => (
+            <StepItem key={step} step={step} onSelect={() => select([step])} />
           ))}
         </ol>
       ) : (
@@ -496,16 +492,9 @@ function OperationSteps({ operation }: { operation: RowKey }) {
   );
 }
 
-function StepItem({
-  step,
-  number,
-  onSelect
-}: {
-  step: RowKey;
-  number: number;
-  onSelect: () => void;
-}) {
+function StepItem({ step, onSelect }: { step: RowKey; onSelect: () => void }) {
   const row = useRow(step);
+  const number = useMethodEditor((s) => stepNumber(s.model, step));
   if (!row) return null;
   return (
     <li>
@@ -515,7 +504,7 @@ function StepItem({
         className="flex w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-accent"
       >
         <span className="grid size-5 shrink-0 place-items-center rounded-full border border-border font-mono text-[11px] text-muted-foreground tabular-nums">
-          {number}
+          {number ?? "–"}
         </span>
         <span className="min-w-0 flex-1 truncate">{text(row.values.name)}</span>
         <span className="shrink-0 text-xs text-muted-foreground">
@@ -1052,10 +1041,12 @@ function ConsumptionSentence({
       );
     case "backflush": {
       if (!op) return <NoOperationSentence />;
-      const count = material.steps.length;
-      const steps = listFormatter.format(
-        material.steps.map((use) => String(use.number))
+      // A hidden step is not recorded, so it draws nothing.
+      const numbers = material.steps.flatMap((use) =>
+        use.number === null ? [] : [String(use.number)]
       );
+      const count = numbers.length;
+      const steps = listFormatter.format(numbers);
       return (
         <>
           <Trans>Carbon draws stock as Op {op} records units.</Trans>{" "}

@@ -488,9 +488,11 @@ function RowSteps({ steps }: { steps: MaterialRow["steps"] }) {
     <span className="text-muted-foreground">
       {steps
         .map(({ number, quantity: share }) =>
-          share == null
-            ? t`Step ${number}`
-            : t`Step ${number} ×${formatQuantity(share)}`
+          number === null
+            ? t`Hidden step`
+            : share == null
+              ? t`Step ${number}`
+              : t`Step ${number} ×${formatQuantity(share)}`
         )
         .join(", ")}
     </span>
