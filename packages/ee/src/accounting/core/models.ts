@@ -730,6 +730,15 @@ export const JOURNAL_ENTRY_SOURCE_TYPES = Object.keys(
   POSTING_POLICY
 ) as JournalEntrySourceType[];
 
+/** The posting form controls document families and syncable journals.
+ * A journal that defaults off can still be selected. */
+export const POSTING_SYNC_SETTINGS_SOURCES = JOURNAL_ENTRY_SOURCE_TYPES.filter(
+  (sourceType) => {
+    const policy = POSTING_POLICY[sourceType];
+    return policy.representation === "document" || policy.syncable !== false;
+  }
+);
+
 /**
  * Machine reasons recorded on terminal `Excluded` operations — the policy
  * decided a posted journal is not pushed as a journal, and why.

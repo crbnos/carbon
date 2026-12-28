@@ -71,7 +71,7 @@ type PostingSyncSettingsProps = {
   /** Shared tab bar, rendered at the top of this tab's body card. */
   tabs?: ReactNode;
   settings: PostingSyncSettingsValues;
-  /** POSTING_POLICY rows (every source type), provided by the loader. */
+  /** Configurable posting sources, provided by the loader. */
   policy: PostingSyncPolicyRow[];
   /** Posting-account mapping coverage, from the account-mapping tab data. */
   mappingReadiness: { mapped: number; required: number } | null;
@@ -194,11 +194,7 @@ export function PostingSyncSettings({
     onSuccess: () => toast.success(t`Updated posting sync settings`)
   });
 
-  // Always-on: every automated (non-Manual) journal type syncs; Manual never
-  // does and is never rendered. The only per-type control is granularity.
-  const journalRows = policy.filter(
-    (row) => row.representation === "journal" && row.sourceType !== "Manual"
-  );
+  const journalRows = policy.filter((row) => row.representation === "journal");
   // Split by which SECTION's controls govern the row. A "per-party" row (Credit
   // Memo / Debit Memo) is gated by the Credit Memos / Supplier Credits selects, NOT
   // by Receivables/Payables — listing it under AR/AP reads as if those selects
@@ -325,7 +321,7 @@ export function PostingSyncSettings({
             </Subheading>
             <p className="text-xs text-muted-foreground">
               <Trans>
-                Posted journals with these source types always sync. Daily
+                Choose how to send posted journals to the provider. Daily
                 summary groups a day's journals into one provider entry per
                 account.
               </Trans>

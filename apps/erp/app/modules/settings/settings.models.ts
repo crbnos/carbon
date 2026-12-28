@@ -870,10 +870,8 @@ export const accountMappingAiSuggestValidator = z.object({
  * Posting-sync settings persisted (deep-merged) at
  * companyIntegration.metadata.settings.postingSync in the v3 shape. Field
  * semantics mirror @carbon/ee/accounting's PostingSyncSettingsSchema:
- * posting sync is ALWAYS-ON (no master enable, no per-type enable — Manual
- * never syncs per POSTING_POLICY); `sourceTypeConfigs` is a repeated hidden
- * field of "<sourceType>|<granularity>" carrying each non-Manual
- * journal-represented type's granularity; `familyAr`/`familyAp` are the
+ * `sourceTypeConfigs` is a repeated hidden field of "<sourceType>|<granularity>"
+ * for each journal that POSTING_POLICY allows to sync. `familyAr`/`familyAp` are the
  * AR/AP representation modes ("journals" is schema-valid but UI-gated: it has
  * not shipped).
  */

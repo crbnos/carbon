@@ -45,9 +45,9 @@ import { integrations as availableIntegrations } from "@carbon/ee";
 import {
   getUnmappedRequiredAccounts,
   getUnmappedTaxCodes,
-  JOURNAL_ENTRY_SOURCE_TYPES,
   loadReverseChargeCodeIds,
   POSTING_POLICY,
+  POSTING_SYNC_SETTINGS_SOURCES,
   suggestAccountMatchesWithAI,
   upsertAccountMappings,
   upsertDimensionValueMapping,
@@ -3823,10 +3823,10 @@ export const setIntegrationSyncEnabled = defineServiceFn({
  * Set how an accounting integration receives postings.
  *
  * @remarks
- * Posting sync is always on. Each journal-represented source type except
- * Manual is sent, individually or as a daily summary (`sourceTypeConfigs`:
- * "<source type>|individual" or "|daily-summary"; an unlisted type takes its
- * default). Receivables, payables, credit memos and supplier credits each go
+ * Manual, Opening Balance and Historical journals never sync. For eligible
+ * journals, `sourceTypeConfigs` accepts "<source type>|individual" or
+ * "<source type>|daily-summary". An unlisted source uses its default
+ * granularity. Receivables, payables, credit memos and supplier credits each go
  * as documents, as journals or not at all. A posting into a locked provider
  * period is parked or redated, and `lockDate` is the provider's lock date.
  * Keys this form does not own (the weekly reconciliation's) are kept.
@@ -3866,9 +3866,8 @@ export const updatePostingSync = defineServiceFn({
       string,
       { enabled: boolean; granularity: "individual" | "daily-summary" }
     > = {};
-    for (const sourceType of JOURNAL_ENTRY_SOURCE_TYPES) {
+    for (const sourceType of POSTING_SYNC_SETTINGS_SOURCES) {
       if (POSTING_POLICY[sourceType].representation !== "journal") continue;
-      if (sourceType === "Manual") continue;
       sourceTypes[sourceType] = {
         enabled: true,
         granularity:

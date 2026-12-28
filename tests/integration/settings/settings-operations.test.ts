@@ -914,7 +914,13 @@ describe("an accounting integration", () => {
 
     const result = await settings.updatePostingSync(as.employee(INTEGRATIONS), {
       integrationId: "xero",
-      sourceTypeConfigs: ["Sales Shipment|daily-summary"],
+      sourceTypeConfigs: [
+        "Sales Shipment|daily-summary",
+        "Sales Return Receipt|daily-summary",
+        "Manual|daily-summary",
+        "Historical|daily-summary",
+        "Sales Invoice|daily-summary"
+      ],
       familyAr: "documents",
       familyAp: "none",
       familyCreditMemo: "none",
@@ -936,10 +942,16 @@ describe("an accounting integration", () => {
       },
       sourceTypes: expect.objectContaining({
         "Sales Shipment": { enabled: true, granularity: "daily-summary" },
+        "Sales Return Receipt": { enabled: true, granularity: "daily-summary" },
         "Transfer Receipt": { enabled: true, granularity: "individual" }
       }),
       periodLockPolicy: "park"
     });
+    const { sourceTypes } = saved.settings.postingSync;
+    expect(sourceTypes).not.toHaveProperty("Historical");
+    expect(sourceTypes).not.toHaveProperty("Opening Balance");
+    expect(sourceTypes).not.toHaveProperty("Manual");
+    expect(sourceTypes).not.toHaveProperty("Sales Invoice");
     expect((await metadataOf(otherCompany)).settings).toEqual(stored);
   });
 

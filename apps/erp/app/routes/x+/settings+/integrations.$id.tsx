@@ -37,7 +37,6 @@ import {
   getUnmappedPostingAccounts,
   getUnmappedSlottedDimensionValues,
   isAccountingSyncEnabled,
-  JOURNAL_ENTRY_SOURCE_TYPES,
   loadAccountDefaultAccountIds,
   loadTaxCodeUsage,
   matchAccountsByCode,
@@ -46,6 +45,7 @@ import {
   NO_TAX_CODE_FALLBACK_PROVIDERS,
   NO_TAX_CODE_MAPPING_ID,
   POSTING_POLICY,
+  POSTING_SYNC_SETTINGS_SOURCES,
   ProviderID,
   type QboProvider,
   // Aliased: the PostingSyncSettings component is imported below.
@@ -1093,15 +1093,16 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         delegatedFamilies,
         settings: {
           families: resolvedPostingSettings.families,
-          sourceTypes: resolvedPostingSettings.sourceTypes,
+          sourceTypes: Object.fromEntries(
+            POSTING_SYNC_SETTINGS_SOURCES.map((sourceType) => [
+              sourceType,
+              resolvedPostingSettings.sourceTypes[sourceType]
+            ])
+          ),
           periodLockPolicy: resolvedPostingSettings.periodLockPolicy,
           lockDate: resolvedPostingSettings.lockDate
         },
-        // Manual never syncs (POSTING_POLICY syncable: false) and is never
-        // rendered as a configurable row.
-        policy: JOURNAL_ENTRY_SOURCE_TYPES.filter(
-          (sourceType) => sourceType !== "Manual"
-        ).map((sourceType) => ({
+        policy: POSTING_SYNC_SETTINGS_SOURCES.map((sourceType) => ({
           sourceType,
           representation: POSTING_POLICY[sourceType].representation,
           family: POSTING_POLICY[sourceType].family ?? null
