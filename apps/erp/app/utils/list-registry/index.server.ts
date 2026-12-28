@@ -73,6 +73,11 @@ export type ListQueryContext = ListPaging & {
   sorts: Sort[];
   filters: Filter[];
   /**
+   * Who reads the list: the signed-in person, or the job's requester. A view
+   * of the reader's own rows needs it, and returns an error when it is absent.
+   */
+  userId?: string;
+  /**
    * The company's group, when the caller already has it (a loader's
    * `authorize`). A group-scoped list reads it with
    * `resolveCompanyGroupId`, which looks it up only when it is absent.
@@ -169,6 +174,7 @@ export function getListDefinition(key: string): ListDefinition | undefined {
  * Runs a list's query for one page and cuts it with `toPage`. Without
  * `paging`, the page is the one the URL asks for: 100 rows after `?after=`,
  * or the exact count for `?count=exact`.
+ * `options.userId` is who reads the list, for a view of their own rows.
  * `options.companyGroupId` saves a group lookup for group-scoped lists.
  */
 export async function fetchListPage<
@@ -180,7 +186,7 @@ export async function fetchListPage<
   companyId: string,
   params: URLSearchParams,
   paging?: ListPaging,
-  options: { companyGroupId?: string } = {}
+  options: { userId?: string; companyGroupId?: string } = {}
 ): Promise<ListPage<TRow>> {
   const {
     limit,
@@ -194,6 +200,7 @@ export async function fetchListPage<
     params,
     sorts,
     filters,
+    userId: options.userId,
     companyGroupId: options.companyGroupId,
     // A page from the URL is the table on screen; an export or a bulk action
     // passes its own `paging`.

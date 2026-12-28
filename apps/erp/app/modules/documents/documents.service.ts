@@ -89,6 +89,10 @@ export async function getDocuments(
     query = query.eq("favorite", true);
   }
 
+  if (args?.createdBy) {
+    query = query.eq("createdBy", args.createdBy);
+  }
+
   query = setGenericQueryFilters(
     query,
     args,

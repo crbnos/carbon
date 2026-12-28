@@ -27,7 +27,7 @@ Applies when you write or change an ERP list: its loader, its service query, its
 - Set `enableSorting: false` on a column the list's view does not have (a value computed per page, an embedded record, a joined name).
 - Get values from another table through the registry entry's `rows`, which every page and the background export run. Give a column whose `meta.exportValue` computes from the row the same function in `exportValues`.
 - Use `mapRows` only for what the screen alone needs (a download token per row).
-- Read everything in a registry `query` from `params` and the company: the loader and the background jobs run the same query. A list that needs route params or the user's location gets no registry entry and no `listKey`.
+- Read everything in a registry `query` from `params`, the company and `userId` (who reads the list, for a view of their own rows): the loader and the background jobs run the same query. A list that needs route params or the user's location gets no registry entry and no `listKey`.
 - Put URL params that do not define the list (a drawer param, a tab) in `ignoreParams`, so a change of one keeps the loaded pages.
 - A list that cannot page passes `{ limit: SINGLE_LOAD_LIMIT, offset: 0 }`, no `infinite`, and `isTruncated` when it gets exactly that many rows.
 - A parent that needs every loaded row calls `useInfiniteRows` itself and passes `<Table infiniteRows={…}>`. A list that is not a `<Table>` also calls `useInfiniteScroll` itself.

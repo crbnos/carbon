@@ -140,10 +140,14 @@ async function fetchPage(
 
   // One token per page: it lives five minutes, and a page is one query.
   const client = await getUserScopedClient(userId);
-  const result = await fetchListPage(definition, client, companyId, params, {
-    limit: page.limit,
-    cursor: decodeCursor(page.cursor)
-  });
+  const result = await fetchListPage(
+    definition,
+    client,
+    companyId,
+    params,
+    { limit: page.limit, cursor: decodeCursor(page.cursor) },
+    { userId }
+  );
   if (result.error || !page.forExport) {
     return {
       rows: result.rows,
@@ -693,7 +697,8 @@ async function countMatchingRows(
     params,
     // Above 1,000 rows a list reads the planner's estimate; the row limit
     // needs the real count.
-    { limit: 1, cursor: null, exactCount: true }
+    { limit: 1, cursor: null, exactCount: true },
+    { userId }
   );
   if (result.error) {
     logger.error("Failed to count the rows of a bulk action", {
