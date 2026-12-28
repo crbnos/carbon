@@ -26234,7 +26234,9 @@ export async function importOpeningUnclearedBankItems(
         });
     }
     const totals = await postings
-      .select(sql<number>`coalesce(sum(l.amount),0)`.as("book"))
+      .select(
+        sql<number>`round(coalesce(sum(l.amount), 0), ${decimals})`.as("book")
+      )
       .executeTakeFirstOrThrow();
     const account = {
       companyId,
@@ -26243,19 +26245,24 @@ export async function importOpeningUnclearedBankItems(
       glAccountClass,
       currencyCode
     };
-    const tie = validateBankOpeningTieOut({
-      ...account,
-      baseCurrencyCode: currencyCode,
-      cutoverDate: parseDate(openingStatementDate).add({ days: 1 }).toString(),
-      openingStatementDate,
-      openingStatementBalance: bank.openingStatementBalance,
-      glBookBalance: debitSigned(glAccountClass, totals.book),
-      unclearedItems: [...existing, ...pending].map((row) => ({
+    const tie = validateBankOpeningTieOut(
+      {
         ...account,
-        ...row,
-        id: row.journalLineId!
-      }))
-    });
+        baseCurrencyCode: currencyCode,
+        cutoverDate: parseDate(openingStatementDate)
+          .add({ days: 1 })
+          .toString(),
+        openingStatementDate,
+        openingStatementBalance: bank.openingStatementBalance,
+        glBookBalance: debitSigned(glAccountClass, totals.book),
+        unclearedItems: [...existing, ...pending].map((row) => ({
+          ...account,
+          ...row,
+          id: row.journalLineId!
+        }))
+      },
+      decimals
+    );
     if (!tie.balanced)
       throw new RuleError({
         message: `The adjusted opening statement differs from the ledger by ${tie.variance}. Select all outstanding checks and deposits.`

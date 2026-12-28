@@ -609,7 +609,7 @@ test("a late posting before the register opening blocks close until it is carrie
   expect(await check()).toMatchObject({ failing: false });
 });
 
-test("an opening difference explained by 501 checks is carried forward in one balanced selection", async ({
+test("501 checks carry forward in one selection when the ledger agrees at currency precision", async ({
   db
 }) => {
   const { ctx, key, group, account, sales, companyId, beforeCutover } =
@@ -629,19 +629,21 @@ test("an opening difference explained by 501 checks is carried forward in one ba
   const lines = await db
     .insertInto("journalLine")
     .values(
-      Array.from({ length: 502 }, (_, i) => ({
+      // The remaining bank posting is below half a cent. Rounding it first
+      // to ledger scale would turn a balanced opening into a one-cent error.
+      Array.from({ length: 503 }, (_, i) => ({
         companyId,
         journalId: journal.id,
         journalLineReference: "check-" + i,
         accountId: i === 501 ? sales : account.glAccountId,
-        amount: i === 501 ? -501 : -1,
+        amount: i === 501 ? -501.004999 : i === 502 ? -0.004999 : -1,
         quantity: 1
       }))
     )
-    .returning(["id", "accountId"])
+    .returning(["id", "accountId", "amount"])
     .execute();
   const journalLineIds = lines
-    .filter((l) => l.accountId === account.glAccountId)
+    .filter((l) => l.accountId === account.glAccountId && l.amount === -1)
     .map((l) => l.id);
   expect(
     (

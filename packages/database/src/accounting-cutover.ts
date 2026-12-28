@@ -16,7 +16,14 @@ import {
   replayReliefs
 } from "./cost-relief";
 import { type AccountClass, debitSigned } from "./ledger";
-import { assertBalanced, EPSILON, equals, round } from "./precision";
+import {
+  assertBalanced,
+  EPSILON,
+  equals,
+  round,
+  SCALE,
+  sumAtScale
+} from "./precision";
 import type { Database } from "./types";
 
 /** The document type a journal line carries. */
@@ -151,6 +158,12 @@ function netDebit(line: TrialBalanceLine) {
   return line.debit - line.credit;
 }
 
+function openingTotal(amounts: number[], scale: number) {
+  const total = sumAtScale(amounts, scale);
+  if (!Number.isFinite(total)) throw new Error("Invalid opening balance total");
+  return total;
+}
+
 /**
  * The opening journal's lines:
  * - per open item, its original amount with its own description, document
@@ -181,7 +194,6 @@ export function buildOpeningJournalLines(
   const classByAccount = new Map<string, AccountClass>([
     [clearing.accountId, clearing.accountClass]
   ]);
-  const debitByControlAccount = new Map<string, number>();
 
   for (const item of items) {
     if (!controlAccountIds.has(item.accountId)) {
@@ -221,18 +233,18 @@ export function buildOpeningJournalLines(
             })
       });
     }
-    debitByControlAccount.set(
-      item.accountId,
-      (debitByControlAccount.get(item.accountId) ?? 0) +
-        debitSigned(item.accountClass, item.amount)
-    );
   }
 
-  for (const [accountId, debitValue] of debitByControlAccount) {
+  const byAccount = Map.groupBy(items, (item) => item.accountId);
+  for (const [accountId, group] of byAccount) {
+    const debitValue = openingTotal(
+      group.map((item) => debitSigned(item.accountClass, item.amount)),
+      SCALE
+    );
     if (Math.abs(debitValue) <= EPSILON) continue;
     lines.push({
       accountId: clearing.accountId,
-      amount: round(debitSigned(clearing.accountClass, -debitValue)),
+      amount: debitSigned(clearing.accountClass, -debitValue),
       description: MIGRATION_CLEARING_DESCRIPTION,
       documentType: null,
       documentId: null,
@@ -266,18 +278,19 @@ export function buildOpeningJournalLines(
     });
   }
 
-  let debits = 0;
-  let credits = 0;
-  for (const line of lines) {
+  const signedAmounts = lines.map((line) => {
     const accountClass = classByAccount.get(line.accountId);
     if (!accountClass) {
       throw new Error(`Opening journal line on ${line.accountId} has no class`);
     }
-    const debitValue = debitSigned(accountClass, line.amount);
-    if (debitValue > 0) debits += debitValue;
-    else credits -= debitValue;
-  }
-  assertBalanced(debits, credits, EPSILON, "Opening journal");
+    return debitSigned(accountClass, line.amount);
+  });
+  assertBalanced(
+    openingTotal(signedAmounts, SCALE),
+    0,
+    EPSILON,
+    "Opening journal"
+  );
 
   return lines;
 }
@@ -323,11 +336,14 @@ type BankOpening = BankOpeningAccount & {
 };
 
 /**
- * The adjusted statement must agree with the ledger to its stored precision.
+ * The adjusted statement must agree with the ledger.
+ * @param currencyDecimals - Use settlement precision for existing postings. The
+ * opening journal replaces trial balance lines, so it keeps ledger precision.
  * @throws If the statement or any staged item is invalid for this bank opening.
  */
 export function validateBankOpeningTieOut(
-  args: BankOpening
+  args: BankOpening,
+  currencyDecimals = SCALE
 ): BankOpeningTieOutResult {
   if (args.openingStatementDate !== dayBeforeCutover(args.cutoverDate)) {
     throw new Error("The opening statement must end the day before cutover");
@@ -347,7 +363,7 @@ export function validateBankOpeningTieOut(
     throw new Error("Bank opening balances must be finite");
   }
   const seenIds = new Set<string>();
-  let total = 0;
+  const amounts: number[] = [];
   for (const item of args.unclearedItems) {
     if (
       item.companyId !== args.companyId ||
@@ -370,14 +386,16 @@ export function validateBankOpeningTieOut(
     if (!Number.isFinite(item.amount) || equals(item.amount, 0)) {
       throw new Error(`Invalid amount for uncleared item ${item.id}`);
     }
-    total += item.amount;
+    amounts.push(item.amount);
   }
-  const openingStatementBalance = round(args.openingStatementBalance);
-  const unclearedTotal = round(total);
-  const impliedBookBalance = round(openingStatementBalance + unclearedTotal);
-  const glBookBalance = round(args.glBookBalance);
-  const varianceRaw = round(impliedBookBalance - glBookBalance);
-  const variance = Math.abs(varianceRaw) <= EPSILON ? 0 : varianceRaw;
+
+  const sum = (values: number[]) => openingTotal(values, currencyDecimals);
+  const openingStatementBalance = sum([args.openingStatementBalance]);
+  const unclearedTotal = sum(amounts);
+  // A check for half a minor unit rounds differently on its own than as part of a positive balance.
+  const impliedBookBalance = sum([args.openingStatementBalance, ...amounts]);
+  const glBookBalance = sum([args.glBookBalance]);
+  const variance = sum([impliedBookBalance, -glBookBalance]);
 
   return {
     bankAccountId: args.bankAccountId,

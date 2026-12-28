@@ -612,6 +612,34 @@ describe("validateBankOpeningTieOut & buildBankOpeningOpenItems", () => {
     expect(() => buildBankOpeningOpenItems(input)).toThrow();
   });
 
+  it("ties a full batch of checks to the exact ledger total at activation", () => {
+    // 500 checks of $1,000,000.03 clear the entire $500,000,015 statement.
+    const input = {
+      ...opening,
+      openingStatementBalance: 500_000_015,
+      glBookBalance: 0,
+      unclearedItems: Array.from({ length: 500 }, (_, index) => ({
+        ...check,
+        id: String(index),
+        amount: -1_000_000.03
+      }))
+    };
+    expect(validateBankOpeningTieOut(input)).toMatchObject({
+      unclearedTotal: -500_000_015,
+      impliedBookBalance: 0,
+      variance: 0,
+      balanced: true
+    });
+    const lines = buildOpeningJournalLines(
+      buildBankOpeningOpenItems(input),
+      [],
+      new Set([CASH]),
+      CLEARING_ACCOUNT
+    );
+    expect(lines).toHaveLength(501);
+    expect(lines.filter((line) => line.accountId === CLEARING)).toEqual([]);
+  });
+
   // An unrelated or repeated check can still produce the expected balance.
   it.each([
     ["company", { ...check, companyId: "other-company" }],
