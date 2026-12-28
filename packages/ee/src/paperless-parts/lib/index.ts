@@ -15,8 +15,7 @@ export {
   getPaperlessPart,
   insertOrderLines,
   insertQuoteLines,
-  removeImportedQuote,
-  removeImportedSalesOrder
+  removeImportedDocument
 } from "./lib";
 export { OrderSchema } from "./schemas";
 

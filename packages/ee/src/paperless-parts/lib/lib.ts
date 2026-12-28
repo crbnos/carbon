@@ -39,8 +39,8 @@ const logger = getLogger("ee", "paperless-parts");
 
 /**
  * A write an import needs did not save. The import stops, and the job removes
- * the quote or sales order it was filling (`removeImportedQuote`,
- * `removeImportedSalesOrder`), so no run reports success over a partial one.
+ * the quote or sales order it was filling (`removeImportedDocument`), so no
+ * run reports success over a partial one.
  * Files (thumbnails, supporting files, models) are not such writes: they are
  * downloads from Paperless Parts, and a quote stands without them.
  */
@@ -48,9 +48,12 @@ class PaperlessImportError extends Error {
   override name = "PaperlessImportError";
 }
 
-/** Throws a `PaperlessImportError` saying `what` did not save when `result`
- *  carries an error; else returns it. */
-function must<T extends { error: { message: string } | null }>(
+/** Returns `result` when it carries no error, narrowed to its success
+ *  branch.
+ *
+ *  @throws PaperlessImportError saying `what` failed, with the database error
+ *  as its cause. */
+function orThrow<T extends { error: { message: string } | null }>(
   result: T,
   what: string
 ): Extract<T, { error: null }> {
@@ -62,60 +65,41 @@ function must<T extends { error: { message: string } | null }>(
   return result as Extract<T, { error: null }>;
 }
 
-/**
- * Removes a quote an import could not finish, with its Paperless Parts
- * mapping. The mapping has no foreign key to the quote: left behind, it makes
- * a replay of the same quote report "Quote already exists". The quote goes
- * first: if the mapping then fails to go, a replay finds it and stops, which
- * is better than a replay importing a second copy beside a quote left behind.
- */
-export async function removeImportedQuote(
-  carbon: SupabaseClient<Database>,
-  { quoteId, companyId }: { quoteId: string; companyId: string }
-) {
-  must(
-    await carbon
-      .from("quote")
-      .delete()
-      .eq("id", quoteId)
-      .eq("companyId", companyId),
-    "Failed to remove the quote"
-  );
-  must(
-    await carbon
-      .from("externalIntegrationMapping")
-      .delete()
-      .eq("entityType", "quote")
-      .eq("entityId", quoteId)
-      .eq("integration", "paperlessId")
-      .eq("companyId", companyId),
-    "Failed to remove the quote's Paperless Parts mapping"
-  );
-}
+/** The documents an import fills, by table: each is mapped to Paperless
+ *  Parts under its table name. */
+type ImportedDocument = "quote" | "salesOrder";
 
-/** Removes a sales order an import could not finish, with its Paperless Parts
- *  mapping, as `removeImportedQuote` does for a quote. */
-export async function removeImportedSalesOrder(
+/**
+ * Removes a quote or sales order an import could not finish, with its
+ * Paperless Parts mapping. The mapping has no foreign key to the document:
+ * left behind, it makes a replay report "already exists" for a document that
+ * is gone. The document goes first: if the mapping then fails to go, a replay
+ * finds it and stops, which is better than a replay importing a second copy
+ * beside a document left behind.
+ *
+ * @throws PaperlessImportError when either delete fails.
+ */
+export async function removeImportedDocument(
   carbon: SupabaseClient<Database>,
-  { salesOrderId, companyId }: { salesOrderId: string; companyId: string }
+  {
+    table,
+    id,
+    companyId
+  }: { table: ImportedDocument; id: string; companyId: string }
 ) {
-  must(
-    await carbon
-      .from("salesOrder")
-      .delete()
-      .eq("id", salesOrderId)
-      .eq("companyId", companyId),
-    "Failed to remove the sales order"
+  orThrow(
+    await carbon.from(table).delete().eq("id", id).eq("companyId", companyId),
+    `Failed to remove the ${table}`
   );
-  must(
+  orThrow(
     await carbon
       .from("externalIntegrationMapping")
       .delete()
-      .eq("entityType", "salesOrder")
-      .eq("entityId", salesOrderId)
+      .eq("entityType", table)
+      .eq("entityId", id)
       .eq("integration", "paperlessId")
       .eq("companyId", companyId),
-    "Failed to remove the sales order's Paperless Parts mapping"
+    `Failed to remove the ${table}'s Paperless Parts mapping`
   );
 }
 
@@ -145,7 +129,7 @@ async function createPaperlessMapping(
   externalId: string,
   companyId: string
 ): Promise<void> {
-  must(
+  orThrow(
     await getCarbonServiceRole()
       .from("externalIntegrationMapping")
       .delete()
@@ -158,7 +142,7 @@ async function createPaperlessMapping(
   );
   // The external id moves to this entity. A row left on another one (an item
   // deleted in Carbon keeps its mapping) would break the unique external id.
-  must(
+  orThrow(
     await getCarbonServiceRole()
       .from("externalIntegrationMapping")
       .delete()
@@ -169,7 +153,7 @@ async function createPaperlessMapping(
     `Failed to clear the ${entityType} mapping of ${externalId}`
   );
 
-  must(
+  orThrow(
     await carbon.from("externalIntegrationMapping").insert({
       entityType,
       entityId,
@@ -687,6 +671,13 @@ export async function getMaterialProperties(
   }
 }
 
+/**
+ * Finds or creates the material a laser, plasma or waterjet component is cut
+ * from, with how much of it one part uses. Null when the component is cut by
+ * another process, or the material cannot be identified (AI included).
+ *
+ * @throws PaperlessImportError when a read or write of the material fails.
+ */
 export async function getOrCreateMaterial(
   carbon: SupabaseClient<Database>,
   args: {
@@ -802,7 +793,7 @@ export async function getOrCreateMaterial(
       materialQuery = materialQuery.is("materialFormId", null);
     }
 
-    const materialResult = must(
+    const materialResult = orThrow(
       await materialQuery.limit(1).maybeSingle(),
       "Failed to look up the material"
     );
@@ -814,7 +805,7 @@ export async function getOrCreateMaterial(
         .eq("companyId", args.companyId)
         .eq("readableId", materialResult.data.id);
 
-      must(
+      orThrow(
         item,
         `Failed to read the item of material ${materialResult.data.id}`
       );
@@ -864,7 +855,7 @@ export async function getOrCreateMaterial(
         .select("id, unitOfMeasureCode")
         .single();
 
-      const createdItem = must(
+      const createdItem = orThrow(
         itemInsert,
         `Failed to create material item ${readableId}`
       ).data;
@@ -901,7 +892,7 @@ export async function getOrCreateMaterial(
             error: removed.error
           });
         }
-        must(materialInsert, `Failed to create material ${readableId}`);
+        orThrow(materialInsert, `Failed to create material ${readableId}`);
       }
 
       return {
@@ -2175,7 +2166,12 @@ async function downloadAndUploadThumbnail(
 }
 
 /**
- * Create new item and part from Paperless Parts component data
+ * Create new item and part from Paperless Parts component data. A part left
+ * half made is removed before the error is thrown, so the next import makes
+ * it again.
+ *
+ * @throws PaperlessImportError when a write of the part, its child parts or
+ * its bill of materials fails.
  */
 export async function createPartFromComponent(
   carbon: SupabaseClient<Database>,
@@ -2339,7 +2335,7 @@ export async function createPartFromComponent(
           .eq("companyId", companyId)
           .maybeSingle();
         materialMakeMethodId =
-          must(
+          orThrow(
             materialMakeMethod,
             "Failed to read the child part's make method"
           ).data?.id ?? undefined;
@@ -2406,7 +2402,7 @@ export async function createPartFromComponent(
           unitCost
         });
 
-        must(
+        orThrow(
           await carbon
             .from("itemCost")
             .update({
@@ -2448,13 +2444,12 @@ export async function createPartFromComponent(
     .select("id")
     .single();
 
-  const itemId = must(itemInsert, `Failed to create item ${partId}`).data.id;
+  const itemId = orThrow(itemInsert, `Failed to create item ${partId}`).data.id;
 
   try {
     await fillCreatedPart(carbon, {
       itemId,
       partId,
-      partUuid: String(component.part_uuid),
       companyId,
       createdBy,
       isPurchased,
@@ -2480,7 +2475,6 @@ async function fillCreatedPart(
   args: {
     itemId: string;
     partId: string;
-    partUuid: string;
     companyId: string;
     createdBy: string;
     isPurchased: boolean;
@@ -2498,7 +2492,6 @@ async function fillCreatedPart(
   const {
     itemId,
     partId,
-    partUuid,
     companyId,
     createdBy,
     isPurchased,
@@ -2506,6 +2499,7 @@ async function fillCreatedPart(
     operations,
     materials
   } = args;
+  const partUuid = String(component.part_uuid);
 
   // Create the mapping for the new item
   await createPaperlessMapping(
@@ -2529,7 +2523,7 @@ async function fillCreatedPart(
         unitCost
       });
 
-      must(
+      orThrow(
         await carbon
           .from("itemCost")
           .update({
@@ -2571,7 +2565,7 @@ async function fillCreatedPart(
   }
 
   // Create the part record (always), and only fetch makeMethod for non-purchased items
-  must(
+  orThrow(
     await carbon.from("part").upsert({
       id: partId,
       companyId,
@@ -2593,7 +2587,7 @@ async function fillCreatedPart(
   if (isPurchased) return;
 
   // The item's insert made its make method.
-  const makeMethodId = must(
+  const makeMethodId = orThrow(
     await carbon
       .from("makeMethod")
       .select("id")
@@ -2604,7 +2598,7 @@ async function fillCreatedPart(
   ).data.id;
 
   if (operations.length) {
-    must(
+    orThrow(
       await carbon.from("methodOperation").insert(
         operations.map((operation) => ({
           ...operation,
@@ -2616,7 +2610,7 @@ async function fillCreatedPart(
   }
 
   if (materials.length) {
-    must(
+    orThrow(
       await carbon.from("methodMaterial").insert(
         materials.map((material) => ({
           ...material,
@@ -2666,6 +2660,9 @@ async function removeCreatedPart(
 
 /**
  * Get or create part from Paperless Parts component
+ *
+ * @throws PaperlessImportError when the part cannot be created or its cost
+ * updated; Error when the component has no part_uuid.
  */
 export async function getOrCreatePart(
   carbon: SupabaseClient<Database>,
@@ -2750,7 +2747,7 @@ export async function getOrCreatePart(
           { partId: existingPart.partId, unitCost }
         );
 
-        must(
+        orThrow(
           await carbon
             .from("itemCost")
             .update({
@@ -2817,11 +2814,16 @@ async function getOrCreateProcess(
     .select("id, processType")
     .single();
 
-  return must(processInsert, `Failed to create process ${operationName}`).data;
+  return orThrow(processInsert, `Failed to create process ${operationName}`)
+    .data;
 }
 
 /**
- * Insert sales order lines from Paperless Parts order items
+ * Insert sales order lines from Paperless Parts order items. Supporting files
+ * are best-effort; any other failure stops the import.
+ *
+ * @throws PaperlessImportError when a part, a line or the order's dates fail
+ * to save. The caller removes the sales order (`removeImportedDocument`).
  */
 export async function insertOrderLines(
   carbon: SupabaseClient<Database>,
@@ -2882,7 +2884,7 @@ export async function insertOrderLines(
           .insert(commentLine)
           .select("id")
           .single();
-        must(result, "Failed to insert a comment line");
+        orThrow(result, "Failed to insert a comment line");
 
         insertedLinesCount++;
       }
@@ -2925,8 +2927,10 @@ export async function insertOrderLines(
           leadTime
         })
         .eq("itemId", itemId)
-        .eq("companyId", companyId);
-      must(updateLeadTime, "Failed to update the part's lead time");
+        .eq("companyId", companyId)
+        .select("itemId")
+        .single();
+      orThrow(updateLeadTime, "Failed to update the part's lead time");
 
       const promisedDate = calculatePromisedDate(leadTime, holidays.data ?? []);
 
@@ -2983,7 +2987,7 @@ export async function insertOrderLines(
         .insert(salesOrderLine)
         .select("id")
         .single();
-      const lineId = must(
+      const lineId = orThrow(
         lineResult,
         `Failed to insert the sales order line of ${component.part_uuid}`
       ).data.id;
@@ -3036,12 +3040,14 @@ export async function insertOrderLines(
   }
 
   if (maxPromisedDate) {
-    must(
+    orThrow(
       await carbon
         .from("salesOrderShipment")
         .update({ receiptPromisedDate: maxPromisedDate })
         .eq("id", salesOrderId)
-        .eq("companyId", companyId),
+        .eq("companyId", companyId)
+        .select("id")
+        .single(),
       "Failed to set the order's promised date"
     );
   }
@@ -3053,7 +3059,11 @@ export async function insertOrderLines(
 }
 
 /**
- * Insert quote lines from Paperless Parts quote items
+ * Insert quote lines from Paperless Parts quote items. Supporting files are
+ * best-effort; any other failure stops the import.
+ *
+ * @throws PaperlessImportError when a part, line, price, operation or material
+ * fails to save. The caller removes the quote (`removeImportedDocument`).
  */
 export async function insertQuoteLines(
   carbon: SupabaseClient<Database>,
@@ -3086,7 +3096,7 @@ export async function insertQuoteLines(
 
   // Fetch work centers for the company to calculate operation rates
   // Read once: without them every operation would be priced at no rate.
-  const workCenters = must(
+  const workCenters = orThrow(
     await carbon.from("workCenters").select("*").eq("companyId", companyId),
     "Failed to read the work centers"
   ).data;
@@ -3229,7 +3239,7 @@ export async function insertQuoteLines(
         .insert(quoteLine)
         .select("id")
         .single();
-      const quoteLineId = must(
+      const quoteLineId = orThrow(
         lineResult,
         `Failed to insert the quote line of ${component.part_uuid}`
       ).data.id;
@@ -3255,7 +3265,7 @@ export async function insertQuoteLines(
         const priceResult = await carbon
           .from("quoteLinePrice")
           .insert(quoteLinePrices);
-        must(
+        orThrow(
           priceResult,
           `Failed to insert the prices of ${component.part_uuid}`
         );
@@ -3271,7 +3281,7 @@ export async function insertQuoteLines(
           .eq("quoteLineId", quoteLineId)
           .is("parentMaterialId", null)
           .single();
-        const rootQuoteMakeMethodId = must(
+        const rootQuoteMakeMethodId = orThrow(
           makeMethodResult,
           `Failed to read the make method of the quote line of ${component.part_uuid}`
         ).data.id;
@@ -3346,7 +3356,7 @@ export async function insertQuoteLines(
               const opResult = await carbon
                 .from("quoteOperation")
                 .insert(quoteOperation);
-              must(
+              orThrow(
                 opResult,
                 `Failed to insert quote operation ${operationName}`
               );
@@ -3391,7 +3401,7 @@ export async function insertQuoteLines(
                   createdBy
                 };
 
-              must(
+              orThrow(
                 await carbon.from("quoteMaterial").insert(quoteMaterial),
                 `Failed to insert the material of ${comp.part_uuid}`
               );
@@ -3484,7 +3494,7 @@ export async function insertQuoteLines(
                 });
               }
 
-              const madeMaterialResult = must(
+              const madeMaterialResult = orThrow(
                 await carbon
                   .from("quoteMaterial")
                   .insert(madeMaterialInserts)
@@ -3492,7 +3502,7 @@ export async function insertQuoteLines(
                 `Failed to insert the made materials of ${comp.part_uuid}`
               );
               // Query for auto-created quoteMakeMethod records
-              const childQuoteMakeMethods = must(
+              const childQuoteMakeMethods = orThrow(
                 await carbon
                   .from("quoteMakeMethod")
                   .select("id, parentMaterialId")
@@ -3566,7 +3576,7 @@ export async function insertQuoteLines(
                     createdBy
                   };
 
-                must(
+                orThrow(
                   await carbon.from("quoteMaterial").insert(childMaterial),
                   `Failed to insert a material of ${comp.part_uuid}`
                 );

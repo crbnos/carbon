@@ -15,8 +15,7 @@ import {
   insertOrderLines,
   insertQuoteLines,
   OrderSchema,
-  removeImportedQuote,
-  removeImportedSalesOrder
+  removeImportedDocument
 } from "@carbon/ee/paperless-parts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
@@ -124,185 +123,228 @@ export const paperlessPartsFunction = inngest.createFunction(
     retries: 1,
     // One import per company at a time: two imports of the same new part
     // would otherwise share a half-made item, and one's rollback would delete
-    // it from under the other's lines.
+    // it from under the other's lines. removeCreatedPart in
+    // @carbon/ee/paperless-parts relies on this key.
     concurrency: { key: "event.data.companyId", limit: 1 },
     triggers: { event: "carbon/paperless-parts" }
   },
   async ({ event, step, logger }) => {
     const payload = paperlessPartsSchema.parse(event.data);
-    let result: { success: boolean; message: string };
+    // Every read and write is in this one step: the function body re-runs
+    // after each step, and a step's result is replayed instead.
+    return step.run("import-paperless-event", async () => {
+      let result: { success: boolean; message: string };
 
-    logger.info("Paperless Parts webhook received", {
-      type: payload.payload.type,
-      payload
-    });
+      logger.info("Paperless Parts webhook received", {
+        type: payload.payload.type,
+        payload
+      });
 
-    const carbon = getCarbonServiceRole();
-    const paperless = await getPaperlessParts(payload.apiKey);
+      const carbon = getCarbonServiceRole();
 
-    const [company, integration] = await Promise.all([
-      carbon.from("company").select("*").eq("id", payload.companyId).single(),
-      carbon
-        .from("companyIntegration")
-        .select("*")
-        .eq("companyId", payload.companyId)
-        .eq("id", "paperless-parts")
-        .single()
-    ]);
-
-    if (company.error || !company.data) {
-      throw new Error("Failed to fetch company from Carbon");
-    }
-
-    if (integration.error || !integration.data) {
-      throw new Error("Failed to fetch integration from Carbon");
-    }
-
-    const integrationData = integrationSchema.safeParse(
-      integration.data.metadata
-    );
-    let usePaperlessOrderNumber = false;
-    let methodType: "Purchase to Order" | "Pull from Inventory" =
-      "Pull from Inventory";
-    let trackingType: "Inventory" | "Non-Inventory" | "Batch" = "Inventory";
-    let billOfProcessBlackList: string[] = [];
-    if (integrationData.success) {
-      methodType = integrationData.data.methodType ?? "Pull from Inventory";
-      trackingType = integrationData.data.trackingType ?? "Inventory";
-      if (integrationData.data.usePaperlessOrderNumber) {
-        usePaperlessOrderNumber = true;
-      }
-      if (integrationData.data.billOfProcessBlackList) {
-        billOfProcessBlackList = integrationData.data.billOfProcessBlackList;
-      }
-    }
-
-    switch (payload.payload.type) {
-      case "quote.created":
-        logger.info(`Processing quote created event`);
-        result = {
-          success: true,
-          message: "Quote created event processed successfully"
-        };
-        break;
-      case "quote.status_changed":
-        logger.info(`Processing quote status changed event`);
-        result = {
-          success: true,
-          message: "Quote status changed event processed successfully"
-        };
-        break;
-      case "quote.sent":
-        logger.info(`Processing quote sent event`);
-        const quotePayload = payload.payload.data;
-
-        const ppQuoteNumber = quotePayload.number;
-        const ppQuoteRevisionNumber = quotePayload.revision_number;
-
-        const ppQuote = await paperless.quotes.quoteDetails(
-          ppQuoteNumber,
-          ppQuoteRevisionNumber
-            ? { revision: ppQuoteRevisionNumber }
-            : undefined
-        );
-
-        if (ppQuote.error || !ppQuote.data) {
-          throw new Error("Failed to fetch quote details from Paperless Parts");
-        }
-
-        if (!ppQuote.data.contact) {
-          // This should never happen based on the validation rules in Paperless Parts
-          throw new Error(
-            "Quote contact not found in Paperless Parts - cannot create Carbon Quote"
-          );
-        }
-
-        // Check if quote already exists via the mapping table
-        const existingQuoteMapping = await carbon
-          .from("externalIntegrationMapping")
-          .select("entityId")
-          .eq("entityType", "quote")
-          .eq("integration", "paperlessId")
-          .eq("externalId", quotePayload.uuid)
-          .eq("companyId", payload.companyId)
-          .maybeSingle();
-
-        if (existingQuoteMapping?.data?.entityId) {
-          logger.info("Quote already exists", {
-            quoteId: existingQuoteMapping.data.entityId
+      /**
+       * Logs why the import stopped and removes the quote or sales order it was
+       * filling. A failed removal is reported, not thrown: a retry would find
+       * the document's mapping and report "already exists" over it.
+       */
+      const abandon = async (
+        table: "quote" | "salesOrder",
+        id: string,
+        message: string,
+        error: unknown
+      ): Promise<{ success: false; message: string }> => {
+        logger.error("Paperless Parts import stopped: {message}", {
+          message,
+          error
+        });
+        try {
+          await removeImportedDocument(carbon, {
+            table,
+            id,
+            companyId: payload.companyId
           });
+        } catch (removeError) {
+          logger.error("Failed to remove the {table} the import left", {
+            table,
+            error: removeError
+          });
+          return {
+            success: false,
+            message: `${message}; removing the ${table} also failed: ${errorMessage(removeError)}`
+          };
+        }
+        return { success: false, message };
+      };
+      const paperless = await getPaperlessParts(payload.apiKey);
+
+      const [company, integration] = await Promise.all([
+        carbon.from("company").select("*").eq("id", payload.companyId).single(),
+        carbon
+          .from("companyIntegration")
+          .select("*")
+          .eq("companyId", payload.companyId)
+          .eq("id", "paperless-parts")
+          .single()
+      ]);
+
+      if (company.error || !company.data) {
+        throw new Error("Failed to fetch company from Carbon");
+      }
+
+      if (integration.error || !integration.data) {
+        throw new Error("Failed to fetch integration from Carbon");
+      }
+
+      const integrationData = integrationSchema.safeParse(
+        integration.data.metadata
+      );
+      let usePaperlessOrderNumber = false;
+      let methodType: "Purchase to Order" | "Pull from Inventory" =
+        "Pull from Inventory";
+      let trackingType: "Inventory" | "Non-Inventory" | "Batch" = "Inventory";
+      let billOfProcessBlackList: string[] = [];
+      if (integrationData.success) {
+        methodType = integrationData.data.methodType ?? "Pull from Inventory";
+        trackingType = integrationData.data.trackingType ?? "Inventory";
+        if (integrationData.data.usePaperlessOrderNumber) {
+          usePaperlessOrderNumber = true;
+        }
+        if (integrationData.data.billOfProcessBlackList) {
+          billOfProcessBlackList = integrationData.data.billOfProcessBlackList;
+        }
+      }
+
+      switch (payload.payload.type) {
+        case "quote.created":
+          logger.info(`Processing quote created event`);
           result = {
             success: true,
-            message: "Quote already exists"
+            message: "Quote created event processed successfully"
           };
           break;
-        }
+        case "quote.status_changed":
+          logger.info(`Processing quote status changed event`);
+          result = {
+            success: true,
+            message: "Quote status changed event processed successfully"
+          };
+          break;
+        case "quote.sent":
+          logger.info(`Processing quote sent event`);
+          const quotePayload = payload.payload.data;
 
-        const [
-          {
-            customerId: quoteCustomerId,
-            customerContactId: quoteCustomerContactId
-          },
-          { createdBy: quoteCreatedBy },
-          quoteLocationId
-        ] = await Promise.all([
-          getCustomerIdAndContactId(carbon, paperless, {
-            company: company.data,
-            contact: ppQuote.data.contact
-          }),
-          getEmployeeAndSalesPersonId(carbon, {
-            company: company.data,
-            estimator: ppQuote.data.estimator,
-            salesPerson: ppQuote.data.salesperson
-          }),
-          getOrderLocationId(carbon, {
-            company: company.data,
-            sendFrom: (ppQuote.data as any).send_from_facility
-          })
-        ]);
+          const ppQuoteNumber = quotePayload.number;
+          const ppQuoteRevisionNumber = quotePayload.revision_number;
 
-        if (!quoteCustomerId) {
-          throw new Error("Failed to get customer ID");
-        }
-        if (!quoteCustomerContactId) {
-          throw new Error("Failed to get customer contact ID");
-        }
-
-        let quoteReadableId: string;
-        if (usePaperlessOrderNumber) {
-          quoteReadableId = ppQuote.data.number!.toString();
-        } else {
-          const nextSequence = await getNextSequence(
-            carbon,
-            "quote",
-            payload.companyId
+          const ppQuote = await paperless.quotes.quoteDetails(
+            ppQuoteNumber,
+            ppQuoteRevisionNumber
+              ? { revision: ppQuoteRevisionNumber }
+              : undefined
           );
 
-          if (!nextSequence.data) {
-            throw new Error("Failed to get next sequence number for quote");
+          if (ppQuote.error || !ppQuote.data) {
+            throw new Error(
+              "Failed to fetch quote details from Paperless Parts"
+            );
           }
 
-          quoteReadableId = nextSequence.data;
-        }
+          if (!ppQuote.data.contact) {
+            // This should never happen based on the validation rules in Paperless Parts
+            throw new Error(
+              "Quote contact not found in Paperless Parts - cannot create Carbon Quote"
+            );
+          }
 
-        // Create a quote object from the Paperless Parts data
-        const quote: Database["public"]["Tables"]["quote"]["Insert"] = {
-          companyId: payload.companyId,
-          customerId: quoteCustomerId,
-          customerContactId: quoteCustomerContactId,
-          quoteId: quoteReadableId,
-          locationId: quoteLocationId,
-          status: "Draft" as const,
-          currencyCode: company.data.baseCurrencyCode,
-          createdBy: quoteCreatedBy,
-          exchangeRate: 1 as number | undefined,
-          exchangeRateUpdatedAt: undefined as string | undefined,
-          expirationDate: undefined as string | undefined,
-          revisionId: ppQuoteRevisionNumber ?? 0
-        };
+          // Check if quote already exists via the mapping table
+          const existingQuoteMapping = await carbon
+            .from("externalIntegrationMapping")
+            .select("entityId")
+            .eq("entityType", "quote")
+            .eq("integration", "paperlessId")
+            .eq("externalId", quotePayload.uuid)
+            .eq("companyId", payload.companyId)
+            .maybeSingle();
 
-        const [quoteCustomerPayment, quoteCustomerShipping, quoteOpportunity] =
-          await Promise.all([
+          if (existingQuoteMapping?.data?.entityId) {
+            logger.info("Quote already exists", {
+              quoteId: existingQuoteMapping.data.entityId
+            });
+            result = {
+              success: true,
+              message: "Quote already exists"
+            };
+            break;
+          }
+
+          const [
+            {
+              customerId: quoteCustomerId,
+              customerContactId: quoteCustomerContactId
+            },
+            { createdBy: quoteCreatedBy },
+            quoteLocationId
+          ] = await Promise.all([
+            getCustomerIdAndContactId(carbon, paperless, {
+              company: company.data,
+              contact: ppQuote.data.contact
+            }),
+            getEmployeeAndSalesPersonId(carbon, {
+              company: company.data,
+              estimator: ppQuote.data.estimator,
+              salesPerson: ppQuote.data.salesperson
+            }),
+            getOrderLocationId(carbon, {
+              company: company.data,
+              sendFrom: (ppQuote.data as any).send_from_facility
+            })
+          ]);
+
+          if (!quoteCustomerId) {
+            throw new Error("Failed to get customer ID");
+          }
+          if (!quoteCustomerContactId) {
+            throw new Error("Failed to get customer contact ID");
+          }
+
+          let quoteReadableId: string;
+          if (usePaperlessOrderNumber) {
+            quoteReadableId = ppQuote.data.number!.toString();
+          } else {
+            const nextSequence = await getNextSequence(
+              carbon,
+              "quote",
+              payload.companyId
+            );
+
+            if (!nextSequence.data) {
+              throw new Error("Failed to get next sequence number for quote");
+            }
+
+            quoteReadableId = nextSequence.data;
+          }
+
+          // Create a quote object from the Paperless Parts data
+          const quote: Database["public"]["Tables"]["quote"]["Insert"] = {
+            companyId: payload.companyId,
+            customerId: quoteCustomerId,
+            customerContactId: quoteCustomerContactId,
+            quoteId: quoteReadableId,
+            locationId: quoteLocationId,
+            status: "Draft" as const,
+            currencyCode: company.data.baseCurrencyCode,
+            createdBy: quoteCreatedBy,
+            exchangeRate: 1 as number | undefined,
+            exchangeRateUpdatedAt: undefined as string | undefined,
+            expirationDate: undefined as string | undefined,
+            revisionId: ppQuoteRevisionNumber ?? 0
+          };
+
+          const [
+            quoteCustomerPayment,
+            quoteCustomerShipping,
+            quoteOpportunity
+          ] = await Promise.all([
             getCustomerPayment(carbon, quote.customerId),
             getCustomerShipping(carbon, quote.customerId),
             carbon
@@ -317,283 +359,276 @@ export const paperlessPartsFunction = inngest.createFunction(
               .single()
           ]);
 
-        if (quoteCustomerPayment.error) return quoteCustomerPayment;
-        if (quoteCustomerShipping.error) return quoteCustomerShipping;
+          if (quoteCustomerPayment.error) return quoteCustomerPayment;
+          if (quoteCustomerShipping.error) return quoteCustomerShipping;
 
-        const {
-          paymentTermId: quotePaymentTermId,
-          invoiceCustomerId: quoteInvoiceCustomerId,
-          invoiceCustomerContactId: quoteInvoiceCustomerContactId,
-          invoiceCustomerLocationId: quoteInvoiceCustomerLocationId
-        } = quoteCustomerPayment.data;
+          const {
+            paymentTermId: quotePaymentTermId,
+            invoiceCustomerId: quoteInvoiceCustomerId,
+            invoiceCustomerContactId: quoteInvoiceCustomerContactId,
+            invoiceCustomerLocationId: quoteInvoiceCustomerLocationId
+          } = quoteCustomerPayment.data;
 
-        const {
-          shippingMethodId: quoteShippingMethodId,
-          shippingTermId: quoteShippingTermId
-        } = quoteCustomerShipping.data;
+          const {
+            shippingMethodId: quoteShippingMethodId,
+            shippingTermId: quoteShippingTermId
+          } = quoteCustomerShipping.data;
 
-        if (quote.currencyCode) {
-          const exchangeRate = await carbon.rpc("get_exchange_rate", {
-            p_company_id: payload.companyId,
-            p_currency_code: quote.currencyCode
-          });
-          if (exchangeRate.error) {
-            logger.warn(
-              "Failed to resolve exchange rate for imported quote, keeping default",
-              {
-                currencyCode: quote.currencyCode,
-                error: exchangeRate.error
-              }
-            );
-          } else if (exchangeRate.data !== null) {
-            quote.exchangeRate = exchangeRate.data;
+          if (quote.currencyCode) {
+            const exchangeRate = await carbon.rpc("get_exchange_rate", {
+              p_company_id: payload.companyId,
+              p_currency_code: quote.currencyCode
+            });
+            if (exchangeRate.error) {
+              logger.warn(
+                "Failed to resolve exchange rate for imported quote, keeping default",
+                {
+                  currencyCode: quote.currencyCode,
+                  error: exchangeRate.error
+                }
+              );
+            } else if (exchangeRate.data !== null) {
+              quote.exchangeRate = exchangeRate.data;
+              quote.exchangeRateUpdatedAt = new Date().toISOString();
+            }
+          } else {
+            quote.exchangeRate = 1;
             quote.exchangeRateUpdatedAt = new Date().toISOString();
           }
-        } else {
-          quote.exchangeRate = 1;
-          quote.exchangeRateUpdatedAt = new Date().toISOString();
-        }
 
-        const insert = await carbon
-          .from("quote")
-          .insert([
-            {
-              ...quote,
-              opportunityId: quoteOpportunity.data?.id
-            }
-          ])
-          .select("id, quoteId");
-        if (insert.error) {
-          return insert;
-        }
-
-        const quoteId = insert.data?.[0]?.id;
-        if (!quoteId) return insert;
-
-        // Create the mapping for the new quote. Without it a replay would
-        // import the quote a second time.
-        const quoteMapping = await carbon
-          .from("externalIntegrationMapping")
-          .insert({
-            entityType: "quote",
-            entityId: quoteId,
-            integration: "paperlessId",
-            externalId: quotePayload.uuid,
-            companyId: payload.companyId,
-            allowDuplicateExternalId: false
-          });
-        if (quoteMapping.error) {
-          logger.error("Failed to map the quote to Paperless Parts", {
-            error: quoteMapping.error
-          });
-          await removeImportedQuote(carbon, {
-            quoteId,
-            companyId: payload.companyId
-          });
-          result = {
-            success: false,
-            message: "Failed to map the quote to Paperless Parts"
-          };
-          break;
-        }
-
-        const [quoteShipment, quotePayment, quoteExternalLink] =
-          await Promise.all([
-            carbon.from("quoteShipment").insert([
-              {
-                id: quoteId,
-                locationId: quoteLocationId,
-                shippingMethodId: quoteShippingMethodId,
-                shippingTermId: quoteShippingTermId,
-                companyId: quote.companyId
-              }
-            ]),
-            carbon.from("quotePayment").insert([
-              {
-                id: quoteId,
-                invoiceCustomerId: quoteInvoiceCustomerId,
-                invoiceCustomerContactId: quoteInvoiceCustomerContactId,
-                invoiceCustomerLocationId: quoteInvoiceCustomerLocationId,
-                paymentTermId: quotePaymentTermId,
-                companyId: quote.companyId
-              }
-            ]),
-            upsertExternalLink(carbon, {
-              documentType: "Quote" as const,
-              documentId: quoteId,
-              customerId: quote.customerId,
-              expiresAt: quote.expirationDate ?? undefined,
-              companyId: quote.companyId
-            })
-          ]);
-
-        if (quoteShipment.error) {
-          await removeImportedQuote(carbon, {
-            quoteId,
-            companyId: payload.companyId
-          });
-          return quoteShipment;
-        }
-        if (quotePayment.error) {
-          await removeImportedQuote(carbon, {
-            quoteId,
-            companyId: payload.companyId
-          });
-          return quotePayment;
-        }
-        if (quoteOpportunity.error) {
-          await removeImportedQuote(carbon, {
-            quoteId,
-            companyId: payload.companyId
-          });
-          return quoteOpportunity;
-        }
-        if (quoteExternalLink.data) {
-          await carbon
+          const insert = await carbon
             .from("quote")
-            .update({ externalLinkId: quoteExternalLink.data.id })
-            .eq("id", quoteId);
-        }
+            .insert([
+              {
+                ...quote,
+                opportunityId: quoteOpportunity.data?.id
+              }
+            ])
+            .select("id, quoteId");
+          if (insert.error) {
+            return insert;
+          }
 
-        // Insert quote lines from Paperless Parts quote items
-        try {
-          await insertQuoteLines(carbon, {
-            quoteId,
-            opportunityId: quoteOpportunity.data?.id,
-            locationId: quoteLocationId,
-            companyId: payload.companyId,
-            createdBy: quoteCreatedBy,
-            quoteItems: ppQuote.data.quote_items ?? [],
-            defaultMethodType: methodType,
-            defaultTrackingType: trackingType,
-            billOfProcessBlackList
-          });
-          logger.info("Quote lines successfully created");
-        } catch (error) {
-          logger.error("Failed to insert quote lines", { error });
-          await removeImportedQuote(carbon, {
-            quoteId,
-            companyId: payload.companyId
-          });
+          const quoteId = insert.data?.[0]?.id;
+          if (!quoteId) return insert;
+
+          // Create the mapping for the new quote. Without it a replay would
+          // import the quote a second time.
+          const quoteMapping = await carbon
+            .from("externalIntegrationMapping")
+            .insert({
+              entityType: "quote",
+              entityId: quoteId,
+              integration: "paperlessId",
+              externalId: quotePayload.uuid,
+              companyId: payload.companyId,
+              allowDuplicateExternalId: false
+            });
+          if (quoteMapping.error) {
+            result = await abandon(
+              "quote",
+              quoteId,
+              "Failed to map the quote to Paperless Parts",
+              quoteMapping.error
+            );
+            break;
+          }
+
+          const [quoteShipment, quotePayment, quoteExternalLink] =
+            await Promise.all([
+              carbon.from("quoteShipment").insert([
+                {
+                  id: quoteId,
+                  locationId: quoteLocationId,
+                  shippingMethodId: quoteShippingMethodId,
+                  shippingTermId: quoteShippingTermId,
+                  companyId: quote.companyId
+                }
+              ]),
+              carbon.from("quotePayment").insert([
+                {
+                  id: quoteId,
+                  invoiceCustomerId: quoteInvoiceCustomerId,
+                  invoiceCustomerContactId: quoteInvoiceCustomerContactId,
+                  invoiceCustomerLocationId: quoteInvoiceCustomerLocationId,
+                  paymentTermId: quotePaymentTermId,
+                  companyId: quote.companyId
+                }
+              ]),
+              upsertExternalLink(carbon, {
+                documentType: "Quote" as const,
+                documentId: quoteId,
+                customerId: quote.customerId,
+                expiresAt: quote.expirationDate ?? undefined,
+                companyId: quote.companyId
+              })
+            ]);
+
+          const quoteRowFailure = (
+            [
+              ["shipment", quoteShipment],
+              ["payment", quotePayment],
+              ["opportunity", quoteOpportunity]
+            ] as const
+          ).find(([, row]) => row.error);
+          if (quoteRowFailure) {
+            const [row, { error }] = quoteRowFailure;
+            result = await abandon(
+              "quote",
+              quoteId,
+              `Failed to create the quote's ${row}`,
+              error
+            );
+            break;
+          }
+          if (quoteExternalLink.data) {
+            await carbon
+              .from("quote")
+              .update({ externalLinkId: quoteExternalLink.data.id })
+              .eq("id", quoteId);
+          }
+
+          // Insert quote lines from Paperless Parts quote items
+          try {
+            await insertQuoteLines(carbon, {
+              quoteId,
+              opportunityId: quoteOpportunity.data?.id,
+              locationId: quoteLocationId,
+              companyId: payload.companyId,
+              createdBy: quoteCreatedBy,
+              quoteItems: ppQuote.data.quote_items ?? [],
+              defaultMethodType: methodType,
+              defaultTrackingType: trackingType,
+              billOfProcessBlackList
+            });
+            logger.info("Quote lines successfully created");
+          } catch (error) {
+            result = await abandon(
+              "quote",
+              quoteId,
+              `Failed to insert quote lines: ${errorMessage(error)}`,
+              error
+            );
+            break;
+          }
+
+          logger.info("New Carbon quote created from Paperless Parts");
+
           result = {
-            success: false,
-            message: `Failed to insert quote lines: ${errorMessage(error)}`
+            success: true,
+            message: "Quote sent event processed successfully"
           };
           break;
-        }
+        case "order.status_changed":
+        case "order.created":
+          logger.info(`Processing order created event`);
 
-        logger.info("New Carbon quote created from Paperless Parts");
+          const orderPayload = payload.payload.data;
+          const orderNumber = orderPayload.number;
 
-        result = {
-          success: true,
-          message: "Quote sent event processed successfully"
-        };
-        break;
-      case "order.status_changed":
-      case "order.created":
-        logger.info(`Processing order created event`);
+          if (!orderNumber) {
+            throw new Error("Order number is required");
+          }
 
-        const orderPayload = payload.payload.data;
-        const orderNumber = orderPayload.number;
+          const order = await paperless.orders.orderDetails(orderNumber);
 
-        if (!orderNumber) {
-          throw new Error("Order number is required");
-        }
+          if (order.error || !order.data) {
+            throw new Error(
+              "Failed to fetch order details from Paperless Parts"
+            );
+          }
 
-        const order = await paperless.orders.orderDetails(orderNumber);
+          const orderData = OrderSchema.parse(order.data);
 
-        if (order.error || !order.data) {
-          throw new Error("Failed to fetch order details from Paperless Parts");
-        }
-
-        const orderData = OrderSchema.parse(order.data);
-
-        // Check if order already exists via the mapping table
-        const existingOrderMapping = await carbon
-          .from("externalIntegrationMapping")
-          .select("entityId")
-          .eq("entityType", "salesOrder")
-          .eq("integration", "paperlessId")
-          .eq("externalId", orderPayload.uuid)
-          .eq("companyId", payload.companyId)
-          .maybeSingle();
-
-        if (existingOrderMapping?.data?.entityId) {
-          logger.info("Order already exists", {
-            salesOrderId: existingOrderMapping.data.entityId
-          });
-
-          const status = getCarbonOrderStatus(orderData.status);
-
-          // A move the lifecycle refuses (reopening a Closed order) leaves
-          // Carbon's status as it is.
-          const update = await carbon
-            .from("salesOrder")
-            .update({ status })
-            .eq("id", existingOrderMapping.data.entityId)
+          // Check if order already exists via the mapping table
+          const existingOrderMapping = await carbon
+            .from("externalIntegrationMapping")
+            .select("entityId")
+            .eq("entityType", "salesOrder")
+            .eq("integration", "paperlessId")
+            .eq("externalId", orderPayload.uuid)
             .eq("companyId", payload.companyId)
-            .in("status", salesOrderStatus.from(status));
+            .maybeSingle();
 
-          if (update.error) {
-            logger.error("Failed to update sales order", {
-              error: update.error
+          if (existingOrderMapping?.data?.entityId) {
+            logger.info("Order already exists", {
+              salesOrderId: existingOrderMapping.data.entityId
             });
+
+            const status = getCarbonOrderStatus(orderData.status);
+
+            // A move the lifecycle refuses (reopening a Closed order) leaves
+            // Carbon's status as it is.
+            const update = await carbon
+              .from("salesOrder")
+              .update({ status })
+              .eq("id", existingOrderMapping.data.entityId)
+              .eq("companyId", payload.companyId)
+              .in("status", salesOrderStatus.from(status));
+
+            if (update.error) {
+              logger.error("Failed to update sales order", {
+                error: update.error
+              });
+              result = {
+                success: false,
+                message: "Failed to update sales order"
+              };
+              break;
+            }
+
             result = {
-              success: false,
-              message: "Failed to update sales order"
+              success: true,
+              message: "Order already exists"
             };
             break;
           }
 
-          result = {
-            success: true,
-            message: "Order already exists"
-          };
-          break;
-        }
+          const [
+            {
+              customerId: orderCustomerId,
+              customerContactId: orderCustomerContactId
+            },
+            { createdBy: orderCreatedBy, salesPersonId: orderSalesPersonId },
+            orderLocationId
+          ] = await Promise.all([
+            getCustomerIdAndContactId(carbon, paperless, {
+              company: company.data,
+              contact: orderData.contact!
+            }),
+            getEmployeeAndSalesPersonId(carbon, {
+              company: company.data,
+              estimator: orderData.estimator!,
+              salesPerson: orderData.sales_person!
+            }),
+            getOrderLocationId(carbon, {
+              company: company.data,
+              sendFrom: orderData.send_from_facility as any
+            })
+          ]);
 
-        const [
-          {
+          if (!orderCustomerId) {
+            throw new Error("Failed to get customer ID");
+          }
+          if (!orderCustomerContactId) {
+            throw new Error("Failed to get customer contact ID");
+          }
+
+          const {
+            shipmentLocationId: orderShipmentLocationId,
+            invoiceLocationId: orderInvoiceLocationId
+          } = await getCustomerLocationIds(carbon, {
+            company: company.data,
             customerId: orderCustomerId,
-            customerContactId: orderCustomerContactId
-          },
-          { createdBy: orderCreatedBy, salesPersonId: orderSalesPersonId },
-          orderLocationId
-        ] = await Promise.all([
-          getCustomerIdAndContactId(carbon, paperless, {
-            company: company.data,
-            contact: orderData.contact!
-          }),
-          getEmployeeAndSalesPersonId(carbon, {
-            company: company.data,
-            estimator: orderData.estimator!,
-            salesPerson: orderData.sales_person!
-          }),
-          getOrderLocationId(carbon, {
-            company: company.data,
-            sendFrom: orderData.send_from_facility as any
-          })
-        ]);
+            billingInfo: orderData.billing_info ?? undefined,
+            shippingInfo: orderData.shipping_info ?? undefined
+          });
 
-        if (!orderCustomerId) {
-          throw new Error("Failed to get customer ID");
-        }
-        if (!orderCustomerContactId) {
-          throw new Error("Failed to get customer contact ID");
-        }
-
-        const {
-          shipmentLocationId: orderShipmentLocationId,
-          invoiceLocationId: orderInvoiceLocationId
-        } = await getCustomerLocationIds(carbon, {
-          company: company.data,
-          customerId: orderCustomerId,
-          billingInfo: orderData.billing_info ?? undefined,
-          shippingInfo: orderData.shipping_info ?? undefined
-        });
-
-        const [orderCustomerPayment, orderCustomerShipping, orderOpportunity] =
-          await Promise.all([
+          const [
+            orderCustomerPayment,
+            orderCustomerShipping,
+            orderOpportunity
+          ] = await Promise.all([
             getCustomerPayment(carbon, orderCustomerId),
             getCustomerShipping(carbon, orderCustomerId),
             carbon
@@ -608,261 +643,242 @@ export const paperlessPartsFunction = inngest.createFunction(
               .single()
           ]);
 
-        let salesOrderReadableId: string;
-        if (usePaperlessOrderNumber) {
-          salesOrderReadableId = orderNumber.toString();
-        } else {
-          const nextSequence = await getNextSequence(
-            carbon,
-            "salesOrder",
-            payload.companyId
-          );
-          if (nextSequence.error) {
-            throw new Error("Failed to get sequence");
+          let salesOrderReadableId: string;
+          if (usePaperlessOrderNumber) {
+            salesOrderReadableId = orderNumber.toString();
+          } else {
+            const nextSequence = await getNextSequence(
+              carbon,
+              "salesOrder",
+              payload.companyId
+            );
+            if (nextSequence.error) {
+              throw new Error("Failed to get sequence");
+            }
+            salesOrderReadableId = nextSequence.data;
           }
-          salesOrderReadableId = nextSequence.data;
-        }
-        if (orderCustomerPayment.error) {
-          throw new Error("Failed to get customer payment");
-        }
-        if (orderCustomerShipping.error) {
-          throw new Error("Failed to get customer shipping");
-        }
+          if (orderCustomerPayment.error) {
+            throw new Error("Failed to get customer payment");
+          }
+          if (orderCustomerShipping.error) {
+            throw new Error("Failed to get customer shipping");
+          }
 
-        const {
-          paymentTermId: orderPaymentTermId,
-          invoiceCustomerId: orderInvoiceCustomerId,
-          invoiceCustomerContactId: orderInvoiceCustomerContactId,
-          invoiceCustomerLocationId: orderInvoiceCustomerLocationId
-        } = orderCustomerPayment.data;
+          const {
+            paymentTermId: orderPaymentTermId,
+            invoiceCustomerId: orderInvoiceCustomerId,
+            invoiceCustomerContactId: orderInvoiceCustomerContactId,
+            invoiceCustomerLocationId: orderInvoiceCustomerLocationId
+          } = orderCustomerPayment.data;
 
-        const {
-          shippingMethodId: orderShippingMethodId,
-          shippingTermId: orderShippingTermId
-        } = orderCustomerShipping.data;
-        if (orderOpportunity.error) {
-          throw new Error("Failed to create opportunity");
-        }
+          const {
+            shippingMethodId: orderShippingMethodId,
+            shippingTermId: orderShippingTermId
+          } = orderCustomerShipping.data;
+          if (orderOpportunity.error) {
+            throw new Error("Failed to create opportunity");
+          }
 
-        const salesOrderInsert = await carbon
-          .from("salesOrder")
-          .insert([
-            {
-              salesOrderId: salesOrderReadableId,
+          const salesOrderInsert = await carbon
+            .from("salesOrder")
+            .insert([
+              {
+                salesOrderId: salesOrderReadableId,
+                companyId: payload.companyId,
+                createdBy: orderCreatedBy,
+                currencyCode: company.data?.baseCurrencyCode,
+                customerId: orderCustomerId,
+                customerContactId: orderCustomerContactId,
+                customerLocationId: orderShipmentLocationId,
+                customerReference:
+                  orderData.payment_details?.purchase_order_number ?? "",
+                locationId: orderLocationId,
+                opportunityId: orderOpportunity.data?.id,
+                orderDate: new Date(orderData.created ?? "").toISOString(),
+                salesPersonId: orderSalesPersonId,
+                status: getCarbonOrderStatus(orderData.status),
+                internalNotes: orderData.private_notes
+                  ? {
+                      type: "doc",
+                      content: [
+                        {
+                          type: "paragraph",
+                          content: [
+                            { type: "text", text: orderData.private_notes }
+                          ]
+                        }
+                      ]
+                    }
+                  : null
+              }
+            ])
+            .select("id, salesOrderId");
+
+          if (salesOrderInsert.error) {
+            logger.error("Failed to create sales order", {
+              error: salesOrderInsert.error
+            });
+            result = {
+              success: false,
+              message: "Failed to create sales order"
+            };
+            break;
+          }
+          const salesOrderId = salesOrderInsert.data?.[0]?.id;
+          if (!salesOrderId) {
+            logger.error("Failed to get sales order ID");
+            result = {
+              success: false,
+              message: "Failed to get sales order ID"
+            };
+            break;
+          }
+
+          // Create the mapping for the new sales order. Without it a replay
+          // would import the order a second time.
+          const salesOrderMapping = await carbon
+            .from("externalIntegrationMapping")
+            .insert({
+              entityType: "salesOrder",
+              entityId: salesOrderId,
+              integration: "paperlessId",
+              externalId: orderData.uuid,
+              companyId: payload.companyId,
+              allowDuplicateExternalId: false
+            });
+          if (salesOrderMapping.error) {
+            result = await abandon(
+              "salesOrder",
+              salesOrderId,
+              "Failed to map the sales order to Paperless Parts",
+              salesOrderMapping.error
+            );
+            break;
+          }
+
+          const [orderShipment, orderPayment] = await Promise.all([
+            carbon.from("salesOrderShipment").insert([
+              {
+                id: salesOrderId,
+                locationId: orderLocationId,
+                customerId: orderCustomerId,
+                shippingCost: parseFloat(
+                  orderData.payment_details?.shipping_cost ?? "0"
+                ),
+                customerLocationId: orderShipmentLocationId,
+                shippingMethodId: orderShippingMethodId,
+                shippingTermId: orderShippingTermId,
+                companyId: payload.companyId
+              }
+            ]),
+            carbon.from("salesOrderPayment").insert([
+              {
+                id: salesOrderId,
+                invoiceCustomerId: orderInvoiceCustomerId,
+                invoiceCustomerContactId: orderInvoiceCustomerContactId,
+                invoiceCustomerLocationId:
+                  orderInvoiceCustomerId === orderCustomerId
+                    ? (orderInvoiceLocationId ?? orderInvoiceCustomerLocationId)
+                    : orderInvoiceCustomerLocationId,
+                paymentTermId: orderPaymentTermId,
+                companyId: payload.companyId
+              }
+            ])
+          ]);
+
+          const orderRowFailure = (
+            [
+              ["shipment", orderShipment],
+              ["payment", orderPayment]
+            ] as const
+          ).find(([, row]) => row.error);
+          if (orderRowFailure) {
+            const [row, { error }] = orderRowFailure;
+            result = await abandon(
+              "salesOrder",
+              salesOrderId,
+              `Failed to create the sales order's ${row}`,
+              error
+            );
+            break;
+          }
+
+          // Insert order lines after successful sales order creation
+          try {
+            await insertOrderLines(carbon, {
+              salesOrderId: salesOrderId,
+              opportunityId: orderOpportunity.data?.id,
+              locationId: orderLocationId!,
               companyId: payload.companyId,
               createdBy: orderCreatedBy,
-              currencyCode: company.data?.baseCurrencyCode,
-              customerId: orderCustomerId,
-              customerContactId: orderCustomerContactId,
-              customerLocationId: orderShipmentLocationId,
-              customerReference:
-                orderData.payment_details?.purchase_order_number ?? "",
-              locationId: orderLocationId,
-              opportunityId: orderOpportunity.data?.id,
-              orderDate: new Date(orderData.created ?? "").toISOString(),
-              salesPersonId: orderSalesPersonId,
-              status: getCarbonOrderStatus(orderData.status),
-              internalNotes: orderData.private_notes
-                ? {
-                    type: "doc",
-                    content: [
-                      {
-                        type: "paragraph",
-                        content: [
-                          { type: "text", text: orderData.private_notes }
-                        ]
-                      }
-                    ]
-                  }
-                : null
-            }
-          ])
-          .select("id, salesOrderId");
+              orderItems: orderData.order_items || [],
+              defaultMethodType: methodType,
+              defaultTrackingType: trackingType,
+              billOfProcessBlackList
+            });
+            logger.info("Order lines successfully created");
+          } catch (error) {
+            result = await abandon(
+              "salesOrder",
+              salesOrderId,
+              `Failed to insert order lines: ${errorMessage(error)}`,
+              error
+            );
+            break;
+          }
 
-        if (salesOrderInsert.error) {
-          logger.error("Failed to create sales order", {
-            error: salesOrderInsert.error
+          logger.info("New Carbon sales order created from Paperless Parts");
+
+          result = {
+            success: true,
+            message: "Order created event processed successfully"
+          };
+          break;
+        case "integration_action.requested":
+          logger.info(`Processing integration action requested event`);
+          result = {
+            success: true,
+            message: "Integration action requested event processed successfully"
+          };
+          break;
+        case "integration.turned_on":
+          logger.info(`Processing integration turned on event`);
+          result = {
+            success: true,
+            message: "Integration turned on event processed successfully"
+          };
+          break;
+        case "integration.turned_off":
+          logger.info(`Processing integration turned off event`);
+          result = {
+            success: true,
+            message: "Integration turned off event processed successfully"
+          };
+          break;
+        default:
+          logger.error("Unsupported event type: {payload}", {
+            payload: payload.payload
           });
           result = {
             success: false,
-            message: "Failed to create sales order"
+            message: `Unsupported event type`
           };
           break;
-        }
-        const salesOrderId = salesOrderInsert.data?.[0]?.id;
-        if (!salesOrderId) {
-          logger.error("Failed to get sales order ID");
-          result = {
-            success: false,
-            message: "Failed to get sales order ID"
-          };
-          break;
-        }
+      }
 
-        // Create the mapping for the new sales order. Without it a replay
-        // would import the order a second time.
-        const salesOrderMapping = await carbon
-          .from("externalIntegrationMapping")
-          .insert({
-            entityType: "salesOrder",
-            entityId: salesOrderId,
-            integration: "paperlessId",
-            externalId: orderData.uuid,
-            companyId: payload.companyId,
-            allowDuplicateExternalId: false
-          });
-        if (salesOrderMapping.error) {
-          logger.error("Failed to map the sales order to Paperless Parts", {
-            error: salesOrderMapping.error
-          });
-          await removeImportedSalesOrder(carbon, {
-            salesOrderId,
-            companyId: payload.companyId
-          });
-          result = {
-            success: false,
-            message: "Failed to map the sales order to Paperless Parts"
-          };
-          break;
-        }
-
-        const [orderShipment, orderPayment] = await Promise.all([
-          carbon.from("salesOrderShipment").insert([
-            {
-              id: salesOrderId,
-              locationId: orderLocationId,
-              customerId: orderCustomerId,
-              shippingCost: parseFloat(
-                orderData.payment_details?.shipping_cost ?? "0"
-              ),
-              customerLocationId: orderShipmentLocationId,
-              shippingMethodId: orderShippingMethodId,
-              shippingTermId: orderShippingTermId,
-              companyId: payload.companyId
-            }
-          ]),
-          carbon.from("salesOrderPayment").insert([
-            {
-              id: salesOrderId,
-              invoiceCustomerId: orderInvoiceCustomerId,
-              invoiceCustomerContactId: orderInvoiceCustomerContactId,
-              invoiceCustomerLocationId:
-                orderInvoiceCustomerId === orderCustomerId
-                  ? (orderInvoiceLocationId ?? orderInvoiceCustomerLocationId)
-                  : orderInvoiceCustomerLocationId,
-              paymentTermId: orderPaymentTermId,
-              companyId: payload.companyId
-            }
-          ])
-        ]);
-
-        if (orderShipment.error) {
-          logger.error("Failed to create shipment", {
-            error: orderShipment.error
-          });
-          await removeImportedSalesOrder(carbon, {
-            salesOrderId,
-            companyId: payload.companyId
-          });
-          result = {
-            success: false,
-            message: "Failed to create shipment"
-          };
-          break;
-        }
-        if (orderPayment.error) {
-          logger.error("Failed to create payment", {
-            error: orderPayment.error
-          });
-          await removeImportedSalesOrder(carbon, {
-            salesOrderId,
-            companyId: payload.companyId
-          });
-          result = {
-            success: false,
-            message: "Failed to create payment"
-          };
-          break;
-        }
-
-        // Insert order lines after successful sales order creation
-        try {
-          await insertOrderLines(carbon, {
-            salesOrderId: salesOrderId,
-            opportunityId: orderOpportunity.data?.id,
-            locationId: orderLocationId!,
-            companyId: payload.companyId,
-            createdBy: orderCreatedBy,
-            orderItems: orderData.order_items || [],
-            defaultMethodType: methodType,
-            defaultTrackingType: trackingType,
-            billOfProcessBlackList
-          });
-          logger.info("Order lines successfully created");
-        } catch (error) {
-          logger.error("Failed to insert order lines", { error });
-          await removeImportedSalesOrder(carbon, {
-            salesOrderId,
-            companyId: payload.companyId
-          });
-          result = {
-            success: false,
-            message: `Failed to insert order lines: ${errorMessage(error)}`
-          };
-          break;
-        }
-
-        logger.info("New Carbon sales order created from Paperless Parts");
-
-        result = {
-          success: true,
-          message: "Order created event processed successfully"
-        };
-        break;
-      case "integration_action.requested":
-        logger.info(`Processing integration action requested event`);
-        result = {
-          success: true,
-          message: "Integration action requested event processed successfully"
-        };
-        break;
-      case "integration.turned_on":
-        logger.info(`Processing integration turned on event`);
-        result = {
-          success: true,
-          message: "Integration turned on event processed successfully"
-        };
-        break;
-      case "integration.turned_off":
-        logger.info(`Processing integration turned off event`);
-        result = {
-          success: true,
-          message: "Integration turned off event processed successfully"
-        };
-        break;
-      default:
-        logger.error("Unsupported event type: {payload}", {
-          payload: payload.payload
+      if (result.success) {
+        logger.info("Processed the {payloadType} event", {
+          payloadType: payload.payload.type
         });
-        result = {
-          success: false,
-          message: `Unsupported event type`
-        };
-        break;
-    }
+      } else {
+        logger.error("Failed to process {payloadType} event: {resultMessage}", {
+          payloadType: payload.payload.type,
+          resultMessage: result.message
+        });
+      }
 
-    if (result.success) {
-      logger.info("Processed the {payloadType} event", {
-        payloadType: payload.payload.type
-      });
-    } else {
-      logger.error("Failed to process {payloadType} event: {resultMessage}", {
-        payloadType: payload.payload.type,
-        resultMessage: result.message
-      });
-    }
-
-    return result;
+      return result;
+    });
   }
 );
 
