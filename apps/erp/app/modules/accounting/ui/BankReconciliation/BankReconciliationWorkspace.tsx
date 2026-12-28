@@ -112,12 +112,18 @@ function Lines({
                   "accountClass" in line
                     ? journalLineBankAmount(line.accountClass, line.amount)
                     : line.amount;
+                const identifiers = [
+                  line.checkNumber ? t`Check ${line.checkNumber}` : null,
+                  line.reference !== label ? line.reference : null
+                ]
+                  .filter(Boolean)
+                  .join(" · ");
                 return (
                   <Tr key={line.id}>
                     {toggle && (
                       <Td>
                         <Checkbox
-                          aria-label={t`Select ${label} on ${date} for ${amount}`}
+                          aria-label={t`Select ${label} ${identifiers} on ${date} for ${amount}`}
                           isChecked={selected?.has(line.id)}
                           onCheckedChange={() => toggle(line.id)}
                         />
@@ -139,13 +145,14 @@ function Lines({
                           {label}
                         </TruncatedTooltipText>
                       )}
-                      <div className="truncate text-xs text-muted-foreground">
-                        {line.checkNumber
-                          ? t`Check ${line.checkNumber}`
-                          : line.reference !== label
-                            ? line.reference
-                            : null}
-                      </div>
+                      {identifiers && (
+                        <TruncatedTooltipText
+                          className="block truncate text-xs text-muted-foreground"
+                          tooltip={identifiers}
+                        >
+                          {identifiers}
+                        </TruncatedTooltipText>
+                      )}
                     </Td>
                     <Td className="text-right">
                       <Money value={amount} currency={line.currencyCode} />
@@ -176,9 +183,14 @@ function useLineSelection() {
   return { selected, toggle, clear: () => setSelected(new Set()) };
 }
 
-function OpeningItems({ bank, reconciliation, openingPage }: WorkspaceProps) {
+function OpeningItems({
+  bank,
+  reconciliation,
+  openingPage,
+  previous
+}: WorkspaceProps & { previous: BankReconciliation["journalLines"] }) {
   const { t } = useLingui();
-  const { selected, toggle, clear } = useLineSelection();
+  const { selected: changes, toggle, clear } = useLineSelection();
   const save = useAction({ onSuccess: clear });
   const toPage = (page?: number) =>
     path.to.bankReconciliation(reconciliation.id, bank.id, page);
@@ -190,6 +202,10 @@ function OpeningItems({ bank, reconciliation, openingPage }: WorkspaceProps) {
         </Link>
       </Button>
     );
+  const selected = new Set(previous.map((line) => line.id));
+  for (const id of changes) {
+    if (!selected.delete(id)) selected.add(id);
+  }
   return (
     <save.Form
       method="post"
@@ -197,6 +213,14 @@ function OpeningItems({ bank, reconciliation, openingPage }: WorkspaceProps) {
       className="space-y-3"
     >
       <input type="hidden" name="bankAccountId" value={bank.id} />
+      {previous.map(({ id }) => (
+        <input
+          type="hidden"
+          key={id}
+          name="expectedJournalLineIds"
+          value={id}
+        />
+      ))}
       {Array.from(selected, (id) => (
         <input type="hidden" key={id} name="journalLineIds" value={id} />
       ))}
@@ -206,6 +230,14 @@ function OpeningItems({ bank, reconciliation, openingPage }: WorkspaceProps) {
           Carbon will carry them forward without posting another journal.
         </Trans>
       </p>
+      {previous.length > 0 && (
+        <Lines
+          title={t`Previously Selected`}
+          lines={previous}
+          selected={selected}
+          toggle={save.isPending ? undefined : toggle}
+        />
+      )}
       <Lines
         title={t`Opening Ledger`}
         lines={reconciliation.openingLines}
@@ -230,9 +262,10 @@ function OpeningItems({ bank, reconciliation, openingPage }: WorkspaceProps) {
         <Button
           type="submit"
           isLoading={save.isPending}
-          isDisabled={!selected.size || save.isPending}
+          isDisabled={!changes.size || save.isPending}
         >
-          <Trans>Carry Forward</Trans> ({selected.size})
+          {previous.length ? t`Save Selection` : t`Carry Forward`} (
+          {selected.size})
         </Button>
         <Button asChild variant="secondary">
           <Link to={toPage()}>
@@ -278,6 +311,9 @@ export default function BankReconciliationWorkspace({
     (line) => !line.matchId && line.status === "Unmatched"
   );
   const postings = journalLines.filter((line) => !line.matchId);
+  const previous = full
+    ? postings.filter((line) => line.canReplaceOpening)
+    : [];
   const chosenStatements = statements.filter((line) => selected.has(line.id));
   const chosenPostings = postings.filter((line) => selected.has(line.id));
   const validation = validateMatchGroup({
@@ -412,6 +448,8 @@ export default function BankReconciliationWorkspace({
       </Card>
       {canEdit && reconciliation.canSelectOpening && (
         <OpeningItems
+          key={JSON.stringify(previous.map((line) => line.id))}
+          previous={previous}
           bank={bank}
           reconciliation={reconciliation}
           openingPage={openingPage}

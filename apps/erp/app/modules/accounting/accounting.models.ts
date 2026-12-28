@@ -219,7 +219,8 @@ export const bankMatchFormValidator = bankReconciliationKeyValidator.extend({
 });
 export const openingBankItemsFormValidator =
   bankReconciliationKeyValidator.extend({
-    journalLineIds: zfd.repeatable(openingLineIds)
+    journalLineIds: zfd.repeatable(openingLineIds),
+    expectedJournalLineIds: zfd.repeatable(openingLineIds.min(1)).optional()
   });
 export const bankUnmatchFormValidator = bankReconciliationKeyValidator.extend({
   matchId: z.string().min(1)
