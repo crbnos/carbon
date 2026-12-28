@@ -119,6 +119,32 @@ describe("parseStatementAmount", () => {
 });
 
 describe("parseCsvStatement", () => {
+  it("uses the earliest and latest valid transaction dates without reordering a headerless CSV", () => {
+    // Banks can export newest first and put line breaks inside a description.
+    const result = parseCsvStatement(
+      '10/03/2026,12,"Wire\nfee",\r10/01/2026,5,Check,\r10/05/2026,8,Fee,invalid',
+      {
+        currencyCode: "USD",
+        mapping: {
+          hasHeader: false,
+          dateColumn: 0,
+          amountColumn: 1,
+          descriptionColumn: 2,
+          valueDateColumn: 3
+        }
+      }
+    );
+    expect(result).toMatchObject({
+      startDate: "2026-10-01",
+      endDate: "2026-10-03",
+      lines: [
+        { transactionDate: "2026-10-03", memo: "Wire\nfee" },
+        { transactionDate: "2026-10-01", memo: "Check" }
+      ]
+    });
+    expect(result.warnings).toHaveLength(1);
+  });
+
   it("requires YYYY-MM-DD when the CSV mapping explicitly selects ISO", () => {
     const result = parseCsvStatement(
       "Date,Amount\n03/04/2026,10\n2026-04-03,20\n2026-04-03 invalid,30",
@@ -207,18 +233,20 @@ describe("parseCsvStatement", () => {
       '10/04/2026,"Check #4012",4012,(1200.00),,'
     ].join("\r\n");
 
-    const parsed = parseCsvStatement(csv, {
-      currencyCode: "USD",
-      mapping: {
-        dateColumn: "Date",
-        descriptionColumn: "Description",
-        checkNumberColumn: "Check #",
-        debitColumn: "Debit",
-        creditColumn: "Credit",
-        referenceColumn: "Reference",
-        dateFormat: "MDY"
-      }
-    });
+    const parse = () =>
+      parseCsvStatement(csv, {
+        currencyCode: "USD",
+        mapping: {
+          dateColumn: "Date",
+          descriptionColumn: "Description",
+          checkNumberColumn: "Check #",
+          debitColumn: "Debit",
+          creditColumn: "Credit",
+          referenceColumn: "Reference",
+          dateFormat: "MDY"
+        }
+      });
+    const parsed = parse();
 
     expect(parsed.warnings).toEqual([]);
     expect(parsed.startDate).toBe("2026-10-01");
@@ -232,26 +260,11 @@ describe("parseCsvStatement", () => {
       ["2026-10-03", -25, null],
       ["2026-10-04", -1200, "4012"]
     ]);
-    // Two identical same-day fees get distinct hashes so both import
+    // Both fees must import, but uploading the same file again must add neither.
     expect(parsed.lines[2]!.externalLineHash).not.toBe(
       parsed.lines[3]!.externalLineHash
     );
-    // Re-parsing an overlapping file yields identical hashes so re-upload deduplicates
-    const reparsed = parseCsvStatement(csv, {
-      currencyCode: "USD",
-      mapping: {
-        dateColumn: "Date",
-        descriptionColumn: "Description",
-        checkNumberColumn: "Check #",
-        debitColumn: "Debit",
-        creditColumn: "Credit",
-        referenceColumn: "Reference",
-        dateFormat: "MDY"
-      }
-    });
-    expect(reparsed.lines.map((l) => l.externalLineHash)).toEqual(
-      parsed.lines.map((l) => l.externalLineHash)
-    );
+    expect(parse()).toEqual(parsed);
   });
 
   it("inverts signs for credit card CSV exports where charges are positive and payments are negative", () => {

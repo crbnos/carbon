@@ -2,15 +2,6 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// Bank statement parsers for CSV, OFX/QFX/QBO, ISO 20022
-// camt.053, BAI2, and SWIFT MT940.
-//
-// Sign convention across every format:
-//   positive = debit to the linked GL bank/cash/credit-card account
-//              (bank deposit/inflow, or credit-card payment/refund)
-//   negative = credit to the linked GL account
-//              (bank withdrawal/check/fee, or credit-card charge)
-
 import { createHash } from "node:crypto";
 import { CalendarDate, parseDate } from "@internationalized/date";
 import { XMLParser } from "fast-xml-parser";
@@ -26,7 +17,7 @@ export type ParsedBankStatementLine = {
   transactionDate: string;
   /** Settlement / value date YYYY-MM-DD when provided */
   valueDate: string | null;
-  /** Signed amount normalized to Carbon GL debit/credit convention */
+  /** Positive for a GL debit (deposit or card payment), negative for a credit (withdrawal or charge). */
   amount: number;
   currencyCode: string;
   counterpartyName: string | null;
@@ -39,6 +30,8 @@ export type ParsedBankStatementLine = {
   externalLineHash: string;
   rawPayload: Record<string, unknown>;
 };
+
+type RawLine = Omit<ParsedBankStatementLine, "externalLineHash">;
 
 export type ParsedBankStatement = {
   format: BankStatementFormat;
@@ -191,8 +184,6 @@ export function computeExternalLineHash(input: LineIdentity): string {
   return createHash("sha256").update(key).digest("hex");
 }
 
-// -- Calendar date parsing via @internationalized/date (never JS Date) --
-
 function toValidCalendarDate(
   year: number,
   month: number,
@@ -226,6 +217,7 @@ function expandTwoDigitYear(yy: number): number {
   return yy >= 70 ? 1900 + yy : 2000 + yy;
 }
 
+/** Return a bank date as YYYY-MM-DD, or null for an invalid date. */
 export function parseStatementDate(
   raw: string | null | undefined,
   format?: CsvDateFormat
@@ -285,8 +277,7 @@ export function parseStatementDate(
   return null;
 }
 
-// A symbol can corroborate a bank's configured denomination, never select it.
-// For other currencies require a bare amount or the exact ISO code.
+/** A currency symbol can confirm a register's denomination but cannot identify it. */
 const currenciesBySymbol = new Map<string, readonly string[]>([
   ["$", ["USD", "CAD", "AUD", "NZD", "HKD", "SGD", "MXN"]],
   ["€", ["EUR"]],
@@ -295,15 +286,17 @@ const currenciesBySymbol = new Map<string, readonly string[]>([
   ["₹", ["INR"]]
 ]);
 
-// A safe integer can still lose a cent on conversion to a decimal number.
-// Check the decimal representation the database driver will actually send.
 function fromMinorUnits(units: number, decimals: number): number | null {
   if (!Number.isSafeInteger(units)) return null;
+  // A safe integer can still lose a cent in the decimal text sent to Postgres.
   const amount = Number(`${units}e-${decimals}`);
   return Number(`${amount}e${decimals}`) === units ? amount : null;
 }
 
-/** Parse unambiguous amounts without losing non-USD minor units. */
+/**
+ * Return null for ambiguous amounts or amounts that would lose a minor unit.
+ * @throws If the currency precision is invalid.
+ */
 export function parseStatementAmount(
   raw: string | null | undefined,
   currencyDecimals = SCALE,
@@ -365,14 +358,16 @@ export function parseStatementAmount(
   return fromMinorUnits(negative ? -units : units, currencyDecimals);
 }
 
-function finalizeLines(
-  rawLines: Omit<ParsedBankStatementLine, "externalLineHash">[],
-  openingBalance?: number | null,
-  closingBalance?: number | null
-): ParsedBankStatementLine[] {
+function finalizeStatement(
+  rawLines: RawLine[],
+  header: Omit<ParsedBankStatement, "lines">
+): ParsedBankStatement {
+  const { openingBalance, closingBalance } = header;
   const contentsById = new Map<string, string>();
   const occurrences = new Map<string, number>();
   const lines: ParsedBankStatementLine[] = [];
+  let firstDate: string | null = null;
+  let lastDate: string | null = null;
   for (const { rawPayload, ...line } of rawLines) {
     const externalId = bankReference(line.externalId);
     const details = {
@@ -395,6 +390,9 @@ function finalizeLines(
       occurrenceIndex = occurrences.get(content) ?? 0;
       occurrences.set(content, occurrenceIndex + 1);
     }
+    const date = line.transactionDate;
+    if (!firstDate || date < firstDate) firstDate = date;
+    if (!lastDate || date > lastDate) lastDate = date;
     lines.push({
       ...details,
       rawPayload,
@@ -413,24 +411,14 @@ function finalizeLines(
       "The transactions do not reconcile the opening and closing balances."
     );
   }
-  return lines;
+  // A bank can report a wider period than the days with transactions.
+  return {
+    ...header,
+    startDate: header.startDate ?? firstDate,
+    endDate: header.endDate ?? lastDate,
+    lines
+  };
 }
-
-function computeDateSpan(lines: readonly ParsedBankStatementLine[]): {
-  startDate: string | null;
-  endDate: string | null;
-} {
-  if (lines.length === 0) return { startDate: null, endDate: null };
-  let start = lines[0]!.transactionDate;
-  let end = lines[0]!.transactionDate;
-  for (const line of lines) {
-    if (line.transactionDate < start) start = line.transactionDate;
-    if (line.transactionDate > end) end = line.transactionDate;
-  }
-  return { startDate: start, endDate: end };
-}
-
-// -- 1. CSV Parser (RFC 4180) --
 
 function splitCsvRows(content: string): string[][] {
   const cleaned = content.replace(/^\uFEFF/, "");
@@ -463,13 +451,8 @@ function splitCsvRows(content: string): string[][] {
     } else if (ch === ",") {
       row.push(field);
       field = "";
-    } else if (ch === "\r") {
-      if (cleaned[i + 1] === "\n") i += 1;
-      row.push(field);
-      rows.push(row);
-      row = [];
-      field = "";
-    } else if (ch === "\n") {
+    } else if (ch === "\r" || ch === "\n") {
+      if (ch === "\r" && cleaned[i + 1] === "\n") i += 1;
       row.push(field);
       rows.push(row);
       row = [];
@@ -486,20 +469,10 @@ function splitCsvRows(content: string): string[][] {
   return rows.filter((r) => r.some((cell) => cell.trim().length > 0));
 }
 
-function resolveColumnIndex(
-  column: string | number | null | undefined,
-  headers: readonly string[]
-): number {
-  if (column === null || column === undefined) return -1;
-  if (typeof column === "number") return column;
-  const target = normalizeText(column);
-  const index = headers.indexOf(target);
-  if (index !== headers.lastIndexOf(target)) {
-    throw new Error(`Duplicate CSV column "${column}"`);
-  }
-  return index;
-}
-
+/**
+ * Read a CSV using named columns or zero-based indexes and report skipped rows.
+ * @throws If the layout, mapping or statement identifiers are inconsistent.
+ */
 export function parseCsvStatement(
   content: string,
   options: StatementAccount & {
@@ -532,8 +505,16 @@ export function parseCsvStatement(
   const normalizedHeaders = headers.map(normalizeText);
   const dataRows = hasHeader ? rows.slice(1) : rows;
   const col = (spec: string | number | null | undefined) => {
-    if (spec === null || spec === undefined) return -1;
-    const index = resolveColumnIndex(spec, normalizedHeaders);
+    if (spec == null) return -1;
+    let index: number;
+    if (typeof spec === "number") {
+      index = spec;
+    } else {
+      const name = normalizeText(spec);
+      index = normalizedHeaders.indexOf(name);
+      if (index !== normalizedHeaders.lastIndexOf(name))
+        throw new Error(`Duplicate CSV column "${spec}"`);
+    }
     if (!Number.isSafeInteger(index) || index < 0 || index >= rows[0]!.length) {
       throw new Error(`CSV column "${spec}" was not found`);
     }
@@ -569,7 +550,7 @@ export function parseCsvStatement(
   const account = accountIdx >= 0 ? dataRows[0]?.[accountIdx] : undefined;
   const accountVerification = checkAccount(account, options);
 
-  const rawLines: Omit<ParsedBankStatementLine, "externalLineHash">[] = [];
+  const rawLines: RawLine[] = [];
   for (let rowIndex = 0; rowIndex < dataRows.length; rowIndex++) {
     const cells = dataRows[rowIndex]!;
     const rowNumber = rowIndex + (hasHeader ? 2 : 1) + skipRows;
@@ -620,10 +601,7 @@ export function parseCsvStatement(
       continue;
     }
 
-    const valueDate =
-      valueDateIdx >= 0
-        ? parseStatementDate(cells[valueDateIdx], dateFormat)
-        : null;
+    const valueDate = parseStatementDate(cells[valueDateIdx], dateFormat);
     if (cells[valueDateIdx]?.trim() && !valueDate) {
       warnings.push(`Row ${rowNumber}: skipped invalid value date`);
       continue;
@@ -638,35 +616,28 @@ export function parseCsvStatement(
       valueDate,
       amount: Object.is(amount, -0) ? 0 : amount,
       currencyCode,
-      counterpartyName: cleanOptional(
-        counterpartyIdx >= 0 ? cells[counterpartyIdx] : null
-      ),
-      memo: cleanOptional(descIdx >= 0 ? cells[descIdx] : null),
-      reference: cleanOptional(referenceIdx >= 0 ? cells[referenceIdx] : null),
-      checkNumber: cleanOptional(checkIdx >= 0 ? cells[checkIdx] : null),
-      externalId: cleanOptional(
-        externalIdIdx >= 0 ? cells[externalIdIdx] : null
-      ),
+      counterpartyName: cleanOptional(cells[counterpartyIdx]),
+      memo: cleanOptional(cells[descIdx]),
+      reference: cleanOptional(cells[referenceIdx]),
+      checkNumber: cleanOptional(cells[checkIdx]),
+      externalId: cleanOptional(cells[externalIdIdx]),
       rawPayload
     });
   }
 
-  const lines = finalizeLines(rawLines);
-  const { startDate, endDate } = computeDateSpan(lines);
-  return {
+  return finalizeStatement(rawLines, {
     format: "CSV",
     accountVerification,
     currencyCode: defaultCurrency,
-    startDate,
-    endDate,
+    startDate: null,
+    endDate: null,
     openingBalance: null,
     closingBalance: null,
-    lines,
     warnings
-  };
+  });
 }
 
-// Repeated elements retain document order. Never coerce identifiers such as 0007.
+/** Repeated elements retain document order. Identifiers such as 0007 must stay strings. */
 type XmlNode = { [tag: string]: XmlNode[] } & {
   "#text"?: string;
   "@_Ccy"?: string;
@@ -755,8 +726,6 @@ function statementXml(content: string, entry: "Ntry" | "STMTTRN") {
   };
 }
 
-// -- 2. OFX / QFX / QBO Parser (SGML v1 & XML v2) --
-
 function ofxXml(content: string) {
   const header = /^OFXHEADER:\s*1/i.test(content);
   const fragment =
@@ -784,6 +753,10 @@ function ofxXml(content: string) {
     );
 }
 
+/**
+ * Read a single OFX, QFX or QBO statement, including legacy SGML exports.
+ * @throws If the file is incomplete, includes corrections or conflicts with the register.
+ */
 export function parseOfxStatement(
   content: string,
   options?: StatementOptions & { invertSign?: boolean }
@@ -816,7 +789,7 @@ export function parseOfxStatement(
   const closingBalance =
     rawClosing !== null ? rawClosing * signMultiplier : null;
 
-  const rawLines: Omit<ParsedBankStatementLine, "externalLineHash">[] = [];
+  const rawLines: RawLine[] = [];
   for (const block of entries(list ?? statement)) {
     if (block.CORRECTFITID || block.CORRECTACTION)
       throw new Error("Review OFX corrections before importing the statement");
@@ -864,22 +837,17 @@ export function parseOfxStatement(
     });
   }
 
-  const lines = finalizeLines(rawLines);
-  const span = computeDateSpan(lines);
-  return {
+  return finalizeStatement(rawLines, {
     format: "OFX",
     accountVerification,
     currencyCode,
-    startDate: dtStart ?? span.startDate,
-    endDate: dtEnd ?? span.endDate,
+    startDate: dtStart,
+    endDate: dtEnd,
     openingBalance: null,
     closingBalance,
-    lines,
     warnings
-  };
+  });
 }
-
-// -- 3. ISO 20022 camt.053 XML Parser --
 
 function camtSignedAmount(amount: number, indicator: string | null): number {
   const direction = indicator?.toUpperCase();
@@ -893,6 +861,10 @@ function camtDate(parent: XmlNode | undefined) {
   return parseStatementDate(field(parent, "Dt") ?? field(parent, "DtTm"));
 }
 
+/**
+ * Read booked entries and balances from a single camt.053 statement.
+ * @throws If the statement is incomplete, inconsistent or includes unbooked entries.
+ */
 export function parseCamt053Statement(
   content: string,
   options?: StatementOptions
@@ -959,7 +931,7 @@ export function parseCamt053Statement(
     }
   }
 
-  const rawLines: Omit<ParsedBankStatementLine, "externalLineHash">[] = [];
+  const rawLines: RawLine[] = [];
   for (const ntry of transactions) {
     // Older camt versions use Sts directly, newer ones nest Sts/Cd.
     const status = child(ntry, "Sts");
@@ -1027,22 +999,17 @@ export function parseCamt053Statement(
     });
   }
 
-  const lines = finalizeLines(rawLines, openingBalance, closingBalance);
-  const span = computeDateSpan(lines);
-  return {
+  return finalizeStatement(rawLines, {
     format: "CAMT053",
     accountVerification,
     currencyCode: defaultCurrency,
-    startDate: span.startDate,
-    endDate: span.endDate,
+    startDate: null,
+    endDate: null,
     openingBalance,
     closingBalance,
-    lines,
     warnings
-  };
+  });
 }
-
-// -- 4. BAI2 Parser --
 
 function bai2Units(raw: string | undefined) {
   const value = raw?.trim() ?? "";
@@ -1050,9 +1017,8 @@ function bai2Units(raw: string | undefined) {
   return BigInt(value);
 }
 
-// Both account summaries and transaction details can contain a variable
-// funds distribution. Its allocations are not part of the control total.
 function afterBai2Funds(fields: string[], index: number) {
+  // Variable funds allocations are separate from the control total.
   switch (fields[index]?.trim().toUpperCase()) {
     case "S":
       return index + 4;
@@ -1077,6 +1043,10 @@ function stripBai2TrailingSlash(record: string): string {
   return record.endsWith("/") ? record.slice(0, -1) : record;
 }
 
+/**
+ * Read one BAI2 account using the currency's implied decimals.
+ * @throws If the account, record counts, control totals or balances disagree.
+ */
 export function parseBai2Statement(
   content: string,
   options?: StatementOptions & { impliedDecimals?: number }
@@ -1163,7 +1133,7 @@ export function parseBai2Statement(
 
   // Record 49 sums raw 03 and 16 amount fields, before applying debit signs.
   let controlTotal = 0n;
-  const rawLines: Omit<ParsedBankStatementLine, "externalLineHash">[] = [];
+  const rawLines: RawLine[] = [];
   for (const rec of logical) {
     if (rec.code === "02") {
       // 02,receiver,originator,groupStatus,asOfDate(YYMMDD),asOfTime,currencyCode,...
@@ -1252,22 +1222,17 @@ export function parseBai2Statement(
 
   if (expectedTotal !== undefined && controlTotal !== expectedTotal)
     throw new Error("The BAI2 amounts do not match the account control total.");
-  const lines = finalizeLines(rawLines, openingBalance, closingBalance);
-  const span = computeDateSpan(lines);
-  return {
+  return finalizeStatement(rawLines, {
     format: "BAI2",
     accountVerification,
     currencyCode,
-    startDate: span.startDate ?? asOfDate,
-    endDate: span.endDate ?? asOfDate,
+    startDate: asOfDate,
+    endDate: asOfDate,
     openingBalance,
     closingBalance,
-    lines,
     warnings
-  };
+  });
 }
-
-// -- 5. SWIFT MT940 Parser --
 
 function parseMt940BalanceTag(
   body: string,
@@ -1318,6 +1283,10 @@ function parseMt940Subfields(text: string): {
   };
 }
 
+/**
+ * Read signed MT940 entries and the statement dates from the balance tags.
+ * @throws If the statement has multiple accounts or inconsistent balances.
+ */
 export function parseMt940Statement(
   content: string,
   options?: StatementOptions
@@ -1361,7 +1330,7 @@ export function parseMt940Statement(
     options?.defaultCurrencyCode
   );
   statementCurrency(closing?.currencyCode, currencyCode);
-  const rawLines: Omit<ParsedBankStatementLine, "externalLineHash">[] = [];
+  const rawLines: RawLine[] = [];
   for (let i = 0; i < tags.length; i++) {
     const current = tags[i]!;
     if (current.tag === "61") {
@@ -1446,21 +1415,22 @@ export function parseMt940Statement(
     }
   }
 
-  const lines = finalizeLines(rawLines, opening?.balance, closing?.balance);
-  const span = computeDateSpan(lines);
-  return {
+  return finalizeStatement(rawLines, {
     format: "MT940",
     accountVerification,
     currencyCode,
-    startDate: opening?.date ?? span.startDate,
-    endDate: closing?.date ?? span.endDate,
+    startDate: opening?.date ?? null,
+    endDate: closing?.date ?? null,
     openingBalance: opening?.balance ?? null,
     closingBalance: closing?.balance ?? null,
-    lines,
     warnings
-  };
+  });
 }
 
+/**
+ * Parse one register's statement. Check warnings before importing any lines.
+ * @throws If a file cannot be read safely with the selected format and account.
+ */
 export function parseBankStatement(
   args: StatementAccount & {
     format: Exclude<BankStatementFormat, "API">;
