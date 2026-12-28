@@ -3,7 +3,30 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { distinctItemText, partLinkLabel, resolveItemRefs } from "./items";
+import {
+  distinctItemText,
+  isInitialRevision,
+  partLinkLabel,
+  resolveItemRefs
+} from "./items";
+
+// An item's first revision is "0", or blank or NULL on older rows; every
+// reader treats the three alike (revision-system.md).
+describe("isInitialRevision", () => {
+  it.each(["0", "", null, undefined])(
+    "treats revision %j as the initial one",
+    (revision) => {
+      expect(isInitialRevision(revision)).toBe(true);
+    }
+  );
+
+  it.each(["A", "1", "36 x 96"])(
+    "treats revision %j as a later one",
+    (revision) => {
+      expect(isInitialRevision(revision)).toBe(false);
+    }
+  );
+});
 
 describe("distinctItemText", () => {
   it("keeps a name that differs from the readable id", () => {
