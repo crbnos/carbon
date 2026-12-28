@@ -1081,6 +1081,15 @@ const PlanningTable = memo(
                 : []
             }
             beyondFenceOrders={selectedOrders.beyond}
+            // what MRP suggests, whatever the planner's draft holds: a row the
+            // planner removed is not one MRP could not show
+            suggestedOrders={selectedOrders.inside}
+            hasDraft={
+              !!selectedItem.id && planningRowKey(selectedItem) in ordersMap
+            }
+            reportedPlannedOrders={
+              plannedOrdersByRowKey[planningRowKey(selectedItem)]
+            }
             horizonDate={horizon.horizonDateFor(selectedItem)}
             isHorizonOverridden={horizon.isOverridden(selectedItem)}
             onHorizonChange={onSelectedHorizonChange}
