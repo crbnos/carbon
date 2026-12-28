@@ -8825,6 +8825,7 @@ export type Database = {
           requireSupplierContactAndLocation: boolean;
           requireSupplierContactEmail: boolean;
           requireTrackedMaterialsIssued: boolean;
+          reschedulePullInLimitDays: number | null;
           rescheduleToleranceDays: number;
           returnPickedMaterialTiming: string;
           rfqReadyNotificationGroup: string[];
@@ -8943,6 +8944,7 @@ export type Database = {
           requireSupplierContactAndLocation?: boolean;
           requireSupplierContactEmail?: boolean;
           requireTrackedMaterialsIssued?: boolean;
+          reschedulePullInLimitDays?: number | null;
           rescheduleToleranceDays?: number;
           returnPickedMaterialTiming?: string;
           rfqReadyNotificationGroup?: string[];
@@ -9060,6 +9062,7 @@ export type Database = {
           requireSupplierContactAndLocation?: boolean;
           requireSupplierContactEmail?: boolean;
           requireTrackedMaterialsIssued?: boolean;
+          reschedulePullInLimitDays?: number | null;
           rescheduleToleranceDays?: number;
           returnPickedMaterialTiming?: string;
           rfqReadyNotificationGroup?: string[];
@@ -102368,6 +102371,7 @@ export type Database = {
           replenishmentSystem: Database["public"]["Enums"]["itemReplenishmentSystem"];
           revision: string | null;
           revisions: Json | null;
+          searchText: string | null;
           supersessionMode:
             | Database["public"]["Enums"]["supersessionMode"]
             | null;
