@@ -276,8 +276,10 @@ jobs:
           fi
           echo "images=$images" >> "$GITHUB_OUTPUT"
 
-  # Pulled without a login: Carbon's registry is public. A private registry
-  # needs a read-only login step here, never the credentials that push.
+  # Pulled as the build's role, so a pull counts against the account's quota,
+  # not the runner IP's anonymous one. That role can push: only the pull step
+  # holds its credentials, and Trivy, a third party's binary, scans the pulled
+  # image from Docker with none. Without the role (a fork) it pulls anonymously.
   images:
     name: Image
     needs: published
@@ -285,6 +287,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      # To assume vars.IMAGE_AWS_ROLE_ARN, as Build images does.
+      id-token: write
     strategy:
       fail-fast: false
       matrix:
@@ -312,17 +316,65 @@ jobs:
           restore-keys: |
             trivy-db-
 
-      # One pull for each image: the report and the gate below both read this
-      # scan. An anonymous pull from a public registry is sometimes refused
-      # ("toomanyrequests"), so it is tried again before it counts as a
+      # The credentials go to step outputs, not the job's environment: only the
+      # pull step below reads them. A role refused here leaves them empty, and
+      # the pull goes on anonymously with a warning.
+      - id: aws
+        if: vars.IMAGE_AWS_REGION != ''
+        continue-on-error: true
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          aws-region: ${{ vars.IMAGE_AWS_REGION }}
+          role-to-assume: ${{ vars.IMAGE_AWS_ROLE_ARN }}
+          aws-access-key-id: ${{ secrets.IMAGE_AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.IMAGE_AWS_SECRET_ACCESS_KEY }}
+          output-env-credentials: false
+          output-credentials: true
+
+      # Anonymous public.ecr.aws pulls share a quota per runner IP, and the ERP
+      # image can use up what is left of it ("toomanyrequests: Data limit
+      # exceeded"). The login is written to a folder of this step's own, deleted
+      # when it ends. A pull still refused is tried again before it counts as a
       # failure.
+      - name: Pull ${{ matrix.image.name }}
+        env:
+          IMAGE: ${{ matrix.image.ref }}
+          AWS_ACCESS_KEY_ID: ${{ steps.aws.outputs.aws-access-key-id }}
+          AWS_SECRET_ACCESS_KEY: ${{ steps.aws.outputs.aws-secret-access-key }}
+          AWS_SESSION_TOKEN: ${{ steps.aws.outputs.aws-session-token }}
+          # ECR Public issues its tokens in us-east-1 only.
+          AWS_REGION: us-east-1
+        run: |
+          DOCKER_CONFIG=$(mktemp -d)
+          export DOCKER_CONFIG
+          trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+          if [ "${IMAGE%%/*}" = public.ecr.aws ]; then
+            if [ -z "$AWS_ACCESS_KEY_ID" ]; then
+              echo "::warning::No AWS credentials (none set, or the role was refused): $IMAGE is pulled anonymously and can hit the anonymous quota."
+            elif ! aws ecr-public get-login-password | docker login --username AWS --password-stdin public.ecr.aws; then
+              echo "::warning::The ECR Public login failed: $IMAGE is pulled anonymously and can hit the anonymous quota."
+            fi
+          fi
+          for wait in 0 30 60 120; do
+            sleep "$wait"
+            if docker pull --quiet "$IMAGE"; then
+              exit 0
+            fi
+          done
+          echo "::error::Could not pull $IMAGE after four tries."
+          exit 1
+
+      # One scan for each image: the report and the gate below both read it.
+      # `--image-src docker` scans the pulled image and never the registry. A
+      # day's first scan downloads the vulnerability database, which can be
+      # refused too, so it is tried again.
       - name: Scan ${{ matrix.image.name }}
         env:
           IMAGE: ${{ matrix.image.ref }}
         run: |
           for wait in 0 30 60 120; do
             sleep "$wait"
-            if trivy image --scanners vuln --severity HIGH,CRITICAL --format json --output trivy.json "$IMAGE"; then
+            if trivy image --image-src docker --scanners vuln --severity HIGH,CRITICAL --format json --output trivy.json "$IMAGE"; then
               exit 0
             fi
             rm -f trivy.json
