@@ -68,6 +68,24 @@ describe("the materials list search", () => {
     expect(data).toEqual([]);
   });
 
+  // Each word must match somewhere in the material's search text, not in one
+  // size: "36" is in 36 x 96 and "120" in 48 x 120. Matching every word in the
+  // same size needs a search by item, which the list query cannot express.
+  test("finds the material when each word of the search matches a different size", async ({
+    as,
+    client,
+    company
+  }) => {
+    await addSheet({ as, company });
+
+    const { data, error } = await getMaterials(client, company.companyId, {
+      search: "36 x 120"
+    });
+
+    expect(error).toBeNull();
+    expect(data?.map((row) => row.readableId)).toEqual([SHEET]);
+  });
+
   test("finds the material by the supplier part number of a size its row does not show", async ({
     as,
     client,

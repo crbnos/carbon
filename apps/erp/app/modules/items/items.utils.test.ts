@@ -74,4 +74,8 @@ describe("material items and sizes", () => {
   it("has no items when the material has no revisions", () => {
     expect(getMaterialItems(null)).toEqual([]);
   });
+
+  it("has no items when the revisions are not of the view's shape", () => {
+    expect(getMaterialItems([{ id: "item1", size: "36 x 96" }])).toEqual([]);
+  });
 });

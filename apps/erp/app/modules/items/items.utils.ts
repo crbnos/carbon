@@ -56,12 +56,20 @@ export function getNextRevision(maxRevision: string): string {
  * A material's items, from the `revisions` of its `materials` view row, in the
  * view's order. Each size is its own item, whose revision is the size; the item
  * of a material made without sizes has the initial revision, so no size.
+ * Revisions of another shape give none, with a warning: the view changed.
  */
 export function getMaterialItems(
   revisions: Json | null | undefined
 ): { id: string; size: string | null }[] {
-  const items = itemRevisionsValidator.safeParse(revisions).data ?? [];
-  return items.map(({ id, revision }) => ({
+  if (revisions == null) return [];
+  const parsed = itemRevisionsValidator.safeParse(revisions);
+  if (!parsed.success) {
+    logger.warning("A material's revisions are not of the expected shape", {
+      error: parsed.error.message
+    });
+    return [];
+  }
+  return parsed.data.map(({ id, revision }) => ({
     id,
     size: isInitialRevision(revision) ? null : revision
   }));

@@ -4,12 +4,16 @@
 -- found nothing. "searchText" holds the readable ID with revision, name,
 -- description and MPN of every item of the material, and every supplier part
 -- number of them, one value per line. The list search splits a search into
--- words at whitespace, so a word never holds a line break and a match never
--- spans two values. (A "|" would not do: a search word can contain one.)
+-- words at whitespace, so a word never holds a line break and no one word
+-- matches across two values. (A "|" would not do: a search word can contain
+-- one.) Each word must match somewhere in the text, not in the same item, so
+-- the words of "36 x 120" may each match a different size.
 --
 -- Forked from 20261104063844_item-list-views-lateral.sql, unchanged but for the
--- "searchText" column appended last and its lateral join. Same leading columns
--- in the same order, so CREATE OR REPLACE keeps every dependent object.
+-- "searchText" column appended last. The "revisions" lateral builds it, so the
+-- material's items are read once for both.
+-- Same leading columns in the same order, so CREATE OR REPLACE keeps every
+-- dependent object.
 CREATE OR REPLACE VIEW "materials" WITH (SECURITY_INVOKER=true) AS
 SELECT
   li."active",
@@ -69,7 +73,7 @@ SELECT
   ss."supersessionMode",
   li."mpn",
   ps."suppliers",
-  st."searchText"
+  ir."searchText"
 FROM "material" m
 CROSS JOIN LATERAL (
   SELECT i.*
@@ -84,12 +88,28 @@ CROSS JOIN LATERAL (
 ) li
 LEFT JOIN "modelUpload" mu ON mu.id = li."modelUploadId"
 LEFT JOIN LATERAL (
-  SELECT json_agg(
-    json_build_object('id', i.id, 'revision', i."revision", 'methodType', i."defaultMethodType", 'type', i."type")
-    ORDER BY
-      CASE WHEN i."revision" = '0' OR i."revision" = '' OR i."revision" IS NULL THEN 0 ELSE 1 END,
-      i."createdAt"
-  ) AS "revisions"
+  SELECT
+    json_agg(
+      json_build_object('id', i.id, 'revision', i."revision", 'methodType', i."defaultMethodType", 'type', i."type")
+      ORDER BY
+        CASE WHEN i."revision" = '0' OR i."revision" = '' OR i."revision" IS NULL THEN 0 ELSE 1 END,
+        i."createdAt"
+    ) AS "revisions",
+    string_agg(
+      concat_ws(
+        E'\n',
+        i."readableIdWithRevision",
+        i."name",
+        i."description",
+        i."mpn",
+        (
+          SELECT string_agg(sp."supplierPartId", E'\n')
+          FROM "supplierPart" sp
+          WHERE sp."itemId" = i.id AND sp."companyId" = i."companyId"
+        )
+      ),
+      E'\n'
+    ) AS "searchText"
   FROM "item" i
   WHERE i."readableId" = m."id" AND i."companyId" = m."companyId" AND i."type" = 'Material'
 ) ir ON true
@@ -108,24 +128,4 @@ LEFT JOIN "materialFinish" mfin ON m."finishId" = mfin.id
 LEFT JOIN "materialGrade" mg ON m."gradeId" = mg.id
 LEFT JOIN "materialType" mt ON m."materialTypeId" = mt.id
 LEFT JOIN "itemCost" ic ON ic."itemId" = li.id
-LEFT JOIN "itemSupersession" ss ON ss."itemId" = li.id AND ss."companyId" = li."companyId"
-LEFT JOIN LATERAL (
-  SELECT concat_ws(
-    E'\n',
-    string_agg(
-      concat_ws(E'\n', i."readableIdWithRevision", i."name", i."description", i."mpn"),
-      E'\n'
-    ),
-    (
-      SELECT string_agg(sp."supplierPartId", E'\n')
-      FROM "supplierPart" sp
-      INNER JOIN "item" spi ON spi.id = sp."itemId"
-      WHERE spi."readableId" = m."id"
-        AND spi."companyId" = m."companyId"
-        AND spi."type" = 'Material'
-        AND sp."companyId" = m."companyId"
-    )
-  ) AS "searchText"
-  FROM "item" i
-  WHERE i."readableId" = m."id" AND i."companyId" = m."companyId" AND i."type" = 'Material'
-) st ON true;
+LEFT JOIN "itemSupersession" ss ON ss."itemId" = li.id AND ss."companyId" = li."companyId";
