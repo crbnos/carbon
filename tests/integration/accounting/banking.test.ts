@@ -218,6 +218,30 @@ test("an inactive bank currency prevents undoing a match or reopening a statemen
   ]);
 });
 
+test("Postgres rejects a second open reconciliation even on a different date", async ({
+  db
+}) => {
+  const { ctx, key, companyId, beforeCutover } = await openReconciliation(db);
+  const insert = () =>
+    db
+      .insertInto("bankReconciliation")
+      .values({
+        companyId,
+        bankAccountId: key.bankAccountId,
+        statementDate: beforeCutover,
+        reconciliationId: "SECOND",
+        createdBy: USER
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+  await expect(insert()).rejects.toMatchObject({
+    kind: "duplicate",
+    cause: { constraint: "bankReconciliation_one_open_per_register" }
+  });
+  (await deleteBankReconciliation(ctx, key)).unwrap();
+  await insert();
+});
+
 test("discarding an empty draft releases the date without deleting imported transactions", async ({
   db
 }) => {
