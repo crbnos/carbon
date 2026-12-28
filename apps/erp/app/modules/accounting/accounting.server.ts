@@ -331,8 +331,11 @@ export const importBankStatementLines = defineServiceFn({
  * and signed amounts in the register currency. The opening statement must
  * end the day before an eligible cutover. With Full access, replaceStagedItems
  * replaces this register's unposted items, or clears them with an empty items
- * array. Preview first. On live books, select existing
- * journalLineIds that explain the opening difference instead.
+ * array. On live books, journalLineIds adds postings that explain the opening
+ * difference. Before first completion, Full access also allows replacement.
+ * Send all current unmatched direct selections as expectedJournalLineIds
+ * and the complete new selection as journalLineIds. An empty selection
+ * must still balance. Matched items and items posted at activation stay fixed.
  *
  * @mcp
  */
@@ -344,7 +347,7 @@ export const importOpeningUnclearedBankItems = defineServiceFn({
     Permissions.Accounting.JournalEntries.View
   ),
   async run(ctx, input) {
-    if (input.replaceStagedItems) {
+    if (input.replaceStagedItems || input.expectedJournalLineIds) {
       const refused = ctx.lacks(Permissions.Accounting.BankReconciliation.Full);
       if (refused) return refused;
     }

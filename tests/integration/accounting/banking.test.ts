@@ -4,6 +4,7 @@
 
 import { saveOpeningTrialBalance } from "@carbon/database/accounting-cutover-reads";
 import { createUnbookedCompany } from "@tests/helpers/accounting-activation";
+import { callersOf } from "@tests/helpers/callers";
 import { seedBatch, USER, unwrap } from "@tests/helpers/company";
 import type { Db } from "@tests/helpers/database";
 import { handlesOf, systemServiceOf } from "@tests/helpers/handles";
@@ -700,13 +701,16 @@ test("opening items cannot lock an impossible cutover and can be reset before ac
   expect(await edit()).toBeOk();
 });
 
-test("an existing ledger carries a prior check and deposit through the first statement without reposting", async ({
-  db
+test("a live opening can swap equal checks before the first completion without reposting or changing matched items", async ({
+  db,
+  client,
+  connect
 }) => {
   const {
     ctx,
     key,
     group,
+    groupId,
     beforeCutover,
     companyId,
     account,
@@ -726,10 +730,11 @@ test("an existing ledger carries a prior check and deposit through the first sta
     })
     .returning("id")
     .executeTakeFirstOrThrow();
-  const [opening, check, deposit, other] = await db
+  // The bank cleared one of two $100 checks. Either one explains the same difference.
+  const [opening, check, deposit, other, cleared] = await db
     .insertInto("journalLine")
     .values(
-      [200, -100, 40, 140].map((amount, i) => ({
+      [300, -100, 40, 140, -100].map((amount, i) => ({
         companyId,
         journalId: journal.id,
         journalLineReference: "prior-" + i,
@@ -749,7 +754,7 @@ test("an existing ledger carries a prior check and deposit through the first sta
     await getBankReconciliation(ctx, { ...key, openingPage: 1 })
   ).unwrap();
   expect(prior.openingLines.map((l) => l.id).sort()).toEqual(
-    [opening!.id, check!.id, deposit!.id].sort()
+    [opening!.id, check!.id, deposit!.id, cleared!.id].sort()
   );
   for (const journalLineIds of [
     [other!.id],
@@ -771,7 +776,46 @@ test("an existing ledger carries a prior check and deposit through the first sta
   expect(
     (await getBankReconciliation(ctx, key)).unwrap().journalLines
   ).toHaveLength(2);
-  (await importOpeningUnclearedBankItems(ctx, input)).unwrap();
+  const expectedJournalLineIds = [cleared!.id, deposit!.id];
+  const replacement = { ...input, expectedJournalLineIds };
+  (
+    await importOpeningUnclearedBankItems(ctx, {
+      ...input,
+      journalLineIds: expectedJournalLineIds
+    })
+  ).unwrap();
+  expect(
+    (
+      await importOpeningUnclearedBankItems(ctx, {
+        ...replacement,
+        dryRun: true
+      })
+    ).unwrap()
+  ).toMatchObject({ imported: 1, skipped: 1 });
+  expect(
+    await importOpeningUnclearedBankItems(ctx, {
+      ...replacement,
+      journalLineIds: [check!.id]
+    })
+  ).toBeRefused({ category: "rule" });
+  const editor = callersOf({ db, companyId, groupId }, client).employee({
+    "accounting.bankReconciliation": ["view", "create", "update"],
+    "accounting.companyBankAccounts": ["view"],
+    "accounting.journalEntries": ["view"]
+  });
+  expect(
+    await importOpeningUnclearedBankItems(editor, replacement)
+  ).toBeRefused("Forbidden");
+  const second = systemServiceOf(
+    { db: await connect(), companyId, userId: USER },
+    groupId
+  );
+  const attempts = await Promise.all([
+    importOpeningUnclearedBankItems(ctx, replacement),
+    importOpeningUnclearedBankItems(second, replacement)
+  ]);
+  expect(attempts.filter((result) => result.isOk())).toHaveLength(1);
+  expect(attempts.find((result) => result.isErr())).toBeRefused("Conflict");
   expect(
     (await importOpeningUnclearedBankItems(ctx, input)).unwrap()
   ).toMatchObject({ imported: 0, skipped: 2 });
@@ -781,7 +825,14 @@ test("an existing ledger carries a prior check and deposit through the first sta
     (await getBankReconciliation(ctx, { ...key, openingPage: 1 }))
       .unwrap()
       .openingLines.map((l) => l.id)
-  ).toEqual([opening!.id]);
+      .sort()
+  ).toEqual([opening!.id, cleared!.id].sort());
+  expect(
+    detail.journalLines
+      .filter((line) => line.canReplaceOpening)
+      .map((line) => line.id)
+      .sort()
+  ).toEqual([...input.journalLineIds].sort());
   expect(detail.journalLines.map((l) => l.id)).not.toContain(opening!.id);
   expect(detail.summary).toMatchObject({
     bookVariance: 0,
@@ -821,10 +872,27 @@ test("an existing ledger carries a prior check and deposit through the first sta
       journalLineIds: [check!.id]
     })
   ).unwrap();
+  const swapBack = {
+    ...input,
+    journalLineIds: expectedJournalLineIds,
+    expectedJournalLineIds: input.journalLineIds
+  };
+  expect(await importOpeningUnclearedBankItems(ctx, swapBack)).toBeRefused(
+    "Conflict"
+  );
   (await completeBankReconciliation(ctx, nextKey)).unwrap();
   expect((await importOpeningUnclearedBankItems(ctx, input)).isErr()).toBe(
     true
   );
+  (await reopenBankReconciliation(ctx, nextKey)).unwrap();
+  const reopened = (await getBankReconciliation(ctx, nextKey)).unwrap();
+  const matchId = reopened.journalLines.find(
+    (line) => line.id === check!.id
+  )!.matchId!;
+  (await unmatchBankReconciliationGroup(ctx, { ...nextKey, matchId })).unwrap();
+  expect(await importOpeningUnclearedBankItems(ctx, swapBack)).toBeRefused({
+    category: "rule"
+  });
 });
 
 test("cutover splits the trial balance into the statement and outstanding lines exactly once", async ({
@@ -916,6 +984,14 @@ test("cutover splits the trial balance into the statement and outstanding lines 
   expect(links.map((l) => l.journalLineId)).toEqual(
     lines.slice(0, 2).map((l) => l.id)
   );
+  expect(
+    await importOpeningUnclearedBankItems(ctx, {
+      bankAccountId,
+      dryRun: false,
+      expectedJournalLineIds: lines.slice(0, 2).map((l) => l.id),
+      journalLineIds: []
+    })
+  ).toBeRefused("Conflict");
   expect(
     await importOpeningUnclearedBankItems(ctx, {
       ...input,

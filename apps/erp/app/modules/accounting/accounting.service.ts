@@ -260,6 +260,7 @@ import { quoteFilterValue, searchFilter } from "@carbon/utils/supabase";
 import { endOfMonth, parseDate, startOfMonth } from "@internationalized/date";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import type {
+  ExpressionBuilder,
   Transaction as KyselyTransaction,
   Selectable,
   RawBuilder
@@ -26104,6 +26105,30 @@ async function bankLedgerClass(ctx: ServiceContext, glAccountId: string) {
   return account.class;
 }
 
+// Activation keeps the external ID on its postings. Only a live selection
+// that no match has claimed can be removed.
+function editableOpeningItem(
+  eb: ExpressionBuilder<DB, "accountingCutoverBankItem">
+) {
+  return eb.and([
+    eb("externalId", "is", null),
+    eb("journalLineId", "is not", null),
+    eb.not(
+      eb.exists(
+        eb
+          .selectFrom("bankReconciliationMatchJournalLine as m")
+          .select("m.id")
+          .whereRef("m.companyId", "=", "accountingCutoverBankItem.companyId")
+          .whereRef(
+            "m.journalLineId",
+            "=",
+            "accountingCutoverBankItem.journalLineId"
+          )
+      )
+    )
+  ]);
+}
+
 /**
  * Stage outstanding items before activation or link existing ledger lines after it.
  * @throws If the items are ineligible or the selected postings do not explain the opening difference.
@@ -26114,7 +26139,13 @@ export async function importOpeningUnclearedBankItems(
 ) {
   const db = ctx.asSystem.pg;
   const companyId = ctx.company.id;
-  const { bankAccountId, dryRun, items, journalLineIds } = input;
+  const {
+    bankAccountId,
+    dryRun,
+    items,
+    journalLineIds,
+    expectedJournalLineIds
+  } = input;
   // Activation takes this lock exclusively before reading the staged items.
   const settings = await db
     .selectFrom("companySettings")
@@ -26139,6 +26170,7 @@ export async function importOpeningUnclearedBankItems(
       "reference",
       "checkNumber"
     ])
+    .select((eb) => editableOpeningItem(eb).as("editable"))
     .where("companyId", "=", companyId)
     .where("bankAccountId", "=", bankAccountId)
     .execute();
@@ -26195,7 +26227,14 @@ export async function importOpeningUnclearedBankItems(
   } else if (journalLineIds && settings.accountingCutoverDate) {
     const completed = await bankReconciliations(ctx, bankAccountId)
       .select("id")
-      .where("status", "=", "Completed")
+      .where((eb) =>
+        expectedJournalLineIds
+          ? eb.or([
+              eb("status", "=", "Completed"),
+              eb("completedAt", "is not", null)
+            ])
+          : eb("status", "=", "Completed")
+      )
       .executeTakeFirst();
     if (completed)
       throw new RuleError({
@@ -26225,6 +26264,30 @@ export async function importOpeningUnclearedBankItems(
           "Select only posted lines on this account through the opening date."
       });
     const prior = new Set(existing.map((row) => row.journalLineId));
+    const remove = new Set<string>();
+    if (expectedJournalLineIds) {
+      const editable = new Set(
+        existing.filter((row) => row.editable).map((row) => row.journalLineId)
+      );
+      if (
+        editable.size !== expectedJournalLineIds.length ||
+        expectedJournalLineIds.some((id) => !editable.has(id))
+      ) {
+        throw new ConflictError({
+          message:
+            "The outstanding opening items changed. Reload and review the selection."
+        });
+      }
+      const next = new Set(journalLineIds);
+      for (const id of expectedJournalLineIds) {
+        if (!next.has(id)) remove.add(id);
+      }
+      if (journalLineIds.some((id) => prior.has(id) && !editable.has(id)))
+        throw new RuleError({
+          message:
+            "Leave matched and imported opening items out of the selection."
+        });
+    }
     for (const line of selected) {
       if (!prior.has(line.journalLineId))
         pending.push({
@@ -26245,6 +26308,9 @@ export async function importOpeningUnclearedBankItems(
       glAccountClass,
       currencyCode
     };
+    const kept = existing.filter(
+      (row) => !row.journalLineId || !remove.has(row.journalLineId)
+    );
     const tie = validateBankOpeningTieOut(
       {
         ...account,
@@ -26255,7 +26321,7 @@ export async function importOpeningUnclearedBankItems(
         openingStatementDate,
         openingStatementBalance: bank.openingStatementBalance,
         glBookBalance: debitSigned(glAccountClass, totals.book),
-        unclearedItems: [...existing, ...pending].map((row) => ({
+        unclearedItems: [...kept, ...pending].map((row) => ({
           ...account,
           ...row,
           id: row.journalLineId!
@@ -26267,6 +26333,20 @@ export async function importOpeningUnclearedBankItems(
       throw new RuleError({
         message: `The adjusted opening statement differs from the ledger by ${tie.variance}. Select all outstanding checks and deposits.`
       });
+    if (!dryRun && remove.size) {
+      const removed = await db
+        .deleteFrom("accountingCutoverBankItem")
+        .where("companyId", "=", companyId)
+        .where("bankAccountId", "=", bankAccountId)
+        .where("journalLineId", "=", sql<string>`ANY(${[...remove]}::text[])`)
+        .where(editableOpeningItem)
+        .returning("id")
+        .execute();
+      if (removed.length !== remove.size)
+        throw new ConflictError({
+          message: "Some opening items could not be replaced."
+        });
+    }
   } else {
     throw new RuleError({
       message:
@@ -26275,7 +26355,7 @@ export async function importOpeningUnclearedBankItems(
   }
   const skipped = (items?.length ?? journalLineIds!.length) - pending.length;
   // The settings and register locks serialize this with activation and imports.
-  // Linked items are already part of a journal and must never be reset.
+  // A staged reset must never remove items that activation has posted.
   if (!dryRun && input.replaceStagedItems && existing.length) {
     const removed = await db
       .deleteFrom("accountingCutoverBankItem")
@@ -26613,6 +26693,9 @@ async function reconciliationLines(
       sql<string | null>`coalesce(i."checkNumber", p."checkNumber")`.as(
         "checkNumber"
       ),
+      sql<boolean>`i.id IS NOT NULL AND i."externalId" IS NULL`.as(
+        "directOpening"
+      ),
       "m.matchId",
       "g.bankReconciliationId"
     ]);
@@ -26652,10 +26735,15 @@ async function reconciliationLines(
       : [];
   // A payment that clears next month is still outstanding on this statement.
   const asLines = (rows: typeof candidates) =>
-    rows.map(({ bankReconciliationId, matchId, ...line }) => ({
+    rows.map(({ bankReconciliationId, matchId, directOpening, ...line }) => ({
       ...line,
       accountClass,
       currencyCode: bank.currencyCode,
+      canReplaceOpening:
+        directOpening &&
+        !matchId &&
+        canSelectOpening &&
+        !reconciliation.completedAt,
       matchId: bankReconciliationId === id ? matchId : null
     }));
   return {

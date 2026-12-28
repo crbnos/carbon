@@ -155,9 +155,8 @@ export const bankReconciliationInput = z.object({
 // Postgres receives one array for the read and bounded batches for the writes.
 const openingLineIds = z
   .array(z.string().min(1))
-  .min(1)
   .refine((ids) => new Set(ids).size === ids.length, "Select each line once.");
-const bankLineIds = openingLineIds.max(500);
+const bankLineIds = openingLineIds.min(1).max(500);
 export const bankMatchInput = bankReconciliationInput.extend({
   statementLineIds: bankLineIds,
   journalLineIds: bankLineIds
@@ -179,7 +178,8 @@ export const openingBankItemsInput = z
     dryRun: z.boolean(),
     items: z.array(openingBankItem).max(500).optional(),
     replaceStagedItems: z.boolean().optional(),
-    journalLineIds: openingLineIds.optional()
+    journalLineIds: openingLineIds.optional(),
+    expectedJournalLineIds: openingLineIds.min(1).optional()
   })
   .refine(
     (input) => !!input.items !== !!input.journalLineIds,
@@ -189,6 +189,13 @@ export const openingBankItemsInput = z
     (input) =>
       input.replaceStagedItems ? !!input.items : input.items?.length !== 0,
     "Only an explicit replacement can clear staged opening items."
+  )
+  .refine(
+    (input) =>
+      input.expectedJournalLineIds
+        ? !!input.journalLineIds
+        : input.journalLineIds?.length !== 0,
+    "Only a replacement can clear an existing ledger selection."
   );
 
 export const bankReconciliationDetailInput = bankReconciliationInput.extend({
