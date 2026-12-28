@@ -2957,12 +2957,14 @@ export const updateSalesInvoiceExchangeRate = defineServiceFn({
  * Changes the purchase invoice `id`. Once the invoice is posted, a different
  * supplier, currency or exchange rate is refused. A header change that sends
  * one of those on a Draft is written only while the invoice is still a
- * Draft.
+ * Draft. Use `postPurchaseInvoice` to post it.
+ *
+ * @param datePaid - The Date Paid value shown in Properties. Null clears it.
  *
  * @mcp
  */
 export const updatePurchaseInvoice = defineServiceFn({
-  input: z.looseObject({
+  input: z.strictObject({
     id: z.string(),
     invoiceId: z.string().optional(),
     supplierId: z.string().optional(),
@@ -2975,6 +2977,7 @@ export const updatePurchaseInvoice = defineServiceFn({
     invoiceSupplierLocationId: z.string().nullable().optional(),
     dateIssued: z.string().nullable().optional(),
     dateDue: z.string().nullable().optional(),
+    datePaid: z.string().nullable().optional(),
     exchangeRate: z.number().optional(),
     exchangeRateUpdatedAt: z.string().optional(),
     customFields: customFieldValues.optional()
@@ -3104,7 +3107,7 @@ export const upsertPurchaseInvoiceDelivery = defineServiceFn({
  * @mcp
  */
 export const createPurchaseInvoiceLine = defineServiceFn({
-  input: z.looseObject({
+  input: z.strictObject({
     invoiceId: z.string().min(1),
     invoiceLineType: z.enum([
       "Part",
@@ -3248,7 +3251,7 @@ export const createPurchaseInvoiceLine = defineServiceFn({
  */
 export const updatePurchaseInvoiceLine = defineServiceFn({
   input: z
-    .looseObject({
+    .strictObject({
       invoiceId: z.string().min(1),
       invoiceLineType: z.enum([
         "Part",
@@ -3923,15 +3926,17 @@ export const getAvailableOnAccountCreditSources = defineServiceFn({
  * the rate to 1. Switching to a foreign currency requires a positive rate.
  * An omitted payment method or check number is preserved. Switching away
  * from Check clears the number.
- * Does not post the payment.
+ * Use `settings_setRecordCustomFields` to edit custom fields after posting.
  *
  * @mcp
  */
 export const updatePayment = defineServiceFn({
-  input: paymentUpdateValidator.safeExtend({
-    id: z.string().describe("The payment to change."),
-    customFields: customFieldValues.optional()
-  }),
+  input: paymentUpdateValidator
+    .safeExtend({
+      id: z.string().describe("The payment to change."),
+      customFields: customFieldValues.optional()
+    })
+    .strict(),
   permission: Permissions.Invoicing.Payments.Edit,
   async run(ctx, input) {
     const client = ctx.asCaller.supabase;
@@ -4088,7 +4093,7 @@ export const getMemos = defineServiceFn({
  * @mcp
  */
 export const createMemo = defineServiceFn({
-  input: z.looseObject({
+  input: z.strictObject({
     direction: z.enum(["Credit", "Debit"]),
     customerId: z.string().optional(),
     supplierId: z.string().optional(),
@@ -4158,14 +4163,15 @@ export const createMemo = defineServiceFn({
  * Change a credit or debit memo.
  *
  * @remarks
- * Changes the memo `id`. Takes the same fields as `createMemo`. The memo
+ * Changes the Draft memo `id`. Takes the same fields as `createMemo`. The memo
  * keeps the tax it already stores unless its tax code changes.
+ * Use `settings_setRecordCustomFields` to edit custom fields after posting.
  *
  * @mcp
  */
 export const updateMemo = defineServiceFn({
   input: z
-    .looseObject({
+    .strictObject({
       direction: z.enum(["Credit", "Debit"]),
       customerId: z.string().optional(),
       supplierId: z.string().optional(),

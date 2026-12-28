@@ -5173,7 +5173,7 @@ export const getFixedAsset = defineServiceFn({
 });
 
 /**
- * Create a fixed asset, Draft unless a status is sent.
+ * Create a Draft fixed asset.
  *
  * @remarks
  * Takes the next asset number from the sequence unless `fixedAssetId` is
@@ -5182,6 +5182,7 @@ export const getFixedAsset = defineServiceFn({
  *
  * @param fixedAssetId - The asset number. Left out, the next number in the sequence.
  * @param fixedAssetClassId - The class that supplies the accounts and defaults.
+ * @param status - Leave out or send the string `Draft`.
  *
  * @mcp
  */
@@ -5198,7 +5199,13 @@ export const insertFixedAsset = defineServiceFn({
     assetLifetimeUsage: z.number().nullable().optional(),
     locationId: z.string().optional(),
     workCenterId: z.string().nullable().optional(),
-    status: z.string().optional(),
+    status: z
+      .string()
+      .refine((status) => status === "Draft", {
+        error:
+          "Fixed assets are created as Draft. Use registerFixedAsset to put the asset on the books."
+      })
+      .optional(),
     taxDepreciationMethod: z.string().nullable().optional(),
     taxUsefulLifeMonths: z.number().nullable().optional(),
     taxResidualValuePercent: z.number().nullable().optional(),
@@ -5223,12 +5230,13 @@ export const insertFixedAsset = defineServiceFn({
  *
  * @remarks
  * Changes the asset with `id`. A field left out keeps its value. A nullable
- * field sent as null is cleared.
+ * field sent as null is cleared. Use the asset's posting operations to change
+ * its lifecycle or booked cost.
  *
  * @mcp
  */
 export const updateFixedAsset = defineServiceFn({
-  input: z.looseObject({
+  input: z.strictObject({
     id: z.string(),
     fixedAssetClassId: z.string().optional(),
     name: z.string().optional(),
@@ -5253,7 +5261,8 @@ export const updateFixedAsset = defineServiceFn({
       .nullable()
       .optional(),
     macrsConvention: z.enum(["Half-Year", "Mid-Quarter"]).nullable().optional(),
-    bonusDepreciationPercent: z.number().nullable().optional()
+    bonusDepreciationPercent: z.number().nullable().optional(),
+    customFields: customFieldValues.nullable().optional()
   }),
   permission: Permissions.Accounting.Assets.Edit,
   async run(ctx, input) {

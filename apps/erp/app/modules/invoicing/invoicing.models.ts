@@ -631,6 +631,13 @@ export function isPaymentLocked(status: string | null | undefined): boolean {
 export const CARD_ACCOUNT_TYPE =
   "Credit Card" satisfies Database["public"]["Enums"]["accountType"];
 
+// A cleared API link has the same meaning as an empty form field.
+const paymentDocumentId = zfd.text(z.string().optional());
+const clearablePaymentDocumentId = paymentDocumentId
+  .nullable()
+  .transform((id) => id ?? undefined)
+  .optional();
+
 export const paymentUpdateValidator = z
   .object({
     id: zfd.text(z.string().optional()),
@@ -670,11 +677,11 @@ export const paymentUpdateValidator = z
     rentalAgreementId: zfd.text(z.string().optional()),
     // A contract deposit: how a progress or performance-based payment is
     // received (contract financing).
-    customerContractId: zfd.text(z.string().optional()),
+    customerContractId: clearablePaymentDocumentId,
     // A supplier prepayment names the purchase order it is held against;
     // post-payment books its unapplied cash on the supplier prepayment
     // account (an asset) instead of inside payables.
-    purchaseOrderId: zfd.text(z.string().optional())
+    purchaseOrderId: clearablePaymentDocumentId
   })
   .refine((d) => !d.checkNumber || d.paymentMethod === "Check", {
     message: "A check number requires the Check payment method",
@@ -719,6 +726,8 @@ export const paymentUpdateValidator = z
 
 /** Default the rate to one only on creation. An edit may omit it. */
 export const paymentValidator = paymentUpdateValidator.safeExtend({
+  customerContractId: paymentDocumentId,
+  purchaseOrderId: paymentDocumentId,
   exchangeRate: zfd.numeric(z.number().positive().default(1))
 });
 

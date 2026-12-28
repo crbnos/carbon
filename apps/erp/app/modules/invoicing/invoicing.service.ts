@@ -60,6 +60,7 @@ import {
   normalizePosition
 } from "@carbon/database/contract-position";
 import { isCostLayer } from "@carbon/database/cost-relief";
+import { classify } from "@carbon/database/database-error";
 import {
   loadDepositScope,
   loadPurchaseInvoiceDocumentIds,
@@ -1481,6 +1482,7 @@ export async function updatePurchaseInvoice(
     invoiceSupplierLocationId?: string | null;
     dateIssued?: string | null;
     dateDue?: string | null;
+    datePaid?: string | null;
     exchangeRate?: number;
     exchangeRateUpdatedAt?: string;
     customFields?: NonNullable<Json>;
@@ -5531,9 +5533,13 @@ export async function upsertMemo(
       })
 ): Promise<{
   data: { id: string; memoId: string } | null;
-  error: import("@supabase/supabase-js").PostgrestError | null;
+  error: PostgrestError | RuleError | null;
 }> {
   const { companyGroupId, netAmount, taxCodeId, amount, ...rest } = memo;
+  const locked = () => ({
+    data: null,
+    error: new RuleError({ message: "Only draft memos can be edited" })
+  });
 
   // An update keeps the tax the memo already stores unless its code changes;
   // read it before deciding.
@@ -5541,11 +5547,12 @@ export async function upsertMemo(
   if (!("createdBy" in memo)) {
     const existing = await client
       .from("memo")
-      .select("amount, taxAmount, taxCodeId")
+      .select("amount, taxAmount, taxCodeId, status")
       .eq("id", memo.id)
       .eq("companyId", memo.companyId)
       .single();
     if (existing.error) return { data: null, error: existing.error };
+    if (existing.data.status !== "Draft") return locked();
     stored = {
       amount: Number(existing.data.amount ?? 0),
       taxAmount: Number(existing.data.taxAmount ?? 0),
@@ -5580,14 +5587,27 @@ export async function upsertMemo(
       .select("id, memoId")
       .single();
   }
-  const { companyId, ...update } = values;
-  return client
+  const { id, companyId, ...update } = values;
+  const updated = await client
     .from("memo")
     .update(sanitize(update))
-    .eq("id", update.id)
+    .eq("id", id)
     .eq("companyId", companyId)
+    .eq("status", "Draft")
     .select("id, memoId")
     .single();
+  if (classify(updated.error)?.kind !== "notFound") return updated;
+
+  // A post can win the row while the tax is computed. A deleted memo
+  // must still give the caller the original missing-row response.
+  const current = await client
+    .from("memo")
+    .select("status")
+    .eq("id", id)
+    .eq("companyId", companyId)
+    .maybeSingle();
+  if (current.error) return { data: null, error: current.error };
+  return current.data && current.data.status !== "Draft" ? locked() : updated;
 }
 
 /**
@@ -6617,6 +6637,12 @@ async function checkDepositDocument(
     // The validator already requires a supplier for a prepayment.
     if (!payment.supplierId)
       return "Only a supplier payment can be a prepayment";
+    // Keeping the saved link needs no View permission on the document.
+    if (
+      saved?.purchaseOrderId === payment.purchaseOrderId &&
+      saved.supplierId === payment.supplierId
+    )
+      return null;
     const order = await client
       .from("purchaseOrder")
       .select("supplierId, status")
@@ -6629,7 +6655,6 @@ async function checkDepositDocument(
       return "The purchase order belongs to a different supplier";
     if (
       payment.paymentType !== "Disbursement" ||
-      payment.purchaseOrderId === saved?.purchaseOrderId ||
       (OPEN_PURCHASE_ORDER_STATUSES as readonly string[]).includes(
         order.data.status
       )
@@ -6640,6 +6665,12 @@ async function checkDepositDocument(
   if (!salesOrderId && !rentalAgreementId && !customerContractId) return null;
   // The validator already requires a customer for a deposit.
   if (!customerId) return "Only a customer payment can be a deposit";
+  const unchanged = salesOrderId
+    ? salesOrderId === saved?.salesOrderId
+    : rentalAgreementId
+      ? rentalAgreementId === saved?.rentalAgreementId
+      : customerContractId === saved?.customerContractId;
+  if (unchanged && customerId === saved?.customerId) return null;
 
   const document = salesOrderId
     ? await client
@@ -6667,12 +6698,7 @@ async function checkDepositDocument(
     return "The deposit document belongs to a different customer";
   }
 
-  const unchanged = salesOrderId
-    ? salesOrderId === saved?.salesOrderId
-    : rentalAgreementId
-      ? rentalAgreementId === saved?.rentalAgreementId
-      : customerContractId === saved?.customerContractId;
-  if (payment.paymentType !== "Receipt" || unchanged) return null;
+  if (payment.paymentType !== "Receipt") return null;
 
   const status = document.data.status as string;
   const open = salesOrderId
