@@ -35,6 +35,7 @@
     "postedProcessorFee",
     "readClientLegacyDepositRefunds",
     "readLegacyDepositRefunds",
+    "readReopenedControls",
     "readSourceControlLines",
     "readTargetControlLines",
     "rebuildPaymentJournals",

@@ -834,3 +834,39 @@ test("a payment and a memo dated before the cutover void against their opening l
     .execute();
   expect(clearing).toEqual([]);
 });
+
+test("a sales invoice paid in full before the cutover is paid again once that payment is voided", async ({
+  db
+}) => {
+  const company = await createUnbookedCompany(db);
+  const invoiceId = await postServiceInvoice(company);
+  const post = async (type: "post" | "void", paymentId: string) =>
+    unwrap(
+      await invokePosting(
+        handlesOf(company.ctx),
+        "post-payment",
+        { type, paymentId },
+        postPayment
+      )
+    );
+  const returned = await pay(company, {
+    id: "returned",
+    invoiceId,
+    amount: 100
+  });
+  await post("post", returned);
+  await moveBeforeCutover(company);
+  await enable(company, [
+    { account: "bank", debit: 100, credit: 0 },
+    { account: "retained-earnings", debit: 0, credit: 100 }
+  ]);
+  await post("void", returned);
+  expect(await glBalance(company, "receivables")).toBeCloseTo(100, 6);
+
+  await post(
+    "post",
+    await pay(company, { id: "again", invoiceId, amount: 100 })
+  );
+
+  expect(await glBalance(company, "receivables")).toBeCloseTo(0, 6);
+});
