@@ -912,27 +912,17 @@ export const accountMappingAiSuggestValidator = z.object({
   )
 });
 
-/**
- * Posting-sync settings persisted (deep-merged) at
- * companyIntegration.metadata.settings.postingSync in the v3 shape. Field
- * semantics mirror @carbon/ee/accounting's PostingSyncSettingsSchema:
- * `sourceTypeConfigs` is a repeated hidden field of "<sourceType>|<granularity>"
- * for each journal that POSTING_POLICY allows to sync. `familyAr`/`familyAp` are the
- * AR/AP representation modes ("journals" is schema-valid but UI-gated: it has
- * not shipped).
- */
+/** The optional final field changes an opt-in journal's sync state. */
+export const postingSourceConfig = z
+  .string()
+  .regex(
+    /^[^|]+\|(individual|daily-summary)(\|(on|off))?$/,
+    "Malformed source-type config"
+  );
+
 export const postingSyncSettingsValidator = z.object({
   intent: z.literal("update-posting-settings"),
-  sourceTypeConfigs: zfd.repeatable(
-    z.array(
-      z
-        .string()
-        .regex(
-          /^[^|]+\|(individual|daily-summary)$/,
-          "Malformed source-type config"
-        )
-    )
-  ),
+  sourceTypeConfigs: zfd.repeatable(z.array(postingSourceConfig)),
   familyAr: z.enum(["documents", "journals", "none"]),
   familyAp: z.enum(["documents", "journals", "none"]),
   familyCreditMemo: z.enum(["documents", "journals", "none"]),

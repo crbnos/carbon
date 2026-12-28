@@ -78,9 +78,9 @@ An accounting integration has these tabs beyond the basic connection settings. *
 The **Posting Sync** tab controls three things:
 
 <FieldTable>
-  <Field name="Source types">Posted journals with these source types always sync. A per-type **Daily summary** toggle groups a day's journals of that type into one provider entry instead of sending each individually.</Field>
+  <Field name="Source types">Use the switch beside a journal type to turn sync on or off. Optional types start off. Other eligible types show **Always on**. Manual, opening balance and historical journals never sync. **Daily summary** groups a day's journals of one type into one provider entry.</Field>
   <Field name="AR / AP representation">How receivables and payables reach the ledger. Each is either **Documents** (push the invoice or bill itself) or **Off — handled outside the sync**.</Field>
-  <Field name="Books lock date">A manual date before which Carbon will not push new entries, so a closed period stays closed.</Field>
+  <Field name="Books lock date">A manual date before which Carbon will not push new entries, so a closed period stays closed. Clear the date and save to remove the lock.</Field>
 </FieldTable>
 
 ### Tax rates

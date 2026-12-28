@@ -1109,6 +1109,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         policy: POSTING_SYNC_SETTINGS_SOURCES.map((sourceType) => ({
           sourceType,
           representation: POSTING_POLICY[sourceType].representation,
+          optIn: !POSTING_POLICY[sourceType].defaultEnabled,
           family: POSTING_POLICY[sourceType].family ?? null
         })),
         mappingReadiness: accountMapping
@@ -1346,6 +1347,7 @@ export async function action(args: ActionFunctionArgs) {
       const { api } = await authorize(args.request);
       return api.settings.updatePostingSync({
         ...input.data,
+        lockDate: input.data.lockDate ?? null,
         integrationId: input.params.id
       });
     }
