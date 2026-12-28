@@ -173,8 +173,10 @@ export async function runTier8(ctx: Ctx): Promise<void> {
                 );
                 break;
               case "setQuantity":
+                // Clears parts per unit: kept, its trigger would put back
+                // 1 / partsPerUnit over the revision's quantity.
                 await ctx.client.query(
-                  `UPDATE "methodMaterial" SET quantity = $3, "updatedBy" = $4
+                  `UPDATE "methodMaterial" SET quantity = $3, "partsPerUnit" = NULL, "updatedBy" = $4
      WHERE "makeMethodId" = $1 AND "itemId" = $2`,
                   [draft, component.id, edit.quantity, ctx.userId]
                 );

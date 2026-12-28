@@ -46,6 +46,9 @@ export function calculatePromisedDate(
   return currentDate.toDate(timeZone).toISOString();
 }
 
+/** The largest value a Postgres INTEGER column stores. */
+const MAX_INTEGER_COLUMN = 2147483647;
+
 /**
  * The material line the import writes from the parts per sheet the AI read. A
  * whole count of 1 or more becomes partsPerUnit, and the quantity is what the
@@ -61,7 +64,13 @@ export function materialLineFromPartsPerSheet(
   if (!partsPerSheet || partsPerSheet <= 0) {
     return { quantity: fallbackQuantity, partsPerUnit: null };
   }
-  if (Number.isInteger(partsPerSheet) && partsPerSheet >= 1) {
+  // partsPerUnit is an INTEGER column; a larger count keeps its quantity
+  // instead, so the material write is not refused.
+  if (
+    Number.isInteger(partsPerSheet) &&
+    partsPerSheet >= 1 &&
+    partsPerSheet <= MAX_INTEGER_COLUMN
+  ) {
     const line = partsPerUnitQuantity({
       quantity: fallbackQuantity,
       partsPerUnit: partsPerSheet

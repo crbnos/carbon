@@ -97,6 +97,16 @@ describe("materialLineFromPartsPerSheet", () => {
     });
   });
 
+  it("writes partsPerUnit only up to the INTEGER column's 2147483647", () => {
+    expect([
+      materialLineFromPartsPerSheet(2147483647, 1),
+      materialLineFromPartsPerSheet(2147483648, 1)
+    ]).toEqual([
+      { quantity: 1 / 2147483647, partsPerUnit: 2147483647 },
+      { quantity: 1 / 2147483648, partsPerUnit: null }
+    ]);
+  });
+
   it("keeps the derived quantity, and no partsPerUnit, for a count that is not whole", () => {
     expect(materialLineFromPartsPerSheet(26.6, 1)).toEqual({
       quantity: 1 / 26.6,
