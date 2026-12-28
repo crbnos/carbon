@@ -4,34 +4,10 @@
 
 import { describe, expect, it } from "vitest";
 import {
-  type BankMatchingRuleInput,
-  businessDaysBetween,
   computeReconciliationSummary,
-  evaluateMatchingRules,
-  type JournalLineCandidate,
-  journalLineBankAmount,
-  type StatementLineCandidate,
   suggestExactMatches,
   validateMatchGroup
 } from "./match-planner";
-
-describe("journalLineBankAmount & businessDaysBetween", () => {
-  it("normalizes Bank (Asset) and Credit Card (Liability) journal lines to statement sign convention", () => {
-    // Asset: positive debit = inflow (+), negative credit = outflow (-)
-    expect(journalLineBankAmount("Asset", 500)).toBe(500);
-    expect(journalLineBankAmount("Asset", -125)).toBe(-125);
-    // Liability (Credit Card): positive credit (charge) = outflow (-), negative debit (payment) = inflow (+)
-    expect(journalLineBankAmount("Liability", 85)).toBe(-85);
-    expect(journalLineBankAmount("Liability", -200)).toBe(200);
-  });
-
-  it("counts Monday-Friday business days across weekends", () => {
-    // 2026-10-02 is Friday, 2026-10-05 is Monday -> 1 business day
-    expect(businessDaysBetween("2026-10-02", "2026-10-05")).toBe(1);
-    expect(businessDaysBetween("2026-10-05", "2026-10-02")).toBe(1);
-    expect(businessDaysBetween("2026-10-05", "2026-10-12")).toBe(5);
-  });
-});
 
 describe("validateMatchGroup", () => {
   it.each(["Asset", "Liability"] as const)(
@@ -144,7 +120,7 @@ describe("validateMatchGroup", () => {
     });
 
     // M:N Credit Card liability match: 2 card charges (-300, -150) + 1 refund (+50) = -400
-    // against 2 GL liability credit lines (+250, +150) -> debit-signed -400
+    // A payment reduces the liability, so it offsets the two credits.
     const manyToMany = validateMatchGroup({
       matchSource: "Manual",
       statementLines: [
@@ -154,7 +130,8 @@ describe("validateMatchGroup", () => {
       ],
       journalLines: [
         { id: "j1", accountClass: "Liability", amount: 250 },
-        { id: "j2", accountClass: "Liability", amount: 150 }
+        { id: "j2", accountClass: "Liability", amount: 350 },
+        { id: "j3", accountClass: "Liability", amount: -200 }
       ]
     });
     expect(manyToMany).toEqual({
@@ -197,19 +174,33 @@ describe("validateMatchGroup", () => {
 });
 
 describe("suggestExactMatches", () => {
-  const deposit: StatementLineCandidate = {
+  const deposit = {
     id: "s1",
     transactionDate: "2026-10-05",
-    status: "Unmatched",
+    status: "Unmatched" as const,
     amount: 100
   };
-  const receipt: JournalLineCandidate = {
+  const receipt = {
     id: "j1",
-    journalId: "je1",
     postingDate: "2026-10-05",
-    accountClass: "Asset",
+    accountClass: "Asset" as const,
     amount: 100
   };
+
+  it.each([
+    ["2026-10-02", "2026-10-05"],
+    ["2026-10-05", "2026-10-02"]
+  ])(
+    "counts one business day between %s and %s",
+    (transactionDate, postingDate) => {
+      expect(
+        suggestExactMatches(
+          [{ ...deposit, transactionDate }],
+          [{ ...receipt, postingDate }]
+        )
+      ).toMatchObject([{ dateGapBusinessDays: 1 }]);
+    }
+  );
 
   it("suggests only the correct cent just below a half-cent boundary", () => {
     expect(
@@ -268,7 +259,7 @@ describe("suggestExactMatches", () => {
   });
 
   it("pairs check number, reference, and unambiguous 5-business-day matches without guessing on ties", () => {
-    const statementLines: StatementLineCandidate[] = [
+    const statementLines = [
       {
         id: "s-check",
         transactionDate: "2026-10-20",
@@ -302,12 +293,11 @@ describe("suggestExactMatches", () => {
         amount: -50,
         status: "Unmatched"
       }
-    ];
+    ] as const;
 
-    const journalLines: JournalLineCandidate[] = [
+    const journalLines = [
       {
         id: "j-check",
-        journalId: "je-1",
         postingDate: "2026-10-01",
         accountClass: "Asset",
         amount: -1200,
@@ -315,7 +305,6 @@ describe("suggestExactMatches", () => {
       },
       {
         id: "j-ref",
-        journalId: "je-2",
         postingDate: "2026-10-12",
         accountClass: "Asset",
         amount: 3450,
@@ -323,26 +312,23 @@ describe("suggestExactMatches", () => {
       },
       {
         id: "j-window",
-        journalId: "je-3",
         postingDate: "2026-10-02",
         accountClass: "Asset",
         amount: -775.25
       },
       {
         id: "j-tie-1",
-        journalId: "je-4",
         postingDate: "2026-10-15",
         accountClass: "Asset",
         amount: -50
       },
       {
         id: "j-tie-2",
-        journalId: "je-5",
         postingDate: "2026-10-15",
         accountClass: "Asset",
         amount: -50
       }
-    ];
+    ] as const;
 
     const suggestions = suggestExactMatches(statementLines, journalLines);
     expect(suggestions).toEqual([
@@ -371,7 +357,7 @@ describe("suggestExactMatches", () => {
   });
 });
 
-describe("evaluateMatchingRules & computeReconciliationSummary", () => {
+describe("computeReconciliationSummary", () => {
   it.each([
     { book: 400, unmatched: 0, variance: -300 },
     { book: 100, unmatched: 2, variance: 0 },
@@ -398,65 +384,6 @@ describe("evaluateMatchingRules & computeReconciliationSummary", () => {
       });
     }
   );
-
-  it("evaluates active matching rules in ascending priority order and renders templates", () => {
-    const rules: BankMatchingRuleInput[] = [
-      {
-        id: "r-low",
-        name: "Catch-all fees",
-        priority: 200,
-        direction: "Outflow",
-        conditions: { memoContains: "fee" },
-        actionType: "SuggestJournal",
-        targetAccountId: "acct-bank-fees",
-        descriptionTemplate: "Bank Fee - {memo}",
-        active: true
-      },
-      {
-        id: "r-high",
-        name: "Wire fee",
-        priority: 10,
-        direction: "Outflow",
-        conditions: { memoContains: "wire fee", amountMax: 50 },
-        actionType: "SuggestJournal",
-        targetAccountId: "acct-wire-fees",
-        descriptionTemplate: "Wire Fee ({date})",
-        active: true
-      }
-    ];
-
-    const matches = evaluateMatchingRules(
-      [
-        {
-          id: "s1",
-          transactionDate: "2026-10-15",
-          amount: -25,
-          status: "Unmatched",
-          memo: "Outgoing Wire Fee"
-        },
-        {
-          id: "s2",
-          transactionDate: "2026-10-16",
-          amount: 25,
-          status: "Unmatched",
-          memo: "Wire Fee Refund"
-        }
-      ],
-      rules
-    );
-
-    expect(matches).toEqual([
-      {
-        statementLineId: "s1",
-        ruleId: "r-high",
-        ruleName: "Wire fee",
-        actionType: "SuggestJournal",
-        targetAccountId: "acct-wire-fees",
-        description: "Wire Fee (2026-10-15)",
-        dimensionValues: null
-      }
-    ]);
-  });
 
   it("proves both statement balance and adjusted statement-to-GL book tie-out", () => {
     // Opening $100,000; cleared deposits +$15,000, cleared withdrawals -$8,000 => Ending $107,000

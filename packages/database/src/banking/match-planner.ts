@@ -6,7 +6,6 @@
 // - Normalizes GL journalLine amounts to bank-statement sign convention
 // - Validates 1:1, 1:N, N:1, M:N, and PreCleared match groups
 // - Suggests deterministic exact matches (check number, reference, 5-business-day window)
-// - Evaluates deterministic bank matching rules
 // - Computes reconciliation summary and Statement-to-GL tie-out math
 
 import { getDayOfWeek, parseDate } from "@internationalized/date";
@@ -15,60 +14,28 @@ import { type AccountClass, debitSigned } from "../ledger";
 import { EPSILON, equals, round, SCALE, sumAtScale } from "../precision";
 import type { Enums } from "../types";
 
-export type BankMatchSource = Enums<"bankMatchSource">;
-export type BankStatementLineStatus = Enums<"bankStatementLineStatus">;
-export type BankRuleDirection = Enums<"bankRuleDirection">;
-export type BankRuleActionType = Enums<"bankRuleActionType">;
-
-export type StatementLineCandidate = {
+type StatementLineCandidate = {
   id: string;
   currencyCode?: string;
   transactionDate: string;
   amount: number;
-  status: BankStatementLineStatus;
-  counterpartyName?: string | null;
-  memo?: string | null;
+  status: Enums<"bankStatementLineStatus">;
   reference?: string | null;
   checkNumber?: string | null;
 };
 
-export type JournalLineCandidate = {
+type JournalLineCandidate = {
   id: string;
   currencyCode?: string;
-  journalId: string;
   postingDate: string;
   accountClass: AccountClass;
   /** Natural-balance-signed amount stored on `journalLine.amount`. */
   amount: number;
-  description?: string | null;
   reference?: string | null;
   checkNumber?: string | null;
-  counterpartyName?: string | null;
 };
 
-export type BankRuleConditions = {
-  counterpartyContains?: string | null;
-  memoContains?: string | null;
-  referenceContains?: string | null;
-  amountMin?: number | null;
-  amountMax?: number | null;
-  exactAmount?: number | null;
-};
-
-export type BankMatchingRuleInput = {
-  id: string;
-  name: string;
-  priority: number;
-  direction: BankRuleDirection;
-  conditions: BankRuleConditions;
-  actionType: BankRuleActionType;
-  targetAccountId?: string | null;
-  descriptionTemplate?: string | null;
-  dimensionValues?: Record<string, string> | null;
-  active: boolean;
-};
-
-export type MatchGroupValidationResult =
+type MatchGroupValidationResult =
   | {
       valid: true;
       statementTotal: number;
@@ -90,7 +57,7 @@ export type MatchGroupValidationResult =
       variance: number;
     };
 
-export type ExactMatchSuggestion = {
+type ExactMatchSuggestion = {
   statementLineId: string;
   journalLineId: string;
   matchReason: "check_number" | "reference" | "amount_date";
@@ -98,17 +65,7 @@ export type ExactMatchSuggestion = {
   amount: number;
 };
 
-export type RuleEvaluationResult = {
-  statementLineId: string;
-  ruleId: string;
-  ruleName: string;
-  actionType: BankRuleActionType;
-  targetAccountId: string | null;
-  description: string;
-  dimensionValues: Record<string, string> | null;
-};
-
-export type ReconciliationSummary = {
+type ReconciliationSummary = {
   beginningBalance: number;
   endingStatementBalance: number;
   clearedDeposits: number;
@@ -164,11 +121,6 @@ function businessDay(date: string): number {
   return ((day.compare(monday) - weekday) / 7) * 5 + Math.min(weekday, 4);
 }
 
-/** Number of weekdays between two dates, excluding the earlier date. */
-export function businessDaysBetween(dateA: string, dateB: string): number {
-  return Math.abs(businessDay(dateA) - businessDay(dateB));
-}
-
 /**
  * Validates a 1:1, 1:N, N:1, M:N, or PreCleared match group before persisting
  * rows in `bankReconciliationMatch`, `bankReconciliationMatchStatementLine`,
@@ -185,7 +137,7 @@ export function validateMatchGroup(args: {
     JournalLineCandidate,
     "id" | "accountClass" | "amount" | "currencyCode"
   >[];
-  matchSource: BankMatchSource;
+  matchSource: Enums<"bankMatchSource">;
   tolerance?: number;
 }): MatchGroupValidationResult {
   const tolerance = args.tolerance ?? EPSILON;
@@ -450,111 +402,6 @@ export function suggestExactMatches(
     }
   }
   return suggestions;
-}
-
-function matchesRule(
-  line: StatementLineCandidate,
-  rule: BankMatchingRuleInput
-): boolean {
-  if (rule.direction === "Inflow" && line.amount <= 0) return false;
-  if (rule.direction === "Outflow" && line.amount >= 0) return false;
-
-  const cond = rule.conditions;
-  const hasAnyCondition =
-    Boolean(cond.counterpartyContains?.trim()) ||
-    Boolean(cond.memoContains?.trim()) ||
-    Boolean(cond.referenceContains?.trim()) ||
-    cond.amountMin != null ||
-    cond.amountMax != null ||
-    cond.exactAmount != null;
-  if (!hasAnyCondition) return false;
-
-  if (cond.counterpartyContains?.trim()) {
-    const needle = cond.counterpartyContains.trim().toLowerCase();
-    const haystack = (line.counterpartyName ?? "").toLowerCase();
-    if (!haystack.includes(needle)) return false;
-  }
-
-  if (cond.memoContains?.trim()) {
-    const needle = cond.memoContains.trim().toLowerCase();
-    const haystack = (line.memo ?? "").toLowerCase();
-    if (!haystack.includes(needle)) return false;
-  }
-
-  if (cond.referenceContains?.trim()) {
-    const needle = cond.referenceContains.trim().toLowerCase();
-    const haystack = (line.reference ?? "").toLowerCase();
-    if (!haystack.includes(needle)) return false;
-  }
-
-  const magnitude = Math.abs(line.amount);
-  if (
-    cond.exactAmount != null &&
-    !equals(magnitude, Math.abs(cond.exactAmount))
-  ) {
-    return false;
-  }
-  if (cond.amountMin != null && magnitude < cond.amountMin - EPSILON) {
-    return false;
-  }
-  if (cond.amountMax != null && magnitude > cond.amountMax + EPSILON) {
-    return false;
-  }
-
-  return true;
-}
-
-function renderDescriptionTemplate(
-  template: string | null | undefined,
-  line: StatementLineCandidate,
-  fallbackName: string
-): string {
-  const base = template?.trim();
-  if (!base) {
-    return line.memo?.trim() || line.counterpartyName?.trim() || fallbackName;
-  }
-  return base
-    .replace(/\{counterparty\}/g, line.counterpartyName ?? "")
-    .replace(/\{memo\}/g, line.memo ?? "")
-    .replace(/\{reference\}/g, line.reference ?? "")
-    .replace(/\{checkNumber\}/g, line.checkNumber ?? "")
-    .replace(/\{date\}/g, line.transactionDate)
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-/**
- * Evaluates active bank matching rules in ascending `priority` order (tie-broken
- * by `id`), returning the first matching rule action for each unmatched line.
- */
-export function evaluateMatchingRules(
-  statementLines: readonly StatementLineCandidate[],
-  rules: readonly BankMatchingRuleInput[]
-): RuleEvaluationResult[] {
-  const orderedRules = rules
-    .filter((rule) => rule.active)
-    .sort((a, b) => a.priority - b.priority || a.id.localeCompare(b.id));
-
-  const results: RuleEvaluationResult[] = [];
-  for (const line of statementLines) {
-    if (line.status !== "Unmatched") continue;
-    const matched = orderedRules.find((rule) => matchesRule(line, rule));
-    if (!matched) continue;
-    results.push({
-      statementLineId: line.id,
-      ruleId: matched.id,
-      ruleName: matched.name,
-      actionType: matched.actionType,
-      targetAccountId: matched.targetAccountId ?? null,
-      description: renderDescriptionTemplate(
-        matched.descriptionTemplate,
-        line,
-        matched.name
-      ),
-      dimensionValues: matched.dimensionValues ?? null
-    });
-  }
-  return results;
 }
 
 /**
