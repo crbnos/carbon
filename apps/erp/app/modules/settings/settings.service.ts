@@ -7509,6 +7509,7 @@ export async function pushOnshapeAssembly(
       if (!reuse) return true;
       if (
         reuse.quantity !== write.quantity ||
+        reuse.partsPerUnit !== null ||
         reuse.order !== order ||
         reuse.materialMakeMethodId !== (childMethod?.id ?? null)
       ) {
@@ -7674,6 +7675,7 @@ export async function pushOnshapeAssembly(
         // Unchanged lines are not written, so the audit log shows no edit.
         const unchanged =
           reuse.quantity === write.quantity &&
+          reuse.partsPerUnit === null &&
           reuse.order === order &&
           reuse.materialMakeMethodId === (childMethod?.id ?? null);
         if (unchanged) {

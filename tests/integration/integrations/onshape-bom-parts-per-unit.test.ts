@@ -15,8 +15,8 @@ import { claimManualMethodLine } from "~/modules/settings/settings.service";
 const ONSHAPE = "onshape-v2";
 
 /** The assembly's Draft method with one line of the company's part, 26 parts
- *  to a unit (quantity 1/26). */
-async function lineWithPartsPerUnit(company: Company) {
+ *  to a unit (quantity 1/26) unless told otherwise. */
+async function lineWithPartsPerUnit(company: Company, partsPerUnit = 26) {
   const makeMethodId = await setMethod(company, company.assemblyId, {
     uses: [{ itemId: company.partId, quantity: 1 }],
     operation: "Cut",
@@ -25,7 +25,7 @@ async function lineWithPartsPerUnit(company: Company) {
   const { id: lineId } = await seed(company, (trx) =>
     trx
       .updateTable("methodMaterial")
-      .set({ partsPerUnit: 26 })
+      .set({ partsPerUnit })
       .where("makeMethodId", "=", makeMethodId)
       .where("companyId", "=", company.companyId)
       .returning("id")
@@ -86,8 +86,8 @@ test("a hand-added line Onshape takes over drops parts per unit and keeps Onshap
 });
 
 /** A reviewed plan: the company's assembly, reused, with one line of its part
- *  at Onshape's quantity 3. */
-const assemblyPlan = (company: Company): StoredAssemblyPlan => ({
+ *  at Onshape's quantity, 3 unless told otherwise. */
+const assemblyPlan = (company: Company, quantity = 3): StoredAssemblyPlan => ({
   kind: "assembly",
   documentId: "doc",
   wv: "w",
@@ -123,7 +123,7 @@ const assemblyPlan = (company: Company): StoredAssemblyPlan => ({
           index: "1",
           partNumber: `${company.prefix}-PART`,
           name: "Bracket",
-          quantity: 3
+          quantity
         }
       ],
       replaces: [],
@@ -207,5 +207,72 @@ test("a push that gives an Onshape line its quantity drops parts per unit, so th
     linesWritten: 0,
     linesUnchanged: 1,
     errors: []
+  });
+});
+
+// After a push, someone enters 1 part per unit in Carbon: quantity 1, the
+// same as Onshape's. The count still holds the line's quantity, so the next
+// push writes the line and clears it rather than calling it unchanged.
+test("a push whose quantity matches a line with parts per unit still drops parts per unit", async ({
+  as,
+  company
+}) => {
+  const { makeMethodId, lineId } = await lineWithPartsPerUnit(company, 1);
+  await seed(company, (trx) =>
+    trx
+      .insertInto("externalIntegrationMapping")
+      .values({
+        entityType: "methodMaterial",
+        entityId: lineId,
+        integration: ONSHAPE,
+        metadata: { makeMethodId },
+        companyId: company.companyId,
+        createdBy: USER
+      })
+      .execute()
+  );
+  const ctx = as.employee({ "parts.parts": "all" });
+  const push = async () => {
+    const stored = await createPanelPlan({
+      companyId: company.companyId,
+      userId: USER,
+      plan: assemblyPlan(company, 1)
+    });
+    const reply = unwrap(
+      await pushOnshapeAssembly(ctx, { planId: stored!.planId })
+    );
+    const { summary } = reply.body as {
+      summary: {
+        linesWritten: number;
+        linesUnchanged: number;
+        errors: string[];
+      };
+    };
+    return {
+      status: reply.status,
+      linesWritten: summary.linesWritten,
+      linesUnchanged: summary.linesUnchanged,
+      errors: summary.errors
+    };
+  };
+  await push();
+  await seed(company, (trx) =>
+    trx
+      .updateTable("methodMaterial")
+      .set({ partsPerUnit: 1 })
+      .where("id", "=", lineId)
+      .where("companyId", "=", company.companyId)
+      .execute()
+  );
+
+  expect(await push()).toEqual({
+    status: 200,
+    linesWritten: 1,
+    linesUnchanged: 0,
+    errors: []
+  });
+  expect(await lineOf(company, lineId)).toEqual({
+    quantity: 1,
+    partsPerUnit: null
   });
 });
