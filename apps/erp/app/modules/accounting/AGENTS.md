@@ -14,7 +14,7 @@ cd apps/erp && pnpm exec vitest list app/modules/accounting
 - Add database tests first. CI runs `tests/e2e/accounting/` on demand with `/e2e`. See `tests/e2e/records/accounting/` for browser helpers.
 - SQL rules (balances, cutover guards, eliminations): `tests/integration/sql/accounting-*.test.sql` and `tests/integration/sql/intercompany-elimination.test.sql`.
 - See `packages/database/src/` for `accounting-cutover.test.ts`, `journal-posting-status.test.ts`, `tax-components.test.ts`, `account-import.test.ts` and `banking/`.
-- Register and close checks live in `tests/integration/accounting/` under `banking.test.ts` and `period-close-concurrency.test.ts`.
+- Register and close checks live in `tests/integration/accounting/` under `banking.test.ts`, `period-close-concurrency.test.ts` and `period-close-external-sync.test.ts`.
 - Chart and opening balance codes: `account-import-csv.test.ts`, `trial-balance-csv.test.ts`. Fiscal closing and the ledger adjustment: `accounting.utils.test.ts`, `accounting.translation.test.ts`.
 - Project and contract revenue runs: `tests/integration/projects/`. Invoice and payment postings: `tests/integration/invoicing/`.
 

@@ -4392,17 +4392,61 @@ const TERMINAL_SYNC_OPERATION_STATUSES = new Set([
   "Skipped"
 ]);
 
+const REFUSED_SYNC_STATUSES = new Set<Enums["syncOperationStatus"]>([
+  "Failed",
+  "Warning"
+]);
+
+/** A provider can refuse a change to a payment Carbon already recorded. */
+async function getRefusedPaymentLinks(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  integrations: string[],
+  payments: Set<string>
+) {
+  if (!payments.size) return { data: [], error: null };
+
+  // A pull names the provider's payment. Look up only ids with a refusal,
+  // then check their latest status alongside the period's outbound operations.
+  const refused = await fetchAllRecords(() =>
+    client
+      .from("accountingSyncOperation")
+      .select("entityId")
+      .eq("companyId", companyId)
+      .in("integration", integrations)
+      .eq("entityType", "payment")
+      .eq("direction", "pull-from-accounting")
+      .in("status", [...REFUSED_SYNC_STATUSES])
+      .order("id")
+  );
+  if (refused.error) return refused;
+  const links = await fetchAllByIds(
+    [...new Set(refused.data.map((row) => row.entityId))],
+    (batch) =>
+      client
+        .from("externalIntegrationMapping")
+        .select("integration, entityId, externalId")
+        .eq("companyId", companyId)
+        .in("integration", integrations)
+        .eq("entityType", "payment")
+        .in("externalId", batch)
+        .order("id")
+  );
+  if (links.error) return links;
+  const data = links.data.flatMap(({ integration, entityId, externalId }) => {
+    // A payment sent per settlement has a "<payment id>:<document id>" link.
+    const [paymentId] = entityId.split(":");
+    return externalId && paymentId && payments.has(paymentId)
+      ? [{ integration, paymentId, externalId }]
+      : [];
+  });
+  return { data, error: null };
+}
+
 /**
- * The "External GL sync complete" close auto-check (autoCheckKey
- * "external-gl-sync"): every journal posted into the period must carry a
- * terminal disposition (Completed / Excluded / Skipped) in the
- * accountingSyncOperation ledger for EVERY active accounting integration.
- * Posting sync is ALWAYS-ON when an integration is connected, so the check
- * gates on integration presence alone — it auto-passes (failing false,
- * count 0) only when NO active accounting integration exists. A reversal
- * journal (reversalOfId set) is delivered through the ORIGINAL journal's
- * "<id>:reversal" operation — the reversal row never gets its own ledger
- * entry.
+ * Check the period's journals and refused documents for each enabled ledger.
+ * A document-backed journal can be Excluded while its invoice, bill, credit
+ * or payment is still missing from the ledger.
  */
 export async function getPeriodExternalGlSyncReadiness(
   client: SupabaseClient<Database>,
@@ -4410,18 +4454,24 @@ export async function getPeriodExternalGlSyncReadiness(
   startDate: string,
   endDate: string
 ): Promise<{ failing: boolean; count: number; postingSyncEnabled: boolean }> {
+  const unreadable = (error: PostgrestError) => {
+    getLogger("erp", "accounting", "period-close").error(
+      "Failed to read external accounting sync evidence",
+      { companyId, startDate, endDate, error }
+    );
+    // Count one failed check when the evidence cannot give us a document count.
+    return { failing: true, count: 1, postingSyncEnabled: true };
+  };
   const integrations = await client
     .from("companyIntegration")
     .select("id, metadata")
     .eq("companyId", companyId)
     .eq("active", true)
     .in("id", ACCOUNTING_SYNC_INTEGRATION_IDS);
+  if (integrations.error) return unreadable(integrations.error);
 
-  // An integration with sync turned off (still being set up) delivers nothing,
-  // so it is treated like a disconnected one. Mirrors `isAccountingSyncEnabled`
-  // in @carbon/ee/accounting, which this module cannot import (see above):
-  // absent means on, only an explicit false is off.
-  const enabledIntegrationIds = (integrations.data ?? [])
+  // Like isAccountingSyncEnabled, treat only an explicit false as disabled.
+  const enabledIntegrationIds = integrations.data
     .filter(
       (integration) =>
         (
@@ -4436,62 +4486,129 @@ export async function getPeriodExternalGlSyncReadiness(
     return { failing: false, count: 0, postingSyncEnabled: false };
   }
 
-  const journals = await fetchAllFromTable<{
-    id: string;
-    reversalOfId: string | null;
-  }>(client, "journal", "id, reversalOfId", (query: any) =>
-    query
-      .eq("companyId", companyId)
-      .in("status", ["Posted", "Reversed"])
-      .gte("postingDate", startDate)
-      .lte("postingDate", endDate)
-      .order("id", { ascending: true })
-  );
+  const invoices = (table: "salesInvoice" | "purchaseInvoice") =>
+    fetchAllRecords(() =>
+      client
+        .from(table)
+        .select("id")
+        .eq("companyId", companyId)
+        .neq("status", "Draft")
+        .neq("status", "Pending")
+        .gte("postingDate", startDate)
+        .lte("postingDate", endDate)
+        .order("id")
+    );
+  const [journals, sales, purchases, memos, payments] = await Promise.all([
+    fetchAllRecords(() =>
+      client
+        .from("journal")
+        .select("id, reversalOfId, sourceType")
+        .eq("companyId", companyId)
+        .in("status", [...GL_JOURNAL_STATUSES])
+        .gte("postingDate", startDate)
+        .lte("postingDate", endDate)
+        .order("id")
+    ),
+    invoices("salesInvoice"),
+    invoices("purchaseInvoice"),
+    fetchAllRecords(() =>
+      client
+        .from("memo")
+        .select("id, customerId, supplierId")
+        .eq("companyId", companyId)
+        .in("status", ["Posted", "Voided"])
+        .gte("postingDate", startDate)
+        .lte("postingDate", endDate)
+        .order("id")
+    ),
+    fetchAllRecords(() =>
+      client
+        .from("payment")
+        .select("id")
+        .eq("companyId", companyId)
+        .in("status", ["Posted", "Voided"])
+        .gte("postingDate", startDate)
+        .lte("postingDate", endDate)
+        .order("id")
+    )
+  ]);
+  if (journals.error) return unreadable(journals.error);
+  if (sales.error) return unreadable(sales.error);
+  if (purchases.error) return unreadable(purchases.error);
+  if (memos.error) return unreadable(memos.error);
+  if (payments.error) return unreadable(payments.error);
 
-  const journalRows = journals.data ?? [];
-  if (journalRows.length === 0) {
-    return { failing: false, count: 0, postingSyncEnabled: true };
+  const pushes = {
+    // A reversal syncs under the original journal's id. Comparative history
+    // already exists in the provider and has no delivery obligation.
+    journalEntry: journals.data
+      .filter((row) => row.sourceType !== "Historical")
+      .map((row) =>
+        row.reversalOfId ? `${row.reversalOfId}:reversal` : row.id
+      ),
+    invoice: sales.data.map((row) => row.id),
+    bill: purchases.data.map((row) => row.id),
+    creditMemo: memos.data.filter((row) => row.customerId).map((row) => row.id),
+    supplierCredit: memos.data
+      .filter((row) => row.supplierId)
+      .map((row) => row.id),
+    payment: payments.data.map((row) => row.id)
+  };
+  const links = await getRefusedPaymentLinks(
+    client,
+    companyId,
+    enabledIntegrationIds,
+    new Set(pushes.payment)
+  );
+  if (links.error) return unreadable(links.error);
+
+  // A retry after period end can resolve an earlier refusal. Use the period's
+  // posting ids to include these later attempts.
+  const ids = new Set(Object.values(pushes).flat());
+  for (const link of links.data) ids.add(link.externalId);
+  const operations = await fetchAllByIds([...ids], (batch) =>
+    client
+      .from("accountingSyncOperation")
+      .select("integration, direction, entityType, entityId, status")
+      .eq("companyId", companyId)
+      .in("integration", enabledIntegrationIds)
+      .in("entityType", Object.keys(pushes))
+      .in("entityId", batch)
+      .order("createdAt", { ascending: false })
+      .order("id", { ascending: false })
+  );
+  if (operations.error) return unreadable(operations.error);
+
+  const latest = new Map<string, Enums["syncOperationStatus"]>();
+  for (const row of operations.data) {
+    const key = `${row.integration}:${row.direction}:${row.entityType}:${row.entityId}`;
+    if (!latest.has(key)) latest.set(key, row.status);
   }
 
-  // Distinct journals missing a terminal disposition for at least one
-  // enabled integration. Bounded loop: at most three integrations.
+  // Every journal needs a disposition. A document may have no operation
+  // because its family syncs as journals instead.
   const undelivered = new Set<string>();
-  for (const integrationId of enabledIntegrationIds) {
-    const operations = await fetchAllFromTable<{
-      entityId: string;
-      status: string;
-    }>(client, "accountingSyncOperation", "entityId, status", (query: any) =>
-      query
-        .eq("companyId", companyId)
-        .eq("integration", integrationId)
-        .eq("entityType", "journalEntry")
-        .order("createdAt", { ascending: false })
+  for (const [type, entityIds] of Object.entries(pushes)) {
+    for (const id of entityIds) {
+      const entity = `${type}:${id}`;
+      const blocked = enabledIntegrationIds.some((integration) => {
+        const status = latest.get(
+          `${integration}:push-to-accounting:${entity}`
+        );
+        if (!status) return type === "journalEntry";
+        return type === "journalEntry"
+          ? !TERMINAL_SYNC_OPERATION_STATUSES.has(status)
+          : REFUSED_SYNC_STATUSES.has(status);
+      });
+      if (blocked) undelivered.add(entity);
+    }
+  }
+  for (const { integration, externalId, paymentId } of links.data) {
+    const status = latest.get(
+      `${integration}:pull-from-accounting:payment:${externalId}`
     );
-    if (operations.error) {
-      // Can't verify — fail closed: a Blocker check must not silently pass
-      // because its evidence query failed.
-      for (const journal of journalRows) {
-        undelivered.add(journal.id);
-      }
-      continue;
-    }
-
-    // Newest-first order means first-seen wins as the latest status.
-    const latestStatusByEntityId = new Map<string, string>();
-    for (const operation of operations.data ?? []) {
-      if (!latestStatusByEntityId.has(operation.entityId)) {
-        latestStatusByEntityId.set(operation.entityId, operation.status);
-      }
-    }
-
-    for (const journal of journalRows) {
-      const entityId = journal.reversalOfId
-        ? `${journal.reversalOfId}:reversal`
-        : journal.id;
-      const status = latestStatusByEntityId.get(entityId);
-      if (!status || !TERMINAL_SYNC_OPERATION_STATUSES.has(status)) {
-        undelivered.add(journal.id);
-      }
+    if (status && REFUSED_SYNC_STATUSES.has(status)) {
+      undelivered.add(`payment:${paymentId}`);
     }
   }
 
@@ -5483,18 +5600,11 @@ export async function computePeriodReadiness(
       failing: unbalanced.length > 0,
       count: unbalanced.length
     },
-    // Auto-pass only when NO accounting integration is connected:
-    // getPeriodExternalGlSyncReadiness returns failing false / count 0 with
-    // no active integration (posting sync is always-on when one exists).
-    // This evaluator MUST exist for the seeded "External GL sync complete"
-    // task (autoCheckKey "external-gl-sync") — an Auto task with no
-    // registered evaluator fails closed in evaluateCloseChecklist and would
-    // block every close.
     {
       autoCheckKey: "external-gl-sync",
       severity: "Blocker",
       label:
-        "Posted journal entries not yet delivered to the external accounting system",
+        "Posted journals and documents not yet delivered to the external accounting system",
       failing: externalGlSync.failing,
       count: externalGlSync.count
     },

@@ -12,7 +12,8 @@ cd packages/jobs && pnpm exec vitest list src/inngest/functions/integrations/acc
   src/inngest/functions/integrations/reconcile src/inngest/functions/events/subscriptions-mapping
 # Tenant scoping, bill costing, payment push and pull, the drain while sync is off, retries and crashes
 cd tests && pnpm exec vitest list integration/integrations/accounting-sync \
-  integration/integrations/accounting-sync-journals.test.ts
+  integration/integrations/accounting-sync-journals.test.ts \
+  integration/accounting/period-close-external-sync.test.ts
 ```
 
 - The reconciler's decision table is `reconcile-golden.test.ts`; change it with the decision.
@@ -24,7 +25,6 @@ cd tests && pnpm exec vitest list integration/integrations/accounting-sync \
 - One tenant whose steps fail never stops a cron for the tenants after it (`runIsolatedCompanyStep`).
 - After `AUTH_FAILURE_DISABLE_THRESHOLD` failed refreshes in a row the integration is deactivated and its configurer notified (`recordIntegrationAuthFailure`).
 - An operation claimed `MAX_SYNC_OPERATION_ATTEMPTS` times parks as Failed (`drainSyncOperations`).
-- Period close passes "External GL sync complete" only when every journal of the period has a terminal disposition for every active integration (`getPeriodExternalGlSyncReadiness`).
 - Voiding a synced invoice or bill voids the provider's copy on Rillet and Xero only (`pushXeroVoids`).
 - A files operation sends nothing once `sendAttachments` is off or the document is voided, and a storage failure other than a missing file fails it instead of refusing the file (`AttachmentSyncerBase`).
 
@@ -33,6 +33,7 @@ cd tests && pnpm exec vitest list integration/integrations/accounting-sync \
 - What should happen to one entity now: `computeReconcileDecision` (`reconcile.ts`), applied by `reconcileEntities`.
 - The ledger: `enqueueSyncOperations`, `drainSyncOperations`, `getSyncOperationCloseDecision` (`accounting-sync-operations.ts`).
 - Which journals push: `getJournalPostingPolicyDecision` (`packages/ee/src/accounting/core/posting.ts`).
+- The "External GL sync complete" check for journals, invoices, bills, credits and payments uses `getPeriodExternalGlSyncReadiness` in `accounting.service.ts`.
 - One entity's push or pull: `SyncFactory`, then `BaseEntitySyncer` (`core/types.ts`) and the provider's `entities/` folder.
 - Document lines: `loadBillCostingLines`, `buildSalesDocumentComponents`, `planBillTaxLines`.
 - The crons: the `accounting-*.ts` files beside the ledger.
