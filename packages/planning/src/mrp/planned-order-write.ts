@@ -398,26 +398,6 @@ export function diffPlannedOrders(args: {
   return { inserts, updates, deleteIds, matchedIds };
 }
 
-/**
- * Diff-writes the company's Planned rows inside the caller's transaction and
- * returns the id of every generated order by its natural key.
- *
- * With `snapshot` (what the run planned from), it first checks under the lock
- * that no one changed the planned orders since (`plannedOrdersChangedSince`)
- * and throws `PlannedOrdersChangedError`, writing nothing, when someone did.
- *
- * It takes the company's planning lock FIRST, before it reads: the ERP's
- * convert (`settleNewSupplyPlanningActions`) takes the same lock, so a
- * planned order is never converted between this read and this write. Call it
- * as the first statement of the transaction, so the lock is taken before any
- * row lock. The read is under the lock too, so a row converted or firmed
- * since the run's own read is not Planned here and is left alone; every
- * DELETE and UPDATE re-checks the status on the row as well.
- *
- * Only the rows at `locationIds` are diffed: the locations the run planned.
- * Set-based: one DELETE, one `UPDATE … FROM (VALUES …)` and one INSERT per
- * 500 rows, each scoped by `companyId`.
- */
 /** How many Planned rows one run's write inserted, updated and deleted. */
 export type PlannedOrderWriteCounts = {
   created: number;
@@ -529,6 +509,26 @@ function orderValues(order: GeneratedPlannedOrder) {
   };
 }
 
+/**
+ * Diff-writes the company's Planned rows inside the caller's transaction and
+ * returns the id of every generated order by its natural key.
+ *
+ * With `snapshot` (what the run planned from), it first checks under the lock
+ * that no one changed the planned orders since (`plannedOrdersChangedSince`)
+ * and throws `PlannedOrdersChangedError`, writing nothing, when someone did.
+ *
+ * It takes the company's planning lock FIRST, before it reads: the ERP's
+ * convert (`settleNewSupplyPlanningActions`) takes the same lock, so a
+ * planned order is never converted between this read and this write. Call it
+ * as the first statement of the transaction, so the lock is taken before any
+ * row lock. The read is under the lock too, so a row converted or firmed
+ * since the run's own read is not Planned here and is left alone; every
+ * DELETE and UPDATE re-checks the status on the row as well.
+ *
+ * Only the rows at `locationIds` are diffed: the locations the run planned.
+ * Set-based: one DELETE, one `UPDATE … FROM (VALUES …)` and one INSERT per
+ * 500 rows, each scoped by `companyId`.
+ */
 export async function writePlannedOrderDiff(
   trx: Kysely<DB>,
   args: {

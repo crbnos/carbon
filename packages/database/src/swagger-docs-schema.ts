@@ -32388,6 +32388,9 @@ export default {
             $ref: "#/parameters/rowFilter.planningRunChange.quantity"
           },
           {
+            $ref: "#/parameters/rowFilter.planningRunChange.scrapQuantity"
+          },
+          {
             $ref: "#/parameters/rowFilter.planningRunChange.dueDate"
           },
           {
@@ -32398,6 +32401,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.planningRunChange.previousQuantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.previousScrapQuantity"
           },
           {
             $ref: "#/parameters/rowFilter.planningRunChange.previousDueDate"
@@ -32419,12 +32425,6 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.planningRunChange.updatedAt"
-          },
-          {
-            $ref: "#/parameters/rowFilter.planningRunChange.scrapQuantity"
-          },
-          {
-            $ref: "#/parameters/rowFilter.planningRunChange.previousScrapQuantity"
           },
           {
             $ref: "#/parameters/select"
@@ -32516,6 +32516,9 @@ export default {
             $ref: "#/parameters/rowFilter.planningRunChange.quantity"
           },
           {
+            $ref: "#/parameters/rowFilter.planningRunChange.scrapQuantity"
+          },
+          {
             $ref: "#/parameters/rowFilter.planningRunChange.dueDate"
           },
           {
@@ -32526,6 +32529,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.planningRunChange.previousQuantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.previousScrapQuantity"
           },
           {
             $ref: "#/parameters/rowFilter.planningRunChange.previousDueDate"
@@ -32547,12 +32553,6 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.planningRunChange.updatedAt"
-          },
-          {
-            $ref: "#/parameters/rowFilter.planningRunChange.scrapQuantity"
-          },
-          {
-            $ref: "#/parameters/rowFilter.planningRunChange.previousScrapQuantity"
           },
           {
             $ref: "#/parameters/preferReturn"
@@ -32598,6 +32598,9 @@ export default {
             $ref: "#/parameters/rowFilter.planningRunChange.quantity"
           },
           {
+            $ref: "#/parameters/rowFilter.planningRunChange.scrapQuantity"
+          },
+          {
             $ref: "#/parameters/rowFilter.planningRunChange.dueDate"
           },
           {
@@ -32608,6 +32611,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.planningRunChange.previousQuantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.planningRunChange.previousScrapQuantity"
           },
           {
             $ref: "#/parameters/rowFilter.planningRunChange.previousDueDate"
@@ -32629,12 +32635,6 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.planningRunChange.updatedAt"
-          },
-          {
-            $ref: "#/parameters/rowFilter.planningRunChange.scrapQuantity"
-          },
-          {
-            $ref: "#/parameters/rowFilter.planningRunChange.previousScrapQuantity"
           },
           {
             $ref: "#/parameters/body.planningRunChange"
@@ -164579,11 +164579,11 @@ export default {
         "planningSegmentId",
         "orderType",
         "quantity",
+        "scrapQuantity",
         "dueDate",
         "releaseDate",
         "createdBy",
-        "createdAt",
-        "scrapQuantity"
+        "createdAt"
       ],
       properties: {
         id: {
@@ -164637,6 +164637,11 @@ export default {
           format: "numeric",
           type: "number"
         },
+        scrapQuantity: {
+          default: 0,
+          format: "numeric",
+          type: "number"
+        },
         dueDate: {
           format: "date",
           type: "string"
@@ -164652,6 +164657,10 @@ export default {
           type: "string"
         },
         previousQuantity: {
+          format: "numeric",
+          type: "number"
+        },
+        previousScrapQuantity: {
           format: "numeric",
           type: "number"
         },
@@ -164689,15 +164698,6 @@ export default {
         updatedAt: {
           format: "timestamp with time zone",
           type: "string"
-        },
-        scrapQuantity: {
-          default: 0,
-          format: "numeric",
-          type: "number"
-        },
-        previousScrapQuantity: {
-          format: "numeric",
-          type: "number"
         }
       },
       type: "object"
@@ -227825,6 +227825,12 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.planningRunChange.scrapQuantity": {
+      name: "scrapQuantity",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "rowFilter.planningRunChange.dueDate": {
       name: "dueDate",
       required: false,
@@ -227845,6 +227851,12 @@ export default {
     },
     "rowFilter.planningRunChange.previousQuantity": {
       name: "previousQuantity",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.planningRunChange.previousScrapQuantity": {
+      name: "previousScrapQuantity",
       required: false,
       in: "query",
       type: "string"
@@ -227887,18 +227899,6 @@ export default {
     },
     "rowFilter.planningRunChange.updatedAt": {
       name: "updatedAt",
-      required: false,
-      in: "query",
-      type: "string"
-    },
-    "rowFilter.planningRunChange.scrapQuantity": {
-      name: "scrapQuantity",
-      required: false,
-      in: "query",
-      type: "string"
-    },
-    "rowFilter.planningRunChange.previousScrapQuantity": {
-      name: "previousScrapQuantity",
       required: false,
       in: "query",
       type: "string"

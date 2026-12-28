@@ -287,7 +287,7 @@ async function planAndWriteCompany(
         deps,
         attempt
       });
-      if (!written) return { skipped: true };
+      if (!written) return { skipped: true, ...committed };
       const {
         runStartedAt,
         weekStartDay,

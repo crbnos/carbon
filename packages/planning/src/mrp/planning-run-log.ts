@@ -35,7 +35,12 @@ export const PLANNING_RUN_CHANGE_LIMIT = 1000;
 
 export type PlanningRunStatus = "Succeeded" | "Skipped" | "Failed";
 
-/** The counters of one run. All 0 on a Skipped or Failed run. */
+/**
+ * The counters of one run: what it committed. A Skipped or Failed run counts
+ * the planned orders an earlier attempt committed (an attempt's plan commits
+ * before its worklist), so its counts are not noise; it counts no actions
+ * but those its deleted planned orders took with them.
+ */
 export type PlanningRunCounts = {
   /** Distinct items across the plan's forecasts and planned orders. */
   itemCount: number;
@@ -108,7 +113,12 @@ export type PlanningActionWriteCounts = {
 
 /** What the retry loop reports; `actions` is null when the run wrote no worklist. */
 export type PlanningRunAttempt =
-  | { skipped: true }
+  | {
+      skipped: true;
+      /** What earlier attempts committed before a newer run saved first. */
+      itemCount: number;
+      plannedOrders: PlannedOrderWrites;
+    }
   | {
       skipped: false;
       itemCount: number;
@@ -198,13 +208,12 @@ export function planningRunOutcome(
   attempt: PlanningRunAttempt
 ): PlanningRunOutcome {
   if (attempt.skipped) {
+    // an earlier attempt's plan may have committed before a newer run saved;
+    // for an order it deleted, this row is the only record
     return {
-      ...ZERO_PLANNING_RUN_COUNTS,
       status: "Skipped",
       errorMessage: null,
-      openActionCount: null,
-      plannedOrderChanges: [],
-      planningActionChanges: []
+      ...committedOutcome({ ...attempt, actions: null })
     };
   }
   return {

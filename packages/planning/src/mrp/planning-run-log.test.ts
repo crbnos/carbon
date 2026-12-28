@@ -72,13 +72,26 @@ const ZERO = {
 };
 
 describe("planningRunOutcome", () => {
-  it("a skipped run is Skipped, with no counts and no worklist", () => {
-    expect(planningRunOutcome({ skipped: true })).toEqual({
+  // attempt 1's plan committed, then a newer run saved before attempt 2
+  it("a skipped run is Skipped, with the planned orders earlier attempts committed and no worklist", () => {
+    expect(
+      planningRunOutcome({
+        skipped: true,
+        itemCount: 1,
+        plannedOrders: {
+          ...NO_PLANNED_ORDER_WRITES,
+          deleted: 1,
+          changes: [change("a", "Deleted")]
+        }
+      })
+    ).toEqual({
       ...ZERO,
+      itemCount: 1,
+      plannedOrdersDeleted: 1,
       status: "Skipped",
       errorMessage: null,
       openActionCount: null,
-      plannedOrderChanges: [],
+      plannedOrderChanges: [change("a", "Deleted")],
       planningActionChanges: []
     });
   });

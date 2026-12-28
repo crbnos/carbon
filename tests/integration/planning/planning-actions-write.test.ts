@@ -391,12 +391,13 @@ describe("writePlanningActions", () => {
     ]);
   });
 
-  // Assign and Action do not take the run's lock.
+  // Assign and Action do not take the run's lock. The run log reports what
+  // the statements did, not what the diff asked.
   for (const [name, candidates] of [
     ["update", () => [candidate({ type: "Order" })]],
     ["delete", () => []]
   ] as const) {
-    test(`its ${name} leaves an action a person actioned after the read`, async ({
+    test(`its ${name} leaves an action a person actioned after the read, and does not report it`, async ({
       connect
     }) => {
       const id = await seedPlanningAction(f, {
@@ -404,7 +405,7 @@ describe("writePlanningActions", () => {
         type: "Order",
         periodId: week.id
       });
-      await whilePersonChanges(
+      const written = await whilePersonChanges(
         connect,
         (trx) =>
           trx
@@ -417,10 +418,15 @@ describe("writePlanningActions", () => {
       expect(await actionsOf(f.companyId)).toMatchObject([
         { id, status: "Actioned", suggestedQuantity: 10 }
       ]);
+      expect(written).toMatchObject({
+        updates: [],
+        deleteIds: [],
+        changes: []
+      });
     });
   }
 
-  test("keeps the assignee a person chose after the read, and updates the rest", async ({
+  test("keeps the assignee a person chose after the read, updates the rest, and reports only the rest", async ({
     connect
   }) => {
     const id = await seedPlanningAction(f, {
@@ -428,7 +434,7 @@ describe("writePlanningActions", () => {
       type: "Order",
       periodId: week.id
     });
-    await whilePersonChanges(
+    const written = await whilePersonChanges(
       connect,
       (trx) =>
         trx
@@ -445,6 +451,11 @@ describe("writePlanningActions", () => {
         .where("id", "=", id)
         .execute()
     ).toEqual([{ assignee: null, suggestedQuantity: 5 }]);
+    expect(written?.changes).toHaveLength(1);
+    expect(written?.changes[0]?.fieldChanges).toHaveProperty(
+      "suggestedQuantity"
+    );
+    expect(written?.changes[0]?.fieldChanges).not.toHaveProperty("assignee");
   });
 
   // A run that started later read newer inputs: this one's plan is older.

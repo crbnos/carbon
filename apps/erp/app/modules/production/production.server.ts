@@ -235,7 +235,7 @@ export const planDraftJob = defineServiceFn({
     // Before the recalculation, which runs with the service role.
     const job = await ctx.asCaller.supabase
       .from("job")
-      .select("status")
+      .select("status, jobId")
       .eq("id", jobId)
       .eq("companyId", companyId)
       .maybeSingle();
@@ -290,7 +290,9 @@ export const planDraftJob = defineServiceFn({
       companyId,
       userId,
       trigger: "Document",
-      triggerReason: `job ${jobId} planned`
+      // the number people know, not the internal id: MRP Runs shows and
+      // searches it
+      triggerReason: `job ${job.data.jobId} planned`
     });
     if (mrp.error) {
       logger.error("MRP failed after planning a Draft job", {
@@ -365,6 +367,17 @@ export const releaseCheckedJobs = defineServiceFn({
     );
     if (targetRefusal) return new RuleError({ message: targetRefusal });
 
+    // each MRP run's reason names its job by number; an unread number falls
+    // back to the id, since a reason never blocks a release
+    const jobNumbers = await service.getJobNumbers(
+      ctx.asSystem.supabase,
+      companyId,
+      jobIds
+    );
+    const jobNumberById = new Map(
+      (jobNumbers.data ?? []).map((job) => [job.id, job.jobId])
+    );
+
     for (const id of jobIds) {
       const recalc = await service.recalculateJobRequirements(
         ctx.asSystem.supabase,
@@ -388,7 +401,7 @@ export const releaseCheckedJobs = defineServiceFn({
         companyId,
         userId,
         trigger: "Document",
-        triggerReason: `job ${id} released`
+        triggerReason: `job ${jobNumberById.get(id) ?? id} released`
       });
       if (mrp.error) {
         logger.error("MRP failed during job release", {
@@ -1092,7 +1105,7 @@ export const resumeJob = defineServiceFn({
       companyId,
       userId,
       trigger: "Document",
-      triggerReason: `job ${jobId} resumed`
+      triggerReason: `job ${job.data.jobId} resumed`
     });
     if (mrp.error) {
       logger.error("MRP failed while resuming a job", {

@@ -507,6 +507,25 @@ export function groupPatchUpdates(
 }
 
 /**
+ * The updates as the statements wrote them: a row the UPDATE skipped is
+ * dropped, and an assignee a person chose after the read (the statement kept
+ * it) leaves the patch; an update with nothing left changed nothing.
+ */
+function writtenUpdates(
+  updates: PlanningActionDiff["updates"],
+  assigneeById: ReadonlyMap<string, string | null>
+): PlanningActionDiff["updates"] {
+  return updates.flatMap(({ id, patch }) => {
+    if (!assigneeById.has(id)) return [];
+    if (!("assignee" in patch) || patch.assignee === assigneeById.get(id)) {
+      return [{ id, patch }];
+    }
+    const { assignee: _kept, ...rest } = patch;
+    return Object.keys(rest).length > 0 ? [{ id, patch: rest }] : [];
+  });
+}
+
+/**
  * Writes one run's diff inside the caller's transaction.
  *
  * The run read the actions before it computed this diff, so a row a planner
@@ -530,17 +549,28 @@ export async function writePlanningActionDiff(
     diff: PlanningActionDiff;
     updatedAt: string;
   }
-): Promise<{ insertedIds: string[] }> {
+): Promise<{
+  insertedIds: string[];
+  /** What the statements did, which can be less than the diff asked. */
+  written: PlanningActionDiff;
+}> {
   const { companyId, userId, diff, updatedAt } = args;
   const insertedIds: string[] = [];
+  // A person can action an action, or assign it, between the diff's read
+  // and these statements (neither takes the run's lock); the statements then
+  // leave it alone. The ids they return are what the run really changed.
+  const deletedIds = new Set<string>();
+  const assigneeById = new Map<string, string | null>();
 
   for (let i = 0; i < diff.deleteIds.length; i += BATCH_SIZE) {
-    await trx
+    const deleted = await trx
       .deleteFrom("planningAction")
       .where("companyId", "=", companyId)
       .where("status", "!=", "Actioned")
       .where("id", "in", diff.deleteIds.slice(i, i + BATCH_SIZE))
+      .returning("id")
       .execute();
+    for (const row of deleted) deletedIds.add(row.id);
   }
 
   for (const { columns, rows } of groupPatchUpdates(diff.updates)) {
@@ -566,7 +596,7 @@ export async function writePlanningActionDiff(
       const values = sql.join(
         rows.slice(i, i + BATCH_SIZE).map((row) => sql`(${sql.join(row)})`)
       );
-      await sql`
+      const updated = await sql<{ id: string; assignee: string | null }>`
         UPDATE "planningAction" AS t
         SET ${assignments}, "updatedBy" = ${userId}, "updatedAt" = ${updatedAt}
         FROM (VALUES ${values}) AS v(${valueColumns})
@@ -574,7 +604,9 @@ export async function writePlanningActionDiff(
           AND t."companyId" = ${companyId}
           AND t."status" <> 'Actioned'
           ${reopens}
+        RETURNING t."id", t."assignee"
       `.execute(trx);
+      for (const row of updated.rows) assigneeById.set(row.id, row.assignee);
     }
   }
 
@@ -616,7 +648,14 @@ export async function writePlanningActionDiff(
       .execute();
     insertedIds.push(...rows.map((row) => row.id));
   }
-  return { insertedIds };
+  return {
+    insertedIds,
+    written: {
+      inserts: diff.inserts,
+      updates: writtenUpdates(diff.updates, assigneeById),
+      deleteIds: diff.deleteIds.filter((id) => deletedIds.has(id))
+    }
+  };
 }
 
 /**
@@ -833,7 +872,7 @@ export async function writePlanningActions(
       toleranceDays: args.toleranceDays
     });
 
-    const { insertedIds } = await writePlanningActionDiff(trx, {
+    const { insertedIds, written } = await writePlanningActionDiff(trx, {
       companyId,
       userId,
       diff,
@@ -860,9 +899,11 @@ export async function writePlanningActions(
       .where("status", "=", "Open")
       .executeTakeFirstOrThrow();
 
+    // the log and the counts say what the statements did, not what the
+    // diff asked
     return {
-      ...diff,
-      changes: planningActionChanges({ existing, diff, insertedIds }),
+      ...written,
+      changes: planningActionChanges({ existing, diff: written, insertedIds }),
       openActionCount: open.count
     };
   });

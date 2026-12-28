@@ -330,12 +330,30 @@ export function PlanningRunDrawer({
 
               {kept === 0 ? (
                 <p className="text-sm text-muted-foreground">
+                  {/* a Failed or Skipped run can still have saved planned
+                      orders in an earlier attempt: say what this tab lacks */}
                   {run.status === "Failed" ? (
-                    <Trans>The run failed, so it saved nothing.</Trans>
+                    section === "orders" ? (
+                      <Trans>
+                        The run failed before it saved any planned orders.
+                      </Trans>
+                    ) : (
+                      <Trans>
+                        The run failed before it wrote the worklist, so it
+                        changed no actions.
+                      </Trans>
+                    )
                   ) : run.status === "Skipped" ? (
-                    <Trans>
-                      A newer run saved first, so this one saved nothing.
-                    </Trans>
+                    section === "orders" ? (
+                      <Trans>
+                        A newer run saved first, so this one saved no planned
+                        orders.
+                      </Trans>
+                    ) : (
+                      <Trans>
+                        A newer run saved first, so this one changed no actions.
+                      </Trans>
+                    )
                   ) : counted > 0 ? (
                     <Trans>
                       This run ran before Carbon kept each change, so only its

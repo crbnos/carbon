@@ -50,6 +50,22 @@ const PlanningRunsTable = memo((props: PlanningRunsTableProps) => {
       .map((filter) => filter.split(":"))
       .find(([column]) => column === "itemId")?.[2]
       ?.split(",")[0] ?? null;
+  // the list's own query (filter, sort, search) stays under the drawer, so
+  // the list behind it does not reload as every run; `item` only names the
+  // drawer's starting item
+  const runSearch = useMemo(() => {
+    const params = new URLSearchParams(searchParams);
+    params.delete("item");
+    if (filteredItemId) params.set("item", filteredItemId);
+    return params.toString();
+  }, [searchParams, filteredItemId]);
+  const listInfinite = useMemo(
+    () => ({
+      ...infinite,
+      ignoreParams: [...(infinite.ignoreParams ?? []), "item"]
+    }),
+    [infinite]
+  );
 
   const columns = useMemo<ColumnDef<PlanningRunListItem>[]>(
     () => [
@@ -58,13 +74,7 @@ const PlanningRunsTable = memo((props: PlanningRunsTableProps) => {
         header: t`Started`,
         // opens the run's drawer: the planned orders it changed
         cell: ({ row }) => (
-          <Hyperlink
-            to={
-              filteredItemId
-                ? `${runPath(row.original.id)}?item=${encodeURIComponent(filteredItemId)}`
-                : runPath(row.original.id)
-            }
-          >
+          <Hyperlink to={`${runPath(row.original.id)}?${runSearch}`}>
             {/* as the run's drawer titles it: the viewer's locale, and the
                 time zones on hover */}
             <DateTime value={row.original.startedAt} variant="absolute" />
@@ -224,7 +234,7 @@ const PlanningRunsTable = memo((props: PlanningRunsTableProps) => {
         meta: { icon: <LuHash /> }
       }
     ],
-    [t, people, items, filteredItemId, runPath]
+    [t, people, items, runSearch, runPath]
   );
 
   return (
@@ -232,7 +242,7 @@ const PlanningRunsTable = memo((props: PlanningRunsTableProps) => {
       data={data}
       columns={columns}
       count={count}
-      infinite={infinite}
+      infinite={listInfinite}
       title={t`MRP Runs`}
       table="planningRun"
     />

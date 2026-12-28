@@ -3325,6 +3325,14 @@ export const PLANNING_RUNS_PAGING: Paging = {
 };
 
 /**
+ * A run's columns, as the list and the drawer read them. One constant, so the
+ * item-filtered list (cast to the plain one's type) cannot drift from it.
+ */
+const PLANNING_RUN_COLUMNS =
+  "id, trigger, triggerReason, status, startedAt, completedAt, itemCount, plannedOrdersCreated, plannedOrdersUpdated, plannedOrdersDeleted, planningActionsCreated, planningActionsUpdated, planningActionsDeleted, openActionCount, errorMessage, createdBy" as const;
+const PLANNING_RUN_LIST_COLUMNS = `${PLANNING_RUN_COLUMNS}, createdAt` as const;
+
+/**
  * The MRP run log, newest first. `search` matches the reason or the error. An
  * `itemId` filter keeps the runs that changed a planned order of one of those
  * items: an empty inner embed of `planningRunChange`, so a run's changes are
@@ -3338,10 +3346,7 @@ export async function getPlanningRuns(
   const { values: itemIds, filters } = takeQueryFilter(args?.filters, "itemId");
   const unfiltered = client
     .from("planningRun")
-    .select(
-      "id, trigger, triggerReason, status, startedAt, completedAt, itemCount, plannedOrdersCreated, plannedOrdersUpdated, plannedOrdersDeleted, planningActionsCreated, planningActionsUpdated, planningActionsDeleted, openActionCount, errorMessage, createdBy, createdAt",
-      { count: listCount(args) }
-    );
+    .select(PLANNING_RUN_LIST_COLUMNS, { count: listCount(args) });
   let query = (
     itemIds.length > 0
       ? // the same columns; an empty embed adds no field to a row. A run
@@ -3349,7 +3354,7 @@ export async function getPlanningRuns(
         (client
           .from("planningRun")
           .select(
-            "id, trigger, triggerReason, status, startedAt, completedAt, itemCount, plannedOrdersCreated, plannedOrdersUpdated, plannedOrdersDeleted, planningActionsCreated, planningActionsUpdated, planningActionsDeleted, openActionCount, errorMessage, createdBy, createdAt, changedOrder:planningRunChange(), changedAction:planningRunActionChange()",
+            `${PLANNING_RUN_LIST_COLUMNS}, changedOrder:planningRunChange(), changedAction:planningRunActionChange()` as const,
             { count: listCount(args) }
           )
           .in("changedOrder.itemId", itemIds)
@@ -3385,9 +3390,7 @@ export async function getPlanningRun(
 ) {
   return client
     .from("planningRun")
-    .select(
-      "id, trigger, triggerReason, status, startedAt, completedAt, itemCount, plannedOrdersCreated, plannedOrdersUpdated, plannedOrdersDeleted, planningActionsCreated, planningActionsUpdated, planningActionsDeleted, openActionCount, errorMessage, createdBy"
-    )
+    .select(PLANNING_RUN_COLUMNS)
     .eq("companyId", companyId)
     .eq("id", planningRunId)
     .single();
@@ -18250,7 +18253,7 @@ export async function getJobToResume(
   return client
     .from("job")
     .select(
-      "status, quantity, salesOrderLineId, fixedAssetClassId, fixedAssetId, item!job_itemId_fkey(itemTrackingType, itemReplenishment(manufacturingBlocked))"
+      "status, jobId, quantity, salesOrderLineId, fixedAssetClassId, fixedAssetId, item!job_itemId_fkey(itemTrackingType, itemReplenishment(manufacturingBlocked))"
     )
     .eq("id", jobId)
     .eq("companyId", companyId)
