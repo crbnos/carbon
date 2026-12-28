@@ -1,4 +1,4 @@
--- Forked from 20261225175212_bank_register_account_guard.sql
+-- Forked from 20261228185237_bank_register_account_guard.sql
 -- Reconciliation signs historical balances by the posting account's class.
 CREATE OR REPLACE FUNCTION util.check_bank_register_account()
 RETURNS TRIGGER
@@ -23,7 +23,7 @@ BEGIN
 END;
 $$;
 
--- Forked from 20261225175212_bank_register_account_guard.sql
+-- Forked from 20261228185237_bank_register_account_guard.sql
 -- Archived registers also retain their history. Reveal no sibling details.
 CREATE OR REPLACE FUNCTION util.protect_bank_register_account()
 RETURNS TRIGGER

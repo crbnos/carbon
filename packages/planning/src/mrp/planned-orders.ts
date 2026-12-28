@@ -109,6 +109,9 @@ export type PlannedOrderInputs = {
   existingPlannedOrders: ExistingPlannedOrder[];
   /** `companySettings.rescheduleToleranceDays` */
   toleranceDays: number;
+  /** `companySettings.reschedulePullInLimitDays`: null or absent is no
+   *  limit. */
+  pullInLimitDays?: number | null;
 };
 
 export type CreatePlanSupplyInputs = PlannedOrderInputs & {
@@ -472,13 +475,18 @@ export function createPlanSupply(inputs: CreatePlanSupplyInputs): {
       policy,
       preferredSupplierId: inputs.preferredSupplierByItem.get(itemId) ?? null,
       toleranceDays: inputs.toleranceDays,
+      pullInLimitDays: inputs.pullInLimitDays,
       todayDate,
       // A new order starts at the fence end at the earliest, so it arrives a
       // lead time later. Sized on the stock before then, a floor a held order
       // covers from that date read as short on every run, and each run added
       // another order the fence moved onto the same date.
       earliestNewSupplyIndex:
-        fenceDays > 0 ? periodIndexOn(addDays(fenceDate, leadTime)) : undefined
+        fenceDays > 0 ? periodIndexOn(addDays(fenceDate, leadTime)) : undefined,
+      // The exact day, not its week's start: the order the fence moved lands
+      // on it, and the pull-in limit must keep that order as the need's cover.
+      earliestNewSupplyDate:
+        fenceDays > 0 ? addDays(fenceDate, leadTime) : undefined
     });
 
     documentChangeActionsByRow.set(

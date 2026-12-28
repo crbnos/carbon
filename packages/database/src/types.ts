@@ -10449,6 +10449,7 @@ export type Database = {
           requireSupplierContactAndLocation: boolean;
           requireSupplierContactEmail: boolean;
           requireTrackedMaterialsIssued: boolean;
+          reschedulePullInLimitDays: number | null;
           rescheduleToleranceDays: number;
           returnPickedMaterialTiming: string;
           rfqReadyNotificationGroup: string[];
@@ -10567,6 +10568,7 @@ export type Database = {
           requireSupplierContactAndLocation?: boolean;
           requireSupplierContactEmail?: boolean;
           requireTrackedMaterialsIssued?: boolean;
+          reschedulePullInLimitDays?: number | null;
           rescheduleToleranceDays?: number;
           returnPickedMaterialTiming?: string;
           rfqReadyNotificationGroup?: string[];
@@ -10684,6 +10686,7 @@ export type Database = {
           requireSupplierContactAndLocation?: boolean;
           requireSupplierContactEmail?: boolean;
           requireTrackedMaterialsIssued?: boolean;
+          reschedulePullInLimitDays?: number | null;
           rescheduleToleranceDays?: number;
           returnPickedMaterialTiming?: string;
           rfqReadyNotificationGroup?: string[];
