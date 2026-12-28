@@ -19,7 +19,7 @@ import {
   UNCLASSIFIED_ACCOUNT_REFERENCES
 } from "@carbon/database/account-import";
 import type { KyselyDatabase } from "@carbon/database/client";
-import { seedBatch } from "@tests/helpers/company";
+import { insertCompany, newCompany, seedBatch } from "@tests/helpers/company";
 import { type Db, testId } from "@tests/helpers/database";
 import { systemServiceOf } from "@tests/helpers/handles";
 import { backendPid, waitUntilBlocked } from "@tests/helpers/row-lock-race";
@@ -358,6 +358,7 @@ async function fixture(db: Db, { cutover = false } = {}) {
 
   return {
     db,
+    groupId,
     companies,
     service,
     register,
@@ -867,6 +868,51 @@ describe("confirming a chart import", () => {
 });
 
 describe("apply-account-import", () => {
+  test("a group's chart applies when only its elimination entity has no defaults", async ({
+    db
+  }) => {
+    const f = await fixture(db);
+    const shell = { ...newCompany(), groupId: f.groupId };
+    await seedBatch({ db }, async (trx) => {
+      await insertCompany(trx, shell, { joinsGroup: true });
+      await trx
+        .updateTable("company")
+        .set({ isEliminationEntity: true, parentCompanyId: f.ctx.companyId })
+        .where("id", "=", shell.companyId)
+        .execute();
+    });
+
+    expect((await f.apply(importRows())).error).toBeNull();
+    const defaults = await db
+      .selectFrom("accountDefault")
+      .innerJoin("account", "account.id", "accountDefault.salesAccount")
+      .select(["companyId", "number"])
+      .where("companyId", "in", [...f.companies, shell.companyId])
+      .orderBy("companyId")
+      .execute();
+    expect(defaults).toEqual([
+      { companyId: f.companies[0], number: "40000" },
+      { companyId: f.companies[1], number: "40000" }
+    ]);
+  });
+
+  test("a missing operating company's defaults still roll back the chart import", async ({
+    db
+  }) => {
+    const f = await fixture(db);
+    await seedBatch({ db }, (trx) =>
+      trx
+        .deleteFrom("accountDefault")
+        .where("companyId", "=", f.companies[1]!)
+        .execute()
+    );
+
+    expect((await f.apply(importRows())).error).toMatchObject({
+      category: "internal"
+    });
+    expect((await accountRow(db, f.account("1010")))?.number).toBe("1010");
+  });
+
   test("updates the accounts behind the defaults and deletes the rest", async ({
     db
   }) => {

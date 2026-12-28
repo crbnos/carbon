@@ -16362,7 +16362,7 @@ async function setAssetClasses(
 }
 
 /**
- * The chart now equals the file, and every company can still post. A failure
+ * The chart now equals the file and each operating company can post. A failure
  * means the apply and the plan disagree: a server bug, so a plain Error (500),
  * and the transaction rolls back.
  */
@@ -16444,15 +16444,19 @@ async function assertPostcondition(
 
   const leafIds = new Set(leaves.map((a) => a.id));
   const required = requiredRoles();
+  // Elimination entities share the chart but have no posting defaults.
   const defaults = await trx
-    .selectFrom("accountDefault")
-    .select(["companyId", ...required])
-    .where("companyId", "in", companyIds)
+    .selectFrom("company")
+    .leftJoin("accountDefault", "accountDefault.companyId", "company.id")
+    .select(["company.id", "accountDefault.companyId", ...required])
+    .where("company.companyGroupId", "=", groupId)
+    .where("company.isEliminationEntity", "=", false)
     .execute();
-  if (defaults.length !== companyIds.length) {
-    failures.push("a company has no account defaults");
-  }
   for (const row of defaults) {
+    if (!row.companyId) {
+      failures.push(`${row.id}: no account defaults`);
+      continue;
+    }
     for (const role of required) {
       if (!leafIds.has(row[role] ?? "")) {
         failures.push(`${row.companyId}: the default "${role}" has no account`);
