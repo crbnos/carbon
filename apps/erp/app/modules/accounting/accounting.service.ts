@@ -25542,8 +25542,12 @@ function checkBankAmount(amount: number, decimals: number) {
   }
 }
 
-async function lockBankAccount(ctx: ServiceContext, id: string) {
-  const account = await ctx.asSystem.pg
+async function lockBankAccount(
+  ctx: ServiceContext,
+  id: string,
+  mode: "read" | "write" = "write"
+) {
+  const query = ctx.asSystem.pg
     .selectFrom("bankAccount")
     .select([
       "id",
@@ -25556,9 +25560,10 @@ async function lockBankAccount(ctx: ServiceContext, id: string) {
       "openingStatementBalance"
     ])
     .where("companyId", "=", ctx.company.id)
-    .where("id", "=", id)
-    .forUpdate()
-    .executeTakeFirst();
+    .where("id", "=", id);
+  const account = await (
+    mode === "read" ? query.forShare() : query.forUpdate()
+  ).executeTakeFirst();
   if (!account) throw new NotFoundError({ message: "Bank account not found." });
   if (!account.active)
     throw new RuleError({ message: "This bank account is inactive." });
@@ -26286,12 +26291,13 @@ export async function createBankReconciliation(
 // serializes statement imports, including transactions that arrive during close.
 async function lockReconciliation(
   ctx: ServiceContext,
-  key: BankReconciliationKey
+  key: BankReconciliationKey,
+  mode: "read" | "write" = "write"
 ) {
   const { id, bankAccountId } = key;
   const db = ctx.asSystem.pg;
   const companyId = ctx.company.id;
-  const bank = await lockBankAccount(ctx, bankAccountId);
+  const bank = await lockBankAccount(ctx, bankAccountId, mode);
   const reconciliation = await bankReconciliations(ctx, bankAccountId)
     .select([
       "id",
@@ -26340,9 +26346,11 @@ async function lockReconciliation(
   };
 }
 
-async function reconciliationContext(
+async function reconciliationLines(
   ctx: ServiceContext,
-  key: z.infer<typeof bankReconciliationDetailInput>
+  key: z.infer<typeof bankReconciliationDetailInput>,
+  mode: "read" | "write",
+  selection?: z.infer<typeof bankMatchInput>
 ) {
   const { id, bankAccountId } = key;
   const db = ctx.asSystem.pg;
@@ -26355,8 +26363,14 @@ async function reconciliationContext(
     openingDate,
     isFirst,
     statements
-  } = await lockReconciliation(ctx, key);
+  } = await lockReconciliation(ctx, key, mode);
+  if (selection) requireInProgress(reconciliation.status);
   const statementLines = await statements
+    .$if(!!selection, (q) =>
+      q
+        .where("s.id", "in", selection!.statementLineIds)
+        .where("m.matchId", "is", null)
+    )
     .select([
       "s.id",
       "s.transactionDate",
@@ -26378,13 +26392,6 @@ async function reconciliationContext(
     bank.glAccountId,
     reconciliation.statementDate
   );
-  const totals = await postings
-    .select(
-      sql<number>`round(coalesce(sum(l.amount), 0), ${currencyDecimals})`.as(
-        "book"
-      )
-    )
-    .executeTakeFirstOrThrow();
   const registerLines = postings
     .leftJoin("accountingCutoverBankItem as i", (join) =>
       join
@@ -26429,6 +26436,11 @@ async function reconciliationContext(
       "g.bankReconciliationId"
     ]);
   const candidates = await registerLines
+    .$if(!!selection, (q) =>
+      q
+        .where("l.id", "in", selection!.journalLineIds)
+        .where("m.matchId", "is", null)
+    )
     .where((eb) =>
       eb.or([eb("j.postingDate", ">", openingDate), eb("i.id", "is not", null)])
     )
@@ -26473,8 +26485,33 @@ async function reconciliationContext(
     journalLines: asLines(candidates),
     canSelectOpening,
     openingLines: asLines(opening.slice(0, pageSize)),
-    hasMoreOpeningLines: opening.length > pageSize,
-    glBookBalanceAtStatementDate: debitSigned(accountClass, totals.book)
+    hasMoreOpeningLines: opening.length > pageSize
+  };
+}
+
+// Only the workspace and completion need a full book balance. Matching
+// locks the same register and reads just the selected, still-eligible rows.
+async function reconciliationContext(
+  ctx: ServiceContext,
+  key: z.infer<typeof bankReconciliationDetailInput>,
+  mode: "read" | "write"
+) {
+  const data = await reconciliationLines(ctx, key, mode);
+  const { book } = await bankPostings(
+    ctx.asSystem.pg,
+    ctx.company.id,
+    data.bank.glAccountId,
+    data.reconciliation.statementDate
+  )
+    .select(
+      sql<number>`round(coalesce(sum(l.amount), 0), ${data.currencyDecimals})`.as(
+        "book"
+      )
+    )
+    .executeTakeFirstOrThrow();
+  return {
+    ...data,
+    glBookBalanceAtStatementDate: debitSigned(data.accountClass, book)
   };
 }
 
@@ -26511,7 +26548,7 @@ export async function getBankReconciliation(
   ctx: ServiceContext,
   key: z.infer<typeof bankReconciliationDetailInput>
 ) {
-  const data = await reconciliationContext(ctx, key);
+  const data = await reconciliationContext(ctx, key, "read");
   const { reconciliation, currencyDecimals, statementLines, journalLines } =
     data;
   return {
@@ -26522,11 +26559,14 @@ export async function getBankReconciliation(
     statementLines,
     journalLines,
     summary: reconciliationSummary(data),
-    suggestions: suggestExactMatches(
-      statementLines,
-      journalLines.filter((line) => !line.matchId),
-      { currencyDecimals }
-    )
+    suggestions:
+      key.includeSuggestions === false
+        ? []
+        : suggestExactMatches(
+            statementLines,
+            journalLines.filter((line) => !line.matchId),
+            { currencyDecimals }
+          )
   };
 }
 
@@ -26543,7 +26583,7 @@ function requireInProgress(
 // and checking each group catches errors that cancel in the statement total.
 async function assertBankMatches(
   ctx: ServiceContext,
-  data: Awaited<ReturnType<typeof reconciliationContext>>,
+  data: Awaited<ReturnType<typeof reconciliationLines>>,
   matchId?: string
 ) {
   const { bank, reconciliation, currencyDecimals, accountClass } = data;
@@ -26625,16 +26665,8 @@ export async function matchBankReconciliationLines(
   const { bankAccountId, id, statementLineIds, journalLineIds } = input;
   const companyId = ctx.company.id;
   const createdBy = ctx.auditUserId;
-  const data = await reconciliationContext(ctx, input);
-  requireInProgress(data.reconciliation.status);
-  const statements = new Set(statementLineIds);
-  const postings = new Set(journalLineIds);
-  const statementLines = data.statementLines.filter(
-    (line) => statements.has(line.id) && !line.matchId
-  );
-  const journalLines = data.journalLines.filter(
-    (line) => postings.has(line.id) && !line.matchId
-  );
+  const data = await reconciliationLines(ctx, input, "write", input);
+  const { statementLines, journalLines } = data;
   if (
     statementLines.length !== statementLineIds.length ||
     journalLines.length !== journalLineIds.length
@@ -26719,7 +26751,7 @@ export async function completeBankReconciliation(
   const db = ctx.asSystem.pg;
   const companyId = ctx.company.id;
   await lockPeriodLifecycle(db, companyId);
-  const data = await reconciliationContext(ctx, key);
+  const data = await reconciliationContext(ctx, key, "write");
   requireInProgress(data.reconciliation.status);
   await assertBankMatches(ctx, data);
   const summary = reconciliationSummary(data);

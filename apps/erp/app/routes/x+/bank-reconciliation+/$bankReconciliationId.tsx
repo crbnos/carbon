@@ -41,7 +41,12 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const [banks, reconciliation] = await Promise.all([
     api.accounting.getBankAccounts({}).then(dataOrThrow),
     api.accounting
-      .getBankReconciliation({ id, bankAccountId, openingPage })
+      .getBankReconciliation({
+        id,
+        bankAccountId,
+        openingPage,
+        includeSuggestions: false
+      })
       .then(dataOrThrow)
   ]);
   const bank = banks.find((row) => row.id === bankAccountId);

@@ -192,7 +192,8 @@ export const openingBankItemsInput = z
   );
 
 export const bankReconciliationDetailInput = bankReconciliationInput.extend({
-  openingPage: z.number().int().min(1).max(100000).optional()
+  openingPage: z.number().int().min(1).max(100000).optional(),
+  includeSuggestions: z.boolean().optional()
 });
 
 export const bankReconciliationFormValidator =
