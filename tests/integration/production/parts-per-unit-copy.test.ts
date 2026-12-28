@@ -450,63 +450,65 @@ test.for(Object.keys(supersededCopies) as (keyof typeof supersededCopies)[])(
   }
 );
 
-test("a quantity a configuration rule sets drops parts per unit on a job and on a quote line", async ({
-  as,
-  company
-}) => {
-  const sheet = await sheetMethod(company);
-  const ctx = as.system();
-  await seedBatch(company, async (trx) => {
-    const { id } = await trx
-      .selectFrom("methodMaterial")
-      .select("id")
-      .where("makeMethodId", "=", sheet.sourceMethodId)
-      .where("companyId", "=", company.companyId)
-      .executeTakeFirstOrThrow();
-    await trx
-      .insertInto("configurationRule")
-      .values({
-        itemId: company.assemblyId,
-        field: `quantity:${id}`,
-        code: "return params.sheets;",
-        companyId: company.companyId,
-        updatedBy: USER
-      })
-      .execute();
-  });
-  const configuration = { sheets: 2 };
-  const { jobId } = await createJob(company, "configured");
+// 0.038462 is a rule's own rounding of 1 / 26, near enough that a tolerant
+// comparison would take it for the BOM's quantity.
+test.for([2, 0.038462])(
+  "a quantity a configuration rule sets drops parts per unit on a job and on a quote line: %s",
+  async (sheets, { as, company }) => {
+    const sheet = await sheetMethod(company);
+    const ctx = as.system();
+    await seedBatch(company, async (trx) => {
+      const { id } = await trx
+        .selectFrom("methodMaterial")
+        .select("id")
+        .where("makeMethodId", "=", sheet.sourceMethodId)
+        .where("companyId", "=", company.companyId)
+        .executeTakeFirstOrThrow();
+      await trx
+        .insertInto("configurationRule")
+        .values({
+          itemId: company.assemblyId,
+          field: `quantity:${id}`,
+          code: "return params.sheets;",
+          companyId: company.companyId,
+          updatedBy: USER
+        })
+        .execute();
+    });
+    const configuration = { sheets };
+    const { jobId } = await createJob(company, "configured");
 
-  await getMethod(ctx, {
-    type: "itemToJob",
-    sourceId: company.assemblyId,
-    targetId: jobId,
-    configuration,
-    parts: ALL_PARTS
-  });
-  await getMethod(ctx, {
-    type: "itemToQuoteLine",
-    sourceId: company.assemblyId,
-    targetId: `${sheet.quoteId}:${sheet.line("a")}`,
-    configuration,
-    parts: ALL_PARTS
-  });
+    await getMethod(ctx, {
+      type: "itemToJob",
+      sourceId: company.assemblyId,
+      targetId: jobId,
+      configuration,
+      parts: ALL_PARTS
+    });
+    await getMethod(ctx, {
+      type: "itemToQuoteLine",
+      sourceId: company.assemblyId,
+      targetId: `${sheet.quoteId}:${sheet.line("a")}`,
+      configuration,
+      parts: ALL_PARTS
+    });
 
-  // Two sheets for each assembly, as configured, which 26 parts per unit
-  // would reset to 1 / 26.
-  const configured = [
-    { itemId: sheet.sheetId, partsPerUnit: null, quantity: 2 }
-  ];
-  expect({
-    job: await linesOf(company, "jobMaterial", "jobId", jobId),
-    quoteLine: await linesOf(
-      company,
-      "quoteMaterial",
-      "quoteLineId",
-      sheet.line("a")
-    )
-  }).toEqual({ job: configured, quoteLine: configured });
-});
+    // The sheets for each assembly, as configured, which 26 parts per unit
+    // would reset to 1 / 26.
+    const configured = [
+      { itemId: sheet.sheetId, partsPerUnit: null, quantity: exact(sheets) }
+    ];
+    expect({
+      job: await linesOf(company, "jobMaterial", "jobId", jobId),
+      quoteLine: await linesOf(
+        company,
+        "quoteMaterial",
+        "quoteLineId",
+        sheet.line("a")
+      )
+    }).toEqual({ job: configured, quoteLine: configured });
+  }
+);
 
 test("a made line swapped for its made successor drops parts per unit and keeps the factored quantity", async ({
   as,

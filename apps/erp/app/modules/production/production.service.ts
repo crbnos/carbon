@@ -22084,11 +22084,12 @@ export async function getMethod(
                   : childTotalWithScrap;
 
               // A completed supersession scales the quantity by its factor; a
-              // configuration rule's quantity differs from the BOM's default.
+              // configuration rule's quantity differs from the BOM's default. Exact, not
+              // equals: 0.09091 from a rule is within its tolerance of 1 / 11.
               const partsPerUnit = keptPartsPerUnit(
                 child.data.partsPerUnit,
                 substitutedFromItemId !== null ||
-                  !equals(quantityBeforeSupersession, child.data.quantity)
+                  quantityBeforeSupersession !== child.data.quantity
               );
 
               return {
@@ -23809,10 +23810,11 @@ export async function getMethod(
                 methodType,
                 description,
                 quantity,
-                // A configuration rule's quantity differs from the BOM's default.
+                // A configuration rule's quantity differs from the BOM's default. Exact,
+                // not equals: 0.09091 from a rule is within its tolerance of 1 / 11.
                 partsPerUnit: keptPartsPerUnit(
                   child.data.partsPerUnit,
-                  !equals(quantity, child.data.quantity)
+                  quantity !== child.data.quantity
                 ),
                 storageUnitId: quoteLocationId
                   ? // @ts-ignore: storageUnitIds is a dynamic object with location keys
@@ -24842,8 +24844,10 @@ export async function getMethod(
                         child.data.jobMakeMethodId
                       ]!,
                 quantity: quantityPerParent,
+                // From the tree row, as the quantity is: the two reads differ
+                // if someone edits the line between them.
                 partsPerUnit: keptPartsPerUnit(
-                  sourceMaterial?.partsPerUnit,
+                  child.data.partsPerUnit,
                   !!supersession
                 ),
                 scrapQuantity: childScrapQuantity,
