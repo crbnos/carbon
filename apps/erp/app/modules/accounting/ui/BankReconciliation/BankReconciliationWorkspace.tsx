@@ -7,6 +7,7 @@ import {
   journalLineBankAmount,
   validateMatchGroup
 } from "@carbon/database/banking/match-planner";
+import { ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
   Button,
@@ -17,6 +18,12 @@ import {
   Checkbox,
   DropdownMenuIcon,
   DropdownMenuItem,
+  Modal,
+  ModalBody,
+  ModalContent,
+  ModalFooter,
+  ModalHeader,
+  ModalTitle,
   Table,
   Tabs,
   TabsContent,
@@ -27,17 +34,21 @@ import {
   Th,
   Thead,
   Tr,
-  TruncatedTooltipText
+  TruncatedTooltipText,
+  VStack
 } from "@carbon/react";
+import { INPUT_FORMAT } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
-import { LuRotateCcw, LuTrash, LuUpload } from "react-icons/lu";
+import { LuPencil, LuRotateCcw, LuTrash, LuUpload } from "react-icons/lu";
 import { Link } from "react-router";
 import { DateTime, Hyperlink } from "~/components";
 import { DocumentPage, DocumentPageHeader } from "~/components/DocumentPage";
+import { Hidden, Input, Number, Submit, TextArea } from "~/components/Form";
 import { Confirm } from "~/components/Modals";
 import Money from "~/components/Money";
 import { useCurrencyDecimals, usePermissions } from "~/hooks";
+import { bankBalanceCorrectionFormValidator } from "~/modules/accounting/accounting.models";
 import type {
   BankAccount,
   BankReconciliation
@@ -277,6 +288,67 @@ function OpeningItems({
   );
 }
 
+function BalanceCorrectionForm({
+  bank,
+  reconciliation,
+  expectedBalance,
+  onClose
+}: WorkspaceProps & { expectedBalance: number; onClose: () => void }) {
+  const { t } = useLingui();
+  const permissions = usePermissions();
+  const decimals = useCurrencyDecimals(bank.currencyCode);
+  const fetcher = useAction({ onSuccess: onClose });
+  return (
+    <ValidatedForm
+      method="post"
+      action={path.to.bankReconciliationAction(
+        reconciliation.id,
+        "correct-balance"
+      )}
+      validator={bankBalanceCorrectionFormValidator}
+      fetcher={fetcher}
+    >
+      <ModalHeader>
+        <ModalTitle>
+          <Trans>Correct Ending Balance</Trans>
+        </ModalTitle>
+      </ModalHeader>
+      <ModalBody>
+        <Hidden name="bankAccountId" value={bank.id} />
+        <Hidden name="expectedEndingStatementBalance" value={expectedBalance} />
+        <VStack spacing={4}>
+          <p>
+            <Trans>Previous ending balance</Trans>{" "}
+            <Money value={expectedBalance} currency={bank.currencyCode} />
+          </p>
+          <Number
+            name="endingStatementBalance"
+            label={t`Corrected Ending Balance`}
+            formatOptions={INPUT_FORMAT.money(bank.currencyCode, decimals)}
+          />
+          <Input
+            name="statementReference"
+            label={t`Corrected Statement Reference`}
+          />
+          <TextArea name="reason" label={t`Reason for Correction`} />
+        </VStack>
+      </ModalBody>
+      <ModalFooter>
+        <Submit
+          isDisabled={
+            !permissions.has(Permissions.Accounting.BankReconciliation.Full)
+          }
+        >
+          <Trans>Save Correction</Trans>
+        </Submit>
+        <Button variant="secondary" onClick={onClose}>
+          <Trans>Cancel</Trans>
+        </Button>
+      </ModalFooter>
+    </ValidatedForm>
+  );
+}
+
 /** Show the statement and ledger side by side, with completed matches locked. */
 export default function BankReconciliationWorkspace({
   bank,
@@ -300,6 +372,8 @@ export default function BankReconciliationWorkspace({
   const canEdit =
     open && permissions.has(Permissions.Accounting.BankReconciliation.Edit);
   const full = permissions.has(Permissions.Accounting.BankReconciliation.Full);
+  // Keep the balance the user saw when opening the dialog across revalidations.
+  const [correcting, setCorrecting] = useState<number | null>(null);
   const [confirm, setConfirm] = useState<
     "complete" | "reopen" | "delete" | null
   >(null);
@@ -386,15 +460,18 @@ export default function BankReconciliationWorkspace({
             )
           }
           menuItems={
-            open ? (
+            open && reconciliation.completedAt ? (
+              <DropdownMenuItem
+                disabled={!full || busy}
+                onClick={() => setCorrecting(summary.endingStatementBalance)}
+              >
+                <DropdownMenuIcon icon={<LuPencil />} />
+                <Trans>Correct Ending Balance</Trans>
+              </DropdownMenuItem>
+            ) : open ? (
               <DropdownMenuItem
                 destructive
-                disabled={
-                  !full ||
-                  !!reconciliation.completedAt ||
-                  groups.size > 0 ||
-                  busy
-                }
+                disabled={!full || groups.size > 0 || busy}
                 onClick={() => setConfirm("delete")}
               >
                 <DropdownMenuIcon icon={<LuTrash />} />
@@ -573,6 +650,21 @@ export default function BankReconciliationWorkspace({
           ))}
         </TabsContent>
       </Tabs>
+      <Modal
+        open={correcting !== null}
+        onOpenChange={(next) => {
+          if (!next) setCorrecting(null);
+        }}
+      >
+        <ModalContent>
+          <BalanceCorrectionForm
+            bank={bank}
+            reconciliation={reconciliation}
+            expectedBalance={correcting ?? summary.endingStatementBalance}
+            onClose={() => setCorrecting(null)}
+          />
+        </ModalContent>
+      </Modal>
       <Confirm
         isOpen={confirm !== null}
         action={

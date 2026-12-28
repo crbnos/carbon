@@ -638,7 +638,14 @@ export const path = {
       `${generatePath(`${x}/bank-reconciliation/${id}`)}?${new URLSearchParams({ bankAccountId, ...(openingPage ? { openingPage: String(openingPage) } : {}) })}`,
     bankReconciliationAction: (
       id: string,
-      action: "match" | "unmatch" | "complete" | "reopen" | "delete" | "opening"
+      action:
+        | "match"
+        | "unmatch"
+        | "complete"
+        | "reopen"
+        | "delete"
+        | "opening"
+        | "correct-balance"
     ) => generatePath(`${x}/bank-reconciliation/${id}/${action}`),
     bankReconciliations: `${x}/accounting/bank-reconciliations`,
     batchProperty: (itemId: string) =>

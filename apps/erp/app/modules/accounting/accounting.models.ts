@@ -158,6 +158,13 @@ export const bankBalanceCorrectionInput = bankReconciliationInput.extend({
   reason: z.string().trim().min(1).max(500)
 });
 
+export const bankBalanceCorrectionFormValidator = bankBalanceCorrectionInput
+  .omit({ id: true })
+  .extend({
+    expectedEndingStatementBalance: zfd.numeric(z.number()),
+    endingStatementBalance: zfd.numeric(z.number())
+  });
+
 // An opening selection has to explain the entire difference in one operation.
 // Postgres receives one array for the read and bounded batches for the writes.
 const openingLineIds = z
