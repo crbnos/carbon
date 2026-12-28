@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { unique } from "@carbon/testing/helpers";
 import { inDays, thisMonthStart } from "../records/made-up.ts";
 import { test } from "../test.ts";
 
@@ -23,6 +24,28 @@ test.describe("invoicing.purchase-invoice", () => {
       "1210": { debit: 27 },
       "2010": { credit: 27 }
     });
+  });
+
+  test("a serial part billed without an order enters stock on receipt and leaves on invoice void", async ({
+    carbon
+  }) => {
+    const supplier = await carbon.approvedSupplier();
+    const part = await carbon.part.create({ itemTrackingType: "Serial" });
+    const invoice = await carbon.purchaseInvoice.create({ supplier });
+    await invoice.addLine({ part, quantity: 2, supplierUnitPrice: 9 });
+
+    const receipt = await invoice.postForReceipt();
+    await receipt.assert.hasStatus("Draft");
+    await part.assert.hasStock(0);
+    await receipt.enterSerials(part, [unique("SN"), unique("SN")]);
+    await receipt.post();
+    await receipt.assert.hasStatus("Posted");
+    await part.assert.hasStock(2);
+
+    await invoice.void();
+    await invoice.assert.hasStatus("Voided");
+    await receipt.assert.hasStatus("Voided");
+    await part.assert.hasStock(0);
   });
 
   test("a Draft invoice posts its line's new price and its shipping cost", async ({
