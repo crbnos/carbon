@@ -8,6 +8,10 @@ import { chunkArray } from "@carbon/utils/arrays";
 import { sql } from "kysely";
 import { clearCompanyAccessCaches } from "../../../backups/access-cache";
 import {
+  assertBankRegisterCurrency,
+  ensureBankingDefaults
+} from "../../../backups/banking";
+import {
   groupConflictClause,
   rebuildDerivedGroups
 } from "../../../backups/derived-groups";
@@ -300,6 +304,13 @@ export const companyImportFunction = inngest.createFunction(
       const counts: Record<string, number> = {};
 
       await db.transaction().execute(async (trx) => {
+        if (importTables.some((table) => table.name === "bankAccount")) {
+          await assertBankRegisterCurrency(
+            trx,
+            companyId,
+            backup.data.bankAccount
+          );
+        }
         if (replicaMode) {
           await sql`SET LOCAL session_replication_role = 'replica'`.execute(
             trx
@@ -443,6 +454,7 @@ export const companyImportFunction = inngest.createFunction(
         await rebuildDerivedGroups(trx, companyId);
         await refreshReceiptInspectionStatuses(trx, companyId);
         await openMissingJobPauses(trx, companyId);
+        await ensureBankingDefaults(trx, companyId);
       });
       await clearCompanyAccessCaches(db, companyId);
 

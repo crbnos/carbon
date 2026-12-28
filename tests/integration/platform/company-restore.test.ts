@@ -6,6 +6,7 @@
 // kept in memory (CI runs none); everything else is the real export and restore.
 
 import { CHANGE_LOGGED_TABLES } from "@carbon/database/realtime-tables";
+import { getNextSequence } from "@carbon/database/sequence";
 import { rebuildDerivedGroups } from "@carbon/jobs/backups";
 import {
   buildScopeFilter,
@@ -76,6 +77,29 @@ async function addGroups(f: Company) {
 /** Buys, makes, sells and is paid. */
 async function trade(f: Company) {
   await addGroups(f);
+  // Today's backup includes the company's own numbering and close preferences.
+  await f.db
+    .insertInto("sequence")
+    .values({
+      companyId: f.companyId,
+      table: "bankReconciliation",
+      name: "Reconciliation",
+      prefix: "REC-",
+      next: 73
+    })
+    .execute();
+  await f.db
+    .insertInto("periodCloseTaskDefinition")
+    .values({
+      companyId: f.companyId,
+      name: "Check the bank",
+      taskType: "Auto",
+      autoCheckKey: "bank-reconciliation-complete",
+      isSystem: true,
+      active: false,
+      createdBy: USER
+    })
+    .execute();
   await stockPart(f, 20);
   await receiveFromPurchaseOrder(f);
   await shipSalesOrder(f);
@@ -152,6 +176,97 @@ const restorable = (catalog: Catalog) =>
   selectWipeableTables(catalog, { includeGroup: true }).filter(
     ({ name }) => name !== CHANGE_LOG
   );
+
+test("restoring a backup from before banking adds reconciliation numbering and the close blocker alongside manual checks", async ({
+  company,
+  client
+}) => {
+  const { db, companyId } = company;
+  await db
+    .insertInto("periodCloseTaskDefinition")
+    .values({ companyId, name: "Reconcile bank accounts", createdBy: USER })
+    .execute();
+  const catalog = await getCompanyTableCatalog(db);
+  const backup = await backUp(company, client);
+  backup.manifest.schemaVersion = "20261224000000";
+  await restoreOwn(company, catalog, backup);
+
+  const tasks = await db
+    .selectFrom("periodCloseTaskDefinition")
+    .selectAll()
+    .where("companyId", "=", companyId)
+    .execute();
+  expect(tasks).toHaveLength(2);
+  expect(tasks).toContainEqual(
+    expect.objectContaining({
+      name: "Reconcile bank accounts",
+      taskType: "Manual"
+    })
+  );
+  expect(tasks).toContainEqual(
+    expect.objectContaining({
+      taskType: "Auto",
+      autoCheckKey: "bank-reconciliation-complete",
+      required: true,
+      severity: "Blocker",
+      active: true,
+      isSystem: true
+    })
+  );
+  expect(
+    await db
+      .transaction()
+      .execute((trx) => getNextSequence(trx, "bankReconciliation", companyId))
+  ).toBe("BR-000001");
+});
+
+test("a foreign restore refuses bank registers in another base currency before the wipe starts", async ({
+  company: source,
+  otherCompany: target,
+  client
+}) => {
+  const { db } = source;
+  await db
+    .updateTable("account")
+    .set({ accountType: "Bank" })
+    .where("companyGroupId", "=", source.groupId)
+    .where("id", "=", source.account("bank"))
+    .execute();
+  await db
+    .insertInto("bankAccount")
+    .values({
+      companyId: source.companyId,
+      name: "Checking",
+      glAccountId: source.account("bank"),
+      openingStatementBalance: 50,
+      currencyCode: "USD",
+      createdBy: USER
+    })
+    .execute();
+  await seed(target, async (trx) => {
+    await sql`SET LOCAL app.base_currency_change = 'true'`.execute(trx);
+    await trx
+      .updateTable("company")
+      .set({ baseCurrencyCode: "CAD" })
+      .where("id", "=", target.companyId)
+      .execute();
+  });
+  const catalog = await getCompanyTableCatalog(db);
+  const backup = await backUp(source, client);
+  const onProgress = vi.fn();
+  await expect(
+    wipeAndLoad(db, catalog, backup, {
+      companyId: target.companyId,
+      userId: USER,
+      remap: true,
+      includeGroup: true,
+      targetGroupId: target.groupId,
+      substrateIds: await loadSubstrateIds(db, catalog, backup.data),
+      onProgress
+    })
+  ).rejects.toThrow(/bank.*base currency/i);
+  expect(onProgress).not.toHaveBeenCalled();
+});
 
 test("a restore puts back exactly the company's rows, and leaves its people's access and every other company alone", async ({
   company,

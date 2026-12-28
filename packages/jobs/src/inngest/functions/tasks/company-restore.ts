@@ -15,6 +15,10 @@ import { NonRetriableError, staticSchema } from "inngest";
 import { sql } from "kysely";
 import { clearCompanyAccessCaches } from "../../../backups/access-cache";
 import {
+  assertBankRegisterCurrency,
+  ensureBankingDefaults
+} from "../../../backups/banking";
+import {
   groupConflictClause,
   rebuildDerivedGroups
 } from "../../../backups/derived-groups";
@@ -156,6 +160,7 @@ export async function wipeAndLoad(
   let inserted = 0;
 
   await db.transaction().execute(async (trx) => {
+    await assertBankRegisterCurrency(trx, companyId, backup.data.bankAccount);
     if (replicaMode) {
       await sql`SET LOCAL session_replication_role = 'replica'`.execute(trx);
     }
@@ -284,6 +289,7 @@ export async function wipeAndLoad(
     );
     await refreshReceiptInspectionStatuses(trx, companyId);
     await openMissingJobPauses(trx, companyId);
+    await ensureBankingDefaults(trx, companyId);
 
     // Every list an open client keeps a copy of has just been replaced. With
     // triggers off nothing logged that, so say it here: a null row id tells

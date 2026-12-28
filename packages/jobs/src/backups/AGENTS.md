@@ -31,6 +31,7 @@ cd apps/erp && pnpm exec vitest list app/modules/settings/ui/Backups
 - The catalog and compatibility: `getCompanyTableCatalog`, `reportBackupCompatibility`, `assertBackupImportable` (`packages/jobs/src/backups/schema.ts`).
 - Export: `buildCompanyBackup` (`company-export.ts`), `writeBackupManifest` (`company-backup.ts`).
 - Restore: `wipeAndLoad`, `resolveRestoreScope` (`company-restore.ts`). It has two more callers: `company-template.ts` and `purgeCompany`.
+- Restore and import check the register currency before loading and fill missing reconciliation defaults afterward (`src/backups/banking.ts`).
 - Id remapping: `buildIdMaps`, `buildRowTransforms` (`company-backup.transforms.ts`).
 - The tenant-leak guard: `findExportScopeViolations` (`src/backups/scope.ts`).
 - ERP gate and list: `canManageBackups`, `getCompanyBackups` (`settings.service.ts`).
