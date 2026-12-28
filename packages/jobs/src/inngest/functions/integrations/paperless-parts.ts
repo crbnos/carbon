@@ -11,9 +11,12 @@ import {
   getCustomerLocationIds,
   getEmployeeAndSalesPersonId,
   getOrderLocationId,
+  finishedImportOf,
   getPaperlessParts,
   insertOrderLines,
   insertQuoteLines,
+  mapImportedDocument,
+  markImportFinished,
   OrderSchema,
   removeImportedDocument
 } from "@carbon/ee/paperless-parts";
@@ -257,19 +260,16 @@ export const paperlessPartsFunction = inngest.createFunction(
           }
 
           // Check if quote already exists via the mapping table
-          const existingQuoteMapping = await carbon
-            .from("externalIntegrationMapping")
-            .select("entityId")
-            .eq("entityType", "quote")
-            .eq("integration", "paperlessId")
-            .eq("externalId", quotePayload.uuid)
-            .eq("companyId", payload.companyId)
-            .maybeSingle();
+          // Only a finished import counts: an unfinished one's leftovers are
+          // removed, and the quote is imported again.
+          const existingQuoteId = await finishedImportOf(carbon, {
+            table: "quote",
+            externalId: quotePayload.uuid,
+            companyId: payload.companyId
+          });
 
-          if (existingQuoteMapping?.data?.entityId) {
-            logger.info("Quote already exists", {
-              quoteId: existingQuoteMapping.data.entityId
-            });
+          if (existingQuoteId) {
+            logger.info("Quote already exists", { quoteId: existingQuoteId });
             result = {
               success: true,
               message: "Quote already exists"
@@ -359,8 +359,19 @@ export const paperlessPartsFunction = inngest.createFunction(
               .single()
           ]);
 
-          if (quoteCustomerPayment.error) return quoteCustomerPayment;
-          if (quoteCustomerShipping.error) return quoteCustomerShipping;
+          if (quoteCustomerPayment.error || quoteCustomerShipping.error) {
+            logger.error(
+              "Failed to read the customer's payment or shipping terms",
+              {
+                error: quoteCustomerPayment.error ?? quoteCustomerShipping.error
+              }
+            );
+            result = {
+              success: false,
+              message: "Failed to read the customer's payment or shipping terms"
+            };
+            break;
+          }
 
           const {
             paymentTermId: quotePaymentTermId,
@@ -405,31 +416,28 @@ export const paperlessPartsFunction = inngest.createFunction(
               }
             ])
             .select("id, quoteId");
-          if (insert.error) {
-            return insert;
+          const quoteId = insert.data?.[0]?.id;
+          if (insert.error || !quoteId) {
+            logger.error("Failed to create the quote", { error: insert.error });
+            result = { success: false, message: "Failed to create the quote" };
+            break;
           }
 
-          const quoteId = insert.data?.[0]?.id;
-          if (!quoteId) return insert;
-
-          // Create the mapping for the new quote. Without it a replay would
-          // import the quote a second time.
-          const quoteMapping = await carbon
-            .from("externalIntegrationMapping")
-            .insert({
-              entityType: "quote",
-              entityId: quoteId,
-              integration: "paperlessId",
+          // Mapped before the lines, marked started: a replay then neither
+          // imports a second copy nor takes this one for finished.
+          try {
+            await mapImportedDocument(carbon, {
+              table: "quote",
+              id: quoteId,
               externalId: quotePayload.uuid,
-              companyId: payload.companyId,
-              allowDuplicateExternalId: false
+              companyId: payload.companyId
             });
-          if (quoteMapping.error) {
+          } catch (error) {
             result = await abandon(
               "quote",
               quoteId,
-              "Failed to map the quote to Paperless Parts",
-              quoteMapping.error
+              errorMessage(error),
+              error
             );
             break;
           }
@@ -501,6 +509,11 @@ export const paperlessPartsFunction = inngest.createFunction(
               defaultTrackingType: trackingType,
               billOfProcessBlackList
             });
+            await markImportFinished(carbon, {
+              table: "quote",
+              id: quoteId,
+              companyId: payload.companyId
+            });
             logger.info("Quote lines successfully created");
           } catch (error) {
             result = await abandon(
@@ -541,18 +554,17 @@ export const paperlessPartsFunction = inngest.createFunction(
           const orderData = OrderSchema.parse(order.data);
 
           // Check if order already exists via the mapping table
-          const existingOrderMapping = await carbon
-            .from("externalIntegrationMapping")
-            .select("entityId")
-            .eq("entityType", "salesOrder")
-            .eq("integration", "paperlessId")
-            .eq("externalId", orderPayload.uuid)
-            .eq("companyId", payload.companyId)
-            .maybeSingle();
+          // Only a finished import counts: an unfinished one's leftovers are
+          // removed, and the order is imported again.
+          const existingSalesOrderId = await finishedImportOf(carbon, {
+            table: "salesOrder",
+            externalId: orderPayload.uuid,
+            companyId: payload.companyId
+          });
 
-          if (existingOrderMapping?.data?.entityId) {
+          if (existingSalesOrderId) {
             logger.info("Order already exists", {
-              salesOrderId: existingOrderMapping.data.entityId
+              salesOrderId: existingSalesOrderId
             });
 
             const status = getCarbonOrderStatus(orderData.status);
@@ -562,7 +574,7 @@ export const paperlessPartsFunction = inngest.createFunction(
             const update = await carbon
               .from("salesOrder")
               .update({ status })
-              .eq("id", existingOrderMapping.data.entityId)
+              .eq("id", existingSalesOrderId)
               .eq("companyId", payload.companyId)
               .in("status", salesOrderStatus.from(status));
 
@@ -734,24 +746,22 @@ export const paperlessPartsFunction = inngest.createFunction(
             break;
           }
 
-          // Create the mapping for the new sales order. Without it a replay
-          // would import the order a second time.
-          const salesOrderMapping = await carbon
-            .from("externalIntegrationMapping")
-            .insert({
-              entityType: "salesOrder",
-              entityId: salesOrderId,
-              integration: "paperlessId",
-              externalId: orderData.uuid,
-              companyId: payload.companyId,
-              allowDuplicateExternalId: false
+          // Mapped before the lines, marked started: a replay then neither
+          // imports a second copy nor takes this one for finished.
+          try {
+            await mapImportedDocument(carbon, {
+              table: "salesOrder",
+              id: salesOrderId,
+              // The id the replay check reads (finishedImportOf above).
+              externalId: orderPayload.uuid,
+              companyId: payload.companyId
             });
-          if (salesOrderMapping.error) {
+          } catch (error) {
             result = await abandon(
               "salesOrder",
               salesOrderId,
-              "Failed to map the sales order to Paperless Parts",
-              salesOrderMapping.error
+              errorMessage(error),
+              error
             );
             break;
           }
@@ -815,6 +825,11 @@ export const paperlessPartsFunction = inngest.createFunction(
               defaultMethodType: methodType,
               defaultTrackingType: trackingType,
               billOfProcessBlackList
+            });
+            await markImportFinished(carbon, {
+              table: "salesOrder",
+              id: salesOrderId,
+              companyId: payload.companyId
             });
             logger.info("Order lines successfully created");
           } catch (error) {

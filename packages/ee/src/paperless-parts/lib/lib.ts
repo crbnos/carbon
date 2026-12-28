@@ -48,6 +48,9 @@ class PaperlessImportError extends Error {
   override name = "PaperlessImportError";
 }
 
+const errorText = (error: unknown) =>
+  error instanceof Error ? error.message : String(error);
+
 /** Returns `result` when it carries no error, narrowed to its success
  *  branch.
  *
@@ -101,6 +104,118 @@ export async function removeImportedDocument(
       .eq("companyId", companyId),
     `Failed to remove the ${table}'s Paperless Parts mapping`
   );
+}
+
+/** How far an import of a document got, kept on its mapping. A mapping
+ *  written before this existed has none, and counts as finished. */
+type ImportProgress = "started" | "finished";
+
+/**
+ * Maps a quote or sales order the import just made to its Paperless Parts id,
+ * marked started. Written before the lines, so a replay finds it and does not
+ * import a second copy; `markImportFinished` marks it once the lines are in.
+ *
+ * @throws PaperlessImportError when the mapping does not save.
+ */
+export async function mapImportedDocument(
+  carbon: SupabaseClient<Database>,
+  args: {
+    table: ImportedDocument;
+    id: string;
+    externalId: string;
+    companyId: string;
+  }
+) {
+  orThrow(
+    await carbon.from("externalIntegrationMapping").insert({
+      entityType: args.table,
+      entityId: args.id,
+      integration: "paperlessId",
+      externalId: args.externalId,
+      companyId: args.companyId,
+      allowDuplicateExternalId: false,
+      metadata: { import: "started" satisfies ImportProgress }
+    }),
+    `Failed to map the ${args.table} to Paperless Parts`
+  );
+}
+
+/**
+ * Marks the import of a quote or sales order finished: every line is in.
+ *
+ * @throws PaperlessImportError when the mapping is not updated.
+ */
+export async function markImportFinished(
+  carbon: SupabaseClient<Database>,
+  {
+    table,
+    id,
+    companyId
+  }: { table: ImportedDocument; id: string; companyId: string }
+) {
+  orThrow(
+    await carbon
+      .from("externalIntegrationMapping")
+      .update({ metadata: { import: "finished" satisfies ImportProgress } })
+      .eq("entityType", table)
+      .eq("entityId", id)
+      .eq("integration", "paperlessId")
+      .eq("companyId", companyId)
+      .select("id")
+      .single(),
+    `Failed to mark the ${table}'s import finished`
+  );
+}
+
+/**
+ * The quote or sales order a finished import of `externalId` made, or null
+ * when there is none and the caller should import it. What an unfinished
+ * import left (one stopped part way, or whose removal failed) is removed
+ * first: a mapping alone is no proof the import finished. Imports run one per
+ * company at a time, so a started mapping is never another run's work.
+ *
+ * @throws PaperlessImportError when a read or a removal fails.
+ */
+export async function finishedImportOf(
+  carbon: SupabaseClient<Database>,
+  {
+    table,
+    externalId,
+    companyId
+  }: { table: ImportedDocument; externalId: string; companyId: string }
+): Promise<string | null> {
+  const mapping = orThrow(
+    await carbon
+      .from("externalIntegrationMapping")
+      .select("entityId, metadata")
+      .eq("entityType", table)
+      .eq("integration", "paperlessId")
+      .eq("externalId", externalId)
+      .eq("companyId", companyId)
+      .maybeSingle(),
+    `Failed to read the ${table}'s Paperless Parts mapping`
+  ).data;
+  if (!mapping) return null;
+
+  const document = orThrow(
+    await carbon
+      .from(table)
+      .select("id")
+      .eq("id", mapping.entityId)
+      .eq("companyId", companyId)
+      .maybeSingle(),
+    `Failed to read the mapped ${table}`
+  ).data;
+  const progress = (mapping.metadata as { import?: ImportProgress } | null)
+    ?.import;
+  if (document && progress !== "started") return document.id;
+
+  await removeImportedDocument(carbon, {
+    table,
+    id: mapping.entityId,
+    companyId
+  });
+  return null;
 }
 
 async function lookupEntityByPaperlessId(
@@ -517,8 +632,9 @@ async function determineMaterialProperties(
     materialProperties;
 
   // An AI failure is no match, as in determineMaterialSubstance: the import
-  // goes on without the material rather than failing on OpenAI.
-  const generated = await generateText({
+  // goes on without the material rather than failing on OpenAI. Reading the
+  // output can throw too (NoOutputGeneratedError on an empty response).
+  const object = await generateText({
     model: openai(openAiCategorizationModel),
     output: Output.object({ schema: materialPropertiesSchema }),
     prompt: `
@@ -555,14 +671,15 @@ async function determineMaterialProperties(
     Select the properties that best match the material information provided. Consider material type, grade, and common industry terminology.
     `,
     temperature: 0.2
-  }).catch((error: unknown) => {
-    logger.error("Failed to determine material properties using AI", {
-      error
+  })
+    .then((generated) => generated.output)
+    .catch((error: unknown) => {
+      logger.error("Failed to determine material properties using AI", {
+        error
+      });
+      return null;
     });
-    return null;
-  });
-  if (!generated) return null;
-  const object = generated.output;
+  if (!object) return null;
 
   if (object.confidence < 0.5) {
     return null;
@@ -2437,7 +2554,9 @@ export async function createPartFromComponent(
       defaultMethodType: isPurchased ? "Purchase to Order" : "Make to Order",
       itemTrackingType: "Non-Inventory",
       unitOfMeasureCode: "EA",
-      active: true,
+      // Inactive until fillCreatedPart finishes: an item picker hides it, so
+      // nobody puts a half-made part on an order a rollback would cascade.
+      active: false,
       companyId,
       createdBy
     })
@@ -2457,10 +2576,26 @@ export async function createPartFromComponent(
       operations,
       materials
     });
+    orThrow(
+      await carbon
+        .from("item")
+        .update({ active: true })
+        .eq("id", itemId)
+        .eq("companyId", companyId)
+        .select("id")
+        .single(),
+      `Failed to activate part ${partId}`
+    );
   } catch (error) {
     // A part left half made would be found by the next import and reused as
     // it is: remove it, so that import makes it again.
-    await removeCreatedPart(carbon, { itemId, companyId });
+    const leftover = await removeCreatedPart(carbon, { itemId, companyId });
+    if (leftover) {
+      throw new PaperlessImportError(
+        `${errorText(error)}; removing the half-made part ${partId} also failed: ${leftover}`,
+        { cause: error }
+      );
+    }
     throw error;
   }
 
@@ -2628,16 +2763,18 @@ async function fillCreatedPart(
  * mapping. Left behind, the mapping would point at nothing and block the next
  * import's own mapping (its externalId is unique). The part record and its
  * mapping stay: the next import upserts the one and replaces the other.
- * The job runs one import per company at a time (its concurrency key), so no
- * other import can have picked the item up and put it on a line the delete
- * would cascade away. A failure here is logged, not thrown, so the error that
- * stopped the import is the one reported.
+ * The item is still inactive, so no item picker offered it, and the job runs
+ * one import per company at a time (its concurrency key), so no other import
+ * can have put it on a line the delete would cascade away. Both deletes are
+ * tried, each whatever the other did.
+ *
+ * @returns what failed, or null when both deletes went through.
  */
 async function removeCreatedPart(
   carbon: SupabaseClient<Database>,
   { itemId, companyId }: { itemId: string; companyId: string }
-) {
-  const steps = [
+): Promise<string | null> {
+  const results = await Promise.all([
     carbon
       .from("externalIntegrationMapping")
       .delete()
@@ -2645,17 +2782,16 @@ async function removeCreatedPart(
       .eq("entityId", itemId)
       .eq("companyId", companyId),
     carbon.from("item").delete().eq("id", itemId).eq("companyId", companyId)
-  ];
-  for (const step of steps) {
-    const { error } = await step;
-    if (error) {
-      logger.error("Failed to remove a part the import could not finish", {
-        itemId,
-        error
-      });
-      return;
-    }
-  }
+  ]);
+  const failures = results.flatMap(({ error }) =>
+    error ? [error.message] : []
+  );
+  if (failures.length === 0) return null;
+  logger.error("Failed to remove a part the import could not finish", {
+    itemId,
+    failures
+  });
+  return failures.join("; ");
 }
 
 /**

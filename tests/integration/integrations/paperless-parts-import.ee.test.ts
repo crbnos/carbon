@@ -11,8 +11,11 @@
 
 import {
   createPartFromComponent,
+  finishedImportOf,
   insertOrderLines,
   insertQuoteLines,
+  mapImportedDocument,
+  markImportFinished,
   removeImportedDocument
 } from "@carbon/ee/paperless-parts";
 import { type Company, seedBatch, USER } from "@tests/helpers/company";
@@ -124,6 +127,7 @@ function seedMapping(
     entityId: string;
     externalId: string;
     integration?: string;
+    metadata?: { import: string };
   }
 ) {
   return seedBatch(company, (trx) =>
@@ -318,6 +322,22 @@ test("a part whose bill of materials fails to save is removed, so the next impor
   });
 });
 
+// A part is made inactive, so no item picker offers it half made, and is
+// activated once its bill of materials is in.
+test("a part the import makes is active once it is finished", async ({
+  client,
+  company
+}) => {
+  const { itemId } = await importBracket(client, company);
+
+  const item = await company.db
+    .selectFrom("item")
+    .select("active")
+    .where("id", "=", itemId)
+    .executeTakeFirstOrThrow();
+  expect(item).toEqual({ active: true });
+});
+
 // A part's mapping is keyed by its readableId, which another company can share.
 test("importing a part leaves another company's mapping for the same part number alone", async ({
   client,
@@ -466,3 +486,104 @@ test.for(["quote", "salesOrder"] as const)(
     expect({ documents, mappings }).toEqual({ documents: [], mappings: [] });
   }
 );
+
+// A replay trusts only a finished import whose document still exists; what an
+// unfinished or abandoned import left is removed so it imports again.
+test.for([
+  ["no mapping", { mapping: null, document: true }, "imports", true],
+  [
+    "a finished import",
+    { mapping: { import: "finished" }, document: true },
+    "finds it",
+    true
+  ],
+  [
+    "a mapping from before imports were marked",
+    { mapping: undefined, document: true },
+    "finds it",
+    true
+  ],
+  [
+    "an unfinished import",
+    { mapping: { import: "started" }, document: true },
+    "imports",
+    false
+  ],
+  [
+    "a finished import whose quote is gone",
+    { mapping: { import: "finished" }, document: false },
+    "imports",
+    false
+  ]
+] satisfies [
+  string,
+  { mapping: { import: string } | null | undefined; document: boolean },
+  "imports" | "finds it",
+  boolean
+][])(
+  "a replay of %s %s",
+  async ([, given, outcome, quoteKept], { client, company }) => {
+    const quoteId = given.document
+      ? await emptyQuote(company)
+      : `${company.prefix}-gone`;
+    if (given.mapping !== null) {
+      await seedMapping(company, {
+        entityType: "quote",
+        entityId: quoteId,
+        integration: "paperlessId",
+        externalId: `${company.prefix}-quote-uuid`,
+        ...(given.mapping ? { metadata: given.mapping } : {})
+      });
+    }
+
+    const found = await finishedImportOf(client, {
+      table: "quote",
+      externalId: `${company.prefix}-quote-uuid`,
+      companyId: company.companyId
+    });
+
+    const mappings = await company.db
+      .selectFrom("externalIntegrationMapping")
+      .select("entityId")
+      .where("integration", "=", "paperlessId")
+      .where("companyId", "=", company.companyId)
+      .execute();
+    const quotes = await company.db
+      .selectFrom("quote")
+      .select("id")
+      .where("id", "=", quoteId)
+      .execute();
+    const finds = outcome === "finds it";
+    expect({ found, mappings, quotes }).toEqual({
+      found: finds ? quoteId : null,
+      mappings: finds ? [{ entityId: quoteId }] : [],
+      quotes: quoteKept ? [{ id: quoteId }] : []
+    });
+  }
+);
+
+test("a document mapped and marked finished is what a replay finds", async ({
+  client,
+  company
+}) => {
+  const quoteId = await emptyQuote(company);
+  const target = {
+    table: "quote" as const,
+    id: quoteId,
+    companyId: company.companyId
+  };
+
+  await mapImportedDocument(client, {
+    ...target,
+    externalId: `${company.prefix}-quote-uuid`
+  });
+  await markImportFinished(client, target);
+
+  await expect(
+    finishedImportOf(client, {
+      table: "quote",
+      externalId: `${company.prefix}-quote-uuid`,
+      companyId: company.companyId
+    })
+  ).resolves.toBe(quoteId);
+});
