@@ -13,6 +13,7 @@ import {
 } from "@carbon/database";
 import { Permissions } from "@carbon/database/access";
 import { setCutoverItemCost as saveCutoverItemCost } from "@carbon/database/accounting-cutover-reads";
+import { classify } from "@carbon/database/database-error";
 import { fixedAssetStatus, MoveRefusedError } from "@carbon/database/lifecycle";
 import { Result } from "@carbon/database/postgrest";
 import { round } from "@carbon/database/precision";
@@ -2534,7 +2535,12 @@ export const updateCurrency = defineServiceFn({
           overrideRate
         }),
       catch: (cause) =>
-        new InternalError({ message: "Failed to update currency", cause })
+        classify(cause)?.constraint === "currency_bank_precision"
+          ? new RuleError({
+              message:
+                "Bank activity in this group locks the currency decimal places."
+            })
+          : new InternalError({ message: "Failed to update currency", cause })
     });
     if (updated.isErr()) return updated.error;
     if (!updated.value)

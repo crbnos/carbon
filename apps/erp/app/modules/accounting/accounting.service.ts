@@ -25633,7 +25633,8 @@ async function bankCurrencyDecimals(
     .where("company.companyGroupId", "=", ctx.company.groupId)
     .where("currency.code", "=", code)
     .where("currency.active", "=", true)
-    .$if(lockCompany, (q) => q.forShare("company"))
+    // Serialize the first bank activity with edits to the shared currency scale.
+    .forShare(lockCompany ? ["company", "currency"] : "currency")
     .executeTakeFirst();
   if (!currency)
     throw new ValidationError({

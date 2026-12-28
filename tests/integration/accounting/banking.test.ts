@@ -23,6 +23,7 @@ import {
   matchBankReconciliationLines,
   reopenBankReconciliation,
   unmatchBankReconciliationGroup,
+  updateCurrency,
   upsertBankAccount
 } from "~/modules/accounting/accounting.server";
 import {
@@ -189,6 +190,49 @@ test("a split deposit clears once, can be undone before completion and freezes t
     await unmatchBankReconciliationGroup(ctx, { ...key, matchId: matched.id })
   ).unwrap();
   expect((await deleteBankReconciliation(ctx, key)).isErr()).toBe(true);
+});
+
+test("a currency edit cannot change the precision of a completed reconciliation", async ({
+  db
+}) => {
+  const { ctx, groupId, group, key } = await openReconciliation(db);
+  (await matchBankReconciliationLines(ctx, group)).unwrap();
+  (await completeBankReconciliation(ctx, key)).unwrap();
+  const { id: currencyId, code } = await db
+    .selectFrom("currency")
+    .select(["id", "code"])
+    .where("companyGroupId", "=", groupId)
+    .where("code", "=", "USD")
+    .executeTakeFirstOrThrow();
+  const edit = (decimalPlaces: number) =>
+    updateCurrency(ctx, { currencyId, code, decimalPlaces });
+  (await edit(2)).unwrap();
+  expect(await edit(3)).toBeRefused("Rule");
+  expect(
+    (await getBankReconciliation(ctx, key)).unwrap().summary.isBalanced
+  ).toBe(true);
+});
+
+test("precision is editable until a register has an opening balance or activity", async ({
+  db
+}) => {
+  const { ctx, groupId, account } = await fixture(db);
+  const { id } = (
+    await upsertBankAccount(ctx, { ...account, openingStatementBalance: 0 })
+  ).unwrap();
+  const precision = (decimalPlaces: number) =>
+    db
+      .updateTable("currency")
+      .set({ decimalPlaces })
+      .where("companyGroupId", "=", groupId)
+      .where("code", "=", "USD")
+      .returning("id")
+      .executeTakeFirstOrThrow();
+  await precision(3);
+  (await upsertBankAccount(ctx, { ...account, id })).unwrap();
+  await expect(precision(2)).rejects.toMatchObject({
+    cause: { constraint: "currency_bank_precision" }
+  });
 });
 
 test("an inactive bank currency prevents undoing a match or reopening a statement", async ({
