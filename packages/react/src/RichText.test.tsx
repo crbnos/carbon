@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { VIDEO_EMBED_SANDBOX } from "@carbon/utils/video-embed";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { RichText } from "./RichText";
@@ -63,6 +64,14 @@ describe("RichText", () => {
       'src="https://www.loom.com/embed/abc123" title="loom" sandbox='
     );
     expect(embed('<img src=x onerror="alert(1)">')).toBe("<div></div>");
+    expect(
+      embed('<iframe src="https://evil.test/embed/abc123"></iframe>')
+    ).toBe("<div></div>");
+    expect(
+      embed('<iframe src="https://www.youtube.com/embed/a_b-1"></iframe>')
+    ).toContain(
+      `src="https://www.youtube.com/embed/a_b-1" title="youtube" sandbox="${VIDEO_EMBED_SANDBOX}"`
+    );
   });
 
   it("names a task's checkbox by the task's text", () => {
