@@ -31,11 +31,9 @@ import { useCallback, useRef, useState } from "react";
 import { LuChevronRight } from "react-icons/lu";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { useLoaderData, useParams } from "react-router";
-import z from "zod";
-import { zfd } from "zod-form-data";
 import { actionTaskStatusActions } from "~/components/ActionTasks/ActionTaskCard";
 import { getSupplier } from "~/modules/purchasing/purchasing.service";
-import { nonConformanceTaskStatus } from "~/modules/quality/quality.models";
+import { scarValidator } from "~/modules/quality/quality.models";
 import {
   setScarTaskStatus,
   updateScarTaskNotes
@@ -136,28 +134,6 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
     })
   };
 }
-
-export const scarValidator = z.object({
-  taskId: zfd.text(z.string()),
-  type: z.enum(["action"]),
-  supplierId: zfd.text(z.string()),
-  status: z.enum(nonConformanceTaskStatus).optional(),
-  content: z
-    .string()
-    .optional()
-    .transform((str, ctx) => {
-      if (!str) {
-        return;
-      }
-      try {
-        return JSON.parse(str);
-        // oxlint-disable-next-line no-unused-vars -- suppressed due to migration
-      } catch (e) {
-        ctx.addIssue({ code: "custom", message: "Invalid JSON" });
-        return z.NEVER;
-      }
-    })
-});
 
 /**
  * Unauthenticated: the share link is the only credential, so it states the
