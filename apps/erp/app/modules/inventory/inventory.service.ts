@@ -294,6 +294,7 @@ import {
   getTrackedEntityBins,
   getTrackedEntityOnHandInBin,
   getUntrackedBinStock,
+  inChunks,
   INVENTORY_VOID_BEFORE_CUTOVER_ERROR,
   invokePosting,
   type JournalLineDimensionValues,
@@ -16655,13 +16656,15 @@ export async function assertNoRejectedUntrackedLot(
 export async function removeUnpickedPutAways(
   trx: VoidGuardDb,
   companyId: string,
-  receiptId: string
+  receiptId: string | readonly string[]
 ): Promise<void> {
+  const receiptIds = typeof receiptId === "string" ? [receiptId] : receiptId;
+  if (receiptIds.length === 0) return;
   const open = await trx
     .selectFrom("stockTransfer")
     .select(["id", "stockTransferId"])
     .where("companyId", "=", companyId)
-    .where("receiptId", "=", receiptId)
+    .where("receiptId", "in", receiptIds)
     .where("status", "!=", "Completed")
     .orderBy("stockTransferId")
     .forUpdate()
@@ -16825,12 +16828,23 @@ export function buildInvoicedReceiptJournalLines({
   });
 }
 
-/** The cost of a receipt line its invoice priced: `unitPrice` is the
- *  invoice's landed cost per inventory unit, unrounded. */
-const invoicedReceiptLineCost = (line: {
-  receivedQuantity: number | null;
-  unitPrice: number;
-}): number => round((line.receivedQuantity ?? 0) * line.unitPrice);
+/** Splitting a receipt must clear exactly the cost the invoice put in WIP.
+ * Round the running landed cost of each invoice line so a fraction left
+ * by one split carries into the next. */
+function priceInvoicedReceiptLines<
+  T extends Pick<
+    Tables["receiptLine"]["Row"],
+    "lineId" | "receivedQuantity" | "unitPrice"
+  >
+>(lines: T[]) {
+  const totals = new Map<string, number>();
+  return lines.map((line) => {
+    const previous = line.lineId ? (totals.get(line.lineId) ?? 0) : 0;
+    const total = previous + (line.receivedQuantity ?? 0) * line.unitPrice;
+    if (line.lineId) totals.set(line.lineId, total);
+    return { line, cost: round(round(total) - round(previous)) };
+  });
+}
 
 /**
  * Posts a receipt its purchase invoice left in Draft, for the serial and
@@ -16983,7 +16997,7 @@ async function postInvoicedReceipt(
   const itemLedgerInserts: ItemLedgerInsert[] = [];
   const stockedLines: InvoicedReceiptLine[] = [];
   const receivedUnits: { id: string; quantity: number }[] = [];
-  for (const line of args.receiptLines) {
+  for (const { line, cost } of priceInvoicedReceiptLines(args.receiptLines)) {
     const item = line.itemId ? itemById.get(line.itemId) : undefined;
     const quantity = line.receivedQuantity ?? 0;
     if (!line.itemId || !line.lineId || !item || equals(quantity, 0)) continue;
@@ -17057,7 +17071,7 @@ async function postInvoicedReceipt(
       invoiceLineId: line.lineId,
       itemId: line.itemId,
       quantity,
-      cost: invoicedReceiptLineCost(line),
+      cost,
       replenishmentSystem: item.replenishmentSystem,
       itemPostingGroupId: args.itemPostingGroupByItem.get(line.itemId) ?? null,
       locationId: line.locationId
@@ -17270,11 +17284,11 @@ export async function voidInvoicedReceipts(
     .where("documentType", "=", "Purchase Receipt")
     .where("documentId", "in", receiptIds)
     .execute();
-  const ownPostings = receipts.filter((receipt) =>
-    stock.some((entry) => entry.documentId === receipt.id)
-  );
+  const stocked = new Set(stock.map((entry) => entry.documentId));
+  const ownPostings = receipts.filter((receipt) => stocked.has(receipt.id));
 
   if (ownPostings.length > 0) {
+    const postedIds = ownPostings.map((receipt) => receipt.id);
     const reversingStock = stock.map((entry) => ({
       postingDate: today,
       itemId: entry.itemId,
@@ -17295,20 +17309,14 @@ export async function voidInvoicedReceipts(
     }));
     const received = await trx
       .selectFrom("receiptLine")
-      .select(["itemId", "receivedQuantity", "unitPrice"])
+      .select(["itemId", "lineId", "receivedQuantity", "unitPrice"])
       .where("companyId", "=", companyId)
-      .where(
-        "receiptId",
-        "in",
-        ownPostings.map((receipt) => receipt.id)
-      )
+      .where("receiptId", "in", postedIds)
       .execute();
     const stockedItems = new Set(stock.map((entry) => entry.itemId));
 
     await refusingHeldStock(async () => {
-      for (const receipt of ownPostings) {
-        await removeUnpickedPutAways(trx, companyId, receipt.id);
-      }
+      await removeUnpickedPutAways(trx, companyId, postedIds);
       await assertReceivedStockOnHand(
         trx,
         companyId,
@@ -17317,13 +17325,13 @@ export async function voidInvoicedReceipts(
       );
       await applyAverageCostChanges(trx, {
         companyId,
-        changes: received.flatMap((line) =>
+        changes: priceInvoicedReceiptLines(received).flatMap(({ line, cost }) =>
           line.itemId && stockedItems.has(line.itemId)
             ? [
                 {
                   itemId: line.itemId,
                   quantity: -(line.receivedQuantity ?? 0),
-                  value: -invoicedReceiptLineCost(line)
+                  value: -cost
                 }
               ]
             : []
@@ -17333,25 +17341,20 @@ export async function voidInvoicedReceipts(
         await trx.insertInto("itemLedger").values(rows).execute();
       }
     });
-    for (const receipt of ownPostings) {
-      await reverseInvoicedReceiptJournal(trx, { ...args, receipt });
-      await drainVoidedReceiptUnits(trx, {
-        companyId,
-        userId,
-        invoiceId,
-        today,
-        receipt,
-        trackedEntityIds: [
-          ...new Set(
-            stock.flatMap((entry) =>
-              entry.documentId === receipt.id && entry.trackedEntityId
-                ? [entry.trackedEntityId]
-                : []
-            )
-          )
-        ]
-      });
+    await reverseInvoicedReceiptJournals(trx, {
+      ...args,
+      receipts: ownPostings
+    });
+    const receiptByUnit = new Map<string, string>();
+    for (const { trackedEntityId, documentId } of stock) {
+      if (trackedEntityId && documentId)
+        receiptByUnit.set(trackedEntityId, documentId);
     }
+    await drainVoidedReceiptUnits(trx, {
+      ...args,
+      receipts: ownPostings,
+      receiptByUnit
+    });
   }
 
   await trx
@@ -17383,6 +17386,7 @@ export async function receivedValueOfInvoicedReceipts(
     )
     .select([
       "item.id as itemId",
+      "receiptLine.lineId",
       "receiptLine.receivedQuantity",
       "receiptLine.unitPrice"
     ])
@@ -17391,11 +17395,8 @@ export async function receivedValueOfInvoicedReceipts(
     .where("item.itemTrackingType", "!=", "Non-Inventory")
     .execute();
   const byItem = new Map<string, number>();
-  for (const line of lines) {
-    byItem.set(
-      line.itemId,
-      (byItem.get(line.itemId) ?? 0) + invoicedReceiptLineCost(line)
-    );
+  for (const { line, cost } of priceInvoicedReceiptLines(lines)) {
+    byItem.set(line.itemId, (byItem.get(line.itemId) ?? 0) + cost);
   }
   return [...byItem].map(([itemId, cost]) => ({ itemId, cost }));
 }
@@ -17470,7 +17471,7 @@ export async function postedReceiptsOfInvoice(
     .execute();
 }
 
-async function reverseInvoicedReceiptJournal(
+async function reverseInvoicedReceiptJournals(
   trx: Transaction<KyselyDatabase>,
   args: {
     companyId: string;
@@ -17478,57 +17479,73 @@ async function reverseInvoicedReceiptJournal(
     today: string;
     postingStatus: AutomaticJournalStatus;
     accountingPeriodId: string | null;
-    receipt: { id: string; receiptId: string };
+    receipts: { id: string; receiptId: string }[];
   }
 ): Promise<void> {
-  const { companyId, userId, receipt } = args;
+  const { companyId, userId } = args;
   const originals = await documentJournalLines(trx, companyId, {
-    documentId: receipt.id,
+    documentId: args.receipts.map((receipt) => receipt.id),
     documentType: "Receipt"
   });
   if (originals.length === 0) return;
-  const journal = await trx
-    .insertInto("journal")
-    .values({
-      journalEntryId: await sequence.getNextSequence(
-        trx,
-        "journalEntry",
-        companyId
-      ),
+  const booked = new Set(originals.map((line) => line.documentId));
+  const receipts = args.receipts.filter((receipt) => booked.has(receipt.id));
+  const numbers = await sequence.getNextSequences(
+    trx,
+    "journalEntry",
+    companyId,
+    receipts.length
+  );
+  const journals = await inChunks(
+    receipts.map((receipt, index) => ({
+      journalEntryId: numbers[index]!,
       accountingPeriodId: args.accountingPeriodId,
       description: `VOID Purchase Receipt ${receipt.receiptId}`,
       postingDate: args.today,
       companyId,
-      sourceType: "Purchase Receipt",
+      sourceType: "Purchase Receipt" as const,
       status: args.postingStatus,
       postedAt: datetime.timestamp(),
       postedBy: userId,
       createdBy: userId
-    })
-    .returning("id")
-    .executeTakeFirstOrThrow();
+    })),
+    (rows) =>
+      trx
+        .insertInto("journal")
+        .values(rows)
+        .returning(["id", "journalEntryId"])
+        .execute()
+  );
+  // Match the allocated numbers even if RETURNING reorders the headers.
+  const byNumber = new Map(
+    journals.map((journal) => [journal.journalEntryId, journal.id])
+  );
+  const journalByReceipt = new Map(
+    receipts.map((receipt, index) => [
+      receipt.id,
+      byNumber.get(numbers[index]!)!
+    ])
+  );
   const ids = await allocateJournalLineIds(trx, originals.length);
-  await trx
-    .insertInto("journalLine")
-    .values(
-      originals.map((line, index) => ({
-        id: ids[index]!,
-        journalId: journal.id,
-        accountId: line.accountId,
-        accountDefaultRole: line.accountDefaultRole,
-        accrual: line.accrual,
-        description: `VOID: ${line.description ?? ""}`,
-        amount: -line.amount,
-        quantity: -line.quantity,
-        documentType: line.documentType,
-        documentId: line.documentId,
-        externalDocumentId: line.externalDocumentId,
-        documentLineReference: line.documentLineReference,
-        journalLineReference: line.journalLineReference,
-        companyId
-      }))
-    )
-    .execute();
+  await inChunks(
+    originals.map((line, index) => ({
+      id: ids[index]!,
+      journalId: journalByReceipt.get(line.documentId!)!,
+      accountId: line.accountId,
+      accountDefaultRole: line.accountDefaultRole,
+      accrual: line.accrual,
+      description: `VOID: ${line.description ?? ""}`,
+      amount: -line.amount,
+      quantity: -line.quantity,
+      documentType: line.documentType,
+      documentId: line.documentId,
+      externalDocumentId: line.externalDocumentId,
+      documentLineReference: line.documentLineReference,
+      journalLineReference: line.journalLineReference,
+      companyId
+    })),
+    (rows) => trx.insertInto("journalLine").values(rows).execute()
+  );
   await copyJournalLineDimensions(trx, {
     companyId,
     reversals: originals.map((line, index) => ({
@@ -17547,52 +17564,59 @@ async function drainVoidedReceiptUnits(
     userId: string;
     invoiceId: string;
     today: string;
-    receipt: { id: string; receiptId: string };
-    trackedEntityIds: string[];
+    receipts: { id: string; receiptId: string }[];
+    receiptByUnit: ReadonlyMap<string, string>;
   }
 ): Promise<void> {
-  const { companyId, userId, today, receipt, trackedEntityIds } = args;
-  if (trackedEntityIds.length === 0) return;
+  const { companyId, userId, today, receiptByUnit } = args;
+  if (receiptByUnit.size === 0) return;
   const units = await trx
     .selectFrom("trackedEntity")
     .select(["id", "quantity", "status"])
     .where("companyId", "=", companyId)
-    .where("id", "in", trackedEntityIds)
+    .where("id", "in", [...receiptByUnit.keys()])
+    .orderBy("id")
     .forUpdate()
     .execute();
-  const activity = await trx
-    .insertInto("trackedActivity")
-    .values({
-      type: "Void Receipt",
-      sourceDocument: "Receipt",
-      sourceDocumentId: receipt.id,
-      sourceDocumentReadableId: receipt.receiptId,
-      attributes: {
-        "Purchase Invoice": args.invoiceId,
-        Receipt: receipt.id,
-        Employee: userId
-      },
+  const tracked = new Set(receiptByUnit.values());
+  const activities = await inChunks(
+    args.receipts
+      .filter((receipt) => tracked.has(receipt.id))
+      .map((receipt) => ({
+        type: "Void Receipt",
+        sourceDocument: "Receipt",
+        sourceDocumentId: receipt.id,
+        sourceDocumentReadableId: receipt.receiptId,
+        attributes: {
+          "Purchase Invoice": args.invoiceId,
+          Receipt: receipt.id,
+          Employee: userId
+        },
+        companyId,
+        createdBy: userId,
+        createdAt: today
+      })),
+    (rows) =>
+      trx
+        .insertInto("trackedActivity")
+        .values(rows)
+        .returning(["id", "sourceDocumentId"])
+        .execute()
+  );
+  const activityByReceipt = new Map(
+    activities.map((activity) => [activity.sourceDocumentId, activity.id])
+  );
+  await inChunks(
+    units.map((unit) => ({
+      trackedActivityId: activityByReceipt.get(receiptByUnit.get(unit.id)!)!,
+      trackedEntityId: unit.id,
+      quantity: unit.quantity,
       companyId,
       createdBy: userId,
       createdAt: today
-    })
-    .returning("id")
-    .executeTakeFirstOrThrow();
-  for (const rows of chunked(units)) {
-    await trx
-      .insertInto("trackedActivityInput")
-      .values(
-        rows.map((unit) => ({
-          trackedActivityId: activity.id,
-          trackedEntityId: unit.id,
-          quantity: unit.quantity,
-          companyId,
-          createdBy: userId,
-          createdAt: today
-        }))
-      )
-      .execute();
-  }
+    })),
+    (rows) => trx.insertInto("trackedActivityInput").values(rows).execute()
+  );
   const isQualityMarker = (status: string) =>
     status === "Scrapped" || status === "Rejected";
   await updateRowsById(

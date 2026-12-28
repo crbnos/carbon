@@ -24175,9 +24175,7 @@ async function reverseDocumentStock(
     const receiptsWithStock = receiptIds.filter((id) =>
       rows.some((row) => row.documentId === id)
     );
-    for (const receiptId of receiptsWithStock) {
-      await removeUnpickedPutAways(tx as Trx, companyId, receiptId);
-    }
+    await removeUnpickedPutAways(tx as Trx, companyId, receiptsWithStock);
     if (rows.length === 0) return;
 
     const net = new Map<

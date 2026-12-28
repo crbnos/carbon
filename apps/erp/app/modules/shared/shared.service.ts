@@ -17543,7 +17543,7 @@ type DocumentType = Database["public"]["Enums"]["journalLineDocumentType"];
 /** What narrows the lines. Every field set must match; an empty list matches
  *  nothing. */
 export type DocumentJournalLineFilter = {
-  documentId?: string;
+  documentId?: string | readonly string[];
   documentType?: DocumentType | readonly DocumentType[];
   documentLineReference?: readonly string[];
   journalId?: readonly string[];
@@ -17557,11 +17557,13 @@ export async function documentJournalLines(
   filter: DocumentJournalLineFilter
 ): Promise<Selectable<KyselyDatabase["journalLine"]>[]> {
   const lists = [
+    filter.documentId,
+    filter.documentType,
     filter.documentLineReference,
     filter.journalId,
     filter.journalLineReference
   ];
-  if (lists.some((list) => list !== undefined && list.length === 0)) {
+  if (lists.some((list) => Array.isArray(list) && list.length === 0)) {
     return [];
   }
   let query = db
@@ -17574,8 +17576,10 @@ export async function documentJournalLines(
     .selectAll("journalLine")
     .where("journalLine.companyId", "=", companyId)
     .where("journal.status", "in", [...DOCUMENT_JOURNAL_STATUSES]);
-  if (filter.documentId !== undefined) {
+  if (typeof filter.documentId === "string") {
     query = query.where("journalLine.documentId", "=", filter.documentId);
+  } else if (filter.documentId !== undefined) {
+    query = query.where("journalLine.documentId", "in", filter.documentId);
   }
   if (typeof filter.documentType === "string") {
     query = query.where("journalLine.documentType", "=", filter.documentType);
