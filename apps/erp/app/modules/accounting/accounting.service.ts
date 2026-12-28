@@ -18213,10 +18213,10 @@ export async function postReimbursementJournal(
     valueId: string;
     companyId: string;
   }[] = [];
-  built.journalLines.forEach((journalLine, index) => {
+  for (const [index, journalLine] of built.journalLines.entries()) {
     const sourceLine = lines[index];
     // The trailing payable leg is a control account and carries no coding.
-    if (!sourceLine) return;
+    if (!sourceLine) continue;
     const journalLineId = journalLineIds[index];
     if (!journalLineId) {
       throw new Error("Failed to map reimbursement journal line");
@@ -18242,7 +18242,7 @@ export async function postReimbursementJournal(
         companyId
       });
     }
-  });
+  }
   if (dimensionRows.length) {
     await trx
       .insertInto("journalLineDimension")
