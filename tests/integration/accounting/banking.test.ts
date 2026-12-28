@@ -12,9 +12,11 @@ import {
   completeBankReconciliation,
   createBankReconciliation,
   deleteBankReconciliation,
+  deleteBankStatementImport,
   getBankAccounts,
   getBankReconciliation,
   getBankReconciliations,
+  getRemovableBankStatementImports,
   importBankStatementFile,
   importBankStatementLines,
   importOpeningUnclearedBankItems,
@@ -962,4 +964,172 @@ test("an import refuses other companies, non-bank IDs, wrong denominations and a
       ).isErr()
     ).toBe(true);
   }
+});
+
+test("file previews show the dates and signed amounts that will enter the register, and refuse ambiguous ISO dates", async ({
+  db
+}) => {
+  const { ctx, account, today } = await fixture(db);
+  const { id: bankAccountId } = (
+    await upsertBankAccount(ctx, account)
+  ).unwrap();
+  const file = {
+    bankAccountId,
+    format: "CSV" as const,
+    csvMapping: {
+      dateColumn: "Date",
+      amountColumn: "Amount",
+      dateFormat: "ISO" as const,
+      amountSignConvention: "inverted" as const
+    },
+    content: `Date,Amount\n${today},15.52`
+  };
+  for (const dryRun of [true, false]) {
+    expect(
+      await importBankStatementFile(ctx, {
+        ...file,
+        dryRun,
+        content: "Date,Amount\n03/04/2026,15.52"
+      })
+    ).toBeRefused("Validation");
+  }
+  const result = (
+    await importBankStatementFile(ctx, { ...file, dryRun: true })
+  ).unwrap();
+  expect(result).toMatchObject({
+    imported: 1,
+    preview: [{ transactionDate: today, amount: -15.52 }]
+  });
+  (await importBankStatementFile(ctx, { ...file, dryRun: false })).unwrap();
+  expect(
+    (await getRemovableBankStatementImports(ctx, {})).unwrap()
+  ).toMatchObject([
+    {
+      bankAccountId,
+      importedLineCount: 1,
+      createdAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT/),
+      startDate: today,
+      endDate: today,
+      amount: -15.52
+    }
+  ]);
+});
+
+test("only one undo can remove an unmatched file and release its transaction IDs for correction", async ({
+  db,
+  as
+}) => {
+  const { ctx, account, today } = await fixture(db);
+  const { id: bankAccountId } = (
+    await upsertBankAccount(ctx, account)
+  ).unwrap();
+  const file = {
+    bankAccountId,
+    format: "CSV" as const,
+    csvMapping: {
+      dateColumn: "Date",
+      amountColumn: "Amount",
+      externalIdColumn: "ID"
+    },
+    content: `Date,Amount,ID\n${today},10,A\n${today},30,B`,
+    dryRun: false
+  };
+  const imported = (await importBankStatementFile(ctx, file)).unwrap();
+  const key = { bankAccountId, bankStatementId: imported.bankStatementId! };
+  const corrected = { ...file, content: file.content.replace("10,A", "20,A") };
+  expect(await importBankStatementFile(ctx, corrected)).toBeRefused("Conflict");
+  expect(await deleteBankStatementImport(as.employee({}), key)).toBeRefused(
+    "Forbidden"
+  );
+  expect(
+    await deleteBankStatementImport((await fixture(db)).ctx, key)
+  ).toBeRefused("NotFound");
+  const attempts = await Promise.all([
+    deleteBankStatementImport(ctx, key),
+    deleteBankStatementImport(ctx, key)
+  ]);
+  expect(attempts.filter((result) => result.isOk())).toHaveLength(1);
+  expect((await getRemovableBankStatementImports(ctx, {})).unwrap()).toEqual(
+    []
+  );
+  expect(
+    (await importBankStatementFile(ctx, corrected)).unwrap()
+  ).toMatchObject({
+    imported: 2,
+    skipped: 0
+  });
+});
+
+test("undo rejects feeds and keeps every line of a partly matched file", async ({
+  db
+}) => {
+  const { ctx, key, group, today, line } = await openReconciliation(db);
+  const { bankAccountId } = key;
+  const feed = (
+    await importBankStatementLines(ctx, {
+      bankAccountId,
+      dryRun: false,
+      lines: [{ ...line, externalId: "feed" }]
+    })
+  ).unwrap();
+  const undo = (bankStatementId: string) =>
+    deleteBankStatementImport(ctx, { bankAccountId, bankStatementId });
+  expect((await undo(feed.bankStatementId!)).isErr()).toBe(true);
+  const file = {
+    bankAccountId,
+    dryRun: false,
+    format: "CSV" as const,
+    csvMapping: { dateColumn: "Date", amountColumn: "Amount" },
+    content: `Date,Amount\n${today},100\n${today},20`
+  };
+  const imported = (await importBankStatementFile(ctx, file)).unwrap();
+  const detail = (await getBankReconciliation(ctx, key)).unwrap();
+  const statementLineIds = [
+    detail.statementLines.find((row) => row.amount === 100)!.id
+  ];
+  (
+    await matchBankReconciliationLines(ctx, { ...group, statementLineIds })
+  ).unwrap();
+  expect((await getRemovableBankStatementImports(ctx, {})).unwrap()).toEqual(
+    []
+  );
+  expect((await undo(imported.bankStatementId!)).isErr()).toBe(true);
+  expect((await importBankStatementFile(ctx, file)).unwrap()).toMatchObject({
+    imported: 0,
+    skipped: 2
+  });
+});
+
+test("closing a period after a file upload prevents undo even with a stale preview", async ({
+  db
+}) => {
+  const { ctx, companyId, key, today } = await openReconciliation(db);
+  const { bankAccountId } = key;
+  const file = {
+    bankAccountId,
+    dryRun: false,
+    format: "CSV" as const,
+    csvMapping: { dateColumn: "Date", amountColumn: "Amount" },
+    content: `Date,Amount\n${today},25`
+  };
+  const result = (await importBankStatementFile(ctx, file)).unwrap();
+  expect(
+    (await getRemovableBankStatementImports(ctx, {})).unwrap()
+  ).toHaveLength(1);
+  await db
+    .updateTable("accountingPeriod")
+    .set({ closeStatus: "Closed" })
+    .where("companyId", "=", companyId)
+    .where("endDate", "=", today)
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  expect((await getRemovableBankStatementImports(ctx, {})).unwrap()).toEqual(
+    []
+  );
+  expect(
+    await deleteBankStatementImport(ctx, {
+      bankAccountId,
+      bankStatementId: result.bankStatementId!
+    })
+  ).toBeRefused("Rule");
 });

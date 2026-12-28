@@ -81,6 +81,27 @@ A sales invoice line separates shipping, tax, and merchandise.
 
 Line shipping and its share of header-level shipping credit **Shipping Revenue**. Tax credits **Tax Received**. Merchandise and add-ons credit **Sales**. Posting fails if Sales and Shipping Revenue use the same account. Carbon's standard chart uses **4050 "Shipping Revenue"** under Revenue. Companies joining an existing group inherit the group's shipping default.
 
+## Bank accounts and reconciliation
+
+In **Accounting → Banking → Bank Accounts**, create a register for each company bank or credit card account. Choose an active **Bank**, **Cash** or **Credit Card** posting account. Each register uses the company's base currency.
+
+1. Enter the **Opening Statement Date** and **Opening Statement Balance** from the last statement you have already reconciled. For a credit card, enter an amount you owe as a negative balance. Check the account and opening figures before you import. Activity locks these fields.
+2. Select **Import Statement** and choose the register. Upload a CSV, OFX, QFX, QBO, camt.053, BAI2 or MT940 file for one account. A file can contain up to 5,000 transactions and be up to 2 MB.
+3. For CSV, map the columns and check **Date Format** and **Positive Amounts**. Choose **Withdrawals or charges** if a positive amount on the file means money out. With **YYYY-MM-DD**, enter March 4 as `2026-03-04`.
+4. Select **Preview**. Check the account, the first new dates and amounts, and the counts of new and skipped transactions. A last-four match alone cannot identify an account with certainty. Select **Import Statement**.
+5. In **Bank Reconciliations**, start a reconciliation with the statement date and ending balance. For the first reconciliation on existing books, use **Select Outstanding Opening Items** to carry forward all checks and deposits still outstanding on the opening date. The selection must explain the entire opening difference. Carbon uses the original postings.
+6. Select matching bank and ledger lines, then **Match Selected**. One deposit can match several receipts. To correct a match, open **Matched Groups** and select **Unmatch**. When every bank line is matched and both differences are zero, select **Complete Reconciliation**.
+
+### Correct an import
+
+With Full access to Bank Reconciliations, open **Import Statement** and select the bank before choosing a file. Expand **Undo a statement import**, verify the dates and total, then select **Undo Import** and **Remove Import**. Upload the corrected file. Carbon removes only the rows that file added. Skipped duplicates and feed transactions stay in place.
+
+All imported lines must be unmatched and outside completed reconciliations and closed periods. You can reopen only the latest completed reconciliation, and only if it covers no closed period. Deleting a draft reconciliation leaves imported transactions in the register.
+
+### Opening items before activation
+
+If you use the API to stage outstanding checks or deposits, set the opening statement date to the day before an eligible [accounting start date](#setting-up-accounting). In `importOpeningUnclearedBankItems`, preview with `dryRun` set to true. To correct the register before activation, use Full access and set `replaceStagedItems` to true. Send the complete replacement list in `items`, or an empty list to clear it. Submit with `dryRun` set to false to apply the change.
+
 ## Tax codes
 
 A <Term>tax code</Term> is a named tax treatment, such as "TX – Houston". It holds one or more <Term id="tax-component">tax components</Term>, one for each rate that applies: a state rate and a city rate, for example. Each component has its own **"Authority"**, **"Rate"**, **"Recoverable"** percent and **"Effective"** / **"Expires"** dates. A **"Compound"** component also taxes the tax of the components before it.

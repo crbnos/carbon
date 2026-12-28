@@ -53,23 +53,34 @@ test.describe("accounting.activation", () => {
     await dialog.press("Save", { saves: true });
     await ui.sees("Operating");
 
-    await app.goto("/x/accounting/bank-accounts/import");
     const [year, month, day] = inDays(0).split("-");
-    await dialog.attach("Upload statement", {
-      name: "deposit.csv",
-      mimeType: "text/csv",
-      buffer: Buffer.from(
-        `Date,Amount,Account\n${month}/${day}/${year},500.00,00001234\n`
-      )
-    });
-    await dialog.type("Account Number or IBAN", "Account");
-    await dialog.press("Preview");
-    await dialog.sees(
-      /Only the last four digits matched/,
-      /New transactions.*1/
-    );
-    await dialog.press("Import Statement", { saves: true });
+    const upload = async (amount: number) => {
+      await app.goto("/x/accounting/bank-accounts/import");
+      await dialog.attach("Upload statement", {
+        name: "deposit.csv",
+        mimeType: "text/csv",
+        buffer: Buffer.from(
+          `Date,Amount,Account\n${month}/${day}/${year},${amount}.00,00001234\n`
+        )
+      });
+      await dialog.type("Account Number or IBAN", "Account");
+      await dialog.press("Preview");
+      await dialog.sees(
+        /Only the last four digits matched/,
+        /New transactions.*1/,
+        "First new transactions",
+        new RegExp(String(amount))
+      );
+      await dialog.press("Import Statement", { saves: true });
+      await ui.sees("Operating");
+    };
+    await upload(450);
+    await app.goto("/x/accounting/bank-accounts/import");
+    await dialog.press("Undo a statement import");
+    await dialog.press("Undo Import");
+    await ui.press("Remove Import", { saves: true });
     await ui.sees("Operating");
+    await upload(500);
 
     await app.goto("/x/settings/company");
     await ui.sees("A company bank register has an opening balance or activity");

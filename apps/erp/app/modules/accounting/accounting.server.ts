@@ -61,6 +61,8 @@ import {
   newBankReconciliationInput,
   bankStatementLinesInput,
   bankStatementFileInput,
+  bankStatementImportKey,
+  undoBankStatementGate,
   defaultAccountValidator,
   distinctIntercompanyAccounts,
   fixedAssetClassValidator,
@@ -360,6 +362,29 @@ export const importBankStatementFile = defineServiceFn({
   ),
   async run(ctx, input) {
     return ctx.transaction((tx) => service.importBankStatement(tx, input));
+  }
+});
+
+/** List file imports that can still be undone in the upload drawer. */
+export const getRemovableBankStatementImports = defineServiceFn({
+  input: z.object({}),
+  permission: undoBankStatementGate,
+  async run(ctx) {
+    return service.getRemovableBankStatementImports(
+      ctx.asSystem.pg,
+      ctx.company.id
+    );
+  }
+});
+
+/** Undo a file upload while every imported transaction is still unmatched. */
+export const deleteBankStatementImport = defineServiceFn({
+  input: bankStatementImportKey,
+  permission: undoBankStatementGate,
+  async run(ctx, input) {
+    return ctx.transaction((tx) =>
+      service.deleteBankStatementImport(tx, input)
+    );
   }
 });
 

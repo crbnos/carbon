@@ -360,6 +360,7 @@ import type {
   newBankReconciliationInput,
   bankStatementLinesInput,
   bankStatementFileInput,
+  bankStatementImportKey,
   costCenterValidator,
   currencyValidator,
   defaultAccountValidator,
@@ -25747,6 +25748,13 @@ export async function importBankStatement(
   }
   const summary = {
     ...(file && { accountVerification: file.accountVerification }),
+    ...(file &&
+      dryRun && {
+        preview: pending.slice(0, 5).map(({ transactionDate, amount }) => ({
+          transactionDate,
+          amount
+        }))
+      }),
     imported: pending.length,
     skipped: lines.length - pending.length
   };
@@ -25792,6 +25800,113 @@ export async function importBankStatement(
       message: "Some bank transactions could not be imported."
     });
   return { status: "committed", ...summary, bankStatementId };
+}
+
+function removableBankStatements(db: Db, companyId: string) {
+  return (
+    db
+      .selectFrom("bankStatement as s")
+      .innerJoin("bankStatementLine as l", (join) =>
+        join
+          .onRef("l.companyId", "=", "s.companyId")
+          .onRef("l.bankAccountId", "=", "s.bankAccountId")
+          .onRef("l.bankStatementId", "=", "s.id")
+      )
+      .where("s.companyId", "=", companyId)
+      .where("s.statementSource", "=", "Import")
+      .where("l.matchStatus", "=", "Unmatched")
+      .where(({ not, exists, selectFrom }) =>
+        not(
+          exists(
+            selectFrom("accountingPeriod as p")
+              .select("p.id")
+              .whereRef("p.companyId", "=", "l.companyId")
+              .whereRef("p.startDate", "<=", "l.transactionDate")
+              .whereRef("p.endDate", ">=", "l.transactionDate")
+              .where((eb) =>
+                eb.or([
+                  eb("p.closeStatus", "=", "Closed"),
+                  eb("p.closedAt", "is not", null)
+                ])
+              )
+          )
+        )
+      )
+      .where(({ not, exists, selectFrom }) =>
+        not(
+          exists(
+            selectFrom("bankReconciliation as r")
+              .select("r.id")
+              .whereRef("r.companyId", "=", "l.companyId")
+              .whereRef("r.bankAccountId", "=", "l.bankAccountId")
+              .whereRef("r.statementDate", ">=", "l.transactionDate")
+              .where("r.status", "=", "Completed")
+          )
+        )
+      )
+      .groupBy(["s.companyId", "s.id", "l.currencyCode"])
+      // Reject the whole file if any line is missing, matched or closed.
+      .having(sql<boolean>`count(*) = s."importedLineCount"`)
+      .select([
+        "s.id",
+        "s.bankAccountId",
+        // The pg driver otherwise returns a Date, but DateTime expects ISO text.
+        sql<string>`to_json(s."createdAt")`.as("createdAt"),
+        "s.format",
+        "s.importedLineCount",
+        sql<string>`min(l."transactionDate")::text`.as("startDate"),
+        sql<string>`max(l."transactionDate")::text`.as("endDate"),
+        sql<number>`sum(l.amount)`.as("amount"),
+        "l.currencyCode"
+      ])
+  );
+}
+
+export function getRemovableBankStatementImports(db: Db, companyId: string) {
+  return removableBankStatements(db, companyId)
+    .orderBy("s.createdAt", "desc")
+    .orderBy("s.id")
+    .execute();
+}
+
+export async function deleteBankStatementImport(
+  ctx: ServiceContext,
+  { bankAccountId, bankStatementId }: z.infer<typeof bankStatementImportKey>
+) {
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  await lockPeriodLifecycle(db, companyId);
+  await lockBankAccount(ctx, bankAccountId);
+  const statement = await removableBankStatements(db, companyId)
+    .where("s.bankAccountId", "=", bankAccountId)
+    .where("s.id", "=", bankStatementId)
+    .executeTakeFirst();
+  if (!statement)
+    throw new RuleError({
+      message:
+        "Only fully unmatched file imports outside closed periods and completed reconciliations can be removed."
+    });
+  const deleted = await db
+    .deleteFrom("bankStatementLine")
+    .where("companyId", "=", companyId)
+    .where("bankAccountId", "=", bankAccountId)
+    .where("bankStatementId", "=", bankStatementId)
+    .where("matchStatus", "=", "Unmatched")
+    .returning("id")
+    .execute();
+  if (deleted.length !== statement.importedLineCount)
+    throw new ConflictError({
+      message: "The imported transactions have changed."
+    });
+  return db
+    .deleteFrom("bankStatement")
+    .where("companyId", "=", companyId)
+    .where("bankAccountId", "=", bankAccountId)
+    .where("id", "=", bankStatementId)
+    .where("statementSource", "=", "Import")
+    .where("importedLineCount", "=", statement.importedLineCount)
+    .returning("id")
+    .executeTakeFirstOrThrow();
 }
 
 type BankReconciliationKey = z.infer<typeof bankReconciliationInput>;

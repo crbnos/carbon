@@ -107,9 +107,20 @@ export const bankStatementFileInput = z.object({
       accountNumberColumn: statementColumn.optional(),
       checkNumberColumn: statementColumn.optional(),
       referenceColumn: statementColumn.optional(),
+      amountSignConvention: z.enum(["standard", "inverted"]).optional(),
       dateFormat: z.enum(["ISO", "MDY", "DMY"]).optional()
     })
     .optional()
+});
+
+export const undoBankStatementGate = Permissions.all(
+  Permissions.Accounting.BankReconciliation.Full,
+  Permissions.Accounting.CompanyBankAccounts.View
+);
+
+export const bankStatementImportKey = z.object({
+  bankAccountId: bankStatementFileInput.shape.bankAccountId,
+  bankStatementId: z.string().min(1)
 });
 
 const csvColumns = bankStatementFileInput.shape.csvMapping.unwrap();

@@ -2,9 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { respond } from "@carbon/api/carbon.server";
+import { dataOrThrow, respond } from "@carbon/api/carbon.server";
 import { authorize } from "@carbon/auth/auth.server";
-import { Permissions } from "@carbon/database/access";
+import { holdsGate, Permissions } from "@carbon/database/access";
 import type { ParsedBankStatement } from "@carbon/database/banking/parse-statement";
 import { useControlField, ValidatedForm, validator } from "@carbon/form";
 import { useAction } from "@carbon/query";
@@ -12,6 +12,9 @@ import {
   Alert,
   AlertTitle,
   Button,
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
   Drawer,
   DrawerBody,
   DrawerContent,
@@ -25,12 +28,18 @@ import {
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
-import { LuFileUp, LuTriangleAlert } from "react-icons/lu";
+import { LuChevronRight, LuFileUp, LuTriangleAlert } from "react-icons/lu";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { useSearchParams } from "react-router";
+import { useLoaderData, useSearchParams } from "react-router";
+import { DateTime } from "~/components";
 import { Combobox, Hidden, Input, Select, Submit } from "~/components/Form";
-import { usePermissions, useRouteData } from "~/hooks";
-import { bankStatementFormValidator } from "~/modules/accounting/accounting.models";
+import { Confirm } from "~/components/Modals";
+import Money from "~/components/Money";
+import { useDrawerItem, usePermissions, useRouteData } from "~/hooks";
+import {
+  bankStatementFormValidator,
+  undoBankStatementGate
+} from "~/modules/accounting/accounting.models";
 import { moduleMeta } from "~/utils/meta";
 import { path } from "~/utils/path";
 import type { loader as accountsLoader } from "./bank-accounts";
@@ -38,14 +47,16 @@ import type { loader as accountsLoader } from "./bank-accounts";
 export const meta = moduleMeta("Import Bank Statement");
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  await authorize(
+  const { api, permissions, companyId } = await authorize(
     request,
     Permissions.all(
       Permissions.Accounting.CompanyBankAccounts.View,
       Permissions.Accounting.BankReconciliation.Create
     )
   );
-  return null;
+  return holdsGate(permissions, undoBankStatementGate, companyId)
+    ? dataOrThrow(await api.accounting.getRemovableBankStatementImports({}))
+    : [];
 }
 
 export async function action(args: ActionFunctionArgs) {
@@ -64,6 +75,7 @@ export async function action(args: ActionFunctionArgs) {
     return {
       imported,
       skipped,
+      preview: result.data.preview ?? [],
       accountVerification: result.data.accountVerification,
       bankAccountId: statement.bankAccountId,
       format: statement.format
@@ -73,6 +85,8 @@ export async function action(args: ActionFunctionArgs) {
     message: `Bank statement imported. New transactions: ${imported}. Skipped: ${skipped}.`
   });
 }
+
+type RemovableImport = Awaited<ReturnType<typeof loader>>[number];
 
 const formats = bankStatementFormValidator.shape.format.options;
 const formatNames = {
@@ -86,6 +100,7 @@ const formatNames = {
 export default function ImportBankStatementRoute() {
   const { t } = useLingui();
   const [params] = useSearchParams();
+  const undo = useDrawerItem<RemovableImport>();
   const dialog = useRouteDialog(path.to.companyBankAccounts);
   const permissions = usePermissions();
   const data = useRouteData<Awaited<ReturnType<typeof accountsLoader>>>(
@@ -105,8 +120,10 @@ export default function ImportBankStatementRoute() {
     format: (typeof formats)[number];
     imported: number;
     skipped: number;
+    preview: { transactionDate: string; amount: number }[];
   } | null>(null);
   const fetcher = useAction<typeof action>({ onSuccess: setReview });
+  const reviewBank = banks.find((bank) => bank.id === review?.bankAccountId);
 
   return (
     <Drawer
@@ -128,6 +145,7 @@ export default function ImportBankStatementRoute() {
             csvMapping: {
               dateColumn: "Date",
               amountColumn: "Amount",
+              amountSignConvention: "standard",
               dateFormat: "MDY"
             }
           }}
@@ -152,6 +170,7 @@ export default function ImportBankStatementRoute() {
                   }))}
                   emptyMessage={t`No active bank accounts`}
                 />
+                {!file && <RemovableImports onUndo={undo.open} />}
                 <Select
                   name="format"
                   label={t`File Format`}
@@ -197,9 +216,7 @@ export default function ImportBankStatementRoute() {
             </fieldset>
             {review && (
               <VStack spacing={2}>
-                <p className="font-medium">
-                  {banks.find((bank) => bank.id === review.bankAccountId)?.name}
-                </p>
+                <p className="font-medium">{reviewBank?.name}</p>
                 <p className="break-all">
                   {file?.name} · {formatNames[review.format]}
                 </p>
@@ -219,6 +236,27 @@ export default function ImportBankStatementRoute() {
                 <p>
                   <Trans>Skipped transactions</Trans> · {review.skipped}
                 </p>
+                {reviewBank && review.preview.length > 0 && (
+                  <VStack spacing={1} className="pt-2">
+                    <p className="font-medium">
+                      <Trans>First new transactions</Trans>
+                    </p>
+                    {review.preview.map(
+                      ({ transactionDate, amount }, index) => (
+                        <div
+                          key={index}
+                          className="flex w-full justify-between text-sm"
+                        >
+                          <DateTime value={transactionDate} variant="date" />
+                          <Money
+                            value={amount}
+                            currency={reviewBank.currencyCode}
+                          />
+                        </div>
+                      )
+                    )}
+                  </VStack>
+                )}
               </VStack>
             )}
           </DrawerBody>
@@ -248,8 +286,92 @@ export default function ImportBankStatementRoute() {
             </Submit>
           </DrawerFooter>
         </ValidatedForm>
+        {undo.item && (
+          <Confirm
+            key={undo.key}
+            isOpen={undo.isOpen}
+            action={path.to.companyBankAccounts}
+            title={t`Undo Statement Import`}
+            text={t`Remove every transaction added by this file? You can then import a corrected file.`}
+            details={<ImportDetails statement={undo.item} />}
+            confirmText={t`Remove Import`}
+            confirmVariant="destructive"
+            onCancel={undo.close}
+            onSubmit={undo.close}
+          >
+            <input
+              type="hidden"
+              name="bankAccountId"
+              value={undo.item.bankAccountId}
+            />
+            <input type="hidden" name="bankStatementId" value={undo.item.id} />
+          </Confirm>
+        )}
       </DrawerContent>
     </Drawer>
+  );
+}
+
+function ImportDetails({ statement }: { statement: RemovableImport }) {
+  return (
+    <div className="text-sm">
+      <p>
+        {statement.format} ·{" "}
+        <DateTime value={statement.createdAt} variant="absolute" />
+      </p>
+      <p>
+        <DateTime value={statement.startDate} variant="date" />
+        {statement.startDate !== statement.endDate && (
+          <>
+            {" "}
+            – <DateTime value={statement.endDate} variant="date" />
+          </>
+        )}
+      </p>
+      <p>
+        <Trans>Transactions</Trans> · {statement.importedLineCount} ·{" "}
+        <Money value={statement.amount} currency={statement.currencyCode} />
+      </p>
+    </div>
+  );
+}
+
+function RemovableImports({
+  onUndo
+}: {
+  onUndo: (row: RemovableImport) => void;
+}) {
+  const imports = useLoaderData<typeof loader>();
+  const [bankAccountId] = useControlField<string>("bankAccountId");
+  const rows = imports.filter((row) => row.bankAccountId === bankAccountId);
+  if (!rows.length) return null;
+  return (
+    <Collapsible className="w-full">
+      <CollapsibleTrigger
+        type="button"
+        className="group flex items-center gap-1 text-sm font-medium"
+      >
+        <LuChevronRight className="size-4 transition-transform group-data-[state=open]:rotate-90" />
+        <Trans>Undo a statement import</Trans>
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        {rows.map((row) => (
+          <div
+            key={row.id}
+            className="flex items-center justify-between gap-2 border-b py-2"
+          >
+            <ImportDetails statement={row} />
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => onUndo(row)}
+            >
+              <Trans>Undo Import</Trans>
+            </Button>
+          </div>
+        ))}
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 
@@ -306,6 +428,15 @@ function CsvColumns() {
             { value: "MDY", label: "MM/DD/YYYY" },
             { value: "DMY", label: "DD/MM/YYYY" },
             { value: "ISO", label: "YYYY-MM-DD" }
+          ]}
+        />
+        <Select
+          name="csvMapping.amountSignConvention"
+          label={t`Positive Amounts`}
+          isOptional={false}
+          options={[
+            { value: "standard", label: t`Deposits or refunds` },
+            { value: "inverted", label: t`Withdrawals or charges` }
           ]}
         />
       </div>
