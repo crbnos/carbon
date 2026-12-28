@@ -692,6 +692,8 @@ export const inspectionFailedResult = "Failed";
  * A correction: a rework-only routing on a make method. "Earlier Operation"
  * sends the unit back to `targetMethodOperationId`, a routing operation
  * before the one that triggers it; the other return rules name no operation.
+ * A correction that goes back may name the step the repeated operation starts
+ * at: in that operation, or for "Re-inspect" in the one that triggers it.
  */
 export const methodCorrectionValidator = z
   .object({
@@ -703,6 +705,7 @@ export const methodCorrectionValidator = z
       error: "Return rule is required"
     }),
     targetMethodOperationId: zfd.text(z.string().optional()),
+    targetMethodOperationStepId: zfd.text(z.string().optional()),
     maxAttempts: zfd.numeric(
       z
         .number()
@@ -726,6 +729,13 @@ export const methodCorrectionValidator = z
     {
       message: "Only a correction that goes back names an operation",
       path: ["targetMethodOperationId"]
+    }
+  )
+  .refine(
+    (data) => data.returnTo !== "Continue" || !data.targetMethodOperationStepId,
+    {
+      message: "Only a correction that goes back names a step",
+      path: ["targetMethodOperationStepId"]
     }
   );
 

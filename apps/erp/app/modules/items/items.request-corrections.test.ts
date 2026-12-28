@@ -83,6 +83,7 @@ const routing = (name = "Rework") =>
             description: null,
             returnTo: "Re-inspect",
             targetMethodOperationId: null,
+            targetMethodOperationStepId: null,
             maxAttempts: 2,
             order: 1
           }

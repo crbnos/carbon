@@ -35,12 +35,12 @@ Method type determines how a component enters its parent: Make to Order, Purchas
 
 A Make to Order component can be configured as a subassembly or a kit:
 
-<Figure illustration="kit-vs-subassembly" caption="Same frame, two treatments: a Subassembly builds as its own job; a Kit is issued straight into the parent." />
+<Figure illustration="kit-vs-subassembly" caption="Same frame, two treatments: a Subassembly is built by its own operations in the parent's job; a Kit is issued straight into the parent." />
 
-- <Term>Subassembly</Term>: built and completed on a separate job with its own <Term>routing</Term>. It can be released independently of the parent job.
-- <Term>Kit</Term>: a group of components issued directly to the parent job. Carbon creates no separate job or operation for the kit.
+- <Term>Subassembly</Term>: built in the parent's job, with its own <Term>routing</Term>. Its first operations can start as soon as the job is released, at the same time as other subassemblies, and the parent's operation that uses it waits for its last one.
+- <Term>Kit</Term>: a group of components issued directly to the parent's operation. Carbon creates no operation for the kit.
 
-Use a subassembly when the component requires an independently tracked build. Use a kit when grouped components should be issued together without a separate build.
+Use a subassembly when the component is built by operations of its own. Use a kit when grouped components should be issued together without a separate build.
 
 <Screenshot src="/screens/build-subassembly-kit-toggle.png" label="BoM — Subassembly / Kit toggle" caption="Switching the BUS-STR-001 structural frame on the SAT-1000 BoM between a tracked Subassembly and an issued-together Kit." ratio="wide" />
 

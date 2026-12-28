@@ -562,6 +562,7 @@ describe("reviewGroups: corrections", () => {
             description: null,
             returnTo: "Re-inspect",
             targetMethodOperationId: null,
+            targetMethodOperationStepId: null,
             maxAttempts: null,
             order: 1
           }

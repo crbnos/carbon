@@ -263,6 +263,7 @@ test("a correction is created, changed and deleted as commits of its method's hi
             description: { before: null, after: null },
             returnTo: { before: null, after: "Earlier Operation" },
             targetOperation: { before: null, after: s.lin("op-a") },
+            targetStep: { before: null, after: null },
             maxAttempts: { before: null, after: 2 },
             order: { before: null, after: 3 }
           }
@@ -618,6 +619,7 @@ test("a routing document carries its corrections and triggers as rows a commit p
         description: null,
         returnTo: "Earlier Operation",
         targetMethodOperationId: s.id("op-a"),
+        targetMethodOperationStepId: null,
         maxAttempts: null,
         order: 1
       },
@@ -627,6 +629,7 @@ test("a routing document carries its corrections and triggers as rows a commit p
         description: null,
         returnTo: "Re-inspect",
         targetMethodOperationId: null,
+        targetMethodOperationStepId: null,
         maxAttempts: null,
         order: 2
       }

@@ -195,6 +195,8 @@ export type CorrectionValues = {
   returnTo: "Re-inspect" | "Continue" | "Earlier Operation";
   /** A routing `operation:` key; null unless it goes back to an earlier operation. */
   targetOperation: RowKey | null;
+  /** The `step:` key the repeated operation starts at; null for its first step. */
+  targetStep: RowKey | null;
   maxAttempts: number | null;
   order: number;
 };
@@ -306,6 +308,9 @@ export function buildModel(
       returnTo: c.returnTo,
       targetOperation: c.targetMethodOperationId
         ? (keyOfId.operation.get(c.targetMethodOperationId) ?? null)
+        : null,
+      targetStep: c.targetMethodOperationStepId
+        ? (keyOfId.step.get(c.targetMethodOperationStepId) ?? null)
         : null,
       maxAttempts: c.maxAttempts,
       order: Number(c.order)
@@ -1241,6 +1246,9 @@ export function replaceMethod(
       targetOperation: data.targetOperation
         ? (copies.get(data.targetOperation) ?? null)
         : null,
+      targetStep: data.targetStep
+        ? (copies.get(data.targetStep) ?? null)
+        : null,
       maxAttempts: data.maxAttempts,
       order: data.order
     };
@@ -1813,7 +1821,7 @@ const levelRef = (m: MethodModel, level: RowKey): EntityRef =>
     ? { ref: levelLineage(level) }
     : { lineageId: levelLineage(level) };
 
-/** A correction's values as a change carries them: the operation it goes back to by lineage. */
+/** A correction's values as a change carries them: the operation and step it goes back to by lineage. */
 function correctionFields(
   m: MethodModel,
   fields: Readonly<Record<string, unknown>>
@@ -1825,6 +1833,11 @@ function correctionFields(
       const row =
         typeof value === "string" ? m.rows.get(value as RowKey) : undefined;
       out.targetOperation = row ? { lineageId: row.lineageId } : null;
+    } else if (field === "targetStep") {
+      // A step deleted since: the operation starts at its first, as on delete.
+      const key = typeof value === "string" ? (value as RowKey) : null;
+      const row = key && !isGone(m, key) ? m.rows.get(key) : undefined;
+      out.targetStep = row ? { lineageId: row.lineageId } : null;
     } else out[field] = value ?? null;
   }
   return out;
@@ -2273,6 +2286,10 @@ function loadCorrection(
       const target = fields.targetOperation as EntityRef | null | undefined;
       out.targetOperation = target ? (find("operation", target) ?? null) : null;
     }
+    if ("targetStep" in fields) {
+      const target = fields.targetStep as EntityRef | null | undefined;
+      out.targetStep = target ? (find("step", target) ?? null) : null;
+    }
     return out;
   };
   if (change.op === "create") {
@@ -2283,6 +2300,7 @@ function loadCorrection(
       description: null,
       returnTo: "Re-inspect",
       targetOperation: null,
+      targetStep: null,
       maxAttempts: null,
       order: nextCorrectionOrder(m),
       ...values(change.fields)

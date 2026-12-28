@@ -103,6 +103,7 @@ const target = (): MethodDocument => ({
         description: "Old",
         returnTo: "Continue",
         targetMethodOperationId: null,
+        targetMethodOperationStepId: null,
         maxAttempts: 1,
         order: 1
       },
@@ -112,6 +113,7 @@ const target = (): MethodDocument => ({
         description: null,
         returnTo: "Continue",
         targetMethodOperationId: null,
+        targetMethodOperationStepId: null,
         maxAttempts: null,
         order: 2
       }
@@ -198,6 +200,7 @@ const source = (): MethodDocument => ({
         description: "Grind it",
         returnTo: "Earlier Operation",
         targetMethodOperationId: "op1",
+        targetMethodOperationStepId: null,
         maxAttempts: 2,
         order: 1
       }

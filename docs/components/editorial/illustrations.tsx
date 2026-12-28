@@ -537,7 +537,7 @@ function KitVsSubassembly() {
         strokeDasharray="4 5"
       />
 
-      {/* Subassembly — builds as its own job */}
+      {/* Subassembly — its own operations, in the parent's job */}
       <text
         x={24}
         y={26}
@@ -555,8 +555,8 @@ function KitVsSubassembly() {
         y={118}
         w={170}
         h={48}
-        label="Frame job"
-        sub="own routing"
+        label="Frame operations"
+        sub="in the parent's job"
         accent
       />
       <g stroke={LINE} strokeWidth={1.4} fill="none">

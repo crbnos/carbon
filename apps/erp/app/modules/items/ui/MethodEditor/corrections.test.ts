@@ -9,6 +9,8 @@ import {
   correctionTriggers,
   earlierOperations,
   likelyEarlierOperation,
+  returnSteps,
+  stepNumber,
   stepResultsOf,
   uniqueCorrectionName
 } from "./corrections";
@@ -72,6 +74,7 @@ const doc = (): MethodDocument => ({
         description: null,
         returnTo: "Re-inspect",
         targetMethodOperationId: null,
+        targetMethodOperationStepId: null,
         maxAttempts: null,
         order: 1
       }
@@ -127,6 +130,59 @@ describe("likelyEarlierOperation", () => {
     head.correctionRows = { ...head.correctionRows!, correctionTrigger: [] };
     const m = buildModel(head);
     expect(likelyEarlierOperation(m, rowKey("correction", "c1"))).toBeNull();
+  });
+});
+
+describe("returnSteps", () => {
+  const C1 = rowKey("correction", "c1");
+  /** Op 3 checks at its third of four steps; its second is off. */
+  const checked = (
+    returnTo: "Re-inspect" | "Earlier Operation" | "Continue"
+  ) => {
+    const head = doc();
+    const step = (id: string, operationId: string, sortOrder: number) => ({
+      id,
+      lineageId: id,
+      operationId,
+      sortOrder,
+      type: "Task",
+      active: id !== "off"
+    });
+    const [check] = head.rows.step;
+    head.rows.step = [
+      step("cut", "op1", 1),
+      step("wipe", "op3", 1),
+      step("off", "op3", 2),
+      { ...check!, sortOrder: 3 },
+      step("pack", "op3", 4)
+    ];
+    const [correction] = head.correctionRows!.correction;
+    head.correctionRows!.correction = [
+      {
+        ...correction!,
+        returnTo,
+        targetMethodOperationId: returnTo === "Earlier Operation" ? "op1" : null
+      }
+    ];
+    return buildModel(head);
+  };
+
+  it("re-inspects from a step that is on, up to the check that found the problem", () => {
+    expect(returnSteps(checked("Re-inspect"), C1)).toEqual([
+      "step:wipe",
+      "step:s3"
+    ]);
+  });
+
+  it("offers the steps of the earlier operation, and none when it continues", () => {
+    expect(returnSteps(checked("Earlier Operation"), C1)).toEqual(["step:cut"]);
+    expect(returnSteps(checked("Continue"), C1)).toEqual([]);
+  });
+
+  it("numbers a step among the ones the operation runs", () => {
+    const m = checked("Re-inspect");
+    expect(stepNumber(m, rowKey("step", "s3"))).toBe(2);
+    expect(stepNumber(m, rowKey("step", "off"))).toBeNull();
   });
 });
 

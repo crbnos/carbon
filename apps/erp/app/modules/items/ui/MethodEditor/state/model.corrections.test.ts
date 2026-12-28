@@ -106,6 +106,7 @@ const routing = (): MethodDocument => ({
         description: null,
         returnTo: "Re-inspect",
         targetMethodOperationId: null,
+        targetMethodOperationStepId: null,
         maxAttempts: 2,
         order: 1
       }
@@ -444,6 +445,7 @@ describe("loadModel levels", () => {
           description: null,
           returnTo: "Continue",
           targetOperation: null,
+          targetStep: null,
           maxAttempts: null,
           order: 2
         }

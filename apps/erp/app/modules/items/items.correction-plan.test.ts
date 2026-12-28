@@ -10,6 +10,7 @@ import {
   type MethodCorrectionRows,
   type MethodDocument,
   planMethodChange,
+  snapshotChanges,
   planMethodLevels
 } from "./items.utils";
 
@@ -96,6 +97,7 @@ function routing(
           description: null,
           returnTo: "Earlier Operation",
           targetMethodOperationId: "op1",
+          targetMethodOperationStepId: null,
           maxAttempts: 2,
           order: 1
         },
@@ -105,6 +107,7 @@ function routing(
           description: null,
           returnTo: "Re-inspect",
           targetMethodOperationId: null,
+          targetMethodOperationStepId: null,
           maxAttempts: null,
           order: 2
         }
@@ -177,6 +180,7 @@ describe("planning a correction", () => {
         description: null,
         returnTo: "Earlier Operation",
         targetMethodOperationId: "op1",
+        targetMethodOperationStepId: null,
         maxAttempts: 3,
         order: 3
       }
@@ -194,6 +198,7 @@ describe("planning a correction", () => {
           description: { before: null, after: null },
           returnTo: { before: null, after: "Earlier Operation" },
           targetOperation: { before: null, after: "L-op1" },
+          targetStep: { before: null, after: null },
           maxAttempts: { before: null, after: 3 },
           order: { before: null, after: 3 }
         }
@@ -352,6 +357,95 @@ describe("planning a correction", () => {
       op: "update",
       auto: true,
       fields: { targetOperation: { before: "L-op1", after: null } }
+    });
+  });
+
+  /** "Redo" starts at Op 1's only step. */
+  const redoFromTask = () => {
+    const doc = routing();
+    doc.correctionRows!.correction[0]!.targetMethodOperationStepId = "task";
+    return doc;
+  };
+  const setOn = (
+    lineageId: string,
+    fields: Record<string, unknown>
+  ): MethodChange => ({
+    op: "update",
+    entity: "correction",
+    lineageId,
+    fields
+  });
+  const stepOf = (id: string) => ({ targetStep: { lineageId: `L-${id}` } });
+
+  it("starts at a step of the operation it goes back to, named by lineage in history", () => {
+    const result = plan([setOn("redo", stepOf("task"))]);
+
+    expect(result.refusals).toEqual([]);
+    expect(result.corrections.updates).toEqual([
+      { id: "redo", data: { targetMethodOperationStepId: "task" } }
+    ]);
+    expect(result.changes).toEqual([
+      {
+        entity: "correction",
+        lineageId: "redo",
+        op: "update",
+        fields: { targetStep: { before: null, after: "L-task" } }
+      }
+    ]);
+  });
+
+  it("refuses a step the unit does not go back through", () => {
+    // In another operation than the one it goes back to.
+    expect(codes(plan([setOn("redo", stepOf("fit"))]))).toEqual([
+      ["correction_target", "redo"]
+    ]);
+    // Re-inspect: in another operation than the check, or after the check.
+    expect(codes(plan([setOn("rework", stepOf("fit"))]))).toEqual([
+      ["correction_target", "rework"]
+    ]);
+    expect(codes(plan([setOn("rework", stepOf("look"))]))).toEqual([
+      ["correction_target", "rework"]
+    ]);
+    expect(
+      codes(
+        plan([setOn("rework", { returnTo: "Continue", ...stepOf("gauge") })])
+      )
+    ).toEqual([["correction_target", "rework"]]);
+  });
+
+  it("re-inspects from a step up to the check that found the problem", () => {
+    expect(plan([setOn("rework", stepOf("gauge"))]).refusals).toEqual([]);
+  });
+
+  it("starts at the first step again when it goes back elsewhere, or the step is deleted", () => {
+    expect(
+      plan([setOn("redo", { returnTo: "Re-inspect" })], redoFromTask())
+        .corrections.updates
+    ).toEqual([
+      {
+        id: "redo",
+        data: {
+          returnTo: "Re-inspect",
+          targetMethodOperationId: null,
+          targetMethodOperationStepId: null
+        }
+      }
+    ]);
+
+    const deleted = plan(
+      [{ op: "delete", entity: "step", lineageId: "L-task" }],
+      redoFromTask()
+    );
+    expect(deleted.refusals).toEqual([]);
+    expect(deleted.corrections.updates).toEqual([
+      { id: "redo", data: { targetMethodOperationStepId: null } }
+    ]);
+    expect(deleted.changes).toContainEqual({
+      entity: "correction",
+      lineageId: "redo",
+      op: "update",
+      auto: true,
+      fields: { targetStep: { before: "L-task", after: null } }
     });
   });
 
@@ -751,6 +845,27 @@ describe("planMethodLevels", () => {
 });
 
 describe("a version's snapshot of its corrections", () => {
+  it("holds the step a correction starts at only when it names one, and shows it set and cleared", () => {
+    const without = routing();
+    const from = routing();
+    from.correctionRows!.correction[0]!.targetMethodOperationStepId = "task";
+    const before = buildMethodSnapshot(without);
+    const after = buildMethodSnapshot(from);
+
+    expect(after.corrections![0]).toMatchObject({ targetStep: "L-task" });
+    expect(before.corrections![0]).not.toHaveProperty("targetStep");
+    expect(snapshotChanges(before, after)).toEqual([
+      expect.objectContaining({
+        fields: { targetStep: { before: null, after: "L-task" } }
+      })
+    ]);
+    expect(snapshotChanges(after, before)).toEqual([
+      expect.objectContaining({
+        fields: { targetStep: { before: "L-task", after: null } }
+      })
+    ]);
+  });
+
   it("names each correction by its name and each row by its lineage", () => {
     const snapshot = buildMethodSnapshot(routing());
 

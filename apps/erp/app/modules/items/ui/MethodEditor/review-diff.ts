@@ -133,6 +133,7 @@ type Show =
   | "list"
   | "operation"
   | "target"
+  | "step"
   | "correction"
   | "sequence";
 
@@ -228,6 +229,7 @@ const FIELDS: Record<string, FieldSpec> = {
 const ENTITY_FIELDS: Record<string, FieldSpec> = {
   "correction.returnTo": { label: msg`Then`, show: "text" },
   "correction.targetOperation": { label: msg`Goes back to`, show: "target" },
+  "correction.targetStep": { label: msg`Starts at step`, show: "step" },
   "correction.maxAttempts": { label: msg`Max per unit`, show: "number" },
   "correctionTrigger.correction": {
     label: msg`Correction`,
@@ -458,6 +460,16 @@ export function reviewValue(
     return typeof value === "string"
       ? { type: "operation", order: ctx.opOrder(value) }
       : { type: "empty" };
+  // The step it starts at, by lineage; none is its operation's first.
+  if (spec?.show === "step") {
+    if (typeof value !== "string") return { type: "empty" };
+    const step = rowKey("step", value);
+    const row = ctx.model.rows.get(step);
+    const name =
+      row &&
+      rowNameOf(ctx.labels, "step", rowValues(row, ctx.model.edits.get(step)));
+    return name ? { type: "text", text: name } : { type: "attached" };
+  }
   if (spec?.show === "sequence")
     return value === "With Previous" || value === "After Previous"
       ? { type: "sequence", together: value === "With Previous" }

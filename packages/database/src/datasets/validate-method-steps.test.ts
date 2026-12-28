@@ -108,15 +108,27 @@ describe("validateDataset: method steps and corrections", () => {
   });
 
   it("rejects going back to an operation that is not before the trigger", () => {
-    expect(spinnerViolations(withCorrection({ backTo: 6 }))).toEqual([
-      expect.stringContaining("backTo 6 is not before")
+    expect(
+      spinnerViolations(withCorrection({ backTo: 6, backToStep: undefined }))
+    ).toEqual([expect.stringContaining("backTo 6 is not before")]);
+  });
+
+  it("rejects starting at a step the operation to go back to does not have", () => {
+    expect(
+      spinnerViolations(withCorrection({ backToStep: "Finish grade" }))
+    ).toEqual([
+      expect.stringContaining('"Finish grade" is not a step of bop order 2')
     ]);
   });
 
   it("rejects backTo on a correction that does not go back", () => {
-    expect(spinnerViolations(withCorrection({ returnTo: "Continue" }))).toEqual(
-      [expect.stringContaining('only with) returnTo "Earlier Operation"')]
-    );
+    expect(
+      spinnerViolations(
+        withCorrection({ returnTo: "Continue", backToStep: undefined })
+      )
+    ).toEqual([
+      expect.stringContaining('only with) returnTo "Earlier Operation"')
+    ]);
   });
 
   it("rejects a part linked to a step of another operation", () => {

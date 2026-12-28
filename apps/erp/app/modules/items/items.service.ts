@@ -12999,6 +12999,7 @@ const DOCUMENT_COLUMNS = {
     "description",
     "returnTo",
     "targetMethodOperationId",
+    "targetMethodOperationStepId",
     "maxAttempts",
     "order"
   ],
@@ -13038,6 +13039,7 @@ type UnreadColumns = {
     | "quantityScrapped"
     | "readyAt"
     | "reworkId"
+    | "sourceOperationId"
     | "startDate"
     | "status"
     | "targetQuantity";
@@ -13576,6 +13578,7 @@ async function readMakeCorrections(
       name: correction.name,
       returnTo: correction.returnTo,
       targetOperationKey: correction.targetMethodOperationId,
+      targetStepKey: correction.targetMethodOperationStepId,
       maxAttempts: correction.maxAttempts,
       operations: (operationsOf.get(correction.id) ?? []).map((row) => ({
         key: row.id,
@@ -13648,6 +13651,7 @@ async function readJobCorrections(
       "name",
       "returnTo",
       "targetJobOperationId",
+      "targetJobOperationStepId",
       "maxAttempts",
       "order",
       "definition"
@@ -13724,6 +13728,7 @@ async function readJobCorrections(
       name: correction.name,
       returnTo: correction.returnTo,
       targetOperationKey: correction.targetJobOperationId,
+      targetStepKey: correction.targetJobOperationStepId,
       maxAttempts: correction.maxAttempts,
       operations,
       materials,

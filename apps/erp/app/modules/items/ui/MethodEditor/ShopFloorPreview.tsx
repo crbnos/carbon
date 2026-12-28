@@ -72,7 +72,7 @@ import { useResizeObserver } from "~/hooks/useResizeObserver";
 import { useItems } from "~/stores";
 import { makeDurations } from "~/utils/duration";
 import { getPrivateUrl } from "~/utils/path";
-import { correctionStartedBy } from "./corrections";
+import { correctionStartedBy, stepNumber } from "./corrections";
 import {
   type AssemblyRecordProps,
   SampleAssemblyRun
@@ -1064,6 +1064,10 @@ function SampleCorrectionPrompt({
             s.model.rows.has(target) &&
             operationLabel(s.model, target)) ||
           null,
+        targetStep:
+          typeof v.targetStep === "string"
+            ? stepNumber(s.model, v.targetStep as RowKey)
+            : null,
         maxAttempts: typeof v.maxAttempts === "number" ? v.maxAttempts : null
       };
     })

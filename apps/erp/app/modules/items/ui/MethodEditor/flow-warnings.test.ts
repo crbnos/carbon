@@ -62,6 +62,7 @@ const correction = (
   name: "Re-torque",
   returnTo: "Re-inspect",
   targetOperationKey: null,
+  targetStepKey: null,
   maxAttempts: 3,
   operations: [],
   materials: [],

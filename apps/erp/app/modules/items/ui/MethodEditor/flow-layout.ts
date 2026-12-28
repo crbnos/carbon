@@ -41,6 +41,8 @@ export type FlowNode =
        * its operation is gone.
        */
       back: { to: string; through: string } | null;
+      /** The step the operation it goes back to starts at; null for its first. */
+      startsAt: { number: number; name: string } | null;
     } & FlowPlace)
   | ({
       kind: "decision";
@@ -52,6 +54,9 @@ export type FlowNode =
        */
       steps: {
         step: FlowStep;
+        /** Its place among the operation's steps: a check may come before the last. */
+        number: number;
+        of: number;
         results: { label: FlowEdgeLabel; correction: string }[];
       }[];
     } & FlowPlace)
@@ -73,9 +78,10 @@ export type FlowEdgeLabel =
   | { result: "above" }
   | { result: "outside" }
   | { other: true }
-  | { reinspect: number | null }
+  /** `step`: the step the repeated operation starts at, when not its first. */
+  | { reinspect: number | null; step?: number }
   | { continue: true }
-  | { back: { label: string; attempts: number | null } }
+  | { back: { label: string; step?: number; attempts: number | null } }
   | { attempts: number }
   | { reject: true }
   | { quantity: number }
@@ -101,6 +107,14 @@ export type FlowEdge = {
 export type MethodFlowLayout = { nodes: FlowNode[]; edges: FlowEdge[] };
 
 const opId = (key: string) => `op:${key}`;
+
+/** The step a correction starts `operation` at; null for its first, or a step it does not run. */
+function startOf(correction: MethodFlowCorrection, operation: FlowOperation) {
+  const at = operation.steps.findIndex(
+    (step) => step.key === correction.targetStepKey
+  );
+  return at < 0 ? null : { number: at + 1, name: operation.steps[at]!.name };
+}
 
 /** Where a correction card stacks in its column, top first. */
 const STACK_ORDER: Record<MethodFlowCorrection["returnTo"], number> = {
@@ -255,6 +269,8 @@ export function layoutMethodFlow(input: FlowInput): MethodFlowLayout {
       id,
       steps: deciding.map(({ step, triggers }) => ({
         step,
+        number: op.steps.indexOf(step) + 1,
+        of: op.steps.length,
         results: triggers.map(({ correction, trigger }) => ({
           label: triggerLabel(trigger),
           correction: correction.name
@@ -410,6 +426,12 @@ export function layoutMethodFlow(input: FlowInput): MethodFlowLayout {
         (last, op) => (last && last.number >= op.number ? last : op),
         null
       );
+    const startsIn =
+      correction.returnTo === "Re-inspect"
+        ? results.map((r) => byKey.get(r.operationKey)!)
+        : backTo
+          ? [backTo]
+          : [];
     nodes.push({
       kind: "correction",
       id,
@@ -419,6 +441,8 @@ export function layoutMethodFlow(input: FlowInput): MethodFlowLayout {
         backTo && through && through.number > 0
           ? { to: backTo.label, through: through.label }
           : null,
+      startsAt:
+        startsIn.map((op) => startOf(correction, op)).find((at) => at) ?? null,
       column,
       lane,
       slot: 0
@@ -467,6 +491,7 @@ export function layoutMethodFlow(input: FlowInput): MethodFlowLayout {
     if (correction.returnTo === "Earlier Operation") {
       // One arrow, whichever operations lead here. With no operation to go
       // back to it has none: a warning says so.
+      const start = backTo && startOf(correction, backTo);
       if (backTo && results.length > 0)
         edge({
           id: `return:${correction.id}:${opId(backTo.key)}`,
@@ -474,7 +499,11 @@ export function layoutMethodFlow(input: FlowInput): MethodFlowLayout {
           target: opId(backTo.key),
           kind: "return",
           label: {
-            back: { label: backTo.label, attempts: correction.maxAttempts }
+            back: {
+              label: backTo.label,
+              ...(start && { step: start.number }),
+              attempts: correction.maxAttempts
+            }
           }
         });
       continue;
@@ -485,6 +514,7 @@ export function layoutMethodFlow(input: FlowInput): MethodFlowLayout {
         correction.returnTo === "Re-inspect"
           ? opId(operationKey)
           : entryAfter(operationKey);
+      const start = startOf(correction, byKey.get(operationKey)!);
       edge({
         id: `return:${correction.id}:${target}`,
         source: id,
@@ -492,7 +522,10 @@ export function layoutMethodFlow(input: FlowInput): MethodFlowLayout {
         kind: "return",
         label:
           correction.returnTo === "Re-inspect"
-            ? { reinspect: correction.maxAttempts }
+            ? {
+                reinspect: correction.maxAttempts,
+                ...(start && { step: start.number })
+              }
             : { continue: true }
       });
     }

@@ -548,6 +548,11 @@ export type CorrectionSpec = {
    * operation the unit goes back to, before every trigger's operation.
    */
   backTo?: number;
+  /**
+   * The name of the step the repeated operation starts at: in `backTo`, or for
+   * "Re-inspect" in the triggers' operation. Omitted = its first step.
+   */
+  backToStep?: string;
   triggers: CorrectionTriggerSpec[];
   /** The rework itself, numbered from 1. */
   operations: BopOperationSpec[];

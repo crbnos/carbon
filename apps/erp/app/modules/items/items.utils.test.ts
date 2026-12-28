@@ -1501,6 +1501,7 @@ describe("buildMethodSnapshot, a correction's own rows", () => {
     description: null,
     returnTo: "Re-inspect" as const,
     targetMethodOperationId: null,
+    targetMethodOperationStepId: null,
     maxAttempts: null,
     order: 1
   };

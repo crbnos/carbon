@@ -9,7 +9,8 @@ import {
   correctionTarget,
   matchOperationsByOrder,
   matchStepsByName,
-  reworkPath
+  reworkPath,
+  stepsFrom
 } from "./production.service";
 
 describe("correctionDependencyEdges", () => {
@@ -145,16 +146,23 @@ describe("reworkPath", () => {
 
 describe("correctionTarget", () => {
   const operationMap = { "mop-2": "jop-2" };
+  const stepMap = { "mst-4": "jst-4" };
 
   it("moves an Earlier Operation target onto its copy", () => {
     expect(
       correctionTarget({
         returnTo: "Earlier Operation",
         targetId: "mop-2",
+        stepId: "mst-4",
         operationMap,
+        stepMap,
         unmatchedTargetReinspects: false
       })
-    ).toEqual({ returnTo: "Earlier Operation", targetId: "jop-2" });
+    ).toEqual({
+      returnTo: "Earlier Operation",
+      targetId: "jop-2",
+      stepId: "jst-4"
+    });
   });
 
   it("leaves a target with no copy empty", () => {
@@ -162,10 +170,12 @@ describe("correctionTarget", () => {
       correctionTarget({
         returnTo: "Earlier Operation",
         targetId: "mop-gone",
+        stepId: "mst-4",
         operationMap,
+        stepMap,
         unmatchedTargetReinspects: false
       })
-    ).toEqual({ returnTo: "Earlier Operation", targetId: null });
+    ).toEqual({ returnTo: "Earlier Operation", targetId: null, stepId: null });
   });
 
   it("re-inspects instead when asked to and the target has no copy", () => {
@@ -173,10 +183,12 @@ describe("correctionTarget", () => {
       correctionTarget({
         returnTo: "Earlier Operation",
         targetId: "mop-gone",
+        stepId: "mst-4",
         operationMap,
+        stepMap,
         unmatchedTargetReinspects: true
       })
-    ).toEqual({ returnTo: "Re-inspect", targetId: null });
+    ).toEqual({ returnTo: "Re-inspect", targetId: null, stepId: null });
   });
 
   it("gives other returns no target", () => {
@@ -184,10 +196,44 @@ describe("correctionTarget", () => {
       correctionTarget({
         returnTo: "Continue",
         targetId: "mop-2",
+        stepId: "mst-4",
         operationMap,
+        stepMap,
         unmatchedTargetReinspects: true
       })
-    ).toEqual({ returnTo: "Continue", targetId: null });
+    ).toEqual({ returnTo: "Continue", targetId: null, stepId: null });
+  });
+
+  it("keeps the step a Re-inspect starts at, and none that has no copy", () => {
+    const target = (stepId: string) =>
+      correctionTarget({
+        returnTo: "Re-inspect",
+        targetId: null,
+        stepId,
+        operationMap,
+        stepMap,
+        unmatchedTargetReinspects: false
+      }).stepId;
+    expect(target("mst-4")).toBe("jst-4");
+    expect(target("mst-gone")).toBeNull();
+  });
+});
+
+describe("stepsFrom", () => {
+  const steps = [
+    { id: "s3", sortOrder: 3 },
+    { id: "s1", sortOrder: 1 },
+    { id: "s2", sortOrder: 2 }
+  ];
+  const from = (id: string | null) => stepsFrom(steps, id).map((s) => s.id);
+
+  it("is the step and every one after it, in order", () => {
+    expect(from("s2")).toEqual(["s2", "s3"]);
+  });
+
+  it("is every step when none is named, or one of another operation", () => {
+    expect(from(null)).toEqual(["s1", "s2", "s3"]);
+    expect(from("elsewhere")).toEqual(["s1", "s2", "s3"]);
   });
 });
 

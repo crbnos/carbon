@@ -256,6 +256,7 @@ export function flowInputOf(
   // A correction names the operation it goes back to by id; the flow by key.
   // One the draft deletes keeps its key, so the flow can tell it is gone.
   // One that is off keeps its key too, so the flow can tell it is off.
+  // The step it starts at is one the flow draws, or none.
   const keyOfId = new Map<string, string>([
     ...[...operations, ...deleted].flatMap((op) =>
       op.id ? [[op.id, op.key as string] as const] : []
@@ -265,6 +266,13 @@ export function flowInputOf(
       return id ? [[id, key] as const] : [];
     })
   ]);
+  const stepKeyOfId = new Map<string, string>(
+    operations.flatMap((op) =>
+      op.steps.flatMap((step) =>
+        step.id ? [[step.id, step.key] as const] : []
+      )
+    )
+  );
   if (model.root.type === "make") {
     // A trigger names its step by key, so the keys of steps that are off are listed too.
     for (const opKey of allOperations)
@@ -275,15 +283,15 @@ export function flowInputOf(
   const corrections =
     model.root.type === "make"
       ? modelCorrections(model)
-      : head.corrections.map((correction) =>
-          correction.targetOperationKey === null
-            ? correction
-            : {
-                ...correction,
-                targetOperationKey:
-                  keyOfId.get(correction.targetOperationKey) ?? null
-              }
-        );
+      : head.corrections.map((correction) => ({
+          ...correction,
+          targetOperationKey: correction.targetOperationKey
+            ? (keyOfId.get(correction.targetOperationKey) ?? null)
+            : null,
+          targetStepKey: correction.targetStepKey
+            ? (stepKeyOfId.get(correction.targetStepKey) ?? null)
+            : null
+        }));
 
   return {
     operations,
@@ -337,6 +345,7 @@ export function modelCorrections(model: MethodModel): MethodFlowCorrection[] {
       returnTo: (v.returnTo ??
         "Re-inspect") as MethodFlowCorrection["returnTo"],
       targetOperationKey: target,
+      targetStepKey: idOrNull(v.targetStep),
       maxAttempts: numberOrNull(v.maxAttempts),
       operations: operations.map((opKey, i) => {
         const o = values(opKey);

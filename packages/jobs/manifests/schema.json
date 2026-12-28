@@ -1,11 +1,11 @@
 {
   "kind": "carbon-company-backup",
   "version": 1,
-  "schemaVersion": "20261223173747",
+  "schemaVersion": "20261228163752",
   "sourceCompanyId": "schema-baseline",
   "sourceCompanyGroupId": null,
   "sourceCompanyName": null,
-  "exportedAt": "2026-12-23T18:09:52.208Z",
+  "exportedAt": "2026-12-28T16:54:42.834Z",
   "exportedBy": "schema-baseline",
   "label": "schema baseline",
   "includeStorage": "none",
@@ -6099,6 +6099,71 @@
       ]
     },
     {
+      "name": "methodOperationParameter",
+      "rows": 0,
+      "columns": [
+        "id",
+        "key",
+        "value",
+        "operationId",
+        "companyId",
+        "createdAt",
+        "createdBy",
+        "updatedAt",
+        "updatedBy",
+        "lineageId"
+      ]
+    },
+    {
+      "name": "methodOperationStep",
+      "rows": 0,
+      "columns": [
+        "id",
+        "name",
+        "required",
+        "sortOrder",
+        "type",
+        "unitOfMeasureCode",
+        "minValue",
+        "maxValue",
+        "listValues",
+        "fileTypes",
+        "operationId",
+        "companyId",
+        "createdAt",
+        "createdBy",
+        "updatedAt",
+        "updatedBy",
+        "description",
+        "assemblyInstructionStepId",
+        "photoCaptures",
+        "key",
+        "inspectionSpec",
+        "lineageId",
+        "active"
+      ]
+    },
+    {
+      "name": "methodOperationStepSlide",
+      "rows": 0,
+      "columns": [
+        "id",
+        "stepId",
+        "imagePath",
+        "caption",
+        "sortOrder",
+        "companyId",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt",
+        "size",
+        "annotations",
+        "modelUploadId",
+        "lineageId"
+      ]
+    },
+    {
       "name": "methodCorrection",
       "rows": 0,
       "columns": [
@@ -6114,7 +6179,8 @@
         "createdAt",
         "updatedBy",
         "updatedAt",
-        "targetMethodOperationId"
+        "targetMethodOperationId",
+        "targetMethodOperationStepId"
       ]
     },
     {
@@ -6220,71 +6286,6 @@
         "lineageId",
         "active",
         "operationVersion"
-      ]
-    },
-    {
-      "name": "methodOperationParameter",
-      "rows": 0,
-      "columns": [
-        "id",
-        "key",
-        "value",
-        "operationId",
-        "companyId",
-        "createdAt",
-        "createdBy",
-        "updatedAt",
-        "updatedBy",
-        "lineageId"
-      ]
-    },
-    {
-      "name": "methodOperationStep",
-      "rows": 0,
-      "columns": [
-        "id",
-        "name",
-        "required",
-        "sortOrder",
-        "type",
-        "unitOfMeasureCode",
-        "minValue",
-        "maxValue",
-        "listValues",
-        "fileTypes",
-        "operationId",
-        "companyId",
-        "createdAt",
-        "createdBy",
-        "updatedAt",
-        "updatedBy",
-        "description",
-        "assemblyInstructionStepId",
-        "photoCaptures",
-        "key",
-        "inspectionSpec",
-        "lineageId",
-        "active"
-      ]
-    },
-    {
-      "name": "methodOperationStepSlide",
-      "rows": 0,
-      "columns": [
-        "id",
-        "stepId",
-        "imagePath",
-        "caption",
-        "sortOrder",
-        "companyId",
-        "createdBy",
-        "createdAt",
-        "updatedBy",
-        "updatedAt",
-        "size",
-        "annotations",
-        "modelUploadId",
-        "lineageId"
       ]
     },
     {
@@ -7297,7 +7298,8 @@
         "createdAt",
         "updatedBy",
         "updatedAt",
-        "targetJobOperationId"
+        "targetJobOperationId",
+        "targetJobOperationStepId"
       ]
     },
     {
@@ -7391,7 +7393,8 @@
         "projectedCompletionAt",
         "jobOperationBatchId",
         "lineageId",
-        "operationVersion"
+        "operationVersion",
+        "sourceOperationId"
       ]
     },
     {

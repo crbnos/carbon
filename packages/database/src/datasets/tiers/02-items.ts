@@ -357,7 +357,16 @@ export async function seedMakeMethod(
       maxAttempts: correction.maxAttempts ?? null,
       order: index + 1,
       targetMethodOperationId:
-        correction.backTo === undefined ? null : opAt(correction.backTo).id
+        correction.backTo === undefined ? null : opAt(correction.backTo).id,
+      targetMethodOperationStepId:
+        correction.backToStep === undefined
+          ? null
+          : need(
+              opAt(correction.backTo ?? correction.triggers[0]!.operation)
+                .stepIds,
+              correction.backToStep,
+              "operation step"
+            )
     });
     for (const trigger of correction.triggers) {
       await insertRow(ctx, "methodCorrectionTrigger", {

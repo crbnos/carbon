@@ -12,7 +12,7 @@ bill of materials that uses the item mirrors it.
 
 | Method type | What happens |
 | --- | --- |
-| Make to Order | Manufactured in-house. Becomes its own job with a routing. |
+| Make to Order | Manufactured in the parent's job, with a routing of its own. |
 | Purchase to Order | Purchased. Flows through purchasing as a purchase order. |
 | Pull from Inventory | Pulled from stock when its parent is built. |
 
@@ -37,8 +37,8 @@ A **Make to Order** item inside a bill of materials is one of two things:
 
 | | Subassembly | Kit |
 | --- | --- | --- |
-| Built as | its own job + routing | nothing separate |
-| Components | consumed by the subassembly job | issued together into the parent job |
+| Built as | its own operations, inside the parent's job | nothing separate |
+| Components | issued to the subassembly's operations | issued together into the parent's operation |
 | Use when | the thing is genuinely manufactured | a group of parts always goes in as a set |
 
 On the part's side panel, the **"Kit"** switch makes a Make to Order line a kit. An item set as a loose kit shows **"Loose kit: a tote of parts"**, and its Make to Order line is a kit as soon as you add it: the switch is on, and you cannot turn it off on the line.
@@ -87,7 +87,7 @@ With [strict backflush](/docs/reference/strict-backflush) on, a version cannot b
 - **Name the kit parts a step uses.** In a step's side panel, **"Kit parts used here"** adds a part from a kit issued at or before the step's operation, with how many it uses. The operator sees the part at that step. Stock still moves with the kit, at the kit's operation.
 - **Inspection fields.** A measurement step has **"Lowest allowed"**, **"Highest allowed"** and **"Unit"**. A list step has **"Options"**. On an inspection step, each result can start a correction (see below).
 - **Operation type.** A new operation takes the type of its process, and takes it again when you change its process. An **Inspection** operation opens an inspection on the shop floor and runs its **"Inspection plan"**, not its steps. **"Warnings"** names an Inspection operation that has steps, or no plan. To run steps and send their results to corrections, set the operation's **"Type"** to Process or Assembly.
-- **Corrections.** **"Add correction"** under the routing adds a correction: its own operations, steps and parts, edited in the list like the routing. Its side panel sets **"When it is done"** (**"Re-inspect"**, **"Continue"** or **"Earlier operation"**), **"Max per unit"** and **"Started by"**, the step results that send a unit through it. A correction that goes back (**"Re-inspect"** or **"Earlier operation"**) can have no operations of its own: the unit then only runs those operations again. A correction that continues needs at least one operation. Without one, the shop floor does not offer it, and the method shows a warning.
+- **Corrections.** **"Add correction"** under the routing adds a correction: its own operations, steps and parts, edited in the list like the routing. Any inspection, list or measurement step can start one, wherever it is in its operation. Its side panel sets **"When it is done"** (**"Re-inspect"**, **"Continue"** or **"Earlier operation"**), **"Max per unit"** and **"Started by"**, the step results that send a unit through it. A correction that goes back (**"Re-inspect"** or **"Earlier operation"**) can have no operations of its own: the unit then only runs those operations again. **"Re-inspect"** repeats the whole operation that found the problem, with every step blank. To repeat less, choose the step to start at under **"When it is done"**: that step and every step after it are done again, and the steps before it are not. A correction that continues needs at least one operation. Without one, the shop floor does not offer it, and the method shows a warning.
 - **"Warnings"** at the top of the list shows the same warnings as the flow (see below), and more for steps and kits. Click one to select its row. Warnings never stop a save.
 - **Copy from another item.** In the version actions (the ⋯ beside the version) of a Draft, **"Copy from another item"** replaces the Draft's method with a copy of a version of another item. Choose the bill of material, the bill of process, or both. The copy is unsaved changes: review and save it as any other edit.
 - **Configuration rules.** On an item that requires configuration, each field that takes a rule has a rule button in the side panel. A rule computes the field's value from the item's configuration parameters. With no row selected, **"Configuration"** in the side panel sets which parts and operations a configured quote or job takes, and in what order.
@@ -113,8 +113,8 @@ Each box shows one operation, with its four sides named as in IDEF0:
 
 The flow also draws what can happen on the floor:
 
-- **A step result that starts a correction** gets a decision point after its operation. An arrow for each mapped result (a list value, **"Failed"**, **"Below minimum"** or **"Above maximum"**) leads to the correction's lane below the main line. **"Other results"** continue on the main line.
-- **A correction lane** shows the correction's operations in dashed boxes. Its last arrow returns to the inspection (**"Re-inspect, max 3"**), to the next operation (**"Continue"**), or back to an earlier operation (**"Back to Op 2, max 2"**). A correction that goes back sends the unit through that operation and every one after it again, up to the one that found the problem; its arrow runs below every lane. With an attempt limit, a dotted arrow leads to **"Scrap or quality issue"**.
+- **A step result that starts a correction** gets a decision point after its operation, marked with the step that decides (**"Step 3 of 6"**): the operator can start the correction as soon as that step is recorded. An arrow for each mapped result (a list value, **"Failed"**, **"Below minimum"** or **"Above maximum"**) leads to the correction's lane below the main line. **"Other results"** continue on the main line.
+- **A correction lane** shows the correction's operations in dashed boxes. Its last arrow returns to the inspection (**"Re-inspect, max 3"**), to the next operation (**"Continue"**), or back to an earlier operation (**"Back to Op 2, max 2"**). When it starts at a step, the arrow names it (**"Back to Op 2 · Step 4, max 2"**). A correction that goes back sends the unit through that operation and every one after it again, up to the one that found the problem; its arrow runs below every lane. With an attempt limit, a dotted arrow leads to **"Scrap or quality issue"**.
 - **An Inspection operation** has a dotted **"Reject or Partial"** arrow to **"Rework (chosen on the floor) or scrap"**.
 - **On a job**, each rework that ran has its own lane, named with its reason, with the quantity on its arrow.
 

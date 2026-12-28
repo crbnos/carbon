@@ -438,3 +438,128 @@ test("getting an item's method onto a job points an Earlier Operation correction
     description: "Rough"
   });
 });
+
+test("a unit that fails again on the repeated operation goes back again, from the job's own operations", async ({
+  company,
+  db
+}) => {
+  const job = await fourOperationJob(company, "op2");
+  const first = await correctAtOp3(company, job);
+
+  const second = await correctAtOp3(company, {
+    ...job,
+    op3: first.operationIds.at(-1)!
+  });
+
+  const added = await db
+    .selectFrom("jobOperation")
+    .select("description")
+    .where("reworkId", "=", second.reworkId)
+    .orderBy("order", "asc")
+    .execute();
+  expect(added.map((op) => op.description)).toEqual(["Repair", "Op 2", "Op 3"]);
+  const waits = await db
+    .selectFrom("jobOperationDependency")
+    .select("dependsOnId")
+    .where("operationId", "=", job.op4)
+    .execute();
+  expect(waits.map((edge) => edge.dependsOnId)).toContain(
+    second.operationIds.at(-1)
+  );
+});
+
+/** Op 2 has three steps, Op 3 two before its check; each named with its place. */
+async function withSteps(f: Company, job: { op2: string; op3: string }) {
+  const child = {
+    companyId: f.companyId,
+    createdBy: USER,
+    type: "Task" as const
+  };
+  await f.db
+    .updateTable("jobOperationStep")
+    .set({ sortOrder: 3 })
+    .where("operationId", "=", job.op3)
+    .execute();
+  const rows = [
+    ...[1, 2, 3].map((n) => ({ operationId: job.op2, name: `2.${n}`, n })),
+    ...[1, 2].map((n) => ({ operationId: job.op3, name: `3.${n}`, n }))
+  ].map(({ n, ...row }) => ({
+    ...child,
+    ...row,
+    id: `${row.operationId}-s${n}`,
+    sortOrder: n
+  }));
+  await f.db.insertInto("jobOperationStep").values(rows).execute();
+}
+
+/** The steps of each operation a correction added, in order. */
+async function stepsOf(f: Company, operationIds: string[]) {
+  const steps = await f.db
+    .selectFrom("jobOperationStep")
+    .select(["operationId", "name"])
+    .where("operationId", "in", operationIds)
+    .orderBy("sortOrder", "asc")
+    .execute();
+  return operationIds.map((id) =>
+    steps.filter((s) => s.operationId === id).map((s) => s.name)
+  );
+}
+
+test("a correction that goes back to a step repeats that step and every one after it, again on a second failure, and the operator is told the step", async ({
+  company: f
+}) => {
+  const job = await fourOperationJob(f, "op2");
+  await withSteps(f, job);
+  await f.db
+    .updateTable("jobCorrection")
+    .set({ targetJobOperationStepId: `${job.op2}-s2` })
+    .where("id", "=", job.correction)
+    .execute();
+  const repeated = [[], ["2.2", "2.3"], ["3.1", "3.2", "Check the fit"]];
+
+  const first = await correctAtOp3(f, job);
+  expect(await stepsOf(f, first.operationIds)).toEqual(repeated);
+  const second = await correctAtOp3(f, {
+    ...job,
+    op3: first.operationIds.at(-1)!
+  });
+  expect(await stepsOf(f, second.operationIds)).toEqual(repeated);
+
+  const suggestion = await getCorrectionSuggestion(getTestServiceRoleClient(), {
+    jobOperationStepId: job.step,
+    index: 0,
+    value: "Fail",
+    companyId: f.companyId
+  });
+  expect(suggestion?.corrections).toMatchObject([
+    { targetOperationPosition: 2, targetStepPosition: 2 }
+  ]);
+});
+
+test("a Re-inspect from a step repeats the operation from it, on the repeat too", async ({
+  company: f
+}) => {
+  const job = await fourOperationJob(f, "op2");
+  await withSteps(f, job);
+  await f.db
+    .updateTable("jobCorrection")
+    .set({
+      returnTo: "Re-inspect",
+      targetJobOperationId: null,
+      targetJobOperationStepId: `${job.op3}-s2`
+    })
+    .where("id", "=", job.correction)
+    .execute();
+
+  const first = await correctAtOp3(f, job);
+  const second = await correctAtOp3(f, {
+    ...job,
+    op3: first.operationIds.at(-1)!
+  });
+
+  for (const run of [first, second])
+    expect(await stepsOf(f, run.operationIds)).toEqual([
+      [],
+      ["3.2", "Check the fit"]
+    ]);
+});

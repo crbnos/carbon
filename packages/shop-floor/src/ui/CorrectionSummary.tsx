@@ -10,6 +10,8 @@ export type CorrectionSummaryProps = {
   returnTo: "Re-inspect" | "Continue" | "Earlier Operation" | string;
   /** The operation an Earlier Operation correction goes back to: "2", "3a". Null when it is gone. */
   targetOperation: string | number | null;
+  /** The number of the step the operation it goes back to starts at; null for its first. */
+  targetStep: number | null;
   /** How many times this unit has run the correction. */
   uses: number;
   /** Null: no limit. */
@@ -25,6 +27,7 @@ export function CorrectionSummary({
   name,
   returnTo,
   targetOperation,
+  targetStep,
   uses,
   maxAttempts
 }: CorrectionSummaryProps) {
@@ -34,9 +37,13 @@ export function CorrectionSummary({
       ? t`Then continues to the next operation`
       : returnTo === "Earlier Operation"
         ? targetOperation !== null
-          ? t`Then back to Op ${targetOperation}`
+          ? targetStep !== null
+            ? t`Then back to Op ${targetOperation} · Step ${targetStep}`
+            : t`Then back to Op ${targetOperation}`
           : t`Back to a removed operation`
-        : t`Then re-inspects here`;
+        : targetStep !== null
+          ? t`Then re-inspects here from step ${targetStep}`
+          : t`Then re-inspects here`;
   return (
     <div className="flex w-full flex-col rounded-md border p-3">
       <span className="font-medium">{name}</span>

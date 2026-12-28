@@ -2268,6 +2268,17 @@ export function methodStepsAndCorrections(
       fail(`${at}: backTo ${correction.backTo} is not a bop order`);
     }
     if (correction.triggers.length === 0) fail(`${at}: no triggers`);
+    if (correction.backToStep !== undefined) {
+      const operations = new Set(
+        correction.backTo === undefined
+          ? correction.triggers.map((trigger) => trigger.operation)
+          : [correction.backTo]
+      );
+      const [operation] = operations;
+      if (correction.returnTo === "Continue" || operations.size !== 1)
+        fail(`${at}: backToStep needs one operation to go back to`);
+      else stepOf(at, operation!, correction.backToStep);
+    }
     for (const trigger of correction.triggers) {
       const triggerAt = `${at} trigger "${trigger.step}"`;
       if (

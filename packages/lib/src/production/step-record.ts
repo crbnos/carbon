@@ -313,6 +313,22 @@ export async function getTrackedEntitiesByMakeMethodId(
     .order("id", { ascending: true });
 }
 
+/** PURE. A step's 1-based place among its operation's steps, from the step embedded with them. */
+export function targetStepPosition(
+  step: {
+    id: string;
+    jobOperation: {
+      jobOperationStep: { id: string; sortOrder: number | null }[];
+    } | null;
+  } | null
+): number | null {
+  const steps = [...(step?.jobOperation?.jobOperationStep ?? [])].sort(
+    (a, b) =>
+      (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.id.localeCompare(b.id)
+  );
+  return steps.findIndex((s) => s.id === step?.id) + 1 || null;
+}
+
 export type CorrectionSuggestion = {
   jobId: string;
   triggeredAtJobOperationId: string;
@@ -326,6 +342,8 @@ export type CorrectionSuggestion = {
     returnTo: string;
     /** "Back to Op N": the target's 1-based place in the part's routing. */
     targetOperationPosition: number | null;
+    /** The number of the step the repeated operation starts at; null for its first. */
+    targetStepPosition: number | null;
     maxAttempts: number | null;
     /** Earlier uses of this correction by the unit. */
     uses: number;
@@ -421,7 +439,7 @@ export async function getCorrectionSuggestion(
     client
       .from("jobCorrection")
       .select(
-        "id, name, returnTo, targetJobOperationId, maxAttempts, definition"
+        "id, name, returnTo, targetJobOperationId, maxAttempts, definition, targetStep:jobOperationStep!jobCorrection_targetJobOperationStepId_fkey(id, jobOperation(jobOperationStep(id, sortOrder)))"
       )
       .eq("id", match.jobCorrectionId)
       .eq("jobMakeMethodId", operation.data.jobMakeMethodId)
@@ -508,11 +526,17 @@ export async function getCorrectionSuggestion(
     trackedEntityId,
     suggestedJobCorrectionId: match.jobCorrectionId,
     corrections: startable.map(
-      ({ targetJobOperationId, definition: _definition, ...correction }) => ({
+      ({
+        targetJobOperationId,
+        targetStep,
+        definition: _definition,
+        ...correction
+      }) => ({
         ...correction,
         targetOperationPosition: targetJobOperationId
           ? (positionById.get(targetJobOperationId) ?? null)
           : null,
+        targetStepPosition: targetStepPosition(targetStep),
         uses: uses.get(correction.id) ?? 0
       })
     )

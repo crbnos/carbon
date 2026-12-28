@@ -32573,6 +32573,7 @@ export type Database = {
           order: number;
           returnTo: Database["public"]["Enums"]["correctionReturnTo"];
           targetJobOperationId: string | null;
+          targetJobOperationStepId: string | null;
           updatedAt: string | null;
           updatedBy: string | null;
         };
@@ -32592,6 +32593,7 @@ export type Database = {
           order?: number;
           returnTo: Database["public"]["Enums"]["correctionReturnTo"];
           targetJobOperationId?: string | null;
+          targetJobOperationStepId?: string | null;
           updatedAt?: string | null;
           updatedBy?: string | null;
         };
@@ -32610,6 +32612,7 @@ export type Database = {
           order?: number;
           returnTo?: Database["public"]["Enums"]["correctionReturnTo"];
           targetJobOperationId?: string | null;
+          targetJobOperationStepId?: string | null;
           updatedAt?: string | null;
           updatedBy?: string | null;
         };
@@ -32766,6 +32769,13 @@ export type Database = {
             columns: ["targetJobOperationId"];
             isOneToOne: false;
             referencedRelation: "jobOperationsWithMakeMethods";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobCorrection_targetJobOperationStepId_fkey";
+            columns: ["targetJobOperationStepId"];
+            isOneToOne: false;
+            referencedRelation: "jobOperationStep";
             referencedColumns: ["id"];
           },
           {
@@ -34171,6 +34181,7 @@ export type Database = {
           reworkId: string | null;
           setupTime: number;
           setupUnit: Database["public"]["Enums"]["factor"];
+          sourceOperationId: string | null;
           startDate: string | null;
           status: Database["public"]["Enums"]["jobOperationStatus"];
           tags: string[] | null;
@@ -34226,6 +34237,7 @@ export type Database = {
           reworkId?: string | null;
           setupTime?: number;
           setupUnit?: Database["public"]["Enums"]["factor"];
+          sourceOperationId?: string | null;
           startDate?: string | null;
           status?: Database["public"]["Enums"]["jobOperationStatus"];
           tags?: string[] | null;
@@ -34280,6 +34292,7 @@ export type Database = {
           reworkId?: string | null;
           setupTime?: number;
           setupUnit?: Database["public"]["Enums"]["factor"];
+          sourceOperationId?: string | null;
           startDate?: string | null;
           status?: Database["public"]["Enums"]["jobOperationStatus"];
           tags?: string[] | null;
@@ -43775,6 +43788,7 @@ export type Database = {
           order: number;
           returnTo: Database["public"]["Enums"]["correctionReturnTo"];
           targetMethodOperationId: string | null;
+          targetMethodOperationStepId: string | null;
           updatedAt: string | null;
           updatedBy: string | null;
         };
@@ -43791,6 +43805,7 @@ export type Database = {
           order?: number;
           returnTo?: Database["public"]["Enums"]["correctionReturnTo"];
           targetMethodOperationId?: string | null;
+          targetMethodOperationStepId?: string | null;
           updatedAt?: string | null;
           updatedBy?: string | null;
         };
@@ -43806,6 +43821,7 @@ export type Database = {
           order?: number;
           returnTo?: Database["public"]["Enums"]["correctionReturnTo"];
           targetMethodOperationId?: string | null;
+          targetMethodOperationStepId?: string | null;
           updatedAt?: string | null;
           updatedBy?: string | null;
         };
@@ -43906,6 +43922,13 @@ export type Database = {
             columns: ["targetMethodOperationId"];
             isOneToOne: false;
             referencedRelation: "methodOperation";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "methodCorrection_targetMethodOperationStepId_fkey";
+            columns: ["targetMethodOperationStepId"];
+            isOneToOne: false;
+            referencedRelation: "methodOperationStep";
             referencedColumns: ["id"];
           },
           {

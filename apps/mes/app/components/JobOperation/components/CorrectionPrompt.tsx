@@ -93,6 +93,7 @@ export function CorrectionPrompt({
               name={correction.name}
               returnTo={correction.returnTo}
               targetOperation={correction.targetOperationPosition}
+              targetStep={correction.targetStepPosition}
               uses={correction.uses}
               maxAttempts={correction.maxAttempts}
             />

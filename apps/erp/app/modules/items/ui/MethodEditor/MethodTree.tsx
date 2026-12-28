@@ -1897,6 +1897,7 @@ function Corrections({
         description: null,
         returnTo: "Re-inspect",
         targetOperation: null,
+        targetStep: null,
         maxAttempts: null,
         order: nextCorrectionOrder(state.model)
       }
@@ -2042,7 +2043,11 @@ const Correction = memo(function Correction({
             <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
               <span className="flex shrink-0 items-center gap-1 text-foreground">
                 {RETURN_ICON[v.returnTo] ?? RETURN_ICON["Re-inspect"]}
-                <ReturnText returnTo={v.returnTo} target={v.targetOperation} />
+                <ReturnText
+                  returnTo={v.returnTo}
+                  target={v.targetOperation}
+                  step={v.targetStep}
+                />
               </span>
               {v.maxAttempts != null && (
                 <>

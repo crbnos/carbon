@@ -692,13 +692,31 @@ function CorrectionAfter({ node }: { node: CorrectionFlowNode }) {
   const { returnTo, maxAttempts: attempts } = node.correction;
   const backTo = node.back?.to;
   const backThrough = node.back?.through;
+  const step = node.startsAt?.number;
+  const stepName = node.startsAt?.name;
   if (returnTo === "Earlier Operation")
-    return node.back ? (
+    return node.back && step ? (
+      <Trans>
+        Back to Op {backTo}, step {step} ({stepName}), then through to Op{" "}
+        {backThrough} again.
+      </Trans>
+    ) : node.back ? (
       <Trans>
         Back to Op {backTo}, then through to Op {backThrough} again.
       </Trans>
     ) : (
       <Trans>Back to an earlier operation that is no longer set.</Trans>
+    );
+  if (returnTo === "Re-inspect" && step)
+    return attempts === null ? (
+      <Trans>
+        Back to step {step} ({stepName}) and every step after it, with no limit.
+      </Trans>
+    ) : (
+      <Trans>
+        Back to step {step} ({stepName}) and every step after it. After{" "}
+        {attempts} attempts: scrap or a quality issue.
+      </Trans>
     );
   if (returnTo === "Re-inspect")
     return attempts === null ? (
@@ -890,12 +908,17 @@ function DecisionNodeImpl(props: NodeProps) {
           <Trans>Step results decide the path</Trans>
         )}
       </div>
-      {node.steps.map(({ step, results }) => (
+      {node.steps.map(({ step, number, of, results }) => (
         <div
           key={step.key}
           className="space-y-1.5 border-t pt-2 first:border-t-0 first:pt-0"
         >
           <div className="text-sm font-medium">{step.name}</div>
+          <Fact label={<Trans>Checked at</Trans>}>
+            <Trans>
+              Step {number} of {of}
+            </Trans>
+          </Fact>
           <Fact label={<Trans>Step type</Trans>}>{step.type}</Fact>
           {step.type === "Measurement" &&
             (step.minValue !== null || step.maxValue !== null) && (
@@ -971,14 +994,19 @@ function DecisionNodeImpl(props: NodeProps) {
           one label, a line per step that decides here. */}
       <span className="absolute left-[calc(50%+12px)] top-full mt-1 flex w-24 items-start gap-1 text-left text-[0.6875rem] leading-tight text-muted-foreground">
         <span className="flex min-w-0 flex-col gap-1">
-          {node.steps.map(({ step }) => (
+          {node.steps.map(({ step, number, of }) => (
             <button
               key={step.key}
               type="button"
               onClick={() => onSelect(step.key)}
-              className="nodrag line-clamp-2 text-left hover:text-foreground hover:underline"
+              className="nodrag text-left hover:text-foreground hover:underline"
             >
-              {step.name}
+              <span className="block tabular-nums">
+                <Trans>
+                  Step {number} of {of}
+                </Trans>
+              </span>
+              <span className="line-clamp-2">{step.name}</span>
             </button>
           ))}
         </span>

@@ -249,14 +249,22 @@ export function useFlowEdgeLabel(): (label: FlowEdgeLabel) => ReactNode {
     }
     if ("other" in label) return t`Other results`;
     if ("reinspect" in label) {
-      const count = label.reinspect;
+      const { reinspect: count, step } = label;
+      if (step !== undefined)
+        return count === null
+          ? t`Re-inspect from step ${step}, no limit`
+          : t`Re-inspect from step ${step}, max ${count}`;
       return count === null
         ? t`Re-inspect, no limit`
         : t`Re-inspect, max ${count}`;
     }
     if ("continue" in label) return t`Continue`;
     if ("back" in label) {
-      const { label: op, attempts } = label.back;
+      const { label: op, step, attempts } = label.back;
+      if (step !== undefined)
+        return attempts === null
+          ? t`Back to Op ${op} · Step ${step}, no limit`
+          : t`Back to Op ${op} · Step ${step}, max ${attempts}`;
       return attempts === null
         ? t`Back to Op ${op}, no limit`
         : t`Back to Op ${op}, max ${attempts}`;
@@ -339,7 +347,7 @@ function FlowArrowImpl({
                   pointerEvents: "all",
                   zIndex: 1000
                 }}
-                className="nodrag nopan max-w-40 cursor-default truncate rounded-full border border-border bg-background px-2 py-0.5 text-[0.6875rem] font-medium leading-none text-foreground"
+                className="nodrag nopan max-w-48 cursor-default truncate rounded-full border border-border bg-background px-2 py-0.5 text-[0.6875rem] font-medium leading-none text-foreground"
               >
                 {labelOf(d.label)}
               </div>
@@ -363,7 +371,11 @@ function useFlowEdgeExplanation(): (label: FlowEdgeLabel) => string {
     if ("other" in label)
       return t`Every other result goes on to the next operation.`;
     if ("reinspect" in label) {
-      const count = label.reinspect;
+      const { reinspect: count, step } = label;
+      if (step !== undefined)
+        return count === null
+          ? t`After the correction, the unit comes back here and runs step ${step} and every step after it again, with no limit.`
+          : t`After the correction, the unit comes back here and runs step ${step} and every step after it again, at most ${count} times.`;
       return count === null
         ? t`After the correction, the unit comes back here to be checked again, with no limit.`
         : t`After the correction, the unit comes back here to be checked again, at most ${count} times.`;
@@ -371,7 +383,11 @@ function useFlowEdgeExplanation(): (label: FlowEdgeLabel) => string {
     if ("continue" in label)
       return t`After the correction, the unit goes on to the next operation without a second check.`;
     if ("back" in label) {
-      const { label: op, attempts } = label.back;
+      const { label: op, step, attempts } = label.back;
+      if (step !== undefined)
+        return attempts === null
+          ? t`After the correction, the unit goes back to step ${step} of Op ${op} and runs every step and operation from there again, up to the operation that sent it, with no limit.`
+          : t`After the correction, the unit goes back to step ${step} of Op ${op} and runs every step and operation from there again, up to the operation that sent it, at most ${attempts} times.`;
       return attempts === null
         ? t`After the correction, the unit goes back to Op ${op} and runs every operation from there again, up to the one that sent it, with no limit.`
         : t`After the correction, the unit goes back to Op ${op} and runs every operation from there again, up to the one that sent it, at most ${attempts} times.`;

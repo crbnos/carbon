@@ -50,6 +50,7 @@ const correction = (
   name: id,
   returnTo: "Re-inspect",
   targetOperationKey: null,
+  targetStepKey: null,
   maxAttempts: null,
   operations: [
     {
@@ -404,6 +405,51 @@ describe("layoutMethodFlow", () => {
     expect(card?.kind === "correction" && card.back).toEqual({
       to: "2",
       through: "3"
+    });
+  });
+
+  it("says which step the check is, and which step a correction goes back to", () => {
+    const [wipe, check, pack] = ["wipe", "check", "pack"].map((id) =>
+      listStep(id)
+    );
+    const [clean, press] = ["clean", "press"].map((id) => listStep(id));
+    const triggers = (listValue: string) => [
+      { stepId: check!.id, listValue, measurementCondition: null }
+    ];
+    const result = layout({
+      operations: [
+        op("op10", { number: 1, steps: [clean!, press!] }),
+        op("op20", { number: 2, steps: [wipe!, check!, pack!] })
+      ],
+      corrections: [
+        correction("redo", {
+          returnTo: "Earlier Operation",
+          targetOperationKey: "operation:op10",
+          targetStepKey: press!.key,
+          triggers: triggers("Loose")
+        }),
+        correction("wipe-again", {
+          targetStepKey: check!.key,
+          maxAttempts: 3,
+          triggers: triggers("Tight")
+        })
+      ]
+    });
+
+    const decision = result.nodes.find((n) => n.kind === "decision");
+    expect(decision?.kind === "decision" && decision.steps).toMatchObject([
+      { number: 2, of: 3 }
+    ]);
+    expect(edgesOf(result, "return").map((e) => e.label)).toEqual(
+      expect.arrayContaining([
+        { back: { label: "1", step: 2, attempts: null } },
+        { reinspect: 3, step: 2 }
+      ])
+    );
+    const card = result.nodes.find((n) => n.id === "correction:redo");
+    expect(card?.kind === "correction" && card.startsAt).toEqual({
+      number: 2,
+      name: press!.name
     });
   });
 

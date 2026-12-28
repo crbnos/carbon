@@ -8933,7 +8933,15 @@ export const upsertMethodCorrection = defineServiceFn({
   permission: makeMethodEditRule,
   async run(
     ctx,
-    { id, makeMethodId, targetMethodOperationId, maxAttempts, order, ...rest }
+    {
+      id,
+      makeMethodId,
+      targetMethodOperationId,
+      targetMethodOperationStepId,
+      maxAttempts,
+      order,
+      ...rest
+    }
   ) {
     const fields = {
       name: rest.name,
@@ -8941,6 +8949,9 @@ export const upsertMethodCorrection = defineServiceFn({
       returnTo: rest.returnTo,
       targetOperation: targetMethodOperationId
         ? { id: targetMethodOperationId }
+        : null,
+      targetStep: targetMethodOperationStepId
+        ? { id: targetMethodOperationStepId }
         : null,
       maxAttempts: maxAttempts ?? null,
       ...(order !== undefined && { order })

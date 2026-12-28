@@ -811,13 +811,15 @@ export const FS_METHODS: MakeMethodSpec[] = [
         ]
       },
       {
-        // Back to an earlier operation: the stripped body is pressed again
-        // from operation 2 and runs every operation after it.
+        // Back to a step of an earlier operation: the bores keep their
+        // retaining compound, so the stripped body starts at the bearing press
+        // of operation 2 and runs every step and operation after it.
         name: "Strip and rebuild",
         description:
           "Graded Reject: strip the body and rebuild it from the bearing press.",
         returnTo: "Earlier Operation",
         backTo: 2,
+        backToStep: "Press center bearing",
         maxAttempts: 1,
         triggers: [{ operation: 6, step: "Finish grade", listValue: "Reject" }],
         operations: [

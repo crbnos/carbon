@@ -199,6 +199,7 @@ import {
   type PostIssue
 } from "@carbon/lib/production/refusal";
 import { numberUnitOnFirstTouch } from "@carbon/lib/production/serial-numbering";
+import { targetStepPosition } from "@carbon/lib/production/step-record";
 import type { TimerDeps } from "@carbon/lib/production/timer";
 import { resolveWorkUnit } from "@carbon/lib/production/work-unit-resolve";
 import {
@@ -18887,8 +18888,8 @@ async function insertOperationChildren<T extends OperationTarget>(
  * and its step-result mappings. `stepIdMap` maps the source routing's step ids
  * to their copies; a mapping whose step was not copied is dropped.
  * `operationIdMap` maps the source routing's operation ids to their copies,
- * for an Earlier Operation target; a target not copied is left empty. The
- * target's own corrections are replaced.
+ * for an Earlier Operation target; a target or a step to go back to that was
+ * not copied is left empty. The target's own corrections are replaced.
  */
 export async function copyMethodCorrections(
   trx: Transaction<KyselyDatabase>,
@@ -18937,6 +18938,9 @@ export async function copyMethodCorrections(
           makeMethodId: targetMakeMethodId,
           targetMethodOperationId: correction.targetMethodOperationId
             ? (args.operationIdMap[correction.targetMethodOperationId] ?? null)
+            : null,
+          targetMethodOperationStepId: correction.targetMethodOperationStepId
+            ? (args.stepIdMap[correction.targetMethodOperationStepId] ?? null)
             : null,
           createdBy: userId
         })
@@ -19510,11 +19514,13 @@ async function snapshotJobCorrections(
     const target =
       correction.targetMethodOperationId &&
       offOperationIds.has(correction.targetMethodOperationId)
-        ? { returnTo: correction.returnTo, targetId: null }
+        ? { returnTo: correction.returnTo, targetId: null, stepId: null }
         : correctionTarget({
             returnTo: correction.returnTo,
             targetId: correction.targetMethodOperationId,
+            stepId: correction.targetMethodOperationStepId,
             operationMap: args.operationMap,
+            stepMap: args.stepMap,
             unmatchedTargetReinspects: args.unmatchedTargetReinspects ?? false
           });
     return {
@@ -19527,6 +19533,7 @@ async function snapshotJobCorrections(
       description: correction.description,
       returnTo: target.returnTo,
       targetJobOperationId: target.targetId,
+      targetJobOperationStepId: target.stepId,
       maxAttempts: correction.maxAttempts,
       order: correction.order,
       definition: JSON.stringify(definition),
@@ -19559,27 +19566,40 @@ async function snapshotJobCorrections(
  * Where a copied correction goes back to: an Earlier Operation target follows
  * `operationMap` onto the copied routing. A target with no copy is left
  * empty (the posting refuses it), or with `unmatchedTargetReinspects` the
- * correction re-inspects instead. Other returns have no target.
+ * correction re-inspects instead. Other returns have no target operation.
+ * The step it goes back to follows `stepMap`; with no copy, or no operation
+ * to be in, it is empty and the operation runs from its first step.
  */
 export function correctionTarget(args: {
   returnTo: Database["public"]["Enums"]["correctionReturnTo"];
   targetId: string | null;
+  stepId: string | null;
   operationMap: Record<string, string>;
+  stepMap: Record<string, string>;
   unmatchedTargetReinspects: boolean;
 }): {
   returnTo: Database["public"]["Enums"]["correctionReturnTo"];
   targetId: string | null;
+  stepId: string | null;
 } {
+  const stepId = args.stepId ? (args.stepMap[args.stepId] ?? null) : null;
+  if (args.returnTo === "Re-inspect") {
+    return { returnTo: args.returnTo, targetId: null, stepId };
+  }
   if (args.returnTo !== "Earlier Operation") {
-    return { returnTo: args.returnTo, targetId: null };
+    return { returnTo: args.returnTo, targetId: null, stepId: null };
   }
   const targetId = args.targetId
     ? (args.operationMap[args.targetId] ?? null)
     : null;
   if (!targetId && args.unmatchedTargetReinspects) {
-    return { returnTo: "Re-inspect", targetId: null };
+    return { returnTo: "Re-inspect", targetId: null, stepId: null };
   }
-  return { returnTo: "Earlier Operation", targetId };
+  return {
+    returnTo: "Earlier Operation",
+    targetId,
+    stepId: targetId ? stepId : null
+  };
 }
 
 /**
@@ -19647,23 +19667,26 @@ async function readCorrectionMappings(
     .execute();
 }
 
+type ReplacedStep = {
+  stepId: string;
+  name: string;
+  type: string;
+  sortOrder: number | null;
+  order: number | string;
+  makeMethodId: string;
+};
+
 /**
- * Puts mappings read by `readCorrectionMappings` back on each make method's
- * new routing: each goes to the step of the same method with the same
- * operation order, name and type (`matchStepsByName`); a mapping whose step
- * is gone is dropped.
+ * Each replaced routing step's id -> the step of its method's new routing with
+ * the same operation order, name and type (`matchStepsByName`).
  */
-async function restoreCorrectionMappings(
+async function matchReplacedSteps(
   trx: Transaction<KyselyDatabase>,
-  args: {
-    mappings: Awaited<ReturnType<typeof readCorrectionMappings>>;
-    companyId: string;
-    userId: string;
-  }
-) {
-  const { mappings, companyId, userId } = args;
-  if (mappings.length === 0) return;
-  const makeMethodIds = [...new Set(mappings.map((m) => m.makeMethodId))];
+  steps: readonly ReplacedStep[],
+  companyId: string
+): Promise<Record<string, string>> {
+  if (steps.length === 0) return {};
+  const makeMethodIds = [...new Set(steps.map((m) => m.makeMethodId))];
   const newSteps = groupBy(
     await trx
       .selectFrom("methodOperationStep")
@@ -19688,7 +19711,7 @@ async function restoreCorrectionMappings(
   );
   const stepMap: Record<string, string> = {};
   for (const [makeMethodId, own] of Object.entries(
-    groupBy(mappings, (m) => m.makeMethodId)
+    groupBy([...steps], (m) => m.makeMethodId)
   )) {
     const oldSteps = [...new Map(own.map((m) => [m.stepId, m])).values()].map(
       (m) => ({
@@ -19713,6 +19736,26 @@ async function restoreCorrectionMappings(
       )
     );
   }
+  return stepMap;
+}
+
+/**
+ * Puts mappings read by `readCorrectionMappings` back on each make method's
+ * new routing: each goes to the step of the same method with the same
+ * operation order, name and type (`matchStepsByName`); a mapping whose step
+ * is gone is dropped.
+ */
+async function restoreCorrectionMappings(
+  trx: Transaction<KyselyDatabase>,
+  args: {
+    mappings: Awaited<ReturnType<typeof readCorrectionMappings>>;
+    companyId: string;
+    userId: string;
+  }
+) {
+  const { mappings, companyId, userId } = args;
+  if (mappings.length === 0) return;
+  const stepMap = await matchReplacedSteps(trx, mappings, companyId);
   const rows = mappings.flatMap((mapping) => {
     const methodOperationStepId = stepMap[mapping.stepId];
     // A step that survived the replacement (one that is off) kept its mapping.
@@ -19736,18 +19779,18 @@ async function restoreCorrectionMappings(
 }
 
 /**
- * Make methods' Earlier Operation corrections with the order of the routing
- * operation each goes back to. Read before the routing is replaced (the
- * operation delete empties the target), then restored with
- * `restoreCorrectionTargets`.
+ * What make methods' corrections go back to: the order of the routing
+ * operation of each Earlier Operation one, and the step of each that names
+ * one. Read before the routing is replaced (the delete empties both), then
+ * restored with `restoreCorrectionTargets`.
  */
 async function readCorrectionTargets(
   trx: Transaction<KyselyDatabase>,
   makeMethodIds: readonly string[],
   companyId: string
 ) {
-  if (makeMethodIds.length === 0) return [];
-  return trx
+  if (makeMethodIds.length === 0) return { operations: [], steps: [] };
+  const operations = await trx
     .selectFrom("methodCorrection")
     .innerJoin(
       "methodOperation",
@@ -19763,12 +19806,39 @@ async function readCorrectionTargets(
     .where("methodCorrection.makeMethodId", "in", [...makeMethodIds])
     .where("methodCorrection.companyId", "=", companyId)
     .execute();
+  const steps = await trx
+    .selectFrom("methodCorrection")
+    .innerJoin(
+      "methodOperationStep",
+      "methodOperationStep.id",
+      "methodCorrection.targetMethodOperationStepId"
+    )
+    .innerJoin(
+      "methodOperation",
+      "methodOperation.id",
+      "methodOperationStep.operationId"
+    )
+    .select([
+      "methodCorrection.id",
+      "methodCorrection.makeMethodId",
+      "methodOperationStep.id as stepId",
+      "methodOperationStep.name",
+      "methodOperationStep.type",
+      "methodOperationStep.sortOrder",
+      "methodOperation.order"
+    ])
+    .where("methodCorrection.makeMethodId", "in", [...makeMethodIds])
+    .where("methodCorrection.companyId", "=", companyId)
+    .execute();
+  return { operations, steps };
 }
 
 /**
  * Points each target read by `readCorrectionTargets` at its method's new
- * routing operation with the same order, in one statement. A target with no
- * match stays empty, which the flow warns about and the posting refuses.
+ * routing: an operation at the one with the same order, a step at its match
+ * (`matchReplacedSteps`). An operation with no match stays empty, which the
+ * flow warns about and the posting refuses; without its step the correction
+ * starts at the operation's first.
  */
 async function restoreCorrectionTargets(
   trx: Transaction<KyselyDatabase>,
@@ -19778,6 +19848,30 @@ async function restoreCorrectionTargets(
   }
 ) {
   const { targets, companyId } = args;
+  await restoreTargetOperations(trx, targets.operations, companyId);
+  const stepMap = await matchReplacedSteps(trx, targets.steps, companyId);
+  const pairs = targets.steps.flatMap((target) => {
+    const stepId = stepMap[target.stepId];
+    return stepId ? [{ id: target.id, stepId }] : [];
+  });
+  if (pairs.length === 0) return;
+  await sql`
+    UPDATE "methodCorrection" AS c
+    SET "targetMethodOperationStepId" = v."stepId"::text
+    FROM (VALUES ${sql.join(
+      pairs.map((pair) => sql`(${pair.id}, ${pair.stepId})`)
+    )}) AS v("id", "stepId")
+    WHERE c."id" = v."id"::text
+      AND c."companyId" = ${companyId}
+      AND c."returnTo" <> 'Continue'
+  `.execute(trx);
+}
+
+async function restoreTargetOperations(
+  trx: Transaction<KyselyDatabase>,
+  targets: Awaited<ReturnType<typeof readCorrectionTargets>>["operations"],
+  companyId: string
+) {
   if (targets.length === 0) return;
   const operations = groupBy(
     await trx
@@ -20033,26 +20127,32 @@ async function copyJobCorrections(
   await trx
     .insertInto("jobCorrection")
     .values(
-      corrections.map((correction) => ({
-        id: idMap.get(correction.id)!,
-        companyId,
-        jobId,
-        jobMakeMethodId: makeMethodMap[correction.jobMakeMethodId]!,
-        methodCorrectionId: correction.methodCorrectionId,
-        name: correction.name,
-        description: correction.description,
-        returnTo: correction.returnTo,
-        targetJobOperationId: correctionTarget({
+      corrections.map((correction) => {
+        const target = correctionTarget({
           returnTo: correction.returnTo,
           targetId: correction.targetJobOperationId,
+          stepId: correction.targetJobOperationStepId,
           operationMap: args.operationMap,
+          stepMap,
           unmatchedTargetReinspects: false
-        }).targetId,
-        maxAttempts: correction.maxAttempts,
-        order: correction.order,
-        definition: JSON.stringify(correction.definition),
-        createdBy: userId
-      }))
+        });
+        return {
+          id: idMap.get(correction.id)!,
+          companyId,
+          jobId,
+          jobMakeMethodId: makeMethodMap[correction.jobMakeMethodId]!,
+          methodCorrectionId: correction.methodCorrectionId,
+          name: correction.name,
+          description: correction.description,
+          returnTo: correction.returnTo,
+          targetJobOperationId: target.targetId,
+          targetJobOperationStepId: target.stepId,
+          maxAttempts: correction.maxAttempts,
+          order: correction.order,
+          definition: JSON.stringify(correction.definition),
+          createdBy: userId
+        };
+      })
     )
     .execute();
 
@@ -21190,8 +21290,10 @@ async function saveBackMethod(
     }[] = [];
     let correctionMappings: Awaited<ReturnType<typeof readCorrectionMappings>> =
       [];
-    let correctionTargets: Awaited<ReturnType<typeof readCorrectionTargets>> =
-      [];
+    let correctionTargets: Awaited<ReturnType<typeof readCorrectionTargets>> = {
+      operations: [],
+      steps: []
+    };
     if (targets.methods.length > 0 && writes) {
       // The versions are locked, and checked editable, in saveBackTargets.
       // Version the parent even when its children are empty: a competing
@@ -21721,7 +21823,7 @@ export async function getMethod(
               [targetMakeMethod.data.id!],
               companyId
             )
-          : [];
+          : { operations: [], steps: [] };
         // Delete existing materials and operations from target method
         await Promise.all([
           parts.billOfMaterial
@@ -31952,6 +32054,7 @@ async function cloneReworkOperations(
         companyId,
         createdBy: userId,
         reworkId: rework!.id,
+        sourceOperationId: sourceOp.sourceOperationId ?? sourceOp.id,
         status: i === 0 ? "Ready" : "Waiting",
         customFields: sourceOp.customFields
       }))
@@ -32527,6 +32630,7 @@ export async function triggerCorrection(
         id: correction.id,
         returnTo: correction.returnTo,
         targetJobOperationId: correction.targetJobOperationId,
+        targetJobOperationStepId: correction.targetJobOperationStepId,
         definition
       },
       triggeringOperation,
@@ -32553,30 +32657,47 @@ export async function triggerCorrection(
 type CorrectionReturn = {
   returnTo: Database["public"]["Enums"]["correctionReturnTo"];
   targetJobOperationId: string | null;
+  targetJobOperationStepId: string | null;
 };
 
 /**
  * The operations a correction copies after its own: none to continue, the
  * triggering operation to re-inspect, and for an earlier operation every
  * operation from it through the triggering one (`findReworkPath`, as a manual
- * rework). Refuses a target that is unset, gone, on another part, or not
- * upstream of the triggering operation.
+ * rework). A unit that failed on a repeat runs the routing's own operations
+ * again, so the path is that of the operation the repeat was copied from.
+ * Refuses a target that is unset, gone, on another part, or not upstream of
+ * the triggering operation.
  */
 async function correctionCopyPath(
   trx: Transaction<KyselyDatabase>,
   args: {
     jobId: string;
     correction: CorrectionReturn;
-    triggeringOperation: { id: string; jobMakeMethodId: string | null };
+    triggeringOperation: {
+      id: string;
+      jobMakeMethodId: string | null;
+      sourceOperationId: string | null;
+    };
     companyId: string;
   }
 ): Promise<string[]> {
   const { correction, triggeringOperation } = args;
+  if (correction.returnTo === "Continue") return [];
+  // The original has no foreign key: one deleted since leaves the repeat itself.
+  const original = triggeringOperation.sourceOperationId
+    ? await trx
+        .selectFrom("jobOperation")
+        .select("id")
+        .where("id", "=", triggeringOperation.sourceOperationId)
+        .where("jobId", "=", args.jobId)
+        .where("companyId", "=", args.companyId)
+        .executeTakeFirst()
+    : undefined;
+  const triggeredAtId = original?.id ?? triggeringOperation.id;
   switch (correction.returnTo) {
-    case "Continue":
-      return [];
     case "Re-inspect":
-      return [triggeringOperation.id];
+      return [triggeredAtId];
     case "Earlier Operation": {
       const missing = new ValidationError({
         message:
@@ -32600,7 +32721,7 @@ async function correctionCopyPath(
         trx,
         args.jobId,
         target.id,
-        triggeringOperation.id
+        triggeredAtId
       );
       if (!path) {
         throw new ValidationError({
@@ -32618,15 +32739,34 @@ async function correctionCopyPath(
 }
 
 /**
+ * PURE. The steps of the first operation a correction repeats, from the one it
+ * goes back to: all of them when it names none, or none of this operation.
+ */
+export function stepsFrom<
+  S extends { id: string; sortOrder: number | string | null }
+>(steps: readonly S[], fromStepId: string | null): S[] {
+  const inOrder = [...steps].sort(
+    (a, b) =>
+      Number(a.sortOrder ?? 0) - Number(b.sortOrder ?? 0) ||
+      a.id.localeCompare(b.id)
+  );
+  const at = inOrder.findIndex((step) => step.id === fromStepId);
+  return at > 0 ? inOrder.slice(at) : inOrder;
+}
+
+/**
  * Copies job operations for a correction, in the given order: each copy has
  * the source's steps (with slides and result mappings, so a second bad result
  * suggests a correction again), tools and parameters, runs After Previous and
- * starts Waiting for the correction before it.
+ * starts Waiting for the correction before it. The first starts at
+ * `fromStepId` (`stepsFrom`).
  */
 async function copyOperationsForCorrection(
   trx: Transaction<KyselyDatabase>,
   args: {
     sourceOperationIds: string[];
+    /** The step the first operation starts at; null for its first. */
+    fromStepId: string | null;
     orders: number[];
     quantity: number;
     reworkId: string;
@@ -32687,6 +32827,7 @@ async function copyOperationsForCorrection(
         companyId,
         createdBy: userId,
         reworkId: args.reworkId,
+        sourceOperationId: source.sourceOperationId ?? source.id,
         status:
           i === 0 && args.firstReady
             ? ("Ready" as const)
@@ -32701,7 +32842,7 @@ async function copyOperationsForCorrection(
     sources.map((source, i) => [source.id, copyIds[i]!])
   );
 
-  const [steps, tools, parameters] = await Promise.all([
+  const [sourceSteps, tools, parameters] = await Promise.all([
     trx
       .selectFrom("jobOperationStep")
       .selectAll()
@@ -32722,6 +32863,14 @@ async function copyOperationsForCorrection(
       .execute()
   ]);
 
+  const [firstId] = sourceOperationIds;
+  const steps = [
+    ...stepsFrom(
+      sourceSteps.filter((step) => step.operationId === firstId),
+      args.fromStepId
+    ),
+    ...sourceSteps.filter((step) => step.operationId !== firstId)
+  ];
   if (steps.length > 0) {
     // Ids made here so each copied slide and result mapping finds its step.
     const stepIds = await newIds(trx, STEP_ID_PREFIX.job, steps.length);
@@ -32951,6 +33100,7 @@ async function insertCorrectionOperations(
   // Then copies of the operations the unit runs again, in path order.
   const copyOperationIds = await copyOperationsForCorrection(trx, {
     sourceOperationIds: copyPath,
+    fromStepId: correction.targetJobOperationStepId,
     orders: copyPath.map(
       (_, i) =>
         triggerOrder + increment * (definition.operations.length + i + 1)
@@ -35395,7 +35545,7 @@ export async function getJobCorrections(
   const corrections = await client
     .from("jobCorrection")
     .select(
-      "id, name, description, returnTo, targetJobOperationId, maxAttempts, order, definition, jobCorrectionTrigger(id, listValue, measurementCondition, jobOperationStep(id, name, jobOperation(id, description, order, reworkId)))"
+      "id, name, description, returnTo, targetJobOperationId, maxAttempts, order, definition, targetStep:jobOperationStep!jobCorrection_targetJobOperationStepId_fkey(id, jobOperation(jobOperationStep(id, sortOrder))), jobCorrectionTrigger(id, listValue, measurementCondition, jobOperationStep(id, name, jobOperation(id, description, order, reworkId)))"
     )
     .eq("jobMakeMethodId", jobMakeMethodId)
     .eq("companyId", companyId)
@@ -35445,6 +35595,7 @@ export async function getJobCorrections(
         targetOperationPosition: correction.targetJobOperationId
           ? (positionById.get(correction.targetJobOperationId) ?? null)
           : null,
+        targetStepPosition: targetStepPosition(correction.targetStep),
         maxAttempts: correction.maxAttempts,
         operations: (definition?.operations ?? []).map((entry) => ({
           key: entry.key,

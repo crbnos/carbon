@@ -97,6 +97,49 @@ export function likelyEarlierOperation(
   return started ? (earlierOperations(m, correction).at(-1) ?? null) : null;
 }
 
+/** PURE. An operation's live steps that are on: the ones the shop floor runs, in order. */
+function runSteps(m: MethodModel, operation: RowKey): RowKey[] {
+  return (m.children.get(groupKey(operation, "step")) ?? EMPTY_KEYS).filter(
+    (key) =>
+      !isGone(m, key) &&
+      rowValues(m.rows.get(key)!, m.edits.get(key)).active !== false
+  );
+}
+
+/** PURE. A step's number among the steps its operation runs; null when it is off or gone. */
+export function stepNumber(m: MethodModel, step: RowKey): number | null {
+  const operation = m.parent.get(step);
+  if (!operation || isGone(m, step)) return null;
+  return runSteps(m, operation).indexOf(step) + 1 || null;
+}
+
+/**
+ * PURE. The steps the operation a correction repeats may start at: every step
+ * of the earlier operation; for Re-inspect, those of the operation that found
+ * the problem up to the first step that starts the correction, as the server
+ * checks (`targetStepRefusal`). None when it continues, when nothing starts it,
+ * or when results of several operations do.
+ */
+export function returnSteps(m: MethodModel, correction: RowKey): RowKey[] {
+  const row = m.rows.get(correction);
+  if (!row) return [];
+  const v = rowValues(row, m.edits.get(correction));
+  if (v.returnTo === "Earlier Operation") {
+    const target = v.targetOperation as RowKey | null;
+    return target && !isGone(m, target) ? runSteps(m, target) : [];
+  }
+  if (v.returnTo !== "Re-inspect") return [];
+  const found = triggersOf(m, correction).filter(
+    ({ step }) => !isGone(m, step)
+  );
+  const operations = new Set(found.map(({ step }) => m.parent.get(step)!));
+  const [operation] = operations;
+  if (!operation || operations.size > 1) return [];
+  const all = m.children.get(groupKey(operation, "step")) ?? EMPTY_KEYS;
+  const last = Math.min(...found.map(({ step }) => all.indexOf(step)));
+  return runSteps(m, operation).filter((step) => all.indexOf(step) <= last);
+}
+
 /**
  * PURE. The correction a step's recorded result starts, as the shop floor
  * asks the operator: a List option or a Measurement outside its limits that

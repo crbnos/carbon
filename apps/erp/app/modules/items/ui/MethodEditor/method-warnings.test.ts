@@ -355,6 +355,7 @@ describe("correction warnings", () => {
               description: null,
               returnTo: "Continue",
               targetMethodOperationId: null,
+              targetMethodOperationStepId: null,
               maxAttempts: null,
               order: 1
             }
@@ -497,6 +498,7 @@ describe("a correction's own operations", () => {
               description: null,
               returnTo: "Re-inspect",
               targetMethodOperationId: null,
+              targetMethodOperationStepId: null,
               maxAttempts: 1,
               order: 1
             }

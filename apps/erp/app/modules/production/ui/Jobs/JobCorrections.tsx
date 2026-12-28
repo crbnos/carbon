@@ -58,13 +58,7 @@ export default function JobCorrections({
               <HStack spacing={2} className="flex-wrap">
                 <span className="font-semibold">{correction.name}</span>
                 <Badge variant="outline">
-                  {correction.returnTo === "Continue"
-                    ? t`Then continue`
-                    : correction.returnTo === "Earlier Operation"
-                      ? correction.targetOperationPosition !== null
-                        ? t`Back to Op ${correction.targetOperationPosition}`
-                        : t`Back to a removed operation`
-                      : t`Then re-inspect`}
+                  <ReturnText correction={correction} />
                 </Badge>
                 {correction.maxAttempts !== null && (
                   <Badge variant="secondary">
@@ -172,6 +166,31 @@ export default function JobCorrections({
         </VStack>
       </CardContent>
     </Card>
+  );
+}
+
+/** Where a unit goes once the correction is done, by the job's own numbers. */
+function ReturnText({ correction }: { correction: JobCorrection }) {
+  const {
+    returnTo,
+    targetOperationPosition: operation,
+    targetStepPosition: step
+  } = correction;
+  if (returnTo === "Continue") return <Trans>Then continue</Trans>;
+  if (returnTo === "Earlier Operation") {
+    if (operation === null) return <Trans>Back to a removed operation</Trans>;
+    return step === null ? (
+      <Trans>Back to Op {operation}</Trans>
+    ) : (
+      <Trans>
+        Back to Op {operation} · Step {step}
+      </Trans>
+    );
+  }
+  return step === null ? (
+    <Trans>Then re-inspect</Trans>
+  ) : (
+    <Trans>Then re-inspect from step {step}</Trans>
   );
 }
 

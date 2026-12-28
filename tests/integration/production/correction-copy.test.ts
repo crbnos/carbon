@@ -110,6 +110,17 @@ test.beforeAll(async ({ db }) => {
       })
       .returning("id")
       .executeTakeFirstOrThrow();
+    const roughStep = await trx
+      .insertInto("methodOperationStep")
+      .values({
+        ...child,
+        operationId: opOf("Rough"),
+        name: "Face the part",
+        type: "Task",
+        sortOrder: 2
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
     await trx
       .insertInto("methodCorrection")
       .values({
@@ -118,7 +129,8 @@ test.beforeAll(async ({ db }) => {
         makeMethodId: method,
         name: "Redo from Rough",
         returnTo: "Earlier Operation",
-        targetMethodOperationId: opOf("Rough")
+        targetMethodOperationId: opOf("Rough"),
+        targetMethodOperationStepId: roughStep.id
       })
       .execute();
     const grind = await trx
@@ -202,7 +214,24 @@ async function correctionsOf(makeMethodId: string) {
       "target.id",
       "c.targetMethodOperationId"
     )
-    .select(["c.id", "c.name", "c.returnTo", "target.description as target"])
+    .leftJoin(
+      "methodOperationStep as targetStep",
+      "targetStep.id",
+      "c.targetMethodOperationStepId"
+    )
+    .leftJoin(
+      "methodOperation as stepOperation",
+      "stepOperation.id",
+      "targetStep.operationId"
+    )
+    .select([
+      "c.id",
+      "c.name",
+      "c.returnTo",
+      "target.description as target",
+      "targetStep.name as targetStep",
+      "stepOperation.makeMethodId as targetStepMethodId"
+    ])
     .where("c.makeMethodId", "=", makeMethodId)
     .execute();
   return Promise.all(
@@ -280,13 +309,19 @@ test("a job made from a method with a correction has the correction, its own row
   const correction = await f.db
     .selectFrom("jobCorrection as c")
     .leftJoin("jobOperation as target", "target.id", "c.targetJobOperationId")
+    .leftJoin(
+      "jobOperationStep as targetStep",
+      "targetStep.id",
+      "c.targetJobOperationStepId"
+    )
     .select([
       "c.id",
       "c.name",
       "c.returnTo",
       "c.definition",
       "target.jobId as targetJobId",
-      "target.description as target"
+      "target.description as target",
+      "targetStep.name as targetStep"
     ])
     .where("c.jobId", "=", jobId)
     .where("c.methodCorrectionId", "=", ids.correction)
@@ -295,7 +330,8 @@ test("a job made from a method with a correction has the correction, its own row
     name: "Redo from Rough",
     returnTo: "Earlier Operation",
     targetJobId: jobId,
-    target: "Rough"
+    target: "Rough",
+    targetStep: "Face the part"
   });
   const definition = (
     typeof correction.definition === "string"
@@ -350,6 +386,7 @@ test("a new version has the method's corrections, their own rows with their line
   expect(copied).toEqual(
     source.map((correction) => ({
       ...correction,
+      targetStepMethodId: version.data!.id,
       triggers: correction.triggers.map((trigger) => ({
         ...trigger,
         makeMethodId: version.data!.id
@@ -358,6 +395,7 @@ test("a new version has the method's corrections, their own rows with their line
   );
   expect(copied[0]).toMatchObject({
     target: "Rough",
+    targetStep: "Face the part",
     operations: [{ description: "Grind" }],
     tools: [{ toolId: ids.tool }],
     parameters: [{ key: "Grit", value: "120" }],

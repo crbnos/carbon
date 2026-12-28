@@ -253,6 +253,7 @@ describe("flowInputOf", () => {
       name: "Re-cut",
       returnTo: "Earlier Operation" as const,
       targetOperationKey,
+      targetStepKey: null,
       maxAttempts: 2,
       operations: [],
       materials: [],
@@ -291,6 +292,7 @@ const make: MethodDocument = {
         description: null,
         returnTo: "Earlier Operation",
         targetMethodOperationId: "op10",
+        targetMethodOperationStepId: null,
         maxAttempts: 2,
         order: 1
       }

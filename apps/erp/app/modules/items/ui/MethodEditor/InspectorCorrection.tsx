@@ -32,6 +32,8 @@ import {
   earlierOperations,
   likelyEarlierOperation,
   resultKey,
+  returnSteps,
+  stepNumber,
   stepResultsOf,
   uniqueCorrectionName
 } from "./corrections";
@@ -80,23 +82,34 @@ export function useResultText() {
   };
 }
 
-/** Where a unit goes once the correction is done, in a few words: "Then re-inspect", "Back to Op 3". */
+/** Where a unit goes once the correction is done, in a few words: "Then re-inspect", "Back to Op 3 · Step 2". */
 export function ReturnText({
   returnTo,
-  target
+  target,
+  step
 }: {
   returnTo: unknown;
   target: RowKey | null;
+  step: RowKey | null;
 }) {
   const number = useOperationNumber(target);
+  const at = useMethodEditor((s) => (step ? stepNumber(s.model, step) : null));
   if (returnTo === "Continue") return <Trans>Then continue</Trans>;
   if (returnTo === "Earlier Operation")
-    return number ? (
-      <Trans>Back to Op {number}</Trans>
-    ) : (
+    return !number ? (
       <Trans>Back to an earlier operation</Trans>
+    ) : at ? (
+      <Trans>
+        Back to Op {number} · Step {at}
+      </Trans>
+    ) : (
+      <Trans>Back to Op {number}</Trans>
     );
-  return <Trans>Then re-inspect</Trans>;
+  return at ? (
+    <Trans>Then re-inspect from step {at}</Trans>
+  ) : (
+    <Trans>Then re-inspect</Trans>
+  );
 }
 
 /**
@@ -138,7 +151,7 @@ export function CorrectionFields() {
   );
 }
 
-/** Where the unit goes once the correction is done, and the operation it goes back to. */
+/** Where the unit goes once the correction is done, and the operation and step it goes back to. */
 function ReturnToSection() {
   const { t } = useLingui();
   const { row, set, isDisabled } = useRowForm();
@@ -147,15 +160,16 @@ function ReturnToSection() {
   const target = v.targetOperation;
   const pick = (returnTo: ReturnTo) => {
     if (returnTo === v.returnTo) return;
-    // Only a correction that goes back names an operation.
+    // Only a correction that goes back names an operation, and its step is in it.
     set(
       returnTo === "Earlier Operation"
         ? {
             returnTo,
             targetOperation:
-              target ?? likelyEarlierOperation(store.getState().model, row.key)
+              target ?? likelyEarlierOperation(store.getState().model, row.key),
+            targetStep: null
           }
-        : { returnTo, targetOperation: null }
+        : { returnTo, targetOperation: null, targetStep: null }
     );
   };
   return (
@@ -196,8 +210,8 @@ function ReturnToSection() {
       <p className="text-xs text-muted-foreground text-pretty">
         {v.returnTo === "Re-inspect" ? (
           <Trans>
-            The unit goes back to the step that found the problem and is checked
-            again.
+            The unit runs the operation that found the problem again, with every
+            step blank, and is checked again.
           </Trans>
         ) : v.returnTo === "Continue" ? (
           <Trans>
@@ -212,6 +226,7 @@ function ReturnToSection() {
         )}
       </p>
       {v.returnTo === "Earlier Operation" && <EarlierOperationSelect />}
+      <ReturnStepSelect />
     </Section>
   );
 }
@@ -234,7 +249,10 @@ function EarlierOperationSelect() {
         value={target ?? ""}
         disabled={isDisabled}
         onValueChange={(next) =>
-          set({ targetOperation: (next || null) as RowKey | null })
+          set({
+            targetOperation: (next || null) as RowKey | null,
+            targetStep: null
+          })
         }
       >
         <SelectTrigger
@@ -274,6 +292,100 @@ function EarlierOperationSelect() {
         </p>
       )}
     </div>
+  );
+}
+
+/** The step the repeated operation starts at, and why the one chosen cannot stay. */
+function ReturnStepSelect() {
+  const { t } = useLingui();
+  const { row, set, isDisabled } = useRowForm();
+  const step = (row.values as unknown as CorrectionValues).targetStep;
+  const options = useMethodEditor(
+    useShallow((s) => returnSteps(s.model, row.key))
+  );
+  const gone = useMethodEditor(
+    (s) => !!step && (!s.model.rows.has(step) || isGone(s.model, step))
+  );
+  const off = useMethodEditor(
+    (s) => !!step && !gone && stepNumber(s.model, step) === null
+  );
+  // A deleted step is no step: the operation starts at its first.
+  const chosen = gone ? null : step;
+  const misplaced = !!chosen && !off && !options.includes(chosen);
+  if (!chosen && options.length < 2) return null;
+  const FIRST = "first";
+  return (
+    <div className="flex flex-col gap-1">
+      <Select
+        value={chosen ?? FIRST}
+        disabled={isDisabled}
+        onValueChange={(next) => {
+          if (next)
+            set({ targetStep: next === FIRST ? null : (next as RowKey) });
+        }}
+      >
+        <SelectTrigger
+          aria-label={t`Step to start at`}
+          className={cn(misplaced && "border-destructive")}
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={FIRST}>
+            <Trans>From the first step</Trans>
+          </SelectItem>
+          {options
+            // The first step is the choice above, unless it was named itself.
+            .filter((key, i) => i > 0 || key === chosen)
+            .map((key) => (
+              <SelectItem key={key} value={key}>
+                <StepName step={key} />
+              </SelectItem>
+            ))}
+          {chosen && !options.includes(chosen) && (
+            <SelectItem value={chosen} disabled>
+              <StepName step={chosen} />
+            </SelectItem>
+          )}
+        </SelectContent>
+      </Select>
+      {misplaced ? (
+        <p className="flex items-center gap-1.5 text-xs text-destructive">
+          <LuTriangleAlert aria-hidden className="size-3.5 shrink-0" />
+          <Trans>
+            The unit does not go back through this step. Choose another.
+          </Trans>
+        </p>
+      ) : (
+        <p className="text-xs text-muted-foreground text-pretty">
+          {off ? (
+            <Trans>
+              This step is off, so the operation starts at its first step.
+            </Trans>
+          ) : chosen ? (
+            <Trans>
+              This step and every step after it are done again. The steps before
+              it are not repeated.
+            </Trans>
+          ) : (
+            <Trans>Every step of the operation is done again.</Trans>
+          )}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function StepName({ step }: { step: RowKey }) {
+  const row = useRow(step);
+  const number = useMethodEditor((s) => stepNumber(s.model, step));
+  const name = text(row?.values.name);
+  return number ? (
+    <Trans>
+      Step {number} · {name}
+    </Trans>
+  ) : (
+    name
   );
 }
 
@@ -656,6 +768,7 @@ export function StepResultMap({ step }: { step: RowKey }) {
         description: null,
         returnTo: "Re-inspect",
         targetOperation: null,
+        targetStep: null,
         maxAttempts: null,
         order: nextCorrectionOrder(state.model)
       });

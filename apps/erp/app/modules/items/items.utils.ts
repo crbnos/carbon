@@ -444,6 +444,12 @@ export type MethodFlowCorrection = {
    * for the other return rules, or when its operation was deleted.
    */
   targetOperationKey: string | null;
+  /**
+   * The step the repeated operation starts at: in the target operation, or for
+   * "Re-inspect" in the one that found the problem. A step id as read; the
+   * flow's step key after `flowInputOf`. Null for its first step.
+   */
+  targetStepKey: string | null;
   maxAttempts: number | null;
   operations: {
     /** The operation's id: a method operation id, or a job snapshot's `key`. */
@@ -482,6 +488,12 @@ export type MethodCorrectionRow = {
   returnTo: (typeof correctionReturnTo)[number];
   /** A routing operation's id; set only when `returnTo` is Earlier Operation. */
   targetMethodOperationId: string | null;
+  /**
+   * The routing step the repeated operation starts at: in the target
+   * operation, or for Re-inspect in the one that found the problem. Null for
+   * its first step, and always when it continues.
+   */
+  targetMethodOperationStepId: string | null;
   maxAttempts: number | null;
   order: number;
 };
@@ -721,6 +733,8 @@ export type SnapshotCorrection = {
   returnTo: string;
   /** The lineage of the operation an Earlier Operation correction goes back to. */
   targetOperation: string | null;
+  /** The lineage of the step it starts at; left out when it names none, so older versions compare equal. */
+  targetStep?: string;
   maxAttempts: number | null;
   order: number;
 };
@@ -788,6 +802,9 @@ export function buildMethodSnapshot(
           description: c.description,
           returnTo: c.returnTo,
           targetOperation: lineage(c.targetMethodOperationId),
+          ...(c.targetMethodOperationStepId && {
+            targetStep: lineage(c.targetMethodOperationStepId)!
+          }),
           maxAttempts: c.maxAttempts,
           order: Number(c.order)
         })),
@@ -1220,7 +1237,10 @@ function correctionSnapshotChanges(
       });
       continue;
     }
-    const changed = Object.keys(row).filter(
+    // `targetStep` is only there when set: read both sides' keys.
+    const changed = [
+      ...new Set([...Object.keys(old), ...Object.keys(row)])
+    ].filter(
       (key) =>
         !same(
           (old as Record<string, unknown>)[key],
@@ -1685,7 +1705,7 @@ export function conflictField(entity: MethodEntity, field: string): string {
 /**
  * The fields a changeset may write. Everything else (ids, parents, quantities
  * the floor writes) is the engine's. A correction names the routing operation
- * it goes back to as `targetOperation` and a trigger its correction as
+ * it goes back to as `targetOperation`, the step it starts at as `targetStep`, and a trigger its correction as
  * `correction`, each an `EntityRef`; a trigger's step is its `parent`.
  */
 export const EDITABLE_FIELDS: Record<
@@ -1697,6 +1717,7 @@ export const EDITABLE_FIELDS: Record<
     "description",
     "returnTo",
     "targetOperation",
+    "targetStep",
     "maxAttempts",
     "order"
   ],
@@ -2389,6 +2410,18 @@ export function planMethodChange(
       for (const trigger of [...triggers.values()])
         if (trigger.methodOperationStepId === id)
           removeTrigger(trigger.id, true);
+      // As the database's ON DELETE SET NULL does: it then starts at the first.
+      for (const correction of corrections.values()) {
+        if (correction.targetMethodOperationStepId !== id) continue;
+        entries.push({
+          entity: "correction",
+          lineageId: correction.id,
+          op: "update",
+          auto: true,
+          fields: { targetStep: { before: row.lineageId, after: null } }
+        });
+        correction.targetMethodOperationStepId = null;
+      }
       for (const slide of [...rows.slide.values()])
         if (slide.stepId === id) removeRow("slide", slide.id, true);
       removeLinks((link) => link.stepId === id);
@@ -3029,7 +3062,10 @@ export function planMethodChange(
       const value = row ? (row as Record<string, unknown>)[key] : null;
       if (key === "targetMethodOperationId")
         return typeof value === "string" ? lin("operation", value) : null;
-      if (key === "methodOperationStepId")
+      if (
+        key === "methodOperationStepId" ||
+        key === "targetMethodOperationStepId"
+      )
         return typeof value === "string" ? lin("step", value) : null;
       return value ?? null;
     };
@@ -3041,7 +3077,7 @@ export function planMethodChange(
     );
   }
 
-  /** Writes a change's fields to a correction; false when it named an operation not on the routing. */
+  /** Writes a change's fields to a correction; false when it named an operation or step not on the routing. */
   function setCorrectionFields(
     row: MethodCorrectionRow,
     fields: Record<string, unknown>,
@@ -3080,6 +3116,24 @@ export function planMethodChange(
           return false;
         }
         row.targetMethodOperationId = id;
+      }
+    }
+    if ("targetStep" in fields) {
+      const target = fields.targetStep;
+      if (target === null || target === undefined) {
+        row.targetMethodOperationStepId = null;
+      } else {
+        const id = resolve("step", target as EntityRef);
+        if (!id) {
+          refuse(
+            "correction_target",
+            "correction",
+            key,
+            "The step to go back to is not in this method's routing"
+          );
+          return false;
+        }
+        row.targetMethodOperationStepId = id;
       }
     }
     return true;
@@ -3145,6 +3199,7 @@ export function planMethodChange(
           description: null,
           returnTo: "Re-inspect",
           targetMethodOperationId: null,
+          targetMethodOperationStepId: null,
           maxAttempts: null,
           order: orders.length === 0 ? 1 : Math.max(...orders) + 1
         };
@@ -3184,6 +3239,16 @@ export function planMethodChange(
         !("targetOperation" in fields)
       )
         fields.targetOperation = null;
+      // The step is in the operation it went back to: another one starts at its first.
+      if (
+        !("targetStep" in fields) &&
+        ((fields.returnTo !== undefined && fields.returnTo !== row.returnTo) ||
+          ("targetOperation" in fields &&
+            (fields.targetOperation
+              ? resolve("operation", fields.targetOperation as EntityRef)
+              : null) !== row.targetMethodOperationId))
+      )
+        fields.targetStep = null;
       if (!setCorrectionFields(row, fields, key)) return;
       correctionsWritten.add(row.id);
       const changed = CORRECTION_COLUMNS.filter(
@@ -3330,7 +3395,8 @@ export function planMethodChange(
    * method has, a return rule, an attempt limit that is a whole number above
    * 0 or none, and an operation to go back to exactly when it goes back to an
    * Earlier Operation. That operation comes before every operation whose step
-   * result leads to the correction: checked for a correction or trigger a
+   * result leads to the correction, and the step it starts at is one the unit
+   * goes back to (`targetStepRefusal`): checked for a correction or trigger a
    * change wrote, and for any the changeset would take from valid to not.
    */
   function checkCorrections() {
@@ -3390,6 +3456,14 @@ export function planMethodChange(
           "Only a correction that goes back to an earlier operation names one"
         );
       }
+      if (row.returnTo === "Continue" && row.targetMethodOperationStepId) {
+        refuse(
+          "correction_target",
+          "correction",
+          id,
+          "Only a correction that goes back names a step to go back to"
+        );
+      }
     }
 
     const original = new Map(
@@ -3399,28 +3473,27 @@ export function planMethodChange(
     const originalOperations = new Map(
       doc.rows.operation.map((row) => [row.id, row])
     );
+    const originalTriggers = correctionRows?.correctionTrigger ?? [];
+    const refusalOf = (
+      row: MethodCorrectionRow,
+      from: Iterable<MethodCorrectionTriggerRow>,
+      operations: ReadonlyMap<string, MethodRow>,
+      steps: ReadonlyMap<string, MethodRow>
+    ) => {
+      const own = [...from].filter((t) => t.methodCorrectionId === row.id);
+      const target =
+        row.returnTo === "Earlier Operation" && row.targetMethodOperationId
+          ? targetRefusal(row.targetMethodOperationId, own, operations, steps)
+          : null;
+      return target ?? targetStepRefusal(row, own, operations, steps);
+    };
     for (const row of corrections.values()) {
-      if (row.returnTo !== "Earlier Operation" || !row.targetMethodOperationId)
-        continue;
-      const now = targetRefusal(
-        row.targetMethodOperationId,
-        [...triggers.values()].filter((t) => t.methodCorrectionId === row.id),
-        rows.operation,
-        rows.step
-      );
+      const now = refusalOf(row, triggers.values(), rows.operation, rows.step);
       if (!now) continue;
       const before = original.get(row.id);
       const wasValid =
-        !before?.targetMethodOperationId ||
-        before.returnTo !== "Earlier Operation" ||
-        !targetRefusal(
-          before.targetMethodOperationId,
-          (correctionRows?.correctionTrigger ?? []).filter(
-            (t) => t.methodCorrectionId === row.id
-          ),
-          originalOperations,
-          originalSteps
-        );
+        !before ||
+        !refusalOf(before, originalTriggers, originalOperations, originalSteps);
       const written =
         correctionsWritten.has(row.id) ||
         [...triggersWritten].some(
@@ -3746,6 +3819,7 @@ export function planMethodChange(
 /** The history name of a correction's or trigger's column that points at a row. */
 const CORRECTION_FIELD_NAME: Partial<Record<string, string>> = {
   targetMethodOperationId: "targetOperation",
+  targetMethodOperationStepId: "targetStep",
   methodCorrectionId: "correction",
   methodOperationStepId: "step"
 };
@@ -3755,6 +3829,7 @@ const CORRECTION_COLUMNS = [
   "description",
   "returnTo",
   "targetMethodOperationId",
+  "targetMethodOperationStepId",
   "maxAttempts",
   "order"
 ] as const satisfies readonly (keyof MethodCorrectionRow)[];
@@ -3872,6 +3947,41 @@ function targetRefusal(
     const at = step && operations.get(step.operationId as string);
     if (at && number.get(target.id)! >= number.get(at.id)!)
       return `${name(target)} must come before ${name(at)}, whose result leads to this correction`;
+  }
+  return null;
+}
+
+/**
+ * Why a correction cannot start at the step it names, or null: the step is in
+ * the operation it goes back to. For Re-inspect that is the operation of every
+ * step whose result leads to the correction, and the step is not after any of
+ * them, or the check that found the problem would not run again.
+ */
+function targetStepRefusal(
+  correction: MethodCorrectionRow,
+  correctionTriggers: readonly MethodCorrectionTriggerRow[],
+  operations: ReadonlyMap<string, MethodRow>,
+  steps: ReadonlyMap<string, MethodRow>
+): string | null {
+  const { targetMethodOperationStepId: id, returnTo } = correction;
+  if (!id || returnTo === "Continue") return null;
+  const target = steps.get(id);
+  if (!target || !operations.has(target.operationId as string))
+    return "The step to go back to is not in this method's routing";
+  if (returnTo === "Earlier Operation")
+    return target.operationId === correction.targetMethodOperationId
+      ? null
+      : `"${target.name}" is not a step of the operation to go back to`;
+  for (const trigger of correctionTriggers) {
+    const found = steps.get(trigger.methodOperationStepId);
+    if (!found) continue;
+    if (found.operationId !== target.operationId)
+      return `"${target.name}" is not in the operation of "${found.name}", whose result leads to this correction`;
+    if (
+      (Number(target.sortOrder) - Number(found.sortOrder) ||
+        target.id.localeCompare(found.id)) > 0
+    )
+      return `"${target.name}" must not come after "${found.name}", whose result leads to this correction`;
   }
   return null;
 }
@@ -4227,6 +4337,9 @@ function requestIndex(
     const target = c.targetMethodOperationId
       ? lineageOf.get(c.targetMethodOperationId)
       : undefined;
+    const step = c.targetMethodOperationStepId
+      ? lineageOf.get(c.targetMethodOperationStepId)
+      : undefined;
     index.set(methodRowKey("correction", c.id), {
       values: {
         name: c.name,
@@ -4234,7 +4347,8 @@ function requestIndex(
         returnTo: c.returnTo,
         maxAttempts: c.maxAttempts,
         order: c.order,
-        targetOperation: target ? { lineageId: target } : null
+        targetOperation: target ? { lineageId: target } : null,
+        targetStep: step ? { lineageId: step } : null
       },
       parents: []
     });
@@ -4323,7 +4437,8 @@ const REF_FIELD_ENTITY: Readonly<Record<string, MethodEntity>> = {
   material: "material",
   kitMaterial: "material",
   correction: "correction",
-  targetOperation: "operation"
+  targetOperation: "operation",
+  targetStep: "step"
 };
 
 const isEntityRef = (value: unknown): value is EntityRef =>
