@@ -1707,9 +1707,6 @@ msgstr "🚨 Dikkat: {0} tarihinde hesabınız erp.try.carbon.ms adresine taşı
 msgid "0 operations"
 msgstr "0 operasyon"
 
-msgid "0 suggests a move for any date difference."
-msgstr "0, herhangi bir tarih farkı için bir taşıma önerir."
-
 msgid "0-4 weeks"
 msgstr "0-4 hafta"
 
@@ -2343,8 +2340,8 @@ msgstr "Operatörün bu adımda gördüğü bir fotoğraf veya PDF"
 msgid "A physical pull signal — a printed card or QR code living with the stock — that raises a purchase order or a job the moment it's scanned to refill a bin."
 msgstr "Stoğun yanında yaşayan basılı kart veya QR kodu olan, göz doldurmak için taranması anında satın alma siparişi veya iş emri oluşturan fiziksel çekme sinyali."
 
-msgid "A planned order a person has locked: MRP no longer changes its quantity or dates, still counts it as supply, and raises an action when it disagrees. Editing a planned order's quantity or due date firms it; Unfirm gives it back to MRP."
-msgstr "Bir kullanıcının kilitlediği planlanan sipariş: MRP artık miktarını veya tarihlerini değiştirmez, yine de arz olarak sayar ve farklılık olduğunda bir eylem oluşturur. Planlanan siparişin miktarını veya son tarihini düzenlemek onu kesinleştirir; Kesinleştirmeyi geri al ise onu MRP'ye geri verir."
+msgid "A planned order a person has locked: MRP no longer changes its quantity or dates, still counts it as supply, and raises an action when it disagrees. Firm keeps the quantity and due date shown; Unfirm gives it back to MRP."
+msgstr "Bir kişi tarafından kilitlenmiş planlı emir: MRP artık miktarını ve tarihlerini değiştirmez, yine de bunu arz olarak sayar ve bir şey uyuşmazsa işlem oluşturur. Kesinleştir, gösterilen miktarı ve son tarihi korur; Kesinleştirmeyi kaldır, emri MRP'ye geri verir."
 
 msgid "A point in one of Carbon's own flows that a workflow can watch — a job released, a quote accepted, a shipment posted — as opposed to a raw field change; it hands the workflow the records involved by id."
 msgstr "Carbon'un kendi akışlarından birinde, bir iş akışı tarafından izlenebilir — bir iş serbest bırakıldı, bir teklif kabul edildi, bir sevkiyat nakledildi — ham alan değişimine karşın; iş akışına söz konusu kayıtları id'ye göre teslim eder."
@@ -7870,6 +7867,9 @@ msgstr "{fieldLabel} alanını temizle"
 msgid "Clear {fieldName}"
 msgstr "{fieldName} temizle"
 
+msgid "Clear {label}"
+msgstr "{label} alanını temizle"
+
 msgid "Clear due date"
 msgstr "Son tarihi temizle"
 
@@ -8781,6 +8781,9 @@ msgstr "sarf malzemeleri"
 
 msgid "Consumables"
 msgstr "Sarf malzemeleri"
+
+msgid "Consume previous batch"
+msgstr "Önceki partiyi tüket"
 
 msgid "Consume to project"
 msgstr "Projeye tüket"
@@ -10593,6 +10596,9 @@ msgstr "Günlük"
 msgid "Daily check-ins while your team finds its feet on the live system"
 msgstr "Canlı sistemde ekibiniz ayağa kalkarken günlük kontrol toplantıları"
 
+msgid "Daily rate field"
+msgstr "Günlük oran alanı"
+
 msgid "Daily summary"
 msgstr "Günlük özet"
 
@@ -11984,6 +11990,9 @@ msgstr "Reddedilen {changed} planlama eylem"
 
 msgid "Dismissed 1 planning action"
 msgstr "Reddedilen 1 planlama işlemi"
+
+msgid "Dismissed MRP suggestion"
+msgstr "Kapatılan MRP önerisi"
 
 msgid "Dismissed reason"
 msgstr "Reddetme nedeni"
@@ -13446,6 +13455,9 @@ msgstr "Bir etiket girin"
 msgid "Enter a quantity"
 msgstr "Bir miktar girin"
 
+msgid "Enter a quantity above zero to firm this order"
+msgstr "Bu emri kesinleştirmek için sıfırdan büyük bir miktar girin"
+
 #. placeholder {0}: target.maxQuantity - 1
 msgid "Enter a quantity between 1 and {0}."
 msgstr "1 ile {0} arasında bir miktar girin."
@@ -14891,6 +14903,12 @@ msgstr "Teklif satırlarında, satış siparişi satırlarında ve satış fatur
 msgid "Firm"
 msgstr "Kesinleştir"
 
+msgid "Firm order saved"
+msgstr "Kesinleşmiş emir kaydedildi"
+
+msgid "Firm: MRP keeps this order's quantity and due date, and raises a suggestion when it disagrees."
+msgstr "Kesinleşmiş: MRP bu emrin miktarını ve son tarihini korur, uyuşmazlık olduğunda bir öneri oluşturur."
+
 msgid "First {count}"
 msgstr "İlk {count}"
 
@@ -15092,6 +15110,12 @@ msgstr "herhangi bir şey için. Doğru kişiyi çekerler."
 
 msgid "For example Site or Ordered by"
 msgstr "Örneğin Tesis veya Sıralama ölçütü"
+
+msgid "For example, at 14: an order due 35 days after a need stays on its date, and MRP plans a new order for the need. Leave empty for no limit."
+msgstr "Örneğin 14 için: bir ihtiyaçtan 35 gün sonra teslim edilecek bir emir tarihinde kalır ve MRP ihtiyaç için yeni bir emir planlar. Sınır olmaması için boş bırakın."
+
+msgid "For example, at 7: an order 4 days late gets no suggestion, and one 10 days late gets an Expedite."
+msgstr "Örneğin 7 için: 4 gün geciken bir emir için öneri oluşturulmaz, 10 gün geciken bir emir için ise Hızlandır önerilir."
 
 msgid "For Form 6765 Section E"
 msgstr "Form 6765 Bölüm E için"
@@ -15539,6 +15563,9 @@ msgstr "Kiralama için <0>Detaylar adımında sabit bir dönem</0> belirleyin."
 
 msgid "Give the milestone a start and an end date to see its burn."
 msgstr "Yakılışını görmek için kilometre taşına başlangıç ve bitiş tarihi verin."
+
+msgid "Give this order back to MRP: the next run may change its quantity and dates."
+msgstr "Bu emri MRP'ye geri verin: bir sonraki çalıştırmada miktarı ve tarihleri değişebilir."
 
 msgid "GL"
 msgstr "Büyük defter"
@@ -16188,20 +16215,29 @@ msgstr "Hesaplama tarihinden sonra erken ödeme iskontosunun kaç gün daha kull
 msgid "How many days after the calculation date the full amount is due."
 msgstr "Hesaplama tarihinden sonra kaç gün tam tutar ödenmesi gerekir."
 
-msgid "How many days ahead MRP leaves its planned orders alone. A planned order that releases within the fence keeps its quantity and dates; MRP only suggests changes to it. A new need inside the fence is planned to release when the fence ends, with an Expedite you can apply to pull it in. Enter 0 for no fence."
-msgstr "MRP, planlanan siparişlerine kaç gün önceden dokunmaz. Zaman sınırı içinde serbest bırakılacak bir planlanan sipariş, miktarını ve tarihlerini korur; MRP ona yalnızca değişiklik önerir. Sınır içindeki yeni bir ihtiyaç, sınır bittiğinde serbest bırakılacak şekilde planlanır ve bunu öne çekmek için uygulayabileceğiniz bir Hızlandır seçeneği olur. Zaman sınırı olmaması için 0 girin."
+msgid "How many days ahead the planning pages show actions and suggested orders. It only hides later ones from view: MRP still plans them. Leave empty, or enter 0, to show everything."
+msgstr "Planlama sayfalarının kaç gün ileriye kadar işlemleri ve önerilen emirleri göstereceğini belirler. Yalnızca daha sonrakileri görünümden gizler: MRP yine de bunları planlar. Hepsini göstermek için boş bırakın veya 0 girin."
 
-msgid "How many days ahead MRP leaves this item's planned orders alone. A planned order that releases within the fence keeps its quantity and dates; MRP only suggests changes to it. A new need inside the fence is planned to release when the fence ends, with an Expedite you can apply to pull it in. Leave empty to use the location's fence, or enter 0 for no fence on this item."
-msgstr "MRP, bu stok kartının planlanan siparişlerine kaç gün önceden dokunmaz. Zaman sınırı içinde serbest bırakılacak bir planlanan sipariş, miktarını ve tarihlerini korur; MRP ona yalnızca değişiklik önerir. Sınır içindeki yeni bir ihtiyaç, sınır bittiğinde serbest bırakılacak şekilde planlanır ve bunu öne çekmek için uygulayabileceğiniz bir Hızlandır seçeneği olur. Lokasyonun zaman sınırını kullanmak için boş bırakın, ya da bu stok kartında zaman sınırı olmaması için 0 girin."
+msgid "How many days ahead the planning pages show this item's actions and suggested orders. It only hides later ones from view: MRP still plans them. Leave empty to use the company default, or enter 0 to show everything for this item."
+msgstr "Planlama sayfalarının bu stok kartı için kaç gün ileriye kadar işlemleri ve önerilen emirleri göstereceğini belirler. Yalnızca daha sonrakileri görünümden gizler: MRP yine de bunları planlar. Şirket varsayılanını kullanmak için boş bırakın, bu stok kartının tümünü göstermek için 0 girin."
 
-msgid "How many days an open order may land from the date it is needed before MRP suggests moving it. Set in Settings → Planning; the default is 7 days."
-msgstr "Açık bir siparişin ihtiyaç duyulan tarihten ne kadar gün sonra gelebileceği, MRP bunu hareket ettirmeyi önerilmeden önce. Ayarlar → Planlama'da ayarlanır; varsayılan değer 7 gündür."
+msgid "How many days an existing order's date may be off from when it is needed before MRP suggests moving it (an Expedite or a Defer). Smaller differences are left alone. The default is 7 days; 0 suggests a move for any difference."
+msgstr "MRP'nin mevcut bir emri taşımayı (Hızlandır veya Ertele) önermeden önce, emrin tarihinin ihtiyaç tarihinden kaç gün sapabileceğini belirler. Daha küçük farklar dikkate alınmaz. Varsayılan 7 gündür; 0 girildiğinde her farkta taşıma önerilir."
+
+msgid "How many days earlier MRP may move an existing order to cover a need. Further than that, MRP plans a new order and matches the existing one to later needs, unless no new order could arrive sooner. The default is 14 days; leave empty for no limit."
+msgstr "MRP'nin bir ihtiyacı karşılamak için mevcut bir emri kaç gün öne alabileceğini belirler. Bundan daha uzağa, yeni bir emir daha erken gelemeyecek durumda değilse, MRP yeni bir emir planlar ve mevcut emri daha sonraki ihtiyaçlarla eşleştirir. Varsayılan 14 gündür; sınır olmaması için boş bırakın."
 
 msgid "How many days from invoice date this customer is given to pay; drives the default due date on customer invoices."
 msgstr "Bu müşteri fatura tarihinden itibaren kaç gün ödeme yapmak için sahip; müşteri faturalarında varsayılan son tarihi belirler."
 
 msgid "How many days from invoice date this supplier expects payment; drives the default due date on bills."
 msgstr "Bu tedarikçi fatura tarihinden itibaren kaç gün ödeme bekler; faturalarda varsayılan son tarihi belirler."
+
+msgid "How many days from today MRP leaves its planned orders as they are, because that work is already being prepared. A new need that would have to start sooner is planned to start when the fence ends, with an Expedite you can apply to rush it. Enter 0 for no fence."
+msgstr "Bugünden itibaren kaç gün boyunca MRP planlı emirlerini olduğu gibi bırakır, çünkü bu işler zaten hazırlanmaktadır. Daha erken başlaması gereken yeni bir ihtiyaç, çit bittiğinde başlayacak şekilde planlanır ve bunu hızlandırmak için uygulayabileceğiniz bir Hızlandır önerisi eklenir. Çit olmaması için 0 girin."
+
+msgid "How many days from today MRP leaves this item's planned orders as they are, because that work is already being prepared. A new need that would have to start sooner is planned to start when the fence ends, with an Expedite you can apply to rush it. Leave empty to use the location's fence, or enter 0 for no fence on this item."
+msgstr "Bugünden itibaren kaç gün boyunca MRP bu stok kartının planlı emirlerini olduğu gibi bırakır, çünkü bu işler zaten hazırlanmaktadır. Daha erken başlaması gereken yeni bir ihtiyaç, çit bittiğinde başlayacak şekilde planlanır ve bunu hızlandırmak için uygulayabileceğiniz bir Hızlandır önerisi eklenir. Lokasyonun çitini kullanmak için boş bırakın, bu stok kartında çit olmaması için 0 girin."
 
 msgid "How many fractional digits to keep when rounding amounts in this currency."
 msgstr "Bu para biriminde tutarlar yuvarlanırken kaç kesirli rakam tutulur."
@@ -17927,6 +17963,9 @@ msgstr "Toplamaya devam et"
 msgid "Keep this off if suppliers give you a date after they get the order."
 msgstr "Tedarikçiler siparişi aldıktan sonra size bir tarih veriyorsa bunu kapalı tutun."
 
+msgid "Keep this quantity and due date: MRP stops changing the order and raises a suggestion when it disagrees."
+msgstr "Bu miktarı ve son tarihi koruyun: MRP emri değiştirmeyi durdurur ve uyuşmazlık olduğunda bir öneri oluşturur."
+
 msgid "Keep your numbers through plan updates?"
 msgstr "Plan güncellemelerinde numaralarınız korunsun mu?"
 
@@ -19606,8 +19645,8 @@ msgstr "Malzeme Ölçüm Noktası"
 msgid "Material Planning"
 msgstr "Malzeme Planlama"
 
-msgid "Material planning shows only the actions and suggested orders due within this many days from today, so far-out needs stay out of the way until they matter. An item's own planning horizon overrides this default."
-msgstr "Malzeme planlama yalnızca bu kadar gün içinde gerçekleşmesi gereken eylemleri ve önerilen siparişleri gösterir; böylece uzak gelecekteki gereksinimler önemli olana kadar yol dışında kalır. Bir stok kartının kendi planlama ufku bu varsayılanı geçersiz kılar."
+msgid "Material planning shows only the actions and suggested orders due within this many days from today, so far-out needs stay out of the way until they matter. It only changes what you see: MRP still plans the rest. An item's own planning horizon overrides this default."
+msgstr "Malzeme planlaması yalnızca bugünden itibaren bu kadar gün içinde olan işlemleri ve önerilen emirleri gösterir; böylece uzak ihtiyaçlar önemli hale gelene kadar görünümü karıştırmaz. Yalnızca gördüklerinizi değiştirir: MRP geri kalanı yine de planlar. Bir stok kartının kendi planlama ufku bu varsayılanın yerine geçer."
 
 msgid "Material pre-selection disabled"
 msgstr "Malzeme ön seçimi devre dışı bırakıldı"
@@ -20317,11 +20356,11 @@ msgstr "MRP Çizelgesi"
 msgid "MRP schedule updated"
 msgstr "MRP çizelgesi güncellendi"
 
+msgid "MRP suggestion"
+msgstr "MRP önerisi"
+
 msgid "MRP Suggestions"
 msgstr "MRP Önerileri"
-
-msgid "MRP suggests moving an existing order only when its date is off by more than this many days. Smaller gaps are left alone so the worklist stays quiet."
-msgstr "MRP, mevcut bir siparişi ancak tarihinden bu sayıda günden fazla fark olduğunda taşımayı önerir. Daha küçük farklar, iş listesinin sessiz kalması için yalnız bırakılır."
 
 msgid "Multiple jobs can run on this process at the same time — e.g. a laser table, furnace, or plating bath"
 msgstr "Bu Proses üzerinde aynı anda birden fazla İş emri çalışabilir — örneğin bir lazer masası, fırın veya kaplama havuzu"
@@ -22411,6 +22450,9 @@ msgstr "Aktif çalışan değil: {inactiveNames}"
 #. placeholder {0}: refused.reason
 msgid "Not applied: {0}"
 msgstr "Uygulanmadı: {0}"
+
+msgid "Not being ordered"
+msgstr "Sipariş edilmeyenler"
 
 msgid "Not calibrated"
 msgstr "Kalibre edilmedi"
@@ -24848,9 +24890,6 @@ msgstr "Planlanan sipariş kesinleştirildi"
 msgid "Planned order returned to MRP"
 msgstr "Planlanan sipariş MRP'ye geri döndürüldü"
 
-msgid "Planned Orders"
-msgstr "Planlanan Siparişler"
-
 msgid "Planned purchase order"
 msgstr "Planlanan satın alma siparişi"
 
@@ -24922,9 +24961,6 @@ msgstr "Planlama satın alma siparişleri onayı atlar"
 
 msgid "Planning rounds suggested replenishment up to a whole multiple of this number."
 msgstr "Planlama turları, bu sayının tam katı kadar yenileme önermiştir."
-
-msgid "Planning shows only the actions and suggested orders due within this many days. Leave empty to use the company default, or enter 0 to show everything for this item."
-msgstr "Planlama yalnızca bu kadar gün içinde gerçekleşmesi gereken eylemleri ve önerilen siparişleri gösterir. Şirket varsayılanını kullanmak için boş bırakın, veya bu stok kartının tümünü görmek için 0 girin."
 
 msgid "Planning time fence"
 msgstr "Planlama zaman sınırı"
@@ -25905,6 +25941,12 @@ msgstr "Muhasebeden çek"
 msgid "Pull from Inventory"
 msgstr "Stoktan kullan"
 
+msgid "Pull-in limit"
+msgstr "Öne çekme sınırı"
+
+msgid "Pull-in limit (days)"
+msgstr "Öne çekme sınırı (gün)"
+
 msgid "Pull, map, and load your data"
 msgstr "Verilerinizi çekin, eşleyin ve yükleyin"
 
@@ -26723,6 +26765,9 @@ msgstr "Belirli takip edilen varlıkları bu satırdan başka bir karar satırı
 
 msgid "Recalculate"
 msgstr "Yeniden Hesapla"
+
+msgid "Recalculate consumption rate"
+msgstr "Tüketim oranını yeniden hesapla"
 
 msgid "Recalculate Run"
 msgstr "Yeniden Hesapla Çalıştırması"
@@ -28079,11 +28124,11 @@ msgstr "Bugünden itibaren yeniden planla, son tarih {rescheduledDue}"
 msgid "Reschedule tolerance"
 msgstr "Yeniden planlama toleransı"
 
-msgid "Reschedule Tolerance"
-msgstr "Yeniden Planlama Toleransı"
+msgid "Rescheduling"
+msgstr "Yeniden planlama"
 
-msgid "Reschedule tolerance updated"
-msgstr "Yeniden zamanlama toleransı güncellendi"
+msgid "Rescheduling updated"
+msgstr "Yeniden planlama güncellendi"
 
 msgid "Research (R&D tax)"
 msgstr "Araştırma (R&D vergi)"
@@ -29251,6 +29296,9 @@ msgstr "Adımı Kaydet"
 msgid "Save the form you're editing"
 msgstr "Düzenlemekte olduğunuz formu kaydet"
 
+msgid "Save this quantity and due date on the firm order. MRP keeps them through every run."
+msgstr "Bu miktarı ve son tarihi kesinleşmiş emirde kaydedin. MRP bunları her çalıştırmada korur."
+
 msgid "Save Trial Balance"
 msgstr "Deneme Bakiyesini Kaydet"
 
@@ -29825,6 +29873,9 @@ msgstr "Yeni bir sahip seç"
 
 msgid "Select a new parent group for this account."
 msgstr "Bu hesap için yeni bir üst grup seçin."
+
+msgid "Select a numeric Job custom field. Use a separate field for each material."
+msgstr "Sayısal bir İş emri özel alanı seçin. Her malzeme için ayrı bir alan kullanın."
 
 msgid "Select a plan"
 msgstr "Bir plan seçin"
@@ -35841,6 +35892,9 @@ msgstr "Satış olup olmadığını test etmek için, <0>anlaşmaya sabit bir d�
 msgid "To the top level"
 msgstr "En üst seviyeye"
 
+msgid "To use the transfer that started the workflow, tab to this field and type an opening brace. Choose Record under the trigger."
+msgstr "İş akışını başlatan transferi kullanmak için bu alana sekmeyle geçin ve bir açma parantezi yazın. Tetikleyicinin altındaki Kayıt seçeneğini seçin."
+
 msgid "To:"
 msgstr "Kime:"
 
@@ -37130,6 +37184,9 @@ msgstr "Farklı bir e-posta kullan"
 msgid "Use a finished sub-assembly in this step"
 msgstr "Bu Adımda Bitmiş Alt Montajı Kullan"
 
+msgid "Use an operation from an earlier step if the item appears on multiple lines."
+msgstr "Stok kartı birden fazla satırda görünüyorsa önceki bir adımdaki operasyonu kullanın."
+
 msgid "Use As Is on every part"
 msgstr "Her parçada Olduğu Gibi Kullan"
 
@@ -38166,6 +38223,9 @@ msgstr "Bir satış siparişi veya iş emri kalan tahmini olmayan bir haftaya d�
 msgid "When a serial or batch expires, and what happens if used after — a company policy can Warn, Block, or BlockWithOverride."
 msgstr "Bir seri veya parti ne zaman süresinin dolduğu ve kullanıldığında ne olduğu — bir şirket politikası Uyar, Engelle veya EngellePrekesiyle yer alabilir."
 
+msgid "When an existing order (a purchase order, a job or a firm planned order) arrives at the wrong time, MRP can suggest moving it instead of ordering again. These settings decide when it does."
+msgstr "Mevcut bir emir (bir satın alma siparişi, bir iş emri veya kesinleşmiş planlı bir emir) yanlış zamanda geldiğinde, MRP yeniden sipariş vermek yerine onu taşımayı önerebilir. Bu ayarlar bunun ne zaman yapılacağını belirler."
+
 msgid "When an invoice is created"
 msgstr "Fatura oluşturulduğunda"
 
@@ -38952,9 +39012,6 @@ msgstr "İhtiyacınız olan: {pageList}: {levelName}"
 
 msgid "You need access to {pageList}"
 msgstr "{pageList} için erişime ihtiyacınız var"
-
-msgid "You need permission to edit workflows to load these choices."
-msgstr "Bu seçenekleri yüklemek için iş akışlarını düzenleme izniniz olmalı."
 
 msgid "You received this item"
 msgstr "Bu ürünü siz aldınız"
