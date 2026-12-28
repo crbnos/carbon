@@ -128,6 +128,95 @@ export async function getIssueLotStock(
   });
 }
 
+/**
+ * The lots or serials of an item that the operation's own job made for it: the
+ * output of a Make to Order line of the operation's make method. They never
+ * enter stock, so `getIssueLotStock` cannot see them. `isFinished` is false
+ * while an operation of the subassembly is still open: a completion there
+ * rewrites the lot's quantity, so a lot issued before the last one would lose
+ * what is made after it.
+ */
+export async function getMadeInJobLots(
+  client: SupabaseClient<Database>,
+  args: {
+    companyId: string;
+    jobOperationId: string;
+    itemIds: string[];
+    trackedEntityId?: string;
+  }
+): Promise<{
+  data: { trackedEntityId: string; quantity: number; isFinished: boolean }[];
+  error: unknown;
+}> {
+  const operation = await client
+    .from("jobOperation")
+    .select("jobMakeMethodId")
+    .eq("id", args.jobOperationId)
+    .eq("companyId", args.companyId)
+    .maybeSingle();
+  if (operation.error) return { data: [], error: operation.error };
+  if (!operation.data?.jobMakeMethodId) return { data: [], error: null };
+
+  const lines = await client
+    .from("jobMaterial")
+    .select("id")
+    .eq("jobMakeMethodId", operation.data.jobMakeMethodId)
+    .in("itemId", args.itemIds)
+    .eq("methodType", "Make to Order")
+    .eq("companyId", args.companyId);
+  if (lines.error) return { data: [], error: lines.error };
+  if (lines.data.length === 0) return { data: [], error: null };
+
+  const methods = await client
+    .from("jobMakeMethod")
+    .select("id")
+    .in(
+      "parentMaterialId",
+      lines.data.map((line) => line.id)
+    )
+    .eq("companyId", args.companyId);
+  if (methods.error) return { data: [], error: methods.error };
+  const methodIds = methods.data.map((method) => method.id);
+  if (methodIds.length === 0) return { data: [], error: null };
+
+  const [open, lots] = await Promise.all([
+    client
+      .from("jobOperation")
+      .select("jobMakeMethodId")
+      .in("jobMakeMethodId", methodIds)
+      .eq("companyId", args.companyId)
+      .not("status", "in", "(Done,Canceled)"),
+    // Paged: a serial subassembly has one row for each unit of the job.
+    fetchAllRecords<{
+      id: string;
+      quantity: number;
+      jobMakeMethodId: string | null;
+    }>(() => {
+      const query = client
+        .from("trackedEntity")
+        .select('id, quantity, jobMakeMethodId:attributes->>"Job Make Method"')
+        .in("attributes->>Job Make Method", methodIds)
+        .eq("companyId", args.companyId)
+        .eq("status", "Available")
+        .gt("quantity", 0);
+      return (
+        args.trackedEntityId ? query.eq("id", args.trackedEntityId) : query
+      ).order("id");
+    })
+  ]);
+  if (open.error) return { data: [], error: open.error };
+  if (lots.error) return { data: [], error: lots.error };
+  const unfinished = new Set(open.data.map((row) => row.jobMakeMethodId));
+  return {
+    data: (lots.data ?? []).map((lot) => ({
+      trackedEntityId: lot.id,
+      quantity: lot.quantity,
+      isFinished: !unfinished.has(lot.jobMakeMethodId)
+    })),
+    error: null
+  };
+}
+
 type IssueLot = {
   id: string;
   readableId: string | null;
@@ -142,7 +231,8 @@ type IssueLot = {
  * stock in nettable bins at the job's own location, in the job's stripes
  * (`issue` refuses any other lot). The operator cannot pick what is at another
  * location, so those lots are never offered. Ordered by the item's pick
- * method at the location, the ranking the suggested batches use.
+ * method at the location, the ranking the suggested batches use. The finished
+ * lots the job made for the operation come first (`getMadeInJobLots`).
  *
  * @param serviceRole - Reads the pick method, which only Parts viewers may
  *   read: the suggestion ranks by it for every operator, so the list must too.
@@ -152,7 +242,9 @@ export async function getIssueLotsForItem(
   serviceRole: SupabaseClient<Database>,
   args: { itemId: string; companyId: string; jobOperationId: string }
 ): Promise<{
-  data: Array<IssueLot & { storageUnitName: string | null }> | null;
+  data: Array<
+    IssueLot & { storageUnitName: string | null; madeInJob: boolean }
+  > | null;
   error: unknown;
 }> {
   const [scope, itemIds] = await Promise.all([
@@ -161,12 +253,17 @@ export async function getIssueLotsForItem(
   ]);
   if (!scope.locationId) return { data: [], error: null };
 
-  const [stock, sortMethod] = await Promise.all([
+  const [stock, made, sortMethod] = await Promise.all([
     getIssueLotStock(client, {
       companyId: args.companyId,
       locationId: scope.locationId,
       itemIds,
       stripes: scope.stripes
+    }),
+    getMadeInJobLots(client, {
+      companyId: args.companyId,
+      jobOperationId: args.jobOperationId,
+      itemIds
     }),
     getPickOrder(serviceRole, {
       itemId: args.itemId,
@@ -175,6 +272,7 @@ export async function getIssueLotsForItem(
     })
   ]);
   if (stock.error) return { data: null, error: stock.error };
+  if (made.error) return { data: null, error: made.error };
 
   // A lot in two stripes is drawn from the first in draw order, as the pool ranks it.
   const stripeIndex = (projectId: string | null) => {
@@ -197,6 +295,16 @@ export async function getIssueLotsForItem(
       current.projectId = row.projectId;
     }
     stockByLot.set(row.trackedEntityId, current);
+  }
+  const madeInJob = new Set<string>();
+  for (const lot of made.data) {
+    if (!lot.isFinished || stockByLot.has(lot.trackedEntityId)) continue;
+    madeInJob.add(lot.trackedEntityId);
+    stockByLot.set(lot.trackedEntityId, {
+      quantity: lot.quantity,
+      bins: new Set(),
+      projectId: null
+    });
   }
 
   const lots = await fetchAllByIds<
@@ -224,16 +332,18 @@ export async function getIssueLotsForItem(
   );
   return {
     error: null,
-    data: ranked.map(
-      ({ projectId: _stripe, splitFromEntityId: _parent, ...lot }) => {
-        const held = stockByLot.get(lot.id)!;
-        return {
-          ...lot,
-          quantity: Math.min(lot.quantity, held.quantity),
-          storageUnitName: [...held.bins].join(", ") || null
-        };
-      }
-    )
+    data: [
+      ...ranked.filter((lot) => madeInJob.has(lot.id)),
+      ...ranked.filter((lot) => !madeInJob.has(lot.id))
+    ].map(({ projectId: _stripe, splitFromEntityId: _parent, ...lot }) => {
+      const held = stockByLot.get(lot.id)!;
+      return {
+        ...lot,
+        quantity: Math.min(lot.quantity, held.quantity),
+        storageUnitName: [...held.bins].join(", ") || null,
+        madeInJob: madeInJob.has(lot.id)
+      };
+    })
   };
 }
 

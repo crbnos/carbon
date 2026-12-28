@@ -310,7 +310,12 @@ function IssueMaterialBody({
             label,
             value: sn.id,
             // One line under the lot: its bin, then its expiry.
-            helper: [sn.storageUnitName ?? t`Location not known`, helper]
+            helper: [
+              sn.madeInJob
+                ? t`Made in this job`
+                : (sn.storageUnitName ?? t`Location not known`),
+              helper
+            ]
               .filter(Boolean)
               .join(" · "),
             expirationDate: sn.expirationDate ?? null,
@@ -368,7 +373,12 @@ function IssueMaterialBody({
             label,
             value: bn.id,
             // One line under the lot: its bin, then its expiry.
-            helper: [bn.storageUnitName ?? t`Location not known`, helper]
+            helper: [
+              bn.madeInJob
+                ? t`Made in this job`
+                : (bn.storageUnitName ?? t`Location not known`),
+              helper
+            ]
               .filter(Boolean)
               .join(" · "),
             availableQuantity: bn.quantity,
@@ -544,6 +554,8 @@ function IssueMaterialBody({
     !!material &&
     !!selectedItemId &&
     !!locationId &&
+    // The suggestion is drawn from stock, and a subassembly this job makes is not in it.
+    material.methodType !== "Make to Order" &&
     (trackingType === "Batch" || trackingType === "Serial");
   const { data: suggestedAllocation } = useSuggestedAllocation(
     shouldSuggestAllocation

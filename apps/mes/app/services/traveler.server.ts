@@ -13,7 +13,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { erpPosting } from "#/services/erp";
 import {
   getIssueLotStock,
-  getJobOperationIssueScope
+  getJobOperationIssueScope,
+  getMadeInJobLots
 } from "#/services/inventory.service";
 import {
   abilityBlockRefusal,
@@ -422,6 +423,37 @@ export async function resolveTravelerMaterial(
   // lot holds where the job can draw it: the same stock the Issue dialog
   // lists, so a quarantined lot or one at another location is refused.
   if (picked.material.requiresBatchTracking && unit.itemId) {
+    // A lot this job made for the operation is not in stock.
+    const made = await getMadeInJobLots(serviceRole, {
+      companyId: args.companyId,
+      jobOperationId: args.jobOperationId,
+      itemIds: [unit.itemId],
+      trackedEntityId: unit.id
+    });
+    if (made.error) {
+      log.error("Could not read the lots a job made", {
+        companyId: args.companyId,
+        jobOperationId: args.jobOperationId,
+        trackedEntityId: unit.id,
+        error: made.error
+      });
+      return { refusal: LOOKUP_FAILED };
+    }
+    const [madeLot] = made.data;
+    if (madeLot) {
+      if (!madeLot.isFinished) {
+        return {
+          refusal: `Finish every operation of ${readableId} on this job first`
+        };
+      }
+      return {
+        materialId: picked.material.id,
+        quantity: batchScanQuantity({
+          needed: picked.needed,
+          available: madeLot.quantity
+        })
+      };
+    }
     const scope = await getJobOperationIssueScope(serviceRole, args);
     const stock = scope.locationId
       ? await getIssueLotStock(serviceRole, {
