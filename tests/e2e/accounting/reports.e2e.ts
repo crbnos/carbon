@@ -48,7 +48,7 @@ test.describe("accounting.reports", () => {
     await ui.line(CAPITAL).shows({ credit: 500 });
   });
 
-  test("the balance sheet shows an account's balance, and its download holds the same", async ({
+  test("the balance sheet, its ledger drawer and the downloaded CSV agree on an account's balance", async ({
     page,
     baseURL,
     ui
@@ -70,5 +70,8 @@ test.describe("accounting.reports", () => {
       .map((row) => row.split(",").map((cell) => cell.replaceAll('"', "")))
       .find(([number]) => number === CAPITAL);
     expect(Math.abs(Number(line?.at(-1)))).toBe(500);
+
+    await page.getByRole("rowheader").filter({ hasText: CAPITAL }).click();
+    await ui.in("dialog").sees("Common Stock / Share Capital", /500\.00/);
   });
 });

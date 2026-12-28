@@ -64,7 +64,7 @@ export type Chart = Account & Transaction;
  * (undistributed current earnings rolled into equity — never a posted account).
  * Shared so the report tree can recognize and order/decorate the row.
  */
-export { NET_INCOME_ACCOUNT_ID } from "@carbon/database/cash-flow";
+export const NET_INCOME_ACCOUNT_ID = "net-income";
 
 export type CostCenter = NonNullable<
   Awaited<ReturnType<typeof getCostCenters>>["data"]
