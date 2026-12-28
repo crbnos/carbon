@@ -17,6 +17,7 @@ import {
 import {
   backendPid,
   pausingAfterSelect,
+  waitUntilAnyBlockedBy,
   waitUntilBlocked
 } from "@tests/helpers/row-lock-race";
 import { expect, test } from "@tests/helpers/test";
@@ -32,32 +33,16 @@ import {
   unlockAccountingPeriod
 } from "~/modules/accounting/accounting.service";
 
-function signal() {
-  let resolve!: () => void;
-  const promise = new Promise<void>((done) => {
-    resolve = done;
-  });
-  return { promise, resolve };
-}
-
-async function waitForBlockedConnection(
-  db: Kysely<KyselyDatabase>,
-  blockerPid: number,
-  waitingPid?: number
-) {
-  await vi.waitUntil(
-    async () => {
-      const { rows } = await sql<{ blocked: boolean }>`
-      SELECT EXISTS (
-        SELECT 1 FROM pg_stat_activity
-        WHERE ${blockerPid} = ANY(pg_blocking_pids(pid))
-          AND (${waitingPid ?? null}::int IS NULL OR pid = ${waitingPid ?? null}::int)
-      ) AS blocked
-    `.execute(db);
-      return rows[0]?.blocked;
-    },
-    { timeout: 15_000, interval: 20 }
-  );
+function expectBlocked(operation: Promise<unknown>, blocked: Promise<void>) {
+  // An early refusal would leave the race untested.
+  return Promise.race([
+    blocked,
+    operation.then((result) => {
+      throw new Error(
+        `Operation finished before the lock was released: ${JSON.stringify(result)}`
+      );
+    })
+  ]);
 }
 
 async function prepareClose(
@@ -301,8 +286,8 @@ test("close waits for an in-flight period writer and evaluates its committed che
   const company = await createInvoicedCompany(db);
   const writer = await connect();
   const monitor = await connect();
-  const held = signal();
-  const release = signal();
+  const held = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
   let writing: Promise<void> | undefined;
   let closing: ReturnType<typeof closeAccountingPeriod> | undefined;
   try {
@@ -319,14 +304,10 @@ test("close waits for an in-flight period writer and evaluates its committed che
         createdBy: "system"
       })
       .execute();
-    const {
-      rows: [writerPid]
-    } = await sql<{ pid: number }>`SELECT pg_backend_pid() AS pid`.execute(
-      writer
-    );
-    const {
-      rows: [closePid]
-    } = await sql<{ pid: number }>`SELECT pg_backend_pid() AS pid`.execute(db);
+    const [writerPid, closePid] = await Promise.all([
+      backendPid(writer),
+      backendPid(db)
+    ]);
     writing = writer.transaction().execute(async (trx) => {
       await trx
         .selectFrom("accountingPeriod")
@@ -350,10 +331,9 @@ test("close waits for an in-flight period writer and evaluates its committed che
       held.resolve();
       await release.promise;
     });
-    void writing.catch(() => {});
     await Promise.race([held.promise, writing]);
     closing = closeAccountingPeriod(client, db, args);
-    await waitForBlockedConnection(monitor, writerPid!.pid, closePid!.pid);
+    await waitUntilBlocked(monitor, writerPid, closePid);
     release.resolve();
     await writing;
     const result = await closing;
@@ -380,8 +360,7 @@ test("close waits for an in-flight period writer and evaluates its committed che
     ).toEqual([]);
   } finally {
     release.resolve();
-    await writing?.catch(() => {});
-    await closing?.catch(() => {});
+    await Promise.allSettled([writing, closing]);
   }
 });
 
@@ -393,8 +372,8 @@ test("close can instantiate checklist tasks while holding its period lock and re
   const company = await createInvoicedCompany(db);
   const instantiator = await connect();
   const monitor = await connect();
-  const held = signal();
-  const release = signal();
+  const held = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
   let instantiating: Promise<void> | undefined;
   let closing: ReturnType<typeof closeAccountingPeriod> | undefined;
   let postingResult: ReturnType<typeof postJournalEntry> | undefined;
@@ -440,14 +419,10 @@ test("close can instantiate checklist tasks while holding its period lock and re
       })
       .returning("id")
       .executeTakeFirstOrThrow();
-    const {
-      rows: [instantiatorPid]
-    } = await sql<{ pid: number }>`SELECT pg_backend_pid() AS pid`.execute(
-      instantiator
-    );
-    const {
-      rows: [closePid]
-    } = await sql<{ pid: number }>`SELECT pg_backend_pid() AS pid`.execute(db);
+    const [instantiatorPid, closePid] = await Promise.all([
+      backendPid(instantiator),
+      backendPid(db)
+    ]);
     instantiating = instantiator.transaction().execute(async (trx) => {
       // A competing checklist insertion pauses the close at its FK-compatible upsert.
       await trx
@@ -468,20 +443,18 @@ test("close can instantiate checklist tasks while holding its period lock and re
       held.resolve();
       await release.promise;
     });
-    void instantiating.catch(() => {});
     await Promise.race([held.promise, instantiating]);
     closing = closeAccountingPeriod(client, db, args);
-    await waitForBlockedConnection(monitor, instantiatorPid!.pid);
+    // PostgREST uses a separate connection to insert the checklist tasks.
+    await expectBlocked(
+      closing,
+      waitUntilAnyBlockedBy(monitor, instantiatorPid, () => false)
+    );
     postingResult = postJournalEntry(client, journal.id, "system");
-    void postingResult.catch(() => {});
-    await Promise.race([
-      waitForBlockedConnection(monitor, closePid!.pid),
-      postingResult.then((result) => {
-        throw new Error(
-          `Posting completed before the close released its lock: ${JSON.stringify(result)}`
-        );
-      })
-    ]);
+    await expectBlocked(
+      postingResult,
+      waitUntilAnyBlockedBy(monitor, closePid, () => false)
+    );
     release.resolve();
     await instantiating;
     expect(await closing).toEqual({
@@ -523,9 +496,7 @@ test("close can instantiate checklist tasks while holding its period lock and re
     ).toEqual({ endingBalance: 0 });
   } finally {
     release.resolve();
-    await instantiating?.catch(() => {});
-    await closing?.catch(() => {});
-    await postingResult?.catch(() => {});
+    await Promise.allSettled([instantiating, closing, postingResult]);
   }
 });
 
@@ -538,8 +509,8 @@ test("a reopen of the period before a close in flight waits for the close, then 
   const writer = await connect();
   const reopener = await connect();
   const monitor = await connect();
-  const held = signal();
-  const release = signal();
+  const held = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
   let writing: Promise<void> | undefined;
   let closing: ReturnType<typeof closeAccountingPeriod> | undefined;
   let reopening: ReturnType<typeof reopenAccountingPeriod> | undefined;
@@ -560,12 +531,11 @@ test("a reopen of the period before a close in flight waits for the close, then 
       })
       .returning("id")
       .executeTakeFirstOrThrow();
-    const pid = async (db: Kysely<KyselyDatabase>) =>
-      (await sql<{ pid: number }>`SELECT pg_backend_pid() AS pid`.execute(db))
-        .rows[0]!.pid;
-    const writerPid = await pid(writer);
-    const closePid = await pid(company.db);
-    const reopenPid = await pid(reopener);
+    const [writerPid, closePid, reopenPid] = await Promise.all([
+      backendPid(writer),
+      backendPid(company.db),
+      backendPid(reopener)
+    ]);
 
     // A posting's share lock on September holds the close inside its
     // transaction.
@@ -580,18 +550,19 @@ test("a reopen of the period before a close in flight waits for the close, then 
       held.resolve();
       await release.promise;
     });
-    void writing.catch(() => {});
     await Promise.race([held.promise, writing]);
     closing = closeAccountingPeriod(client, company.db, args);
-    await waitForBlockedConnection(monitor, writerPid, closePid);
+    await waitUntilBlocked(monitor, writerPid, closePid);
 
     reopening = reopenAccountingPeriod(reopener, {
       periodId: august.id,
       companyId: company.companyId,
       userId: "system"
     });
-    void reopening.catch(() => {});
-    await waitForBlockedConnection(monitor, closePid, reopenPid);
+    await expectBlocked(
+      reopening,
+      waitUntilBlocked(monitor, closePid, reopenPid)
+    );
 
     release.resolve();
     await writing;
@@ -619,9 +590,7 @@ test("a reopen of the period before a close in flight waits for the close, then 
     ]);
   } finally {
     release.resolve();
-    await writing?.catch(() => {});
-    await closing?.catch(() => {});
-    await reopening?.catch(() => {});
+    await Promise.allSettled([writing, closing, reopening]);
   }
 });
 
@@ -633,18 +602,17 @@ test("an unlock that read the period Locked refuses when a close commits before 
   const company = await createInvoicedCompany(db);
   const writer = await connect();
   const monitor = await connect();
-  const held = signal();
-  const release = signal();
+  const held = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
   let writing: Promise<void> | undefined;
   let closing: ReturnType<typeof closeAccountingPeriod> | undefined;
   let unlocking: ReturnType<typeof unlockAccountingPeriod> | undefined;
   try {
     const args = await prepareClose(company);
-    const pid = async (db: Kysely<KyselyDatabase>) =>
-      (await sql<{ pid: number }>`SELECT pg_backend_pid() AS pid`.execute(db))
-        .rows[0]!.pid;
-    const writerPid = await pid(writer);
-    const closePid = await pid(company.db);
+    const [writerPid, closePid] = await Promise.all([
+      backendPid(writer),
+      backendPid(company.db)
+    ]);
 
     writing = writer.transaction().execute(async (trx) => {
       await trx
@@ -657,14 +625,12 @@ test("an unlock that read the period Locked refuses when a close commits before 
       held.resolve();
       await release.promise;
     });
-    void writing.catch(() => {});
     await Promise.race([held.promise, writing]);
     closing = closeAccountingPeriod(client, company.db, args);
-    await waitForBlockedConnection(monitor, writerPid, closePid);
+    await waitUntilBlocked(monitor, writerPid, closePid);
 
     unlocking = unlockAccountingPeriod(client, args);
-    void unlocking.catch(() => {});
-    await waitForUnlockQueued(monitor, args.periodId, closePid);
+    await expectBlocked(unlocking, waitForUnlockQueued(monitor, closePid));
 
     release.resolve();
     await writing;
@@ -687,16 +653,13 @@ test("an unlock that read the period Locked refuses when a close commits before 
     ).toEqual({ closeStatus: "Closed", lockedBy: "system" });
   } finally {
     release.resolve();
-    await writing?.catch(() => {});
-    await closing?.catch(() => {});
-    await unlocking?.catch(() => {});
+    await Promise.allSettled([writing, closing, unlocking]);
   }
 });
 
 /** The unlock's update runs on a PostgREST backend: wait until one is queued on the period row behind the close. */
 async function waitForUnlockQueued(
   db: Kysely<KyselyDatabase>,
-  periodId: string,
   closePid: number
 ) {
   await vi.waitUntil(
