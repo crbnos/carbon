@@ -325,6 +325,97 @@ test("importing a part leaves another company's mapping for the same part number
   ]);
 });
 
+/** Creates the bracket part, with the screw, in `company`. */
+const importBracket = (client: Client, company: Company) => {
+  const [root, screw] = bracket(company).components!;
+  return createPartFromComponent(client, {
+    companyId: company.companyId,
+    createdBy: USER,
+    component: root as never,
+    componentsIndex: new Map([[2, screw]]) as never,
+    defaultMethodType: "Pull from Inventory",
+    defaultTrackingType: "Inventory"
+  });
+};
+
+// Deleting an item in Carbon leaves its mapping: nothing cascades to it.
+test("a part whose mapped item was deleted imports again, and its mapping moves to the new item", async ({
+  client,
+  company
+}) => {
+  await seedBatch(company, (trx) =>
+    trx
+      .insertInto("externalIntegrationMapping")
+      .values({
+        entityType: "item",
+        entityId: `${company.prefix}-deleted-item`,
+        integration: "paperlessPartsId",
+        externalId: `${company.prefix}-bracket-uuid`,
+        companyId: company.companyId
+      })
+      .execute()
+  );
+
+  const { itemId } = await importBracket(client, company);
+
+  const mappings = await company.db
+    .selectFrom("externalIntegrationMapping")
+    .select("entityId")
+    .where("entityType", "=", "item")
+    .where("externalId", "=", `${company.prefix}-bracket-uuid`)
+    .where("companyId", "=", company.companyId)
+    .execute();
+  expect(mappings).toEqual([{ entityId: itemId }]);
+});
+
+// A made part keeps one make method per version; the import links the active one.
+test("a part whose child has several make method versions links the active one", async ({
+  client,
+  company
+}) => {
+  await seedBatch(company, async (trx) => {
+    await trx
+      .insertInto("makeMethod")
+      .values({
+        itemId: company.assemblyId,
+        version: 2,
+        status: "Draft",
+        companyId: company.companyId,
+        createdBy: USER
+      })
+      .execute();
+    // The screw is the company's assembly, as an earlier import made it.
+    await trx
+      .insertInto("externalIntegrationMapping")
+      .values({
+        entityType: "item",
+        entityId: company.assemblyId,
+        integration: "paperlessPartsId",
+        externalId: `${company.prefix}-screw-uuid`,
+        companyId: company.companyId
+      })
+      .execute();
+  });
+
+  // The one activeMakeMethods picks: Active first, else the latest version.
+  const { id: activeId } = await company.db
+    .selectFrom("activeMakeMethods")
+    .select("id")
+    .where("itemId", "=", company.assemblyId)
+    .where("companyId", "=", company.companyId)
+    .executeTakeFirstOrThrow();
+
+  await importBracket(client, company);
+
+  const line = await company.db
+    .selectFrom("methodMaterial")
+    .select("materialMakeMethodId")
+    .where("itemId", "=", company.assemblyId)
+    .where("companyId", "=", company.companyId)
+    .executeTakeFirstOrThrow();
+  expect(line).toEqual({ materialMakeMethodId: activeId });
+});
+
 test("an order import whose line fails to save fails", async ({
   client,
   company

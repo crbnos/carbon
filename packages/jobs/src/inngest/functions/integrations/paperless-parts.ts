@@ -122,6 +122,10 @@ export const paperlessPartsFunction = inngest.createFunction(
   {
     id: "paperless-parts",
     retries: 1,
+    // One import per company at a time: two imports of the same new part
+    // would otherwise share a half-made item, and one's rollback would delete
+    // it from under the other's lines.
+    concurrency: { key: "event.data.companyId", limit: 1 },
     triggers: { event: "carbon/paperless-parts" }
   },
   async ({ event, step, logger }) => {

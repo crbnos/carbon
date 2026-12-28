@@ -156,6 +156,18 @@ async function createPaperlessMapping(
       .eq("companyId", companyId),
     `Failed to clear the ${entityType} mapping`
   );
+  // The external id moves to this entity. A row left on another one (an item
+  // deleted in Carbon keeps its mapping) would break the unique external id.
+  must(
+    await getCarbonServiceRole()
+      .from("externalIntegrationMapping")
+      .delete()
+      .eq("entityType", entityType)
+      .eq("integration", integration)
+      .eq("externalId", String(externalId))
+      .eq("companyId", companyId),
+    `Failed to clear the ${entityType} mapping of ${externalId}`
+  );
 
   must(
     await carbon.from("externalIntegrationMapping").insert({
@@ -778,7 +790,22 @@ export async function getOrCreateMaterial(
       materialQuery = materialQuery.is("materialTypeId", null);
     }
 
-    const materialResult = await materialQuery.single();
+    // The material's id includes its form, so match the form too. Without
+    // it two materials can match, and treating that as "none" made a second
+    // item collide with the existing one.
+    if (materialPropertiesResult?.formId) {
+      materialQuery = materialQuery.eq(
+        "materialFormId",
+        materialPropertiesResult.formId
+      );
+    } else {
+      materialQuery = materialQuery.is("materialFormId", null);
+    }
+
+    const materialResult = must(
+      await materialQuery.limit(1).maybeSingle(),
+      "Failed to look up the material"
+    );
 
     if (materialResult.data) {
       const item = await carbon
@@ -2304,15 +2331,18 @@ export async function createPartFromComponent(
 
       let materialMakeMethodId: string | undefined;
       if (methodType === "Make to Order") {
+        // A made part keeps one make method per version: link the active one.
         const materialMakeMethod = await carbon
-          .from("makeMethod")
+          .from("activeMakeMethods")
           .select("id")
           .eq("itemId", childItemId)
-          .single();
-        materialMakeMethodId = must(
-          materialMakeMethod,
-          "Failed to read the child part's make method"
-        ).data.id;
+          .eq("companyId", companyId)
+          .maybeSingle();
+        materialMakeMethodId =
+          must(
+            materialMakeMethod,
+            "Failed to read the child part's make method"
+          ).data?.id ?? undefined;
       }
 
       materials.push({
@@ -2604,8 +2634,10 @@ async function fillCreatedPart(
  * mapping. Left behind, the mapping would point at nothing and block the next
  * import's own mapping (its externalId is unique). The part record and its
  * mapping stay: the next import upserts the one and replaces the other.
- * Nothing else refers to the item yet. A failure here is logged, not thrown,
- * so the error that stopped the import is the one reported.
+ * The job runs one import per company at a time (its concurrency key), so no
+ * other import can have picked the item up and put it on a line the delete
+ * would cascade away. A failure here is logged, not thrown, so the error that
+ * stopped the import is the one reported.
  */
 async function removeCreatedPart(
   carbon: SupabaseClient<Database>,
