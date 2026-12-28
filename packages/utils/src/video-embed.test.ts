@@ -24,30 +24,32 @@ describe("parseVideoEmbed", () => {
     ).toEqual({ src: YOUTUBE, type: "youtube" });
   });
 
-  it.each([
-    "https://evil.test/embed/abc",
-    "javascript:alert(1)",
-    "data:text/html,<script>alert(1)</script>",
-    "http://www.loom.com/embed/abc",
-    "//www.loom.com/embed/abc",
-    "https://www.loom.com.evil.test/embed/abc",
-    "https://www.loom.com@evil.test/embed/abc",
-    "https://evil.test/?u=https://www.loom.com/embed/abc",
-    "https://wwwxloom.com/embed/abc",
-    "https://www.youtube.com/redirect?q=evil",
-    "https://www.youtube.com/embed/../redirect",
-    "https://www.youtube.com/embed/abc?origin=evil",
-    "https://www.youtube.com/embed/"
-  ])("refuses %s", (src) => {
-    expect(parseVideoEmbed(iframe(src))).toBeNull();
+  it.each<unknown>([
+    ...[
+      "https://evil.test/embed/abc",
+      "javascript:alert(1)",
+      "data:text/html,<script>alert(1)</script>",
+      "http://www.loom.com/embed/abc",
+      "//www.loom.com/embed/abc",
+      "https://www.loom.com.evil.test/embed/abc",
+      "https://www.loom.com@evil.test/embed/abc",
+      "https://evil.test/?u=https://www.loom.com/embed/abc",
+      "https://wwwxloom.com/embed/abc",
+      "https://www.youtube.com/redirect?q=evil",
+      "https://www.youtube.com/embed/../redirect",
+      "https://www.youtube.com/embed/abc?origin=evil",
+      "https://www.youtube.com/embed/"
+    ].map(iframe),
+    undefined,
+    null,
+    1,
+    true,
+    {},
+    [iframe(LOOM)],
+    ""
+  ])("refuses %j", (html) => {
+    expect(parseVideoEmbed(html)).toBeNull();
   });
-
-  it.each([undefined, null, 1, true, {}, [iframe(LOOM)], ""])(
-    "refuses a malformed value: %j",
-    (html) => {
-      expect(parseVideoEmbed(html)).toBeNull();
-    }
-  );
 });
 
 describe("sanitizeVideoEmbeds", () => {
@@ -71,37 +73,32 @@ describe("sanitizeVideoEmbeds", () => {
         }
       ]
     });
-    expect(
-      sanitizeVideoEmbeds(
-        nested(
-          {
-            ...node(`<img src=x onerror=alert(1)>${iframe(LOOM)}`, "<svg>"),
-            content: [node("<script>")]
-          },
-          node("<img src=x onerror=alert(1)>")
-        )
+    const clean = sanitizeVideoEmbeds(
+      nested(
+        {
+          ...node(`<img src=x onerror=alert(1)>${iframe(LOOM)}`, "<svg>"),
+          content: [node("<script>")]
+        },
+        node("<img src=x onerror=alert(1)>"),
+        { type: "htmlContent", attrs: null }
       )
-    ).toEqual(nested(node(iframe(LOOM)), { type: "paragraph" }));
+    );
+    expect(clean).toEqual(
+      nested(node(iframe(LOOM)), { type: "paragraph" }, { type: "paragraph" })
+    );
+    // Saving it again changes nothing.
+    expect(sanitizeVideoEmbeds(clean)).toEqual(clean);
   });
 
-  it("is stable when a stored document is saved again", () => {
-    const once = sanitizeVideoEmbeds(node(iframe(YOUTUBE)));
-    expect(sanitizeVideoEmbeds(once)).toEqual(once);
-  });
-
-  it.each([null, undefined, "text", 1, {}, { type: "doc", content: "bad" }])(
-    "passes through what holds no nodes: %j",
-    (value) => {
-      expect(sanitizeVideoEmbeds(value)).toEqual(value);
-    }
-  );
-
-  it("survives malformed nodes", () => {
-    expect(
-      sanitizeVideoEmbeds({
-        type: "doc",
-        content: [null, "x", { type: "htmlContent", attrs: null }]
-      })
-    ).toEqual({ type: "doc", content: [null, "x", { type: "paragraph" }] });
+  it.each([
+    null,
+    undefined,
+    "text",
+    1,
+    {},
+    { type: "doc", content: "bad" },
+    { type: "doc", content: [null, "x"] }
+  ])("passes through what holds no nodes: %j", (value) => {
+    expect(sanitizeVideoEmbeds(value)).toEqual(value);
   });
 });
