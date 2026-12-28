@@ -140,11 +140,13 @@ export const bankReconciliationInput = z.object({
   id: z.string().min(1)
 });
 
-const bankLineIds = z
+// An opening selection has to explain the entire difference in one operation.
+// Postgres receives one array for the read and bounded batches for the writes.
+const openingLineIds = z
   .array(z.string().min(1))
   .min(1)
-  .max(500)
   .refine((ids) => new Set(ids).size === ids.length, "Select each line once.");
+const bankLineIds = openingLineIds.max(500);
 export const bankMatchInput = bankReconciliationInput.extend({
   statementLineIds: bankLineIds,
   journalLineIds: bankLineIds
@@ -164,12 +166,18 @@ export const openingBankItemsInput = z
   .object({
     bankAccountId: bankReconciliationInput.shape.bankAccountId,
     dryRun: z.boolean(),
-    items: z.array(openingBankItem).min(1).max(500).optional(),
-    journalLineIds: bankLineIds.optional()
+    items: z.array(openingBankItem).max(500).optional(),
+    replaceStagedItems: z.boolean().optional(),
+    journalLineIds: openingLineIds.optional()
   })
   .refine(
     (input) => !!input.items !== !!input.journalLineIds,
     "Provide either imported items or existing ledger lines."
+  )
+  .refine(
+    (input) =>
+      input.replaceStagedItems ? !!input.items : input.items?.length !== 0,
+    "Only an explicit replacement can clear staged opening items."
   );
 
 export const bankReconciliationDetailInput = bankReconciliationInput.extend({
@@ -192,7 +200,7 @@ export const bankMatchFormValidator = bankReconciliationKeyValidator.extend({
 });
 export const openingBankItemsFormValidator =
   bankReconciliationKeyValidator.extend({
-    journalLineIds: zfd.repeatable(bankLineIds)
+    journalLineIds: zfd.repeatable(openingLineIds)
   });
 export const bankUnmatchFormValidator = bankReconciliationKeyValidator.extend({
   matchId: z.string().min(1)

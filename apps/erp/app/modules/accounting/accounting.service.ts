@@ -62,6 +62,7 @@ import {
 import {
   ACCOUNTING_ALREADY_SET_UP,
   CUTOVER_MAX_PERIODS_BACK,
+  cutoverDateReason,
   dayBeforeCutover,
   getActivationReadiness,
   getCutoverInventory,
@@ -25833,7 +25834,22 @@ export async function importOpeningUnclearedBankItems(
     checkNumber?: string | null;
   }> = [];
   if (items && !settings.accountingCutoverDate) {
-    const byId = indexBy(existing, (row) => row.externalId);
+    // Reset remains available for old imports whose cutover window has expired.
+    if (items.length) {
+      const cutover = parseDate(openingStatementDate)
+        .add({ days: 1 })
+        .toString();
+      if (cutoverDateReason(cutover, await getCompanyTimeZone(db, companyId))) {
+        throw new ValidationError({
+          message:
+            "Set the opening statement to the day before an eligible accounting start date."
+        });
+      }
+    }
+    const byId = indexBy(
+      input.replaceStagedItems ? [] : existing,
+      (row) => row.externalId
+    );
     if (new Set(items.map((row) => row.externalId)).size !== items.length)
       throw new ValidationError({
         message: "Each opening item needs a unique transaction ID."
@@ -25882,7 +25898,7 @@ export async function importOpeningUnclearedBankItems(
         "l.description",
         "l.externalDocumentId as reference"
       ])
-      .where("l.id", "in", journalLineIds)
+      .where("l.id", "=", sql<string>`ANY(${journalLineIds}::text[])`)
       .where("l.amount", "!=", 0)
       .execute();
     if (selected.length !== journalLineIds.length)
@@ -25933,11 +25949,26 @@ export async function importOpeningUnclearedBankItems(
     });
   }
   const skipped = (items?.length ?? journalLineIds!.length) - pending.length;
-  if (!dryRun && pending.length) {
+  // The settings and register locks serialize this with activation and imports.
+  // Linked items are already part of a journal and must never be reset.
+  if (!dryRun && input.replaceStagedItems && existing.length) {
+    const removed = await db
+      .deleteFrom("accountingCutoverBankItem")
+      .where("companyId", "=", companyId)
+      .where("bankAccountId", "=", bankAccountId)
+      .where("journalLineId", "is", null)
+      .returning("id")
+      .execute();
+    if (removed.length !== existing.length)
+      throw new ConflictError({
+        message: "Only unposted opening items can be replaced."
+      });
+  }
+  for (const batch of chunkArray(dryRun ? [] : pending, ROWS_PER_STATEMENT)) {
     const inserted = await db
       .insertInto("accountingCutoverBankItem")
       .values(
-        pending.map((row) => ({
+        batch.map((row) => ({
           ...row,
           companyId,
           bankAccountId,
@@ -25946,7 +25977,7 @@ export async function importOpeningUnclearedBankItems(
       )
       .returning("id")
       .execute();
-    if (inserted.length !== pending.length)
+    if (inserted.length !== batch.length)
       throw new ConflictError({
         message: "Some opening items could not be imported."
       });

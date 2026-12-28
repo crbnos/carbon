@@ -325,7 +325,10 @@ export const importBankStatementLines = defineServiceFn({
  *
  * @remarks
  * Preview with dryRun. Before activation, send items with stable external IDs
- * and signed amounts in the register currency. On live books, select existing
+ * and signed amounts in the register currency. The opening statement must
+ * end the day before an eligible cutover. With Full access, replaceStagedItems
+ * replaces this register's unposted items, or clears them with an empty items
+ * array. Preview first. On live books, select existing
  * journalLineIds that explain the opening difference instead.
  *
  * @mcp
@@ -338,6 +341,10 @@ export const importOpeningUnclearedBankItems = defineServiceFn({
     Permissions.Accounting.JournalEntries.View
   ),
   async run(ctx, input) {
+    if (input.replaceStagedItems) {
+      const refused = ctx.lacks(Permissions.Accounting.BankReconciliation.Full);
+      if (refused) return refused;
+    }
     return ctx.transaction((tx) =>
       service.importOpeningUnclearedBankItems(tx, input)
     );

@@ -224,7 +224,7 @@ function OpeningItems({ bank, reconciliation, openingPage }: WorkspaceProps) {
         <Button
           type="submit"
           isLoading={save.isPending}
-          isDisabled={!selected.size || selected.size > 500 || save.isPending}
+          isDisabled={!selected.size || save.isPending}
         >
           <Trans>Carry Forward</Trans> ({selected.size})
         </Button>

@@ -462,6 +462,95 @@ test("a zero statement difference cannot hide an opening balance missing from th
   expect((await completeBankReconciliation(ctx, key)).isErr()).toBe(true);
 });
 
+test("an opening difference explained by 501 checks is carried forward in one balanced selection", async ({
+  db
+}) => {
+  const { ctx, key, group, account, sales, companyId, beforeCutover } =
+    await openReconciliation(db);
+  const journal = await db
+    .insertInto("journal")
+    .values({
+      companyId,
+      journalEntryId: "CHECKS",
+      status: "Posted",
+      sourceType: "Manual",
+      postingDate: beforeCutover,
+      createdBy: USER
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  const lines = await db
+    .insertInto("journalLine")
+    .values(
+      Array.from({ length: 502 }, (_, i) => ({
+        companyId,
+        journalId: journal.id,
+        journalLineReference: "check-" + i,
+        accountId: i === 501 ? sales : account.glAccountId,
+        amount: i === 501 ? -501 : -1,
+        quantity: 1
+      }))
+    )
+    .returning(["id", "accountId"])
+    .execute();
+  const journalLineIds = lines
+    .filter((l) => l.accountId === account.glAccountId)
+    .map((l) => l.id);
+  expect(
+    (
+      await importOpeningUnclearedBankItems(ctx, {
+        bankAccountId: key.bankAccountId,
+        journalLineIds,
+        dryRun: false
+      })
+    ).unwrap()
+  ).toMatchObject({ imported: 501 });
+  (await matchBankReconciliationLines(ctx, group)).unwrap();
+  expect(
+    (await getBankReconciliation(ctx, key)).unwrap().summary
+  ).toMatchObject({
+    outstandingChecks: 501,
+    bookVariance: 0,
+    isBalanced: true
+  });
+});
+
+test("opening items cannot lock an impossible cutover and can be reset before activation", async ({
+  db
+}) => {
+  const { ctx, account, beforeCutover } = await fixture(db);
+  const midMonth = beforeCutover.slice(0, 8) + "15";
+  const { id } = (
+    await upsertBankAccount(ctx, { ...account, openingStatementDate: midMonth })
+  ).unwrap();
+  const batch = {
+    bankAccountId: id,
+    dryRun: false,
+    items: [
+      {
+        externalId: "check",
+        amount: -10,
+        transactionDate: midMonth,
+        description: "Check"
+      }
+    ]
+  };
+  expect(await importOpeningUnclearedBankItems(ctx, batch)).toBeRefused({
+    category: "validation"
+  });
+  (await upsertBankAccount(ctx, { ...account, id })).unwrap();
+  (await importOpeningUnclearedBankItems(ctx, batch)).unwrap();
+  const reset = { ...batch, items: [], replaceStagedItems: true };
+  (
+    await importOpeningUnclearedBankItems(ctx, { ...reset, dryRun: true })
+  ).unwrap();
+  const edit = () =>
+    upsertBankAccount(ctx, { ...account, id, openingStatementBalance: 500 });
+  expect((await edit()).isErr()).toBe(true);
+  (await importOpeningUnclearedBankItems(ctx, reset)).unwrap();
+  expect(await edit()).toBeOk();
+});
+
 test("an existing ledger carries a prior check and deposit through the first statement without reposting", async ({
   db
 }) => {
@@ -678,6 +767,13 @@ test("cutover splits the trial balance into the statement and outstanding lines 
   expect(links.map((l) => l.journalLineId)).toEqual(
     lines.slice(0, 2).map((l) => l.id)
   );
+  expect(
+    await importOpeningUnclearedBankItems(ctx, {
+      ...input,
+      replaceStagedItems: true,
+      items: []
+    })
+  ).toBeRefused({ category: "rule" });
   expect((await importOpeningUnclearedBankItems(ctx, input)).isErr()).toBe(
     true
   );
