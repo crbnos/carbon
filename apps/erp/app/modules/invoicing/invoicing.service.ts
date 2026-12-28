@@ -185,6 +185,7 @@ import {
 } from "@carbon/ee/rules.server";
 import {
   ConflictError,
+  defineServiceError,
   InternalError,
   isServiceError,
   NotFoundError,
@@ -3796,7 +3797,7 @@ export async function getPaymentCurrencyConfiguration(
   };
 }
 
-export async function paymentCurrencyRefusal(
+export async function validatePaymentCurrency(
   client: SupabaseClient<Database>,
   companyId: string,
   currencyCode: string
@@ -3814,7 +3815,7 @@ export async function paymentCurrencyRefusal(
       cause: configured.error
     });
   }
-  return null;
+  return configured.value;
 }
 
 /**
@@ -4347,6 +4348,7 @@ export async function upsertPayment(
         id: string;
         companyId: string;
         updatedBy: string;
+        expectedCurrencyCode?: string;
         customFields?: NonNullable<Json>;
       })
 ) {
@@ -4368,9 +4370,15 @@ export async function upsertPayment(
       .select("id, paymentId")
       .single();
   }
-  // A blank form rate is undefined. Keep it out of sanitize, which would
-  // turn it into a request to clear the saved rate.
-  const { id, companyId, exchangeRate, ...update } = payment;
+  // Omit a blank rate from sanitize so the database keeps the saved rate.
+  // Match the currency we checked so a concurrent switch cannot lend its rate.
+  const {
+    id,
+    companyId,
+    exchangeRate,
+    expectedCurrencyCode = payment.currencyCode,
+    ...update
+  } = payment;
   return client
     .from("payment")
     .update({
@@ -4396,8 +4404,9 @@ export async function upsertPayment(
     .eq("id", id)
     .eq("companyId", companyId)
     .eq("status", "Draft")
+    .eq("currencyCode", expectedCurrencyCode)
     .select("id, paymentId")
-    .single();
+    .maybeSingle();
 }
 
 /** RLS DELETE policy on payment restricts to status='Draft'. */
@@ -6540,8 +6549,13 @@ export async function getDepositDocuments(
   ];
 }
 
-/** Only a deposit refusal belongs on the form's document picker. */
-export async function paymentDraftRefusal(
+class PaymentExchangeRateRequired extends defineServiceError(
+  "PaymentExchangeRateRequired",
+  "validation"
+) {}
+
+/** A blank rate can keep the saved value only in the same currency. */
+export async function validatePaymentDraft(
   client: SupabaseClient<Database>,
   companyId: string,
   payment: z.infer<typeof paymentUpdateValidator>,
@@ -6558,7 +6572,22 @@ export async function paymentDraftRefusal(
     saved?.paymentType === payment.paymentType ? saved : undefined
   );
   if (depositError) return new ValidationError({ message: depositError });
-  return paymentCurrencyRefusal(client, companyId, payment.currencyCode);
+  const currency = await validatePaymentCurrency(
+    client,
+    companyId,
+    payment.currencyCode
+  );
+  if (isServiceError(currency)) return currency;
+  if (saved && saved.currencyCode !== payment.currencyCode) {
+    if (payment.currencyCode === currency.baseCurrencyCode)
+      return { exchangeRate: 1 };
+    if (payment.exchangeRate === undefined) {
+      return new PaymentExchangeRateRequired({
+        message: "Enter an exchange rate for the new payment currency."
+      });
+    }
+  }
+  return { exchangeRate: payment.exchangeRate };
 }
 
 /**

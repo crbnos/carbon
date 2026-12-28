@@ -268,8 +268,12 @@ export async function action({ request, params }: ActionFunctionArgs) {
     customFields: setCustomFields(formData)
   });
   if (update.error?.category === "validation") {
+    const field =
+      update.error.code === "PaymentExchangeRateRequired"
+        ? "exchangeRate"
+        : "depositDocument";
     return validationError({
-      fieldErrors: { depositDocument: update.error.message }
+      fieldErrors: { [field]: update.error.message }
     });
   }
   if (update.error || formData.get("intent") !== "post") {

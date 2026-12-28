@@ -190,6 +190,9 @@ const PaymentForm = ({
       company?.baseCurrencyCode
     )
   );
+  const [exchangeRate, setExchangeRate] = useState(initialValues.exchangeRate);
+  const changedCurrency = currencyCode !== initialValues.currencyCode;
+  const isForeign = currencyCode !== company.baseCurrencyCode;
   const currencyDecimals = useCurrencyDecimals(currencyCode);
   const currencyFormatter = useCurrencyFormatter({ currency: currencyCode });
   const permissions = usePermissions();
@@ -421,12 +424,21 @@ const PaymentForm = ({
           name="currencyCode"
           label={t`Currency`}
           onChange={(option) => {
-            if (option) setCurrencyCode(option.value);
+            if (!option || option.value === currencyCode) return;
+            setCurrencyCode(option.value);
+            // A rate belongs to its currency. React Aria renders NaN as blank.
+            setExchangeRate(
+              option.value === company.baseCurrencyCode ? 1 : NaN
+            );
           }}
         />
         <Number
           name="exchangeRate"
           label={t`Exchange Rate`}
+          value={exchangeRate}
+          onChange={setExchangeRate}
+          isReadOnly={changedCurrency && !isForeign}
+          isRequired={isEditing && changedCurrency && isForeign}
           step={INPUT_STEP.exchangeRate}
           formatOptions={INPUT_FORMAT.exchangeRate}
         />

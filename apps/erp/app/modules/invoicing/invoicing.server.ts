@@ -1878,12 +1878,12 @@ export const createPayment = defineServiceFn({
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
 
-    const refused = await service.paymentDraftRefusal(
+    const draft = await service.validatePaymentDraft(
       client,
       companyId,
       payment
     );
-    if (refused) return refused;
+    if (isServiceError(draft)) return draft;
 
     let paymentId = payment.paymentId;
     if (!paymentId) {
@@ -2511,12 +2511,12 @@ export const payReimbursement = defineServiceFn({
       });
     }
 
-    const refused = await service.paymentCurrencyRefusal(
+    const currency = await service.validatePaymentCurrency(
       client,
       companyId,
       reimbursement.currencyCode
     );
-    if (refused) return refused;
+    if (isServiceError(currency)) return currency;
 
     const next = await getNextSequence(client, "payment", companyId);
     if (next.error || !next.data) {
@@ -3915,8 +3915,11 @@ export const getAvailableOnAccountCreditSources = defineServiceFn({
  * deposit document (sales order, rental agreement, customer contract,
  * purchase order) that is not sent is cleared. A new deposit needs an open
  * document of the same party. A saved deposit may stay after it closes.
- * The currency must be configured. An omitted exchange rate, payment method
- * or check number is preserved. Switching away from Check clears the number.
+ * The currency must be configured. An omitted exchange rate keeps its saved
+ * value in the same currency. Switching to the company's base currency sets
+ * the rate to 1. Switching to a foreign currency requires a positive rate.
+ * An omitted payment method or check number is preserved. Switching away
+ * from Check clears the number.
  * Does not post the payment.
  *
  * @mcp
@@ -3935,16 +3938,24 @@ export const updatePayment = defineServiceFn({
       await service.getPayment(client, input.id, companyId)
     );
     if (isServiceError(saved)) return saved;
-    const refused = await service.paymentDraftRefusal(
+    const draft = await service.validatePaymentDraft(
       client,
       companyId,
       input,
       saved
     );
-    if (refused) return refused;
-    return unwrap(
-      ctx,
-      await service.upsertPayment(client, payload(ctx, input).forUpdate())
+    if (isServiceError(draft)) return draft;
+    const updated = await service.upsertPayment(client, {
+      ...payload(ctx, input).forUpdate(),
+      exchangeRate: draft.exchangeRate,
+      expectedCurrencyCode: saved.currencyCode
+    });
+    if (updated.error) return refusal(updated.error);
+    return (
+      updated.data ??
+      new ConflictError({
+        message: "The payment changed. Reload it before saving."
+      })
     );
   }
 });

@@ -2,10 +2,27 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { createApp } from "@carbon/testing/helpers";
 import { inDays, thisMonthStart } from "../records/made-up.ts";
 import { test } from "../test.ts";
 
 test.describe("invoicing.payment", () => {
+  test("the payment form clears the old rate on a currency switch and restores one for the base currency", async ({
+    page,
+    baseURL,
+    ui
+  }) => {
+    const app = createApp(page, baseURL ?? "");
+    await app.goto("/x/payments/new");
+    const form = ui.form("payment");
+    await form.choose("Currency", "Euro");
+    await form.shows({ exchangeRate: "" });
+    await form.type("Exchange Rate", 0.8);
+    await form.shows({ exchangeRate: 0.8 });
+    await form.choose("Currency", "US Dollar");
+    await form.shows({ exchangeRate: 1 });
+  });
+
   test("an invoice paid within its discount window is settled for the discounted cash", async ({
     carbon
   }) => {

@@ -12,6 +12,10 @@ import {
   createInvoicedCompany,
   type InvoicedCompany
 } from "@tests/helpers/payment";
+import {
+  backendPid,
+  waitUntilAnyBlockedBy
+} from "@tests/helpers/row-lock-race";
 import { operationContext } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
@@ -186,6 +190,77 @@ test("a draft keeps its check when details are omitted and clears the number whe
     checkNumber: null,
     exchangeRate: 0.8
   });
+});
+
+test("changing currency resets a draft's base rate and requires a new foreign rate", async ({
+  db,
+  client
+}) => {
+  const f = await createInvoicedCompany(db);
+  const ctx = operationContext(f, client, "system");
+  const id = await f.payment({ noApplication: true });
+  const draft = { ...draftReceipt(f), id };
+  const saved = () =>
+    db
+      .selectFrom("payment")
+      .select(["currencyCode", "exchangeRate"])
+      .where("companyId", "=", f.companyId)
+      .where("id", "=", id)
+      .executeTakeFirstOrThrow();
+  expect(await updatePayment(ctx, { ...draft, currencyCode: "USD" })).toBeOk();
+  expect(await saved()).toEqual({ currencyCode: "USD", exchangeRate: 1 });
+  expect(await updatePayment(ctx, draft)).toBeRefused({
+    _tag: "PaymentExchangeRateRequired",
+    category: "validation"
+  });
+  expect(await saved()).toEqual({ currencyCode: "USD", exchangeRate: 1 });
+  expect(await updatePayment(ctx, { ...draft, exchangeRate: 0.9 })).toBeOk();
+  expect(await saved()).toEqual({ currencyCode: "EUR", exchangeRate: 0.9 });
+  expect(
+    await updatePayment(ctx, {
+      ...draft,
+      currencyCode: "USD",
+      exchangeRate: 0.9
+    })
+  ).toBeOk();
+  expect(await saved()).toEqual({ currencyCode: "USD", exchangeRate: 1 });
+});
+
+test("a concurrent currency change cannot lend its rate to a stale draft edit", async ({
+  db,
+  client,
+  connect
+}) => {
+  const f = await createInvoicedCompany(db);
+  const ctx = operationContext(f, client, "system");
+  const id = await f.payment({ noApplication: true });
+  const holder = await connect();
+  const { edit } = await holder.transaction().execute(async (trx) => {
+    // The second writer reads EUR, then waits until USD commits.
+    await trx
+      .updateTable("payment")
+      .set({ currencyCode: "USD", exchangeRate: 1 })
+      .where("companyId", "=", f.companyId)
+      .where("id", "=", id)
+      .where("status", "=", "Draft")
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    let settled = false;
+    const edit = updatePayment(ctx, { ...draftReceipt(f), id }).finally(() => {
+      settled = true;
+    });
+    await waitUntilAnyBlockedBy(db, await backendPid(trx), () => settled);
+    return { edit };
+  });
+  expect(await edit).toBeRefused({ category: "conflict" });
+  expect(
+    await db
+      .selectFrom("payment")
+      .select(["currencyCode", "exchangeRate"])
+      .where("companyId", "=", f.companyId)
+      .where("id", "=", id)
+      .executeTakeFirstOrThrow()
+  ).toEqual({ currencyCode: "USD", exchangeRate: 1 });
 });
 
 test("a draft cannot change to a currency outside its company's configuration", async ({
