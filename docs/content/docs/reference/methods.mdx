@@ -68,10 +68,11 @@ The line in the bill of materials shows **"72 per unit"** in place of the quanti
 A job that needs 100 parts at 72 per unit needs 1.38889 units of material. Carbon does not round it up to 2 whole sheets.
 </Callout>
 
-When a method is copied to a quote or a job, each line keeps its parts per unit. Two cases drop it and keep the quantity instead:
+When a method is copied to a quote or a job, each line keeps its parts per unit. Three cases drop it and keep the quantity instead:
 
 - The material is superseded, and its successor's conversion factor sets the quantity.
 - A [configuration rule](/docs/reference/configurator) sets the line's quantity.
+- An [Onshape assembly push](/docs/integrations/cad#push-an-assembly) sets the line's quantity from the Onshape bill of materials.
 
 ## Related
 
