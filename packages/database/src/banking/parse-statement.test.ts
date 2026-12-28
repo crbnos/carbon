@@ -77,6 +77,24 @@ describe("computeExternalLineHash", () => {
 });
 
 describe("parseStatementAmount", () => {
+  it("rejects a minor unit lost when the bank's decimal text is converted to a number", () => {
+    expect(parseStatementAmount("90000000000000.01", 2, "USD")).toBeNull();
+    expect(parseStatementAmount("-00001.020", 2, "USD")).toBe(-1.02);
+    expect(
+      parseBai2Statement(
+        [
+          "01,BANK,CORP,261031,0800,1,,,2/",
+          "02,CORP,BANK,1,261031,0800,USD,2/",
+          "03,0010,USD,/",
+          "16,195,9000000000000001,0,A,B,WIRE/",
+          "49,9000000000000001,3/",
+          "98,9000000000000001,1,5/",
+          "99,9000000000000001,1,7/"
+        ].join("\n")
+      ).warnings
+    ).toHaveLength(1);
+  });
+
   it("checks currency labels against the destination before accepting a number", () => {
     expect(parseStatementAmount("USD 123.45", 2, "USD")).toBe(123.45);
     expect(parseStatementAmount("123.45 CAD", 2, "USD")).toBeNull();
@@ -101,6 +119,24 @@ describe("parseStatementAmount", () => {
 });
 
 describe("parseCsvStatement", () => {
+  it("requires YYYY-MM-DD when the CSV mapping explicitly selects ISO", () => {
+    const result = parseCsvStatement(
+      "Date,Amount\n03/04/2026,10\n2026-04-03,20\n2026-04-03 invalid,30",
+      {
+        currencyCode: "USD",
+        mapping: {
+          dateColumn: "Date",
+          amountColumn: "Amount",
+          dateFormat: "ISO"
+        }
+      }
+    );
+    expect(result.lines.map((line) => line.transactionDate)).toEqual([
+      "2026-04-03"
+    ]);
+    expect(result.warnings).toHaveLength(2);
+  });
+
   it("rejects duplicate mapped headers after trimming and folding case", () => {
     expect(() =>
       parseCsvStatement("Date,Amount, AMOUNT \n12/03/2026,10,-99", {
@@ -535,6 +571,17 @@ describe("parseCamt053Statement", () => {
   const credit = (amount: number) =>
     `<Ntry><Amt Ccy="USD">${amount}</Amt><CdtDbtInd>CRDT</CdtDbtInd><BookgDt><Dt>2026-10-05</Dt></BookgDt></Ntry>`;
 
+  it("refuses booked balances that no longer tie after removing a replay", () => {
+    const item = credit(10).replace("</Ntry>", "<NtryRef>001</NtryRef></Ntry>");
+    const balance = (code: string, amount: number) =>
+      `<Bal><Cd>${code}</Cd><Amt Ccy="USD">${amount}</Amt><CdtDbtInd>CRDT</CdtDbtInd></Bal>`;
+    expect(() =>
+      parseCamt053Statement(
+        balance("OPBD", 100) + item + item + balance("CLBD", 120)
+      )
+    ).toThrow(/balance/i);
+  });
+
   it("counts only real camt.053 entries before deduplication", () => {
     const item = credit(5).replace(
       "</Ntry>",
@@ -677,6 +724,58 @@ describe("parseCamt053Statement", () => {
 });
 
 describe("parseBai2Statement", () => {
+  const bai2 = [
+    "01,BANK,CORP,261031,0800,1,,,2/",
+    "02,CORP,BANK,1,261031,0800,USD,2/",
+    "03,123456789,USD,010,5000000,,,015,5275000,,,/",
+    "16,195,400000,0,BNKREF1,WIREIN-7,INCOMING WIRE/",
+    "88,ORIG: ACME AEROSPACE INV 101/",
+    "16,475,125000,0,BNKREF2,4012,CHECK PAID/",
+    "49,10800000,5/",
+    "98,10800000,1,7/",
+    "99,10800000,1,9/"
+  ];
+
+  it.each([
+    ["a missing check and all trailers", bai2.slice(0, 5)],
+    ["an isolated group", bai2.slice(1, 6)],
+    ["a missing file trailer", bai2.slice(0, -1)],
+    [
+      "a dropped continuation record",
+      bai2.filter((line) => !line.startsWith("88,"))
+    ],
+    ["an altered control total", [...bai2.slice(0, -1), "99,999,1,9/"]],
+    [
+      "three matching but incorrect totals",
+      bai2.map((line) => line.replace("10800000", "5275000"))
+    ],
+    [
+      "a check inconsistent with booked balances",
+      bai2.map((line) =>
+        line.replace("125000", "120000").replace("10800000", "10795000")
+      )
+    ]
+  ] as const)("refuses a BAI2 file with %s", (_, lines) => {
+    expect(() => parseBai2Statement(lines.join("\n"))).toThrow(/BAI2|balance/i);
+  });
+
+  it("counts signed BAI2 summary amounts on continuations, excluding item counts and funds distributions", () => {
+    const file = [
+      ...bai2.slice(0, 2),
+      "03,0010,USD,010,-8000,,,100,4000,1,D,2,0,1000,1,3000/",
+      "88,015,-4000,,/",
+      "16,195,4000,S,1000,1000,2000,A,B,WIRE/",
+      "49,-4000,4/",
+      "98,-4000,1,6/",
+      "99,-4000,1,8/"
+    ];
+    expect(parseBai2Statement(file.join("\n"))).toMatchObject({
+      openingBalance: -80,
+      closingBalance: -40,
+      lines: [{ amount: 40, externalId: "A" }]
+    });
+  });
+
   it.each([
     ["KWD", undefined, 1.234],
     ["JPY", undefined, 1234],
@@ -686,9 +785,13 @@ describe("parseBai2Statement", () => {
     (currency, currencyDecimals, expected) => {
       const parsed = parseBai2Statement(
         [
+          "01,BANK,CORP,261031,0800,1,,,2/",
           `02,CORP,BANK,1,261031,0800,${currency},2/`,
           `03,0010,${currency},/`,
-          "16,195,1234,0,A,B,WIRE/"
+          "16,195,1234,0,A,B,WIRE/",
+          "49,1234,3/",
+          "98,1234,1,5/",
+          "99,1234,1,7/"
         ].join("\n"),
         { currencyDecimals }
       );
@@ -700,11 +803,15 @@ describe("parseBai2Statement", () => {
     const parse = (...checks: string[]) =>
       parseBai2Statement(
         [
+          "01,BANK,CORP,261031,0800,1,,,2/",
           "02,CORP,BANK,1,261031,0800,USD,2/",
           "03,123456789,USD,/",
           ...checks.map(
             (check) => `16,475,125000,0,NONREF,${check},CHECK PAID/`
-          )
+          ),
+          `49,${checks.length * 125000},${checks.length + 2}/`,
+          `98,${checks.length * 125000},1,${checks.length + 4}/`,
+          `99,${checks.length * 125000},1,${checks.length + 6}/`
         ].join("\n")
       ).lines;
     const lines = parse("4012", "4013");
@@ -714,19 +821,7 @@ describe("parseBai2Statement", () => {
   });
 
   it("parses BAI2 summary balances, credit/debit type codes, implied decimals, and 88 continuations", () => {
-    const bai2 = [
-      "01,BANK,CORP,261031,0800,1,,,2/",
-      "02,CORP,BANK,1,261031,0800,USD,2/",
-      "03,123456789,USD,010,5000000,,,015,5275000,,,/",
-      "16,195,400000,0,BNKREF1,WIREIN-7,INCOMING WIRE/",
-      "88,ORIG: ACME AEROSPACE INV 101/",
-      "16,475,125000,0,BNKREF2,4012,CHECK PAID/",
-      "49,5275000,5/",
-      "98,5275000,1,7/",
-      "99,5275000,1,9/"
-    ].join("\n");
-
-    const parsed = parseBai2Statement(bai2);
+    const parsed = parseBai2Statement(bai2.join("\n"));
     expect(parsed.currencyCode).toBe("USD");
     expect(parsed.openingBalance).toBe(50000);
     expect(parsed.closingBalance).toBe(52750);
@@ -748,6 +843,14 @@ describe("parseBai2Statement", () => {
 });
 
 describe("parseMt940Statement", () => {
+  it("rejects a missing debit when the booked balances disagree", () => {
+    expect(() =>
+      parseMt940Statement(
+        ":60F:C260101EUR100,00\n:61:260105C10,00NTRFREF\n:62F:C260131EUR105,00"
+      )
+    ).toThrow(/balance/i);
+  });
+
   it("parses MT940 opening/closing balances, :61: debit/credit lines, year-boundary entry dates, and structured :86: subfields", () => {
     const mt940 = [
       ":20:STMT202601",

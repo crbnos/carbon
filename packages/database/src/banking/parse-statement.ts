@@ -15,7 +15,7 @@ import { createHash } from "node:crypto";
 import { CalendarDate, parseDate } from "@internationalized/date";
 import { XMLParser } from "fast-xml-parser";
 import { assertCurrencyDecimals } from "../accounting-currency";
-import { round, SCALE } from "../precision";
+import { SCALE, sumAtScale } from "../precision";
 import { currencies } from "../seed-data";
 import type { Enums } from "../types";
 
@@ -228,10 +228,12 @@ function expandTwoDigitYear(yy: number): number {
 
 export function parseStatementDate(
   raw: string | null | undefined,
-  format: CsvDateFormat = "ISO"
+  format?: CsvDateFormat
 ): string | null {
   const trimmed = (raw ?? "").trim();
   if (!trimmed) return null;
+  // An explicit ISO column must not silently interpret 03/04 as March 4.
+  if (format === "ISO" && !/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return null;
 
   // ISO YYYY-MM-DD or YYYY-MM-DDTHH:mm:ss...
   const isoMatch = /^(\d{4})-(\d{2})-(\d{2})(?:[T\s].*)?$/.exec(trimmed);
@@ -293,6 +295,14 @@ const currenciesBySymbol = new Map<string, readonly string[]>([
   ["₹", ["INR"]]
 ]);
 
+// A safe integer can still lose a cent on conversion to a decimal number.
+// Check the decimal representation the database driver will actually send.
+function fromMinorUnits(units: number, decimals: number): number | null {
+  if (!Number.isSafeInteger(units)) return null;
+  const amount = Number(`${units}e-${decimals}`);
+  return Number(`${amount}e${decimals}`) === units ? amount : null;
+}
+
 /** Parse unambiguous amounts without losing non-USD minor units. */
 export function parseStatementAmount(
   raw: string | null | undefined,
@@ -348,17 +358,17 @@ export function parseStatementAmount(
     value = value.replace(",", ".");
   }
   if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(value)) return null;
-  const parsed = Number(value);
-  if (
-    !Number.isSafeInteger(Number(value.replace(".", ""))) ||
-    round(parsed, currencyDecimals) !== parsed
-  )
-    return null;
-  return negative && parsed !== 0 ? -parsed : parsed;
+  const [whole, fraction = ""] = value.split(".");
+  const digits = fraction.replace(/0+$/, "");
+  if (digits.length > currencyDecimals || currencyDecimals > SCALE) return null;
+  const units = Number(whole + digits.padEnd(currencyDecimals, "0"));
+  return fromMinorUnits(negative ? -units : units, currencyDecimals);
 }
 
 function finalizeLines(
-  rawLines: Omit<ParsedBankStatementLine, "externalLineHash">[]
+  rawLines: Omit<ParsedBankStatementLine, "externalLineHash">[],
+  openingBalance?: number | null,
+  closingBalance?: number | null
 ): ParsedBankStatementLine[] {
   const contentsById = new Map<string, string>();
   const occurrences = new Map<string, number>();
@@ -390,6 +400,18 @@ function finalizeLines(
       rawPayload,
       externalLineHash: computeExternalLineHash({ ...line, occurrenceIndex })
     });
+  }
+  if (
+    openingBalance != null &&
+    closingBalance != null &&
+    sumAtScale(
+      [openingBalance, ...lines.map((line) => line.amount), -closingBalance],
+      SCALE
+    ) !== 0
+  ) {
+    throw new Error(
+      "The transactions do not reconcile the opening and closing balances."
+    );
   }
   return lines;
 }
@@ -602,6 +624,10 @@ export function parseCsvStatement(
       valueDateIdx >= 0
         ? parseStatementDate(cells[valueDateIdx], dateFormat)
         : null;
+    if (cells[valueDateIdx]?.trim() && !valueDate) {
+      warnings.push(`Row ${rowNumber}: skipped invalid value date`);
+      continue;
+    }
     const rawPayload: Record<string, unknown> = {};
     for (let i = 0; i < cells.length; i++) {
       rawPayload[headers[i] || `col_${i}`] = cells[i];
@@ -1001,7 +1027,7 @@ export function parseCamt053Statement(
     });
   }
 
-  const lines = finalizeLines(rawLines);
+  const lines = finalizeLines(rawLines, openingBalance, closingBalance);
   const span = computeDateSpan(lines);
   return {
     format: "CAMT053",
@@ -1018,15 +1044,33 @@ export function parseCamt053Statement(
 
 // -- 4. BAI2 Parser --
 
-function bai2Amount(
-  raw: string | undefined,
-  impliedDecimals: number
-): number | null {
-  const trimmed = (raw ?? "").trim();
-  if (!/^[+-]?\d+$/.test(trimmed)) return null;
-  const parsed = Number(trimmed);
-  if (!Number.isSafeInteger(parsed)) return null;
-  return round(parsed / 10 ** impliedDecimals, impliedDecimals);
+function bai2Units(raw: string | undefined) {
+  const value = raw?.trim() ?? "";
+  if (!/^[+-]?\d{1,24}$/.test(value)) throw new Error("Invalid BAI2 amount.");
+  return BigInt(value);
+}
+
+// Both account summaries and transaction details can contain a variable
+// funds distribution. Its allocations are not part of the control total.
+function afterBai2Funds(fields: string[], index: number) {
+  switch (fields[index]?.trim().toUpperCase()) {
+    case "S":
+      return index + 4;
+    case "V":
+      return index + 3;
+    case "D": {
+      const count = Number(fields[index + 1]);
+      if (
+        !Number.isSafeInteger(count) ||
+        count < 0 ||
+        index + 2 + count * 2 > fields.length
+      )
+        throw new Error("Invalid BAI2 funds distribution.");
+      return index + 2 + count * 2;
+    }
+    default:
+      return index + 1;
+  }
 }
 
 function stripBai2TrailingSlash(record: string): string {
@@ -1060,8 +1104,11 @@ export function parseBai2Statement(
     const commaIdx = clean.indexOf(",");
     const code = commaIdx >= 0 ? clean.slice(0, commaIdx) : clean;
     const rest = commaIdx >= 0 ? clean.slice(commaIdx + 1) : "";
-    if (code === "88" && logical.length > 0) {
-      logical[logical.length - 1]!.continuations.push(rest);
+    if (code === "88") {
+      const previous = logical.at(-1);
+      if (previous?.code !== "03" && previous?.code !== "16")
+        throw new Error("Unexpected BAI2 continuation.");
+      previous.continuations.push(rest);
     } else {
       logical.push({
         code,
@@ -1074,6 +1121,32 @@ export function parseBai2Statement(
   const groups = logical.filter((rec) => rec.code === "02");
   const accounts = logical.filter((rec) => rec.code === "03");
   requireSingleAccount(groups.length > 1 || accounts.length > 1);
+  // A bare account record can identify a destination. A statement needs
+  // all three trailers. Their counts include physical 88 continuations.
+  let expectedTotal: bigint | undefined;
+  if (logical.length !== 1 || accounts.length !== 1) {
+    const codes = logical.map((record) => record.code).join(",");
+    if (
+      !/^01,02,03(?:,16)*,49,98,99$/.test(codes) ||
+      !rawRecords.at(-1)?.endsWith("/")
+    )
+      throw new Error("Incomplete or invalid BAI2 statement.");
+    const account = logical.at(-3)!.fields;
+    const group = logical.at(-2)!.fields;
+    const file = logical.at(-1)!.fields;
+    const count = rawRecords.length;
+    expectedTotal = bai2Units(account[1]);
+    if (
+      Number(account[2]) !== count - 4 ||
+      Number(group[2]) !== 1 ||
+      Number(group[3]) !== count - 2 ||
+      Number(file[2]) !== 1 ||
+      Number(file[3]) !== count ||
+      bai2Units(group[1]) !== expectedTotal ||
+      bai2Units(file[1]) !== expectedTotal
+    )
+      throw new Error("Inconsistent BAI2 record counts or control totals.");
+  }
   const accountVerification = checkAccount(accounts[0]?.fields[1], options);
   const currencyCode = statementCurrency(
     cleanOptional(accounts[0]?.fields[2]) ?? groups[0]?.fields[6],
@@ -1088,6 +1161,8 @@ export function parseBai2Statement(
     throw new Error("Invalid BAI2 implied decimals");
   assertCurrencyDecimals(impliedDecimals);
 
+  // Record 49 sums raw 03 and 16 amount fields, before applying debit signs.
+  let controlTotal = 0n;
   const rawLines: Omit<ParsedBankStatementLine, "externalLineHash">[] = [];
   for (const rec of logical) {
     if (rec.code === "02") {
@@ -1099,18 +1174,27 @@ export function parseBai2Statement(
         ...rec.fields.slice(3),
         ...rec.continuations.flatMap((c) => c.split(","))
       ];
-      // Walk summary quadruples (typeCode, amount, itemCount, fundsType)
-      for (let i = 0; i + 1 < summaryFields.length; i += 4) {
+      for (
+        let i = 0;
+        i < summaryFields.length;
+        i = afterBai2Funds(summaryFields, i + 3)
+      ) {
         const typeCode = summaryFields[i]?.trim();
-        const amt = bai2Amount(summaryFields[i + 1], impliedDecimals);
-        if (amt === null) continue;
+        if (!typeCode && !summaryFields[i + 1]?.trim()) continue;
+        const units = bai2Units(summaryFields[i + 1]);
+        controlTotal += units;
+        if (typeCode !== "010" && typeCode !== "015") continue;
+        const amt = fromMinorUnits(Number(units), impliedDecimals);
+        if (amt === null) throw new Error("Invalid BAI2 balance.");
         if (typeCode === "010") openingBalance = amt;
         if (typeCode === "015") closingBalance = amt;
       }
     } else if (rec.code === "16") {
       // 16,typeCode,amount,fundsType,[funds fields...],bankRef,customerRef,text
       const typeCodeNum = Number(rec.fields[1]);
-      const baseAmount = bai2Amount(rec.fields[2], impliedDecimals);
+      const units = bai2Units(rec.fields[2]);
+      controlTotal += units;
+      const baseAmount = fromMinorUnits(Number(units), impliedDecimals);
       if (
         !Number.isInteger(typeCodeNum) ||
         typeCodeNum < 100 ||
@@ -1128,13 +1212,7 @@ export function parseBai2Statement(
 
       // Advance past variable-length funds type fields
       const fundsType = (rec.fields[3] ?? "").trim().toUpperCase();
-      let idx = 4;
-      if (fundsType === "S") idx += 3;
-      else if (fundsType === "V") idx += 2;
-      else if (fundsType === "D") {
-        const distCount = Number(rec.fields[idx] ?? 0);
-        idx += 1 + (Number.isFinite(distCount) ? distCount * 2 : 0);
-      }
+      const idx = afterBai2Funds(rec.fields, 3);
 
       const bankRef = bankReference(rec.fields[idx]);
       const customerRef = bankReference(rec.fields[idx + 1]);
@@ -1172,7 +1250,9 @@ export function parseBai2Statement(
     }
   }
 
-  const lines = finalizeLines(rawLines);
+  if (expectedTotal !== undefined && controlTotal !== expectedTotal)
+    throw new Error("The BAI2 amounts do not match the account control total.");
+  const lines = finalizeLines(rawLines, openingBalance, closingBalance);
   const span = computeDateSpan(lines);
   return {
     format: "BAI2",
@@ -1366,7 +1446,7 @@ export function parseMt940Statement(
     }
   }
 
-  const lines = finalizeLines(rawLines);
+  const lines = finalizeLines(rawLines, opening?.balance, closing?.balance);
   const span = computeDateSpan(lines);
   return {
     format: "MT940",
