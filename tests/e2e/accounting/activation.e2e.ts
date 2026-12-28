@@ -35,7 +35,7 @@ test.describe("accounting.activation", () => {
     await ui.in("row", { holding: fullMonthOf(inDays(0)) }).sees("Active");
   });
 
-  test("the first bank statement can clear a deposit posted before the register was opened", async ({
+  test("an opening deposit stays locked after completion until the first reconciliation is reopened", async ({
     page,
     baseURL,
     ui
@@ -96,17 +96,43 @@ test.describe("accounting.activation", () => {
     await deposit.click();
     await ui.press("Carry Forward (1)", { saves: true });
     await ui.press("Close");
-    await deposit.click();
-    await page.getByRole("checkbox", { name: /Select Transaction/ }).click();
-    await ui.press("Match Selected", { saves: true });
-    await ui.press("Complete Reconciliation");
-    await dialog.press("Complete Reconciliation", { saves: true });
-    await ui.sees("Completed");
+    const transaction = page.getByRole("checkbox", {
+      name: /Select Transaction/
+    });
+    const matchAndComplete = async () => {
+      await expect(ui.named("Complete Reconciliation")).toBeDisabled();
+      await deposit.click();
+      await expect(ui.named("Match Selected")).toBeDisabled();
+      await transaction.click();
+      await ui.press("Match Selected", { saves: true });
+      await ui.press("Complete Reconciliation");
+      await dialog.press("Complete Reconciliation", { saves: true });
+      // The redirect keeps the same record open. A reload can hide a stale tab.
+      await ui.sees("Completed", "Match 1");
+      await ui.lacks("Unmatch");
+      const amounts = page.getByRole("cell").filter({ hasText: "$500.00" });
+      await expect(amounts).toHaveCount(2);
+      for (const amount of await amounts.all()) {
+        await expect(amount).toBeInViewport({ ratio: 1 });
+      }
+    };
+    await matchAndComplete();
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.reload();
-    await ui.sees("Completed");
-    await expect(
-      page.getByRole("button", { name: "Match Selected" })
-    ).toHaveCount(0);
+    await ui.sees("Completed", "Match 1");
+    await page.getByRole("tab", { name: /^Unmatched/ }).click();
+    await ui.lacks("Match Selected");
+
+    await ui.press("More options");
+    await ui.press("Reopen Reconciliation");
+    await dialog.press("Reopen Reconciliation", { saves: true });
+    await ui.sees("In Progress");
+    await ui.press("Matched Groups (1)");
+    await ui.press("Unmatch", { saves: true });
+    await ui.sees("No matched groups");
+    await page.getByRole("tab", { name: /^Unmatched/ }).click();
+    await matchAndComplete();
+
     await app.goto("/x/accounting/periods");
     await ui.press(fullMonthOf(inDays(0)));
     // A statement through today covers this period only on its last day.
