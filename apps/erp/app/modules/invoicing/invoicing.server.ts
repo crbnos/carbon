@@ -2986,12 +2986,15 @@ export const updateSalesInvoiceExchangeRate = defineServiceFn({
  * Changes the purchase invoice `id`. Once the invoice is posted, a different
  * supplier, currency or exchange rate is refused. A header change that sends
  * one of those on a Draft is written only while the invoice is still a
- * Draft.
+ * Draft. Header changes cannot change the invoice's status. Use
+ * `postPurchaseInvoice` to post it.
+ *
+ * @param datePaid - The Date Paid value shown in Properties. Null clears it.
  *
  * @mcp
  */
 export const updatePurchaseInvoice = defineServiceFn({
-  input: z.looseObject({
+  input: z.strictObject({
     id: z.string(),
     invoiceId: z.string().optional(),
     supplierId: z.string().optional(),
@@ -3004,6 +3007,7 @@ export const updatePurchaseInvoice = defineServiceFn({
     invoiceSupplierLocationId: z.string().nullable().optional(),
     dateIssued: z.string().nullable().optional(),
     dateDue: z.string().nullable().optional(),
+    datePaid: z.string().nullable().optional(),
     exchangeRate: z.number().optional(),
     exchangeRateUpdatedAt: z.string().optional(),
     customFields: customFieldValues.optional()
@@ -3133,7 +3137,7 @@ export const upsertPurchaseInvoiceDelivery = defineServiceFn({
  * @mcp
  */
 export const createPurchaseInvoiceLine = defineServiceFn({
-  input: z.looseObject({
+  input: z.strictObject({
     invoiceId: z.string().min(1),
     invoiceLineType: z.enum([
       "Part",
@@ -3277,7 +3281,7 @@ export const createPurchaseInvoiceLine = defineServiceFn({
  */
 export const updatePurchaseInvoiceLine = defineServiceFn({
   input: z
-    .looseObject({
+    .strictObject({
       invoiceId: z.string().min(1),
       invoiceLineType: z.enum([
         "Part",
@@ -3943,15 +3947,17 @@ export const getAvailableOnAccountCreditSources = defineServiceFn({
  * Change a payment's party, date, currency, amount and bank account.
  *
  * @remarks
- * Changes the payment `id` and clears its last post error. A party or
+ * Changes a Draft payment and clears its last post error. A party or
  * deposit document (sales order, rental agreement, customer contract,
  * purchase order) that is not sent is cleared. Does not post the payment.
+ * To edit custom fields on a posted payment, use
+ * `settings_setRecordCustomFields` with the same Edit permission.
  *
  * @mcp
  */
 export const updatePayment = defineServiceFn({
   input: z
-    .looseObject({
+    .strictObject({
       paymentType: z.enum(["Receipt", "Disbursement"]),
       customerId: z.string().optional(),
       supplierId: z.string().optional(),
@@ -3969,6 +3975,8 @@ export const updatePayment = defineServiceFn({
       memo: z.string().optional(),
       salesOrderId: z.string().optional(),
       rentalAgreementId: z.string().optional(),
+      customerContractId: z.string().nullable().optional(),
+      purchaseOrderId: z.string().nullable().optional(),
       paymentId: z.string().optional(),
       customFields: customFieldValues.optional(),
       id: z.string().describe("The payment to change.").optional()
@@ -3980,7 +3988,8 @@ export const updatePayment = defineServiceFn({
       ctx,
       await service.upsertPayment(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate()
+        payload(ctx, input).forUpdate(),
+        { draftOnly: true, companyId: ctx.company.id }
       )
     );
   }
@@ -4111,7 +4120,7 @@ export const getMemos = defineServiceFn({
  * @mcp
  */
 export const createMemo = defineServiceFn({
-  input: z.looseObject({
+  input: z.strictObject({
     direction: z.enum(["Credit", "Debit"]),
     customerId: z.string().optional(),
     supplierId: z.string().optional(),
@@ -4181,14 +4190,16 @@ export const createMemo = defineServiceFn({
  * Change a credit or debit memo.
  *
  * @remarks
- * Changes the memo `id`. Takes the same fields as `createMemo`. The memo
+ * Changes the Draft memo `id`. Takes the same fields as `createMemo`. The memo
  * keeps the tax it already stores unless its tax code changes.
+ * To edit custom fields on a posted memo, use
+ * `settings_setRecordCustomFields` with the same Edit permission.
  *
  * @mcp
  */
 export const updateMemo = defineServiceFn({
   input: z
-    .looseObject({
+    .strictObject({
       direction: z.enum(["Credit", "Debit"]),
       customerId: z.string().optional(),
       supplierId: z.string().optional(),
@@ -4225,10 +4236,14 @@ export const updateMemo = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.upsertMemo(ctx.asCaller.supabase, {
-        ...payload(ctx, input).forUpdate(),
-        companyGroupId: ctx.company.groupId
-      })
+      await service.upsertMemo(
+        ctx.asCaller.supabase,
+        {
+          ...payload(ctx, input).forUpdate(),
+          companyGroupId: ctx.company.groupId
+        },
+        { draftOnly: true }
+      )
     );
   }
 });
