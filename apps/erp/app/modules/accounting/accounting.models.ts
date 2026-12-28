@@ -151,6 +151,13 @@ export const bankReconciliationInput = z.object({
   id: z.string().min(1)
 });
 
+export const bankBalanceCorrectionInput = bankReconciliationInput.extend({
+  expectedEndingStatementBalance: z.number(),
+  endingStatementBalance: z.number(),
+  statementReference: z.string().trim().min(1).max(200),
+  reason: z.string().trim().min(1).max(500)
+});
+
 // An opening selection has to explain the entire difference in one operation.
 // Postgres receives one array for the read and bounded batches for the writes.
 const openingLineIds = z

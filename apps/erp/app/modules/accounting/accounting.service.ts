@@ -354,6 +354,7 @@ import type {
   AnalyticsReportDefinition,
   accountValidator,
   bankAccountInput,
+  bankBalanceCorrectionInput,
   bankMatchInput,
   bankReconciliationDetailInput,
   openingBankItemsInput,
@@ -27062,25 +27063,22 @@ export async function completeBankReconciliation(
     .executeTakeFirstOrThrow();
 }
 
-/**
- * Allow edits to the latest completed reconciliation without discarding its matches.
- * @throws If a later reconciliation exists or a covered period is closed.
- */
-export async function reopenBankReconciliation(
+async function lockLatestReconciliation(
   ctx: ServiceContext,
   key: BankReconciliationKey
 ) {
   const db = ctx.asSystem.pg;
   const companyId = ctx.company.id;
   await lockPeriodLifecycle(db, companyId);
-  const { reconciliation, through } = await lockReconciliation(ctx, key);
+  const { reconciliation, through, currencyDecimals } =
+    await lockReconciliation(ctx, key);
   const later = await bankReconciliations(ctx, key.bankAccountId)
     .select("id")
     .where("statementDate", ">", reconciliation.statementDate)
     .executeTakeFirst();
-  if (later || reconciliation.status !== "Completed")
+  if (later)
     throw new RuleError({
-      message: "Only the latest completed reconciliation can be reopened."
+      message: "Only the latest reconciliation can be changed."
     });
   const closed = await db
     .selectFrom("accountingPeriod")
@@ -27096,6 +27094,82 @@ export async function reopenBankReconciliation(
     throw new RuleError({
       message: "This reconciliation covers a closed accounting period."
     });
+  return { reconciliation, currencyDecimals };
+}
+
+/**
+ * Correct the ending balance without changing the statement's coverage or matches.
+ * @throws If the reconciliation is stale, is not reopened or covers a closed period.
+ */
+export async function correctBankReconciliationBalance(
+  ctx: ServiceContext,
+  input: z.infer<typeof bankBalanceCorrectionInput>
+) {
+  const { reconciliation, currencyDecimals } = await lockLatestReconciliation(
+    ctx,
+    input
+  );
+  if (reconciliation.status !== "In Progress" || !reconciliation.completedAt)
+    throw new RuleError({
+      message: "Only a reopened reconciliation can be corrected."
+    });
+  const {
+    expectedEndingStatementBalance: previousBalance,
+    endingStatementBalance: newBalance
+  } = input;
+  checkBankAmount(newBalance, currencyDecimals);
+  if (previousBalance === newBalance)
+    throw new ValidationError({ message: "Enter a different ending balance." });
+
+  const correctedAt = datetime.timestamp();
+  const entry = JSON.stringify({
+    previousBalance,
+    newBalance,
+    statementReference: input.statementReference,
+    reason: input.reason,
+    correctedBy: ctx.auditUserId,
+    correctedAt
+  });
+  const updated = await ctx.asSystem.pg
+    .updateTable("bankReconciliation")
+    .set({
+      endingStatementBalance: newBalance,
+      // Append one escaped record per correction, preserving any prior notes.
+      notes: sql<string>`concat_ws(chr(10), nullif("notes", ''), ${entry}::text)`,
+      updatedBy: ctx.auditUserId,
+      updatedAt: correctedAt
+    })
+    .where("companyId", "=", ctx.company.id)
+    .where("bankAccountId", "=", input.bankAccountId)
+    .where("id", "=", input.id)
+    .where("status", "=", "In Progress")
+    .where("completedAt", "is not", null)
+    .where("reopenedAt", "is not", null)
+    .where("endingStatementBalance", "=", previousBalance)
+    .returning(["id", "endingStatementBalance"])
+    .executeTakeFirst();
+  if (!updated)
+    throw new ConflictError({
+      message: "The statement changed. Refresh the reconciliation."
+    });
+  return updated;
+}
+
+/**
+ * Allow edits to the latest completed reconciliation without discarding its matches.
+ * @throws If a later reconciliation exists or a covered period is closed.
+ */
+export async function reopenBankReconciliation(
+  ctx: ServiceContext,
+  key: BankReconciliationKey
+) {
+  const { reconciliation } = await lockLatestReconciliation(ctx, key);
+  if (reconciliation.status !== "Completed")
+    throw new RuleError({
+      message: "Only the latest completed reconciliation can be reopened."
+    });
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
   return db
     .updateTable("bankReconciliation")
     .set({

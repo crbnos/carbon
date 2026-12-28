@@ -55,6 +55,7 @@ import {
   accountWriteInput,
   accountingActivationGate,
   bankAccountInput,
+  bankBalanceCorrectionInput,
   bankMatchInput,
   bankReconciliationDetailInput,
   openingBankItemsInput,
@@ -256,6 +257,28 @@ export const reopenBankReconciliation = defineServiceFn({
   ),
   async run(ctx, input) {
     return ctx.transaction((tx) => service.reopenBankReconciliation(tx, input));
+  }
+});
+
+/**
+ * Correct the ending balance of the latest reopened reconciliation.
+ *
+ * @remarks Supply the current ending balance, the corrected bank statement's
+ * reference and the reason for the change. Matches stay in place. Complete
+ * the reconciliation separately once the statement and ledger agree.
+ * @mcp destructive
+ */
+export const correctBankReconciliationBalance = defineServiceFn({
+  input: bankBalanceCorrectionInput,
+  permission: Permissions.all(
+    Permissions.Accounting.BankReconciliation.Full,
+    Permissions.Accounting.CompanyBankAccounts.View,
+    Permissions.Accounting.JournalEntries.View
+  ),
+  async run(ctx, input) {
+    return ctx.transaction((tx) =>
+      service.correctBankReconciliationBalance(tx, input)
+    );
   }
 });
 

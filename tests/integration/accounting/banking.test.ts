@@ -11,6 +11,7 @@ import { handlesOf, systemServiceOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
 import {
   completeBankReconciliation,
+  correctBankReconciliationBalance,
   createBankReconciliation,
   deleteBankReconciliation,
   deleteBankStatementImport,
@@ -191,6 +192,103 @@ test("a split deposit clears once, can be undone before completion and freezes t
     await unmatchBankReconciliationGroup(ctx, { ...key, matchId: matched.id })
   ).unwrap();
   expect((await deleteBankReconciliation(ctx, key)).isErr()).toBe(true);
+});
+
+test("a late deposit on a reopened statement needs an authorized, documented ending balance correction", async ({
+  db,
+  as
+}) => {
+  const f = await openReconciliation(db);
+  const { ctx, group, key, line, companyId, today } = f;
+  const correction = {
+    ...key,
+    expectedEndingStatementBalance: 100,
+    endingStatementBalance: 110,
+    statementReference: "Revised statement B",
+    reason: "Bank added a late deposit"
+  };
+  const correct = () => correctBankReconciliationBalance(ctx, correction);
+  expect(await correct()).toBeRefused("Rule");
+  (await matchBankReconciliationLines(ctx, group)).unwrap();
+  (await completeBankReconciliation(ctx, key)).unwrap();
+  expect(await correct()).toBeRefused("Rule");
+  (await reopenBankReconciliation(ctx, key)).unwrap();
+  const journalLineId = await postLateDeposit(db, f, today);
+  (
+    await importBankStatementLines(ctx, {
+      bankAccountId: key.bankAccountId,
+      dryRun: false,
+      lines: [{ ...line, externalId: "late", amount: 10 }]
+    })
+  ).unwrap();
+  const { statementLines } = (await getBankReconciliation(ctx, key)).unwrap();
+  (
+    await matchBankReconciliationLines(ctx, {
+      ...key,
+      statementLineIds: statementLines
+        .filter((l) => !l.matchId)
+        .map((l) => l.id),
+      journalLineIds: [journalLineId]
+    })
+  ).unwrap();
+  expect(await completeBankReconciliation(ctx, key)).toBeRefused("Rule");
+  const editor = as.employee({
+    "accounting.bankReconciliation": ["view", "create", "update"],
+    "accounting.companyBankAccounts": ["view"],
+    "accounting.journalEntries": ["view"]
+  });
+  expect(
+    await correctBankReconciliationBalance(editor, correction)
+  ).toBeRefused("Forbidden");
+  for (const invalid of [
+    { endingStatementBalance: 100 },
+    { endingStatementBalance: 110.005 },
+    { statementReference: " " },
+    { reason: " " }
+  ]) {
+    expect(
+      await correctBankReconciliationBalance(ctx, { ...correction, ...invalid })
+    ).toBeRefused("Validation");
+  }
+  const attempts = await Promise.all([correct(), correct()]);
+  expect(attempts.filter((result) => result.isOk())).toHaveLength(1);
+  expect(attempts.find((result) => result.isErr())).toBeRefused("Conflict");
+  const { summary } = (await getBankReconciliation(ctx, key)).unwrap();
+  expect(summary).toMatchObject({
+    endingStatementBalance: 110,
+    clearedBalance: 110,
+    isBalanced: true
+  });
+  expect(await completeBankReconciliation(ctx, key)).toBeOk();
+  const { notes } = await db
+    .selectFrom("bankReconciliation")
+    .select("notes")
+    .where("companyId", "=", companyId)
+    .where("id", "=", key.id)
+    .executeTakeFirstOrThrow();
+  expect(JSON.parse(notes!)).toMatchObject({
+    previousBalance: 100,
+    newBalance: 110,
+    statementReference: correction.statementReference,
+    reason: correction.reason,
+    correctedBy: ctx.auditUserId,
+    correctedAt: expect.any(String)
+  });
+  (await reopenBankReconciliation(ctx, key)).unwrap();
+  await db
+    .updateTable("accountingPeriod")
+    .set({ closeStatus: "Closed" })
+    .where("companyId", "=", companyId)
+    .where("endDate", "=", today)
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  expect(
+    await correctBankReconciliationBalance(ctx, {
+      ...correction,
+      expectedEndingStatementBalance: 110,
+      endingStatementBalance: 120
+    })
+  ).toBeRefused("Rule");
 });
 
 test("a currency edit cannot change the precision of a completed reconciliation", async ({
@@ -536,38 +634,11 @@ test("a zero statement difference cannot hide an opening balance missing from th
   expect((await completeBankReconciliation(ctx, key)).isErr()).toBe(true);
 });
 
-test("a late posting before the register opening blocks close until it is carried forward on the reopened statement", async ({
-  db,
-  client
-}) => {
-  const {
-    ctx,
-    group,
-    key,
-    account,
-    sales,
-    companyId,
-    cutoverDate,
-    today,
-    beforeCutover
-  } = await openReconciliation(db);
-  (await matchBankReconciliationLines(ctx, group)).unwrap();
-  (await completeBankReconciliation(ctx, key)).unwrap();
-  const check = async () => {
-    const empty = { count: 0, amount: 0, error: null };
-    const { checks } = await computePeriodReadiness(
-      client,
-      db,
-      companyId,
-      cutoverDate,
-      today,
-      { revenue: empty, lease: empty, depreciation: empty }
-    );
-    return checks.find(
-      (c) => c.autoCheckKey === "bank-reconciliation-complete"
-    );
-  };
-  expect(await check()).toMatchObject({ failing: false });
+async function postLateDeposit(
+  db: Db,
+  { companyId, account, sales }: Awaited<ReturnType<typeof openReconciliation>>,
+  postingDate: string
+) {
   const journal = await db
     .insertInto("journal")
     .values({
@@ -575,7 +646,7 @@ test("a late posting before the register opening blocks close until it is carrie
       journalEntryId: "PRIOR",
       status: "Posted",
       sourceType: "Manual",
-      postingDate: beforeCutover,
+      postingDate,
       createdBy: USER
     })
     .returning("id")
@@ -594,6 +665,33 @@ test("a late posting before the register opening blocks close until it is carrie
     )
     .returning("id")
     .execute();
+  return deposit!.id;
+}
+
+test("a late posting before the register opening blocks close until it is carried forward on the reopened statement", async ({
+  db,
+  client
+}) => {
+  const f = await openReconciliation(db);
+  const { ctx, group, key, companyId, cutoverDate, today, beforeCutover } = f;
+  (await matchBankReconciliationLines(ctx, group)).unwrap();
+  (await completeBankReconciliation(ctx, key)).unwrap();
+  const check = async () => {
+    const empty = { count: 0, amount: 0, error: null };
+    const { checks } = await computePeriodReadiness(
+      client,
+      db,
+      companyId,
+      cutoverDate,
+      today,
+      { revenue: empty, lease: empty, depreciation: empty }
+    );
+    return checks.find(
+      (c) => c.autoCheckKey === "bank-reconciliation-complete"
+    );
+  };
+  expect(await check()).toMatchObject({ failing: false });
+  const depositId = await postLateDeposit(db, f, beforeCutover);
   expect(
     (await getBankReconciliation(ctx, key)).unwrap().summary.bookVariance
   ).toBe(-10);
@@ -602,7 +700,7 @@ test("a late posting before the register opening blocks close until it is carrie
   (
     await importOpeningUnclearedBankItems(ctx, {
       bankAccountId: key.bankAccountId,
-      journalLineIds: [deposit!.id],
+      journalLineIds: [depositId],
       dryRun: false
     })
   ).unwrap();
