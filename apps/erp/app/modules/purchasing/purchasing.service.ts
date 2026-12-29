@@ -3664,10 +3664,13 @@ export async function updateSupplierPayment(
     customFields?: NonNullable<Json>;
   }
 ) {
-  return client
-    .from("supplierPayment")
-    .update(sanitize(supplierPayment))
-    .eq("supplierId", supplierPayment.supplierId);
+  return requireAffected(
+    client
+      .from("supplierPayment")
+      .update(sanitize(supplierPayment))
+      .eq("supplierId", supplierPayment.supplierId)
+      .select("supplierId")
+  );
 }
 
 export async function updateSupplierQuoteExchangeRate(
@@ -3731,10 +3734,13 @@ export async function updateSupplierShipping(
     customFields?: NonNullable<Json>;
   }
 ) {
-  return client
-    .from("supplierShipping")
-    .update(sanitize(supplierShipping))
-    .eq("supplierId", supplierShipping.supplierId);
+  return requireAffected(
+    client
+      .from("supplierShipping")
+      .update(sanitize(supplierShipping))
+      .eq("supplierId", supplierShipping.supplierId)
+      .select("supplierId")
+  );
 }
 
 export async function getSupplierTax(

@@ -3970,10 +3970,13 @@ export async function updateCustomerPayment(
     updatedBy: string;
   }
 ) {
-  return client
-    .from("customerPayment")
-    .update(sanitize(customerPayment))
-    .eq("customerId", customerPayment.customerId);
+  return requireAffected(
+    client
+      .from("customerPayment")
+      .update(sanitize(customerPayment))
+      .eq("customerId", customerPayment.customerId)
+      .select("customerId")
+  );
 }
 
 export async function updateCustomerShipping(
@@ -3982,10 +3985,13 @@ export async function updateCustomerShipping(
     updatedBy: string;
   }
 ) {
-  return client
-    .from("customerShipping")
-    .update(sanitize(customerShipping))
-    .eq("customerId", customerShipping.customerId);
+  return requireAffected(
+    client
+      .from("customerShipping")
+      .update(sanitize(customerShipping))
+      .eq("customerId", customerShipping.customerId)
+      .select("customerId")
+  );
 }
 
 export async function updateCustomerTax(
