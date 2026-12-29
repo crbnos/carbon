@@ -23,7 +23,6 @@ import {
   DrawerHeader,
   DrawerTitle,
   File,
-  toast,
   useRouteDialog,
   VStack
 } from "@carbon/react";
@@ -69,8 +68,8 @@ export async function action(args: ActionFunctionArgs) {
     ...statement,
     dryRun: intent === "preview"
   });
-  if (result.error)
-    return respond(args.request, result).redirect(path.to.companyBankAccounts);
+  // Show the refusal in the drawer. A persistent toast covers its submit button.
+  if (result.error) return { formError: result.error };
   const { imported, skipped } = result.data;
   if (intent === "preview") {
     return {
@@ -114,6 +113,7 @@ export default function ImportBankStatementRoute() {
   const [file, setFile] = useState<{ name: string; content: string } | null>(
     null
   );
+  const [fileError, setFileError] = useState<string>();
   const [reading, setReading] = useState(false);
   const [review, setReview] = useState<{
     reviewed?: boolean;
@@ -135,6 +135,12 @@ export default function ImportBankStatementRoute() {
       }}
     >
       <DrawerContent>
+        {/* Form errors render first. Keep them below the drawer's close button. */}
+        <DrawerHeader>
+          <DrawerTitle>
+            <Trans>Import Bank Statement</Trans>
+          </DrawerTitle>
+        </DrawerHeader>
         <ValidatedForm
           validator={bankStatementFormValidator}
           method="post"
@@ -151,13 +157,8 @@ export default function ImportBankStatementRoute() {
               dateFormat: "MDY"
             }
           }}
-          className="flex flex-col h-full"
+          className="flex min-h-0 flex-1 flex-col"
         >
-          <DrawerHeader>
-            <DrawerTitle>
-              <Trans>Import Bank Statement</Trans>
-            </DrawerTitle>
-          </DrawerHeader>
           <DrawerBody>
             <Hidden name="intent" value={review ? "import" : "preview"} />
             <Hidden name="content" value={file?.content ?? ""} />
@@ -190,9 +191,11 @@ export default function ImportBankStatementRoute() {
                     const picked = event.target.files?.[0];
                     event.target.value = "";
                     if (!picked) return;
-                    setFile(null);
+                    fetcher.reset();
+                    setFileError(undefined);
                     if (!picked.size || picked.size > 2 * 1024 * 1024) {
-                      toast.error(t`Choose a nonempty statement up to 2 MB.`);
+                      setFile(null);
+                      setFileError(t`Choose a nonempty statement up to 2 MB.`);
                       return;
                     }
                     setReading(true);
@@ -202,7 +205,8 @@ export default function ImportBankStatementRoute() {
                         content: await picked.text()
                       });
                     } catch {
-                      toast.error(t`Could not read the statement file.`);
+                      setFile(null);
+                      setFileError(t`Could not read the statement file.`);
                     } finally {
                       setReading(false);
                     }
@@ -210,6 +214,11 @@ export default function ImportBankStatementRoute() {
                 >
                   {file ? t`Replace statement` : t`Upload statement`}
                 </File>
+                {fileError && (
+                  <Alert variant="destructive">
+                    <AlertTitle>{fileError}</AlertTitle>
+                  </Alert>
+                )}
                 <p className="text-sm text-muted-foreground break-all">
                   {file?.name ?? t`Up to 2 MB and 5,000 transactions.`}
                 </p>
@@ -281,7 +290,10 @@ export default function ImportBankStatementRoute() {
                 type="button"
                 variant="secondary"
                 isDisabled={fetcher.isPending}
-                onClick={() => setReview(null)}
+                onClick={() => {
+                  fetcher.reset();
+                  setReview(null);
+                }}
               >
                 <Trans>Back</Trans>
               </Button>
