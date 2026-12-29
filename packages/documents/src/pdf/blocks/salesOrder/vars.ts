@@ -135,14 +135,59 @@ export function buildSalesOrderVars(
   };
 }
 
-/** A comment line prints only its description. */
+type SalesOrderLine = SalesOrderData["salesOrderLines"][number];
+
+/** A delivery schedule line's place among its schedule's deliveries, from 1. */
+export type DeliveryPlace = { number: number; count: number };
+
+/** `YYYY-MM-DD` dates compare as strings; a missing date sorts last. */
+function compareDates(a: string | null, b: string | null): number {
+  if (a === b) return 0;
+  if (a === null) return 1;
+  if (b === null) return -1;
+  return a < b ? -1 : 1;
+}
+
+/**
+ * Each delivery schedule line's place, by line id: the schedule's lines in
+ * promised date order, then sort order. A line outside a schedule has none.
+ */
+export function salesOrderDeliveryPlaces(
+  lines: readonly SalesOrderLine[]
+): Map<string, DeliveryPlace> {
+  const schedules = new Map<string, SalesOrderLine[]>();
+  for (const line of lines) {
+    if (!line.deliveryScheduleId) continue;
+    const schedule = schedules.get(line.deliveryScheduleId) ?? [];
+    schedule.push(line);
+    schedules.set(line.deliveryScheduleId, schedule);
+  }
+  const places = new Map<string, DeliveryPlace>();
+  for (const schedule of schedules.values()) {
+    schedule.sort(
+      (a, b) =>
+        compareDates(a.promisedDate, b.promisedDate) ||
+        (a.sortOrder ?? 0) - (b.sortOrder ?? 0)
+    );
+    schedule.forEach((line, index) => {
+      places.set(line.id, { number: index + 1, count: schedule.length });
+    });
+  }
+  return places;
+}
+
+/**
+ * A comment line prints only its description. `place` is the line's place in
+ * its delivery schedule (`salesOrderDeliveryPlaces`).
+ */
 export function buildSalesOrderLineVars(
-  line: SalesOrderData["salesOrderLines"][number],
+  line: SalesOrderLine,
   rowNumber: number,
   data: Pick<
     SalesOrderData,
     "numberFormatter" | "rateFormatter" | "formats" | "partNumberDisplayDraft"
-  >
+  >,
+  place?: DeliveryPlace
 ): RowVars<"salesOrder", "line"> {
   const money = (v: number) => data.numberFormatter.format(v);
   const positive = (v: number) => (v > 0 ? money(v) : "");
@@ -165,6 +210,9 @@ export function buildSalesOrderLineVars(
     return {
       ...common,
       "line.number": "",
+      "line.promisedDate": "",
+      "line.deliveryNumber": "",
+      "line.deliveryCount": "",
       "line.quantity": "",
       "line.unit": "",
       "line.unitPrice": "",
@@ -180,6 +228,9 @@ export function buildSalesOrderLineVars(
   return {
     ...common,
     "line.number": String(rowNumber),
+    "line.promisedDate": formatDocumentDate(line.promisedDate, data.formats),
+    "line.deliveryNumber": place ? String(place.number) : "",
+    "line.deliveryCount": place ? String(place.count) : "",
     "line.quantity": formatDocumentQuantity(line.saleQuantity, data.formats),
     "line.unit": line.unitOfMeasureCode ?? "EA",
     "line.unitPrice": data.rateFormatter.format(line.convertedUnitPrice ?? 0),

@@ -17,7 +17,7 @@ import { columnWidths } from "../columns";
 import { breakLongItemWord, itemTextOverflowStyle } from "../itemText";
 import { useTw } from "../tw";
 import type { SalesOrderData } from "./types";
-import { buildSalesOrderLineVars } from "./vars";
+import { buildSalesOrderLineVars, salesOrderDeliveryPlaces } from "./vars";
 
 export function LineItemsBlock({
   block,
@@ -41,6 +41,7 @@ export function LineItemsBlock({
     t.shows,
     "description"
   );
+  const deliveryPlaces = salesOrderDeliveryPlaces(salesOrderLines);
   let rowIndex = 0;
 
   return (
@@ -72,7 +73,12 @@ export function LineItemsBlock({
         const row = data.values.row(
           "line",
           line.id,
-          buildSalesOrderLineVars(line, rowIndex, data)
+          buildSalesOrderLineVars(
+            line,
+            rowIndex,
+            data,
+            deliveryPlaces.get(line.id)
+          )
         );
 
         return (
@@ -109,6 +115,18 @@ export function LineItemsBlock({
                 >
                   {t.prints("detailsCell", row) ? t("detailsCell", row) : ""}
                 </Text>
+                {/* Only a delivery schedule's line has a place to print. */}
+                {deliveryPlaces.has(line.id) &&
+                t.prints("deliveryCell", row) ? (
+                  <Text
+                    style={{
+                      ...tw("text-[9px] text-gray-600 mt-0.5"),
+                      ...overflow
+                    }}
+                  >
+                    {t("deliveryCell", row)}
+                  </Text>
+                ) : null}
                 {opts.showThumbnails &&
                 thumbnails &&
                 line.id &&

@@ -63,6 +63,13 @@ export const salesOrderTexts = {
     { key: "description", role: "text", default: "Description" },
     cell("descriptionCell", "{line.description}", "description", "line"),
     cell("detailsCell", "{line.details}", "description", "line"),
+    // Prints on a delivery schedule's lines only.
+    cell(
+      "deliveryCell",
+      "Delivery {line.deliveryNumber} of {line.deliveryCount} · {line.promisedDate}",
+      "description",
+      "line"
+    ),
     { key: "qty", role: "column", default: "Qty" },
     cell("qtyCell", "{line.quantity} {line.unit}", "qty", "line"),
     { key: "unitPrice", role: "column", default: "Unit Price" },
