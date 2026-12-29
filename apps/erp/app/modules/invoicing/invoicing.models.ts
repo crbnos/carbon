@@ -24,6 +24,8 @@ import {
   itemType,
   methodType,
   migrationDimensionTagValidator,
+  migrationIsoDateField,
+  openingMigrationFields,
   migrationSupportingRefValidator
 } from "~/modules/shared/shared.models";
 
@@ -1103,20 +1105,6 @@ export const paymentRequestValidator = z
 
 export const MIGRATION_SUBLEDGER_MAX_ROWS = 200;
 
-function isMigrationCalendarDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  try {
-    return parseDate(value).toString() === value;
-  } catch {
-    return false;
-  }
-}
-
-const migrationCalendarDateField = z
-  .string()
-  .trim()
-  .refine(isMigrationCalendarDate, "Expected an ISO YYYY-MM-DD calendar date");
-
 export const openReceivableDocumentTypes = [
   "Invoice",
   "Credit Memo",
@@ -1140,7 +1128,7 @@ export type OpenPayableDocumentType = (typeof openPayableDocumentTypes)[number];
 
 export const migrationPartialSettlementValidator = z.object({
   externalId: z.string().trim().min(1).max(256).optional(),
-  settlementDate: migrationCalendarDateField.describe(
+  settlementDate: migrationIsoDateField.describe(
     "Pre-cutover settlement date (YYYY-MM-DD), on or after the invoice posting date and before the cutover date."
   ),
   amount: z
@@ -1196,12 +1184,12 @@ const migrationSubledgerRowBaseShape = {
     .describe(
       "Optional source document number (invoiceId, memoId, or paymentId); auto-sequenced when omitted."
     ),
-  originalDate: migrationCalendarDateField.optional(),
-  postingDate: migrationCalendarDateField.describe(
+  originalDate: migrationIsoDateField.optional(),
+  postingDate: migrationIsoDateField.describe(
     "Historical pre-cutover posting date (YYYY-MM-DD)."
   ),
-  issueDate: migrationCalendarDateField.optional(),
-  dueDate: migrationCalendarDateField.optional(),
+  issueDate: migrationIsoDateField.optional(),
+  dueDate: migrationIsoDateField.optional(),
   period: z.string().trim().min(1).max(32).optional(),
   currencyCode: z
     .string()
@@ -1280,31 +1268,9 @@ export const openPayableRowValidator = z.object({
 export type OpenPayableRowInput = z.infer<typeof openPayableRowValidator>;
 
 const migrationSubledgerEnvelopeShape = {
-  sourceSystem: z
-    .string()
-    .trim()
-    .min(1)
-    .max(64)
-    .regex(
-      /^[a-zA-Z0-9._-]+$/,
-      "sourceSystem may contain only letters, digits, '.', '_' and '-'"
-    ),
-  sourceCompanyId: z.string().trim().min(1).max(128),
-  snapshotId: z.string().trim().min(1).max(128),
-  batchId: z.string().trim().min(1).max(128).optional(),
-  sourceRevision: z.string().trim().min(1).max(128).optional(),
-  extractedAt: z.string().trim().min(1).max(64).optional(),
-  cutoverDate: migrationCalendarDateField
-    .optional()
-    .describe(
-      "Optional planned cutover date (YYYY-MM-DD); every row postingDate and settlementDate must be strictly before it."
-    ),
-  dryRun: z
-    .boolean()
-    .describe(
-      "True for a side-effect-free preview returning dispositions and confirmationToken; false to commit atomically."
-    ),
-  confirmationToken: z.string().trim().min(1).max(512).optional()
+  ...openingMigrationFields(
+    "Optional planned cutover date (YYYY-MM-DD); every row postingDate and settlementDate must be strictly before it."
+  )
 };
 
 export const importOpenReceivablesValidator = z.object({

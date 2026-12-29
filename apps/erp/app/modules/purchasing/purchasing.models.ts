@@ -62,6 +62,8 @@ import {
   isForceDeleteConfirmed,
   itemType,
   migrationDimensionTagValidator,
+  migrationIsoDateField,
+  openingMigrationFields,
   migrationSupportingRefValidator,
   taxExemptionReasons
 } from "~/modules/shared/shared.models";
@@ -3271,23 +3273,6 @@ export function supplierPartPriceInOrder(
 
 export const MIGRATION_OPENING_PO_RECEIPTS_MAX_ROWS = 200;
 
-function isOpeningPoReceiptIsoDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  try {
-    return parseDate(value).toString() === value;
-  } catch {
-    return false;
-  }
-}
-
-const openingPoReceiptIsoDateField = z
-  .string()
-  .trim()
-  .refine(
-    isOpeningPoReceiptIsoDate,
-    "Expected an ISO YYYY-MM-DD calendar date"
-  );
-
 export const openingPurchaseReceiptLineTypes = [
   "Part",
   "Material",
@@ -3374,9 +3359,9 @@ export const openingPurchaseReceiptRowValidator = z.object({
   locationId: z.string().trim().min(1).optional(),
   locationExternalId: z.string().trim().min(1).optional(),
   supplierReference: z.string().trim().max(256).nullish(),
-  originalDate: openingPoReceiptIsoDateField.optional(),
-  orderDate: openingPoReceiptIsoDateField.optional(),
-  receiptDate: openingPoReceiptIsoDateField.describe(
+  originalDate: migrationIsoDateField.optional(),
+  orderDate: migrationIsoDateField.optional(),
+  receiptDate: migrationIsoDateField.describe(
     "Historical pre-cutover PO receipt postingDate (YYYY-MM-DD)."
   ),
   period: z.string().trim().min(1).max(32).optional(),
@@ -3416,31 +3401,9 @@ export type OpeningPurchaseReceiptRowInput = z.infer<
 >;
 
 export const importOpeningPurchaseReceiptsValidator = z.object({
-  sourceSystem: z
-    .string()
-    .trim()
-    .min(1)
-    .max(64)
-    .regex(
-      /^[a-zA-Z0-9._-]+$/,
-      "sourceSystem may contain only letters, digits, '.', '_' and '-'"
-    ),
-  sourceCompanyId: z.string().trim().min(1).max(128),
-  snapshotId: z.string().trim().min(1).max(128),
-  batchId: z.string().trim().min(1).max(128).optional(),
-  sourceRevision: z.string().trim().min(1).max(128).optional(),
-  extractedAt: z.string().trim().min(1).max(64).optional(),
-  cutoverDate: openingPoReceiptIsoDateField
-    .optional()
-    .describe(
-      "Optional planned cutover date (YYYY-MM-DD); every receiptDate must precede it."
-    ),
-  dryRun: z
-    .boolean()
-    .describe(
-      "True for a side-effect-free preview returning dispositions and confirmationToken; false to commit atomically."
-    ),
-  confirmationToken: z.string().trim().min(1).max(512).optional(),
+  ...openingMigrationFields(
+    "Optional planned cutover date (YYYY-MM-DD); every receiptDate must precede it."
+  ),
   rows: z
     .array(openingPurchaseReceiptRowValidator)
     .describe("1 to 200 open PO receipts per batch (max 1 MiB payload).")

@@ -22,6 +22,7 @@ cd apps/erp && pnpm exec vitest list app/modules/purchasing
 
 ## Where to start reading
 
+- Before accounting activation, use `importOpeningPurchaseReceipts` for released orders with posted receipts. Use `inventory_importOpeningLayers` for serial and batch stock. Leave `createInventoryLayers` false when you import stock separately. See `tests/integration/platform/migration-http.test.ts`.
 - Any edit of a released order: `amendPurchaseOrder` (`purchasing.service.ts`).
 - May this order be received or invoiced: `purchaseOrderFundsGate` (`purchasing.service.ts`).
 - Release and approval: `finalizePurchaseOrderAndNotify`, `decidePurchaseOrderApproval` (`purchasing.server.ts`).
@@ -45,7 +46,7 @@ cd apps/erp && pnpm exec vitest list app/modules/purchasing
 
 ## Never
 
-- Write `purchaseOrder.status` directly. Use the operation for the transition (`finalizePurchaseOrderAndNotify`, `reopenPurchaseOrder`, `closePurchaseOrderAndApprovals`, `decidePurchaseOrderApproval`).
+- Change `purchaseOrder.status` directly. Use the operation for the transition (`finalizePurchaseOrderAndNotify`, `reopenPurchaseOrder`, `closePurchaseOrderAndApprovals`, `decidePurchaseOrderApproval`).
 - Hand-roll a supplier quote to PO conversion. Use `convertSupplierQuoteToOrder`.
 - Write `lease.status`, `leaseLine.status`, the classification or measurement columns, or `leaseScheduleLine` from app code.
 - Delete a purchase invoice or line that may carry Lease lines with anything but the `*ReleasingLeases` functions.

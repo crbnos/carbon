@@ -102,6 +102,29 @@ export type CashFlowAccountInput = {
   periods: Record<string, CashFlowPeriodCell>;
 };
 
+/** A direct exchange of an investing asset for debt or equity moves no cash.
+ * The journal reader must check both sides and exclude any other postings. */
+export function directFinancingAccounts(
+  accounts: readonly CashFlowAccountInput[]
+) {
+  const investing: string[] = [];
+  const financing: string[] = [];
+  for (const account of accounts) {
+    if (account.isGroup || account.isSystem) continue;
+    const category = resolveCashFlowCategory(account);
+    if (category === "Investing" && account.class === "Asset") {
+      investing.push(account.id);
+    }
+    if (
+      category === "Financing" &&
+      (account.class === "Liability" || account.class === "Equity")
+    ) {
+      financing.push(account.id);
+    }
+  }
+  return { investing, financing };
+}
+
 export type CashFlowLineItem = {
   id: string;
   accountId: string | null;

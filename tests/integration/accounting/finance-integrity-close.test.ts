@@ -467,7 +467,38 @@ test("audits 10,001 posted journals with an indexed query plan and blocks close 
   await assertPeriodRemainedLocked(db, f.companyId, f.periodId);
 });
 
-test("enforces exact JOURNAL_BALANCE_TOLERANCE (0.001 passes, 0.00101 fails), natural signs, inclusive dates, and Posted-only status", async ({
+test("blocks accumulated period differences even when each journal meets the tolerance", async ({
+  db,
+  client
+}) => {
+  const f = await createLockedJunePeriod(db, { taskKeys: ["tb-balanced"] });
+  const batch = await seedBalancedJournalsSql(f, 20);
+  await db
+    .insertInto("journalLine")
+    .values(
+      Array.from({ length: 20 }, (_, i) => ({
+        companyId: f.companyId,
+        journalId: batch.journalId(i + 1),
+        journalLineReference: `drift-${i}`,
+        accountId: f.account("bank"),
+        quantity: 1,
+        amount: JOURNAL_BALANCE_TOLERANCE
+      }))
+    )
+    .execute();
+  const refused = await closeAccountingPeriod(
+    client,
+    db,
+    f.closeArgs,
+    async () => EMPTY_PREVIEW
+  );
+  expect(refused.error?.message).toContain(
+    "Trial balance in balance for the period"
+  );
+  await assertPeriodRemainedLocked(db, f.companyId, f.periodId);
+});
+
+test("checks the ledger including Reversed journals, natural signs, inclusive dates and the exact balance tolerance", async ({
   db,
   client
 }) => {
@@ -582,13 +613,12 @@ test("enforces exact JOURNAL_BALANCE_TOLERANCE (0.001 passes, 0.00101 fails), na
     lines: [{ account: "bank", amount: 5 }]
   });
 
-  // Non-Posted statuses with unequal lines must not be counted by countUnbalancedJournals.
-  for (const status of ["Provisional", "Superseded", "Reversed"] as const) {
+  for (const status of ["Provisional", "Superseded"] as const) {
     await insertJournal({
       key: `STATUS-${status}`,
       postingDate: "2026-06-15",
       status,
-      periodId: status === "Posted" ? f.periodId : null,
+      periodId: null,
       lines: [{ account: "bank", amount: 9 }]
     });
   }
@@ -596,6 +626,46 @@ test("enforces exact JOURNAL_BALANCE_TOLERANCE (0.001 passes, 0.00101 fails), na
   expect(
     await countUnbalancedJournals(db, f.companyId, PERIOD_START, PERIOD_END)
   ).toBe(0);
+
+  const original = await insertJournal({
+    key: "REV-ORIGINAL",
+    postingDate: PERIOD_START,
+    status: "Reversed",
+    lines: [{ account: "bank", amount: 9 }]
+  });
+  expect(
+    await countUnbalancedJournals(db, f.companyId, PERIOD_START, PERIOD_END)
+  ).toBe(1);
+  const blocked = await closeAccountingPeriod(
+    client,
+    db,
+    f.closeArgs,
+    async () => EMPTY_PREVIEW
+  );
+  expect(blocked.error?.message).toContain(
+    "Trial balance in balance for the period"
+  );
+  await assertPeriodRemainedLocked(db, f.companyId, f.periodId);
+  await db
+    .insertInto("journalLine")
+    .values({
+      companyId: f.companyId,
+      journalId: original,
+      journalLineReference: "REV-CREDIT",
+      accountId: f.account("sales"),
+      quantity: 1,
+      amount: 9
+    })
+    .execute();
+  await insertJournal({
+    key: "REV-OFFSET",
+    postingDate: PERIOD_END,
+    status: "Posted",
+    lines: [
+      { account: "bank", amount: -9 },
+      { account: "sales", amount: -9 }
+    ]
+  });
 
   // Just over tolerance (0.00101) on BOTH boundary days (first day in and last day in):
   const overDebit = await insertJournal({
@@ -906,7 +976,7 @@ test("enforces mandatory Blocker checks even when task rows disappear and enforc
     data: null,
     error: {
       message:
-        '"Posted journal entries with unequal debits and credits" has unresolved blocking issues'
+        '"Journal entries or period totals with unequal debits and credits" has unresolved blocking issues'
     }
   });
   await assertPeriodRemainedLocked(db, f.companyId, f.periodId);

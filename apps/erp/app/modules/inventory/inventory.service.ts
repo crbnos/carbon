@@ -44,6 +44,7 @@ import {
 } from "@carbon/database";
 import type { PageGate } from "@carbon/database/access";
 import { isBeforeCutover } from "@carbon/database/accounting-cutover-dates";
+import { DOCUMENT_JOURNAL_STATUSES } from "@carbon/database/accounting-posting";
 import type {
   KyselyDatabase as DB,
   Kysely,
@@ -93,7 +94,6 @@ import {
 } from "@carbon/database/material-request";
 import {
   buildMigrationMappingMetadata,
-  computeDefaultMigrationBatchId,
   computeMigrationBeforeDigest,
   computeMigrationPlanDigest,
   computeMigrationResultDigest,
@@ -107,9 +107,7 @@ import {
   type MigrationRowPlan,
   migrationIntegrationKey,
   planMigrationBatchRows,
-  signMigrationConfirmationToken,
-  validateMigrationBatchLimits,
-  verifyMigrationConfirmationToken
+  validateMigrationBatchLimits
 } from "@carbon/database/migration-batch";
 import {
   allocateAcrossBudgets,
@@ -323,24 +321,21 @@ import {
   leavingTrackedEntityIds,
   loadMigrationMappingsByExternalIds,
   loadTaxCodesInForce,
-  lockCompanyForMigrationBatch,
   lockOrderLines,
   lockOrderLinesAsRead,
   lockPostable,
   lockUntrackedDraws,
   MigrationBatchInvalid,
-  MigrationCrosswalkConflict,
-  MigrationDependencyMissing,
   type MigrationMappingWriteEntry,
-  MigrationPayloadConflict,
   planUntrackedDraw,
-  recordMigrationBatchCheckpoint,
+  migrationWrittenIds,
+  prepareMigrationBatch,
+  finishMigrationBatch,
   refuseClosedPostingPeriod,
   refuseVoidBeforeCutover,
   resolveAccountingPeriod,
   resolveInventoryAccount,
-  resolveMigrationExternalIds,
-  StaleConfirmation,
+  loadOpeningStockReferences,
   STOCK_CORRECTION_BEFORE_CUTOVER_ERROR,
   serialUnitCost,
   type UnitCostChild,
@@ -348,7 +343,6 @@ import {
   updatePickMethodDefaultStorageUnits,
   valueMovement,
   withMigrationSyncSuppression,
-  writeMigrationMappings,
   assertBinCovers,
   binCoverProblem,
   isStrictBackflush,
@@ -445,7 +439,6 @@ import type {
 } from "./types";
 
 import { Permissions } from "@carbon/database/access";
-import { SESSION_SECRET } from "@carbon/env";
 import {
   ConflictError,
   InternalError,
@@ -831,9 +824,8 @@ export function duplicateReconciliationDraftMessage(
 }
 
 /**
- * Evaluates whether an inventory reconciliation draft may be created for
- * `(companyId, asOfDate)` without reading journal records (safe under
- * Reporting.View).
+ * Reporting.View receives only the mismatch count. The original inventory
+ * debit records the standard at receipt, even after a later revaluation.
  *
  * Blocks:
  * - invalid or non-YYYY-MM-DD dates,
@@ -949,95 +941,61 @@ export async function getInventoryReconciliationEligibility(
           COALESCE(SUM(gap), 0)::text AS gap
         FROM gaps
       `.execute(db),
-      isHistorical
-        ? sql<{ count: number }>`
-            WITH reference_standard AS (
-              SELECT DISTINCT ON (cl."itemId")
-                cl."itemId",
-                ABS(cl.cost / NULLIF(cl.quantity, 0)) AS "unitCost"
-              FROM "costLedger" cl
-              WHERE cl."companyId" = ${companyId}
-                AND cl."itemId" IS NOT NULL
-                AND NOT cl.adjustment
-                AND cl."appliesToCostLedgerId" IS NULL
-                AND cl.quantity <> 0
-                AND (${cutoverDate}::date IS NULL OR cl."postingDate" >= ${cutoverDate}::date)
-                AND cl."postingDate" <= ${asOfDate}::date
-                AND (
-                  cl.quantity < 0
-                  OR (
-                    cl."documentType" = 'Purchase Receipt'
-                    AND cl."documentId" IS NULL
-                    AND cl."externalDocumentId" IS NULL
-                  )
-                  OR cl."documentType" = 'Sales Return Receipt'
-                  OR cl."itemLedgerType" IN ('Positive Adjmt.', 'Negative Adjmt.')
-                )
-              ORDER BY cl."itemId", cl."postingDate" DESC, cl."entryNumber" DESC, cl.id DESC
-            ),
-            output_by_job AS (
-              SELECT
-                cl."documentId" AS "jobId",
-                cl."itemId"
-              FROM "costLedger" cl
-              INNER JOIN "job" j
-                ON j.id = cl."documentId"
-               AND j."companyId" = cl."companyId"
-              INNER JOIN "itemCost" ic
-                ON ic."itemId" = cl."itemId"
-               AND ic."companyId" = cl."companyId"
-              INNER JOIN reference_standard rs
-                ON rs."itemId" = cl."itemId"
-              WHERE cl."companyId" = ${companyId}
-                AND cl."documentType" = 'Job Receipt'
-                AND cl."itemLedgerType" = 'Output'
-                AND cl."costLedgerType" = 'Direct Cost'
-                AND NOT cl.adjustment
-                AND (${cutoverDate}::date IS NULL OR cl."postingDate" >= ${cutoverDate}::date)
-                AND cl."postingDate" <= ${asOfDate}::date
-                AND j.status IN ('Completed', 'Closed')
-                AND NOT COALESCE(j."consumeToProject", false)
-                AND j."fixedAssetId" IS NULL
-                AND j."fixedAssetClassId" IS NULL
-                AND ic."costingMethod" = 'Standard'
-              GROUP BY cl."documentId", cl."itemId", rs."unitCost"
-              HAVING SUM(cl.quantity) > 0
-                 AND ABS(SUM(cl.cost) - SUM(cl.quantity) * rs."unitCost") > ${INVENTORY_RECONCILIATION_VARIANCE_TOLERANCE}
-            )
-            SELECT COUNT(*)::int AS count
-            FROM output_by_job
-          `.execute(db)
-        : sql<{ count: number }>`
-            WITH output_by_job AS (
-              SELECT
-                cl."documentId" AS "jobId",
-                cl."itemId"
-              FROM "costLedger" cl
-              INNER JOIN "job" j
-                ON j.id = cl."documentId"
-               AND j."companyId" = cl."companyId"
-              INNER JOIN "itemCost" ic
-                ON ic."itemId" = cl."itemId"
-               AND ic."companyId" = cl."companyId"
-              WHERE cl."companyId" = ${companyId}
-                AND cl."documentType" = 'Job Receipt'
-                AND cl."itemLedgerType" = 'Output'
-                AND cl."costLedgerType" = 'Direct Cost'
-                AND NOT cl.adjustment
-                AND (${cutoverDate}::date IS NULL OR cl."postingDate" >= ${cutoverDate}::date)
-                AND cl."postingDate" <= ${asOfDate}::date
-                AND j.status IN ('Completed', 'Closed')
-                AND NOT COALESCE(j."consumeToProject", false)
-                AND j."fixedAssetId" IS NULL
-                AND j."fixedAssetClassId" IS NULL
-                AND ic."costingMethod" = 'Standard'
-              GROUP BY cl."documentId", cl."itemId", ic."standardCost"
-              HAVING SUM(cl.quantity) > 0
-                 AND ABS(SUM(cl.cost) - SUM(cl.quantity) * ic."standardCost") > ${INVENTORY_RECONCILIATION_VARIANCE_TOLERANCE}
-            )
-            SELECT COUNT(*)::int AS count
-            FROM output_by_job
-          `.execute(db),
+      // receive_job_output writes one inventory debit for all project stripes.
+      // The ledger and journal share the transaction timestamp. Keep separate
+      // receipts separate even if the standard changes twice in one day.
+      sql<{ count: number }>`
+        WITH output AS (
+          SELECT cl."documentId" AS "jobId", cl."postingDate", cl."createdAt",
+                 SUM(cl.quantity) AS quantity, SUM(cl.cost) AS cost,
+                 ic."standardCost" AS "currentStandard"
+          FROM "costLedger" cl
+          JOIN "job" j
+            ON j."companyId" = cl."companyId" AND j.id = cl."documentId"
+          JOIN "itemCost" ic
+            ON ic."companyId" = cl."companyId" AND ic."itemId" = cl."itemId"
+          WHERE cl."companyId" = ${companyId}
+            AND cl."documentType" = 'Job Receipt'
+            AND cl."itemLedgerType" = 'Output'
+            AND cl."costLedgerType" = 'Direct Cost'
+            AND NOT cl.adjustment
+            AND (${cutoverDate}::date IS NULL OR cl."postingDate" >= ${cutoverDate}::date)
+            AND cl."postingDate" <= ${asOfDate}::date
+            AND j.status IN ('Completed', 'Closed')
+            AND NOT COALESCE(j."consumeToProject", false)
+            AND j."fixedAssetId" IS NULL
+            AND j."fixedAssetClassId" IS NULL
+            AND ic."costingMethod" = 'Standard'
+          GROUP BY cl."documentId", cl."postingDate", cl."createdAt", ic."standardCost"
+          HAVING SUM(cl.quantity) > 0
+        ),
+        receipt_debits AS (
+          SELECT jl."documentId" AS "jobId", j."postingDate", j."createdAt",
+                 SUM(jl.quantity) AS quantity, SUM(jl.amount) AS amount
+          FROM "journal" j
+          JOIN "journalLine" jl
+            ON jl."companyId" = j."companyId" AND jl."journalId" = j.id
+          WHERE j."companyId" = ${companyId}
+            AND j."sourceType" = 'Job Receipt'
+            AND j.status IN (${sql.join(DOCUMENT_JOURNAL_STATUSES)})
+            AND (${cutoverDate}::date IS NULL OR j."postingDate" >= ${cutoverDate}::date)
+            AND j."postingDate" <= ${asOfDate}::date
+            AND jl."documentType" = 'Job Receipt'
+            AND jl.description IN ('Finished Goods Account', 'Raw Materials Account')
+          GROUP BY jl."documentId", j."postingDate", j."createdAt"
+        )
+        SELECT COUNT(DISTINCT o."jobId")::int AS count
+        FROM output o
+        LEFT JOIN receipt_debits d USING ("jobId", "postingDate", "createdAt")
+        WHERE CASE WHEN d."jobId" IS NULL THEN
+          -- No inventory debit exists for a zero standard. Require evidence
+          -- for any other receipt, even when the layer now shows zero.
+          o.cost <> 0 OR o."currentStandard" <> 0
+        ELSE
+          d.quantity <> o.quantity
+          OR ABS(o.cost - d.amount) > ${INVENTORY_RECONCILIATION_VARIANCE_TOLERANCE}
+        END
+      `.execute(db),
       isHistorical
         ? sql<{ count: number }>`
             WITH stocked_stripes AS (
@@ -45401,43 +45359,23 @@ async function loadAndPlanOpeningLayersBatch(
     payloadBytes
   } = args;
 
-  const itemExternalIds = rows.flatMap((r) =>
-    r.itemExternalId ? [r.itemExternalId] : []
-  );
-  const locationExternalIds = rows.flatMap((r) =>
-    r.locationExternalId ? [r.locationExternalId] : []
-  );
-  const storageUnitExternalIds = rows.flatMap((r) =>
-    r.storageUnitExternalId ? [r.storageUnitExternalId] : []
-  );
-
   const [
-    itemIdByExternalId,
-    locationIdByExternalId,
-    storageUnitIdByExternalId,
+    {
+      itemIdByExternalId,
+      locationIdByExternalId,
+      storageUnitIdByExternalId,
+      itemIds,
+      validLocationIds,
+      storageUnitById,
+      validProjectIds
+    },
     existingByExternalId
   ] = await Promise.all([
-    resolveMigrationExternalIds(db, {
-      companyId,
-      companyGroupId,
-      integration,
-      entityType: "item",
-      externalIds: itemExternalIds
-    }),
-    resolveMigrationExternalIds(db, {
-      companyId,
-      companyGroupId,
-      integration,
-      entityType: "location",
-      externalIds: locationExternalIds
-    }),
-    resolveMigrationExternalIds(db, {
-      companyId,
-      companyGroupId,
-      integration,
-      entityType: "storageUnit",
-      externalIds: storageUnitExternalIds
-    }),
+    loadOpeningStockReferences(
+      db,
+      { companyId, companyGroupId, integration },
+      rows
+    ),
     loadMigrationMappingsByExternalIds(db, {
       companyId,
       integration,
@@ -45458,43 +45396,6 @@ async function loadAndPlanOpeningLayersBatch(
     })
   ]);
 
-  const itemIds = [
-    ...new Set(
-      rows.flatMap((r) => {
-        const id =
-          r.itemId ??
-          (r.itemExternalId ? itemIdByExternalId.get(r.itemExternalId) : null);
-        return id ? [id] : [];
-      })
-    )
-  ];
-  const locationIds = [
-    ...new Set(
-      rows.flatMap((r) => {
-        const id =
-          r.locationId ??
-          (r.locationExternalId
-            ? locationIdByExternalId.get(r.locationExternalId)
-            : null);
-        return id ? [id] : [];
-      })
-    )
-  ];
-  const storageUnitIds = [
-    ...new Set(
-      rows.flatMap((r) => {
-        const id =
-          r.storageUnitId ??
-          (r.storageUnitExternalId
-            ? storageUnitIdByExternalId.get(r.storageUnitExternalId)
-            : null);
-        return id ? [id] : [];
-      })
-    )
-  ];
-  const projectIds = [
-    ...new Set(rows.flatMap((r) => (r.projectId ? [r.projectId] : [])))
-  ];
   const trackedReadableIds = [
     ...new Set(
       rows.flatMap((r) =>
@@ -45503,77 +45404,43 @@ async function loadAndPlanOpeningLayersBatch(
     )
   ];
 
-  const [itemRows, locationRows, storageUnitRows, projectRows, trackedRows] =
-    await Promise.all([
-      itemIds.length > 0
-        ? inChunks(itemIds, (chunk) =>
-            db
-              .selectFrom("item")
-              .leftJoin("itemCost", (join) =>
-                join
-                  .onRef("itemCost.itemId", "=", "item.id")
-                  .onRef("itemCost.companyId", "=", "item.companyId")
-              )
-              .select([
-                "item.id",
-                "item.readableId",
-                "item.itemTrackingType",
-                "itemCost.costingMethod"
-              ])
-              .where("item.companyId", "=", companyId)
-              .where("item.id", "in", chunk)
-              .execute()
-          )
-        : Promise.resolve([]),
-      locationIds.length > 0
-        ? inChunks(locationIds, (chunk) =>
-            db
-              .selectFrom("location")
-              .select("id")
-              .where("companyId", "=", companyId)
-              .where("id", "in", chunk)
-              .execute()
-          )
-        : Promise.resolve([]),
-      storageUnitIds.length > 0
-        ? inChunks(storageUnitIds, (chunk) =>
-            db
-              .selectFrom("storageUnit")
-              .select(["id", "locationId"])
-              .where("companyId", "=", companyId)
-              .where("id", "in", chunk)
-              .execute()
-          )
-        : Promise.resolve([]),
-      projectIds.length > 0
-        ? inChunks(projectIds, (chunk) =>
-            db
-              .selectFrom("project")
-              .select("id")
-              .where("companyId", "=", companyId)
-              .where("id", "in", chunk)
-              .execute()
-          )
-        : Promise.resolve([]),
-      trackedReadableIds.length > 0 && itemIds.length > 0
-        ? inChunks(trackedReadableIds, (chunk) =>
-            db
-              .selectFrom("trackedEntity")
-              .select(["id", "itemId", "readableId", "status"])
-              .where("companyId", "=", companyId)
-              .where("itemId", "in", itemIds)
-              .where("readableId", "in", chunk)
-              .execute()
-          )
-        : Promise.resolve([])
-    ]);
+  const [itemRows, trackedRows] = await Promise.all([
+    itemIds.length > 0
+      ? inChunks(itemIds, (chunk) =>
+          db
+            .selectFrom("item")
+            .leftJoin("itemCost", (join) =>
+              join
+                .onRef("itemCost.itemId", "=", "item.id")
+                .onRef("itemCost.companyId", "=", "item.companyId")
+            )
+            .select([
+              "item.id",
+              "item.readableId",
+              "item.itemTrackingType",
+              "itemCost.costingMethod"
+            ])
+            .where("item.companyId", "=", companyId)
+            .where("item.id", "in", chunk)
+            .execute()
+        )
+      : Promise.resolve([]),
+    trackedReadableIds.length > 0 && itemIds.length > 0
+      ? inChunks(trackedReadableIds, (chunk) =>
+          db
+            .selectFrom("trackedEntity")
+            .select(["id", "itemId", "readableId", "status"])
+            .where("companyId", "=", companyId)
+            .where("itemId", "in", itemIds)
+            .where("readableId", "in", chunk)
+            .execute()
+        )
+      : Promise.resolve([])
+  ]);
 
   const itemById = new Map<string, OpeningLayerItemRow>(
     itemRows.map((i) => [i.id, i])
   );
-  const validLocationIds = new Set(locationRows.map((l) => l.id));
-  const storageUnitById = new Map(storageUnitRows.map((s) => [s.id, s]));
-  const validProjectIds = new Set(projectRows.map((p) => p.id));
   const existingTrackedByKey = new Map<string, ExistingTrackedEntityRow[]>();
   for (const te of trackedRows) {
     if (!te.itemId || !te.readableId) continue;
@@ -45877,40 +45744,31 @@ export async function stageOpeningInventoryLayersBatch(
     snapshotId: input.snapshotId
   };
 
+  const prepare = (pg: Kysely<KyselyDatabase>) =>
+    prepareMigrationBatch(
+      pg,
+      scope,
+      input,
+      () =>
+        loadAndPlanOpeningLayersBatch(pg, {
+          companyId,
+          companyGroupId,
+          integration,
+          today,
+          cutoverDate: input.cutoverDate ?? null,
+          batchRevision,
+          rows: input.rows,
+          payloadBytes
+        }),
+      (cutover) =>
+        new AlreadyActivated({
+          cutoverDate: cutover,
+          message: `Accounting cutover is already active (${cutover}); pre-cutover opening inventory layers import is refused.`
+        })
+    );
+
   if (input.dryRun) {
-    const cutover = await readAccountingCutoverDate(db, companyId);
-    if (cutover) {
-      return new AlreadyActivated({
-        cutoverDate: cutover,
-        message: `Accounting cutover is already active (${cutover}); pre-cutover opening inventory layers import is refused.`
-      });
-    }
-
-    const planned = await loadAndPlanOpeningLayersBatch(db, {
-      companyId,
-      companyGroupId,
-      integration,
-      today,
-      cutoverDate: input.cutoverDate ?? null,
-      batchRevision,
-      rows: input.rows,
-      payloadBytes
-    });
-
-    const batchId =
-      input.batchId ??
-      computeDefaultMigrationBatchId({
-        snapshotId: input.snapshotId,
-        entityType: OPENING_LAYER_ENTITY_TYPE,
-        rows: planned.resolvedRows
-      });
-    const confirmationToken = planned.plan.canCommit
-      ? signMigrationConfirmationToken(
-          SESSION_SECRET ?? "",
-          scope,
-          planned.digests
-        )
-      : null;
+    const { planned, batchId, confirmationToken } = await prepare(db);
 
     const totalQuantity = round(
       planned.resolvedRows.reduce((sum, r) => sum + r.quantity, 0)
@@ -45946,108 +45804,10 @@ export async function stageOpeningInventoryLayersBatch(
 
   const settled = await ctx.transaction(async (tx) => {
     const trx = tx.asSystem.pg;
-    const { accountingCutoverDate } = await lockCompanyForMigrationBatch(trx, {
-      companyId: tx.company.id,
-      companyGroupId: tx.company.groupId,
-      entityType: OPENING_LAYER_ENTITY_TYPE
-    });
-    if (accountingCutoverDate) {
-      return new AlreadyActivated({
-        cutoverDate: accountingCutoverDate,
-        message: `Accounting cutover is already active (${accountingCutoverDate}); pre-cutover opening inventory layers import is refused.`
-      });
-    }
-
-    const planned = await loadAndPlanOpeningLayersBatch(trx, {
-      companyId: tx.company.id,
-      companyGroupId: tx.company.groupId,
-      integration,
-      today,
-      cutoverDate: input.cutoverDate ?? null,
-      batchRevision,
-      rows: input.rows,
-      payloadBytes
-    });
-
-    const batchId =
-      input.batchId ??
-      computeDefaultMigrationBatchId({
-        snapshotId: input.snapshotId,
-        entityType: OPENING_LAYER_ENTITY_TYPE,
-        rows: planned.resolvedRows
-      });
-
-    if (input.confirmationToken) {
-      const verified = verifyMigrationConfirmationToken(
-        SESSION_SECRET ?? "",
-        input.confirmationToken,
-        scope,
-        {
-          ...planned.digests,
-          allRowsAlreadyApplied: planned.plan.allSkipped
-        }
-      );
-      if (!verified.ok) {
-        return new StaleConfirmation({
-          integration,
-          entityType: OPENING_LAYER_ENTITY_TYPE,
-          message: verified.reason
-        });
-      }
-    }
-
-    if (!planned.plan.canCommit) {
-      const { plan } = planned;
-      switch (plan.blockingCode) {
-        case "MigrationCrosswalkConflict":
-          return new MigrationCrosswalkConflict({
-            integration,
-            entityType: OPENING_LAYER_ENTITY_TYPE,
-            conflicts: plan.conflicts,
-            summary: plan.summary,
-            message:
-              plan.conflicts[0]?.reason ??
-              `Migration batch has ${plan.conflicts.length} crosswalk conflict(s).`
-          });
-        case "MigrationPayloadConflict":
-          return new MigrationPayloadConflict({
-            integration,
-            entityType: OPENING_LAYER_ENTITY_TYPE,
-            conflicts: plan.conflicts,
-            summary: plan.summary,
-            message:
-              plan.conflicts[0]?.reason ??
-              `Migration batch has ${plan.conflicts.length} payload conflict(s).`
-          });
-        case "MigrationDependencyMissing":
-          return new MigrationDependencyMissing({
-            integration,
-            entityType: OPENING_LAYER_ENTITY_TYPE,
-            errors: plan.errors,
-            summary: plan.summary,
-            message:
-              plan.errors[0]?.reason ??
-              `Migration batch has ${plan.errors.length} missing dependency error(s).`
-          });
-        default:
-          return new MigrationBatchInvalid({
-            entityType: OPENING_LAYER_ENTITY_TYPE,
-            errors: plan.errors,
-            summary: plan.summary,
-            message:
-              plan.errors[0]?.reason ??
-              `Migration batch failed validation with ${plan.errors.length} error(s).`
-          });
-      }
-    }
+    const { planned, batchId } = await prepare(trx);
 
     if (planned.plan.allSkipped) {
-      const entityIdByExternalId: Record<string, string> = {};
-      for (const row of planned.plan.rows) {
-        if (row.entityId && !row.allowDuplicateExternalId) {
-          entityIdByExternalId[row.externalId] = row.entityId;
-        }
-      }
+      const { entityIdByExternalId } = migrationWrittenIds(planned.plan.rows);
       return {
         status: "unchanged" as const,
         integration,
@@ -46075,14 +45835,6 @@ export async function stageOpeningInventoryLayersBatch(
       .sort(
         (a, b) =>
           a.postingDate.localeCompare(b.postingDate) || a.index - b.index
-      );
-
-    const orphanMappingIdsToDelete = planned.plan.rows
-      .filter((r) => r.disposition === "create")
-      .flatMap((r) =>
-        (planned.existingByExternalId.get(r.externalId) ?? [])
-          .filter((m) => !m.entityExists)
-          .map((m) => m.id)
       );
 
     const distinctDates = [...new Set(creates.map((r) => r.postingDate))];
@@ -46131,8 +45883,9 @@ export async function stageOpeningInventoryLayersBatch(
       );
     }
 
-    const { writtenEntityIdByIndex, trackedEntityIds } =
-      await withMigrationSyncSuppression(trx, async () => {
+    const { finalRows, trackedEntityIds } = await withMigrationSyncSuppression(
+      trx,
+      async () => {
         const trackedIdByRowIndex = new Map<number, string>();
         const createdTrackedIds: string[] = [];
 
@@ -46392,56 +46145,22 @@ export async function stageOpeningInventoryLayersBatch(
           });
         }
 
-        await writeMigrationMappings(trx, {
-          companyId: tx.company.id,
-          integration,
-          entityType: OPENING_LAYER_ENTITY_TYPE,
-          userId,
-          now,
-          orphanMappingIdsToDelete,
-          entries: mappingEntries
-        });
-
-        const finalRows: MigrationRowPlan[] = planned.plan.rows.map((r) => ({
-          ...r,
-          entityId: writtenIds.get(r.index) ?? r.entityId
-        }));
-
-        await recordMigrationBatchCheckpoint(trx, {
-          companyId: tx.company.id,
-          integration,
-          entityType: OPENING_LAYER_ENTITY_TYPE,
-          snapshotId: input.snapshotId,
-          batchId,
-          sourceSystem: input.sourceSystem.trim().toLowerCase(),
-          sourceCompanyId: input.sourceCompanyId.trim(),
-          sourceRevision: batchRevision,
-          userId,
-          now,
-          summary: planned.plan.summary,
-          rows: finalRows
-        });
+        const finalRows = await finishMigrationBatch(
+          trx,
+          scope,
+          input,
+          planned,
+          { batchId, now, mappingEntries, writtenIds }
+        );
 
         return {
-          writtenEntityIdByIndex: writtenIds,
+          finalRows,
           trackedEntityIds: createdTrackedIds
         };
-      });
+      }
+    );
 
-    const finalRows: MigrationRowPlan[] = planned.plan.rows.map((r) => ({
-      ...r,
-      entityId: writtenEntityIdByIndex.get(r.index) ?? r.entityId
-    }));
-    const createdIds: string[] = [];
-    const entityIdByExternalId: Record<string, string> = {};
-    for (const row of finalRows) {
-      if (row.disposition === "create" && row.entityId) {
-        createdIds.push(row.entityId);
-      }
-      if (row.entityId && !row.allowDuplicateExternalId) {
-        entityIdByExternalId[row.externalId] = row.entityId;
-      }
-    }
+    const { createdIds, entityIdByExternalId } = migrationWrittenIds(finalRows);
 
     return {
       status: "applied" as const,

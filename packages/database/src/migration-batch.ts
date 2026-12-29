@@ -2,20 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// Source-independent batch migration envelope, payload digest, HMAC
-// confirmation token, row disposition planner, and named refusal codes.
-// Pure server-side primitives shared by `shared_importMasterDataBatch` and
-// domain migration batch loaders across accounting, invoicing, inventory,
-// production, and purchasing.
-
 import { createHash, createHmac, hkdfSync, timingSafeEqual } from "node:crypto";
 import { parseDate } from "@internationalized/date";
-import { z } from "zod";
 import { canonicalJson, compareText } from "./production-record/shared";
-
-// ---------------------------------------------------------------------------
-// Limits, Namespace Constants, and Supported Entity Types
-// ---------------------------------------------------------------------------
 
 export const MIGRATION_BATCH_MIN_ROWS = 1;
 export const MIGRATION_BATCH_MAX_ROWS = 500;
@@ -24,7 +13,6 @@ export const MIGRATION_BATCH_MAX_BYTES = 1_048_576;
 
 export const MIGRATION_INTEGRATION_PREFIX = "migration:";
 export const MIGRATION_CHECKPOINT_ENTITY_TYPE = "migrationCheckpoint";
-export const MIGRATION_CONFIRMATION_TOKEN_MAX_LENGTH = 512;
 
 export const MIGRATION_MASTER_DATA_ENTITY_TYPES = [
   "dimension",
@@ -49,10 +37,6 @@ export const MIGRATION_GROUP_SCOPED_ENTITY_TYPES = new Set<string>([
   "dimensionValue"
 ]);
 
-// ---------------------------------------------------------------------------
-// Named Refusal Error Codes
-// ---------------------------------------------------------------------------
-
 export const MIGRATION_REFUSAL_CODES = [
   "MigrationPayloadConflict",
   "MigrationCrosswalkConflict",
@@ -70,32 +54,7 @@ export const MIGRATION_REFUSAL_CODES = [
 
 export type MigrationRefusalCode = (typeof MIGRATION_REFUSAL_CODES)[number];
 
-export type MigrationErrorCategory = "validation" | "conflict" | "rule";
-
-export const MIGRATION_REFUSAL_CATEGORY: Record<
-  MigrationRefusalCode,
-  MigrationErrorCategory
-> = {
-  MigrationPayloadConflict: "conflict",
-  MigrationCrosswalkConflict: "conflict",
-  StaleConfirmation: "conflict",
-  MigrationBatchInvalid: "validation",
-  MigrationDependencyMissing: "validation",
-  AccountImportBlocked: "rule",
-  HistoricalTrialBalanceMismatch: "rule",
-  MigrationClearingUnbalanced: "rule",
-  BankOpeningReconciliationMismatch: "rule",
-  CutoverDateInvalid: "validation",
-  AlreadyActivated: "rule",
-  PeriodClosed: "rule"
-};
-
-// ---------------------------------------------------------------------------
-// Source Namespace & Lock Key Helpers
-// ---------------------------------------------------------------------------
-
 const SOURCE_SYSTEM_PATTERN = /^[a-zA-Z0-9._-]+$/;
-const SHA256_HEX_PATTERN = /^[a-f0-9]{64}$/;
 
 /**
  * Canonical `externalIntegrationMapping.integration` value isolating every
@@ -169,10 +128,6 @@ export function migrationCheckpointEntityId(
   return `chk:${entityType}:${batchId}`;
 }
 
-// ---------------------------------------------------------------------------
-// Canonical Source-Independent Envelope Schemas
-// ---------------------------------------------------------------------------
-
 /** Validate an ISO calendar date (`YYYY-MM-DD`) without JavaScript `Date`. */
 export function isValidIsoCalendarDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -183,98 +138,12 @@ export function isValidIsoCalendarDate(value: string): boolean {
   }
 }
 
-export const migrationIsoDateSchema = z
-  .string()
-  .trim()
-  .refine(isValidIsoCalendarDate, "Expected an ISO YYYY-MM-DD calendar date");
-
-export const migrationDimensionTagSchema = z.object({
-  dimensionKey: z.string().trim().min(1).max(128),
-  valueKey: z.string().trim().min(1).max(128)
-});
-
-export type MigrationDimensionTag = z.infer<typeof migrationDimensionTagSchema>;
-
-export const migrationSupportingRefSchema = z.object({
-  refType: z.string().trim().min(1).max(64),
-  refId: z.string().trim().min(1).max(256),
-  label: z.string().trim().max(256).optional()
-});
-
-export type MigrationSupportingRef = z.infer<
-  typeof migrationSupportingRefSchema
->;
-
-export const migrationSourceEnvelopeSchema = z.object({
-  sourceSystem: z
-    .string()
-    .trim()
-    .min(1)
-    .max(64)
-    .regex(
-      SOURCE_SYSTEM_PATTERN,
-      "sourceSystem may contain only letters, digits, '.', '_' and '-'"
-    ),
-  sourceCompanyId: z.string().trim().min(1).max(128),
-  snapshotId: z.string().trim().min(1).max(128),
-  batchId: z.string().trim().min(1).max(128).optional(),
-  sourceRevision: z.string().trim().min(1).max(128).optional(),
-  extractedAt: z.string().trim().min(1).max(64).optional()
-});
-
-export type MigrationSourceEnvelope = z.infer<
-  typeof migrationSourceEnvelopeSchema
->;
-
-export const migrationRowEnvelopeBaseSchema = z.object({
-  externalId: z.string().trim().min(1).max(256),
-  sourceObjectType: z.string().trim().min(1).max(128).optional(),
-  parentExternalId: z.string().trim().min(1).max(256).optional(),
-  sourceRevision: z.string().trim().min(1).max(128).optional(),
-  payloadDigest: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .regex(SHA256_HEX_PATTERN, "payloadDigest must be a 64-char SHA-256 hex")
-    .optional(),
-  allowDuplicateExternalId: z.boolean().optional(),
-  crosswalkKey: z.string().trim().min(1).max(128).optional(),
-  originalDate: migrationIsoDateSchema.optional(),
-  postingDate: migrationIsoDateSchema.optional(),
-  period: z.string().trim().min(1).max(32).optional(),
-  currencyCode: z.string().trim().length(3).toUpperCase().optional(),
-  exchangeRate: z.number().positive().finite().optional(),
-  quantity: z.number().finite().optional(),
-  unitOfMeasureCode: z.string().trim().min(1).max(32).optional(),
-  amount: z.number().finite().optional(),
-  dimensions: z.array(migrationDimensionTagSchema).max(32).optional(),
-  supportingReferences: z.array(migrationSupportingRefSchema).max(32).optional()
-});
-
-export type MigrationRowEnvelopeBase = z.infer<
-  typeof migrationRowEnvelopeBaseSchema
->;
-
-/** Factory building a typed batch envelope schema for any Task 12/13 importer. */
-export function createMigrationBatchEnvelopeSchema<
-  TRowSchema extends z.ZodTypeAny
->(rowSchema: TRowSchema) {
-  return migrationSourceEnvelopeSchema.extend({
-    dryRun: z.boolean(),
-    confirmationToken: z
-      .string()
-      .trim()
-      .min(1)
-      .max(MIGRATION_CONFIRMATION_TOKEN_MAX_LENGTH)
-      .optional(),
-    updateOnNewRevision: z.boolean().optional(),
-    rows: z.array(rowSchema)
-  });
-}
-
-// ---------------------------------------------------------------------------
-// Digest & Batch Limit Helpers
-// ---------------------------------------------------------------------------
+export type MigrationDimensionTag = { dimensionKey: string; valueKey: string };
+export type MigrationSupportingRef = {
+  refType: string;
+  refId: string;
+  label?: string;
+};
 
 /** Canonical SHA-256 hex digest using code-unit-sorted JSON keys. */
 export function computeMigrationPayloadDigest(payload: unknown): string {
@@ -429,10 +298,6 @@ export function validateMigrationBatchLimits(
   return { ok: true };
 }
 
-// ---------------------------------------------------------------------------
-// HMAC-SHA256 Confirmation Tokens
-// ---------------------------------------------------------------------------
-
 export type MigrationConfirmationScope = {
   operation: string;
   companyId: string;
@@ -567,12 +432,9 @@ export function verifyMigrationConfirmationToken(
   };
 }
 
-// ---------------------------------------------------------------------------
-// Provenance & Checkpoint Metadata Shapes (`externalIntegrationMapping.metadata`)
-// ---------------------------------------------------------------------------
-
 export type MigrationMappingProvenance = {
   version: 1;
+  supersededRevisions?: string[];
   sourceSystem: string;
   sourceCompanyId: string;
   snapshotId: string;
@@ -612,6 +474,11 @@ export function parseMigrationMappingMetadata(
         ? record.sourceObjectType
         : "",
     sourceRevision: record.sourceRevision,
+    supersededRevisions: Array.isArray(record.supersededRevisions)
+      ? record.supersededRevisions.filter(
+          (id): id is string => typeof id === "string"
+        )
+      : undefined,
     parentExternalId:
       typeof record.parentExternalId === "string"
         ? record.parentExternalId
@@ -641,10 +508,6 @@ export function buildMigrationMappingMetadata(
   };
 }
 
-// ---------------------------------------------------------------------------
-// Pure Row Disposition & Batch Summary Planner
-// ---------------------------------------------------------------------------
-
 export type MigrationRowDisposition =
   | "create"
   | "skip"
@@ -661,6 +524,7 @@ export type ExistingMigrationMapping = {
   payloadDigest: string | null;
   crosswalkKey: string | null;
   entityExists: boolean;
+  supersededRevisions?: string[];
 };
 
 export type MigrationPlannerRowInput = {
@@ -750,7 +614,6 @@ export function planMigrationBatchRows(args: {
       allowDuplicateExternalId: row.allowDuplicateExternalId
     };
 
-    // 1. Caller-supplied payloadDigest verification
     if (
       row.suppliedPayloadDigest &&
       row.suppliedPayloadDigest !== row.payloadDigest
@@ -765,7 +628,6 @@ export function planMigrationBatchRows(args: {
       continue;
     }
 
-    // 2. Domain validation / dependency ordering check
     if (row.domainIssue) {
       planned.push({
         ...base,
@@ -777,7 +639,6 @@ export function planMigrationBatchRows(args: {
       continue;
     }
 
-    // 3. Crosswalk configuration & intra-batch duplicate detection
     const previousMode = seenExternalMode.get(row.externalId);
     if (
       previousMode !== undefined &&
@@ -831,130 +692,64 @@ export function planMigrationBatchRows(args: {
       seenCrosswalkKeys.add(compositeKey);
     }
 
-    // 4. Compare against existing live mappings in DB
     const liveMappings = (
       existingByExternalId.get(row.externalId) ?? []
     ).filter((m) => m.entityExists);
 
-    if (!row.allowDuplicateExternalId) {
-      if (liveMappings.some((m) => m.allowDuplicateExternalId)) {
-        planned.push({
-          ...base,
-          disposition: "conflict",
-          entityId: null,
-          code: "MigrationCrosswalkConflict",
-          reason: `ExternalId "${row.externalId}" is already mapped as a many-to-one crosswalk (allowDuplicateExternalId=true).`
-        });
-        continue;
-      }
-
-      const existing = liveMappings[0];
-      if (existing) {
-        const existingRevision = existing.sourceRevision ?? "1";
-        if (
-          existing.payloadDigest !== null &&
-          existing.payloadDigest === row.payloadDigest
-        ) {
-          planned.push({
-            ...base,
-            disposition: "skip",
-            entityId: existing.entityId,
-            code: null,
-            reason: null
-          });
-          continue;
-        }
-        if (existingRevision === row.sourceRevision) {
-          planned.push({
-            ...base,
-            disposition: "conflict",
-            entityId: existing.entityId,
-            code: "MigrationPayloadConflict",
-            reason: `Conflicting payload digest for externalId "${row.externalId}" at sourceRevision "${row.sourceRevision}".`
-          });
-          continue;
-        }
-        if (updateOnNewRevision) {
-          planned.push({
-            ...base,
-            disposition: "update",
-            entityId: existing.entityId,
-            code: null,
-            reason: null
-          });
-          continue;
-        }
-        planned.push({
-          ...base,
-          disposition: "conflict",
-          entityId: existing.entityId,
-          code: "MigrationPayloadConflict",
-          reason: `ExternalId "${row.externalId}" is already mapped at sourceRevision "${existingRevision}" with a different payload; pass updateOnNewRevision=true to advance revisions.`
-        });
-        continue;
-      }
-    } else {
-      if (liveMappings.some((m) => !m.allowDuplicateExternalId)) {
-        planned.push({
-          ...base,
-          disposition: "conflict",
-          entityId: null,
-          code: "MigrationCrosswalkConflict",
-          reason: `ExternalId "${row.externalId}" is already mapped uniquely (allowDuplicateExternalId=false) and cannot accept many-to-one crosswalks.`
-        });
-        continue;
-      }
-
-      const existingCrosswalk = liveMappings.find(
-        (m) => m.crosswalkKey === crosswalkKey
+    if (
+      liveMappings.some(
+        (m) => m.allowDuplicateExternalId !== row.allowDuplicateExternalId
+      )
+    ) {
+      planned.push({
+        ...base,
+        disposition: "conflict",
+        entityId: null,
+        code: "MigrationCrosswalkConflict",
+        reason: `ExternalId "${row.externalId}" is already mapped with a different crosswalk mode.`
+      });
+      continue;
+    }
+    const existing = row.allowDuplicateExternalId
+      ? liveMappings.find((m) => m.crosswalkKey === crosswalkKey)
+      : liveMappings[0];
+    if (existing) {
+      const mapped = { ...base, entityId: existing.entityId };
+      // Source revisions can be opaque. A retired revision must never overwrite its successor.
+      const retired = existing.supersededRevisions?.includes(
+        row.sourceRevision
       );
-      if (existingCrosswalk) {
-        const existingRevision = existingCrosswalk.sourceRevision ?? "1";
-        if (
-          existingCrosswalk.payloadDigest !== null &&
-          existingCrosswalk.payloadDigest === row.payloadDigest
-        ) {
-          planned.push({
-            ...base,
-            disposition: "skip",
-            entityId: existingCrosswalk.entityId,
-            code: null,
-            reason: null
-          });
-          continue;
-        }
-        if (existingRevision === row.sourceRevision) {
-          planned.push({
-            ...base,
-            disposition: "conflict",
-            entityId: existingCrosswalk.entityId,
-            code: "MigrationPayloadConflict",
-            reason: `Conflicting payload digest for crosswalk "${row.externalId}" (${crosswalkKey}) at sourceRevision "${row.sourceRevision}".`
-          });
-          continue;
-        }
-        if (updateOnNewRevision) {
-          planned.push({
-            ...base,
-            disposition: "update",
-            entityId: existingCrosswalk.entityId,
-            code: null,
-            reason: null
-          });
-          continue;
-        }
+      if (existing.payloadDigest === row.payloadDigest) {
         planned.push({
-          ...base,
-          disposition: "conflict",
-          entityId: existingCrosswalk.entityId,
-          code: "MigrationPayloadConflict",
-          reason: `Crosswalk "${row.externalId}" (${crosswalkKey}) is already mapped at sourceRevision "${existingRevision}" with a different payload.`
+          ...mapped,
+          disposition: "skip",
+          code: null,
+          reason: null
         });
-        continue;
+      } else if (
+        updateOnNewRevision &&
+        !retired &&
+        (existing.sourceRevision ?? "1") !== row.sourceRevision
+      ) {
+        planned.push({
+          ...mapped,
+          disposition: "update",
+          code: null,
+          reason: null
+        });
+      } else {
+        planned.push({
+          ...mapped,
+          disposition: "conflict",
+          code: "MigrationPayloadConflict",
+          reason: retired
+            ? `Source revision "${row.sourceRevision}" for "${row.externalId}" has already been superseded.`
+            : `Conflicting payload digest for externalId "${row.externalId}" at sourceRevision "${row.sourceRevision}".`
+        });
       }
+      continue;
     }
 
-    // 5. Natural-key conflict with an unmapped existing Carbon record
     if (row.naturalKeyConflict) {
       planned.push({
         ...base,

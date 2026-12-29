@@ -419,7 +419,7 @@ export function buildHistoricalHandoverLines(args: {
       description: HISTORICAL_RECLASS_DESCRIPTION,
       documentType: null,
       documentId: null,
-      documentLineReference: null,
+      documentLineReference: `historical-reclass:${accountId}`,
       quantity: null
     });
     lines.push({

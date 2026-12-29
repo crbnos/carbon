@@ -4291,7 +4291,7 @@ export const migrationMasterDataEntityTypes = [
   "item"
 ] as const satisfies readonly MigrationMasterDataEntityType[];
 
-const migrationIsoDateField = z
+export const migrationIsoDateField = z
   .string()
   .trim()
   .refine(isMigrationIsoDate, "Expected an ISO YYYY-MM-DD calendar date");
@@ -4368,7 +4368,7 @@ export type MigrationMasterDataRowInput = z.infer<
   typeof migrationMasterDataRowEnvelopeValidator
 >;
 
-export const importMasterDataBatchValidator = z.object({
+const migrationSourceFields = {
   sourceSystem: z
     .string()
     .trim()
@@ -4377,25 +4377,45 @@ export const importMasterDataBatchValidator = z.object({
     .regex(
       /^[a-zA-Z0-9._-]+$/,
       "sourceSystem may contain only letters, digits, '.', '_' and '-'"
-    )
-    .describe("Source ERP slug (e.g. 'sage50-us-2026', 'netsuite-qbd-2026')."),
-  sourceCompanyId: z
-    .string()
-    .trim()
-    .min(1)
-    .max(128)
-    .describe(
-      "Source ERP company identifier preserved as text (isolated in integration namespace)."
     ),
-  snapshotId: z
-    .string()
-    .trim()
-    .min(1)
-    .max(128)
-    .describe("Frozen source snapshot identifier."),
+  sourceCompanyId: z.string().trim().min(1).max(128),
+  snapshotId: z.string().trim().min(1).max(128),
   batchId: z.string().trim().min(1).max(128).optional(),
   sourceRevision: z.string().trim().min(1).max(128).optional(),
   extractedAt: z.string().trim().min(1).max(64).optional(),
+  confirmationToken: z.string().trim().min(1).max(512).optional()
+};
+
+export function openingMigrationFields(cutoverDescription: string) {
+  return {
+    ...migrationSourceFields,
+    cutoverDate: migrationIsoDateField.optional().describe(cutoverDescription),
+    dryRun: z
+      .boolean()
+      .describe(
+        "True for a side-effect-free preview returning dispositions and confirmationToken; false to commit atomically."
+      )
+  };
+}
+
+export const migrationBatchFields = {
+  ...migrationSourceFields,
+  sourceSystem: migrationSourceFields.sourceSystem.describe(
+    "Source ERP slug (e.g. 'sage50-us-2026', 'netsuite-qbd-2026')."
+  ),
+  sourceCompanyId: migrationSourceFields.sourceCompanyId.describe(
+    "Source ERP company identifier preserved as text (isolated in integration namespace)."
+  ),
+  snapshotId: migrationSourceFields.snapshotId.describe(
+    "Frozen source snapshot identifier."
+  ),
+  confirmationToken: migrationSourceFields.confirmationToken.describe(
+    "Optional HMAC confirmation token from a prior dryRun preview; when supplied, stale state changes are refused with StaleConfirmation."
+  )
+};
+
+export const importMasterDataBatchValidator = z.object({
+  ...migrationBatchFields,
   entityType: z
     .enum(migrationMasterDataEntityTypes)
     .describe("Master data entity type carried by every row in this batch."),
@@ -4403,15 +4423,6 @@ export const importMasterDataBatchValidator = z.object({
     .boolean()
     .describe(
       "True for a side-effect-free preview returning row dispositions and a confirmationToken; false to commit atomically."
-    ),
-  confirmationToken: z
-    .string()
-    .trim()
-    .min(1)
-    .max(512)
-    .optional()
-    .describe(
-      "Optional HMAC confirmation token from a prior dryRun preview; when supplied, stale state changes are refused with StaleConfirmation."
     ),
   updateOnNewRevision: z
     .boolean()

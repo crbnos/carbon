@@ -484,6 +484,38 @@ describe("planMigrationBatchRows", () => {
     expect(mixed.blockingCode).toBe("MigrationCrosswalkConflict");
   });
 
+  it.each([null, "north"])(
+    "rejects superseded opaque revisions for crosswalk %s",
+    (crosswalkKey) => {
+      const entry = {
+        externalId: "00101",
+        crosswalkKey,
+        allowDuplicateExternalId: crosswalkKey !== null
+      };
+      const current = {
+        ...entry,
+        id: "map_1",
+        entityId: "cust_1",
+        entityExists: true,
+        sourceRevision: "alpha",
+        supersededRevisions: ["beta"],
+        payloadDigest: digestB
+      };
+      const plan = planMigrationBatchRows({
+        rows: [
+          { ...entry, index: 0, sourceRevision: "beta", payloadDigest: digestA }
+        ],
+        existingByExternalId: new Map([[entry.externalId, [current]]]),
+        payloadBytes: 100,
+        updateOnNewRevision: true
+      });
+      expect(plan.rows[0]).toMatchObject({
+        disposition: "conflict",
+        code: "MigrationPayloadConflict"
+      });
+    }
+  );
+
   it("refuses silent overwrite across revisions unless updateOnNewRevision is true, and verifies supplied digests", () => {
     const existing = new Map<string, ExistingMigrationMapping[]>([
       [

@@ -209,12 +209,7 @@ async function setupVerifiedCurrentDayVariance(db: Db) {
   return f;
 }
 
-async function seedStandardCostJob(
-  f: Company,
-  unitPrice: number,
-  standardCost = 10
-) {
-  await stampCutover(f);
+async function setStandardCost(f: Company, standardCost: number) {
   await seedBatch(f, (trx) =>
     trx
       .updateTable("itemCost")
@@ -223,6 +218,10 @@ async function seedStandardCostJob(
       .where("itemId", "=", f.assemblyId)
       .execute()
   );
+}
+
+async function postStandardCostJob(f: Company, unitPrice: number) {
+  await setStandardCost(f, 10);
   const order = await outsideProcessingOrder(f, {
     thenInHouse: true,
     unitPrice
@@ -754,10 +753,9 @@ test.for([
 ])(
   "standard-cost job with actual unit cost $unitPrice vs 10 standard sets eligibility=$expectedAllowed",
   async ({ unitPrice, expectedAllowed }, { company: f, db, client }) => {
-    const order = await seedStandardCostJob(f, unitPrice, 10);
-    // Live standard-cost receipts now book at standard cost after the Task 6
-    // fix; simulate pre-fix books recording actual cost so the M3 guard is
-    // still proven against historically affected data.
+    await stampCutover(f);
+    const order = await postStandardCostJob(f, unitPrice);
+    // Simulate an older output layer that recorded actual cost at receipt.
     if (!expectedAllowed) {
       await db
         .updateTable("costLedger")
@@ -804,6 +802,81 @@ test.for([
     }
   }
 );
+
+test("a missing inventory debit blocks reconciliation even if the layer matches the current standard", async ({
+  company: f,
+  db
+}) => {
+  await stampCutover(f);
+  const order = await postStandardCostJob(f, 10);
+  // A layer from another transaction cannot borrow the original receipt's debit.
+  await db
+    .updateTable("costLedger")
+    .set({ createdAt: sql`"createdAt" + INTERVAL '1 minute'` })
+    .where("companyId", "=", f.companyId)
+    .where("documentId", "=", order.jobId)
+    .where("documentType", "=", "Job Receipt")
+    .where("itemLedgerType", "=", "Output")
+    .execute();
+  expect(
+    await getInventoryReconciliationEligibility(db, f.companyId, f.today)
+  ).toMatchObject({
+    allowed: false,
+    code: "STANDARD_COST_JOB_MISMATCH",
+    standardCostMismatchCount: 1
+  });
+});
+
+test("each same-day receipt uses its original standard even when errors cancel across the job", async ({
+  company: f,
+  db,
+  client
+}) => {
+  await stampCutover(f);
+  await setStandardCost(f, 10);
+  const order = await outsideProcessingOrder(f, {
+    thenInHouse: true,
+    unitPrice: 12
+  });
+  await receive(f, order.purchaseOrderId, 10);
+  const ctx = operationContext(f, client, USER);
+  const job = { jobId: order.jobId, locationId: f.locationId };
+  (
+    await completeJobOp(ctx, {
+      ...job,
+      quantityComplete: 5,
+      completionMode: "partial"
+    })
+  ).unwrap();
+  await setStandardCost(f, 18);
+  (
+    await completeJobOp(ctx, {
+      ...job,
+      quantityComplete: 10,
+      completionMode: "final"
+    })
+  ).unwrap();
+  expect(
+    await getInventoryReconciliationEligibility(db, f.companyId, f.today)
+  ).toEqual({ allowed: true, companyToday: f.today });
+
+  // Both receipts still add to $140, but the first is $20 high and the second $20 low.
+  await db
+    .updateTable("costLedger")
+    .set({ cost: 70 })
+    .where("companyId", "=", f.companyId)
+    .where("documentId", "=", order.jobId)
+    .where("documentType", "=", "Job Receipt")
+    .where("itemLedgerType", "=", "Output")
+    .execute();
+  expect(
+    await getInventoryReconciliationEligibility(db, f.companyId, f.today)
+  ).toMatchObject({
+    allowed: false,
+    code: "STANDARD_COST_JOB_MISMATCH",
+    standardCostMismatchCount: 1
+  });
+});
 
 test("verified current-day control creates one balanced draft, ignores unrelated manual drafts, and blocks duplicate drafts", async ({
   db,
@@ -1089,7 +1162,7 @@ async function inventoryValuationForItem(
 }
 
 async function shipPartsQuantity(
-  f: UnbookedCompany,
+  f: UnbookedCompany | Company,
   {
     key,
     itemId = f.partId,
@@ -1448,6 +1521,27 @@ test("M2 LIFO preserve mode relieves the newest $60 tier first ($60 COGS, $40 in
   expect(await inventoryValuationForItem(db, f.companyId, f.partId)).toBe(40);
 });
 
+// Historical layers can lack a source document. Live postings require its ID.
+function importedCostLayer(layer: {
+  companyId: string;
+  itemId: string;
+  itemLedgerType: "Purchase" | "Positive Adjmt.";
+  postingDate: string;
+  createdAt?: string;
+  trackedEntityId?: string;
+  quantity: number;
+  cost: number;
+}): ReturnType<typeof buildCostLedgerRow> {
+  return {
+    ...layer,
+    costLedgerType: "Direct Cost",
+    adjustment: false,
+    documentType: null,
+    documentId: null,
+    remainingQuantity: layer.quantity
+  };
+}
+
 test("M2 preserves deterministic same-day tie ordering via sourceOrder and refuses ambiguous same-day ties", async ({
   db
 }) => {
@@ -1460,34 +1554,24 @@ test("M2 preserves deterministic same-day tie ordering via sourceOrder and refus
     const insertedLayers = await trx
       .insertInto("costLedger")
       .values([
-        {
-          ...buildCostLedgerRow({
-            entryType: "Purchase",
-            documentType: null,
-            documentId: null,
-            itemId: ordered.partId,
-            postingDate: ordered.beforeCutover,
-            quantity: 5,
-            cost: 60,
-            trackedEntityId: null,
-            companyId: ordered.companyId
-          }),
+        importedCostLayer({
+          itemLedgerType: "Purchase",
+          itemId: ordered.partId,
+          postingDate: ordered.beforeCutover,
+          quantity: 5,
+          cost: 60,
+          companyId: ordered.companyId,
           createdAt: tiedTimestamp
-        },
-        {
-          ...buildCostLedgerRow({
-            entryType: "Purchase",
-            documentType: null,
-            documentId: null,
-            itemId: ordered.partId,
-            postingDate: ordered.beforeCutover,
-            quantity: 5,
-            cost: 40,
-            trackedEntityId: null,
-            companyId: ordered.companyId
-          }),
+        }),
+        importedCostLayer({
+          itemLedgerType: "Purchase",
+          itemId: ordered.partId,
+          postingDate: ordered.beforeCutover,
+          quantity: 5,
+          cost: 40,
+          companyId: ordered.companyId,
           createdAt: tiedTimestamp
-        }
+        })
       ])
       .returning("id")
       .execute();
@@ -1716,34 +1800,26 @@ test("M2 preserves serial-tracked cost layers and relieves each serial unit at i
     await trx
       .insertInto("costLedger")
       .values([
-        {
-          ...buildCostLedgerRow({
-            entryType: "Positive Adjmt.",
-            documentType: null,
-            documentId: null,
-            itemId: serialItemId,
-            postingDate: f.beforeCutover,
-            quantity: 1,
-            cost: 100,
-            trackedEntityId: sn1Id,
-            companyId: f.companyId
-          }),
+        importedCostLayer({
+          itemLedgerType: "Positive Adjmt.",
+          itemId: serialItemId,
+          postingDate: f.beforeCutover,
+          quantity: 1,
+          cost: 100,
+          trackedEntityId: sn1Id,
+          companyId: f.companyId,
           createdAt: `${f.beforeCutover}T08:00:00.000Z`
-        },
-        {
-          ...buildCostLedgerRow({
-            entryType: "Positive Adjmt.",
-            documentType: null,
-            documentId: null,
-            itemId: serialItemId,
-            postingDate: f.beforeCutover,
-            quantity: 1,
-            cost: 250,
-            trackedEntityId: sn2Id,
-            companyId: f.companyId
-          }),
+        }),
+        importedCostLayer({
+          itemLedgerType: "Positive Adjmt.",
+          itemId: serialItemId,
+          postingDate: f.beforeCutover,
+          quantity: 1,
+          cost: 250,
+          trackedEntityId: sn2Id,
+          companyId: f.companyId,
           createdAt: `${f.beforeCutover}T08:05:00.000Z`
-        }
+        })
       ])
       .execute();
   });
@@ -2826,10 +2902,9 @@ test("M3 historical invoice price adjustment appears only on and after the invoi
   ).toMatchObject({ subledgerValue: 125, glBalance: 125, variance: 0 });
 });
 
-test("M3 historical Standard-cost valuation is unaffected by later standardCost updates", async ({
+test("a later standard changes current valuation without blocking current or historical reconciliation", async ({
   company: f,
-  db,
-  client
+  db
 }) => {
   const dates = historicalMonthsFor(f.today);
   await seedBatch(f, async (trx) => {
@@ -2879,112 +2954,14 @@ test("M3 historical Standard-cost valuation is unaffected by later standardCost 
         }
       ])
       .execute();
-    await trx
-      .updateTable("itemCost")
-      .set({ costingMethod: "Standard", standardCost: 10 })
-      .where("companyId", "=", f.companyId)
-      .where("itemId", "=", f.assemblyId)
-      .execute();
   });
 
-  // On p1Early: complete & close Standard-cost job producing 10 @ $10 std (actual $12 -> $20 variance).
-  await postedOnDate(f, dates.p1Early, async () => {
-    const order = await outsideProcessingOrder(f, {
-      thenInHouse: true,
-      unitPrice: 12
-    });
-    await receive(f, order.purchaseOrderId, 10);
-    expect(
-      (
-        await completeJobOp(operationContext(f, client, USER), {
-          jobId: order.jobId,
-          quantityComplete: 10,
-          locationId: f.locationId
-        })
-      ).unwrap().warning
-    ).toBeFalsy();
-    expect(
-      (
-        await closeJobOp(operationContext(f, client, USER), {
-          jobId: order.jobId
-        })
-      ).unwrap().warning
-    ).toBeFalsy();
-  });
-
-  // On p1Late: ship 4 finished goods units at $10 standard (-$40).
-  await postedOnDate(f, dates.p1Late, async () => {
-    const customerId = `${f.prefix}-std-cust`;
-    const salesOrderId = `${f.prefix}-std-so`;
-    await seedBatch(f, async (trx) => {
-      await trx
-        .insertInto("customer")
-        .values({
-          id: customerId,
-          readableId: `${f.prefix}-STD-CUST`,
-          name: "Standard Customer",
-          companyId: f.companyId
-        })
-        .execute();
-      await trx
-        .insertInto("salesOrder")
-        .values({
-          id: salesOrderId,
-          salesOrderId: "SO-STD",
-          customerId,
-          currencyCode: "USD",
-          exchangeRate: 1,
-          locationId: f.locationId,
-          companyId: f.companyId,
-          createdBy: USER
-        })
-        .execute();
-      await trx
-        .insertInto("salesOrderShipment")
-        .values({ id: salesOrderId, companyId: f.companyId })
-        .execute();
-      await trx
-        .insertInto("salesOrderLine")
-        .values({
-          salesOrderId,
-          salesOrderLineType: "Part",
-          itemId: f.assemblyId,
-          saleQuantity: 4,
-          unitPrice: 25,
-          methodType: "Pull from Inventory",
-          unitOfMeasureCode: "EA",
-          locationId: f.locationId,
-          companyId: f.companyId,
-          createdBy: USER
-        })
-        .execute();
-    });
-    const shipment = unwrap(
-      await invokeCreate(handlesOf(f.ctx), {
-        type: "shipmentFromSalesOrder",
-        salesOrderId,
-        locationId: f.locationId
-      })
-    );
-    unwrap(
-      await invokePosting(
-        handlesOf(f.ctx),
-        "post-shipment",
-        { type: "post", shipmentId: shipment.id },
-        postShipment
-      )
-    );
-  });
-
-  // On today: raise standardCost from $10 to $18!
-  await seedBatch(f, (trx) =>
-    trx
-      .updateTable("itemCost")
-      .set({ standardCost: 18 })
-      .where("companyId", "=", f.companyId)
-      .where("itemId", "=", f.assemblyId)
-      .execute()
+  await postedOnDate(f, dates.p1Early, () => postStandardCostJob(f, 12));
+  await postedOnDate(f, dates.p1Late, () =>
+    shipPartsQuantity(f, { key: "std", itemId: f.assemblyId, quantity: 4 })
   );
+  // A new standard revalues the six remaining units. It cannot change prior receipts.
+  await setStandardCost(f, 18);
 
   // Historical dates MUST keep $10 standard cost and $0 FG variance.
   expect(await valuationSumAsOf(db, f.companyId, dates.p1Early)).toEqual({
@@ -3016,6 +2993,12 @@ test("M3 historical Standard-cost valuation is unaffected by later standardCost 
     qty: 6,
     total: 108
   });
+  expect(
+    await getInventoryReconciliationEligibility(db, f.companyId, f.today)
+  ).toEqual({ allowed: true, companyToday: f.today });
+  expect(
+    (await tieOutByAccount(db, f.companyId, f.today)).get("finishedGoods")
+  ).toMatchObject({ subledgerValue: 108, glBalance: 60, variance: 48 });
 });
 
 test("M3 historical Average-cost valuation reproduces the moving average at each past date", async ({
@@ -3379,13 +3362,10 @@ test("M3 complete valuation and tie-out handle over 1,000 detail rows without Po
         .insertInto("costLedger")
         .values(
           slice.map((itemId) =>
-            buildCostLedgerRow({
-              entryType: "Purchase",
-              documentType: null,
-              documentId: null,
+            importedCostLayer({
+              itemLedgerType: "Purchase",
               itemId,
               postingDate: dates.p1Early,
-              trackedEntityId: null,
               quantity: 2,
               cost: 20,
               companyId: f.companyId
@@ -3460,13 +3440,10 @@ test("M3 complete valuation and tie-out handle over 1,000 detail rows without Po
       .insertInto("costLedger")
       .values(
         laterSlice.map((itemId) =>
-          buildCostLedgerRow({
-            entryType: "Purchase",
-            documentType: null,
-            documentId: null,
+          importedCostLayer({
+            itemLedgerType: "Purchase",
             itemId,
             postingDate: f.today,
-            trackedEntityId: null,
             quantity: 2,
             cost: 100,
             companyId: f.companyId

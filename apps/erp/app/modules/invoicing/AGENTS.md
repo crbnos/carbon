@@ -31,6 +31,7 @@ cd apps/erp && pnpm exec vitest list app/modules/invoicing
 
 ## Where to start reading
 
+- Before activation, `importOpenReceivables` and `importOpenPayables` apply partial settlements at invoice rates. See `tests/integration/platform/migration-http.test.ts`.
 - Posting and its claim: `postSalesInvoice`, `postPurchaseInvoice` in `invoicing.server.ts`.
 - What a payment may apply to, per payee: `replaceInvoiceSettlements` (`invoicing.server.ts`).
 - The payment journal, its locks: `postPaymentTransaction` (`invoicing.service.ts`).
@@ -42,7 +43,7 @@ cd apps/erp && pnpm exec vitest list app/modules/invoicing
 
 ## Domain terms
 
-- Partially Paid, Overdue — never stored by Carbon. The `salesInvoices` and `purchaseInvoices` views derive them from `invoiceSettlement`. A payment is the only way an invoice becomes paid here. An accounting provider pull may store Paid; the views then show Paid with a zero balance.
+- The `salesInvoices` and `purchaseInvoices` views derive Partially Paid and Overdue from `invoiceSettlement`. Payments mark invoices Paid. Provider imports can store Paid with a zero balance.
 - Memo direction — Credit or Debit, chosen apart from the party. A customer memo can be a Debit and a supplier memo a Credit. The readable id comes from the `creditMemo` or `debitMemo` sequence, by direction.
 - Memo amount — `memo.amount` is the gross, the amount that moves AR or AP. `memo.taxAmount` is the tax inside it. The server works tax out from the net and the code's rate; it never takes tax from a client or from a gross.
 - Settlement currencies — on `invoiceSettlement`, `appliedAmount`, `discountAmount` and `writeOffAmount` are company base currency. `sourceAmount` is the funding document's own currency. `fxGainLossAmount` is stored, not generated: the base carrying value the funding source releases less `appliedAmount` when cash comes in, the reverse when it goes out, positive a gain (`calculateSettlementFx`, called with `isAR: cashIn`).
@@ -57,9 +58,9 @@ cd apps/erp && pnpm exec vitest list app/modules/invoicing
 
 ## Never
 
-- Write an invoice, memo, payment, charge or reimbursement status directly. Post and void through the operations in `invoicing.server.ts`.
+- Change an invoice, memo, payment, charge or reimbursement status directly. Post and void through the operations in `invoicing.server.ts`.
 - Derive `memo.direction` from the party, or set `Partially Paid` or `Overdue`.
-- Write `fxGainLossAmount`, or mix up `appliedAmount` (base currency) and `sourceAmount` (document currency). Convert with `toBaseAmount` and `toDocumentAmount`.
+- Assume zero `fxGainLossAmount` across rates. Convert with `toBaseAmount` and `toDocumentAmount`.
 - Delete a purchase invoice or line with anything but `deletePurchaseInvoiceReleasingLeases` and `deletePurchaseInvoiceLineReleasingLeases`, or a sales invoice with anything but `deleteSalesInvoiceReleasingRentals`.
 - Add a create path for a charge or a reimbursement.
 - Insert a salesInvoice without an opportunityId: its documents and posted PDF live under {companyId}/opportunity/{opportunityId}/. Mint one in the same transaction, as insertSalesInvoice does.

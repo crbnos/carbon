@@ -103,7 +103,7 @@ const expectedInventoryByAccountRecordSchema = z.record(
 );
 
 const enableAccountingFormValidator = activateAccountingValidator.extend({
-  confirmationToken: zfd.text(z.string().optional()),
+  confirmationToken: zfd.text(z.string().min(1)),
   preservePreCutoverLayers: zfd.checkbox().optional(),
   expectedInventoryTotal: zfd.numeric(z.number().finite().min(0).optional()),
   expectedInventoryByAccount: z.string().optional()
@@ -126,7 +126,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
       getCutoverInventoryPlan(db, {
         companyId,
         cutoverDate,
-        preservePreCutoverLayers: true
+        preservePreCutoverLayers: true,
+        includeResetPreview: true
       })
     ]);
   const { clearing, bankOpening } = openingValidation;
@@ -141,18 +142,20 @@ export async function loader({ request }: LoaderFunctionArgs) {
       account.value
     ])
   );
-  const confirmationToken =
-    readiness.passed && openingValidation.passed
-      ? signCutoverConfirmationToken(serviceContext(auth), {
-          cutoverDate,
-          readinessPassed: readiness.passed,
-          clearing,
-          bankOpening
-        })
-      : null;
+  const ctx = serviceContext(auth);
+  const confirmationFor = (plan: typeof inventoryPlan.plan) =>
+    signCutoverConfirmationToken(ctx, {
+      cutoverDate,
+      readinessPassed: readiness.passed,
+      openingValidation,
+      inventoryPlan: plan
+    });
   return {
     cutoverDate,
-    confirmationToken,
+    preserveToken: confirmationFor(inventoryPlan.plan),
+    resetToken: inventoryPlan.resetPreview
+      ? confirmationFor(inventoryPlan.resetPreview)
+      : null,
     readinessPassed: readiness.passed,
     openItemCount: clearing.items.filter(
       (item) => !AGGREGATE_ITEM_TYPES.has(item.openItemType)
@@ -170,12 +173,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     historicalGl: {
       hasHistoricalGl: clearing.historicalGl.hasHistoricalGl,
       journalCount: clearing.historicalGl.journalCount,
-      periodCount: clearing.historicalGl.periodCount,
-      earliestDate: clearing.historicalGl.earliestDate,
-      latestDate: clearing.historicalGl.latestDate,
-      journalsOnOrAfterCutover: clearing.historicalGl.journalsOnOrAfterCutover,
-      trialBalanceMismatchCount:
-        clearing.historicalTrialBalanceMismatches.length
+      periodCount: clearing.historicalGl.periodCount
     },
     bankOpeningStagedItemCount: bankOpening.stagedItemCount,
     bankOpeningBlockers: bankOpening.blockers,
@@ -185,10 +183,6 @@ export async function loader({ request }: LoaderFunctionArgs) {
       hasLayeredInventory,
       hasImportedOpeningLayers: inventoryPlan.hasImportedOpeningLayers,
       preservedLayerCount: inventoryPlan.plan.summary.preservedLayerCount,
-      preservedSerialLayerCount:
-        inventoryPlan.plan.summary.preservedSerialLayerCount,
-      preservedChildAdjustmentCount:
-        inventoryPlan.plan.summary.preservedChildAdjustmentCount,
       preservationIssues: inventoryPlan.plan.issues
     },
     // In the order the enable journals them.
@@ -231,9 +225,7 @@ export async function action(args: ActionFunctionArgs) {
   const result = await api.accounting.enableAccountingCutover({
     cutoverDate: input.data.cutoverDate,
     confirmation: input.data.confirmation,
-    ...(input.data.confirmationToken
-      ? { confirmationToken: input.data.confirmationToken }
-      : {}),
+    confirmationToken: input.data.confirmationToken,
     preservePreCutoverLayers: Boolean(input.data.preservePreCutoverLayers),
     expectedInventoryTotal: input.data.expectedInventoryTotal,
     expectedInventoryByAccount
@@ -250,7 +242,8 @@ export default function AccountingActivationEnableRoute() {
   const { t, i18n } = useLingui();
   const {
     cutoverDate,
-    confirmationToken,
+    preserveToken,
+    resetToken,
     readinessPassed,
     openItemCount,
     migrationClearingTotal,
@@ -281,14 +274,11 @@ export default function AccountingActivationEnableRoute() {
     : [];
 
   const isClearingZero = isMigrationClearingZero(migrationClearingTotal);
+  const confirmationToken = preservePreCutoverLayers
+    ? preserveToken
+    : resetToken;
   const canEnable =
-    readinessPassed &&
-    isClearingZero &&
-    reconciliationBlockerCount === 0 &&
-    bankOpeningBlockers.length === 0 &&
-    historicalGl.journalsOnOrAfterCutover === 0 &&
-    historicalGl.trialBalanceMismatchCount === 0 &&
-    activePreservationBlockers.length === 0 &&
+    confirmationToken !== null &&
     permissions.has(accountingActivationGate("Edit"));
 
   return (
@@ -563,7 +553,6 @@ export default function AccountingActivationEnableRoute() {
             defaultValues={{
               cutoverDate,
               confirmation: "",
-              confirmationToken: confirmationToken ?? "",
               preservePreCutoverLayers: defaultPreservePreCutoverLayers,
               expectedInventoryTotal: inventory.total,
               expectedInventoryByAccount: inventory.expectedByAccountJson
@@ -571,22 +560,22 @@ export default function AccountingActivationEnableRoute() {
             className="flex w-full max-w-xl flex-col gap-4"
           >
             <Hidden name="cutoverDate" />
-            {confirmationToken && <Hidden name="confirmationToken" />}
+            <Hidden name="confirmationToken" value={confirmationToken ?? ""} />
             <Hidden name="expectedInventoryTotal" />
             <Hidden name="expectedInventoryByAccount" />
+            {inventory.hasImportedOpeningLayers && (
+              <Hidden name="preservePreCutoverLayers" value="on" />
+            )}
             {inventory.hasLayeredInventory &&
               (inventory.hasImportedOpeningLayers ? (
-                <>
-                  <Hidden name="preservePreCutoverLayers" value="on" />
-                  <BooleanField
-                    name="preservePreCutoverLayersDisplay"
-                    label={t`Preserve pre-cutover FIFO, LIFO, and serial cost layers`}
-                    description={t`Required for imported historical opening cost layers so post-cutover COGS relieves exact historical tiers.`}
-                    value={true}
-                    isDisabled
-                    bordered
-                  />
-                </>
+                <BooleanField
+                  name="preservePreCutoverLayersDisplay"
+                  label={t`Preserve pre-cutover FIFO, LIFO, and serial cost layers`}
+                  description={t`Required for imported historical opening cost layers so post-cutover COGS relieves exact historical tiers.`}
+                  value={true}
+                  isDisabled
+                  bordered
+                />
               ) : (
                 <BooleanField
                   name="preservePreCutoverLayers"

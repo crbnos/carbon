@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { createJob, USER, seedBatch } from "@tests/helpers/company";
+import { stockPart } from "@tests/helpers/documents";
 import { backendPid, waitUntilBlocked } from "@tests/helpers/row-lock-race";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
@@ -157,35 +158,7 @@ test("concurrent partial and final completions with backflushed materials leave 
 }) => {
   const connA = await connect();
   const connB = await connect();
-  await seedBatch(company, async (trx) => {
-    await trx
-      .insertInto("itemLedger")
-      .values({
-        entryType: "Positive Adjmt.",
-        documentType: "Inventory Receipt",
-        itemId: company.partId,
-        locationId: company.locationId,
-        quantity: 20,
-        companyId: company.companyId,
-        createdBy: USER
-      })
-      .execute();
-    await trx
-      .insertInto("costLedger")
-      .values({
-        itemLedgerType: "Purchase",
-        costLedgerType: "Direct Cost",
-        adjustment: false,
-        itemId: company.partId,
-        quantity: 20,
-        cost: 200,
-        remainingQuantity: 20,
-        postingDate: "2026-01-01",
-        companyId: company.companyId
-      })
-      .execute();
-  });
-
+  await stockPart(company, 20);
   const job = await createJob(company, "concurrent-bf", 4);
   // 2 parts per assembly × 4 assemblies = 8 parts ($80) to backflush.
   await db
@@ -239,8 +212,14 @@ test("concurrent partial and final completions with backflushed materials leave 
     .where("accountId", "=", company.account("wip"))
     .executeTakeFirstOrThrow();
 
-  expect(Number(receivedQty.qty)).toBe(4);
-  expect(outputLayers.reduce((s, r) => s + Number(r.quantity), 0)).toBe(4);
-  expect(outputLayers.reduce((s, r) => s + Number(r.cost), 0)).toBe(80);
-  expect(Number(wip.balance ?? 0)).toBe(0);
+  expect(receivedQty.qty).toBe(4);
+  expect(outputLayers).toEqual(
+    settled[0]!.status === "fulfilled"
+      ? [
+          { quantity: 2, cost: 40 },
+          { quantity: 2, cost: 40 }
+        ]
+      : [{ quantity: 4, cost: 80 }]
+  );
+  expect(wip.balance).toBe(0);
 });

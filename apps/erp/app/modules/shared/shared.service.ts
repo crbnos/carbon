@@ -112,6 +112,8 @@ import {
   measureMigrationBatchBytes,
   MIGRATION_CHECKPOINT_ENTITY_TYPE,
   type MigrationBatchSummary,
+  type MigrationBatchPlan,
+  type MigrationConfirmationDigests,
   type MigrationConfirmationScope,
   type MigrationMasterDataEntityType,
   type MigrationPlannerRowInput,
@@ -22924,7 +22926,7 @@ export class MigrationDependencyMissing extends defineServiceError(
  * 2. `pg_advisory_xact_lock` on `(company | group, entityType)` so concurrent
  *    submissions for the same target serialize cleanly without duplicate writes.
  */
-export async function lockCompanyForMigrationBatch(
+async function lockCompanyForMigrationBatch(
   trx: Kysely<KyselyDatabase>,
   args: {
     companyId: string;
@@ -23025,6 +23027,7 @@ export async function loadMigrationMappingsByExternalIds(
       externalId: row.externalId,
       allowDuplicateExternalId: row.allowDuplicateExternalId,
       sourceRevision: parsed?.sourceRevision ?? null,
+      supersededRevisions: parsed?.supersededRevisions,
       payloadDigest: parsed?.payloadDigest ?? null,
       crosswalkKey: parsed?.crosswalkKey ?? null,
       entityExists: liveIds ? liveIds.has(row.entityId) : true
@@ -23078,6 +23081,103 @@ export async function resolveMigrationExternalIds(
   return resolved;
 }
 
+export async function loadOpeningStockReferences(
+  db: Kysely<KyselyDatabase>,
+  scope: { companyId: string; companyGroupId: string; integration: string },
+  rows: readonly {
+    itemId?: string | null;
+    itemExternalId?: string | null;
+    locationId?: string | null;
+    locationExternalId?: string | null;
+    storageUnitId?: string | null;
+    storageUnitExternalId?: string | null;
+    projectId?: string | null;
+  }[]
+) {
+  const resolve = (
+    entityType: "item" | "location" | "storageUnit",
+    externalIds: (string | null | undefined)[]
+  ) =>
+    resolveMigrationExternalIds(db, {
+      ...scope,
+      entityType,
+      externalIds: externalIds.filter((id): id is string => !!id)
+    });
+  const [
+    itemIdByExternalId,
+    locationIdByExternalId,
+    storageUnitIdByExternalId
+  ] = await Promise.all([
+    resolve(
+      "item",
+      rows.map((r) => r.itemExternalId)
+    ),
+    resolve(
+      "location",
+      rows.map((r) => r.locationExternalId)
+    ),
+    resolve(
+      "storageUnit",
+      rows.map((r) => r.storageUnitExternalId)
+    )
+  ]);
+  const unique = (ids: (string | null | undefined)[]) => [
+    ...new Set(ids.filter((id): id is string => !!id))
+  ];
+  const itemIds = unique(
+    rows.map((r) => r.itemId ?? itemIdByExternalId.get(r.itemExternalId ?? ""))
+  );
+  const locationIds = unique(
+    rows.map(
+      (r) =>
+        r.locationId ?? locationIdByExternalId.get(r.locationExternalId ?? "")
+    )
+  );
+  const storageUnitIds = unique(
+    rows.map(
+      (r) =>
+        r.storageUnitId ??
+        storageUnitIdByExternalId.get(r.storageUnitExternalId ?? "")
+    )
+  );
+  const projectIds = unique(rows.map((r) => r.projectId));
+  const [locations, storageUnits, projects] = await Promise.all([
+    inChunks(locationIds, (ids) =>
+      db
+        .selectFrom("location")
+        .select("id")
+        .where("companyId", "=", scope.companyId)
+        .where("id", "in", ids)
+        .execute()
+    ),
+    inChunks(storageUnitIds, (ids) =>
+      db
+        .selectFrom("storageUnit")
+        .select(["id", "locationId"])
+        .where("companyId", "=", scope.companyId)
+        .where("id", "in", ids)
+        .execute()
+    ),
+    inChunks(projectIds, (ids) =>
+      db
+        .selectFrom("project")
+        .select("id")
+        .where("companyId", "=", scope.companyId)
+        .where("id", "in", ids)
+        .execute()
+    )
+  ]);
+  return {
+    itemIdByExternalId,
+    locationIdByExternalId,
+    storageUnitIdByExternalId,
+    itemIds,
+    validLocationIds: new Set(locations.map((l) => l.id)),
+    storageUnitById: new Map(storageUnits.map((s) => [s.id, s])),
+    validProjectIds: new Set(projects.map((p) => p.id))
+  };
+}
+
 export type MigrationMappingWriteEntry = {
   mode: "create" | "update";
   existingMappingId?: string;
@@ -23093,7 +23193,7 @@ export type MigrationMappingWriteEntry = {
  * no longer exists so Postgres's partial unique index
  * `externalIntegrationMapping_unique_externalId_idx` always guards live rows.
  */
-export async function writeMigrationMappings(
+async function writeMigrationMappings(
   trx: Kysely<KyselyDatabase>,
   args: {
     companyId: string;
@@ -23174,7 +23274,7 @@ export async function writeMigrationMappings(
  * `externalIntegrationMapping` (`entityType = "migrationCheckpoint"`) in the
  * same transaction as the business writes.
  */
-export async function recordMigrationBatchCheckpoint(
+async function recordMigrationBatchCheckpoint(
   trx: Kysely<KyselyDatabase>,
   args: {
     companyId: string;
@@ -23223,7 +23323,7 @@ export async function recordMigrationBatchCheckpoint(
     }))
   };
 
-  await trx
+  const checkpoint = await trx
     .insertInto("externalIntegrationMapping")
     .values({
       companyId: args.companyId,
@@ -23239,19 +23339,239 @@ export async function recordMigrationBatchCheckpoint(
       createdAt: args.now,
       updatedAt: args.now
     })
-    .onConflict((oc) =>
-      oc
-        .columns(["integration", "externalId", "entityType", "companyId"])
-        .where("allowDuplicateExternalId", "=", false)
-        .doUpdateSet((eb) => ({
-          metadata: eb.ref("excluded.metadata"),
-          lastSyncedAt: eb.ref("excluded.lastSyncedAt"),
-          updatedBy: eb.ref("excluded.updatedBy"),
-          updatedAt: eb.ref("excluded.updatedAt")
-        }))
-    )
+    .onConflict((oc) => oc.doNothing())
     .returning("id")
-    .execute();
+    .executeTakeFirst();
+  if (!checkpoint) throw checkpointConflict(args);
+}
+
+function checkpointConflict(args: {
+  integration: string;
+  entityType: string;
+  batchId: string;
+  summary: MigrationBatchSummary;
+  rows: readonly MigrationRowPlan[];
+}) {
+  return new MigrationPayloadConflict({
+    integration: args.integration,
+    entityType: args.entityType,
+    summary: args.summary,
+    conflicts: [...args.rows],
+    message: `Batch "${args.batchId}" was already committed. Use a new batch ID for different contents.`
+  });
+}
+
+export function migrationWrittenIds(rows: readonly MigrationRowPlan[]) {
+  const entityIdByExternalId: Record<string, string> = {};
+  const createdIds: string[] = [];
+  const updatedIds: string[] = [];
+  for (const row of rows) {
+    if (!row.entityId) continue;
+    if (row.disposition === "create") createdIds.push(row.entityId);
+    if (row.disposition === "update") updatedIds.push(row.entityId);
+    if (!row.allowDuplicateExternalId)
+      entityIdByExternalId[row.externalId] = row.entityId;
+  }
+  return { entityIdByExternalId, createdIds, updatedIds };
+}
+
+type PlannedMigrationBatch = {
+  plan: MigrationBatchPlan;
+  digests: MigrationConfirmationDigests;
+  existingByExternalId: ReadonlyMap<
+    string,
+    readonly ExistingMigrationMapping[]
+  >;
+};
+
+export async function finishMigrationBatch(
+  trx: Kysely<KyselyDatabase>,
+  scope: MigrationConfirmationScope,
+  input: {
+    sourceSystem: string;
+    sourceCompanyId: string;
+    sourceRevision?: string;
+  },
+  { plan, existingByExternalId }: PlannedMigrationBatch,
+  {
+    batchId,
+    now,
+    mappingEntries,
+    writtenIds
+  }: {
+    batchId: string;
+    now: string;
+    mappingEntries: readonly MigrationMappingWriteEntry[];
+    writtenIds: ReadonlyMap<number, string>;
+  }
+) {
+  const {
+    companyId,
+    integration,
+    entityType,
+    snapshotId,
+    auditUserId: userId
+  } = scope;
+  const orphanMappingIdsToDelete = plan.rows
+    .filter((r) => r.disposition === "create")
+    .flatMap((r) =>
+      (existingByExternalId.get(r.externalId) ?? [])
+        .filter((m) => !m.entityExists)
+        .map((m) => m.id)
+    );
+  await writeMigrationMappings(trx, {
+    companyId,
+    integration,
+    entityType,
+    userId,
+    now,
+    orphanMappingIdsToDelete,
+    entries: mappingEntries
+  });
+  const rows: MigrationRowPlan[] = plan.rows.map((row) => ({
+    ...row,
+    entityId: writtenIds.get(row.index) ?? row.entityId
+  }));
+  await recordMigrationBatchCheckpoint(trx, {
+    companyId,
+    integration,
+    entityType,
+    userId,
+    now,
+    snapshotId,
+    batchId,
+    sourceSystem: input.sourceSystem.trim().toLowerCase(),
+    sourceCompanyId: input.sourceCompanyId.trim(),
+    sourceRevision: input.sourceRevision ?? "1",
+    summary: plan.summary,
+    rows
+  });
+  return rows;
+}
+
+export async function prepareMigrationBatch<T extends PlannedMigrationBatch>(
+  db: Kysely<KyselyDatabase>,
+  scope: MigrationConfirmationScope,
+  input: { batchId?: string; dryRun: boolean; confirmationToken?: string },
+  load: () => Promise<T>,
+  alreadyActivated?: (date: string) => ServiceError
+) {
+  const { integration, entityType, companyId, snapshotId } = scope;
+  if (!input.dryRun) {
+    const { accountingCutoverDate } = await lockCompanyForMigrationBatch(
+      db,
+      scope
+    );
+    if (accountingCutoverDate && alreadyActivated)
+      throw alreadyActivated(accountingCutoverDate);
+  } else if (alreadyActivated) {
+    const cutover = await readAccountingCutoverDate(db, companyId);
+    if (cutover) throw alreadyActivated(cutover);
+  }
+  const planned = await load();
+  const { plan, digests } = planned;
+  const batchId =
+    input.batchId ??
+    computeDefaultMigrationBatchId({ snapshotId, entityType, rows: plan.rows });
+  // Generated IDs already include the snapshot and ordered row digests.
+  if (input.batchId) {
+    const prior = await db
+      .selectFrom("externalIntegrationMapping")
+      .select([
+        sql<string>`metadata ->> 'snapshotId'`.as("snapshotId"),
+        sql<MigrationRowPlan[]>`metadata -> 'dispositions'`.as("rows")
+      ])
+      .where("companyId", "=", companyId)
+      .where("integration", "=", integration)
+      .where("entityType", "=", MIGRATION_CHECKPOINT_ENTITY_TYPE)
+      .where(
+        "externalId",
+        "=",
+        migrationCheckpointExternalId(entityType, input.batchId)
+      )
+      .executeTakeFirst();
+    if (
+      prior &&
+      (!plan.allSkipped ||
+        prior.snapshotId !== snapshotId ||
+        prior.rows?.length !== plan.rows.length ||
+        !prior.rows.every((row, i) => {
+          const next = plan.rows[i]!;
+          return (
+            row.externalId === next.externalId &&
+            row.crosswalkKey === next.crosswalkKey &&
+            row.sourceRevision === next.sourceRevision &&
+            row.payloadDigest === next.payloadDigest
+          );
+        }))
+    ) {
+      throw checkpointConflict({
+        integration,
+        entityType,
+        batchId: input.batchId,
+        summary: plan.summary,
+        rows: plan.rows
+      });
+    }
+  }
+
+  if (input.dryRun)
+    return {
+      planned,
+      batchId,
+      confirmationToken: plan.canCommit
+        ? signMigrationConfirmationToken(SESSION_SECRET ?? "", scope, digests)
+        : null
+    };
+  if (input.confirmationToken) {
+    const verified = verifyMigrationConfirmationToken(
+      SESSION_SECRET ?? "",
+      input.confirmationToken,
+      scope,
+      { ...digests, allRowsAlreadyApplied: plan.allSkipped }
+    );
+    if (!verified.ok)
+      throw new StaleConfirmation({
+        integration,
+        entityType,
+        message: verified.reason
+      });
+  }
+  if (plan.canCommit) return { planned, batchId, confirmationToken: null };
+
+  const { conflicts, errors, summary } = plan;
+  const message =
+    conflicts[0]?.reason ??
+    errors[0]?.reason ??
+    "Migration batch failed validation.";
+  switch (plan.blockingCode) {
+    case "MigrationCrosswalkConflict":
+      throw new MigrationCrosswalkConflict({
+        integration,
+        entityType,
+        conflicts,
+        summary,
+        message
+      });
+    case "MigrationPayloadConflict":
+      throw new MigrationPayloadConflict({
+        integration,
+        entityType,
+        conflicts,
+        summary,
+        message
+      });
+    case "MigrationDependencyMissing":
+      throw new MigrationDependencyMissing({
+        integration,
+        entityType,
+        errors,
+        summary,
+        message
+      });
+    default:
+      throw new MigrationBatchInvalid({ entityType, errors, summary, message });
+  }
 }
 
 /**
@@ -23320,129 +23640,22 @@ async function fetchLiveMasterEntityIds(
   const uniqueIds = [...new Set(ids.filter(Boolean))];
   if (uniqueIds.length === 0) return new Set();
 
-  switch (entityType) {
-    case "dimension": {
-      const rows = await inChunks(uniqueIds, (chunk) =>
-        db
-          .selectFrom("dimension")
+  const rows = await inChunks(uniqueIds, (chunk) =>
+    entityType === "dimension" || entityType === "dimensionValue"
+      ? db
+          .selectFrom(entityType)
           .select("id")
           .where("companyGroupId", "=", companyGroupId)
           .where("id", "in", chunk)
           .execute()
-      );
-      return new Set(rows.map((r) => r.id));
-    }
-    case "dimensionValue": {
-      const rows = await inChunks(uniqueIds, (chunk) =>
-        db
-          .selectFrom("dimensionValue")
-          .select("id")
-          .where("companyGroupId", "=", companyGroupId)
-          .where("id", "in", chunk)
-          .execute()
-      );
-      return new Set(rows.map((r) => r.id));
-    }
-    case "taxCode": {
-      const rows = await inChunks(uniqueIds, (chunk) =>
-        db
-          .selectFrom("taxCode")
+      : db
+          .selectFrom(entityType)
           .select("id")
           .where("companyId", "=", companyId)
           .where("id", "in", chunk)
           .execute()
-      );
-      return new Set(rows.map((r) => r.id));
-    }
-    case "paymentTerm": {
-      const rows = await inChunks(uniqueIds, (chunk) =>
-        db
-          .selectFrom("paymentTerm")
-          .select("id")
-          .where("companyId", "=", companyId)
-          .where("id", "in", chunk)
-          .execute()
-      );
-      return new Set(rows.map((r) => r.id));
-    }
-    case "unitOfMeasure": {
-      const rows = await inChunks(uniqueIds, (chunk) =>
-        db
-          .selectFrom("unitOfMeasure")
-          .select("id")
-          .where("companyId", "=", companyId)
-          .where("id", "in", chunk)
-          .execute()
-      );
-      return new Set(rows.map((r) => r.id));
-    }
-    case "itemPostingGroup": {
-      const rows = await inChunks(uniqueIds, (chunk) =>
-        db
-          .selectFrom("itemPostingGroup")
-          .select("id")
-          .where("companyId", "=", companyId)
-          .where("id", "in", chunk)
-          .execute()
-      );
-      return new Set(rows.map((r) => r.id));
-    }
-    case "location": {
-      const rows = await inChunks(uniqueIds, (chunk) =>
-        db
-          .selectFrom("location")
-          .select("id")
-          .where("companyId", "=", companyId)
-          .where("id", "in", chunk)
-          .execute()
-      );
-      return new Set(rows.map((r) => r.id));
-    }
-    case "storageUnit": {
-      const rows = await inChunks(uniqueIds, (chunk) =>
-        db
-          .selectFrom("storageUnit")
-          .select("id")
-          .where("companyId", "=", companyId)
-          .where("id", "in", chunk)
-          .execute()
-      );
-      return new Set(rows.map((r) => r.id));
-    }
-    case "customer": {
-      const rows = await inChunks(uniqueIds, (chunk) =>
-        db
-          .selectFrom("customer")
-          .select("id")
-          .where("companyId", "=", companyId)
-          .where("id", "in", chunk)
-          .execute()
-      );
-      return new Set(rows.map((r) => r.id));
-    }
-    case "supplier": {
-      const rows = await inChunks(uniqueIds, (chunk) =>
-        db
-          .selectFrom("supplier")
-          .select("id")
-          .where("companyId", "=", companyId)
-          .where("id", "in", chunk)
-          .execute()
-      );
-      return new Set(rows.map((r) => r.id));
-    }
-    case "item": {
-      const rows = await inChunks(uniqueIds, (chunk) =>
-        db
-          .selectFrom("item")
-          .select("id")
-          .where("companyId", "=", companyId)
-          .where("id", "in", chunk)
-          .execute()
-      );
-      return new Set(rows.map((r) => r.id));
-    }
-  }
+  );
+  return new Set(rows.map((r) => r.id));
 }
 
 type NormalizedMasterDataRow = {
@@ -23540,7 +23753,7 @@ async function loadAndPlanMasterDataBatch(
   // Track which live entityId a mapped row already owns so natural-key checks
   // ignore its own row on skip/update paths.
   const ownedEntityIdByIndex = new Map<number, string>();
-  const existingMappingIdByIndex = new Map<number, string>();
+  const existingMappingByIndex = new Map<number, ExistingMigrationMapping>();
   for (const row of normalizedRows) {
     const live = (existingByExternalId.get(row.externalId) ?? []).filter(
       (m) => m.entityExists
@@ -23550,7 +23763,7 @@ async function loadAndPlanMasterDataBatch(
       : live[0];
     if (match) {
       ownedEntityIdByIndex.set(row.index, match.entityId);
-      existingMappingIdByIndex.set(row.index, match.id);
+      existingMappingByIndex.set(row.index, match);
     }
   }
 
@@ -24721,7 +24934,7 @@ async function loadAndPlanMasterDataBatch(
   return {
     plan,
     existingByExternalId,
-    existingMappingIdByIndex,
+    existingMappingByIndex,
     resolvedByIndex,
     digests: {
       before: beforeDigest,
@@ -24756,6 +24969,15 @@ async function applyMasterDataBatchWrites(
   } = args;
 
   const rowByIndex = new Map(normalizedRows.map((r) => [r.index, r]));
+  function dataFor<E extends MigrationMasterDataEntityType>(
+    type: E,
+    row: MigrationRowPlan
+  ) {
+    const data = rowByIndex.get(row.index)?.parsedData;
+    if (type !== entityType || !data)
+      throw new Error("Missing validated migration data.");
+    return data as z.output<(typeof migrationMasterDataRowDataValidators)[E]>;
+  }
   const creates = planRows.filter((p) => p.disposition === "create");
   const updates = planRows.filter(
     (p) => p.disposition === "update" && p.entityId !== null
@@ -24770,16 +24992,13 @@ async function applyMasterDataBatchWrites(
             .insertInto("dimension")
             .values(
               chunk.map((p) => {
-                const data = rowByIndex.get(p.index)!.parsedData!;
+                const data = dataFor(entityType, p);
                 return {
                   companyGroupId,
-                  name: String(data.name),
-                  entityType:
-                    (data.entityType as Database["public"]["Enums"]["dimensionEntityType"]) ??
-                    "Custom",
-                  active: typeof data.active === "boolean" ? data.active : true,
-                  required:
-                    typeof data.required === "boolean" ? data.required : false,
+                  name: data.name,
+                  entityType: data.entityType ?? "Custom",
+                  active: data.active ?? true,
+                  required: data.required ?? false,
                   createdBy: userId,
                   createdAt: now
                 };
@@ -24794,13 +25013,13 @@ async function applyMasterDataBatchWrites(
       }
       if (updates.length > 0) {
         const batchPayload = updates.map((p) => {
-          const data = rowByIndex.get(p.index)!.parsedData!;
+          const data = dataFor(entityType, p);
           return {
             id: p.entityId!,
-            name: String(data.name),
-            entityType: (data.entityType as string | undefined) ?? null,
-            active: typeof data.active === "boolean" ? data.active : null,
-            required: typeof data.required === "boolean" ? data.required : null
+            name: data.name,
+            entityType: data.entityType ?? null,
+            active: data.active ?? null,
+            required: data.required ?? null
           };
         });
         const updated = await sql<{ id: string }>`
@@ -24833,12 +25052,12 @@ async function applyMasterDataBatchWrites(
             .insertInto("dimensionValue")
             .values(
               chunk.map((p) => {
-                const data = rowByIndex.get(p.index)!.parsedData!;
+                const data = dataFor(entityType, p);
                 const resolved = resolvedByIndex.get(p.index)!;
                 return {
                   companyGroupId,
                   dimensionId: resolved.dimensionId!,
-                  name: String(data.name),
+                  name: data.name,
                   createdBy: userId,
                   createdAt: now
                 };
@@ -24853,11 +25072,11 @@ async function applyMasterDataBatchWrites(
       }
       if (updates.length > 0) {
         const batchPayload = updates.map((p) => {
-          const data = rowByIndex.get(p.index)!.parsedData!;
+          const data = dataFor(entityType, p);
           const resolved = resolvedByIndex.get(p.index)!;
           return {
             id: p.entityId!,
-            name: String(data.name),
+            name: data.name,
             dimensionId: resolved.dimensionId!
           };
         });
@@ -25655,53 +25874,31 @@ async function applyMasterDataBatchWrites(
     }
 
     case "item": {
-      const costUpdates: Array<{
-        itemId: string;
-        costingMethod?: Database["public"]["Enums"]["itemCostingMethod"];
-        standardCost?: number;
-        unitCost?: number | null;
-        itemPostingGroupId?: string | null;
-      }> = [];
-
       if (creates.length > 0) {
         const inserted = await inChunks(creates, (chunk) =>
           trx
             .insertInto("item")
             .values(
               chunk.map((p) => {
-                const data = rowByIndex.get(p.index)!.parsedData!;
-                const type =
-                  (data.type as Database["public"]["Enums"]["itemType"]) ??
-                  "Part";
+                const data = dataFor(entityType, p);
+                const type = data.type ?? "Part";
                 return {
                   companyId,
-                  readableId: String(data.readableId),
-                  revision: (data.revision as string | undefined) ?? "0",
-                  name: String(data.name),
-                  description:
-                    (data.description as string | null | undefined) ?? null,
-                  mpn: (data.mpn as string | null | undefined) ?? null,
+                  readableId: data.readableId,
+                  revision: data.revision ?? "0",
+                  name: data.name,
+                  description: data.description ?? null,
+                  mpn: data.mpn ?? null,
                   type,
                   itemTrackingType:
-                    (data.itemTrackingType as Database["public"]["Enums"]["itemTrackingType"]) ??
+                    data.itemTrackingType ??
                     (type === "Service" ? "Non-Inventory" : "Inventory"),
-                  replenishmentSystem:
-                    (data.replenishmentSystem as Database["public"]["Enums"]["itemReplenishmentSystem"]) ??
-                    "Buy",
-                  defaultMethodType:
-                    (data.defaultMethodType as
-                      | Database["public"]["Enums"]["methodType"]
-                      | null
-                      | undefined) ?? null,
-                  sourcingType:
-                    (data.sourcingType as Database["public"]["Enums"]["sourcingType"]) ??
-                    "Specified",
-                  unitOfMeasureCode:
-                    (data.unitOfMeasureCode as string | null | undefined) ??
-                    null,
-                  active: typeof data.active === "boolean" ? data.active : true,
-                  taxable:
-                    typeof data.taxable === "boolean" ? data.taxable : true,
+                  replenishmentSystem: data.replenishmentSystem ?? "Buy",
+                  defaultMethodType: data.defaultMethodType ?? null,
+                  sourcingType: data.sourcingType ?? "Specified",
+                  unitOfMeasureCode: data.unitOfMeasureCode ?? null,
+                  active: data.active ?? true,
+                  taxable: data.taxable ?? true,
                   createdBy: userId,
                   createdAt: now
                 };
@@ -25727,25 +25924,6 @@ async function applyMasterDataBatchWrites(
           const bucket = bySubTable.get(tableKey) ?? [];
           bucket.push(item.readableId);
           bySubTable.set(tableKey, bucket);
-
-          const data = rowByIndex.get(p.index)!.parsedData!;
-          const resolved = resolvedByIndex.get(p.index);
-          if (
-            data.costingMethod !== undefined ||
-            data.standardCost !== undefined ||
-            data.unitCost !== undefined ||
-            resolved?.itemPostingGroupId !== undefined
-          ) {
-            costUpdates.push({
-              itemId: item.id,
-              costingMethod: data.costingMethod as
-                | Database["public"]["Enums"]["itemCostingMethod"]
-                | undefined,
-              standardCost: data.standardCost as number | undefined,
-              unitCost: data.unitCost as number | null | undefined,
-              itemPostingGroupId: resolved?.itemPostingGroupId
-            });
-          }
         });
 
         for (const [subTable, readableIds] of bySubTable.entries()) {
@@ -25807,51 +25985,21 @@ async function applyMasterDataBatchWrites(
           "item",
           companyId,
           updates.map((p) => {
-            const data = rowByIndex.get(p.index)!.parsedData!;
+            const data = dataFor(entityType, p);
             return {
               id: p.entityId!,
               data: {
-                readableId: String(data.readableId),
-                ...(data.revision !== undefined
-                  ? { revision: String(data.revision) }
-                  : {}),
-                name: String(data.name),
-                ...(data.description !== undefined
-                  ? { description: data.description as string | null }
-                  : {}),
-                ...(data.mpn !== undefined
-                  ? { mpn: data.mpn as string | null }
-                  : {}),
-                ...(data.itemTrackingType !== undefined
-                  ? {
-                      itemTrackingType:
-                        data.itemTrackingType as Database["public"]["Enums"]["itemTrackingType"]
-                    }
-                  : {}),
-                ...(data.replenishmentSystem !== undefined
-                  ? {
-                      replenishmentSystem:
-                        data.replenishmentSystem as Database["public"]["Enums"]["itemReplenishmentSystem"]
-                    }
-                  : {}),
-                ...(data.defaultMethodType !== undefined
-                  ? {
-                      defaultMethodType: data.defaultMethodType as
-                        | Database["public"]["Enums"]["methodType"]
-                        | null
-                    }
-                  : {}),
-                ...(data.unitOfMeasureCode !== undefined
-                  ? {
-                      unitOfMeasureCode: data.unitOfMeasureCode as string | null
-                    }
-                  : {}),
-                ...(typeof data.active === "boolean"
-                  ? { active: data.active }
-                  : {}),
-                ...(typeof data.taxable === "boolean"
-                  ? { taxable: data.taxable }
-                  : {}),
+                readableId: data.readableId,
+                name: data.name,
+                revision: data.revision,
+                description: data.description,
+                mpn: data.mpn,
+                itemTrackingType: data.itemTrackingType,
+                replenishmentSystem: data.replenishmentSystem,
+                defaultMethodType: data.defaultMethodType,
+                unitOfMeasureCode: data.unitOfMeasureCode,
+                active: data.active,
+                taxable: data.taxable,
                 updatedBy: userId,
                 updatedAt: now
               }
@@ -25860,27 +26008,33 @@ async function applyMasterDataBatchWrites(
         );
         for (const p of updates) {
           entityIdByIndex.set(p.index, p.entityId!);
-          const data = rowByIndex.get(p.index)!.parsedData!;
-          const resolved = resolvedByIndex.get(p.index);
-          if (
-            data.costingMethod !== undefined ||
-            data.standardCost !== undefined ||
-            data.unitCost !== undefined ||
-            resolved?.itemPostingGroupId !== undefined
-          ) {
-            costUpdates.push({
-              itemId: p.entityId!,
-              costingMethod: data.costingMethod as
-                | Database["public"]["Enums"]["itemCostingMethod"]
-                | undefined,
-              standardCost: data.standardCost as number | undefined,
-              unitCost: data.unitCost as number | null | undefined,
-              itemPostingGroupId: resolved?.itemPostingGroupId
-            });
-          }
         }
       }
-
+      const costUpdates = [...creates, ...updates].flatMap((p) => {
+        const { costingMethod, standardCost, unitCost } = dataFor(
+          entityType,
+          p
+        );
+        const itemPostingGroupId = resolvedByIndex.get(
+          p.index
+        )?.itemPostingGroupId;
+        if (
+          costingMethod === undefined &&
+          standardCost === undefined &&
+          unitCost === undefined &&
+          itemPostingGroupId === undefined
+        )
+          return [];
+        return [
+          {
+            itemId: entityIdByIndex.get(p.index)!,
+            costingMethod,
+            standardCost,
+            unitCost,
+            itemPostingGroupId
+          }
+        ];
+      });
       if (costUpdates.length > 0) {
         const costGroups = new Map<
           string,
@@ -26022,21 +26176,11 @@ export async function stageMasterDataBatch(
         crosswalkKey: raw.crosswalkKey ?? null,
         payloadDigest,
         suppliedPayloadDigest: raw.payloadDigest ?? null,
-        parsedData: parsed.success
-          ? (parsed.data as Record<string, unknown>)
-          : null,
+        parsedData: parsed.success ? parsed.data : null,
         schemaError: parsed.success ? null : z.prettifyError(parsed.error)
       };
     }
   );
-
-  const batchId =
-    input.batchId ??
-    computeDefaultMigrationBatchId({
-      snapshotId: input.snapshotId,
-      entityType: input.entityType,
-      rows: normalizedRows
-    });
 
   const scope: MigrationConfirmationScope = {
     operation: "shared_importMasterDataBatch",
@@ -26049,23 +26193,23 @@ export async function stageMasterDataBatch(
     snapshotId: input.snapshotId
   };
 
+  const prepare = (pg: Kysely<KyselyDatabase>) =>
+    prepareMigrationBatch(pg, scope, input, () =>
+      loadAndPlanMasterDataBatch(pg, {
+        companyId: ctx.company.id,
+        companyGroupId: ctx.company.groupId,
+        integration,
+        entityType: input.entityType,
+        normalizedRows,
+        payloadBytes,
+        updateOnNewRevision: input.updateOnNewRevision ?? false
+      })
+    );
+
   if (input.dryRun) {
-    const planned = await loadAndPlanMasterDataBatch(ctx.asSystem.pg, {
-      companyId: ctx.company.id,
-      companyGroupId: ctx.company.groupId,
-      integration,
-      entityType: input.entityType,
-      normalizedRows,
-      payloadBytes,
-      updateOnNewRevision: input.updateOnNewRevision ?? false
-    });
-    const confirmationToken = planned.plan.canCommit
-      ? signMigrationConfirmationToken(
-          SESSION_SECRET ?? "",
-          scope,
-          planned.digests
-        )
-      : null;
+    const { planned, batchId, confirmationToken } = await prepare(
+      ctx.asSystem.pg
+    );
 
     return {
       status: "preview",
@@ -26092,93 +26236,10 @@ export async function stageMasterDataBatch(
 
   const settled = await ctx.transaction(async (tx) => {
     const trx = tx.asSystem.pg;
-    await lockCompanyForMigrationBatch(trx, {
-      companyId: tx.company.id,
-      companyGroupId: tx.company.groupId,
-      entityType: input.entityType
-    });
-
-    const planned = await loadAndPlanMasterDataBatch(trx, {
-      companyId: tx.company.id,
-      companyGroupId: tx.company.groupId,
-      integration,
-      entityType: input.entityType,
-      normalizedRows,
-      payloadBytes,
-      updateOnNewRevision: input.updateOnNewRevision ?? false
-    });
-
-    if (input.confirmationToken) {
-      const verified = verifyMigrationConfirmationToken(
-        SESSION_SECRET ?? "",
-        input.confirmationToken,
-        scope,
-        {
-          ...planned.digests,
-          allRowsAlreadyApplied: planned.plan.allSkipped
-        }
-      );
-      if (!verified.ok) {
-        return new StaleConfirmation({
-          integration,
-          entityType: input.entityType,
-          message: verified.reason
-        });
-      }
-    }
-
-    if (!planned.plan.canCommit) {
-      const { plan } = planned;
-      switch (plan.blockingCode) {
-        case "MigrationCrosswalkConflict":
-          return new MigrationCrosswalkConflict({
-            integration,
-            entityType: input.entityType,
-            conflicts: plan.conflicts,
-            summary: plan.summary,
-            message:
-              plan.conflicts[0]?.reason ??
-              `Migration batch has ${plan.conflicts.length} crosswalk conflict(s).`
-          });
-        case "MigrationPayloadConflict":
-          return new MigrationPayloadConflict({
-            integration,
-            entityType: input.entityType,
-            conflicts: plan.conflicts,
-            summary: plan.summary,
-            message:
-              plan.conflicts[0]?.reason ??
-              `Migration batch has ${plan.conflicts.length} payload conflict(s).`
-          });
-        case "MigrationDependencyMissing":
-          return new MigrationDependencyMissing({
-            integration,
-            entityType: input.entityType,
-            errors: plan.errors,
-            summary: plan.summary,
-            message:
-              plan.errors[0]?.reason ??
-              `Migration batch has ${plan.errors.length} missing dependency error(s).`
-          });
-        default:
-          return new MigrationBatchInvalid({
-            entityType: input.entityType,
-            errors: plan.errors,
-            summary: plan.summary,
-            message:
-              plan.errors[0]?.reason ??
-              `Migration batch failed validation with ${plan.errors.length} error(s).`
-          });
-      }
-    }
+    const { planned, batchId } = await prepare(trx);
 
     if (planned.plan.allSkipped) {
-      const entityIdByExternalId: Record<string, string> = {};
-      for (const row of planned.plan.rows) {
-        if (row.entityId && !row.allowDuplicateExternalId) {
-          entityIdByExternalId[row.externalId] = row.entityId;
-        }
-      }
+      const { entityIdByExternalId } = migrationWrittenIds(planned.plan.rows);
       return {
         status: "unchanged" as const,
         integration,
@@ -26196,119 +26257,74 @@ export async function stageMasterDataBatch(
 
     const now = datetime.timestamp();
     const rowByIndex = new Map(normalizedRows.map((r) => [r.index, r]));
-    const orphanMappingIdsToDelete = planned.plan.rows
-      .filter((r) => r.disposition === "create")
-      .flatMap((r) =>
-        (planned.existingByExternalId.get(r.externalId) ?? [])
-          .filter((m) => !m.entityExists)
-          .map((m) => m.id)
-      );
 
-    const writtenEntityIdByIndex = await withMigrationSyncSuppression(
-      trx,
-      async () => {
-        const writtenIds = await applyMasterDataBatchWrites(trx, {
-          companyId: tx.company.id,
-          companyGroupId: tx.company.groupId,
-          userId: tx.auditUserId,
-          now,
-          entityType: input.entityType,
-          normalizedRows,
-          planRows: planned.plan.rows,
-          resolvedByIndex: planned.resolvedByIndex
-        });
+    const finalRows = await withMigrationSyncSuppression(trx, async () => {
+      const writtenIds = await applyMasterDataBatchWrites(trx, {
+        companyId: tx.company.id,
+        companyGroupId: tx.company.groupId,
+        userId: tx.auditUserId,
+        now,
+        entityType: input.entityType,
+        normalizedRows,
+        planRows: planned.plan.rows,
+        resolvedByIndex: planned.resolvedByIndex
+      });
 
-        const mappingEntries: MigrationMappingWriteEntry[] = [];
-        for (const p of planned.plan.rows) {
-          if (p.disposition !== "create" && p.disposition !== "update") {
-            continue;
-          }
-          const entityId = writtenIds.get(p.index)!;
-          const norm = rowByIndex.get(p.index)!;
-          const resolved = planned.resolvedByIndex.get(p.index);
-          const provenance: Record<string, unknown> = {};
-          if (resolved?.inventoryAccountId) {
-            provenance.inventoryAccountId = resolved.inventoryAccountId;
-          }
-          mappingEntries.push({
-            mode: p.disposition,
-            existingMappingId:
-              p.disposition === "update"
-                ? planned.existingMappingIdByIndex.get(p.index)
-                : undefined,
-            entityId,
-            externalId: norm.externalId,
-            allowDuplicateExternalId: norm.allowDuplicateExternalId,
-            metadata: buildMigrationMappingMetadata({
-              sourceSystem: input.sourceSystem.trim().toLowerCase(),
-              sourceCompanyId: input.sourceCompanyId.trim(),
-              snapshotId: input.snapshotId,
-              batchId,
-              sourceObjectType: norm.sourceObjectType,
-              sourceRevision: norm.sourceRevision,
-              parentExternalId: norm.parentExternalId,
-              crosswalkKey: norm.crosswalkKey,
-              payloadDigest: norm.payloadDigest,
-              importedAt: now,
-              importedBy: tx.auditUserId,
-              envelope: extractRowEnvelopeMetadata(norm.raw),
-              provenance:
-                Object.keys(provenance).length > 0 ? provenance : undefined
-            })
-          });
+      const mappingEntries: MigrationMappingWriteEntry[] = [];
+      for (const p of planned.plan.rows) {
+        if (p.disposition !== "create" && p.disposition !== "update") {
+          continue;
         }
-
-        await writeMigrationMappings(trx, {
-          companyId: tx.company.id,
-          integration,
-          entityType: input.entityType,
-          userId: tx.auditUserId,
-          now,
-          orphanMappingIdsToDelete,
-          entries: mappingEntries
+        const entityId = writtenIds.get(p.index)!;
+        const norm = rowByIndex.get(p.index)!;
+        const resolved = planned.resolvedByIndex.get(p.index);
+        const previous = planned.existingMappingByIndex.get(p.index);
+        const provenance: Record<string, unknown> = {};
+        if (resolved?.inventoryAccountId) {
+          provenance.inventoryAccountId = resolved.inventoryAccountId;
+        }
+        mappingEntries.push({
+          mode: p.disposition,
+          existingMappingId: previous?.id,
+          entityId,
+          externalId: norm.externalId,
+          allowDuplicateExternalId: norm.allowDuplicateExternalId,
+          metadata: buildMigrationMappingMetadata({
+            sourceSystem: input.sourceSystem.trim().toLowerCase(),
+            sourceCompanyId: input.sourceCompanyId.trim(),
+            snapshotId: input.snapshotId,
+            batchId,
+            sourceObjectType: norm.sourceObjectType,
+            sourceRevision: norm.sourceRevision,
+            supersededRevisions: previous
+              ? [
+                  ...(previous.supersededRevisions ?? []),
+                  previous.sourceRevision ?? "1"
+                ]
+              : undefined,
+            parentExternalId: norm.parentExternalId,
+            crosswalkKey: norm.crosswalkKey,
+            payloadDigest: norm.payloadDigest,
+            importedAt: now,
+            importedBy: tx.auditUserId,
+            envelope: extractRowEnvelopeMetadata(norm.raw),
+            provenance:
+              Object.keys(provenance).length > 0 ? provenance : undefined
+          })
         });
-
-        const finalRows: MigrationRowPlan[] = planned.plan.rows.map((r) => ({
-          ...r,
-          entityId: writtenIds.get(r.index) ?? r.entityId
-        }));
-
-        await recordMigrationBatchCheckpoint(trx, {
-          companyId: tx.company.id,
-          integration,
-          entityType: input.entityType,
-          snapshotId: input.snapshotId,
-          batchId,
-          sourceSystem: input.sourceSystem.trim().toLowerCase(),
-          sourceCompanyId: input.sourceCompanyId.trim(),
-          sourceRevision: batchRevision,
-          userId: tx.auditUserId,
-          now,
-          summary: planned.plan.summary,
-          rows: finalRows
-        });
-
-        return writtenIds;
       }
-    );
 
-    const finalRows: MigrationRowPlan[] = planned.plan.rows.map((r) => ({
-      ...r,
-      entityId: writtenEntityIdByIndex.get(r.index) ?? r.entityId
-    }));
-    const createdIds: string[] = [];
-    const updatedIds: string[] = [];
-    const entityIdByExternalId: Record<string, string> = {};
-    for (const row of finalRows) {
-      if (row.disposition === "create" && row.entityId) {
-        createdIds.push(row.entityId);
-      } else if (row.disposition === "update" && row.entityId) {
-        updatedIds.push(row.entityId);
-      }
-      if (row.entityId && !row.allowDuplicateExternalId) {
-        entityIdByExternalId[row.externalId] = row.entityId;
-      }
-    }
+      const finalRows = await finishMigrationBatch(trx, scope, input, planned, {
+        batchId,
+        now,
+        mappingEntries,
+        writtenIds
+      });
+
+      return finalRows;
+    });
+    const { createdIds, entityIdByExternalId, updatedIds } =
+      migrationWrittenIds(finalRows);
 
     migrationLogger.info("Applied migration master data batch", {
       companyId: tx.company.id,

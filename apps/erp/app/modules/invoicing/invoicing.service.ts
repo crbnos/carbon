@@ -109,7 +109,6 @@ import {
 } from "@carbon/database/lifecycle";
 import {
   buildMigrationMappingMetadata,
-  computeDefaultMigrationBatchId,
   computeMigrationBeforeDigest,
   computeMigrationPlanDigest,
   computeMigrationResultDigest,
@@ -123,9 +122,7 @@ import {
   type MigrationRowPlan,
   migrationIntegrationKey,
   planMigrationBatchRows,
-  signMigrationConfirmationToken,
-  validateMigrationBatchLimits,
-  verifyMigrationConfirmationToken
+  validateMigrationBatchLimits
 } from "@carbon/database/migration-batch";
 import { readPaymentProcessorFees } from "@carbon/database/payment-processor-fee";
 import {
@@ -158,6 +155,7 @@ import {
   isNull,
   many,
   maybeSingle,
+  newIds,
   selectRows,
   single,
   updateRows,
@@ -206,7 +204,6 @@ import {
   evaluateSalesRuleLines,
   isBlocked
 } from "@carbon/ee/rules.server";
-import { SESSION_SECRET } from "@carbon/env";
 import {
   ConflictError,
   defineServiceError,
@@ -422,24 +419,21 @@ import {
   voidPostingDate,
   withPurchaseTax,
   designatedApproverId,
+  chunked,
   inChunks,
   invokeCreate,
   invokePosting,
   loadMigrationMappingsByExternalIds,
-  lockCompanyForMigrationBatch,
   MigrationBatchInvalid,
-  MigrationCrosswalkConflict,
-  MigrationDependencyMissing,
   type MigrationMappingWriteEntry,
-  MigrationPayloadConflict,
-  recordMigrationBatchCheckpoint,
+  migrationWrittenIds,
+  prepareMigrationBatch,
+  finishMigrationBatch,
   resolveMigrationExternalIds,
-  StaleConfirmation,
   takesItemDescription,
   updateSortOrder,
   withItemDescription,
-  withMigrationSyncSuppression,
-  writeMigrationMappings
+  withMigrationSyncSuppression
 } from "~/modules/shared/shared.service";
 import * as sharedPostings from "~/modules/shared/shared.service";
 import type { GenericQueryFilters, Paging } from "~/utils/query";
@@ -8750,6 +8744,7 @@ export async function loadServiceJobSettledContractAssets(
     serviceJobIds: readonly string[];
     contractAssetAccountIds: readonly string[];
     throughDate?: string;
+    excludeJournalIds?: readonly string[];
   }
 ): Promise<{
   byJob: Map<string, number>;
@@ -8837,6 +8832,9 @@ export async function loadServiceJobSettledContractAssets(
       .where("j.status", "in", [...DOCUMENT_JOURNAL_STATUSES]);
     if (args.throughDate) {
       query = query.where("j.postingDate", "<=", args.throughDate);
+    }
+    if (args.excludeJournalIds?.length) {
+      query = query.where("j.id", "not in", args.excludeJournalIds);
     }
     const ledgerRows = await query.execute();
     for (const row of ledgerRows) {
@@ -30724,6 +30722,24 @@ function subledgerSignedContribution(
   };
 }
 
+// PostgreSQL does not guarantee RETURNING order. Each document number is
+// unique within its company and table, even when a chunk spans invoices.
+function openingIdsByNumber(
+  numbers: readonly string[],
+  inserted: readonly { id: string; documentNumber: string | null }[]
+): string[] {
+  const ids = new Map(inserted.map((row) => [row.documentNumber, row.id]));
+  return numbers.map((number) => {
+    const id = ids.get(number);
+    if (!id) {
+      throw new InternalError({
+        message: `Missing inserted ID for opening document "${number}".`
+      });
+    }
+    return id;
+  });
+}
+
 async function stageOpenSubledgerBatch(
   ctx: ServiceContext,
   input: ImportOpenReceivablesInput | ImportOpenPayablesInput,
@@ -30772,42 +30788,33 @@ async function stageOpenSubledgerBatch(
     snapshotId: input.snapshotId
   };
 
+  const prepare = (pg: Kysely<KyselyDatabase>) =>
+    prepareMigrationBatch(
+      pg,
+      scope,
+      input,
+      () =>
+        loadAndPlanSubledgerBatch(pg, {
+          side,
+          companyId,
+          companyGroupId,
+          integration,
+          entityType,
+          today,
+          cutoverDate: input.cutoverDate ?? null,
+          batchRevision,
+          rows: input.rows,
+          payloadBytes
+        }),
+      (cutover) =>
+        new AlreadyActivated({
+          cutoverDate: cutover,
+          message: `Accounting cutover is already active (${cutover}); pre-cutover open ${isAR ? "receivables" : "payables"} import is refused.`
+        })
+    );
+
   if (input.dryRun) {
-    const cutover = await readAccountingCutoverDate(db, companyId);
-    if (cutover) {
-      return new AlreadyActivated({
-        cutoverDate: cutover,
-        message: `Accounting cutover is already active (${cutover}); pre-cutover open ${isAR ? "receivables" : "payables"} import is refused.`
-      });
-    }
-
-    const planned = await loadAndPlanSubledgerBatch(db, {
-      side,
-      companyId,
-      companyGroupId,
-      integration,
-      entityType,
-      today,
-      cutoverDate: input.cutoverDate ?? null,
-      batchRevision,
-      rows: input.rows,
-      payloadBytes
-    });
-
-    const batchId =
-      input.batchId ??
-      computeDefaultMigrationBatchId({
-        snapshotId: input.snapshotId,
-        entityType,
-        rows: planned.resolvedRows
-      });
-    const confirmationToken = planned.plan.canCommit
-      ? signMigrationConfirmationToken(
-          SESSION_SECRET ?? "",
-          scope,
-          planned.digests
-        )
-      : null;
+    const { planned, batchId, confirmationToken } = await prepare(db);
 
     let totalOriginalBase = 0;
     let totalSettledBase = 0;
@@ -30847,110 +30854,10 @@ async function stageOpenSubledgerBatch(
 
   const settled = await ctx.transaction(async (tx) => {
     const trx = tx.asSystem.pg;
-    const { accountingCutoverDate } = await lockCompanyForMigrationBatch(trx, {
-      companyId: tx.company.id,
-      companyGroupId: tx.company.groupId,
-      entityType
-    });
-    if (accountingCutoverDate) {
-      return new AlreadyActivated({
-        cutoverDate: accountingCutoverDate,
-        message: `Accounting cutover is already active (${accountingCutoverDate}); pre-cutover open ${isAR ? "receivables" : "payables"} import is refused.`
-      });
-    }
-
-    const planned = await loadAndPlanSubledgerBatch(trx, {
-      side,
-      companyId: tx.company.id,
-      companyGroupId: tx.company.groupId,
-      integration,
-      entityType,
-      today,
-      cutoverDate: input.cutoverDate ?? null,
-      batchRevision,
-      rows: input.rows,
-      payloadBytes
-    });
-
-    const batchId =
-      input.batchId ??
-      computeDefaultMigrationBatchId({
-        snapshotId: input.snapshotId,
-        entityType,
-        rows: planned.resolvedRows
-      });
-
-    if (input.confirmationToken) {
-      const verified = verifyMigrationConfirmationToken(
-        SESSION_SECRET ?? "",
-        input.confirmationToken,
-        scope,
-        {
-          ...planned.digests,
-          allRowsAlreadyApplied: planned.plan.allSkipped
-        }
-      );
-      if (!verified.ok) {
-        return new StaleConfirmation({
-          integration,
-          entityType,
-          message: verified.reason
-        });
-      }
-    }
-
-    if (!planned.plan.canCommit) {
-      const { plan } = planned;
-      switch (plan.blockingCode) {
-        case "MigrationCrosswalkConflict":
-          return new MigrationCrosswalkConflict({
-            integration,
-            entityType,
-            conflicts: plan.conflicts,
-            summary: plan.summary,
-            message:
-              plan.conflicts[0]?.reason ??
-              `Migration batch has ${plan.conflicts.length} crosswalk conflict(s).`
-          });
-        case "MigrationPayloadConflict":
-          return new MigrationPayloadConflict({
-            integration,
-            entityType,
-            conflicts: plan.conflicts,
-            summary: plan.summary,
-            message:
-              plan.conflicts[0]?.reason ??
-              `Migration batch has ${plan.conflicts.length} payload conflict(s).`
-          });
-        case "MigrationDependencyMissing":
-          return new MigrationDependencyMissing({
-            integration,
-            entityType,
-            errors: plan.errors,
-            summary: plan.summary,
-            message:
-              plan.errors[0]?.reason ??
-              `Migration batch has ${plan.errors.length} missing dependency error(s).`
-          });
-        default:
-          return new MigrationBatchInvalid({
-            entityType,
-            errors: plan.errors,
-            summary: plan.summary,
-            message:
-              plan.errors[0]?.reason ??
-              `Migration batch failed validation with ${plan.errors.length} error(s).`
-          });
-      }
-    }
+    const { planned, batchId } = await prepare(trx);
 
     if (planned.plan.allSkipped) {
-      const entityIdByExternalId: Record<string, string> = {};
-      for (const row of planned.plan.rows) {
-        if (row.entityId && !row.allowDuplicateExternalId) {
-          entityIdByExternalId[row.externalId] = row.entityId;
-        }
-      }
+      const { entityIdByExternalId } = migrationWrittenIds(planned.plan.rows);
       return {
         status: "unchanged" as const,
         integration,
@@ -30974,14 +30881,6 @@ async function stageOpenSubledgerBatch(
       .filter((r) => r.disposition === "create")
       .map((r) => rowByIndex.get(r.index)!);
 
-    const orphanMappingIdsToDelete = planned.plan.rows
-      .filter((r) => r.disposition === "create")
-      .flatMap((r) =>
-        (planned.existingByExternalId.get(r.externalId) ?? [])
-          .filter((m) => !m.entityExists)
-          .map((m) => m.id)
-      );
-
     const needInvoiceSeq = creates.filter(
       (r) => r.raw.documentType === "Invoice" && !r.raw.documentNumber
     ).length;
@@ -30991,20 +30890,21 @@ async function stageOpenSubledgerBatch(
     const needDebitMemoSeq = creates.filter(
       (r) => r.raw.documentType === "Debit Memo" && !r.raw.documentNumber
     ).length;
+
+    const settlementCount = creates.reduce(
+      (sum, row) => sum + row.partialSettlements.length,
+      0
+    );
     const needPaymentSeq =
+      settlementCount +
       creates.filter(
         (r) =>
           (r.raw.documentType === "Unapplied Payment" ||
             r.raw.documentType === "Customer Deposit" ||
             r.raw.documentType === "Supplier Prepayment") &&
           !r.raw.documentNumber
-      ).length +
-      creates.reduce((sum, r) => sum + r.partialSettlements.length, 0);
-    const needJournalSeq =
-      creates.length +
-      creates.reduce((sum, r) => sum + r.partialSettlements.length, 0);
-
-    const { writtenEntityIdByIndex, settlementPaymentIds } =
+      ).length;
+    const { finalRows, settlementPaymentIds } =
       await withMigrationSyncSuppression(trx, async () => {
         const [
           invoiceSeqs,
@@ -31013,41 +30913,21 @@ async function stageOpenSubledgerBatch(
           paymentSeqs,
           journalSeqs
         ] = await Promise.all([
-          needInvoiceSeq > 0
-            ? getNextSequences(
-                trx,
-                isAR ? "salesInvoice" : "purchaseInvoice",
-                tx.company.id,
-                needInvoiceSeq
-              )
-            : Promise.resolve([]),
-          needCreditMemoSeq > 0
-            ? getNextSequences(
-                trx,
-                "creditMemo",
-                tx.company.id,
-                needCreditMemoSeq
-              )
-            : Promise.resolve([]),
-          needDebitMemoSeq > 0
-            ? getNextSequences(
-                trx,
-                "debitMemo",
-                tx.company.id,
-                needDebitMemoSeq
-              )
-            : Promise.resolve([]),
-          needPaymentSeq > 0
-            ? getNextSequences(trx, "payment", tx.company.id, needPaymentSeq)
-            : Promise.resolve([]),
-          needJournalSeq > 0
-            ? getNextSequences(
-                trx,
-                "journalEntry",
-                tx.company.id,
-                needJournalSeq
-              )
-            : Promise.resolve([])
+          getNextSequences(
+            trx,
+            isAR ? "salesInvoice" : "purchaseInvoice",
+            companyId,
+            needInvoiceSeq
+          ),
+          getNextSequences(trx, "creditMemo", companyId, needCreditMemoSeq),
+          getNextSequences(trx, "debitMemo", companyId, needDebitMemoSeq),
+          getNextSequences(trx, "payment", companyId, needPaymentSeq),
+          getNextSequences(
+            trx,
+            "journalEntry",
+            companyId,
+            creates.length + settlementCount
+          )
         ]);
 
         let invSeqIdx = 0;
@@ -31058,6 +30938,8 @@ async function stageOpenSubledgerBatch(
 
         const writtenIds = new Map<number, string>();
         const createdSettlementPaymentIds: string[] = [];
+        const applications: Insertable<KyselyDatabase["invoiceSettlement"]>[] =
+          [];
         const journalLinesToInsert: Insertable<
           KyselyDatabase["journalLine"]
         >[] = [];
@@ -31081,62 +30963,99 @@ async function stageOpenSubledgerBatch(
               };
         };
 
-        // 1. Open Invoices (AR or AP) + inline pre-cutover partial settlements
+        // Each settlement can add a payment, an application and a journal.
+        // Keep them in this transaction, with a bounded number of SQL parameters.
+        const insertJournals = async (
+          entries: {
+            sourceType: Database["public"]["Enums"]["journalEntrySourceType"];
+            description: string;
+            postingDate: string;
+          }[]
+        ) => {
+          const headers = entries.map((entry) => ({
+            ...entry,
+            journalEntryId: journalSeqs[jeSeqIdx++]!,
+            accountingPeriodId: null,
+            status: "Provisional" as const,
+            postedAt: now,
+            postedBy: userId,
+            companyId,
+            createdBy: userId
+          }));
+          const inserted = await inChunks(headers, (chunk) =>
+            trx
+              .insertInto("journal")
+              .values(chunk)
+              .returning(["id", "journalEntryId as documentNumber"])
+              .execute()
+          );
+          return openingIdsByNumber(
+            headers.map((h) => h.journalEntryId),
+            inserted
+          );
+        };
+
         const invoiceRows = creates.filter(
           (r) => r.raw.documentType === "Invoice"
         );
         if (invoiceRows.length > 0) {
-          const docNumbers = invoiceRows.map(
-            (r) => r.raw.documentNumber ?? invoiceSeqs[invSeqIdx++]!
+          const partyLinks = await newIds(
+            trx,
+            isAR ? "opp" : "si",
+            invoiceRows.length
           );
-
+          const headers = invoiceRows.map((r) => ({
+            invoiceId: r.raw.documentNumber ?? invoiceSeqs[invSeqIdx++]!,
+            paymentTermId: r.paymentTermId,
+            locationId: r.locationId,
+            currencyCode: r.currencyCode,
+            exchangeRate: r.exchangeRate,
+            exchangeRateUpdatedAt: now,
+            dateIssued: r.issueDate,
+            dateDue: r.dueDate,
+            postingDate: r.postingDate,
+            subtotal: r.originalBase,
+            totalAmount: r.originalBase,
+            totalDiscount: 0,
+            totalTax: 0,
+            companyId,
+            createdBy: userId,
+            updatedBy: userId
+          }));
+          const docNumbers = headers.map((h) => h.invoiceId);
+          let invoiceIds: string[];
           if (isAR) {
-            const opportunities = await trx
+            await trx
               .insertInto("opportunity")
               .values(
-                invoiceRows.map((r) => ({
-                  companyId: tx.company.id,
+                invoiceRows.map((r, idx) => ({
+                  id: partyLinks[idx]!,
+                  companyId,
                   customerId: r.party!.id
                 }))
               )
-              .returning("id")
               .execute();
 
-            const insertedInvoices = await trx
+            const inserted = await trx
               .insertInto("salesInvoice")
               .values(
                 invoiceRows.map((r, idx) => ({
-                  invoiceId: docNumbers[idx]!,
+                  ...headers[idx]!,
                   customerId: r.party!.id,
                   invoiceCustomerId: r.party!.id,
-                  opportunityId: opportunities[idx]!.id,
+                  opportunityId: partyLinks[idx]!,
                   customerReference: r.raw.reference ?? null,
-                  paymentTermId: r.paymentTermId,
-                  locationId: r.locationId,
-                  currencyCode: r.currencyCode,
-                  exchangeRate: r.exchangeRate,
-                  exchangeRateUpdatedAt: now,
-                  dateIssued: r.issueDate,
-                  dateDue: r.dueDate,
-                  postingDate: r.postingDate,
-                  status: "Submitted" as const,
-                  subtotal: r.originalBase,
-                  totalAmount: r.originalBase,
-                  totalDiscount: 0,
-                  totalTax: 0,
-                  companyId: tx.company.id,
-                  createdBy: userId,
-                  updatedBy: userId
+                  status: "Submitted" as const
                 }))
               )
-              .returning(["id", "invoiceId"])
+              .returning(["id", "invoiceId as documentNumber"])
               .execute();
-
+            invoiceIds = openingIdsByNumber(docNumbers, inserted);
             await trx
               .insertInto("salesInvoiceShipment")
               .values(
                 invoiceRows.map((r, idx) => ({
-                  id: insertedInvoices[idx]!.id,
+                  id: invoiceIds[idx]!,
                   locationId: r.locationId,
                   shippingCost: 0,
                   companyId: tx.company.id,
@@ -31149,7 +31068,7 @@ async function stageOpenSubledgerBatch(
               .insertInto("salesInvoiceLine")
               .values(
                 invoiceRows.map((r, idx) => ({
-                  invoiceId: insertedInvoices[idx]!.id,
+                  invoiceId: invoiceIds[idx]!,
                   invoiceLineType: "Service" as const,
                   description:
                     r.raw.description ??
@@ -31164,121 +31083,45 @@ async function stageOpenSubledgerBatch(
                   exchangeRate: r.exchangeRate,
                   unitOfMeasureCode: planned.defaultUomCode,
                   locationId: r.locationId,
-                  opportunityId: opportunities[idx]!.id,
+                  opportunityId: partyLinks[idx]!,
                   companyId: tx.company.id,
                   createdBy: userId,
                   updatedBy: userId
                 }))
               )
               .execute();
-
-            const invoiceJournals = await trx
-              .insertInto("journal")
-              .values(
-                invoiceRows.map((r, idx) => ({
-                  journalEntryId: journalSeqs[jeSeqIdx++]!,
-                  accountingPeriodId: null,
-                  description: `Opening Sales Invoice ${docNumbers[idx]!}`,
-                  postingDate: r.postingDate,
-                  sourceType: "Sales Invoice" as const,
-                  status: "Provisional" as const,
-                  postedAt: now,
-                  postedBy: userId,
-                  companyId: tx.company.id,
-                  createdBy: userId
-                }))
-              )
-              .returning("id")
-              .execute();
-
-            for (let idx = 0; idx < invoiceRows.length; idx++) {
-              const r = invoiceRows[idx]!;
-              const invoice = insertedInvoices[idx]!;
-              const journal = invoiceJournals[idx]!;
-              writtenIds.set(r.index, invoice.id);
-              const control = controlAccountFor(r.party!);
-              const offsetType = accountTypeFromClass(
-                r.offsetAccount!.class as AccountClass
-              );
-              const lineRef = nanoid();
-              journalLinesToInsert.push(
-                {
-                  journalId: journal.id,
-                  accountId: control.accountId,
-                  amount: round(debit("asset", r.originalBase)),
-                  description: control.description,
-                  documentType: "Invoice",
-                  documentId: invoice.id,
-                  documentLineReference: null,
-                  journalLineReference: lineRef,
-                  quantity: 0,
-                  companyId: tx.company.id,
-                  createdBy: userId
-                },
-                {
-                  journalId: journal.id,
-                  accountId: r.offsetAccount!.id,
-                  amount: round(credit(offsetType, r.originalBase)),
-                  description:
-                    r.raw.description ??
-                    `Opening Sales Invoice ${invoice.invoiceId}`,
-                  documentType: "Invoice",
-                  documentId: invoice.id,
-                  documentLineReference: null,
-                  journalLineReference: lineRef,
-                  quantity: 0,
-                  companyId: tx.company.id,
-                  createdBy: userId
-                }
-              );
-            }
           } else {
-            const interactions = await trx
+            await trx
               .insertInto("supplierInteraction")
               .values(
-                invoiceRows.map((r) => ({
-                  companyId: tx.company.id,
+                invoiceRows.map((r, idx) => ({
+                  id: partyLinks[idx]!,
+                  companyId,
                   supplierId: r.party!.id
                 }))
               )
-              .returning("id")
               .execute();
 
-            const insertedInvoices = await trx
+            const inserted = await trx
               .insertInto("purchaseInvoice")
               .values(
                 invoiceRows.map((r, idx) => ({
-                  invoiceId: docNumbers[idx]!,
+                  ...headers[idx]!,
                   supplierId: r.party!.id,
                   invoiceSupplierId: r.party!.id,
-                  supplierInteractionId: interactions[idx]!.id,
+                  supplierInteractionId: partyLinks[idx]!,
                   supplierReference: r.raw.reference ?? null,
-                  paymentTermId: r.paymentTermId,
-                  locationId: r.locationId,
-                  currencyCode: r.currencyCode,
-                  exchangeRate: r.exchangeRate,
-                  exchangeRateUpdatedAt: now,
-                  dateIssued: r.issueDate,
-                  dateDue: r.dueDate,
-                  postingDate: r.postingDate,
-                  status: "Open" as const,
-                  subtotal: r.originalBase,
-                  totalAmount: r.originalBase,
-                  totalDiscount: 0,
-                  totalTax: 0,
-                  companyId: tx.company.id,
-                  createdBy: userId,
-                  updatedBy: userId
+                  status: "Open" as const
                 }))
               )
-              .returning(["id", "invoiceId"])
+              .returning(["id", "invoiceId as documentNumber"])
               .execute();
-
+            invoiceIds = openingIdsByNumber(docNumbers, inserted);
             await trx
               .insertInto("purchaseInvoiceDelivery")
               .values(
                 invoiceRows.map((r, idx) => ({
-                  id: insertedInvoices[idx]!.id,
+                  id: invoiceIds[idx]!,
                   locationId: r.locationId,
                   supplierShippingCost: 0,
                   companyId: tx.company.id
@@ -31290,7 +31133,7 @@ async function stageOpenSubledgerBatch(
               .insertInto("purchaseInvoiceLine")
               .values(
                 invoiceRows.map((r, idx) => ({
-                  invoiceId: insertedInvoices[idx]!.id,
+                  invoiceId: invoiceIds[idx]!,
                   invoiceLineType: "G/L Account" as const,
                   accountId: r.offsetAccount!.id,
                   description:
@@ -31308,113 +31151,80 @@ async function stageOpenSubledgerBatch(
                 }))
               )
               .execute();
-
-            const invoiceJournals = await trx
-              .insertInto("journal")
-              .values(
-                invoiceRows.map((r, idx) => ({
-                  journalEntryId: journalSeqs[jeSeqIdx++]!,
-                  accountingPeriodId: null,
-                  description: `Opening Purchase Invoice ${docNumbers[idx]!}`,
-                  postingDate: r.postingDate,
-                  sourceType: "Purchase Invoice" as const,
-                  status: "Provisional" as const,
-                  postedAt: now,
-                  postedBy: userId,
-                  companyId: tx.company.id,
-                  createdBy: userId
-                }))
-              )
-              .returning("id")
-              .execute();
-
-            for (let idx = 0; idx < invoiceRows.length; idx++) {
-              const r = invoiceRows[idx]!;
-              const invoice = insertedInvoices[idx]!;
-              const journal = invoiceJournals[idx]!;
-              writtenIds.set(r.index, invoice.id);
-              const control = controlAccountFor(r.party!);
-              const offsetType = accountTypeFromClass(
-                r.offsetAccount!.class as AccountClass
-              );
-              const lineRef = nanoid();
-              journalLinesToInsert.push(
-                {
-                  journalId: journal.id,
-                  accountId: r.offsetAccount!.id,
-                  amount: round(debit(offsetType, r.originalBase)),
-                  description:
-                    r.raw.description ??
-                    `Opening Purchase Invoice ${invoice.invoiceId}`,
-                  documentType: "Invoice",
-                  documentId: invoice.id,
-                  documentLineReference: null,
-                  journalLineReference: lineRef,
-                  quantity: 0,
-                  companyId: tx.company.id,
-                  createdBy: userId
-                },
-                {
-                  journalId: journal.id,
-                  accountId: control.accountId,
-                  amount: round(credit("liability", r.originalBase)),
-                  description: control.description,
-                  documentType: "Invoice",
-                  documentId: invoice.id,
-                  documentLineReference: null,
-                  journalLineReference: lineRef,
-                  quantity: 0,
-                  companyId: tx.company.id,
-                  createdBy: userId
-                }
-              );
-            }
           }
 
-          // Inline pre-cutover partial settlements for these open invoices
-          const settlementFlat: {
-            invoiceRow: ResolvedSubledgerRow;
-            invoiceId: string;
-            settlement: ResolvedPartialSettlement;
-            paymentNumber: string;
-            journalEntryId: string;
-          }[] = [];
-          for (const r of invoiceRows) {
-            const invoiceId = writtenIds.get(r.index)!;
-            for (const s of r.partialSettlements) {
-              settlementFlat.push({
-                invoiceRow: r,
-                invoiceId,
-                settlement: s,
-                paymentNumber: paymentSeqs[paySeqIdx++]!,
-                journalEntryId: journalSeqs[jeSeqIdx++]!
-              });
-            }
+          const sourceType = isAR ? "Sales Invoice" : "Purchase Invoice";
+          const journalIds = await insertJournals(
+            invoiceRows.map((r, idx) => ({
+              sourceType,
+              description: `Opening ${sourceType} ${docNumbers[idx]!}`,
+              postingDate: r.postingDate
+            }))
+          );
+          for (const [idx, row] of invoiceRows.entries()) {
+            const invoiceId = invoiceIds[idx]!;
+            writtenIds.set(row.index, invoiceId);
+            const control = controlAccountFor(row.party!);
+            const offsetType = accountTypeFromClass(
+              row.offsetAccount!.class as AccountClass
+            );
+            const common = {
+              journalId: journalIds[idx]!,
+              documentType: "Invoice" as const,
+              documentId: invoiceId,
+              documentLineReference: null,
+              journalLineReference: nanoid(),
+              quantity: 0,
+              companyId,
+              createdBy: userId
+            };
+            const controlLine = {
+              ...common,
+              accountId: control.accountId,
+              amount: round(
+                isAR
+                  ? debit("asset", row.originalBase)
+                  : credit("liability", row.originalBase)
+              ),
+              description: control.description
+            };
+            const offsetLine = {
+              ...common,
+              accountId: row.offsetAccount!.id,
+              amount: round(
+                isAR
+                  ? credit(offsetType, row.originalBase)
+                  : debit(offsetType, row.originalBase)
+              ),
+              description:
+                row.raw.description ??
+                `Opening ${sourceType} ${docNumbers[idx]!}`
+            };
+            journalLinesToInsert.push(
+              ...(isAR ? [controlLine, offsetLine] : [offsetLine, controlLine])
+            );
           }
-          if (settlementFlat.length > 0) {
-            const settlementJournals = await trx
-              .insertInto("journal")
-              .values(
-                settlementFlat.map((entry) => ({
-                  journalEntryId: entry.journalEntryId,
-                  accountingPeriodId: null,
-                  description: `Opening Settlement ${entry.paymentNumber}`,
-                  postingDate: entry.settlement.raw.settlementDate,
-                  sourceType: "Payment" as const,
-                  status: "Provisional" as const,
-                  postedAt: now,
-                  postedBy: userId,
-                  companyId: tx.company.id,
-                  createdBy: userId
-                }))
-              )
-              .returning("id")
-              .execute();
 
-            const settlementPayments = await trx
+          const settlements = invoiceRows.flatMap((invoiceRow, idx) =>
+            invoiceRow.partialSettlements.map((settlement) => ({
+              invoiceRow,
+              invoiceId: invoiceIds[idx]!,
+              settlement,
+              paymentNumber: paymentSeqs[paySeqIdx++]!
+            }))
+          );
+          for (const batch of chunked(settlements)) {
+            const settlementJournals = await insertJournals(
+              batch.map((entry) => ({
+                sourceType: "Payment",
+                description: `Opening Settlement ${entry.paymentNumber}`,
+                postingDate: entry.settlement.raw.settlementDate
+              }))
+            );
+            const insertedPayments = await trx
               .insertInto("payment")
               .values(
-                settlementFlat.map((entry, idx) => ({
+                batch.map((entry, idx) => ({
                   paymentId: entry.paymentNumber,
                   paymentType: (isAR ? "Receipt" : "Disbursement") as
                     | "Receipt"
@@ -31430,7 +31240,7 @@ async function stageOpenSubledgerBatch(
                   paymentMethod: entry.settlement.raw.paymentMethod ?? null,
                   reference: entry.settlement.raw.paymentReference ?? null,
                   status: "Posted" as const,
-                  journalId: settlementJournals[idx]!.id,
+                  journalId: settlementJournals[idx]!,
                   postedAt: now,
                   postedBy: userId,
                   companyId: tx.company.id,
@@ -31438,40 +31248,37 @@ async function stageOpenSubledgerBatch(
                   updatedBy: userId
                 }))
               )
-              .returning("id")
+              .returning(["id", "paymentId as documentNumber"])
               .execute();
+            const paymentIds = openingIdsByNumber(
+              batch.map((entry) => entry.paymentNumber),
+              insertedPayments
+            );
+            createdSettlementPaymentIds.push(...paymentIds);
 
-            await trx
-              .insertInto("invoiceSettlement")
-              .values(
-                settlementFlat.map((entry, idx) => ({
-                  paymentId: settlementPayments[idx]!.id,
-                  targetSalesInvoiceId: isAR ? entry.invoiceId : null,
-                  targetPurchaseInvoiceId: !isAR ? entry.invoiceId : null,
-                  appliedDate: entry.settlement.raw.settlementDate,
-                  appliedAmount: entry.settlement.appliedBase,
-                  sourceAmount: entry.settlement.raw.amount,
-                  sourceExchangeRate: entry.invoiceRow.exchangeRate,
-                  targetExchangeRate: entry.invoiceRow.exchangeRate,
-                  discountAmount: entry.settlement.discountBase,
-                  writeOffAmount: entry.settlement.writeOffBase,
-                  fxGainLossAmount: 0,
-                  companyId: tx.company.id,
-                  createdBy: userId
-                }))
-              )
-              .execute();
-
-            for (let idx = 0; idx < settlementFlat.length; idx++) {
-              const entry = settlementFlat[idx]!;
-              const paymentId = settlementPayments[idx]!.id;
-              const journalId = settlementJournals[idx]!.id;
-              createdSettlementPaymentIds.push(paymentId);
+            for (const [idx, entry] of batch.entries()) {
+              const paymentId = paymentIds[idx]!;
+              applications.push({
+                paymentId,
+                targetSalesInvoiceId: isAR ? entry.invoiceId : null,
+                targetPurchaseInvoiceId: !isAR ? entry.invoiceId : null,
+                appliedDate: entry.settlement.raw.settlementDate,
+                appliedAmount: entry.settlement.appliedBase,
+                sourceAmount: entry.settlement.raw.amount,
+                sourceExchangeRate: entry.invoiceRow.exchangeRate,
+                targetExchangeRate: entry.invoiceRow.exchangeRate,
+                discountAmount: entry.settlement.discountBase,
+                writeOffAmount: entry.settlement.writeOffBase,
+                fxGainLossAmount: 0,
+                companyId,
+                createdBy: userId
+              });
+              const journalId = settlementJournals[idx]!;
               const control = controlAccountFor(entry.invoiceRow.party!);
               const bankType = accountTypeFromClass(
                 entry.settlement.bankAccountClass
               );
-              const lineRef = nanoid();
+
               const discAccount = isAR
                 ? (defaults.customerPaymentDiscountAccount ??
                   entry.invoiceRow.offsetAccount!.id)
@@ -31491,97 +31298,67 @@ async function stageOpenSubledgerBatch(
                   | AccountClass
                   | undefined) ?? (isAR ? "Expense" : "Revenue");
 
+              const paymentLine = {
+                journalId,
+                documentType: "Payment" as const,
+                documentId: paymentId,
+                documentLineReference: null,
+                journalLineReference: nanoid(),
+                quantity: 0,
+                companyId,
+                createdBy: userId
+              };
+              const cashSide = isAR ? debit : credit;
               journalLinesToInsert.push(
                 {
-                  journalId,
+                  ...paymentLine,
                   accountId: entry.settlement.bankAccount.id,
                   amount: round(
-                    isAR
-                      ? debit(bankType, entry.settlement.appliedBase)
-                      : credit(bankType, entry.settlement.appliedBase)
+                    cashSide(bankType, entry.settlement.appliedBase)
                   ),
-                  description: isAR ? "Cash Receipt" : "Cash Disbursement",
-                  documentType: "Payment",
-                  documentId: paymentId,
-                  documentLineReference: null,
-                  journalLineReference: lineRef,
-                  quantity: 0,
-                  companyId: tx.company.id,
-                  createdBy: userId
+                  description: isAR ? "Cash Receipt" : "Cash Disbursement"
                 },
                 {
-                  journalId,
+                  ...paymentLine,
                   accountId: control.accountId,
                   amount: round(
                     isAR
                       ? credit("asset", entry.settlement.settledBase)
                       : debit("liability", entry.settlement.settledBase)
                   ),
-                  description: control.description,
-                  documentType: "Payment",
-                  documentId: paymentId,
-                  documentLineReference: null,
-                  journalLineReference: lineRef,
-                  quantity: 0,
-                  companyId: tx.company.id,
-                  createdBy: userId
+                  description: control.description
                 }
               );
               if (entry.settlement.discountBase > EPSILON) {
                 journalLinesToInsert.push({
-                  journalId,
+                  ...paymentLine,
                   accountId: discAccount,
                   amount: round(
-                    isAR
-                      ? debit(
-                          accountTypeFromClass(discClass),
-                          entry.settlement.discountBase
-                        )
-                      : credit(
-                          accountTypeFromClass(discClass),
-                          entry.settlement.discountBase
-                        )
+                    cashSide(
+                      accountTypeFromClass(discClass),
+                      entry.settlement.discountBase
+                    )
                   ),
-                  description: isAR ? "Sales Discount" : "Purchase Discount",
-                  documentType: "Payment",
-                  documentId: paymentId,
-                  documentLineReference: null,
-                  journalLineReference: lineRef,
-                  quantity: 0,
-                  companyId: tx.company.id,
-                  createdBy: userId
+                  description: isAR ? "Sales Discount" : "Purchase Discount"
                 });
               }
               if (entry.settlement.writeOffBase > EPSILON) {
                 journalLinesToInsert.push({
-                  journalId,
+                  ...paymentLine,
                   accountId: woAccount,
                   amount: round(
-                    isAR
-                      ? debit(
-                          accountTypeFromClass(woClass),
-                          entry.settlement.writeOffBase
-                        )
-                      : credit(
-                          accountTypeFromClass(woClass),
-                          entry.settlement.writeOffBase
-                        )
+                    cashSide(
+                      accountTypeFromClass(woClass),
+                      entry.settlement.writeOffBase
+                    )
                   ),
-                  description: "Settlement Write-Off",
-                  documentType: "Payment",
-                  documentId: paymentId,
-                  documentLineReference: null,
-                  journalLineReference: lineRef,
-                  quantity: 0,
-                  companyId: tx.company.id,
-                  createdBy: userId
+                  description: "Settlement Write-Off"
                 });
               }
             }
           }
         }
 
-        // 2. Open Credit & Debit Memos
         const memoRows = creates.filter(
           (r) =>
             r.raw.documentType === "Credit Memo" ||
@@ -31596,26 +31373,16 @@ async function stageOpenSubledgerBatch(
                 : debitMemoSeqs[dmSeqIdx++]!)
           );
 
-          const memoJournals = await trx
-            .insertInto("journal")
-            .values(
-              memoRows.map((r, idx) => ({
-                journalEntryId: journalSeqs[jeSeqIdx++]!,
-                accountingPeriodId: null,
-                description: `Opening ${r.raw.documentType} ${memoNumbers[idx]!}`,
-                postingDate: r.postingDate,
-                sourceType: (r.raw.documentType === "Credit Memo"
+          const memoJournals = await insertJournals(
+            memoRows.map((r, idx) => ({
+              description: `Opening ${r.raw.documentType} ${memoNumbers[idx]!}`,
+              postingDate: r.postingDate,
+              sourceType:
+                r.raw.documentType === "Credit Memo"
                   ? "Credit Memo"
-                  : "Debit Memo") as "Credit Memo" | "Debit Memo",
-                status: "Provisional" as const,
-                postedAt: now,
-                postedBy: userId,
-                companyId: tx.company.id,
-                createdBy: userId
-              }))
-            )
-            .returning("id")
-            .execute();
+                  : "Debit Memo"
+            }))
+          );
 
           const insertedMemos = await trx
             .insertInto("memo")
@@ -31638,7 +31405,7 @@ async function stageOpenSubledgerBatch(
                 reference: r.raw.reference ?? null,
                 notes: r.raw.description ?? null,
                 status: "Posted" as const,
-                journalId: memoJournals[idx]!.id,
+                journalId: memoJournals[idx]!,
                 postedAt: now,
                 postedBy: userId,
                 companyId: tx.company.id,
@@ -31646,13 +31413,14 @@ async function stageOpenSubledgerBatch(
                 updatedBy: userId
               }))
             )
-            .returning("id")
+            .returning(["id", "memoId as documentNumber"])
             .execute();
+          const memoIds = openingIdsByNumber(memoNumbers, insertedMemos);
 
           for (let idx = 0; idx < memoRows.length; idx++) {
             const r = memoRows[idx]!;
-            const memoId = insertedMemos[idx]!.id;
-            const journalId = memoJournals[idx]!.id;
+            const memoId = memoIds[idx]!;
+            const journalId = memoJournals[idx]!;
             writtenIds.set(r.index, memoId);
             const controlAccountId = isAR
               ? defaults.receivablesAccount
@@ -31705,7 +31473,6 @@ async function stageOpenSubledgerBatch(
           }
         }
 
-        // 3. Unapplied Payments & Customer Deposits / Supplier Prepayments
         const paymentRows = creates.filter(
           (r) =>
             r.raw.documentType === "Unapplied Payment" ||
@@ -31716,25 +31483,13 @@ async function stageOpenSubledgerBatch(
           const paymentNumbers = paymentRows.map(
             (r) => r.raw.documentNumber ?? paymentSeqs[paySeqIdx++]!
           );
-
-          const paymentJournals = await trx
-            .insertInto("journal")
-            .values(
-              paymentRows.map((r, idx) => ({
-                journalEntryId: journalSeqs[jeSeqIdx++]!,
-                accountingPeriodId: null,
-                description: `Opening ${r.raw.documentType} ${paymentNumbers[idx]!}`,
-                postingDate: r.postingDate,
-                sourceType: "Payment" as const,
-                status: "Provisional" as const,
-                postedAt: now,
-                postedBy: userId,
-                companyId: tx.company.id,
-                createdBy: userId
-              }))
-            )
-            .returning("id")
-            .execute();
+          const paymentJournals = await insertJournals(
+            paymentRows.map((r, idx) => ({
+              description: `Opening ${r.raw.documentType} ${paymentNumbers[idx]!}`,
+              postingDate: r.postingDate,
+              sourceType: "Payment"
+            }))
+          );
 
           const insertedPayments = await trx
             .insertInto("payment")
@@ -31759,7 +31514,7 @@ async function stageOpenSubledgerBatch(
                 reference: r.raw.reference ?? null,
                 memo: r.raw.description ?? null,
                 status: "Posted" as const,
-                journalId: paymentJournals[idx]!.id,
+                journalId: paymentJournals[idx]!,
                 postedAt: now,
                 postedBy: userId,
                 companyId: tx.company.id,
@@ -31767,13 +31522,17 @@ async function stageOpenSubledgerBatch(
                 updatedBy: userId
               }))
             )
-            .returning("id")
+            .returning(["id", "paymentId as documentNumber"])
             .execute();
+          const paymentIds = openingIdsByNumber(
+            paymentNumbers,
+            insertedPayments
+          );
 
           for (let idx = 0; idx < paymentRows.length; idx++) {
             const r = paymentRows[idx]!;
-            const paymentId = insertedPayments[idx]!.id;
-            const journalId = paymentJournals[idx]!.id;
+            const paymentId = paymentIds[idx]!;
+            const journalId = paymentJournals[idx]!;
             writtenIds.set(r.index, paymentId);
 
             const isDeposit =
@@ -31837,10 +31596,13 @@ async function stageOpenSubledgerBatch(
           }
         }
 
-        if (journalLinesToInsert.length > 0) {
-          for (const chunk of chunkArray(journalLinesToInsert, 200)) {
-            await trx.insertInto("journalLine").values(chunk).execute();
-          }
+        // The deposit guard checks existing applications on each payment.
+        // Insert all payments first so it does not rescan earlier chunks.
+        for (const chunk of chunked(applications)) {
+          await trx.insertInto("invoiceSettlement").values(chunk).execute();
+        }
+        for (const chunk of chunked(journalLinesToInsert)) {
+          await trx.insertInto("journalLine").values(chunk).execute();
         }
 
         const mappingEntries: MigrationMappingWriteEntry[] = [];
@@ -31877,56 +31639,21 @@ async function stageOpenSubledgerBatch(
           });
         }
 
-        await writeMigrationMappings(trx, {
-          companyId: tx.company.id,
-          integration,
-          entityType,
-          userId,
-          now,
-          orphanMappingIdsToDelete,
-          entries: mappingEntries
-        });
-
-        const finalRows: MigrationRowPlan[] = planned.plan.rows.map((r) => ({
-          ...r,
-          entityId: writtenIds.get(r.index) ?? r.entityId
-        }));
-
-        await recordMigrationBatchCheckpoint(trx, {
-          companyId: tx.company.id,
-          integration,
-          entityType,
-          snapshotId: input.snapshotId,
-          batchId,
-          sourceSystem: input.sourceSystem.trim().toLowerCase(),
-          sourceCompanyId: input.sourceCompanyId.trim(),
-          sourceRevision: batchRevision,
-          userId,
-          now,
-          summary: planned.plan.summary,
-          rows: finalRows
-        });
+        const finalRows = await finishMigrationBatch(
+          trx,
+          scope,
+          input,
+          planned,
+          { batchId, now, mappingEntries, writtenIds }
+        );
 
         return {
-          writtenEntityIdByIndex: writtenIds,
+          finalRows,
           settlementPaymentIds: createdSettlementPaymentIds
         };
       });
 
-    const finalRows: MigrationRowPlan[] = planned.plan.rows.map((r) => ({
-      ...r,
-      entityId: writtenEntityIdByIndex.get(r.index) ?? r.entityId
-    }));
-    const createdIds: string[] = [];
-    const entityIdByExternalId: Record<string, string> = {};
-    for (const row of finalRows) {
-      if (row.disposition === "create" && row.entityId) {
-        createdIds.push(row.entityId);
-      }
-      if (row.entityId && !row.allowDuplicateExternalId) {
-        entityIdByExternalId[row.externalId] = row.entityId;
-      }
-    }
+    const { createdIds, entityIdByExternalId } = migrationWrittenIds(finalRows);
 
     return {
       status: "applied" as const,

@@ -274,8 +274,19 @@ describe("dual-source synthetic migration fixtures", () => {
       }
     ]);
 
-    // Partially invoiced GR/IR receipt maps cleanly to Carbon's 2-line open-item contract
-    const carbonGrniItems = toCarbonOpenItems(sageBundle).filter(
+    const openItems = toCarbonOpenItems(sageBundle);
+    expect(
+      openItems
+        .filter((item) => item.documentType === "Memo")
+        .map((item) => [item.documentId, item.openItemType, item.amount])
+    ).toEqual([
+      ["ar_cm_01", "Receivable", -2500],
+      ["ap_dm_01", "Payable", -1500]
+    ]);
+    expect(
+      openItems.find((item) => item.openItemType === "Work in Progress")
+    ).toMatchObject({ documentType: null, documentId: expect.any(String) });
+    const carbonGrniItems = openItems.filter(
       (item) => item.openItemType === "Received Not Invoiced"
     );
     expect(carbonGrniItems).toEqual([

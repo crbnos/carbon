@@ -54,12 +54,10 @@ import {
   detectFiscalYearEndCloseWarnings,
   type FiscalYearEndCloseWarning,
   formatPreservedInventoryIssues,
-  HISTORICAL_RECLASS_DESCRIPTION,
   type HistoricalTrialBalanceMismatch as HistoricalTrialBalanceMismatchItem,
   isMigrationClearingZero,
   MIGRATION_CLEARING_ACCOUNT_CLASS,
   MIGRATION_CLEARING_TOLERANCE,
-  OPENING_STATEMENT_BALANCE_DESCRIPTION,
   type OpenItem,
   planInventoryReset,
   type PreservedInventoryCutoverPlan,
@@ -101,7 +99,9 @@ import {
 import {
   buildIndirectCashFlowSeries,
   type CashFlowAccountInput,
+  type CashFlowPeriodCell,
   type CashFlowStatementResult,
+  directFinancingAccounts,
   resolveCashFlowCategory
 } from "@carbon/database/cash-flow";
 import type {
@@ -181,7 +181,6 @@ import {
 } from "@carbon/database/lifecycle";
 import {
   buildMigrationMappingMetadata,
-  computeDefaultMigrationBatchId,
   computeMigrationBeforeDigest,
   computeMigrationPayloadDigest,
   computeMigrationPlanDigest,
@@ -191,7 +190,6 @@ import {
   type MigrationConfirmationDigests,
   type MigrationConfirmationScope,
   type MigrationPlannerRowInput,
-  type MigrationRowPlan,
   measureMigrationBatchBytes,
   migrationIntegrationKey,
   planMigrationBatchRows,
@@ -372,17 +370,15 @@ import {
   loadMigrationMappingsByExternalIds,
   loadTaxAccountClasses,
   loadTaxCodes,
-  lockCompanyForMigrationBatch,
   lockContractPositions,
   MigrationBatchInvalid,
-  MigrationCrosswalkConflict,
-  MigrationDependencyMissing,
   type MigrationMappingWriteEntry,
-  MigrationPayloadConflict,
   type PostingLine,
   purchaseTaxLedgerLines,
   REIMBURSEMENT_VOID_BEFORE_CUTOVER_ERROR,
-  recordMigrationBatchCheckpoint,
+  migrationWrittenIds,
+  prepareMigrationBatch,
+  finishMigrationBatch,
   refuseVoidBeforeCutover,
   resolveAccountingPeriod,
   resolveInventoryAccount,
@@ -390,8 +386,7 @@ import {
   syncDraftRecognitionRuns,
   taxCodesInForceOn,
   withMigrationSyncSuppression,
-  withPurchaseTax,
-  writeMigrationMappings
+  withPurchaseTax
 } from "~/modules/shared/shared.service";
 import type { Cursor } from "~/utils/cursor";
 import { decodeCursor, toPage } from "~/utils/cursor";
@@ -2558,6 +2553,64 @@ async function fetchConsolidationRateRow(
   return { data: rates, error: null };
 }
 
+/** Only the report's authorized companies and chart participate. Return no
+ * individual journal data. A cash loan and a cash purchase can have the same
+ * account deltas as a seller note, so classify whole journals before summing. */
+async function readDirectAssetFinancing(
+  db: Db,
+  companyGroupId: string,
+  companies: { id: string; accounts: CashFlowAccountInput[] }[],
+  buckets: Pick<ReportPeriodBucket, "key" | "start" | "end">[]
+) {
+  const { investing, financing } = directFinancingAccounts(
+    companies[0]!.accounts
+  );
+  if (!investing.length || !financing.length) return;
+  const companyIds = companies.map(({ id }) => id);
+  const { rows } = await sql<{
+    companyId: string;
+    accountId: string;
+    key: string;
+    amount: number;
+  }>`
+    WITH direct AS (
+      SELECT j."companyId", j.id, j."postingDate"
+      FROM "journal" j
+      JOIN "company" c ON c.id = j."companyId" AND c."companyGroupId" = ${companyGroupId}
+      JOIN "journalLine" l ON l."companyId" = j."companyId" AND l."journalId" = j.id
+      WHERE j."companyId" = ANY(${companyIds}::text[])
+        AND j.status IN (${sql.join(GL_JOURNAL_STATUSES)})
+        AND j."postingDate" BETWEEN ${buckets[0]!.start}::date AND ${buckets.at(-1)!.end}::date
+        AND l.amount <> 0
+      GROUP BY j."companyId", j.id, j."postingDate"
+      HAVING bool_and(l."accountId" IS NOT NULL AND l."accountId" = ANY(${[...investing, ...financing]}::text[]))
+        AND bool_or(l."accountId" = ANY(${investing}::text[]))
+        AND bool_or(l."accountId" = ANY(${financing}::text[]))
+        AND SUM(CASE WHEN l."accountId" = ANY(${investing}::text[]) THEN l.amount ELSE -l.amount END) = 0
+    )
+    SELECT d."companyId", l."accountId", b.key, SUM(l.amount) AS amount
+    FROM direct d
+    JOIN "journalLine" l ON l."companyId" = d."companyId" AND l."journalId" = d.id
+    JOIN jsonb_to_recordset(${JSON.stringify(buckets)}::jsonb) b(key text, "start" date, "end" date)
+      ON d."postingDate" BETWEEN b."start" AND b."end"
+    WHERE l.amount <> 0
+    GROUP BY d."companyId", l."accountId", b.key
+  `.execute(db);
+  if (rows.length === 0) return;
+  const chart = new Map(
+    companies.map(({ id, accounts }) => [
+      id,
+      new Map(accounts.map((account) => [account.id, account]))
+    ])
+  );
+  for (const row of rows) {
+    const cell = chart.get(row.companyId)?.get(row.accountId)?.periods[row.key];
+    if (!cell)
+      throw new Error(`Missing cash flow balance for account ${row.accountId}`);
+    cell.cashFlowChange = round(cell.netChange - Number(row.amount));
+  }
+}
+
 /**
  * Multi-period Indirect Method Statement of Cash Flows built from real posted
  * balances (`includeCurrentYearEarnings: false`, never virtual retained
@@ -2571,6 +2624,7 @@ async function fetchConsolidationRateRow(
  * cash without leaking non-cash balance-sheet translation differences.
  */
 export async function getCashFlowStatementPeriodSeries(
+  db: Db,
   client: SupabaseClient<Database>,
   companyGroupId: string,
   companyIds: string[],
@@ -2623,6 +2677,12 @@ export async function getCashFlowStatementPeriodSeries(
       };
     }
     try {
+      await readDirectAssetFinancing(
+        db,
+        companyGroupId,
+        [{ id: companyIds[0]!, accounts: series.data }],
+        args.buckets
+      );
       return {
         data: buildIndirectCashFlowSeries(series.data, {
           bucketKeys,
@@ -2740,6 +2800,12 @@ export async function getCashFlowStatementPeriodSeries(
   }
 
   const baseAccounts = companyResults[0]!.series.data!;
+  await readDirectAssetFinancing(
+    db,
+    companyGroupId,
+    companyResults.map(({ id, series }) => ({ id, accounts: series.data! })),
+    args.buckets
+  );
   const summedByAccount = new Map<
     string,
     Record<
@@ -2799,7 +2865,7 @@ export async function getCashFlowStatementPeriodSeries(
             }
           };
         }
-        const cell = account.periods[bucket.key] ?? {
+        const cell: CashFlowPeriodCell = account.periods[bucket.key] ?? {
           netChange: 0,
           balanceAtDate: 0
         };
@@ -2824,7 +2890,9 @@ export async function getCashFlowStatementPeriodSeries(
 
         const translatedBalance = round(cell.balanceAtDate * balanceRate);
         const translatedNetChange = round(cell.netChange * balanceRate);
-        const cashFlowChange = round(cell.netChange * flowRate);
+        const cashFlowChange = round(
+          (cell.cashFlowChange ?? cell.netChange) * flowRate
+        );
 
         let record = summedByAccount.get(account.id);
         if (!record) {
@@ -2929,6 +2997,7 @@ export async function getCashFlowStatementPeriodSeries(
  * `getCashFlowStatement`.
  */
 export async function loadCashFlowStatement(
+  db: Db,
   client: SupabaseClient<Database>,
   companyGroupId: string,
   companyId: string,
@@ -3024,6 +3093,7 @@ export async function loadCashFlowStatement(
     : Boolean(input.showTranslated) && isForeignCurrency;
 
   const cashFlow = await getCashFlowStatementPeriodSeries(
+    db,
     client,
     companyGroupId,
     selectedCompanyIds,
@@ -6196,10 +6266,8 @@ function requireExactCount(
 }
 
 /**
- * Counts posted journals in `[startDate, endDate]` (inclusive) whose debit and
- * credit totals differ by more than `JOURNAL_BALANCE_TOLERANCE`. Runs directly
- * on the supplied Kysely handle (`db` or active `trx`) so period close audits
- * every posted journal without a PostgREST row cap.
+ * Count each unbalanced journal once. If no journal exceeds the tolerance
+ * but their combined drift does, report one period-level exception.
  */
 export async function countUnbalancedJournals(
   db: Db,
@@ -6208,12 +6276,17 @@ export async function countUnbalancedJournals(
   endDate: string
 ): Promise<number> {
   const result = await sql<{ exceptions: number | null }>`
-    SELECT COUNT(*)::int AS exceptions
-    FROM "journalEntries" j
-    WHERE j."companyId" = ${companyId}
-      AND j.status = 'Posted'
-      AND j."postingDate" BETWEEN ${startDate}::date AND ${endDate}::date
-      AND ABS(j."totalDebits" - j."totalCredits") > ${JOURNAL_BALANCE_TOLERANCE}::numeric
+    SELECT GREATEST(
+      COUNT(*) FILTER (WHERE ABS(delta) > ${JOURNAL_BALANCE_TOLERANCE}::numeric),
+      CASE WHEN ABS(SUM(delta)) > ${JOURNAL_BALANCE_TOLERANCE}::numeric THEN 1 ELSE 0 END
+    )::int AS exceptions
+    FROM (
+      SELECT j."totalDebits" - j."totalCredits" AS delta
+      FROM "journalEntries" j
+      WHERE j."companyId" = ${companyId}
+        AND j.status IN (${sql.join(GL_JOURNAL_STATUSES)})
+        AND j."postingDate" BETWEEN ${startDate}::date AND ${endDate}::date
+    ) AS ledger
   `.execute(db);
   return requireExactCount(
     result.rows[0]?.exceptions,
@@ -7031,7 +7104,7 @@ export async function computePeriodReadiness(
     {
       autoCheckKey: "tb-balanced",
       severity: "Blocker",
-      label: "Posted journal entries with unequal debits and credits",
+      label: "Journal entries or period totals with unequal debits and credits",
       failing: unbalancedCount > 0,
       count: unbalancedCount
     },
@@ -15875,6 +15948,49 @@ export async function reverseRevenueRecognitionRun(
     const uniqueReclassJournalIds = [
       ...new Set(reclassJournals.map((row) => row.id))
     ];
+    // A partial settlement credits Contract Assets without stamping a full schedule line.
+    // The position lock also covers invoice posting. This run's own reclasses reverse with it.
+    const serviceJobIds = [
+      ...new Set(
+        rows.flatMap((row) =>
+          row.type === "Accrual" && row.serviceJobId ? [row.serviceJobId] : []
+        )
+      )
+    ];
+    if (serviceJobIds.length) {
+      const accruals = await trx
+        .selectFrom("revenueRecognitionSchedule")
+        .select(["id", "serviceJobId", "amount", "debitAccountId"])
+        .where("companyId", "=", companyId)
+        .where("serviceJobId", "in", serviceJobIds)
+        .where("type", "=", "Accrual")
+        .where("status", "=", "Posted")
+        .execute();
+      const { byJob } = await loadServiceJobSettledContractAssets(trx, {
+        companyId,
+        serviceJobIds,
+        contractAssetAccountIds: accruals.flatMap((row) =>
+          row.debitAccountId ? [row.debitAccountId] : []
+        ),
+        excludeJournalIds: uniqueReclassJournalIds
+      });
+      const reversing = new Set(rows.map((row) => row.id));
+      const remaining = new Map<string, number>();
+      for (const row of accruals) {
+        if (!row.serviceJobId || reversing.has(row.id)) continue;
+        remaining.set(
+          row.serviceJobId,
+          (remaining.get(row.serviceJobId) ?? 0) + Number(row.amount)
+        );
+      }
+      for (const [job, settled] of byJob) {
+        if (settled > 0 && round(settled - (remaining.get(job) ?? 0)) > 0) {
+          throw new RunReversalError(
+            `Cannot reverse ${run.runId}: an invoice has already settled part of this service job accrual. Void the invoice before reversing this run.`
+          );
+        }
+      }
+    }
     const effectivePeriods: RunPostingPeriods = new Map(periods);
     const missingReclassDates = [
       ...new Set(
@@ -27186,13 +27302,15 @@ function cutoverConfirmationScope(
   };
 }
 
-export function computeCutoverConfirmationDigests(args: {
+function computeCutoverConfirmationDigests(args: {
   cutoverDate: string;
   readinessPassed: boolean;
   clearing: Awaited<ReturnType<typeof getMigrationClearing>>;
   bankOpening: BankOpeningValidationResult;
+  inventoryPlan: PreservedInventoryCutoverPlan;
 }): MigrationConfirmationDigests {
-  const { cutoverDate, readinessPassed, clearing, bankOpening } = args;
+  const { cutoverDate, readinessPassed, clearing, bankOpening, inventoryPlan } =
+    args;
   const sortText = (
     a: string | null | undefined,
     b: string | null | undefined
@@ -27277,6 +27395,18 @@ export function computeCutoverConfirmationDigests(args: {
 
   const plan = computeMigrationPayloadDigest({
     cutoverDate,
+    // Equal totals can hide a change to the cost of the next FIFO issue.
+    preservePreCutoverLayers: inventoryPlan.summary.preservePreCutoverLayers,
+    preservedLayers: inventoryPlan.preservedLayers.toSorted((a, b) =>
+      sortText(a.sourceLayerId, b.sourceLayerId)
+    ),
+    resetLayers: inventoryPlan.resetLayers.toSorted(
+      (a, b) =>
+        sortText(a.itemId, b.itemId) || sortText(a.projectId, b.projectId)
+    ),
+    inventoryByAccount: [...inventoryPlan.valuationByAccount].sort(([a], [b]) =>
+      sortText(a, b)
+    ),
     hasHistoricalGl: clearing.historicalGl.hasHistoricalGl,
     rows: [...clearing.rows].sort((a, b) => sortText(a.accountId, b.accountId)),
     controlBlockers: clearing.controlBlockers.length,
@@ -27300,11 +27430,27 @@ export function signCutoverConfirmationToken(
   args: {
     cutoverDate: string;
     readinessPassed: boolean;
-    clearing: Awaited<ReturnType<typeof getMigrationClearing>>;
-    bankOpening: BankOpeningValidationResult;
+    openingValidation: Awaited<
+      ReturnType<typeof getActivationOpeningValidation>
+    >;
+    inventoryPlan: PreservedInventoryCutoverPlan;
   }
-): string {
-  const digests = computeCutoverConfirmationDigests(args);
+): string | null {
+  const { openingValidation, inventoryPlan } = args;
+  if (
+    !args.readinessPassed ||
+    !openingValidation.passed ||
+    inventoryPlan.issues.length > 0
+  ) {
+    return null;
+  }
+  const digests = computeCutoverConfirmationDigests({
+    cutoverDate: args.cutoverDate,
+    readinessPassed: args.readinessPassed,
+    clearing: openingValidation.clearing,
+    bankOpening: openingValidation.bankOpening,
+    inventoryPlan
+  });
   return signMigrationConfirmationToken(
     SESSION_SECRET ?? "",
     cutoverConfirmationScope(ctx, args.cutoverDate),
@@ -27387,22 +27533,19 @@ export async function getCutoverClearingPreview(
     })
   ]);
   const { clearing, bankOpening, passed: openingPassed } = openingValidation;
-  const canActivate = readiness.passed && openingPassed;
-  const confirmationToken = canActivate
-    ? signCutoverConfirmationToken(ctx, {
-        cutoverDate: args.cutoverDate,
-        readinessPassed: readiness.passed,
-        clearing,
-        bankOpening
-      })
-    : null;
+  const confirmationToken = signCutoverConfirmationToken(ctx, {
+    cutoverDate: args.cutoverDate,
+    readinessPassed: readiness.passed,
+    openingValidation,
+    inventoryPlan: inventoryCutover.plan
+  });
 
   return {
     cutoverDate: args.cutoverDate,
     openingDate: dayBeforeCutover(args.cutoverDate),
     readinessPassed: readiness.passed,
     passed: openingPassed,
-    canActivate,
+    canActivate: confirmationToken !== null,
     total: clearing.total,
     isClearingZero: isMigrationClearingZero(clearing.total),
     rows: clearing.rows.map((row) => ({
@@ -27848,15 +27991,18 @@ export async function activateAccounting(
         }
       }
 
-      // Step 1, continued. Verify HMAC confirmationToken under the lock FIRST
-      // so any concurrent mutation since preview is refused with
-      // StaleConfirmation rather than a downstream validation error.
+      // Verify the same inventory plan that the locked activation will apply.
+      const inventoryCutover = await getCutoverInventoryPlan(trx, {
+        ...args,
+        preservePreCutoverLayers
+      });
       if (confirmationToken !== undefined) {
         const liveDigests = computeCutoverConfirmationDigests({
           cutoverDate,
           readinessPassed: readiness.passed,
           clearing,
-          bankOpening: bankValidation
+          bankOpening: bankValidation,
+          inventoryPlan: inventoryCutover.plan
         });
         const verified = verifyMigrationConfirmationToken(
           SESSION_SECRET ?? "",
@@ -27931,10 +28077,6 @@ export async function activateAccounting(
       // Step 1, continued. Re-verify inventory layer preservation and any
       // confirmation-bound inventory totals under the companySettings lock
       // before any write occurs.
-      const inventoryCutover = await getCutoverInventoryPlan(trx, {
-        ...args,
-        preservePreCutoverLayers
-      });
       const inventoryConfirmationError = validateExpectedInventoryConfirmation({
         preservePreCutoverLayers,
         actualTotal: inventoryCutover.valuation.total,
@@ -28109,7 +28251,6 @@ export async function activateAccounting(
       const insertedOpeningLines: Array<{
         id: string;
         accountId: string | null;
-        description: string | null;
         documentLineReference: string | null;
       }> = [];
       if (openingLines.length > 0) {
@@ -28168,12 +28309,7 @@ export async function activateAccounting(
                 createdBy: userId
               }))
             )
-            .returning([
-              "id",
-              "accountId",
-              "description",
-              "documentLineReference"
-            ])
+            .returning(["id", "accountId", "documentLineReference"])
             .execute();
           insertedOpeningLines.push(...inserted);
         }
@@ -28224,8 +28360,8 @@ export async function activateAccounting(
                   line.accountId === reg.glAccountId &&
                   (line.documentLineReference ===
                     `bank-opening-statement:${reg.bankAccountId}` ||
-                    line.description === HISTORICAL_RECLASS_DESCRIPTION ||
-                    line.description === OPENING_STATEMENT_BALANCE_DESCRIPTION)
+                    line.documentLineReference ===
+                      `historical-reclass:${reg.glAccountId}`)
               )
               .map((line) => line.id);
             return { reg, lineIds: [...new Set(lineIds)] };
@@ -35982,14 +36118,6 @@ export async function importHistoricalJournals(
     }
   );
 
-  const batchId =
-    input.batchId ??
-    computeDefaultMigrationBatchId({
-      snapshotId: input.snapshotId,
-      entityType: "journal",
-      rows: normalizedRows
-    });
-
   const scope: MigrationConfirmationScope = {
     operation: "accounting_importHistoricalJournals",
     companyId: ctx.company.id,
@@ -36001,29 +36129,27 @@ export async function importHistoricalJournals(
     snapshotId: input.snapshotId
   };
 
-  if (input.dryRun) {
-    const cutoverDate = await readAccountingCutoverDate(
-      ctx.asSystem.pg,
-      ctx.company.id
+  const prepare = (pg: Kysely<KyselyDatabase>) =>
+    prepareMigrationBatch(
+      pg,
+      scope,
+      input,
+      () =>
+        loadAndPlanHistoricalJournals(pg, {
+          companyId: ctx.company.id,
+          companyGroupId: ctx.company.groupId,
+          integration,
+          cutoverDate: input.cutoverDate,
+          normalizedRows,
+          payloadBytes
+        }),
+      () => new AlreadyActivated({ message: ACCOUNTING_ALREADY_SET_UP })
     );
-    if (cutoverDate) {
-      return new AlreadyActivated({ message: ACCOUNTING_ALREADY_SET_UP });
-    }
-    const planned = await loadAndPlanHistoricalJournals(ctx.asSystem.pg, {
-      companyId: ctx.company.id,
-      companyGroupId: ctx.company.groupId,
-      integration,
-      cutoverDate: input.cutoverDate,
-      normalizedRows,
-      payloadBytes
-    });
-    const confirmationToken = planned.plan.canCommit
-      ? signMigrationConfirmationToken(
-          SESSION_SECRET ?? "",
-          scope,
-          planned.digests
-        )
-      : null;
+
+  if (input.dryRun) {
+    const { planned, batchId, confirmationToken } = await prepare(
+      ctx.asSystem.pg
+    );
 
     return {
       status: "preview" as const,
@@ -36051,91 +36177,10 @@ export async function importHistoricalJournals(
 
   const settled = await ctx.transaction(async (tx) => {
     const trx = tx.asSystem.pg;
-    const { accountingCutoverDate } = await lockCompanyForMigrationBatch(trx, {
-      companyId: tx.company.id,
-      companyGroupId: tx.company.groupId,
-      entityType: "journal"
-    });
-    if (accountingCutoverDate) {
-      return new AlreadyActivated({ message: ACCOUNTING_ALREADY_SET_UP });
-    }
-
-    const planned = await loadAndPlanHistoricalJournals(trx, {
-      companyId: tx.company.id,
-      companyGroupId: tx.company.groupId,
-      integration,
-      cutoverDate: input.cutoverDate,
-      normalizedRows,
-      payloadBytes
-    });
-
-    if (input.confirmationToken) {
-      const verified = verifyMigrationConfirmationToken(
-        SESSION_SECRET ?? "",
-        input.confirmationToken,
-        scope,
-        {
-          ...planned.digests,
-          allRowsAlreadyApplied: planned.plan.allSkipped
-        }
-      );
-      if (!verified.ok) {
-        return new StaleConfirmation({ message: verified.reason });
-      }
-    }
-
-    if (!planned.plan.canCommit) {
-      const { plan } = planned;
-      switch (plan.blockingCode) {
-        case "MigrationCrosswalkConflict":
-          return new MigrationCrosswalkConflict({
-            integration,
-            entityType: "journal",
-            conflicts: plan.conflicts,
-            summary: plan.summary,
-            message:
-              plan.conflicts[0]?.reason ??
-              `Historical journal batch has ${plan.conflicts.length} crosswalk conflict(s).`
-          });
-        case "MigrationPayloadConflict":
-          return new MigrationPayloadConflict({
-            integration,
-            entityType: "journal",
-            conflicts: plan.conflicts,
-            summary: plan.summary,
-            message:
-              plan.conflicts[0]?.reason ??
-              `Historical journal batch has ${plan.conflicts.length} payload conflict(s).`
-          });
-        case "MigrationDependencyMissing":
-          return new MigrationDependencyMissing({
-            integration,
-            entityType: "journal",
-            errors: plan.errors,
-            summary: plan.summary,
-            message:
-              plan.errors[0]?.reason ??
-              `Historical journal batch has ${plan.errors.length} missing dependency error(s).`
-          });
-        default:
-          return new MigrationBatchInvalid({
-            entityType: "journal",
-            errors: plan.errors,
-            summary: plan.summary,
-            message:
-              plan.errors[0]?.reason ??
-              `Historical journal batch failed validation with ${plan.errors.length} error(s).`
-          });
-      }
-    }
+    const { planned, batchId } = await prepare(trx);
 
     if (planned.plan.allSkipped) {
-      const entityIdByExternalId: Record<string, string> = {};
-      for (const row of planned.plan.rows) {
-        if (row.entityId && !row.allowDuplicateExternalId) {
-          entityIdByExternalId[row.externalId] = row.entityId;
-        }
-      }
+      const { entityIdByExternalId } = migrationWrittenIds(planned.plan.rows);
       return {
         status: "unchanged" as const,
         integration,
@@ -36156,235 +36201,189 @@ export async function importHistoricalJournals(
     const rowsToCreate = planned.plan.rows.filter(
       (r) => r.disposition === "create"
     );
-    const orphanMappingIdsToDelete = rowsToCreate.flatMap((r) =>
-      (planned.existingByExternalId.get(r.externalId) ?? [])
-        .filter((m) => !m.entityExists)
-        .map((m) => m.id)
-    );
 
-    const writtenEntityIdByIndex = await withMigrationSyncSuppression(
-      trx,
-      async () => {
-        const companyId = tx.company.id;
-        const userId = tx.auditUserId;
-        const needSequences = rowsToCreate.filter(
-          (r) => !rowByIndex.get(r.index)!.raw.journalEntryId
-        ).length;
-        const allocatedEntryIds =
-          needSequences > 0
-            ? await getNextSequences(
-                trx,
-                "journalEntry",
-                companyId,
-                needSequences
-              )
-            : [];
-        let seqCursor = 0;
-
-        const journalInsertSpecs = rowsToCreate.map((planRow) => {
-          const norm = rowByIndex.get(planRow.index)!;
-          const journalEntryId =
-            norm.raw.journalEntryId ?? allocatedEntryIds[seqCursor++]!;
-          return {
-            index: planRow.index,
-            journalEntryId,
-            postingDate: norm.raw.postingDate,
-            description: norm.raw.description
-          };
-        });
-
-        const writtenIds = new Map<number, string>();
-        for (const chunk of chunkArray(
-          journalInsertSpecs,
-          ROWS_PER_STATEMENT
-        )) {
-          const inserted = await trx
-            .insertInto("journal")
-            .values(
-              chunk.map((spec) => ({
-                journalEntryId: spec.journalEntryId,
-                accountingPeriodId: null,
-                description: spec.description,
-                postingDate: spec.postingDate,
-                sourceType: "Historical" as const,
-                status: "Provisional" as const,
-                companyId,
-                createdBy: userId
-              }))
+    const finalRows = await withMigrationSyncSuppression(trx, async () => {
+      const companyId = tx.company.id;
+      const userId = tx.auditUserId;
+      const needSequences = rowsToCreate.filter(
+        (r) => !rowByIndex.get(r.index)!.raw.journalEntryId
+      ).length;
+      const allocatedEntryIds =
+        needSequences > 0
+          ? await getNextSequences(
+              trx,
+              "journalEntry",
+              companyId,
+              needSequences
             )
-            .returning(["id", "journalEntryId"])
-            .execute();
-          const byReadable = new Map(
-            inserted.map((row) => [row.journalEntryId, row.id])
-          );
-          for (const spec of chunk) {
-            const id = byReadable.get(spec.journalEntryId);
-            if (!id) {
-              throw new InternalError({
-                message: `Failed to retrieve inserted journal ID for "${spec.journalEntryId}".`
-              });
-            }
-            writtenIds.set(spec.index, id);
-          }
-        }
+          : [];
+      let seqCursor = 0;
 
-        const lineSpecs: Array<{
-          journalId: string;
-          accountId: string;
-          amount: number;
-          description: string | null;
-          externalDocumentId: string | null;
-          quantity: number;
-          journalLineReference: string;
-          dimensions: Array<{ dimensionId: string; valueId: string }>;
-        }> = [];
-        for (const spec of journalInsertSpecs) {
-          const journalId = writtenIds.get(spec.index)!;
-          const resolvedLines =
-            planned.resolvedLinesByIndex.get(spec.index) ?? [];
-          for (const line of resolvedLines) {
-            lineSpecs.push({
-              journalId,
+      const journalInsertSpecs = rowsToCreate.map((planRow) => {
+        const norm = rowByIndex.get(planRow.index)!;
+        const journalEntryId =
+          norm.raw.journalEntryId ?? allocatedEntryIds[seqCursor++]!;
+        return {
+          index: planRow.index,
+          journalEntryId,
+          postingDate: norm.raw.postingDate,
+          description: norm.raw.description
+        };
+      });
+
+      const writtenIds = new Map<number, string>();
+      for (const chunk of chunkArray(journalInsertSpecs, ROWS_PER_STATEMENT)) {
+        const inserted = await trx
+          .insertInto("journal")
+          .values(
+            chunk.map((spec) => ({
+              journalEntryId: spec.journalEntryId,
+              accountingPeriodId: null,
+              description: spec.description,
+              postingDate: spec.postingDate,
+              sourceType: "Historical" as const,
+              status: "Provisional" as const,
+              companyId,
+              createdBy: userId
+            }))
+          )
+          .returning(["id", "journalEntryId"])
+          .execute();
+        const byReadable = new Map(
+          inserted.map((row) => [row.journalEntryId, row.id])
+        );
+        for (const spec of chunk) {
+          const id = byReadable.get(spec.journalEntryId);
+          if (!id) {
+            throw new InternalError({
+              message: `Failed to retrieve inserted journal ID for "${spec.journalEntryId}".`
+            });
+          }
+          writtenIds.set(spec.index, id);
+        }
+      }
+
+      const lineSpecs: Array<{
+        journalId: string;
+        accountId: string;
+        amount: number;
+        description: string | null;
+        externalDocumentId: string | null;
+        quantity: number;
+        journalLineReference: string;
+        dimensions: Array<{ dimensionId: string; valueId: string }>;
+      }> = [];
+      for (const spec of journalInsertSpecs) {
+        const journalId = writtenIds.get(spec.index)!;
+        const resolvedLines =
+          planned.resolvedLinesByIndex.get(spec.index) ?? [];
+        for (const line of resolvedLines) {
+          lineSpecs.push({
+            journalId,
+            accountId: line.accountId,
+            amount: line.naturalAmount,
+            description: line.description,
+            externalDocumentId: line.externalDocumentId,
+            quantity: line.quantity,
+            journalLineReference: nanoid(),
+            dimensions: line.dimensions
+          });
+        }
+      }
+
+      const dimsByLineRef = new Map<
+        string,
+        Array<{ dimensionId: string; valueId: string }>
+      >();
+      for (const line of lineSpecs) {
+        if (line.dimensions.length > 0) {
+          dimsByLineRef.set(line.journalLineReference, line.dimensions);
+        }
+      }
+
+      const dimensionInserts: Array<{
+        journalLineId: string;
+        dimensionId: string;
+        valueId: string;
+        companyId: string;
+      }> = [];
+
+      for (const chunk of chunkArray(lineSpecs, ROWS_PER_STATEMENT)) {
+        const insertedLines = await trx
+          .insertInto("journalLine")
+          .values(
+            chunk.map((line) => ({
+              journalId: line.journalId,
               accountId: line.accountId,
-              amount: line.naturalAmount,
+              amount: line.amount,
               description: line.description,
               externalDocumentId: line.externalDocumentId,
               quantity: line.quantity,
-              journalLineReference: nanoid(),
-              dimensions: line.dimensions
+              journalLineReference: line.journalLineReference,
+              companyId,
+              createdBy: userId
+            }))
+          )
+          .returning(["id", "journalLineReference"])
+          .execute();
+        for (const insertedLine of insertedLines) {
+          const dims = dimsByLineRef.get(insertedLine.journalLineReference);
+          if (!dims) continue;
+          for (const dim of dims) {
+            dimensionInserts.push({
+              journalLineId: insertedLine.id,
+              dimensionId: dim.dimensionId,
+              valueId: dim.valueId,
+              companyId
             });
           }
         }
-
-        const dimsByLineRef = new Map<
-          string,
-          Array<{ dimensionId: string; valueId: string }>
-        >();
-        for (const line of lineSpecs) {
-          if (line.dimensions.length > 0) {
-            dimsByLineRef.set(line.journalLineReference, line.dimensions);
-          }
-        }
-
-        const dimensionInserts: Array<{
-          journalLineId: string;
-          dimensionId: string;
-          valueId: string;
-          companyId: string;
-        }> = [];
-
-        for (const chunk of chunkArray(lineSpecs, ROWS_PER_STATEMENT)) {
-          const insertedLines = await trx
-            .insertInto("journalLine")
-            .values(
-              chunk.map((line) => ({
-                journalId: line.journalId,
-                accountId: line.accountId,
-                amount: line.amount,
-                description: line.description,
-                externalDocumentId: line.externalDocumentId,
-                quantity: line.quantity,
-                journalLineReference: line.journalLineReference,
-                companyId,
-                createdBy: userId
-              }))
-            )
-            .returning(["id", "journalLineReference"])
-            .execute();
-          for (const insertedLine of insertedLines) {
-            const dims = dimsByLineRef.get(insertedLine.journalLineReference);
-            if (!dims) continue;
-            for (const dim of dims) {
-              dimensionInserts.push({
-                journalLineId: insertedLine.id,
-                dimensionId: dim.dimensionId,
-                valueId: dim.valueId,
-                companyId
-              });
-            }
-          }
-        }
-
-        for (const chunk of chunkArray(dimensionInserts, ROWS_PER_STATEMENT)) {
-          await trx.insertInto("journalLineDimension").values(chunk).execute();
-        }
-
-        const mappingEntries: MigrationMappingWriteEntry[] = rowsToCreate.map(
-          (p) => {
-            const norm = rowByIndex.get(p.index)!;
-            return {
-              mode: "create",
-              entityId: writtenIds.get(p.index)!,
-              externalId: norm.externalId,
-              allowDuplicateExternalId: norm.allowDuplicateExternalId,
-              metadata: buildMigrationMappingMetadata({
-                sourceSystem: input.sourceSystem.trim().toLowerCase(),
-                sourceCompanyId: input.sourceCompanyId.trim(),
-                snapshotId: input.snapshotId,
-                batchId,
-                sourceObjectType: norm.sourceObjectType,
-                sourceRevision: norm.sourceRevision,
-                parentExternalId: norm.parentExternalId,
-                crosswalkKey: norm.crosswalkKey,
-                payloadDigest: norm.payloadDigest,
-                importedAt: now,
-                importedBy: userId,
-                envelope: {
-                  postingDate: norm.raw.postingDate,
-                  period: norm.raw.period ?? null
-                }
-              })
-            };
-          }
-        );
-
-        await writeMigrationMappings(trx, {
-          companyId,
-          integration,
-          entityType: "journal",
-          userId,
-          now,
-          orphanMappingIdsToDelete,
-          entries: mappingEntries
-        });
-
-        const finalRows: MigrationRowPlan[] = planned.plan.rows.map((r) => ({
-          ...r,
-          entityId: writtenIds.get(r.index) ?? r.entityId
-        }));
-        await recordMigrationBatchCheckpoint(trx, {
-          companyId,
-          integration,
-          entityType: "journal",
-          snapshotId: input.snapshotId,
-          batchId,
-          sourceSystem: input.sourceSystem.trim().toLowerCase(),
-          sourceCompanyId: input.sourceCompanyId.trim(),
-          sourceRevision: batchRevision,
-          userId,
-          now,
-          summary: planned.plan.summary,
-          rows: finalRows
-        });
-
-        return writtenIds;
       }
-    );
 
-    const finalRows: MigrationRowPlan[] = planned.plan.rows.map((r) => ({
-      ...r,
-      entityId: writtenEntityIdByIndex.get(r.index) ?? r.entityId
-    }));
-    const createdIds: string[] = [];
-    const entityIdByExternalId: Record<string, string> = {};
-    for (const row of finalRows) {
-      if (row.disposition === "create" && row.entityId) {
-        createdIds.push(row.entityId);
+      for (const chunk of chunkArray(dimensionInserts, ROWS_PER_STATEMENT)) {
+        await trx.insertInto("journalLineDimension").values(chunk).execute();
       }
-      if (row.entityId && !row.allowDuplicateExternalId) {
-        entityIdByExternalId[row.externalId] = row.entityId;
-      }
-    }
+
+      const mappingEntries: MigrationMappingWriteEntry[] = rowsToCreate.map(
+        (p) => {
+          const norm = rowByIndex.get(p.index)!;
+          return {
+            mode: "create",
+            entityId: writtenIds.get(p.index)!,
+            externalId: norm.externalId,
+            allowDuplicateExternalId: norm.allowDuplicateExternalId,
+            metadata: buildMigrationMappingMetadata({
+              sourceSystem: input.sourceSystem.trim().toLowerCase(),
+              sourceCompanyId: input.sourceCompanyId.trim(),
+              snapshotId: input.snapshotId,
+              batchId,
+              sourceObjectType: norm.sourceObjectType,
+              sourceRevision: norm.sourceRevision,
+              parentExternalId: norm.parentExternalId,
+              crosswalkKey: norm.crosswalkKey,
+              payloadDigest: norm.payloadDigest,
+              importedAt: now,
+              importedBy: userId,
+              envelope: {
+                postingDate: norm.raw.postingDate,
+                period: norm.raw.period ?? null
+              }
+            })
+          };
+        }
+      );
+
+      const finalRows = await finishMigrationBatch(trx, scope, input, planned, {
+        batchId,
+        now,
+        mappingEntries,
+        writtenIds
+      });
+
+      return finalRows;
+    });
+
+    const { createdIds, entityIdByExternalId } = migrationWrittenIds(finalRows);
 
     historicalMigrationLogger.info("Imported historical journals batch", {
       companyId: tx.company.id,
@@ -36417,9 +36416,42 @@ export async function importHistoricalJournals(
 
 // ─── Opening Fixed Assets Bulk Import (Group D) ─────────────────────────────
 
+function normalizeOpeningAsset(
+  raw: ImportOpeningFixedAssetsInput["rows"][number]
+) {
+  return {
+    fixedAssetId: raw.fixedAssetId ?? null,
+    name: raw.name,
+    description: raw.description ?? null,
+    serialNumber: raw.serialNumber ?? null,
+    fixedAssetClassId: raw.fixedAssetClassId ?? null,
+    fixedAssetClassName: raw.fixedAssetClassName ?? null,
+    status: raw.status ?? "Active",
+    acquisitionDate: raw.acquisitionDate,
+    inServiceDate: raw.inServiceDate ?? null,
+    depreciationStartDate: raw.depreciationStartDate ?? null,
+    acquisitionCost: round(raw.acquisitionCost),
+    accumulatedDepreciation: round(raw.accumulatedDepreciation ?? 0),
+    depreciationMethod: raw.depreciationMethod ?? null,
+    usefulLifeMonths: raw.usefulLifeMonths ?? null,
+    residualValuePercent: raw.residualValuePercent ?? null,
+    assetLifetimeUsage: raw.assetLifetimeUsage ?? null,
+    locationId: raw.locationId ?? null,
+    workCenterId: raw.workCenterId ?? null,
+    accumulatedTaxDepreciation: round(raw.accumulatedTaxDepreciation ?? 0),
+    // Omitted tax settings inherit class defaults. Explicit null clears them.
+    taxDepreciationMethod: raw.taxDepreciationMethod,
+    taxUsefulLifeMonths: raw.taxUsefulLifeMonths,
+    taxResidualValuePercent: raw.taxResidualValuePercent,
+    macrsPropertyClass: raw.macrsPropertyClass,
+    macrsConvention: raw.macrsConvention,
+    bonusDepreciationPercent: raw.bonusDepreciationPercent
+  };
+}
+
 type NormalizedOpeningFixedAssetRow = {
   index: number;
-  raw: ImportOpeningFixedAssetsInput["rows"][number];
+  asset: ReturnType<typeof normalizeOpeningAsset>;
   externalId: string;
   sourceObjectType: string;
   parentExternalId: string | null;
@@ -36476,9 +36508,10 @@ async function loadAndPlanOpeningFixedAssets(
   const workCenterIds = new Set<string>();
 
   for (const row of normalizedRows) {
-    if (row.raw.fixedAssetId) suppliedAssetNumbers.add(row.raw.fixedAssetId);
-    if (row.raw.locationId) locationIds.add(row.raw.locationId);
-    if (row.raw.workCenterId) workCenterIds.add(row.raw.workCenterId);
+    if (row.asset.fixedAssetId)
+      suppliedAssetNumbers.add(row.asset.fixedAssetId);
+    if (row.asset.locationId) locationIds.add(row.asset.locationId);
+    if (row.asset.workCenterId) workCenterIds.add(row.asset.workCenterId);
   }
 
   const [
@@ -36581,26 +36614,28 @@ async function loadAndPlanOpeningFixedAssets(
     let naturalKeyConflict: MigrationPlannerRowInput["naturalKeyConflict"] =
       null;
 
-    const assetClass = row.raw.fixedAssetClassId
-      ? classById.get(row.raw.fixedAssetClassId)
-      : row.raw.fixedAssetClassName
-        ? classByLowerName.get(row.raw.fixedAssetClassName.trim().toLowerCase())
+    const assetClass = row.asset.fixedAssetClassId
+      ? classById.get(row.asset.fixedAssetClassId)
+      : row.asset.fixedAssetClassName
+        ? classByLowerName.get(
+            row.asset.fixedAssetClassName.trim().toLowerCase()
+          )
         : undefined;
 
     if (!assetClass) {
       domainIssue = {
         code: "MigrationDependencyMissing",
-        reason: `Fixed asset "${row.externalId}" references unknown asset class "${row.raw.fixedAssetClassId ?? row.raw.fixedAssetClassName ?? ""}".`
+        reason: `Fixed asset "${row.externalId}" references unknown asset class "${row.asset.fixedAssetClassId ?? row.asset.fixedAssetClassName ?? ""}".`
       };
     }
 
-    const status = row.raw.status ?? "Active";
-    const acquisitionDate = row.raw.acquisitionDate;
-    const acquisitionCost = round(row.raw.acquisitionCost);
-    const accumulatedDepreciation = round(row.raw.accumulatedDepreciation ?? 0);
-    const accumulatedTaxDepreciation = round(
-      row.raw.accumulatedTaxDepreciation ?? 0
-    );
+    const {
+      status,
+      acquisitionDate,
+      acquisitionCost,
+      accumulatedDepreciation,
+      accumulatedTaxDepreciation
+    } = row.asset;
 
     if (!domainIssue) {
       if (!isValidIsoCalendarDate(acquisitionDate)) {
@@ -36636,8 +36671,8 @@ async function loadAndPlanOpeningFixedAssets(
           };
         } else {
           depreciationStartDate =
-            row.raw.depreciationStartDate ??
-            row.raw.inServiceDate ??
+            row.asset.depreciationStartDate ??
+            row.asset.inServiceDate ??
             acquisitionDate;
           if (!isValidIsoCalendarDate(depreciationStartDate)) {
             domainIssue = {
@@ -36664,38 +36699,38 @@ async function loadAndPlanOpeningFixedAssets(
 
     if (
       !domainIssue &&
-      row.raw.locationId &&
-      !validLocationIds.has(row.raw.locationId)
+      row.asset.locationId &&
+      !validLocationIds.has(row.asset.locationId)
     ) {
       domainIssue = {
         code: "MigrationDependencyMissing",
-        reason: `Fixed asset "${row.externalId}" references unknown locationId "${row.raw.locationId}".`
+        reason: `Fixed asset "${row.externalId}" references unknown locationId "${row.asset.locationId}".`
       };
     }
     if (
       !domainIssue &&
-      row.raw.workCenterId &&
-      !validWorkCenterIds.has(row.raw.workCenterId)
+      row.asset.workCenterId &&
+      !validWorkCenterIds.has(row.asset.workCenterId)
     ) {
       domainIssue = {
         code: "MigrationDependencyMissing",
-        reason: `Fixed asset "${row.externalId}" references unknown workCenterId "${row.raw.workCenterId}".`
+        reason: `Fixed asset "${row.externalId}" references unknown workCenterId "${row.asset.workCenterId}".`
       };
     }
 
-    if (!domainIssue && row.raw.fixedAssetId) {
-      if (seenBatchNumbers.has(row.raw.fixedAssetId)) {
+    if (!domainIssue && row.asset.fixedAssetId) {
+      if (seenBatchNumbers.has(row.asset.fixedAssetId)) {
         domainIssue = {
           code: "MigrationBatchInvalid",
-          reason: `Duplicate fixedAssetId "${row.raw.fixedAssetId}" within batch.`
+          reason: `Duplicate fixedAssetId "${row.asset.fixedAssetId}" within batch.`
         };
       }
-      seenBatchNumbers.add(row.raw.fixedAssetId);
-      const existingId = existingAssetIdByReadable.get(row.raw.fixedAssetId);
+      seenBatchNumbers.add(row.asset.fixedAssetId);
+      const existingId = existingAssetIdByReadable.get(row.asset.fixedAssetId);
       if (existingId && !mappedLiveEntityIds.has(existingId)) {
         naturalKeyConflict = {
           existingEntityId: existingId,
-          reason: `Fixed asset number "${row.raw.fixedAssetId}" already exists on an unmapped fixed asset.`
+          reason: `Fixed asset number "${row.asset.fixedAssetId}" already exists on an unmapped fixed asset.`
         };
       }
     }
@@ -36703,10 +36738,10 @@ async function loadAndPlanOpeningFixedAssets(
     if (!domainIssue && assetClass) {
       resolvedByIndex.set(row.index, {
         fixedAssetClassId: assetClass.id,
-        fixedAssetId: row.raw.fixedAssetId ?? null,
-        name: row.raw.name,
-        description: row.raw.description ?? null,
-        serialNumber: row.raw.serialNumber ?? null,
+        fixedAssetId: row.asset.fixedAssetId ?? null,
+        name: row.asset.name,
+        description: row.asset.description ?? null,
+        serialNumber: row.asset.serialNumber ?? null,
         status,
         acquisitionDate,
         depreciationStartDate,
@@ -36714,37 +36749,37 @@ async function loadAndPlanOpeningFixedAssets(
         accumulatedDepreciation,
         accumulatedTaxDepreciation,
         depreciationMethod:
-          row.raw.depreciationMethod ?? assetClass.depreciationMethod,
+          row.asset.depreciationMethod ?? assetClass.depreciationMethod,
         usefulLifeMonths:
-          row.raw.usefulLifeMonths ?? assetClass.usefulLifeMonths,
+          row.asset.usefulLifeMonths ?? assetClass.usefulLifeMonths,
         residualValuePercent:
-          row.raw.residualValuePercent ?? assetClass.residualValuePercent,
-        assetLifetimeUsage: row.raw.assetLifetimeUsage ?? null,
-        locationId: row.raw.locationId ?? null,
-        workCenterId: row.raw.workCenterId ?? null,
+          row.asset.residualValuePercent ?? assetClass.residualValuePercent,
+        assetLifetimeUsage: row.asset.assetLifetimeUsage ?? null,
+        locationId: row.asset.locationId ?? null,
+        workCenterId: row.asset.workCenterId ?? null,
         taxDepreciationMethod:
-          row.raw.taxDepreciationMethod !== undefined
-            ? row.raw.taxDepreciationMethod
+          row.asset.taxDepreciationMethod !== undefined
+            ? row.asset.taxDepreciationMethod
             : assetClass.taxDepreciationMethod,
         taxUsefulLifeMonths:
-          row.raw.taxUsefulLifeMonths !== undefined
-            ? row.raw.taxUsefulLifeMonths
+          row.asset.taxUsefulLifeMonths !== undefined
+            ? row.asset.taxUsefulLifeMonths
             : assetClass.taxUsefulLifeMonths,
         taxResidualValuePercent:
-          row.raw.taxResidualValuePercent !== undefined
-            ? row.raw.taxResidualValuePercent
+          row.asset.taxResidualValuePercent !== undefined
+            ? row.asset.taxResidualValuePercent
             : assetClass.taxResidualValuePercent,
         macrsPropertyClass:
-          row.raw.macrsPropertyClass !== undefined
-            ? row.raw.macrsPropertyClass
+          row.asset.macrsPropertyClass !== undefined
+            ? row.asset.macrsPropertyClass
             : assetClass.macrsPropertyClass,
         macrsConvention:
-          row.raw.macrsConvention !== undefined
-            ? row.raw.macrsConvention
+          row.asset.macrsConvention !== undefined
+            ? row.asset.macrsConvention
             : assetClass.macrsConvention,
         bonusDepreciationPercent:
-          row.raw.bonusDepreciationPercent !== undefined
-            ? row.raw.bonusDepreciationPercent
+          row.asset.bonusDepreciationPercent !== undefined
+            ? row.asset.bonusDepreciationPercent
             : assetClass.bonusDepreciationPercent
       });
     }
@@ -36774,7 +36809,7 @@ async function loadAndPlanOpeningFixedAssets(
     before: computeMigrationBeforeDigest({
       existingMappings: allExistingMappings,
       dependencies: {
-        classes: assetClasses.map((c) => c.id).sort(),
+        assets: [...resolvedByIndex.values()],
         locations: [...validLocationIds].sort(),
         workCenters: [...validWorkCenterIds].sort()
       },
@@ -36828,6 +36863,7 @@ export async function importOpeningFixedAssets(
   const normalizedRows: NormalizedOpeningFixedAssetRow[] = input.rows.map(
     (raw, index) => {
       const sourceRevision = raw.sourceRevision ?? batchRevision;
+      const asset = normalizeOpeningAsset(raw);
       const payloadDigest = computeMigrationRowDigest({
         entityType: "fixedAsset",
         parentExternalId: raw.parentExternalId ?? null,
@@ -36837,32 +36873,13 @@ export async function importOpeningFixedAssets(
         period: raw.period ?? null,
         currencyCode: raw.currencyCode ?? null,
         exchangeRate: raw.exchangeRate ?? null,
-        amount: round(raw.acquisitionCost),
+        amount: asset.acquisitionCost,
         supportingReferences: raw.supportingReferences ?? null,
-        data: {
-          fixedAssetId: raw.fixedAssetId ?? null,
-          name: raw.name,
-          description: raw.description ?? null,
-          serialNumber: raw.serialNumber ?? null,
-          fixedAssetClassId: raw.fixedAssetClassId ?? null,
-          fixedAssetClassName: raw.fixedAssetClassName ?? null,
-          status: raw.status ?? "Active",
-          acquisitionDate: raw.acquisitionDate,
-          inServiceDate: raw.inServiceDate ?? null,
-          depreciationStartDate: raw.depreciationStartDate ?? null,
-          acquisitionCost: round(raw.acquisitionCost),
-          accumulatedDepreciation: round(raw.accumulatedDepreciation ?? 0),
-          depreciationMethod: raw.depreciationMethod ?? null,
-          usefulLifeMonths: raw.usefulLifeMonths ?? null,
-          residualValuePercent: raw.residualValuePercent ?? null,
-          assetLifetimeUsage: raw.assetLifetimeUsage ?? null,
-          locationId: raw.locationId ?? null,
-          workCenterId: raw.workCenterId ?? null
-        }
+        data: asset
       });
       return {
         index,
-        raw,
+        asset,
         externalId: raw.externalId,
         sourceObjectType: raw.sourceObjectType ?? "opening_fixed_asset",
         parentExternalId: raw.parentExternalId ?? null,
@@ -36875,14 +36892,6 @@ export async function importOpeningFixedAssets(
     }
   );
 
-  const batchId =
-    input.batchId ??
-    computeDefaultMigrationBatchId({
-      snapshotId: input.snapshotId,
-      entityType: "fixedAsset",
-      rows: normalizedRows
-    });
-
   const scope: MigrationConfirmationScope = {
     operation: "accounting_importOpeningFixedAssets",
     companyId: ctx.company.id,
@@ -36894,28 +36903,26 @@ export async function importOpeningFixedAssets(
     snapshotId: input.snapshotId
   };
 
-  if (input.dryRun) {
-    const cutoverDate = await readAccountingCutoverDate(
-      ctx.asSystem.pg,
-      ctx.company.id
+  const prepare = (pg: Kysely<KyselyDatabase>) =>
+    prepareMigrationBatch(
+      pg,
+      scope,
+      input,
+      () =>
+        loadAndPlanOpeningFixedAssets(pg, {
+          companyId: ctx.company.id,
+          integration,
+          cutoverDate: input.cutoverDate,
+          normalizedRows,
+          payloadBytes
+        }),
+      () => new AlreadyActivated({ message: ACCOUNTING_ALREADY_SET_UP })
     );
-    if (cutoverDate) {
-      return new AlreadyActivated({ message: ACCOUNTING_ALREADY_SET_UP });
-    }
-    const planned = await loadAndPlanOpeningFixedAssets(ctx.asSystem.pg, {
-      companyId: ctx.company.id,
-      integration,
-      cutoverDate: input.cutoverDate,
-      normalizedRows,
-      payloadBytes
-    });
-    const confirmationToken = planned.plan.canCommit
-      ? signMigrationConfirmationToken(
-          SESSION_SECRET ?? "",
-          scope,
-          planned.digests
-        )
-      : null;
+
+  if (input.dryRun) {
+    const { planned, batchId, confirmationToken } = await prepare(
+      ctx.asSystem.pg
+    );
 
     return {
       status: "preview" as const,
@@ -36942,90 +36949,10 @@ export async function importOpeningFixedAssets(
 
   const settled = await ctx.transaction(async (tx) => {
     const trx = tx.asSystem.pg;
-    const { accountingCutoverDate } = await lockCompanyForMigrationBatch(trx, {
-      companyId: tx.company.id,
-      companyGroupId: tx.company.groupId,
-      entityType: "fixedAsset"
-    });
-    if (accountingCutoverDate) {
-      return new AlreadyActivated({ message: ACCOUNTING_ALREADY_SET_UP });
-    }
-
-    const planned = await loadAndPlanOpeningFixedAssets(trx, {
-      companyId: tx.company.id,
-      integration,
-      cutoverDate: input.cutoverDate,
-      normalizedRows,
-      payloadBytes
-    });
-
-    if (input.confirmationToken) {
-      const verified = verifyMigrationConfirmationToken(
-        SESSION_SECRET ?? "",
-        input.confirmationToken,
-        scope,
-        {
-          ...planned.digests,
-          allRowsAlreadyApplied: planned.plan.allSkipped
-        }
-      );
-      if (!verified.ok) {
-        return new StaleConfirmation({ message: verified.reason });
-      }
-    }
-
-    if (!planned.plan.canCommit) {
-      const { plan } = planned;
-      switch (plan.blockingCode) {
-        case "MigrationCrosswalkConflict":
-          return new MigrationCrosswalkConflict({
-            integration,
-            entityType: "fixedAsset",
-            conflicts: plan.conflicts,
-            summary: plan.summary,
-            message:
-              plan.conflicts[0]?.reason ??
-              `Opening fixed asset batch has ${plan.conflicts.length} crosswalk conflict(s).`
-          });
-        case "MigrationPayloadConflict":
-          return new MigrationPayloadConflict({
-            integration,
-            entityType: "fixedAsset",
-            conflicts: plan.conflicts,
-            summary: plan.summary,
-            message:
-              plan.conflicts[0]?.reason ??
-              `Opening fixed asset batch has ${plan.conflicts.length} payload conflict(s).`
-          });
-        case "MigrationDependencyMissing":
-          return new MigrationDependencyMissing({
-            integration,
-            entityType: "fixedAsset",
-            errors: plan.errors,
-            summary: plan.summary,
-            message:
-              plan.errors[0]?.reason ??
-              `Opening fixed asset batch has ${plan.errors.length} missing dependency error(s).`
-          });
-        default:
-          return new MigrationBatchInvalid({
-            entityType: "fixedAsset",
-            errors: plan.errors,
-            summary: plan.summary,
-            message:
-              plan.errors[0]?.reason ??
-              `Opening fixed asset batch failed validation with ${plan.errors.length} error(s).`
-          });
-      }
-    }
+    const { planned, batchId } = await prepare(trx);
 
     if (planned.plan.allSkipped) {
-      const entityIdByExternalId: Record<string, string> = {};
-      for (const row of planned.plan.rows) {
-        if (row.entityId && !row.allowDuplicateExternalId) {
-          entityIdByExternalId[row.externalId] = row.entityId;
-        }
-      }
+      const { entityIdByExternalId } = migrationWrittenIds(planned.plan.rows);
       return {
         status: "unchanged" as const,
         integration,
@@ -37045,212 +36972,141 @@ export async function importOpeningFixedAssets(
     const rowsToCreate = planned.plan.rows.filter(
       (r) => r.disposition === "create"
     );
-    const orphanMappingIdsToDelete = rowsToCreate.flatMap((r) =>
-      (planned.existingByExternalId.get(r.externalId) ?? [])
-        .filter((m) => !m.entityExists)
-        .map((m) => m.id)
-    );
 
-    const writtenEntityIdByIndex = await withMigrationSyncSuppression(
-      trx,
-      async () => {
-        const companyId = tx.company.id;
-        const userId = tx.auditUserId;
-        const needSequences = rowsToCreate.filter(
-          (r) => !planned.resolvedByIndex.get(r.index)!.fixedAssetId
-        ).length;
-        if (needSequences > 0) {
-          await trx
-            .insertInto("sequence")
-            .values({
-              table: "fixedAsset",
-              name: "Fixed Asset",
-              prefix: "FA-",
-              suffix: null,
-              next: 0,
-              size: 6,
-              step: 1,
+    const finalRows = await withMigrationSyncSuppression(trx, async () => {
+      const companyId = tx.company.id;
+      const userId = tx.auditUserId;
+      const needSequences = rowsToCreate.filter(
+        (r) => !planned.resolvedByIndex.get(r.index)!.fixedAssetId
+      ).length;
+      if (needSequences > 0) {
+        await trx
+          .insertInto("sequence")
+          .values({
+            table: "fixedAsset",
+            name: "Fixed Asset",
+            prefix: "FA-",
+            suffix: null,
+            next: 0,
+            size: 6,
+            step: 1,
+            companyId,
+            updatedBy: userId
+          })
+          .onConflict((oc) => oc.columns(["table", "companyId"]).doNothing())
+          .execute();
+      }
+      const allocatedNumbers =
+        needSequences > 0
+          ? await getNextSequences(trx, "fixedAsset", companyId, needSequences)
+          : [];
+      let seqCursor = 0;
+
+      const assetSpecs = rowsToCreate.map((planRow) => {
+        const resolved = planned.resolvedByIndex.get(planRow.index)!;
+        const fixedAssetId =
+          resolved.fixedAssetId ?? allocatedNumbers[seqCursor++]!;
+        return { index: planRow.index, fixedAssetId, resolved };
+      });
+
+      const writtenIds = new Map<number, string>();
+      const cipCostRows: Array<{
+        fixedAssetId: string;
+        sourceType: string;
+        amount: number;
+        costDate: string;
+        journalId: null;
+        companyId: string;
+        createdBy: string;
+      }> = [];
+
+      for (const chunk of chunkArray(assetSpecs, ROWS_PER_STATEMENT)) {
+        const inserted = await trx
+          .insertInto("fixedAsset")
+          .values(
+            chunk.map(({ fixedAssetId, resolved }) => ({
+              ...resolved,
+              fixedAssetId,
               companyId,
+              createdBy: userId,
               updatedBy: userId
-            })
-            .onConflict((oc) => oc.columns(["table", "companyId"]).doNothing())
-            .execute();
-        }
-        const allocatedNumbers =
-          needSequences > 0
-            ? await getNextSequences(
-                trx,
-                "fixedAsset",
-                companyId,
-                needSequences
-              )
-            : [];
-        let seqCursor = 0;
-
-        const assetSpecs = rowsToCreate.map((planRow) => {
-          const resolved = planned.resolvedByIndex.get(planRow.index)!;
-          const fixedAssetId =
-            resolved.fixedAssetId ?? allocatedNumbers[seqCursor++]!;
-          return { index: planRow.index, fixedAssetId, resolved };
-        });
-
-        const writtenIds = new Map<number, string>();
-        const cipCostRows: Array<{
-          fixedAssetId: string;
-          sourceType: string;
-          amount: number;
-          costDate: string;
-          journalId: null;
-          companyId: string;
-          createdBy: string;
-        }> = [];
-
-        for (const chunk of chunkArray(assetSpecs, ROWS_PER_STATEMENT)) {
-          const inserted = await trx
-            .insertInto("fixedAsset")
-            .values(
-              chunk.map(({ fixedAssetId, resolved }) => ({
-                fixedAssetId,
-                fixedAssetClassId: resolved.fixedAssetClassId,
-                name: resolved.name,
-                description: resolved.description,
-                serialNumber: resolved.serialNumber,
-                status: resolved.status,
-                acquisitionDate: resolved.acquisitionDate,
-                depreciationStartDate: resolved.depreciationStartDate,
-                acquisitionCost: resolved.acquisitionCost,
-                accumulatedDepreciation: resolved.accumulatedDepreciation,
-                accumulatedTaxDepreciation: resolved.accumulatedTaxDepreciation,
-                depreciationMethod: resolved.depreciationMethod,
-                usefulLifeMonths: resolved.usefulLifeMonths,
-                residualValuePercent: resolved.residualValuePercent,
-                assetLifetimeUsage: resolved.assetLifetimeUsage,
-                locationId: resolved.locationId,
-                workCenterId: resolved.workCenterId,
-                taxDepreciationMethod: resolved.taxDepreciationMethod,
-                taxUsefulLifeMonths: resolved.taxUsefulLifeMonths,
-                taxResidualValuePercent: resolved.taxResidualValuePercent,
-                macrsPropertyClass: resolved.macrsPropertyClass,
-                macrsConvention: resolved.macrsConvention,
-                bonusDepreciationPercent: resolved.bonusDepreciationPercent,
-                companyId,
-                createdBy: userId,
-                updatedBy: userId
-              }))
-            )
-            .returning(["id", "fixedAssetId"])
-            .execute();
-          const byReadable = new Map(
-            inserted.map((row) => [row.fixedAssetId, row.id])
-          );
-          for (const spec of chunk) {
-            const id = byReadable.get(spec.fixedAssetId);
-            if (!id) {
-              throw new InternalError({
-                message: `Failed to retrieve inserted fixed asset ID for "${spec.fixedAssetId}".`
-              });
-            }
-            writtenIds.set(spec.index, id);
-            if (
-              spec.resolved.status === "Under Construction" &&
-              spec.resolved.acquisitionCost > 0
-            ) {
-              cipCostRows.push({
-                fixedAssetId: id,
-                sourceType: "Manual",
-                amount: spec.resolved.acquisitionCost,
-                costDate: spec.resolved.acquisitionDate,
-                journalId: null,
-                companyId,
-                createdBy: userId
-              });
-            }
-          }
-        }
-
-        for (const chunk of chunkArray(cipCostRows, ROWS_PER_STATEMENT)) {
-          await trx.insertInto("fixedAssetCipCost").values(chunk).execute();
-        }
-
-        const mappingEntries: MigrationMappingWriteEntry[] = rowsToCreate.map(
-          (p) => {
-            const norm = rowByIndex.get(p.index)!;
-            return {
-              mode: "create",
-              entityId: writtenIds.get(p.index)!,
-              externalId: norm.externalId,
-              allowDuplicateExternalId: norm.allowDuplicateExternalId,
-              metadata: buildMigrationMappingMetadata({
-                sourceSystem: input.sourceSystem.trim().toLowerCase(),
-                sourceCompanyId: input.sourceCompanyId.trim(),
-                snapshotId: input.snapshotId,
-                batchId,
-                sourceObjectType: norm.sourceObjectType,
-                sourceRevision: norm.sourceRevision,
-                parentExternalId: norm.parentExternalId,
-                crosswalkKey: norm.crosswalkKey,
-                payloadDigest: norm.payloadDigest,
-                importedAt: now,
-                importedBy: userId,
-                envelope: {
-                  acquisitionDate: norm.raw.acquisitionDate,
-                  acquisitionCost: round(norm.raw.acquisitionCost),
-                  accumulatedDepreciation: round(
-                    norm.raw.accumulatedDepreciation ?? 0
-                  )
-                }
-              })
-            };
-          }
+            }))
+          )
+          .returning(["id", "fixedAssetId"])
+          .execute();
+        const byReadable = new Map(
+          inserted.map((row) => [row.fixedAssetId, row.id])
         );
-
-        await writeMigrationMappings(trx, {
-          companyId,
-          integration,
-          entityType: "fixedAsset",
-          userId,
-          now,
-          orphanMappingIdsToDelete,
-          entries: mappingEntries
-        });
-
-        const finalRows: MigrationRowPlan[] = planned.plan.rows.map((r) => ({
-          ...r,
-          entityId: writtenIds.get(r.index) ?? r.entityId
-        }));
-        await recordMigrationBatchCheckpoint(trx, {
-          companyId,
-          integration,
-          entityType: "fixedAsset",
-          snapshotId: input.snapshotId,
-          batchId,
-          sourceSystem: input.sourceSystem.trim().toLowerCase(),
-          sourceCompanyId: input.sourceCompanyId.trim(),
-          sourceRevision: batchRevision,
-          userId,
-          now,
-          summary: planned.plan.summary,
-          rows: finalRows
-        });
-
-        return writtenIds;
+        for (const spec of chunk) {
+          const id = byReadable.get(spec.fixedAssetId);
+          if (!id) {
+            throw new InternalError({
+              message: `Failed to retrieve inserted fixed asset ID for "${spec.fixedAssetId}".`
+            });
+          }
+          writtenIds.set(spec.index, id);
+          if (
+            spec.resolved.status === "Under Construction" &&
+            spec.resolved.acquisitionCost > 0
+          ) {
+            cipCostRows.push({
+              fixedAssetId: id,
+              sourceType: "Manual",
+              amount: spec.resolved.acquisitionCost,
+              costDate: spec.resolved.acquisitionDate,
+              journalId: null,
+              companyId,
+              createdBy: userId
+            });
+          }
+        }
       }
-    );
 
-    const finalRows: MigrationRowPlan[] = planned.plan.rows.map((r) => ({
-      ...r,
-      entityId: writtenEntityIdByIndex.get(r.index) ?? r.entityId
-    }));
-    const createdIds: string[] = [];
-    const entityIdByExternalId: Record<string, string> = {};
-    for (const row of finalRows) {
-      if (row.disposition === "create" && row.entityId) {
-        createdIds.push(row.entityId);
+      for (const chunk of chunkArray(cipCostRows, ROWS_PER_STATEMENT)) {
+        await trx.insertInto("fixedAssetCipCost").values(chunk).execute();
       }
-      if (row.entityId && !row.allowDuplicateExternalId) {
-        entityIdByExternalId[row.externalId] = row.entityId;
-      }
-    }
+
+      const mappingEntries: MigrationMappingWriteEntry[] = rowsToCreate.map(
+        (p) => {
+          const norm = rowByIndex.get(p.index)!;
+          return {
+            mode: "create",
+            entityId: writtenIds.get(p.index)!,
+            externalId: norm.externalId,
+            allowDuplicateExternalId: norm.allowDuplicateExternalId,
+            metadata: buildMigrationMappingMetadata({
+              sourceSystem: input.sourceSystem.trim().toLowerCase(),
+              sourceCompanyId: input.sourceCompanyId.trim(),
+              snapshotId: input.snapshotId,
+              batchId,
+              sourceObjectType: norm.sourceObjectType,
+              sourceRevision: norm.sourceRevision,
+              parentExternalId: norm.parentExternalId,
+              crosswalkKey: norm.crosswalkKey,
+              payloadDigest: norm.payloadDigest,
+              importedAt: now,
+              importedBy: userId,
+              envelope: {
+                acquisitionDate: norm.asset.acquisitionDate,
+                acquisitionCost: norm.asset.acquisitionCost,
+                accumulatedDepreciation: norm.asset.accumulatedDepreciation
+              }
+            })
+          };
+        }
+      );
+
+      const finalRows = await finishMigrationBatch(trx, scope, input, planned, {
+        batchId,
+        now,
+        mappingEntries,
+        writtenIds
+      });
+
+      return finalRows;
+    });
+
+    const { createdIds, entityIdByExternalId } = migrationWrittenIds(finalRows);
 
     historicalMigrationLogger.info("Imported opening fixed assets batch", {
       companyId: tx.company.id,

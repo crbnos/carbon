@@ -10,12 +10,16 @@
 // Depreciation & Period Close, Idempotent Timeout Recovery, and Dual-Source
 // (Sage 50 vs NetSuite/QBD) Equivalence.
 
+import assert from "node:assert/strict";
 import type { Database } from "@carbon/database";
 import {
   HISTORICAL_RECLASS_DESCRIPTION,
   OPENING_STATEMENT_BALANCE_DESCRIPTION
 } from "@carbon/database/accounting-cutover";
-import { getCutoverFixedAssets } from "@carbon/database/accounting-cutover-reads";
+import {
+  getCutoverFixedAssets,
+  getCutoverInventoryPlan
+} from "@carbon/database/accounting-cutover-reads";
 import { debitSigned } from "@carbon/database/ledger";
 import { round } from "@carbon/database/precision";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -43,8 +47,10 @@ import {
 } from "~/modules/accounting/accounting.server";
 import {
   closeAccountingPeriod,
+  getActivationOpeningValidation,
   getFinancialStatementPeriodSeries,
-  lockAccountingPeriod
+  lockAccountingPeriod,
+  signCutoverConfirmationToken
 } from "~/modules/accounting/accounting.service";
 import { NET_INCOME_ACCOUNT_ID } from "~/modules/accounting/types";
 import { postSalesInvoice } from "~/modules/invoicing/invoicing.service";
@@ -123,7 +129,7 @@ test("Group A: importHistoricalJournals warns on fiscal year-end close journals,
     })
   ).unwrap();
 
-  expect(dryRunWithYeClose.status).toBe("preview");
+  assert(dryRunWithYeClose.status === "preview");
   expect(dryRunWithYeClose.canCommit).toBe(true);
   expect(dryRunWithYeClose.confirmationToken).toEqual(expect.any(String));
   expect(dryRunWithYeClose.warnings).toHaveLength(1);
@@ -235,6 +241,7 @@ test("Group A: importHistoricalJournals warns on fiscal year-end close journals,
   const preview = (
     await importHistoricalJournals(seeded.ctx, { ...cleanBatch, dryRun: true })
   ).unwrap();
+  assert(preview.status === "preview");
   expect(preview.warnings).toEqual([]);
   const committed = (
     await importHistoricalJournals(seeded.ctx, {
@@ -242,7 +249,7 @@ test("Group A: importHistoricalJournals warns on fiscal year-end close journals,
       confirmationToken: preview.confirmationToken!
     })
   ).unwrap();
-  expect(committed.status).toBe("applied");
+  assert(committed.status === "applied");
   expect(committed.createdIds).toHaveLength(1);
 
   // Verify Provisional, Historical, NULL period, and journalLineDimension rows
@@ -287,7 +294,7 @@ test("Group A: importHistoricalJournals warns on fiscal year-end close journals,
   const replay = (
     await importHistoricalJournals(seeded.ctx, cleanBatch)
   ).unwrap();
-  expect(replay.status).toBe("unchanged");
+  assert(replay.status === "unchanged");
   expect(replay.createdIds).toEqual([]);
   expect(replay.skippedExternalIds).toEqual(["hist-2024-04-scrap"]);
 
@@ -386,9 +393,37 @@ test("Group D: importOpeningFixedAssets supports Active & Under Construction ass
   const preview = (
     await importOpeningFixedAssets(seeded.ctx, { ...batch, dryRun: true })
   ).unwrap();
-  expect(preview.status).toBe("preview");
+  assert(preview.status === "preview");
   expect(preview.canCommit).toBe(true);
   expect(preview.summary.createCount).toBe(3);
+
+  const taxChanges = [
+    { accumulatedTaxDepreciation: 900 },
+    { taxDepreciationMethod: "MACRS" },
+    { taxUsefulLifeMonths: 71 },
+    { taxResidualValuePercent: 7 },
+    { macrsPropertyClass: "5" },
+    { macrsConvention: "Mid-Quarter" },
+    { bonusDepreciationPercent: 25 }
+  ] as const;
+  const changedBatches = taxChanges.map((change) => ({
+    ...batch,
+    rows: [{ ...batch.rows[0]!, ...change }, ...batch.rows.slice(1)]
+  }));
+  for (const changed of changedBatches) {
+    const stale = await importOpeningFixedAssets(seeded.ctx, {
+      ...changed,
+      confirmationToken: preview.confirmationToken!
+    });
+    expect(stale).toBeRefused("StaleConfirmation");
+  }
+  expect(
+    await db
+      .selectFrom("fixedAsset")
+      .select("id")
+      .where("companyId", "=", seeded.companyId)
+      .execute()
+  ).toEqual([]);
 
   const committed = (
     await importOpeningFixedAssets(seeded.ctx, {
@@ -396,7 +431,7 @@ test("Group D: importOpeningFixedAssets supports Active & Under Construction ass
       confirmationToken: preview.confirmationToken!
     })
   ).unwrap();
-  expect(committed.status).toBe("applied");
+  assert(committed.status === "applied");
   expect(committed.createdIds).toHaveLength(3);
 
   // Under Construction asset recorded its fixedAssetCipCost row
@@ -411,9 +446,14 @@ test("Group D: importOpeningFixedAssets supports Active & Under Construction ass
 
   // Identical retry -> unchanged
   const replay = (await importOpeningFixedAssets(seeded.ctx, batch)).unwrap();
-  expect(replay.status).toBe("unchanged");
+  assert(replay.status === "unchanged");
   expect(replay.createdIds).toEqual([]);
   expect(replay.skippedExternalIds).toHaveLength(3);
+  for (const changed of changedBatches) {
+    expect(await importOpeningFixedAssets(seeded.ctx, changed)).toBeRefused(
+      "MigrationPayloadConflict"
+    );
+  }
 
   // Mutated payload -> MigrationPayloadConflict
   const conflict = await importOpeningFixedAssets(seeded.ctx, {
@@ -454,6 +494,19 @@ test("Groups A/D/E: full 3-year historical handover activates atomically with ze
 }) => {
   const bundle = normalizeSage50Snapshot(buildSage50SourceSnapshot());
   const projection = projectEconomicEquivalence(bundle);
+  const outstanding = bundle.bankRegisters.flatMap(
+    (bank) => bank.unclearedItems
+  );
+  [
+    OPENING_STATEMENT_BALANCE_DESCRIPTION,
+    HISTORICAL_RECLASS_DESCRIPTION
+  ].forEach((description, i) => {
+    Object.assign(outstanding[i]!, {
+      description,
+      checkNumber: null,
+      reference: null
+    });
+  });
   const seeded = await seedCompanyFromBundle(db, bundle);
 
   await importBundleHistoryAndAssets(seeded, bundle);
@@ -554,6 +607,14 @@ test("Groups A/D/E: full 3-year historical handover activates atomically with ze
   ).unwrap();
   expect(clearingPreview.passed).toBe(true);
   expect(clearingPreview.canActivate).toBe(true);
+  expect(clearingPreview.inventory.hasImportedOpeningLayers).toBe(true);
+  const switched = await enableAccountingCutover(seeded.ctx, {
+    cutoverDate: seeded.cutoverDate,
+    confirmation: seeded.companyName,
+    confirmationToken: clearingPreview.confirmationToken!,
+    preservePreCutoverLayers: false
+  });
+  expect(switched).toBeRefused("StaleConfirmation");
   expect(clearingPreview.total).toBe(0);
   expect(clearingPreview.isClearingZero).toBe(true);
   expect(clearingPreview.reconciliationBlockers).toEqual([]);
@@ -1244,7 +1305,43 @@ test("Dual-source equivalence: Sage 50 and NetSuite/QBD full migrations into sep
   expect(sageResult.netIncome).toBe(21000);
 });
 
-// Sanity check that non-historical unbooked cutover still works untouched
+test("a cost transfer between opening FIFO tiers invalidates confirmation even when inventory totals agree", async ({
+  db
+}) => {
+  const bundle = normalizeSage50Snapshot(buildSage50SourceSnapshot());
+  const s = await seedCompanyFromBundle(db, bundle);
+  await importBundleHistoryAndAssets(s, bundle);
+  const options = {
+    cutoverDate: s.cutoverDate,
+    preservePreCutoverLayers: true
+  };
+  const before = (await getMigrationClearing(s.ctx, options)).unwrap();
+  expect(before.canActivate).toBe(true);
+
+  // The two July receipts contain 50 units each. Swap their $12 and $13 costs.
+  const swapped = await db
+    .updateTable("costLedger")
+    .set({
+      cost: sql<number>`1250 - cost`,
+      nominalCost: sql<number>`1250 - "nominalCost"`
+    })
+    .where("companyId", "=", s.companyId)
+    .where("externalDocumentId", "in", ["S50-TIER-02", "S50-TIER-03"])
+    .returning("cost")
+    .execute();
+  expect(swapped.map(({ cost }) => cost).sort()).toEqual([600, 650]);
+  const after = (await getMigrationClearing(s.ctx, options)).unwrap();
+  expect(after.canActivate).toBe(true);
+  expect(after.inventory.accounts).toEqual(before.inventory.accounts);
+  expect(
+    await enableAccountingCutover(s.ctx, {
+      ...options,
+      confirmation: s.companyName,
+      confirmationToken: before.confirmationToken!
+    })
+  ).toBeRefused("StaleConfirmation");
+});
+
 test("non-historical cutover without staged Historical journals retains identical legacy behavior", async ({
   db
 }) => {
@@ -1269,6 +1366,24 @@ test("non-historical cutover without staged Historical journals retains identica
   ).unwrap();
   expect(clearing.historicalGl.hasHistoricalGl).toBe(false);
   expect(clearing.canActivate).toBe(true);
+  const scope = { companyId: f.companyId, cutoverDate: f.cutoverDate };
+  const [openingValidation, inventory] = await Promise.all([
+    getActivationOpeningValidation(db, scope),
+    getCutoverInventoryPlan(db, {
+      ...scope,
+      preservePreCutoverLayers: true,
+      includeResetPreview: true
+    })
+  ]);
+  const tokenFor = (inventoryPlan: typeof inventory.plan) =>
+    signCutoverConfirmationToken(ctx, {
+      cutoverDate: f.cutoverDate,
+      readinessPassed: true,
+      openingValidation,
+      inventoryPlan
+    });
+  expect(tokenFor(inventory.resetPreview!)).toBe(clearing.confirmationToken);
+  expect(tokenFor(inventory.plan)).not.toBe(clearing.confirmationToken);
   const res = (
     await enableAccountingCutover(ctx, {
       cutoverDate: f.cutoverDate,

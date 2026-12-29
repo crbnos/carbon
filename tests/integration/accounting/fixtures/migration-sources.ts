@@ -3217,6 +3217,61 @@ export function buildSage50SourceSnapshot(): Sage50SourceSnapshot {
   };
 }
 
+function classifyJournal(
+  key: string,
+  reversal: boolean
+): HistoricalJournalType {
+  if (key === "anchor_2023_12_31") return "anchor";
+  if (key.startsWith("monthly_")) return "monthly_summary";
+  if (key.startsWith("adj_")) return "audit_adjustment";
+  return reversal ? "void_reversal" : "detailed";
+}
+
+function assembleMigrationBundle(
+  source: Omit<
+    MigrationManifest,
+    | "snapshotDigest"
+    | "basisBridge"
+    | "reportParameters"
+    | "purgedPeriods"
+    | "objectCounts"
+    | "controlTotals"
+  >,
+  companyTimeZone: string,
+  records: Omit<
+    CanonicalMigrationBundle,
+    "manifest" | "accountDefaults" | "fixedAssetClassDefaults"
+  >
+): CanonicalMigrationBundle {
+  const body = {
+    ...records,
+    accountDefaults: { ...ACCOUNT_DEFAULTS },
+    fixedAssetClassDefaults: FIXED_ASSET_CLASS_DEFAULTS.map((entry) => ({
+      className: entry.className,
+      accounts: { ...entry.accounts }
+    }))
+  };
+  return {
+    manifest: {
+      ...source,
+      snapshotDigest: computeBundleDigest(body),
+      basisBridge: null,
+      reportParameters: {
+        accountingBasis: source.accountingBasis,
+        dateRangeStart: source.anchorDate,
+        dateRangeEnd: source.asOfDate,
+        includeInactiveAccounts: true,
+        consolidationScope: "SingleEntity",
+        companyTimeZone
+      },
+      purgedPeriods: [],
+      objectCounts: computeObjectCounts(body),
+      controlTotals: CANONICAL_CONTROL_TOTALS
+    },
+    ...body
+  };
+}
+
 /** Pure adapter normalizing a Sage 50 US 13-period snapshot to canonical form. */
 export function normalizeSage50Snapshot(
   snapshot: Sage50SourceSnapshot
@@ -3628,16 +3683,10 @@ export function normalizeSage50Snapshot(
     const postingDate = parseUsDate(row.transactionDateUs);
     const journalKey = resolveJournalKey(row.reference);
     const canonicalPeriod = computeCanonicalPeriod(postingDate);
-    const journalType: HistoricalJournalType =
-      journalKey === "anchor_2023_12_31"
-        ? "anchor"
-        : journalKey.startsWith("monthly_")
-          ? "monthly_summary"
-          : journalKey.startsWith("adj_")
-            ? "audit_adjustment"
-            : row.reversesReference
-              ? "void_reversal"
-              : "detailed";
+    const journalType = classifyJournal(
+      journalKey,
+      Boolean(row.reversesReference)
+    );
 
     const lines: CanonicalJournalLine[] = row.lines.map((line) => {
       const accountKey = canonicalKeyBySageNumber.get(line.accountId);
@@ -4058,72 +4107,51 @@ export function normalizeSage50Snapshot(
     })
     .sort((a, b) => a.attachmentKey.localeCompare(b.attachmentKey));
 
-  const bundleBody = {
-    chartOfAccounts,
-    accountDefaults: { ...ACCOUNT_DEFAULTS },
-    fixedAssetClassDefaults: FIXED_ASSET_CLASS_DEFAULTS.map((entry) => ({
-      className: entry.className,
-      accounts: { ...entry.accounts }
-    })),
-    dimensions,
-    masterData: {
-      customers,
-      suppliers,
-      locations,
-      storageUnits,
-      taxCodes,
-      paymentTerms,
-      items
-    },
-    historicalJournals,
-    openReceivables,
-    openPayables,
-    partialSettlements,
-    openingInventoryLayers,
-    openWipJobs,
-    openPurchaseReceipts,
-    openingFixedAssets,
-    bankRegisters,
-    attachments,
-    dispositions
-  };
-
-  const manifest: MigrationManifest = {
-    sourceSystem: snapshot.sourceSystem,
-    sourceEdition: snapshot.edition,
-    sourceCompanyId: snapshot.companyCode,
-    sourceCompanyName: snapshot.companyName,
-    snapshotId: snapshot.snapshotId,
-    extractedAt: snapshot.extractedAt,
-    lastChangeMarker: snapshot.lastChangeMarker,
-    snapshotDigest: computeBundleDigest(bundleBody),
-    accountingBasis: snapshot.accountingMethod,
-    basisBridge: null,
-    baseCurrencyCode: snapshot.currency,
-    currencyDecimalPlaces: snapshot.currencyDecimalPlaces,
-    fiscalYearStartMonth: snapshot.fiscalStartMonth,
-    sourcePeriodCountPerYear: snapshot.periodsPerFiscalYear,
-    anchorDate: parseUsDate(snapshot.anchorDateUs),
-    historyStartDate: parseUsDate(snapshot.historyStartDateUs),
-    cutoverDate: parseUsDate(snapshot.cutoverDateUs),
-    asOfDate,
-    reportParameters: {
+  return assembleMigrationBundle(
+    {
+      sourceSystem: snapshot.sourceSystem,
+      sourceEdition: snapshot.edition,
+      sourceCompanyId: snapshot.companyCode,
+      sourceCompanyName: snapshot.companyName,
+      snapshotId: snapshot.snapshotId,
+      extractedAt: snapshot.extractedAt,
+      lastChangeMarker: snapshot.lastChangeMarker,
       accountingBasis: snapshot.accountingMethod,
-      dateRangeStart: parseUsDate(snapshot.anchorDateUs),
-      dateRangeEnd: asOfDate,
-      includeInactiveAccounts: true,
-      consolidationScope: "SingleEntity",
-      companyTimeZone: snapshot.timeZone
+      baseCurrencyCode: snapshot.currency,
+      currencyDecimalPlaces: snapshot.currencyDecimalPlaces,
+      fiscalYearStartMonth: snapshot.fiscalStartMonth,
+      sourcePeriodCountPerYear: snapshot.periodsPerFiscalYear,
+      anchorDate: parseUsDate(snapshot.anchorDateUs),
+      historyStartDate: parseUsDate(snapshot.historyStartDateUs),
+      cutoverDate: parseUsDate(snapshot.cutoverDateUs),
+      asOfDate
     },
-    purgedPeriods: [],
-    objectCounts: computeObjectCounts(bundleBody),
-    controlTotals: CANONICAL_CONTROL_TOTALS
-  };
-
-  return {
-    manifest,
-    ...bundleBody
-  };
+    snapshot.timeZone,
+    {
+      chartOfAccounts,
+      dimensions,
+      masterData: {
+        customers,
+        suppliers,
+        locations,
+        storageUnits,
+        taxCodes,
+        paymentTerms,
+        items
+      },
+      historicalJournals,
+      openReceivables,
+      openPayables,
+      partialSettlements,
+      openingInventoryLayers,
+      openWipJobs,
+      openPurchaseReceipts,
+      openingFixedAssets,
+      bankRegisters,
+      attachments,
+      dispositions
+    }
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -5590,16 +5618,10 @@ export function normalizeNetSuiteQbdSnapshot(
 
     const journalKey = resolveJournalKey(row.internalId);
     const canonicalPeriod = computeCanonicalPeriod(row.tranDateIso);
-    const journalType: HistoricalJournalType =
-      journalKey === "anchor_2023_12_31"
-        ? "anchor"
-        : journalKey.startsWith("monthly_")
-          ? "monthly_summary"
-          : journalKey.startsWith("adj_")
-            ? "audit_adjustment"
-            : row.reversalOfInternalId
-              ? "void_reversal"
-              : "detailed";
+    const journalType = classifyJournal(
+      journalKey,
+      Boolean(row.reversalOfInternalId)
+    );
 
     const lines: CanonicalJournalLine[] = row.postings.map((posting) => {
       const accountKey = canonicalKeyByNsCode.get(posting.accountCode);
@@ -6032,72 +6054,51 @@ export function normalizeNetSuiteQbdSnapshot(
     })
     .sort((a, b) => a.attachmentKey.localeCompare(b.attachmentKey));
 
-  const bundleBody = {
-    chartOfAccounts,
-    accountDefaults: { ...ACCOUNT_DEFAULTS },
-    fixedAssetClassDefaults: FIXED_ASSET_CLASS_DEFAULTS.map((entry) => ({
-      className: entry.className,
-      accounts: { ...entry.accounts }
-    })),
-    dimensions,
-    masterData: {
-      customers,
-      suppliers,
-      locations,
-      storageUnits,
-      taxCodes,
-      paymentTerms,
-      items
-    },
-    historicalJournals,
-    openReceivables,
-    openPayables,
-    partialSettlements,
-    openingInventoryLayers,
-    openWipJobs,
-    openPurchaseReceipts,
-    openingFixedAssets,
-    bankRegisters,
-    attachments,
-    dispositions
-  };
-
-  const manifest: MigrationManifest = {
-    sourceSystem: snapshot.sourceSystem,
-    sourceEdition: snapshot.editionName,
-    sourceCompanyId: snapshot.subsidiaryExternalId,
-    sourceCompanyName: snapshot.legalEntityName,
-    snapshotId: snapshot.exportRunId,
-    extractedAt: snapshot.extractedUtc,
-    lastChangeMarker: snapshot.auditSequenceWatermark,
-    snapshotDigest: computeBundleDigest(bundleBody),
-    accountingBasis: snapshot.basis,
-    basisBridge: null,
-    baseCurrencyCode: snapshot.functionalCurrency,
-    currencyDecimalPlaces: snapshot.currencyDecimals,
-    fiscalYearStartMonth: snapshot.fiscalCalendarStart,
-    sourcePeriodCountPerYear: snapshot.periodsPerYear,
-    anchorDate: snapshot.anchorDateIso,
-    historyStartDate: snapshot.historyStartIso,
-    cutoverDate: snapshot.cutoverDateIso,
-    asOfDate: snapshot.asOfDateIso,
-    reportParameters: {
+  return assembleMigrationBundle(
+    {
+      sourceSystem: snapshot.sourceSystem,
+      sourceEdition: snapshot.editionName,
+      sourceCompanyId: snapshot.subsidiaryExternalId,
+      sourceCompanyName: snapshot.legalEntityName,
+      snapshotId: snapshot.exportRunId,
+      extractedAt: snapshot.extractedUtc,
+      lastChangeMarker: snapshot.auditSequenceWatermark,
       accountingBasis: snapshot.basis,
-      dateRangeStart: snapshot.anchorDateIso,
-      dateRangeEnd: snapshot.asOfDateIso,
-      includeInactiveAccounts: true,
-      consolidationScope: "SingleEntity",
-      companyTimeZone: snapshot.entityTimeZone
+      baseCurrencyCode: snapshot.functionalCurrency,
+      currencyDecimalPlaces: snapshot.currencyDecimals,
+      fiscalYearStartMonth: snapshot.fiscalCalendarStart,
+      sourcePeriodCountPerYear: snapshot.periodsPerYear,
+      anchorDate: snapshot.anchorDateIso,
+      historyStartDate: snapshot.historyStartIso,
+      cutoverDate: snapshot.cutoverDateIso,
+      asOfDate: snapshot.asOfDateIso
     },
-    purgedPeriods: [],
-    objectCounts: computeObjectCounts(bundleBody),
-    controlTotals: CANONICAL_CONTROL_TOTALS
-  };
-
-  return {
-    manifest,
-    ...bundleBody
-  };
+    snapshot.entityTimeZone,
+    {
+      chartOfAccounts,
+      dimensions,
+      masterData: {
+        customers,
+        suppliers,
+        locations,
+        storageUnits,
+        taxCodes,
+        paymentTerms,
+        items
+      },
+      historicalJournals,
+      openReceivables,
+      openPayables,
+      partialSettlements,
+      openingInventoryLayers,
+      openWipJobs,
+      openPurchaseReceipts,
+      openingFixedAssets,
+      bankRegisters,
+      attachments,
+      dispositions
+    }
+  );
 }
 
 function computeObjectCounts(
@@ -6219,100 +6220,33 @@ export function toCarbonOpenItems(
   );
   const items: OpenItem[] = [];
 
-  for (const doc of bundle.openReceivables) {
+  for (const doc of [...bundle.openReceivables, ...bundle.openPayables]) {
     const account = accountByKey.get(doc.accountKey);
     if (!account) continue;
-    if (doc.documentType === "Receivable") {
-      items.push({
-        openItemType: "Receivable",
-        accountId: doc.accountKey,
-        accountClass: account.accountClass,
-        amount: round(doc.openAmount),
-        originalAmount: round(doc.originalAmount),
-        settledBeforeCutover: round(doc.settledBeforeCutover),
-        documentType: "Invoice",
-        documentId: doc.documentKey,
-        documentLineReference: null,
-        description: doc.description,
-        reference: doc.documentNumber
-      });
-    } else if (doc.documentType === "Credit Memo") {
-      items.push({
-        openItemType: "Unapplied Credit",
-        accountId: doc.accountKey,
-        accountClass: account.accountClass,
-        amount: round(-doc.openAmount),
-        originalAmount: round(-doc.originalAmount),
-        settledBeforeCutover: 0,
-        documentType: "Credit Memo",
-        documentId: doc.documentKey,
-        documentLineReference: null,
-        description: doc.description,
-        reference: doc.documentNumber
-      });
-    } else {
-      items.push({
-        openItemType: "Customer Deposit",
-        accountId: doc.accountKey,
-        accountClass: account.accountClass,
-        amount: round(doc.openAmount),
-        originalAmount: round(doc.originalAmount),
-        settledBeforeCutover: 0,
-        documentType: "Payment",
-        documentId: doc.documentKey,
-        documentLineReference: null,
-        description: doc.description,
-        reference: doc.documentNumber
-      });
-    }
-  }
-
-  for (const doc of bundle.openPayables) {
-    const account = accountByKey.get(doc.accountKey);
-    if (!account) continue;
-    if (doc.documentType === "Payable") {
-      items.push({
-        openItemType: "Payable",
-        accountId: doc.accountKey,
-        accountClass: account.accountClass,
-        amount: round(doc.openAmount),
-        originalAmount: round(doc.originalAmount),
-        settledBeforeCutover: round(doc.settledBeforeCutover),
-        documentType: "Invoice",
-        documentId: doc.documentKey,
-        documentLineReference: null,
-        description: doc.description,
-        reference: doc.documentNumber
-      });
-    } else if (doc.documentType === "Debit Memo") {
-      items.push({
-        openItemType: "Unapplied Credit",
-        accountId: doc.accountKey,
-        accountClass: account.accountClass,
-        amount: round(-doc.openAmount),
-        originalAmount: round(-doc.originalAmount),
-        settledBeforeCutover: 0,
-        documentType: "Debit Memo",
-        documentId: doc.documentKey,
-        documentLineReference: null,
-        description: doc.description,
-        reference: doc.documentNumber
-      });
-    } else {
-      items.push({
-        openItemType: "Supplier Prepayment",
-        accountId: doc.accountKey,
-        accountClass: account.accountClass,
-        amount: round(doc.openAmount),
-        originalAmount: round(doc.originalAmount),
-        settledBeforeCutover: 0,
-        documentType: "Payment",
-        documentId: doc.documentKey,
-        documentLineReference: null,
-        description: doc.description,
-        reference: doc.documentNumber
-      });
-    }
+    const type = doc.documentType;
+    const memo = type === "Credit Memo" || type === "Debit Memo";
+    const payment =
+      type === "Customer Deposit" || type === "Supplier Prepayment";
+    const sign = memo ? -1 : 1;
+    items.push({
+      openItemType:
+        type === "Credit Memo"
+          ? "Receivable"
+          : type === "Debit Memo"
+            ? "Payable"
+            : type,
+      accountId: doc.accountKey,
+      accountClass: account.accountClass,
+      amount: round(sign * doc.openAmount),
+      originalAmount: round(sign * doc.originalAmount),
+      settledBeforeCutover:
+        memo || payment ? 0 : round(doc.settledBeforeCutover),
+      documentType: memo ? "Memo" : payment ? "Payment" : "Invoice",
+      documentId: doc.documentKey,
+      documentLineReference: null,
+      description: doc.description,
+      reference: doc.documentNumber
+    });
   }
 
   // Opening inventory aggregated by inventory GL account
@@ -6356,7 +6290,7 @@ export function toCarbonOpenItems(
       amount: round(job.totalWipBalance),
       originalAmount: round(job.totalWipBalance),
       settledBeforeCutover: 0,
-      documentType: "Job",
+      documentType: null,
       documentId: job.jobKey,
       documentLineReference: null,
       description: "WIP Account",

@@ -25,6 +25,8 @@ import {
   methodOperationOrders,
   methodType,
   migrationDimensionTagValidator,
+  migrationIsoDateField,
+  openingMigrationFields,
   migrationSupportingRefValidator,
   operationTypes,
   procedureStepType,
@@ -2440,20 +2442,6 @@ export const planningRunReadersGate = Permissions.some(
 
 export const MIGRATION_OPENING_WIP_MAX_ROWS = 200;
 
-function isOpeningWipIsoDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  try {
-    return parseDate(value).toString() === value;
-  } catch {
-    return false;
-  }
-}
-
-const openingWipIsoDateField = z
-  .string()
-  .trim()
-  .refine(isOpeningWipIsoDate, "Expected an ISO YYYY-MM-DD calendar date");
-
 export const openingWipJobRowValidator = z.object({
   externalId: z
     .string()
@@ -2495,10 +2483,10 @@ export const openingWipJobRowValidator = z.object({
     .positive()
     .finite()
     .describe("Ordered job build quantity."),
-  originalDate: openingWipIsoDateField.optional(),
-  startedDate: openingWipIsoDateField.optional(),
-  dueDate: openingWipIsoDateField.nullish(),
-  postingDate: openingWipIsoDateField.describe(
+  originalDate: migrationIsoDateField.optional(),
+  startedDate: migrationIsoDateField.optional(),
+  dueDate: migrationIsoDateField.nullish(),
+  postingDate: migrationIsoDateField.describe(
     "Historical pre-cutover WIP journal posting date (YYYY-MM-DD)."
   ),
   period: z.string().trim().min(1).max(32).optional(),
@@ -2532,31 +2520,9 @@ export const openingWipJobRowValidator = z.object({
 export type OpeningWipJobRowInput = z.infer<typeof openingWipJobRowValidator>;
 
 export const importOpeningWipJobsValidator = z.object({
-  sourceSystem: z
-    .string()
-    .trim()
-    .min(1)
-    .max(64)
-    .regex(
-      /^[a-zA-Z0-9._-]+$/,
-      "sourceSystem may contain only letters, digits, '.', '_' and '-'"
-    ),
-  sourceCompanyId: z.string().trim().min(1).max(128),
-  snapshotId: z.string().trim().min(1).max(128),
-  batchId: z.string().trim().min(1).max(128).optional(),
-  sourceRevision: z.string().trim().min(1).max(128).optional(),
-  extractedAt: z.string().trim().min(1).max(64).optional(),
-  cutoverDate: openingWipIsoDateField
-    .optional()
-    .describe(
-      "Optional planned cutover date (YYYY-MM-DD); every job postingDate must precede it."
-    ),
-  dryRun: z
-    .boolean()
-    .describe(
-      "True for a side-effect-free preview returning dispositions and confirmationToken; false to commit atomically."
-    ),
-  confirmationToken: z.string().trim().min(1).max(512).optional(),
+  ...openingMigrationFields(
+    "Optional planned cutover date (YYYY-MM-DD); every job postingDate must precede it."
+  ),
   rows: z
     .array(openingWipJobRowValidator)
     .describe("1 to 200 open WIP jobs per batch (max 1 MiB payload).")

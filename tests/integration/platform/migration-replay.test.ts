@@ -641,7 +641,20 @@ describe("source-independent migration batch staging and safe replay", () => {
       sourceRevision: "rev-2"
     });
 
-    // Mutating again at the SAME rev-2 is refused even with updateOnNewRevision: true
+    const delayed = await importMasterDataBatch(company.service, {
+      ...initial,
+      updateOnNewRevision: true
+    });
+    expect(delayed).toBeRefused("MigrationPayloadConflict");
+    expect(
+      await company.db
+        .selectFrom("supplier")
+        .select("name")
+        .where("companyId", "=", company.companyId)
+        .where("id", "=", supplierId)
+        .executeTakeFirstOrThrow()
+    ).toEqual(updatedSupplier);
+
     const sameRevConflict = await importMasterDataBatch(company.service, {
       ...initial,
       dryRun: false,
@@ -658,6 +671,61 @@ describe("source-independent migration batch staging and safe replay", () => {
       _tag: "MigrationPayloadConflict",
       category: "conflict"
     });
+  });
+
+  test("a reused batch ID cannot replace a checkpoint or create a second supplier", async ({
+    company
+  }) => {
+    const first = baseBatch({
+      entityType: "supplier",
+      dryRun: false,
+      batchId: "legacy-1",
+      rows: [
+        {
+          externalId: "00501",
+          data: { name: "Alloy Metals Supply", currencyCode: "USD" }
+        }
+      ]
+    });
+    const run = (input: ImportMasterDataBatchInput) =>
+      importMasterDataBatch(company.service, input);
+    const applied = (await run(first)).unwrap();
+    expect(applied.status).toBe("applied");
+    const checkpoint = () =>
+      company.db
+        .selectFrom("externalIntegrationMapping")
+        .select(["id", "metadata"])
+        .where("companyId", "=", company.companyId)
+        .where("entityType", "=", MIGRATION_CHECKPOINT_ENTITY_TYPE)
+        .executeTakeFirstOrThrow();
+    const original = await checkpoint();
+    expect((await run(first)).unwrap().status).toBe("unchanged");
+    const second = {
+      ...first,
+      snapshotId: "next-snapshot",
+      rows: [
+        {
+          externalId: "00601",
+          data: { name: "Another Supplier", currencyCode: "USD" }
+        }
+      ]
+    };
+    expect(await run(second)).toBeRefused("MigrationPayloadConflict");
+    expect(await run({ ...second, snapshotId: first.snapshotId })).toBeRefused(
+      "MigrationPayloadConflict"
+    );
+    expect(await run({ ...first, snapshotId: "next-snapshot" })).toBeRefused(
+      "MigrationPayloadConflict"
+    );
+    expect(await checkpoint()).toEqual(original);
+    expect(
+      await company.db
+        .selectFrom("supplier")
+        .select("id")
+        .where("companyId", "=", company.companyId)
+        .where("name", "=", "Another Supplier")
+        .execute()
+    ).toEqual([]);
   });
 
   test("enforces allowDuplicateExternalId = false uniqueness in DB and supports explicit many-to-one crosswalks", async ({
@@ -864,8 +932,7 @@ describe("source-independent migration batch staging and safe replay", () => {
       {
         db: secondDb,
         companyId: company.companyId,
-        userId: USER,
-        companyGroupId: company.groupId
+        userId: USER
       },
       company.groupId
     );

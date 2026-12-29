@@ -53,7 +53,6 @@ import {
 } from "@carbon/database/lifecycle";
 import {
   buildMigrationMappingMetadata,
-  computeDefaultMigrationBatchId,
   computeMigrationBeforeDigest,
   computeMigrationPlanDigest,
   computeMigrationResultDigest,
@@ -67,9 +66,7 @@ import {
   type MigrationRowPlan,
   migrationIntegrationKey,
   planMigrationBatchRows,
-  signMigrationConfirmationToken,
-  validateMigrationBatchLimits,
-  verifyMigrationConfirmationToken
+  validateMigrationBatchLimits
 } from "@carbon/database/migration-batch";
 import { Result } from "@carbon/database/postgrest";
 import {
@@ -120,7 +117,6 @@ import {
   rejectRequest
 } from "@carbon/ee/approvals.server";
 import { insertAuditLogEntries } from "@carbon/ee/audit.server";
-import { SESSION_SECRET } from "@carbon/env";
 import {
   ConflictError,
   defineServiceError,
@@ -264,22 +260,18 @@ import {
   isContactEmailRequired,
   designatedApproverId,
   loadMigrationMappingsByExternalIds,
-  lockCompanyForMigrationBatch,
   MigrationBatchInvalid,
-  MigrationCrosswalkConflict,
-  MigrationDependencyMissing,
   type MigrationMappingWriteEntry,
-  MigrationPayloadConflict,
-  recordMigrationBatchCheckpoint,
+  migrationWrittenIds,
+  prepareMigrationBatch,
+  finishMigrationBatch,
   resolveAccountingPeriod,
   resolveInventoryAccount,
   resolveMigrationExternalIds,
-  StaleConfirmation,
   upsertExternalLink,
   updateSortOrder,
   withItemDescription,
-  withMigrationSyncSuppression,
-  writeMigrationMappings
+  withMigrationSyncSuppression
 } from "~/modules/shared/shared.service";
 import { getUser } from "~/modules/users/users.service";
 import {
@@ -17530,6 +17522,17 @@ async function loadAndPlanOpeningPoReceiptsBatch(
           };
           break;
         }
+        if (
+          createInventoryLayers &&
+          (item.itemTrackingType === "Serial" ||
+            item.itemTrackingType === "Batch")
+        ) {
+          domainIssue = {
+            code: "MigrationBatchInvalid",
+            reason: `Line ${lineIdx + 1}: ${item.itemTrackingType}-tracked stock requires a tracking number. Set createInventoryLayers to false and import stock with inventory_importOpeningLayers.`
+          };
+          break;
+        }
         if (line.receivedQuantity > line.orderQuantity + EPSILON) {
           domainIssue = {
             code: "MigrationBatchInvalid",
@@ -17786,40 +17789,31 @@ export async function stageOpeningPurchaseReceiptsBatch(
     snapshotId: input.snapshotId
   };
 
+  const prepare = (pg: Kysely<KyselyDatabase>) =>
+    prepareMigrationBatch(
+      pg,
+      scope,
+      input,
+      () =>
+        loadAndPlanOpeningPoReceiptsBatch(pg, {
+          companyId,
+          companyGroupId,
+          integration,
+          today,
+          cutoverDate: input.cutoverDate ?? null,
+          batchRevision,
+          rows: input.rows,
+          payloadBytes
+        }),
+      (cutover) =>
+        new AlreadyActivated({
+          cutoverDate: cutover,
+          message: `Accounting cutover is already active (${cutover}); pre-cutover opening PO receipts import is refused.`
+        })
+    );
+
   if (input.dryRun) {
-    const cutover = await readAccountingCutoverDate(db, companyId);
-    if (cutover) {
-      return new AlreadyActivated({
-        cutoverDate: cutover,
-        message: `Accounting cutover is already active (${cutover}); pre-cutover opening PO receipts import is refused.`
-      });
-    }
-
-    const planned = await loadAndPlanOpeningPoReceiptsBatch(db, {
-      companyId,
-      companyGroupId,
-      integration,
-      today,
-      cutoverDate: input.cutoverDate ?? null,
-      batchRevision,
-      rows: input.rows,
-      payloadBytes
-    });
-
-    const batchId =
-      input.batchId ??
-      computeDefaultMigrationBatchId({
-        snapshotId: input.snapshotId,
-        entityType: OPENING_PO_RECEIPT_ENTITY_TYPE,
-        rows: planned.resolvedRows
-      });
-    const confirmationToken = planned.plan.canCommit
-      ? signMigrationConfirmationToken(
-          SESSION_SECRET ?? "",
-          scope,
-          planned.digests
-        )
-      : null;
+    const { planned, batchId, confirmationToken } = await prepare(db);
 
     const totalLineCount = planned.resolvedRows.reduce(
       (sum, r) => sum + r.lines.length,
@@ -17856,108 +17850,10 @@ export async function stageOpeningPurchaseReceiptsBatch(
 
   const settled = await ctx.transaction(async (tx) => {
     const trx = tx.asSystem.pg;
-    const { accountingCutoverDate } = await lockCompanyForMigrationBatch(trx, {
-      companyId: tx.company.id,
-      companyGroupId: tx.company.groupId,
-      entityType: OPENING_PO_RECEIPT_ENTITY_TYPE
-    });
-    if (accountingCutoverDate) {
-      return new AlreadyActivated({
-        cutoverDate: accountingCutoverDate,
-        message: `Accounting cutover is already active (${accountingCutoverDate}); pre-cutover opening PO receipts import is refused.`
-      });
-    }
-
-    const planned = await loadAndPlanOpeningPoReceiptsBatch(trx, {
-      companyId: tx.company.id,
-      companyGroupId: tx.company.groupId,
-      integration,
-      today,
-      cutoverDate: input.cutoverDate ?? null,
-      batchRevision,
-      rows: input.rows,
-      payloadBytes
-    });
-
-    const batchId =
-      input.batchId ??
-      computeDefaultMigrationBatchId({
-        snapshotId: input.snapshotId,
-        entityType: OPENING_PO_RECEIPT_ENTITY_TYPE,
-        rows: planned.resolvedRows
-      });
-
-    if (input.confirmationToken) {
-      const verified = verifyMigrationConfirmationToken(
-        SESSION_SECRET ?? "",
-        input.confirmationToken,
-        scope,
-        {
-          ...planned.digests,
-          allRowsAlreadyApplied: planned.plan.allSkipped
-        }
-      );
-      if (!verified.ok) {
-        return new StaleConfirmation({
-          integration,
-          entityType: OPENING_PO_RECEIPT_ENTITY_TYPE,
-          message: verified.reason
-        });
-      }
-    }
-
-    if (!planned.plan.canCommit) {
-      const { plan } = planned;
-      switch (plan.blockingCode) {
-        case "MigrationCrosswalkConflict":
-          return new MigrationCrosswalkConflict({
-            integration,
-            entityType: OPENING_PO_RECEIPT_ENTITY_TYPE,
-            conflicts: plan.conflicts,
-            summary: plan.summary,
-            message:
-              plan.conflicts[0]?.reason ??
-              `Migration batch has ${plan.conflicts.length} crosswalk conflict(s).`
-          });
-        case "MigrationPayloadConflict":
-          return new MigrationPayloadConflict({
-            integration,
-            entityType: OPENING_PO_RECEIPT_ENTITY_TYPE,
-            conflicts: plan.conflicts,
-            summary: plan.summary,
-            message:
-              plan.conflicts[0]?.reason ??
-              `Migration batch has ${plan.conflicts.length} payload conflict(s).`
-          });
-        case "MigrationDependencyMissing":
-          return new MigrationDependencyMissing({
-            integration,
-            entityType: OPENING_PO_RECEIPT_ENTITY_TYPE,
-            errors: plan.errors,
-            summary: plan.summary,
-            message:
-              plan.errors[0]?.reason ??
-              `Migration batch has ${plan.errors.length} missing dependency error(s).`
-          });
-        default:
-          return new MigrationBatchInvalid({
-            entityType: OPENING_PO_RECEIPT_ENTITY_TYPE,
-            errors: plan.errors,
-            summary: plan.summary,
-            message:
-              plan.errors[0]?.reason ??
-              `Migration batch failed validation with ${plan.errors.length} error(s).`
-          });
-      }
-    }
+    const { planned, batchId } = await prepare(trx);
 
     if (planned.plan.allSkipped) {
-      const entityIdByExternalId: Record<string, string> = {};
-      for (const row of planned.plan.rows) {
-        if (row.entityId && !row.allowDuplicateExternalId) {
-          entityIdByExternalId[row.externalId] = row.entityId;
-        }
-      }
+      const { entityIdByExternalId } = migrationWrittenIds(planned.plan.rows);
       return {
         status: "unchanged" as const,
         integration,
@@ -17982,29 +17878,13 @@ export async function stageOpeningPurchaseReceiptsBatch(
       .filter((r) => r.disposition === "create")
       .map((r) => rowByIndex.get(r.index)!);
 
-    const orphanMappingIdsToDelete = planned.plan.rows
-      .filter((r) => r.disposition === "create")
-      .flatMap((r) =>
-        (planned.existingByExternalId.get(r.externalId) ?? [])
-          .filter((m) => !m.entityExists)
-          .map((m) => m.id)
-      );
-
     const needPoSeq = creates.filter((r) => !r.raw.purchaseOrderNumber).length;
     const needReceiptSeq = creates.filter((r) => !r.raw.receiptNumber).length;
 
-    const {
-      writtenEntityIdByIndex,
-      receiptIds,
-      purchaseOrderLineIdsByExternalId
-    } = await withMigrationSyncSuppression(trx, async () => {
+    const written = await withMigrationSyncSuppression(trx, async () => {
       const [poSeqs, receiptSeqs, journalSeqs] = await Promise.all([
-        needPoSeq > 0
-          ? getNextSequences(trx, "purchaseOrder", tx.company.id, needPoSeq)
-          : Promise.resolve([]),
-        needReceiptSeq > 0
-          ? getNextSequences(trx, "receipt", tx.company.id, needReceiptSeq)
-          : Promise.resolve([]),
+        getNextSequences(trx, "purchaseOrder", tx.company.id, needPoSeq),
+        getNextSequences(trx, "receipt", tx.company.id, needReceiptSeq),
         getNextSequences(trx, "journalEntry", tx.company.id, creates.length)
       ]);
 
@@ -18017,7 +17897,6 @@ export async function stageOpeningPurchaseReceiptsBatch(
         (r) => r.raw.receiptNumber ?? receiptSeqs[recSeqIdx++]!
       );
 
-      // 1. Supplier interactions (required FK on purchaseOrder)
       const interactions = await trx
         .insertInto("supplierInteraction")
         .values(
@@ -18029,7 +17908,6 @@ export async function stageOpeningPurchaseReceiptsBatch(
         .returning("id")
         .execute();
 
-      // 2. Open Purchase Orders (in PURCHASE_ORDER_RELEASED_STATUSES)
       const insertedPos = await trx
         .insertInto("purchaseOrder")
         .values(
@@ -18088,31 +17966,18 @@ export async function stageOpeningPurchaseReceiptsBatch(
           .execute()
       ]);
 
-      // 3. Purchase Order Lines (supplier* columns + exchangeRate only; never generated columns)
-      const flatLines: {
-        rowIdx: number;
-        lineIdx: number;
-        poId: string;
-        row: ResolvedOpeningPoReceiptRow;
-        line: ResolvedOpeningPoReceiptLine;
-      }[] = [];
-      for (let rowIdx = 0; rowIdx < creates.length; rowIdx++) {
-        const r = creates[rowIdx]!;
-        const poId = insertedPos[rowIdx]!.id;
-        for (let lineIdx = 0; lineIdx < r.lines.length; lineIdx++) {
-          flatLines.push({
-            rowIdx,
-            lineIdx,
-            poId,
-            row: r,
-            line: r.lines[lineIdx]!
-          });
-        }
-      }
+      const flatLines = creates.flatMap((row, rowIdx) =>
+        row.lines.map((line, lineIdx) => ({
+          rowIdx,
+          lineIdx,
+          poId: insertedPos[rowIdx]!.id,
+          row,
+          line
+        }))
+      );
 
-      const insertedPoLines: { id: string }[] = [];
-      for (const chunk of chunkArray(flatLines, 200)) {
-        const inserted = await trx
+      const insertedPoLines = await inChunks(flatLines, (chunk) =>
+        trx
           .insertInto("purchaseOrderLine")
           .values(
             chunk.map((entry) => ({
@@ -18145,11 +18010,9 @@ export async function stageOpeningPurchaseReceiptsBatch(
             }))
           )
           .returning("id")
-          .execute();
-        for (const l of inserted) insertedPoLines.push(l);
-      }
+          .execute()
+      );
 
-      // 4. Posted PO Receipts dated < D (`open-items.ts:getReceivedNotInvoicedItems`)
       const insertedReceipts = await trx
         .insertInto("receipt")
         .values(
@@ -18174,7 +18037,6 @@ export async function stageOpeningPurchaseReceiptsBatch(
         .returning("id")
         .execute();
 
-      // 5. Receipt Lines linked to PO lines via `lineId`
       const receiptLineInserts: Insertable<KyselyDatabase["receiptLine"]>[] =
         flatLines.map((entry, flatIdx) => ({
           receiptId: insertedReceipts[entry.rowIdx]!.id,
@@ -18198,8 +18060,7 @@ export async function stageOpeningPurchaseReceiptsBatch(
         await trx.insertInto("receiptLine").values(chunk).execute();
       }
 
-      // 6. Provisional Purchase Receipt journals crediting GR/IR under
-      //    `receipt:<poLineId>` so `getReceivedNotInvoicedItems` lifts exact GR/IR.
+      // Match GR/IR to the PO line in getReceivedNotInvoicedItems.
       const insertedJournals = await trx
         .insertInto("journal")
         .values(
@@ -18246,32 +18107,28 @@ export async function stageOpeningPurchaseReceiptsBatch(
             };
         const debitClassType = isStocked ? "asset" : "expense";
 
+        const common = {
+          journalId,
+          documentType: "Receipt" as const,
+          documentId: receiptId,
+          documentLineReference: docLineRef,
+          journalLineReference: lineRef,
+          quantity: entry.line.inventoryReceivedQuantity,
+          companyId: tx.company.id,
+          createdBy: userId
+        };
         journalLinesToInsert.push(
           {
-            journalId,
+            ...common,
             accountId: debitSide.account,
             amount: round(debit(debitClassType, entry.line.receivedBaseCost)),
-            description: debitSide.description,
-            documentType: "Receipt",
-            documentId: receiptId,
-            documentLineReference: docLineRef,
-            journalLineReference: lineRef,
-            quantity: entry.line.inventoryReceivedQuantity,
-            companyId: tx.company.id,
-            createdBy: userId
+            description: debitSide.description
           },
           {
-            journalId,
+            ...common,
             accountId: defaults.goodsReceivedNotInvoicedAccount,
             amount: round(credit("liability", entry.line.receivedBaseCost)),
-            description: "Goods Received Not Invoiced",
-            documentType: "Receipt",
-            documentId: receiptId,
-            documentLineReference: docLineRef,
-            journalLineReference: lineRef,
-            quantity: entry.line.inventoryReceivedQuantity,
-            companyId: tx.company.id,
-            createdBy: userId
+            description: "Goods Received Not Invoiced"
           }
         );
 
@@ -18315,24 +18172,18 @@ export async function stageOpeningPurchaseReceiptsBatch(
       for (const chunk of chunkArray(journalLinesToInsert, 200)) {
         await trx.insertInto("journalLine").values(chunk).execute();
       }
-      if (itemLedgerInserts.length > 0) {
-        for (const chunk of chunkArray(itemLedgerInserts, 200)) {
-          await trx.insertInto("itemLedger").values(chunk).execute();
-        }
+      for (const chunk of chunkArray(itemLedgerInserts, 200)) {
+        await trx.insertInto("itemLedger").values(chunk).execute();
       }
-      if (costLedgerInserts.length > 0) {
-        for (const chunk of chunkArray(costLedgerInserts, 200)) {
-          await trx.insertInto("costLedger").values(chunk).execute();
-        }
+      for (const chunk of chunkArray(costLedgerInserts, 200)) {
+        await trx.insertInto("costLedger").values(chunk).execute();
       }
 
       const writtenIds = new Map<number, string>();
       const poLineIdsByExt: Record<string, string[]> = {};
-      const receiptIdByRowIdx = new Map<number, string>();
       for (let rowIdx = 0; rowIdx < creates.length; rowIdx++) {
         const r = creates[rowIdx]!;
         writtenIds.set(r.index, insertedPos[rowIdx]!.id);
-        receiptIdByRowIdx.set(rowIdx, insertedReceipts[rowIdx]!.id);
         poLineIdsByExt[r.externalId] = [];
       }
       for (let flatIdx = 0; flatIdx < flatLines.length; flatIdx++) {
@@ -18342,89 +18193,54 @@ export async function stageOpeningPurchaseReceiptsBatch(
         );
       }
 
-      const mappingEntries: MigrationMappingWriteEntry[] = [];
-      for (let rowIdx = 0; rowIdx < creates.length; rowIdx++) {
-        const norm = creates[rowIdx]!;
-        const entityId = insertedPos[rowIdx]!.id;
-        mappingEntries.push({
-          mode: "create",
-          entityId,
-          externalId: norm.externalId,
-          allowDuplicateExternalId: norm.allowDuplicateExternalId,
-          metadata: buildMigrationMappingMetadata({
-            sourceSystem: input.sourceSystem.trim().toLowerCase(),
-            sourceCompanyId: input.sourceCompanyId.trim(),
-            snapshotId: input.snapshotId,
-            batchId,
-            sourceObjectType: norm.sourceObjectType,
-            sourceRevision: norm.sourceRevision,
-            parentExternalId: norm.raw.parentExternalId ?? null,
-            crosswalkKey: norm.crosswalkKey,
-            payloadDigest: norm.payloadDigest,
-            importedAt: now,
-            importedBy: userId,
-            provenance: {
-              purchaseOrderId: entityId,
-              receiptId: receiptIdByRowIdx.get(rowIdx)!,
-              purchaseOrderLineIds: poLineIdsByExt[norm.externalId]!,
-              receiptDate: norm.receiptDate,
-              totalGrniBase: norm.totalGrniBase
-            }
-          })
-        });
-      }
+      const mappingEntries = creates.map(
+        (norm, rowIdx): MigrationMappingWriteEntry => {
+          const entityId = insertedPos[rowIdx]!.id;
+          return {
+            mode: "create",
+            entityId,
+            externalId: norm.externalId,
+            allowDuplicateExternalId: norm.allowDuplicateExternalId,
+            metadata: buildMigrationMappingMetadata({
+              sourceSystem: input.sourceSystem.trim().toLowerCase(),
+              sourceCompanyId: input.sourceCompanyId.trim(),
+              snapshotId: input.snapshotId,
+              batchId,
+              sourceObjectType: norm.sourceObjectType,
+              sourceRevision: norm.sourceRevision,
+              parentExternalId: norm.raw.parentExternalId ?? null,
+              crosswalkKey: norm.crosswalkKey,
+              payloadDigest: norm.payloadDigest,
+              importedAt: now,
+              importedBy: userId,
+              provenance: {
+                purchaseOrderId: entityId,
+                receiptId: insertedReceipts[rowIdx]!.id,
+                purchaseOrderLineIds: poLineIdsByExt[norm.externalId]!,
+                receiptDate: norm.receiptDate,
+                totalGrniBase: norm.totalGrniBase
+              }
+            })
+          };
+        }
+      );
 
-      await writeMigrationMappings(trx, {
-        companyId: tx.company.id,
-        integration,
-        entityType: OPENING_PO_RECEIPT_ENTITY_TYPE,
-        userId,
-        now,
-        orphanMappingIdsToDelete,
-        entries: mappingEntries
-      });
-
-      const finalRows: MigrationRowPlan[] = planned.plan.rows.map((r) => ({
-        ...r,
-        entityId: writtenIds.get(r.index) ?? r.entityId
-      }));
-
-      await recordMigrationBatchCheckpoint(trx, {
-        companyId: tx.company.id,
-        integration,
-        entityType: OPENING_PO_RECEIPT_ENTITY_TYPE,
-        snapshotId: input.snapshotId,
+      const finalRows = await finishMigrationBatch(trx, scope, input, planned, {
         batchId,
-        sourceSystem: input.sourceSystem.trim().toLowerCase(),
-        sourceCompanyId: input.sourceCompanyId.trim(),
-        sourceRevision: batchRevision,
-        userId,
         now,
-        summary: planned.plan.summary,
-        rows: finalRows
+        mappingEntries,
+        writtenIds
       });
 
       return {
-        writtenEntityIdByIndex: writtenIds,
+        finalRows,
         receiptIds: insertedReceipts.map((r) => r.id),
         purchaseOrderLineIdsByExternalId: poLineIdsByExt
       };
     });
 
-    const finalRows: MigrationRowPlan[] = planned.plan.rows.map((r) => ({
-      ...r,
-      entityId: writtenEntityIdByIndex.get(r.index) ?? r.entityId
-    }));
-    const createdIds: string[] = [];
-    const entityIdByExternalId: Record<string, string> = {};
-    for (const row of finalRows) {
-      if (row.disposition === "create" && row.entityId) {
-        createdIds.push(row.entityId);
-      }
-      if (row.entityId && !row.allowDuplicateExternalId) {
-        entityIdByExternalId[row.externalId] = row.entityId;
-      }
-    }
+    const { finalRows, receiptIds, purchaseOrderLineIdsByExternalId } = written;
+    const { createdIds, entityIdByExternalId } = migrationWrittenIds(finalRows);
 
     return {
       status: "applied" as const,

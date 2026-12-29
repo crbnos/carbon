@@ -382,6 +382,36 @@ function sumBalanceSheetCash(
   return round(sum);
 }
 
+test("a seller note has no cash effect but a cash loan and purchase show both flows", async ({
+  db,
+  client
+}) => {
+  const f = await seedChartAndCompany(db);
+  await f.postJournal(f.companyId, "seller-note", "2026-01-31", [
+    ["fixed-asset", 10000],
+    ["lt-loan", 10000]
+  ]);
+  await f.postJournal(f.companyId, "cash-loan", "2026-02-01", [
+    ["cash", 10000],
+    ["lt-loan", 10000]
+  ]);
+  await f.postJournal(f.companyId, "purchase", "2026-02-01", [
+    ["fixed-asset", 10000],
+    ["cash", -10000]
+  ]);
+  const caller = callersOf(f, client).employee(reporting);
+  const { statement } = unwrap(
+    await getCashFlowStatement(caller, {
+      startDate: "2026-01-01",
+      endDate: "2026-02-28",
+      columns: "month"
+    })
+  );
+  expect(statement.investingTotal).toEqual({ "2026-01": 0, "2026-02": -10000 });
+  expect(statement.financingTotal).toEqual({ "2026-01": 0, "2026-02": 10000 });
+  expect(statement.netChangeInCash).toEqual({ "2026-01": 0, "2026-02": 0 });
+});
+
 test("single-company multi-period tie-out across invoices, payments, fixed assets, depreciation, loans, and cashFlowCategory overrides", async ({
   client,
   db
@@ -460,21 +490,25 @@ test("single-company multi-period tie-out across invoices, payments, fixed asset
     startDate: "2026-01-01",
     endDate: "2026-02-28"
   });
-  expect(denied.error?.category).toBe("forbidden");
+  expect(denied.isErr() && denied.error.category).toBe("forbidden");
 
   // Reversed date range returns ValidationError and unknown company returns NotFoundError
   const invalidDates = await getCashFlowStatement(caller, {
     startDate: "2026-03-01",
     endDate: "2026-02-01"
   });
-  expect(invalidDates.error?.category).toBe("validation");
+  expect(invalidDates.isErr() && invalidDates.error.category).toBe(
+    "validation"
+  );
 
   const unknownCompany = await getCashFlowStatement(caller, {
     startDate: "2026-01-01",
     endDate: "2026-02-28",
     companies: "company-does-not-exist"
   });
-  expect(unknownCompany.error?.category).toBe("notFound");
+  expect(unknownCompany.isErr() && unknownCompany.error.category).toBe(
+    "notFound"
+  );
 
   // Monthly columns via server op (`POST /api/v1/accounting/getCashFlowStatement`)
   const monthly = unwrap(
@@ -756,6 +790,16 @@ test("multi-company FX consolidation isolates Effect of Exchange Rate Changes on
       ]
     );
 
+    await parent.postJournal(
+      subsidiary.companyId,
+      "seller-note",
+      "2092-06-30",
+      [
+        ["fixed-asset", 10000],
+        ["lt-loan", 10000]
+      ]
+    );
+
     // Foreign subsidiary July: cash sale 50 (avg 1.15 => $57.50) + credit sale 100 (zero cash)
     await parent.postJournal(
       subsidiary.companyId,
@@ -783,6 +827,7 @@ test("multi-company FX consolidation isolates Effect of Exchange Rate Changes on
 
     const [cashFlow, consolidatedBs] = await Promise.all([
       getCashFlowStatementPeriodSeries(
+        db,
         client,
         parent.groupId,
         [parent.companyId, subsidiary.companyId],

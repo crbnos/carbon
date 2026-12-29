@@ -620,11 +620,12 @@ export async function seedCompanyFromBundle(
       const secs = layerSeq % 60;
       const createdAt = `${layer.acquisitionDate}T12:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}.000Z`;
       layerSeq += 1;
-      const itemLedger = await trx
+      await trx
         .insertInto("itemLedger")
         .values({
           entryType: "Positive Adjmt.",
           documentType: null,
+          externalDocumentId: layer.sourceLayerId,
           itemId,
           quantity: layer.quantity,
           locationId: locId,
@@ -635,32 +636,35 @@ export async function seedCompanyFromBundle(
           companyId,
           createdBy: USER
         })
-        .returning("id")
-        .executeTakeFirstOrThrow();
-      await trx
+        .execute();
+      const costLayer = await trx
         .insertInto("costLedger")
         .values({
           itemLedgerType: "Positive Adjmt.",
           costLedgerType: "Direct Cost",
           adjustment: false,
+          externalDocumentId: layer.sourceLayerId,
           itemId,
           trackedEntityId,
           quantity: layer.quantity,
           remainingQuantity: layer.quantity,
           cost: layer.extendedCost,
+          nominalCost: layer.extendedCost,
           postingDate: layer.acquisitionDate,
           createdAt,
           companyId
         })
-        .execute();
+        .returning("id")
+        .executeTakeFirstOrThrow();
       await trx
         .insertInto("externalIntegrationMapping")
         .values({
           companyId,
           integration: `migration:${bundle.manifest.sourceSystem.toLowerCase()}:${bundle.manifest.sourceCompanyId}`,
           entityType: "openingInventoryLayer",
-          entityId: itemLedger.id,
+          entityId: costLayer.id,
           externalId: layer.sourceLayerId,
+          metadata: { provenance: { sourceOrder: layerSeq - 1 } },
           allowDuplicateExternalId: false,
           createdBy: USER
         })
@@ -933,7 +937,7 @@ export async function seedCompanyFromBundle(
         .values({
           id: jobId,
           jobId: w.jobNumber,
-          status: w.status,
+          status: w.status === "Released" ? "Ready" : w.status,
           itemId: itemIdByKey.get(w.itemKey)!,
           quantity: w.quantityOrdered,
           unitOfMeasureCode: "EA",
@@ -1110,10 +1114,7 @@ export async function seedCompanyFromBundle(
     }
   });
 
-  const ctx = systemServiceOf(
-    { db, companyId, userId: USER, companyGroupId: groupId },
-    groupId
-  );
+  const ctx = systemServiceOf({ db, companyId, userId: USER }, groupId);
 
   // 15. Bank Registers & Staged Uncleared Bank Items (Group D)
   let operatingBankId = "";

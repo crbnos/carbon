@@ -29,12 +29,13 @@ import {
   type UnbookedCompany
 } from "@tests/helpers/accounting-activation";
 import { locationOf, seedBatch, unwrap, USER } from "@tests/helpers/company";
-import type { Db } from "@tests/helpers/database";
-import { handlesOf } from "@tests/helpers/handles";
+import { type Db, withRefusedWrites } from "@tests/helpers/database";
+import { handlesOf, systemServiceOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 import { describe } from "vitest";
 import { activateAccounting } from "~/modules/accounting/accounting.service";
+import { importOpenReceivables } from "~/modules/invoicing/invoicing.server";
 import { postPurchaseInvoice } from "~/modules/invoicing/invoicing.service";
 import { invokePosting } from "~/modules/shared/shared.service";
 import { action as api } from "~/routes/api+/v1+/$";
@@ -409,7 +410,7 @@ async function callV1<T = any>(
   return { status: response.status, json: parsed as T };
 }
 
-function envelope(overrides: Record<string, unknown> = {}) {
+function envelope<T extends Record<string, unknown>>(overrides: T) {
   return {
     sourceSystem: "sage50-us-2026",
     sourceCompanyId: "00142",
@@ -417,6 +418,22 @@ function envelope(overrides: Record<string, unknown> = {}) {
     sourceRevision: "1",
     ...overrides
   };
+}
+
+function partiallyPaidInvoices(f: MigrationTestFixture, count: number) {
+  return Array.from({ length: count }, (_, i) => ({
+    externalId: `AR-${i}`,
+    documentType: "Invoice" as const,
+    documentNumber: `SI-MIG-${i}`,
+    customerId: f.company.customerId,
+    postingDate: f.dates.dMinus20,
+    originalAmount: 1500,
+    partialSettlements: Array.from({ length: 50 }, (_, j) => ({
+      settlementDate: f.dates.dMinus10,
+      amount: 10,
+      paymentReference: `SI-MIG-${i}/${j}`
+    }))
+  }));
 }
 
 /** Save a balanced opening trial balance matching the supplied debit/credit lines. */
@@ -1328,6 +1345,145 @@ describe("HTTP /api/v1 bulk migration & sub-ledger APIs", () => {
     expect(apAfter.json.data?.code).toBe("AlreadyActivated");
   });
 
+  test("100 invoices with 50 payments each keep the right settlements and open balances after replay", async ({
+    db
+  }) => {
+    const f = await setupMigrationCompany(db);
+    const { companyId } = f.company;
+    const key = await mintApiKey(f.company, FULL_MIGRATION_GRANTS, "bulk-ar");
+    const payload = envelope({
+      dryRun: true,
+      cutoverDate: f.dates.cutoverDate,
+      rows: partiallyPaidInvoices(f, 100)
+    });
+    const preview = await callV1(
+      "invoicing",
+      "importOpenReceivables",
+      key,
+      payload
+    );
+    // Each $1,500 invoice has $500 applied and $1,000 still due.
+    expect(preview.json).toMatchObject({
+      canCommit: true,
+      projectedTotals: {
+        totalOriginalBase: 150000,
+        totalSettledBase: 50000,
+        totalOpenBase: 100000
+      }
+    });
+    const commit = {
+      ...payload,
+      dryRun: false,
+      confirmationToken: preview.json.confirmationToken
+    };
+    const applied = await callV1(
+      "invoicing",
+      "importOpenReceivables",
+      key,
+      commit
+    );
+    expect(applied.status).toBe(200);
+    expect(applied.json.createdIds).toHaveLength(100);
+    expect(new Set(applied.json.settlementPaymentIds).size).toBe(5000);
+    const retry = await callV1(
+      "invoicing",
+      "importOpenReceivables",
+      key,
+      commit
+    );
+    expect(retry.json).toMatchObject({
+      status: "unchanged",
+      createdIds: [],
+      settlementPaymentIds: []
+    });
+
+    const [invoices, payments, settlements, lines] = await Promise.all([
+      db
+        .selectFrom("salesInvoice")
+        .select(["id", "invoiceId"])
+        .where("companyId", "=", companyId)
+        .execute(),
+      db
+        .selectFrom("payment")
+        .select(["id", "reference", "journalId"])
+        .where("companyId", "=", companyId)
+        .execute(),
+      db
+        .selectFrom("invoiceSettlement")
+        .select(["paymentId", "targetSalesInvoiceId"])
+        .where("companyId", "=", companyId)
+        .execute(),
+      db
+        .selectFrom("journalLine")
+        .select(["documentId", "journalId"])
+        .where("companyId", "=", companyId)
+        .where("documentType", "=", "Payment")
+        .execute()
+    ]);
+    expect(invoices).toHaveLength(100);
+    expect(payments).toHaveLength(5000);
+    expect(settlements).toHaveLength(5000);
+    expect(new Set(settlements.map((s) => s.paymentId)).size).toBe(5000);
+    expect(lines).toHaveLength(10000);
+    const paymentById = new Map(payments.map((p) => [p.id, p]));
+    expect(new Set(payments.map((p) => p.journalId)).size).toBe(5000);
+    expect(
+      lines.every(
+        (l) => paymentById.get(l.documentId!)?.journalId === l.journalId
+      )
+    ).toBe(true);
+    const invoiceNumbers = new Map(invoices.map((i) => [i.id, i.invoiceId]));
+    expect(
+      settlements.every(
+        (s) =>
+          paymentById.get(s.paymentId!)?.reference?.split("/")[0] ===
+          invoiceNumbers.get(s.targetSalesInvoiceId!)
+      )
+    ).toBe(true);
+    const aging = await sql`
+      SELECT count(*)::int AS invoices, SUM("openInBase")::int AS total, MIN("openInBase")::int AS minimum
+      FROM get_ar_open_by_customer(${companyId}, ${f.dates.dMinus1}::date)
+    `.execute(db);
+    expect(aging.rows).toEqual([
+      { invoices: 100, total: 100000, minimum: 1000 }
+    ]);
+  });
+
+  test("a refused application near the end of the batch rolls back all earlier settlements and invoices", async ({
+    db
+  }) => {
+    const f = await setupMigrationCompany(db);
+    const { ctx, groupId, companyId } = f.company;
+    const rows = partiallyPaidInvoices(f, 12);
+    rows.at(-1)!.partialSettlements.at(-1)!.amount = 11;
+    const result = await withRefusedWrites(
+      db,
+      "invoiceSettlement",
+      sql`"companyId" = ${sql.lit(companyId)} AND "appliedAmount" = 11`,
+      () =>
+        importOpenReceivables(
+          systemServiceOf(ctx, groupId),
+          envelope({
+            dryRun: false,
+            cutoverDate: f.dates.cutoverDate,
+            rows
+          })
+        )
+    );
+    expect(result).toBeRefused({
+      cause: expect.objectContaining({ code: "44000" })
+    });
+    const counts = await sql`
+      SELECT (SELECT count(*)::int FROM "salesInvoice" WHERE "companyId" = ${companyId}) AS invoices,
+             (SELECT count(*)::int FROM payment WHERE "companyId" = ${companyId}) AS payments,
+             (SELECT count(*)::int FROM "invoiceSettlement" WHERE "companyId" = ${companyId}) AS settlements,
+             (SELECT count(*)::int FROM journal WHERE "companyId" = ${companyId}) AS journals
+    `.execute(db);
+    expect(counts.rows).toEqual([
+      { invoices: 0, payments: 0, settlements: 0, journals: 0 }
+    ]);
+  });
+
   test("inventory_importOpeningLayers: FIFO/LIFO/serial/batch tiers, same-day chronology, dry-run/retry/conflict & post-cutover refusal", async ({
     db
   }) => {
@@ -1496,7 +1652,7 @@ describe("HTTP /api/v1 bulk migration & sub-ledger APIs", () => {
         children: []
       })),
       "FIFO",
-      { quantity: 14 },
+      { quantity: 14, trackedEntityIds: [] },
       0
     );
     // 10 @ $10 ($100) + 4 @ $15 ($60) = $160
@@ -1521,7 +1677,7 @@ describe("HTTP /api/v1 bulk migration & sub-ledger APIs", () => {
         children: []
       })),
       "LIFO",
-      { quantity: 7 },
+      { quantity: 7, trackedEntityIds: [] },
       0
     );
     // 6 @ $45 ($270) + 1 @ $30 ($30) = $300
@@ -1641,7 +1797,7 @@ describe("HTTP /api/v1 bulk migration & sub-ledger APIs", () => {
     expect(afterCutover.json.data?.code).toBe("AlreadyActivated");
   });
 
-  test("production_importOpeningWipJobs: $8,500 open WIP job lifts cleanly into getWorkInProgressItems without triggering legacy-jobs or duplicating WIP", async ({
+  test("production_importOpeningWipJobs: $8,500 in WIP carries forward once and only the six remaining units enter stock", async ({
     db
   }) => {
     const f = await setupMigrationCompany(db);
@@ -1656,7 +1812,14 @@ describe("HTTP /api/v1 bulk migration & sub-ledger APIs", () => {
           jobNumber: "JOB-MIG-8500",
           itemId: f.items.makePartId,
           locationId: f.company.locationId,
-          quantityOrdered: 25,
+          quantityOrdered: 10 - 4,
+          supportingReferences: [
+            {
+              refType: "workOrder",
+              refId: "WO-8500",
+              label: "10 ordered, 4 already in opening stock"
+            }
+          ],
           status: "In Progress",
           startedDate: f.dates.dMinus20,
           dueDate: f.dates.cutoverDate,
@@ -1810,6 +1973,33 @@ describe("HTTP /api/v1 bulk migration & sub-ledger APIs", () => {
     `.execute(db);
     expect(round(Number(jobWipRpc.rows[0]?.balance ?? 0))).toBe(8500);
 
+    const mapping = await db
+      .selectFrom("externalIntegrationMapping")
+      .select("metadata")
+      .where("companyId", "=", f.company.companyId)
+      .where("entityId", "=", wipJobId)
+      .where("externalId", "=", "WIP-JOB-8500")
+      .executeTakeFirstOrThrow();
+    expect(mapping.metadata).toMatchObject({
+      provenance: {
+        quantityOrdered: 6,
+        supportingReferences: [
+          { refId: "WO-8500", label: "10 ordered, 4 already in opening stock" }
+        ]
+      }
+    });
+    await sql`SELECT complete_job_to_inventory(
+      ${wipJobId}, 6, NULL, ${f.company.locationId}, ${f.company.companyId}, ${USER}
+    )`.execute(db);
+    const receipts = await db
+      .selectFrom("itemLedger")
+      .select("quantity")
+      .where("companyId", "=", f.company.companyId)
+      .where("documentType", "=", "Job Receipt")
+      .where("documentId", "=", wipJobId)
+      .execute();
+    expect(receipts.map((row) => Number(row.quantity))).toEqual([6]);
+
     // Post-cutover call refuses with AlreadyActivated
     const afterCutover = await callV1(
       "production",
@@ -1833,6 +2023,62 @@ describe("HTTP /api/v1 bulk migration & sub-ledger APIs", () => {
     expect(afterCutover.status).toBe(422);
     expect(afterCutover.json.data?.code).toBe("AlreadyActivated");
   });
+
+  test.for(["serialPartId", "batchPartId"] as const)(
+    "opening receipts refuse inline stock for %s before writing either ledger",
+    async (item, { db }) => {
+      const f = await setupMigrationCompany(db);
+      const key = await mintApiKey(
+        f.company,
+        FULL_MIGRATION_GRANTS,
+        "tracked-po"
+      );
+      const row = {
+        externalId: "OPEN-PO-TRACKED",
+        supplierId: f.company.supplierId,
+        locationId: f.company.locationId,
+        receiptDate: f.dates.dMinus5,
+        createInventoryLayers: true,
+        lines: [
+          {
+            itemId: f.items[item],
+            orderQuantity: 10,
+            receivedQuantity: 10,
+            unitCost: 125
+          }
+        ]
+      };
+      const payload = envelope({
+        dryRun: true,
+        cutoverDate: f.dates.cutoverDate,
+        rows: [row]
+      });
+      const send = (body: unknown) =>
+        callV1("purchasing", "importOpeningPurchaseReceipts", key, body);
+      const preview = await send(payload);
+      const commit = await send({ ...payload, dryRun: false });
+      expect(preview.status).toBe(200);
+      expect(preview.json).toMatchObject({
+        canCommit: false,
+        confirmationToken: null,
+        errors: [{ code: "MigrationBatchInvalid", externalId: row.externalId }]
+      });
+      expect(commit.status).toBe(400);
+      expect(commit.json.data.code).toBe("MigrationBatchInvalid");
+      const { companyId } = f.company;
+      const stock = await sql`
+        SELECT (SELECT count(*)::int FROM "itemLedger" WHERE "companyId" = ${companyId}) AS movements,
+               (SELECT count(*)::int FROM "costLedger" WHERE "companyId" = ${companyId}) AS costs,
+               (SELECT count(*)::int FROM receipt WHERE "companyId" = ${companyId}) AS receipts
+      `.execute(db);
+      expect(stock.rows).toEqual([{ movements: 0, costs: 0, receipts: 0 }]);
+      const separate = await send({
+        ...payload,
+        rows: [{ ...row, createInventoryLayers: false }]
+      });
+      expect(separate.json.canCommit).toBe(true);
+    }
+  );
 
   test("purchasing_importOpeningPurchaseReceipts: open PO + pre-cutover Posted receipt lifts into getReceivedNotInvoicedItems and post-cutover supplier invoice clears GR/IR to $0.00", async ({
     db

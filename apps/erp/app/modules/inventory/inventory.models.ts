@@ -20,13 +20,14 @@ import {
   conditionAstFormField,
   RULE_SEVERITIES
 } from "@carbon/utils/rules-schema";
-import { parseDate } from "@internationalized/date";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 import { batchPropertyDataTypes } from "~/modules/items/items.models";
 import {
   booleanField,
   migrationDimensionTagValidator,
+  migrationIsoDateField,
+  openingMigrationFields,
   migrationSupportingRefValidator
 } from "~/modules/shared/shared.models";
 
@@ -2453,20 +2454,6 @@ export function receiptSerialImportResultKey(
 
 export const MIGRATION_INVENTORY_LAYER_MAX_ROWS = 500;
 
-function isOpeningLayerIsoDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  try {
-    return parseDate(value).toString() === value;
-  } catch {
-    return false;
-  }
-}
-
-const openingLayerIsoDateField = z
-  .string()
-  .trim()
-  .refine(isOpeningLayerIsoDate, "Expected an ISO YYYY-MM-DD calendar date");
-
 export const openingLayerTrackedEntityValidator = z.object({
   readableId: z
     .string()
@@ -2475,7 +2462,7 @@ export const openingLayerTrackedEntityValidator = z.object({
     .max(128)
     .describe("Serial number or batch/lot number."),
   status: z.enum(["Available", "Reserved", "On Hold"]).optional(),
-  expirationDate: openingLayerIsoDateField.nullish(),
+  expirationDate: migrationIsoDateField.nullish(),
   attributes: z.record(z.string(), z.unknown()).optional()
 });
 
@@ -2509,8 +2496,8 @@ export const openingInventoryLayerRowValidator = z.object({
   storageUnitExternalId: z.string().trim().min(1).nullish(),
   projectId: z.string().trim().min(1).nullish(),
   trackedEntity: openingLayerTrackedEntityValidator.nullish(),
-  originalDate: openingLayerIsoDateField.optional(),
-  postingDate: openingLayerIsoDateField.describe(
+  originalDate: migrationIsoDateField.optional(),
+  postingDate: migrationIsoDateField.describe(
     "Historical acquisition/receipt date (YYYY-MM-DD), strictly before cutover date."
   ),
   period: z.string().trim().min(1).max(32).optional(),
@@ -2537,31 +2524,9 @@ export type OpeningInventoryLayerRowInput = z.infer<
 >;
 
 export const importOpeningLayersValidator = z.object({
-  sourceSystem: z
-    .string()
-    .trim()
-    .min(1)
-    .max(64)
-    .regex(
-      /^[a-zA-Z0-9._-]+$/,
-      "sourceSystem may contain only letters, digits, '.', '_' and '-'"
-    ),
-  sourceCompanyId: z.string().trim().min(1).max(128),
-  snapshotId: z.string().trim().min(1).max(128),
-  batchId: z.string().trim().min(1).max(128).optional(),
-  sourceRevision: z.string().trim().min(1).max(128).optional(),
-  extractedAt: z.string().trim().min(1).max(64).optional(),
-  cutoverDate: openingLayerIsoDateField
-    .optional()
-    .describe(
-      "Optional planned cutover date (YYYY-MM-DD); every layer postingDate must precede it."
-    ),
-  dryRun: z
-    .boolean()
-    .describe(
-      "True for a side-effect-free preview returning dispositions and confirmationToken; false to commit atomically."
-    ),
-  confirmationToken: z.string().trim().min(1).max(512).optional(),
+  ...openingMigrationFields(
+    "Optional planned cutover date (YYYY-MM-DD); every layer postingDate must precede it."
+  ),
   rows: z
     .array(openingInventoryLayerRowValidator)
     .describe(

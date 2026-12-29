@@ -20,7 +20,11 @@ import {
   itemLedgerDocumentTypes,
   itemLedgerTypes
 } from "~/modules/inventory/inventory.models";
-import { customFieldValues, months } from "~/modules/shared/shared.models";
+import {
+  customFieldValues,
+  months,
+  migrationBatchFields
+} from "~/modules/shared/shared.models";
 
 const bankCurrency = z.string().trim().length(3).toUpperCase();
 const bankDate = z.iso.date().refine(isReportDate, "Invalid posting date");
@@ -1881,7 +1885,6 @@ export const taxRegistrationValidator = z
 
 // ── Historical Bulk Migration & Cutover API Validators ──────────────────────
 
-const migrationSourceSystemPattern = /^[a-zA-Z0-9._-]+$/;
 const migrationSha256Pattern = /^[a-f0-9]{64}$/;
 const isoDateString = z
   .string()
@@ -1889,46 +1892,11 @@ const isoDateString = z
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Expected an ISO YYYY-MM-DD calendar date");
 
 const migrationBatchEnvelopeFields = {
-  sourceSystem: z
-    .string()
-    .trim()
-    .min(1)
-    .max(64)
-    .regex(
-      migrationSourceSystemPattern,
-      "sourceSystem may contain only letters, digits, '.', '_' and '-'"
-    )
-    .describe("Source ERP slug (e.g. 'sage50-us-2026', 'netsuite-qbd-2026')."),
-  sourceCompanyId: z
-    .string()
-    .trim()
-    .min(1)
-    .max(128)
-    .describe(
-      "Source ERP company identifier preserved as text (isolated in integration namespace)."
-    ),
-  snapshotId: z
-    .string()
-    .trim()
-    .min(1)
-    .max(128)
-    .describe("Frozen source snapshot identifier."),
-  batchId: z.string().trim().min(1).max(128).optional(),
-  sourceRevision: z.string().trim().min(1).max(128).optional(),
-  extractedAt: z.string().trim().min(1).max(64).optional(),
+  ...migrationBatchFields,
   dryRun: z
     .boolean()
     .describe(
       "True for a side-effect-free preview returning row dispositions, warnings, and confirmationToken; false to commit atomically."
-    ),
-  confirmationToken: z
-    .string()
-    .trim()
-    .min(1)
-    .max(512)
-    .optional()
-    .describe(
-      "Optional HMAC confirmation token from a prior dryRun preview; when supplied, stale state changes are refused with StaleConfirmation."
     )
 };
 

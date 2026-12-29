@@ -3122,6 +3122,7 @@ export const getCashFlowStatement = defineServiceFn({
     }
 
     return service.loadCashFlowStatement(
+      ctx.asSystem.pg,
       ctx.asCaller.supabase,
       ctx.company.groupId,
       ctx.company.id,

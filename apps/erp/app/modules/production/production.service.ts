@@ -42,7 +42,7 @@ import {
 } from "@carbon/database/configuration-rule";
 import { classify } from "@carbon/database/database-error";
 import { fetchAll } from "@carbon/database/fetch-all";
-import { type JobCompletionMode } from "@carbon/database/job-output-cost";
+import type { JobCompletionMode } from "@carbon/database/job-output-cost";
 import {
   type ComputedJobQuantityNode,
   computeJobQuantities,
@@ -52,7 +52,6 @@ import {
   assertPostingStatusUnchanged,
   journalPostingStatus,
   MissingAccountDefaultError,
-  readAccountingCutoverDate,
   readPostingContext,
   resolveDefaultAccount
 } from "@carbon/database/journal-posting-status";
@@ -90,7 +89,6 @@ import {
 } from "@carbon/database/methods";
 import {
   buildMigrationMappingMetadata,
-  computeDefaultMigrationBatchId,
   computeMigrationBeforeDigest,
   computeMigrationPlanDigest,
   computeMigrationResultDigest,
@@ -104,9 +102,7 @@ import {
   type MigrationRowPlan,
   migrationIntegrationKey,
   planMigrationBatchRows,
-  signMigrationConfirmationToken,
-  validateMigrationBatchLimits,
-  verifyMigrationConfirmationToken
+  validateMigrationBatchLimits
 } from "@carbon/database/migration-batch";
 import { effectiveReplenishment } from "@carbon/database/mrp-engine";
 import { lockCompanyPlanning } from "@carbon/database/planning-lock";
@@ -190,11 +186,7 @@ import {
 } from "@carbon/ee/forecast.server";
 import { planningGroupMrpDeps } from "@carbon/ee/pegging.server";
 import { defaultUpgradeMessage, resolveRequirement } from "@carbon/ee/plan";
-import {
-  ASSEMBLER_SERVICE_API_KEY,
-  ASSEMBLER_SERVICE_URL,
-  SESSION_SECRET
-} from "@carbon/env";
+import { ASSEMBLER_SERVICE_API_KEY, ASSEMBLER_SERVICE_URL } from "@carbon/env";
 import {
   ConflictError,
   EntitlementError,
@@ -364,22 +356,18 @@ import {
   getStorageUnitId,
   inChunks,
   loadMigrationMappingsByExternalIds,
-  lockCompanyForMigrationBatch,
   MigrationBatchInvalid,
-  MigrationCrosswalkConflict,
-  MigrationDependencyMissing,
   type MigrationMappingWriteEntry,
-  MigrationPayloadConflict,
   PLANNING_WEEKS,
-  recordMigrationBatchCheckpoint,
+  migrationWrittenIds,
+  prepareMigrationBatch,
+  finishMigrationBatch,
   refuseUnlessOwned,
-  resolveMigrationExternalIds,
-  StaleConfirmation,
+  loadOpeningStockReferences,
   TIME_ENTRY_BEFORE_CUTOVER_ERROR,
   invokePosting,
   updateSortOrder,
-  withMigrationSyncSuppression,
-  writeMigrationMappings
+  withMigrationSyncSuppression
 } from "~/modules/shared/shared.service";
 import { DataType, type MethodType } from "~/modules/shared/types";
 import type { StorageItem } from "~/types";
@@ -36579,43 +36567,23 @@ async function loadAndPlanOpeningWipJobsBatch(
     ? "EA"
     : (uomRows[0]?.code ?? "EA");
 
-  const itemExternalIds = rows.flatMap((r) =>
-    r.itemExternalId ? [r.itemExternalId] : []
-  );
-  const locationExternalIds = rows.flatMap((r) =>
-    r.locationExternalId ? [r.locationExternalId] : []
-  );
-  const storageUnitExternalIds = rows.flatMap((r) =>
-    r.storageUnitExternalId ? [r.storageUnitExternalId] : []
-  );
-
   const [
-    itemIdByExternalId,
-    locationIdByExternalId,
-    storageUnitIdByExternalId,
+    {
+      itemIdByExternalId,
+      locationIdByExternalId,
+      storageUnitIdByExternalId,
+      itemIds,
+      validLocationIds,
+      storageUnitById,
+      validProjectIds
+    },
     existingByExternalId
   ] = await Promise.all([
-    resolveMigrationExternalIds(db, {
-      companyId,
-      companyGroupId,
-      integration,
-      entityType: "item",
-      externalIds: itemExternalIds
-    }),
-    resolveMigrationExternalIds(db, {
-      companyId,
-      companyGroupId,
-      integration,
-      entityType: "location",
-      externalIds: locationExternalIds
-    }),
-    resolveMigrationExternalIds(db, {
-      companyId,
-      companyGroupId,
-      integration,
-      entityType: "storageUnit",
-      externalIds: storageUnitExternalIds
-    }),
+    loadOpeningStockReferences(
+      db,
+      { companyId, companyGroupId, integration },
+      rows
+    ),
     loadMigrationMappingsByExternalIds(db, {
       companyId,
       integration,
@@ -36636,43 +36604,6 @@ async function loadAndPlanOpeningWipJobsBatch(
     })
   ]);
 
-  const itemIds = [
-    ...new Set(
-      rows.flatMap((r) => {
-        const id =
-          r.itemId ??
-          (r.itemExternalId ? itemIdByExternalId.get(r.itemExternalId) : null);
-        return id ? [id] : [];
-      })
-    )
-  ];
-  const locationIds = [
-    ...new Set(
-      rows.flatMap((r) => {
-        const id =
-          r.locationId ??
-          (r.locationExternalId
-            ? locationIdByExternalId.get(r.locationExternalId)
-            : null);
-        return id ? [id] : [];
-      })
-    )
-  ];
-  const storageUnitIds = [
-    ...new Set(
-      rows.flatMap((r) => {
-        const id =
-          r.storageUnitId ??
-          (r.storageUnitExternalId
-            ? storageUnitIdByExternalId.get(r.storageUnitExternalId)
-            : null);
-        return id ? [id] : [];
-      })
-    )
-  ];
-  const projectIds = [
-    ...new Set(rows.flatMap((r) => (r.projectId ? [r.projectId] : [])))
-  ];
   const customerIds = [
     ...new Set(rows.flatMap((r) => (r.customerId ? [r.customerId] : [])))
   ];
@@ -36692,9 +36623,6 @@ async function loadAndPlanOpeningWipJobsBatch(
 
   const [
     itemRows,
-    locationRows,
-    storageUnitRows,
-    projectRows,
     customerRows,
     accountRows,
     existingJobs,
@@ -36706,36 +36634,6 @@ async function loadAndPlanOpeningWipJobsBatch(
           db
             .selectFrom("item")
             .select(["id", "readableId", "unitOfMeasureCode"])
-            .where("companyId", "=", companyId)
-            .where("id", "in", chunk)
-            .execute()
-        )
-      : Promise.resolve([]),
-    locationIds.length > 0
-      ? inChunks(locationIds, (chunk) =>
-          db
-            .selectFrom("location")
-            .select("id")
-            .where("companyId", "=", companyId)
-            .where("id", "in", chunk)
-            .execute()
-        )
-      : Promise.resolve([]),
-    storageUnitIds.length > 0
-      ? inChunks(storageUnitIds, (chunk) =>
-          db
-            .selectFrom("storageUnit")
-            .select(["id", "locationId"])
-            .where("companyId", "=", companyId)
-            .where("id", "in", chunk)
-            .execute()
-        )
-      : Promise.resolve([]),
-    projectIds.length > 0
-      ? inChunks(projectIds, (chunk) =>
-          db
-            .selectFrom("project")
-            .select("id")
             .where("companyId", "=", companyId)
             .where("id", "in", chunk)
             .execute()
@@ -36790,9 +36688,6 @@ async function loadAndPlanOpeningWipJobsBatch(
   const itemById = new Map<string, OpeningWipItemRow>(
     itemRows.map((i) => [i.id, i])
   );
-  const validLocationIds = new Set(locationRows.map((l) => l.id));
-  const storageUnitById = new Map(storageUnitRows.map((s) => [s.id, s]));
-  const validProjectIds = new Set(projectRows.map((p) => p.id));
   const validCustomerIds = new Set(customerRows.map((c) => c.id));
   const accountById = new Map<string, OpeningWipAccountRow>(
     accountRows.map((a) => [a.id, a])
@@ -37159,10 +37054,9 @@ async function loadAndPlanOpeningWipJobsBatch(
 }
 
 /**
- * Preview (`dryRun: true`) or atomically commit (`dryRun: false`) pre-cutover
- * open WIP jobs and their Provisional WIP journals so `getWorkInProgressItems`
- * lifts each job's WIP into `Opening Balance` cleanly without triggering
- * `getLegacyOpenJobs`.
+ * Import open jobs and their Provisional WIP journals. The source must supply
+ * only the quantity still to produce in `quantityOrdered`. Opening inventory
+ * already includes completed units, and each imported job starts at zero.
  */
 export async function stageOpeningWipJobsBatch(
   ctx: ServiceContext,
@@ -37203,40 +37097,31 @@ export async function stageOpeningWipJobsBatch(
     snapshotId: input.snapshotId
   };
 
+  const prepare = (pg: Kysely<KyselyDatabase>) =>
+    prepareMigrationBatch(
+      pg,
+      scope,
+      input,
+      () =>
+        loadAndPlanOpeningWipJobsBatch(pg, {
+          companyId,
+          companyGroupId,
+          integration,
+          today,
+          cutoverDate: input.cutoverDate ?? null,
+          batchRevision,
+          rows: input.rows,
+          payloadBytes
+        }),
+      (cutover) =>
+        new AlreadyActivated({
+          cutoverDate: cutover,
+          message: `Accounting cutover is already active (${cutover}); pre-cutover opening WIP jobs import is refused.`
+        })
+    );
+
   if (input.dryRun) {
-    const cutover = await readAccountingCutoverDate(db, companyId);
-    if (cutover) {
-      return new AlreadyActivated({
-        cutoverDate: cutover,
-        message: `Accounting cutover is already active (${cutover}); pre-cutover opening WIP jobs import is refused.`
-      });
-    }
-
-    const planned = await loadAndPlanOpeningWipJobsBatch(db, {
-      companyId,
-      companyGroupId,
-      integration,
-      today,
-      cutoverDate: input.cutoverDate ?? null,
-      batchRevision,
-      rows: input.rows,
-      payloadBytes
-    });
-
-    const batchId =
-      input.batchId ??
-      computeDefaultMigrationBatchId({
-        snapshotId: input.snapshotId,
-        entityType: OPENING_WIP_JOB_ENTITY_TYPE,
-        rows: planned.resolvedRows
-      });
-    const confirmationToken = planned.plan.canCommit
-      ? signMigrationConfirmationToken(
-          SESSION_SECRET ?? "",
-          scope,
-          planned.digests
-        )
-      : null;
+    const { planned, batchId, confirmationToken } = await prepare(db);
 
     const totalWipBalance = round(
       planned.resolvedRows.reduce((sum, r) => sum + r.wipBalance, 0)
@@ -37268,108 +37153,10 @@ export async function stageOpeningWipJobsBatch(
 
   const settled = await ctx.transaction(async (tx) => {
     const trx = tx.asSystem.pg;
-    const { accountingCutoverDate } = await lockCompanyForMigrationBatch(trx, {
-      companyId: tx.company.id,
-      companyGroupId: tx.company.groupId,
-      entityType: OPENING_WIP_JOB_ENTITY_TYPE
-    });
-    if (accountingCutoverDate) {
-      return new AlreadyActivated({
-        cutoverDate: accountingCutoverDate,
-        message: `Accounting cutover is already active (${accountingCutoverDate}); pre-cutover opening WIP jobs import is refused.`
-      });
-    }
-
-    const planned = await loadAndPlanOpeningWipJobsBatch(trx, {
-      companyId: tx.company.id,
-      companyGroupId: tx.company.groupId,
-      integration,
-      today,
-      cutoverDate: input.cutoverDate ?? null,
-      batchRevision,
-      rows: input.rows,
-      payloadBytes
-    });
-
-    const batchId =
-      input.batchId ??
-      computeDefaultMigrationBatchId({
-        snapshotId: input.snapshotId,
-        entityType: OPENING_WIP_JOB_ENTITY_TYPE,
-        rows: planned.resolvedRows
-      });
-
-    if (input.confirmationToken) {
-      const verified = verifyMigrationConfirmationToken(
-        SESSION_SECRET ?? "",
-        input.confirmationToken,
-        scope,
-        {
-          ...planned.digests,
-          allRowsAlreadyApplied: planned.plan.allSkipped
-        }
-      );
-      if (!verified.ok) {
-        return new StaleConfirmation({
-          integration,
-          entityType: OPENING_WIP_JOB_ENTITY_TYPE,
-          message: verified.reason
-        });
-      }
-    }
-
-    if (!planned.plan.canCommit) {
-      const { plan } = planned;
-      switch (plan.blockingCode) {
-        case "MigrationCrosswalkConflict":
-          return new MigrationCrosswalkConflict({
-            integration,
-            entityType: OPENING_WIP_JOB_ENTITY_TYPE,
-            conflicts: plan.conflicts,
-            summary: plan.summary,
-            message:
-              plan.conflicts[0]?.reason ??
-              `Migration batch has ${plan.conflicts.length} crosswalk conflict(s).`
-          });
-        case "MigrationPayloadConflict":
-          return new MigrationPayloadConflict({
-            integration,
-            entityType: OPENING_WIP_JOB_ENTITY_TYPE,
-            conflicts: plan.conflicts,
-            summary: plan.summary,
-            message:
-              plan.conflicts[0]?.reason ??
-              `Migration batch has ${plan.conflicts.length} payload conflict(s).`
-          });
-        case "MigrationDependencyMissing":
-          return new MigrationDependencyMissing({
-            integration,
-            entityType: OPENING_WIP_JOB_ENTITY_TYPE,
-            errors: plan.errors,
-            summary: plan.summary,
-            message:
-              plan.errors[0]?.reason ??
-              `Migration batch has ${plan.errors.length} missing dependency error(s).`
-          });
-        default:
-          return new MigrationBatchInvalid({
-            entityType: OPENING_WIP_JOB_ENTITY_TYPE,
-            errors: plan.errors,
-            summary: plan.summary,
-            message:
-              plan.errors[0]?.reason ??
-              `Migration batch failed validation with ${plan.errors.length} error(s).`
-          });
-      }
-    }
+    const { planned, batchId } = await prepare(trx);
 
     if (planned.plan.allSkipped) {
-      const entityIdByExternalId: Record<string, string> = {};
-      for (const row of planned.plan.rows) {
-        if (row.entityId && !row.allowDuplicateExternalId) {
-          entityIdByExternalId[row.externalId] = row.entityId;
-        }
-      }
+      const { entityIdByExternalId } = migrationWrittenIds(planned.plan.rows);
       return {
         status: "unchanged" as const,
         integration,
@@ -37393,19 +37180,12 @@ export async function stageOpeningWipJobsBatch(
       .filter((r) => r.disposition === "create")
       .map((r) => rowByIndex.get(r.index)!);
 
-    const orphanMappingIdsToDelete = planned.plan.rows
-      .filter((r) => r.disposition === "create")
-      .flatMap((r) =>
-        (planned.existingByExternalId.get(r.externalId) ?? [])
-          .filter((m) => !m.entityExists)
-          .map((m) => m.id)
-      );
-
     const needJobSeq = creates.filter((r) => !r.raw.jobNumber).length;
     const wipCreates = creates.filter((r) => r.wipBalance > EPSILON);
 
-    const { writtenEntityIdByIndex, journalIds } =
-      await withMigrationSyncSuppression(trx, async () => {
+    const { finalRows, journalIds } = await withMigrationSyncSuppression(
+      trx,
+      async () => {
         const [jobSeqs, journalSeqs] = await Promise.all([
           needJobSeq > 0
             ? getNextSequences(trx, "job", tx.company.id, needJobSeq)
@@ -37595,6 +37375,8 @@ export async function stageOpeningWipJobsBatch(
               provenance: {
                 itemId: norm.item!.id,
                 status: norm.dbStatus,
+                quantityOrdered: norm.quantityOrdered,
+                supportingReferences: norm.raw.supportingReferences,
                 postingDate: norm.postingDate,
                 wipBalance: norm.wipBalance,
                 materialCost: norm.raw.materialCost ?? null,
@@ -37606,56 +37388,22 @@ export async function stageOpeningWipJobsBatch(
           });
         }
 
-        await writeMigrationMappings(trx, {
-          companyId: tx.company.id,
-          integration,
-          entityType: OPENING_WIP_JOB_ENTITY_TYPE,
-          userId,
-          now,
-          orphanMappingIdsToDelete,
-          entries: mappingEntries
-        });
-
-        const finalRows: MigrationRowPlan[] = planned.plan.rows.map((r) => ({
-          ...r,
-          entityId: writtenIds.get(r.index) ?? r.entityId
-        }));
-
-        await recordMigrationBatchCheckpoint(trx, {
-          companyId: tx.company.id,
-          integration,
-          entityType: OPENING_WIP_JOB_ENTITY_TYPE,
-          snapshotId: input.snapshotId,
-          batchId,
-          sourceSystem: input.sourceSystem.trim().toLowerCase(),
-          sourceCompanyId: input.sourceCompanyId.trim(),
-          sourceRevision: batchRevision,
-          userId,
-          now,
-          summary: planned.plan.summary,
-          rows: finalRows
-        });
+        const finalRows = await finishMigrationBatch(
+          trx,
+          scope,
+          input,
+          planned,
+          { batchId, now, mappingEntries, writtenIds }
+        );
 
         return {
-          writtenEntityIdByIndex: writtenIds,
+          finalRows,
           journalIds: createdJournalIds
         };
-      });
+      }
+    );
 
-    const finalRows: MigrationRowPlan[] = planned.plan.rows.map((r) => ({
-      ...r,
-      entityId: writtenEntityIdByIndex.get(r.index) ?? r.entityId
-    }));
-    const createdIds: string[] = [];
-    const entityIdByExternalId: Record<string, string> = {};
-    for (const row of finalRows) {
-      if (row.disposition === "create" && row.entityId) {
-        createdIds.push(row.entityId);
-      }
-      if (row.entityId && !row.allowDuplicateExternalId) {
-        entityIdByExternalId[row.externalId] = row.entityId;
-      }
-    }
+    const { createdIds, entityIdByExternalId } = migrationWrittenIds(finalRows);
 
     return {
       status: "applied" as const,

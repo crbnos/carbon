@@ -828,6 +828,10 @@ test("partial invoices reconcile identically in accrual-first and invoice-first 
         contractAsset: 185,
         serviceRevenue: 285
       });
+      expect(
+        await reverseRevenueRecognitionRun(f.opCtx, { runId: run.id })
+      ).toBeRefused({ category: "rule" });
+      expect(await f.balancesByPeriod()).toEqual(mid);
       await f.draftAndPostPartialInvoice({
         key: "a2",
         serviceJobId: job.id,

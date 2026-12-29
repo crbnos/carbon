@@ -1,6 +1,6 @@
 # Production Module
 
-Jobs (work orders) and their methods, operations and materials; operation batches; the schedule and people boards; production planning (MRP actions and planned orders); demand forecasts; procedures and assembly instructions.
+Jobs, methods, batches, scheduling, planning, forecasts and assembly instructions.
 
 ## The rules are the test titles
 
@@ -12,9 +12,7 @@ cd tests && pnpm exec vitest list integration/planning integration/mes
 cd apps/erp && pnpm exec vitest list app/modules/production
 ```
 
-- Browser flows: `tests/e2e/production/`. They run in CI only on demand (a `/e2e` comment), not on every pull request, so a rule proven only there can break unseen.
-- What a test can make and do (a job, an operation): `tests/e2e/records/production/`. These are the module's verbs.
-- Planned orders, planning's Apply and the MRP run: `tests/integration/planning/`.
+- CI runs `tests/e2e/production/` on `/e2e`. Helpers live in `tests/e2e/records/production/`.
 - The shop floor's writes on jobs (the MES services): `tests/integration/mes/`. The shared timer: `packages/lib/src/production/timer.test.ts`.
 - Job completion, backflush and the loaded operation in SQL: `tests/integration/sql/` (the files named job-completion, backflush and work-center-loaded-operation).
 - Outside processing cost and guards: `tests/integration/inventory/post-receipt/`. Production GL postings: `tests/integration/accounting/always-post-production.test.ts`.
@@ -32,7 +30,7 @@ cd apps/erp && pnpm exec vitest list app/modules/production
 ## Where to start reading
 
 - `consumePreviousBatch` and `recalculateConsumptionRate` share `applyBatchRefill` in `production.service.ts`. It recognizes a retry before asking `resolveIssueOutput` for an open unit.
-- Every path to Ready: `releaseJobs`, which ends in `releaseCheckedJobs` (`production.server.ts`).
+- Release: `releaseJobs` ends in `releaseCheckedJobs` (`production.server.ts`). Before cutover, `stageOpeningWipJobsBatch` imports Ready and In Progress jobs directly.
 - Receipt of finished units: `completeJob`, then SQL `complete_job_to_inventory` (`production.server.ts`).
 - Copying an item's method onto a job (Get Method): `getMethod` (`production.service.ts`).
 - A batch run from timers to GL: `completeBatch` (`production.service.ts`).
@@ -48,6 +46,8 @@ cd apps/erp && pnpm exec vitest list app/modules/production
 - Floor rule — a batched operation is on the floor when its batch is released, whatever its job's status; an unbatched one follows its job (`floorRule`).
 - Need-by and projection — `jobOperation.dueDate` is when the operation is needed. `startDate` and `projectedCompletionAt` are where the scheduler placed it. A person pins only the need-by (`setJobOperationDueDate`).
 - Completed quantity is cumulative. `complete_job_to_inventory` takes the job's total completed so far, not this completion's part.
+- `importOpeningWipJobs` starts at zero receipts. Pass remaining units as `quantityOrdered` and retain source quantities in `supportingReferences`.
+- Partial receipts take their own backflush cost plus prorated shared WIP. Final receipts take all positive WIP.
 - WIP of a job — SQL `job_wip_balance`: the job's own WIP lines plus the receipts of its outside processing purchase order lines.
 - Serial number timing — when a produced unit draws its number: `jobCreation`, `jobRelease` or `production` (`serialNumberTimings`). An item's serial sequence overrides the company's setting. A Batch item with none takes the company's `batchNumber` sequence at job creation.
 - Strict backflush — with `requireBackflushStorageUnit` on, a stocked material is consumed only from its own Pull From bin.

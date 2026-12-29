@@ -460,6 +460,21 @@ test("standalone manufacturing parallel close, controlled reopen, fiscal rollove
     })
   ).unwrap();
 
+  const resetPreview = (
+    await getMigrationClearing(s.ctx, {
+      cutoverDate: s.cutoverDate,
+      preservePreCutoverLayers: false
+    })
+  ).unwrap();
+  expect(resetPreview.inventory.hasImportedOpeningLayers).toBe(true);
+  expect(resetPreview.inventory.preservationIssues).toContainEqual(
+    expect.objectContaining({
+      code: "PRESERVATION_REQUIRED_FOR_IMPORTED_LAYERS"
+    })
+  );
+  expect(resetPreview.canActivate).toBe(false);
+  expect(resetPreview.confirmationToken).toBeNull();
+
   const clearingPreview = (
     await getMigrationClearing(s.ctx, {
       cutoverDate: s.cutoverDate,

@@ -62,6 +62,8 @@ export type CutoverInventoryPlan = {
     total: number;
   };
   plan: PreservedInventoryCutoverPlan;
+  /** The enable form can switch modes without reading a second snapshot. */
+  resetPreview?: PreservedInventoryCutoverPlan;
   hasImportedOpeningLayers: boolean;
   overriddenLayeredItems: {
     itemId: string;
@@ -692,8 +694,12 @@ export async function getCutoverInventoryPlan(
   {
     companyId,
     cutoverDate,
-    preservePreCutoverLayers
-  }: CutoverArgs & { preservePreCutoverLayers: boolean }
+    preservePreCutoverLayers,
+    includeResetPreview = false
+  }: CutoverArgs & {
+    preservePreCutoverLayers: boolean;
+    includeResetPreview?: boolean;
+  }
 ): Promise<CutoverInventoryPlan> {
   const defaults = await getAccountDefaults(db, companyId);
   const [snapshot, stripeOnHand, locationOnHand, trackedEntityOnHand] =
@@ -786,7 +792,7 @@ export async function getCutoverInventoryPlan(
     total: round(accounts.reduce((sum, account) => sum + account.value, 0))
   };
 
-  const plan = planPreservedInventoryCutover({
+  const planInputs: Parameters<typeof planPreservedInventoryCutover>[0] = {
     preservePreCutoverLayers,
     inventoryItems: valuedItems.map((item) => ({
       itemId: item.itemId,
@@ -822,7 +828,7 @@ export async function getCutoverInventoryPlan(
     derivedByItem: snapshot.derivedByItem,
     overriddenItemIds: snapshot.overriddenItemIds,
     importedOpeningLayerItemIds: snapshot.importedOpeningLayerItemIds
-  });
+  };
 
   const overriddenLayeredItems = valuedItems
     .filter(
@@ -841,7 +847,16 @@ export async function getCutoverInventoryPlan(
 
   return {
     valuation,
-    plan,
+    plan: planPreservedInventoryCutover(planInputs),
+    resetPreview:
+      includeResetPreview &&
+      preservePreCutoverLayers &&
+      !snapshot.importedOpeningLayerItemIds.size
+        ? planPreservedInventoryCutover({
+            ...planInputs,
+            preservePreCutoverLayers: false
+          })
+        : undefined,
     hasImportedOpeningLayers: snapshot.importedOpeningLayerItemIds.size > 0,
     overriddenLayeredItems
   };

@@ -2,15 +2,6 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// Manufacturing output costing and receipt-to-sale reconciliation:
-// - Partial receipts allocate eligible WIP proportionally and keep remaining WIP open.
-// - Every positive stocked job receipt writes matching Output Direct Cost layers
-//   (including explicit zero-cost layers when WIP is 0 or negative after a return).
-// - Standard-cost receipts value finished goods and cost layers at standard cost
-//   and capture signed variance (actual - standard) immediately.
-// - Concurrent completions serialize under the job row lock; failures roll back
-//   physical receipts and journals atomically.
-
 import {
   type Company,
   createJob,
@@ -42,6 +33,17 @@ import {
   completeJob as completeJobOperation
 } from "~/modules/production/production.server";
 import { invokeCreate, invokePosting } from "~/modules/shared/shared.service";
+
+async function setStandardCost(f: Company, standardCost: number) {
+  await seedBatch(f, (trx) =>
+    trx
+      .updateTable("itemCost")
+      .set({ costingMethod: "Standard", standardCost })
+      .where("companyId", "=", f.companyId)
+      .where("itemId", "=", f.assemblyId)
+      .execute()
+  );
+}
 
 /** Ships `qty` units of `itemId` on a new sales order and posts the shipment. */
 async function shipUnits(
@@ -183,59 +185,90 @@ async function itemValuation(f: Company, itemId = f.assemblyId) {
   };
 }
 
-test("M7: evenly distributed outside processing leaves unfinished units in WIP on partial receipt", async ({
-  company: f
-}) => {
-  await stampCutover(f);
-  await seedBatch(f, (trx) =>
-    trx
-      .updateTable("itemCost")
-      .set({ costingMethod: "FIFO" })
+test.for([
+  { method: "FIFO", output: 40, variance: 0 },
+  { method: "Standard", output: 36, variance: 4 }
+] as const)(
+  "$method charges each receipt for its own backflush before the first shipment",
+  async ({ method, output, variance }, { company: f }) => {
+    await stampCutover(f);
+    await stockPart(f, 8);
+    const job = await createJob(f, "backflush", 4);
+    if (method === "Standard") await setStandardCost(f, 18);
+    await f.db
+      .updateTable("jobMaterial")
+      .set({ estimatedQuantity: 8 })
       .where("companyId", "=", f.companyId)
-      .where("itemId", "=", f.assemblyId)
-      .execute()
-  );
-  const order = await outsideProcessingOrder(f, {
-    thenInHouse: true,
-    unitPrice: 10
-  });
-  await receive(f, order.purchaseOrderId, 10);
-  expect(await wipAccount(f)).toBe(100);
+      .where("id", "=", job.materialId)
+      .execute();
 
-  await completeJobSql(f, order.jobId, 5);
+    // Each pair consumes four $10 parts. The second pair has no costs yet.
+    await completeJobSql(f, job.jobId, 2);
+    const layer = { quantity: 2, cost: output };
+    expect((await finishedGoods(f, job.jobId)).layers).toEqual([layer]);
+    expect(await glBalances(f)).toEqual({
+      fg: output,
+      cogs: 0,
+      wip: 0,
+      variance
+    });
+    await shipUnits(f, { key: "first-pair", itemId: f.assemblyId, qty: 2 });
+    expect(await glBalances(f)).toEqual({
+      fg: 0,
+      cogs: output,
+      wip: 0,
+      variance
+    });
 
-  const produced = await f.db
-    .selectFrom("itemLedger")
-    .select((eb) => eb.fn.sum<number>("quantity").as("qty"))
-    .where("companyId", "=", f.companyId)
-    .where("itemId", "=", f.assemblyId)
-    .executeTakeFirstOrThrow();
-  expect(Number(produced.qty)).toBe(5);
-  expect(await wipAccount(f)).toBe(50);
-  expect(await finishedGoods(f, order.jobId)).toEqual({
-    journal: [
-      [f.account("finished-goods"), 50],
-      [f.account("wip"), -50]
-    ],
-    layers: [{ quantity: 5, cost: 50 }]
-  });
-  expect(await outputCoverageGaps(f, f.periodEnd)).toEqual([]);
-  expect(await unbalancedPostedJournals(f)).toBe(0);
-});
+    await completeJobSql(f, job.jobId, 4);
+    expect((await finishedGoods(f, job.jobId)).layers).toEqual([layer, layer]);
+    expect(await glBalances(f)).toEqual({
+      fg: output,
+      cogs: output,
+      wip: 0,
+      variance: variance * 2
+    });
+    expect(await unbalancedPostedJournals(f)).toBe(0);
+  }
+);
+
+test.for([
+  { keepMaterial: false, output: 50 },
+  { keepMaterial: true, output: 60 }
+])(
+  "partial FIFO receipts prorate outside processing only (backflush: $keepMaterial)",
+  async ({ keepMaterial, output }, { company: f }) => {
+    await stampCutover(f);
+    if (keepMaterial) await stockPart(f, 2);
+    const order = await outsideProcessingOrder(f, {
+      thenInHouse: true,
+      unitPrice: 10,
+      keepMaterial
+    });
+    await receive(f, order.purchaseOrderId, 10);
+    expect(await wipAccount(f)).toBe(100);
+
+    // Five units take half the supplier charge and one $10 part when required.
+    await completeJobSql(f, order.jobId, 5);
+    expect((await jobReceived(f, order.jobId)).received).toBe(5);
+    expect(await wipAccount(f)).toBe(50);
+    expect(await finishedGoods(f, order.jobId)).toEqual({
+      journal: [
+        [f.account("finished-goods"), output],
+        [f.account("wip"), -output]
+      ],
+      layers: [{ quantity: 5, cost: output }]
+    });
+    expect(await outputCoverageGaps(f, f.periodEnd)).toEqual([]);
+    expect(await unbalancedPostedJournals(f)).toBe(0);
+  }
+);
 
 test("D7: two cumulative FIFO completions cover all 10 units and reconcile COGS and FG to zero after sale", async ({
   company: f,
   db
 }) => {
   await stampCutover(f);
-  await seedBatch(f, (trx) =>
-    trx
-      .updateTable("itemCost")
-      .set({ costingMethod: "FIFO" })
-      .where("companyId", "=", f.companyId)
-      .where("itemId", "=", f.assemblyId)
-      .execute()
-  );
   const order = await outsideProcessingOrder(f, {
     thenInHouse: true,
     unitPrice: 10
@@ -298,14 +331,6 @@ test("explicit partial completion keeps job and operations open; explicit final 
   db
 }) => {
   await stampCutover(f);
-  await seedBatch(f, (trx) =>
-    trx
-      .updateTable("itemCost")
-      .set({ costingMethod: "FIFO" })
-      .where("companyId", "=", f.companyId)
-      .where("itemId", "=", f.assemblyId)
-      .execute()
-  );
   const ctx = operationContext(f, getTestServiceRoleClient(), USER);
 
   // Job 1: explicit partial keeps status In Progress, completedDate null,
@@ -430,17 +455,10 @@ test.for([
   { unitPrice: 10, expectedVariance: 0 },
   { unitPrice: 12, expectedVariance: 20 }
 ])(
-  "M4: standard cost @ $10 with actual $$unitPrice reconciles receipt, 4-unit sale, and full 10-unit sale",
+  "a standard of 10 and actual cost of $unitPrice reconcile the receipt and both shipments",
   async ({ unitPrice, expectedVariance }, { company: f }) => {
     await stampCutover(f);
-    await seedBatch(f, (trx) =>
-      trx
-        .updateTable("itemCost")
-        .set({ costingMethod: "Standard", standardCost: 10 })
-        .where("companyId", "=", f.companyId)
-        .where("itemId", "=", f.assemblyId)
-        .execute()
-    );
+    await setStandardCost(f, 10);
     const order = await outsideProcessingOrder(f, {
       thenInHouse: true,
       unitPrice
@@ -516,14 +534,7 @@ test("M4 + partial receipts: standard cost allocates WIP and variance cleanly ac
   company: f
 }) => {
   await stampCutover(f);
-  await seedBatch(f, (trx) =>
-    trx
-      .updateTable("itemCost")
-      .set({ costingMethod: "Standard", standardCost: 10 })
-      .where("companyId", "=", f.companyId)
-      .where("itemId", "=", f.assemblyId)
-      .execute()
-  );
+  await setStandardCost(f, 10);
   const order = await outsideProcessingOrder(f, {
     thenInHouse: true,
     unitPrice: 12
@@ -582,14 +593,6 @@ test("C2: full FIFO completion at $120 reconciles WIP, finished goods and COGS a
   company: f
 }) => {
   await stampCutover(f);
-  await seedBatch(f, (trx) =>
-    trx
-      .updateTable("itemCost")
-      .set({ costingMethod: "FIFO" })
-      .where("companyId", "=", f.companyId)
-      .where("itemId", "=", f.assemblyId)
-      .execute()
-  );
   const order = await outsideProcessingOrder(f, {
     thenInHouse: true,
     unitPrice: 12
@@ -662,14 +665,6 @@ test("repeating-decimal partial receipts (1, 2, 3 of 3 on $100) carry rounding r
   company: f
 }) => {
   await stampCutover(f);
-  await seedBatch(f, (trx) =>
-    trx
-      .updateTable("itemCost")
-      .set({ costingMethod: "FIFO" })
-      .where("companyId", "=", f.companyId)
-      .where("itemId", "=", f.assemblyId)
-      .execute()
-  );
   const order = await outsideProcessingOrder(f, {
     thenInHouse: true,
     unitPrice: 10
@@ -708,14 +703,6 @@ test("two concurrent completions serialize under the job lock with zero duplicat
   connect
 }) => {
   await stampCutover(f);
-  await seedBatch(f, (trx) =>
-    trx
-      .updateTable("itemCost")
-      .set({ costingMethod: "FIFO" })
-      .where("companyId", "=", f.companyId)
-      .where("itemId", "=", f.assemblyId)
-      .execute()
-  );
   const order = await outsideProcessingOrder(f, {
     thenInHouse: true,
     unitPrice: 10
@@ -791,14 +778,7 @@ test("a failure after physical movement rolls back itemLedger, costLedger, job s
   company: f
 }) => {
   await stampCutover(f);
-  await seedBatch(f, (trx) =>
-    trx
-      .updateTable("itemCost")
-      .set({ costingMethod: "Standard", standardCost: -5 })
-      .where("companyId", "=", f.companyId)
-      .where("itemId", "=", f.assemblyId)
-      .execute()
-  );
+  await setStandardCost(f, -5);
   const order = await outsideProcessingOrder(f, {
     thenInHouse: true,
     unitPrice: 10
@@ -904,51 +884,44 @@ test("project-striped standard-cost output splits standard layers cleanly with r
   expect(await outputCoverageGaps(f, "2099-12-31")).toEqual([]);
 });
 
-test("short completion with scrap leaves uncompleted units' cost in WIP for close rather than spreading abnormal loss", async ({
-  company: f
-}) => {
-  await stampCutover(f);
-  await stockPart(f, 20);
-  await seedBatch(f, (trx) =>
-    trx
-      .updateTable("itemCost")
-      .set({ costingMethod: "FIFO" })
-      .where("companyId", "=", f.companyId)
-      .where("itemId", "=", f.assemblyId)
-      .execute()
-  );
-  const order = await outsideProcessingOrder(f, {
-    thenInHouse: true,
-    unitPrice: 10
-  });
-  await receive(f, order.purchaseOrderId, 10); // $100 WIP for 10 units
+test.for([
+  { units: 5, output: 50, loss: 50 },
+  { units: 8, output: 80, loss: 20 }
+])(
+  "closing after $units of ten units moves the shortfall to variance",
+  async ({ units, output, loss }, { company: f }) => {
+    await stampCutover(f);
+    const order = await outsideProcessingOrder(f, {
+      thenInHouse: true,
+      unitPrice: 10
+    });
+    await receive(f, order.purchaseOrderId, 10);
 
-  // 2 units scrapped; complete the 8 good units without explicit final override ->
-  // 8/10 ($80) absorbs into finished goods; $20 stays in WIP and closes to variance.
-  await completeJobSql(f, order.jobId, 8);
-  expect(await finishedGoods(f, order.jobId)).toEqual({
-    journal: [
-      [f.account("finished-goods"), 80],
-      [f.account("wip"), -80]
-    ],
-    layers: [{ quantity: 8, cost: 80 }]
-  });
-  expect(await wipAccount(f)).toBe(20);
+    // A short receipt without the final override keeps lost units' costs in WIP.
+    await completeJobSql(f, order.jobId, units);
+    expect(await finishedGoods(f, order.jobId)).toEqual({
+      journal: [
+        [f.account("finished-goods"), output],
+        [f.account("wip"), -output]
+      ],
+      layers: [{ quantity: units, cost: output }]
+    });
+    expect(await wipAccount(f)).toBe(loss);
 
-  const ctx = operationContext(f, getTestServiceRoleClient(), USER);
-  expect(
-    (await closeJobOperation(ctx, { jobId: order.jobId })).unwrap()
-  ).toEqual({
-    jobId: order.jobId,
-    status: "Closed",
-    warning: null
-  });
-  expect(await wipAccount(f)).toBe(0);
-  expect(await glBalances(f)).toEqual({
-    fg: 80,
-    cogs: 0,
-    wip: 0,
-    variance: 20
-  });
-  expect(await outputCoverageGaps(f, f.periodEnd)).toEqual([]);
-});
+    const ctx = operationContext(f, getTestServiceRoleClient(), USER);
+    expect(
+      (await closeJobOperation(ctx, { jobId: order.jobId })).unwrap()
+    ).toEqual({
+      jobId: order.jobId,
+      status: "Closed",
+      warning: null
+    });
+    expect(await glBalances(f)).toEqual({
+      fg: output,
+      cogs: 0,
+      wip: 0,
+      variance: loss
+    });
+    expect(await outputCoverageGaps(f, f.periodEnd)).toEqual([]);
+  }
+);
