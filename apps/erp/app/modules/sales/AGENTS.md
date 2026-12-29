@@ -37,6 +37,7 @@ cd apps/erp && pnpm exec vitest list app/modules/sales
 - An RMA's status: `refreshSalesReturnOrderStatus` (`sales.service.ts`).
 - Every rental agreement lifecycle change: `postRentalAgreement` (`sales.service.ts`).
 - Every contract lifecycle change: `postCustomerContract` (`sales.service.ts`).
+- Splitting a line into dated deliveries: `scheduleSalesOrderLineDeliveries`, the write `writeDeliverySchedule` (`sales.service.ts`), the dates `planDeliverySchedule` (`sales.utils.ts`).
 - How a drafted rental invoice prints: `insertRentalInvoice` copies the agreement's invoice edit with `copyDocumentEdit` (`settings.service.ts`) and `rentalInvoiceValueEdits`.
 
 ## Domain terms
@@ -50,6 +51,7 @@ cd apps/erp && pnpm exec vitest list app/modules/sales
 - Rental agreement — the company is the lessor. Each unit is a fleet fixed asset on its own `rentalAgreementLine`. Purchasing's lease is the other side: the company pays.
 - Rental or Sale — a unit's `lessorClassification`, set when the agreement is activated. A Sale unit leaves the books at activation, not at delivery.
 - Billing period — cut from the agreement's start date, whatever day the unit is delivered. A posted rental shipment only puts the unit On Rent.
+- Delivery schedule — a `salesOrderDeliverySchedule` row grouping ordinary sales order lines, one per delivery. Its total is the sum of its lines; a shipped or job-linked delivery is never rescheduled.
 - Contract — `billingBasis` Schedule is a service contract, billed on a planned invoice schedule. Project is a project contract, which bills project work. A line's position is invoiced minus recognized: above zero it is Deferred Revenue, below zero Contract Assets.
 
 ## Never

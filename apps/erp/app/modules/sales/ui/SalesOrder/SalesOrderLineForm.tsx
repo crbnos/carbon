@@ -9,6 +9,8 @@ import { Permissions } from "@carbon/database/access";
 import { equals, round } from "@carbon/database/precision";
 import { Combobox, useAutofillQuery, ValidatedForm } from "@carbon/form";
 import {
+  Alert,
+  AlertDescription,
   Badge,
   Select as CarbonSelect,
   cn,
@@ -95,6 +97,7 @@ import { methodTakesConfiguration } from "~/modules/sales/sales.utils";
 import type {
   PriceTraceStep,
   SalesOrder,
+  SalesOrderLine,
   SalesOrderLineType
 } from "~/modules/sales/types";
 import { PriceTraceModal } from "~/modules/sales/ui/Pricing/PriceTraceModal";
@@ -102,6 +105,7 @@ import { itemType, methodType } from "~/modules/shared/shared.models";
 import { useItems } from "~/stores";
 import { path } from "~/utils/path";
 import { DeliveryDateCheckAlert } from "./DeliveryDateCheckAlert";
+import { compareDeliveries } from "./DeliveryScheduleModal";
 
 type SalesOrderLineFormProps = {
   initialValues: z.infer<typeof salesOrderLineValidator> & {
@@ -117,6 +121,35 @@ type SalesOrderLineFormProps = {
   open?: boolean;
   onClose?: () => void;
 };
+
+/** Says which delivery of its schedule a line is. */
+function DeliveryScheduleNote({
+  lineId,
+  lines
+}: {
+  lineId: string;
+  lines: SalesOrderLine[];
+}) {
+  const scheduleId = lines.find(
+    (line) => line.id === lineId
+  )?.deliveryScheduleId;
+  if (!scheduleId) return null;
+  const deliveries = lines
+    .filter((line) => line.deliveryScheduleId === scheduleId)
+    .toSorted(compareDeliveries);
+  const deliveryNumber = deliveries.findIndex((line) => line.id === lineId) + 1;
+  const deliveryCount = deliveries.length;
+  return (
+    <Alert>
+      <AlertDescription>
+        <Trans>
+          This line is delivery {deliveryNumber} of {deliveryCount} of a
+          delivery schedule.
+        </Trans>
+      </AlertDescription>
+    </Alert>
+  );
+}
 
 const SalesOrderLineForm = ({
   initialValues,
@@ -148,6 +181,7 @@ const SalesOrderLineForm = ({
 
   const routeData = useRouteData<{
     salesOrder: SalesOrder;
+    lines: SalesOrderLine[];
     taxDate: string | null;
   }>(path.to.salesOrder(orderId));
   // A picked code's rate on the document's date, not today's.
@@ -910,6 +944,13 @@ const SalesOrderLineForm = ({
                         )}
                         <CustomFormFields table="salesOrderLine" />
                       </div>
+
+                      {initialValues.id && (
+                        <DeliveryScheduleNote
+                          lineId={initialValues.id}
+                          lines={routeData?.lines ?? []}
+                        />
+                      )}
 
                       {!isService && (
                         <DeliveryDateCheckAlert

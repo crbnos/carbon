@@ -30,11 +30,15 @@ import {
 } from "@carbon/react";
 import { getTestId } from "@carbon/testing";
 import { formatDate } from "@carbon/utils/date";
+import { SCALE_FORMAT } from "@carbon/utils/format";
 import { distinctItemText, getItemReadableId } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useLocale } from "@react-aria/i18n";
-import { Suspense, useState } from "react";
+import { useLocale, useNumberFormatter } from "@react-aria/i18n";
+import { Suspense, useMemo, useState } from "react";
 import {
+  LuCalendarClock,
+  LuCalendarOff,
+  LuCalendarRange,
   LuCalendarX,
   LuChevronDown,
   LuChevronRight,
@@ -60,6 +64,7 @@ import {
   ReorderEditBar,
   useLineOrderEditMode
 } from "~/components/LineReorder";
+import { Confirm } from "~/components/Modals";
 import { LevelLine } from "~/components/TreeView";
 import {
   useOptimisticLocation,
@@ -68,6 +73,7 @@ import {
   useRouteData,
   useUser
 } from "~/hooks";
+import { useResolved } from "~/hooks/useResolved";
 import { getLinkToItemDetails } from "~/modules/items/ui/Item/ItemForm";
 import { isSalesOrderLocked } from "~/modules/sales/sales.models";
 import type {
@@ -83,6 +89,11 @@ import { useItems } from "~/stores/items";
 import { usePeople } from "~/stores/people";
 import { path } from "~/utils/path";
 import DeleteSalesOrderLine from "./DeleteSalesOrderLine";
+import type { SalesOrderDeliverySchedule } from "./DeliveryScheduleModal";
+import DeliveryScheduleModal, {
+  compareDeliveries,
+  useDeliveryFrequencyLabels
+} from "./DeliveryScheduleModal";
 import SalesOrderLineForm from "./SalesOrderLineForm";
 
 // Define types for the related items
@@ -136,6 +147,42 @@ function getRelatedItems(
   ];
 }
 
+type ExplorerEntry =
+  | { type: "line"; line: SalesOrderLine }
+  | { type: "schedule"; scheduleId: string; lines: SalesOrderLine[] };
+
+/** Unscheduled lines in their order; the deliveries of a schedule together,
+ *  where its first line sits, by promised date then line order. */
+function groupLinesBySchedule(lines: SalesOrderLine[]): ExplorerEntry[] {
+  const byScheduleId = new Map<string, SalesOrderLine[]>();
+  for (const line of lines) {
+    if (!line.deliveryScheduleId) continue;
+    const group = byScheduleId.get(line.deliveryScheduleId) ?? [];
+    group.push(line);
+    byScheduleId.set(line.deliveryScheduleId, group);
+  }
+  const entries: ExplorerEntry[] = [];
+  const placed = new Set<string>();
+  for (const line of lines) {
+    const scheduleId = line.deliveryScheduleId;
+    if (!scheduleId) {
+      entries.push({ type: "line", line });
+      continue;
+    }
+    if (placed.has(scheduleId)) continue;
+    placed.add(scheduleId);
+    entries.push({
+      type: "schedule",
+      scheduleId,
+      lines: (byScheduleId.get(scheduleId) ?? []).toSorted(compareDeliveries)
+    });
+  }
+  return entries;
+}
+
+/** The line the delivery dialog is for, and the schedule it reschedules. */
+type ScheduleTarget = { lineId: string; scheduleId: string | null };
+
 export default function SalesOrderExplorer() {
   const { t } = useLingui();
   const { defaults } = useUser();
@@ -144,10 +191,26 @@ export default function SalesOrderExplorer() {
   const salesOrderData = useRouteData<{
     salesOrder: SalesOrder;
     lines: SalesOrderLine[];
+    deliverySchedules: SalesOrderDeliverySchedule[];
+    relatedItems: Promise<SalesOrderRelatedItems>;
     customer: Customer;
     resolvedTax: { taxCodeId: string | null; taxPercent: number } | null;
   }>(path.to.salesOrder(orderId));
   const permissions = usePermissions();
+  const relatedItems = useResolved<SalesOrderRelatedItems | null>(
+    salesOrderData?.relatedItems,
+    null,
+    orderId
+  );
+  const lineIdsWithJobs = useMemo(
+    () =>
+      new Set(
+        (relatedItems?.jobs ?? [])
+          .map((job) => job.salesOrderLineId)
+          .filter((id): id is string => !!id)
+      ),
+    [relatedItems]
+  );
 
   const salesOrderLineInitialValues = {
     salesOrderId: orderId,
@@ -174,6 +237,12 @@ export default function SalesOrderExplorer() {
   const newSalesOrderLineDisclosure = useDisclosure();
   const deleteLineDisclosure = useDisclosure();
   const [deleteLine, setDeleteLine] = useState<SalesOrderLine | null>(null);
+  const scheduleDisclosure = useDisclosure();
+  const [scheduleTarget, setScheduleTarget] = useState<ScheduleTarget | null>(
+    null
+  );
+  const unscheduleDisclosure = useDisclosure();
+  const [unscheduleId, setUnscheduleId] = useState<string | null>(null);
   const isLocked = isSalesOrderLocked(salesOrderData?.salesOrder?.status);
   const isDisabled = isLocked
     ? true
@@ -197,6 +266,53 @@ export default function SalesOrderExplorer() {
   };
 
   const lines = salesOrderData?.lines ?? [];
+  const entries = groupLinesBySchedule(lines);
+  const schedulesById = new Map(
+    (salesOrderData?.deliverySchedules ?? []).map((schedule) => [
+      schedule.id,
+      schedule
+    ])
+  );
+
+  const onSchedule = (line: SalesOrderLine) => {
+    setScheduleTarget({ lineId: line.id!, scheduleId: null });
+    scheduleDisclosure.onOpen();
+  };
+
+  const onReschedule = (line: SalesOrderLine) => {
+    if (!line.deliveryScheduleId) return;
+    setScheduleTarget({
+      lineId: line.id!,
+      scheduleId: line.deliveryScheduleId
+    });
+    scheduleDisclosure.onOpen();
+  };
+
+  const scheduleLine = scheduleTarget
+    ? lines.find((line) => line.id === scheduleTarget.lineId)
+    : undefined;
+  const targetSchedule = scheduleTarget?.scheduleId
+    ? schedulesById.get(scheduleTarget.scheduleId)
+    : undefined;
+  const targetScheduleLines = targetSchedule
+    ? lines.filter((line) => line.deliveryScheduleId === targetSchedule.id)
+    : undefined;
+
+  const onUnschedule = (line: SalesOrderLine) => {
+    if (!line.deliveryScheduleId) return;
+    setUnscheduleId(line.deliveryScheduleId);
+    unscheduleDisclosure.onOpen();
+  };
+
+  const lineItemProps = {
+    isDisabled,
+    isLocked,
+    onDelete: onDeleteLine,
+    onSchedule,
+    onReschedule,
+    onUnschedule
+  };
+
   const canReorder =
     !isDisabled &&
     permissions.has(Permissions.Sales.SalesOrders.Edit) &&
@@ -229,14 +345,35 @@ export default function SalesOrderExplorer() {
                 )}
               />
             ) : (
-              lines.map((line) => (
-                <SalesOrderLineItem
-                  key={line.id}
-                  isDisabled={isDisabled}
-                  line={line}
-                  onDelete={onDeleteLine}
-                />
-              ))
+              entries.map((entry) =>
+                entry.type === "line" ? (
+                  <SalesOrderLineItem
+                    key={entry.line.id}
+                    line={entry.line}
+                    hasJob={lineIdsWithJobs.has(entry.line.id!)}
+                    {...lineItemProps}
+                  />
+                ) : (
+                  <VStack key={entry.scheduleId} spacing={0}>
+                    <DeliveryScheduleHeader
+                      schedule={schedulesById.get(entry.scheduleId)}
+                      lines={entry.lines}
+                    />
+                    {entry.lines.map((line, index) => (
+                      <SalesOrderLineItem
+                        key={line.id}
+                        line={line}
+                        hasJob={lineIdsWithJobs.has(line.id!)}
+                        delivery={{
+                          number: index + 1,
+                          count: entry.lines.length
+                        }}
+                        {...lineItemProps}
+                      />
+                    ))}
+                  </VStack>
+                )
+              )
             )
           ) : (
             <Empty>
@@ -306,7 +443,84 @@ export default function SalesOrderExplorer() {
           onCancel={onDeleteCancel}
         />
       )}
+      {scheduleLine && (
+        <DeliveryScheduleModal
+          key={targetSchedule?.id ?? scheduleLine.id}
+          open={scheduleDisclosure.isOpen}
+          line={scheduleLine}
+          schedule={targetSchedule}
+          scheduleLines={targetScheduleLines}
+          lineIdsWithJobs={lineIdsWithJobs}
+          onClose={scheduleDisclosure.onClose}
+        />
+      )}
+      {unscheduleId && (
+        <Confirm
+          action={path.to.deleteSalesOrderDeliverySchedule(
+            orderId,
+            unscheduleId
+          )}
+          isOpen={unscheduleDisclosure.isOpen}
+          title={t`Unschedule Deliveries`}
+          text={t`The deliveries stay on the order as separate lines, with their dates and quantities. Only the schedule that groups them is removed.`}
+          confirmText={t`Unschedule`}
+          onCancel={unscheduleDisclosure.onClose}
+          onSubmit={unscheduleDisclosure.onClose}
+        />
+      )}
     </>
+  );
+}
+
+/** The summary row above the deliveries of a schedule. */
+function DeliveryScheduleHeader({
+  schedule,
+  lines
+}: {
+  schedule: SalesOrderDeliverySchedule | undefined;
+  lines: SalesOrderLine[];
+}) {
+  const { locale } = useLocale();
+  const [items] = useItems();
+  const frequencyLabels = useDeliveryFrequencyLabels();
+  const quantityFormatter = useNumberFormatter(SCALE_FORMAT);
+
+  const first = lines[0];
+  const last = lines[lines.length - 1];
+  const total = lines.reduce((sum, line) => sum + (line.saleQuantity ?? 0), 0);
+  const shipped = lines.reduce(
+    (sum, line) => sum + (line.quantitySent ?? 0),
+    0
+  );
+  const itemName = getItemReadableId(items, first?.itemId) ?? "";
+  const frequency = schedule ? frequencyLabels[schedule.frequency] : "";
+  const firstDate = formatDate(first?.promisedDate, undefined, locale);
+  const lastDate = formatDate(last?.promisedDate, undefined, locale);
+  const totalText = quantityFormatter.format(total);
+  const shippedText = quantityFormatter.format(shipped);
+  const remainingText = quantityFormatter.format(total - shipped);
+
+  return (
+    <HStack
+      spacing={2}
+      className="w-full border-b bg-muted/40 px-3 py-2 text-xs text-muted-foreground"
+    >
+      <LuCalendarRange className="size-4 shrink-0" aria-hidden />
+      <VStack spacing={0} className="min-w-0">
+        <span className="font-medium text-foreground line-clamp-1">
+          {itemName} · {frequency}
+        </span>
+        <span className="tabular-nums line-clamp-1">
+          {firstDate} – {lastDate}
+        </span>
+        <span className="tabular-nums line-clamp-1">
+          <Trans>
+            {totalText} total · {shippedText} shipped · {remainingText}{" "}
+            remaining
+          </Trans>
+        </span>
+      </VStack>
+    </HStack>
   );
 }
 
@@ -344,7 +558,14 @@ function SalesOrderLineBody({
 type SalesOrderLineItemProps = {
   line: SalesOrderLine;
   isDisabled: boolean;
+  isLocked: boolean;
+  hasJob: boolean;
+  /** Set on a delivery of a schedule: its place in the schedule. */
+  delivery?: { number: number; count: number };
   onDelete: (line: SalesOrderLine) => void;
+  onSchedule: (line: SalesOrderLine) => void;
+  onReschedule: (line: SalesOrderLine) => void;
+  onUnschedule: (line: SalesOrderLine) => void;
 };
 
 /**
@@ -405,7 +626,13 @@ function DeliveryDateFlag({ line }: { line: SalesOrderLine }) {
 function SalesOrderLineItem({
   line,
   isDisabled,
-  onDelete
+  isLocked,
+  hasJob,
+  delivery,
+  onDelete,
+  onSchedule,
+  onReschedule,
+  onUnschedule
 }: SalesOrderLineItemProps) {
   const { orderId, lineId } = useParams();
   if (!orderId) throw new Error("Could not find orderId");
@@ -416,6 +643,7 @@ function SalesOrderLineItem({
   const location = useOptimisticLocation();
   const searchDisclosure = useDisclosure();
   const { t } = useLingui();
+  const { locale } = useLocale();
 
   useMount(() => {
     if (lineId === line.id) {
@@ -430,6 +658,18 @@ function SalesOrderLineItem({
     line.salesOrderLineType === "Fixed Asset"
       ? (line as any).assetReadableId || t`Fixed Asset`
       : getItemReadableId(items, line.itemId);
+
+  // A hint only: the server refuses a shipped line, one with a job, and one
+  // already in a schedule.
+  const canSchedule =
+    !isLocked &&
+    !!line.itemId &&
+    (line.saleQuantity ?? 0) > 0 &&
+    (line.quantitySent ?? 0) === 0 &&
+    !hasJob &&
+    permissions.has(Permissions.Sales.SalesOrders.Create);
+  const deliveryNumber = delivery?.number ?? 0;
+  const deliveryCount = delivery?.count ?? 0;
 
   const secondaryText =
     line.salesOrderLineType === "Fixed Asset"
@@ -469,6 +709,15 @@ function SalesOrderLineItem({
               {secondaryText && (
                 <span className="text-muted-foreground text-xs truncate line-clamp-1">
                   {secondaryText}
+                </span>
+              )}
+              {delivery && (
+                <span className="text-muted-foreground text-xs tabular-nums line-clamp-1">
+                  <Trans>
+                    Delivery {deliveryNumber} of {deliveryCount}
+                  </Trans>
+                  {line.promisedDate &&
+                    ` · ${formatDate(line.promisedDate, undefined, locale)}`}
                 </span>
               )}
             </VStack>
@@ -522,6 +771,47 @@ function SalesOrderLineItem({
                   <DropdownMenuIcon icon={<LuTrash />} />
                   <Trans>Delete Line</Trans>
                 </DropdownMenuItem>
+                {line.deliveryScheduleId ? (
+                  <>
+                    <DropdownMenuItem
+                      disabled={
+                        isLocked ||
+                        !permissions.has(Permissions.Sales.SalesOrders.Create)
+                      }
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onReschedule(line);
+                      }}
+                    >
+                      <DropdownMenuIcon icon={<LuCalendarClock />} />
+                      <Trans>Reschedule Deliveries</Trans>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      disabled={
+                        isLocked ||
+                        !permissions.has(Permissions.Sales.SalesOrders.Edit)
+                      }
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onUnschedule(line);
+                      }}
+                    >
+                      <DropdownMenuIcon icon={<LuCalendarOff />} />
+                      <Trans>Unschedule</Trans>
+                    </DropdownMenuItem>
+                  </>
+                ) : (
+                  <DropdownMenuItem
+                    disabled={!canSchedule}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onSchedule(line);
+                    }}
+                  >
+                    <DropdownMenuIcon icon={<LuCalendarRange />} />
+                    <Trans>Schedule Deliveries</Trans>
+                  </DropdownMenuItem>
+                )}
                 {/* @ts-expect-error */}
                 {itemType.includes(line?.salesOrderLineType ?? "") && (
                   <DropdownMenuItem

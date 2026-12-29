@@ -3317,7 +3317,7 @@ export const deliveryScheduleFormValidator = z
       z.number().positive({ message: "Enter a quantity above zero" })
     ),
     rows: jsonField(deliveryRowsSchema, "Invalid deliveries"),
-    acknowledged: zfd.checkbox()
+    acknowledged: zfd.checkbox({ trueValue: "true" })
   })
   .superRefine((value, ctx) => {
     if (value.endBy === "date" && !value.endDate) {
