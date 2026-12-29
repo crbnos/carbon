@@ -46051,7 +46051,7 @@ export async function stageOpeningInventoryLayersBatch(
       return {
         status: "unchanged" as const,
         integration,
-        entityType: OPENING_LAYER_ENTITY_TYPE,
+        entityType: OPENING_LAYER_ENTITY_TYPE as "openingInventoryLayer",
         snapshotId: input.snapshotId,
         batchId,
         createdIds: [] as string[],
@@ -46446,7 +46446,7 @@ export async function stageOpeningInventoryLayersBatch(
     return {
       status: "applied" as const,
       integration,
-      entityType: OPENING_LAYER_ENTITY_TYPE,
+      entityType: OPENING_LAYER_ENTITY_TYPE as "openingInventoryLayer",
       snapshotId: input.snapshotId,
       batchId,
       createdIds,

@@ -30730,7 +30730,9 @@ async function stageOpenSubledgerBatch(
   side: SubledgerSide
 ): Promise<SubledgerBatchResult | ServiceError> {
   const isAR = side === "receivable";
-  const entityType = isAR ? "openReceivable" : "openPayable";
+  const entityType: "openReceivable" | "openPayable" = isAR
+    ? "openReceivable"
+    : "openPayable";
   const operation = isAR
     ? "invoicing_importOpenReceivables"
     : "invoicing_importOpenPayables";
@@ -30952,7 +30954,7 @@ async function stageOpenSubledgerBatch(
       return {
         status: "unchanged" as const,
         integration,
-        entityType,
+        entityType: entityType as "openReceivable" | "openPayable",
         snapshotId: input.snapshotId,
         batchId,
         createdIds: [] as string[],
@@ -31929,7 +31931,7 @@ async function stageOpenSubledgerBatch(
     return {
       status: "applied" as const,
       integration,
-      entityType,
+      entityType: entityType as "openReceivable" | "openPayable",
       snapshotId: input.snapshotId,
       batchId,
       createdIds,

@@ -352,8 +352,7 @@ import {
   type operationParameterValidator,
   type operationStepSlideValidator,
   type operationStepValidator,
-  type operationToolValidator,
-  toTiptapDoc
+  type operationToolValidator
 } from "~/modules/shared/shared.models";
 import {
   assertCompanyRecords,
@@ -18468,7 +18467,7 @@ async function postJobCloseVarianceInTx(
     dimensions
   }: {
     job: {
-      jobId: string;
+      jobId: string | null;
       itemId: string | null;
       locationId: string | null;
       consumeToProject: boolean;
@@ -18476,7 +18475,7 @@ async function postJobCloseVarianceInTx(
     };
     jobId: string;
     companyId: string;
-    companyGroupId: string;
+    companyGroupId: string | null;
     userId: string;
     today: string;
     accountDefaults: Awaited<
@@ -18516,6 +18515,12 @@ async function postJobCloseVarianceInTx(
 
   const remainingWip = Number(wipBalance.data);
   if (Math.abs(remainingWip) < EPSILON) return;
+
+  if (!companyGroupId) {
+    throw new Error(
+      `Missing company group for job close variance on job ${job.jobId}`
+    );
+  }
 
   const accountRows = await trx
     .selectFrom("account")
@@ -37368,7 +37373,7 @@ export async function stageOpeningWipJobsBatch(
       return {
         status: "unchanged" as const,
         integration,
-        entityType: OPENING_WIP_JOB_ENTITY_TYPE,
+        entityType: OPENING_WIP_JOB_ENTITY_TYPE as "openingWipJob",
         snapshotId: input.snapshotId,
         batchId,
         createdIds: [] as string[],
@@ -37655,7 +37660,7 @@ export async function stageOpeningWipJobsBatch(
     return {
       status: "applied" as const,
       integration,
-      entityType: OPENING_WIP_JOB_ENTITY_TYPE,
+      entityType: OPENING_WIP_JOB_ENTITY_TYPE as "openingWipJob",
       snapshotId: input.snapshotId,
       batchId,
       createdIds,

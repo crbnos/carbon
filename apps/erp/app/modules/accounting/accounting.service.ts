@@ -6246,8 +6246,8 @@ function matchesUnpostedDateWindow<
   includeUndatedDrafts: boolean
 ) {
   const inPeriod = eb.and([
-    eb("postingDate", ">=", startDate),
-    eb("postingDate", "<=", endDate)
+    eb(sql.ref<string>("postingDate"), ">=", startDate),
+    eb(sql.ref<string>("postingDate"), "<=", endDate)
   ]);
   return includeUndatedDrafts
     ? eb.or([eb("postingDate", "is", null), inPeriod])
@@ -27698,7 +27698,10 @@ export async function activateAccounting(
   return db
     .transaction()
     .execute(async (trx): Promise<ActivateAccountingResult> => {
-      const refuse = (reason: string, error?: ServiceError): never => {
+      const refuse: (reason: string, error?: ServiceError) => never = (
+        reason,
+        error
+      ) => {
         activateAccountingLogger.warning("Refused the accounting enable", {
           companyId,
           cutoverDate,

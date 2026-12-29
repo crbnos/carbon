@@ -2894,7 +2894,10 @@ async function postingCompany(
 // parameters at this size.
 const INSERT_CHUNK_SIZE = 500;
 
-export function chunked<T>(rows: T[], size = INSERT_CHUNK_SIZE): T[][] {
+export function chunked<T>(
+  rows: readonly T[],
+  size = INSERT_CHUNK_SIZE
+): T[][] {
   const chunks: T[][] = [];
   for (let i = 0; i < rows.length; i += size) {
     chunks.push(rows.slice(i, i + size));
@@ -2907,7 +2910,7 @@ export function chunked<T>(rows: T[], size = INSERT_CHUNK_SIZE): T[][] {
  * transaction), and returns every chunk's RETURNING rows in input order.
  */
 export async function inChunks<T, R>(
-  rows: T[],
+  rows: readonly T[],
   insert: (chunk: T[]) => Promise<R[]>
 ): Promise<R[]> {
   const results: R[] = [];
@@ -18957,7 +18960,7 @@ export type AverageCostChange = {
  * average in turn.
  */
 export async function applyAverageCostChanges(
-  trx: Transaction<DB>,
+  trx: Kysely<DB>,
   { companyId, changes }: { companyId: string; changes: AverageCostChange[] }
 ): Promise<void> {
   const byItem = new Map<string, { quantity: number; value: number }>();
@@ -23260,7 +23263,7 @@ export async function recordMigrationBatchCheckpoint(
 export function masterDataBatchPermissionGate(
   entityType: MigrationMasterDataEntityType,
   rows: readonly MigrationMasterDataRowInput[]
-): AccessRequirement {
+): PageGate | AnyOfGate | readonly PageGate[] {
   switch (entityType) {
     case "dimension":
     case "dimensionValue":
@@ -25590,49 +25593,53 @@ async function applyMasterDataBatchWrites(
       }
 
       if (paymentWrites.length > 0) {
-        await inChunks(paymentWrites, (chunk) =>
-          entityType === "customer"
-            ? trx
-                .insertInto("customerPayment")
-                .values(
-                  chunk.map((w) => ({
-                    customerId: w.entityId,
-                    paymentTermId: w.paymentTermId,
-                    companyId,
-                    updatedAt: now,
-                    updatedBy: userId
-                  }))
-                )
-                .onConflict((oc) =>
-                  oc.column("customerId").doUpdateSet((eb) => ({
-                    paymentTermId: eb.ref("excluded.paymentTermId"),
-                    updatedAt: now,
-                    updatedBy: userId
-                  }))
-                )
-                .returning("customerId")
-                .execute()
-            : trx
-                .insertInto("supplierPayment")
-                .values(
-                  chunk.map((w) => ({
-                    supplierId: w.entityId,
-                    paymentTermId: w.paymentTermId,
-                    companyId,
-                    updatedAt: now,
-                    updatedBy: userId
-                  }))
-                )
-                .onConflict((oc) =>
-                  oc.column("supplierId").doUpdateSet((eb) => ({
-                    paymentTermId: eb.ref("excluded.paymentTermId"),
-                    updatedAt: now,
-                    updatedBy: userId
-                  }))
-                )
-                .returning("supplierId")
-                .execute()
-        );
+        if (entityType === "customer") {
+          await inChunks(paymentWrites, (chunk) =>
+            trx
+              .insertInto("customerPayment")
+              .values(
+                chunk.map((w) => ({
+                  customerId: w.entityId,
+                  paymentTermId: w.paymentTermId,
+                  companyId,
+                  updatedAt: now,
+                  updatedBy: userId
+                }))
+              )
+              .onConflict((oc) =>
+                oc.column("customerId").doUpdateSet((eb) => ({
+                  paymentTermId: eb.ref("excluded.paymentTermId"),
+                  updatedAt: now,
+                  updatedBy: userId
+                }))
+              )
+              .returning("customerId")
+              .execute()
+          );
+        } else {
+          await inChunks(paymentWrites, (chunk) =>
+            trx
+              .insertInto("supplierPayment")
+              .values(
+                chunk.map((w) => ({
+                  supplierId: w.entityId,
+                  paymentTermId: w.paymentTermId,
+                  companyId,
+                  updatedAt: now,
+                  updatedBy: userId
+                }))
+              )
+              .onConflict((oc) =>
+                oc.column("supplierId").doUpdateSet((eb) => ({
+                  paymentTermId: eb.ref("excluded.paymentTermId"),
+                  updatedAt: now,
+                  updatedBy: userId
+                }))
+              )
+              .returning("supplierId")
+              .execute()
+          );
+        }
       }
 
       if (taxWrites.length > 0) {

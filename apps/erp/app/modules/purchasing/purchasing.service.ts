@@ -16940,7 +16940,9 @@ type OpeningPoItemRow = {
   name: string;
   type: Database["public"]["Enums"]["itemType"];
   itemTrackingType: string;
-  replenishmentSystem: string;
+  replenishmentSystem:
+    | Database["public"]["Enums"]["itemReplenishmentSystem"]
+    | null;
   unitOfMeasureCode: string | null;
 };
 
@@ -17959,7 +17961,7 @@ export async function stageOpeningPurchaseReceiptsBatch(
       return {
         status: "unchanged" as const,
         integration,
-        entityType: OPENING_PO_RECEIPT_ENTITY_TYPE,
+        entityType: OPENING_PO_RECEIPT_ENTITY_TYPE as "openingPurchaseReceipt",
         snapshotId: input.snapshotId,
         batchId,
         createdIds: [] as string[],
@@ -18427,7 +18429,7 @@ export async function stageOpeningPurchaseReceiptsBatch(
     return {
       status: "applied" as const,
       integration,
-      entityType: OPENING_PO_RECEIPT_ENTITY_TYPE,
+      entityType: OPENING_PO_RECEIPT_ENTITY_TYPE as "openingPurchaseReceipt",
       snapshotId: input.snapshotId,
       batchId,
       createdIds,

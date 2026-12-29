@@ -1294,7 +1294,7 @@ export const completeJob = defineServiceFn({
         const message =
           expectedReceiptPreview && classify(err)?.kind === "contention"
             ? "The serials available for this receipt changed. Reopen the Complete dialog and review the units."
-            : getErrorMessage(err) || "Failed to complete job";
+            : getErrorMessage(err, "Failed to complete job");
         return new RuleError({ message, cause: err });
       }
     } else {
