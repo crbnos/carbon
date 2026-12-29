@@ -98,6 +98,7 @@ import {
 } from "~/modules/shared/shared.models";
 import { stepResultSpecFields } from "~/modules/shared/shared.models";
 import {
+  defaultDeliveryDueBy,
   getCompanyTimeZone,
   getLocationTimeZone,
   refuseUnlessOwned,
@@ -139,6 +140,8 @@ import {
   customerContractTypes,
   customerContractValidator,
   deliveryDateCheckValidator,
+  deliveryRowsSchema,
+  deliveryScheduleInput,
   invoiceAutomations,
   isQuoteLocked,
   isSalesOrderLocked,
@@ -2947,6 +2950,263 @@ export const createSalesOrderLine = defineServiceFn({
       });
     }
     return { salesOrderLineId: created.data.id };
+  }
+});
+
+const deliveryScheduleRowsMessage =
+  "A delivery schedule has 2 to 120 deliveries.";
+
+/**
+ * Split a sales order line into dated delivery lines.
+ *
+ * @remarks
+ * The line becomes the first delivery and one line is added for each other
+ * row: every delivery keeps the line's unit price, and its shipping and
+ * add-on costs split by quantity (the rounding difference on the last), so
+ * the order total does not change. `rows` are the deliveries as the user
+ * left them; they are written in date order. `frequency`, `startDate` and
+ * `endDate` record how the rows were generated.
+ *
+ * Refused while the order is locked, and for a line that has shipped, has a
+ * job, or is in a schedule already. Each distinct delivery quantity is
+ * checked against the sales rules first: an error, or a warning not
+ * `acknowledged`, returns `violations` and changes nothing.
+ *
+ * @mcp
+ */
+export const scheduleSalesOrderLineDeliveries = defineServiceFn({
+  input: deliveryScheduleInput.extend({
+    salesOrderLineId: z.string().min(1),
+    rows: deliveryRowsSchema.min(2, { message: deliveryScheduleRowsMessage })
+  }),
+  permission: Permissions.Sales.SalesOrders.Create,
+
+  async run(ctx, input) {
+    const line = await ctx.asCaller.supabase
+      .from("salesOrderLine")
+      .select("salesOrderId, itemId")
+      .eq("id", input.salesOrderLineId)
+      .eq("companyId", ctx.company.id)
+      .maybeSingle();
+    if (line.error) {
+      return new InternalError({
+        message: "Failed to load sales order line",
+        cause: line.error
+      });
+    }
+    if (!line.data) {
+      return new NotFoundError({ message: "Sales order line not found" });
+    }
+    const locked = await service.unlockedSalesOrder(
+      ctx,
+      line.data.salesOrderId,
+      "Cannot change a locked sales order. Reopen it first."
+    );
+    if (locked) return locked;
+
+    const gate = await service.deliveryScheduleGate(ctx, {
+      salesOrderId: line.data.salesOrderId,
+      itemId: line.data.itemId,
+      quantities: input.rows.map((row) => row.quantity),
+      acknowledged: input.acknowledged ?? false
+    });
+    if (gate.blocked) return gate.blocked;
+
+    const written = await ctx.transaction((tx) =>
+      service.writeDeliverySchedule(tx.asSystem.pg, {
+        companyId: ctx.company.id,
+        userId: ctx.auditUserId,
+        target: { salesOrderLineId: input.salesOrderLineId },
+        frequency: input.frequency,
+        startDate: input.startDate,
+        endDate: input.endDate ?? null,
+        rows: input.rows
+      })
+    );
+    if (written.isErr()) return written.error;
+
+    await service.afterDeliveryScheduleSave(ctx, {
+      salesOrderId: written.value.salesOrderId,
+      itemId: line.data.itemId,
+      salesOrderLineIds: written.value.salesOrderLineIds,
+      quantities: written.value.quantities,
+      checks: gate.checks
+    });
+    return {
+      deliveryScheduleId: written.value.deliveryScheduleId,
+      salesOrderLineIds: written.value.salesOrderLineIds
+    };
+  }
+});
+
+/**
+ * Replace the deliveries of a delivery schedule.
+ *
+ * @remarks
+ * A delivery that has shipped (any `quantitySent`) or has a job is kept as it
+ * is. The other deliveries are replaced by `rows`, in date order: updated,
+ * then added when there are more rows, or deleted when there are fewer. Their
+ * shipping and add-on costs are split again over the new rows. Refused while
+ * the order is locked. Sales rules are checked as in
+ * `scheduleSalesOrderLineDeliveries`.
+ *
+ * @mcp
+ */
+export const rescheduleSalesOrderDeliveries = defineServiceFn({
+  input: deliveryScheduleInput.extend({
+    deliveryScheduleId: z.string().min(1)
+  }),
+  permission: Permissions.Sales.SalesOrders.Create,
+
+  async run(ctx, input) {
+    const schedule = await ctx.asCaller.supabase
+      .from("salesOrderDeliverySchedule")
+      .select("salesOrderId, salesOrderLine(itemId)")
+      .eq("id", input.deliveryScheduleId)
+      .eq("companyId", ctx.company.id)
+      .limit(1, { referencedTable: "salesOrderLine" })
+      .maybeSingle();
+    if (schedule.error) {
+      return new InternalError({
+        message: "Failed to load delivery schedule",
+        cause: schedule.error
+      });
+    }
+    if (!schedule.data) {
+      return new NotFoundError({ message: "Delivery schedule not found" });
+    }
+    const salesOrderId = schedule.data.salesOrderId;
+    const itemId = schedule.data.salesOrderLine[0]?.itemId ?? null;
+    const locked = await service.unlockedSalesOrder(
+      ctx,
+      salesOrderId,
+      "Cannot change a locked sales order. Reopen it first."
+    );
+    if (locked) return locked;
+
+    const gate = await service.deliveryScheduleGate(ctx, {
+      salesOrderId,
+      itemId,
+      quantities: input.rows.map((row) => row.quantity),
+      acknowledged: input.acknowledged ?? false
+    });
+    if (gate.blocked) return gate.blocked;
+
+    const written = await ctx.transaction((tx) =>
+      service.writeDeliverySchedule(tx.asSystem.pg, {
+        companyId: ctx.company.id,
+        userId: ctx.auditUserId,
+        target: { deliveryScheduleId: input.deliveryScheduleId },
+        frequency: input.frequency,
+        startDate: input.startDate,
+        endDate: input.endDate ?? null,
+        rows: input.rows
+      })
+    );
+    if (written.isErr()) return written.error;
+
+    await service.afterDeliveryScheduleSave(ctx, {
+      salesOrderId,
+      itemId,
+      salesOrderLineIds: written.value.salesOrderLineIds,
+      quantities: written.value.quantities,
+      checks: gate.checks
+    });
+    return {
+      deliveryScheduleId: written.value.deliveryScheduleId,
+      salesOrderLineIds: written.value.salesOrderLineIds
+    };
+  }
+});
+
+/**
+ * Unschedule a delivery schedule.
+ *
+ * @remarks
+ * The delivery lines stay on the order as ordinary lines, with their dates
+ * and quantities; only the schedule that grouped them is deleted. Refused
+ * while the order is locked.
+ *
+ * @mcp
+ */
+export const deleteSalesOrderDeliverySchedule = defineServiceFn({
+  input: z.object({ deliveryScheduleId: z.string().min(1) }),
+  permission: Permissions.Sales.SalesOrders.Edit,
+
+  async run(ctx, input) {
+    const deleted = await ctx.transaction((tx) =>
+      service.deleteDeliverySchedule(tx.asSystem.pg, {
+        companyId: ctx.company.id,
+        userId: ctx.auditUserId,
+        deliveryScheduleId: input.deliveryScheduleId
+      })
+    );
+    if (deleted.isErr()) return deleted.error;
+    return { salesOrderId: deleted.value.salesOrderId };
+  }
+});
+
+/**
+ * The delivery schedules of a sales order.
+ *
+ * @remarks
+ * Each schedule has its `frequency`, `startDate` and `endDate`. Its deliveries
+ * are the order's lines whose `deliveryScheduleId` is the schedule's id; the
+ * schedule total is the sum of their `saleQuantity`.
+ *
+ * @mcp read
+ */
+export const getSalesOrderDeliverySchedules = defineServiceFn({
+  input: z.object({ salesOrderId: z.string().min(1) }),
+  permission: Permissions.Sales.SalesOrders.View,
+
+  async run(ctx, input) {
+    return unwrap(
+      ctx,
+      await service.getSalesOrderDeliverySchedules(
+        ctx.asCaller.supabase,
+        ctx.company.id,
+        input.salesOrderId
+      )
+    );
+  }
+});
+
+/**
+ * The default "ship deliveries due by" date of a sales order.
+ *
+ * @remarks
+ * The last day of the current planning week at the order's location. A
+ * shipment from an order with a delivery schedule holds the deliveries due
+ * by this date when no `dueBy` is given.
+ */
+export const getSalesOrderShipDueBy = defineServiceFn({
+  input: z.object({ salesOrderId: z.string().min(1) }),
+  permission: Permissions.Sales.SalesOrders.View,
+
+  async run(ctx, input) {
+    const order = await ctx.asCaller.supabase
+      .from("salesOrder")
+      .select("locationId")
+      .eq("id", input.salesOrderId)
+      .eq("companyId", ctx.company.id)
+      .maybeSingle();
+    if (order.error) {
+      return new InternalError({
+        message: "Failed to load sales order",
+        cause: order.error
+      });
+    }
+    if (!order.data) {
+      return new NotFoundError({ message: "Sales order not found" });
+    }
+    return {
+      dueBy: await defaultDeliveryDueBy(
+        ctx.asSystem.pg,
+        ctx.company.id,
+        order.data.locationId
+      )
+    };
   }
 });
 

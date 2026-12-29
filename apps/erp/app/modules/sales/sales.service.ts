@@ -405,6 +405,7 @@ import {
   rentalInvoiceValueEdits,
   resolvePreservedQuoteLinePriceFields,
   saveIsCurrent,
+  splitLineAmounts,
   toMatchedRule,
   withBasePriceSource
 } from "./sales.utils";
@@ -17173,18 +17174,22 @@ export async function checkSalesOrderDeliveryDates(
 }
 
 /**
- * After a quote conversion: decide the fast levels for every new line now,
- * mark the lines that need the capacity simulation `Pending`, and hand those
- * to the background job, so the customer never waits for it. A failing line
- * is flagged, never stopped; a failed check never fails the conversion.
+ * After a quote conversion, or a delivery schedule save (`lineIds`, the
+ * delivery lines): decide the fast levels for every new line now, mark the
+ * lines that need the capacity simulation `Pending`, and hand those to the
+ * background job, so the customer never waits for it. The lines are checked
+ * together, so each delivery sees the others' demand. A failing line is
+ * flagged, never stopped; a failed check never fails the save.
  */
 export async function checkConvertedSalesOrderDeliveryDates(
   ctx: ServiceContext,
-  salesOrderId: string
+  salesOrderId: string,
+  lineIds?: string[]
 ) {
   try {
     const { pendingLineIds } = await checkSalesOrderDeliveryDates(ctx, {
       salesOrderId,
+      lineIds,
       capacity: "defer"
     });
     if (pendingLineIds.length > 0) {
@@ -27395,4 +27400,515 @@ export async function restoreBillingRowAfterVoid(
     .where("companyId", "=", scope.companyId)
     .execute();
   await deleteEmptyPlannedInvoices(trx, scope, contractId);
+}
+
+// Delivery schedules: one sales order line split into dated delivery lines.
+// Each delivery stays an ordinary sales order line, so MRP, the delivery date
+// check, jobs, shipments and invoices read it unchanged.
+
+type DeliveryScheduleFrequency =
+  Database["public"]["Enums"]["deliveryScheduleFrequency"];
+
+/** The schedules of one sales order; their lines carry `deliveryScheduleId`. */
+export async function getSalesOrderDeliverySchedules(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  salesOrderId: string
+) {
+  return client
+    .from("salesOrderDeliverySchedule")
+    .select("id, frequency, startDate, endDate")
+    .eq("salesOrderId", salesOrderId)
+    .eq("companyId", companyId)
+    .order("startDate");
+}
+
+/**
+ * The columns a new delivery line copies from its template line. Left out:
+ * the keys and audit columns, what the delivery sets itself (quantity, dates,
+ * amounts, sort order, schedule), what shipping and invoicing write, the
+ * delivery date check (the check after the save fills it), the generated
+ * columns, and the link to an RMA line, which belongs to one line only.
+ */
+const deliveryLineCopiedColumns = [
+  "accountId",
+  "assetId",
+  "configuration",
+  "customerPartId",
+  "customerPartRevision",
+  "customFields",
+  "description",
+  "exchangeRate",
+  "externalNotes",
+  "internalNotes",
+  "itemId",
+  "locationId",
+  "methodType",
+  "modelUploadId",
+  "partNumberDisplay",
+  "priceTrace",
+  "pricingRuleId",
+  "salesOrderId",
+  "salesOrderLineType",
+  "serviceEndDate",
+  "serviceStartDate",
+  "storageUnitId",
+  "taxCodeId",
+  "taxPercent",
+  "unitOfMeasureCode",
+  "unitPrice"
+] as const satisfies readonly (keyof KyselyDatabase["salesOrderLine"])[];
+
+const LOCKED_SALES_ORDER_MESSAGE =
+  "Cannot change a locked sales order. Reopen it first.";
+
+/** Lock a sales order row for the schedule write; refuse a locked order. */
+async function lockUnlockedSalesOrder(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  salesOrderId: string
+) {
+  const order = await db
+    .selectFrom("salesOrder")
+    .select(["status", "currencyCode"])
+    .where("id", "=", salesOrderId)
+    .where("companyId", "=", companyId)
+    .forUpdate()
+    .executeTakeFirst();
+  if (!order) throw new NotFoundError({ message: "Sales order not found" });
+  if (isSalesOrderLocked(order.status)) {
+    throw new RuleError({ message: LOCKED_SALES_ORDER_MESSAGE });
+  }
+  return order;
+}
+
+/**
+ * Write a delivery schedule in the caller's transaction (`ctx.transaction`).
+ *
+ * `create` splits one line: the line becomes the first delivery and a new
+ * line is inserted for each other row. `reschedule` replaces the lines of a
+ * schedule that have not shipped and have no job (a kept line is never
+ * changed): it updates them in date order, inserts more lines when there are
+ * more rows, and deletes the rest. The split amounts sum to the amounts of
+ * the lines they replace, so the order total does not change. Throws a
+ * refusal for a locked order or a line that cannot be scheduled.
+ */
+export async function writeDeliverySchedule(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    userId: string;
+    target: { salesOrderLineId: string } | { deliveryScheduleId: string };
+    frequency: DeliveryScheduleFrequency;
+    startDate: string;
+    endDate: string | null;
+    rows: { date: string; quantity: number }[];
+  }
+): Promise<{
+  deliveryScheduleId: string;
+  salesOrderId: string;
+  /** The delivery lines in date order, and their quantities in that order. */
+  salesOrderLineIds: string[];
+  quantities: number[];
+}> {
+  const { companyId, userId } = args;
+  const lineColumns = [
+    "id",
+    "salesOrderId",
+    "quantitySent",
+    "deliveryScheduleId",
+    "sortOrder",
+    "shippingCost",
+    "addOnCost",
+    "nonTaxableAddOnCost",
+    "setupPrice"
+  ] as const;
+
+  // The order is locked before its lines, as every other line writer does.
+  const salesOrderId =
+    "salesOrderLineId" in args.target
+      ? (
+          await db
+            .selectFrom("salesOrderLine")
+            .select("salesOrderId")
+            .where("id", "=", args.target.salesOrderLineId)
+            .where("companyId", "=", companyId)
+            .executeTakeFirst()
+        )?.salesOrderId
+      : (
+          await db
+            .selectFrom("salesOrderDeliverySchedule")
+            .select("salesOrderId")
+            .where("id", "=", args.target.deliveryScheduleId)
+            .where("companyId", "=", companyId)
+            .executeTakeFirst()
+        )?.salesOrderId;
+  if (!salesOrderId) {
+    throw new NotFoundError({
+      message:
+        "salesOrderLineId" in args.target
+          ? "Sales order line not found"
+          : "Delivery schedule not found"
+    });
+  }
+  const order = await lockUnlockedSalesOrder(db, companyId, salesOrderId);
+  const currency = await db
+    .selectFrom("currency")
+    .innerJoin("company", "company.companyGroupId", "currency.companyGroupId")
+    .select("currency.decimalPlaces")
+    .where("company.id", "=", companyId)
+    .where("currency.code", "=", order.currencyCode)
+    .executeTakeFirst();
+  const decimals = currency?.decimalPlaces ?? 2;
+
+  let deliveryScheduleId: string;
+  /** The lines the rows replace, in date order. */
+  let replaceable: { id: string; sortOrder: number }[];
+  /** The line new delivery lines copy. */
+  let templateId: string;
+  /** New lines go after this sort order. */
+  let anchorSortOrder: number;
+  let amounts = { shippingCost: 0, addOnCost: 0, nonTaxableAddOnCost: 0 };
+  let setupPrice = 0;
+
+  if ("salesOrderLineId" in args.target) {
+    const line = await db
+      .selectFrom("salesOrderLine")
+      .select(lineColumns)
+      .where("id", "=", args.target.salesOrderLineId)
+      .where("companyId", "=", companyId)
+      .forUpdate()
+      .executeTakeFirstOrThrow();
+    if (Number(line.quantitySent ?? 0) > 0) {
+      throw new RuleError({
+        message: "A line that has shipped cannot be scheduled."
+      });
+    }
+    if (line.deliveryScheduleId) {
+      throw new RuleError({
+        message: "This line is in a delivery schedule already."
+      });
+    }
+    const job = await db
+      .selectFrom("job")
+      .select("id")
+      .where("salesOrderLineId", "=", line.id)
+      .where("companyId", "=", companyId)
+      .executeTakeFirst();
+    if (job) {
+      throw new RuleError({
+        message: "A line with a job cannot be scheduled."
+      });
+    }
+    const schedule = await db
+      .insertInto("salesOrderDeliverySchedule")
+      .values({
+        companyId,
+        salesOrderId,
+        frequency: args.frequency,
+        startDate: args.startDate,
+        endDate: args.endDate,
+        createdBy: userId
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    deliveryScheduleId = schedule.id;
+    replaceable = [{ id: line.id, sortOrder: line.sortOrder }];
+    templateId = line.id;
+    anchorSortOrder = line.sortOrder;
+    amounts = {
+      shippingCost: Number(line.shippingCost ?? 0),
+      addOnCost: Number(line.addOnCost ?? 0),
+      nonTaxableAddOnCost: Number(line.nonTaxableAddOnCost ?? 0)
+    };
+    setupPrice = Number(line.setupPrice ?? 0);
+  } else {
+    deliveryScheduleId = args.target.deliveryScheduleId;
+    const lines = await db
+      .selectFrom("salesOrderLine")
+      .select(lineColumns)
+      .select("promisedDate")
+      .where("deliveryScheduleId", "=", deliveryScheduleId)
+      .where("companyId", "=", companyId)
+      .orderBy("promisedDate", (ob) => ob.asc().nullsLast())
+      .orderBy("sortOrder")
+      .forUpdate()
+      .execute();
+    if (lines.length === 0) {
+      throw new RuleError({
+        message: "This delivery schedule has no lines. Unschedule it."
+      });
+    }
+    const jobbed = new Set(
+      (
+        await db
+          .selectFrom("job")
+          .select("salesOrderLineId")
+          .where(
+            "salesOrderLineId",
+            "in",
+            lines.map((l) => l.id)
+          )
+          .where("companyId", "=", companyId)
+          .execute()
+      ).map((j) => j.salesOrderLineId)
+    );
+    const isKept = (l: (typeof lines)[number]) =>
+      Number(l.quantitySent ?? 0) > 0 || jobbed.has(l.id);
+    const kept = lines.filter(isKept);
+    const replaced = lines.filter((l) => !isKept(l));
+    replaceable = replaced.map((l) => ({ id: l.id, sortOrder: l.sortOrder }));
+    templateId = (replaced[0] ?? kept.at(-1)!).id;
+    for (const l of replaced) {
+      amounts.shippingCost += Number(l.shippingCost ?? 0);
+      amounts.addOnCost += Number(l.addOnCost ?? 0);
+      amounts.nonTaxableAddOnCost += Number(l.nonTaxableAddOnCost ?? 0);
+      setupPrice += Number(l.setupPrice ?? 0);
+    }
+    const survivors = [...kept, ...replaced.slice(0, args.rows.length)].map(
+      (l) => l.sortOrder
+    );
+    anchorSortOrder = survivors.reduce(
+      (max, sortOrder) => (sortOrder > max ? sortOrder : max),
+      survivors[0]!
+    );
+    await db
+      .updateTable("salesOrderDeliverySchedule")
+      .set({
+        frequency: args.frequency,
+        startDate: args.startDate,
+        endDate: args.endDate,
+        updatedBy: userId,
+        updatedAt: sql<string>`now()`
+      })
+      .where("id", "=", deliveryScheduleId)
+      .where("companyId", "=", companyId)
+      .execute();
+  }
+
+  // Rows in date order; a stable sort keeps the user's order on one date.
+  const rows = args.rows
+    .map((row, index) => ({ ...row, index }))
+    .sort((a, b) =>
+      a.date === b.date ? a.index - b.index : a.date < b.date ? -1 : 1
+    );
+  const split = splitLineAmounts(
+    amounts,
+    rows.map((row) => row.quantity),
+    decimals
+  );
+
+  const updates = rows.slice(0, replaceable.length);
+  const inserts = rows.slice(replaceable.length);
+  const removed = replaceable.slice(rows.length);
+  const lineIds: string[] = [];
+
+  if (updates.length > 0) {
+    const values = updates.map(
+      (row, i) => sql`(
+        ${replaceable[i]!.id}::text,
+        ${row.quantity}::numeric,
+        ${row.date}::date,
+        ${split[i]!.shippingCost}::numeric,
+        ${split[i]!.addOnCost}::numeric,
+        ${split[i]!.nonTaxableAddOnCost}::numeric,
+        ${i === 0 ? setupPrice : 0}::numeric
+      )`
+    );
+    await sql`
+      UPDATE "salesOrderLine" AS sol SET
+        "saleQuantity" = v."saleQuantity",
+        "promisedDate" = v."date",
+        "requestedDate" = v."date",
+        "shippingCost" = v."shippingCost",
+        "addOnCost" = v."addOnCost",
+        "nonTaxableAddOnCost" = v."nonTaxableAddOnCost",
+        "setupPrice" = v."setupPrice",
+        "deliveryScheduleId" = ${deliveryScheduleId},
+        "updatedBy" = ${userId},
+        "updatedAt" = now()
+      FROM (VALUES ${sql.join(values)}) AS v(
+        "id", "saleQuantity", "date", "shippingCost", "addOnCost",
+        "nonTaxableAddOnCost", "setupPrice"
+      )
+      WHERE sol."id" = v."id" AND sol."companyId" = ${companyId}
+    `.execute(db);
+    lineIds.push(...updates.map((_, i) => replaceable[i]!.id));
+  }
+
+  if (removed.length > 0) {
+    await db
+      .deleteFrom("salesOrderLine")
+      .where(
+        "id",
+        "in",
+        removed.map((l) => l.id)
+      )
+      .where("companyId", "=", companyId)
+      .execute();
+  }
+
+  if (inserts.length > 0) {
+    // Make room after the anchor, so the deliveries keep the line's place.
+    await db
+      .updateTable("salesOrderLine")
+      .set((eb) => ({ sortOrder: eb("sortOrder", "+", inserts.length) }))
+      .where("salesOrderId", "=", salesOrderId)
+      .where("companyId", "=", companyId)
+      .where("sortOrder", ">", anchorSortOrder)
+      .execute();
+
+    const values = inserts.map((row, j) => {
+      const amount = split[updates.length + j]!;
+      return sql`(
+        ${j}::integer,
+        ${row.quantity}::numeric,
+        ${row.date}::date,
+        ${amount.shippingCost}::numeric,
+        ${amount.addOnCost}::numeric,
+        ${amount.nonTaxableAddOnCost}::numeric,
+        ${anchorSortOrder + j + 1}::integer
+      )`;
+    });
+    // Copied in SQL from the template row, so JSON columns never pass
+    // through JavaScript.
+    const inserted = await sql<{ id: string; sortOrder: number }>`
+      INSERT INTO "salesOrderLine" (
+        ${sql.join(deliveryLineCopiedColumns.map((c) => sql.id(c)))},
+        "companyId", "saleQuantity", "promisedDate", "requestedDate",
+        "shippingCost", "addOnCost", "nonTaxableAddOnCost", "setupPrice",
+        "deliveryScheduleId", "sortOrder", "createdBy"
+      )
+      SELECT
+        ${sql.join(deliveryLineCopiedColumns.map((c) => sql.ref(`t.${c}`)))},
+        t."companyId", v."saleQuantity", v."date", v."date",
+        v."shippingCost", v."addOnCost", v."nonTaxableAddOnCost", 0,
+        ${deliveryScheduleId}, v."sortOrder", ${userId}
+      FROM "salesOrderLine" AS t
+      CROSS JOIN (VALUES ${sql.join(values)}) AS v(
+        "position", "saleQuantity", "date", "shippingCost", "addOnCost",
+        "nonTaxableAddOnCost", "sortOrder"
+      )
+      WHERE t."id" = ${templateId} AND t."companyId" = ${companyId}
+      ORDER BY v."position"
+      RETURNING "id", "sortOrder"
+    `.execute(db);
+    lineIds.push(
+      ...[...inserted.rows]
+        .sort((a, b) => a.sortOrder - b.sortOrder)
+        .map((row) => row.id)
+    );
+  }
+
+  return {
+    deliveryScheduleId,
+    salesOrderId,
+    salesOrderLineIds: lineIds,
+    quantities: rows.map((row) => row.quantity)
+  };
+}
+
+/**
+ * Unschedule in the caller's transaction: the lines stay as ordinary lines
+ * with their dates and quantities, and the schedule row is deleted. Throws a
+ * refusal for a locked order.
+ */
+export async function deleteDeliverySchedule(
+  db: Kysely<KyselyDatabase>,
+  args: { companyId: string; userId: string; deliveryScheduleId: string }
+): Promise<{ salesOrderId: string }> {
+  const { companyId, deliveryScheduleId } = args;
+  const schedule = await db
+    .selectFrom("salesOrderDeliverySchedule")
+    .select("salesOrderId")
+    .where("id", "=", deliveryScheduleId)
+    .where("companyId", "=", companyId)
+    .executeTakeFirst();
+  if (!schedule) {
+    throw new NotFoundError({ message: "Delivery schedule not found" });
+  }
+  await lockUnlockedSalesOrder(db, companyId, schedule.salesOrderId);
+  await db
+    .updateTable("salesOrderLine")
+    .set({
+      deliveryScheduleId: null,
+      updatedBy: args.userId,
+      updatedAt: sql<string>`now()`
+    })
+    .where("deliveryScheduleId", "=", deliveryScheduleId)
+    .where("companyId", "=", companyId)
+    .execute();
+  await db
+    .deleteFrom("salesOrderDeliverySchedule")
+    .where("id", "=", deliveryScheduleId)
+    .where("companyId", "=", companyId)
+    .execute();
+  return { salesOrderId: schedule.salesOrderId };
+}
+
+/**
+ * The sales rule gate of a delivery schedule: one check for each distinct
+ * delivery quantity, since a rule can test the quantity and a smaller
+ * delivery can fail a rule the whole line passed. Returns the first blocked
+ * check, or the checks to record against the saved lines.
+ */
+export async function deliveryScheduleGate(
+  ctx: ServiceContext,
+  args: {
+    salesOrderId: string;
+    itemId: string | null;
+    quantities: number[];
+    acknowledged: boolean;
+  }
+) {
+  const quantityChecks = new Map<number, SalesRuleCheck>();
+  for (const quantity of new Set(args.quantities)) {
+    const gate = await salesOrderLineGate(ctx, {
+      salesOrderId: args.salesOrderId,
+      lineId: null,
+      itemId: args.itemId ?? undefined,
+      quantity,
+      acknowledged: args.acknowledged
+    });
+    if (gate.blocked) return { blocked: gate.blocked, checks: quantityChecks };
+    quantityChecks.set(quantity, gate.check);
+  }
+  return { blocked: null, checks: quantityChecks };
+}
+
+/**
+ * After a schedule save: record each acknowledged check once, against the
+ * first delivery of its quantity, and check the delivery dates of the lines.
+ */
+export async function afterDeliveryScheduleSave(
+  ctx: ServiceContext,
+  args: {
+    salesOrderId: string;
+    itemId: string | null;
+    salesOrderLineIds: string[];
+    quantities: number[];
+    checks: Map<number, SalesRuleCheck>;
+  }
+) {
+  await Promise.all(
+    [...args.checks].map(([quantity, check]) => {
+      const index = args.quantities.indexOf(quantity);
+      return recordSalesLineOutcome(
+        ctx,
+        {
+          documentType: "salesOrder",
+          documentId: args.salesOrderId,
+          lineId: args.salesOrderLineIds[index] ?? null,
+          itemId: args.itemId
+        },
+        "acknowledged",
+        check
+      );
+    })
+  );
+  await checkConvertedSalesOrderDeliveryDates(
+    ctx,
+    args.salesOrderId,
+    args.salesOrderLineIds
+  );
 }

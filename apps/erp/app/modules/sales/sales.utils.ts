@@ -1722,7 +1722,7 @@ export function planDeliverySchedule(args: {
   for (const [index, calculatedDate] of calculated.entries()) {
     let date: CalendarDate | null = calculatedDate;
     if (!isWorkingDay(calculatedDate, holidays)) {
-      const before =
+      const before: CalendarDate | null =
         previous === null
           ? null
           : nearestWorkingDay(calculatedDate, -1, holidays);
