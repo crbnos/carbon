@@ -1,0 +1,524 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+// Sales order delivery schedules: one order line split into dated delivery
+// lines. Each delivery stays an ordinary sales order line, so shipments and
+// MRP read it unchanged; a shipment from the order holds only the deliveries
+// due by its due-by date.
+
+import { parseDate } from "@internationalized/date";
+import { type Company, seedBatch, USER, unwrap } from "@tests/helpers/company";
+import { stockPart } from "@tests/helpers/documents";
+import { handlesOf } from "@tests/helpers/handles";
+import { expect, test } from "@tests/helpers/test";
+import { describe } from "vitest";
+import * as inventory from "~/modules/inventory/inventory.server";
+import { postShipment } from "~/modules/inventory/inventory.service";
+import * as sales from "~/modules/sales/sales.server";
+import {
+  defaultDeliveryDueBy,
+  invokePosting
+} from "~/modules/shared/shared.service";
+
+type Ctx = Parameters<typeof sales.scheduleSalesOrderLineDeliveries>[0];
+type Row = { date: string; quantity: number };
+
+const LOCKED = "Cannot change a locked sales order. Reopen it first.";
+
+let orders = 0;
+
+/**
+ * A Draft sales order with one line per entry of `lines`: 1,000 of the
+ * company's part at 2.50 with 100 shipping, pulled from inventory, promised
+ * on 2027-01-04, unless the entry says otherwise.
+ */
+async function order(
+  company: Company,
+  lines: {
+    saleQuantity?: number;
+    shippingCost?: number;
+    promisedDate?: string;
+  }[] = [{}]
+) {
+  const key = `${++orders}`;
+  const id = `${company.prefix}-so-${key}`;
+  const lineIds = lines.map((_, i) => `${id}-line-${i}`);
+  await seedBatch(company, async (trx) => {
+    await trx
+      .insertInto("salesOrder")
+      .values({
+        id,
+        salesOrderId: `SO-${key}`,
+        customerId: company.customerId,
+        currencyCode: "USD",
+        exchangeRate: 1,
+        locationId: company.locationId,
+        companyId: company.companyId,
+        createdBy: USER
+      })
+      .execute();
+    await trx
+      .insertInto("salesOrderShipment")
+      .values({ id, companyId: company.companyId })
+      .execute();
+    await trx
+      .insertInto("salesOrderLine")
+      .values(
+        lines.map((line, i) => ({
+          id: lineIds[i]!,
+          salesOrderId: id,
+          salesOrderLineType: "Part" as const,
+          itemId: company.partId,
+          saleQuantity: line.saleQuantity ?? 1000,
+          unitPrice: 2.5,
+          shippingCost: line.shippingCost ?? 100,
+          methodType: "Pull from Inventory" as const,
+          unitOfMeasureCode: "EA",
+          promisedDate: line.promisedDate ?? "2027-01-04",
+          locationId: company.locationId,
+          sortOrder: i + 1,
+          companyId: company.companyId,
+          createdBy: USER
+        }))
+      )
+      .execute();
+  });
+  return { id, lineId: lineIds[0]!, lineIds };
+}
+
+const setStatus = (
+  company: Company,
+  salesOrderId: string,
+  status: "Draft" | "To Ship and Invoice"
+) =>
+  seedBatch(company, (trx) =>
+    trx
+      .updateTable("salesOrder")
+      .set({ status })
+      .where("id", "=", salesOrderId)
+      .where("companyId", "=", company.companyId)
+      .execute()
+  );
+
+/** One row for each of `quantities`, `days` apart from `start`. */
+const rowsFrom = (start: string, quantities: number[], days = 7): Row[] =>
+  quantities.map((quantity, i) => ({
+    date: parseDate(start)
+      .add({ days: i * days })
+      .toString(),
+    quantity
+  }));
+
+const schedule = (ctx: Ctx, salesOrderLineId: string, rows: Row[]) =>
+  sales.scheduleSalesOrderLineDeliveries(ctx, {
+    salesOrderLineId,
+    frequency: "Week",
+    startDate: rows[0]!.date,
+    rows
+  });
+
+const reschedule = (ctx: Ctx, deliveryScheduleId: string, rows: Row[]) =>
+  sales.rescheduleSalesOrderDeliveries(ctx, {
+    deliveryScheduleId,
+    frequency: "Week",
+    startDate: rows[0]!.date,
+    rows
+  });
+
+const linesOf = (company: Company, salesOrderId: string) =>
+  company.db
+    .selectFrom("salesOrderLine")
+    .select([
+      "promisedDate",
+      "saleQuantity",
+      "unitPrice",
+      "shippingCost",
+      "quantitySent",
+      "deliveryScheduleId"
+    ])
+    .where("salesOrderId", "=", salesOrderId)
+    .where("companyId", "=", company.companyId)
+    .orderBy("promisedDate")
+    .orderBy("sortOrder")
+    .execute()
+    .then((rows) =>
+      rows.map((row) => ({
+        promisedDate: row.promisedDate,
+        saleQuantity: Number(row.saleQuantity),
+        unitPrice: Number(row.unitPrice),
+        shippingCost: Number(row.shippingCost),
+        quantitySent: Number(row.quantitySent),
+        deliveryScheduleId: row.deliveryScheduleId
+      }))
+    );
+
+const orderTotal = (company: Company, salesOrderId: string) =>
+  company.db
+    .selectFrom("salesOrders")
+    .select("orderTotal")
+    .where("id", "=", salesOrderId)
+    .where("companyId", "=", company.companyId)
+    .executeTakeFirstOrThrow()
+    .then((row) => Number(row.orderTotal));
+
+const schedulesOf = (company: Company, salesOrderId: string) =>
+  company.db
+    .selectFrom("salesOrderDeliverySchedule")
+    .select("id")
+    .where("salesOrderId", "=", salesOrderId)
+    .where("companyId", "=", company.companyId)
+    .execute();
+
+/** A shipment from the order, and the promised date and quantity of each
+ *  sales order line it holds, by date. */
+async function ship(
+  ctx: Ctx,
+  company: Company,
+  salesOrderId: string,
+  dueBy?: string
+) {
+  const shipment = unwrap(
+    await inventory.createShipment(ctx, {
+      sourceDocument: "Sales Order",
+      sourceDocumentId: salesOrderId,
+      dueBy
+    })
+  ) as { id: string };
+  const lines = await company.db
+    .selectFrom("shipmentLine")
+    .innerJoin("salesOrderLine", (join) =>
+      join
+        .onRef("salesOrderLine.id", "=", "shipmentLine.lineId")
+        .onRef("salesOrderLine.companyId", "=", "shipmentLine.companyId")
+    )
+    .select(["salesOrderLine.promisedDate", "shipmentLine.shippedQuantity"])
+    .where("shipmentLine.shipmentId", "=", shipment.id)
+    .where("shipmentLine.companyId", "=", company.companyId)
+    .orderBy("salesOrderLine.promisedDate")
+    .execute();
+  return {
+    shipmentId: shipment.id,
+    lines: lines.map((line) => ({
+      promisedDate: line.promisedDate,
+      quantity: Number(line.shippedQuantity)
+    }))
+  };
+}
+
+const post = async (company: Company, shipmentId: string) =>
+  unwrap(
+    await invokePosting(
+      handlesOf(company.ctx),
+      "post-shipment",
+      { type: "post", shipmentId },
+      postShipment
+    )
+  );
+
+describe("scheduling a line's deliveries", () => {
+  test("a line of 1,000 becomes 13 weekly delivery lines with the line's unit price and the same order total", async ({
+    as,
+    company
+  }) => {
+    const { id, lineId } = await order(company);
+    // 1,000 × 2.50 + 100 shipping = 2,600.
+    expect(await orderTotal(company, id)).toBe(2600);
+    const quantities = [...Array(12).fill(77), 76];
+
+    const result = unwrap(
+      await schedule(as.system(), lineId, rowsFrom("2027-01-04", quantities))
+    );
+
+    const lines = await linesOf(company, id);
+    expect(lines.map((l) => [l.promisedDate, l.saleQuantity])).toEqual([
+      ["2027-01-04", 77],
+      ["2027-01-11", 77],
+      ["2027-01-18", 77],
+      ["2027-01-25", 77],
+      ["2027-02-01", 77],
+      ["2027-02-08", 77],
+      ["2027-02-15", 77],
+      ["2027-02-22", 77],
+      ["2027-03-01", 77],
+      ["2027-03-08", 77],
+      ["2027-03-15", 77],
+      ["2027-03-22", 77],
+      ["2027-03-29", 76]
+    ]);
+    expect(new Set(lines.map((l) => l.unitPrice))).toEqual(new Set([2.5]));
+    expect(new Set(lines.map((l) => l.deliveryScheduleId))).toEqual(
+      new Set([result.deliveryScheduleId])
+    );
+    expect(result.salesOrderLineIds[0]).toBe(lineId);
+    expect(result.salesOrderLineIds).toHaveLength(13);
+    expect(await orderTotal(company, id)).toBe(2600);
+  });
+
+  test("the shipping cost splits over the deliveries with the rounding difference on the last", async ({
+    as,
+    company
+  }) => {
+    const { id, lineId } = await order(company, [{ saleQuantity: 999 }]);
+
+    // 100 × 333 / 999 = 33.333… → 33.33 twice; the last takes 100 − 66.66.
+    unwrap(
+      await schedule(
+        as.system(),
+        lineId,
+        rowsFrom("2027-01-04", [333, 333, 333])
+      )
+    );
+
+    expect((await linesOf(company, id)).map((l) => l.shippingCost)).toEqual([
+      33.33, 33.33, 33.34
+    ]);
+  });
+
+  test("a locked order refuses a schedule, a reschedule and an unschedule", async ({
+    as,
+    company
+  }) => {
+    const ctx = as.system();
+    const scheduled = await order(company);
+    const { deliveryScheduleId } = unwrap(
+      await schedule(ctx, scheduled.lineId, rowsFrom("2027-01-04", [500, 500]))
+    );
+    const unscheduled = await order(company);
+    await setStatus(company, scheduled.id, "To Ship and Invoice");
+    await setStatus(company, unscheduled.id, "To Ship and Invoice");
+    const before = await linesOf(company, scheduled.id);
+
+    const results = [
+      await schedule(
+        ctx,
+        unscheduled.lineId,
+        rowsFrom("2027-01-04", [500, 500])
+      ),
+      await reschedule(
+        ctx,
+        deliveryScheduleId,
+        rowsFrom("2027-02-01", [400, 600])
+      ),
+      await sales.deleteSalesOrderDeliverySchedule(ctx, { deliveryScheduleId })
+    ];
+
+    for (const result of results) {
+      expect(result).toBeRefused({ category: "rule", message: LOCKED });
+    }
+    expect(await linesOf(company, scheduled.id)).toEqual(before);
+    expect(await linesOf(company, unscheduled.id)).toHaveLength(1);
+    expect(await schedulesOf(company, unscheduled.id)).toEqual([]);
+  });
+
+  test("a line that has shipped refuses a schedule", async ({
+    as,
+    company
+  }) => {
+    const ctx = as.system();
+    const { id, lineId } = await order(company, [{ saleQuantity: 10 }]);
+    await stockPart(company, 10);
+    await post(company, (await ship(ctx, company, id)).shipmentId);
+    // Posting moves the order on; reopening it lets it be changed again.
+    await setStatus(company, id, "Draft");
+
+    const result = await schedule(ctx, lineId, rowsFrom("2027-01-04", [5, 5]));
+
+    expect(result).toBeRefused({
+      category: "rule",
+      message: "A line that has shipped cannot be scheduled."
+    });
+    expect(await linesOf(company, id)).toHaveLength(1);
+    expect(await schedulesOf(company, id)).toEqual([]);
+  });
+
+  test("a reschedule keeps a delivery that has shipped and replaces the rest", async ({
+    as,
+    company
+  }) => {
+    const ctx = as.system();
+    const { id, lineId } = await order(company, [{ saleQuantity: 30 }]);
+    const { deliveryScheduleId } = unwrap(
+      await schedule(ctx, lineId, rowsFrom("2027-01-04", [10, 10, 10]))
+    );
+    await stockPart(company, 10);
+    const first = await ship(ctx, company, id, "2027-01-04");
+    expect(first.lines).toEqual([{ promisedDate: "2027-01-04", quantity: 10 }]);
+    await post(company, first.shipmentId);
+    await setStatus(company, id, "Draft");
+
+    unwrap(
+      await reschedule(ctx, deliveryScheduleId, [
+        { date: "2027-02-01", quantity: 8 },
+        { date: "2027-02-15", quantity: 12 }
+      ])
+    );
+
+    expect(
+      (await linesOf(company, id)).map((l) => ({
+        promisedDate: l.promisedDate,
+        saleQuantity: l.saleQuantity,
+        quantitySent: l.quantitySent,
+        deliveryScheduleId: l.deliveryScheduleId
+      }))
+    ).toEqual([
+      {
+        promisedDate: "2027-01-04",
+        saleQuantity: 10,
+        quantitySent: 10,
+        deliveryScheduleId
+      },
+      {
+        promisedDate: "2027-02-01",
+        saleQuantity: 8,
+        quantitySent: 0,
+        deliveryScheduleId
+      },
+      {
+        promisedDate: "2027-02-15",
+        saleQuantity: 12,
+        quantitySent: 0,
+        deliveryScheduleId
+      }
+    ]);
+  });
+
+  test("an unschedule keeps the lines and deletes the schedule", async ({
+    as,
+    company
+  }) => {
+    const ctx = as.system();
+    const { id, lineId } = await order(company);
+    const { deliveryScheduleId } = unwrap(
+      await schedule(ctx, lineId, rowsFrom("2027-01-04", [400, 600]))
+    );
+
+    unwrap(
+      await sales.deleteSalesOrderDeliverySchedule(ctx, { deliveryScheduleId })
+    );
+
+    expect(
+      (await linesOf(company, id)).map((l) => [
+        l.promisedDate,
+        l.saleQuantity,
+        l.deliveryScheduleId
+      ])
+    ).toEqual([
+      ["2027-01-04", 400, null],
+      ["2027-01-11", 600, null]
+    ]);
+    expect(await schedulesOf(company, id)).toEqual([]);
+  });
+});
+
+describe("shipping a scheduled order", () => {
+  test("a shipment from the order holds only the deliveries due by its due-by date", async ({
+    as,
+    company
+  }) => {
+    const ctx = as.system();
+    const { id, lineId } = await order(company);
+    unwrap(
+      await schedule(ctx, lineId, rowsFrom("2027-01-04", [250, 250, 250, 250]))
+    );
+
+    const { lines } = await ship(ctx, company, id, "2027-01-17");
+
+    expect(lines).toEqual([
+      { promisedDate: "2027-01-04", quantity: 250 },
+      { promisedDate: "2027-01-11", quantity: 250 }
+    ]);
+  });
+
+  test("a delivery promised on the due-by date ships and one promised the day after waits", async ({
+    as,
+    company
+  }) => {
+    const ctx = as.system();
+    const { id, lineId } = await order(company);
+    unwrap(await schedule(ctx, lineId, rowsFrom("2027-01-04", [500, 500], 1)));
+
+    const { lines } = await ship(ctx, company, id, "2027-01-04");
+
+    expect(lines).toEqual([{ promisedDate: "2027-01-04", quantity: 500 }]);
+  });
+
+  test("a shipment with no due-by date holds the deliveries due by the end of the current planning week", async ({
+    as,
+    company
+  }) => {
+    const ctx = as.system();
+    const dueBy = await defaultDeliveryDueBy(
+      company.db,
+      company.companyId,
+      company.locationId
+    );
+    const { id, lineId } = await order(company);
+    // One delivery a week back, one on the last day of the week, one the day
+    // after it.
+    const start = parseDate(dueBy).subtract({ days: 7 }).toString();
+    unwrap(
+      await schedule(ctx, lineId, [
+        { date: start, quantity: 300 },
+        { date: dueBy, quantity: 300 },
+        {
+          date: parseDate(dueBy).add({ days: 1 }).toString(),
+          quantity: 400
+        }
+      ])
+    );
+
+    const { lines } = await ship(ctx, company, id);
+
+    expect(lines).toEqual([
+      { promisedDate: start, quantity: 300 },
+      { promisedDate: dueBy, quantity: 300 }
+    ]);
+  });
+
+  test("an order without a schedule ships every open line", async ({
+    as,
+    company
+  }) => {
+    const { id } = await order(company, [
+      { saleQuantity: 10, promisedDate: "2027-01-04" },
+      { saleQuantity: 20, promisedDate: "2099-12-31" }
+    ]);
+
+    const { lines } = await ship(as.system(), company, id, "2027-01-04");
+
+    expect(lines).toEqual([
+      { promisedDate: "2027-01-04", quantity: 10 },
+      { promisedDate: "2099-12-31", quantity: 20 }
+    ]);
+  });
+});
+
+// MRP reads open demand from openSalesOrderLines: each delivery is its own
+// demand on its own date.
+test("every delivery is its own row in openSalesOrderLines", async ({
+  as,
+  company
+}) => {
+  const { id, lineId } = await order(company);
+  unwrap(
+    await schedule(as.system(), lineId, rowsFrom("2027-01-04", [300, 300, 400]))
+  );
+  await setStatus(company, id, "To Ship and Invoice");
+
+  const rows = await company.db
+    .selectFrom("openSalesOrderLines")
+    .select(["promisedDate", "quantityToSend"])
+    .where("salesOrderId", "=", id)
+    .where("companyId", "=", company.companyId)
+    .orderBy("promisedDate")
+    .execute();
+
+  expect(
+    rows.map((row) => [row.promisedDate, Number(row.quantityToSend)])
+  ).toEqual([
+    ["2027-01-04", 300],
+    ["2027-01-11", 300],
+    ["2027-01-18", 400]
+  ]);
+});
