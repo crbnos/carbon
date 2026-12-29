@@ -37,7 +37,7 @@ import {
 } from "@carbon/errors";
 import { trigger } from "@carbon/jobs";
 import { getLogger } from "@carbon/logger";
-import { postingYearRefusal } from "@carbon/utils/accounting";
+import { isReportDate, postingYearRefusal } from "@carbon/utils/accounting";
 import { datetime } from "@carbon/utils/datetime";
 import { z } from "zod";
 import {
@@ -2908,6 +2908,62 @@ export const getFinancialStatementPeriodSeries = defineServiceFn({
           translate: input.translate
         }
       )
+    );
+  }
+});
+
+/**
+ * Build the multi-period Indirect Method Statement of Cash Flows.
+ *
+ * @remarks
+ * Computes Operating Activities (Net Income, adjustments for non-cash items,
+ * and changes in operating assets and liabilities), Investing Activities,
+ * Financing Activities, Effect of Exchange Rate Changes on Cash (when
+ * translated or consolidated), Beginning Cash, Net Change in Cash, and Ending
+ * Cash across every period column. Reads real posted balances with
+ * `includeCurrentYearEarnings: false` so Net Income is never double-counted
+ * across fiscal year boundaries. Needs View on Reporting.
+ *
+ * @param startDate - First date of the range (YYYY-MM-DD). Defaults to the trailing six months.
+ * @param endDate - Last date of the range (YYYY-MM-DD). Defaults to today in the company's timezone.
+ * @param columns - Column granularity: `"month"`, `"quarter"`, `"year"`, or `"total"`. Defaults to `"month"`.
+ * @param companies - Company id, or `"all"` to consolidate every active company in the group. Defaults to the caller's company.
+ * @param showTranslated - When true for a foreign-currency single company, translate figures to the parent company's currency.
+ * @param includeZeroAccounts - Include Balance Sheet accounts with zero cash effect in every period.
+ *
+ * @mcp read
+ */
+export const getCashFlowStatement = defineServiceFn({
+  input: z.object({
+    startDate: z.iso.date().optional(),
+    endDate: z.iso.date().optional(),
+    columns: z.enum(["month", "quarter", "year", "total"]).optional(),
+    companies: z.string().optional(),
+    showTranslated: z.boolean().optional(),
+    includeZeroAccounts: z.boolean().optional()
+  }),
+  permission: Permissions.Accounting.Reporting.View,
+  async run(ctx, input) {
+    const refused = ctx.lacks(reportingViewGate);
+    if (refused) return refused;
+
+    if (input.startDate && !isReportDate(input.startDate)) {
+      return new ValidationError({
+        message: "Start date must be a valid date from 1900 onward"
+      });
+    }
+    if (input.endDate && !isReportDate(input.endDate)) {
+      return new ValidationError({
+        message: "End date must be a valid date from 1900 onward"
+      });
+    }
+
+    return service.loadCashFlowStatement(
+      ctx.asCaller.supabase,
+      ctx.company.groupId,
+      ctx.company.id,
+      input,
+      ctx.asSystem.supabase
     );
   }
 });

@@ -3,11 +3,14 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 export { default as AccountLedgerDrawer } from "./AccountLedgerDrawer";
+export { default as CashFlowStatementTree } from "./CashFlowStatementTree";
+export type { CashFlowLabels } from "./cashFlowReport";
 export { default as CompanySelector } from "./CompanySelector";
 export { default as ExecutivePnlSummary } from "./ExecutivePnlSummary";
 export type { ExecutivePnlRow, ExecutivePnlRowKey } from "./executivePnl";
 export { computeExecutivePnl } from "./executivePnl";
 export {
+  exportCashFlowStatement,
   exportExecutivePnl,
   exportPeriodReport,
   exportTrialBalance

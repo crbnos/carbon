@@ -681,6 +681,9 @@ export const path = {
     callback: "/callback",
     cancelPurchasingRfq: (id: string) =>
       generatePath(`${x}/purchasing-rfq/${id}/cancel`),
+    cashFlowStatement: `${x}/reports/cash-flow-statement`,
+    cashFlowStatementAccount: (id: string) =>
+      generatePath(`${x}/reports/cash-flow-statement/${id}`),
     // The `?app=` hint lets the docs' Subscribe popover link to this instance.
     changelog: withDocsHost("https://docs.carbon.ms/changelog"),
     changelogEntry: (slug: string) =>

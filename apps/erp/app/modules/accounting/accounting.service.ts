@@ -85,6 +85,12 @@ import {
   computeExternalLineHash,
   parseBankStatement
 } from "@carbon/database/banking/parse-statement";
+import {
+  buildIndirectCashFlowSeries,
+  type CashFlowAccountInput,
+  type CashFlowStatementResult,
+  resolveCashFlowCategory
+} from "@carbon/database/cash-flow";
 import type {
   KyselyDatabase as DB,
   Kysely,
@@ -228,8 +234,10 @@ import type {
 } from "@carbon/utils/accounting";
 import {
   accountTypeFromClass,
+  computeReportPeriodBuckets,
   credit,
   debit,
+  defaultReportRange,
   fiscalYearAndPeriodFor,
   formatPeriodLabel,
   isAccountClass,
@@ -455,6 +463,7 @@ import {
   type SalesDetailShipment,
   type SalesDetailTieOut,
   salesDetailAmounts,
+  selectReportCompanyIds,
   salesDetailDocumentDifferences,
   salesDetailInvoiceRows,
   salesDetailMemoRows,
@@ -2434,6 +2443,567 @@ export async function getConsolidatedPeriodSeries(
     ),
     ctaByBucket,
     error: null
+  };
+}
+
+type ConsolidationRateRow = {
+  sourceCurrency: string | null;
+  closingRate: number;
+  averageRate: number;
+  historicalRate: number;
+};
+
+function consolidationRateForAccount(
+  rates: ConsolidationRateRow,
+  targetCurrency: string,
+  consolidatedRate: string | null
+): number {
+  if (rates.sourceCurrency === targetCurrency) return 1;
+  switch (consolidatedRate) {
+    case "Average":
+      return Number(rates.averageRate);
+    case "Historical":
+      return Number(rates.historicalRate);
+    default:
+      return Number(rates.closingRate);
+  }
+}
+
+async function fetchConsolidationRateRow(
+  client: SupabaseClient<Database>,
+  companyGroupId: string,
+  companyId: string,
+  targetCurrency: string,
+  periodEnd: string,
+  periodStart: string
+): Promise<{ data: ConsolidationRateRow | null; error: string | null }> {
+  const { data, error } = await client.rpc("getConsolidationRates", {
+    p_company_group_id: companyGroupId,
+    p_company_id: companyId,
+    p_target_currency: targetCurrency,
+    p_period_end: periodEnd,
+    p_period_start: periodStart
+  });
+  if (error) return { data: null, error: error.message };
+  const rates = (Array.isArray(data) ? data[0] : data) as
+    | ConsolidationRateRow
+    | null
+    | undefined;
+  if (!rates) {
+    return {
+      data: null,
+      error: `Missing consolidation rates for company ${companyId}`
+    };
+  }
+  if (
+    typeof rates.sourceCurrency !== "string" ||
+    !rates.sourceCurrency.trim()
+  ) {
+    return {
+      data: null,
+      error: `Missing source currency for company ${companyId}`
+    };
+  }
+  return { data: rates, error: null };
+}
+
+/**
+ * Multi-period Indirect Method Statement of Cash Flows built from real posted
+ * balances (`includeCurrentYearEarnings: false`, never virtual retained
+ * earnings rollups or synthetic Net Income rows).
+ *
+ * When translating a foreign single company or consolidating multiple
+ * companies (`useTranslated: true`), each company's period flows translate at
+ * its period average rate (ASC 230 / IAS 7), while beginning and ending cash
+ * balances translate at their closing rates so `Ending Cash` ties to the
+ * Balance Sheet to $0.00 and `fxEffectOnCash` isolates currency translation on
+ * cash without leaking non-cash balance-sheet translation differences.
+ */
+export async function getCashFlowStatementPeriodSeries(
+  client: SupabaseClient<Database>,
+  companyGroupId: string,
+  companyIds: string[],
+  args: {
+    buckets: Pick<ReportPeriodBucket, "key" | "start" | "end">[];
+    targetCurrency?: string | null;
+    useTranslated?: boolean;
+    includeZeroAccounts?: boolean;
+  },
+  eliminationClient: SupabaseClient<Database> = client
+): Promise<{
+  data: CashFlowStatementResult | null;
+  error: { message: string } | null;
+}> {
+  if (companyIds.length === 0) {
+    return {
+      data: null,
+      error: { message: "At least one company is required" }
+    };
+  }
+
+  const bucketKeys = args.buckets.map((bucket) => bucket.key);
+  const useTranslated = Boolean(args.useTranslated && args.targetCurrency);
+
+  if (args.buckets.length === 0) {
+    return {
+      data: buildIndirectCashFlowSeries([], {
+        bucketKeys: [],
+        useTranslated,
+        includeZeroAccounts: args.includeZeroAccounts
+      }),
+      error: null
+    };
+  }
+
+  if (!useTranslated) {
+    const series = await getFinancialStatementPeriodSeries(
+      client,
+      companyGroupId,
+      companyIds[0]!,
+      {
+        buckets: args.buckets,
+        includeCurrentYearEarnings: false
+      }
+    );
+    if (series.error || !series.data) {
+      return {
+        data: null,
+        error: series.error ?? { message: "Failed to load account balances" }
+      };
+    }
+    try {
+      return {
+        data: buildIndirectCashFlowSeries(series.data, {
+          bucketKeys,
+          useTranslated: false,
+          includeZeroAccounts: args.includeZeroAccounts
+        }),
+        error: null
+      };
+    } catch (err) {
+      return {
+        data: null,
+        error: {
+          message:
+            err instanceof Error
+              ? err.message
+              : "Failed to build statement of cash flows"
+        }
+      };
+    }
+  }
+
+  const targetCurrency = args.targetCurrency!;
+  const isMultiCompany = companyIds.length > 1;
+  let allIds = companyIds;
+  let elimIds = new Set<string>();
+
+  if (isMultiCompany) {
+    allIds = await resolveConsolidationCompanyIds(
+      eliminationClient,
+      companyGroupId,
+      companyIds
+    );
+    const { data: elimRows, error: elimError } = await eliminationClient
+      .from("company")
+      .select("id")
+      .eq("companyGroupId", companyGroupId)
+      .eq("isEliminationEntity", true);
+    if (elimError) {
+      return {
+        data: null,
+        error: {
+          message: `Failed to resolve elimination entities for consolidation: ${elimError.message}`
+        }
+      };
+    }
+    elimIds = new Set((elimRows ?? []).map((row) => row.id));
+  }
+
+  const firstBucket = args.buckets[0]!;
+  const dayBeforeStart = parseDate(firstBucket.start)
+    .subtract({ days: 1 })
+    .toString();
+
+  const companyResults = await Promise.all(
+    allIds.map(async (id) => {
+      const readClient = elimIds.has(id) ? eliminationClient : client;
+      const [series, openingRateResult, ...bucketRateResults] =
+        await Promise.all([
+          getFinancialStatementPeriodSeries(readClient, companyGroupId, id, {
+            buckets: args.buckets,
+            includeCurrentYearEarnings: false
+          }),
+          fetchConsolidationRateRow(
+            readClient,
+            companyGroupId,
+            id,
+            targetCurrency,
+            dayBeforeStart,
+            dayBeforeStart
+          ),
+          ...args.buckets.map((bucket) =>
+            fetchConsolidationRateRow(
+              readClient,
+              companyGroupId,
+              id,
+              targetCurrency,
+              bucket.end,
+              bucket.start
+            )
+          )
+        ]);
+      return { id, series, openingRateResult, bucketRateResults };
+    })
+  );
+
+  for (const {
+    series,
+    openingRateResult,
+    bucketRateResults
+  } of companyResults) {
+    if (series.error || !series.data) {
+      return {
+        data: null,
+        error: series.error ?? { message: "Failed to load account balances" }
+      };
+    }
+    if (openingRateResult.error || !openingRateResult.data) {
+      return {
+        data: null,
+        error: {
+          message:
+            openingRateResult.error ?? "Failed to load opening exchange rate"
+        }
+      };
+    }
+    const failedRate = bucketRateResults.find((r) => r.error || !r.data);
+    if (failedRate) {
+      return {
+        data: null,
+        error: {
+          message: failedRate.error ?? "Failed to load consolidation rates"
+        }
+      };
+    }
+  }
+
+  const baseAccounts = companyResults[0]!.series.data!;
+  const summedByAccount = new Map<
+    string,
+    Record<
+      string,
+      {
+        netChange: number;
+        balanceAtDate: number;
+        translatedNetChange: number;
+        translatedBalance: number;
+        cashFlowChange: number;
+      }
+    >
+  >();
+  let openingCashAtStart = 0;
+
+  for (const {
+    id,
+    series,
+    openingRateResult,
+    bucketRateResults
+  } of companyResults) {
+    const openingRates = openingRateResult.data!;
+    const rows = series.data!;
+
+    for (
+      let bucketIndex = 0;
+      bucketIndex < args.buckets.length;
+      bucketIndex++
+    ) {
+      const bucket = args.buckets[bucketIndex]!;
+      const bucketRates = bucketRateResults[bucketIndex]!.data!;
+      const sameCurrency = bucketRates.sourceCurrency === targetCurrency;
+      const flowRate = sameCurrency ? 1 : Number(bucketRates.averageRate);
+      if (!Number.isFinite(flowRate) || flowRate <= 0) {
+        return {
+          data: null,
+          error: {
+            message: `Invalid Average consolidation rate for company ${id}`
+          }
+        };
+      }
+
+      let sourceDebitMinusCredit = 0;
+      for (const account of rows) {
+        if (
+          account.isGroup ||
+          account.isSystem ||
+          account.id === NET_INCOME_ACCOUNT_ID
+        ) {
+          continue;
+        }
+        if (!isAccountClass(account.class)) {
+          return {
+            data: null,
+            error: {
+              message: `Invalid account class for account ${account.id}`
+            }
+          };
+        }
+        const cell = account.periods[bucket.key] ?? {
+          netChange: 0,
+          balanceAtDate: 0
+        };
+        sourceDebitMinusCredit += debitSigned(
+          account.class,
+          cell.balanceAtDate
+        );
+
+        const balanceRate = consolidationRateForAccount(
+          bucketRates,
+          targetCurrency,
+          account.consolidatedRate
+        );
+        if (!Number.isFinite(balanceRate) || balanceRate <= 0) {
+          return {
+            data: null,
+            error: {
+              message: `Invalid ${account.consolidatedRate ?? "Current"} consolidation rate for account ${account.id}`
+            }
+          };
+        }
+
+        const translatedBalance = round(cell.balanceAtDate * balanceRate);
+        const translatedNetChange = round(cell.netChange * balanceRate);
+        const cashFlowChange = round(cell.netChange * flowRate);
+
+        let record = summedByAccount.get(account.id);
+        if (!record) {
+          record = {};
+          summedByAccount.set(account.id, record);
+        }
+        const existing = record[bucket.key];
+        record[bucket.key] = existing
+          ? {
+              netChange: existing.netChange + cell.netChange,
+              balanceAtDate: existing.balanceAtDate + cell.balanceAtDate,
+              translatedNetChange:
+                existing.translatedNetChange + translatedNetChange,
+              translatedBalance: existing.translatedBalance + translatedBalance,
+              cashFlowChange: existing.cashFlowChange + cashFlowChange
+            }
+          : {
+              netChange: cell.netChange,
+              balanceAtDate: cell.balanceAtDate,
+              translatedNetChange,
+              translatedBalance,
+              cashFlowChange
+            };
+
+        if (bucketIndex === 0 && resolveCashFlowCategory(account) === "Cash") {
+          const openingRate = consolidationRateForAccount(
+            openingRates,
+            targetCurrency,
+            account.consolidatedRate
+          );
+          if (!Number.isFinite(openingRate) || openingRate <= 0) {
+            return {
+              data: null,
+              error: {
+                message: `Invalid opening consolidation rate for account ${account.id}`
+              }
+            };
+          }
+          const nativeOpening = cell.balanceAtDate - cell.netChange;
+          openingCashAtStart += debitSigned(
+            account.class,
+            round(nativeOpening * openingRate)
+          );
+        }
+      }
+
+      if (!isBalanced(sourceDebitMinusCredit, 0, JOURNAL_BALANCE_TOLERANCE)) {
+        return {
+          data: null,
+          error: {
+            message: `Source balances for company ${id} do not balance (off by ${round(sourceDebitMinusCredit)})`
+          }
+        };
+      }
+    }
+  }
+
+  const cashFlowAccounts: CashFlowAccountInput[] = baseAccounts.map(
+    (account) => ({
+      ...account,
+      periods: Object.fromEntries(
+        bucketKeys.map((key) => [
+          key,
+          summedByAccount.get(account.id)?.[key] ?? {
+            netChange: 0,
+            balanceAtDate: 0,
+            translatedNetChange: 0,
+            translatedBalance: 0,
+            cashFlowChange: 0
+          }
+        ])
+      )
+    })
+  );
+
+  try {
+    return {
+      data: buildIndirectCashFlowSeries(cashFlowAccounts, {
+        bucketKeys,
+        useTranslated: true,
+        openingCashAtStart: round(openingCashAtStart),
+        includeZeroAccounts: args.includeZeroAccounts
+      }),
+      error: null
+    };
+  } catch (err) {
+    return {
+      data: null,
+      error: {
+        message:
+          err instanceof Error
+            ? err.message
+            : "Failed to build statement of cash flows"
+      }
+    };
+  }
+}
+
+/**
+ * Loads the complete Statement of Cash Flows payload (companies, fiscal year
+ * buckets, currency mode, and computed indirect cash flow statement) for
+ * `getCashFlowStatement`.
+ */
+export async function loadCashFlowStatement(
+  client: SupabaseClient<Database>,
+  companyGroupId: string,
+  companyId: string,
+  input: {
+    startDate?: string;
+    endDate?: string;
+    columns?: "month" | "quarter" | "year" | "total";
+    companies?: string;
+    showTranslated?: boolean;
+    includeZeroAccounts?: boolean;
+  },
+  eliminationClient: SupabaseClient<Database> = client
+) {
+  const companiesResult = await getCompaniesInGroup(client, companyGroupId);
+  if (companiesResult.error) {
+    return new InternalError({
+      message: "Failed to load report companies",
+      cause: companiesResult.error
+    });
+  }
+  const companiesList = companiesResult.data ?? [];
+  const parentCompany = companiesList.find((c) => !c.parentCompanyId);
+  const parentCurrency = parentCompany?.baseCurrencyCode ?? null;
+
+  const selectedCompanyIds = selectReportCompanyIds(
+    input.companies ?? null,
+    companiesList.map((c) => c.id),
+    companyId
+  );
+  const isMultiCompany = (selectedCompanyIds?.length ?? 0) > 1;
+  const reportingCompany = companiesList.find(
+    (c) => c.id === (isMultiCompany ? companyId : selectedCompanyIds?.[0])
+  );
+  if (!selectedCompanyIds || !reportingCompany) {
+    return new NotFoundError({ message: "Company not found" });
+  }
+
+  const fiscalYear = await getReportFiscalStartMonth(
+    companyGroupId,
+    reportingCompany.id
+  );
+  if (fiscalYear.error) {
+    return new InternalError({
+      message: "Failed to load fiscal year settings",
+      cause: fiscalYear.error
+    });
+  }
+  const fiscalStartMonth = fiscalYear.data;
+
+  const range = defaultReportRange(
+    input.endDate ?? datetime.today(reportingCompany.timezone).toString()
+  );
+  const endDate = range.endDate;
+  const startDate = input.startDate ?? range.startDate;
+  if (startDate > endDate) {
+    return new ValidationError({
+      message: "Start date must be on or before end date"
+    });
+  }
+
+  const columns = input.columns ?? "month";
+  const buckets: ReportPeriodBucket[] =
+    columns === "total"
+      ? [
+          {
+            key: "total",
+            start: startDate,
+            end: endDate,
+            fiscalYear: fiscalYearAndPeriodFor(
+              parseDate(startDate).year,
+              parseDate(startDate).month,
+              fiscalStartMonth
+            ).fiscalYear,
+            isPartial: false
+          }
+        ]
+      : computeReportPeriodBuckets(
+          startDate,
+          endDate,
+          columns,
+          fiscalStartMonth
+        );
+
+  const isForeignCurrency =
+    !isMultiCompany &&
+    !!parentCurrency &&
+    !!reportingCompany.baseCurrencyCode &&
+    reportingCompany.baseCurrencyCode !== parentCurrency;
+  const targetCurrency =
+    parentCurrency ?? reportingCompany.baseCurrencyCode ?? null;
+  const showTranslated = isMultiCompany
+    ? Boolean(targetCurrency)
+    : Boolean(input.showTranslated) && isForeignCurrency;
+
+  const cashFlow = await getCashFlowStatementPeriodSeries(
+    client,
+    companyGroupId,
+    selectedCompanyIds,
+    {
+      buckets,
+      targetCurrency: showTranslated ? targetCurrency : null,
+      useTranslated: showTranslated,
+      includeZeroAccounts: input.includeZeroAccounts
+    },
+    eliminationClient
+  );
+  if (cashFlow.error || !cashFlow.data) {
+    return new InternalError({
+      message:
+        cashFlow.error?.message ?? "Failed to load statement of cash flows"
+    });
+  }
+
+  return {
+    statement: cashFlow.data,
+    periods: buckets,
+    columns,
+    companies: companiesList,
+    selectedCompanyIds,
+    showTranslated,
+    isMultiCompany,
+    isForeignCurrency,
+    parentCurrency,
+    fiscalStartMonth,
+    startDate,
+    endDate
   };
 }
 

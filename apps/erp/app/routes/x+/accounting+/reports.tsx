@@ -23,6 +23,7 @@ import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
 import type { IconType } from "react-icons";
 import {
+  LuArrowLeftRight,
   LuArrowUpDown,
   LuBanknote,
   LuBookmark,
@@ -173,6 +174,15 @@ export default function ReportsIndexRoute() {
           description: t`Assets, liabilities and equity as of a date`,
           to: path.to.balanceSheet,
           icon: LuScale,
+          category: t`Financial Statements`,
+          defaultPinned: true
+        },
+        {
+          key: "cash-flow-statement",
+          name: t`Statement of Cash Flows`,
+          description: t`Cash inflows and outflows from operating, investing and financing activities`,
+          to: path.to.cashFlowStatement,
+          icon: LuArrowLeftRight,
           category: t`Financial Statements`,
           defaultPinned: true
         },
