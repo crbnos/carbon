@@ -15960,6 +15960,29 @@ export async function createDocument(
         ? (payload.dueBy ??
           (await defaultDeliveryDueBy(db, companyId, locationId)))
         : null;
+      // A new shipment with nothing due would be empty: say when the next
+      // delivery is due instead. A rebuilt Draft shipment may end up empty.
+      if (dueBy !== null && !existingShipmentId) {
+        const open = salesOrderLines.data.filter(
+          (line) =>
+            line.salesOrderLineType !== "Service" &&
+            Number(line.saleQuantity ?? 0) > Number(line.quantitySent ?? 0)
+        );
+        const later = open.filter((line) => isDeliveryAfterDueBy(line, dueBy));
+        const assetToShip = (fixedAssetSoLines.data ?? []).some(
+          (line) =>
+            !line.sentComplete &&
+            Number(line.saleQuantity ?? 0) > Number(line.quantitySent ?? 0)
+        );
+        if (open.length > 0 && later.length === open.length && !assetToShip) {
+          const next = later
+            .map((line) => line.promisedDate!.slice(0, 10))
+            .sort()[0];
+          throw new RuleError({
+            message: `No delivery is due by ${dueBy}. The next is due on ${next}.`
+          });
+        }
+      }
 
       const items = await many(
         db,

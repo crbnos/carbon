@@ -476,6 +476,37 @@ describe("shipping a scheduled order", () => {
     ]);
   });
 
+  // An empty shipment would only be deleted again: the user needs the date
+  // the next delivery can ship.
+  test("a shipment with no delivery due is refused and names the next delivery date", async ({
+    as,
+    company
+  }) => {
+    const ctx = as.system();
+    const { id, lineId } = await order(company);
+    unwrap(await schedule(ctx, lineId, rowsFrom("2027-01-11", [500, 500])));
+
+    const result = await inventory.createShipment(ctx, {
+      sourceDocument: "Sales Order",
+      sourceDocumentId: id,
+      dueBy: "2027-01-10"
+    });
+
+    expect(result).toBeRefused({
+      category: "rule",
+      message:
+        "No delivery is due by 2027-01-10. The next is due on 2027-01-11."
+    });
+    expect(
+      await company.db
+        .selectFrom("shipment")
+        .select("id")
+        .where("sourceDocumentId", "=", id)
+        .where("companyId", "=", company.companyId)
+        .execute()
+    ).toEqual([]);
+  });
+
   test("an order without a schedule ships every open line", async ({
     as,
     company
