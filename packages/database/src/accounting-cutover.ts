@@ -12,8 +12,10 @@ import { assertCurrencyDecimals } from "./accounting-currency";
 import { isBeforeCutover } from "./accounting-cutover-dates";
 import {
   type CostingMethod,
+  type ReliefChild,
   type ReliefEvent,
   type ReliefLayer,
+  relieveLayers,
   replayReliefs
 } from "./cost-relief";
 import { type AccountClass, debitSigned } from "./ledger";
@@ -904,6 +906,1209 @@ export function planInventoryReset(
   });
 }
 
+/** An existing pre-cutover (`< D`) inbound cost layer read from `costLedger`. */
+export type PreCutoverCostLayerInput = {
+  id: string;
+  itemId: string;
+  projectId: string | null;
+  trackedEntityId: string | null;
+  postingDate: string;
+  /** Normalized UTC ISO timestamp (microsecond precision) for deterministic ordering. */
+  createdAt: string;
+  entryNumber: number;
+  quantity: number;
+  cost: number;
+  nominalCost?: number;
+  itemLedgerType?: Database["public"]["Enums"]["itemLedgerType"];
+  costLedgerType?: Database["public"]["Enums"]["costLedgerType"];
+  documentType?: Database["public"]["Enums"]["itemLedgerDocumentType"] | null;
+  documentId?: string | null;
+  externalDocumentId?: string | null;
+  supplierId?: string | null;
+  /** Explicit intra-day order from migration import metadata when present. */
+  sourceOrder?: number | null;
+  /** True when the layer originated from an imported opening-layer migration mapping. */
+  isImportedOpeningLayer?: boolean;
+};
+
+/** A pre-cutover (`< D`) child cost adjustment row (`appliesToCostLedgerId`). */
+export type PreCutoverChildAdjustmentInput = {
+  id: string;
+  appliesToCostLedgerId: string;
+  itemId: string;
+  projectId: string | null;
+  postingDate: string;
+  createdAt: string;
+  entryNumber: number;
+  quantity: number;
+  cost: number;
+  nominalCost?: number;
+  itemLedgerType?: Database["public"]["Enums"]["itemLedgerType"];
+  costLedgerType?: Database["public"]["Enums"]["costLedgerType"];
+  documentType?: Database["public"]["Enums"]["itemLedgerDocumentType"] | null;
+  documentId?: string | null;
+  externalDocumentId?: string | null;
+  supplierId?: string | null;
+};
+
+/** A pre-cutover (`< D`) outbound cost relief row (unsigned positive quantity). */
+export type PreCutoverReliefInput = {
+  id: string;
+  itemId: string;
+  projectId: string | null;
+  postingDate: string;
+  createdAt: string;
+  entryNumber: number;
+  quantity: number;
+  trackedEntityIds: readonly string[];
+};
+
+/** A surviving pre-cutover child adjustment carried onto a preserved opening layer. */
+export type PreservedOpeningLayerChild = {
+  sourceChildId: string;
+  sourceLayerId: string;
+  itemId: string;
+  projectId: string | null;
+  postingDate: string;
+  createdAt: string;
+  entryNumber: number;
+  quantity: number;
+  cost: number;
+  nominalCost: number;
+  itemLedgerType: Database["public"]["Enums"]["itemLedgerType"];
+  costLedgerType: Database["public"]["Enums"]["costLedgerType"];
+  documentType: Database["public"]["Enums"]["itemLedgerDocumentType"] | null;
+  documentId: string | null;
+  externalDocumentId: string | null;
+  supplierId: string | null;
+};
+
+/** A historical `< D` FIFO/LIFO/serial cost tier preserved intact across cutover. */
+export type PreservedOpeningLayer = {
+  sourceLayerId: string;
+  itemId: string;
+  projectId: string | null;
+  trackedEntityId: string | null;
+  postingDate: string;
+  createdAt: string;
+  entryNumber: number;
+  sourceOrder: number | null;
+  /** Deterministic 0-based order within `(itemId, projectId, postingDate)` used to persist strictly ascending `createdAt`. */
+  intraDayIndex: number;
+  /** Exact remaining quantity as of the cutover boundary (`< cutoverDate`). */
+  quantity: number;
+  /** Base layer remaining cost at the cutover boundary (excluding children). */
+  cost: number;
+  /** Exact extended cost at the cutover boundary (`cost + sum(children.cost)`). */
+  extendedCost: number;
+  children: PreservedOpeningLayerChild[];
+  itemLedgerType: Database["public"]["Enums"]["itemLedgerType"];
+  costLedgerType: Database["public"]["Enums"]["costLedgerType"];
+  documentType: Database["public"]["Enums"]["itemLedgerDocumentType"] | null;
+  documentId: string | null;
+  externalDocumentId: string | null;
+  supplierId: string | null;
+  isImportedOpeningLayer: boolean;
+};
+
+export type PreservedInventoryIssueCode =
+  | "PRESERVATION_REQUIRED_FOR_IMPORTED_LAYERS"
+  | "CONTRADICTORY_ITEM_COST_OVERRIDE"
+  | "AMBIGUOUS_LAYER_ORDERING"
+  | "INVALID_LAYER_DATE"
+  | "NEGATIVE_STRIPE_STOCK"
+  | "STRIPE_QUANTITY_MISMATCH"
+  | "MISSING_PHYSICAL_LOCATION"
+  | "NEGATIVE_LOCATION_STOCK"
+  | "LOCATION_QUANTITY_MISMATCH"
+  | "TRACKED_ENTITY_MISMATCH"
+  | "VALUATION_MISMATCH"
+  | "ACCOUNT_VALUATION_MISMATCH";
+
+export type PreservedInventoryIssue = {
+  code: PreservedInventoryIssueCode;
+  itemId?: string;
+  accountId?: string;
+  projectId?: string | null;
+  locationId?: string | null;
+  trackedEntityId?: string | null;
+  message: string;
+};
+
+export type DerivedPreCutoverItemResult = {
+  itemId: string;
+  layers: PreservedOpeningLayer[];
+  totalQuantity: number;
+  totalExtendedCost: number;
+  issues: PreservedInventoryIssue[];
+};
+
+const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+function compareLayerOrder(
+  a: {
+    postingDate: string;
+    sourceOrder: number | null;
+    createdAt: string;
+    entryNumber: number;
+    id: string;
+  },
+  b: {
+    postingDate: string;
+    sourceOrder: number | null;
+    createdAt: string;
+    entryNumber: number;
+    id: string;
+  }
+): number {
+  const byDate = a.postingDate.localeCompare(b.postingDate);
+  if (byDate !== 0) return byDate;
+  if (a.sourceOrder !== null && b.sourceOrder !== null) {
+    const bySource = a.sourceOrder - b.sourceOrder;
+    if (bySource !== 0) return bySource;
+  }
+  const byCreated = a.createdAt.localeCompare(b.createdAt);
+  if (byCreated !== 0) return byCreated;
+  const byEntry = a.entryNumber - b.entryNumber;
+  if (byEntry !== 0) return byEntry;
+  return a.id.localeCompare(b.id);
+}
+
+/**
+ * Derives the exact remaining FIFO/LIFO/serial cost layers and surviving child
+ * adjustments AS OF the cutover boundary (`< cutoverDate`) from original
+ * pre-cutover inbound layers, pre-cutover child adjustments, and pre-cutover
+ * outbound reliefs — never from live `remainingQuantity` (which already
+ * reflects post-cutover `>= D` reliefs).
+ *
+ * Matches live `calculateCOGS` / `relieveLayers` ordering (posting date,
+ * explicit source order or `createdAt`, serial specific identification, and
+ * chronological child adjustment attachment). Flags ambiguous same-day ties
+ * and invalid dates so activation refuses instead of guessing relief order.
+ */
+export function derivePreCutoverCostLayers(args: {
+  itemId: string;
+  itemLabel?: string;
+  costingMethod: CostingMethod;
+  layers: readonly PreCutoverCostLayerInput[];
+  children: readonly PreCutoverChildAdjustmentInput[];
+  reliefs: readonly PreCutoverReliefInput[];
+  fallbackUnitCost: number;
+}): DerivedPreCutoverItemResult {
+  const label = args.itemLabel ?? args.itemId;
+  const issues: PreservedInventoryIssue[] = [];
+
+  const validLayers = args.layers.filter((layer) => layer.quantity > EPSILON);
+  const childrenByParent = Map.groupBy(
+    args.children,
+    (child) => child.appliesToCostLedgerId
+  );
+
+  for (const layer of validLayers) {
+    if (!ISO_DATE_PATTERN.test(layer.postingDate)) {
+      issues.push({
+        code: "INVALID_LAYER_DATE",
+        itemId: args.itemId,
+        projectId: layer.projectId,
+        trackedEntityId: layer.trackedEntityId,
+        message: `Item ${label} has a pre-cutover cost layer (${layer.id}) with an invalid posting date "${layer.postingDate}".`
+      });
+    }
+  }
+
+  // Validate deterministic ordering across equal posting dates within each
+  // `(projectId, trackedEntityId, postingDate)` bucket. Distinct serials
+  // relieve by specific identification (`trackedEntityId`) and do not tie
+  // against each other.
+  const sameDayBuckets = Map.groupBy(
+    validLayers,
+    (layer) =>
+      `${layer.projectId ?? ""}\u0000${layer.trackedEntityId ?? ""}\u0000${layer.postingDate}`
+  );
+  for (const group of sameDayBuckets.values()) {
+    if (group.length <= 1) continue;
+    const withSourceOrder = group.filter(
+      (layer) => layer.sourceOrder !== null && layer.sourceOrder !== undefined
+    );
+    const hasImported = group.some((layer) => layer.isImportedOpeningLayer);
+    if (withSourceOrder.length > 0) {
+      if (withSourceOrder.length !== group.length) {
+        issues.push({
+          code: "AMBIGUOUS_LAYER_ORDERING",
+          itemId: args.itemId,
+          projectId: group[0]!.projectId,
+          trackedEntityId: group[0]!.trackedEntityId,
+          message: `Item ${label} has mixed source ordering on ${group[0]!.postingDate}: some same-day cost layers carry an explicit source sequence and others do not.`
+        });
+        continue;
+      }
+      const seenOrders = new Set<number>();
+      let duplicateOrder = false;
+      for (const layer of group) {
+        const order = layer.sourceOrder!;
+        if (!Number.isFinite(order) || seenOrders.has(order)) {
+          duplicateOrder = true;
+          break;
+        }
+        seenOrders.add(order);
+      }
+      if (duplicateOrder) {
+        issues.push({
+          code: "AMBIGUOUS_LAYER_ORDERING",
+          itemId: args.itemId,
+          projectId: group[0]!.projectId,
+          trackedEntityId: group[0]!.trackedEntityId,
+          message: `Item ${label} has duplicate or non-finite intra-day source sequence numbers on ${group[0]!.postingDate}, making ${args.costingMethod} relief order ambiguous.`
+        });
+      }
+      continue;
+    }
+
+    // No explicit sourceOrder: identical `createdAt` timestamps on the same
+    // postingDate are ambiguous whenever layers differ in unit cost, carry
+    // child adjustments, or come from an unordered historical import.
+    const byCreatedAt = Map.groupBy(group, (layer) => layer.createdAt);
+    for (const tied of byCreatedAt.values()) {
+      if (tied.length <= 1) continue;
+      const first = tied[0]!;
+      const firstChildren = childrenByParent.get(first.id) ?? [];
+      const firstUnitCost = first.cost / first.quantity;
+      const differs = tied.slice(1).some((other) => {
+        const otherChildren = childrenByParent.get(other.id) ?? [];
+        if (firstChildren.length > 0 || otherChildren.length > 0) return true;
+        return !equals(other.cost / other.quantity, firstUnitCost);
+      });
+      if (differs || hasImported) {
+        issues.push({
+          code: "AMBIGUOUS_LAYER_ORDERING",
+          itemId: args.itemId,
+          projectId: first.projectId,
+          trackedEntityId: first.trackedEntityId,
+          message: `Item ${label} has ${tied.length} cost layers on ${first.postingDate} with identical timestamps and no explicit source order, making ${args.costingMethod} relief order ambiguous.`
+        });
+      }
+    }
+  }
+
+  type RuntimeChild = {
+    source: PreCutoverChildAdjustmentInput;
+    remainingQuantity: number;
+  };
+  type RuntimeLayer = {
+    source: PreCutoverCostLayerInput;
+    sourceOrder: number | null;
+    remainingQuantity: number;
+    children: RuntimeChild[];
+  };
+  type ChronologicalEvent =
+    | {
+        kind: "layer";
+        createdAt: string;
+        tieRank: 0;
+        postingDate: string;
+        sourceOrder: number | null;
+        entryNumber: number;
+        id: string;
+        layer: PreCutoverCostLayerInput;
+      }
+    | {
+        kind: "child";
+        createdAt: string;
+        tieRank: 1;
+        postingDate: string;
+        sourceOrder: null;
+        entryNumber: number;
+        id: string;
+        child: PreCutoverChildAdjustmentInput;
+      }
+    | {
+        kind: "relief";
+        createdAt: string;
+        tieRank: 2;
+        postingDate: string;
+        sourceOrder: null;
+        entryNumber: number;
+        id: string;
+        relief: PreCutoverReliefInput;
+      };
+
+  const events: ChronologicalEvent[] = [
+    ...validLayers.map((layer): ChronologicalEvent => ({
+      kind: "layer",
+      createdAt: layer.createdAt,
+      tieRank: 0,
+      postingDate: layer.postingDate,
+      sourceOrder:
+        layer.sourceOrder !== undefined && layer.sourceOrder !== null
+          ? layer.sourceOrder
+          : null,
+      entryNumber: layer.entryNumber,
+      id: layer.id,
+      layer
+    })),
+    ...args.children
+      .filter((child) => child.quantity > EPSILON)
+      .map((child): ChronologicalEvent => ({
+        kind: "child",
+        createdAt: child.createdAt,
+        tieRank: 1,
+        postingDate: child.postingDate,
+        sourceOrder: null,
+        entryNumber: child.entryNumber,
+        id: child.id,
+        child
+      })),
+    ...args.reliefs
+      .filter((relief) => relief.quantity > EPSILON)
+      .map((relief): ChronologicalEvent => ({
+        kind: "relief",
+        createdAt: relief.createdAt,
+        tieRank: 2,
+        postingDate: relief.postingDate,
+        sourceOrder: null,
+        entryNumber: relief.entryNumber,
+        id: relief.id,
+        relief
+      }))
+  ];
+
+  events.sort((a, b) => {
+    const byCreated = a.createdAt.localeCompare(b.createdAt);
+    if (byCreated !== 0) return byCreated;
+    const byRank = a.tieRank - b.tieRank;
+    if (byRank !== 0) return byRank;
+    if (a.kind === "layer" && b.kind === "layer") {
+      return compareLayerOrder(a, b);
+    }
+    const byEntry = a.entryNumber - b.entryNumber;
+    if (byEntry !== 0) return byEntry;
+    return a.id.localeCompare(b.id);
+  });
+
+  const openByPool = new Map<string, RuntimeLayer[]>();
+  const runtimeById = new Map<string, RuntimeLayer>();
+
+  for (const event of events) {
+    if (event.kind === "layer") {
+      const pool = event.layer.projectId ?? "";
+      const runtime: RuntimeLayer = {
+        source: event.layer,
+        sourceOrder: event.sourceOrder,
+        remainingQuantity: event.layer.quantity,
+        children: []
+      };
+      runtimeById.set(event.layer.id, runtime);
+      const poolLayers = openByPool.get(pool) ?? [];
+      let insertAt = poolLayers.length;
+      for (let i = poolLayers.length - 1; i >= 0; i -= 1) {
+        const other = poolLayers[i]!;
+        const cmp = compareLayerOrder(
+          {
+            postingDate: other.source.postingDate,
+            sourceOrder: other.sourceOrder,
+            createdAt: other.source.createdAt,
+            entryNumber: other.source.entryNumber,
+            id: other.source.id
+          },
+          {
+            postingDate: runtime.source.postingDate,
+            sourceOrder: runtime.sourceOrder,
+            createdAt: runtime.source.createdAt,
+            entryNumber: runtime.source.entryNumber,
+            id: runtime.source.id
+          }
+        );
+        if (cmp <= 0) {
+          insertAt = i + 1;
+          break;
+        }
+        insertAt = i;
+      }
+      poolLayers.splice(insertAt, 0, runtime);
+      openByPool.set(pool, poolLayers);
+      continue;
+    }
+
+    if (event.kind === "child") {
+      const parent = runtimeById.get(event.child.appliesToCostLedgerId);
+      if (parent) {
+        parent.children.push({
+          source: event.child,
+          remainingQuantity: event.child.quantity
+        });
+      }
+      continue;
+    }
+
+    const pool = event.relief.projectId ?? "";
+    const poolLayers = openByPool.get(pool) ?? [];
+    if (poolLayers.length === 0) continue;
+
+    const reliefInput: ReliefLayer[] = poolLayers.map((runtime) => ({
+      id: runtime.source.id,
+      postingDate: runtime.source.postingDate,
+      quantity: runtime.source.quantity,
+      cost: runtime.source.cost,
+      remainingQuantity: runtime.remainingQuantity,
+      trackedEntityId: runtime.source.trackedEntityId,
+      children: runtime.children.map((child) => ({
+        id: child.source.id,
+        quantity: child.source.quantity,
+        cost: child.source.cost,
+        remainingQuantity: child.remainingQuantity
+      }))
+    }));
+    const result = relieveLayers(
+      reliefInput,
+      args.costingMethod,
+      {
+        quantity: event.relief.quantity,
+        trackedEntityIds: event.relief.trackedEntityIds
+      },
+      args.fallbackUnitCost
+    );
+    for (const runtime of poolLayers) {
+      const nextRemaining = result.remaining.get(runtime.source.id);
+      if (nextRemaining !== undefined) {
+        runtime.remainingQuantity = nextRemaining;
+      }
+      for (const child of runtime.children) {
+        const nextChildRemaining = result.remaining.get(child.source.id);
+        if (nextChildRemaining !== undefined) {
+          child.remainingQuantity = nextChildRemaining;
+        }
+      }
+    }
+    if (result.remaining.size > 0) {
+      openByPool.set(
+        pool,
+        poolLayers.filter((runtime) => runtime.remainingQuantity > EPSILON)
+      );
+    }
+  }
+
+  // Collect all surviving layers across all project stripes in deterministic order.
+  const surviving: RuntimeLayer[] = [];
+  for (const poolLayers of openByPool.values()) {
+    for (const runtime of poolLayers) {
+      if (runtime.remainingQuantity > EPSILON) {
+        surviving.push(runtime);
+      }
+    }
+  }
+  surviving.sort((a, b) => {
+    const byProject = (a.source.projectId ?? "").localeCompare(
+      b.source.projectId ?? ""
+    );
+    if (byProject !== 0) return byProject;
+    return compareLayerOrder(
+      {
+        postingDate: a.source.postingDate,
+        sourceOrder: a.sourceOrder,
+        createdAt: a.source.createdAt,
+        entryNumber: a.source.entryNumber,
+        id: a.source.id
+      },
+      {
+        postingDate: b.source.postingDate,
+        sourceOrder: b.sourceOrder,
+        createdAt: b.source.createdAt,
+        entryNumber: b.source.entryNumber,
+        id: b.source.id
+      }
+    );
+  });
+
+  const intraDayCounter = new Map<string, number>();
+  const layers: PreservedOpeningLayer[] = surviving.map((runtime) => {
+    const dayKey = `${runtime.source.projectId ?? ""}\u0000${runtime.source.postingDate}`;
+    const intraDayIndex = intraDayCounter.get(dayKey) ?? 0;
+    intraDayCounter.set(dayKey, intraDayIndex + 1);
+
+    const remainingQuantity = round(runtime.remainingQuantity);
+    const fullLayer = equals(remainingQuantity, runtime.source.quantity);
+    const baseCost = fullLayer
+      ? round(runtime.source.cost)
+      : round(
+          (runtime.source.cost * remainingQuantity) / runtime.source.quantity
+        );
+
+    const preservedChildren: PreservedOpeningLayerChild[] = runtime.children
+      .filter((child) => child.remainingQuantity > EPSILON)
+      .map((child) => {
+        const childQty = round(child.remainingQuantity);
+        const fullChild = equals(childQty, child.source.quantity);
+        const childCost = fullChild
+          ? round(child.source.cost)
+          : round((child.source.cost * childQty) / child.source.quantity);
+        const sourceNominal = child.source.nominalCost ?? child.source.cost;
+        const childNominal = fullChild
+          ? round(sourceNominal)
+          : round((sourceNominal * childQty) / child.source.quantity);
+        return {
+          sourceChildId: child.source.id,
+          sourceLayerId: runtime.source.id,
+          itemId: args.itemId,
+          projectId: child.source.projectId ?? runtime.source.projectId,
+          postingDate: child.source.postingDate,
+          createdAt: child.source.createdAt,
+          entryNumber: child.source.entryNumber,
+          quantity: childQty,
+          cost: childCost,
+          nominalCost: childNominal,
+          itemLedgerType: child.source.itemLedgerType ?? "Purchase",
+          costLedgerType: child.source.costLedgerType ?? "Direct Cost",
+          documentType: child.source.documentType ?? "Purchase Invoice",
+          documentId: child.source.documentId ?? null,
+          externalDocumentId: child.source.externalDocumentId ?? null,
+          supplierId: child.source.supplierId ?? null
+        };
+      });
+
+    const extendedCost = normalizeZero(
+      openingTotal(
+        [baseCost, ...preservedChildren.map((child) => child.cost)],
+        SCALE
+      )
+    );
+
+    return {
+      sourceLayerId: runtime.source.id,
+      itemId: args.itemId,
+      projectId: runtime.source.projectId,
+      trackedEntityId: runtime.source.trackedEntityId,
+      postingDate: runtime.source.postingDate,
+      createdAt: runtime.source.createdAt,
+      entryNumber: runtime.source.entryNumber,
+      sourceOrder: runtime.sourceOrder,
+      intraDayIndex,
+      quantity: remainingQuantity,
+      cost: normalizeZero(baseCost),
+      extendedCost,
+      children: preservedChildren,
+      itemLedgerType: runtime.source.itemLedgerType ?? "Purchase",
+      costLedgerType: runtime.source.costLedgerType ?? "Direct Cost",
+      documentType: runtime.source.documentType ?? "Purchase Receipt",
+      documentId: runtime.source.documentId ?? null,
+      externalDocumentId: runtime.source.externalDocumentId ?? null,
+      supplierId: runtime.source.supplierId ?? null,
+      isImportedOpeningLayer: runtime.source.isImportedOpeningLayer === true
+    };
+  });
+
+  const totalQuantity = normalizeZero(
+    openingTotal(
+      layers.map((layer) => layer.quantity),
+      SCALE
+    )
+  );
+  const totalExtendedCost = normalizeZero(
+    openingTotal(
+      layers.map((layer) => layer.extendedCost),
+      SCALE
+    )
+  );
+
+  return {
+    itemId: args.itemId,
+    layers,
+    totalQuantity,
+    totalExtendedCost,
+    issues
+  };
+}
+
+export type PreservedInventoryPlanItemInput = {
+  itemId: string;
+  readableId: string;
+  name: string;
+  costingMethod: string;
+  itemTrackingType: string;
+  quantity: number;
+  unitCost: number;
+  value: number;
+  costOverridden: boolean;
+  inventoryAccountId: string;
+};
+
+export type PreservedInventorySummary = {
+  preservePreCutoverLayers: boolean;
+  preservedItemCount: number;
+  preservedLayerCount: number;
+  preservedChildAdjustmentCount: number;
+  preservedSerialLayerCount: number;
+  preservedTotalValue: number;
+  resetItemCount: number;
+  overriddenLayeredItemIds: string[];
+  importedOpeningLayerItemIds: string[];
+};
+
+export type PreservedInventoryCutoverPlan = {
+  /** Historical `< D` FIFO/LIFO/serial layers kept intact across cutover. */
+  preservedLayers: PreservedOpeningLayer[];
+  /** Opening reset layers for Standard/Average items (or all items in legacy reset mode). */
+  resetLayers: StripedOpeningLayer[];
+  /** Per-item opening valuation (`extendedCost` for preserved items, reset cost otherwise). */
+  valuationByItem: Map<string, number>;
+  /** Per-inventory-GL-account opening valuation matching the opening journal. */
+  valuationByAccount: Map<string, number>;
+  summary: PreservedInventorySummary;
+  issues: PreservedInventoryIssue[];
+};
+
+function isLayeredMethod(method: string): method is CostingMethod {
+  return method === "FIFO" || method === "LIFO";
+}
+
+/**
+ * Plans an inventory cutover for either legacy reset mode
+ * (`preservePreCutoverLayers = false`) or historical layer preservation mode
+ * (`preservePreCutoverLayers = true`):
+ * - Requires preservation when full historical FIFO/LIFO/serial layers were
+ *   imported via `openingInventoryLayer` mappings.
+ * - Refuses manual `accountingCutoverItemCost` overrides that contradict
+ *   `preservePreCutoverLayers = true`.
+ * - Reconciles quantity and extended cost by `(itemId, projectId)`,
+ *   `trackedEntityId` (serial identity), and `inventoryAccountId` (cost pool)
+ *   against `getCutoverInventoryValuation` before posting opening journal lines.
+ * - Reconciles physical locations independently from `itemLedger`.
+ */
+export function planPreservedInventoryCutover(args: {
+  preservePreCutoverLayers: boolean;
+  inventoryItems: readonly PreservedInventoryPlanItemInput[];
+  valuationAccounts: readonly { accountId: string; value: number }[];
+  stripeOnHand: readonly {
+    itemId: string;
+    projectId: string | null;
+    quantity: number;
+  }[];
+  locationOnHand: readonly {
+    itemId: string;
+    locationId: string | null;
+    projectId: string | null;
+    quantity: number;
+  }[];
+  trackedEntityOnHand: readonly {
+    itemId: string;
+    projectId: string | null;
+    trackedEntityId: string;
+    quantity: number;
+  }[];
+  derivedByItem: ReadonlyMap<string, DerivedPreCutoverItemResult>;
+  overriddenItemIds?: ReadonlySet<string>;
+  importedOpeningLayerItemIds?: ReadonlySet<string>;
+}): PreservedInventoryCutoverPlan {
+  const issues: PreservedInventoryIssue[] = [];
+  const overriddenItemIds = args.overriddenItemIds ?? new Set<string>();
+  const importedOpeningLayerItemIds =
+    args.importedOpeningLayerItemIds ?? new Set<string>();
+
+  const itemById = new Map(
+    args.inventoryItems.map((item) => [item.itemId, item])
+  );
+  const layeredItemsOnHand = args.inventoryItems.filter(
+    (item) => isLayeredMethod(item.costingMethod) && item.quantity > EPSILON
+  );
+  const overriddenLayeredItems = layeredItemsOnHand.filter(
+    (item) => item.costOverridden || overriddenItemIds.has(item.itemId)
+  );
+  const importedLayeredItems = layeredItemsOnHand.filter((item) =>
+    importedOpeningLayerItemIds.has(item.itemId)
+  );
+
+  // Task 8 step 2: full historical FIFO, LIFO and serial imports require layer
+  // preservation, and overrides contradicting them are refused.
+  if (!args.preservePreCutoverLayers && importedLayeredItems.length > 0) {
+    for (const item of importedLayeredItems) {
+      issues.push({
+        code: "PRESERVATION_REQUIRED_FOR_IMPORTED_LAYERS",
+        itemId: item.itemId,
+        message: `Item ${item.readableId} has imported historical ${item.costingMethod} opening layers and requires preservePreCutoverLayers: true.`
+      });
+      if (item.costOverridden || overriddenItemIds.has(item.itemId)) {
+        issues.push({
+          code: "CONTRADICTORY_ITEM_COST_OVERRIDE",
+          itemId: item.itemId,
+          message: `Item ${item.readableId} has a manual opening unit cost override (${item.unitCost}) that contradicts its imported historical ${item.costingMethod} opening layers.`
+        });
+      }
+    }
+  }
+
+  if (!args.preservePreCutoverLayers) {
+    const projectOnHand = args.stripeOnHand
+      .filter(
+        (row): row is { itemId: string; projectId: string; quantity: number } =>
+          row.projectId !== null && row.quantity > EPSILON
+      )
+      .map((row) => ({
+        itemId: row.itemId,
+        projectId: row.projectId,
+        quantity: row.quantity
+      }));
+    const openingLayers: OpeningLayer[] = args.inventoryItems.flatMap(
+      (item) => {
+        if (item.quantity <= EPSILON) return [];
+        return [
+          {
+            itemId: item.itemId,
+            quantity: round(item.quantity),
+            cost: round(item.value)
+          }
+        ];
+      }
+    );
+    const resetLayers = splitOpeningLayersByStripe(
+      openingLayers,
+      projectOnHand
+    );
+    const valuationByItem = new Map<string, number>(
+      openingLayers.map((layer) => [layer.itemId, layer.cost])
+    );
+    const valuationByAccount = new Map<string, number>(
+      args.valuationAccounts.map((account) => [
+        account.accountId,
+        round(account.value)
+      ])
+    );
+    return {
+      preservedLayers: [],
+      resetLayers,
+      valuationByItem,
+      valuationByAccount,
+      summary: {
+        preservePreCutoverLayers: false,
+        preservedItemCount: 0,
+        preservedLayerCount: 0,
+        preservedChildAdjustmentCount: 0,
+        preservedSerialLayerCount: 0,
+        preservedTotalValue: 0,
+        resetItemCount: openingLayers.length,
+        overriddenLayeredItemIds: overriddenLayeredItems.map(
+          (item) => item.itemId
+        ),
+        importedOpeningLayerItemIds: importedLayeredItems.map(
+          (item) => item.itemId
+        )
+      },
+      issues
+    };
+  }
+
+  // Preservation mode: refuse manual opening unit cost overrides that collapse tiers.
+  for (const item of overriddenLayeredItems) {
+    issues.push({
+      code: "CONTRADICTORY_ITEM_COST_OVERRIDE",
+      itemId: item.itemId,
+      message: `Item ${item.readableId} has a manual opening unit cost override (${item.unitCost}), which collapses ${item.costingMethod} tiers and conflicts with preservePreCutoverLayers. Clear the override or disable layer preservation.`
+    });
+  }
+
+  const stripesByItem = Map.groupBy(args.stripeOnHand, (row) => row.itemId);
+  const locationsByItem = Map.groupBy(args.locationOnHand, (row) => row.itemId);
+  const trackedByItem = Map.groupBy(
+    args.trackedEntityOnHand,
+    (row) => row.itemId
+  );
+
+  // Also check layered items that have negative total stock at cutover, or
+  // offsetting project stripes that sum to zero across the item.
+  for (const item of args.inventoryItems) {
+    if (isLayeredMethod(item.costingMethod) && item.quantity < -EPSILON) {
+      issues.push({
+        code: "NEGATIVE_STRIPE_STOCK",
+        itemId: item.itemId,
+        message: `Item ${item.readableId} has negative on-hand stock (${round(item.quantity)}) at the cutover date and cannot preserve historical cost layers.`
+      });
+    }
+  }
+  for (const stripe of args.stripeOnHand) {
+    if (stripe.quantity >= -EPSILON) continue;
+    const item = itemById.get(stripe.itemId);
+    if (item && item.quantity > EPSILON) continue; // handled in the per-item loop below
+    if (item && !isLayeredMethod(item.costingMethod)) continue;
+    issues.push({
+      code: "NEGATIVE_STRIPE_STOCK",
+      itemId: stripe.itemId,
+      projectId: stripe.projectId,
+      message: `Item ${item?.readableId ?? stripe.itemId} has negative on-hand stock (${round(stripe.quantity)})${stripe.projectId ? ` on project stripe ${stripe.projectId}` : " in common stock"} at the cutover date.`
+    });
+  }
+
+  const preservedLayers: PreservedOpeningLayer[] = [];
+  const nonLayeredItems: PreservedInventoryPlanItemInput[] = [];
+  const valuationByItem = new Map<string, number>();
+  const accountCostCollector = new Map<string, number[]>();
+
+  const recordAccountCost = (accountId: string, cost: number) => {
+    const list = accountCostCollector.get(accountId) ?? [];
+    list.push(cost);
+    accountCostCollector.set(accountId, list);
+  };
+
+  for (const item of args.inventoryItems) {
+    if (item.quantity <= EPSILON) continue;
+    if (!isLayeredMethod(item.costingMethod)) {
+      nonLayeredItems.push(item);
+      valuationByItem.set(item.itemId, round(item.value));
+      recordAccountCost(item.inventoryAccountId, round(item.value));
+      continue;
+    }
+
+    const derived = args.derivedByItem.get(item.itemId) ?? {
+      itemId: item.itemId,
+      layers: [],
+      totalQuantity: 0,
+      totalExtendedCost: 0,
+      issues: []
+    };
+    issues.push(...derived.issues);
+
+    // 1. Independent physical location reconciliation from itemLedger.
+    const itemLocations = locationsByItem.get(item.itemId) ?? [];
+    const locationSumByStripe = new Map<string, number>();
+    for (const loc of itemLocations) {
+      if (Math.abs(loc.quantity) <= EPSILON) continue;
+      if (!loc.locationId) {
+        issues.push({
+          code: "MISSING_PHYSICAL_LOCATION",
+          itemId: item.itemId,
+          projectId: loc.projectId,
+          locationId: null,
+          message: `Item ${item.readableId} has pre-cutover stock (${round(loc.quantity)}) with no physical location.`
+        });
+      }
+      if (loc.quantity < -EPSILON) {
+        issues.push({
+          code: "NEGATIVE_LOCATION_STOCK",
+          itemId: item.itemId,
+          projectId: loc.projectId,
+          locationId: loc.locationId,
+          message: `Item ${item.readableId} has negative on-hand stock (${round(loc.quantity)}) at location ${loc.locationId ?? "(none)"}${loc.projectId ? ` (project ${loc.projectId})` : ""} at the cutover date.`
+        });
+      }
+      const stripeKey = loc.projectId ?? "";
+      locationSumByStripe.set(
+        stripeKey,
+        round((locationSumByStripe.get(stripeKey) ?? 0) + loc.quantity)
+      );
+    }
+
+    // 2. Stripe (`itemId`, `projectId`) quantity reconciliation.
+    const itemStripes = stripesByItem.get(item.itemId) ?? [];
+    const stripeQtyByKey = new Map<string, number>();
+    for (const stripe of itemStripes) {
+      if (Math.abs(stripe.quantity) <= EPSILON) continue;
+      const stripeKey = stripe.projectId ?? "";
+      stripeQtyByKey.set(
+        stripeKey,
+        round((stripeQtyByKey.get(stripeKey) ?? 0) + stripe.quantity)
+      );
+      if (stripe.quantity < -EPSILON) {
+        issues.push({
+          code: "NEGATIVE_STRIPE_STOCK",
+          itemId: item.itemId,
+          projectId: stripe.projectId,
+          message: `Item ${item.readableId} has negative on-hand stock (${round(stripe.quantity)})${stripe.projectId ? ` on project stripe ${stripe.projectId}` : " in common stock"} at the cutover date.`
+        });
+      }
+    }
+
+    const layerQtyByStripe = new Map<string, number>();
+    for (const layer of derived.layers) {
+      const stripeKey = layer.projectId ?? "";
+      layerQtyByStripe.set(
+        stripeKey,
+        round((layerQtyByStripe.get(stripeKey) ?? 0) + layer.quantity)
+      );
+    }
+
+    const allStripeKeys = new Set([
+      ...stripeQtyByKey.keys(),
+      ...layerQtyByStripe.keys(),
+      ...locationSumByStripe.keys()
+    ]);
+    for (const stripeKey of allStripeKeys) {
+      const projectId = stripeKey === "" ? null : stripeKey;
+      const stripeQty = stripeQtyByKey.get(stripeKey) ?? 0;
+      const locationQty = locationSumByStripe.get(stripeKey) ?? 0;
+      const layerQty = layerQtyByStripe.get(stripeKey) ?? 0;
+      if (!equals(locationQty, stripeQty)) {
+        issues.push({
+          code: "LOCATION_QUANTITY_MISMATCH",
+          itemId: item.itemId,
+          projectId,
+          message: `Item ${item.readableId} physical location quantities (${locationQty}) do not match stripe on-hand (${stripeQty})${projectId ? ` on project ${projectId}` : ""}.`
+        });
+      }
+      if (!equals(layerQty, stripeQty)) {
+        issues.push({
+          code: "STRIPE_QUANTITY_MISMATCH",
+          itemId: item.itemId,
+          projectId,
+          message: `Item ${item.readableId} preserved cost layer quantity (${layerQty}) does not match pre-cutover on-hand (${stripeQty})${projectId ? ` on project stripe ${projectId}` : ""}: source cost history is incomplete.`
+        });
+      }
+    }
+
+    // 3. Serial / tracked entity reconciliation (`itemId`, `projectId`, `trackedEntityId`).
+    const itemTracked = trackedByItem.get(item.itemId) ?? [];
+    const trackedOnHandByKey = new Map<string, number>();
+    for (const row of itemTracked) {
+      if (Math.abs(row.quantity) <= EPSILON) continue;
+      const key = `${row.projectId ?? ""}\u0000${row.trackedEntityId}`;
+      trackedOnHandByKey.set(
+        key,
+        round((trackedOnHandByKey.get(key) ?? 0) + row.quantity)
+      );
+      if (row.quantity < -EPSILON) {
+        issues.push({
+          code: "TRACKED_ENTITY_MISMATCH",
+          itemId: item.itemId,
+          projectId: row.projectId,
+          trackedEntityId: row.trackedEntityId,
+          message: `Item ${item.readableId} tracked unit ${row.trackedEntityId} has negative on-hand stock (${round(row.quantity)}) at the cutover date.`
+        });
+      }
+    }
+
+    const stampedQtyByKey = new Map<string, number>();
+    for (const layer of derived.layers) {
+      if (!layer.trackedEntityId) continue;
+      const key = `${layer.projectId ?? ""}\u0000${layer.trackedEntityId}`;
+      stampedQtyByKey.set(
+        key,
+        round((stampedQtyByKey.get(key) ?? 0) + layer.quantity)
+      );
+    }
+
+    for (const [key, stampedQty] of stampedQtyByKey) {
+      const [stripeKey, trackedEntityId] = key.split("\u0000") as [
+        string,
+        string
+      ];
+      const projectId = stripeKey === "" ? null : stripeKey;
+      const onHandQty = trackedOnHandByKey.get(key) ?? 0;
+      if (onHandQty <= EPSILON || stampedQty > onHandQty + EPSILON) {
+        issues.push({
+          code: "TRACKED_ENTITY_MISMATCH",
+          itemId: item.itemId,
+          projectId,
+          trackedEntityId,
+          message: `Item ${item.readableId} preserved layer for tracked unit ${trackedEntityId} (${stampedQty}) does not match pre-cutover on-hand (${onHandQty}).`
+        });
+      } else if (
+        item.itemTrackingType === "Serial" &&
+        !equals(stampedQty, onHandQty)
+      ) {
+        issues.push({
+          code: "TRACKED_ENTITY_MISMATCH",
+          itemId: item.itemId,
+          projectId,
+          trackedEntityId,
+          message: `Serial unit ${trackedEntityId} of item ${item.readableId} has preserved layer quantity ${stampedQty} instead of ${onHandQty}.`
+        });
+      }
+    }
+
+    if (
+      item.itemTrackingType === "Serial" &&
+      importedOpeningLayerItemIds.has(item.itemId)
+    ) {
+      for (const [key, onHandQty] of trackedOnHandByKey) {
+        if (onHandQty <= EPSILON) continue;
+        const [stripeKey, trackedEntityId] = key.split("\u0000") as [
+          string,
+          string
+        ];
+        const stampedQty = stampedQtyByKey.get(key) ?? 0;
+        if (!equals(stampedQty, onHandQty)) {
+          issues.push({
+            code: "TRACKED_ENTITY_MISMATCH",
+            itemId: item.itemId,
+            projectId: stripeKey === "" ? null : stripeKey,
+            trackedEntityId,
+            message: `Imported serial unit ${trackedEntityId} of item ${item.readableId} is missing a matching preserved serial cost layer.`
+          });
+        }
+      }
+    }
+
+    // 4. Reconcile extended cost per item against `getCutoverInventoryValuation`.
+    const expectedItemValue = round(item.value);
+    if (
+      !item.costOverridden &&
+      !overriddenItemIds.has(item.itemId) &&
+      !equals(derived.totalExtendedCost, expectedItemValue)
+    ) {
+      issues.push({
+        code: "VALUATION_MISMATCH",
+        itemId: item.itemId,
+        accountId: item.inventoryAccountId,
+        message: `Item ${item.readableId} preserved cost layers total ${derived.totalExtendedCost}, which disagrees with cutover inventory valuation ${expectedItemValue}.`
+      });
+    }
+
+    preservedLayers.push(...derived.layers);
+    valuationByItem.set(item.itemId, derived.totalExtendedCost);
+    recordAccountCost(item.inventoryAccountId, derived.totalExtendedCost);
+  }
+
+  // 5. Reconcile extended cost by inventory GL account / cost pool against `getCutoverInventoryValuation`.
+  const valuationByAccount = new Map<string, number>();
+  for (const [accountId, costs] of accountCostCollector) {
+    const total = normalizeZero(openingTotal(costs, SCALE));
+    if (Math.abs(total) > EPSILON) {
+      valuationByAccount.set(accountId, total);
+    }
+  }
+  const expectedByAccount = new Map<string, number>(
+    args.valuationAccounts.map((account) => [
+      account.accountId,
+      round(account.value)
+    ])
+  );
+  const allAccounts = new Set([
+    ...valuationByAccount.keys(),
+    ...expectedByAccount.keys()
+  ]);
+  for (const accountId of allAccounts) {
+    const actual = valuationByAccount.get(accountId) ?? 0;
+    const expected = expectedByAccount.get(accountId) ?? 0;
+    if (!equals(actual, expected)) {
+      const hasOverrideOnAccount = overriddenLayeredItems.some(
+        (item) => item.inventoryAccountId === accountId
+      );
+      if (!hasOverrideOnAccount) {
+        issues.push({
+          code: "ACCOUNT_VALUATION_MISMATCH",
+          accountId,
+          message: `Preserved inventory layers on account ${accountId} total ${actual}, which disagrees with cutover inventory valuation ${expected}.`
+        });
+      }
+    }
+  }
+
+  // Non-FIFO/LIFO items (Standard, Average) still open via reset layers split by project stripe.
+  const nonLayeredProjectOnHand = args.stripeOnHand
+    .filter(
+      (row): row is { itemId: string; projectId: string; quantity: number } =>
+        row.projectId !== null &&
+        row.quantity > EPSILON &&
+        !isLayeredMethod(itemById.get(row.itemId)?.costingMethod ?? "")
+    )
+    .map((row) => ({
+      itemId: row.itemId,
+      projectId: row.projectId,
+      quantity: row.quantity
+    }));
+  const resetLayers = splitOpeningLayersByStripe(
+    nonLayeredItems.map((item) => ({
+      itemId: item.itemId,
+      quantity: round(item.quantity),
+      cost: round(item.value)
+    })),
+    nonLayeredProjectOnHand
+  );
+
+  const preservedItemIds = new Set(
+    preservedLayers.map((layer) => layer.itemId)
+  );
+  const preservedChildAdjustmentCount = preservedLayers.reduce(
+    (sum, layer) => sum + layer.children.length,
+    0
+  );
+  const preservedSerialLayerCount = preservedLayers.filter(
+    (layer) => layer.trackedEntityId !== null
+  ).length;
+  const preservedTotalValue = normalizeZero(
+    openingTotal(
+      preservedLayers.map((layer) => layer.extendedCost),
+      SCALE
+    )
+  );
+
+  return {
+    preservedLayers,
+    resetLayers,
+    valuationByItem,
+    valuationByAccount,
+    summary: {
+      preservePreCutoverLayers: true,
+      preservedItemCount: preservedItemIds.size,
+      preservedLayerCount: preservedLayers.length,
+      preservedChildAdjustmentCount,
+      preservedSerialLayerCount,
+      preservedTotalValue,
+      resetItemCount: nonLayeredItems.length,
+      overriddenLayeredItemIds: overriddenLayeredItems.map(
+        (item) => item.itemId
+      ),
+      importedOpeningLayerItemIds: importedLayeredItems.map(
+        (item) => item.itemId
+      )
+    },
+    issues
+  };
+}
+
+/** Formats preserved inventory cutover blockers into one actionable refusal message. */
+export function formatPreservedInventoryIssues(
+  issues: readonly PreservedInventoryIssue[]
+): string {
+  if (issues.length === 0) return "";
+  if (issues.length === 1) return issues[0]!.message;
+  return `Cannot activate accounting with the current inventory layer preservation state: ${issues.map((issue) => issue.message).join(" ")}`;
+}
+
+/**
+ * Verifies the inventory valuation totals bound to activation confirmation
+ * against the locked live valuation. Returns null when matched, or a refusal
+ * reason when stale or changed under lock.
+ */
+export function validateExpectedInventoryConfirmation(args: {
+  preservePreCutoverLayers: boolean;
+  actualTotal: number;
+  actualAccounts: readonly { accountId: string; value: number }[];
+  expectedInventoryTotal?: number;
+  expectedInventoryByAccount?: Readonly<Record<string, number>>;
+}): string | null {
+  const modeLabel = args.preservePreCutoverLayers
+    ? "preservePreCutoverLayers=true"
+    : "preservePreCutoverLayers=false";
+  if (args.expectedInventoryTotal !== undefined) {
+    if (!Number.isFinite(args.expectedInventoryTotal)) {
+      return `Invalid expected inventory total for activation (${modeLabel}).`;
+    }
+    const expected = round(args.expectedInventoryTotal);
+    const actual = round(args.actualTotal);
+    if (!equals(actual, expected)) {
+      return `Inventory valuation changed before activation (expected ${expected}, current ${actual} under ${modeLabel}). Refresh and confirm again.`;
+    }
+  }
+  if (args.expectedInventoryByAccount !== undefined) {
+    const actualByAccount = new Map<string, number>(
+      args.actualAccounts.map((row) => [row.accountId, round(row.value)])
+    );
+    const allAccountIds = new Set([
+      ...actualByAccount.keys(),
+      ...Object.keys(args.expectedInventoryByAccount)
+    ]);
+    for (const accountId of allAccountIds) {
+      const rawExpected = args.expectedInventoryByAccount[accountId] ?? 0;
+      if (!Number.isFinite(rawExpected)) {
+        return `Invalid expected inventory balance for account ${accountId} (${modeLabel}).`;
+      }
+      const expected = round(rawExpected);
+      const actual = actualByAccount.get(accountId) ?? 0;
+      if (!equals(actual, expected)) {
+        return `Inventory valuation changed before activation on account ${accountId} (expected ${expected}, current ${actual} under ${modeLabel}). Refresh and confirm again.`;
+      }
+    }
+  }
+  return null;
+}
+
 /** A layer with its adjustments, or a negative quantity that relieved stock. */
 export type LayerBeforeCutover = {
   quantity: number;
@@ -998,22 +2203,30 @@ export type RecostOutbound = {
   trackedEntityIds: readonly string[];
 };
 
+/** A child adjustment attached chronologically to an existing layer during replay. */
+export type RecostChildAttachment = {
+  parentLayerId: string;
+  itemId: string;
+  child: ReliefChild;
+};
+
 /** The re-cost's ledger, in order: the opening layers first, then every
- *  inbound layer and outbound movement after the cutover as it was posted.
- *  A layer with `costOf` takes its cost from that outbound movement (stock
- *  moved at cost between pools, see `ReliefEvent`). */
+ *  inbound layer, chronological child adjustment, and outbound movement after
+ *  the cutover as it was posted. A layer with `costOf` takes its cost from
+ *  that outbound movement (stock moved at cost between pools, see `ReliefEvent`). */
 export type RecostEvent =
   | { layer: RecostLayer; costOf?: string }
+  | { child: RecostChildAttachment }
   | { outbound: RecostOutbound };
 
 /**
  * Re-costs the outbound movements dated on or after the cutover against the
- * reset layers: the events run in order, each outbound movement relieving the
- * layers open at that point as `calculateCOGS` relieves them
- * (`replayReliefs`). Only FIFO and LIFO items relieve layers; the caller
- * passes those only, as Standard and Average cost from `itemCost`. Returns
- * each movement's new cost and its difference from the stored one, and the
- * remaining quantity of every layer and child.
+ * opening layers (reset or preserved): the events run in order, each outbound
+ * movement relieving the layers open at that point as `calculateCOGS` relieves
+ * them (`replayReliefs` / `relieveLayers`). Only FIFO and LIFO items relieve
+ * layers; the caller passes those only, as Standard and Average cost from
+ * `itemCost`. Returns each movement's new cost and its difference from the
+ * stored one, and the remaining quantity of every layer and child.
  */
 export function recostOutbound(
   events: readonly RecostEvent[],
@@ -1028,26 +2241,148 @@ export function recostOutbound(
   const outbound = events.flatMap((event) =>
     "outbound" in event ? [event.outbound] : []
   );
-  const { costByKey, remainingById, layerCostById } = replayReliefs({
-    events: events.map((event): ReliefEvent =>
-      "layer" in event
-        ? {
+  const hasChronologicalChildren = events.some((event) => "child" in event);
+  if (!hasChronologicalChildren) {
+    const { costByKey, remainingById, layerCostById } = replayReliefs({
+      events: events.map((event): ReliefEvent => {
+        if ("layer" in event) {
+          return {
             kind: "layer",
             itemId: event.layer.itemId,
             layer: event.layer,
             costOf: event.costOf
-          }
-        : {
+          };
+        }
+        if ("outbound" in event) {
+          return {
             kind: "relief",
             key: event.outbound.costLedgerId,
             itemId: event.outbound.itemId,
             quantity: event.outbound.quantity,
             trackedEntityIds: event.outbound.trackedEntityIds
-          }
-    ),
-    methodByItem,
-    fallbackUnitCostByItem
-  });
+          };
+        }
+        throw new Error("Unexpected child event");
+      }),
+      methodByItem,
+      fallbackUnitCostByItem
+    });
+    return {
+      movements: outbound.map((movement) => {
+        const newCost = costByKey.get(movement.costLedgerId) ?? 0;
+        return {
+          costLedgerId: movement.costLedgerId,
+          newCost,
+          delta: round(newCost - movement.cost)
+        };
+      }),
+      remainingById,
+      layerCostById
+    };
+  }
+
+  // Chronological replay with mid-stream child adjustments: identical relief
+  // order and arithmetic to `replayReliefs`, using `relieveLayers`.
+  const open = new Map<string, ReliefLayer[]>();
+  const layerById = new Map<string, ReliefLayer>();
+  const costByKey = new Map<string, number>();
+  const quantityByKey = new Map<string, number>();
+  const remainingById = new Map<string, number>();
+  const layerCostById = new Map<string, number>();
+
+  for (const event of events) {
+    if ("layer" in event) {
+      const layer: ReliefLayer = {
+        ...event.layer,
+        children: event.layer.children.map((child) => ({ ...child }))
+      };
+      if (event.costOf !== undefined) {
+        const reliefCost = costByKey.get(event.costOf);
+        const reliefQuantity = quantityByKey.get(event.costOf);
+        if (reliefCost === undefined || !reliefQuantity) {
+          throw new Error(
+            `Layer ${layer.id} takes its cost from relief ${event.costOf}, which has not run`
+          );
+        }
+        layer.cost = round((reliefCost * layer.quantity) / reliefQuantity);
+        layerCostById.set(layer.id, layer.cost);
+      }
+      const layers = open.get(event.layer.itemId) ?? [];
+      const { postingDate } = layer;
+      const index = postingDate
+        ? layers.findLastIndex(
+            (other) => (other.postingDate ?? "") <= postingDate
+          ) + 1
+        : layers.length;
+      layers.splice(index, 0, layer);
+      open.set(event.layer.itemId, layers);
+      layerById.set(layer.id, layer);
+      remainingById.set(layer.id, layer.remainingQuantity);
+      for (const child of layer.children) {
+        remainingById.set(child.id, child.remainingQuantity);
+      }
+      continue;
+    }
+
+    if ("child" in event) {
+      const parent = layerById.get(event.child.parentLayerId);
+      if (!parent) {
+        throw new Error(
+          `Cost adjustment ${event.child.child.id} references layer ${event.child.parentLayerId}, which is not open`
+        );
+      }
+      const childCopy: ReliefChild = { ...event.child.child };
+      parent.children.push(childCopy);
+      remainingById.set(childCopy.id, childCopy.remainingQuantity);
+      continue;
+    }
+
+    const method = methodByItem.get(event.outbound.itemId);
+    const fallbackUnitCost = fallbackUnitCostByItem.get(event.outbound.itemId);
+    if (!method || fallbackUnitCost === undefined) {
+      throw new Error(
+        `Item ${event.outbound.itemId} has no costing method or unit cost to relieve its layers`
+      );
+    }
+    const layers = open.get(event.outbound.itemId) ?? [];
+    const result = relieveLayers(
+      layers,
+      method,
+      {
+        quantity: event.outbound.quantity,
+        trackedEntityIds: event.outbound.trackedEntityIds
+      },
+      fallbackUnitCost
+    );
+    costByKey.set(event.outbound.costLedgerId, round(result.totalCost));
+    quantityByKey.set(event.outbound.costLedgerId, event.outbound.quantity);
+    for (const layer of layers) {
+      const layerRemaining = result.remaining.get(layer.id);
+      if (layerRemaining !== undefined) {
+        layer.remainingQuantity = layerRemaining;
+      }
+      for (const child of layer.children) {
+        const childRemaining = result.remaining.get(child.id);
+        if (childRemaining !== undefined) {
+          child.remainingQuantity = childRemaining;
+        }
+      }
+    }
+    for (const [id, quantity] of result.remaining) {
+      remainingById.set(id, quantity);
+    }
+    if (result.remaining.size > 0) {
+      open.set(
+        event.outbound.itemId,
+        layers.filter((layer) => layer.remainingQuantity > EPSILON)
+      );
+    }
+  }
+
+  for (const [id, quantity] of remainingById) {
+    remainingById.set(id, round(quantity));
+  }
+
   return {
     movements: outbound.map((movement) => {
       const newCost = costByKey.get(movement.costLedgerId) ?? 0;

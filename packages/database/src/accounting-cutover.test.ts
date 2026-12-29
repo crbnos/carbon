@@ -10,8 +10,10 @@ import {
   collectControlAccountIds,
   controlAccountDifferenceAtScale,
   dayBeforeCutover,
+  derivePreCutoverCostLayers,
   evaluateControlAccountAssertions,
   formatControlReconciliationError,
+  formatPreservedInventoryIssues,
   isIgnorableOpenItem,
   isMigrationClearingZero,
   MIGRATION_CLEARING_DESCRIPTION,
@@ -22,13 +24,16 @@ import {
   type OpenItem,
   type OpeningJournalLine,
   planInventoryReset,
+  planPreservedInventoryCutover,
+  type PreCutoverCostLayerInput,
   type RecostEvent,
   type RecostLayer,
   recostOutbound,
   splitOpeningLayersByStripe,
   type TrialBalanceLine,
   unitCostAtCutover,
-  validateBankOpeningTieOut
+  validateBankOpeningTieOut,
+  validateExpectedInventoryConfirmation
 } from "./accounting-cutover.ts";
 
 const AR = "acct-ar";
@@ -1011,5 +1016,472 @@ describe("independent per-control-account reconciliation (M1)", () => {
     expect(controlAccountDifferenceAtScale(1001, 1000, 0)).toBe(1);
     expect(controlAccountDifferenceAtScale(100.001, 100, 3)).toBe(0.001);
     expect(controlAccountDifferenceAtScale(100, 100.004, 2)).toBe(0);
+  });
+});
+
+describe("derivePreCutoverCostLayers & planPreservedInventoryCutover (M2)", () => {
+  const preLayer = (
+    overrides: Partial<PreCutoverCostLayerInput> & {
+      id: string;
+      quantity: number;
+      cost: number;
+    }
+  ): PreCutoverCostLayerInput => ({
+    itemId: "part-1",
+    projectId: null,
+    trackedEntityId: null,
+    postingDate: "2026-11-30",
+    createdAt: "2026-11-30T10:00:00.000000Z",
+    entryNumber: 1,
+    ...overrides
+  });
+
+  it("derives exact FIFO and LIFO remaining tiers across partial pre-cutover relief and same-day ties", () => {
+    const layers = [
+      preLayer({
+        id: "old",
+        quantity: 5,
+        cost: 40,
+        postingDate: "2026-11-30",
+        createdAt: "2026-11-30T10:00:00.000000Z",
+        entryNumber: 1
+      }),
+      preLayer({
+        id: "new",
+        quantity: 5,
+        cost: 60,
+        postingDate: "2026-11-30",
+        createdAt: "2026-11-30T10:00:05.000000Z",
+        entryNumber: 2
+      })
+    ];
+    const reliefs = [
+      {
+        id: "rel-1",
+        itemId: "part-1",
+        projectId: null,
+        postingDate: "2026-11-30",
+        createdAt: "2026-11-30T11:00:00.000000Z",
+        entryNumber: 3,
+        quantity: 2,
+        trackedEntityIds: []
+      }
+    ];
+
+    const fifo = derivePreCutoverCostLayers({
+      itemId: "part-1",
+      costingMethod: "FIFO",
+      layers,
+      children: [],
+      reliefs,
+      fallbackUnitCost: 10
+    });
+    expect(fifo.issues).toEqual([]);
+    expect(fifo.totalQuantity).toBe(8);
+    expect(fifo.totalExtendedCost).toBe(84);
+    expect(
+      fifo.layers.map((l) => ({
+        id: l.sourceLayerId,
+        qty: l.quantity,
+        cost: l.cost,
+        intraDayIndex: l.intraDayIndex
+      }))
+    ).toEqual([
+      { id: "old", qty: 3, cost: 24, intraDayIndex: 0 },
+      { id: "new", qty: 5, cost: 60, intraDayIndex: 1 }
+    ]);
+
+    const lifo = derivePreCutoverCostLayers({
+      itemId: "part-1",
+      costingMethod: "LIFO",
+      layers,
+      children: [],
+      reliefs,
+      fallbackUnitCost: 10
+    });
+    expect(lifo.issues).toEqual([]);
+    expect(lifo.totalQuantity).toBe(8);
+    expect(lifo.totalExtendedCost).toBe(76);
+    expect(
+      lifo.layers.map((l) => ({
+        id: l.sourceLayerId,
+        qty: l.quantity,
+        cost: l.cost,
+        intraDayIndex: l.intraDayIndex
+      }))
+    ).toEqual([
+      { id: "old", qty: 5, cost: 40, intraDayIndex: 0 },
+      { id: "new", qty: 3, cost: 36, intraDayIndex: 1 }
+    ]);
+  });
+
+  it("orders imported same-day ties deterministically by explicit sourceOrder and rejects ambiguous ties", () => {
+    const importedOrdered = derivePreCutoverCostLayers({
+      itemId: "part-1",
+      costingMethod: "FIFO",
+      layers: [
+        preLayer({
+          id: "second",
+          quantity: 5,
+          cost: 60,
+          createdAt: "2026-11-30T10:00:00.000000Z",
+          entryNumber: 1,
+          sourceOrder: 2,
+          isImportedOpeningLayer: true
+        }),
+        preLayer({
+          id: "first",
+          quantity: 5,
+          cost: 40,
+          createdAt: "2026-11-30T10:00:00.000000Z",
+          entryNumber: 2,
+          sourceOrder: 1,
+          isImportedOpeningLayer: true
+        })
+      ],
+      children: [],
+      reliefs: [],
+      fallbackUnitCost: 10
+    });
+    expect(importedOrdered.issues).toEqual([]);
+    expect(
+      importedOrdered.layers.map((l) => [l.sourceLayerId, l.intraDayIndex])
+    ).toEqual([
+      ["first", 0],
+      ["second", 1]
+    ]);
+
+    // Same postingDate, identical createdAt, differing costs, no sourceOrder -> ambiguous.
+    const ambiguousTimestamp = derivePreCutoverCostLayers({
+      itemId: "part-1",
+      costingMethod: "FIFO",
+      layers: [
+        preLayer({
+          id: "a",
+          quantity: 5,
+          cost: 40,
+          createdAt: "2026-11-30T10:00:00.000000Z",
+          entryNumber: 1
+        }),
+        preLayer({
+          id: "b",
+          quantity: 5,
+          cost: 60,
+          createdAt: "2026-11-30T10:00:00.000000Z",
+          entryNumber: 2
+        })
+      ],
+      children: [],
+      reliefs: [],
+      fallbackUnitCost: 10
+    });
+    expect(ambiguousTimestamp.issues.map((i) => i.code)).toEqual([
+      "AMBIGUOUS_LAYER_ORDERING"
+    ]);
+
+    // Duplicate sourceOrder -> ambiguous.
+    const duplicateSourceOrder = derivePreCutoverCostLayers({
+      itemId: "part-1",
+      costingMethod: "FIFO",
+      layers: [
+        preLayer({ id: "a", quantity: 5, cost: 40, sourceOrder: 1 }),
+        preLayer({ id: "b", quantity: 5, cost: 60, sourceOrder: 1 })
+      ],
+      children: [],
+      reliefs: [],
+      fallbackUnitCost: 10
+    });
+    expect(duplicateSourceOrder.issues.map((i) => i.code)).toEqual([
+      "AMBIGUOUS_LAYER_ORDERING"
+    ]);
+
+    // Distinct serials on the same timestamp are unambiguous via specific identification.
+    const distinctSerials = derivePreCutoverCostLayers({
+      itemId: "serial-1",
+      costingMethod: "FIFO",
+      layers: [
+        preLayer({
+          id: "s1",
+          itemId: "serial-1",
+          trackedEntityId: "sn-1",
+          quantity: 1,
+          cost: 100,
+          createdAt: "2026-11-30T10:00:00.000000Z",
+          entryNumber: 1
+        }),
+        preLayer({
+          id: "s2",
+          itemId: "serial-1",
+          trackedEntityId: "sn-2",
+          quantity: 1,
+          cost: 250,
+          createdAt: "2026-11-30T10:00:00.000000Z",
+          entryNumber: 2
+        })
+      ],
+      children: [],
+      reliefs: [],
+      fallbackUnitCost: 100
+    });
+    expect(distinctSerials.issues).toEqual([]);
+    expect(distinctSerials.totalExtendedCost).toBe(350);
+  });
+
+  it("replays pre-cutover child invoice adjustments chronologically without over-consuming later write-ups", () => {
+    // Receive 5 @ $8 ($40), ship 2 (3 left), then invoice adds +$6 on the 3 remaining units (+$2/unit),
+    // then ship 1 more before cutover -> 2 units remain: $16 base + $4 child = $20!
+    const derived = derivePreCutoverCostLayers({
+      itemId: "part-1",
+      costingMethod: "FIFO",
+      layers: [
+        preLayer({
+          id: "l1",
+          quantity: 5,
+          cost: 40,
+          postingDate: "2026-11-20",
+          createdAt: "2026-11-20T10:00:00.000000Z",
+          entryNumber: 1
+        })
+      ],
+      children: [
+        {
+          id: "c1",
+          appliesToCostLedgerId: "l1",
+          itemId: "part-1",
+          projectId: null,
+          postingDate: "2026-11-25",
+          createdAt: "2026-11-25T10:00:00.000000Z",
+          entryNumber: 3,
+          quantity: 3,
+          cost: 6
+        }
+      ],
+      reliefs: [
+        {
+          id: "r1",
+          itemId: "part-1",
+          projectId: null,
+          postingDate: "2026-11-22",
+          createdAt: "2026-11-22T10:00:00.000000Z",
+          entryNumber: 2,
+          quantity: 2,
+          trackedEntityIds: []
+        },
+        {
+          id: "r2",
+          itemId: "part-1",
+          projectId: null,
+          postingDate: "2026-11-28",
+          createdAt: "2026-11-28T10:00:00.000000Z",
+          entryNumber: 4,
+          quantity: 1,
+          trackedEntityIds: []
+        }
+      ],
+      fallbackUnitCost: 8
+    });
+    expect(derived.issues).toEqual([]);
+    expect(derived.totalQuantity).toBe(2);
+    expect(derived.totalExtendedCost).toBe(20);
+    expect(derived.layers[0]).toMatchObject({
+      sourceLayerId: "l1",
+      quantity: 2,
+      cost: 16,
+      extendedCost: 20
+    });
+    expect(derived.layers[0]!.children).toEqual([
+      expect.objectContaining({
+        sourceChildId: "c1",
+        quantity: 2,
+        cost: 4
+      })
+    ]);
+  });
+
+  it("supports chronological child adjustment attachment during recostOutbound replay", () => {
+    const result = recostOutbound(
+      [
+        {
+          layer: {
+            id: "open-1",
+            itemId: "part-1",
+            postingDate: "2026-11-30",
+            quantity: 5,
+            cost: 40,
+            remainingQuantity: 5,
+            trackedEntityId: null,
+            children: []
+          }
+        },
+        {
+          outbound: {
+            costLedgerId: "ship-before-inv",
+            itemId: "part-1",
+            quantity: 2,
+            cost: 16,
+            trackedEntityIds: []
+          }
+        },
+        {
+          child: {
+            parentLayerId: "open-1",
+            itemId: "part-1",
+            child: {
+              id: "post-inv-adj",
+              quantity: 3,
+              cost: 6,
+              remainingQuantity: 3
+            }
+          }
+        },
+        {
+          outbound: {
+            costLedgerId: "ship-after-inv",
+            itemId: "part-1",
+            quantity: 2,
+            cost: 16,
+            trackedEntityIds: []
+          }
+        }
+      ],
+      new Map([["part-1", "FIFO"]]),
+      new Map([["part-1", 8]])
+    );
+    expect(result.movements).toEqual([
+      { costLedgerId: "ship-before-inv", newCost: 16, delta: 0 },
+      { costLedgerId: "ship-after-inv", newCost: 20, delta: 4 }
+    ]);
+    expect(result.remainingById.get("open-1")).toBe(1);
+    expect(result.remainingById.get("post-inv-adj")).toBe(1);
+  });
+
+  it("enforces overrides, imported layer requirements, independent location reconciliation, and confirmation totals", () => {
+    const derived = derivePreCutoverCostLayers({
+      itemId: "part-1",
+      itemLabel: "PART-1",
+      costingMethod: "FIFO",
+      layers: [
+        preLayer({
+          id: "l1",
+          quantity: 5,
+          cost: 40,
+          createdAt: "2026-11-29T10:00:00.000000Z"
+        }),
+        preLayer({
+          id: "l2",
+          quantity: 5,
+          cost: 60,
+          createdAt: "2026-11-30T10:00:00.000000Z"
+        })
+      ],
+      children: [],
+      reliefs: [],
+      fallbackUnitCost: 10
+    });
+    const baseInput = {
+      preservePreCutoverLayers: true,
+      inventoryItems: [
+        {
+          itemId: "part-1",
+          readableId: "PART-1",
+          name: "Part 1",
+          costingMethod: "FIFO",
+          itemTrackingType: "Inventory",
+          quantity: 10,
+          unitCost: 10,
+          value: 100,
+          costOverridden: false,
+          inventoryAccountId: "acct-inv"
+        }
+      ],
+      valuationAccounts: [{ accountId: "acct-inv", value: 100 }],
+      stripeOnHand: [{ itemId: "part-1", projectId: null, quantity: 10 }],
+      locationOnHand: [
+        { itemId: "part-1", locationId: "loc-1", projectId: null, quantity: 6 },
+        { itemId: "part-1", locationId: "loc-2", projectId: null, quantity: 4 }
+      ],
+      trackedEntityOnHand: [],
+      derivedByItem: new Map([["part-1", derived]])
+    };
+
+    const clean = planPreservedInventoryCutover(baseInput);
+    expect(clean.issues).toEqual([]);
+    expect(clean.preservedLayers).toHaveLength(2);
+    expect(clean.summary.preservedTotalValue).toBe(100);
+
+    // Manual override contradicts preservePreCutoverLayers: true.
+    const overridden = planPreservedInventoryCutover({
+      ...baseInput,
+      inventoryItems: [
+        {
+          ...baseInput.inventoryItems[0]!,
+          unitCost: 7,
+          value: 70,
+          costOverridden: true
+        }
+      ],
+      valuationAccounts: [{ accountId: "acct-inv", value: 70 }],
+      overriddenItemIds: new Set(["part-1"])
+    });
+    expect(overridden.issues.map((i) => i.code)).toContain(
+      "CONTRADICTORY_ITEM_COST_OVERRIDE"
+    );
+    expect(formatPreservedInventoryIssues(overridden.issues)).toContain(
+      "PART-1"
+    );
+
+    // Imported historical layers require preservePreCutoverLayers: true.
+    const importedWithoutPreserve = planPreservedInventoryCutover({
+      ...baseInput,
+      preservePreCutoverLayers: false,
+      importedOpeningLayerItemIds: new Set(["part-1"])
+    });
+    expect(importedWithoutPreserve.issues.map((i) => i.code)).toEqual([
+      "PRESERVATION_REQUIRED_FOR_IMPORTED_LAYERS"
+    ]);
+
+    // Physical locations netting +15 and -5 to +10 must be rejected independently.
+    const negativeLocation = planPreservedInventoryCutover({
+      ...baseInput,
+      locationOnHand: [
+        {
+          itemId: "part-1",
+          locationId: "loc-1",
+          projectId: null,
+          quantity: 15
+        },
+        { itemId: "part-1", locationId: "loc-2", projectId: null, quantity: -5 }
+      ]
+    });
+    expect(negativeLocation.issues.map((i) => i.code)).toContain(
+      "NEGATIVE_LOCATION_STOCK"
+    );
+
+    // Confirmation binding verifies both total and per-account inventory totals.
+    expect(
+      validateExpectedInventoryConfirmation({
+        preservePreCutoverLayers: true,
+        actualTotal: 100,
+        actualAccounts: [{ accountId: "acct-inv", value: 100 }],
+        expectedInventoryTotal: 100,
+        expectedInventoryByAccount: { "acct-inv": 100 }
+      })
+    ).toBeNull();
+    expect(
+      validateExpectedInventoryConfirmation({
+        preservePreCutoverLayers: true,
+        actualTotal: 120,
+        actualAccounts: [{ accountId: "acct-inv", value: 120 }],
+        expectedInventoryTotal: 100
+      })
+    ).toContain("preservePreCutoverLayers=true");
+    expect(
+      validateExpectedInventoryConfirmation({
+        preservePreCutoverLayers: true,
+        actualTotal: 100,
+        actualAccounts: [{ accountId: "acct-inv", value: 100 }],
+        expectedInventoryByAccount: { "acct-inv": 90, "acct-fg": 10 }
+      })
+    ).toContain("acct-inv");
   });
 });

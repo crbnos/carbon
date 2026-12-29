@@ -24,8 +24,10 @@ export {
 export {
   type CutoverInventoryAccountValue,
   type CutoverInventoryItem,
+  type CutoverInventoryPlan,
   type CutoverInventoryValuedItem,
   getCutoverInventory,
+  getCutoverInventoryPlan,
   getCutoverInventoryValuation,
   setCutoverItemCost
 } from "./accounting-cutover/inventory";

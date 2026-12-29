@@ -50,14 +50,17 @@ import {
   ACTIVATION_CUTOVER_PARAM,
   buildBankOpeningOpenItems,
   buildOpeningJournalLines,
-  validateBankOpeningTieOut,
+  formatPreservedInventoryIssues,
   isMigrationClearingZero,
   MIGRATION_CLEARING_ACCOUNT_CLASS,
   type OpenItem,
   planInventoryReset,
+  type PreservedInventoryCutoverPlan,
   type RecostEvent,
   recostOutbound,
-  splitOpeningLayersByStripe
+  splitOpeningLayersByStripe,
+  validateBankOpeningTieOut,
+  validateExpectedInventoryConfirmation
 } from "@carbon/database/accounting-cutover";
 import {
   ACCOUNTING_ALREADY_SET_UP,
@@ -65,7 +68,8 @@ import {
   cutoverDateReason,
   dayBeforeCutover,
   getActivationReadiness,
-  getCutoverInventory,
+  type getCutoverInventory,
+  getCutoverInventoryPlan,
   getMigrationClearing
 } from "@carbon/database/accounting-cutover-reads";
 import {
@@ -25314,27 +25318,51 @@ function poolKey(itemId: string, projectId: string | null): string {
   return projectId ? `${itemId}\u0000${projectId}` : itemId;
 }
 
+/** Re-points post-cutover child adjustments onto newly inserted preserved opening layers. */
+async function repointCostLedgerParent(
+  trx: KyselyTx,
+  companyId: string,
+  rows: [id: string, parentId: string][]
+) {
+  for (const chunk of chunkArray(rows, ROWS_PER_STATEMENT)) {
+    const updated = await sql<{ id: string }>`
+      UPDATE "costLedger" AS c
+      SET "appliesToCostLedgerId" = v."parentId"
+      FROM (VALUES ${sql.join(
+        chunk.map(([id, parentId]) => sql`(${id}::text, ${parentId}::text)`)
+      )}) AS v("id", "parentId")
+      WHERE c."id" = v."id"
+        AND c."companyId" = ${companyId}
+        AND c."adjustment" = true
+      RETURNING c."id"
+    `.execute(trx);
+    if (updated.rows.length !== chunk.length) {
+      throw new ConflictError({
+        message:
+          "A post-cutover cost adjustment changed while preserving opening inventory layers. Refresh and try again."
+      });
+    }
+  }
+}
+
 /**
- * Closes the cost layers dated before the cutover and opens one layer per
- * item and stock stripe at the reviewed unit cost
- * (`splitOpeningLayersByStripe`). Then re-costs every outbound movement of a
- * FIFO or LIFO item dated on or after the cutover: the opening layer and
- * every layer and movement after it run again in the order they were posted
- * (`recostOutbound`), each movement relieving the layers open then as
- * `calculateCOGS` does, with its serial units and the layers' invoice
- * write-ups. Each document's difference is booked as a Provisional "Cutover
- * recost" journal between the accounts its own posting used. Standard and
- * Average items cost from `itemCost`, not layers, so their movements keep
- * their cost. A serial recost (`costLedgerType` "Revaluation") keeps its
- * cost: it relieves the layers in the run, but the account its difference
- * was booked against is not stored, so it is not re-costed.
+ * Closes the cost layers dated before the cutover and opens either:
+ * - in legacy reset mode (`preservePreCutoverLayers: false`, default): one
+ *   opening layer per item and stock stripe at the reviewed unit cost
+ *   (`splitOpeningLayersByStripe`), or
+ * - in preservation mode (`preservePreCutoverLayers: true`): every surviving
+ *   `< cutoverDate` FIFO/LIFO/serial cost tier and its surviving pre-cutover
+ *   child adjustments derived from original movements, adjustments, voids and
+ *   pre-cutover reliefs (never from live `remainingQuantity`), constructed
+ *   before closing superseded pre-cutover rows, with deterministic ascending
+ *   `createdAt` ordering across same-day ties and retained source IDs.
  *
- * Each stock stripe is its own pool, as `calculateCOGS` relieves it. A
- * project stock Transfer or Borrow moves stock at cost between two stripes
- * of one inventory account: the layer it opens takes the re-costed cost of
- * the stock it drew, and it books no journal. A Payback whose cost changes
- * is refused: its lender layers, variance journal and Payback Variance
- * ledger row would all have to move with it.
+ * Then re-costs every outbound movement of a FIFO or LIFO item dated on or
+ * after the cutover exactly once through `recostOutbound`, matching live
+ * relief order (`calculateCOGS` / `relieveLayers`), including serial units,
+ * pre-cutover and post-cutover invoice write-ups, and project stock transfer
+ * chains. Each document's difference is booked as a Provisional "Cutover
+ * recost" journal between the accounts its own posting used.
  */
 export async function resetAndRecostInventory(
   trx: KyselyTx,
@@ -25344,7 +25372,9 @@ export async function resetAndRecostInventory(
     cutoverDate,
     companyGroupId,
     inventory,
-    defaults
+    defaults,
+    preservePreCutoverLayers = false,
+    preservedPlan
   }: {
     companyId: string;
     userId: string;
@@ -25352,56 +25382,62 @@ export async function resetAndRecostInventory(
     companyGroupId: string;
     inventory: Awaited<ReturnType<typeof getCutoverInventory>>;
     defaults: AccountDefaults;
+    preservePreCutoverLayers?: boolean;
+    preservedPlan?: PreservedInventoryCutoverPlan;
   }
 ) {
-  // The layers before the cutover close, their invoice write-ups with them.
-  const openBefore = trx
-    .selectFrom("costLedger")
-    .select("id")
-    .where("companyId", "=", companyId)
-    .where(isCostLayer)
-    .where("postingDate", "<", cutoverDate)
-    .where("remainingQuantity", ">", 0);
-  await trx
-    .updateTable("costLedger")
-    .set({ remainingQuantity: 0 })
-    .where("companyId", "=", companyId)
-    .where("remainingQuantity", ">", 0)
-    .where((eb) =>
-      eb.or([
-        eb("id", "in", openBefore),
-        eb("appliesToCostLedgerId", "in", openBefore)
+  // Construct the opening layer plan BEFORE closing superseded pre-cutover
+  // layers so pre-cutover history is derived strictly from `< cutoverDate`
+  // movements, child adjustments, voids, and pre-cutover reliefs.
+  let activePreservedPlan: PreservedInventoryCutoverPlan | null = null;
+  let openingLayers: ReturnType<typeof splitOpeningLayersByStripe> = [];
+
+  if (preservePreCutoverLayers) {
+    activePreservedPlan =
+      preservedPlan ??
+      (
+        await getCutoverInventoryPlan(trx, {
+          companyId,
+          cutoverDate,
+          preservePreCutoverLayers: true
+        })
+      ).plan;
+    if (activePreservedPlan.issues.length > 0) {
+      throw new ValidationError({
+        message: formatPreservedInventoryIssues(activePreservedPlan.issues)
+      });
+    }
+    openingLayers = activePreservedPlan.resetLayers;
+  } else {
+    // Project stock at the cutover, per item and stripe.
+    const projectOnHand = await trx
+      .selectFrom("itemLedger")
+      .select([
+        "itemId",
+        "projectId",
+        sql<number>`sum("quantity")`.as("quantity")
       ])
-    )
-    .execute();
-  // Project stock at the cutover, per item and stripe.
-  const projectOnHand = await trx
-    .selectFrom("itemLedger")
-    .select([
-      "itemId",
-      "projectId",
-      sql<number>`sum("quantity")`.as("quantity")
-    ])
-    .where("companyId", "=", companyId)
-    .where("postingDate", "<", cutoverDate)
-    .where("projectId", "is not", null)
-    .groupBy(["itemId", "projectId"])
-    .having(sql`sum("quantity")`, ">", 0)
-    .execute();
-  const openingLayers = splitOpeningLayersByStripe(
-    planInventoryReset(
-      inventory.map((item) => ({
-        itemId: item.itemId,
-        quantity: item.quantity
-      })),
-      new Map(inventory.map((item) => [item.itemId, item.unitCost]))
-    ),
-    projectOnHand.map((row) => ({
-      itemId: row.itemId,
-      projectId: row.projectId!,
-      quantity: Number(row.quantity)
-    }))
-  );
+      .where("companyId", "=", companyId)
+      .where("postingDate", "<", cutoverDate)
+      .where("projectId", "is not", null)
+      .groupBy(["itemId", "projectId"])
+      .having(sql`sum("quantity")`, ">", 0)
+      .execute();
+    openingLayers = splitOpeningLayersByStripe(
+      planInventoryReset(
+        inventory.map((item) => ({
+          itemId: item.itemId,
+          quantity: item.quantity
+        })),
+        new Map(inventory.map((item) => [item.itemId, item.unitCost]))
+      ),
+      projectOnHand.map((row) => ({
+        itemId: row.itemId,
+        projectId: row.projectId!,
+        quantity: Number(row.quantity)
+      }))
+    );
+  }
 
   // Replay movements in the order they were posted. A backdated layer
   // changes the order of stock available only from the moment it was posted.
@@ -25435,36 +25471,76 @@ export async function resetAndRecostInventory(
           "costLedgerType",
           "documentType",
           "documentId",
-          "postingDate",
+          sql<string>`"postingDate"::text`.as("postingDate"),
+          sql<string>`to_char("createdAt" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as(
+            "createdAt"
+          ),
+          "entryNumber",
           "projectId"
         ])
         .where((eb) => eb.or([isCostLayer(eb), isCostRelief(eb)]))
         .orderBy("createdAt")
         .orderBy("entryNumber")
+        .orderBy("id")
         .execute(),
     () =>
-      trx
-        .selectFrom("costLedger")
-        .select([
-          "id",
-          "appliesToCostLedgerId",
-          "quantity",
-          "cost",
-          "remainingQuantity"
-        ])
-        .where("companyId", "=", companyId)
-        .where(
-          "appliesToCostLedgerId",
-          "in",
-          afterCutover.select("id").where(isCostLayer)
-        )
-        .orderBy("createdAt")
-        .execute(),
+      preservePreCutoverLayers
+        ? trx
+            .selectFrom("costLedger")
+            .select([
+              "id",
+              "itemId",
+              "projectId",
+              "appliesToCostLedgerId",
+              "quantity",
+              "cost",
+              "remainingQuantity",
+              sql<string>`"postingDate"::text`.as("postingDate"),
+              sql<string>`to_char("createdAt" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as(
+                "createdAt"
+              ),
+              "entryNumber"
+            ])
+            .where("companyId", "=", companyId)
+            .where("adjustment", "=", true)
+            .where("appliesToCostLedgerId", "is not", null)
+            .where("postingDate", ">=", cutoverDate)
+            .where("itemId", "in", layeredItems)
+            .orderBy("createdAt")
+            .orderBy("entryNumber")
+            .orderBy("id")
+            .execute()
+        : trx
+            .selectFrom("costLedger")
+            .select([
+              "id",
+              "itemId",
+              "projectId",
+              "appliesToCostLedgerId",
+              "quantity",
+              "cost",
+              "remainingQuantity",
+              sql<string>`"postingDate"::text`.as("postingDate"),
+              sql<string>`to_char("createdAt" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as(
+                "createdAt"
+              ),
+              "entryNumber"
+            ])
+            .where("companyId", "=", companyId)
+            .where(
+              "appliesToCostLedgerId",
+              "in",
+              afterCutover.select("id").where(isCostLayer)
+            )
+            .orderBy("createdAt")
+            .orderBy("entryNumber")
+            .orderBy("id")
+            .execute(),
     // The serial units each document's outbound rows took out.
     () =>
       trx
         .selectFrom("itemLedger")
-        .select(["documentId", "itemId", "trackedEntityId"])
+        .select(["documentId", "itemId", "projectId", "trackedEntityId"])
         .distinct()
         .where("companyId", "=", companyId)
         .where("postingDate", ">=", cutoverDate)
@@ -25486,6 +25562,10 @@ export async function resetAndRecostInventory(
   const leavingByDocumentItem = Map.groupBy(
     leaving,
     (row) => `${row.documentId}:${row.itemId}`
+  );
+  const leavingByDocumentItemStripe = Map.groupBy(
+    leaving,
+    (row) => `${row.documentId}:${row.itemId}:${row.projectId ?? ""}`
   );
 
   // The type of each project stock transfer after the cutover: a Transfer
@@ -25522,34 +25602,196 @@ export async function resetAndRecostInventory(
 
   const openingKey = (itemId: string, projectId: string | null) =>
     `opening:${poolKey(itemId, projectId)}`;
+  const preservedOpeningKey = (sourceLayerId: string) =>
+    `preserved:${sourceLayerId}`;
+  const preservedChildKey = (sourceChildId: string) =>
+    `preserved-child:${sourceChildId}`;
+
+  const preservedLayers = activePreservedPlan?.preservedLayers ?? [];
+  const preservedBySourceId = new Map(
+    preservedLayers.map((layer) => [layer.sourceLayerId, layer])
+  );
+  const postCutoverLayerIds = new Set(
+    ledger.filter((row) => Number(row.quantity) > 0).map((row) => row.id)
+  );
+  const postCutoverChildrenToRepoint: {
+    childId: string;
+    sourceLayerId: string;
+  }[] = [];
+
+  // In preservation mode, reject ambiguous post-cutover same-day inbound layer
+  // ties (identical timestamps with differing costs) and verify transfer chains.
+  if (preservePreCutoverLayers) {
+    const postInboundBuckets = Map.groupBy(
+      ledger.filter((row) => Number(row.quantity) > EPSILON),
+      (row) =>
+        `${row.itemId!}\u0000${row.projectId ?? ""}\u0000${row.trackedEntityId ?? ""}\u0000${row.postingDate}`
+    );
+    for (const group of postInboundBuckets.values()) {
+      if (group.length <= 1) continue;
+      const byCreated = Map.groupBy(group, (row) => row.createdAt);
+      for (const tied of byCreated.values()) {
+        if (tied.length <= 1) continue;
+        const first = tied[0]!;
+        const firstUnitCost = Number(first.cost) / Number(first.quantity);
+        const differs = tied
+          .slice(1)
+          .some(
+            (other) =>
+              !equals(
+                Number(other.cost) / Number(other.quantity),
+                firstUnitCost
+              )
+          );
+        if (differs) {
+          throw new ValidationError({
+            message: `Post-cutover cost layers for item ${first.itemId} on ${first.postingDate} share identical timestamps with different unit costs, making relief order ambiguous.`
+          });
+        }
+      }
+    }
+  }
+
   // Each layer a Transfer or Borrow opens pairs with the relief before it
   // of the same document and item: the one line that drew the stock.
   const pendingReliefs = new Map<string, string[]>();
-  // Every layer runs again from its full quantity.
-  const events: RecostEvent[] = [
-    ...openingLayers
-      .filter((layer) => methodByItem.has(layer.itemId))
-      .map((layer) => ({
+  const events: RecostEvent[] = [];
+
+  if (preservePreCutoverLayers) {
+    for (const layer of preservedLayers) {
+      if (!methodByItem.has(layer.itemId)) continue;
+      events.push({
         layer: {
-          id: openingKey(layer.itemId, layer.projectId),
+          id: preservedOpeningKey(layer.sourceLayerId),
           itemId: poolKey(layer.itemId, layer.projectId),
-          postingDate: cutoverDate,
+          postingDate: layer.postingDate,
           quantity: layer.quantity,
           cost: layer.cost,
           remainingQuantity: layer.quantity,
-          trackedEntityId: null,
-          children: []
+          trackedEntityId: layer.trackedEntityId,
+          children: layer.children.map((child) => ({
+            id: preservedChildKey(child.sourceChildId),
+            quantity: child.quantity,
+            cost: child.cost,
+            remainingQuantity: child.quantity
+          }))
         }
-      })),
-    ...ledger.map((row): RecostEvent => {
+      });
+    }
+
+    // Merge post-cutover layers, child adjustments (including those attached
+    // to preserved pre-cutover layers), and outbound reliefs in exact
+    // chronological `(createdAt, tieRank, entryNumber, id)` order.
+    type PostEvent =
+      | {
+          kind: "ledger";
+          createdAt: string;
+          tieRank: 0 | 2;
+          entryNumber: number;
+          id: string;
+          row: (typeof ledger)[number];
+        }
+      | {
+          kind: "child";
+          createdAt: string;
+          tieRank: 1;
+          entryNumber: number;
+          id: string;
+          child: (typeof children)[number];
+          parentLayerId: string;
+          pool: string;
+        };
+
+    const postEvents: PostEvent[] = [
+      ...ledger.map((row): PostEvent => ({
+        kind: "ledger",
+        createdAt: row.createdAt,
+        tieRank: Number(row.quantity) > 0 ? 0 : 2,
+        entryNumber: Number(row.entryNumber),
+        id: row.id,
+        row
+      }))
+    ];
+
+    for (const child of children) {
+      const parentId = child.appliesToCostLedgerId;
+      if (!parentId) continue;
+      if (postCutoverLayerIds.has(parentId)) {
+        const parentRow = ledger.find((row) => row.id === parentId)!;
+        postEvents.push({
+          kind: "child",
+          createdAt: child.createdAt,
+          tieRank: 1,
+          entryNumber: Number(child.entryNumber),
+          id: child.id,
+          child,
+          parentLayerId: parentId,
+          pool: poolKey(parentRow.itemId!, parentRow.projectId)
+        });
+      } else if (preservedBySourceId.has(parentId)) {
+        const preservedParent = preservedBySourceId.get(parentId)!;
+        postCutoverChildrenToRepoint.push({
+          childId: child.id,
+          sourceLayerId: parentId
+        });
+        postEvents.push({
+          kind: "child",
+          createdAt: child.createdAt,
+          tieRank: 1,
+          entryNumber: Number(child.entryNumber),
+          id: child.id,
+          child,
+          parentLayerId: preservedOpeningKey(parentId),
+          pool: poolKey(preservedParent.itemId, preservedParent.projectId)
+        });
+      } else {
+        throw new ValidationError({
+          message: `Post-cutover cost adjustment ${child.id} references pre-cutover layer ${parentId}, which has no surviving opening balance at the cutover date.`
+        });
+      }
+    }
+
+    postEvents.sort(
+      (a, b) =>
+        a.createdAt.localeCompare(b.createdAt) ||
+        a.tieRank - b.tieRank ||
+        a.entryNumber - b.entryNumber ||
+        a.id.localeCompare(b.id)
+    );
+
+    for (const entry of postEvents) {
+      if (entry.kind === "child") {
+        events.push({
+          child: {
+            parentLayerId: entry.parentLayerId,
+            itemId: entry.pool,
+            child: {
+              id: entry.child.id,
+              quantity: Number(entry.child.quantity),
+              cost: Number(entry.child.cost),
+              remainingQuantity: Number(entry.child.quantity)
+            }
+          }
+        });
+        continue;
+      }
+
+      const row = entry.row;
       const itemId = row.itemId!;
       const pool = poolKey(itemId, row.projectId);
       const lineKey = `${row.documentId}:${itemId}`;
+      const stripeLineKey = `${row.documentId}:${itemId}:${row.projectId ?? ""}`;
       if (Number(row.quantity) > 0) {
-        const costOf = movesAtCost(row)
+        const isTransferAtCost = movesAtCost(row);
+        const costOf = isTransferAtCost
           ? pendingReliefs.get(lineKey)?.shift()
           : undefined;
-        return {
+        if (isTransferAtCost && !costOf) {
+          throw new ValidationError({
+            message: `Incomplete project stock transfer chain for document ${row.documentId ?? row.id}: inbound layer has no preceding outbound relief.`
+          });
+        }
+        events.push({
           layer: {
             id: row.id,
             itemId: pool,
@@ -25558,36 +25800,107 @@ export async function resetAndRecostInventory(
             cost: Number(row.cost),
             remainingQuantity: Number(row.quantity),
             trackedEntityId: row.trackedEntityId,
-            children: (childrenByLayer.get(row.id) ?? []).map((child) => ({
-              id: child.id,
-              quantity: Number(child.quantity),
-              cost: Number(child.cost),
-              remainingQuantity: Number(child.quantity)
-            }))
+            children: []
           },
           ...(costOf ? { costOf } : {})
-        };
-      }
-      if (movesAtCost(row)) {
-        const pending = pendingReliefs.get(lineKey) ?? [];
-        pending.push(row.id);
-        pendingReliefs.set(lineKey, pending);
-      }
-      return {
-        outbound: {
-          costLedgerId: row.id,
-          itemId: pool,
-          quantity: -Number(row.quantity),
-          cost: -Number(row.cost),
-          trackedEntityIds: row.trackedEntityId
-            ? [row.trackedEntityId]
-            : (leavingByDocumentItem.get(lineKey) ?? []).map(
-                (unit) => unit.trackedEntityId!
-              )
+        });
+      } else {
+        if (movesAtCost(row)) {
+          const pending = pendingReliefs.get(lineKey) ?? [];
+          pending.push(row.id);
+          pendingReliefs.set(lineKey, pending);
         }
-      };
-    })
-  ];
+        const stripeLeaving = leavingByDocumentItemStripe.get(stripeLineKey);
+        const docLeaving = leavingByDocumentItem.get(lineKey);
+        events.push({
+          outbound: {
+            costLedgerId: row.id,
+            itemId: pool,
+            quantity: -Number(row.quantity),
+            cost: -Number(row.cost),
+            trackedEntityIds: row.trackedEntityId
+              ? [row.trackedEntityId]
+              : (stripeLeaving ?? docLeaving ?? []).map(
+                  (unit) => unit.trackedEntityId!
+                )
+          }
+        });
+      }
+    }
+
+    for (const [lineKey, leftover] of pendingReliefs) {
+      if (leftover.length > 0) {
+        throw new ValidationError({
+          message: `Incomplete project stock transfer chain for ${lineKey}: outbound relief ${leftover[0]} has no matching inbound layer.`
+        });
+      }
+    }
+  } else {
+    // Legacy reset mode: one blended layer per `(itemId, projectId)` stripe.
+    events.push(
+      ...openingLayers
+        .filter((layer) => methodByItem.has(layer.itemId))
+        .map((layer) => ({
+          layer: {
+            id: openingKey(layer.itemId, layer.projectId),
+            itemId: poolKey(layer.itemId, layer.projectId),
+            postingDate: cutoverDate,
+            quantity: layer.quantity,
+            cost: layer.cost,
+            remainingQuantity: layer.quantity,
+            trackedEntityId: null,
+            children: []
+          }
+        })),
+      ...ledger.map((row): RecostEvent => {
+        const itemId = row.itemId!;
+        const pool = poolKey(itemId, row.projectId);
+        const lineKey = `${row.documentId}:${itemId}`;
+        if (Number(row.quantity) > 0) {
+          const costOf = movesAtCost(row)
+            ? pendingReliefs.get(lineKey)?.shift()
+            : undefined;
+          return {
+            layer: {
+              id: row.id,
+              itemId: pool,
+              postingDate: row.postingDate,
+              quantity: Number(row.quantity),
+              cost: Number(row.cost),
+              remainingQuantity: Number(row.quantity),
+              trackedEntityId: row.trackedEntityId,
+              children: (childrenByLayer.get(row.id) ?? []).map((child) => ({
+                id: child.id,
+                quantity: Number(child.quantity),
+                cost: Number(child.cost),
+                remainingQuantity: Number(child.quantity)
+              }))
+            },
+            ...(costOf ? { costOf } : {})
+          };
+        }
+        if (movesAtCost(row)) {
+          const pending = pendingReliefs.get(lineKey) ?? [];
+          pending.push(row.id);
+          pendingReliefs.set(lineKey, pending);
+        }
+        return {
+          outbound: {
+            costLedgerId: row.id,
+            itemId: pool,
+            quantity: -Number(row.quantity),
+            cost: -Number(row.cost),
+            trackedEntityIds: row.trackedEntityId
+              ? [row.trackedEntityId]
+              : (leavingByDocumentItem.get(lineKey) ?? []).map(
+                  (unit) => unit.trackedEntityId!
+                )
+          }
+        };
+      })
+    );
+  }
+
   // Every pool of a FIFO or LIFO item relieves by the item's method. A
   // quantity no layer covers costs at the item's unit cost, as calculateCOGS
   // costs negative inventory.
@@ -25595,6 +25908,9 @@ export async function resetAndRecostInventory(
     layeredCosts.map((row) => [row.itemId, Number(row.unitCost ?? 0)])
   );
   const poolItem = new Map<string, string>([
+    ...preservedLayers.map(
+      (layer) => [poolKey(layer.itemId, layer.projectId), layer.itemId] as const
+    ),
     ...openingLayers.map(
       (layer) => [poolKey(layer.itemId, layer.projectId), layer.itemId] as const
     ),
@@ -25611,53 +25927,6 @@ export async function resetAndRecostInventory(
     if (unitCost !== undefined) unitCostByPool.set(pool, unitCost);
   }
   const recost = recostOutbound(events, methodByPool, unitCostByPool);
-
-  // The opening layers, with what the re-cost left of them.
-  if (openingLayers.length > 0) {
-    const timeZone = await getCompanyTimeZone(trx, companyId);
-    const createdAt = sql<string>`(${cutoverDate}::date::timestamp AT TIME ZONE ${timeZone})`;
-    await trx
-      .insertInto("costLedger")
-      .values(
-        openingLayers.map((layer) => ({
-          itemLedgerType: "Purchase" as const,
-          costLedgerType: "Direct Cost" as const,
-          documentType: "Purchase Receipt" as const,
-          adjustment: false,
-          itemId: layer.itemId,
-          projectId: layer.projectId,
-          quantity: layer.quantity,
-          cost: layer.cost,
-          nominalCost: layer.cost,
-          remainingQuantity:
-            recost.remainingById.get(
-              openingKey(layer.itemId, layer.projectId)
-            ) ?? layer.quantity,
-          postingDate: cutoverDate,
-          // Before any layer posted on the cutover day, so later relief
-          // takes the opening stock first.
-          createdAt,
-          companyId
-        }))
-      )
-      .execute();
-  }
-
-  // The layers and write-ups after the cutover, where the re-cost moved them.
-  const stored = new Map<string, number>([
-    ...ledger.map((row) => [row.id, Number(row.remainingQuantity)] as const),
-    ...children.map(
-      (child) => [child.id, Number(child.remainingQuantity)] as const
-    )
-  ]);
-  await setCostLedger(
-    trx,
-    companyId,
-    "remainingQuantity",
-    [...recost.remainingById].filter(
-      ([id, remaining]) => stored.has(id) && stored.get(id) !== remaining
-    )
-  );
 
   const ledgerById = new Map(ledger.map((row) => [row.id, row]));
   const changed = recost.movements.filter(
@@ -25679,6 +25948,194 @@ export async function resetAndRecostInventory(
       )
     });
   }
+
+  // Now close superseded pre-cutover layers (after opening layers and replay
+  // have been constructed and validated). In preservation mode, close only
+  // pre-cutover layers and pre-cutover children (`postingDate < cutoverDate`)
+  // so post-cutover child adjustments (`>= cutoverDate`) remain intact to be
+  // re-pointed onto the newly inserted preserved opening layers.
+  if (preservePreCutoverLayers) {
+    await trx
+      .updateTable("costLedger")
+      .set({ remainingQuantity: 0 })
+      .where("companyId", "=", companyId)
+      .where("remainingQuantity", ">", 0)
+      .where("postingDate", "<", cutoverDate)
+      .where((eb) =>
+        eb.or([
+          isCostLayer(eb),
+          eb.and([
+            eb("adjustment", "=", true),
+            eb("appliesToCostLedgerId", "is not", null)
+          ])
+        ])
+      )
+      .execute();
+  } else {
+    const openBefore = trx
+      .selectFrom("costLedger")
+      .select("id")
+      .where("companyId", "=", companyId)
+      .where(isCostLayer)
+      .where("postingDate", "<", cutoverDate)
+      .where("remainingQuantity", ">", 0);
+    await trx
+      .updateTable("costLedger")
+      .set({ remainingQuantity: 0 })
+      .where("companyId", "=", companyId)
+      .where("remainingQuantity", ">", 0)
+      .where((eb) =>
+        eb.or([
+          eb("id", "in", openBefore),
+          eb("appliesToCostLedgerId", "in", openBefore)
+        ])
+      )
+      .execute();
+  }
+
+  const timeZone =
+    preservedLayers.length > 0 || openingLayers.length > 0
+      ? await getCompanyTimeZone(trx, companyId)
+      : null;
+
+  // Insert preserved opening layers (with deterministic ascending createdAt
+  // per posting date, retained source IDs, serial identity, project stripes,
+  // and post-replay remaining quantities) and reattach their child adjustments.
+  if (preservePreCutoverLayers && preservedLayers.length > 0 && timeZone) {
+    const newOpeningLayerIdBySource = new Map<string, string>();
+    for (const chunk of chunkArray(preservedLayers, ROWS_PER_STATEMENT)) {
+      const inserted = await trx
+        .insertInto("costLedger")
+        .values(
+          chunk.map((layer) => ({
+            itemLedgerType: "Purchase" as const,
+            costLedgerType: layer.costLedgerType,
+            documentType:
+              layer.documentType === "Job Receipt"
+                ? ("Purchase Receipt" as const)
+                : (layer.documentType ?? ("Purchase Receipt" as const)),
+            documentId: layer.documentId,
+            externalDocumentId: layer.externalDocumentId ?? layer.sourceLayerId,
+            supplierId: layer.supplierId,
+            adjustment: false,
+            appliesToCostLedgerId: null,
+            itemId: layer.itemId,
+            projectId: layer.projectId,
+            trackedEntityId: layer.trackedEntityId,
+            quantity: layer.quantity,
+            cost: layer.cost,
+            nominalCost: layer.cost,
+            remainingQuantity:
+              recost.remainingById.get(
+                preservedOpeningKey(layer.sourceLayerId)
+              ) ?? layer.quantity,
+            postingDate: layer.postingDate,
+            // Strictly monotonic within each postingDate so live calculateCOGS
+            // (`ORDER BY postingDate ASC, createdAt ASC`) always relieves same-day
+            // ties in deterministic source order.
+            createdAt: sql<string>`(${layer.postingDate}::date::timestamp AT TIME ZONE ${timeZone}) + (${layer.intraDayIndex} * interval '1 millisecond')`,
+            companyId
+          }))
+        )
+        .returning("id")
+        .execute();
+      for (const [index, insertedRow] of inserted.entries()) {
+        newOpeningLayerIdBySource.set(
+          chunk[index]!.sourceLayerId,
+          insertedRow.id
+        );
+      }
+    }
+
+    const childInserts = preservedLayers.flatMap((layer) => {
+      const newParentId = newOpeningLayerIdBySource.get(layer.sourceLayerId)!;
+      return layer.children.map((child, childIndex) => ({
+        itemLedgerType: child.itemLedgerType,
+        costLedgerType: child.costLedgerType,
+        documentType: child.documentType,
+        documentId: child.documentId,
+        externalDocumentId: child.externalDocumentId ?? child.sourceChildId,
+        supplierId: child.supplierId,
+        adjustment: true,
+        appliesToCostLedgerId: newParentId,
+        itemId: child.itemId,
+        projectId: child.projectId,
+        quantity: child.quantity,
+        cost: child.cost,
+        nominalCost: child.nominalCost,
+        remainingQuantity:
+          recost.remainingById.get(preservedChildKey(child.sourceChildId)) ??
+          child.quantity,
+        postingDate: child.postingDate,
+        createdAt: sql<string>`(${child.postingDate}::date::timestamp AT TIME ZONE ${timeZone}) + (${childIndex} * interval '1 millisecond')`,
+        companyId
+      }));
+    });
+    for (const chunk of chunkArray(childInserts, ROWS_PER_STATEMENT)) {
+      await trx.insertInto("costLedger").values(chunk).execute();
+    }
+
+    if (postCutoverChildrenToRepoint.length > 0) {
+      await repointCostLedgerParent(
+        trx,
+        companyId,
+        postCutoverChildrenToRepoint.map(({ childId, sourceLayerId }) => [
+          childId,
+          newOpeningLayerIdBySource.get(sourceLayerId)!
+        ])
+      );
+    }
+  }
+
+  // The reset opening layers (all items in legacy reset mode; Standard/Average
+  // items in preservation mode), with what the re-cost left of them.
+  if (openingLayers.length > 0 && timeZone) {
+    const createdAt = sql<string>`(${cutoverDate}::date::timestamp AT TIME ZONE ${timeZone})`;
+    for (const chunk of chunkArray(openingLayers, ROWS_PER_STATEMENT)) {
+      await trx
+        .insertInto("costLedger")
+        .values(
+          chunk.map((layer) => ({
+            itemLedgerType: "Purchase" as const,
+            costLedgerType: "Direct Cost" as const,
+            documentType: "Purchase Receipt" as const,
+            adjustment: false,
+            itemId: layer.itemId,
+            projectId: layer.projectId,
+            quantity: layer.quantity,
+            cost: layer.cost,
+            nominalCost: layer.cost,
+            remainingQuantity:
+              recost.remainingById.get(
+                openingKey(layer.itemId, layer.projectId)
+              ) ?? layer.quantity,
+            postingDate: cutoverDate,
+            // Before any layer posted on the cutover day, so later relief
+            // takes the opening stock first.
+            createdAt,
+            companyId
+          }))
+        )
+        .execute();
+    }
+  }
+
+  // The layers and write-ups after the cutover, where the re-cost moved them.
+  const stored = new Map<string, number>([
+    ...ledger.map((row) => [row.id, Number(row.remainingQuantity)] as const),
+    ...children.map(
+      (child) => [child.id, Number(child.remainingQuantity)] as const
+    )
+  ]);
+  await setCostLedger(
+    trx,
+    companyId,
+    "remainingQuantity",
+    [...recost.remainingById].filter(
+      ([id, remaining]) => stored.has(id) && stored.get(id) !== remaining
+    )
+  );
+
   // The layers a Transfer or Borrow opened, at the re-costed cost of the
   // stock they drew.
   const movedLayers = [...recost.layerCostById].filter(
@@ -26171,7 +26628,12 @@ export const activateAccountingInput = z.object({
   cutoverDate: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Expected a YYYY-MM-DD date"),
-  confirmation: z.string()
+  confirmation: z.string(),
+  preservePreCutoverLayers: z.boolean().optional().default(false),
+  expectedInventoryTotal: z.number().finite().min(0).optional(),
+  expectedInventoryByAccount: z
+    .record(z.string(), z.number().finite().min(0))
+    .optional()
 });
 
 export type ActivateAccountingResult = {
@@ -26597,7 +27059,13 @@ export async function activateAccounting(
   ctx: ServiceContext,
   raw: z.input<typeof activateAccountingInput>
 ) {
-  const { cutoverDate, confirmation } = activateAccountingInput.parse(raw);
+  const {
+    cutoverDate,
+    confirmation,
+    preservePreCutoverLayers,
+    expectedInventoryTotal,
+    expectedInventoryByAccount
+  } = activateAccountingInput.parse(raw);
   const db = ctx.asSystem.pg;
   const companyId = ctx.company.id;
   const userId = ctx.auditUserId;
@@ -26683,6 +27151,25 @@ export async function activateAccounting(
         .where("companyId", "=", companyId)
         .executeTakeFirstOrThrow();
 
+      // Step 1, continued. Re-verify inventory layer preservation and any
+      // confirmation-bound inventory totals under the companySettings lock
+      // before any write occurs.
+      const inventoryCutover = await getCutoverInventoryPlan(trx, {
+        ...args,
+        preservePreCutoverLayers
+      });
+      const inventoryConfirmationError = validateExpectedInventoryConfirmation({
+        preservePreCutoverLayers,
+        actualTotal: inventoryCutover.valuation.total,
+        actualAccounts: inventoryCutover.valuation.accounts,
+        expectedInventoryTotal,
+        expectedInventoryByAccount
+      });
+      if (inventoryConfirmationError) refuse(inventoryConfirmationError);
+      if (inventoryCutover.plan.issues.length > 0) {
+        refuse(formatPreservedInventoryIssues(inventoryCutover.plan.issues));
+      }
+
       // Step 1a. The journals of legacy documents dated on or
       // after the cutover, Provisional, so the steps below treat them like
       // every other Provisional journal.
@@ -26701,8 +27188,10 @@ export async function activateAccounting(
         userId,
         cutoverDate,
         companyGroupId,
-        inventory: await getCutoverInventory(trx, args),
-        defaults
+        inventory: inventoryCutover.valuation.items,
+        defaults,
+        preservePreCutoverLayers,
+        preservedPlan: inventoryCutover.plan
       });
 
       // Step 4. Journals before the cutover leave the ledger for good.

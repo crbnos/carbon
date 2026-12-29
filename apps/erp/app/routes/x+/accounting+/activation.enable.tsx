@@ -10,20 +10,28 @@ import {
 } from "@carbon/database/accounting-cutover";
 import {
   getActivationReadiness,
+  getCutoverInventoryPlan,
   getLegacyDocumentCounts,
   type LegacyDocumentFamily
 } from "@carbon/database/accounting-cutover-reads";
-import { ValidatedForm, validator } from "@carbon/form";
+import { ValidatedForm, validationError, validator } from "@carbon/form";
 import { Alert, AlertDescription, AlertTitle } from "@carbon/react";
 import { getTestId } from "@carbon/testing";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 import { LuTriangleAlert } from "react-icons/lu";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { Link, useLoaderData } from "react-router";
-import { Hidden, Input, Submit } from "~/components/Form";
+import { z } from "zod";
+import { zfd } from "zod-form-data";
+import {
+  Boolean as BooleanField,
+  Hidden,
+  Input,
+  Submit
+} from "~/components/Form";
 import Money from "~/components/Money";
 import { SetupBody, SetupSection } from "~/components/Setup";
 import {
@@ -87,6 +95,17 @@ const LEGACY_FAMILY_LABELS: Record<LegacyDocumentFamily, MessageDescriptor> = {
 const SUMMARY_LIST_CLASS =
   "grid w-full max-w-xl grid-cols-[18rem_1fr] gap-x-8 gap-y-3 text-sm";
 
+const expectedInventoryByAccountRecordSchema = z.record(
+  z.string(),
+  z.number().finite().min(0)
+);
+
+const enableAccountingFormValidator = activateAccountingValidator.extend({
+  preservePreCutoverLayers: zfd.checkbox().optional(),
+  expectedInventoryTotal: zfd.numeric(z.number().finite().min(0).optional()),
+  expectedInventoryByAccount: z.string().optional()
+});
+
 export async function loader({ request }: LoaderFunctionArgs) {
   const { client, companyId } = await authorize(
     request,
@@ -98,12 +117,29 @@ export async function loader({ request }: LoaderFunctionArgs) {
     request
   );
   const db = getDatabaseClient();
-  const [readiness, openingValidation, legacyCounts] = await Promise.all([
-    getActivationReadiness(db, { companyId, cutoverDate }),
-    getActivationOpeningValidation(db, { companyId, cutoverDate }),
-    getLegacyDocumentCounts(db, { companyId, cutoverDate })
-  ]);
+  const [readiness, openingValidation, legacyCounts, inventoryPlan] =
+    await Promise.all([
+      getActivationReadiness(db, { companyId, cutoverDate }),
+      getActivationOpeningValidation(db, { companyId, cutoverDate }),
+      getLegacyDocumentCounts(db, { companyId, cutoverDate }),
+      getCutoverInventoryPlan(db, {
+        companyId,
+        cutoverDate,
+        preservePreCutoverLayers: true
+      })
+    ]);
   const { clearing, bankOpening } = openingValidation;
+  const hasLayeredInventory = inventoryPlan.valuation.items.some(
+    (item) =>
+      (item.costingMethod === "FIFO" || item.costingMethod === "LIFO") &&
+      item.quantity > 0
+  );
+  const expectedInventoryByAccount = Object.fromEntries(
+    inventoryPlan.valuation.accounts.map((account) => [
+      account.accountId,
+      account.value
+    ])
+  );
   return {
     cutoverDate,
     readinessPassed: readiness.passed,
@@ -121,6 +157,18 @@ export async function loader({ request }: LoaderFunctionArgs) {
     unreviewedCarbonBridge: clearing.unreviewedCarbonBridge,
     staleCarbonBridge: clearing.staleCarbonBridge,
     bankOpeningBlockers: bankOpening.blockers,
+    inventory: {
+      total: inventoryPlan.valuation.total,
+      expectedByAccountJson: JSON.stringify(expectedInventoryByAccount),
+      hasLayeredInventory,
+      hasImportedOpeningLayers: inventoryPlan.hasImportedOpeningLayers,
+      preservedLayerCount: inventoryPlan.plan.summary.preservedLayerCount,
+      preservedSerialLayerCount:
+        inventoryPlan.plan.summary.preservedSerialLayerCount,
+      preservedChildAdjustmentCount:
+        inventoryPlan.plan.summary.preservedChildAdjustmentCount,
+      preservationIssues: inventoryPlan.plan.issues
+    },
     // In the order the enable journals them.
     legacyDocuments: (
       Object.entries(legacyCounts) as [LegacyDocumentFamily, number][]
@@ -132,10 +180,39 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
 /** Runs the one-way enable through the `activate-accounting` server function. */
 export async function action(args: ActionFunctionArgs) {
-  const input = await validator(activateAccountingValidator).request(args);
+  const input = await validator(enableAccountingFormValidator).request(args);
   if ("invalid" in input) return input.invalid;
+  let expectedInventoryByAccount: Record<string, number> | undefined;
+  if (input.data.expectedInventoryByAccount) {
+    let parsedJson: unknown;
+    try {
+      parsedJson = JSON.parse(input.data.expectedInventoryByAccount);
+    } catch {
+      return validationError({
+        fieldErrors: {
+          expectedInventoryByAccount: "Invalid expected inventory breakdown"
+        }
+      });
+    }
+    const parsedRecord =
+      expectedInventoryByAccountRecordSchema.safeParse(parsedJson);
+    if (!parsedRecord.success) {
+      return validationError({
+        fieldErrors: {
+          expectedInventoryByAccount: "Invalid expected inventory breakdown"
+        }
+      });
+    }
+    expectedInventoryByAccount = parsedRecord.data;
+  }
   const { api } = await authorize(args.request);
-  const result = await api.accounting.enableAccountingCutover(input.data);
+  const result = await api.accounting.enableAccountingCutover({
+    cutoverDate: input.data.cutoverDate,
+    confirmation: input.data.confirmation,
+    preservePreCutoverLayers: Boolean(input.data.preservePreCutoverLayers),
+    expectedInventoryTotal: input.data.expectedInventoryTotal,
+    expectedInventoryByAccount
+  });
   const { pathname, search } = new URL(args.request.url);
   return respond(args.request, result).redirect(path.to.accountingPeriods, {
     message: "Accounting is enabled",
@@ -156,12 +233,24 @@ export default function AccountingActivationEnableRoute() {
     unreviewedCarbonBridge,
     staleCarbonBridge,
     bankOpeningBlockers,
+    inventory,
     legacyDocuments
   } = useLoaderData<typeof loader>();
   const { company } = useUser();
   const permissions = usePermissions();
   const baseCurrency = useBaseCurrency();
   const { formatDate } = useDateFormatter();
+  const [preserveSelection, setPreserveSelection] = useState<boolean | null>(
+    null
+  );
+
+  const defaultPreservePreCutoverLayers = inventory.hasImportedOpeningLayers;
+  const preservePreCutoverLayers = inventory.hasImportedOpeningLayers
+    ? true
+    : (preserveSelection ?? defaultPreservePreCutoverLayers);
+  const activePreservationBlockers = preservePreCutoverLayers
+    ? inventory.preservationIssues
+    : [];
 
   const isClearingZero = isMigrationClearingZero(migrationClearingTotal);
   const canEnable =
@@ -169,6 +258,7 @@ export default function AccountingActivationEnableRoute() {
     isClearingZero &&
     reconciliationBlockerCount === 0 &&
     bankOpeningBlockers.length === 0 &&
+    activePreservationBlockers.length === 0 &&
     permissions.has(accountingActivationGate("Edit"));
 
   return (
@@ -188,6 +278,30 @@ export default function AccountingActivationEnableRoute() {
               <Trans>Open items</Trans>
             </dt>
             <dd className="tabular-nums">{openItemCount}</dd>
+            {(inventory.total > 0 || inventory.hasLayeredInventory) && (
+              <>
+                <dt className="text-muted-foreground">
+                  <Trans>Opening inventory value</Trans>
+                </dt>
+                <dd className="tabular-nums">
+                  <Money value={inventory.total} currency={baseCurrency} />
+                </dd>
+              </>
+            )}
+            {inventory.hasLayeredInventory && (
+              <>
+                <dt className="text-muted-foreground">
+                  <Trans>Preserved opening cost layers</Trans>
+                </dt>
+                <dd className="tabular-nums">
+                  {preservePreCutoverLayers ? (
+                    inventory.preservedLayerCount
+                  ) : (
+                    <Trans>Reset to blended unit cost</Trans>
+                  )}
+                </dd>
+              </>
+            )}
             <dt className="text-muted-foreground">
               <Trans>Migration Clearing</Trans>
             </dt>
@@ -364,15 +478,72 @@ export default function AccountingActivationEnableRoute() {
               </Trans>
             </AlertDescription>
           </Alert>
+          {activePreservationBlockers.length > 0 && (
+            <Alert variant="destructive" className="max-w-xl">
+              <LuTriangleAlert className="h-4 w-4" />
+              <AlertTitle>
+                <Trans>
+                  Inventory cost layers cannot be preserved as configured
+                </Trans>
+              </AlertTitle>
+              <AlertDescription className="flex flex-col gap-2">
+                <ul className="list-disc pl-4">
+                  {activePreservationBlockers.map((issue, index) => (
+                    <li key={`${issue.code}-${issue.itemId ?? index}`}>
+                      {issue.message}
+                    </li>
+                  ))}
+                </ul>
+                <p>
+                  <Link
+                    to={activationStepPath("inventory", cutoverDate)}
+                    className="underline"
+                  >
+                    <Trans>Go to Inventory</Trans>
+                  </Link>
+                </p>
+              </AlertDescription>
+            </Alert>
+          )}
           <ValidatedForm
             data-testid={getTestId("form", "accounting.activation")}
-            validator={activateAccountingValidator}
+            validator={enableAccountingFormValidator}
             method="post"
             action={activationStepPath("enable", cutoverDate)}
-            defaultValues={{ cutoverDate, confirmation: "" }}
+            defaultValues={{
+              cutoverDate,
+              confirmation: "",
+              preservePreCutoverLayers: defaultPreservePreCutoverLayers,
+              expectedInventoryTotal: inventory.total,
+              expectedInventoryByAccount: inventory.expectedByAccountJson
+            }}
             className="flex w-full max-w-xl flex-col gap-4"
           >
             <Hidden name="cutoverDate" />
+            <Hidden name="expectedInventoryTotal" />
+            <Hidden name="expectedInventoryByAccount" />
+            {inventory.hasLayeredInventory &&
+              (inventory.hasImportedOpeningLayers ? (
+                <>
+                  <Hidden name="preservePreCutoverLayers" value="on" />
+                  <BooleanField
+                    name="preservePreCutoverLayersDisplay"
+                    label={t`Preserve pre-cutover FIFO, LIFO, and serial cost layers`}
+                    description={t`Required for imported historical opening cost layers so post-cutover COGS relieves exact historical tiers.`}
+                    value={true}
+                    isDisabled
+                    bordered
+                  />
+                </>
+              ) : (
+                <BooleanField
+                  name="preservePreCutoverLayers"
+                  label={t`Preserve pre-cutover FIFO, LIFO, and serial cost layers`}
+                  description={t`Keep individual historical cost tiers, serial unit costs, project stripes, and attached adjustments intact across cutover instead of resetting to one blended unit cost.`}
+                  bordered
+                  onChange={setPreserveSelection}
+                />
+              ))}
             <Input
               name="confirmation"
               label={t`Type ${company.name} to confirm`}

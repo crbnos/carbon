@@ -2713,7 +2713,15 @@ export const importChartOfAccounts = defineServiceFn({
  * published: the one-way enable runs from the activation wizard only.
  */
 export const enableAccountingCutover = defineServiceFn({
-  input: z.object({ cutoverDate: z.string(), confirmation: z.string() }),
+  input: z.object({
+    cutoverDate: z.string(),
+    confirmation: z.string(),
+    preservePreCutoverLayers: z.boolean().optional(),
+    expectedInventoryTotal: z.number().finite().min(0).optional(),
+    expectedInventoryByAccount: z
+      .record(z.string(), z.number().finite().min(0))
+      .optional()
+  }),
   permission: { anyOf: accountingActivationGate("Edit") },
   async run(ctx, input) {
     const result = await invokePosting(
