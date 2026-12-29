@@ -278,8 +278,10 @@ function TagLinesTable({
           {draft.lines.map((line, index) => {
             const n = index + 1;
             const isLast = n === count;
-            // Lines are positions: a rebuild keeps typed remarks by position.
+            // Lines are positions: a rebuild keeps typed remarks by position,
+            // so the index is the line's identity.
             return (
+              // react-doctor-disable-next-line react-doctor/no-array-index-as-key
               <tr key={index}>
                 <td
                   className={cn(

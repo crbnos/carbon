@@ -2,6 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+// Rendered only on the server (partial-id-tag-render.server.ts): the PDF
+// renderer never reaches the browser bundle.
+// react-doctor-disable-next-line react-doctor/prefer-dynamic-import
 import { Document, Image, Page, Text, View } from "@react-pdf/renderer";
 import { fitHelveticaBoldFontSize } from "../labels/label-fit";
 import type { ResolvedLabelLogo } from "../labels/labelLogo";
@@ -122,6 +125,8 @@ const PartialIdTagPDF = ({ labels, logo }: PartialIdTagPDFProps) => (
   <Document>
     {labels.map((label, index) => (
       <PartialIdTagPage
+        // A one-off render that never reorders: the label's id leads the key.
+        // react-doctor-disable-next-line react-doctor/no-array-index-as-key
         key={`${label.id}-${index}`}
         label={label}
         logo={logo}
