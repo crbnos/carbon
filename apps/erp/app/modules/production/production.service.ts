@@ -42,6 +42,7 @@ import {
 } from "@carbon/database/configuration-rule";
 import { classify } from "@carbon/database/database-error";
 import { fetchAll } from "@carbon/database/fetch-all";
+import { type JobCompletionMode } from "@carbon/database/job-output-cost";
 import {
   type ComputedJobQuantityNode,
   computeJobQuantities,
@@ -55,6 +56,7 @@ import {
   resolveDefaultAccount
 } from "@carbon/database/journal-posting-status";
 import { toJson, toJsonColumns } from "@carbon/database/json";
+import { accountTypeFromClass } from "@carbon/database/ledger";
 import {
   assemblyInstructionStatus,
   assemblyInstructionStepStatus,
@@ -84,7 +86,13 @@ import {
 import { effectiveReplenishment } from "@carbon/database/mrp-engine";
 import { lockCompanyPlanning } from "@carbon/database/planning-lock";
 import { Result } from "@carbon/database/postgrest";
-import { equals, round, scrapAllowance } from "@carbon/database/precision";
+import {
+  assertBalanced,
+  EPSILON,
+  equals,
+  round,
+  scrapAllowance
+} from "@carbon/database/precision";
 import {
   PRODUCTION_RECORD_FORMAT_VERSION,
   type ProductionRecordStatus,
@@ -18284,12 +18292,12 @@ export const closeJobInput = z.object({
  * refused, so the supplier's cost would never reach the job. Stopping the
  * line's receiving releases it.
  */
-export async function outsideProcessingToReceiveRefusal(
-  ctx: ServiceContext,
+export async function outsideProcessingToReceiveRefusalInTx(
+  db: Kysely<KyselyDatabase> | KyselyTx,
+  companyId: string,
   jobId: string
 ): Promise<ServiceError | null> {
-  const companyId = ctx.company.id;
-  const orders = await ctx.asSystem.pg
+  const orders = await db
     .selectFrom(
       sql<{
         purchaseOrderLineId: string;
@@ -18317,6 +18325,406 @@ export async function outsideProcessingToReceiveRefusal(
   });
 }
 
+export async function outsideProcessingToReceiveRefusal(
+  ctx: ServiceContext,
+  jobId: string
+): Promise<ServiceError | null> {
+  return outsideProcessingToReceiveRefusalInTx(
+    ctx.asSystem.pg,
+    ctx.company.id,
+    jobId
+  );
+}
+
+/**
+ * Runs a job completion RPC inside a single transaction carrying the explicit
+ * `app.job_completion_mode` intent (`"partial"` or `"final"`). The SQL
+ * function validates company ownership and serial/preview invariants under
+ * row locks and rolls back completely on any refusal.
+ */
+export async function completeJobWithMode(
+  ctx: ServiceContext,
+  args: {
+    jobId: string;
+    quantityComplete: number;
+    locationId?: string;
+    storageUnitId?: string;
+    expectedUnitIds?: string[];
+    expectedReceiptPreview?: string;
+    completionMode: JobCompletionMode;
+  }
+) {
+  const companyId = ctx.company.id;
+  const userId = ctx.auditUserId;
+  const storageUnitId = args.storageUnitId ?? null;
+  const locationId = args.locationId ?? null;
+
+  await ctx.asSystem.pg.transaction().execute(async (trx) => {
+    await sql`
+      SELECT set_config('app.job_completion_mode', ${args.completionMode}, true)
+    `.execute(trx);
+
+    if (args.expectedReceiptPreview !== undefined) {
+      await sql`
+        SELECT complete_job_from_receipt_preview(
+          p_job_id => ${args.jobId},
+          p_quantity_complete => ${args.quantityComplete}::numeric,
+          p_company_id => ${companyId},
+          p_user_id => ${userId},
+          p_expected_preview => ${args.expectedReceiptPreview},
+          p_expected_unit_ids => ${args.expectedUnitIds ?? null}::text[],
+          p_storage_unit_id => ${storageUnitId},
+          p_location_id => ${locationId}
+        )
+      `.execute(trx);
+    } else if (args.expectedUnitIds) {
+      await sql`
+        SELECT complete_job_to_inventory_previewed(
+          p_job_id => ${args.jobId},
+          p_quantity_complete => ${args.quantityComplete}::numeric,
+          p_company_id => ${companyId},
+          p_user_id => ${userId},
+          p_expected_unit_ids => ${args.expectedUnitIds}::text[],
+          p_storage_unit_id => ${storageUnitId},
+          p_location_id => ${locationId}
+        )
+      `.execute(trx);
+    } else {
+      await sql`
+        SELECT complete_job_to_inventory(
+          p_job_id => ${args.jobId},
+          p_quantity_complete => ${args.quantityComplete}::numeric,
+          p_storage_unit_id => ${storageUnitId},
+          p_location_id => ${locationId},
+          p_company_id => ${companyId},
+          p_user_id => ${userId}
+        )
+      `.execute(trx);
+    }
+
+    await sql`
+      SELECT set_config('app.job_completion_mode', '', true)
+    `.execute(trx);
+  });
+}
+
+async function postJobCloseVarianceInTx(
+  trx: KyselyTx,
+  {
+    job,
+    jobId,
+    companyId,
+    companyGroupId,
+    userId,
+    today,
+    accountDefaults,
+    dimensions
+  }: {
+    job: {
+      jobId: string;
+      itemId: string | null;
+      locationId: string | null;
+      consumeToProject: boolean;
+      fixedAssetId: string | null;
+    };
+    jobId: string;
+    companyId: string;
+    companyGroupId: string;
+    userId: string;
+    today: string;
+    accountDefaults: Awaited<
+      ReturnType<typeof readPostingContext>
+    >["accountDefaults"];
+    dimensions: Awaited<ReturnType<typeof readPostingContext>>["dimensions"];
+  }
+) {
+  // Provisional before the company's accounting cutover, Posted after it.
+  // Read inside the transaction so the FOR SHARE lock holds until commit.
+  const postingStatus = await journalPostingStatus(trx, companyId);
+  const keepsWip = !job.consumeToProject && Boolean(job.fixedAssetId);
+
+  const wipBalance = await rpcValue(trx, "job_wip_balance", {
+    p_job_id: jobId,
+    p_company_id: companyId,
+    p_exclude_project_lines: !keepsWip
+  });
+
+  // Never interpret a failed or empty WIP read as zero: abort so the close
+  // transaction rolls back and leaves the job open for retry.
+  if (wipBalance.error) {
+    throw new Error(
+      `Failed to read WIP balance for job ${job.jobId}: ${wipBalance.error.message}`,
+      { cause: wipBalance.error }
+    );
+  }
+  if (
+    wipBalance.data === null ||
+    wipBalance.data === undefined ||
+    !Number.isFinite(Number(wipBalance.data))
+  ) {
+    throw new Error(
+      `WIP balance read returned no value for job ${job.jobId}; refusing to close`
+    );
+  }
+
+  const remainingWip = Number(wipBalance.data);
+  if (Math.abs(remainingWip) < EPSILON) return;
+
+  const accountRows = await trx
+    .selectFrom("account")
+    .select(["id", "class"])
+    .where("id", "in", [
+      accountDefaults.materialVarianceAccount,
+      accountDefaults.workInProgressAccount
+    ])
+    .where("companyGroupId", "=", companyGroupId)
+    .execute();
+  const classByAccountId = new Map(
+    accountRows.map((row) => [row.id, row.class])
+  );
+  const varianceClass = classByAccountId.get(
+    accountDefaults.materialVarianceAccount
+  );
+  const wipClass = classByAccountId.get(accountDefaults.workInProgressAccount);
+  if (!varianceClass || !wipClass) {
+    throw new Error(
+      `Missing GL account mapping for job close variance on job ${job.jobId}`
+    );
+  }
+
+  // The item dimensions make the WIP variance lines attributable to the
+  // finished good (mirrors the WIP lines posted during completion).
+  const dimensionMap = new Map<string, string>(
+    dimensions.map((dim) => [dim.entityType, dim.id])
+  );
+
+  const finishedItemCost = job.itemId
+    ? await trx
+        .selectFrom("itemCost")
+        .select(["itemPostingGroupId"])
+        .where("itemId", "=", job.itemId)
+        .where("companyId", "=", companyId)
+        .executeTakeFirst()
+    : null;
+
+  const journalLineReference = nanoid();
+
+  const journalLineInserts = [
+    {
+      accountId: accountDefaults.materialVarianceAccount,
+      description: "Production Variance",
+      // Signed: a positive residual debits variance / credits WIP; a
+      // negative (over-credited) residual reverses — always zeroing WIP.
+      amount: round(debit(accountTypeFromClass(varianceClass), remainingWip)),
+      quantity: 0,
+      documentType: "Job Close" as const,
+      documentId: jobId,
+      documentLineReference: journalReference.to.job(jobId),
+      journalLineReference,
+      companyId
+    },
+    {
+      accountId: accountDefaults.workInProgressAccount,
+      description: "WIP Account",
+      amount: round(credit(accountTypeFromClass(wipClass), remainingWip)),
+      quantity: 0,
+      documentType: "Job Close" as const,
+      documentId: jobId,
+      documentLineReference: journalReference.to.job(jobId),
+      journalLineReference,
+      companyId
+    }
+  ];
+
+  // Validate journal balance under natural account class signs before writing.
+  let totalDebits = 0;
+  let totalCredits = 0;
+  for (const line of journalLineInserts) {
+    const accountClass = classByAccountId.get(line.accountId)!;
+    const debitNormal = accountClass === "Asset" || accountClass === "Expense";
+    if ((debitNormal && line.amount > 0) || (!debitNormal && line.amount < 0)) {
+      totalDebits += Math.abs(line.amount);
+    } else if (line.amount !== 0) {
+      totalCredits += Math.abs(line.amount);
+    }
+  }
+  assertBalanced(
+    round(totalDebits),
+    round(totalCredits),
+    EPSILON,
+    `Job close variance ${job.jobId}`
+  );
+
+  // A Provisional journal has no accounting period.
+  const accountingPeriodId =
+    postingStatus === "Posted"
+      ? await getCurrentAccountingPeriod(companyId, trx, today)
+      : null;
+
+  const journalEntryId = await getNextSequence(trx, "journalEntry", companyId);
+
+  const journalResult = await trx
+    .insertInto("journal")
+    .values({
+      journalEntryId,
+      accountingPeriodId,
+      description: `Job Close Variance ${job.jobId}`,
+      postingDate: today,
+      companyId,
+      sourceType: "Job Close",
+      status: postingStatus,
+      postedAt: datetime.timestamp(),
+      postedBy: userId,
+      createdBy: userId
+    })
+    .returning(["id"])
+    .executeTakeFirstOrThrow();
+
+  const journalLineResults = await trx
+    .insertInto("journalLine")
+    .values(
+      journalLineInserts.map((line) => ({
+        ...line,
+        journalId: journalResult.id
+      }))
+    )
+    .returning(["id"])
+    .execute();
+
+  if (dimensionMap.size > 0) {
+    const dimensionInserts: {
+      journalLineId: string;
+      dimensionId: string;
+      valueId: string;
+      companyId: string;
+    }[] = [];
+
+    for (const jl of journalLineResults) {
+      if (job.itemId && dimensionMap.has("Item")) {
+        dimensionInserts.push({
+          journalLineId: jl.id,
+          dimensionId: dimensionMap.get("Item")!,
+          valueId: job.itemId,
+          companyId
+        });
+      }
+      if (
+        finishedItemCost?.itemPostingGroupId &&
+        dimensionMap.has("ItemPostingGroup")
+      ) {
+        dimensionInserts.push({
+          journalLineId: jl.id,
+          dimensionId: dimensionMap.get("ItemPostingGroup")!,
+          valueId: finishedItemCost.itemPostingGroupId,
+          companyId
+        });
+      }
+      if (job.locationId && dimensionMap.has("Location")) {
+        dimensionInserts.push({
+          journalLineId: jl.id,
+          dimensionId: dimensionMap.get("Location")!,
+          valueId: job.locationId,
+          companyId
+        });
+      }
+    }
+
+    if (dimensionInserts.length > 0) {
+      await trx
+        .insertInto("journalLineDimension")
+        .values(dimensionInserts)
+        .execute();
+    }
+  }
+}
+
+/**
+ * Atomically transitions a Completed job to Closed and writes off its residual
+ * WIP variance in one Kysely transaction. Locks the job row first, checks
+ * outside processing under that lock, refuses failed WIP reads, and rolls back
+ * the status transition if variance posting fails.
+ */
+export async function closeJobAndPostVariance(
+  ctx: ServiceContext,
+  raw: z.input<typeof closeJobInput>
+): Promise<{ jobId: string; status: "Closed"; warning: null } | ServiceError> {
+  const { jobId } = closeJobInput.parse(raw);
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  const userId = ctx.auditUserId;
+  const { timeZone, companyGroupId, accountDefaults, dimensions } =
+    await readPostingContext(db, companyId, [
+      "ItemPostingGroup",
+      "Item",
+      "Location"
+    ]);
+  const today = datetime.today(timeZone).toString();
+
+  return db.transaction().execute(async (trx) => {
+    const job = await trx
+      .selectFrom("job")
+      .where("id", "=", jobId)
+      .where("companyId", "=", companyId)
+      .select([
+        "id",
+        "jobId",
+        "status",
+        "itemId",
+        "locationId",
+        "consumeToProject",
+        "fixedAssetId"
+      ])
+      .forUpdate()
+      .executeTakeFirst();
+
+    if (!job) {
+      return new NotFoundError({ message: "Job not found" });
+    }
+    if (job.status !== "Completed") {
+      return new RuleError({ message: "Only a Completed job can be closed" });
+    }
+
+    const toReceive = await outsideProcessingToReceiveRefusalInTx(
+      trx,
+      companyId,
+      jobId
+    );
+    if (toReceive) return toReceive;
+
+    const closed = await trx
+      .updateTable("job")
+      .set({
+        status: "Closed",
+        updatedBy: userId,
+        updatedAt: datetime.timestamp()
+      })
+      .where("id", "=", jobId)
+      .where("companyId", "=", companyId)
+      .where("status", "in", jobStatus.from("Closed", ["Completed"]))
+      .returning("id")
+      .executeTakeFirst();
+
+    if (!closed) {
+      return new ConflictError({
+        message: "The job's status changed; reload the job"
+      });
+    }
+
+    await postJobCloseVarianceInTx(trx, {
+      job,
+      jobId,
+      companyId,
+      companyGroupId,
+      userId,
+      today,
+      accountDefaults,
+      dimensions
+    });
+
+    return { jobId, status: "Closed" as const, warning: null };
+  });
+}
+
 export async function closeJob(
   ctx: ServiceContext,
   raw: z.input<typeof closeJobInput>
@@ -18326,18 +18734,15 @@ export async function closeJob(
   const companyId = ctx.company.id;
   const userId = ctx.auditUserId;
   // The status is read again inside the transaction, where FOR SHARE holds.
-  const { timeZone, accountDefaults, dimensions } = await readPostingContext(
-    db,
-    companyId,
-    ["ItemPostingGroup", "Item", "Location"]
-  );
+  const { timeZone, companyGroupId, accountDefaults, dimensions } =
+    await readPostingContext(db, companyId, [
+      "ItemPostingGroup",
+      "Item",
+      "Location"
+    ]);
   const today = datetime.today(timeZone).toString();
 
   await db.transaction().execute(async (trx) => {
-    // Provisional before the company's accounting cutover, Posted after it.
-    // Read inside the transaction so the FOR SHARE lock holds until commit.
-    const postingStatus = await journalPostingStatus(trx, companyId);
-
     const job = await trx
       .selectFrom("job")
       .where("id", "=", jobId)
@@ -18349,148 +18754,19 @@ export async function closeJob(
         "consumeToProject",
         "fixedAssetId"
       ])
+      .forUpdate()
       .executeTakeFirstOrThrow();
-    const keepsWip = !job.consumeToProject && Boolean(job.fixedAssetId);
 
-    const wipBalance = await rpcValue(trx, "job_wip_balance", {
-      p_job_id: jobId,
-      p_company_id: companyId,
-      p_exclude_project_lines: !keepsWip
+    await postJobCloseVarianceInTx(trx, {
+      job,
+      jobId,
+      companyId,
+      companyGroupId,
+      userId,
+      today,
+      accountDefaults,
+      dimensions
     });
-
-    const remainingWip = wipBalance.data ?? 0;
-
-    if (Math.abs(remainingWip) < 0.01) return;
-
-    // The item dimensions make the WIP variance lines attributable to the
-    // finished good (mirrors the WIP lines posted during completion).
-    const dimensionMap = new Map<string, string>(
-      dimensions.map((dim) => [dim.entityType, dim.id])
-    );
-
-    const finishedItemCost = job.itemId
-      ? await trx
-          .selectFrom("itemCost")
-          .select(["itemPostingGroupId"])
-          .where("itemId", "=", job.itemId)
-          .where("companyId", "=", companyId)
-          .executeTakeFirst()
-      : null;
-
-    const journalLineReference = nanoid();
-
-    const journalLineInserts = [
-      {
-        accountId: accountDefaults.materialVarianceAccount,
-        description: "Production Variance",
-        // Signed: a positive residual debits variance / credits WIP; a
-        // negative (over-credited) residual reverses — always zeroing WIP.
-        amount: round(debit("expense", remainingWip)),
-        quantity: 0,
-        documentType: "Job Close" as const,
-        documentId: jobId,
-        documentLineReference: journalReference.to.job(jobId),
-        journalLineReference,
-        companyId
-      },
-      {
-        accountId: accountDefaults.workInProgressAccount,
-        description: "WIP Account",
-        amount: round(credit("asset", remainingWip)),
-        quantity: 0,
-        documentType: "Job Close" as const,
-        documentId: jobId,
-        documentLineReference: journalReference.to.job(jobId),
-        journalLineReference,
-        companyId
-      }
-    ];
-
-    // A Provisional journal has no accounting period.
-    const accountingPeriodId =
-      postingStatus === "Posted"
-        ? await getCurrentAccountingPeriod(companyId, trx, today)
-        : null;
-
-    const journalEntryId = await getNextSequence(
-      trx,
-      "journalEntry",
-      companyId
-    );
-
-    const journalResult = await trx
-      .insertInto("journal")
-      .values({
-        journalEntryId,
-        accountingPeriodId,
-        description: `Job Close Variance ${job.jobId}`,
-        postingDate: today,
-        companyId,
-        sourceType: "Job Close",
-        status: postingStatus,
-        postedAt: datetime.timestamp(),
-        postedBy: userId,
-        createdBy: userId
-      })
-      .returning(["id"])
-      .executeTakeFirstOrThrow();
-
-    const journalLineResults = await trx
-      .insertInto("journalLine")
-      .values(
-        journalLineInserts.map((line) => ({
-          ...line,
-          journalId: journalResult.id
-        }))
-      )
-      .returning(["id"])
-      .execute();
-
-    if (dimensionMap.size > 0) {
-      const dimensionInserts: {
-        journalLineId: string;
-        dimensionId: string;
-        valueId: string;
-        companyId: string;
-      }[] = [];
-
-      for (const jl of journalLineResults) {
-        if (job.itemId && dimensionMap.has("Item")) {
-          dimensionInserts.push({
-            journalLineId: jl.id,
-            dimensionId: dimensionMap.get("Item")!,
-            valueId: job.itemId,
-            companyId
-          });
-        }
-        if (
-          finishedItemCost?.itemPostingGroupId &&
-          dimensionMap.has("ItemPostingGroup")
-        ) {
-          dimensionInserts.push({
-            journalLineId: jl.id,
-            dimensionId: dimensionMap.get("ItemPostingGroup")!,
-            valueId: finishedItemCost.itemPostingGroupId,
-            companyId
-          });
-        }
-        if (job.locationId && dimensionMap.has("Location")) {
-          dimensionInserts.push({
-            journalLineId: jl.id,
-            dimensionId: dimensionMap.get("Location")!,
-            valueId: job.locationId,
-            companyId
-          });
-        }
-      }
-
-      if (dimensionInserts.length > 0) {
-        await trx
-          .insertInto("journalLineDimension")
-          .values(dimensionInserts)
-          .execute();
-      }
-    }
   });
 
   return { success: true };

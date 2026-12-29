@@ -105,6 +105,7 @@
     "./banking/parse-statement": "./src/banking/parse-statement.ts",
     "./cash-flow": "./src/cash-flow.ts",
     "./cost-relief": "./src/cost-relief.ts",
+    "./job-output-cost": "./src/job-output-cost.ts",
     "./accounting-cutover-dates": "./src/accounting-cutover-dates.ts",
     "./accounting-cutover-reads": "./src/accounting-cutover-reads.ts",
     "./legacy-documents": "./src/legacy-documents.ts",

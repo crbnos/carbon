@@ -1177,10 +1177,11 @@ export const reopenJob = defineServiceFn({
  * @remarks
  * Only a Completed job can be closed, and not while an outside processing
  * order line for it is still to receive (receive it or stop receiving the
- * line first). The status flips to Closed, then whatever is left in WIP for
- * the job is written off as production variance (`close-job`; Provisional
- * before the accounting cutover, Posted after). A failed write-off leaves
- * the job Closed and is returned as `warning`.
+ * line first). The status flip to Closed and the residual WIP variance
+ * write-off (`close-job`; Provisional before the accounting cutover, Posted
+ * after) run in a single database transaction under the job row lock. Any
+ * failure rolls back the transaction so the job stays Completed and journals
+ * remain unchanged.
  *
  * @mcp
  */
@@ -1189,33 +1190,20 @@ export const closeJob = defineServiceFn({
   permission: Permissions.Production.Jobs.Edit,
 
   async run(ctx, { jobId }) {
-    const toReceive = await service.outsideProcessingToReceiveRefusal(
-      ctx,
-      jobId
+    const result = await run(ctx, "close-job", () =>
+      service.closeJobAndPostVariance(ctx, { jobId })
     );
-    if (toReceive) return toReceive;
-    const closed = await service.moveJobStatus(ctx, jobId, {
-      from: ["Completed"],
-      to: "Closed",
-      refusal: "Only a Completed job can be closed"
-    });
-    if (isServiceError(closed)) return closed;
-
-    const writeOff = await run(ctx, "close-job", () =>
-      service.closeJob(ctx, { jobId })
-    );
-    if (isServiceError(writeOff)) {
-      logger.error("Failed to write off WIP for closed job", {
-        jobId,
-        companyId: ctx.company.id,
-        error: writeOff
-      });
-      return {
-        ...closed,
-        warning: "The job is Closed, but its remaining WIP was not written off"
-      };
+    if (isServiceError(result)) {
+      if (result.category === "internal") {
+        logger.error("Failed to close job and write off WIP", {
+          jobId,
+          companyId: ctx.company.id,
+          error: result
+        });
+      }
+      return result;
     }
-    return { ...closed, warning: null };
+    return result;
   }
 });
 
@@ -1227,15 +1215,22 @@ export const closeJob = defineServiceFn({
  * this completion's. `complete_job_to_inventory` receives the difference from
  * what was already received (into `storageUnitId` at `locationId`, else the
  * job's own), backflushes materials, rolls up cost and, for a Make to Asset
- * job, creates the fixed assets. It refuses a quantity of zero or below what
- * was received, a fractional quantity on a serial job, and the Make to Asset
- * rules; its message says what to fix (a `rule` error). When the company
- * requires tracked materials issued, it refuses while a serial or batch
- * material is issued short of its share of `quantityComplete`. Units it takes that
- * have no serial number yet (a deferred serial number timing) are numbered by
- * the same function, so a refused completion spends no numbers. Then the
- * picked material the job did not consume is returned to the warehouse; a
- * failure there leaves the job completed and is returned as `warning`.
+ * job, creates the fixed assets. Pass `completionMode: "partial"` to keep the
+ * job and its operations open while allocating eligible WIP proportionally
+ * without sweeping picked material remainders; pass `completionMode: "final"`
+ * to settle all remaining eligible WIP and mark the job Completed (including
+ * for an approved final short yield). When `completionMode` is omitted,
+ * partial quantities below planned still allocate WIP proportionally while
+ * preserving existing status compatibility. It refuses a quantity of zero or
+ * below what was received, a fractional quantity on a serial job, and the Make
+ * to Asset rules; its message says what to fix (a `rule` error). When the
+ * company requires tracked materials issued, it refuses while a serial or
+ * batch material is issued short of its share of `quantityComplete`. Units it
+ * takes that have no serial number yet (a deferred serial number timing) are
+ * numbered by the same function, so a refused completion spends no numbers. On
+ * non-partial completions, picked material the job did not consume is returned
+ * to the warehouse; a failure there leaves the job completed and is returned
+ * as `warning`.
  *
  * @mcp
  */
@@ -1246,7 +1241,8 @@ export const completeJob = defineServiceFn({
     expectedReceiptPreview: z.string().optional(),
     quantityComplete: z.number().min(0),
     locationId: z.string().optional(),
-    storageUnitId: z.string().optional()
+    storageUnitId: z.string().optional(),
+    completionMode: z.enum(["partial", "final"]).optional()
   }),
   permission: Permissions.Production.Jobs.Edit,
 
@@ -1258,7 +1254,8 @@ export const completeJob = defineServiceFn({
       locationId,
       storageUnitId,
       expectedUnitIds,
-      expectedReceiptPreview
+      expectedReceiptPreview,
+      completionMode
     }
   ) {
     const companyId = ctx.company.id;
@@ -1277,38 +1274,74 @@ export const completeJob = defineServiceFn({
 
     // It must NOT write job.quantityShipped: that column is advanced only by
     // post-shipment, and the shipment builder ships quantityComplete less it.
-    const args = {
-      p_job_id: jobId,
-      p_quantity_complete: quantityComplete,
-      p_storage_unit_id: storageUnitId,
-      p_location_id: locationId,
-      p_company_id: companyId,
-      p_user_id: userId
-    };
-    const rpc =
-      expectedReceiptPreview !== undefined
-        ? await ctx.asCaller.supabase.rpc("complete_job_from_receipt_preview", {
-            ...args,
-            p_expected_preview: expectedReceiptPreview,
-            p_expected_unit_ids: expectedUnitIds
-          })
-        : expectedUnitIds
+    if (completionMode !== undefined) {
+      const completed = await Result.tryPromise({
+        try: () =>
+          service.completeJobWithMode(ctx, {
+            jobId,
+            quantityComplete,
+            locationId,
+            storageUnitId,
+            expectedUnitIds,
+            expectedReceiptPreview,
+            completionMode
+          }),
+        catch: (error) => error
+      });
+      if (completed.isErr()) {
+        const err = completed.error;
+        const message =
+          expectedReceiptPreview && classify(err)?.kind === "contention"
+            ? "The serials available for this receipt changed. Reopen the Complete dialog and review the units."
+            : getErrorMessage(err) || "Failed to complete job";
+        return new RuleError({ message, cause: err });
+      }
+    } else {
+      const args = {
+        p_job_id: jobId,
+        p_quantity_complete: quantityComplete,
+        p_storage_unit_id: storageUnitId,
+        p_location_id: locationId,
+        p_company_id: companyId,
+        p_user_id: userId
+      };
+      const rpc =
+        expectedReceiptPreview !== undefined
           ? await ctx.asCaller.supabase.rpc(
-              "complete_job_to_inventory_previewed",
+              "complete_job_from_receipt_preview",
               {
                 ...args,
+                p_expected_preview: expectedReceiptPreview,
                 p_expected_unit_ids: expectedUnitIds
               }
             )
-          : await ctx.asCaller.supabase.rpc("complete_job_to_inventory", args);
-    if (rpc.error) {
-      return new RuleError({
-        message:
-          expectedReceiptPreview && classify(rpc.error)?.kind === "contention"
-            ? "The serials available for this receipt changed. Reopen the Complete dialog and review the units."
-            : rpc.error.message || "Failed to complete job",
-        cause: rpc.error
-      });
+          : expectedUnitIds
+            ? await ctx.asCaller.supabase.rpc(
+                "complete_job_to_inventory_previewed",
+                {
+                  ...args,
+                  p_expected_unit_ids: expectedUnitIds
+                }
+              )
+            : await ctx.asCaller.supabase.rpc(
+                "complete_job_to_inventory",
+                args
+              );
+      if (rpc.error) {
+        return new RuleError({
+          message:
+            expectedReceiptPreview && classify(rpc.error)?.kind === "contention"
+              ? "The serials available for this receipt changed. Reopen the Complete dialog and review the units."
+              : rpc.error.message || "Failed to complete job",
+          cause: rpc.error
+        });
+      }
+    }
+
+    // Reserve picked material returns for final completion: a partial receipt
+    // leaves the job open with remaining units still needing their picked stock.
+    if (completionMode === "partial") {
+      return { jobId, warning: null };
     }
 
     // A re-completion is supported; the job id is the idempotency key, so a

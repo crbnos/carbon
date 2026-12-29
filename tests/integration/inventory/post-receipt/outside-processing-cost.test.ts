@@ -162,25 +162,42 @@ test("a receipt returned after a partial completion stays in WIP when the job co
 }) => {
   const order = await outsideProcessingOrder(company, { thenInHouse: true });
   await receive(company, order.purchaseOrderId, 6);
+  // 5 of 10 planned units completed: proportional WIP relief moves 5/10 of the
+  // 30 (15) to finished goods and keeps 15 in WIP for the remaining 5 units.
   await completeJob(company, order.jobId, 5);
-  const thirty = {
+  expect(await finishedGoods(company, order.jobId)).toEqual({
     journal: [
-      [company.account("finished-goods"), 30],
-      [company.account("wip"), -30]
+      [company.account("finished-goods"), 15],
+      [company.account("wip"), -15]
     ],
-    layers: [{ quantity: 5, cost: 30 }]
-  };
-  expect(await finishedGoods(company, order.jobId)).toEqual(thirty);
+    layers: [{ quantity: 5, cost: 15 }]
+  });
+  expect(await wipAccount(company)).toBe(15);
 
-  // 4 go back to the supplier: WIP is 20 below zero.
+  // 4 go back to the supplier (-20): WIP is 5 below zero.
   await receive(company, order.purchaseOrderId, -4);
-  expect(await wipAccount(company)).toBe(-20);
+  expect(await wipAccount(company)).toBe(-5);
 
   await completeJob(company, order.jobId);
 
-  // The last 5 are not charged 20 more; the close settles the 20.
-  expect(await finishedGoods(company, order.jobId)).toEqual(thirty);
-  expect(await wipAccount(company)).toBe(-20);
+  // The negative WIP stays in WIP for close (no negative finished-goods journal),
+  // while the last 5 units get an explicit zero-cost layer so every physical unit
+  // is covered by a cost layer.
+  expect(await finishedGoods(company, order.jobId)).toEqual({
+    journal: [
+      [company.account("finished-goods"), 15],
+      [company.account("wip"), -15]
+    ],
+    layers: [
+      { quantity: 5, cost: 15 },
+      { quantity: 5, cost: 0 }
+    ]
+  });
+  expect(await wipAccount(company)).toBe(-5);
+
+  // Closing the job settles the remaining negative WIP to zero.
+  await closeJob(company.service, { jobId: order.jobId });
+  expect(await wipAccount(company)).toBe(0);
 });
 
 test("a job's material and its outside processing both reach finished goods", async ({
