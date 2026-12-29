@@ -27410,8 +27410,9 @@ type DeliveryScheduleFrequency =
   Database["public"]["Enums"]["deliveryScheduleFrequency"];
 
 /**
- * The schedules of one sales order; their lines carry `deliveryScheduleId`.
- * A schedule whose lines were all deleted one by one is left out.
+ * The schedules of one sales order with the ids of their lines; the lines
+ * carry `deliveryScheduleId`. A schedule whose lines were all deleted one by
+ * one is left out.
  */
 export async function getSalesOrderDeliverySchedules(
   client: SupabaseClient<Database>,
@@ -27423,13 +27424,13 @@ export async function getSalesOrderDeliverySchedules(
     .select("id, frequency, startDate, endDate, salesOrderLine!inner(id)")
     .eq("salesOrderId", salesOrderId)
     .eq("companyId", companyId)
-    .limit(1, { referencedTable: "salesOrderLine" })
     .order("startDate");
   if (result.error) return { data: null, error: result.error };
   return {
-    data: result.data.map(
-      ({ salesOrderLine: _lines, ...schedule }) => schedule
-    ),
+    data: result.data.map(({ salesOrderLine, ...schedule }) => ({
+      ...schedule,
+      lineIds: salesOrderLine.map((line) => line.id)
+    })),
     error: null
   };
 }
@@ -27491,6 +27492,39 @@ async function lockUnlockedSalesOrder(
     throw new RuleError({ message: LOCKED_SALES_ORDER_MESSAGE });
   }
   return order;
+}
+
+/**
+ * The delivery lines a reschedule keeps and a schedule refuses to split:
+ * shipped or invoiced, or named by a job, a shipment, an invoice, a contract,
+ * a return or a non-conformance. Replacing one would delete or orphan the
+ * record that names it. One query for any number of lines.
+ */
+export async function keptDeliveryLineIds(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  lineIds: string[]
+): Promise<Set<string>> {
+  if (lineIds.length === 0) return new Set();
+  const named = (table: string, column: string) => sql`EXISTS (
+    SELECT 1 FROM ${sql.table(table)} AS r
+    WHERE r.${sql.ref(column)} = sol."id" AND r."companyId" = ${companyId}
+  )`;
+  const rows = await sql<{ id: string }>`
+    SELECT sol."id" FROM "salesOrderLine" AS sol
+    WHERE sol."id" = ANY(${lineIds}::text[]) AND sol."companyId" = ${companyId}
+      AND (
+        COALESCE(sol."quantitySent", 0) > 0
+        OR COALESCE(sol."quantityInvoiced", 0) > 0
+        OR ${named("job", "salesOrderLineId")}
+        OR ${named("shipmentLine", "lineId")}
+        OR ${named("salesInvoiceLine", "salesOrderLineId")}
+        OR ${named("customerContractLine", "salesOrderLineId")}
+        OR ${named("salesReturnOrderLine", "salesOrderLineId")}
+        OR ${named("nonConformanceSalesOrderLine", "salesOrderLineId")}
+      )
+  `.execute(db);
+  return new Set(rows.rows.map((row) => row.id));
 }
 
 /**
@@ -27611,6 +27645,14 @@ export async function writeDeliverySchedule(
         message: "A line with a job cannot be scheduled."
       });
     }
+    // The line stays as delivery 1, so a record naming it would now name a
+    // smaller quantity on another date.
+    if ((await keptDeliveryLineIds(db, companyId, [line.id])).size > 0) {
+      throw new RuleError({
+        message:
+          "A line on a shipment, an invoice, a contract, a return or a non-conformance cannot be scheduled."
+      });
+    }
     const schedule = await db
       .insertInto("salesOrderDeliverySchedule")
       .values({
@@ -27650,22 +27692,12 @@ export async function writeDeliverySchedule(
         message: "This delivery schedule has no lines. Unschedule it."
       });
     }
-    const jobbed = new Set(
-      (
-        await db
-          .selectFrom("job")
-          .select("salesOrderLineId")
-          .where(
-            "salesOrderLineId",
-            "in",
-            lines.map((l) => l.id)
-          )
-          .where("companyId", "=", companyId)
-          .execute()
-      ).map((j) => j.salesOrderLineId)
+    const keptIds = await keptDeliveryLineIds(
+      db,
+      companyId,
+      lines.map((l) => l.id)
     );
-    const isKept = (l: (typeof lines)[number]) =>
-      Number(l.quantitySent ?? 0) > 0 || jobbed.has(l.id);
+    const isKept = (l: (typeof lines)[number]) => keptIds.has(l.id);
     const kept = lines.filter(isKept);
     const replaced = lines.filter((l) => !isKept(l));
     replaceable = replaced.map((l) => ({ id: l.id, sortOrder: l.sortOrder }));

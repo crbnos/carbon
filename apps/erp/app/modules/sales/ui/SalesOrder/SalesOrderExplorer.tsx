@@ -456,7 +456,6 @@ export default function SalesOrderExplorer() {
           line={scheduleLine}
           schedule={targetSchedule}
           scheduleLines={targetScheduleLines}
-          lineIdsWithJobs={lineIdsWithJobs}
           onClose={scheduleDisclosure.onClose}
         />
       )}

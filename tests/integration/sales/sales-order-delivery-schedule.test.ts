@@ -206,6 +206,59 @@ async function ship(
   };
 }
 
+/** A Draft sales invoice with one line of 10 that names `salesOrderLineId`;
+ *  returns the invoice line's id. */
+async function invoiceDelivery(
+  company: Company,
+  salesOrderId: string,
+  salesOrderLineId: string
+) {
+  const invoiceId = `${salesOrderLineId}-invoice`;
+  const invoiceLineId = `${invoiceId}-line`;
+  await seedBatch(company, async (trx) => {
+    await trx
+      .insertInto("salesInvoice")
+      .values({
+        id: invoiceId,
+        invoiceId: `INV-${invoiceId}`,
+        customerId: company.customerId,
+        currencyCode: "USD",
+        exchangeRate: 1,
+        status: "Draft",
+        companyId: company.companyId,
+        createdBy: USER
+      })
+      .execute();
+    await trx
+      .insertInto("salesInvoiceShipment")
+      .values({
+        id: invoiceId,
+        shippingCost: 0,
+        companyId: company.companyId,
+        createdBy: USER
+      })
+      .execute();
+    await trx
+      .insertInto("salesInvoiceLine")
+      .values({
+        id: invoiceLineId,
+        invoiceId,
+        invoiceLineType: "Part",
+        itemId: company.partId,
+        quantity: 10,
+        unitPrice: 2.5,
+        exchangeRate: 1,
+        unitOfMeasureCode: "EA",
+        salesOrderId,
+        salesOrderLineId,
+        companyId: company.companyId,
+        createdBy: USER
+      })
+      .execute();
+  });
+  return invoiceLineId;
+}
+
 const post = async (company: Company, shipmentId: string) =>
   unwrap(
     await invokePosting(
@@ -379,6 +432,112 @@ describe("scheduling a line's deliveries", () => {
         saleQuantity: 12,
         quantitySent: 0,
         deliveryScheduleId
+      }
+    ]);
+  });
+
+  // Replacing an invoiced delivery would cascade to its invoice line.
+  test("a reschedule keeps a delivery that has been invoiced and its invoice line", async ({
+    as,
+    company
+  }) => {
+    const ctx = as.system();
+    const { id, lineId } = await order(company, [{ saleQuantity: 30 }]);
+    const { deliveryScheduleId, salesOrderLineIds } = unwrap(
+      await schedule(ctx, lineId, rowsFrom("2027-01-04", [10, 10, 10]))
+    );
+    const invoiced = salesOrderLineIds[1]!;
+    const invoiceLineId = await invoiceDelivery(company, id, invoiced);
+
+    unwrap(
+      await reschedule(ctx, deliveryScheduleId, [
+        { date: "2027-02-01", quantity: 8 },
+        { date: "2027-02-15", quantity: 12 }
+      ])
+    );
+
+    expect(
+      await company.db
+        .selectFrom("salesOrderLine")
+        .select(["id", "promisedDate", "saleQuantity"])
+        .where("salesOrderId", "=", id)
+        .where("companyId", "=", company.companyId)
+        .orderBy("promisedDate")
+        .execute()
+        .then((rows) =>
+          rows.map((row) => ({
+            kept: row.id === invoiced,
+            promisedDate: row.promisedDate,
+            saleQuantity: Number(row.saleQuantity)
+          }))
+        )
+    ).toEqual([
+      { kept: true, promisedDate: "2027-01-11", saleQuantity: 10 },
+      { kept: false, promisedDate: "2027-02-01", saleQuantity: 8 },
+      { kept: false, promisedDate: "2027-02-15", saleQuantity: 12 }
+    ]);
+    expect(
+      await company.db
+        .selectFrom("salesInvoiceLine")
+        .select(["id", "salesOrderLineId", "quantity"])
+        .where("id", "=", invoiceLineId)
+        .where("companyId", "=", company.companyId)
+        .execute()
+        .then((rows) =>
+          rows.map((row) => ({ ...row, quantity: Number(row.quantity) }))
+        )
+    ).toEqual([
+      { id: invoiceLineId, salesOrderLineId: invoiced, quantity: 10 }
+    ]);
+  });
+
+  // The line stays as the first delivery, so the shipment line would name a
+  // smaller quantity on another date.
+  test("a line on a draft shipment refuses a schedule", async ({
+    as,
+    company
+  }) => {
+    const ctx = as.system();
+    const { id, lineId } = await order(company);
+    await ship(ctx, company, id);
+
+    const result = await schedule(
+      ctx,
+      lineId,
+      rowsFrom("2027-01-04", [500, 500])
+    );
+
+    expect(result).toBeRefused({
+      category: "rule",
+      message:
+        "A line on a shipment, an invoice, a contract, a return or a non-conformance cannot be scheduled."
+    });
+    expect(await linesOf(company, id)).toHaveLength(1);
+    expect(await schedulesOf(company, id)).toEqual([]);
+  });
+
+  test("the schedules of an order list the deliveries a reschedule keeps", async ({
+    as,
+    company
+  }) => {
+    const ctx = as.system();
+    const { id, lineId } = await order(company, [{ saleQuantity: 30 }]);
+    const { deliveryScheduleId, salesOrderLineIds } = unwrap(
+      await schedule(ctx, lineId, rowsFrom("2027-01-04", [10, 10, 10]))
+    );
+    await invoiceDelivery(company, id, salesOrderLineIds[2]!);
+
+    expect(
+      unwrap(
+        await sales.getSalesOrderDeliverySchedules(ctx, { salesOrderId: id })
+      )
+    ).toEqual([
+      {
+        id: deliveryScheduleId,
+        frequency: "Week",
+        startDate: "2027-01-04",
+        endDate: null,
+        keptLineIds: [salesOrderLineIds[2]]
       }
     ]);
   });

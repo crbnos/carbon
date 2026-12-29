@@ -3152,7 +3152,9 @@ export const deleteSalesOrderDeliverySchedule = defineServiceFn({
  * @remarks
  * Each schedule has its `frequency`, `startDate` and `endDate`. Its deliveries
  * are the order's lines whose `deliveryScheduleId` is the schedule's id; the
- * schedule total is the sum of their `saleQuantity`.
+ * schedule total is the sum of their `saleQuantity`. `keptLineIds` are the
+ * deliveries a reschedule keeps: shipped or invoiced, or named by a job, a
+ * shipment, an invoice, a contract, a return or a non-conformance.
  *
  * @mcp read
  */
@@ -3161,14 +3163,26 @@ export const getSalesOrderDeliverySchedules = defineServiceFn({
   permission: Permissions.Sales.SalesOrders.View,
 
   async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.getSalesOrderDeliverySchedules(
-        ctx.asCaller.supabase,
-        ctx.company.id,
-        input.salesOrderId
-      )
+    const schedules = await service.getSalesOrderDeliverySchedules(
+      ctx.asCaller.supabase,
+      ctx.company.id,
+      input.salesOrderId
     );
+    if (schedules.error) {
+      return new InternalError({
+        message: "Failed to load delivery schedules",
+        cause: schedules.error
+      });
+    }
+    const kept = await service.keptDeliveryLineIds(
+      ctx.asSystem.pg,
+      ctx.company.id,
+      schedules.data.flatMap((schedule) => schedule.lineIds)
+    );
+    return schedules.data.map(({ lineIds, ...schedule }) => ({
+      ...schedule,
+      keptLineIds: lineIds.filter((id) => kept.has(id))
+    }));
   }
 });
 

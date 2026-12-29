@@ -65,6 +65,8 @@ export type SalesOrderDeliverySchedule = {
   frequency: DeliveryScheduleFrequency;
   startDate: string;
   endDate: string | null;
+  /** The deliveries a reschedule keeps, as the server decides them. */
+  keptLineIds: string[];
 };
 
 type EndBy = "date" | "count";
@@ -105,18 +107,6 @@ export function useDeliveryFrequencyLabels(): Record<
   };
 }
 
-/** A delivery that has shipped, or has a job, is kept as it is when the
- *  schedule is replaced. The server decides; this only shows it. */
-export function isKeptDelivery(
-  line: SalesOrderLine,
-  lineIdsWithJobs?: ReadonlySet<string>
-) {
-  return (
-    (line.quantitySent ?? 0) > 0 ||
-    (!!line.id && (lineIdsWithJobs?.has(line.id) ?? false))
-  );
-}
-
 type DeliveryScheduleModalProps = {
   /** The line to schedule, or the first delivery of the schedule. */
   line: SalesOrderLine;
@@ -124,7 +114,6 @@ type DeliveryScheduleModalProps = {
   schedule?: SalesOrderDeliverySchedule;
   /** Every delivery of `schedule`. */
   scheduleLines?: SalesOrderLine[];
-  lineIdsWithJobs?: ReadonlySet<string>;
   open?: boolean;
   onClose: () => void;
 };
@@ -167,7 +156,6 @@ function DeliveryScheduleBody({
   line,
   schedule,
   scheduleLines = [],
-  lineIdsWithJobs,
   onClose
 }: Omit<DeliveryScheduleModalProps, "open">) {
   const { t } = useLingui();
@@ -191,12 +179,9 @@ function DeliveryScheduleBody({
     onSuccess: onClose
   });
 
-  const keptLines = scheduleLines.filter((l) =>
-    isKeptDelivery(l, lineIdsWithJobs)
-  );
-  const replacedLines = scheduleLines.filter(
-    (l) => !isKeptDelivery(l, lineIdsWithJobs)
-  );
+  const kept = new Set(schedule?.keptLineIds ?? []);
+  const keptLines = scheduleLines.filter((l) => kept.has(l.id!));
+  const replacedLines = scheduleLines.filter((l) => !kept.has(l.id!));
 
   const [inputs, setInputs] = useState<GeneratorInputs>(() => {
     if (schedule) {
@@ -438,7 +423,8 @@ function DeliveryScheduleBody({
                 </span>
                 <p className="text-xs text-muted-foreground">
                   <Trans>
-                    These deliveries have shipped or have a job. They stay as
+                    These deliveries have shipped, been invoiced, or are on a
+                    job, shipment, invoice, contract or return. They stay as
                     they are.
                   </Trans>
                 </p>
