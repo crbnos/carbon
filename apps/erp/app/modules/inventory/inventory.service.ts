@@ -56,6 +56,7 @@ import {
   DatabaseError,
   rawDatabaseError
 } from "@carbon/database/database-error";
+import { fetchAll } from "@carbon/database/fetch-all";
 import {
   type AutomaticJournalStatus,
   assertPostingStatusUnchanged,
@@ -716,16 +717,21 @@ export async function getInventoryItemsCount(
   return query;
 }
 
+type InventoryValuationRpcRow =
+  Database["public"]["Functions"]["get_inventory_valuation"]["Returns"][number];
+
 export async function getInventoryValuation(
   client: SupabaseClient<Database>,
   companyId: string,
   args: { asOfDate?: string | null; locationId?: string | null }
 ) {
-  return client.rpc("get_inventory_valuation", {
-    company_id: companyId,
-    as_of_date: args.asOfDate ?? undefined,
-    location_id: args.locationId ?? undefined
-  });
+  return fetchAll<InventoryValuationRpcRow>(() =>
+    client.rpc("get_inventory_valuation", {
+      company_id: companyId,
+      as_of_date: args.asOfDate ?? undefined,
+      location_id: args.locationId ?? undefined
+    })
+  );
 }
 
 export async function getInventoryValuationTieOut(
@@ -766,6 +772,7 @@ export type InventoryReconciliationEligibility =
       uncoveredJobReceiptCount?: number;
       uncoveredUnits?: number;
       standardCostMismatchCount?: number;
+      missingHistoricalCostItemCount?: number;
       existingDraftJournalId?: string;
       existingDraftJournalEntryId?: string;
     };
@@ -795,8 +802,9 @@ export function duplicateReconciliationDraftMessage(
  * Blocks:
  * - invalid or non-YYYY-MM-DD dates,
  * - future dates beyond the company's calendar today,
- * - historical dates prior to company today (dated valuations currently apply
- *   live unit costs to historical quantities),
+ * - unverified historical dates (before accounting activation / cutover date,
+ *   or post-cutover historical dates where stocked items lack dated cost
+ *   history),
  * - post-cutover positive job receipts with uncovered units missing output
  *   cost layers,
  * - completed/closed Standard-cost jobs whose recorded output cost disagrees
@@ -830,99 +838,371 @@ export async function getInventoryReconciliationEligibility(
       companyToday
     };
   }
-  if (dateComparison < 0) {
-    return {
-      allowed: false,
-      code: "HISTORICAL_VALUATION_UNVERIFIED",
-      reason: `Historical inventory reconciliation as of ${asOfDate} is blocked because dated valuations apply current unit costs to historical quantities. Reconcile as of today (${companyToday}) instead.`,
-      companyToday
-    };
-  }
 
   const settingsRow = await db
     .selectFrom("companySettings")
-    .select("accountingCutoverDate")
+    .select(["accountingCutoverDate", "accountingActivatedAt"])
     .where("id", "=", companyId)
     .executeTakeFirst();
   const cutoverDate = settingsRow?.accountingCutoverDate ?? null;
+  const activatedAt = settingsRow?.accountingActivatedAt ?? null;
+  const isHistorical = dateComparison < 0;
 
-  const [uncoveredResult, standardMismatchResult] = await Promise.all([
-    sql<{ count: number; gap: string }>`
-      WITH movement AS (
+  if (isHistorical) {
+    if (!cutoverDate) {
+      return {
+        allowed: false,
+        code: "HISTORICAL_VALUATION_UNVERIFIED",
+        reason: `Historical inventory reconciliation as of ${asOfDate} is blocked because accounting has not been activated with a verified cutover opening basis. Reconcile as of today (${companyToday}) instead.`,
+        companyToday
+      };
+    }
+    if (asOfDate < cutoverDate) {
+      return {
+        allowed: false,
+        code: "HISTORICAL_VALUATION_UNVERIFIED",
+        reason: `Historical inventory reconciliation as of ${asOfDate} is blocked because it precedes the accounting cutover date (${cutoverDate}), where no verified opening basis exists. Select a date on or after ${cutoverDate}.`,
+        companyToday
+      };
+    }
+  }
+
+  const [uncoveredResult, standardMismatchResult, missingHistoricalResult] =
+    await Promise.all([
+      sql<{ count: number; gap: string }>`
+        WITH movement AS (
+          SELECT
+            "documentId",
+            "itemId",
+            "projectId",
+            quantity::numeric AS units,
+            0::numeric AS covered
+          FROM "itemLedger"
+          WHERE "companyId" = ${companyId}
+            AND "documentType" = 'Job Receipt'
+            AND (${cutoverDate}::date IS NULL OR "postingDate" >= ${cutoverDate}::date)
+            AND "postingDate" <= ${asOfDate}::date
+          UNION ALL
+          SELECT
+            "documentId",
+            "itemId",
+            "projectId",
+            0::numeric AS units,
+            quantity::numeric AS covered
+          FROM "costLedger"
+          WHERE "companyId" = ${companyId}
+            AND "documentType" = 'Job Receipt'
+            AND "itemLedgerType" = 'Output'
+            AND "costLedgerType" = 'Direct Cost'
+            AND NOT adjustment
+            AND (${cutoverDate}::date IS NULL OR "postingDate" >= ${cutoverDate}::date)
+            AND "postingDate" <= ${asOfDate}::date
+        ),
+        gaps AS (
+          SELECT
+            "documentId",
+            "itemId",
+            "projectId",
+            SUM(units - covered) AS gap
+          FROM movement
+          GROUP BY "documentId", "itemId", "projectId"
+          HAVING SUM(units) > 0 AND SUM(units - covered) > ${EPSILON}
+        )
         SELECT
-          "documentId",
-          "itemId",
-          "projectId",
-          quantity::numeric AS units,
-          0::numeric AS covered
-        FROM "itemLedger"
-        WHERE "companyId" = ${companyId}
-          AND "documentType" = 'Job Receipt'
-          AND (${cutoverDate}::date IS NULL OR "postingDate" >= ${cutoverDate}::date)
-          AND "postingDate" <= ${asOfDate}::date
-        UNION ALL
-        SELECT
-          "documentId",
-          "itemId",
-          "projectId",
-          0::numeric AS units,
-          quantity::numeric AS covered
-        FROM "costLedger"
-        WHERE "companyId" = ${companyId}
-          AND "documentType" = 'Job Receipt'
-          AND "itemLedgerType" = 'Output'
-          AND "costLedgerType" = 'Direct Cost'
-          AND NOT adjustment
-          AND (${cutoverDate}::date IS NULL OR "postingDate" >= ${cutoverDate}::date)
-          AND "postingDate" <= ${asOfDate}::date
-      ),
-      gaps AS (
-        SELECT
-          "documentId",
-          "itemId",
-          "projectId",
-          SUM(units - covered) AS gap
-        FROM movement
-        GROUP BY "documentId", "itemId", "projectId"
-        HAVING SUM(units) > 0 AND SUM(units - covered) > ${EPSILON}
-      )
-      SELECT
-        COUNT(*)::int AS count,
-        COALESCE(SUM(gap), 0)::text AS gap
-      FROM gaps
-    `.execute(db),
-    sql<{ count: number }>`
-      WITH output_by_job AS (
-        SELECT
-          cl."documentId" AS "jobId",
-          cl."itemId"
-        FROM "costLedger" cl
-        INNER JOIN "job" j
-          ON j.id = cl."documentId"
-         AND j."companyId" = cl."companyId"
-        INNER JOIN "itemCost" ic
-          ON ic."itemId" = cl."itemId"
-         AND ic."companyId" = cl."companyId"
-        WHERE cl."companyId" = ${companyId}
-          AND cl."documentType" = 'Job Receipt'
-          AND cl."itemLedgerType" = 'Output'
-          AND cl."costLedgerType" = 'Direct Cost'
-          AND NOT cl.adjustment
-          AND (${cutoverDate}::date IS NULL OR cl."postingDate" >= ${cutoverDate}::date)
-          AND cl."postingDate" <= ${asOfDate}::date
-          AND j.status IN ('Completed', 'Closed')
-          AND NOT COALESCE(j."consumeToProject", false)
-          AND j."fixedAssetId" IS NULL
-          AND j."fixedAssetClassId" IS NULL
-          AND ic."costingMethod" = 'Standard'
-        GROUP BY cl."documentId", cl."itemId", ic."standardCost"
-        HAVING SUM(cl.quantity) > 0
-           AND ABS(SUM(cl.cost) - SUM(cl.quantity) * ic."standardCost") > ${INVENTORY_RECONCILIATION_VARIANCE_TOLERANCE}
-      )
-      SELECT COUNT(*)::int AS count
-      FROM output_by_job
-    `.execute(db)
-  ]);
+          COUNT(*)::int AS count,
+          COALESCE(SUM(gap), 0)::text AS gap
+        FROM gaps
+      `.execute(db),
+      isHistorical
+        ? sql<{ count: number }>`
+            WITH reference_standard AS (
+              SELECT DISTINCT ON (cl."itemId")
+                cl."itemId",
+                ABS(cl.cost / NULLIF(cl.quantity, 0)) AS "unitCost"
+              FROM "costLedger" cl
+              WHERE cl."companyId" = ${companyId}
+                AND cl."itemId" IS NOT NULL
+                AND NOT cl.adjustment
+                AND cl."appliesToCostLedgerId" IS NULL
+                AND cl.quantity <> 0
+                AND (${cutoverDate}::date IS NULL OR cl."postingDate" >= ${cutoverDate}::date)
+                AND cl."postingDate" <= ${asOfDate}::date
+                AND (
+                  cl.quantity < 0
+                  OR (
+                    cl."documentType" = 'Purchase Receipt'
+                    AND cl."documentId" IS NULL
+                    AND cl."externalDocumentId" IS NULL
+                  )
+                  OR cl."documentType" = 'Sales Return Receipt'
+                  OR cl."itemLedgerType" IN ('Positive Adjmt.', 'Negative Adjmt.')
+                )
+              ORDER BY cl."itemId", cl."postingDate" DESC, cl."entryNumber" DESC, cl.id DESC
+            ),
+            output_by_job AS (
+              SELECT
+                cl."documentId" AS "jobId",
+                cl."itemId"
+              FROM "costLedger" cl
+              INNER JOIN "job" j
+                ON j.id = cl."documentId"
+               AND j."companyId" = cl."companyId"
+              INNER JOIN "itemCost" ic
+                ON ic."itemId" = cl."itemId"
+               AND ic."companyId" = cl."companyId"
+              INNER JOIN reference_standard rs
+                ON rs."itemId" = cl."itemId"
+              WHERE cl."companyId" = ${companyId}
+                AND cl."documentType" = 'Job Receipt'
+                AND cl."itemLedgerType" = 'Output'
+                AND cl."costLedgerType" = 'Direct Cost'
+                AND NOT cl.adjustment
+                AND (${cutoverDate}::date IS NULL OR cl."postingDate" >= ${cutoverDate}::date)
+                AND cl."postingDate" <= ${asOfDate}::date
+                AND j.status IN ('Completed', 'Closed')
+                AND NOT COALESCE(j."consumeToProject", false)
+                AND j."fixedAssetId" IS NULL
+                AND j."fixedAssetClassId" IS NULL
+                AND ic."costingMethod" = 'Standard'
+              GROUP BY cl."documentId", cl."itemId", rs."unitCost"
+              HAVING SUM(cl.quantity) > 0
+                 AND ABS(SUM(cl.cost) - SUM(cl.quantity) * rs."unitCost") > ${INVENTORY_RECONCILIATION_VARIANCE_TOLERANCE}
+            )
+            SELECT COUNT(*)::int AS count
+            FROM output_by_job
+          `.execute(db)
+        : sql<{ count: number }>`
+            WITH output_by_job AS (
+              SELECT
+                cl."documentId" AS "jobId",
+                cl."itemId"
+              FROM "costLedger" cl
+              INNER JOIN "job" j
+                ON j.id = cl."documentId"
+               AND j."companyId" = cl."companyId"
+              INNER JOIN "itemCost" ic
+                ON ic."itemId" = cl."itemId"
+               AND ic."companyId" = cl."companyId"
+              WHERE cl."companyId" = ${companyId}
+                AND cl."documentType" = 'Job Receipt'
+                AND cl."itemLedgerType" = 'Output'
+                AND cl."costLedgerType" = 'Direct Cost'
+                AND NOT cl.adjustment
+                AND (${cutoverDate}::date IS NULL OR cl."postingDate" >= ${cutoverDate}::date)
+                AND cl."postingDate" <= ${asOfDate}::date
+                AND j.status IN ('Completed', 'Closed')
+                AND NOT COALESCE(j."consumeToProject", false)
+                AND j."fixedAssetId" IS NULL
+                AND j."fixedAssetClassId" IS NULL
+                AND ic."costingMethod" = 'Standard'
+              GROUP BY cl."documentId", cl."itemId", ic."standardCost"
+              HAVING SUM(cl.quantity) > 0
+                 AND ABS(SUM(cl.cost) - SUM(cl.quantity) * ic."standardCost") > ${INVENTORY_RECONCILIATION_VARIANCE_TOLERANCE}
+            )
+            SELECT COUNT(*)::int AS count
+            FROM output_by_job
+          `.execute(db),
+      isHistorical
+        ? sql<{ count: number }>`
+            WITH stocked_stripes AS (
+              SELECT
+                il."itemId",
+                il."projectId",
+                ic."costingMethod"
+              FROM "itemLedger" il
+              INNER JOIN "itemCost" ic
+                ON ic."itemId" = il."itemId"
+               AND ic."companyId" = il."companyId"
+              WHERE il."companyId" = ${companyId}
+                AND il."postingDate" <= ${asOfDate}::date
+              GROUP BY il."itemId", il."projectId", ic."costingMethod"
+              HAVING SUM(il."quantity") <> 0
+            ),
+            reversed_receipts AS (
+              SELECT
+                il."documentId",
+                il."itemId"
+              FROM "itemLedger" il
+              WHERE il."companyId" = ${companyId}
+                AND il."documentId" IS NOT NULL
+                AND il."documentType" IN ('Purchase Receipt', 'Sales Return Receipt')
+                AND il."postingDate" <= ${asOfDate}::date
+              GROUP BY il."documentId", il."itemId"
+              HAVING ABS(SUM(il."quantity")) < ${EPSILON}
+            ),
+            voided_receipt_posts AS (
+              SELECT
+                posted."documentId",
+                posted."itemId",
+                MIN(posted."createdAt") AS "postedAt"
+              FROM "costLedger" posted
+              INNER JOIN reversed_receipts rr
+                ON rr."documentId" = posted."documentId"
+               AND rr."itemId" = posted."itemId"
+              LEFT JOIN "receipt" r
+                ON r."companyId" = posted."companyId"
+               AND r."id" = posted."documentId"
+               AND r."status" <> 'Voided'
+              WHERE posted."companyId" = ${companyId}
+                AND posted."documentType" IN ('Purchase Receipt', 'Sales Return Receipt')
+                AND posted."adjustment" = false
+                AND posted."appliesToCostLedgerId" IS NULL
+                AND posted."postingDate" <= ${asOfDate}::date
+                AND r."id" IS NULL
+              GROUP BY posted."documentId", posted."itemId"
+            ),
+            reset_opening_items AS (
+              SELECT DISTINCT cl."itemId"
+              FROM "costLedger" cl
+              WHERE ${activatedAt}::timestamptz IS NOT NULL
+                AND ${cutoverDate}::date IS NOT NULL
+                AND cl."companyId" = ${companyId}
+                AND cl."itemId" IS NOT NULL
+                AND cl."postingDate" = ${cutoverDate}::date
+                AND cl."documentType" = 'Purchase Receipt'
+                AND cl."documentId" IS NULL
+                AND cl."externalDocumentId" IS NULL
+                AND cl."adjustment" = false
+                AND cl."appliesToCostLedgerId" IS NULL
+                AND cl."itemLedgerType" = 'Purchase'
+                AND cl."costLedgerType" = 'Direct Cost'
+                AND cl."quantity" > 0
+            ),
+            preserved_opening_base AS (
+              SELECT pres."id"
+              FROM "costLedger" pres
+              WHERE ${activatedAt}::timestamptz IS NOT NULL
+                AND ${cutoverDate}::date IS NOT NULL
+                AND pres."companyId" = ${companyId}
+                AND pres."itemId" IS NOT NULL
+                AND pres."postingDate" < ${cutoverDate}::date
+                AND pres."adjustment" = false
+                AND pres."appliesToCostLedgerId" IS NULL
+                AND pres."quantity" > 0
+                AND pres."itemLedgerType" = 'Purchase'
+                AND pres."externalDocumentId" IS NOT NULL
+                AND pres."itemId" NOT IN (SELECT r."itemId" FROM reset_opening_items r)
+                AND EXISTS (
+                  SELECT 1
+                  FROM "costLedger" orig
+                  WHERE orig."companyId" = ${companyId}
+                    AND orig."itemId" = pres."itemId"
+                    AND orig."projectId" IS NOT DISTINCT FROM pres."projectId"
+                    AND orig."trackedEntityId" IS NOT DISTINCT FROM pres."trackedEntityId"
+                    AND orig."postingDate" = pres."postingDate"
+                    AND orig."adjustment" = false
+                    AND orig."appliesToCostLedgerId" IS NULL
+                    AND (orig."documentType" IS NULL OR orig."documentType" <> 'Purchase Order')
+                    AND orig."quantity" > 0
+                    AND orig."remainingQuantity" = 0
+                    AND orig."entryNumber" < pres."entryNumber"
+                    AND (
+                      pres."externalDocumentId" = orig."id"
+                      OR EXISTS (
+                        SELECT 1
+                        FROM "externalIntegrationMapping" eim
+                        WHERE eim."companyId" = ${companyId}
+                          AND eim."entityType" = 'openingInventoryLayer'
+                          AND eim."entityId" = orig."id"
+                          AND eim."externalId" = pres."externalDocumentId"
+                      )
+                      OR (
+                        orig."externalDocumentId" IS NOT NULL
+                        AND pres."externalDocumentId" = orig."externalDocumentId"
+                        AND pres."createdAt" >= (pres."postingDate"::timestamp AT TIME ZONE ${timeZone})
+                        AND pres."createdAt" < (pres."postingDate"::timestamp AT TIME ZONE ${timeZone}) + INTERVAL '1 minute'
+                      )
+                    )
+                )
+            ),
+            preserved_opening_ids AS (
+              SELECT b."id"
+              FROM preserved_opening_base b
+              UNION
+              SELECT child."id"
+              FROM "costLedger" child
+              INNER JOIN preserved_opening_base b
+                ON b."id" = child."appliesToCostLedgerId"
+              WHERE child."companyId" = ${companyId}
+                AND child."adjustment" = true
+                AND child."postingDate" < ${cutoverDate}::date
+            ),
+            effective_cost AS (
+              SELECT
+                cl."itemId",
+                cl."projectId",
+                cl."adjustment",
+                cl."appliesToCostLedgerId",
+                cl."quantity"
+              FROM "costLedger" cl
+              LEFT JOIN voided_receipt_posts vr
+                ON vr."documentId" = cl."documentId"
+               AND vr."itemId" = cl."itemId"
+               AND cl."documentType" IN ('Purchase Receipt', 'Sales Return Receipt')
+               AND cl."adjustment" = false
+               AND cl."appliesToCostLedgerId" IS NULL
+              WHERE cl."companyId" = ${companyId}
+                AND cl."itemId" IS NOT NULL
+                AND (cl."documentType" IS NULL OR cl."documentType" <> 'Purchase Order')
+                AND (
+                  vr."postedAt" IS NULL
+                  OR (cl."quantity" < 0 AND cl."createdAt" = vr."postedAt")
+                  OR (cl."quantity" > 0 AND cl."createdAt" > vr."postedAt")
+                )
+                AND (
+                  CASE
+                    WHEN ${activatedAt}::timestamptz IS NOT NULL AND ${cutoverDate}::date IS NOT NULL THEN
+                      (cl."postingDate" >= ${cutoverDate}::date AND cl."postingDate" <= ${asOfDate}::date)
+                      OR cl."id" IN (SELECT p."id" FROM preserved_opening_ids p)
+                    ELSE
+                      cl."postingDate" <= ${asOfDate}::date
+                  END
+                )
+            )
+            SELECT COUNT(DISTINCT ss."itemId")::int AS count
+            FROM stocked_stripes ss
+            WHERE (
+              ss."costingMethod" = 'Standard'
+              AND NOT EXISTS (
+                SELECT 1
+                FROM effective_cost ec
+                WHERE ec."itemId" = ss."itemId"
+                  AND ec."adjustment" = false
+                  AND ec."appliesToCostLedgerId" IS NULL
+                  AND ec."quantity" <> 0
+              )
+            ) OR (
+              ss."costingMethod" = 'Average'
+              AND NOT EXISTS (
+                SELECT 1
+                FROM effective_cost ec
+                WHERE ec."itemId" = ss."itemId"
+              )
+            ) OR (
+              ss."costingMethod" IN ('FIFO', 'LIFO')
+              AND NOT EXISTS (
+                SELECT 1
+                FROM effective_cost ec
+                WHERE ec."itemId" = ss."itemId"
+                  AND ec."projectId" IS NOT DISTINCT FROM ss."projectId"
+              )
+            )
+          `.execute(db)
+        : Promise.resolve({ rows: [{ count: 0 }] })
+    ]);
+
+  const missingHistoricalCount = Number(
+    missingHistoricalResult.rows[0]?.count ?? 0
+  );
+  if (missingHistoricalCount > 0) {
+    return {
+      allowed: false,
+      code: "HISTORICAL_VALUATION_UNVERIFIED",
+      reason: `Historical inventory reconciliation as of ${asOfDate} is blocked: ${missingHistoricalCount} stocked item${missingHistoricalCount === 1 ? "" : "s"} lack${missingHistoricalCount === 1 ? "s" : ""} dated cost history through ${asOfDate}, so historical valuation cannot be independently verified.`,
+      companyToday,
+      missingHistoricalCostItemCount: missingHistoricalCount
+    };
+  }
 
   const uncoveredCount = Number(uncoveredResult.rows[0]?.count ?? 0);
   const uncoveredUnits = round(Number(uncoveredResult.rows[0]?.gap ?? 0));

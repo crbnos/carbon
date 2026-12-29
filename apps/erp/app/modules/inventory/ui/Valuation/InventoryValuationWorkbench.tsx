@@ -55,6 +55,7 @@ type InventoryValuationWorkbenchProps = {
   tieOutError?: boolean;
   asOfDate: string;
   companyToday: string;
+  accountingCutoverDate?: string | null;
   reconciliationEligibility: InventoryReconciliationEligibility | null;
   reconciliationEligibilityError?: boolean;
   groupBy: "location" | "item";
@@ -99,6 +100,7 @@ export function InventoryValuationWorkbench({
   tieOutError,
   asOfDate,
   companyToday,
+  accountingCutoverDate = null,
   reconciliationEligibility,
   reconciliationEligibilityError,
   groupBy,
@@ -124,6 +126,12 @@ export function InventoryValuationWorkbench({
 
   const isDated = asOfDate < companyToday;
   const isFuture = asOfDate > companyToday;
+  const isVerifiedHistorical = Boolean(
+    isDated &&
+    accountingCutoverDate &&
+    asOfDate >= accountingCutoverDate &&
+    reconciliationEligibility?.allowed
+  );
 
   const grandTotal = useMemo(
     () => rows.reduce((acc, r) => acc + Number(r.totalValue), 0),
@@ -718,29 +726,39 @@ export function InventoryValuationWorkbench({
 
   return (
     <VStack spacing={0} className="h-full">
-      {isDated ? (
+      {isFuture ? (
         <div className="w-full flex items-center gap-2 px-4 py-2 text-sm text-muted-foreground border-b border-border">
           <LuInfo className="size-4 shrink-0" />
           <Trans>
-            Values apply today's unit costs to historical quantities.
-            Reconciliation drafts are blocked for historical dates.
+            Future dates cannot be reconciled. Select today's date or a verified
+            post-cutover date to review and draft an adjustment.
           </Trans>
         </div>
-      ) : isFuture ? (
+      ) : isVerifiedHistorical ? (
         <div className="w-full flex items-center gap-2 px-4 py-2 text-sm text-muted-foreground border-b border-border">
           <LuInfo className="size-4 shrink-0" />
           <Trans>
-            Future dates cannot be reconciled. Select today's date to review and
-            draft an adjustment.
+            Historical values as of {asOfDate} are reconstructed from dated cost
+            movements since the {accountingCutoverDate} accounting cutover.
           </Trans>
         </div>
       ) : reconciliationEligibility &&
         !reconciliationEligibility.allowed &&
-        (reconciliationEligibility.code === "MISSING_COST_COVERAGE" ||
+        (reconciliationEligibility.code === "HISTORICAL_VALUATION_UNVERIFIED" ||
+          reconciliationEligibility.code === "MISSING_COST_COVERAGE" ||
           reconciliationEligibility.code === "STANDARD_COST_JOB_MISMATCH") ? (
         <div className="w-full flex items-center gap-2 px-4 py-2 text-sm text-amber-700 dark:text-amber-300 border-b border-border">
           <LuTriangleAlert className="size-4 shrink-0" />
           <span>{reconciliationEligibility.reason}</span>
+        </div>
+      ) : isDated ? (
+        <div className="w-full flex items-center gap-2 px-4 py-2 text-sm text-muted-foreground border-b border-border">
+          <LuInfo className="size-4 shrink-0" />
+          <Trans>
+            Historical values are reconstructed from dated cost movements where
+            available. Reconciliation drafts require an activated accounting
+            cutover on or before the selected date.
+          </Trans>
         </div>
       ) : null}
       <div className="flex-1 w-full">

@@ -6005,8 +6005,9 @@ export const getInventoryItems = defineServiceFn({
  *
  * @remarks
  * Each row gives the quantities on hand, on hold and rejected, the unit cost
- * and the total value. It needs access to accounting reports, not only
- * inventory.
+ * and the total value. Historical `asOfDate` values are reconstructed from
+ * dated cost movements through that company calendar day. It needs access to
+ * accounting reports, not only inventory.
  *
  * @param asOfDate - Value stock as of this date (YYYY-MM-DD). Left out, as of now.
  * @param locationId - Only this location. Left out, every location.
@@ -6037,9 +6038,10 @@ export const getInventoryValuation = defineServiceFn({
  *
  * @remarks
  * One row per inventory account (raw materials and finished goods): the
- * subledger value, the ledger balance and the variance. It returns no rows
- * when accounting has no default accounts. It needs access to accounting
- * reports.
+ * company-wide subledger value, the ledger balance through the identical date,
+ * and the variance. Zero-quantity accounts with residual GL balances remain
+ * visible. It returns no rows when accounting has no default accounts. It
+ * needs access to accounting reports.
  *
  * @param asOfDate - Compare as of this date (YYYY-MM-DD). Left out, as of today.
  *
@@ -6099,9 +6101,10 @@ export const getInventoryReconciliationDraft = defineServiceFn({
  * @remarks
  * For `asOfDate`, books each account's variance against the inventory
  * adjustment variance account. Nothing posts: the journal is created Draft.
- * Refused for invalid, future, or unverified historical dates, when production
- * cost coverage or standard-cost job mismatches exist, when a draft already
- * exists for the date, or when there is no variance.
+ * Allowed for company today and independently verified post-cutover historical
+ * dates; refused for invalid, future, pre-cutover, or unverified historical
+ * dates, when production cost coverage or standard-cost job mismatches exist,
+ * when a draft already exists for the date, or when there is no variance.
  *
  * @param asOfDate - The date to reconcile as of (YYYY-MM-DD). It is also the journal's posting date.
  *

@@ -7,6 +7,7 @@ import {
   saveOpeningTrialBalance,
   setCutoverItemCost
 } from "@carbon/database/accounting-cutover-reads";
+import { round } from "@carbon/database/precision";
 import { datetime } from "@carbon/utils/datetime";
 import { parseDate } from "@internationalized/date";
 import {
@@ -26,7 +27,7 @@ import {
   unwrap,
   USER
 } from "@tests/helpers/company";
-import type { Db } from "@tests/helpers/database";
+import { type Db, withoutTriggers } from "@tests/helpers/database";
 import { handlesOf, systemServiceOf } from "@tests/helpers/handles";
 import {
   outsideProcessingOrder,
@@ -63,6 +64,7 @@ import {
   createInventoryReconciliationJournal,
   findInventoryReconciliationDraft,
   getInventoryReconciliationEligibility,
+  getInventoryValuation,
   getInventoryValuationTieOut,
   inventoryReconciliationDescription,
   postReceipt,
@@ -243,7 +245,7 @@ async function seedStandardCostJob(
   return order;
 }
 
-test("M3 containment: historical reconciliation draft is refused before sequence allocation after stock replacement", async ({
+test("M3 historical FIFO valuation stays exact ($50) before and after stock replacement, with zero tie-out variance, no spurious draft, and pre-cutover refusal", async ({
   db,
   client
 }) => {
@@ -289,7 +291,21 @@ test("M3 containment: historical reconciliation draft is refused before sequence
   expect(enabled.error).toBeFalsy();
   expect(await glBalance(f, "inventory")).toBe(50);
 
-  // Confirm historical tie-out initially shows zero variance.
+  // Confirm historical valuation and tie-out before stock replacement.
+  const priorVal = await getInventoryValuation(client, f.companyId, {
+    asOfDate: historicalDate
+  });
+  expect(priorVal.error).toBeNull();
+  expect(Number(priorVal.data?.[0]?.quantityOnHand ?? 0)).toBe(5);
+  expect(Number(priorVal.data?.[0]?.unitCost ?? 0)).toBe(10);
+  expect(Number(priorVal.data?.[0]?.totalValue ?? 0)).toBe(50);
+
+  const priorPreCutoverVal = await getInventoryValuation(client, f.companyId, {
+    asOfDate: openingStockDate
+  });
+  expect(priorPreCutoverVal.error).toBeNull();
+  expect(Number(priorPreCutoverVal.data?.[0]?.totalValue ?? 0)).toBe(50);
+
   const priorTieOut = await getInventoryValuationTieOut(
     client,
     f.companyId,
@@ -299,6 +315,8 @@ test("M3 containment: historical reconciliation draft is refused before sequence
   const priorInventoryRow = priorTieOut.data?.find(
     (row) => row.accountId === f.account("inventory")
   );
+  expect(Number(priorInventoryRow?.subledgerValue ?? 0)).toBe(50);
+  expect(Number(priorInventoryRow?.glBalance ?? 0)).toBe(50);
   expect(Number(priorInventoryRow?.variance ?? 0)).toBe(0);
 
   // Today, sell the 5 opening units (@ $10) and replace them with 5 units @ $20.
@@ -306,8 +324,27 @@ test("M3 containment: historical reconciliation draft is refused before sequence
   await receiveFiveParts(f, { id: "replacement", unitPrice: 20 });
   expect(await glBalance(f, "inventory")).toBe(100);
 
-  // The historical tie-out currently reports a phantom +$50 variance because
-  // dated valuation applies today's $20 layer cost to historical quantities.
+  // Current valuation reflects the $20 replacement stock ($100).
+  const currentVal = await getInventoryValuation(client, f.companyId, {});
+  expect(currentVal.error).toBeNull();
+  expect(Number(currentVal.data?.[0]?.totalValue ?? 0)).toBe(100);
+
+  // Historical valuation as of both cutoverDate and beforeCutover MUST stay $50!
+  const afterVal = await getInventoryValuation(client, f.companyId, {
+    asOfDate: historicalDate
+  });
+  expect(afterVal.error).toBeNull();
+  expect(Number(afterVal.data?.[0]?.quantityOnHand ?? 0)).toBe(5);
+  expect(Number(afterVal.data?.[0]?.unitCost ?? 0)).toBe(10);
+  expect(Number(afterVal.data?.[0]?.totalValue ?? 0)).toBe(50);
+
+  const afterPreCutoverVal = await getInventoryValuation(client, f.companyId, {
+    asOfDate: openingStockDate
+  });
+  expect(afterPreCutoverVal.error).toBeNull();
+  expect(Number(afterPreCutoverVal.data?.[0]?.totalValue ?? 0)).toBe(50);
+
+  // Historical tie-out variance MUST remain $0 (no phantom +$50 variance!).
   const afterTieOut = await getInventoryValuationTieOut(
     client,
     f.companyId,
@@ -317,50 +354,155 @@ test("M3 containment: historical reconciliation draft is refused before sequence
   const afterInventoryRow = afterTieOut.data?.find(
     (row) => row.accountId === f.account("inventory")
   );
-  expect(Number(afterInventoryRow?.variance ?? 0)).toBe(50);
+  expect(Number(afterInventoryRow?.subledgerValue ?? 0)).toBe(50);
+  expect(Number(afterInventoryRow?.glBalance ?? 0)).toBe(50);
+  expect(Number(afterInventoryRow?.variance ?? 0)).toBe(0);
 
-  // Eligibility must block the historical date with the exact server-derived reason.
-  const eligibility = await getInventoryReconciliationEligibility(
+  // Post-cutover date with verified dated cost history is eligible; zero
+  // variance means NO draft is created and NO sequence is consumed.
+  const postCutoverEligibility = await getInventoryReconciliationEligibility(
     db,
     f.companyId,
     historicalDate
   );
-  expect(eligibility).toMatchObject({
-    allowed: false,
-    code: "HISTORICAL_VALUATION_UNVERIFIED",
+  expect(postCutoverEligibility).toEqual({
+    allowed: true,
     companyToday: f.today
   });
 
   const seqBefore = await journalSequenceNext(db, f.companyId);
 
-  // Both direct service and defined operation must refuse BEFORE sequence allocation.
-  const serviceResult = await createInventoryReconciliationJournal(
+  const zeroVarianceService = await createInventoryReconciliationJournal(
     client,
     db,
     f.companyId,
     { asOfDate: historicalDate, userId: USER }
   );
-  expect(serviceResult.data).toBeNull();
-  expect(serviceResult.error?.message).toContain(historicalDate);
-  expect(serviceResult.error?.message).toContain(f.today);
+  expect(zeroVarianceService.data).toBeNull();
+  expect(zeroVarianceService.error?.message).toMatch(/variance is zero/i);
 
-  const opResult = await createInventoryReconciliationJournalOp(
-    operationContext(
-      {
-        companyId: f.companyId,
-        groupId: f.groupId,
-        db
-      },
-      client,
-      USER
-    ),
-    { asOfDate: historicalDate }
+  const ctx = operationContext(
+    { companyId: f.companyId, groupId: f.groupId, db },
+    client,
+    USER
   );
-  expect(opResult.isErr()).toBe(true);
+  const zeroVarianceOp = await createInventoryReconciliationJournalOp(ctx, {
+    asOfDate: historicalDate
+  });
+  expect(zeroVarianceOp.isErr()).toBe(true);
+
+  // Pre-cutover dates (< accountingCutoverDate) remain strictly refused before
+  // sequence allocation.
+  const preCutoverEligibility = await getInventoryReconciliationEligibility(
+    db,
+    f.companyId,
+    openingStockDate
+  );
+  expect(preCutoverEligibility).toMatchObject({
+    allowed: false,
+    code: "HISTORICAL_VALUATION_UNVERIFIED",
+    companyToday: f.today
+  });
+
+  const preCutoverService = await createInventoryReconciliationJournal(
+    client,
+    db,
+    f.companyId,
+    { asOfDate: openingStockDate, userId: USER }
+  );
+  expect(preCutoverService.data).toBeNull();
+  expect(preCutoverService.error?.message).toContain(openingStockDate);
+  expect(preCutoverService.error?.message).toContain(historicalDate);
+
+  const preCutoverOp = await createInventoryReconciliationJournalOp(ctx, {
+    asOfDate: openingStockDate
+  });
+  expect(preCutoverOp.isErr()).toBe(true);
 
   // Zero draft journals created and sequence counter completely unchanged.
   expect(await draftReconciliationJournals(db, f.companyId)).toHaveLength(0);
   expect(await journalSequenceNext(db, f.companyId)).toBe(seqBefore);
+
+  // When a genuine dated GL discrepancy DOES exist on a verified post-cutover
+  // historical date, reconciliation creates one balanced Draft journal dated
+  // that historical date and blocks duplicate submissions.
+  const activePeriod = await db
+    .selectFrom("accountingPeriod")
+    .select("id")
+    .where("companyId", "=", f.companyId)
+    .where("startDate", "<=", historicalDate)
+    .where("endDate", ">=", historicalDate)
+    .executeTakeFirstOrThrow();
+  await seedBatch(f, async (trx) => {
+    const manual = await trx
+      .insertInto("journal")
+      .values({
+        companyId: f.companyId,
+        journalEntryId: `${f.prefix}-HIST-ADJ`,
+        description: "Historical GL reclassification creating +$15 variance",
+        postingDate: historicalDate,
+        sourceType: "Manual",
+        status: "Posted",
+        accountingPeriodId: activePeriod.id,
+        createdBy: USER
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    const ref = `${f.prefix}-hist-ref`;
+    await trx
+      .insertInto("journalLine")
+      .values([
+        {
+          companyId: f.companyId,
+          journalId: manual.id,
+          accountId: f.account("inventory"),
+          description: "Historical GL credit",
+          amount: -15,
+          journalLineReference: ref
+        },
+        {
+          companyId: f.companyId,
+          journalId: manual.id,
+          accountId: f.account("scrap"),
+          description: "Offset",
+          amount: 15,
+          journalLineReference: ref
+        }
+      ])
+      .execute();
+  });
+
+  const discrepantTieOut = await getInventoryValuationTieOut(
+    client,
+    f.companyId,
+    historicalDate
+  );
+  expect(discrepantTieOut.error).toBeNull();
+  expect(
+    Number(
+      discrepantTieOut.data?.find(
+        (row) => row.accountId === f.account("inventory")
+      )?.variance ?? 0
+    )
+  ).toBe(15);
+
+  const created = (
+    await createInventoryReconciliationJournalOp(ctx, {
+      asOfDate: historicalDate
+    })
+  ).unwrap();
+  expect(await journalSequenceNext(db, f.companyId)).toBe(seqBefore + 1);
+  const drafts = await draftReconciliationJournals(
+    db,
+    f.companyId,
+    historicalDate
+  );
+  expect(drafts).toHaveLength(1);
+  expect(drafts[0]).toMatchObject({
+    id: created.journalId,
+    postingDate: historicalDate,
+    status: "Draft"
+  });
 });
 
 test("invalid and future reconciliation dates are refused before sequence allocation", async ({
@@ -2172,4 +2314,1427 @@ test("M2 refuses contradictory item cost overrides, negative location stock, and
         .executeTakeFirstOrThrow()
     ).accountingCutoverDate
   ).toBeNull();
+});
+
+// ---------------------------------------------------------------------------
+// M3 (Task 9): Reproducible historical valuation across methods, dates,
+// timezones, invoice adjustments, multi-site, zero-qty GL, >1000 rows & reopen
+// ---------------------------------------------------------------------------
+
+/** Runs `action` and moves everything it posted on `fromDate` to `targetDate`. */
+async function postedOnDate<T>(
+  f: { db: Db; companyId: string; today: string },
+  targetDate: string,
+  action: () => Promise<T>,
+  fromDate = f.today
+): Promise<T> {
+  const result = await action();
+  await withoutTriggers(f.db, async (trx) => {
+    const period = await trx
+      .selectFrom("accountingPeriod")
+      .select("id")
+      .where("companyId", "=", f.companyId)
+      .where("startDate", "<=", targetDate)
+      .where("endDate", ">=", targetDate)
+      .executeTakeFirst();
+
+    for (const table of [
+      "itemLedger",
+      "costLedger",
+      "receipt",
+      "shipment",
+      "purchaseInvoice"
+    ] as const) {
+      await trx
+        .updateTable(table)
+        .set({ postingDate: targetDate })
+        .where("companyId", "=", f.companyId)
+        .where("postingDate", "=", fromDate)
+        .execute();
+    }
+    await trx
+      .updateTable("journal")
+      .set({
+        postingDate: targetDate,
+        ...(period ? { accountingPeriodId: period.id } : {})
+      })
+      .where("companyId", "=", f.companyId)
+      .where("postingDate", "=", fromDate)
+      .execute();
+  });
+  return result;
+}
+
+/** Receives `quantity` of `itemId` at `locationId` on a new PO and returns the PO line id. */
+async function receivePartsAt(
+  f: UnbookedCompany,
+  {
+    id,
+    itemId = f.partId,
+    locationId = f.locationId,
+    quantity,
+    unitPrice
+  }: {
+    id: string;
+    itemId?: string;
+    locationId?: string;
+    quantity: number;
+    unitPrice: number;
+  }
+): Promise<{
+  purchaseOrderId: string;
+  purchaseOrderLineId: string;
+  receiptId: string;
+}> {
+  const purchaseOrderId = `${f.prefix}-${id}`;
+  const line = await seedBatch(f, async (trx) => {
+    const interaction = await trx
+      .insertInto("supplierInteraction")
+      .values({ supplierId: f.supplierId, companyId: f.companyId })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    await trx
+      .insertInto("purchaseOrder")
+      .values({
+        id: purchaseOrderId,
+        purchaseOrderId: id.toUpperCase(),
+        supplierId: f.supplierId,
+        supplierInteractionId: interaction.id,
+        currencyCode: "USD",
+        exchangeRate: 1,
+        status: "To Receive and Invoice",
+        companyId: f.companyId,
+        createdBy: USER
+      })
+      .execute();
+    await trx
+      .insertInto("purchaseOrderDelivery")
+      .values({
+        id: purchaseOrderId,
+        locationId,
+        companyId: f.companyId
+      })
+      .execute();
+    return trx
+      .insertInto("purchaseOrderLine")
+      .values({
+        purchaseOrderId,
+        purchaseOrderLineType: "Part",
+        itemId,
+        purchaseQuantity: quantity,
+        supplierUnitPrice: unitPrice,
+        exchangeRate: 1,
+        conversionFactor: 1,
+        inventoryUnitOfMeasureCode: "EA",
+        locationId,
+        companyId: f.companyId,
+        createdBy: USER
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+  });
+  const receipt = unwrap(
+    await invokeCreate(handlesOf(f.ctx), {
+      type: "receiptFromPurchaseOrder",
+      purchaseOrderId,
+      locationId
+    })
+  );
+  unwrap(
+    await invokePosting(
+      handlesOf(f.ctx),
+      "post-receipt",
+      { type: "post", receiptId: receipt.id },
+      postReceipt
+    )
+  );
+  return {
+    purchaseOrderId,
+    purchaseOrderLineId: line.id,
+    receiptId: receipt.id
+  };
+}
+
+/** Activates an unbooked company cleanly at `cutoverDate` (with empty opening)
+ *  and ensures open monthly accounting periods exist from `cutoverDate` through
+ *  the month before today. */
+async function activateCleanAt(
+  f: UnbookedCompany,
+  cutoverDate: string,
+  today = f.today
+) {
+  await f.db
+    .updateTable("accountDefault")
+    .set({ scrapAccount: f.account("scrap") })
+    .where("companyId", "=", f.companyId)
+    .executeTakeFirstOrThrow();
+  const enabled = await invokePosting(
+    handlesOf(f.ctx),
+    "activate-accounting",
+    {
+      companyId: f.companyId,
+      cutoverDate,
+      confirmation: f.companyName
+    },
+    activateAccounting
+  );
+  expect(enabled.error).toBeFalsy();
+
+  const existing = await f.db
+    .selectFrom("accountingPeriod")
+    .select("startDate")
+    .where("companyId", "=", f.companyId)
+    .execute();
+  const existingStarts = new Set(existing.map((row) => String(row.startDate)));
+  const currentMonthStart = parseDate(today).set({ day: 1 });
+  let cursor = parseDate(cutoverDate).set({ day: 1 });
+  const missing: {
+    id: string;
+    startDate: string;
+    endDate: string;
+    fiscalYear: number;
+    periodNumber: number;
+    status: "Active";
+    closeStatus: "Open";
+    companyId: string;
+    createdBy: string;
+  }[] = [];
+  while (cursor.compare(currentMonthStart) < 0) {
+    const startDate = cursor.toString();
+    const endDate = cursor.add({ months: 1 }).subtract({ days: 1 }).toString();
+    if (!existingStarts.has(startDate)) {
+      missing.push({
+        id: `${f.prefix}-ap-${startDate}`,
+        startDate,
+        endDate,
+        fiscalYear: cursor.year,
+        periodNumber: cursor.month,
+        status: "Active",
+        closeStatus: "Open",
+        companyId: f.companyId,
+        createdBy: USER
+      });
+    }
+    cursor = cursor.add({ months: 1 });
+  }
+  if (missing.length > 0) {
+    await seedBatch(f, (trx) =>
+      trx.insertInto("accountingPeriod").values(missing).execute()
+    );
+  }
+}
+
+/** Two whole calendar months before company today (always within the 3-period cutover window). */
+function historicalMonthsFor(today: string) {
+  const firstOfThisMonth = parseDate(today).set({ day: 1 });
+  const p1Start = firstOfThisMonth.subtract({ months: 2 });
+  const p2Start = firstOfThisMonth.subtract({ months: 1 });
+  return {
+    beforeCutover: p1Start.subtract({ days: 1 }).toString(),
+    p1Start: p1Start.toString(),
+    p1Early: p1Start.set({ day: 5 }).toString(),
+    p1Mid: p1Start.set({ day: 12 }).toString(),
+    p1Late: p1Start.set({ day: 20 }).toString(),
+    p1End: p2Start.subtract({ days: 1 }).toString(),
+    p2Start: p2Start.toString(),
+    p2Day5: p2Start.set({ day: 5 }).toString(),
+    p2Day10: p2Start.set({ day: 10 }).toString(),
+    p2End: firstOfThisMonth.subtract({ days: 1 }).toString()
+  };
+}
+
+async function valuationSumAsOf(
+  db: Db,
+  companyId: string,
+  asOfDate: string | null,
+  locationId: string | null = null
+) {
+  const { rows } = await sql<{
+    qty: string | number;
+    total: string | number;
+  }>`
+    SELECT
+      COALESCE(SUM("quantityOnHand"), 0) AS qty,
+      COALESCE(SUM("totalValue"), 0) AS total
+    FROM get_inventory_valuation(${companyId}, ${asOfDate}::date, ${locationId})
+  `.execute(db);
+  return {
+    qty: round(Number(rows[0]?.qty ?? 0)),
+    total: round(Number(rows[0]?.total ?? 0))
+  };
+}
+
+async function tieOutByAccount(
+  db: Db,
+  companyId: string,
+  asOfDate: string | null
+) {
+  const { rows } = await sql<{
+    accountKind: string;
+    accountId: string;
+    subledgerValue: string | number;
+    glBalance: string | number;
+    variance: string | number;
+  }>`
+    SELECT
+      "accountKind",
+      "accountId",
+      "subledgerValue",
+      "glBalance",
+      "variance"
+    FROM get_inventory_tie_out(${companyId}, ${asOfDate}::date)
+  `.execute(db);
+  return new Map(
+    rows.map((row) => [
+      row.accountKind,
+      {
+        accountId: row.accountId,
+        subledgerValue: round(Number(row.subledgerValue)),
+        glBalance: round(Number(row.glBalance)),
+        variance: round(Number(row.variance))
+      }
+    ])
+  );
+}
+
+test("M3 preserve-mode FIFO historical valuation reproduces every tier date across cutover, relief, and replacement", async ({
+  db
+}) => {
+  const f = await createUnbookedCompany(db);
+  const dates = historicalMonthsFor(f.today);
+
+  await receiveFiveParts(f, { id: "tier-1", unitPrice: 8 });
+  await receiveFiveParts(f, { id: "tier-2", unitPrice: 12 });
+  await moveLedgerAndReceiptsToDate(db, f.companyId, dates.beforeCutover);
+
+  await db
+    .updateTable("accountDefault")
+    .set({ scrapAccount: f.account("scrap") })
+    .where("companyId", "=", f.companyId)
+    .executeTakeFirstOrThrow();
+  await saveOpeningTrialBalance(db, {
+    companyId: f.companyId,
+    cutoverDate: dates.p1Start,
+    userId: USER,
+    lines: [
+      { accountId: f.account("inventory"), debit: 100, credit: 0 },
+      { accountId: f.account("grni"), debit: 0, credit: 100 }
+    ]
+  });
+  unwrap(
+    await invokePosting(
+      handlesOf(f.ctx),
+      "activate-accounting",
+      {
+        companyId: f.companyId,
+        cutoverDate: dates.p1Start,
+        confirmation: f.companyName,
+        preservePreCutoverLayers: true,
+        expectedInventoryTotal: 100
+      },
+      activateAccounting
+    )
+  );
+
+  // On p1Early: ship 5 units -> relieves preserved $8 tier ($40 COGS, $60 left).
+  await postedOnDate(f, dates.p1Early, () =>
+    shipPartsQuantity(f, { key: "preserve-ship-1", quantity: 5 })
+  );
+  // On today: ship remaining 5 ($60 COGS) and restock 5 @ $20 ($100).
+  await shipPartsQuantity(f, { key: "preserve-ship-2", quantity: 5 });
+  await receiveFiveParts(f, { id: "replace", unitPrice: 20 });
+
+  // Pre-cutover date: original $40 + $60 = $100 (never double-counted with preserved copies).
+  expect(await valuationSumAsOf(db, f.companyId, dates.beforeCutover)).toEqual({
+    qty: 10,
+    total: 100
+  });
+
+  // Cutover date: preserved opening $40 + $60 = $100, GL = $100, variance = $0.
+  expect(await valuationSumAsOf(db, f.companyId, dates.p1Start)).toEqual({
+    qty: 10,
+    total: 100
+  });
+  expect(
+    (await tieOutByAccount(db, f.companyId, dates.p1Start)).get("rawMaterials")
+  ).toMatchObject({ subledgerValue: 100, glBalance: 100, variance: 0 });
+
+  // After first FIFO relief: $60 remaining, GL = $60, variance = $0.
+  expect(await valuationSumAsOf(db, f.companyId, dates.p1Early)).toEqual({
+    qty: 5,
+    total: 60
+  });
+  expect(
+    (await tieOutByAccount(db, f.companyId, dates.p1Early)).get("rawMaterials")
+  ).toMatchObject({ subledgerValue: 60, glBalance: 60, variance: 0 });
+
+  // Today: replacement stock $100, GL = $100, variance = $0.
+  expect(await valuationSumAsOf(db, f.companyId, f.today)).toEqual({
+    qty: 5,
+    total: 100
+  });
+  expect(
+    (await tieOutByAccount(db, f.companyId, f.today)).get("rawMaterials")
+  ).toMatchObject({ subledgerValue: 100, glBalance: 100, variance: 0 });
+});
+
+test("M3 period boundaries respect each company's timezone (Pacific/Kiritimati and America/Chicago)", async ({
+  db
+}) => {
+  for (const timezone of ["Pacific/Kiritimati", "America/Chicago"] as const) {
+    const f = await createUnbookedCompany(db);
+    await db
+      .updateTable("company")
+      .set({ timezone })
+      .where("id", "=", f.companyId)
+      .execute();
+
+    const zoneToday = datetime.today(timezone).toString();
+    const dates = historicalMonthsFor(zoneToday);
+    const dayBeforeToday = parseDate(zoneToday)
+      .subtract({ days: 1 })
+      .toString();
+    await activateCleanAt(f, dates.p1Start, zoneToday);
+
+    // Postings on p1End (last day of period 1), p2Start (first day of period 2),
+    // dayBeforeToday, and zoneToday.
+    await postedOnDate(
+      f,
+      dates.p1End,
+      () => receivePartsAt(f, { id: "p1", quantity: 5, unitPrice: 10 }),
+      zoneToday
+    );
+    await postedOnDate(
+      f,
+      dates.p2Start,
+      () => receivePartsAt(f, { id: "p2", quantity: 5, unitPrice: 20 }),
+      zoneToday
+    );
+    await postedOnDate(
+      f,
+      dayBeforeToday,
+      () => receivePartsAt(f, { id: "yday", quantity: 2, unitPrice: 25 }),
+      zoneToday
+    );
+    await receivePartsAt(f, { id: "now", quantity: 3, unitPrice: 30 });
+
+    // Strict inclusive period boundaries in company timezone:
+    // p1End = 5 @ $10 = $50
+    expect(await valuationSumAsOf(db, f.companyId, dates.p1End)).toEqual({
+      qty: 5,
+      total: 50
+    });
+    expect(
+      (await tieOutByAccount(db, f.companyId, dates.p1End)).get("rawMaterials")
+    ).toMatchObject({ subledgerValue: 50, glBalance: 50, variance: 0 });
+
+    // p2Start = $50 + 5 @ $20 = $150
+    expect(await valuationSumAsOf(db, f.companyId, dates.p2Start)).toEqual({
+      qty: 10,
+      total: 150
+    });
+    expect(
+      (await tieOutByAccount(db, f.companyId, dates.p2Start)).get(
+        "rawMaterials"
+      )
+    ).toMatchObject({ subledgerValue: 150, glBalance: 150, variance: 0 });
+
+    // dayBeforeToday (strictly before company_today even when Kiritimati > UTC) = $200
+    expect(await valuationSumAsOf(db, f.companyId, dayBeforeToday)).toEqual({
+      qty: 12,
+      total: 200
+    });
+    expect(
+      (await tieOutByAccount(db, f.companyId, dayBeforeToday)).get(
+        "rawMaterials"
+      )
+    ).toMatchObject({ subledgerValue: 200, glBalance: 200, variance: 0 });
+
+    // Default as_of_date = NULL uses company_today(company_id) = $290, variance $0
+    expect(await valuationSumAsOf(db, f.companyId, null)).toEqual({
+      qty: 15,
+      total: 290
+    });
+    expect(
+      (await tieOutByAccount(db, f.companyId, null)).get("rawMaterials")
+    ).toMatchObject({ subledgerValue: 290, glBalance: 290, variance: 0 });
+  }
+});
+
+test("M3 historical invoice price adjustment appears only on and after the invoice posting date", async ({
+  db
+}) => {
+  const f = await createUnbookedCompany(db);
+  const dates = historicalMonthsFor(f.today);
+  await activateCleanAt(f, dates.p1Start);
+
+  // Day 1 (p1Early): receive 5 @ $10 ($50).
+  const received = await postedOnDate(f, dates.p1Early, () =>
+    receivePartsAt(f, { id: "po-adj", quantity: 5, unitPrice: 10 })
+  );
+
+  // Day 2 (p1Late): Purchase Invoice posts at $12 -> child costLedger adjustment +$10 dated p1Late.
+  await postedOnDate(f, dates.p1Late, () =>
+    postPurchaseInvoiceForOrderLine(f, {
+      id: "pinv-adj",
+      purchaseOrderId: received.purchaseOrderId,
+      purchaseOrderLineId: received.purchaseOrderLineId,
+      quantity: 5,
+      unitPrice: 12,
+      postingDate: dates.p1Late
+    })
+  );
+
+  // Today: ship all 5 units (-$60) and replace with 5 @ $25 ($125).
+  await shipFiveParts(f);
+  await receivePartsAt(f, { id: "po-after", quantity: 5, unitPrice: 25 });
+
+  // As of p1Early (BEFORE invoice posting date): MUST stay $50, GL = $50, variance = $0.
+  expect(await valuationSumAsOf(db, f.companyId, dates.p1Early)).toEqual({
+    qty: 5,
+    total: 50
+  });
+  expect(
+    (await tieOutByAccount(db, f.companyId, dates.p1Early)).get("rawMaterials")
+  ).toMatchObject({ subledgerValue: 50, glBalance: 50, variance: 0 });
+
+  // As of p1Mid (still before invoice posting date): MUST stay $50, GL = $50, variance = $0.
+  expect(await valuationSumAsOf(db, f.companyId, dates.p1Mid)).toEqual({
+    qty: 5,
+    total: 50
+  });
+  expect(
+    (await tieOutByAccount(db, f.companyId, dates.p1Mid)).get("rawMaterials")
+  ).toMatchObject({ subledgerValue: 50, glBalance: 50, variance: 0 });
+
+  // As of p1Late (ON invoice posting date): child adjustment +$10 applies -> $60, GL = $60, variance = $0.
+  expect(await valuationSumAsOf(db, f.companyId, dates.p1Late)).toEqual({
+    qty: 5,
+    total: 60
+  });
+  expect(
+    (await tieOutByAccount(db, f.companyId, dates.p1Late)).get("rawMaterials")
+  ).toMatchObject({ subledgerValue: 60, glBalance: 60, variance: 0 });
+
+  // Today: $125, GL = $125, variance = $0.
+  expect(await valuationSumAsOf(db, f.companyId, f.today)).toEqual({
+    qty: 5,
+    total: 125
+  });
+  expect(
+    (await tieOutByAccount(db, f.companyId, f.today)).get("rawMaterials")
+  ).toMatchObject({ subledgerValue: 125, glBalance: 125, variance: 0 });
+});
+
+test("M3 historical Standard-cost valuation is unaffected by later standardCost updates", async ({
+  company: f,
+  db,
+  client
+}) => {
+  const dates = historicalMonthsFor(f.today);
+  await seedBatch(f, async (trx) => {
+    await trx
+      .updateTable("companySettings")
+      .set({
+        accountingCutoverDate: dates.p1Start,
+        accountingActivatedAt: datetime.timestamp()
+      })
+      .where("id", "=", f.companyId)
+      .execute();
+    await trx
+      .insertInto("accountingPeriod")
+      .values([
+        {
+          id: `${f.prefix}-p1`,
+          startDate: dates.p1Start,
+          endDate: dates.p1End,
+          fiscalYear: parseDate(dates.p1Start).year,
+          periodNumber: parseDate(dates.p1Start).month,
+          status: "Active",
+          closeStatus: "Open",
+          companyId: f.companyId,
+          createdBy: USER
+        },
+        {
+          id: `${f.prefix}-p2`,
+          startDate: dates.p2Start,
+          endDate: dates.p2End,
+          fiscalYear: parseDate(dates.p2Start).year,
+          periodNumber: parseDate(dates.p2Start).month,
+          status: "Active",
+          closeStatus: "Open",
+          companyId: f.companyId,
+          createdBy: USER
+        },
+        {
+          id: `${f.prefix}-p3`,
+          startDate: f.cutoverDate,
+          endDate: f.periodEnd,
+          fiscalYear: f.fiscalYear,
+          periodNumber: f.periodNumber,
+          status: "Active",
+          closeStatus: "Open",
+          companyId: f.companyId,
+          createdBy: USER
+        }
+      ])
+      .execute();
+    await trx
+      .updateTable("itemCost")
+      .set({ costingMethod: "Standard", standardCost: 10 })
+      .where("companyId", "=", f.companyId)
+      .where("itemId", "=", f.assemblyId)
+      .execute();
+  });
+
+  // On p1Early: complete & close Standard-cost job producing 10 @ $10 std (actual $12 -> $20 variance).
+  await postedOnDate(f, dates.p1Early, async () => {
+    const order = await outsideProcessingOrder(f, {
+      thenInHouse: true,
+      unitPrice: 12
+    });
+    await receive(f, order.purchaseOrderId, 10);
+    expect(
+      (
+        await completeJobOp(operationContext(f, client, USER), {
+          jobId: order.jobId,
+          quantityComplete: 10,
+          locationId: f.locationId
+        })
+      ).unwrap().warning
+    ).toBeFalsy();
+    expect(
+      (
+        await closeJobOp(operationContext(f, client, USER), {
+          jobId: order.jobId
+        })
+      ).unwrap().warning
+    ).toBeFalsy();
+  });
+
+  // On p1Late: ship 4 finished goods units at $10 standard (-$40).
+  await postedOnDate(f, dates.p1Late, async () => {
+    const customerId = `${f.prefix}-std-cust`;
+    const salesOrderId = `${f.prefix}-std-so`;
+    await seedBatch(f, async (trx) => {
+      await trx
+        .insertInto("customer")
+        .values({
+          id: customerId,
+          readableId: `${f.prefix}-STD-CUST`,
+          name: "Standard Customer",
+          companyId: f.companyId
+        })
+        .execute();
+      await trx
+        .insertInto("salesOrder")
+        .values({
+          id: salesOrderId,
+          salesOrderId: "SO-STD",
+          customerId,
+          currencyCode: "USD",
+          exchangeRate: 1,
+          locationId: f.locationId,
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute();
+      await trx
+        .insertInto("salesOrderShipment")
+        .values({ id: salesOrderId, companyId: f.companyId })
+        .execute();
+      await trx
+        .insertInto("salesOrderLine")
+        .values({
+          salesOrderId,
+          salesOrderLineType: "Part",
+          itemId: f.assemblyId,
+          saleQuantity: 4,
+          unitPrice: 25,
+          methodType: "Pull from Inventory",
+          unitOfMeasureCode: "EA",
+          locationId: f.locationId,
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute();
+    });
+    const shipment = unwrap(
+      await invokeCreate(handlesOf(f.ctx), {
+        type: "shipmentFromSalesOrder",
+        salesOrderId,
+        locationId: f.locationId
+      })
+    );
+    unwrap(
+      await invokePosting(
+        handlesOf(f.ctx),
+        "post-shipment",
+        { type: "post", shipmentId: shipment.id },
+        postShipment
+      )
+    );
+  });
+
+  // On today: raise standardCost from $10 to $18!
+  await seedBatch(f, (trx) =>
+    trx
+      .updateTable("itemCost")
+      .set({ standardCost: 18 })
+      .where("companyId", "=", f.companyId)
+      .where("itemId", "=", f.assemblyId)
+      .execute()
+  );
+
+  // Historical dates MUST keep $10 standard cost and $0 FG variance.
+  expect(await valuationSumAsOf(db, f.companyId, dates.p1Early)).toEqual({
+    qty: 10,
+    total: 100
+  });
+  expect(
+    (await tieOutByAccount(db, f.companyId, dates.p1Early)).get("finishedGoods")
+  ).toMatchObject({ subledgerValue: 100, glBalance: 100, variance: 0 });
+
+  expect(await valuationSumAsOf(db, f.companyId, dates.p1Late)).toEqual({
+    qty: 6,
+    total: 60
+  });
+  expect(
+    (await tieOutByAccount(db, f.companyId, dates.p1Late)).get("finishedGoods")
+  ).toMatchObject({ subledgerValue: 60, glBalance: 60, variance: 0 });
+
+  // Later standardCost update must not trigger a false STANDARD_COST_JOB_MISMATCH on p1Late.
+  expect(
+    await getInventoryReconciliationEligibility(db, f.companyId, dates.p1Late)
+  ).toEqual({
+    allowed: true,
+    companyToday: f.today
+  });
+
+  // Current valuation reflects the updated $18 standard (6 * $18 = $108).
+  expect(await valuationSumAsOf(db, f.companyId, null)).toEqual({
+    qty: 6,
+    total: 108
+  });
+});
+
+test("M3 historical Average-cost valuation reproduces the moving average at each past date", async ({
+  db
+}) => {
+  const f = await createUnbookedCompany(db);
+  const dates = historicalMonthsFor(f.today);
+  await db
+    .updateTable("itemCost")
+    .set({ costingMethod: "Average", unitCost: 0 })
+    .where("companyId", "=", f.companyId)
+    .where("itemId", "=", f.partId)
+    .execute();
+  await activateCleanAt(f, dates.p1Start);
+
+  // p1Early: receive 10 @ $10 -> moving avg = $10, value = $100.
+  await postedOnDate(f, dates.p1Early, () =>
+    receivePartsAt(f, { id: "avg-1", quantity: 10, unitPrice: 10 })
+  );
+  // p1Late: ship 4 @ $10 -> remaining 6 @ $10 = $60.
+  await postedOnDate(f, dates.p1Late, () =>
+    shipPartsQuantity(f, { key: "avg-ship", quantity: 4 })
+  );
+  // today: receive 6 @ $20 -> live moving avg jumps to $15, value = $180.
+  await receivePartsAt(f, { id: "avg-2", quantity: 6, unitPrice: 20 });
+
+  expect(await valuationSumAsOf(db, f.companyId, dates.p1Early)).toEqual({
+    qty: 10,
+    total: 100
+  });
+  expect(
+    (await tieOutByAccount(db, f.companyId, dates.p1Early)).get("rawMaterials")
+  ).toMatchObject({ subledgerValue: 100, glBalance: 100, variance: 0 });
+
+  expect(await valuationSumAsOf(db, f.companyId, dates.p1Late)).toEqual({
+    qty: 6,
+    total: 60
+  });
+  expect(
+    (await tieOutByAccount(db, f.companyId, dates.p1Late)).get("rawMaterials")
+  ).toMatchObject({ subledgerValue: 60, glBalance: 60, variance: 0 });
+
+  expect(await valuationSumAsOf(db, f.companyId, f.today)).toEqual({
+    qty: 12,
+    total: 180
+  });
+  expect(
+    (await tieOutByAccount(db, f.companyId, f.today)).get("rawMaterials")
+  ).toMatchObject({ subledgerValue: 180, glBalance: 180, variance: 0 });
+});
+
+test("M3 two sites sharing the same inventory GL account keep accurate location-filtered values and company-wide tie-out", async ({
+  db,
+  client
+}) => {
+  const f = await createUnbookedCompany(db);
+  const dates = historicalMonthsFor(f.today);
+  const siteB = `${f.prefix}-loc-b`;
+  const itemB = `${f.prefix}-part-b`;
+  const itemShared = `${f.prefix}-part-shared`;
+
+  await seedBatch(f, async (trx) => {
+    await trx
+      .insertInto("location")
+      .values({ ...locationOf(f, siteB), name: "Site B Warehouse" })
+      .execute();
+    await trx
+      .insertInto("item")
+      .values([
+        {
+          id: itemB,
+          readableId: `${f.prefix}-PART-B`,
+          name: "Site B Bracket",
+          type: "Part",
+          itemTrackingType: "Inventory",
+          replenishmentSystem: "Buy",
+          companyId: f.companyId,
+          createdBy: USER
+        },
+        {
+          id: itemShared,
+          readableId: `${f.prefix}-PART-SH`,
+          name: "Shared Bolt",
+          type: "Part",
+          itemTrackingType: "Inventory",
+          replenishmentSystem: "Buy",
+          companyId: f.companyId,
+          createdBy: USER
+        }
+      ])
+      .execute();
+    await trx
+      .updateTable("itemCost")
+      .set({ costingMethod: "FIFO" })
+      .where("companyId", "=", f.companyId)
+      .where("itemId", "in", [itemB, itemShared])
+      .execute();
+  });
+  await activateCleanAt(f, dates.p1Start);
+
+  // On p1Early:
+  // - Site A: partA 5 @ $10 = $50; itemShared 4 @ $15 = $60
+  // - Site B: itemB 5 @ $20 = $100; itemShared 6 @ $25 = $150
+  // itemShared company pool = 10 units @ $210 ($21/unit -> Site A $84, Site B $126).
+  // All three Buy items map to rawMaterialsAccount ($360 total).
+  await postedOnDate(f, dates.p1Early, async () => {
+    await receivePartsAt(f, {
+      id: "site-a",
+      itemId: f.partId,
+      locationId: f.locationId,
+      quantity: 5,
+      unitPrice: 10
+    });
+    await receivePartsAt(f, {
+      id: "site-b",
+      itemId: itemB,
+      locationId: siteB,
+      quantity: 5,
+      unitPrice: 20
+    });
+    await receivePartsAt(f, {
+      id: "shared-a",
+      itemId: itemShared,
+      locationId: f.locationId,
+      quantity: 4,
+      unitPrice: 15
+    });
+    await receivePartsAt(f, {
+      id: "shared-b",
+      itemId: itemShared,
+      locationId: siteB,
+      quantity: 6,
+      unitPrice: 25
+    });
+  });
+
+  // Today: replace stock at higher prices so live costs differ from p1Early.
+  await shipFiveParts(f);
+  await receivePartsAt(f, {
+    id: "site-a-new",
+    itemId: f.partId,
+    locationId: f.locationId,
+    quantity: 5,
+    unitPrice: 40
+  });
+
+  // Location-filtered display for Site A uses company-wide pool unitCost ($21) for itemShared,
+  // NOT $210 / 4 = $52.50!
+  const siteAVal = await getInventoryValuation(client, f.companyId, {
+    asOfDate: dates.p1Early,
+    locationId: f.locationId
+  });
+  expect(siteAVal.error).toBeNull();
+  const siteAByItem = new Map(
+    (siteAVal.data ?? []).map((row) => [
+      row.itemId,
+      {
+        qty: round(Number(row.quantityOnHand)),
+        unitCost: round(Number(row.unitCost)),
+        totalValue: round(Number(row.totalValue))
+      }
+    ])
+  );
+  expect(siteAByItem.get(f.partId)).toEqual({
+    qty: 5,
+    unitCost: 10,
+    totalValue: 50
+  });
+  expect(siteAByItem.get(itemShared)).toEqual({
+    qty: 4,
+    unitCost: 21,
+    totalValue: 84
+  });
+  expect(siteAByItem.has(itemB)).toBe(false);
+
+  const siteBVal = await getInventoryValuation(client, f.companyId, {
+    asOfDate: dates.p1Early,
+    locationId: siteB
+  });
+  expect(siteBVal.error).toBeNull();
+  const siteBByItem = new Map(
+    (siteBVal.data ?? []).map((row) => [
+      row.itemId,
+      {
+        qty: round(Number(row.quantityOnHand)),
+        unitCost: round(Number(row.unitCost)),
+        totalValue: round(Number(row.totalValue))
+      }
+    ])
+  );
+  expect(siteBByItem.get(itemB)).toEqual({
+    qty: 5,
+    unitCost: 20,
+    totalValue: 100
+  });
+  expect(siteBByItem.get(itemShared)).toEqual({
+    qty: 6,
+    unitCost: 21,
+    totalValue: 126
+  });
+
+  // Company-wide tie-out sums all sites ($50 + $100 + $84 + $126 = $360) and ties to GL.
+  expect(
+    (await tieOutByAccount(db, f.companyId, dates.p1Early)).get("rawMaterials")
+  ).toMatchObject({ subledgerValue: 360, glBalance: 360, variance: 0 });
+});
+
+test("M3 zero-quantity inventory accounts with residual GL balances remain visible in get_inventory_tie_out", async ({
+  db,
+  client
+}) => {
+  const f = await createUnbookedCompany(db);
+  const dates = historicalMonthsFor(f.today);
+  await activateCleanAt(f, dates.p1Start);
+
+  await postedOnDate(f, dates.p1Early, () =>
+    receivePartsAt(f, { id: "zero-qty", quantity: 5, unitPrice: 10 })
+  );
+  await postedOnDate(f, dates.p1Late, () => shipFiveParts(f));
+
+  // Residual Posted GL balances on both rawMaterials (+25) and finishedGoods (-15)
+  // while physical inventory quantity on hand is 0.
+  const period = await db
+    .selectFrom("accountingPeriod")
+    .select("id")
+    .where("companyId", "=", f.companyId)
+    .where("startDate", "<=", dates.p1Late)
+    .where("endDate", ">=", dates.p1Late)
+    .executeTakeFirstOrThrow();
+  await seedBatch(f, async (trx) => {
+    const j = await trx
+      .insertInto("journal")
+      .values({
+        companyId: f.companyId,
+        journalEntryId: `${f.prefix}-RESIDUAL`,
+        description: "Residual GL balance on zero-quantity inventory accounts",
+        postingDate: dates.p1Late,
+        sourceType: "Manual",
+        status: "Posted",
+        accountingPeriodId: period.id,
+        createdBy: USER
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    const ref = `${f.prefix}-res-ref`;
+    await trx
+      .insertInto("journalLine")
+      .values([
+        {
+          companyId: f.companyId,
+          journalId: j.id,
+          accountId: f.account("inventory"),
+          description: "Residual RM",
+          amount: 25,
+          journalLineReference: ref
+        },
+        {
+          companyId: f.companyId,
+          journalId: j.id,
+          accountId: f.account("finished-goods"),
+          description: "Residual FG",
+          amount: -15,
+          journalLineReference: ref
+        },
+        {
+          companyId: f.companyId,
+          journalId: j.id,
+          accountId: f.account("scrap"),
+          description: "Offset",
+          amount: -10,
+          journalLineReference: ref
+        }
+      ])
+      .execute();
+  });
+
+  // Valuation detail returns 0 rows on p1Late (zero physical stock).
+  const val = await getInventoryValuation(client, f.companyId, {
+    asOfDate: dates.p1Late
+  });
+  expect(val.error).toBeNull();
+  expect(val.data).toEqual([]);
+
+  // Tie-out MUST keep both zero-quantity accounts visible with their residual GL balances.
+  const tieOut = await tieOutByAccount(db, f.companyId, dates.p1Late);
+  expect(tieOut.get("rawMaterials")).toMatchObject({
+    accountId: f.account("inventory"),
+    subledgerValue: 0,
+    glBalance: 25,
+    variance: -25
+  });
+  expect(tieOut.get("finishedGoods")).toMatchObject({
+    accountId: f.account("finished-goods"),
+    subledgerValue: 0,
+    glBalance: -15,
+    variance: 15
+  });
+});
+
+test("M3 complete valuation and tie-out handle over 1,000 detail rows without PostgREST truncation", async ({
+  db,
+  client
+}) => {
+  const f = await createUnbookedCompany(db);
+  const dates = historicalMonthsFor(f.today);
+  await activateCleanAt(f, dates.p1Start);
+
+  const ROW_COUNT = 1050;
+  const itemIds = Array.from(
+    { length: ROW_COUNT },
+    (_, i) => `${f.prefix}-bulk-${String(i).padStart(4, "0")}`
+  );
+  const period = await db
+    .selectFrom("accountingPeriod")
+    .select("id")
+    .where("companyId", "=", f.companyId)
+    .where("startDate", "<=", dates.p1Early)
+    .where("endDate", ">=", dates.p1Early)
+    .executeTakeFirstOrThrow();
+
+  await seedBatch(f, async (trx) => {
+    const chunkSize = 250;
+    for (let i = 0; i < ROW_COUNT; i += chunkSize) {
+      const slice = itemIds.slice(i, i + chunkSize);
+      await trx
+        .insertInto("item")
+        .values(
+          slice.map((id, offset) => ({
+            id,
+            readableId: `${f.prefix}-B-${String(i + offset).padStart(4, "0")}`,
+            name: `Bulk Item ${i + offset}`,
+            type: "Part" as const,
+            itemTrackingType: "Inventory" as const,
+            replenishmentSystem: "Buy" as const,
+            companyId: f.companyId,
+            createdBy: USER
+          }))
+        )
+        .execute();
+      await trx
+        .insertInto("itemLedger")
+        .values(
+          slice.map((itemId) =>
+            buildItemLedgerRow({
+              postingDate: dates.p1Early,
+              entryType: "Purchase",
+              documentType: null,
+              documentId: null,
+              itemId,
+              locationId: f.locationId,
+              storageUnitId: null,
+              trackedEntityId: null,
+              quantity: 2,
+              companyId: f.companyId,
+              createdBy: USER
+            })
+          )
+        )
+        .execute();
+      await trx
+        .insertInto("costLedger")
+        .values(
+          slice.map((itemId) =>
+            buildCostLedgerRow({
+              entryType: "Purchase",
+              documentType: null,
+              documentId: null,
+              itemId,
+              postingDate: dates.p1Early,
+              trackedEntityId: null,
+              quantity: 2,
+              cost: 20,
+              companyId: f.companyId
+            })
+          )
+        )
+        .execute();
+    }
+
+    // Balanced Posted GL journal for the 1,050 items (2 * $10 * 1,050 = $21,000).
+    const j = await trx
+      .insertInto("journal")
+      .values({
+        companyId: f.companyId,
+        journalEntryId: `${f.prefix}-BULK-1`,
+        description: "Bulk stock receipt",
+        postingDate: dates.p1Early,
+        sourceType: "Purchase Receipt",
+        status: "Posted",
+        accountingPeriodId: period.id,
+        createdBy: USER
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    const ref = `${f.prefix}-bulk-ref`;
+    await trx
+      .insertInto("journalLine")
+      .values([
+        {
+          companyId: f.companyId,
+          journalId: j.id,
+          accountId: f.account("inventory"),
+          description: "Bulk RM",
+          amount: 21000,
+          journalLineReference: ref
+        },
+        {
+          companyId: f.companyId,
+          journalId: j.id,
+          accountId: f.account("grni"),
+          description: "Bulk GRNI",
+          amount: -21000,
+          journalLineReference: ref
+        }
+      ])
+      .execute();
+
+    // Add later movement on today at $50/unit for the first 25 items to ensure
+    // historical valuation ignores today's cost changes across all 1,050 rows.
+    const laterSlice = itemIds.slice(0, 25);
+    await trx
+      .insertInto("itemLedger")
+      .values(
+        laterSlice.map((itemId) =>
+          buildItemLedgerRow({
+            postingDate: f.today,
+            entryType: "Purchase",
+            documentType: null,
+            documentId: null,
+            itemId,
+            locationId: f.locationId,
+            storageUnitId: null,
+            trackedEntityId: null,
+            quantity: 2,
+            companyId: f.companyId,
+            createdBy: USER
+          })
+        )
+      )
+      .execute();
+    await trx
+      .insertInto("costLedger")
+      .values(
+        laterSlice.map((itemId) =>
+          buildCostLedgerRow({
+            entryType: "Purchase",
+            documentType: null,
+            documentId: null,
+            itemId,
+            postingDate: f.today,
+            trackedEntityId: null,
+            quantity: 2,
+            cost: 100,
+            companyId: f.companyId
+          })
+        )
+      )
+      .execute();
+  });
+
+  // getInventoryValuation pages past PostgREST's 1,000-row cap via fetchAll.
+  // Spy on .range(from, to) to prove two pages ([0..999] and [1000..1999]) are
+  // fetched with no duplicates or dropped rows.
+  const rangesRequested: [number, number][] = [];
+  const spiedClient = new Proxy(client, {
+    get(target, prop, receiver) {
+      if (prop === "rpc") {
+        return (...rpcArgs: Parameters<typeof client.rpc>) => {
+          const query = target.rpc(...rpcArgs);
+          const originalRange = query.range.bind(query);
+          query.range = (from: number, to: number) => {
+            rangesRequested.push([from, to]);
+            return originalRange(from, to);
+          };
+          return query;
+        };
+      }
+      return Reflect.get(target, prop, receiver);
+    }
+  });
+
+  const fullDetail = await getInventoryValuation(spiedClient, f.companyId, {
+    asOfDate: dates.p1Early
+  });
+  expect(fullDetail.error).toBeNull();
+  expect(rangesRequested).toEqual([
+    [0, 999],
+    [1000, 1999]
+  ]);
+  expect(fullDetail.data).toHaveLength(ROW_COUNT);
+  expect(new Set((fullDetail.data ?? []).map((r) => r.itemId)).size).toBe(
+    ROW_COUNT
+  );
+  const detailTotal = round(
+    (fullDetail.data ?? []).reduce((sum, r) => sum + Number(r.totalValue), 0)
+  );
+  expect(detailTotal).toBe(21000);
+
+  // getInventoryValuationTieOut aggregates completely inside Postgres, independent of
+  // PostgREST's 1,000-row response cap.
+  const tieOut = await getInventoryValuationTieOut(
+    client,
+    f.companyId,
+    dates.p1Early
+  );
+  expect(tieOut.error).toBeNull();
+  expect(
+    tieOut.data?.find((row) => row.accountId === f.account("inventory"))
+  ).toMatchObject({
+    subledgerValue: 21000,
+    glBalance: 21000,
+    variance: 0
+  });
+});
+
+test("M3 period reopen, backdated movement, and repeated stock replacement preserve close reproducibility", async ({
+  db
+}) => {
+  const f = await createUnbookedCompany(db);
+  const dates = historicalMonthsFor(f.today);
+  await activateCleanAt(f, dates.p1Start);
+
+  // Period 1 (p1Early): receive 5 @ $10 ($50).
+  await postedOnDate(f, dates.p1Early, () =>
+    receivePartsAt(f, { id: "p1-open", quantity: 5, unitPrice: 10 })
+  );
+
+  // Close Period 1 and capture close valuation ($50).
+  const p1 = await db
+    .selectFrom("accountingPeriod")
+    .select("id")
+    .where("companyId", "=", f.companyId)
+    .where("startDate", "=", dates.p1Start)
+    .executeTakeFirstOrThrow();
+  await db
+    .updateTable("accountingPeriod")
+    .set({ closeStatus: "Closed" })
+    .where("companyId", "=", f.companyId)
+    .where("id", "=", p1.id)
+    .execute();
+
+  expect(await valuationSumAsOf(db, f.companyId, dates.p1End)).toEqual({
+    qty: 5,
+    total: 50
+  });
+
+  // Period 2 (p2Day5): ship 5 (-$50) and restock 5 @ $20 (+$100).
+  await postedOnDate(f, dates.p2Day5, async () => {
+    await shipFiveParts(f);
+    await receivePartsAt(f, { id: "p2-rep", quantity: 5, unitPrice: 20 });
+  });
+
+  // Closed Period 1 still reproduces exact $50.
+  expect(await valuationSumAsOf(db, f.companyId, dates.p1End)).toEqual({
+    qty: 5,
+    total: 50
+  });
+  expect(
+    (await tieOutByAccount(db, f.companyId, dates.p1End)).get("rawMaterials")
+  ).toMatchObject({ subledgerValue: 50, glBalance: 50, variance: 0 });
+
+  // Reopen Period 1, post a backdated receipt of 3 @ $14 (+$42) on p1Late, and re-close Period 1.
+  await db
+    .updateTable("accountingPeriod")
+    .set({ closeStatus: "Open" })
+    .where("companyId", "=", f.companyId)
+    .where("id", "=", p1.id)
+    .execute();
+  await postedOnDate(f, dates.p1Late, () =>
+    receivePartsAt(f, { id: "p1-backdated", quantity: 3, unitPrice: 14 })
+  );
+  await db
+    .updateTable("accountingPeriod")
+    .set({ closeStatus: "Closed" })
+    .where("companyId", "=", f.companyId)
+    .where("id", "=", p1.id)
+    .execute();
+
+  // Today: ship all 8 remaining units and replace with 8 @ $30 ($240).
+  await shipPartsQuantity(f, { key: "p2-clear", quantity: 8 });
+  await receivePartsAt(f, { id: "p2-rep-2", quantity: 8, unitPrice: 30 });
+
+  // Every historical point reproduces cleanly with $0 GL variance:
+  // 1. p1Early (before backdated entry): 5 units = $50
+  expect(await valuationSumAsOf(db, f.companyId, dates.p1Early)).toEqual({
+    qty: 5,
+    total: 50
+  });
+  expect(
+    (await tieOutByAccount(db, f.companyId, dates.p1Early)).get("rawMaterials")
+  ).toMatchObject({ subledgerValue: 50, glBalance: 50, variance: 0 });
+
+  // 2. p1End (re-closed Period 1 with backdated receipt): 8 units = $92
+  expect(await valuationSumAsOf(db, f.companyId, dates.p1End)).toEqual({
+    qty: 8,
+    total: 92
+  });
+  expect(
+    (await tieOutByAccount(db, f.companyId, dates.p1End)).get("rawMaterials")
+  ).toMatchObject({ subledgerValue: 92, glBalance: 92, variance: 0 });
+
+  // 3. p2Day5 (Period 2 after first replacement): 8 units = $142
+  expect(await valuationSumAsOf(db, f.companyId, dates.p2Day5)).toEqual({
+    qty: 8,
+    total: 142
+  });
+  expect(
+    (await tieOutByAccount(db, f.companyId, dates.p2Day5)).get("rawMaterials")
+  ).toMatchObject({ subledgerValue: 142, glBalance: 142, variance: 0 });
+
+  // 4. Today (after second replacement): 8 units = $240
+  expect(await valuationSumAsOf(db, f.companyId, f.today)).toEqual({
+    qty: 8,
+    total: 240
+  });
+  expect(
+    (await tieOutByAccount(db, f.companyId, f.today)).get("rawMaterials")
+  ).toMatchObject({ subledgerValue: 240, glBalance: 240, variance: 0 });
+});
+
+test("M3 voided post-cutover receipt respects void date and missing historical cost history keeps reconciliation guard active", async ({
+  db,
+  client
+}) => {
+  const f = await createUnbookedCompany(db);
+  const dates = historicalMonthsFor(f.today);
+  await activateCleanAt(f, dates.p1Start);
+
+  // 1. Receive 5 @ $10 on p1Early, then void that receipt on p1Late.
+  const received = await postedOnDate(f, dates.p1Early, () =>
+    receivePartsAt(f, { id: "void-test", quantity: 5, unitPrice: 10 })
+  );
+  await postedOnDate(f, dates.p1Late, async () => {
+    unwrap(
+      await invokePosting(
+        handlesOf(f.ctx),
+        "post-receipt",
+        { type: "void", receiptId: received.receiptId },
+        postReceipt
+      )
+    );
+  });
+
+  // Before void date (p1Early): stock was on hand -> $50, GL = $50, variance = $0.
+  expect(await valuationSumAsOf(db, f.companyId, dates.p1Early)).toEqual({
+    qty: 5,
+    total: 50
+  });
+  expect(
+    (await tieOutByAccount(db, f.companyId, dates.p1Early)).get("rawMaterials")
+  ).toMatchObject({ subledgerValue: 50, glBalance: 50, variance: 0 });
+
+  // On and after void date (p1Late): stock is 0 -> $0, GL = $0, variance = $0.
+  expect(await valuationSumAsOf(db, f.companyId, dates.p1Late)).toEqual({
+    qty: 0,
+    total: 0
+  });
+  expect(
+    (await tieOutByAccount(db, f.companyId, dates.p1Late)).get("rawMaterials")
+  ).toMatchObject({ subledgerValue: 0, glBalance: 0, variance: 0 });
+
+  // 2. If a stocked item on a post-cutover historical date has itemLedger rows
+  //    but NO dated costLedger history, reconciliation MUST stay blocked.
+  const uncostedItemId = `${f.prefix}-uncosted`;
+  await seedBatch(f, async (trx) => {
+    await trx
+      .insertInto("item")
+      .values({
+        id: uncostedItemId,
+        readableId: `${f.prefix}-UNCOST`,
+        name: "Uncosted Legacy Part",
+        type: "Part",
+        itemTrackingType: "Inventory",
+        replenishmentSystem: "Buy",
+        companyId: f.companyId,
+        createdBy: USER
+      })
+      .execute();
+    await trx
+      .insertInto("itemLedger")
+      .values(
+        buildItemLedgerRow({
+          postingDate: dates.p1Early,
+          entryType: "Positive Adjmt.",
+          documentType: null,
+          documentId: null,
+          itemId: uncostedItemId,
+          locationId: f.locationId,
+          storageUnitId: null,
+          trackedEntityId: null,
+          quantity: 3,
+          companyId: f.companyId,
+          createdBy: USER
+        })
+      )
+      .execute();
+  });
+
+  const seqBefore = await journalSequenceNext(db, f.companyId);
+  const eligibility = await getInventoryReconciliationEligibility(
+    db,
+    f.companyId,
+    dates.p1Early
+  );
+  expect(eligibility).toMatchObject({
+    allowed: false,
+    code: "HISTORICAL_VALUATION_UNVERIFIED",
+    companyToday: f.today,
+    missingHistoricalCostItemCount: 1
+  });
+
+  const blocked = await createInventoryReconciliationJournal(
+    client,
+    db,
+    f.companyId,
+    { asOfDate: dates.p1Early, userId: USER }
+  );
+  expect(blocked.data).toBeNull();
+  expect(blocked.error?.message).toMatch(/dated cost history/i);
+  expect(await draftReconciliationJournals(db, f.companyId)).toHaveLength(0);
+  expect(await journalSequenceNext(db, f.companyId)).toBe(seqBefore);
 });

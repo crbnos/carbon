@@ -52,6 +52,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
   // The tie-out only means something once journals count — skip it entirely
   // before the accounting cutover (tieOut: null hides the panel).
   const companySettings = await api.settings.getCompanySettings({});
+  const accountingCutoverDate =
+    companySettings.data?.accountingCutoverDate ?? null;
   const accountingSetUp = hasAccountingCutover(companySettings.data);
   const canCreateJournal = holdsGate(
     permissions,
@@ -103,6 +105,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   return {
     asOfDate,
     companyToday: eligibilityResult.data?.companyToday ?? companyToday,
+    accountingCutoverDate,
     groupBy,
     locationId,
     rows: valuation.data ?? [],
@@ -120,6 +123,7 @@ export default function InventoryValuationRoute() {
   const {
     asOfDate,
     companyToday,
+    accountingCutoverDate,
     groupBy,
     locationId,
     rows,
@@ -136,6 +140,7 @@ export default function InventoryValuationRoute() {
       tieOutError={tieOutError}
       asOfDate={asOfDate}
       companyToday={companyToday}
+      accountingCutoverDate={accountingCutoverDate}
       reconciliationEligibility={reconciliationEligibility}
       reconciliationEligibilityError={reconciliationEligibilityError}
       groupBy={groupBy}
