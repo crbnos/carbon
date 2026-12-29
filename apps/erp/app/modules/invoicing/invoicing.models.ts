@@ -22,7 +22,9 @@ import { zfd } from "zod-form-data";
 import {
   incoterms,
   itemType,
-  methodType
+  methodType,
+  migrationDimensionTagValidator,
+  migrationSupportingRefValidator
 } from "~/modules/shared/shared.models";
 
 /** The classes a purchase or purchase order G/L Account line may be coded to.
@@ -1096,3 +1098,233 @@ export const paymentRequestValidator = z
     message: "A Ready request needs an amount and a due date",
     path: ["status"]
   });
+
+// ─── Pre-cutover bulk open AR/AP migration loaders ─────────────────────────
+
+export const MIGRATION_SUBLEDGER_MAX_ROWS = 200;
+
+function isMigrationCalendarDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  try {
+    return parseDate(value).toString() === value;
+  } catch {
+    return false;
+  }
+}
+
+const migrationCalendarDateField = z
+  .string()
+  .trim()
+  .refine(isMigrationCalendarDate, "Expected an ISO YYYY-MM-DD calendar date");
+
+export const openReceivableDocumentTypes = [
+  "Invoice",
+  "Credit Memo",
+  "Debit Memo",
+  "Unapplied Payment",
+  "Customer Deposit"
+] as const;
+
+export type OpenReceivableDocumentType =
+  (typeof openReceivableDocumentTypes)[number];
+
+export const openPayableDocumentTypes = [
+  "Invoice",
+  "Credit Memo",
+  "Debit Memo",
+  "Unapplied Payment",
+  "Supplier Prepayment"
+] as const;
+
+export type OpenPayableDocumentType = (typeof openPayableDocumentTypes)[number];
+
+export const migrationPartialSettlementValidator = z.object({
+  externalId: z.string().trim().min(1).max(256).optional(),
+  settlementDate: migrationCalendarDateField.describe(
+    "Pre-cutover settlement date (YYYY-MM-DD), on or after the invoice posting date and before the cutover date."
+  ),
+  amount: z
+    .number()
+    .positive()
+    .finite()
+    .describe("Settled cash principal in the document currency."),
+  paymentReference: z.string().trim().max(256).optional(),
+  paymentMethod: z.enum(Constants.public.Enums.paymentMethod).optional(),
+  bankAccountId: z.string().trim().min(1).optional(),
+  discountAmount: z
+    .number()
+    .min(0)
+    .finite()
+    .optional()
+    .describe("Optional early-payment discount in company base currency."),
+  writeOffAmount: z
+    .number()
+    .min(0)
+    .finite()
+    .optional()
+    .describe("Optional write-off in company base currency.")
+});
+
+export type MigrationPartialSettlementInput = z.infer<
+  typeof migrationPartialSettlementValidator
+>;
+
+const migrationSubledgerRowBaseShape = {
+  externalId: z
+    .string()
+    .trim()
+    .min(1)
+    .max(256)
+    .describe("Immutable source document identifier preserved verbatim."),
+  sourceObjectType: z.string().trim().min(1).max(128).optional(),
+  parentExternalId: z.string().trim().min(1).max(256).optional(),
+  sourceRevision: z.string().trim().min(1).max(128).optional(),
+  payloadDigest: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[a-f0-9]{64}$/, "payloadDigest must be a 64-character SHA-256 hex")
+    .optional(),
+  allowDuplicateExternalId: z.boolean().optional(),
+  crosswalkKey: z.string().trim().min(1).max(128).optional(),
+  documentNumber: z
+    .string()
+    .trim()
+    .min(1)
+    .max(128)
+    .optional()
+    .describe(
+      "Optional source document number (invoiceId, memoId, or paymentId); auto-sequenced when omitted."
+    ),
+  originalDate: migrationCalendarDateField.optional(),
+  postingDate: migrationCalendarDateField.describe(
+    "Historical pre-cutover posting date (YYYY-MM-DD)."
+  ),
+  issueDate: migrationCalendarDateField.optional(),
+  dueDate: migrationCalendarDateField.optional(),
+  period: z.string().trim().min(1).max(32).optional(),
+  currencyCode: z
+    .string()
+    .trim()
+    .length(3)
+    .toUpperCase()
+    .optional()
+    .describe("3-letter ISO currency code; defaults to company base currency."),
+  exchangeRate: z
+    .number()
+    .positive()
+    .finite()
+    .optional()
+    .describe("Foreign-per-base exchange rate; must be 1 for base currency."),
+  originalAmount: z
+    .number()
+    .positive()
+    .finite()
+    .describe("Original document gross amount in the document currency."),
+  description: z.string().trim().max(500).optional(),
+  reference: z.string().trim().max(256).optional(),
+  paymentTermId: z.string().trim().min(1).optional(),
+  paymentTermExternalId: z.string().trim().min(1).optional(),
+  locationId: z.string().trim().min(1).optional(),
+  locationExternalId: z.string().trim().min(1).optional(),
+  offsetAccountId: z
+    .string()
+    .trim()
+    .min(1)
+    .optional()
+    .describe(
+      "Optional offset GL account for the pre-cutover Provisional journal."
+    ),
+  bankAccountId: z
+    .string()
+    .trim()
+    .min(1)
+    .optional()
+    .describe(
+      "Optional bank/cash GL account for payments, deposits, and partial settlements; defaults to accountDefault.bankCashAccount."
+    ),
+  paymentMethod: z.enum(Constants.public.Enums.paymentMethod).optional(),
+  checkNumber: z.string().trim().max(128).optional(),
+  dimensions: z.array(migrationDimensionTagValidator).max(32).optional(),
+  supportingReferences: z
+    .array(migrationSupportingRefValidator)
+    .max(32)
+    .optional(),
+  partialSettlements: z
+    .array(migrationPartialSettlementValidator)
+    .max(50)
+    .optional()
+    .describe(
+      "Optional pre-cutover partial settlements applied against an open Invoice row."
+    )
+};
+
+export const openReceivableRowValidator = z.object({
+  ...migrationSubledgerRowBaseShape,
+  documentType: z.enum(openReceivableDocumentTypes),
+  customerId: z.string().trim().min(1).optional(),
+  customerExternalId: z.string().trim().min(1).optional(),
+  salesOrderId: z.string().trim().min(1).optional()
+});
+
+export type OpenReceivableRowInput = z.infer<typeof openReceivableRowValidator>;
+
+export const openPayableRowValidator = z.object({
+  ...migrationSubledgerRowBaseShape,
+  documentType: z.enum(openPayableDocumentTypes),
+  supplierId: z.string().trim().min(1).optional(),
+  supplierExternalId: z.string().trim().min(1).optional(),
+  purchaseOrderId: z.string().trim().min(1).optional()
+});
+
+export type OpenPayableRowInput = z.infer<typeof openPayableRowValidator>;
+
+const migrationSubledgerEnvelopeShape = {
+  sourceSystem: z
+    .string()
+    .trim()
+    .min(1)
+    .max(64)
+    .regex(
+      /^[a-zA-Z0-9._-]+$/,
+      "sourceSystem may contain only letters, digits, '.', '_' and '-'"
+    ),
+  sourceCompanyId: z.string().trim().min(1).max(128),
+  snapshotId: z.string().trim().min(1).max(128),
+  batchId: z.string().trim().min(1).max(128).optional(),
+  sourceRevision: z.string().trim().min(1).max(128).optional(),
+  extractedAt: z.string().trim().min(1).max(64).optional(),
+  cutoverDate: migrationCalendarDateField
+    .optional()
+    .describe(
+      "Optional planned cutover date (YYYY-MM-DD); every row postingDate and settlementDate must be strictly before it."
+    ),
+  dryRun: z
+    .boolean()
+    .describe(
+      "True for a side-effect-free preview returning dispositions and confirmationToken; false to commit atomically."
+    ),
+  confirmationToken: z.string().trim().min(1).max(512).optional()
+};
+
+export const importOpenReceivablesValidator = z.object({
+  ...migrationSubledgerEnvelopeShape,
+  rows: z
+    .array(openReceivableRowValidator)
+    .describe("1 to 200 open AR documents per batch (max 1 MiB payload).")
+});
+
+export type ImportOpenReceivablesInput = z.infer<
+  typeof importOpenReceivablesValidator
+>;
+
+export const importOpenPayablesValidator = z.object({
+  ...migrationSubledgerEnvelopeShape,
+  rows: z
+    .array(openPayableRowValidator)
+    .describe("1 to 200 open AP documents per batch (max 1 MiB payload).")
+});
+
+export type ImportOpenPayablesInput = z.infer<
+  typeof importOpenPayablesValidator
+>;

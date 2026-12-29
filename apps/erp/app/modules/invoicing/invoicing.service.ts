@@ -107,6 +107,26 @@ import {
   shipmentStatus,
   trackedEntityStatus
 } from "@carbon/database/lifecycle";
+import {
+  buildMigrationMappingMetadata,
+  computeDefaultMigrationBatchId,
+  computeMigrationBeforeDigest,
+  computeMigrationPlanDigest,
+  computeMigrationResultDigest,
+  computeMigrationRowDigest,
+  type ExistingMigrationMapping,
+  measureMigrationBatchBytes,
+  type MigrationBatchSummary,
+  type MigrationConfirmationDigests,
+  type MigrationConfirmationScope,
+  type MigrationPlannerRowInput,
+  type MigrationRowPlan,
+  migrationIntegrationKey,
+  planMigrationBatchRows,
+  signMigrationConfirmationToken,
+  validateMigrationBatchLimits,
+  verifyMigrationConfirmationToken
+} from "@carbon/database/migration-batch";
 import { readPaymentProcessorFees } from "@carbon/database/payment-processor-fee";
 import {
   createAutomaticPaymentRequest,
@@ -186,6 +206,7 @@ import {
   evaluateSalesRuleLines,
   isBlocked
 } from "@carbon/ee/rules.server";
+import { SESSION_SECRET } from "@carbon/env";
 import {
   ConflictError,
   defineServiceError,
@@ -401,11 +422,24 @@ import {
   voidPostingDate,
   withPurchaseTax,
   designatedApproverId,
+  inChunks,
   invokeCreate,
   invokePosting,
+  loadMigrationMappingsByExternalIds,
+  lockCompanyForMigrationBatch,
+  MigrationBatchInvalid,
+  MigrationCrosswalkConflict,
+  MigrationDependencyMissing,
+  type MigrationMappingWriteEntry,
+  MigrationPayloadConflict,
+  recordMigrationBatchCheckpoint,
+  resolveMigrationExternalIds,
+  StaleConfirmation,
   takesItemDescription,
   updateSortOrder,
-  withItemDescription
+  withItemDescription,
+  withMigrationSyncSuppression,
+  writeMigrationMappings
 } from "~/modules/shared/shared.service";
 import * as sharedPostings from "~/modules/shared/shared.service";
 import type { GenericQueryFilters, Paging } from "~/utils/query";
@@ -415,8 +449,13 @@ import { ruleError, sanitize } from "~/utils/supabase";
 import type {
   ChargeStatusType,
   ChargeType,
+  ImportOpenPayablesInput,
+  ImportOpenReceivablesInput,
   invoiceSettlementValidator,
+  MigrationPartialSettlementInput,
   memoValidator,
+  OpenPayableRowInput,
+  OpenReceivableRowInput,
   PaymentStatusType,
   paymentUpdateValidator,
   paymentValidator,
@@ -435,6 +474,7 @@ import {
   type DepositDocument,
   isPurchaseInvoiceLocked,
   isSalesInvoiceLocked,
+  MIGRATION_SUBLEDGER_MAX_ROWS,
   paymentJournalDifference,
   purchaseInvoiceRoundingAmount,
   purchaseInvoiceSupplierChange,
@@ -16919,6 +16959,9 @@ export type PostPaymentArgs = {
   /** A void's past posting date, already through `pastInvoicePostingDate`;
    *  left out, the void posts today. */
   voidDate?: string;
+  /** A pre-cutover backdated posting date for `type === "post"` when
+   *  `accountingCutoverDate IS NULL`; refused once accounting is active. */
+  requestedPostingDate?: { ctx: ServiceContext; date: string };
   fee?: PaymentJournalFeeInput;
 };
 
@@ -17121,7 +17164,13 @@ export function postPaymentTransaction(
         message: "The payment's purchase order changed. Try again."
       });
     }
+    const requested = type === "post" ? args.requestedPostingDate : undefined;
     if (type === "post" && payment.status === "Posted") {
+      if (requested && requested.date !== payment.postingDate) {
+        throw new ConflictError({
+          message: `This payment is already posted on ${payment.postingDate}. To post it on another date, void it and create a replacement draft.`
+        });
+      }
       return { journalId: payment.journalId };
     }
     if (type === "void" && payment.status === "Voided") {
@@ -17132,7 +17181,23 @@ export function postPaymentTransaction(
     }
 
     const voidDate = args.voidDate ?? today;
-    const postingDate = type === "post" ? payment.paymentDate : voidDate;
+    let backdatedTo: string | null = null;
+    if (requested) {
+      if (postingStatus === "Posted") {
+        throw new ValidationError({
+          message:
+            "Accounting is enabled. A payment posts on its payment date. Change the payment date instead."
+        });
+      }
+      backdatedTo =
+        backdatedPostingDate(requested.ctx, {
+          requested: requested.date,
+          today,
+          postingStatus
+        }) ?? requested.date;
+    }
+    const postingDate =
+      type === "post" ? (backdatedTo ?? payment.paymentDate) : voidDate;
     if (type === "post" && isBeforeCutover(postingDate, cutoverDate)) {
       throw new ValidationError({
         message: `The payment date ${postingDate} is before your accounting cutover on ${cutoverDate}. Change the payment date to ${cutoverDate} or later.`
@@ -18729,10 +18794,10 @@ async function postedProcessorFee(
 export const postPaymentInput = z.object({
   type: z.enum(["post", "void"]).default("post"),
   paymentId: z.string(),
-  // A void's posting date, YYYY-MM-DD: on or after the payment posted, not
-  // after today, on or after the cutover; a past date needs Edit on Journal
-  // Entries. Left out, the void posts today. A post takes its payment date.
-  postingDate: z.iso.date().optional(),
+  // A void's posting date, YYYY-MM-DD (after cutover), or a pre-cutover
+  // backdated post date when `accountingCutoverDate IS NULL`. Refused on a
+  // post once accounting is enabled.
+  postingDate: backdatedPostingDateInput,
   // A fee withheld by a payment processor before the cash reached the bank
   // (e.g. Stripe Connect's per-charge commission). The caller resolves the
   // account (an integration override or the company's service-charge
@@ -18759,27 +18824,25 @@ export async function postPayment(
   const db = ctx.asSystem.pg;
   const companyId = ctx.company.id;
   const userId = ctx.auditUserId;
-  if (postingDate && type === "post") {
-    throw new ValidationError({
-      message:
-        "A payment posts on its payment date. Change the payment date instead."
-    });
-  }
   const today = datetime
     .today(await getCompanyTimeZone(db, companyId))
     .toString();
   // Checked again under the cutover's lock in the transaction.
-  const cutoverDate = postingDate
-    ? await readAccountingCutoverDate(db, companyId)
-    : null;
-  const voidDate = await pastInvoicePostingDate(ctx, db, {
-    requested: postingDate,
-    today,
-    postingStatus: postingStatusFor(cutoverDate),
-    cutoverDate,
-    notEnabledMessage:
-      "Accounting is not enabled. A void reverses the payment on its own date."
-  });
+  const cutoverDate =
+    postingDate && type === "void"
+      ? await readAccountingCutoverDate(db, companyId)
+      : null;
+  const voidDate =
+    type === "void"
+      ? await pastInvoicePostingDate(ctx, db, {
+          requested: postingDate,
+          today,
+          postingStatus: postingStatusFor(cutoverDate),
+          cutoverDate,
+          notEnabledMessage:
+            "Accounting is not enabled. A void reverses the payment on its own date."
+        })
+      : null;
 
   try {
     const result = await postPaymentTransaction(db, {
@@ -18789,6 +18852,8 @@ export async function postPayment(
       userId,
       today,
       voidDate: voidDate ?? undefined,
+      requestedPostingDate:
+        type === "post" && postingDate ? { ctx, date: postingDate } : undefined,
       fee
     });
     return { success: true, ...result };
@@ -29563,4 +29628,2335 @@ export async function loadInvoiceProjectCharges(
         : null;
     }
   };
+}
+
+// ─── Pre-cutover bulk open AR/AP sub-ledger migration loaders ──────────────
+
+class AlreadyActivated extends defineServiceError("AlreadyActivated", "rule")<{
+  cutoverDate: string;
+}> {}
+
+type SubledgerSide = "receivable" | "payable";
+type SubledgerRow = OpenReceivableRowInput | OpenPayableRowInput;
+
+type SubledgerAccountRow = {
+  id: string;
+  class: string | null;
+  accountType: string | null;
+  active: boolean;
+  isGroup: boolean;
+};
+
+type SubledgerPartyRow = {
+  id: string;
+  name: string;
+  intercompanyCompanyId: string | null;
+  paymentTermId: string | null;
+};
+
+type ResolvedPartialSettlement = {
+  raw: MigrationPartialSettlementInput;
+  bankAccount: SubledgerAccountRow;
+  bankAccountClass: "Asset" | "Liability";
+  appliedBase: number;
+  discountBase: number;
+  writeOffBase: number;
+  settledBase: number;
+  settledDocument: number;
+};
+
+type ResolvedSubledgerRow = {
+  index: number;
+  raw: SubledgerRow;
+  externalId: string;
+  sourceObjectType: string;
+  sourceRevision: string;
+  allowDuplicateExternalId: boolean;
+  crosswalkKey: string | null;
+  payloadDigest: string;
+  suppliedPayloadDigest: string | null;
+  party: SubledgerPartyRow | null;
+  currencyCode: string;
+  exchangeRate: number;
+  currencyDecimals: number;
+  originalAmount: number;
+  originalBase: number;
+  settledBase: number;
+  openBase: number;
+  postingDate: string;
+  issueDate: string;
+  dueDate: string;
+  paymentTermId: string | null;
+  locationId: string | null;
+  offsetAccount: SubledgerAccountRow | null;
+  bankAccount: SubledgerAccountRow | null;
+  bankAccountClass: "Asset" | "Liability" | null;
+  salesOrderId: string | null;
+  purchaseOrderId: string | null;
+  partialSettlements: ResolvedPartialSettlement[];
+  domainIssue: {
+    code: "MigrationBatchInvalid" | "MigrationDependencyMissing";
+    reason: string;
+  } | null;
+  naturalKeyConflict: { existingEntityId: string; reason: string } | null;
+};
+
+export type SubledgerBatchProjectedTotals = {
+  totalRows: number;
+  toCreate: number;
+  toUpdate: number;
+  toSkip: number;
+  conflicts: number;
+  errors: number;
+  totalOriginalBase: number;
+  totalSettledBase: number;
+  totalOpenBase: number;
+};
+
+export type SubledgerBatchPreviewResult = {
+  status: "preview";
+  integration: string;
+  entityType: "openReceivable" | "openPayable";
+  snapshotId: string;
+  batchId: string;
+  canCommit: boolean;
+  summary: MigrationBatchSummary;
+  projectedTotals: SubledgerBatchProjectedTotals;
+  rows: MigrationRowPlan[];
+  errors: MigrationRowPlan[];
+  skippedExternalIds: string[];
+  confirmationToken: string | null;
+};
+
+export type SubledgerBatchCommitResult = {
+  status: "applied" | "unchanged";
+  integration: string;
+  entityType: "openReceivable" | "openPayable";
+  snapshotId: string;
+  batchId: string;
+  createdIds: string[];
+  settlementPaymentIds: string[];
+  skippedExternalIds: string[];
+  entityIdByExternalId: Record<string, string>;
+  summary: MigrationBatchSummary;
+  rows: MigrationRowPlan[];
+};
+
+export type SubledgerBatchResult =
+  | SubledgerBatchPreviewResult
+  | SubledgerBatchCommitResult;
+
+async function fetchLiveSubledgerEntityIds(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  side: SubledgerSide,
+  ids: readonly string[]
+): Promise<Set<string>> {
+  const uniqueIds = [...new Set(ids.filter(Boolean))];
+  if (uniqueIds.length === 0) return new Set();
+  const [invoices, memos, payments] = await Promise.all([
+    inChunks(uniqueIds, (chunk) =>
+      (side === "receivable"
+        ? db
+            .selectFrom("salesInvoice")
+            .select("id")
+            .where("companyId", "=", companyId)
+            .where("id", "in", chunk)
+        : db
+            .selectFrom("purchaseInvoice")
+            .select("id")
+            .where("companyId", "=", companyId)
+            .where("id", "in", chunk)
+      ).execute()
+    ),
+    inChunks(uniqueIds, (chunk) =>
+      db
+        .selectFrom("memo")
+        .select("id")
+        .where("companyId", "=", companyId)
+        .where("id", "in", chunk)
+        .execute()
+    ),
+    inChunks(uniqueIds, (chunk) =>
+      db
+        .selectFrom("payment")
+        .select("id")
+        .where("companyId", "=", companyId)
+        .where("id", "in", chunk)
+        .execute()
+    )
+  ]);
+  return new Set([
+    ...invoices.map((r) => r.id),
+    ...memos.map((r) => r.id),
+    ...payments.map((r) => r.id)
+  ]);
+}
+
+async function loadAndPlanSubledgerBatch(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    side: SubledgerSide;
+    companyId: string;
+    companyGroupId: string;
+    integration: string;
+    entityType: "openReceivable" | "openPayable";
+    today: string;
+    cutoverDate: string | null;
+    batchRevision: string;
+    rows: readonly SubledgerRow[];
+    payloadBytes: number;
+  }
+) {
+  const {
+    side,
+    companyId,
+    companyGroupId,
+    integration,
+    entityType,
+    today,
+    cutoverDate,
+    batchRevision,
+    rows,
+    payloadBytes
+  } = args;
+  const isAR = side === "receivable";
+
+  const [companyRow, defaults, firstLocation, firstUom] = await Promise.all([
+    db
+      .selectFrom("company")
+      .select(["baseCurrencyCode"])
+      .where("id", "=", companyId)
+      .executeTakeFirstOrThrow(),
+    db
+      .selectFrom("accountDefault")
+      .selectAll()
+      .where("companyId", "=", companyId)
+      .executeTakeFirst(),
+    db
+      .selectFrom("location")
+      .select("id")
+      .where("companyId", "=", companyId)
+      .orderBy("createdAt", "asc")
+      .limit(1)
+      .executeTakeFirst(),
+    db
+      .selectFrom("unitOfMeasure")
+      .select("code")
+      .where("companyId", "=", companyId)
+      .orderBy("code", "asc")
+      .execute()
+  ]);
+
+  const baseCurrencyCode = companyRow.baseCurrencyCode || "USD";
+  const defaultUomCode =
+    firstUom.find((u) => u.code === "EA")?.code ?? firstUom[0]?.code ?? "EA";
+
+  const partyExternalIds = rows.flatMap((r) => {
+    const ext = isAR
+      ? (r as OpenReceivableRowInput).customerExternalId
+      : (r as OpenPayableRowInput).supplierExternalId;
+    return ext ? [ext] : [];
+  });
+  const paymentTermExternalIds = rows.flatMap((r) =>
+    r.paymentTermExternalId ? [r.paymentTermExternalId] : []
+  );
+  const locationExternalIds = rows.flatMap((r) =>
+    r.locationExternalId ? [r.locationExternalId] : []
+  );
+
+  const [
+    partyIdByExternalId,
+    paymentTermIdByExternalId,
+    locationIdByExternalId,
+    existingByExternalId
+  ] = await Promise.all([
+    resolveMigrationExternalIds(db, {
+      companyId,
+      companyGroupId,
+      integration,
+      entityType: isAR ? "customer" : "supplier",
+      externalIds: partyExternalIds
+    }),
+    resolveMigrationExternalIds(db, {
+      companyId,
+      companyGroupId,
+      integration,
+      entityType: "paymentTerm",
+      externalIds: paymentTermExternalIds
+    }),
+    resolveMigrationExternalIds(db, {
+      companyId,
+      companyGroupId,
+      integration,
+      entityType: "location",
+      externalIds: locationExternalIds
+    }),
+    loadMigrationMappingsByExternalIds(db, {
+      companyId,
+      integration,
+      entityType,
+      externalIds: rows.map((r) => r.externalId),
+      checkLiveEntityIds: (ids) =>
+        fetchLiveSubledgerEntityIds(db, companyId, side, ids)
+    })
+  ]);
+
+  const partyIds = [
+    ...new Set(
+      rows.flatMap((r) => {
+        const direct = isAR
+          ? (r as OpenReceivableRowInput).customerId
+          : (r as OpenPayableRowInput).supplierId;
+        const ext = isAR
+          ? (r as OpenReceivableRowInput).customerExternalId
+          : (r as OpenPayableRowInput).supplierExternalId;
+        const resolved = direct ?? (ext ? partyIdByExternalId.get(ext) : null);
+        return resolved ? [resolved] : [];
+      })
+    )
+  ];
+  const paymentTermIds = [
+    ...new Set(
+      rows.flatMap((r) => {
+        const id =
+          r.paymentTermId ??
+          (r.paymentTermExternalId
+            ? paymentTermIdByExternalId.get(r.paymentTermExternalId)
+            : null);
+        return id ? [id] : [];
+      })
+    )
+  ];
+  const locationIds = [
+    ...new Set(
+      rows.flatMap((r) => {
+        const id =
+          r.locationId ??
+          (r.locationExternalId
+            ? locationIdByExternalId.get(r.locationExternalId)
+            : null);
+        return id ? [id] : [];
+      })
+    )
+  ];
+  const currencyCodes = [
+    ...new Set([
+      baseCurrencyCode,
+      ...rows.map((r) => r.currencyCode ?? baseCurrencyCode)
+    ])
+  ];
+  const accountIds = [
+    ...new Set(
+      [
+        defaults?.receivablesAccount,
+        defaults?.intercompanyReceivablesAccount,
+        defaults?.payablesAccount,
+        defaults?.intercompanyPayablesAccount,
+        defaults?.prepaymentAccount,
+        defaults?.supplierPrepaymentAccount,
+        defaults?.salesAccount,
+        defaults?.indirectCostAccount,
+        defaults?.bankCashAccount,
+        defaults?.customerPaymentDiscountAccount,
+        defaults?.supplierPaymentDiscountAccount,
+        defaults?.customerWriteOffAccount,
+        defaults?.supplierWriteOffAccount,
+        defaults?.migrationClearingAccount,
+        ...rows.map((r) => r.offsetAccountId),
+        ...rows.map((r) => r.bankAccountId),
+        ...rows.flatMap((r) =>
+          (r.partialSettlements ?? []).map((s) => s.bankAccountId)
+        )
+      ].filter((id): id is string => Boolean(id))
+    )
+  ];
+  const salesOrderIds = isAR
+    ? [
+        ...new Set(
+          rows.flatMap((r) =>
+            (r as OpenReceivableRowInput).salesOrderId
+              ? [(r as OpenReceivableRowInput).salesOrderId!]
+              : []
+          )
+        )
+      ]
+    : [];
+  const purchaseOrderIds = !isAR
+    ? [
+        ...new Set(
+          rows.flatMap((r) =>
+            (r as OpenPayableRowInput).purchaseOrderId
+              ? [(r as OpenPayableRowInput).purchaseOrderId!]
+              : []
+          )
+        )
+      ]
+    : [];
+
+  const invoiceDocNumbers = [
+    ...new Set(
+      rows
+        .filter((r) => r.documentType === "Invoice" && r.documentNumber)
+        .map((r) => r.documentNumber!)
+    )
+  ];
+  const memoDocNumbers = [
+    ...new Set(
+      rows
+        .filter(
+          (r) =>
+            (r.documentType === "Credit Memo" ||
+              r.documentType === "Debit Memo") &&
+            r.documentNumber
+        )
+        .map((r) => r.documentNumber!)
+    )
+  ];
+  const paymentDocNumbers = [
+    ...new Set(
+      rows
+        .filter(
+          (r) =>
+            (r.documentType === "Unapplied Payment" ||
+              r.documentType === "Customer Deposit" ||
+              r.documentType === "Supplier Prepayment") &&
+            r.documentNumber
+        )
+        .map((r) => r.documentNumber!)
+    )
+  ];
+
+  const [
+    partyRows,
+    currencyRows,
+    accountRows,
+    paymentTermRows,
+    locationRows,
+    salesOrderRows,
+    purchaseOrderRows,
+    existingInvoices,
+    existingMemos,
+    existingPayments
+  ] = await Promise.all([
+    partyIds.length > 0
+      ? inChunks(partyIds, (chunk) =>
+          (isAR
+            ? db
+                .selectFrom("customer")
+                .leftJoin("customerPayment as cp", (join) =>
+                  join
+                    .onRef("cp.customerId", "=", "customer.id")
+                    .onRef("cp.companyId", "=", "customer.companyId")
+                )
+                .select([
+                  "customer.id",
+                  "customer.name",
+                  "customer.intercompanyCompanyId",
+                  "cp.paymentTermId"
+                ])
+                .where("customer.companyId", "=", companyId)
+                .where("customer.id", "in", chunk)
+            : db
+                .selectFrom("supplier")
+                .leftJoin("supplierPayment as sp", (join) =>
+                  join
+                    .onRef("sp.supplierId", "=", "supplier.id")
+                    .onRef("sp.companyId", "=", "supplier.companyId")
+                )
+                .select([
+                  "supplier.id",
+                  "supplier.name",
+                  "supplier.intercompanyCompanyId",
+                  "sp.paymentTermId"
+                ])
+                .where("supplier.companyId", "=", companyId)
+                .where("supplier.id", "in", chunk)
+          ).execute()
+        )
+      : Promise.resolve([]),
+    inChunks(currencyCodes, (chunk) =>
+      db
+        .selectFrom("currency")
+        .select(["code", "decimalPlaces"])
+        .where("companyGroupId", "=", companyGroupId)
+        .where("code", "in", chunk)
+        .execute()
+    ),
+    accountIds.length > 0
+      ? inChunks(accountIds, (chunk) =>
+          db
+            .selectFrom("account")
+            .select(["id", "class", "accountType", "active", "isGroup"])
+            .where("companyGroupId", "=", companyGroupId)
+            .where("id", "in", chunk)
+            .execute()
+        )
+      : Promise.resolve([]),
+    paymentTermIds.length > 0
+      ? inChunks(paymentTermIds, (chunk) =>
+          db
+            .selectFrom("paymentTerm")
+            .select("id")
+            .where("companyId", "=", companyId)
+            .where("id", "in", chunk)
+            .execute()
+        )
+      : Promise.resolve([]),
+    locationIds.length > 0
+      ? inChunks(locationIds, (chunk) =>
+          db
+            .selectFrom("location")
+            .select("id")
+            .where("companyId", "=", companyId)
+            .where("id", "in", chunk)
+            .execute()
+        )
+      : Promise.resolve([]),
+    salesOrderIds.length > 0
+      ? inChunks(salesOrderIds, (chunk) =>
+          db
+            .selectFrom("salesOrder")
+            .select(["id", "customerId"])
+            .where("companyId", "=", companyId)
+            .where("id", "in", chunk)
+            .execute()
+        )
+      : Promise.resolve([]),
+    purchaseOrderIds.length > 0
+      ? inChunks(purchaseOrderIds, (chunk) =>
+          db
+            .selectFrom("purchaseOrder")
+            .select(["id", "supplierId"])
+            .where("companyId", "=", companyId)
+            .where("id", "in", chunk)
+            .execute()
+        )
+      : Promise.resolve([]),
+    invoiceDocNumbers.length > 0
+      ? inChunks(invoiceDocNumbers, (chunk) =>
+          (isAR
+            ? db
+                .selectFrom("salesInvoice")
+                .select(["id", "invoiceId"])
+                .where("companyId", "=", companyId)
+                .where("invoiceId", "in", chunk)
+            : db
+                .selectFrom("purchaseInvoice")
+                .select(["id", "invoiceId"])
+                .where("companyId", "=", companyId)
+                .where("invoiceId", "in", chunk)
+          ).execute()
+        )
+      : Promise.resolve([]),
+    memoDocNumbers.length > 0
+      ? inChunks(memoDocNumbers, (chunk) =>
+          db
+            .selectFrom("memo")
+            .select(["id", "memoId"])
+            .where("companyId", "=", companyId)
+            .where("memoId", "in", chunk)
+            .execute()
+        )
+      : Promise.resolve([]),
+    paymentDocNumbers.length > 0
+      ? inChunks(paymentDocNumbers, (chunk) =>
+          db
+            .selectFrom("payment")
+            .select(["id", "paymentId"])
+            .where("companyId", "=", companyId)
+            .where("paymentId", "in", chunk)
+            .execute()
+        )
+      : Promise.resolve([])
+  ]);
+
+  const partyById = new Map<string, SubledgerPartyRow>(
+    partyRows.map((p) => [p.id, p])
+  );
+  const currencyDecimalsByCode = new Map<string, number>(
+    currencyRows.map((c) => [c.code, c.decimalPlaces ?? 2])
+  );
+  const accountById = new Map<string, SubledgerAccountRow>(
+    accountRows.map((a) => [a.id, a])
+  );
+  const validPaymentTermIds = new Set(paymentTermRows.map((t) => t.id));
+  const validLocationIds = new Set(locationRows.map((l) => l.id));
+  const salesOrderById = new Map(salesOrderRows.map((s) => [s.id, s]));
+  const purchaseOrderById = new Map(purchaseOrderRows.map((p) => [p.id, p]));
+  const existingInvoiceByNum = new Map(
+    existingInvoices.map((i) => [i.invoiceId, i.id])
+  );
+  const existingMemoByNum = new Map(existingMemos.map((m) => [m.memoId, m.id]));
+  const existingPaymentByNum = new Map(
+    existingPayments.map((p) => [p.paymentId, p.id])
+  );
+
+  const seenBatchDocNumbers = new Set<string>();
+  const resolvedRows: ResolvedSubledgerRow[] = [];
+
+  for (let index = 0; index < rows.length; index++) {
+    const raw = rows[index]!;
+    const sourceRevision = raw.sourceRevision ?? batchRevision;
+    const currencyCode = raw.currencyCode ?? baseCurrencyCode;
+    const exchangeRate = raw.exchangeRate ?? 1;
+    const issueDate = raw.issueDate ?? raw.postingDate;
+    const dueDate = raw.dueDate ?? issueDate;
+    const payloadDigest = computeMigrationRowDigest({
+      entityType,
+      parentExternalId: raw.parentExternalId ?? null,
+      crosswalkKey: raw.crosswalkKey ?? null,
+      originalDate: raw.originalDate ?? issueDate,
+      postingDate: raw.postingDate,
+      period: raw.period ?? null,
+      currencyCode,
+      exchangeRate,
+      amount: raw.originalAmount,
+      dimensions: raw.dimensions ?? null,
+      supportingReferences: raw.supportingReferences ?? null,
+      data: {
+        documentType: raw.documentType,
+        documentNumber: raw.documentNumber ?? null,
+        partyId: isAR
+          ? ((raw as OpenReceivableRowInput).customerId ?? null)
+          : ((raw as OpenPayableRowInput).supplierId ?? null),
+        partyExternalId: isAR
+          ? ((raw as OpenReceivableRowInput).customerExternalId ?? null)
+          : ((raw as OpenPayableRowInput).supplierExternalId ?? null),
+        issueDate,
+        dueDate,
+        originalAmount: raw.originalAmount,
+        description: raw.description ?? null,
+        reference: raw.reference ?? null,
+        paymentTermId: raw.paymentTermId ?? null,
+        paymentTermExternalId: raw.paymentTermExternalId ?? null,
+        locationId: raw.locationId ?? null,
+        locationExternalId: raw.locationExternalId ?? null,
+        offsetAccountId: raw.offsetAccountId ?? null,
+        bankAccountId: raw.bankAccountId ?? null,
+        paymentMethod: raw.paymentMethod ?? null,
+        checkNumber: raw.checkNumber ?? null,
+        salesOrderId: isAR
+          ? ((raw as OpenReceivableRowInput).salesOrderId ?? null)
+          : null,
+        purchaseOrderId: !isAR
+          ? ((raw as OpenPayableRowInput).purchaseOrderId ?? null)
+          : null,
+        partialSettlements: raw.partialSettlements ?? []
+      }
+    });
+
+    let domainIssue: ResolvedSubledgerRow["domainIssue"] = null;
+    let naturalKeyConflict: ResolvedSubledgerRow["naturalKeyConflict"] = null;
+
+    if (!defaults) {
+      domainIssue = {
+        code: "MigrationDependencyMissing",
+        reason:
+          "Account defaults must be configured before importing open items."
+      };
+    }
+
+    const rawPartyId = isAR
+      ? (raw as OpenReceivableRowInput).customerId
+      : (raw as OpenPayableRowInput).supplierId;
+    const rawPartyExt = isAR
+      ? (raw as OpenReceivableRowInput).customerExternalId
+      : (raw as OpenPayableRowInput).supplierExternalId;
+    const resolvedPartyId =
+      rawPartyId ??
+      (rawPartyExt ? partyIdByExternalId.get(rawPartyExt) : undefined);
+    const party = resolvedPartyId
+      ? (partyById.get(resolvedPartyId) ?? null)
+      : null;
+    if (!domainIssue && !party) {
+      domainIssue = {
+        code: "MigrationDependencyMissing",
+        reason: isAR
+          ? `Customer "${rawPartyId ?? rawPartyExt ?? "(missing)"}" was not found in this company.`
+          : `Supplier "${rawPartyId ?? rawPartyExt ?? "(missing)"}" was not found in this company.`
+      };
+    }
+
+    const decimals = currencyDecimalsByCode.get(currencyCode);
+    if (!domainIssue && decimals === undefined) {
+      domainIssue = {
+        code: "MigrationDependencyMissing",
+        reason: `Currency "${currencyCode}" is not configured for this company.`
+      };
+    }
+    if (
+      !domainIssue &&
+      currencyCode === baseCurrencyCode &&
+      !equals(exchangeRate, 1)
+    ) {
+      domainIssue = {
+        code: "MigrationBatchInvalid",
+        reason: `Base-currency (${baseCurrencyCode}) document "${raw.externalId}" must use exchangeRate 1.`
+      };
+    }
+
+    if (!domainIssue && raw.postingDate > today) {
+      domainIssue = {
+        code: "MigrationBatchInvalid",
+        reason: `Posting date ${raw.postingDate} cannot be after today (${today}).`
+      };
+    }
+    if (!domainIssue && cutoverDate && raw.postingDate >= cutoverDate) {
+      domainIssue = {
+        code: "MigrationBatchInvalid",
+        reason: `Posting date ${raw.postingDate} must be strictly before cutover date ${cutoverDate}.`
+      };
+    }
+
+    let resolvedPaymentTermId: string | null = party?.paymentTermId ?? null;
+    if (raw.paymentTermId || raw.paymentTermExternalId) {
+      const candidate =
+        raw.paymentTermId ??
+        (raw.paymentTermExternalId
+          ? paymentTermIdByExternalId.get(raw.paymentTermExternalId)
+          : undefined);
+      if (!domainIssue && (!candidate || !validPaymentTermIds.has(candidate))) {
+        domainIssue = {
+          code: "MigrationDependencyMissing",
+          reason: `Payment term "${raw.paymentTermId ?? raw.paymentTermExternalId}" was not found in this company.`
+        };
+      }
+      resolvedPaymentTermId = candidate ?? null;
+    }
+
+    let resolvedLocationId: string | null = firstLocation?.id ?? null;
+    if (raw.locationId || raw.locationExternalId) {
+      const candidate =
+        raw.locationId ??
+        (raw.locationExternalId
+          ? locationIdByExternalId.get(raw.locationExternalId)
+          : undefined);
+      if (!domainIssue && (!candidate || !validLocationIds.has(candidate))) {
+        domainIssue = {
+          code: "MigrationDependencyMissing",
+          reason: `Location "${raw.locationId ?? raw.locationExternalId}" was not found in this company.`
+        };
+      }
+      resolvedLocationId = candidate ?? null;
+    }
+
+    let resolvedSalesOrderId: string | null = null;
+    if (isAR && (raw as OpenReceivableRowInput).salesOrderId) {
+      const soId = (raw as OpenReceivableRowInput).salesOrderId!;
+      const so = salesOrderById.get(soId);
+      if (!domainIssue && (!so || (party && so.customerId !== party.id))) {
+        domainIssue = {
+          code: "MigrationDependencyMissing",
+          reason: `Sales order "${soId}" was not found for this customer in this company.`
+        };
+      }
+      resolvedSalesOrderId = so?.id ?? null;
+    }
+
+    let resolvedPurchaseOrderId: string | null = null;
+    if (!isAR && (raw as OpenPayableRowInput).purchaseOrderId) {
+      const poId = (raw as OpenPayableRowInput).purchaseOrderId!;
+      const po = purchaseOrderById.get(poId);
+      if (!domainIssue && (!po || (party && po.supplierId !== party.id))) {
+        domainIssue = {
+          code: "MigrationDependencyMissing",
+          reason: `Purchase order "${poId}" was not found for this supplier in this company.`
+        };
+      }
+      resolvedPurchaseOrderId = po?.id ?? null;
+    }
+
+    const defaultOffsetId =
+      raw.offsetAccountId ??
+      (isAR ? defaults?.salesAccount : defaults?.indirectCostAccount) ??
+      null;
+    const offsetAccount = defaultOffsetId
+      ? (accountById.get(defaultOffsetId) ?? null)
+      : null;
+    const isPaymentDoc =
+      raw.documentType === "Unapplied Payment" ||
+      raw.documentType === "Customer Deposit" ||
+      raw.documentType === "Supplier Prepayment";
+
+    if (
+      !domainIssue &&
+      !isPaymentDoc &&
+      (!offsetAccount ||
+        !offsetAccount.active ||
+        offsetAccount.isGroup ||
+        !isAccountClass(offsetAccount.class))
+    ) {
+      domainIssue = {
+        code: "MigrationDependencyMissing",
+        reason: `Offset GL account "${defaultOffsetId ?? "(missing)"}" must be an active posting account in this company group.`
+      };
+    }
+
+    const defaultBankId =
+      raw.bankAccountId ?? defaults?.bankCashAccount ?? null;
+    const bankAccount = defaultBankId
+      ? (accountById.get(defaultBankId) ?? null)
+      : null;
+    const bankAccountClass =
+      bankAccount && bankAccount.active && !bankAccount.isGroup
+        ? paymentAccountClass(bankAccount, { isAR, isReimbursement: false })
+        : null;
+    if (!domainIssue && isPaymentDoc && !bankAccountClass) {
+      domainIssue = {
+        code: "MigrationDependencyMissing",
+        reason: isAR
+          ? `Bank account "${defaultBankId ?? "(missing)"}" must be an active Asset posting account.`
+          : `Bank account "${defaultBankId ?? "(missing)"}" must be an active Asset or Credit Card posting account.`
+      };
+    }
+
+    if (!domainIssue && defaults) {
+      const controlId = isAR
+        ? party?.intercompanyCompanyId
+          ? (defaults.intercompanyReceivablesAccount ??
+            defaults.receivablesAccount)
+          : defaults.receivablesAccount
+        : party?.intercompanyCompanyId
+          ? (defaults.intercompanyPayablesAccount ?? defaults.payablesAccount)
+          : defaults.payablesAccount;
+      const controlAcct = controlId ? accountById.get(controlId) : null;
+      if (!controlAcct || !controlAcct.active || controlAcct.isGroup) {
+        domainIssue = {
+          code: "MigrationDependencyMissing",
+          reason: isAR
+            ? "Account defaults must configure an active receivablesAccount."
+            : "Account defaults must configure an active payablesAccount."
+        };
+      } else if (raw.documentType === "Customer Deposit") {
+        const depAcct = defaults.prepaymentAccount
+          ? accountById.get(defaults.prepaymentAccount)
+          : null;
+        if (
+          !depAcct ||
+          !depAcct.active ||
+          depAcct.isGroup ||
+          depAcct.class !== "Liability"
+        ) {
+          domainIssue = {
+            code: "MigrationDependencyMissing",
+            reason:
+              "Account defaults must configure an active Liability prepaymentAccount for Customer Deposits."
+          };
+        }
+      } else if (raw.documentType === "Supplier Prepayment") {
+        const prepAcct = defaults.supplierPrepaymentAccount
+          ? accountById.get(defaults.supplierPrepaymentAccount)
+          : null;
+        if (
+          !prepAcct ||
+          !prepAcct.active ||
+          prepAcct.isGroup ||
+          prepAcct.class !== "Asset" ||
+          prepAcct.id === defaults.receivablesAccount ||
+          prepAcct.id === defaults.intercompanyReceivablesAccount
+        ) {
+          domainIssue = {
+            code: "MigrationDependencyMissing",
+            reason:
+              "Account defaults must configure an active Asset supplierPrepaymentAccount distinct from receivablesAccount."
+          };
+        }
+      }
+    }
+
+    if (
+      !domainIssue &&
+      raw.documentType !== "Invoice" &&
+      raw.partialSettlements &&
+      raw.partialSettlements.length > 0
+    ) {
+      domainIssue = {
+        code: "MigrationBatchInvalid",
+        reason: `partialSettlements are only supported on Invoice rows (received on ${raw.documentType} "${raw.externalId}").`
+      };
+    }
+
+    const effectiveDecimals = decimals ?? 2;
+    const originalDocumentRounded = round(
+      raw.originalAmount,
+      effectiveDecimals
+    );
+    if (!domainIssue && !equals(originalDocumentRounded, raw.originalAmount)) {
+      domainIssue = {
+        code: "MigrationBatchInvalid",
+        reason: `originalAmount ${raw.originalAmount} exceeds ${currencyCode} currency precision (${effectiveDecimals} decimals).`
+      };
+    }
+    const originalBase = toBaseAmount(raw.originalAmount, exchangeRate);
+
+    const resolvedSettlements: ResolvedPartialSettlement[] = [];
+    let totalSettledDocument = 0;
+    let totalSettledBase = 0;
+    if (
+      !domainIssue &&
+      raw.documentType === "Invoice" &&
+      raw.partialSettlements?.length
+    ) {
+      for (const s of raw.partialSettlements) {
+        if (s.settlementDate < raw.postingDate) {
+          domainIssue = {
+            code: "MigrationBatchInvalid",
+            reason: `Partial settlement date ${s.settlementDate} cannot precede invoice postingDate ${raw.postingDate}.`
+          };
+          break;
+        }
+        if (s.settlementDate > today) {
+          domainIssue = {
+            code: "MigrationBatchInvalid",
+            reason: `Partial settlement date ${s.settlementDate} cannot be after today (${today}).`
+          };
+          break;
+        }
+        if (cutoverDate && s.settlementDate >= cutoverDate) {
+          domainIssue = {
+            code: "MigrationBatchInvalid",
+            reason: `Partial settlement date ${s.settlementDate} must be strictly before cutover date ${cutoverDate}.`
+          };
+          break;
+        }
+        const sBankId = s.bankAccountId ?? defaultBankId;
+        const sBank = sBankId ? (accountById.get(sBankId) ?? null) : null;
+        const sBankClass =
+          sBank && sBank.active && !sBank.isGroup
+            ? paymentAccountClass(sBank, { isAR, isReimbursement: false })
+            : null;
+        if (!sBank || !sBankClass) {
+          domainIssue = {
+            code: "MigrationDependencyMissing",
+            reason: `Partial settlement bankAccountId "${sBankId ?? "(missing)"}" must be an active bank/cash posting account.`
+          };
+          break;
+        }
+        if (!equals(round(s.amount, effectiveDecimals), s.amount)) {
+          domainIssue = {
+            code: "MigrationBatchInvalid",
+            reason: `Partial settlement amount ${s.amount} exceeds ${currencyCode} currency precision.`
+          };
+          break;
+        }
+        const appliedBase = toBaseAmount(s.amount, exchangeRate);
+        const discountBase = round(s.discountAmount ?? 0);
+        const writeOffBase = round(s.writeOffAmount ?? 0);
+        const settledBase = round(appliedBase + discountBase + writeOffBase);
+        const settledDocument = round(
+          s.amount +
+            toDocumentAmount(
+              discountBase + writeOffBase,
+              exchangeRate,
+              effectiveDecimals
+            ),
+          effectiveDecimals
+        );
+        totalSettledDocument = round(
+          totalSettledDocument + settledDocument,
+          effectiveDecimals
+        );
+        totalSettledBase = round(totalSettledBase + settledBase);
+        resolvedSettlements.push({
+          raw: s,
+          bankAccount: sBank,
+          bankAccountClass: sBankClass,
+          appliedBase,
+          discountBase,
+          writeOffBase,
+          settledBase,
+          settledDocument
+        });
+      }
+      if (
+        !domainIssue &&
+        (totalSettledDocument >= raw.originalAmount - EPSILON ||
+          totalSettledBase >= originalBase - EPSILON)
+      ) {
+        domainIssue = {
+          code: "MigrationBatchInvalid",
+          reason: `Partial settlements (${totalSettledDocument}) must leave a positive open balance on invoice "${raw.externalId}" (${raw.originalAmount}).`
+        };
+      }
+    }
+
+    if (!domainIssue && raw.documentNumber) {
+      const docKey = `${raw.documentType}:${raw.documentNumber}`;
+      if (seenBatchDocNumbers.has(docKey)) {
+        domainIssue = {
+          code: "MigrationBatchInvalid",
+          reason: `Duplicate documentNumber "${raw.documentNumber}" for ${raw.documentType} within batch.`
+        };
+      } else {
+        seenBatchDocNumbers.add(docKey);
+        const existingId =
+          raw.documentType === "Invoice"
+            ? existingInvoiceByNum.get(raw.documentNumber)
+            : raw.documentType === "Credit Memo" ||
+                raw.documentType === "Debit Memo"
+              ? existingMemoByNum.get(raw.documentNumber)
+              : existingPaymentByNum.get(raw.documentNumber);
+        const mappedIds = new Set(
+          (existingByExternalId.get(raw.externalId) ?? [])
+            .filter((m) => m.entityExists)
+            .map((m) => m.entityId)
+        );
+        if (existingId && !mappedIds.has(existingId)) {
+          naturalKeyConflict = {
+            existingEntityId: existingId,
+            reason: `${raw.documentType} "${raw.documentNumber}" already exists in this company.`
+          };
+        }
+      }
+    }
+
+    resolvedRows.push({
+      index,
+      raw,
+      externalId: raw.externalId,
+      sourceObjectType: raw.sourceObjectType ?? raw.documentType,
+      sourceRevision,
+      allowDuplicateExternalId: raw.allowDuplicateExternalId ?? false,
+      crosswalkKey: raw.crosswalkKey ?? null,
+      payloadDigest,
+      suppliedPayloadDigest: raw.payloadDigest ?? null,
+      party,
+      currencyCode,
+      exchangeRate,
+      currencyDecimals: effectiveDecimals,
+      originalAmount: raw.originalAmount,
+      originalBase,
+      settledBase: totalSettledBase,
+      openBase: round(originalBase - totalSettledBase),
+      postingDate: raw.postingDate,
+      issueDate,
+      dueDate,
+      paymentTermId: resolvedPaymentTermId,
+      locationId: resolvedLocationId,
+      offsetAccount,
+      bankAccount,
+      bankAccountClass,
+      salesOrderId: resolvedSalesOrderId,
+      purchaseOrderId: resolvedPurchaseOrderId,
+      partialSettlements: resolvedSettlements,
+      domainIssue,
+      naturalKeyConflict
+    });
+  }
+
+  const plannerInputs: MigrationPlannerRowInput[] = resolvedRows.map((row) => ({
+    index: row.index,
+    externalId: row.externalId,
+    sourceRevision: row.sourceRevision,
+    payloadDigest: row.payloadDigest,
+    suppliedPayloadDigest: row.suppliedPayloadDigest,
+    allowDuplicateExternalId: row.allowDuplicateExternalId,
+    crosswalkKey: row.crosswalkKey,
+    domainIssue: row.domainIssue,
+    naturalKeyConflict: row.naturalKeyConflict
+  }));
+
+  const plan = planMigrationBatchRows({
+    rows: plannerInputs,
+    existingByExternalId,
+    payloadBytes,
+    updateOnNewRevision: false
+  });
+
+  const existingMappingsFlat: ExistingMigrationMapping[] = [
+    ...existingByExternalId.values()
+  ].flat();
+  const digests: MigrationConfirmationDigests = {
+    before: computeMigrationBeforeDigest({
+      existingMappings: existingMappingsFlat,
+      dependencies: {
+        partyIds: [...partyById.keys()].sort(),
+        accountIds: [...accountById.keys()].sort(),
+        currencyCodes: [...currencyDecimalsByCode.keys()].sort()
+      },
+      naturalKeys: {
+        invoices: [...existingInvoiceByNum.entries()].sort(([a], [b]) =>
+          a.localeCompare(b)
+        ),
+        memos: [...existingMemoByNum.entries()].sort(([a], [b]) =>
+          a.localeCompare(b)
+        ),
+        payments: [...existingPaymentByNum.entries()].sort(([a], [b]) =>
+          a.localeCompare(b)
+        )
+      }
+    }),
+    result: computeMigrationResultDigest(plan.rows),
+    plan: computeMigrationPlanDigest(plan.rows)
+  };
+
+  return {
+    plan,
+    digests,
+    resolvedRows,
+    existingByExternalId,
+    defaults,
+    accountById,
+    defaultUomCode
+  };
+}
+
+function subledgerSignedContribution(
+  side: SubledgerSide,
+  row: ResolvedSubledgerRow
+): { original: number; settled: number; open: number } {
+  const isAR = side === "receivable";
+  const sign =
+    row.raw.documentType === "Invoice"
+      ? 1
+      : isAR
+        ? row.raw.documentType === "Debit Memo"
+          ? 1
+          : -1
+        : row.raw.documentType === "Credit Memo"
+          ? 1
+          : -1;
+  return {
+    original: round(sign * row.originalBase),
+    settled: round(sign * row.settledBase),
+    open: round(sign * row.openBase)
+  };
+}
+
+async function stageOpenSubledgerBatch(
+  ctx: ServiceContext,
+  input: ImportOpenReceivablesInput | ImportOpenPayablesInput,
+  side: SubledgerSide
+): Promise<SubledgerBatchResult | ServiceError> {
+  const isAR = side === "receivable";
+  const entityType = isAR ? "openReceivable" : "openPayable";
+  const operation = isAR
+    ? "invoicing_importOpenReceivables"
+    : "invoicing_importOpenPayables";
+
+  const payloadBytes = measureMigrationBatchBytes(input);
+  const limits = validateMigrationBatchLimits(input.rows.length, payloadBytes, {
+    minRows: 1,
+    maxRows: MIGRATION_SUBLEDGER_MAX_ROWS
+  });
+  if (!limits.ok) {
+    return new MigrationBatchInvalid({
+      entityType,
+      message: limits.message
+    });
+  }
+
+  const integration = migrationIntegrationKey(
+    input.sourceSystem,
+    input.sourceCompanyId
+  );
+  const batchRevision = input.sourceRevision ?? "1";
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  const companyGroupId = ctx.company.groupId;
+  const today = datetime
+    .today(await getCompanyTimeZone(db, companyId))
+    .toString();
+
+  const scope: MigrationConfirmationScope = {
+    operation,
+    companyId,
+    companyGroupId,
+    actorType: ctx.actor.type,
+    auditUserId: ctx.auditUserId,
+    integration,
+    entityType,
+    snapshotId: input.snapshotId
+  };
+
+  if (input.dryRun) {
+    const cutover = await readAccountingCutoverDate(db, companyId);
+    if (cutover) {
+      return new AlreadyActivated({
+        cutoverDate: cutover,
+        message: `Accounting cutover is already active (${cutover}); pre-cutover open ${isAR ? "receivables" : "payables"} import is refused.`
+      });
+    }
+
+    const planned = await loadAndPlanSubledgerBatch(db, {
+      side,
+      companyId,
+      companyGroupId,
+      integration,
+      entityType,
+      today,
+      cutoverDate: input.cutoverDate ?? null,
+      batchRevision,
+      rows: input.rows,
+      payloadBytes
+    });
+
+    const batchId =
+      input.batchId ??
+      computeDefaultMigrationBatchId({
+        snapshotId: input.snapshotId,
+        entityType,
+        rows: planned.resolvedRows
+      });
+    const confirmationToken = planned.plan.canCommit
+      ? signMigrationConfirmationToken(
+          SESSION_SECRET ?? "",
+          scope,
+          planned.digests
+        )
+      : null;
+
+    let totalOriginalBase = 0;
+    let totalSettledBase = 0;
+    let totalOpenBase = 0;
+    for (const r of planned.resolvedRows) {
+      const signed = subledgerSignedContribution(side, r);
+      totalOriginalBase = round(totalOriginalBase + signed.original);
+      totalSettledBase = round(totalSettledBase + signed.settled);
+      totalOpenBase = round(totalOpenBase + signed.open);
+    }
+
+    return {
+      status: "preview",
+      integration,
+      entityType,
+      snapshotId: input.snapshotId,
+      batchId,
+      canCommit: planned.plan.canCommit,
+      summary: planned.plan.summary,
+      projectedTotals: {
+        totalRows: planned.plan.summary.totalRows,
+        toCreate: planned.plan.summary.createCount,
+        toUpdate: planned.plan.summary.updateCount,
+        toSkip: planned.plan.summary.skipCount,
+        conflicts: planned.plan.summary.conflictCount,
+        errors: planned.plan.summary.errorCount,
+        totalOriginalBase,
+        totalSettledBase,
+        totalOpenBase
+      },
+      rows: planned.plan.rows,
+      errors: [...planned.plan.conflicts, ...planned.plan.errors],
+      skippedExternalIds: planned.plan.skippedExternalIds,
+      confirmationToken
+    };
+  }
+
+  const settled = await ctx.transaction(async (tx) => {
+    const trx = tx.asSystem.pg;
+    const { accountingCutoverDate } = await lockCompanyForMigrationBatch(trx, {
+      companyId: tx.company.id,
+      companyGroupId: tx.company.groupId,
+      entityType
+    });
+    if (accountingCutoverDate) {
+      return new AlreadyActivated({
+        cutoverDate: accountingCutoverDate,
+        message: `Accounting cutover is already active (${accountingCutoverDate}); pre-cutover open ${isAR ? "receivables" : "payables"} import is refused.`
+      });
+    }
+
+    const planned = await loadAndPlanSubledgerBatch(trx, {
+      side,
+      companyId: tx.company.id,
+      companyGroupId: tx.company.groupId,
+      integration,
+      entityType,
+      today,
+      cutoverDate: input.cutoverDate ?? null,
+      batchRevision,
+      rows: input.rows,
+      payloadBytes
+    });
+
+    const batchId =
+      input.batchId ??
+      computeDefaultMigrationBatchId({
+        snapshotId: input.snapshotId,
+        entityType,
+        rows: planned.resolvedRows
+      });
+
+    if (input.confirmationToken) {
+      const verified = verifyMigrationConfirmationToken(
+        SESSION_SECRET ?? "",
+        input.confirmationToken,
+        scope,
+        {
+          ...planned.digests,
+          allRowsAlreadyApplied: planned.plan.allSkipped
+        }
+      );
+      if (!verified.ok) {
+        return new StaleConfirmation({
+          integration,
+          entityType,
+          message: verified.reason
+        });
+      }
+    }
+
+    if (!planned.plan.canCommit) {
+      const { plan } = planned;
+      switch (plan.blockingCode) {
+        case "MigrationCrosswalkConflict":
+          return new MigrationCrosswalkConflict({
+            integration,
+            entityType,
+            conflicts: plan.conflicts,
+            summary: plan.summary,
+            message:
+              plan.conflicts[0]?.reason ??
+              `Migration batch has ${plan.conflicts.length} crosswalk conflict(s).`
+          });
+        case "MigrationPayloadConflict":
+          return new MigrationPayloadConflict({
+            integration,
+            entityType,
+            conflicts: plan.conflicts,
+            summary: plan.summary,
+            message:
+              plan.conflicts[0]?.reason ??
+              `Migration batch has ${plan.conflicts.length} payload conflict(s).`
+          });
+        case "MigrationDependencyMissing":
+          return new MigrationDependencyMissing({
+            integration,
+            entityType,
+            errors: plan.errors,
+            summary: plan.summary,
+            message:
+              plan.errors[0]?.reason ??
+              `Migration batch has ${plan.errors.length} missing dependency error(s).`
+          });
+        default:
+          return new MigrationBatchInvalid({
+            entityType,
+            errors: plan.errors,
+            summary: plan.summary,
+            message:
+              plan.errors[0]?.reason ??
+              `Migration batch failed validation with ${plan.errors.length} error(s).`
+          });
+      }
+    }
+
+    if (planned.plan.allSkipped) {
+      const entityIdByExternalId: Record<string, string> = {};
+      for (const row of planned.plan.rows) {
+        if (row.entityId && !row.allowDuplicateExternalId) {
+          entityIdByExternalId[row.externalId] = row.entityId;
+        }
+      }
+      return {
+        status: "unchanged" as const,
+        integration,
+        entityType,
+        snapshotId: input.snapshotId,
+        batchId,
+        createdIds: [] as string[],
+        settlementPaymentIds: [] as string[],
+        skippedExternalIds: planned.plan.skippedExternalIds,
+        entityIdByExternalId,
+        summary: planned.plan.summary,
+        rows: planned.plan.rows
+      };
+    }
+
+    const defaults = planned.defaults!;
+    const now = datetime.timestamp();
+    const userId = tx.auditUserId;
+    const rowByIndex = new Map(planned.resolvedRows.map((r) => [r.index, r]));
+    const creates = planned.plan.rows
+      .filter((r) => r.disposition === "create")
+      .map((r) => rowByIndex.get(r.index)!);
+
+    const orphanMappingIdsToDelete = planned.plan.rows
+      .filter((r) => r.disposition === "create")
+      .flatMap((r) =>
+        (planned.existingByExternalId.get(r.externalId) ?? [])
+          .filter((m) => !m.entityExists)
+          .map((m) => m.id)
+      );
+
+    const needInvoiceSeq = creates.filter(
+      (r) => r.raw.documentType === "Invoice" && !r.raw.documentNumber
+    ).length;
+    const needCreditMemoSeq = creates.filter(
+      (r) => r.raw.documentType === "Credit Memo" && !r.raw.documentNumber
+    ).length;
+    const needDebitMemoSeq = creates.filter(
+      (r) => r.raw.documentType === "Debit Memo" && !r.raw.documentNumber
+    ).length;
+    const needPaymentSeq =
+      creates.filter(
+        (r) =>
+          (r.raw.documentType === "Unapplied Payment" ||
+            r.raw.documentType === "Customer Deposit" ||
+            r.raw.documentType === "Supplier Prepayment") &&
+          !r.raw.documentNumber
+      ).length +
+      creates.reduce((sum, r) => sum + r.partialSettlements.length, 0);
+    const needJournalSeq =
+      creates.length +
+      creates.reduce((sum, r) => sum + r.partialSettlements.length, 0);
+
+    const { writtenEntityIdByIndex, settlementPaymentIds } =
+      await withMigrationSyncSuppression(trx, async () => {
+        const [
+          invoiceSeqs,
+          creditMemoSeqs,
+          debitMemoSeqs,
+          paymentSeqs,
+          journalSeqs
+        ] = await Promise.all([
+          needInvoiceSeq > 0
+            ? getNextSequences(
+                trx,
+                isAR ? "salesInvoice" : "purchaseInvoice",
+                tx.company.id,
+                needInvoiceSeq
+              )
+            : Promise.resolve([]),
+          needCreditMemoSeq > 0
+            ? getNextSequences(
+                trx,
+                "creditMemo",
+                tx.company.id,
+                needCreditMemoSeq
+              )
+            : Promise.resolve([]),
+          needDebitMemoSeq > 0
+            ? getNextSequences(
+                trx,
+                "debitMemo",
+                tx.company.id,
+                needDebitMemoSeq
+              )
+            : Promise.resolve([]),
+          needPaymentSeq > 0
+            ? getNextSequences(trx, "payment", tx.company.id, needPaymentSeq)
+            : Promise.resolve([]),
+          needJournalSeq > 0
+            ? getNextSequences(
+                trx,
+                "journalEntry",
+                tx.company.id,
+                needJournalSeq
+              )
+            : Promise.resolve([])
+        ]);
+
+        let invSeqIdx = 0;
+        let cmSeqIdx = 0;
+        let dmSeqIdx = 0;
+        let paySeqIdx = 0;
+        let jeSeqIdx = 0;
+
+        const writtenIds = new Map<number, string>();
+        const createdSettlementPaymentIds: string[] = [];
+        const journalLinesToInsert: Insertable<
+          KyselyDatabase["journalLine"]
+        >[] = [];
+
+        const controlAccountFor = (party: SubledgerPartyRow) => {
+          const isIC = Boolean(party.intercompanyCompanyId);
+          return isAR
+            ? {
+                accountId: isIC
+                  ? (defaults.intercompanyReceivablesAccount ??
+                    defaults.receivablesAccount)
+                  : defaults.receivablesAccount,
+                description: isIC ? "IC Receivables" : "Accounts Receivable"
+              }
+            : {
+                accountId: isIC
+                  ? (defaults.intercompanyPayablesAccount ??
+                    defaults.payablesAccount)
+                  : defaults.payablesAccount,
+                description: "Accounts Payable"
+              };
+        };
+
+        // 1. Open Invoices (AR or AP) + inline pre-cutover partial settlements
+        const invoiceRows = creates.filter(
+          (r) => r.raw.documentType === "Invoice"
+        );
+        if (invoiceRows.length > 0) {
+          const docNumbers = invoiceRows.map(
+            (r) => r.raw.documentNumber ?? invoiceSeqs[invSeqIdx++]!
+          );
+
+          if (isAR) {
+            const opportunities = await trx
+              .insertInto("opportunity")
+              .values(
+                invoiceRows.map((r) => ({
+                  companyId: tx.company.id,
+                  customerId: r.party!.id
+                }))
+              )
+              .returning("id")
+              .execute();
+
+            const insertedInvoices = await trx
+              .insertInto("salesInvoice")
+              .values(
+                invoiceRows.map((r, idx) => ({
+                  invoiceId: docNumbers[idx]!,
+                  customerId: r.party!.id,
+                  invoiceCustomerId: r.party!.id,
+                  opportunityId: opportunities[idx]!.id,
+                  customerReference: r.raw.reference ?? null,
+                  paymentTermId: r.paymentTermId,
+                  locationId: r.locationId,
+                  currencyCode: r.currencyCode,
+                  exchangeRate: r.exchangeRate,
+                  exchangeRateUpdatedAt: now,
+                  dateIssued: r.issueDate,
+                  dateDue: r.dueDate,
+                  postingDate: r.postingDate,
+                  status: "Submitted" as const,
+                  subtotal: r.originalBase,
+                  totalAmount: r.originalBase,
+                  totalDiscount: 0,
+                  totalTax: 0,
+                  companyId: tx.company.id,
+                  createdBy: userId,
+                  updatedBy: userId
+                }))
+              )
+              .returning(["id", "invoiceId"])
+              .execute();
+
+            await trx
+              .insertInto("salesInvoiceShipment")
+              .values(
+                invoiceRows.map((r, idx) => ({
+                  id: insertedInvoices[idx]!.id,
+                  locationId: r.locationId,
+                  shippingCost: 0,
+                  companyId: tx.company.id,
+                  createdBy: userId
+                }))
+              )
+              .execute();
+
+            await trx
+              .insertInto("salesInvoiceLine")
+              .values(
+                invoiceRows.map((r, idx) => ({
+                  invoiceId: insertedInvoices[idx]!.id,
+                  invoiceLineType: "Service" as const,
+                  description:
+                    r.raw.description ??
+                    `Opening receivable ${docNumbers[idx]!}`,
+                  quantity: 1,
+                  unitPrice: r.originalBase,
+                  discountPercent: 0,
+                  addOnCost: 0,
+                  nonTaxableAddOnCost: 0,
+                  shippingCost: 0,
+                  taxPercent: 0,
+                  exchangeRate: r.exchangeRate,
+                  unitOfMeasureCode: planned.defaultUomCode,
+                  locationId: r.locationId,
+                  opportunityId: opportunities[idx]!.id,
+                  companyId: tx.company.id,
+                  createdBy: userId,
+                  updatedBy: userId
+                }))
+              )
+              .execute();
+
+            const invoiceJournals = await trx
+              .insertInto("journal")
+              .values(
+                invoiceRows.map((r, idx) => ({
+                  journalEntryId: journalSeqs[jeSeqIdx++]!,
+                  accountingPeriodId: null,
+                  description: `Opening Sales Invoice ${docNumbers[idx]!}`,
+                  postingDate: r.postingDate,
+                  sourceType: "Sales Invoice" as const,
+                  status: "Provisional" as const,
+                  postedAt: now,
+                  postedBy: userId,
+                  companyId: tx.company.id,
+                  createdBy: userId
+                }))
+              )
+              .returning("id")
+              .execute();
+
+            for (let idx = 0; idx < invoiceRows.length; idx++) {
+              const r = invoiceRows[idx]!;
+              const invoice = insertedInvoices[idx]!;
+              const journal = invoiceJournals[idx]!;
+              writtenIds.set(r.index, invoice.id);
+              const control = controlAccountFor(r.party!);
+              const offsetType = accountTypeFromClass(
+                r.offsetAccount!.class as AccountClass
+              );
+              const lineRef = nanoid();
+              journalLinesToInsert.push(
+                {
+                  journalId: journal.id,
+                  accountId: control.accountId,
+                  amount: round(debit("asset", r.originalBase)),
+                  description: control.description,
+                  documentType: "Invoice",
+                  documentId: invoice.id,
+                  documentLineReference: null,
+                  journalLineReference: lineRef,
+                  quantity: 0,
+                  companyId: tx.company.id,
+                  createdBy: userId
+                },
+                {
+                  journalId: journal.id,
+                  accountId: r.offsetAccount!.id,
+                  amount: round(credit(offsetType, r.originalBase)),
+                  description:
+                    r.raw.description ??
+                    `Opening Sales Invoice ${invoice.invoiceId}`,
+                  documentType: "Invoice",
+                  documentId: invoice.id,
+                  documentLineReference: null,
+                  journalLineReference: lineRef,
+                  quantity: 0,
+                  companyId: tx.company.id,
+                  createdBy: userId
+                }
+              );
+            }
+          } else {
+            const interactions = await trx
+              .insertInto("supplierInteraction")
+              .values(
+                invoiceRows.map((r) => ({
+                  companyId: tx.company.id,
+                  supplierId: r.party!.id
+                }))
+              )
+              .returning("id")
+              .execute();
+
+            const insertedInvoices = await trx
+              .insertInto("purchaseInvoice")
+              .values(
+                invoiceRows.map((r, idx) => ({
+                  invoiceId: docNumbers[idx]!,
+                  supplierId: r.party!.id,
+                  invoiceSupplierId: r.party!.id,
+                  supplierInteractionId: interactions[idx]!.id,
+                  supplierReference: r.raw.reference ?? null,
+                  paymentTermId: r.paymentTermId,
+                  locationId: r.locationId,
+                  currencyCode: r.currencyCode,
+                  exchangeRate: r.exchangeRate,
+                  exchangeRateUpdatedAt: now,
+                  dateIssued: r.issueDate,
+                  dateDue: r.dueDate,
+                  postingDate: r.postingDate,
+                  status: "Open" as const,
+                  subtotal: r.originalBase,
+                  totalAmount: r.originalBase,
+                  totalDiscount: 0,
+                  totalTax: 0,
+                  companyId: tx.company.id,
+                  createdBy: userId,
+                  updatedBy: userId
+                }))
+              )
+              .returning(["id", "invoiceId"])
+              .execute();
+
+            await trx
+              .insertInto("purchaseInvoiceDelivery")
+              .values(
+                invoiceRows.map((r, idx) => ({
+                  id: insertedInvoices[idx]!.id,
+                  locationId: r.locationId,
+                  supplierShippingCost: 0,
+                  companyId: tx.company.id
+                }))
+              )
+              .execute();
+
+            await trx
+              .insertInto("purchaseInvoiceLine")
+              .values(
+                invoiceRows.map((r, idx) => ({
+                  invoiceId: insertedInvoices[idx]!.id,
+                  invoiceLineType: "G/L Account" as const,
+                  accountId: r.offsetAccount!.id,
+                  description:
+                    r.raw.description ?? `Opening payable ${docNumbers[idx]!}`,
+                  quantity: 1,
+                  supplierUnitPrice: r.originalAmount,
+                  supplierShippingCost: 0,
+                  supplierTaxAmount: 0,
+                  exchangeRate: r.exchangeRate,
+                  conversionFactor: 1,
+                  locationId: r.locationId,
+                  companyId: tx.company.id,
+                  createdBy: userId,
+                  updatedBy: userId
+                }))
+              )
+              .execute();
+
+            const invoiceJournals = await trx
+              .insertInto("journal")
+              .values(
+                invoiceRows.map((r, idx) => ({
+                  journalEntryId: journalSeqs[jeSeqIdx++]!,
+                  accountingPeriodId: null,
+                  description: `Opening Purchase Invoice ${docNumbers[idx]!}`,
+                  postingDate: r.postingDate,
+                  sourceType: "Purchase Invoice" as const,
+                  status: "Provisional" as const,
+                  postedAt: now,
+                  postedBy: userId,
+                  companyId: tx.company.id,
+                  createdBy: userId
+                }))
+              )
+              .returning("id")
+              .execute();
+
+            for (let idx = 0; idx < invoiceRows.length; idx++) {
+              const r = invoiceRows[idx]!;
+              const invoice = insertedInvoices[idx]!;
+              const journal = invoiceJournals[idx]!;
+              writtenIds.set(r.index, invoice.id);
+              const control = controlAccountFor(r.party!);
+              const offsetType = accountTypeFromClass(
+                r.offsetAccount!.class as AccountClass
+              );
+              const lineRef = nanoid();
+              journalLinesToInsert.push(
+                {
+                  journalId: journal.id,
+                  accountId: r.offsetAccount!.id,
+                  amount: round(debit(offsetType, r.originalBase)),
+                  description:
+                    r.raw.description ??
+                    `Opening Purchase Invoice ${invoice.invoiceId}`,
+                  documentType: "Invoice",
+                  documentId: invoice.id,
+                  documentLineReference: null,
+                  journalLineReference: lineRef,
+                  quantity: 0,
+                  companyId: tx.company.id,
+                  createdBy: userId
+                },
+                {
+                  journalId: journal.id,
+                  accountId: control.accountId,
+                  amount: round(credit("liability", r.originalBase)),
+                  description: control.description,
+                  documentType: "Invoice",
+                  documentId: invoice.id,
+                  documentLineReference: null,
+                  journalLineReference: lineRef,
+                  quantity: 0,
+                  companyId: tx.company.id,
+                  createdBy: userId
+                }
+              );
+            }
+          }
+
+          // Inline pre-cutover partial settlements for these open invoices
+          const settlementFlat: {
+            invoiceRow: ResolvedSubledgerRow;
+            invoiceId: string;
+            settlement: ResolvedPartialSettlement;
+            paymentNumber: string;
+            journalEntryId: string;
+          }[] = [];
+          for (const r of invoiceRows) {
+            const invoiceId = writtenIds.get(r.index)!;
+            for (const s of r.partialSettlements) {
+              settlementFlat.push({
+                invoiceRow: r,
+                invoiceId,
+                settlement: s,
+                paymentNumber: paymentSeqs[paySeqIdx++]!,
+                journalEntryId: journalSeqs[jeSeqIdx++]!
+              });
+            }
+          }
+          if (settlementFlat.length > 0) {
+            const settlementJournals = await trx
+              .insertInto("journal")
+              .values(
+                settlementFlat.map((entry) => ({
+                  journalEntryId: entry.journalEntryId,
+                  accountingPeriodId: null,
+                  description: `Opening Settlement ${entry.paymentNumber}`,
+                  postingDate: entry.settlement.raw.settlementDate,
+                  sourceType: "Payment" as const,
+                  status: "Provisional" as const,
+                  postedAt: now,
+                  postedBy: userId,
+                  companyId: tx.company.id,
+                  createdBy: userId
+                }))
+              )
+              .returning("id")
+              .execute();
+
+            const settlementPayments = await trx
+              .insertInto("payment")
+              .values(
+                settlementFlat.map((entry, idx) => ({
+                  paymentId: entry.paymentNumber,
+                  paymentType: (isAR ? "Receipt" : "Disbursement") as
+                    | "Receipt"
+                    | "Disbursement",
+                  customerId: isAR ? entry.invoiceRow.party!.id : null,
+                  supplierId: !isAR ? entry.invoiceRow.party!.id : null,
+                  paymentDate: entry.settlement.raw.settlementDate,
+                  postingDate: entry.settlement.raw.settlementDate,
+                  currencyCode: entry.invoiceRow.currencyCode,
+                  exchangeRate: entry.invoiceRow.exchangeRate,
+                  totalAmount: entry.settlement.raw.amount,
+                  bankAccount: entry.settlement.bankAccount.id,
+                  paymentMethod: entry.settlement.raw.paymentMethod ?? null,
+                  reference: entry.settlement.raw.paymentReference ?? null,
+                  status: "Posted" as const,
+                  journalId: settlementJournals[idx]!.id,
+                  postedAt: now,
+                  postedBy: userId,
+                  companyId: tx.company.id,
+                  createdBy: userId,
+                  updatedBy: userId
+                }))
+              )
+              .returning("id")
+              .execute();
+
+            await trx
+              .insertInto("invoiceSettlement")
+              .values(
+                settlementFlat.map((entry, idx) => ({
+                  paymentId: settlementPayments[idx]!.id,
+                  targetSalesInvoiceId: isAR ? entry.invoiceId : null,
+                  targetPurchaseInvoiceId: !isAR ? entry.invoiceId : null,
+                  appliedDate: entry.settlement.raw.settlementDate,
+                  appliedAmount: entry.settlement.appliedBase,
+                  sourceAmount: entry.settlement.raw.amount,
+                  sourceExchangeRate: entry.invoiceRow.exchangeRate,
+                  targetExchangeRate: entry.invoiceRow.exchangeRate,
+                  discountAmount: entry.settlement.discountBase,
+                  writeOffAmount: entry.settlement.writeOffBase,
+                  fxGainLossAmount: 0,
+                  companyId: tx.company.id,
+                  createdBy: userId
+                }))
+              )
+              .execute();
+
+            for (let idx = 0; idx < settlementFlat.length; idx++) {
+              const entry = settlementFlat[idx]!;
+              const paymentId = settlementPayments[idx]!.id;
+              const journalId = settlementJournals[idx]!.id;
+              createdSettlementPaymentIds.push(paymentId);
+              const control = controlAccountFor(entry.invoiceRow.party!);
+              const bankType = accountTypeFromClass(
+                entry.settlement.bankAccountClass
+              );
+              const lineRef = nanoid();
+              const discAccount = isAR
+                ? (defaults.customerPaymentDiscountAccount ??
+                  entry.invoiceRow.offsetAccount!.id)
+                : (defaults.supplierPaymentDiscountAccount ??
+                  entry.invoiceRow.offsetAccount!.id);
+              const discClass =
+                (planned.accountById.get(discAccount)?.class as
+                  | AccountClass
+                  | undefined) ?? (isAR ? "Revenue" : "Expense");
+              const woAccount =
+                (isAR
+                  ? defaults.customerWriteOffAccount
+                  : defaults.supplierWriteOffAccount) ??
+                entry.invoiceRow.offsetAccount!.id;
+              const woClass =
+                (planned.accountById.get(woAccount)?.class as
+                  | AccountClass
+                  | undefined) ?? (isAR ? "Expense" : "Revenue");
+
+              journalLinesToInsert.push(
+                {
+                  journalId,
+                  accountId: entry.settlement.bankAccount.id,
+                  amount: round(
+                    isAR
+                      ? debit(bankType, entry.settlement.appliedBase)
+                      : credit(bankType, entry.settlement.appliedBase)
+                  ),
+                  description: isAR ? "Cash Receipt" : "Cash Disbursement",
+                  documentType: "Payment",
+                  documentId: paymentId,
+                  documentLineReference: null,
+                  journalLineReference: lineRef,
+                  quantity: 0,
+                  companyId: tx.company.id,
+                  createdBy: userId
+                },
+                {
+                  journalId,
+                  accountId: control.accountId,
+                  amount: round(
+                    isAR
+                      ? credit("asset", entry.settlement.settledBase)
+                      : debit("liability", entry.settlement.settledBase)
+                  ),
+                  description: control.description,
+                  documentType: "Payment",
+                  documentId: paymentId,
+                  documentLineReference: null,
+                  journalLineReference: lineRef,
+                  quantity: 0,
+                  companyId: tx.company.id,
+                  createdBy: userId
+                }
+              );
+              if (entry.settlement.discountBase > EPSILON) {
+                journalLinesToInsert.push({
+                  journalId,
+                  accountId: discAccount,
+                  amount: round(
+                    isAR
+                      ? debit(
+                          accountTypeFromClass(discClass),
+                          entry.settlement.discountBase
+                        )
+                      : credit(
+                          accountTypeFromClass(discClass),
+                          entry.settlement.discountBase
+                        )
+                  ),
+                  description: isAR ? "Sales Discount" : "Purchase Discount",
+                  documentType: "Payment",
+                  documentId: paymentId,
+                  documentLineReference: null,
+                  journalLineReference: lineRef,
+                  quantity: 0,
+                  companyId: tx.company.id,
+                  createdBy: userId
+                });
+              }
+              if (entry.settlement.writeOffBase > EPSILON) {
+                journalLinesToInsert.push({
+                  journalId,
+                  accountId: woAccount,
+                  amount: round(
+                    isAR
+                      ? debit(
+                          accountTypeFromClass(woClass),
+                          entry.settlement.writeOffBase
+                        )
+                      : credit(
+                          accountTypeFromClass(woClass),
+                          entry.settlement.writeOffBase
+                        )
+                  ),
+                  description: "Settlement Write-Off",
+                  documentType: "Payment",
+                  documentId: paymentId,
+                  documentLineReference: null,
+                  journalLineReference: lineRef,
+                  quantity: 0,
+                  companyId: tx.company.id,
+                  createdBy: userId
+                });
+              }
+            }
+          }
+        }
+
+        // 2. Open Credit & Debit Memos
+        const memoRows = creates.filter(
+          (r) =>
+            r.raw.documentType === "Credit Memo" ||
+            r.raw.documentType === "Debit Memo"
+        );
+        if (memoRows.length > 0) {
+          const memoNumbers = memoRows.map(
+            (r) =>
+              r.raw.documentNumber ??
+              (r.raw.documentType === "Credit Memo"
+                ? creditMemoSeqs[cmSeqIdx++]!
+                : debitMemoSeqs[dmSeqIdx++]!)
+          );
+
+          const memoJournals = await trx
+            .insertInto("journal")
+            .values(
+              memoRows.map((r, idx) => ({
+                journalEntryId: journalSeqs[jeSeqIdx++]!,
+                accountingPeriodId: null,
+                description: `Opening ${r.raw.documentType} ${memoNumbers[idx]!}`,
+                postingDate: r.postingDate,
+                sourceType: (r.raw.documentType === "Credit Memo"
+                  ? "Credit Memo"
+                  : "Debit Memo") as "Credit Memo" | "Debit Memo",
+                status: "Provisional" as const,
+                postedAt: now,
+                postedBy: userId,
+                companyId: tx.company.id,
+                createdBy: userId
+              }))
+            )
+            .returning("id")
+            .execute();
+
+          const insertedMemos = await trx
+            .insertInto("memo")
+            .values(
+              memoRows.map((r, idx) => ({
+                memoId: memoNumbers[idx]!,
+                direction: (r.raw.documentType === "Credit Memo"
+                  ? "Credit"
+                  : "Debit") as "Credit" | "Debit",
+                customerId: isAR ? r.party!.id : null,
+                supplierId: !isAR ? r.party!.id : null,
+                memoDate: r.issueDate,
+                postingDate: r.postingDate,
+                currencyCode: r.currencyCode,
+                exchangeRate: r.exchangeRate,
+                amount: r.originalAmount,
+                taxAmount: 0,
+                taxCodeId: null,
+                reasonAccount: r.offsetAccount!.id,
+                reference: r.raw.reference ?? null,
+                notes: r.raw.description ?? null,
+                status: "Posted" as const,
+                journalId: memoJournals[idx]!.id,
+                postedAt: now,
+                postedBy: userId,
+                companyId: tx.company.id,
+                createdBy: userId,
+                updatedBy: userId
+              }))
+            )
+            .returning("id")
+            .execute();
+
+          for (let idx = 0; idx < memoRows.length; idx++) {
+            const r = memoRows[idx]!;
+            const memoId = insertedMemos[idx]!.id;
+            const journalId = memoJournals[idx]!.id;
+            writtenIds.set(r.index, memoId);
+            const controlAccountId = isAR
+              ? defaults.receivablesAccount
+              : defaults.payablesAccount;
+            const offsetType = accountTypeFromClass(
+              r.offsetAccount!.class as AccountClass
+            );
+            const isCredit = r.raw.documentType === "Credit Memo";
+            const controlAmount = isAR
+              ? isCredit
+                ? credit("asset", r.originalBase)
+                : debit("asset", r.originalBase)
+              : isCredit
+                ? credit("liability", r.originalBase)
+                : debit("liability", r.originalBase);
+            const offsetAmount = isCredit
+              ? debit(offsetType, r.originalBase)
+              : credit(offsetType, r.originalBase);
+            const lineRef = nanoid();
+            journalLinesToInsert.push(
+              {
+                journalId,
+                accountId: controlAccountId,
+                amount: round(controlAmount),
+                description: isAR ? "Accounts Receivable" : "Accounts Payable",
+                documentType: "Memo",
+                documentId: memoId,
+                documentLineReference: null,
+                journalLineReference: lineRef,
+                quantity: 0,
+                companyId: tx.company.id,
+                createdBy: userId
+              },
+              {
+                journalId,
+                accountId: r.offsetAccount!.id,
+                amount: round(offsetAmount),
+                description:
+                  r.raw.description ??
+                  `Opening ${r.raw.documentType} ${memoNumbers[idx]!}`,
+                documentType: "Memo",
+                documentId: memoId,
+                documentLineReference: null,
+                journalLineReference: lineRef,
+                quantity: 0,
+                companyId: tx.company.id,
+                createdBy: userId
+              }
+            );
+          }
+        }
+
+        // 3. Unapplied Payments & Customer Deposits / Supplier Prepayments
+        const paymentRows = creates.filter(
+          (r) =>
+            r.raw.documentType === "Unapplied Payment" ||
+            r.raw.documentType === "Customer Deposit" ||
+            r.raw.documentType === "Supplier Prepayment"
+        );
+        if (paymentRows.length > 0) {
+          const paymentNumbers = paymentRows.map(
+            (r) => r.raw.documentNumber ?? paymentSeqs[paySeqIdx++]!
+          );
+
+          const paymentJournals = await trx
+            .insertInto("journal")
+            .values(
+              paymentRows.map((r, idx) => ({
+                journalEntryId: journalSeqs[jeSeqIdx++]!,
+                accountingPeriodId: null,
+                description: `Opening ${r.raw.documentType} ${paymentNumbers[idx]!}`,
+                postingDate: r.postingDate,
+                sourceType: "Payment" as const,
+                status: "Provisional" as const,
+                postedAt: now,
+                postedBy: userId,
+                companyId: tx.company.id,
+                createdBy: userId
+              }))
+            )
+            .returning("id")
+            .execute();
+
+          const insertedPayments = await trx
+            .insertInto("payment")
+            .values(
+              paymentRows.map((r, idx) => ({
+                paymentId: paymentNumbers[idx]!,
+                paymentType: (isAR ? "Receipt" : "Disbursement") as
+                  | "Receipt"
+                  | "Disbursement",
+                customerId: isAR ? r.party!.id : null,
+                supplierId: !isAR ? r.party!.id : null,
+                salesOrderId: r.salesOrderId,
+                purchaseOrderId: r.purchaseOrderId,
+                paymentDate: r.issueDate,
+                postingDate: r.postingDate,
+                currencyCode: r.currencyCode,
+                exchangeRate: r.exchangeRate,
+                totalAmount: r.originalAmount,
+                bankAccount: r.bankAccount!.id,
+                paymentMethod: r.raw.paymentMethod ?? null,
+                checkNumber: r.raw.checkNumber ?? null,
+                reference: r.raw.reference ?? null,
+                memo: r.raw.description ?? null,
+                status: "Posted" as const,
+                journalId: paymentJournals[idx]!.id,
+                postedAt: now,
+                postedBy: userId,
+                companyId: tx.company.id,
+                createdBy: userId,
+                updatedBy: userId
+              }))
+            )
+            .returning("id")
+            .execute();
+
+          for (let idx = 0; idx < paymentRows.length; idx++) {
+            const r = paymentRows[idx]!;
+            const paymentId = insertedPayments[idx]!.id;
+            const journalId = paymentJournals[idx]!.id;
+            writtenIds.set(r.index, paymentId);
+
+            const isDeposit =
+              r.raw.documentType === "Customer Deposit" ||
+              r.raw.documentType === "Supplier Prepayment";
+            const bankType = accountTypeFromClass(r.bankAccountClass!);
+            const control = controlAccountFor(r.party!);
+            const targetAccountId = isDeposit
+              ? isAR
+                ? defaults.prepaymentAccount!
+                : defaults.supplierPrepaymentAccount!
+              : control.accountId;
+            const targetDescription = isDeposit
+              ? depositDescription(isAR)
+              : onAccountCreditDescription(isAR);
+            const targetType = isDeposit
+              ? isAR
+                ? "liability"
+                : "asset"
+              : isAR
+                ? "asset"
+                : "liability";
+            const lineRef = nanoid();
+
+            journalLinesToInsert.push(
+              {
+                journalId,
+                accountId: r.bankAccount!.id,
+                amount: round(
+                  isAR
+                    ? debit(bankType, r.originalBase)
+                    : credit(bankType, r.originalBase)
+                ),
+                description: isAR ? "Cash Receipt" : "Cash Disbursement",
+                documentType: "Payment",
+                documentId: paymentId,
+                documentLineReference: null,
+                journalLineReference: lineRef,
+                quantity: 0,
+                companyId: tx.company.id,
+                createdBy: userId
+              },
+              {
+                journalId,
+                accountId: targetAccountId,
+                amount: round(
+                  isAR
+                    ? credit(targetType, r.originalBase)
+                    : debit(targetType, r.originalBase)
+                ),
+                description: targetDescription,
+                documentType: "Payment",
+                documentId: paymentId,
+                documentLineReference: null,
+                journalLineReference: lineRef,
+                quantity: 0,
+                companyId: tx.company.id,
+                createdBy: userId
+              }
+            );
+          }
+        }
+
+        if (journalLinesToInsert.length > 0) {
+          for (const chunk of chunkArray(journalLinesToInsert, 200)) {
+            await trx.insertInto("journalLine").values(chunk).execute();
+          }
+        }
+
+        const mappingEntries: MigrationMappingWriteEntry[] = [];
+        for (const p of planned.plan.rows) {
+          if (p.disposition !== "create") continue;
+          const entityId = writtenIds.get(p.index)!;
+          const norm = rowByIndex.get(p.index)!;
+          mappingEntries.push({
+            mode: "create",
+            entityId,
+            externalId: norm.externalId,
+            allowDuplicateExternalId: norm.allowDuplicateExternalId,
+            metadata: buildMigrationMappingMetadata({
+              sourceSystem: input.sourceSystem.trim().toLowerCase(),
+              sourceCompanyId: input.sourceCompanyId.trim(),
+              snapshotId: input.snapshotId,
+              batchId,
+              sourceObjectType: norm.sourceObjectType,
+              sourceRevision: norm.sourceRevision,
+              parentExternalId: norm.raw.parentExternalId ?? null,
+              crosswalkKey: norm.crosswalkKey,
+              payloadDigest: norm.payloadDigest,
+              importedAt: now,
+              importedBy: userId,
+              provenance: {
+                documentType: norm.raw.documentType,
+                postingDate: norm.postingDate,
+                currencyCode: norm.currencyCode,
+                originalBase: norm.originalBase,
+                settledBase: norm.settledBase,
+                openBase: norm.openBase
+              }
+            })
+          });
+        }
+
+        await writeMigrationMappings(trx, {
+          companyId: tx.company.id,
+          integration,
+          entityType,
+          userId,
+          now,
+          orphanMappingIdsToDelete,
+          entries: mappingEntries
+        });
+
+        const finalRows: MigrationRowPlan[] = planned.plan.rows.map((r) => ({
+          ...r,
+          entityId: writtenIds.get(r.index) ?? r.entityId
+        }));
+
+        await recordMigrationBatchCheckpoint(trx, {
+          companyId: tx.company.id,
+          integration,
+          entityType,
+          snapshotId: input.snapshotId,
+          batchId,
+          sourceSystem: input.sourceSystem.trim().toLowerCase(),
+          sourceCompanyId: input.sourceCompanyId.trim(),
+          sourceRevision: batchRevision,
+          userId,
+          now,
+          summary: planned.plan.summary,
+          rows: finalRows
+        });
+
+        return {
+          writtenEntityIdByIndex: writtenIds,
+          settlementPaymentIds: createdSettlementPaymentIds
+        };
+      });
+
+    const finalRows: MigrationRowPlan[] = planned.plan.rows.map((r) => ({
+      ...r,
+      entityId: writtenEntityIdByIndex.get(r.index) ?? r.entityId
+    }));
+    const createdIds: string[] = [];
+    const entityIdByExternalId: Record<string, string> = {};
+    for (const row of finalRows) {
+      if (row.disposition === "create" && row.entityId) {
+        createdIds.push(row.entityId);
+      }
+      if (row.entityId && !row.allowDuplicateExternalId) {
+        entityIdByExternalId[row.externalId] = row.entityId;
+      }
+    }
+
+    return {
+      status: "applied" as const,
+      integration,
+      entityType,
+      snapshotId: input.snapshotId,
+      batchId,
+      createdIds,
+      settlementPaymentIds,
+      skippedExternalIds: planned.plan.skippedExternalIds,
+      entityIdByExternalId,
+      summary: planned.plan.summary,
+      rows: finalRows
+    };
+  });
+
+  if (settled.isErr()) return settled.error;
+  return settled.value;
+}
+
+/** Preview or commit pre-cutover open AR invoices, memos, deposits, and partial settlements. */
+export async function stageOpenReceivablesBatch(
+  ctx: ServiceContext,
+  input: ImportOpenReceivablesInput
+): Promise<SubledgerBatchResult | ServiceError> {
+  return stageOpenSubledgerBatch(ctx, input, "receivable");
+}
+
+/** Preview or commit pre-cutover open AP invoices, memos, prepayments, and partial settlements. */
+export async function stageOpenPayablesBatch(
+  ctx: ServiceContext,
+  input: ImportOpenPayablesInput
+): Promise<SubledgerBatchResult | ServiceError> {
+  return stageOpenSubledgerBatch(ctx, input, "payable");
 }

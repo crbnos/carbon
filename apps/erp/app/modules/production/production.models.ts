@@ -24,6 +24,8 @@ import {
   methodItemType,
   methodOperationOrders,
   methodType,
+  migrationDimensionTagValidator,
+  migrationSupportingRefValidator,
   operationTypes,
   procedureStepType,
   standardFactorType,
@@ -2433,3 +2435,133 @@ export const planningRunReadersGate = Permissions.some(
   Permissions.Production.MaterialPlanning.View,
   Permissions.Purchasing.MaterialPlanning.View
 );
+
+// ─── Pre-cutover opening WIP jobs migration loader ─────────────────────────
+
+export const MIGRATION_OPENING_WIP_MAX_ROWS = 200;
+
+function isOpeningWipIsoDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  try {
+    return parseDate(value).toString() === value;
+  } catch {
+    return false;
+  }
+}
+
+const openingWipIsoDateField = z
+  .string()
+  .trim()
+  .refine(isOpeningWipIsoDate, "Expected an ISO YYYY-MM-DD calendar date");
+
+export const openingWipJobRowValidator = z.object({
+  externalId: z
+    .string()
+    .trim()
+    .min(1)
+    .max(256)
+    .describe("Immutable source job identifier preserved verbatim."),
+  sourceObjectType: z.string().trim().min(1).max(128).optional(),
+  parentExternalId: z.string().trim().min(1).max(256).optional(),
+  sourceRevision: z.string().trim().min(1).max(128).optional(),
+  payloadDigest: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[a-f0-9]{64}$/, "payloadDigest must be a 64-character SHA-256 hex")
+    .optional(),
+  allowDuplicateExternalId: z.boolean().optional(),
+  crosswalkKey: z.string().trim().min(1).max(128).optional(),
+  jobNumber: z
+    .string()
+    .trim()
+    .min(1)
+    .max(128)
+    .optional()
+    .describe("Optional readable jobId; auto-sequenced when omitted."),
+  itemId: z.string().trim().min(1).optional(),
+  itemExternalId: z.string().trim().min(1).optional(),
+  locationId: z.string().trim().min(1).optional(),
+  locationExternalId: z.string().trim().min(1).optional(),
+  storageUnitId: z.string().trim().min(1).nullish(),
+  storageUnitExternalId: z.string().trim().min(1).nullish(),
+  unitOfMeasureCode: z.string().trim().min(1).max(32).optional(),
+  status: z
+    .enum(["Ready", "Released", "In Progress"])
+    .default("In Progress")
+    .describe("Job status ('Released' maps to 'Ready')."),
+  quantityOrdered: z
+    .number()
+    .positive()
+    .finite()
+    .describe("Ordered job build quantity."),
+  originalDate: openingWipIsoDateField.optional(),
+  startedDate: openingWipIsoDateField.optional(),
+  dueDate: openingWipIsoDateField.nullish(),
+  postingDate: openingWipIsoDateField.describe(
+    "Historical pre-cutover WIP journal posting date (YYYY-MM-DD)."
+  ),
+  period: z.string().trim().min(1).max(32).optional(),
+  wipBalance: z
+    .number()
+    .min(0)
+    .finite()
+    .describe("Open work-in-progress balance on workInProgressAccount."),
+  materialCost: z.number().min(0).finite().optional(),
+  laborCost: z.number().min(0).finite().optional(),
+  overheadCost: z.number().min(0).finite().optional(),
+  outsideProcessingCost: z.number().min(0).finite().optional(),
+  offsetAccountId: z
+    .string()
+    .trim()
+    .min(1)
+    .optional()
+    .describe(
+      "Optional offset GL account for the Provisional WIP journal; defaults to accountDefault.migrationClearingAccount."
+    ),
+  projectId: z.string().trim().min(1).nullish(),
+  customerId: z.string().trim().min(1).nullish(),
+  notes: z.string().trim().max(2000).nullish(),
+  dimensions: z.array(migrationDimensionTagValidator).max(32).optional(),
+  supportingReferences: z
+    .array(migrationSupportingRefValidator)
+    .max(32)
+    .optional()
+});
+
+export type OpeningWipJobRowInput = z.infer<typeof openingWipJobRowValidator>;
+
+export const importOpeningWipJobsValidator = z.object({
+  sourceSystem: z
+    .string()
+    .trim()
+    .min(1)
+    .max(64)
+    .regex(
+      /^[a-zA-Z0-9._-]+$/,
+      "sourceSystem may contain only letters, digits, '.', '_' and '-'"
+    ),
+  sourceCompanyId: z.string().trim().min(1).max(128),
+  snapshotId: z.string().trim().min(1).max(128),
+  batchId: z.string().trim().min(1).max(128).optional(),
+  sourceRevision: z.string().trim().min(1).max(128).optional(),
+  extractedAt: z.string().trim().min(1).max(64).optional(),
+  cutoverDate: openingWipIsoDateField
+    .optional()
+    .describe(
+      "Optional planned cutover date (YYYY-MM-DD); every job postingDate must precede it."
+    ),
+  dryRun: z
+    .boolean()
+    .describe(
+      "True for a side-effect-free preview returning dispositions and confirmationToken; false to commit atomically."
+    ),
+  confirmationToken: z.string().trim().min(1).max(512).optional(),
+  rows: z
+    .array(openingWipJobRowValidator)
+    .describe("1 to 200 open WIP jobs per batch (max 1 MiB payload).")
+});
+
+export type ImportOpeningWipJobsInput = z.infer<
+  typeof importOpeningWipJobsValidator
+>;

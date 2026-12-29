@@ -137,6 +137,7 @@ import {
   floorOperatorInput,
   getAssemblyModelState,
   getDueDateForColumn,
+  importOpeningWipJobsValidator,
   isAssemblyPlanRunning,
   isBatchDissolvable,
   isJobBulkReleasable,
@@ -13422,5 +13423,45 @@ export const getJobDocumentDownloadUrl = defineServiceFn({
       entityId: jobId,
       name
     });
+  }
+});
+
+/**
+ * Preview or commit a pre-cutover batch of open manufacturing WIP jobs.
+ *
+ * @remarks
+ * Pre-cutover bulk loader (`accountingCutoverDate IS NULL`, 1 to 200 jobs per
+ * batch, up to 1 MiB) creating `Ready` (Released) or `In Progress` jobs plus a
+ * balanced `Provisional` WIP journal (`documentId = job.id`,
+ * `description = "WIP Account"`, `sourceType = "Production Order"`) dated
+ * before cutover so `getWorkInProgressItems` lifts each job's open WIP cleanly
+ * into `Opening Balance` without triggering `getLegacyOpenJobs`.
+ *
+ * Set `dryRun: true` for a side-effect-free preview returning row dispositions,
+ * projected total WIP, and an HMAC `confirmationToken`. Set `dryRun: false` to
+ * commit atomically under lock with outbound sync suppression and idempotent
+ * `externalIntegrationMapping` (`entityType = "openingWipJob"`). Identical
+ * replays return `status: "unchanged"` with zero duplicate rows. Refused with
+ * `AlreadyActivated` once accounting cutover is active.
+ *
+ * @param sourceSystem - Source ERP slug (letters, digits, `.`, `_`, `-`).
+ * @param sourceCompanyId - Source ERP company id preserved verbatim as text.
+ * @param snapshotId - Frozen source snapshot identifier.
+ * @param batchId - Optional batch identifier for checkpoint correlation.
+ * @param sourceRevision - Optional batch-level source revision (defaults to `"1"`).
+ * @param extractedAt - Optional ISO extraction timestamp from the source snapshot.
+ * @param cutoverDate - Optional planned cutover date (YYYY-MM-DD); every job postingDate must precede it.
+ * @param dryRun - True for side-effect-free preview; false for atomic commit.
+ * @param confirmationToken - Optional HMAC preview token verified under lock.
+ * @param rows - 1 to 200 open WIP jobs to preview or commit.
+ *
+ * @mcp
+ */
+export const importOpeningWipJobs = defineServiceFn({
+  input: importOpeningWipJobsValidator,
+  permission: Permissions.Production.Jobs.Create,
+
+  async run(ctx, input) {
+    return service.stageOpeningWipJobsBatch(ctx, input);
   }
 });

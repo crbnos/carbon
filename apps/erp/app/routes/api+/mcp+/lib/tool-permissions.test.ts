@@ -591,6 +591,12 @@ const OVERRIDES: Record<string, Tool["permission"]> = {
     EDIT,
     ["invoicing.salesInvoices", "Create"],
     ["service.jobs", "Edit"]
+  ),
+  // Pre-cutover PO receipts create both Purchase Orders and Receipts.
+  purchasing_importOpeningPurchaseReceipts: allOf(
+    ["view", "create"],
+    ["inventory.receipts", "Create"],
+    ["purchasing.purchaseOrders", "Create"]
   )
 };
 

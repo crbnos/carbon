@@ -168,6 +168,7 @@ import {
   findMergeablePlanningLine,
   findPlanningPurchaseOrder,
   getRfqLinesFromMethod,
+  importOpeningPurchaseReceiptsValidator,
   groupRequestQuoteLines,
   isIsoDate,
   isPurchaseOrderAmendable,
@@ -10601,5 +10602,49 @@ export const orderPurchaseRequisitions = defineServiceFn({
       refused,
       alreadyHandled: ids.filter((id) => !handled.has(id))
     };
+  }
+});
+
+/**
+ * Preview or commit a pre-cutover batch of open purchase orders and posted PO receipts.
+ *
+ * @remarks
+ * Pre-cutover bulk loader (`accountingCutoverDate IS NULL`, 1 to 200 POs per
+ * batch, up to 1 MiB) creating released open purchase orders (`To Invoice` or
+ * `To Receive and Invoice`), `Posted` PO receipts dated before cutover, and
+ * balanced `Provisional` Purchase Receipt journals crediting GR/IR under
+ * `receipt:<purchaseOrderLineId>` so `getReceivedNotInvoicedItems` lifts open
+ * GR/IR cleanly into `Opening Balance` and posting the supplier invoice after
+ * cutover clears GR/IR to `$0.00`.
+ *
+ * Set `dryRun: true` for a side-effect-free preview returning row dispositions,
+ * projected GR/IR total, and an HMAC `confirmationToken`. Set `dryRun: false`
+ * to commit atomically under lock with outbound sync suppression and idempotent
+ * `externalIntegrationMapping` (`entityType = "openingPurchaseReceipt"`).
+ * Identical replays return `status: "unchanged"` with zero duplicate rows.
+ * Refused with `AlreadyActivated` once accounting cutover is active.
+ *
+ * @param sourceSystem - Source ERP slug (letters, digits, `.`, `_`, `-`).
+ * @param sourceCompanyId - Source ERP company id preserved verbatim as text.
+ * @param snapshotId - Frozen source snapshot identifier.
+ * @param batchId - Optional batch identifier for checkpoint correlation.
+ * @param sourceRevision - Optional batch-level source revision (defaults to `"1"`).
+ * @param extractedAt - Optional ISO extraction timestamp from the source snapshot.
+ * @param cutoverDate - Optional planned cutover date (YYYY-MM-DD); every receiptDate must precede it.
+ * @param dryRun - True for side-effect-free preview; false for atomic commit.
+ * @param confirmationToken - Optional HMAC preview token verified under lock.
+ * @param rows - 1 to 200 open purchase orders and pre-cutover receipts.
+ *
+ * @mcp
+ */
+export const importOpeningPurchaseReceipts = defineServiceFn({
+  input: importOpeningPurchaseReceiptsValidator,
+  permission: Permissions.all(
+    Permissions.Purchasing.PurchaseOrders.Create,
+    Permissions.Inventory.Receipts.Create
+  ),
+
+  async run(ctx, input) {
+    return service.stageOpeningPurchaseReceiptsBatch(ctx, input);
   }
 });

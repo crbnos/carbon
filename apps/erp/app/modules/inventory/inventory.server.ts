@@ -101,6 +101,7 @@ import type { GenericQueryFilters } from "~/utils/query";
 import {
   applyReceiptSerialImportValidator,
   finishPickingList,
+  importOpeningLayersValidator,
   inventoryAdjustmentTypes,
   inventoryCountStatusFrom,
   inventoryItemTypes,
@@ -9149,5 +9150,45 @@ export const recostSerialUnit = defineServiceFn({
     return run(ctx, "recost-serial-unit", () =>
       service.recostSerialUnit(ctx, input)
     );
+  }
+});
+
+/**
+ * Preview or commit a pre-cutover batch of opening inventory cost layers.
+ *
+ * @remarks
+ * Pre-cutover bulk loader (`accountingCutoverDate IS NULL`, 1 to 500 layers
+ * per batch, up to 1 MiB) writing `trackedEntity` (for serial/batch items),
+ * `itemLedger` (`documentType = null`, historical `postingDate`), `costLedger`
+ * (`cost = round(quantity * unitCost)`, `remainingQuantity = quantity`,
+ * `trackedEntityId`, `projectId`, historical `postingDate`, and strictly
+ * chronological `createdAt` preserving input order for same-day ties), and
+ * idempotent `externalIntegrationMapping` (`entityType = "openingInventoryLayer"`).
+ *
+ * Set `dryRun: true` for a side-effect-free preview returning row dispositions,
+ * projected totals, and an HMAC `confirmationToken`. Set `dryRun: false` to
+ * commit atomically under lock with outbound sync suppression. Identical
+ * replays return `status: "unchanged"` with zero duplicate rows. Refused with
+ * `AlreadyActivated` once accounting cutover is active.
+ *
+ * @param sourceSystem - Source ERP slug (letters, digits, `.`, `_`, `-`).
+ * @param sourceCompanyId - Source ERP company id preserved verbatim as text.
+ * @param snapshotId - Frozen source snapshot identifier.
+ * @param batchId - Optional batch identifier for checkpoint correlation.
+ * @param sourceRevision - Optional batch-level source revision (defaults to `"1"`).
+ * @param extractedAt - Optional ISO extraction timestamp from the source snapshot.
+ * @param cutoverDate - Optional planned cutover date (YYYY-MM-DD); every layer postingDate must precede it.
+ * @param dryRun - True for side-effect-free preview; false for atomic commit.
+ * @param confirmationToken - Optional HMAC preview token verified under lock.
+ * @param rows - 1 to 500 opening inventory layers in chronological tie-break order.
+ *
+ * @mcp
+ */
+export const importOpeningLayers = defineServiceFn({
+  input: importOpeningLayersValidator,
+  permission: Permissions.Inventory.Quantities.Edit,
+
+  async run(ctx, input) {
+    return service.stageOpeningInventoryLayersBatch(ctx, input);
   }
 });

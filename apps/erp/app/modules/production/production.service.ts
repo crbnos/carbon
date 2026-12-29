@@ -52,11 +52,16 @@ import {
   assertPostingStatusUnchanged,
   journalPostingStatus,
   MissingAccountDefaultError,
+  readAccountingCutoverDate,
   readPostingContext,
   resolveDefaultAccount
 } from "@carbon/database/journal-posting-status";
 import { toJson, toJsonColumns } from "@carbon/database/json";
-import { accountTypeFromClass } from "@carbon/database/ledger";
+import {
+  type AccountClass,
+  accountTypeFromClass,
+  isAccountClass
+} from "@carbon/database/ledger";
 import {
   assemblyInstructionStatus,
   assemblyInstructionStepStatus,
@@ -83,6 +88,26 @@ import {
   traverseJobMethodAsync,
   traverseQuoteMethod
 } from "@carbon/database/methods";
+import {
+  buildMigrationMappingMetadata,
+  computeDefaultMigrationBatchId,
+  computeMigrationBeforeDigest,
+  computeMigrationPlanDigest,
+  computeMigrationResultDigest,
+  computeMigrationRowDigest,
+  type ExistingMigrationMapping,
+  measureMigrationBatchBytes,
+  type MigrationBatchSummary,
+  type MigrationConfirmationDigests,
+  type MigrationConfirmationScope,
+  type MigrationPlannerRowInput,
+  type MigrationRowPlan,
+  migrationIntegrationKey,
+  planMigrationBatchRows,
+  signMigrationConfirmationToken,
+  validateMigrationBatchLimits,
+  verifyMigrationConfirmationToken
+} from "@carbon/database/migration-batch";
 import { effectiveReplenishment } from "@carbon/database/mrp-engine";
 import { lockCompanyPlanning } from "@carbon/database/planning-lock";
 import { Result } from "@carbon/database/postgrest";
@@ -124,6 +149,7 @@ import {
 import {
   getNextRevisionSequence,
   getNextSequence,
+  getNextSequences,
   getNextSerialNumbers,
   resolveSerialNumberTiming
 } from "@carbon/database/sequence";
@@ -164,7 +190,11 @@ import {
 } from "@carbon/ee/forecast.server";
 import { planningGroupMrpDeps } from "@carbon/ee/pegging.server";
 import { defaultUpgradeMessage, resolveRequirement } from "@carbon/ee/plan";
-import { ASSEMBLER_SERVICE_API_KEY, ASSEMBLER_SERVICE_URL } from "@carbon/env";
+import {
+  ASSEMBLER_SERVICE_API_KEY,
+  ASSEMBLER_SERVICE_URL,
+  SESSION_SECRET
+} from "@carbon/env";
 import {
   ConflictError,
   EntitlementError,
@@ -322,7 +352,8 @@ import {
   type operationParameterValidator,
   type operationStepSlideValidator,
   type operationStepValidator,
-  type operationToolValidator
+  type operationToolValidator,
+  toTiptapDoc
 } from "~/modules/shared/shared.models";
 import {
   assertCompanyRecords,
@@ -332,11 +363,24 @@ import {
   getLocationTimeZone,
   getOrCreatePeriods,
   getStorageUnitId,
+  inChunks,
+  loadMigrationMappingsByExternalIds,
+  lockCompanyForMigrationBatch,
+  MigrationBatchInvalid,
+  MigrationCrosswalkConflict,
+  MigrationDependencyMissing,
+  type MigrationMappingWriteEntry,
+  MigrationPayloadConflict,
   PLANNING_WEEKS,
+  recordMigrationBatchCheckpoint,
   refuseUnlessOwned,
+  resolveMigrationExternalIds,
+  StaleConfirmation,
   TIME_ENTRY_BEFORE_CUTOVER_ERROR,
   invokePosting,
-  updateSortOrder
+  updateSortOrder,
+  withMigrationSyncSuppression,
+  writeMigrationMappings
 } from "~/modules/shared/shared.service";
 import { DataType, type MethodType } from "~/modules/shared/types";
 import type { StorageItem } from "~/types";
@@ -363,6 +407,7 @@ import {
   demandProjectionRows,
   type fastenerSchema,
   getAssemblyModelState,
+  type ImportOpeningWipJobsInput,
   isJobLocked,
   isJobOrderStatusHidden,
   isPlannedOrderEditable,
@@ -375,7 +420,9 @@ import {
   type jobStatus as jobStatuses,
   type jobValidator,
   makeToAssetReleaseError,
+  MIGRATION_OPENING_WIP_MAX_ROWS,
   motionSchema,
+  type OpeningWipJobRowInput,
   type orientationSchema,
   PLANNED_ORDER_EDITABLE_STATUSES,
   PLANNING_EDITABLE_JOB_STATUSES,
@@ -36383,4 +36430,1243 @@ export async function getPurchaseOrderLineNumbers(
       .eq("companyId", companyId)
       .order("id")
   );
+}
+
+// ─── Pre-cutover opening WIP jobs migration loader ─────────────────────────
+
+class AlreadyActivated extends defineServiceError("AlreadyActivated", "rule")<{
+  cutoverDate: string;
+}> {}
+
+const OPENING_WIP_JOB_ENTITY_TYPE = "openingWipJob";
+
+type OpeningWipAccountRow = {
+  id: string;
+  class: string | null;
+  active: boolean;
+  isGroup: boolean;
+};
+
+type OpeningWipItemRow = {
+  id: string;
+  readableId: string;
+  unitOfMeasureCode: string | null;
+};
+
+type ResolvedOpeningWipJobRow = {
+  index: number;
+  raw: OpeningWipJobRowInput;
+  externalId: string;
+  sourceObjectType: string;
+  sourceRevision: string;
+  allowDuplicateExternalId: boolean;
+  crosswalkKey: string | null;
+  payloadDigest: string;
+  suppliedPayloadDigest: string | null;
+  item: OpeningWipItemRow | null;
+  locationId: string | null;
+  storageUnitId: string | null;
+  unitOfMeasureCode: string;
+  dbStatus: "Ready" | "In Progress";
+  quantityOrdered: number;
+  startedDate: string;
+  dueDate: string | null;
+  postingDate: string;
+  wipBalance: number;
+  offsetAccount: OpeningWipAccountRow | null;
+  projectId: string | null;
+  customerId: string | null;
+  resolvedDimensions: { dimensionId: string; valueId: string }[];
+  domainIssue: {
+    code: "MigrationBatchInvalid" | "MigrationDependencyMissing";
+    reason: string;
+  } | null;
+  naturalKeyConflict: { existingEntityId: string; reason: string } | null;
+};
+
+export type OpeningWipJobsPreviewResult = {
+  status: "preview";
+  integration: string;
+  entityType: typeof OPENING_WIP_JOB_ENTITY_TYPE;
+  snapshotId: string;
+  batchId: string;
+  canCommit: boolean;
+  summary: MigrationBatchSummary;
+  projectedTotals: {
+    totalRows: number;
+    toCreate: number;
+    toUpdate: number;
+    toSkip: number;
+    conflicts: number;
+    errors: number;
+    totalWipBalance: number;
+  };
+  rows: MigrationRowPlan[];
+  errors: MigrationRowPlan[];
+  skippedExternalIds: string[];
+  confirmationToken: string | null;
+};
+
+export type OpeningWipJobsCommitResult = {
+  status: "applied" | "unchanged";
+  integration: string;
+  entityType: typeof OPENING_WIP_JOB_ENTITY_TYPE;
+  snapshotId: string;
+  batchId: string;
+  createdIds: string[];
+  journalIds: string[];
+  skippedExternalIds: string[];
+  entityIdByExternalId: Record<string, string>;
+  summary: MigrationBatchSummary;
+  rows: MigrationRowPlan[];
+};
+
+export type OpeningWipJobsBatchResult =
+  | OpeningWipJobsPreviewResult
+  | OpeningWipJobsCommitResult;
+
+async function loadAndPlanOpeningWipJobsBatch(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    companyGroupId: string;
+    integration: string;
+    today: string;
+    cutoverDate: string | null;
+    batchRevision: string;
+    rows: readonly OpeningWipJobRowInput[];
+    payloadBytes: number;
+  }
+) {
+  const {
+    companyId,
+    companyGroupId,
+    integration,
+    today,
+    cutoverDate,
+    batchRevision,
+    rows,
+    payloadBytes
+  } = args;
+
+  const [defaults, firstLocation, uomRows] = await Promise.all([
+    db
+      .selectFrom("accountDefault")
+      .select(["workInProgressAccount", "migrationClearingAccount"])
+      .where("companyId", "=", companyId)
+      .executeTakeFirst(),
+    db
+      .selectFrom("location")
+      .select("id")
+      .where("companyId", "=", companyId)
+      .orderBy("createdAt", "asc")
+      .limit(1)
+      .executeTakeFirst(),
+    db
+      .selectFrom("unitOfMeasure")
+      .select("code")
+      .where("companyId", "=", companyId)
+      .execute()
+  ]);
+
+  const validUomCodes = new Set(uomRows.map((u) => u.code));
+  const defaultUomCode = validUomCodes.has("EA")
+    ? "EA"
+    : (uomRows[0]?.code ?? "EA");
+
+  const itemExternalIds = rows.flatMap((r) =>
+    r.itemExternalId ? [r.itemExternalId] : []
+  );
+  const locationExternalIds = rows.flatMap((r) =>
+    r.locationExternalId ? [r.locationExternalId] : []
+  );
+  const storageUnitExternalIds = rows.flatMap((r) =>
+    r.storageUnitExternalId ? [r.storageUnitExternalId] : []
+  );
+
+  const [
+    itemIdByExternalId,
+    locationIdByExternalId,
+    storageUnitIdByExternalId,
+    existingByExternalId
+  ] = await Promise.all([
+    resolveMigrationExternalIds(db, {
+      companyId,
+      companyGroupId,
+      integration,
+      entityType: "item",
+      externalIds: itemExternalIds
+    }),
+    resolveMigrationExternalIds(db, {
+      companyId,
+      companyGroupId,
+      integration,
+      entityType: "location",
+      externalIds: locationExternalIds
+    }),
+    resolveMigrationExternalIds(db, {
+      companyId,
+      companyGroupId,
+      integration,
+      entityType: "storageUnit",
+      externalIds: storageUnitExternalIds
+    }),
+    loadMigrationMappingsByExternalIds(db, {
+      companyId,
+      integration,
+      entityType: OPENING_WIP_JOB_ENTITY_TYPE,
+      externalIds: rows.map((r) => r.externalId),
+      checkLiveEntityIds: async (entityIds) => {
+        if (entityIds.length === 0) return new Set();
+        const live = await inChunks(entityIds, (chunk) =>
+          db
+            .selectFrom("job")
+            .select("id")
+            .where("companyId", "=", companyId)
+            .where("id", "in", chunk)
+            .execute()
+        );
+        return new Set(live.map((r) => r.id));
+      }
+    })
+  ]);
+
+  const itemIds = [
+    ...new Set(
+      rows.flatMap((r) => {
+        const id =
+          r.itemId ??
+          (r.itemExternalId ? itemIdByExternalId.get(r.itemExternalId) : null);
+        return id ? [id] : [];
+      })
+    )
+  ];
+  const locationIds = [
+    ...new Set(
+      rows.flatMap((r) => {
+        const id =
+          r.locationId ??
+          (r.locationExternalId
+            ? locationIdByExternalId.get(r.locationExternalId)
+            : null);
+        return id ? [id] : [];
+      })
+    )
+  ];
+  const storageUnitIds = [
+    ...new Set(
+      rows.flatMap((r) => {
+        const id =
+          r.storageUnitId ??
+          (r.storageUnitExternalId
+            ? storageUnitIdByExternalId.get(r.storageUnitExternalId)
+            : null);
+        return id ? [id] : [];
+      })
+    )
+  ];
+  const projectIds = [
+    ...new Set(rows.flatMap((r) => (r.projectId ? [r.projectId] : [])))
+  ];
+  const customerIds = [
+    ...new Set(rows.flatMap((r) => (r.customerId ? [r.customerId] : [])))
+  ];
+  const accountIds = [
+    ...new Set(
+      [
+        defaults?.workInProgressAccount,
+        defaults?.migrationClearingAccount,
+        ...rows.map((r) => r.offsetAccountId)
+      ].filter((id): id is string => Boolean(id))
+    )
+  ];
+  const jobNumbers = [
+    ...new Set(rows.flatMap((r) => (r.jobNumber ? [r.jobNumber] : [])))
+  ];
+  const hasDimensions = rows.some((r) => (r.dimensions?.length ?? 0) > 0);
+
+  const [
+    itemRows,
+    locationRows,
+    storageUnitRows,
+    projectRows,
+    customerRows,
+    accountRows,
+    existingJobs,
+    dimensionRows,
+    dimensionValueRows
+  ] = await Promise.all([
+    itemIds.length > 0
+      ? inChunks(itemIds, (chunk) =>
+          db
+            .selectFrom("item")
+            .select(["id", "readableId", "unitOfMeasureCode"])
+            .where("companyId", "=", companyId)
+            .where("id", "in", chunk)
+            .execute()
+        )
+      : Promise.resolve([]),
+    locationIds.length > 0
+      ? inChunks(locationIds, (chunk) =>
+          db
+            .selectFrom("location")
+            .select("id")
+            .where("companyId", "=", companyId)
+            .where("id", "in", chunk)
+            .execute()
+        )
+      : Promise.resolve([]),
+    storageUnitIds.length > 0
+      ? inChunks(storageUnitIds, (chunk) =>
+          db
+            .selectFrom("storageUnit")
+            .select(["id", "locationId"])
+            .where("companyId", "=", companyId)
+            .where("id", "in", chunk)
+            .execute()
+        )
+      : Promise.resolve([]),
+    projectIds.length > 0
+      ? inChunks(projectIds, (chunk) =>
+          db
+            .selectFrom("project")
+            .select("id")
+            .where("companyId", "=", companyId)
+            .where("id", "in", chunk)
+            .execute()
+        )
+      : Promise.resolve([]),
+    customerIds.length > 0
+      ? inChunks(customerIds, (chunk) =>
+          db
+            .selectFrom("customer")
+            .select("id")
+            .where("companyId", "=", companyId)
+            .where("id", "in", chunk)
+            .execute()
+        )
+      : Promise.resolve([]),
+    accountIds.length > 0
+      ? inChunks(accountIds, (chunk) =>
+          db
+            .selectFrom("account")
+            .select(["id", "class", "active", "isGroup"])
+            .where("companyGroupId", "=", companyGroupId)
+            .where("id", "in", chunk)
+            .execute()
+        )
+      : Promise.resolve([]),
+    jobNumbers.length > 0
+      ? inChunks(jobNumbers, (chunk) =>
+          db
+            .selectFrom("job")
+            .select(["id", "jobId"])
+            .where("companyId", "=", companyId)
+            .where("jobId", "in", chunk)
+            .execute()
+        )
+      : Promise.resolve([]),
+    hasDimensions
+      ? db
+          .selectFrom("dimension")
+          .select(["id", "name"])
+          .where("companyGroupId", "=", companyGroupId)
+          .execute()
+      : Promise.resolve([]),
+    hasDimensions
+      ? db
+          .selectFrom("dimensionValue")
+          .select(["id", "dimensionId", "name"])
+          .where("companyGroupId", "=", companyGroupId)
+          .execute()
+      : Promise.resolve([])
+  ]);
+
+  const itemById = new Map<string, OpeningWipItemRow>(
+    itemRows.map((i) => [i.id, i])
+  );
+  const validLocationIds = new Set(locationRows.map((l) => l.id));
+  const storageUnitById = new Map(storageUnitRows.map((s) => [s.id, s]));
+  const validProjectIds = new Set(projectRows.map((p) => p.id));
+  const validCustomerIds = new Set(customerRows.map((c) => c.id));
+  const accountById = new Map<string, OpeningWipAccountRow>(
+    accountRows.map((a) => [a.id, a])
+  );
+  const existingJobByNumber = new Map(existingJobs.map((j) => [j.jobId, j.id]));
+
+  const dimensionByKey = new Map<string, string>();
+  for (const d of dimensionRows) {
+    dimensionByKey.set(d.id, d.id);
+    dimensionByKey.set(d.name.trim().toLowerCase(), d.id);
+  }
+  const dimValueByPair = new Map<string, string>();
+  for (const dv of dimensionValueRows) {
+    dimValueByPair.set(`${dv.dimensionId}\0${dv.id}`, dv.id);
+    dimValueByPair.set(
+      `${dv.dimensionId}\0${dv.name.trim().toLowerCase()}`,
+      dv.id
+    );
+  }
+
+  const wipAccount = defaults?.workInProgressAccount
+    ? (accountById.get(defaults.workInProgressAccount) ?? null)
+    : null;
+  const seenJobNumbers = new Set<string>();
+  const resolvedRows: ResolvedOpeningWipJobRow[] = [];
+
+  for (let index = 0; index < rows.length; index++) {
+    const raw = rows[index]!;
+    const sourceRevision = raw.sourceRevision ?? batchRevision;
+    const dbStatus: "Ready" | "In Progress" =
+      raw.status === "In Progress" ? "In Progress" : "Ready";
+    const quantityOrdered = round(raw.quantityOrdered);
+    const wipBalance = round(raw.wipBalance);
+    const startedDate = raw.startedDate ?? raw.postingDate;
+    const dueDate = raw.dueDate ?? null;
+
+    const payloadDigest = computeMigrationRowDigest({
+      entityType: OPENING_WIP_JOB_ENTITY_TYPE,
+      parentExternalId: raw.parentExternalId ?? null,
+      crosswalkKey: raw.crosswalkKey ?? null,
+      originalDate: raw.originalDate ?? startedDate,
+      postingDate: raw.postingDate,
+      period: raw.period ?? null,
+      quantity: quantityOrdered,
+      unitOfMeasureCode: raw.unitOfMeasureCode ?? null,
+      amount: wipBalance,
+      dimensions: raw.dimensions ?? null,
+      supportingReferences: raw.supportingReferences ?? null,
+      data: {
+        jobNumber: raw.jobNumber ?? null,
+        itemId: raw.itemId ?? null,
+        itemExternalId: raw.itemExternalId ?? null,
+        locationId: raw.locationId ?? null,
+        locationExternalId: raw.locationExternalId ?? null,
+        storageUnitId: raw.storageUnitId ?? null,
+        storageUnitExternalId: raw.storageUnitExternalId ?? null,
+        status: dbStatus,
+        startedDate,
+        dueDate,
+        wipBalance,
+        materialCost: raw.materialCost ?? null,
+        laborCost: raw.laborCost ?? null,
+        overheadCost: raw.overheadCost ?? null,
+        outsideProcessingCost: raw.outsideProcessingCost ?? null,
+        offsetAccountId: raw.offsetAccountId ?? null,
+        projectId: raw.projectId ?? null,
+        customerId: raw.customerId ?? null,
+        notes: raw.notes ?? null
+      }
+    });
+
+    let domainIssue: ResolvedOpeningWipJobRow["domainIssue"] = null;
+    let naturalKeyConflict: ResolvedOpeningWipJobRow["naturalKeyConflict"] =
+      null;
+
+    if (
+      !defaults ||
+      !wipAccount ||
+      !wipAccount.active ||
+      wipAccount.isGroup ||
+      wipAccount.class !== "Asset"
+    ) {
+      domainIssue = {
+        code: "MigrationDependencyMissing",
+        reason:
+          "Account defaults must configure an active Asset workInProgressAccount before importing open WIP jobs."
+      };
+    }
+
+    const resolvedItemId =
+      raw.itemId ??
+      (raw.itemExternalId
+        ? itemIdByExternalId.get(raw.itemExternalId)
+        : undefined);
+    const item = resolvedItemId ? (itemById.get(resolvedItemId) ?? null) : null;
+    if (!domainIssue && !item) {
+      domainIssue = {
+        code: "MigrationDependencyMissing",
+        reason: `Item "${raw.itemId ?? raw.itemExternalId ?? "(missing)"}" was not found in this company.`
+      };
+    }
+
+    let resolvedLocationId: string | null = firstLocation?.id ?? null;
+    if (raw.locationId || raw.locationExternalId) {
+      const candidate =
+        raw.locationId ??
+        (raw.locationExternalId
+          ? locationIdByExternalId.get(raw.locationExternalId)
+          : undefined);
+      if (!domainIssue && (!candidate || !validLocationIds.has(candidate))) {
+        domainIssue = {
+          code: "MigrationDependencyMissing",
+          reason: `Location "${raw.locationId ?? raw.locationExternalId}" was not found in this company.`
+        };
+      }
+      resolvedLocationId = candidate ?? null;
+    } else if (!domainIssue && !resolvedLocationId) {
+      domainIssue = {
+        code: "MigrationDependencyMissing",
+        reason: "A location is required to create an open WIP job."
+      };
+    }
+
+    let resolvedStorageUnitId: string | null = null;
+    if (raw.storageUnitId || raw.storageUnitExternalId) {
+      const candidate =
+        raw.storageUnitId ??
+        (raw.storageUnitExternalId
+          ? storageUnitIdByExternalId.get(raw.storageUnitExternalId)
+          : undefined);
+      const su = candidate ? storageUnitById.get(candidate) : null;
+      if (!domainIssue && !su) {
+        domainIssue = {
+          code: "MigrationDependencyMissing",
+          reason: `Storage unit "${raw.storageUnitId ?? raw.storageUnitExternalId}" was not found in this company.`
+        };
+      } else if (
+        !domainIssue &&
+        su &&
+        resolvedLocationId &&
+        su.locationId !== resolvedLocationId
+      ) {
+        domainIssue = {
+          code: "MigrationBatchInvalid",
+          reason: `Storage unit "${su.id}" does not belong to location "${resolvedLocationId}".`
+        };
+      }
+      resolvedStorageUnitId = su?.id ?? null;
+    }
+
+    const uomCode =
+      raw.unitOfMeasureCode ?? item?.unitOfMeasureCode ?? defaultUomCode;
+    if (!domainIssue && !validUomCodes.has(uomCode)) {
+      domainIssue = {
+        code: "MigrationDependencyMissing",
+        reason: `Unit of measure "${uomCode}" was not found in this company.`
+      };
+    }
+
+    let resolvedProjectId: string | null = null;
+    if (raw.projectId) {
+      if (!domainIssue && !validProjectIds.has(raw.projectId)) {
+        domainIssue = {
+          code: "MigrationDependencyMissing",
+          reason: `Project "${raw.projectId}" was not found in this company.`
+        };
+      }
+      resolvedProjectId = raw.projectId;
+    }
+
+    let resolvedCustomerId: string | null = null;
+    if (raw.customerId) {
+      if (!domainIssue && !validCustomerIds.has(raw.customerId)) {
+        domainIssue = {
+          code: "MigrationDependencyMissing",
+          reason: `Customer "${raw.customerId}" was not found in this company.`
+        };
+      }
+      resolvedCustomerId = raw.customerId;
+    }
+
+    if (!domainIssue && raw.postingDate > today) {
+      domainIssue = {
+        code: "MigrationBatchInvalid",
+        reason: `Posting date ${raw.postingDate} cannot be after today (${today}).`
+      };
+    }
+    if (!domainIssue && cutoverDate && raw.postingDate >= cutoverDate) {
+      domainIssue = {
+        code: "MigrationBatchInvalid",
+        reason: `Posting date ${raw.postingDate} must be strictly before cutover date ${cutoverDate}.`
+      };
+    }
+
+    const hasBreakdown =
+      raw.materialCost !== undefined ||
+      raw.laborCost !== undefined ||
+      raw.overheadCost !== undefined ||
+      raw.outsideProcessingCost !== undefined;
+    if (!domainIssue && hasBreakdown) {
+      const breakdownSum = round(
+        (raw.materialCost ?? 0) +
+          (raw.laborCost ?? 0) +
+          (raw.overheadCost ?? 0) +
+          (raw.outsideProcessingCost ?? 0)
+      );
+      if (!equals(breakdownSum, wipBalance)) {
+        domainIssue = {
+          code: "MigrationBatchInvalid",
+          reason: `WIP cost breakdown sum (${breakdownSum}) does not equal wipBalance (${wipBalance}) for job "${raw.externalId}".`
+        };
+      }
+    }
+
+    const offsetAccountId =
+      raw.offsetAccountId ?? defaults?.migrationClearingAccount ?? null;
+    const offsetAccount = offsetAccountId
+      ? (accountById.get(offsetAccountId) ?? null)
+      : null;
+    if (!domainIssue && wipBalance > EPSILON) {
+      if (
+        !offsetAccount ||
+        !offsetAccount.active ||
+        offsetAccount.isGroup ||
+        !isAccountClass(offsetAccount.class)
+      ) {
+        domainIssue = {
+          code: "MigrationDependencyMissing",
+          reason: `Offset GL account "${offsetAccountId ?? "(missing)"}" must be an active posting account in this company group.`
+        };
+      } else if (offsetAccount.id === defaults?.workInProgressAccount) {
+        domainIssue = {
+          code: "MigrationBatchInvalid",
+          reason:
+            "Opening WIP offsetAccountId must be distinct from workInProgressAccount."
+        };
+      }
+    }
+
+    const resolvedDimensions: { dimensionId: string; valueId: string }[] = [];
+    if (!domainIssue && raw.dimensions?.length) {
+      for (const tag of raw.dimensions) {
+        const dimId =
+          dimensionByKey.get(tag.dimensionKey) ??
+          dimensionByKey.get(tag.dimensionKey.toLowerCase());
+        if (!dimId) {
+          domainIssue = {
+            code: "MigrationDependencyMissing",
+            reason: `Dimension "${tag.dimensionKey}" was not found in this company group.`
+          };
+          break;
+        }
+        const valId =
+          dimValueByPair.get(`${dimId}\0${tag.valueKey}`) ??
+          dimValueByPair.get(`${dimId}\0${tag.valueKey.toLowerCase()}`);
+        if (!valId) {
+          domainIssue = {
+            code: "MigrationDependencyMissing",
+            reason: `Dimension value "${tag.valueKey}" was not found for dimension "${tag.dimensionKey}".`
+          };
+          break;
+        }
+        resolvedDimensions.push({ dimensionId: dimId, valueId: valId });
+      }
+    }
+
+    if (!domainIssue && raw.jobNumber) {
+      if (seenJobNumbers.has(raw.jobNumber)) {
+        domainIssue = {
+          code: "MigrationBatchInvalid",
+          reason: `Duplicate jobNumber "${raw.jobNumber}" within batch.`
+        };
+      } else {
+        seenJobNumbers.add(raw.jobNumber);
+        const existingId = existingJobByNumber.get(raw.jobNumber);
+        const mappedIds = new Set(
+          (existingByExternalId.get(raw.externalId) ?? [])
+            .filter((m) => m.entityExists)
+            .map((m) => m.entityId)
+        );
+        if (existingId && !mappedIds.has(existingId)) {
+          naturalKeyConflict = {
+            existingEntityId: existingId,
+            reason: `Job "${raw.jobNumber}" already exists in this company.`
+          };
+        }
+      }
+    }
+
+    resolvedRows.push({
+      index,
+      raw,
+      externalId: raw.externalId,
+      sourceObjectType: raw.sourceObjectType ?? OPENING_WIP_JOB_ENTITY_TYPE,
+      sourceRevision,
+      allowDuplicateExternalId: raw.allowDuplicateExternalId ?? false,
+      crosswalkKey: raw.crosswalkKey ?? null,
+      payloadDigest,
+      suppliedPayloadDigest: raw.payloadDigest ?? null,
+      item,
+      locationId: resolvedLocationId,
+      storageUnitId: resolvedStorageUnitId,
+      unitOfMeasureCode: uomCode,
+      dbStatus,
+      quantityOrdered,
+      startedDate,
+      dueDate,
+      postingDate: raw.postingDate,
+      wipBalance,
+      offsetAccount,
+      projectId: resolvedProjectId,
+      customerId: resolvedCustomerId,
+      resolvedDimensions,
+      domainIssue,
+      naturalKeyConflict
+    });
+  }
+
+  const plannerInputs: MigrationPlannerRowInput[] = resolvedRows.map((r) => ({
+    index: r.index,
+    externalId: r.externalId,
+    sourceRevision: r.sourceRevision,
+    payloadDigest: r.payloadDigest,
+    suppliedPayloadDigest: r.suppliedPayloadDigest,
+    allowDuplicateExternalId: r.allowDuplicateExternalId,
+    crosswalkKey: r.crosswalkKey,
+    domainIssue: r.domainIssue,
+    naturalKeyConflict: r.naturalKeyConflict
+  }));
+
+  const plan = planMigrationBatchRows({
+    rows: plannerInputs,
+    existingByExternalId,
+    payloadBytes,
+    updateOnNewRevision: false
+  });
+
+  const existingMappingsFlat: ExistingMigrationMapping[] = [
+    ...existingByExternalId.values()
+  ].flat();
+  const digests: MigrationConfirmationDigests = {
+    before: computeMigrationBeforeDigest({
+      existingMappings: existingMappingsFlat,
+      dependencies: {
+        itemIds: [...itemById.keys()].sort(),
+        locationIds: [...validLocationIds].sort(),
+        accountIds: [...accountById.keys()].sort()
+      },
+      naturalKeys: [...existingJobByNumber.entries()].sort(([a], [b]) =>
+        a.localeCompare(b)
+      )
+    }),
+    result: computeMigrationResultDigest(plan.rows),
+    plan: computeMigrationPlanDigest(plan.rows)
+  };
+
+  return {
+    plan,
+    digests,
+    resolvedRows,
+    existingByExternalId,
+    defaults
+  };
+}
+
+/**
+ * Preview (`dryRun: true`) or atomically commit (`dryRun: false`) pre-cutover
+ * open WIP jobs and their Provisional WIP journals so `getWorkInProgressItems`
+ * lifts each job's WIP into `Opening Balance` cleanly without triggering
+ * `getLegacyOpenJobs`.
+ */
+export async function stageOpeningWipJobsBatch(
+  ctx: ServiceContext,
+  input: ImportOpeningWipJobsInput
+): Promise<OpeningWipJobsBatchResult | ServiceError> {
+  const payloadBytes = measureMigrationBatchBytes(input);
+  const limits = validateMigrationBatchLimits(input.rows.length, payloadBytes, {
+    minRows: 1,
+    maxRows: MIGRATION_OPENING_WIP_MAX_ROWS
+  });
+  if (!limits.ok) {
+    return new MigrationBatchInvalid({
+      entityType: OPENING_WIP_JOB_ENTITY_TYPE,
+      message: limits.message
+    });
+  }
+
+  const integration = migrationIntegrationKey(
+    input.sourceSystem,
+    input.sourceCompanyId
+  );
+  const batchRevision = input.sourceRevision ?? "1";
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  const companyGroupId = ctx.company.groupId;
+  const today = datetime
+    .today(await getCompanyTimeZone(db, companyId))
+    .toString();
+
+  const scope: MigrationConfirmationScope = {
+    operation: "production_importOpeningWipJobs",
+    companyId,
+    companyGroupId,
+    actorType: ctx.actor.type,
+    auditUserId: ctx.auditUserId,
+    integration,
+    entityType: OPENING_WIP_JOB_ENTITY_TYPE,
+    snapshotId: input.snapshotId
+  };
+
+  if (input.dryRun) {
+    const cutover = await readAccountingCutoverDate(db, companyId);
+    if (cutover) {
+      return new AlreadyActivated({
+        cutoverDate: cutover,
+        message: `Accounting cutover is already active (${cutover}); pre-cutover opening WIP jobs import is refused.`
+      });
+    }
+
+    const planned = await loadAndPlanOpeningWipJobsBatch(db, {
+      companyId,
+      companyGroupId,
+      integration,
+      today,
+      cutoverDate: input.cutoverDate ?? null,
+      batchRevision,
+      rows: input.rows,
+      payloadBytes
+    });
+
+    const batchId =
+      input.batchId ??
+      computeDefaultMigrationBatchId({
+        snapshotId: input.snapshotId,
+        entityType: OPENING_WIP_JOB_ENTITY_TYPE,
+        rows: planned.resolvedRows
+      });
+    const confirmationToken = planned.plan.canCommit
+      ? signMigrationConfirmationToken(
+          SESSION_SECRET ?? "",
+          scope,
+          planned.digests
+        )
+      : null;
+
+    const totalWipBalance = round(
+      planned.resolvedRows.reduce((sum, r) => sum + r.wipBalance, 0)
+    );
+
+    return {
+      status: "preview",
+      integration,
+      entityType: OPENING_WIP_JOB_ENTITY_TYPE,
+      snapshotId: input.snapshotId,
+      batchId,
+      canCommit: planned.plan.canCommit,
+      summary: planned.plan.summary,
+      projectedTotals: {
+        totalRows: planned.plan.summary.totalRows,
+        toCreate: planned.plan.summary.createCount,
+        toUpdate: planned.plan.summary.updateCount,
+        toSkip: planned.plan.summary.skipCount,
+        conflicts: planned.plan.summary.conflictCount,
+        errors: planned.plan.summary.errorCount,
+        totalWipBalance
+      },
+      rows: planned.plan.rows,
+      errors: [...planned.plan.conflicts, ...planned.plan.errors],
+      skippedExternalIds: planned.plan.skippedExternalIds,
+      confirmationToken
+    };
+  }
+
+  const settled = await ctx.transaction(async (tx) => {
+    const trx = tx.asSystem.pg;
+    const { accountingCutoverDate } = await lockCompanyForMigrationBatch(trx, {
+      companyId: tx.company.id,
+      companyGroupId: tx.company.groupId,
+      entityType: OPENING_WIP_JOB_ENTITY_TYPE
+    });
+    if (accountingCutoverDate) {
+      return new AlreadyActivated({
+        cutoverDate: accountingCutoverDate,
+        message: `Accounting cutover is already active (${accountingCutoverDate}); pre-cutover opening WIP jobs import is refused.`
+      });
+    }
+
+    const planned = await loadAndPlanOpeningWipJobsBatch(trx, {
+      companyId: tx.company.id,
+      companyGroupId: tx.company.groupId,
+      integration,
+      today,
+      cutoverDate: input.cutoverDate ?? null,
+      batchRevision,
+      rows: input.rows,
+      payloadBytes
+    });
+
+    const batchId =
+      input.batchId ??
+      computeDefaultMigrationBatchId({
+        snapshotId: input.snapshotId,
+        entityType: OPENING_WIP_JOB_ENTITY_TYPE,
+        rows: planned.resolvedRows
+      });
+
+    if (input.confirmationToken) {
+      const verified = verifyMigrationConfirmationToken(
+        SESSION_SECRET ?? "",
+        input.confirmationToken,
+        scope,
+        {
+          ...planned.digests,
+          allRowsAlreadyApplied: planned.plan.allSkipped
+        }
+      );
+      if (!verified.ok) {
+        return new StaleConfirmation({
+          integration,
+          entityType: OPENING_WIP_JOB_ENTITY_TYPE,
+          message: verified.reason
+        });
+      }
+    }
+
+    if (!planned.plan.canCommit) {
+      const { plan } = planned;
+      switch (plan.blockingCode) {
+        case "MigrationCrosswalkConflict":
+          return new MigrationCrosswalkConflict({
+            integration,
+            entityType: OPENING_WIP_JOB_ENTITY_TYPE,
+            conflicts: plan.conflicts,
+            summary: plan.summary,
+            message:
+              plan.conflicts[0]?.reason ??
+              `Migration batch has ${plan.conflicts.length} crosswalk conflict(s).`
+          });
+        case "MigrationPayloadConflict":
+          return new MigrationPayloadConflict({
+            integration,
+            entityType: OPENING_WIP_JOB_ENTITY_TYPE,
+            conflicts: plan.conflicts,
+            summary: plan.summary,
+            message:
+              plan.conflicts[0]?.reason ??
+              `Migration batch has ${plan.conflicts.length} payload conflict(s).`
+          });
+        case "MigrationDependencyMissing":
+          return new MigrationDependencyMissing({
+            integration,
+            entityType: OPENING_WIP_JOB_ENTITY_TYPE,
+            errors: plan.errors,
+            summary: plan.summary,
+            message:
+              plan.errors[0]?.reason ??
+              `Migration batch has ${plan.errors.length} missing dependency error(s).`
+          });
+        default:
+          return new MigrationBatchInvalid({
+            entityType: OPENING_WIP_JOB_ENTITY_TYPE,
+            errors: plan.errors,
+            summary: plan.summary,
+            message:
+              plan.errors[0]?.reason ??
+              `Migration batch failed validation with ${plan.errors.length} error(s).`
+          });
+      }
+    }
+
+    if (planned.plan.allSkipped) {
+      const entityIdByExternalId: Record<string, string> = {};
+      for (const row of planned.plan.rows) {
+        if (row.entityId && !row.allowDuplicateExternalId) {
+          entityIdByExternalId[row.externalId] = row.entityId;
+        }
+      }
+      return {
+        status: "unchanged" as const,
+        integration,
+        entityType: OPENING_WIP_JOB_ENTITY_TYPE,
+        snapshotId: input.snapshotId,
+        batchId,
+        createdIds: [] as string[],
+        journalIds: [] as string[],
+        skippedExternalIds: planned.plan.skippedExternalIds,
+        entityIdByExternalId,
+        summary: planned.plan.summary,
+        rows: planned.plan.rows
+      };
+    }
+
+    const defaults = planned.defaults!;
+    const now = datetime.timestamp();
+    const userId = tx.auditUserId;
+    const rowByIndex = new Map(planned.resolvedRows.map((r) => [r.index, r]));
+    const creates = planned.plan.rows
+      .filter((r) => r.disposition === "create")
+      .map((r) => rowByIndex.get(r.index)!);
+
+    const orphanMappingIdsToDelete = planned.plan.rows
+      .filter((r) => r.disposition === "create")
+      .flatMap((r) =>
+        (planned.existingByExternalId.get(r.externalId) ?? [])
+          .filter((m) => !m.entityExists)
+          .map((m) => m.id)
+      );
+
+    const needJobSeq = creates.filter((r) => !r.raw.jobNumber).length;
+    const wipCreates = creates.filter((r) => r.wipBalance > EPSILON);
+
+    const { writtenEntityIdByIndex, journalIds } =
+      await withMigrationSyncSuppression(trx, async () => {
+        const [jobSeqs, journalSeqs] = await Promise.all([
+          needJobSeq > 0
+            ? getNextSequences(trx, "job", tx.company.id, needJobSeq)
+            : Promise.resolve([]),
+          wipCreates.length > 0
+            ? getNextSequences(
+                trx,
+                "journalEntry",
+                tx.company.id,
+                wipCreates.length
+              )
+            : Promise.resolve([])
+        ]);
+
+        let jobSeqIdx = 0;
+        const jobNumbers = creates.map(
+          (r) => r.raw.jobNumber ?? jobSeqs[jobSeqIdx++]!
+        );
+
+        const insertedJobs = await trx
+          .insertInto("job")
+          .values(
+            creates.map((r, idx) => ({
+              jobId: jobNumbers[idx]!,
+              itemId: r.item!.id,
+              locationId: r.locationId!,
+              storageUnitId: r.storageUnitId,
+              unitOfMeasureCode: r.unitOfMeasureCode,
+              quantity: r.quantityOrdered,
+              quantityComplete: 0,
+              quantityReceivedToInventory: 0,
+              quantityShipped: 0,
+              scrapQuantity: 0,
+              status: r.dbStatus,
+              startDate: r.startedDate,
+              releasedDate: r.startedDate,
+              dueDate: r.dueDate,
+              deadlineType: (r.dueDate ? "Hard Deadline" : "No Deadline") as
+                | "Hard Deadline"
+                | "No Deadline",
+              projectId: r.projectId,
+              customerId: r.customerId,
+              notes: r.raw.notes ? toJson(toTiptapDoc(r.raw.notes)) : null,
+              companyId: tx.company.id,
+              createdBy: userId,
+              updatedBy: userId
+            }))
+          )
+          .returning(["id", "jobId"])
+          .execute();
+
+        const writtenIds = new Map<number, string>();
+        const jobByIndex = new Map<number, { id: string; jobId: string }>();
+        for (let idx = 0; idx < creates.length; idx++) {
+          const job = insertedJobs[idx]!;
+          writtenIds.set(creates[idx]!.index, job.id);
+          jobByIndex.set(creates[idx]!.index, job);
+        }
+
+        const createdJournalIds: string[] = [];
+        if (wipCreates.length > 0) {
+          const insertedJournals = await trx
+            .insertInto("journal")
+            .values(
+              wipCreates.map((r, idx) => ({
+                journalEntryId: journalSeqs[idx]!,
+                accountingPeriodId: null,
+                description: `Opening WIP Job ${jobByIndex.get(r.index)!.jobId}`,
+                postingDate: r.postingDate,
+                // Non-'Historical' Provisional journal dated < D so
+                // `getWorkInProgressItems` lifts it cleanly into Opening Balance
+                // and Step 4 supersedes it without duplicating WIP.
+                sourceType: "Production Order" as const,
+                status: "Provisional" as const,
+                postedAt: now,
+                postedBy: userId,
+                companyId: tx.company.id,
+                createdBy: userId
+              }))
+            )
+            .returning("id")
+            .execute();
+
+          const journalLinesToInsert: Insertable<
+            KyselyDatabase["journalLine"]
+          >[] = [];
+          const wipLineIndexByJournalIdx = new Map<number, number>();
+          for (let idx = 0; idx < wipCreates.length; idx++) {
+            const r = wipCreates[idx]!;
+            const job = jobByIndex.get(r.index)!;
+            const journalId = insertedJournals[idx]!.id;
+            createdJournalIds.push(journalId);
+            const offsetType = accountTypeFromClass(
+              r.offsetAccount!.class as AccountClass
+            );
+            const lineRef = nanoid();
+            wipLineIndexByJournalIdx.set(idx, journalLinesToInsert.length);
+            journalLinesToInsert.push(
+              {
+                journalId,
+                accountId: defaults.workInProgressAccount,
+                amount: round(debit("asset", r.wipBalance)),
+                description: "WIP Account",
+                documentType: null,
+                documentId: job.id,
+                documentLineReference: null,
+                journalLineReference: lineRef,
+                quantity: 0,
+                companyId: tx.company.id,
+                createdBy: userId
+              },
+              {
+                journalId,
+                accountId: r.offsetAccount!.id,
+                amount: round(credit(offsetType, r.wipBalance)),
+                description: `Opening WIP Offset (${job.jobId})`,
+                documentType: null,
+                documentId: null,
+                documentLineReference: null,
+                journalLineReference: lineRef,
+                quantity: 0,
+                companyId: tx.company.id,
+                createdBy: userId
+              }
+            );
+          }
+
+          const insertedLineIds: string[] = [];
+          for (const chunk of chunkArray(journalLinesToInsert, 200)) {
+            const rowsInserted = await trx
+              .insertInto("journalLine")
+              .values(chunk)
+              .returning("id")
+              .execute();
+            for (const row of rowsInserted) insertedLineIds.push(row.id);
+          }
+
+          const dimInserts: Insertable<
+            KyselyDatabase["journalLineDimension"]
+          >[] = [];
+          for (let idx = 0; idx < wipCreates.length; idx++) {
+            const r = wipCreates[idx]!;
+            if (r.resolvedDimensions.length === 0) continue;
+            const wipLineId =
+              insertedLineIds[wipLineIndexByJournalIdx.get(idx)!]!;
+            for (const dim of r.resolvedDimensions) {
+              dimInserts.push({
+                companyId: tx.company.id,
+                journalLineId: wipLineId,
+                dimensionId: dim.dimensionId,
+                valueId: dim.valueId
+              });
+            }
+          }
+          if (dimInserts.length > 0) {
+            for (const chunk of chunkArray(dimInserts, 200)) {
+              await trx
+                .insertInto("journalLineDimension")
+                .values(chunk)
+                .execute();
+            }
+          }
+        }
+
+        const mappingEntries: MigrationMappingWriteEntry[] = [];
+        for (const p of planned.plan.rows) {
+          if (p.disposition !== "create") continue;
+          const entityId = writtenIds.get(p.index)!;
+          const norm = rowByIndex.get(p.index)!;
+          mappingEntries.push({
+            mode: "create",
+            entityId,
+            externalId: norm.externalId,
+            allowDuplicateExternalId: norm.allowDuplicateExternalId,
+            metadata: buildMigrationMappingMetadata({
+              sourceSystem: input.sourceSystem.trim().toLowerCase(),
+              sourceCompanyId: input.sourceCompanyId.trim(),
+              snapshotId: input.snapshotId,
+              batchId,
+              sourceObjectType: norm.sourceObjectType,
+              sourceRevision: norm.sourceRevision,
+              parentExternalId: norm.raw.parentExternalId ?? null,
+              crosswalkKey: norm.crosswalkKey,
+              payloadDigest: norm.payloadDigest,
+              importedAt: now,
+              importedBy: userId,
+              provenance: {
+                itemId: norm.item!.id,
+                status: norm.dbStatus,
+                postingDate: norm.postingDate,
+                wipBalance: norm.wipBalance,
+                materialCost: norm.raw.materialCost ?? null,
+                laborCost: norm.raw.laborCost ?? null,
+                overheadCost: norm.raw.overheadCost ?? null,
+                outsideProcessingCost: norm.raw.outsideProcessingCost ?? null
+              }
+            })
+          });
+        }
+
+        await writeMigrationMappings(trx, {
+          companyId: tx.company.id,
+          integration,
+          entityType: OPENING_WIP_JOB_ENTITY_TYPE,
+          userId,
+          now,
+          orphanMappingIdsToDelete,
+          entries: mappingEntries
+        });
+
+        const finalRows: MigrationRowPlan[] = planned.plan.rows.map((r) => ({
+          ...r,
+          entityId: writtenIds.get(r.index) ?? r.entityId
+        }));
+
+        await recordMigrationBatchCheckpoint(trx, {
+          companyId: tx.company.id,
+          integration,
+          entityType: OPENING_WIP_JOB_ENTITY_TYPE,
+          snapshotId: input.snapshotId,
+          batchId,
+          sourceSystem: input.sourceSystem.trim().toLowerCase(),
+          sourceCompanyId: input.sourceCompanyId.trim(),
+          sourceRevision: batchRevision,
+          userId,
+          now,
+          summary: planned.plan.summary,
+          rows: finalRows
+        });
+
+        return {
+          writtenEntityIdByIndex: writtenIds,
+          journalIds: createdJournalIds
+        };
+      });
+
+    const finalRows: MigrationRowPlan[] = planned.plan.rows.map((r) => ({
+      ...r,
+      entityId: writtenEntityIdByIndex.get(r.index) ?? r.entityId
+    }));
+    const createdIds: string[] = [];
+    const entityIdByExternalId: Record<string, string> = {};
+    for (const row of finalRows) {
+      if (row.disposition === "create" && row.entityId) {
+        createdIds.push(row.entityId);
+      }
+      if (row.entityId && !row.allowDuplicateExternalId) {
+        entityIdByExternalId[row.externalId] = row.entityId;
+      }
+    }
+
+    return {
+      status: "applied" as const,
+      integration,
+      entityType: OPENING_WIP_JOB_ENTITY_TYPE,
+      snapshotId: input.snapshotId,
+      batchId,
+      createdIds,
+      journalIds,
+      skippedExternalIds: planned.plan.skippedExternalIds,
+      entityIdByExternalId,
+      summary: planned.plan.summary,
+      rows: finalRows
+    };
+  });
+
+  if (settled.isErr()) return settled.error;
+  return settled.value;
 }

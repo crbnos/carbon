@@ -92,6 +92,26 @@ import {
   materialRequestDelivery
 } from "@carbon/database/material-request";
 import {
+  buildMigrationMappingMetadata,
+  computeDefaultMigrationBatchId,
+  computeMigrationBeforeDigest,
+  computeMigrationPlanDigest,
+  computeMigrationResultDigest,
+  computeMigrationRowDigest,
+  type ExistingMigrationMapping,
+  measureMigrationBatchBytes,
+  type MigrationBatchSummary,
+  type MigrationConfirmationDigests,
+  type MigrationConfirmationScope,
+  type MigrationPlannerRowInput,
+  type MigrationRowPlan,
+  migrationIntegrationKey,
+  planMigrationBatchRows,
+  signMigrationConfirmationToken,
+  validateMigrationBatchLimits,
+  verifyMigrationConfirmationToken
+} from "@carbon/database/migration-batch";
+import {
   allocateAcrossBudgets,
   type BinStock,
   chooseSourceBin,
@@ -301,22 +321,34 @@ import {
   type JournalLineDimensionValues,
   journalLineDimensionRows,
   leavingTrackedEntityIds,
+  loadMigrationMappingsByExternalIds,
   loadTaxCodesInForce,
+  lockCompanyForMigrationBatch,
   lockOrderLines,
   lockOrderLinesAsRead,
   lockPostable,
   lockUntrackedDraws,
+  MigrationBatchInvalid,
+  MigrationCrosswalkConflict,
+  MigrationDependencyMissing,
+  type MigrationMappingWriteEntry,
+  MigrationPayloadConflict,
   planUntrackedDraw,
+  recordMigrationBatchCheckpoint,
   refuseClosedPostingPeriod,
   refuseVoidBeforeCutover,
   resolveAccountingPeriod,
   resolveInventoryAccount,
+  resolveMigrationExternalIds,
+  StaleConfirmation,
   STOCK_CORRECTION_BEFORE_CUTOVER_ERROR,
   serialUnitCost,
   type UnitCostChild,
   updatePickMethodDefaultStorageUnitIfNeeded,
   updatePickMethodDefaultStorageUnits,
   valueMovement,
+  withMigrationSyncSuppression,
+  writeMigrationMappings,
   assertBinCovers,
   binCoverProblem,
   isStrictBackflush,
@@ -336,9 +368,11 @@ import { ruleError, sanitize } from "~/utils/supabase";
 import type {
   batchPropertyOrderValidator,
   batchPropertyValidator,
+  ImportOpeningLayersInput,
   inventoryAdjustmentValidator,
   inventoryCountLineValidator,
   kanbanValidator,
+  OpeningInventoryLayerRowInput,
   pickingListLineValidator,
   pickingListValidator,
   receiptValidator,
@@ -356,6 +390,7 @@ import {
   isSameStorageUnit,
   isStockTransferLocked,
   isWarehouseTransferLocked,
+  MIGRATION_INVENTORY_LAYER_MAX_ROWS,
   planSerialBoxWrite,
   isReceiptSerialImportPath,
   RECEIPT_SERIAL_IMPORT_MAX_BYTES,
@@ -410,6 +445,7 @@ import type {
 } from "./types";
 
 import { Permissions } from "@carbon/database/access";
+import { SESSION_SECRET } from "@carbon/env";
 import {
   ConflictError,
   InternalError,
@@ -45233,4 +45269,1195 @@ export async function voidServiceJobsForReturn(
       .where("companyId", "=", companyId)
       .execute();
   }
+}
+
+// ─── Pre-cutover multi-layer opening inventory migration loader ────────────
+
+class AlreadyActivated extends defineServiceError("AlreadyActivated", "rule")<{
+  cutoverDate: string;
+}> {}
+
+const OPENING_LAYER_ENTITY_TYPE = "openingInventoryLayer";
+
+/**
+ * Pure UTC ISO-8601 timestamp formatter on a calendar date with a millisecond
+ * offset (1..86,399,999). Preserves strict chronological ordering across dates
+ * and intra-day ties without invoking JavaScript `Date`.
+ */
+function isoTimestampOnDate(postingDate: string, msOfDay: number): string {
+  const wholeMs = msOfDay - (msOfDay % 1);
+  const clamped = Math.max(1, Math.min(86_399_999, wholeMs));
+  const remAfterHours = clamped % 3_600_000;
+  const hours = (clamped - remAfterHours) / 3_600_000;
+  const remAfterMinutes = remAfterHours % 60_000;
+  const minutes = (remAfterHours - remAfterMinutes) / 60_000;
+  const millis = remAfterMinutes % 1000;
+  const seconds = (remAfterMinutes - millis) / 1000;
+  return `${postingDate}T${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}.${String(millis).padStart(3, "0")}Z`;
+}
+
+type OpeningLayerItemRow = {
+  id: string;
+  readableId: string;
+  itemTrackingType: string;
+  costingMethod: string | null;
+};
+
+type ExistingTrackedEntityRow = {
+  id: string;
+  itemId: string | null;
+  readableId: string | null;
+  status: string;
+};
+
+type ResolvedOpeningLayerRow = {
+  index: number;
+  raw: OpeningInventoryLayerRowInput;
+  externalId: string;
+  sourceObjectType: string;
+  sourceRevision: string;
+  allowDuplicateExternalId: boolean;
+  crosswalkKey: string | null;
+  payloadDigest: string;
+  suppliedPayloadDigest: string | null;
+  item: OpeningLayerItemRow | null;
+  locationId: string | null;
+  storageUnitId: string | null;
+  projectId: string | null;
+  postingDate: string;
+  quantity: number;
+  unitCost: number;
+  extendedCost: number;
+  domainIssue: {
+    code: "MigrationBatchInvalid" | "MigrationDependencyMissing";
+    reason: string;
+  } | null;
+  naturalKeyConflict: { existingEntityId: string; reason: string } | null;
+};
+
+export type OpeningLayersPreviewResult = {
+  status: "preview";
+  integration: string;
+  entityType: typeof OPENING_LAYER_ENTITY_TYPE;
+  snapshotId: string;
+  batchId: string;
+  canCommit: boolean;
+  summary: MigrationBatchSummary;
+  projectedTotals: {
+    totalRows: number;
+    toCreate: number;
+    toUpdate: number;
+    toSkip: number;
+    conflicts: number;
+    errors: number;
+    totalQuantity: number;
+    totalCost: number;
+  };
+  rows: MigrationRowPlan[];
+  errors: MigrationRowPlan[];
+  skippedExternalIds: string[];
+  confirmationToken: string | null;
+};
+
+export type OpeningLayersCommitResult = {
+  status: "applied" | "unchanged";
+  integration: string;
+  entityType: typeof OPENING_LAYER_ENTITY_TYPE;
+  snapshotId: string;
+  batchId: string;
+  createdIds: string[];
+  trackedEntityIds: string[];
+  skippedExternalIds: string[];
+  entityIdByExternalId: Record<string, string>;
+  summary: MigrationBatchSummary;
+  rows: MigrationRowPlan[];
+};
+
+export type OpeningLayersBatchResult =
+  | OpeningLayersPreviewResult
+  | OpeningLayersCommitResult;
+
+async function loadAndPlanOpeningLayersBatch(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    companyGroupId: string;
+    integration: string;
+    today: string;
+    cutoverDate: string | null;
+    batchRevision: string;
+    rows: readonly OpeningInventoryLayerRowInput[];
+    payloadBytes: number;
+  }
+) {
+  const {
+    companyId,
+    companyGroupId,
+    integration,
+    today,
+    cutoverDate,
+    batchRevision,
+    rows,
+    payloadBytes
+  } = args;
+
+  const itemExternalIds = rows.flatMap((r) =>
+    r.itemExternalId ? [r.itemExternalId] : []
+  );
+  const locationExternalIds = rows.flatMap((r) =>
+    r.locationExternalId ? [r.locationExternalId] : []
+  );
+  const storageUnitExternalIds = rows.flatMap((r) =>
+    r.storageUnitExternalId ? [r.storageUnitExternalId] : []
+  );
+
+  const [
+    itemIdByExternalId,
+    locationIdByExternalId,
+    storageUnitIdByExternalId,
+    existingByExternalId
+  ] = await Promise.all([
+    resolveMigrationExternalIds(db, {
+      companyId,
+      companyGroupId,
+      integration,
+      entityType: "item",
+      externalIds: itemExternalIds
+    }),
+    resolveMigrationExternalIds(db, {
+      companyId,
+      companyGroupId,
+      integration,
+      entityType: "location",
+      externalIds: locationExternalIds
+    }),
+    resolveMigrationExternalIds(db, {
+      companyId,
+      companyGroupId,
+      integration,
+      entityType: "storageUnit",
+      externalIds: storageUnitExternalIds
+    }),
+    loadMigrationMappingsByExternalIds(db, {
+      companyId,
+      integration,
+      entityType: OPENING_LAYER_ENTITY_TYPE,
+      externalIds: rows.map((r) => r.externalId),
+      checkLiveEntityIds: async (entityIds) => {
+        if (entityIds.length === 0) return new Set();
+        const live = await inChunks(entityIds, (chunk) =>
+          db
+            .selectFrom("costLedger")
+            .select("id")
+            .where("companyId", "=", companyId)
+            .where("id", "in", chunk)
+            .execute()
+        );
+        return new Set(live.map((r) => r.id));
+      }
+    })
+  ]);
+
+  const itemIds = [
+    ...new Set(
+      rows.flatMap((r) => {
+        const id =
+          r.itemId ??
+          (r.itemExternalId ? itemIdByExternalId.get(r.itemExternalId) : null);
+        return id ? [id] : [];
+      })
+    )
+  ];
+  const locationIds = [
+    ...new Set(
+      rows.flatMap((r) => {
+        const id =
+          r.locationId ??
+          (r.locationExternalId
+            ? locationIdByExternalId.get(r.locationExternalId)
+            : null);
+        return id ? [id] : [];
+      })
+    )
+  ];
+  const storageUnitIds = [
+    ...new Set(
+      rows.flatMap((r) => {
+        const id =
+          r.storageUnitId ??
+          (r.storageUnitExternalId
+            ? storageUnitIdByExternalId.get(r.storageUnitExternalId)
+            : null);
+        return id ? [id] : [];
+      })
+    )
+  ];
+  const projectIds = [
+    ...new Set(rows.flatMap((r) => (r.projectId ? [r.projectId] : [])))
+  ];
+  const trackedReadableIds = [
+    ...new Set(
+      rows.flatMap((r) =>
+        r.trackedEntity?.readableId ? [r.trackedEntity.readableId] : []
+      )
+    )
+  ];
+
+  const [itemRows, locationRows, storageUnitRows, projectRows, trackedRows] =
+    await Promise.all([
+      itemIds.length > 0
+        ? inChunks(itemIds, (chunk) =>
+            db
+              .selectFrom("item")
+              .leftJoin("itemCost", (join) =>
+                join
+                  .onRef("itemCost.itemId", "=", "item.id")
+                  .onRef("itemCost.companyId", "=", "item.companyId")
+              )
+              .select([
+                "item.id",
+                "item.readableId",
+                "item.itemTrackingType",
+                "itemCost.costingMethod"
+              ])
+              .where("item.companyId", "=", companyId)
+              .where("item.id", "in", chunk)
+              .execute()
+          )
+        : Promise.resolve([]),
+      locationIds.length > 0
+        ? inChunks(locationIds, (chunk) =>
+            db
+              .selectFrom("location")
+              .select("id")
+              .where("companyId", "=", companyId)
+              .where("id", "in", chunk)
+              .execute()
+          )
+        : Promise.resolve([]),
+      storageUnitIds.length > 0
+        ? inChunks(storageUnitIds, (chunk) =>
+            db
+              .selectFrom("storageUnit")
+              .select(["id", "locationId"])
+              .where("companyId", "=", companyId)
+              .where("id", "in", chunk)
+              .execute()
+          )
+        : Promise.resolve([]),
+      projectIds.length > 0
+        ? inChunks(projectIds, (chunk) =>
+            db
+              .selectFrom("project")
+              .select("id")
+              .where("companyId", "=", companyId)
+              .where("id", "in", chunk)
+              .execute()
+          )
+        : Promise.resolve([]),
+      trackedReadableIds.length > 0 && itemIds.length > 0
+        ? inChunks(trackedReadableIds, (chunk) =>
+            db
+              .selectFrom("trackedEntity")
+              .select(["id", "itemId", "readableId", "status"])
+              .where("companyId", "=", companyId)
+              .where("itemId", "in", itemIds)
+              .where("readableId", "in", chunk)
+              .execute()
+          )
+        : Promise.resolve([])
+    ]);
+
+  const itemById = new Map<string, OpeningLayerItemRow>(
+    itemRows.map((i) => [i.id, i])
+  );
+  const validLocationIds = new Set(locationRows.map((l) => l.id));
+  const storageUnitById = new Map(storageUnitRows.map((s) => [s.id, s]));
+  const validProjectIds = new Set(projectRows.map((p) => p.id));
+  const existingTrackedByKey = new Map<string, ExistingTrackedEntityRow[]>();
+  for (const te of trackedRows) {
+    if (!te.itemId || !te.readableId) continue;
+    const key = serialIdentityKey(te.itemId, te.readableId);
+    const list = existingTrackedByKey.get(key);
+    if (list) list.push(te);
+    else existingTrackedByKey.set(key, [te]);
+  }
+
+  const seenSerialInBatch = new Set<string>();
+  const resolvedRows: ResolvedOpeningLayerRow[] = [];
+
+  for (let index = 0; index < rows.length; index++) {
+    const raw = rows[index]!;
+    const sourceRevision = raw.sourceRevision ?? batchRevision;
+    const quantity = round(raw.quantity);
+    const unitCost = round(raw.unitCost);
+    const extendedCost = round(quantity * unitCost);
+
+    const payloadDigest = computeMigrationRowDigest({
+      entityType: OPENING_LAYER_ENTITY_TYPE,
+      parentExternalId: raw.parentExternalId ?? null,
+      crosswalkKey: raw.crosswalkKey ?? null,
+      originalDate: raw.originalDate ?? raw.postingDate,
+      postingDate: raw.postingDate,
+      period: raw.period ?? null,
+      quantity,
+      amount: extendedCost,
+      dimensions: raw.dimensions ?? null,
+      supportingReferences: raw.supportingReferences ?? null,
+      data: {
+        itemId: raw.itemId ?? null,
+        itemExternalId: raw.itemExternalId ?? null,
+        locationId: raw.locationId ?? null,
+        locationExternalId: raw.locationExternalId ?? null,
+        storageUnitId: raw.storageUnitId ?? null,
+        storageUnitExternalId: raw.storageUnitExternalId ?? null,
+        projectId: raw.projectId ?? null,
+        trackedEntity: raw.trackedEntity ?? null,
+        quantity,
+        unitCost,
+        comment: raw.comment ?? null
+      }
+    });
+
+    let domainIssue: ResolvedOpeningLayerRow["domainIssue"] = null;
+    let naturalKeyConflict: ResolvedOpeningLayerRow["naturalKeyConflict"] =
+      null;
+
+    const resolvedItemId =
+      raw.itemId ??
+      (raw.itemExternalId
+        ? itemIdByExternalId.get(raw.itemExternalId)
+        : undefined);
+    const item = resolvedItemId ? (itemById.get(resolvedItemId) ?? null) : null;
+    if (!item) {
+      domainIssue = {
+        code: "MigrationDependencyMissing",
+        reason: `Item "${raw.itemId ?? raw.itemExternalId ?? "(missing)"}" was not found in this company.`
+      };
+    } else if (item.itemTrackingType === "Non-Inventory") {
+      domainIssue = {
+        code: "MigrationBatchInvalid",
+        reason: `Non-Inventory item "${item.readableId}" cannot hold opening stock layers.`
+      };
+    }
+
+    const resolvedLocationId =
+      raw.locationId ??
+      (raw.locationExternalId
+        ? locationIdByExternalId.get(raw.locationExternalId)
+        : undefined) ??
+      null;
+    if (
+      !domainIssue &&
+      (!resolvedLocationId || !validLocationIds.has(resolvedLocationId))
+    ) {
+      domainIssue = {
+        code: "MigrationDependencyMissing",
+        reason: `Location "${raw.locationId ?? raw.locationExternalId ?? "(missing)"}" was not found in this company.`
+      };
+    }
+
+    let resolvedStorageUnitId: string | null = null;
+    if (raw.storageUnitId || raw.storageUnitExternalId) {
+      const candidate =
+        raw.storageUnitId ??
+        (raw.storageUnitExternalId
+          ? storageUnitIdByExternalId.get(raw.storageUnitExternalId)
+          : undefined);
+      const su = candidate ? storageUnitById.get(candidate) : null;
+      if (!domainIssue && !su) {
+        domainIssue = {
+          code: "MigrationDependencyMissing",
+          reason: `Storage unit "${raw.storageUnitId ?? raw.storageUnitExternalId}" was not found in this company.`
+        };
+      } else if (
+        !domainIssue &&
+        su &&
+        resolvedLocationId &&
+        su.locationId !== resolvedLocationId
+      ) {
+        domainIssue = {
+          code: "MigrationBatchInvalid",
+          reason: `Storage unit "${su.id}" does not belong to location "${resolvedLocationId}".`
+        };
+      }
+      resolvedStorageUnitId = su?.id ?? null;
+    }
+
+    let resolvedProjectId: string | null = null;
+    if (raw.projectId) {
+      if (!domainIssue && !validProjectIds.has(raw.projectId)) {
+        domainIssue = {
+          code: "MigrationDependencyMissing",
+          reason: `Project "${raw.projectId}" was not found in this company.`
+        };
+      }
+      resolvedProjectId = raw.projectId;
+    }
+
+    if (!domainIssue && raw.postingDate > today) {
+      domainIssue = {
+        code: "MigrationBatchInvalid",
+        reason: `Posting date ${raw.postingDate} cannot be after today (${today}).`
+      };
+    }
+    if (!domainIssue && cutoverDate && raw.postingDate >= cutoverDate) {
+      domainIssue = {
+        code: "MigrationBatchInvalid",
+        reason: `Posting date ${raw.postingDate} must be strictly before cutover date ${cutoverDate}.`
+      };
+    }
+
+    if (!domainIssue && item) {
+      if (item.itemTrackingType === "Serial") {
+        if (!raw.trackedEntity?.readableId) {
+          domainIssue = {
+            code: "MigrationBatchInvalid",
+            reason: `Serial-tracked item "${item.readableId}" requires trackedEntity.readableId.`
+          };
+        } else if (!equals(quantity, 1)) {
+          domainIssue = {
+            code: "MigrationBatchInvalid",
+            reason: `Serial-tracked layer "${raw.externalId}" must have quantity === 1 (received ${quantity}).`
+          };
+        } else {
+          const serialKey = serialIdentityKey(
+            item.id,
+            raw.trackedEntity.readableId
+          );
+          if (seenSerialInBatch.has(serialKey)) {
+            domainIssue = {
+              code: "MigrationBatchInvalid",
+              reason: `Duplicate serial number "${raw.trackedEntity.readableId}" for item "${item.readableId}" within batch.`
+            };
+          } else {
+            seenSerialInBatch.add(serialKey);
+            const isAlreadyMapped = (
+              existingByExternalId.get(raw.externalId) ?? []
+            ).some((m) => m.entityExists);
+            const existingSerials = existingTrackedByKey.get(serialKey) ?? [];
+            const activeSerial = existingSerials.find(
+              (te) => te.status !== "Consumed" && te.status !== "Scrapped"
+            );
+            if (!isAlreadyMapped && activeSerial) {
+              naturalKeyConflict = {
+                existingEntityId: activeSerial.id,
+                reason: `Serial "${raw.trackedEntity.readableId}" for item "${item.readableId}" is already on hand.`
+              };
+            }
+          }
+        }
+      } else if (item.itemTrackingType === "Batch") {
+        if (!raw.trackedEntity?.readableId) {
+          domainIssue = {
+            code: "MigrationBatchInvalid",
+            reason: `Batch-tracked item "${item.readableId}" requires trackedEntity.readableId.`
+          };
+        }
+      } else if (raw.trackedEntity) {
+        domainIssue = {
+          code: "MigrationBatchInvalid",
+          reason: `Item "${item.readableId}" (${item.itemTrackingType}) does not use serial or batch tracking.`
+        };
+      }
+    }
+
+    resolvedRows.push({
+      index,
+      raw,
+      externalId: raw.externalId,
+      sourceObjectType: raw.sourceObjectType ?? OPENING_LAYER_ENTITY_TYPE,
+      sourceRevision,
+      allowDuplicateExternalId: raw.allowDuplicateExternalId ?? false,
+      crosswalkKey: raw.crosswalkKey ?? null,
+      payloadDigest,
+      suppliedPayloadDigest: raw.payloadDigest ?? null,
+      item,
+      locationId: resolvedLocationId,
+      storageUnitId: resolvedStorageUnitId,
+      projectId: resolvedProjectId,
+      postingDate: raw.postingDate,
+      quantity,
+      unitCost,
+      extendedCost,
+      domainIssue,
+      naturalKeyConflict
+    });
+  }
+
+  const plannerInputs: MigrationPlannerRowInput[] = resolvedRows.map((r) => ({
+    index: r.index,
+    externalId: r.externalId,
+    sourceRevision: r.sourceRevision,
+    payloadDigest: r.payloadDigest,
+    suppliedPayloadDigest: r.suppliedPayloadDigest,
+    allowDuplicateExternalId: r.allowDuplicateExternalId,
+    crosswalkKey: r.crosswalkKey,
+    domainIssue: r.domainIssue,
+    naturalKeyConflict: r.naturalKeyConflict
+  }));
+
+  const plan = planMigrationBatchRows({
+    rows: plannerInputs,
+    existingByExternalId,
+    payloadBytes,
+    updateOnNewRevision: false
+  });
+
+  const existingMappingsFlat: ExistingMigrationMapping[] = [
+    ...existingByExternalId.values()
+  ].flat();
+  const digests: MigrationConfirmationDigests = {
+    before: computeMigrationBeforeDigest({
+      existingMappings: existingMappingsFlat,
+      dependencies: {
+        itemIds: [...itemById.keys()].sort(),
+        locationIds: [...validLocationIds].sort(),
+        storageUnitIds: [...storageUnitById.keys()].sort(),
+        projectIds: [...validProjectIds].sort()
+      },
+      naturalKeys: [...existingTrackedByKey.entries()]
+        .map(([k, list]) => [k, list.map((te) => te.id).sort()])
+        .sort(([a], [b]) => String(a).localeCompare(String(b)))
+    }),
+    result: computeMigrationResultDigest(plan.rows),
+    plan: computeMigrationPlanDigest(plan.rows)
+  };
+
+  return {
+    plan,
+    digests,
+    resolvedRows,
+    existingByExternalId,
+    existingTrackedByKey
+  };
+}
+
+/**
+ * Preview (`dryRun: true`) or atomically commit (`dryRun: false`) pre-cutover
+ * opening inventory layers preserving exact FIFO/LIFO chronology, same-day tie
+ * ordering, serial/batch tracked entities, and project stock stripes.
+ */
+export async function stageOpeningInventoryLayersBatch(
+  ctx: ServiceContext,
+  input: ImportOpeningLayersInput
+): Promise<OpeningLayersBatchResult | ServiceError> {
+  const payloadBytes = measureMigrationBatchBytes(input);
+  const limits = validateMigrationBatchLimits(input.rows.length, payloadBytes, {
+    minRows: 1,
+    maxRows: MIGRATION_INVENTORY_LAYER_MAX_ROWS
+  });
+  if (!limits.ok) {
+    return new MigrationBatchInvalid({
+      entityType: OPENING_LAYER_ENTITY_TYPE,
+      message: limits.message
+    });
+  }
+
+  const integration = migrationIntegrationKey(
+    input.sourceSystem,
+    input.sourceCompanyId
+  );
+  const batchRevision = input.sourceRevision ?? "1";
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  const companyGroupId = ctx.company.groupId;
+  const today = datetime
+    .today(await getCompanyTimeZone(db, companyId))
+    .toString();
+
+  const scope: MigrationConfirmationScope = {
+    operation: "inventory_importOpeningLayers",
+    companyId,
+    companyGroupId,
+    actorType: ctx.actor.type,
+    auditUserId: ctx.auditUserId,
+    integration,
+    entityType: OPENING_LAYER_ENTITY_TYPE,
+    snapshotId: input.snapshotId
+  };
+
+  if (input.dryRun) {
+    const cutover = await readAccountingCutoverDate(db, companyId);
+    if (cutover) {
+      return new AlreadyActivated({
+        cutoverDate: cutover,
+        message: `Accounting cutover is already active (${cutover}); pre-cutover opening inventory layers import is refused.`
+      });
+    }
+
+    const planned = await loadAndPlanOpeningLayersBatch(db, {
+      companyId,
+      companyGroupId,
+      integration,
+      today,
+      cutoverDate: input.cutoverDate ?? null,
+      batchRevision,
+      rows: input.rows,
+      payloadBytes
+    });
+
+    const batchId =
+      input.batchId ??
+      computeDefaultMigrationBatchId({
+        snapshotId: input.snapshotId,
+        entityType: OPENING_LAYER_ENTITY_TYPE,
+        rows: planned.resolvedRows
+      });
+    const confirmationToken = planned.plan.canCommit
+      ? signMigrationConfirmationToken(
+          SESSION_SECRET ?? "",
+          scope,
+          planned.digests
+        )
+      : null;
+
+    const totalQuantity = round(
+      planned.resolvedRows.reduce((sum, r) => sum + r.quantity, 0)
+    );
+    const totalCost = round(
+      planned.resolvedRows.reduce((sum, r) => sum + r.extendedCost, 0)
+    );
+
+    return {
+      status: "preview",
+      integration,
+      entityType: OPENING_LAYER_ENTITY_TYPE,
+      snapshotId: input.snapshotId,
+      batchId,
+      canCommit: planned.plan.canCommit,
+      summary: planned.plan.summary,
+      projectedTotals: {
+        totalRows: planned.plan.summary.totalRows,
+        toCreate: planned.plan.summary.createCount,
+        toUpdate: planned.plan.summary.updateCount,
+        toSkip: planned.plan.summary.skipCount,
+        conflicts: planned.plan.summary.conflictCount,
+        errors: planned.plan.summary.errorCount,
+        totalQuantity,
+        totalCost
+      },
+      rows: planned.plan.rows,
+      errors: [...planned.plan.conflicts, ...planned.plan.errors],
+      skippedExternalIds: planned.plan.skippedExternalIds,
+      confirmationToken
+    };
+  }
+
+  const settled = await ctx.transaction(async (tx) => {
+    const trx = tx.asSystem.pg;
+    const { accountingCutoverDate } = await lockCompanyForMigrationBatch(trx, {
+      companyId: tx.company.id,
+      companyGroupId: tx.company.groupId,
+      entityType: OPENING_LAYER_ENTITY_TYPE
+    });
+    if (accountingCutoverDate) {
+      return new AlreadyActivated({
+        cutoverDate: accountingCutoverDate,
+        message: `Accounting cutover is already active (${accountingCutoverDate}); pre-cutover opening inventory layers import is refused.`
+      });
+    }
+
+    const planned = await loadAndPlanOpeningLayersBatch(trx, {
+      companyId: tx.company.id,
+      companyGroupId: tx.company.groupId,
+      integration,
+      today,
+      cutoverDate: input.cutoverDate ?? null,
+      batchRevision,
+      rows: input.rows,
+      payloadBytes
+    });
+
+    const batchId =
+      input.batchId ??
+      computeDefaultMigrationBatchId({
+        snapshotId: input.snapshotId,
+        entityType: OPENING_LAYER_ENTITY_TYPE,
+        rows: planned.resolvedRows
+      });
+
+    if (input.confirmationToken) {
+      const verified = verifyMigrationConfirmationToken(
+        SESSION_SECRET ?? "",
+        input.confirmationToken,
+        scope,
+        {
+          ...planned.digests,
+          allRowsAlreadyApplied: planned.plan.allSkipped
+        }
+      );
+      if (!verified.ok) {
+        return new StaleConfirmation({
+          integration,
+          entityType: OPENING_LAYER_ENTITY_TYPE,
+          message: verified.reason
+        });
+      }
+    }
+
+    if (!planned.plan.canCommit) {
+      const { plan } = planned;
+      switch (plan.blockingCode) {
+        case "MigrationCrosswalkConflict":
+          return new MigrationCrosswalkConflict({
+            integration,
+            entityType: OPENING_LAYER_ENTITY_TYPE,
+            conflicts: plan.conflicts,
+            summary: plan.summary,
+            message:
+              plan.conflicts[0]?.reason ??
+              `Migration batch has ${plan.conflicts.length} crosswalk conflict(s).`
+          });
+        case "MigrationPayloadConflict":
+          return new MigrationPayloadConflict({
+            integration,
+            entityType: OPENING_LAYER_ENTITY_TYPE,
+            conflicts: plan.conflicts,
+            summary: plan.summary,
+            message:
+              plan.conflicts[0]?.reason ??
+              `Migration batch has ${plan.conflicts.length} payload conflict(s).`
+          });
+        case "MigrationDependencyMissing":
+          return new MigrationDependencyMissing({
+            integration,
+            entityType: OPENING_LAYER_ENTITY_TYPE,
+            errors: plan.errors,
+            summary: plan.summary,
+            message:
+              plan.errors[0]?.reason ??
+              `Migration batch has ${plan.errors.length} missing dependency error(s).`
+          });
+        default:
+          return new MigrationBatchInvalid({
+            entityType: OPENING_LAYER_ENTITY_TYPE,
+            errors: plan.errors,
+            summary: plan.summary,
+            message:
+              plan.errors[0]?.reason ??
+              `Migration batch failed validation with ${plan.errors.length} error(s).`
+          });
+      }
+    }
+
+    if (planned.plan.allSkipped) {
+      const entityIdByExternalId: Record<string, string> = {};
+      for (const row of planned.plan.rows) {
+        if (row.entityId && !row.allowDuplicateExternalId) {
+          entityIdByExternalId[row.externalId] = row.entityId;
+        }
+      }
+      return {
+        status: "unchanged" as const,
+        integration,
+        entityType: OPENING_LAYER_ENTITY_TYPE,
+        snapshotId: input.snapshotId,
+        batchId,
+        createdIds: [] as string[],
+        trackedEntityIds: [] as string[],
+        skippedExternalIds: planned.plan.skippedExternalIds,
+        entityIdByExternalId,
+        summary: planned.plan.summary,
+        rows: planned.plan.rows
+      };
+    }
+
+    const now = datetime.timestamp();
+    const userId = tx.auditUserId;
+    const rowByIndex = new Map(planned.resolvedRows.map((r) => [r.index, r]));
+    // Sort chronologically by (postingDate ASC, input index ASC) so both
+    // (postingDate, createdAt) and (createdAt, entryNumber) preserve exact
+    // FIFO/LIFO tier sequence including same-day ties.
+    const creates = planned.plan.rows
+      .filter((r) => r.disposition === "create")
+      .map((r) => rowByIndex.get(r.index)!)
+      .sort(
+        (a, b) =>
+          a.postingDate.localeCompare(b.postingDate) || a.index - b.index
+      );
+
+    const orphanMappingIdsToDelete = planned.plan.rows
+      .filter((r) => r.disposition === "create")
+      .flatMap((r) =>
+        (planned.existingByExternalId.get(r.externalId) ?? [])
+          .filter((m) => !m.entityExists)
+          .map((m) => m.id)
+      );
+
+    const distinctDates = [...new Set(creates.map((r) => r.postingDate))];
+    // Find existing max intra-day offset on each postingDate so sequential
+    // batches on the same date advance strictly after prior batches.
+    const existingOffsets = await sql<{
+      postingDate: string;
+      maxOffsetMs: number;
+    }>`
+      SELECT
+        "postingDate"::text AS "postingDate",
+        CEIL(
+          COALESCE(
+            MAX(
+              EXTRACT(
+                EPOCH FROM (
+                  "createdAt" - ("postingDate"::timestamp AT TIME ZONE 'UTC')
+                )
+              ) * 1000
+            ),
+            0
+          )
+        )::int AS "maxOffsetMs"
+      FROM "costLedger"
+      WHERE "companyId" = ${tx.company.id}
+        AND "postingDate"::text = ANY(${distinctDates})
+      GROUP BY "postingDate"
+    `.execute(trx);
+
+    const nextOffsetByDate = new Map<string, number>();
+    for (const row of existingOffsets.rows) {
+      const clamped = Math.max(
+        0,
+        Math.min(86_300_000, Number(row.maxOffsetMs ?? 0))
+      );
+      nextOffsetByDate.set(row.postingDate, clamped);
+    }
+
+    const layerTimestampByIndex = new Map<number, string>();
+    for (const r of creates) {
+      const nextMs = (nextOffsetByDate.get(r.postingDate) ?? 0) + 1;
+      nextOffsetByDate.set(r.postingDate, nextMs);
+      layerTimestampByIndex.set(
+        r.index,
+        isoTimestampOnDate(r.postingDate, nextMs)
+      );
+    }
+
+    const { writtenEntityIdByIndex, trackedEntityIds } =
+      await withMigrationSyncSuppression(trx, async () => {
+        const trackedIdByRowIndex = new Map<number, string>();
+        const createdTrackedIds: string[] = [];
+
+        // 1. Tracked entities (new serials + new/existing batches)
+        const newTrackedRows: {
+          rowIndexes: number[];
+          insert: Insertable<KyselyDatabase["trackedEntity"]>;
+        }[] = [];
+        const batchAggregates = new Map<
+          string,
+          {
+            existingId: string | null;
+            quantity: number;
+            rowIndexes: number[];
+            firstRow: ResolvedOpeningLayerRow;
+          }
+        >();
+
+        for (const r of creates) {
+          if (!r.raw.trackedEntity || !r.item) continue;
+          const te = r.raw.trackedEntity;
+          const status = te.status ?? "Available";
+          const attributes: Record<string, unknown> = {
+            ...(te.attributes ?? {}),
+            Location: r.locationId,
+            ...(r.storageUnitId ? { "Storage Unit": r.storageUnitId } : {}),
+            "Opening Migration": { batchId, externalId: r.externalId }
+          };
+
+          if (r.item.itemTrackingType === "Serial") {
+            newTrackedRows.push({
+              rowIndexes: [r.index],
+              insert: {
+                companyId: tx.company.id,
+                itemId: r.item.id,
+                readableId: te.readableId,
+                quantity: 1,
+                status,
+                expirationDate: te.expirationDate ?? null,
+                attributes: toJson(attributes) as NonNullable<Json>,
+                sourceDocument: "Item",
+                sourceDocumentId: r.item.id,
+                sourceDocumentReadableId: r.item.readableId,
+                createdBy: userId,
+                createdAt: layerTimestampByIndex.get(r.index)!
+              }
+            });
+          } else if (r.item.itemTrackingType === "Batch") {
+            const key = serialIdentityKey(r.item.id, te.readableId);
+            const existing = batchAggregates.get(key);
+            if (existing) {
+              existing.quantity = round(existing.quantity + r.quantity);
+              existing.rowIndexes.push(r.index);
+            } else {
+              const dbBatch = (
+                planned.existingTrackedByKey.get(key) ?? []
+              ).find(
+                (row) => row.status !== "Consumed" && row.status !== "Scrapped"
+              );
+              batchAggregates.set(key, {
+                existingId: dbBatch?.id ?? null,
+                quantity: r.quantity,
+                rowIndexes: [r.index],
+                firstRow: r
+              });
+            }
+          }
+        }
+
+        const existingBatchUpdates: { id: string; delta: number }[] = [];
+        for (const agg of batchAggregates.values()) {
+          if (agg.existingId) {
+            existingBatchUpdates.push({
+              id: agg.existingId,
+              delta: agg.quantity
+            });
+            for (const idx of agg.rowIndexes) {
+              trackedIdByRowIndex.set(idx, agg.existingId);
+            }
+          } else {
+            const r = agg.firstRow;
+            const te = r.raw.trackedEntity!;
+            const attributes: Record<string, unknown> = {
+              ...(te.attributes ?? {}),
+              Location: r.locationId,
+              ...(r.storageUnitId ? { "Storage Unit": r.storageUnitId } : {}),
+              "Opening Migration": { batchId, externalId: r.externalId }
+            };
+            newTrackedRows.push({
+              rowIndexes: agg.rowIndexes,
+              insert: {
+                companyId: tx.company.id,
+                itemId: r.item!.id,
+                readableId: te.readableId,
+                quantity: agg.quantity,
+                status: te.status ?? "Available",
+                expirationDate: te.expirationDate ?? null,
+                attributes: toJson(attributes) as NonNullable<Json>,
+                sourceDocument: "Item",
+                sourceDocumentId: r.item!.id,
+                sourceDocumentReadableId: r.item!.readableId,
+                createdBy: userId,
+                createdAt: layerTimestampByIndex.get(r.index)!
+              }
+            });
+          }
+        }
+
+        if (newTrackedRows.length > 0) {
+          const insertedTe = await trx
+            .insertInto("trackedEntity")
+            .values(newTrackedRows.map((entry) => entry.insert))
+            .returning("id")
+            .execute();
+          for (let i = 0; i < newTrackedRows.length; i++) {
+            const id = insertedTe[i]!.id;
+            createdTrackedIds.push(id);
+            for (const rowIdx of newTrackedRows[i]!.rowIndexes) {
+              trackedIdByRowIndex.set(rowIdx, id);
+            }
+          }
+        }
+
+        // Relative quantity bump for reused existing batch entities
+        if (existingBatchUpdates.length > 0) {
+          const values = sql.join(
+            existingBatchUpdates.map(
+              (u) => sql`(${u.id}::text, ${u.delta}::numeric)`
+            )
+          );
+          await sql`
+            UPDATE "trackedEntity" AS te
+            SET "quantity" = te."quantity" + v."delta",
+                "updatedBy" = ${userId}
+            FROM (VALUES ${values}) AS v("id", "delta")
+            WHERE te."id" = v."id"
+              AND te."companyId" = ${tx.company.id}
+          `.execute(trx);
+        }
+
+        // 2. Update moving-average cost BEFORE writing itemLedger rows
+        const averageChanges: AverageCostChange[] = creates
+          .filter((r) => r.item?.costingMethod === "Average")
+          .map((r) => ({
+            itemId: r.item!.id,
+            quantity: r.quantity,
+            value: r.extendedCost
+          }));
+        if (averageChanges.length > 0) {
+          await applyAverageCostChanges(trx, {
+            companyId: tx.company.id,
+            changes: averageChanges
+          });
+        }
+
+        // 3. Item ledger rows (documentType = null, historical postingDate)
+        const itemLedgerRows: Insertable<KyselyDatabase["itemLedger"]>[] =
+          creates.map((r) => ({
+            companyId: tx.company.id,
+            itemId: r.item!.id,
+            locationId: r.locationId,
+            storageUnitId: r.storageUnitId,
+            projectId: r.projectId,
+            trackedEntityId: trackedIdByRowIndex.get(r.index) ?? null,
+            trackedEntityStatus: r.raw.trackedEntity
+              ? (r.raw.trackedEntity.status ?? "Available")
+              : null,
+            entryType: "Positive Adjmt." as const,
+            documentType: null,
+            documentId: null,
+            externalDocumentId: r.externalId,
+            quantity: r.quantity,
+            postingDate: r.postingDate,
+            comment:
+              r.raw.comment ?? `Opening inventory layer (${r.externalId})`,
+            createdBy: userId,
+            createdAt: layerTimestampByIndex.get(r.index)!
+          }));
+
+        for (const chunk of chunked(itemLedgerRows)) {
+          await trx.insertInto("itemLedger").values(chunk).execute();
+        }
+
+        // 4. Cost ledger rows in strict chronological order (postingDate, inputIndex)
+        const costLedgerRows: Insertable<KyselyDatabase["costLedger"]>[] =
+          creates.map((r) => ({
+            companyId: tx.company.id,
+            itemId: r.item!.id,
+            projectId: r.projectId,
+            trackedEntityId: trackedIdByRowIndex.get(r.index) ?? null,
+            itemLedgerType: "Positive Adjmt." as const,
+            costLedgerType: "Direct Cost" as const,
+            adjustment: false,
+            appliesToCostLedgerId: null,
+            documentType: null,
+            documentId: null,
+            externalDocumentId: r.externalId,
+            quantity: r.quantity,
+            remainingQuantity: r.quantity,
+            cost: r.extendedCost,
+            nominalCost: r.extendedCost,
+            postingDate: r.postingDate,
+            createdAt: layerTimestampByIndex.get(r.index)!
+          }));
+
+        const insertedCostIds: string[] = [];
+        for (const chunk of chunked(costLedgerRows)) {
+          const inserted = await trx
+            .insertInto("costLedger")
+            .values(chunk)
+            .returning("id")
+            .execute();
+          for (const row of inserted) insertedCostIds.push(row.id);
+        }
+
+        const writtenIds = new Map<number, string>();
+        for (let i = 0; i < creates.length; i++) {
+          writtenIds.set(creates[i]!.index, insertedCostIds[i]!);
+        }
+
+        const mappingEntries: MigrationMappingWriteEntry[] = [];
+        for (const p of planned.plan.rows) {
+          if (p.disposition !== "create") continue;
+          const entityId = writtenIds.get(p.index)!;
+          const norm = rowByIndex.get(p.index)!;
+          mappingEntries.push({
+            mode: "create",
+            entityId,
+            externalId: norm.externalId,
+            allowDuplicateExternalId: norm.allowDuplicateExternalId,
+            metadata: buildMigrationMappingMetadata({
+              sourceSystem: input.sourceSystem.trim().toLowerCase(),
+              sourceCompanyId: input.sourceCompanyId.trim(),
+              snapshotId: input.snapshotId,
+              batchId,
+              sourceObjectType: norm.sourceObjectType,
+              sourceRevision: norm.sourceRevision,
+              parentExternalId: norm.raw.parentExternalId ?? null,
+              crosswalkKey: norm.crosswalkKey,
+              payloadDigest: norm.payloadDigest,
+              importedAt: now,
+              importedBy: userId,
+              provenance: {
+                itemId: norm.item!.id,
+                locationId: norm.locationId,
+                storageUnitId: norm.storageUnitId,
+                projectId: norm.projectId,
+                trackedEntityId: trackedIdByRowIndex.get(norm.index) ?? null,
+                postingDate: norm.postingDate,
+                quantity: norm.quantity,
+                unitCost: norm.unitCost,
+                cost: norm.extendedCost,
+                sourceOrder: norm.index,
+                createdAt: layerTimestampByIndex.get(norm.index)!
+              }
+            })
+          });
+        }
+
+        await writeMigrationMappings(trx, {
+          companyId: tx.company.id,
+          integration,
+          entityType: OPENING_LAYER_ENTITY_TYPE,
+          userId,
+          now,
+          orphanMappingIdsToDelete,
+          entries: mappingEntries
+        });
+
+        const finalRows: MigrationRowPlan[] = planned.plan.rows.map((r) => ({
+          ...r,
+          entityId: writtenIds.get(r.index) ?? r.entityId
+        }));
+
+        await recordMigrationBatchCheckpoint(trx, {
+          companyId: tx.company.id,
+          integration,
+          entityType: OPENING_LAYER_ENTITY_TYPE,
+          snapshotId: input.snapshotId,
+          batchId,
+          sourceSystem: input.sourceSystem.trim().toLowerCase(),
+          sourceCompanyId: input.sourceCompanyId.trim(),
+          sourceRevision: batchRevision,
+          userId,
+          now,
+          summary: planned.plan.summary,
+          rows: finalRows
+        });
+
+        return {
+          writtenEntityIdByIndex: writtenIds,
+          trackedEntityIds: createdTrackedIds
+        };
+      });
+
+    const finalRows: MigrationRowPlan[] = planned.plan.rows.map((r) => ({
+      ...r,
+      entityId: writtenEntityIdByIndex.get(r.index) ?? r.entityId
+    }));
+    const createdIds: string[] = [];
+    const entityIdByExternalId: Record<string, string> = {};
+    for (const row of finalRows) {
+      if (row.disposition === "create" && row.entityId) {
+        createdIds.push(row.entityId);
+      }
+      if (row.entityId && !row.allowDuplicateExternalId) {
+        entityIdByExternalId[row.externalId] = row.entityId;
+      }
+    }
+
+    return {
+      status: "applied" as const,
+      integration,
+      entityType: OPENING_LAYER_ENTITY_TYPE,
+      snapshotId: input.snapshotId,
+      batchId,
+      createdIds,
+      trackedEntityIds,
+      skippedExternalIds: planned.plan.skippedExternalIds,
+      entityIdByExternalId,
+      summary: planned.plan.summary,
+      rows: finalRows
+    };
+  });
+
+  if (settled.isErr()) return settled.error;
+  return settled.value;
 }

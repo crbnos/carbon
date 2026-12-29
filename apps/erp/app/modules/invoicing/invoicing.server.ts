@@ -122,6 +122,8 @@ import {
 } from "~/modules/shared/shared.service";
 import { stripSpecialCharacters } from "~/utils/string";
 import {
+  importOpenPayablesValidator,
+  importOpenReceivablesValidator,
   isMemoLocked,
   isPurchaseInvoiceLocked,
   paymentRequestStatusTypes,
@@ -1971,13 +1973,23 @@ export const createPayment = defineServiceFn({
  * requests the payment receives are then Paid (a failure is logged, the
  * payment stays posted).
  *
+ * @param paymentId - The payment id.
+ * @param postingDate - Optional backdated posting date (YYYY-MM-DD) permitted
+ *   only while `accountingCutoverDate IS NULL` (pre-cutover migration). Left
+ *   out, the payment posts on its payment date. Refused once accounting is
+ *   enabled, refused after today, and requires Edit on Journal Entries when
+ *   dated before today.
+ *
  * @mcp
  */
 export const postPayment = defineServiceFn({
-  input: z.object({ paymentId: z.string() }),
+  input: z.object({
+    paymentId: z.string(),
+    postingDate: backdatedPostingDateInput
+  }),
   permission: Permissions.Invoicing.Payments.Edit,
 
-  async run(ctx, { paymentId }) {
+  async run(ctx, { paymentId, postingDate }) {
     const refused = await refuseUnlessOwned(ctx, "payment", { id: paymentId });
     if (refused) return refused;
     const posted = await invokePosting(
@@ -1985,7 +1997,8 @@ export const postPayment = defineServiceFn({
       "post-payment",
       {
         type: "post",
-        paymentId
+        paymentId,
+        postingDate
       },
       service.postPayment
     );
@@ -5797,5 +5810,83 @@ export const linkPaymentRequestPayment = defineServiceFn({
       });
       return { id, paymentId, alreadyLinked: request === null };
     });
+  }
+});
+
+/**
+ * Preview or commit a pre-cutover batch of open accounts receivable documents.
+ *
+ * @remarks
+ * Pre-cutover bulk loader (`accountingCutoverDate IS NULL`, 1 to 200 rows per
+ * batch, up to 1 MiB) creating posted open AR invoices (each with a newly
+ * minted `opportunityId`), credit/debit memos, unapplied customer payments,
+ * customer deposits, and optional dated pre-cutover partial settlements.
+ *
+ * Set `dryRun: true` for a side-effect-free preview returning row dispositions,
+ * projected base totals, and an HMAC `confirmationToken`. Set `dryRun: false`
+ * to commit atomically under the company settings lock and migration advisory
+ * lock with outbound sync suppression (`withMigrationSyncSuppression`) and
+ * idempotent `externalIntegrationMapping` (`entityType = "openReceivable"`).
+ * Identical replays return `status: "unchanged"` with zero duplicate rows.
+ * Refused with `AlreadyActivated` once accounting cutover is active.
+ *
+ * @param sourceSystem - Source ERP slug (letters, digits, `.`, `_`, `-`).
+ * @param sourceCompanyId - Source ERP company id preserved verbatim as text.
+ * @param snapshotId - Frozen source snapshot identifier.
+ * @param batchId - Optional batch identifier for checkpoint correlation.
+ * @param sourceRevision - Optional batch-level source revision (defaults to `"1"`).
+ * @param extractedAt - Optional ISO extraction timestamp from the source snapshot.
+ * @param cutoverDate - Optional planned cutover date (YYYY-MM-DD); every row date must precede it.
+ * @param dryRun - True for side-effect-free preview; false for atomic commit.
+ * @param confirmationToken - Optional HMAC preview token verified under lock.
+ * @param rows - 1 to 200 open receivable document rows.
+ *
+ * @mcp
+ */
+export const importOpenReceivables = defineServiceFn({
+  input: importOpenReceivablesValidator,
+  permission: Permissions.Invoicing.SalesInvoices.Edit,
+
+  async run(ctx, input) {
+    return service.stageOpenReceivablesBatch(ctx, input);
+  }
+});
+
+/**
+ * Preview or commit a pre-cutover batch of open accounts payable documents.
+ *
+ * @remarks
+ * Pre-cutover bulk loader (`accountingCutoverDate IS NULL`, 1 to 200 rows per
+ * batch, up to 1 MiB) creating posted open AP invoices, credit/debit memos,
+ * unapplied supplier payments, supplier prepayments, and optional dated
+ * pre-cutover partial settlements.
+ *
+ * Set `dryRun: true` for a side-effect-free preview returning row dispositions,
+ * projected base totals, and an HMAC `confirmationToken`. Set `dryRun: false`
+ * to commit atomically under the company settings lock and migration advisory
+ * lock with outbound sync suppression (`withMigrationSyncSuppression`) and
+ * idempotent `externalIntegrationMapping` (`entityType = "openPayable"`).
+ * Identical replays return `status: "unchanged"` with zero duplicate rows.
+ * Refused with `AlreadyActivated` once accounting cutover is active.
+ *
+ * @param sourceSystem - Source ERP slug (letters, digits, `.`, `_`, `-`).
+ * @param sourceCompanyId - Source ERP company id preserved verbatim as text.
+ * @param snapshotId - Frozen source snapshot identifier.
+ * @param batchId - Optional batch identifier for checkpoint correlation.
+ * @param sourceRevision - Optional batch-level source revision (defaults to `"1"`).
+ * @param extractedAt - Optional ISO extraction timestamp from the source snapshot.
+ * @param cutoverDate - Optional planned cutover date (YYYY-MM-DD); every row date must precede it.
+ * @param dryRun - True for side-effect-free preview; false for atomic commit.
+ * @param confirmationToken - Optional HMAC preview token verified under lock.
+ * @param rows - 1 to 200 open payable document rows.
+ *
+ * @mcp
+ */
+export const importOpenPayables = defineServiceFn({
+  input: importOpenPayablesValidator,
+  permission: Permissions.Invoicing.PurchaseInvoices.Edit,
+
+  async run(ctx, input) {
+    return service.stageOpenPayablesBatch(ctx, input);
   }
 });
