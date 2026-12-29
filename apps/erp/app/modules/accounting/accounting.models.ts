@@ -128,6 +128,7 @@ export const bankStatementFormValidator = bankStatementFileInput
   .omit({ dryRun: true })
   .extend({
     intent: z.enum(["preview", "import"]),
+    reviewed: zfd.checkbox(),
     csvMapping: csvColumns
       .extend({
         externalIdColumn: zfd.text(csvColumns.shape.externalIdColumn),
@@ -138,6 +139,10 @@ export const bankStatementFormValidator = bankStatementFileInput
         referenceColumn: zfd.text(csvColumns.shape.referenceColumn)
       })
       .optional()
+  })
+  .refine(({ intent, reviewed }) => intent === "preview" || reviewed, {
+    path: ["reviewed"],
+    message: "Review the account and transactions before importing."
   });
 
 export const newBankReconciliationInput = z.object({

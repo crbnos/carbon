@@ -12,6 +12,7 @@ import {
   Alert,
   AlertTitle,
   Button,
+  Checkbox,
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
@@ -63,7 +64,7 @@ export async function action(args: ActionFunctionArgs) {
   const input = await validator(bankStatementFormValidator).request(args);
   if ("invalid" in input) return input.invalid;
   const { api } = await authorize(args.request);
-  const { intent, ...statement } = input.data;
+  const { intent, reviewed: _reviewed, ...statement } = input.data;
   const result = await api.accounting.importBankStatementFile({
     ...statement,
     dryRun: intent === "preview"
@@ -115,6 +116,7 @@ export default function ImportBankStatementRoute() {
   );
   const [reading, setReading] = useState(false);
   const [review, setReview] = useState<{
+    reviewed?: boolean;
     bankAccountId: string;
     accountVerification?: ParsedBankStatement["accountVerification"];
     format: (typeof formats)[number];
@@ -257,6 +259,19 @@ export default function ImportBankStatementRoute() {
                     )}
                   </VStack>
                 )}
+                {review.imported > 0 && (
+                  <label className="flex items-center gap-2 text-sm">
+                    <Checkbox
+                      name="reviewed"
+                      disabled={fetcher.isPending}
+                      isChecked={!!review.reviewed}
+                      onCheckedChange={(checked) =>
+                        setReview({ ...review, reviewed: checked === true })
+                      }
+                    />
+                    <Trans>I reviewed the account and transactions</Trans>
+                  </label>
+                )}
               </VStack>
             )}
           </DrawerBody>
@@ -279,7 +294,8 @@ export default function ImportBankStatementRoute() {
                 !banks.length ||
                 !file ||
                 reading ||
-                review?.imported === 0
+                fetcher.isPending ||
+                (!!review && !review.reviewed)
               }
             >
               {review ? t`Import Statement` : t`Preview`}

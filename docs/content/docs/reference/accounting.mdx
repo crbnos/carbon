@@ -88,10 +88,11 @@ In **Accounting → Banking → Bank Accounts**, create a register for each comp
 1. Enter the **Opening Statement Date** and **Opening Statement Balance** from the last statement you have already reconciled. For a credit card, enter an amount you owe as a negative balance. Check the account and opening figures before you import. Activity locks these fields.
 2. Select **Import Statement** and choose the register. Upload a CSV, OFX, QFX, QBO, camt.053, BAI2 or MT940 file for one account. A file can contain up to 5,000 transactions and be up to 2 MB.
 3. For CSV, map the columns and check **Date Format** and **Positive Amounts**. Choose **Withdrawals or charges** if a positive amount on the file means money out. With **YYYY-MM-DD**, enter March 4 as `2026-03-04`.
-4. Select **Preview**. Check the account, the first new dates and amounts, and the counts of new and skipped transactions. A last-four match alone cannot identify an account with certainty. Select **Import Statement**.
-5. In **Bank Reconciliations**, start a reconciliation with the statement date and ending balance. For the first reconciliation on existing books, use **Select Outstanding Opening Items** to carry forward all checks and deposits still outstanding on the opening date. The selection must explain the entire opening difference. Carbon uses the original postings.
-6. Select matching bank and ledger lines, then **Match Selected**. One deposit can match several receipts. To correct a match, open **Matched Groups** and select **Unmatch**.
-7. When every bank line is matched and both differences are zero, select **Complete Reconciliation**. Carbon opens **Matched Groups** for review and locks the matches.
+4. Select **Preview**. Check the account, the first new dates and amounts, and the counts of new and skipped transactions. A last-four match alone cannot identify an account with certainty.
+5. Check **I reviewed the account and transactions**, then select **Import Statement**. **Back** clears your confirmation.
+6. In **Bank Reconciliations**, start a reconciliation with the statement date and ending balance. For the first reconciliation on existing books, use **Select Outstanding Opening Items** to carry forward all checks and deposits still outstanding on the opening date. The selection must explain the entire opening difference. Carbon uses the original postings.
+7. Select matching bank and ledger lines, then **Match Selected**. One deposit can match several receipts. To correct a match, open **Matched Groups** and select **Unmatch**.
+8. When every bank line is matched and both differences are zero, select **Complete Reconciliation**. Carbon opens **Matched Groups** for review and locks the matches.
 
 Export only posted transactions. Carbon rejects the entire CSV if its `Status` column contains `Pending`, regardless of capitalization. If your bank uses other labels, filter the export before uploading it.
 

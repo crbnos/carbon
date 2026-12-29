@@ -71,6 +71,16 @@ test.describe("accounting.activation", () => {
         "First new transactions",
         new RegExp(String(amount))
       );
+      const commit = page.getByRole("button", {
+        name: "Import Statement",
+        exact: true
+      });
+      await expect(commit).toBeDisabled();
+      await page
+        .getByRole("checkbox", {
+          name: "I reviewed the account and transactions"
+        })
+        .check();
       await dialog.press("Import Statement", { saves: true });
       await ui.sees("Operating");
     };
@@ -96,6 +106,8 @@ test.describe("accounting.activation", () => {
     await deposit.click();
     await ui.press("Carry Forward (1)", { saves: true });
     await ui.press("Close");
+    // The opening picker and the unmatched tab briefly show the same deposit.
+    await ui.sees("Select Outstanding Opening Items");
     const transaction = page.getByRole("checkbox", {
       name: /Select Transaction/
     });
