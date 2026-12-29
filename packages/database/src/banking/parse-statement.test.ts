@@ -172,6 +172,30 @@ describe("parseCsvStatement", () => {
     ).toThrow(/duplicate.*amount/i);
   });
 
+  it.each(["Pending", "PENDING", "pending", " pEnDiNg "])(
+    "refuses the entire CSV when a later row has status %s",
+    (status) => {
+      const parse = (value: string) =>
+        parseCsvStatement(
+          `Bank export\nDate,Amount, STATUS ,Memo\n12/28/2026,5,Posted,Pending\n12/29/2026,10.22,"${value}",Deposit`,
+          {
+            currencyCode: "USD",
+            mapping: {
+              skipRows: 1,
+              dateColumn: "Date",
+              amountColumn: "Amount",
+              descriptionColumn: "Memo"
+            }
+          }
+        );
+      expect(() => parse(status)).toThrow(/CSV row 4.*pending/i);
+      expect(parse("Booked").lines).toMatchObject([
+        { amount: 5, memo: "Pending" },
+        { amount: 10.22, memo: "Deposit" }
+      ]);
+    }
+  );
+
   it.each([
     "Date,Value,Account\n2026-10-01,2,0010\n2026-10-01,3,0020",
     "Date,Value,Account\n2026-10-01,1,200,0010",
@@ -449,11 +473,20 @@ describe("parseOfxStatement", () => {
     statement(credit(5).replace("</TRNAMT>", "")),
     statement(credit(5)).replaceAll(/<\/?BANKTRANLIST>/g, ""),
     statement(credit(5).replace("0007", "&unknown;")),
-    statement(credit(5) + "<STMTTRNP><TRNAMT>100</TRNAMT></STMTTRNP>"),
     "<!DOCTYPE OFX>" + statement(credit(5))
-  ])("refuses incomplete, unbooked or unsafe OFX documents", (xml) => {
+  ])("refuses incomplete or unsafe OFX documents", (xml) => {
     expect(() => parseOfxStatement(xml)).toThrow();
   });
+
+  it.each(["STMTTRNP", "BANKTRANLISTP"])(
+    "explains the pending %s entry instead of returning only posted OFX transactions",
+    (tag) => {
+      const pending = `<${tag}><TRNAMT>100</TRNAMT></${tag}>`;
+      expect(() => parseOfxStatement(statement(credit(5) + pending))).toThrow(
+        /Pending OFX.*booked/
+      );
+    }
+  );
 
   it("keeps legacy SGML leaf text without reading embedded transactions", () => {
     const item = "<STMTTRN><DTPOSTED>20261005<TRNAMT>5<NAME>A & B</STMTTRN>";

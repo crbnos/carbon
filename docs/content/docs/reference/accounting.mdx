@@ -93,6 +93,8 @@ In **Accounting → Banking → Bank Accounts**, create a register for each comp
 6. Select matching bank and ledger lines, then **Match Selected**. One deposit can match several receipts. To correct a match, open **Matched Groups** and select **Unmatch**.
 7. When every bank line is matched and both differences are zero, select **Complete Reconciliation**. Carbon opens **Matched Groups** for review and locks the matches.
 
+Export only posted transactions. Carbon rejects the entire CSV if its `Status` column contains `Pending`, regardless of capitalization. If your bank uses other labels, filter the export before uploading it.
+
 ### Correct an opening selection
 
 Before you complete the first reconciliation, users with Full access can change the outstanding checks and deposits on existing books. Open **Select Outstanding Opening Items**. Under **Previously Selected**, clear the wrong line. Check the reference in **Opening Ledger**, select the correct line and choose **Save Selection**. The full selection must balance. Carbon keeps matched items, items posted at activation and the original journal entries.

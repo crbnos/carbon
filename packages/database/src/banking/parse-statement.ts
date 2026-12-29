@@ -471,7 +471,7 @@ function splitCsvRows(content: string): string[][] {
 
 /**
  * Read a CSV using named columns or zero-based indexes and report skipped rows.
- * @throws If the layout, mapping or statement identifiers are inconsistent.
+ * @throws If the layout, mapping or statement identifiers are inconsistent or a row is pending.
  */
 export function parseCsvStatement(
   content: string,
@@ -539,6 +539,7 @@ export function parseCsvStatement(
   const externalIdIdx = col(options.mapping.externalIdColumn);
   const currencyIdx = col(options.mapping.currencyColumn);
   const accountIdx = col(options.mapping.accountNumberColumn);
+  const statusIdx = normalizedHeaders.includes("status") ? col("Status") : -1;
   if (options.accountNumber && accountIdx < 0) {
     throw new Error("Map the CSV account number to verify the destination");
   }
@@ -557,6 +558,11 @@ export function parseCsvStatement(
     if (cells.length !== rows[0]!.length) {
       throw new Error(
         `CSV row ${rowNumber} has an unexpected number of columns`
+      );
+    }
+    if (normalizeText(cells[statusIdx]) === "pending") {
+      throw new Error(
+        `CSV row ${rowNumber} is pending. Export only booked transactions and try again.`
       );
     }
     if (accountIdx >= 0) {
@@ -673,6 +679,7 @@ function statementXml(content: string, entry: "Ntry" | "STMTTRN") {
   const scopes: Record<string, string>[] = [];
   let namespace: string | undefined;
   let count = 0;
+  let pending = false;
   const parser = new XMLParser({
     ignoreAttributes: false,
     ignoreDeclaration: true,
@@ -700,8 +707,7 @@ function statementXml(content: string, entry: "Ntry" | "STMTTRN") {
         if (depth === (fragment ? 2 : 1)) namespace = uri;
         if (uri !== namespace) throw new Error("Mixed statement namespaces");
       }
-      if (name === "STMTTRNP" || name === "BANKTRANLISTP")
-        throw new Error("Pending OFX transactions");
+      if (name === "STMTTRNP" || name === "BANKTRANLISTP") pending = true;
       if (name === entry) count++;
       return name;
     }
@@ -713,6 +719,10 @@ function statementXml(content: string, entry: "Ntry" | "STMTTRN") {
   } catch {
     throw new Error("Invalid or incomplete bank statement XML.");
   }
+  if (pending)
+    throw new Error(
+      "Pending OFX transactions found. Export only booked transactions and try again."
+    );
   return {
     root: fragment ? root.FRAGMENT![0]! : root,
     entries(parent: XmlNode) {
@@ -755,7 +765,7 @@ function ofxXml(content: string) {
 
 /**
  * Read a single OFX, QFX or QBO statement, including legacy SGML exports.
- * @throws If the file is incomplete, includes corrections or conflicts with the register.
+ * @throws If the file is incomplete, includes pending transactions or corrections, or conflicts with the register.
  */
 export function parseOfxStatement(
   content: string,
