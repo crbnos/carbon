@@ -4,6 +4,7 @@
 
 // OAuth 2.0 authorization-server rules shared by `/register` and `/authorize`.
 
+import type { AuthSession } from "@carbon/auth";
 import { type Claims, holdsGate, Permissions } from "@carbon/database/access";
 
 // The only scope the MCP resource advertises (`/.well-known/oauth-protected-resource`).
@@ -70,6 +71,22 @@ export function supportedScope(scope: string | null | undefined) {
     .split(/\s+/)
     .filter((s) => SUPPORTED_SCOPES.has(s));
   return granted.length > 0 ? [...new Set(granted)].join(" ") : null;
+}
+
+/**
+ * Whether the session may authorize a connector for the company. The token acts
+ * there, and an SSO session's second factor counts in the active company only.
+ */
+export function mayConsentIn(
+  companyId: string,
+  activeCompanyId: string,
+  session: Pick<AuthSession, "ssoCompanyId" | "mfaVerified"> | null
+): boolean {
+  return (
+    companyId === activeCompanyId ||
+    !session?.ssoCompanyId ||
+    session.mfaVerified === true
+  );
 }
 
 /**

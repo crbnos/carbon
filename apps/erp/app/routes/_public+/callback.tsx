@@ -390,17 +390,16 @@ export async function action({ request }: ActionFunctionArgs) {
       .maybeSingle();
     authSession.companyId = ssoCompanyId;
     authSession.companyGroupId = ssoCompany.data?.companyGroupId ?? "";
+    // The IdP owns MFA in this company (`ssoOwnsMfa`), including controlled
+    // environments (user decision — attestation shifts to the IdP policy).
     authSession.ssoProviderId = ssoProviderId;
+    authSession.ssoCompanyId = ssoCompanyId;
 
     await new AccountLockout({ redis }).reset(authSession.email);
     await new AccountLockout({
       redis,
       prefix: SIGN_IN_CODE_LOCKOUT_PREFIX
     }).reset(authSession.email);
-
-    // The IdP owns MFA for SSO sessions, including controlled environments
-    // (user decision — attestation shifts to the IdP policy).
-    authSession.mfaVerified = true;
 
     const ssoSessionCookie = await setAuthSession(request, { authSession });
     return redirect(redirectTo || path.to.authenticatedRoot, {

@@ -3,6 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import type { AuthSession } from "@carbon/auth";
+import { ssoOwnsMfa } from "@carbon/auth/sso-session";
 
 export const PANEL_SESSION_TTL_SECONDS = 12 * 60 * 60;
 
@@ -12,7 +13,8 @@ export type PanelSession = {
   companyGroupId: string;
   email: string;
   mfaVerified?: boolean;
-  ssoProviderId?: string;
+  /** Set on an SSO sign-in, where the identity provider owns MFA. */
+  ssoCompanyId?: string;
   /** Start of the source ERP session; the absolute cap counts from it. */
   createdAt: number;
   lastActiveAt: number;
@@ -29,8 +31,8 @@ export function panelSessionFromAuthSession(
     companyGroupId: authSession.companyGroupId,
     email: authSession.email,
     ...(authSession.mfaVerified ? { mfaVerified: true } : {}),
-    ...(authSession.ssoProviderId
-      ? { ssoProviderId: authSession.ssoProviderId }
+    ...(authSession.ssoCompanyId
+      ? { ssoCompanyId: authSession.ssoCompanyId }
       : {}),
     createdAt: authSession.createdAt ?? now,
     lastActiveAt: now
@@ -85,10 +87,14 @@ export function panelCompanyChoices(
 
 /**
  * The cookie session's policy: in a controlled environment the absolute cap
- * and idle lock; everywhere, a TOTP factor enrolled after minting.
+ * and idle lock; everywhere, a TOTP factor enrolled after minting, or one an
+ * SSO session has not answered outside its connection's company.
  */
 export function panelSessionRefusal(
-  session: Pick<PanelSession, "createdAt" | "lastActiveAt" | "mfaVerified">,
+  session: Pick<
+    PanelSession,
+    "createdAt" | "lastActiveAt" | "mfaVerified" | "companyId" | "ssoCompanyId"
+  >,
   now: number,
   policy: {
     controlled: boolean;
@@ -103,7 +109,13 @@ export function panelSessionRefusal(
   if (policy.controlled && now - session.lastActiveAt > policy.idleLockMs) {
     return "idle";
   }
-  if (!session.mfaVerified && policy.hasVerifiedTotpFactor) return "mfa";
+  if (
+    !session.mfaVerified &&
+    !ssoOwnsMfa(session) &&
+    policy.hasVerifiedTotpFactor
+  ) {
+    return "mfa";
+  }
   return null;
 }
 

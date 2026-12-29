@@ -96,9 +96,16 @@ async function loadPanelSession(token: string): Promise<PanelSession | null> {
   try {
     const session = JSON.parse(raw) as Partial<PanelSession> & {
       accessToken?: string;
+      ssoProviderId?: string;
     };
-    // An entry carrying a Supabase token or lacking identity is invalid.
-    if (session.accessToken || !session.userId || !session.createdAt) {
+    // An entry carrying a Supabase token, lacking identity, or from an SSO
+    // sign-in that names no company (`ssoCompanyId`) is invalid.
+    if (
+      session.accessToken ||
+      session.ssoProviderId ||
+      !session.userId ||
+      !session.createdAt
+    ) {
       await redis.del(keyFor(token));
       return null;
     }
@@ -201,7 +208,7 @@ async function panelCaller(
     /** Always an employee: the panel refuses every other role. */
     role: "employee";
     /** Set on an SSO sign-in, where the identity provider owns MFA. */
-    ssoProviderId?: string;
+    ssoCompanyId?: string;
   }
 > {
   const token = panelSessionTokenFromRequest(request);
@@ -249,7 +256,7 @@ async function panelCaller(
     email,
     userId,
     sessionUserId: userId,
-    ssoProviderId: session.ssoProviderId,
+    ssoCompanyId: session.ssoCompanyId,
     consoleMode: false,
     caller: "session",
     permissions: myClaims.permissions,

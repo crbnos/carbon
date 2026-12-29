@@ -30,6 +30,7 @@ import type { AuthSession, Result } from "../types";
 import { authCookieName, getCookieDomain } from "../utils/cookie";
 import { getCurrentPath, makeRedirectToFromHere } from "../utils/http";
 import { path } from "../utils/path";
+import { ssoOwnsMfa } from "../utils/sso-session";
 import {
   logAuthEvent,
   makeAuthSession,
@@ -482,6 +483,12 @@ export async function requireAuthSession(
     onFailRedirectTo
   });
 
+  // An SSO session from before `ssoCompanyId` cannot say where its IdP owns
+  // MFA: sign in again.
+  if (authSession.ssoProviderId && !authSession.ssoCompanyId) {
+    throw await destroyAuthSession(request);
+  }
+
   const isValidSession = verify ? await verifyAuthSession(authSession) : true;
 
   if (!isValidSession || isExpiringSoon(authSession.expiresAt)) {
@@ -506,9 +513,11 @@ export async function requireAuthSession(
   // Active MFA re-check: a session minted before the user enrolled a TOTP
   // factor (or on another device) is not trusted just because it exists —
   // send it through the challenge. Sessions issued after a passed challenge
-  // carry `mfaVerified` and skip the lookup's Redis/GoTrue cost entirely.
+  // carry `mfaVerified` and skip the lookup's Redis/GoTrue cost entirely. An
+  // SSO session skips it in its connection's company only.
   if (
     !authSession.mfaVerified &&
+    !ssoOwnsMfa(authSession) &&
     (await userHasVerifiedTotpFactor(authSession.userId))
   ) {
     throw redirect(`${path.to.mfa}?${makeRedirectToFromHere(request)}`);
@@ -538,6 +547,7 @@ export async function refreshAuthSession(
   }
   if (refreshedAuthSession && authSession?.ssoProviderId) {
     refreshedAuthSession.ssoProviderId = authSession.ssoProviderId;
+    refreshedAuthSession.ssoCompanyId = authSession.ssoCompanyId;
   }
   // Preserve session age + last-activity across a silent token refresh — a
   // refresh is neither a re-auth nor user activity, so it must not reset the

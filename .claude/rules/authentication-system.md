@@ -32,7 +32,7 @@ cd tests && pnpm exec vitest list integration/platform/oauth-consent integration
 
 ## Rules no test proves yet
 
-- A required MFA enrollment is a blocking screen in the ERP and MES shells, for the active company only; console and SSO sessions are exempt (`MfaEnrollmentRequired`).
+- A required MFA enrollment is a blocking screen in the ERP and MES shells, for the active company only; console sessions are exempt, and SSO sessions in their connection's company (`MfaEnrollmentRequired`).
 - `verifyAuthSession` caches only an accepted token, for 60 seconds.
 - `sendMfaRequiredEmails` sends only on the off-to-on change, and never under `CONTROLLED_ENVIRONMENT`.
 - `users_with_verified_mfa` answers nothing unless the company requires MFA.
@@ -55,7 +55,7 @@ cd tests && pnpm exec vitest list integration/platform/oauth-consent integration
 - Cookie names per deployment — `authCookieName` adds `AUTH_COOKIE_SUFFIX` to the auth cookies. EU sets `eu`, because US and EU share `DOMAIN`.
 - Session — the `carbon` cookie, 7 days, refreshed within 10 minutes of expiry. One refresh per token is shared through Redis.
 - MFA / TOTP — Supabase TOTP factors, checked in app code because sign-in runs through the service role. Enrolled users finish at `/mfa` (`completeMfaChallenge`). `CONTROLLED_ENVIRONMENT` forces `requireMfa` on. Enrollment UI: `packages/account/src/ui/TotpEnrollment.tsx`.
-- SSO — Enterprise with `sso` in `AUTH_PROVIDERS` (`isSsoEnabled`). A domain routes SSO only once verified by DNS; the first company to verify it wins. The verified owner controls identity for that domain across the instance. The IdP owns MFA.
+- SSO — Enterprise with `sso` in `AUTH_PROVIDERS` (`isSsoEnabled`). A domain routes SSO only once verified by DNS; the first company to verify it wins. The verified owner controls identity for that domain across the instance. The IdP owns MFA in the connection's company only (`ssoOwnsMfa`); a person's other companies ask for their own.
 - API key — stored only as `hashApiKey`. Its record is cached 30 seconds, and a grant write or revoke clears it. Cloud companies also share a per-minute total.
 - OAuth token — the MCP remote connector's credential. It carries no permissions; each request re-checks the user's live claims in the token's company.
 - CSRF and CSP — the strict Content-Security-Policy is sent as `Content-Security-Policy-Report-Only`, so it blocks nothing yet (`setStrictContentSecurityPolicy`). React Router checks the origin only on document and `.data` actions, never on a resource route: every `api+` action relies on `securityMiddleware` alone.

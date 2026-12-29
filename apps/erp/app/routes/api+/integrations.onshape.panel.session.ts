@@ -43,7 +43,7 @@ export async function action({ request }: ActionFunctionArgs) {
 
 /** Moves the panel to another company and answers the new token. */
 async function switchCompany(request: Request) {
-  const { client, companyId, userId, email, ssoProviderId } =
+  const { client, companyId, userId, email, ssoCompanyId } =
     await authorizePanel(request);
   const token = panelSessionTokenFromRequest(request);
 
@@ -83,7 +83,7 @@ async function switchCompany(request: Request) {
     companyId: target.id,
     userId,
     email,
-    ssoProviderId
+    ssoCompanyId
   });
   if (gate !== "open") {
     logger.warning(

@@ -22,6 +22,7 @@ import {
   requireAuthSession,
   updateCompanySession
 } from "@carbon/auth/session.server";
+import { ssoOwnsMfa } from "@carbon/auth/sso-session";
 import { getUserClaims } from "@carbon/auth/users.server";
 import { Permissions } from "@carbon/database/access";
 import { withEmailDelivery } from "@carbon/ee";
@@ -396,9 +397,9 @@ export async function loader({ request }: LoaderFunctionArgs) {
   // non-privileged accounts), so a company cannot switch it back off.
   const mfaRequired =
     CONTROLLED_ENVIRONMENT || companySettings.data?.requireMfa === true;
-  // SSO sessions trust the IdP for MFA in all environments, including
+  // In its connection's company an SSO session trusts the IdP for MFA, including
   // controlled — user decision: attestation is delegated to the IdP policy.
-  const ssoMfaExempt = Boolean(authSession.ssoProviderId);
+  const ssoMfaExempt = ssoOwnsMfa(authSession);
   // Redis-cached + memoized per read; only queried when it could gate.
   const mfaEnrolled =
     mfaRequired && !ssoMfaExempt

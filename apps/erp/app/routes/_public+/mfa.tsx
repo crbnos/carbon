@@ -12,6 +12,7 @@ import {
   getAuthSession,
   getPendingMfaSession
 } from "@carbon/auth/session.server";
+import { ssoOwnsMfa } from "@carbon/auth/sso-session";
 import {
   Hidden,
   InputOTP,
@@ -65,6 +66,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   // already-verified session (or one with no factor) has nothing to prove.
   if (
     authSession.mfaVerified ||
+    ssoOwnsMfa(authSession) ||
     !(await userHasVerifiedTotpFactor(authSession.userId))
   ) {
     throw redirect(path.to.authenticatedRoot);

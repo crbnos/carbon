@@ -4,6 +4,7 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
+import { getAuthSession } from "@carbon/auth/session.server";
 import { getUserClaims } from "@carbon/auth/users.server";
 import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
@@ -16,6 +17,7 @@ import { z } from "zod";
 import {
   companiesToAuthorize,
   isRegisteredRedirectUri,
+  mayConsentIn,
   supportedScope
 } from "~/services/oauth.server";
 
@@ -35,11 +37,16 @@ async function authorizeConsent(request: Request) {
       status: 403
     });
   }
-  return auth;
+  const { client, companyId, userId } = auth;
+  const session = await getAuthSession(request);
+  const isOffered = (membership: { companyId: string }) =>
+    mayConsentIn(membership.companyId, companyId, session);
+  return { client, companyId, userId, isOffered };
 }
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId, userId } = await authorizeConsent(request);
+  const { client, companyId, userId, isOffered } =
+    await authorizeConsent(request);
 
   const userCompanies = await client
     .from("userToCompany")
@@ -49,8 +56,9 @@ export async function loader({ request }: LoaderFunctionArgs) {
   // Claims are one company each; `getUserClaims` reads one field of the
   // user's cached hash, so one read per membership is cheap and bounded.
   const companies = (
-    await companiesToAuthorize(userCompanies.data ?? [], (id) =>
-      getUserClaims(userId, id)
+    await companiesToAuthorize(
+      (userCompanies.data ?? []).filter(isOffered),
+      (id) => getUserClaims(userId, id)
     )
   ).map((uc) => ({
     id: uc.companyId,
@@ -97,7 +105,7 @@ const formValidator = z.object({
 });
 
 export async function action({ request }: ActionFunctionArgs) {
-  const { client, userId } = await authorizeConsent(request);
+  const { client, userId, isOffered } = await authorizeConsent(request);
 
   const validation = await validator(formValidator).validate(
     await request.formData()
@@ -146,7 +154,7 @@ export async function action({ request }: ActionFunctionArgs) {
     .single();
 
   const authorizable = await companiesToAuthorize(
-    membership.data ? [membership.data] : [],
+    membership.data && isOffered(membership.data) ? [membership.data] : [],
     (id) => getUserClaims(userId, id)
   );
 

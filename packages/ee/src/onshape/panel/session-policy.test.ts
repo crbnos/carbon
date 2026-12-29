@@ -54,7 +54,7 @@ describe("panelSessionForCompany", () => {
       companyGroupId: "group-1",
       email: "someone@example.com",
       mfaVerified: true,
-      ssoProviderId: "provider-1",
+      ssoCompanyId: "company-1",
       createdAt: NOW - 2 * HOUR,
       lastActiveAt: NOW - HOUR
     };
@@ -70,7 +70,7 @@ describe("panelSessionForCompany", () => {
       companyGroupId: "group-2",
       email: "someone@example.com",
       mfaVerified: true,
-      ssoProviderId: "provider-1",
+      ssoCompanyId: "company-1",
       createdAt: NOW - 2 * HOUR,
       lastActiveAt: NOW
     });
@@ -111,7 +111,8 @@ describe("panelSessionRefusal", () => {
   const fresh = {
     createdAt: NOW - 2 * HOUR,
     lastActiveAt: NOW - 60 * 1000,
-    mfaVerified: true
+    mfaVerified: true,
+    companyId: "company-1"
   };
 
   it("lets a fresh session continue", () => {
@@ -146,6 +147,31 @@ describe("panelSessionRefusal", () => {
     expect(
       panelSessionRefusal(unverified, NOW, { ...policy, controlled: false })
     ).toBeNull();
+  });
+});
+
+describe("panelSessionRefusal of an SSO session", () => {
+  it.each([
+    ["company-1", null],
+    ["company-2", "mfa"]
+  ])("in %s answers %s to an enrolled person", (companyId, refusal) => {
+    expect(
+      panelSessionRefusal(
+        {
+          companyId,
+          ssoCompanyId: "company-1",
+          createdAt: NOW,
+          lastActiveAt: NOW
+        },
+        NOW,
+        {
+          controlled: false,
+          absoluteMaxMs: 12 * HOUR,
+          idleLockMs: HOUR,
+          hasVerifiedTotpFactor: true
+        }
+      )
+    ).toBe(refusal);
   });
 });
 
