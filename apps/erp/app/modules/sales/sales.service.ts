@@ -27409,18 +27409,29 @@ export async function restoreBillingRowAfterVoid(
 type DeliveryScheduleFrequency =
   Database["public"]["Enums"]["deliveryScheduleFrequency"];
 
-/** The schedules of one sales order; their lines carry `deliveryScheduleId`. */
+/**
+ * The schedules of one sales order; their lines carry `deliveryScheduleId`.
+ * A schedule whose lines were all deleted one by one is left out.
+ */
 export async function getSalesOrderDeliverySchedules(
   client: SupabaseClient<Database>,
   companyId: string,
   salesOrderId: string
 ) {
-  return client
+  const result = await client
     .from("salesOrderDeliverySchedule")
-    .select("id, frequency, startDate, endDate")
+    .select("id, frequency, startDate, endDate, salesOrderLine!inner(id)")
     .eq("salesOrderId", salesOrderId)
     .eq("companyId", companyId)
+    .limit(1, { referencedTable: "salesOrderLine" })
     .order("startDate");
+  if (result.error) return { data: null, error: result.error };
+  return {
+    data: result.data.map(
+      ({ salesOrderLine: _lines, ...schedule }) => schedule
+    ),
+    error: null
+  };
 }
 
 /**

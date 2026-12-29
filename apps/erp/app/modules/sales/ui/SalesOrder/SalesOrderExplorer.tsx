@@ -359,18 +359,24 @@ export default function SalesOrderExplorer() {
                       schedule={schedulesById.get(entry.scheduleId)}
                       lines={entry.lines}
                     />
-                    {entry.lines.map((line, index) => (
-                      <SalesOrderLineItem
-                        key={line.id}
-                        line={line}
-                        hasJob={lineIdsWithJobs.has(line.id!)}
-                        delivery={{
-                          number: index + 1,
-                          count: entry.lines.length
-                        }}
-                        {...lineItemProps}
-                      />
-                    ))}
+                    {/* The rule on the left ties the deliveries to their header. */}
+                    <VStack
+                      spacing={0}
+                      className="w-full border-l-2 border-muted-foreground/30"
+                    >
+                      {entry.lines.map((line, index) => (
+                        <SalesOrderLineItem
+                          key={line.id}
+                          line={line}
+                          hasJob={lineIdsWithJobs.has(line.id!)}
+                          delivery={{
+                            number: index + 1,
+                            count: entry.lines.length
+                          }}
+                          {...lineItemProps}
+                        />
+                      ))}
+                    </VStack>
                   </VStack>
                 )
               )
@@ -516,7 +522,7 @@ function DeliveryScheduleHeader({
         <span className="tabular-nums line-clamp-1">
           {firstDate} – {lastDate}
         </span>
-        <span className="tabular-nums line-clamp-1">
+        <span className="tabular-nums">
           <Trans>
             {totalText} total · {shippedText} shipped · {remainingText}{" "}
             remaining
@@ -715,12 +721,13 @@ function SalesOrderLineItem({
                 </span>
               )}
               {delivery && (
+                // The date first: a narrow explorer cuts the end off.
                 <span className="text-muted-foreground text-xs tabular-nums line-clamp-1">
+                  {line.promisedDate &&
+                    `${formatDate(line.promisedDate, undefined, locale)} · `}
                   <Trans>
                     Delivery {deliveryNumber} of {deliveryCount}
                   </Trans>
-                  {line.promisedDate &&
-                    ` · ${formatDate(line.promisedDate, undefined, locale)}`}
                 </span>
               )}
             </VStack>
