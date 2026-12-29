@@ -41,6 +41,7 @@ import {
   usePermissions,
   useUrlParams
 } from "~/hooks";
+import type { InventoryReconciliationEligibility } from "~/modules/inventory/inventory.service";
 import type {
   InventoryTieOutRow,
   InventoryValuationRow
@@ -53,6 +54,9 @@ type InventoryValuationWorkbenchProps = {
   // The tie-out query failed — distinct from "accounting disabled" (null).
   tieOutError?: boolean;
   asOfDate: string;
+  companyToday: string;
+  reconciliationEligibility: InventoryReconciliationEligibility | null;
+  reconciliationEligibilityError?: boolean;
   groupBy: "location" | "item";
   locationId: string | null;
   locations: { id: string; name: string }[];
@@ -94,6 +98,9 @@ export function InventoryValuationWorkbench({
   tieOut,
   tieOutError,
   asOfDate,
+  companyToday,
+  reconciliationEligibility,
+  reconciliationEligibilityError,
   groupBy,
   locationId,
   locations
@@ -115,7 +122,8 @@ export function InventoryValuationWorkbench({
   );
   const quantity = useCallback((n: number) => Number(n).toLocaleString(), []);
 
-  const isDated = asOfDate < new Date().toISOString().slice(0, 10);
+  const isDated = asOfDate < companyToday;
+  const isFuture = asOfDate > companyToday;
 
   const grandTotal = useMemo(
     () => rows.reduce((acc, r) => acc + Number(r.totalValue), 0),
@@ -571,24 +579,69 @@ export function InventoryValuationWorkbench({
                   {money(tieOutTotal.variance)}
                 </span>
               </div>
+              {reconciliationEligibilityError ? (
+                <div className="rounded-md border border-border bg-muted/50 p-2.5 text-xs text-muted-foreground flex items-start gap-2">
+                  <LuTriangleAlert className="size-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                  <span>
+                    <Trans>
+                      Reconciliation eligibility could not be verified. Refresh
+                      and try again.
+                    </Trans>
+                  </span>
+                </div>
+              ) : reconciliationEligibility &&
+                !reconciliationEligibility.allowed ? (
+                <div className="rounded-md border border-border bg-muted/50 p-2.5 text-xs text-muted-foreground flex flex-col gap-1.5">
+                  <div className="flex items-start gap-2">
+                    <LuTriangleAlert className="size-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                    <span>{reconciliationEligibility.reason}</span>
+                  </div>
+                  {reconciliationEligibility.existingDraftJournalId ? (
+                    <Hyperlink
+                      to={path.to.journalEntry(
+                        reconciliationEligibility.existingDraftJournalId
+                      )}
+                      className="text-xs pl-6"
+                    >
+                      <Trans>
+                        Open draft{" "}
+                        {reconciliationEligibility.existingDraftJournalEntryId}
+                      </Trans>
+                    </Hyperlink>
+                  ) : null}
+                </div>
+              ) : null}
               {hasVariance &&
               permissions.has(Permissions.Accounting.JournalEntries.Create) ? (
-                <reconcileFetcher.Form
-                  method="post"
-                  action={path.to.inventoryValuationReconcile}
-                >
-                  <input type="hidden" name="asOfDate" value={asOfDate} />
+                reconciliationEligibility?.allowed &&
+                !reconciliationEligibilityError ? (
+                  <reconcileFetcher.Form
+                    method="post"
+                    action={path.to.inventoryValuationReconcile}
+                  >
+                    <input type="hidden" name="asOfDate" value={asOfDate} />
+                    <Button
+                      type="submit"
+                      variant="secondary"
+                      className="w-full"
+                      leftIcon={<LuScale />}
+                      isLoading={reconcileFetcher.state !== "idle"}
+                      isDisabled={reconcileFetcher.state !== "idle"}
+                    >
+                      <Trans>Reconcile</Trans>
+                    </Button>
+                  </reconcileFetcher.Form>
+                ) : (
                   <Button
-                    type="submit"
+                    type="button"
                     variant="secondary"
                     className="w-full"
                     leftIcon={<LuScale />}
-                    isLoading={reconcileFetcher.state !== "idle"}
-                    isDisabled={reconcileFetcher.state !== "idle"}
+                    isDisabled
                   >
-                    <Trans>Reconcile</Trans>
+                    <Trans>Reconcile unavailable</Trans>
                   </Button>
-                </reconcileFetcher.Form>
+                )
               ) : null}
             </div>
           </PopoverContent>
@@ -670,7 +723,24 @@ export function InventoryValuationWorkbench({
           <LuInfo className="size-4 shrink-0" />
           <Trans>
             Values apply today's unit costs to historical quantities.
+            Reconciliation drafts are blocked for historical dates.
           </Trans>
+        </div>
+      ) : isFuture ? (
+        <div className="w-full flex items-center gap-2 px-4 py-2 text-sm text-muted-foreground border-b border-border">
+          <LuInfo className="size-4 shrink-0" />
+          <Trans>
+            Future dates cannot be reconciled. Select today's date to review and
+            draft an adjustment.
+          </Trans>
+        </div>
+      ) : reconciliationEligibility &&
+        !reconciliationEligibility.allowed &&
+        (reconciliationEligibility.code === "MISSING_COST_COVERAGE" ||
+          reconciliationEligibility.code === "STANDARD_COST_JOB_MISMATCH") ? (
+        <div className="w-full flex items-center gap-2 px-4 py-2 text-sm text-amber-700 dark:text-amber-300 border-b border-border">
+          <LuTriangleAlert className="size-4 shrink-0" />
+          <span>{reconciliationEligibility.reason}</span>
         </div>
       ) : null}
       <div className="flex-1 w-full">

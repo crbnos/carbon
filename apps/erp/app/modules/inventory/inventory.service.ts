@@ -739,6 +739,268 @@ export async function getInventoryValuationTieOut(
   });
 }
 
+export const INVENTORY_RECONCILIATION_VARIANCE_TOLERANCE = 0.005;
+
+export function inventoryReconciliationDescription(asOfDate: string): string {
+  return `Inventory subledger reconciliation as of ${asOfDate}`;
+}
+
+export type InventoryReconciliationBlockCode =
+  | "INVALID_AS_OF_DATE"
+  | "FUTURE_AS_OF_DATE"
+  | "HISTORICAL_VALUATION_UNVERIFIED"
+  | "MISSING_COST_COVERAGE"
+  | "STANDARD_COST_JOB_MISMATCH"
+  | "DUPLICATE_DRAFT";
+
+export type InventoryReconciliationEligibility =
+  | {
+      allowed: true;
+      companyToday: string;
+    }
+  | {
+      allowed: false;
+      code: InventoryReconciliationBlockCode;
+      reason: string;
+      companyToday: string;
+      uncoveredJobReceiptCount?: number;
+      uncoveredUnits?: number;
+      standardCostMismatchCount?: number;
+      existingDraftJournalId?: string;
+      existingDraftJournalEntryId?: string;
+    };
+
+function parseStrictCalendarDate(value: string): CalendarDate | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  try {
+    const parsed = parseDate(value);
+    return parsed.toString() === value ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function duplicateReconciliationDraftMessage(
+  asOfDate: string,
+  journalEntryId: string
+): string {
+  return `A draft inventory reconciliation journal (${journalEntryId}) already exists for ${asOfDate}. Review, post, or delete it before creating another.`;
+}
+
+/**
+ * Evaluates whether an inventory reconciliation draft may be created for
+ * `(companyId, asOfDate)` without reading journal records (safe under
+ * Reporting.View).
+ *
+ * Blocks:
+ * - invalid or non-YYYY-MM-DD dates,
+ * - future dates beyond the company's calendar today,
+ * - historical dates prior to company today (dated valuations currently apply
+ *   live unit costs to historical quantities),
+ * - post-cutover positive job receipts with uncovered units missing output
+ *   cost layers,
+ * - completed/closed Standard-cost jobs whose recorded output cost disagrees
+ *   with standard value.
+ */
+export async function getInventoryReconciliationEligibility(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  asOfDate: string
+): Promise<InventoryReconciliationEligibility> {
+  const timeZone = await getCompanyTimeZone(db, companyId);
+  const companyTodayDate = datetime.today(timeZone);
+  const companyToday = companyTodayDate.toString();
+
+  const parsedAsOfDate = parseStrictCalendarDate(asOfDate);
+  if (!parsedAsOfDate) {
+    return {
+      allowed: false,
+      code: "INVALID_AS_OF_DATE",
+      reason: `Invalid reconciliation date "${asOfDate}". Expected a valid YYYY-MM-DD calendar date.`,
+      companyToday
+    };
+  }
+
+  const dateComparison = parsedAsOfDate.compare(companyTodayDate);
+  if (dateComparison > 0) {
+    return {
+      allowed: false,
+      code: "FUTURE_AS_OF_DATE",
+      reason: `Inventory reconciliation cannot be dated in the future (${asOfDate} is after ${companyToday}).`,
+      companyToday
+    };
+  }
+  if (dateComparison < 0) {
+    return {
+      allowed: false,
+      code: "HISTORICAL_VALUATION_UNVERIFIED",
+      reason: `Historical inventory reconciliation as of ${asOfDate} is blocked because dated valuations apply current unit costs to historical quantities. Reconcile as of today (${companyToday}) instead.`,
+      companyToday
+    };
+  }
+
+  const settingsRow = await db
+    .selectFrom("companySettings")
+    .select("accountingCutoverDate")
+    .where("id", "=", companyId)
+    .executeTakeFirst();
+  const cutoverDate = settingsRow?.accountingCutoverDate ?? null;
+
+  const [uncoveredResult, standardMismatchResult] = await Promise.all([
+    sql<{ count: number; gap: string }>`
+      WITH movement AS (
+        SELECT
+          "documentId",
+          "itemId",
+          "projectId",
+          quantity::numeric AS units,
+          0::numeric AS covered
+        FROM "itemLedger"
+        WHERE "companyId" = ${companyId}
+          AND "documentType" = 'Job Receipt'
+          AND (${cutoverDate}::date IS NULL OR "postingDate" >= ${cutoverDate}::date)
+          AND "postingDate" <= ${asOfDate}::date
+        UNION ALL
+        SELECT
+          "documentId",
+          "itemId",
+          "projectId",
+          0::numeric AS units,
+          quantity::numeric AS covered
+        FROM "costLedger"
+        WHERE "companyId" = ${companyId}
+          AND "documentType" = 'Job Receipt'
+          AND "itemLedgerType" = 'Output'
+          AND "costLedgerType" = 'Direct Cost'
+          AND NOT adjustment
+          AND (${cutoverDate}::date IS NULL OR "postingDate" >= ${cutoverDate}::date)
+          AND "postingDate" <= ${asOfDate}::date
+      ),
+      gaps AS (
+        SELECT
+          "documentId",
+          "itemId",
+          "projectId",
+          SUM(units - covered) AS gap
+        FROM movement
+        GROUP BY "documentId", "itemId", "projectId"
+        HAVING SUM(units) > 0 AND SUM(units - covered) > ${EPSILON}
+      )
+      SELECT
+        COUNT(*)::int AS count,
+        COALESCE(SUM(gap), 0)::text AS gap
+      FROM gaps
+    `.execute(db),
+    sql<{ count: number }>`
+      WITH output_by_job AS (
+        SELECT
+          cl."documentId" AS "jobId",
+          cl."itemId"
+        FROM "costLedger" cl
+        INNER JOIN "job" j
+          ON j.id = cl."documentId"
+         AND j."companyId" = cl."companyId"
+        INNER JOIN "itemCost" ic
+          ON ic."itemId" = cl."itemId"
+         AND ic."companyId" = cl."companyId"
+        WHERE cl."companyId" = ${companyId}
+          AND cl."documentType" = 'Job Receipt'
+          AND cl."itemLedgerType" = 'Output'
+          AND cl."costLedgerType" = 'Direct Cost'
+          AND NOT cl.adjustment
+          AND (${cutoverDate}::date IS NULL OR cl."postingDate" >= ${cutoverDate}::date)
+          AND cl."postingDate" <= ${asOfDate}::date
+          AND j.status IN ('Completed', 'Closed')
+          AND NOT COALESCE(j."consumeToProject", false)
+          AND j."fixedAssetId" IS NULL
+          AND j."fixedAssetClassId" IS NULL
+          AND ic."costingMethod" = 'Standard'
+        GROUP BY cl."documentId", cl."itemId", ic."standardCost"
+        HAVING SUM(cl.quantity) > 0
+           AND ABS(SUM(cl.cost) - SUM(cl.quantity) * ic."standardCost") > ${INVENTORY_RECONCILIATION_VARIANCE_TOLERANCE}
+      )
+      SELECT COUNT(*)::int AS count
+      FROM output_by_job
+    `.execute(db)
+  ]);
+
+  const uncoveredCount = Number(uncoveredResult.rows[0]?.count ?? 0);
+  const uncoveredUnits = round(Number(uncoveredResult.rows[0]?.gap ?? 0));
+  if (uncoveredCount > 0) {
+    return {
+      allowed: false,
+      code: "MISSING_COST_COVERAGE",
+      reason: `Inventory reconciliation is blocked: ${uncoveredCount} job receipt${uncoveredCount === 1 ? "" : "s"} ha${uncoveredCount === 1 ? "s" : "ve"} ${uncoveredUnits} uncovered unit${uncoveredUnits === 1 ? "" : "s"} missing cost layers. Resolve production cost coverage before drafting an adjustment.`,
+      companyToday,
+      uncoveredJobReceiptCount: uncoveredCount,
+      uncoveredUnits
+    };
+  }
+
+  const standardMismatchCount = Number(
+    standardMismatchResult.rows[0]?.count ?? 0
+  );
+  if (standardMismatchCount > 0) {
+    return {
+      allowed: false,
+      code: "STANDARD_COST_JOB_MISMATCH",
+      reason: `Inventory reconciliation is blocked: ${standardMismatchCount} completed standard-cost job${standardMismatchCount === 1 ? "" : "s"} recorded output cost that differs from standard cost. Resolve production cost variances before drafting an adjustment.`,
+      companyToday,
+      standardCostMismatchCount: standardMismatchCount
+    };
+  }
+
+  return { allowed: true, companyToday };
+}
+
+/**
+ * Throws a `RuleError` when creating an inventory reconciliation draft for
+ * `(companyId, asOfDate)` is not allowed. Must be called before sequence
+ * allocation and rechecked inside the write transaction.
+ */
+export async function assertReconciliationAllowed(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  asOfDate: string
+): Promise<void> {
+  const eligibility = await getInventoryReconciliationEligibility(
+    db,
+    companyId,
+    asOfDate
+  );
+  if (!eligibility.allowed) {
+    throw new RuleError({ message: eligibility.reason });
+  }
+}
+
+/**
+ * Looks up an existing Draft inventory reconciliation journal for
+ * `(companyId, asOfDate)`. Only called from JournalEntries-gated operations.
+ */
+export async function findInventoryReconciliationDraft(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  asOfDate: string
+): Promise<{ id: string; journalEntryId: string; reason: string } | null> {
+  if (!parseStrictCalendarDate(asOfDate)) return null;
+  const row = await db
+    .selectFrom("journal")
+    .select(["id", "journalEntryId"])
+    .where("companyId", "=", companyId)
+    .where("status", "=", "Draft")
+    .where("sourceType", "=", "Manual")
+    .where("postingDate", "=", asOfDate)
+    .where("description", "=", inventoryReconciliationDescription(asOfDate))
+    .orderBy("createdAt", "desc")
+    .executeTakeFirst();
+  if (!row) return null;
+  return {
+    id: row.id,
+    journalEntryId: row.journalEntryId,
+    reason: duplicateReconciliationDraftMessage(asOfDate, row.journalEntryId)
+  };
+}
+
 // Draft adjusting journal that brings the GL inventory accounts to the
 // subledger valuation — the tie-out's Reconcile action (cutover path for
 // adjustments posted before GL posting existed). variance = subledger − GL,
@@ -756,49 +1018,118 @@ export async function getInventoryValuationTieOut(
  * inventory.
  */
 export async function createInventoryReconciliationJournal(
-  client: SupabaseClient<Database>,
+  _client: SupabaseClient<Database>,
   db: Kysely<KyselyDatabase>,
   companyId: string,
   args: { asOfDate: string; userId: string }
 ) {
-  const [tieOut, accountDefaults] = await Promise.all([
-    getInventoryValuationTieOut(client, companyId, args.asOfDate),
-    client
-      .from("accountDefault")
-      .select("inventoryAdjustmentVarianceAccount")
-      .eq("companyId", companyId)
-      .single()
-  ]);
-  if (tieOut.error) return tieOut;
-  if (accountDefaults.error) return accountDefaults;
-
-  const rows = (tieOut.data ?? []).filter(
-    (row) => Math.abs(Number(row.variance)) > 0.005
-  );
-  if (rows.length === 0) {
+  // Refuse invalid, future, historical, or unverified valuations before taking
+  // a lock or allocating a journal sequence.
+  try {
+    await assertReconciliationAllowed(db, companyId, args.asOfDate);
+  } catch (err) {
+    if (isServiceError(err)) {
+      return { data: null, error: err };
+    }
     return {
       data: null,
-      error: ruleError("Nothing to reconcile — variance is zero")
+      error: {
+        message:
+          err instanceof Error
+            ? err.message
+            : "Failed to validate inventory reconciliation eligibility"
+      }
     };
   }
 
-  const nextSequence = await settingsService.getNextSequence(
-    client,
-    "journalEntry",
-    companyId
-  );
-  if (nextSequence.error) return nextSequence;
-  const journalEntryId = nextSequence.data;
-
-  // Header + lines in one transaction — a partial failure must not leave an
-  // orphaned Draft header behind.
+  // Serialize reconciliation draft creation per company under an advisory
+  // transaction lock so concurrent submissions cannot create duplicate drafts
+  // or burn journal sequence numbers.
   try {
     const journalId = await db.transaction().execute(async (trx) => {
+      await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`inventory-reconciliation:${companyId}`}, 0))`.execute(
+        trx
+      );
+
+      // Recheck eligibility inside the locked transaction so concurrent
+      // production receipts or day boundaries cannot bypass the guard.
+      await assertReconciliationAllowed(trx, companyId, args.asOfDate);
+
+      const existingDraft = await trx
+        .selectFrom("journal")
+        .select(["id", "journalEntryId"])
+        .where("companyId", "=", companyId)
+        .where("status", "=", "Draft")
+        .where("sourceType", "=", "Manual")
+        .where("postingDate", "=", args.asOfDate)
+        .where(
+          "description",
+          "=",
+          inventoryReconciliationDescription(args.asOfDate)
+        )
+        .forUpdate()
+        .executeTakeFirst();
+      if (existingDraft) {
+        throw new ConflictError({
+          message: duplicateReconciliationDraftMessage(
+            args.asOfDate,
+            existingDraft.journalEntryId
+          )
+        });
+      }
+
+      const accountDefaults = await trx
+        .selectFrom("accountDefault")
+        .select("inventoryAdjustmentVarianceAccount")
+        .where("companyId", "=", companyId)
+        .executeTakeFirst();
+      if (!accountDefaults?.inventoryAdjustmentVarianceAccount) {
+        throw new RuleError({
+          message:
+            "Inventory adjustment variance account is not configured in account defaults."
+        });
+      }
+
+      const tieOutResult = await sql<{
+        accountKind: string;
+        accountId: string;
+        accountName: string | null;
+        subledgerValue: string | number;
+        glBalance: string | number;
+        variance: string | number;
+      }>`
+        SELECT
+          "accountKind",
+          "accountId",
+          "accountName",
+          "subledgerValue",
+          "glBalance",
+          "variance"
+        FROM get_inventory_tie_out(${companyId}, ${args.asOfDate}::date)
+      `.execute(trx);
+
+      const rows = tieOutResult.rows.filter(
+        (row) =>
+          Math.abs(Number(row.variance)) >
+          INVENTORY_RECONCILIATION_VARIANCE_TOLERANCE
+      );
+      if (rows.length === 0) {
+        throw new RuleError({
+          message: "Nothing to reconcile — variance is zero"
+        });
+      }
+
+      const journalEntryId = await sequence.getNextSequence(
+        trx,
+        "journalEntry",
+        companyId
+      );
+
       const journal = await trx
         .insertInto("journal")
         .values({
           journalEntryId,
-          description: `Inventory subledger reconciliation as of ${args.asOfDate}`,
+          description: inventoryReconciliationDescription(args.asOfDate),
           postingDate: args.asOfDate,
           sourceType: "Manual" as const,
           status: "Draft" as const,
@@ -812,21 +1143,20 @@ export async function createInventoryReconciliationJournal(
         .insertInto("journalLine")
         .values(
           rows.flatMap((row) => {
-            const variance = Number(row.variance);
+            const variance = round(Number(row.variance));
             const journalLineReference = crypto.randomUUID();
             return [
               {
                 journalId: journal.id,
                 accountId: row.accountId,
-                description: `Reconcile ${row.accountName} to subledger`,
+                description: `Reconcile ${row.accountName ?? row.accountId} to subledger`,
                 amount: variance,
                 journalLineReference,
                 companyId
               },
               {
                 journalId: journal.id,
-                accountId:
-                  accountDefaults.data.inventoryAdjustmentVarianceAccount,
+                accountId: accountDefaults.inventoryAdjustmentVarianceAccount,
                 description: "Inventory Adjustment",
                 amount: -variance,
                 journalLineReference,
@@ -841,6 +1171,9 @@ export async function createInventoryReconciliationJournal(
     });
     return { data: { journalId }, error: null };
   } catch (err) {
+    if (isServiceError(err)) {
+      return { data: null, error: err };
+    }
     return {
       data: null,
       error: {

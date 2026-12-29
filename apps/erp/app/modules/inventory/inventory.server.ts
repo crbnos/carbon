@@ -6061,12 +6061,47 @@ export const getInventoryValuationTieOut = defineServiceFn({
 });
 
 /**
+ * Check whether an inventory reconciliation draft may be created as of
+ * `asOfDate`. Internal to the Inventory Valuation screen.
+ */
+export const getInventoryReconciliationEligibility = defineServiceFn({
+  input: z.looseObject({ asOfDate: z.string() }),
+  permission: Permissions.Accounting.Reporting.View,
+  async run(ctx, input) {
+    return service.getInventoryReconciliationEligibility(
+      ctx.asSystem.pg,
+      ctx.company.id,
+      input.asOfDate
+    );
+  }
+});
+
+/**
+ * Find an existing Draft inventory reconciliation journal for `asOfDate`.
+ * Internal to the Inventory Valuation screen; gated on Journal Entries so
+ * callers without Journal Entries access never read journal records.
+ */
+export const getInventoryReconciliationDraft = defineServiceFn({
+  input: z.looseObject({ asOfDate: z.string() }),
+  permission: Permissions.Accounting.JournalEntries.Create,
+  async run(ctx, input) {
+    return service.findInventoryReconciliationDraft(
+      ctx.asSystem.pg,
+      ctx.company.id,
+      input.asOfDate
+    );
+  }
+});
+
+/**
  * Create a draft journal that clears the inventory valuation variance.
  *
  * @remarks
  * For `asOfDate`, books each account's variance against the inventory
  * adjustment variance account. Nothing posts: the journal is created Draft.
- * Refused when there is no variance.
+ * Refused for invalid, future, or unverified historical dates, when production
+ * cost coverage or standard-cost job mismatches exist, when a draft already
+ * exists for the date, or when there is no variance.
  *
  * @param asOfDate - The date to reconcile as of (YYYY-MM-DD). It is also the journal's posting date.
  *
