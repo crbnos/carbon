@@ -2,7 +2,7 @@
 -- zero instead of failing the "partsPerUnit >= 1" check. The trigger now derives
 -- the quantity only from a valid value and leaves the refusal to the CHECK.
 
--- Forked from 20261225082420_parts-per-unit-trigger.sql
+-- Forked from 20261229034220_parts-per-unit-trigger.sql
 CREATE OR REPLACE FUNCTION util.set_quantity_from_parts_per_unit()
 RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER
