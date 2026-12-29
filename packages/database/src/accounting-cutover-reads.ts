@@ -55,8 +55,10 @@ export {
   applyCarbonToOpeningTrialBalance,
   type CutoverOpeningInputs,
   getCutoverOpeningInputs,
+  getHistoricalGlSummary,
   getMigrationClearing,
   getOpeningTrialBalance,
+  type HistoricalGlSummary,
   saveOpeningTrialBalance,
   setCutoverInvoiceIgnored
 } from "./accounting-cutover/trial-balance";

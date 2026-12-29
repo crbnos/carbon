@@ -6,14 +6,22 @@ import { describe, expect, it } from "vitest";
 import {
   applyCarbonToTrialBalance,
   buildBankOpeningOpenItems,
+  buildHistoricalHandoverLines,
   buildOpeningJournalLines,
   collectControlAccountIds,
   controlAccountDifferenceAtScale,
+  countMonthlyPeriodsBetween,
   dayBeforeCutover,
   derivePreCutoverCostLayers,
+  detectFiscalYearEndCloseWarnings,
   evaluateControlAccountAssertions,
   formatControlReconciliationError,
   formatPreservedInventoryIssues,
+  HISTORICAL_RECLASS_DESCRIPTION,
+  type HistoricalAccountBalance,
+  historicalEndingToTrialBalanceLines,
+  historicalMigrationClearingByAccount,
+  isFiscalYearEndDate,
   isIgnorableOpenItem,
   isMigrationClearingZero,
   MIGRATION_CLEARING_DESCRIPTION,
@@ -33,7 +41,8 @@ import {
   type TrialBalanceLine,
   unitCostAtCutover,
   validateBankOpeningTieOut,
-  validateExpectedInventoryConfirmation
+  validateExpectedInventoryConfirmation,
+  validateHistoricalTrialBalanceAssertion
 } from "./accounting-cutover.ts";
 
 const AR = "acct-ar";
@@ -1483,5 +1492,216 @@ describe("derivePreCutoverCostLayers & planPreservedInventoryCutover (M2)", () =
         expectedInventoryByAccount: { "acct-inv": 90, "acct-fg": 10 }
       })
     ).toContain("acct-inv");
+  });
+});
+
+describe("historical GL zero-net handover planners", () => {
+  it("emits zero lines for non-control accounts and zero-net reclass + open items for controls and banks", () => {
+    const bankOpenItems = buildBankOpeningOpenItems({
+      companyId: "co-1",
+      bankAccountId: "bnk-1",
+      glAccountId: CASH,
+      glAccountClass: "Asset",
+      currencyCode: "USD",
+      baseCurrencyCode: "USD",
+      cutoverDate: "2026-10-01",
+      openingStatementDate: "2026-09-30",
+      openingStatementBalance: 100000,
+      glBookBalance: 97000,
+      unclearedItems: [
+        {
+          id: "cbi-1",
+          companyId: "co-1",
+          bankAccountId: "bnk-1",
+          glAccountId: CASH,
+          glAccountClass: "Asset",
+          currencyCode: "USD",
+          transactionDate: "2026-09-28",
+          amount: -4000,
+          checkNumber: "4001",
+          description: "Steel Vendor"
+        },
+        {
+          id: "cbi-2",
+          companyId: "co-1",
+          bankAccountId: "bnk-1",
+          glAccountId: CASH,
+          glAccountClass: "Asset",
+          currencyCode: "USD",
+          transactionDate: "2026-09-29",
+          amount: -1000,
+          checkNumber: "4002",
+          description: "Tooling Co"
+        },
+        {
+          id: "cbi-3",
+          companyId: "co-1",
+          bankAccountId: "bnk-1",
+          glAccountId: CASH,
+          glAccountClass: "Asset",
+          currencyCode: "USD",
+          transactionDate: "2026-09-30",
+          amount: 2000,
+          reference: "DEP-99",
+          description: "Customer Deposit"
+        }
+      ]
+    });
+
+    const items: OpenItem[] = [receivable("inv-1", 100, 40), ...bankOpenItems];
+    const historicalEnding: HistoricalAccountBalance[] = [
+      { accountId: AR, accountClass: "Asset", balance: 60 },
+      { accountId: CASH, accountClass: "Asset", balance: 97000 },
+      { accountId: EQUITY, accountClass: "Equity", balance: 97060 }
+    ];
+    const controlSet = new Set([AR, CASH]);
+
+    const lines = buildHistoricalHandoverLines({
+      items,
+      historicalEnding,
+      controlAccountIds: controlSet,
+      clearing: CLEARING_ACCOUNT
+    });
+
+    // Non-control equity emits zero delta (no double-counting).
+    expect(lines.filter((line) => line.accountId === EQUITY)).toEqual([]);
+
+    // AR nets to zero on the handover journal (-60 reclass + 100 - 40 open item = 0).
+    const arLines = lines.filter((line) => line.accountId === AR);
+    expect(arLines.map((line) => [line.description, line.amount])).toEqual([
+      [HISTORICAL_RECLASS_DESCRIPTION, -60],
+      ["Accounts Receivable", 100],
+      ["Accounts Receivable (settled before cutover)", -40]
+    ]);
+    expect(arLines.reduce((sum, line) => sum + line.amount, 0)).toBe(0);
+
+    // Cash bank account nets to zero on the handover journal (-97k reclass + 100k - 4k - 1k + 2k = 0).
+    const cashLines = lines.filter((line) => line.accountId === CASH);
+    expect(cashLines).toHaveLength(5);
+    expect(cashLines[0]).toMatchObject({
+      description: HISTORICAL_RECLASS_DESCRIPTION,
+      amount: -97000,
+      documentId: null
+    });
+    expect(cashLines[1]).toMatchObject({
+      description: OPENING_STATEMENT_BALANCE_DESCRIPTION,
+      amount: 100000,
+      documentLineReference: "bank-opening-statement:bnk-1"
+    });
+    expect(cashLines.reduce((sum, line) => sum + line.amount, 0)).toBe(0);
+
+    // Migration Clearing nets to exactly zero.
+    const clearingNet = lines
+      .filter((line) => line.accountId === CLEARING)
+      .reduce((sum, line) => sum + line.amount, 0);
+    expect(clearingNet).toBe(0);
+    expect(imbalance(lines)).toBeCloseTo(0, 6);
+
+    const clearing = historicalMigrationClearingByAccount(
+      items,
+      historicalEnding,
+      controlSet
+    );
+    expect(clearing.total).toBe(0);
+    expect(clearing.historicalTrialBalanceImbalance).toBe(0);
+    expect(clearing.rows).toEqual([
+      { accountId: AR, trialBalance: 60, carbon: 60, difference: 0 },
+      { accountId: CASH, trialBalance: 97000, carbon: 97000, difference: 0 }
+    ]);
+  });
+
+  it("validates expectedTrialBalance assertions at settlement precision and catches one-cent misses", () => {
+    const historicalEnding: HistoricalAccountBalance[] = [
+      { accountId: AR, accountClass: "Asset", balance: 100.01 },
+      { accountId: EQUITY, accountClass: "Equity", balance: 100.01 }
+    ];
+    const matching = historicalEndingToTrialBalanceLines(historicalEnding);
+    expect(
+      validateHistoricalTrialBalanceAssertion(historicalEnding, matching, 2)
+    ).toEqual([]);
+
+    const offByOneCent: TrialBalanceLine[] = [
+      { accountId: AR, accountClass: "Asset", debit: 100.0, credit: 0 },
+      { accountId: EQUITY, accountClass: "Equity", debit: 0, credit: 100.0 }
+    ];
+    expect(
+      validateHistoricalTrialBalanceAssertion(historicalEnding, offByOneCent, 2)
+    ).toEqual([
+      {
+        accountId: AR,
+        historicalDebit: 100.01,
+        expectedDebit: 100,
+        difference: 0.01
+      },
+      {
+        accountId: EQUITY,
+        historicalDebit: -100.01,
+        expectedDebit: -100,
+        difference: -0.01
+      }
+    ]);
+  });
+
+  it("detects physical fiscal year-end closing journals for both Jan and Apr fiscal starts without false positives on balance-sheet anchors", () => {
+    const incomeBalanceByAccountId = new Map<
+      string,
+      "Balance Sheet" | "Income Statement" | null
+    >([
+      [CASH, "Balance Sheet"],
+      [EQUITY, "Balance Sheet"],
+      ["acct-rev", "Income Statement"],
+      ["acct-exp", "Income Statement"]
+    ]);
+
+    expect(isFiscalYearEndDate("2024-12-31", 1)).toBe(true);
+    expect(isFiscalYearEndDate("2024-11-30", 1)).toBe(false);
+    expect(isFiscalYearEndDate("2025-03-31", 4)).toBe(true);
+    expect(isFiscalYearEndDate("2024-02-29", 3)).toBe(true);
+
+    const warnings = detectFiscalYearEndCloseWarnings({
+      retainedEarningsAccountId: EQUITY,
+      fiscalStartMonth: 1,
+      incomeBalanceByAccountId,
+      journals: [
+        // Anchor on Dec 31 touching only Balance Sheet accounts -> NO warning
+        {
+          externalId: "anchor-2023",
+          postingDate: "2023-12-31",
+          lines: [
+            { accountId: CASH, debit: 50000, credit: 0 },
+            { accountId: EQUITY, debit: 0, credit: 50000 }
+          ]
+        },
+        // Physical year-end closing journal hitting Retained Earnings + Revenue -> WARN
+        {
+          externalId: "ye-close-2024",
+          postingDate: "2024-12-31",
+          lines: [
+            { accountId: "acct-rev", debit: 120000, credit: 0 },
+            { accountId: "acct-exp", debit: 0, credit: 90000 },
+            { accountId: EQUITY, debit: 0, credit: 30000 }
+          ]
+        },
+        // Mid-year retained earnings adjustment -> NO warning
+        {
+          externalId: "midyear-adj",
+          postingDate: "2024-06-30",
+          lines: [
+            { accountId: "acct-exp", debit: 1000, credit: 0 },
+            { accountId: EQUITY, debit: 0, credit: 1000 }
+          ]
+        }
+      ]
+    });
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toMatchObject({
+      code: "FiscalYearEndClosingJournalDetected",
+      externalId: "ye-close-2024",
+      postingDate: "2024-12-31"
+    });
+
+    expect(countMonthlyPeriodsBetween("2023-12-31", "2026-09-30")).toBe(34);
+    expect(countMonthlyPeriodsBetween("2024-01-31", "2026-09-30")).toBe(33);
+    expect(countMonthlyPeriodsBetween("2026-10-01", "2026-09-30")).toBe(0);
   });
 });

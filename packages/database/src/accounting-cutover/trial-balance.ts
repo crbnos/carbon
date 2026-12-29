@@ -12,15 +12,21 @@ import {
   applyCarbonToTrialBalance,
   collectControlAccountIds,
   type ControlAccountAssertion,
+  countMonthlyPeriodsBetween,
   dayBeforeCutover,
   evaluateControlAccountAssertions,
   formatControlReconciliationError,
+  type HistoricalAccountBalance,
+  type HistoricalTrialBalanceMismatch,
+  historicalEndingToTrialBalanceLines,
+  historicalMigrationClearingByAccount,
   isIgnorableOpenItem,
   type MigrationClearingAccount,
   type MigrationClearingRow,
   migrationClearingByAccount,
   type OpenItem,
-  type TrialBalanceLine
+  type TrialBalanceLine,
+  validateHistoricalTrialBalanceAssertion
 } from "../accounting-cutover";
 import { type KyselyDatabase, withTransaction } from "../client";
 import { configuredDefaultAccount } from "../journal-posting-status";
@@ -264,6 +270,125 @@ async function openingTrialBalanceFor(
   };
 }
 
+export type HistoricalGlSummary = {
+  hasHistoricalGl: boolean;
+  journalCount: number;
+  earliestDate: string | null;
+  latestDate: string | null;
+  /** Inclusive calendar months spanning `[earliestDate, D - 1]`. */
+  periodCount: number;
+  /** Count of staged Historical journals illegally dated `>= cutoverDate`. */
+  journalsOnOrAfterCutover: number;
+  endingBalances: HistoricalAccountBalance[];
+  /** Debit-signed imbalance across all staged Historical ending balances. */
+  imbalance: number;
+};
+
+/**
+ * Loads staged pre-cutover comparative `'Historical'` journals (`status =
+ * 'Provisional'`, `sourceType = 'Historical'`) and their cumulative ending
+ * balances per account through `D - 1`.
+ */
+export async function getHistoricalGlSummary(
+  db: CutoverDb,
+  args: CutoverArgs
+): Promise<HistoricalGlSummary> {
+  const company = await getCompany(db, args.companyId);
+  return historicalGlSummaryFor(db, company, args.cutoverDate);
+}
+
+async function historicalGlSummaryFor(
+  db: CutoverDb,
+  company: CutoverCompany,
+  cutoverDate: string
+): Promise<HistoricalGlSummary> {
+  const companyId = company.id;
+  const stats = await db
+    .selectFrom("journal")
+    .select([
+      sql<number>`count(*)::int`.as("journalCount"),
+      sql<string | null>`min("postingDate")::text`.as("earliestDate"),
+      sql<string | null>`max("postingDate")::text`.as("latestDate"),
+      sql<number>`count(*) filter (where "postingDate" >= ${cutoverDate}::date)::int`.as(
+        "journalsOnOrAfterCutover"
+      )
+    ])
+    .where("companyId", "=", companyId)
+    .where("status", "=", "Provisional")
+    .where("sourceType", "=", "Historical")
+    .executeTakeFirst();
+
+  const journalCount = Number(stats?.journalCount ?? 0);
+  if (journalCount === 0) {
+    return {
+      hasHistoricalGl: false,
+      journalCount: 0,
+      earliestDate: null,
+      latestDate: null,
+      periodCount: 0,
+      journalsOnOrAfterCutover: 0,
+      endingBalances: [],
+      imbalance: 0
+    };
+  }
+
+  const rows = await db
+    .selectFrom("journalLine as line")
+    .innerJoin("journal", (join) =>
+      join
+        .onRef("journal.id", "=", "line.journalId")
+        .onRef("journal.companyId", "=", "line.companyId")
+    )
+    .select([
+      "line.accountId",
+      sql<number>`coalesce(sum("line"."amount"), 0)`.as("balance")
+    ])
+    .where("line.companyId", "=", companyId)
+    .where("journal.status", "=", "Provisional")
+    .where("journal.sourceType", "=", "Historical")
+    .where("journal.postingDate", "<", cutoverDate)
+    .where("line.accountId", "is not", null)
+    .groupBy("line.accountId")
+    .orderBy("line.accountId")
+    .execute();
+
+  const accountIds = rows
+    .map((row) => row.accountId)
+    .filter((id): id is string => Boolean(id));
+  const accounts = await getAccounts(db, company.companyGroupId, accountIds);
+  const endingBalances: HistoricalAccountBalance[] = [];
+  let imbalanceRaw = 0;
+  for (const row of rows) {
+    if (!row.accountId) continue;
+    const accountClass = requireClass(accounts, row.accountId);
+    const balance = round(Number(row.balance ?? 0));
+    endingBalances.push({
+      accountId: row.accountId,
+      accountClass,
+      balance
+    });
+    imbalanceRaw += debitSigned(accountClass, balance);
+  }
+  const openingDate = dayBeforeCutover(cutoverDate);
+  const earliestDate = stats?.earliestDate ?? null;
+  const periodCount =
+    earliestDate && earliestDate <= openingDate
+      ? countMonthlyPeriodsBetween(earliestDate, openingDate)
+      : 0;
+  const imbalanceRounded = round(imbalanceRaw);
+
+  return {
+    hasHistoricalGl: true,
+    journalCount,
+    earliestDate,
+    latestDate: stats?.latestDate ?? null,
+    periodCount,
+    journalsOnOrAfterCutover: Number(stats?.journalsOnOrAfterCutover ?? 0),
+    endingBalances,
+    imbalance: imbalanceRounded === 0 ? 0 : imbalanceRounded
+  };
+}
+
 export type CutoverOpeningInputs = {
   /** Open items, inventory per account and fixed assets per class account. */
   items: OpenItem[];
@@ -284,6 +409,8 @@ export type CutoverOpeningInputs = {
   hasFrozenSource: boolean;
   adoptedCarbonBridge: AdoptedCarbonBridge | null;
   openingTrialBalanceMeta: FrozenTrialBalanceAssertion | null;
+  /** Staged comparative `'Historical'` GL summary through `D - 1`. */
+  historicalGl: HistoricalGlSummary;
   /** Settlement precision (`currency.decimalPlaces`) of the company's base currency. */
   currencyDecimals: number;
   /** Accounts whose opening balance comes from Carbon, not the trial balance. */
@@ -318,6 +445,7 @@ export async function getCutoverOpeningInputs(
     fixedAssets,
     classes,
     trialBalance,
+    historicalGl,
     ignored,
     currencyRow,
     importedControlRows
@@ -331,6 +459,7 @@ export async function getCutoverOpeningInputs(
       .where("companyId", "=", companyId)
       .execute(),
     openingTrialBalanceFor(db, company),
+    historicalGlSummaryFor(db, company, args.cutoverDate),
     getIgnoredInvoiceIds(db, companyId),
     company.baseCurrencyCode
       ? db
@@ -523,6 +652,7 @@ export async function getCutoverOpeningInputs(
     hasFrozenSource: trialBalance.hasFrozenSource,
     adoptedCarbonBridge: trialBalance.adoptedCarbonBridge,
     openingTrialBalanceMeta: trialBalance.openingTrialBalanceMeta,
+    historicalGl,
     currencyDecimals,
     controlAccountIds,
     requiredReconciliationAccountIds: new Set(controlAccountIds),
@@ -573,12 +703,67 @@ export async function getMigrationClearing(
     reconciliationBlockers: MigrationClearingRow[];
     controlAssertions: ControlAccountAssertion[];
     controlBlockers: ControlAccountAssertion[];
+    historicalTrialBalanceMismatches: HistoricalTrialBalanceMismatch[];
     unreviewedCarbonBridge: boolean;
     staleCarbonBridge: boolean;
     reconciliationErrorMessage: string | null;
   } & CutoverOpeningInputs
 > {
   const inputs = await getCutoverOpeningInputs(db, args);
+
+  if (inputs.historicalGl.hasHistoricalGl) {
+    const { rows, total } = historicalMigrationClearingByAccount(
+      inputs.items,
+      inputs.historicalGl.endingBalances,
+      inputs.controlAccountIds
+    );
+    const historicalAsTb = historicalEndingToTrialBalanceLines(
+      inputs.historicalGl.endingBalances
+    );
+    const evaluation = evaluateControlAccountAssertions(
+      inputs.items,
+      historicalAsTb,
+      inputs.controlAccountIds,
+      inputs.requiredReconciliationAccountIds,
+      inputs.currencyDecimals
+    );
+    const historicalTrialBalanceMismatches =
+      inputs.trialBalance.length > 0
+        ? validateHistoricalTrialBalanceAssertion(
+            inputs.historicalGl.endingBalances,
+            inputs.trialBalance,
+            inputs.currencyDecimals
+          )
+        : [];
+    const reconciliationBlockers: MigrationClearingRow[] =
+      evaluation.blockers.map(
+        ({ accountId, trialBalance, carbon, difference }) => ({
+          accountId,
+          trialBalance,
+          carbon,
+          difference
+        })
+      );
+    const reconciliationErrorMessage =
+      evaluation.blockers.length > 0
+        ? formatControlReconciliationError(evaluation.blockers, {
+            accountLabels: inputs.controlAccountLabels
+          })
+        : null;
+    return {
+      rows,
+      total,
+      reconciliationBlockers,
+      controlAssertions: evaluation.assertions,
+      controlBlockers: evaluation.blockers,
+      historicalTrialBalanceMismatches,
+      unreviewedCarbonBridge: false,
+      staleCarbonBridge: false,
+      reconciliationErrorMessage,
+      ...inputs
+    };
+  }
+
   const { rows, total } = migrationClearingByAccount(
     inputs.items,
     inputs.trialBalance,
@@ -662,6 +847,7 @@ export async function getMigrationClearing(
     reconciliationBlockers,
     controlAssertions,
     controlBlockers,
+    historicalTrialBalanceMismatches: [],
     unreviewedCarbonBridge,
     staleCarbonBridge,
     reconciliationErrorMessage,

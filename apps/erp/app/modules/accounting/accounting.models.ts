@@ -1878,3 +1878,213 @@ export const taxRegistrationValidator = z
     (r) => endOnOrAfterStart(r.effectiveDate, r.endDate),
     registrationDatesInOrder
   );
+
+// ── Historical Bulk Migration & Cutover API Validators ──────────────────────
+
+const migrationSourceSystemPattern = /^[a-zA-Z0-9._-]+$/;
+const migrationSha256Pattern = /^[a-f0-9]{64}$/;
+const isoDateString = z
+  .string()
+  .trim()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Expected an ISO YYYY-MM-DD calendar date");
+
+const migrationBatchEnvelopeFields = {
+  sourceSystem: z
+    .string()
+    .trim()
+    .min(1)
+    .max(64)
+    .regex(
+      migrationSourceSystemPattern,
+      "sourceSystem may contain only letters, digits, '.', '_' and '-'"
+    )
+    .describe("Source ERP slug (e.g. 'sage50-us-2026', 'netsuite-qbd-2026')."),
+  sourceCompanyId: z
+    .string()
+    .trim()
+    .min(1)
+    .max(128)
+    .describe(
+      "Source ERP company identifier preserved as text (isolated in integration namespace)."
+    ),
+  snapshotId: z
+    .string()
+    .trim()
+    .min(1)
+    .max(128)
+    .describe("Frozen source snapshot identifier."),
+  batchId: z.string().trim().min(1).max(128).optional(),
+  sourceRevision: z.string().trim().min(1).max(128).optional(),
+  extractedAt: z.string().trim().min(1).max(64).optional(),
+  dryRun: z
+    .boolean()
+    .describe(
+      "True for a side-effect-free preview returning row dispositions, warnings, and confirmationToken; false to commit atomically."
+    ),
+  confirmationToken: z
+    .string()
+    .trim()
+    .min(1)
+    .max(512)
+    .optional()
+    .describe(
+      "Optional HMAC confirmation token from a prior dryRun preview; when supplied, stale state changes are refused with StaleConfirmation."
+    )
+};
+
+const migrationRowProvenanceFields = {
+  externalId: z.string().trim().min(1).max(256),
+  sourceObjectType: z.string().trim().min(1).max(128).optional(),
+  parentExternalId: z.string().trim().min(1).max(256).optional(),
+  sourceRevision: z.string().trim().min(1).max(128).optional(),
+  payloadDigest: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(
+      migrationSha256Pattern,
+      "payloadDigest must be a 64-char SHA-256 hex"
+    )
+    .optional(),
+  allowDuplicateExternalId: z.boolean().optional(),
+  crosswalkKey: z.string().trim().min(1).max(128).optional(),
+  originalDate: isoDateString.optional(),
+  period: z.string().trim().min(1).max(32).optional(),
+  currencyCode: z.string().trim().length(3).toUpperCase().optional(),
+  exchangeRate: z.number().positive().finite().optional(),
+  supportingReferences: z
+    .array(
+      z.object({
+        refType: z.string().trim().min(1).max(64),
+        refId: z.string().trim().min(1).max(256),
+        label: z.string().trim().max(256).optional()
+      })
+    )
+    .max(32)
+    .optional()
+};
+
+export const historicalJournalLineDimensionInput = z.object({
+  dimensionId: z.string().trim().min(1).optional(),
+  valueId: z.string().trim().min(1).optional(),
+  dimensionKey: z.string().trim().min(1).max(128).optional(),
+  valueKey: z.string().trim().min(1).max(128).optional()
+});
+
+export const historicalJournalLineInput = z.object({
+  accountId: z.string().trim().min(1).optional(),
+  accountNumber: z.string().trim().min(1).max(64).optional(),
+  debit: z.number().min(0).finite().optional().default(0),
+  credit: z.number().min(0).finite().optional().default(0),
+  description: z.string().trim().max(500).nullish(),
+  externalDocumentId: z.string().trim().max(256).nullish(),
+  quantity: z.number().finite().optional().default(0),
+  dimensions: z.array(historicalJournalLineDimensionInput).max(32).optional()
+});
+
+export const historicalJournalRowInput = z.object({
+  ...migrationRowProvenanceFields,
+  postingDate: isoDateString,
+  description: z.string().trim().min(1).max(500),
+  journalEntryId: z.string().trim().min(1).max(128).optional(),
+  lines: z.array(historicalJournalLineInput).min(2)
+});
+
+export const importHistoricalJournalsInput = z.object({
+  ...migrationBatchEnvelopeFields,
+  cutoverDate: isoDateString
+    .optional()
+    .describe(
+      "Optional target cutover date D; when supplied, every journal postingDate must predate D."
+    ),
+  rows: z
+    .array(historicalJournalRowInput)
+    .describe("1 to 500 balanced historical journals per batch (max 1 MiB).")
+});
+
+export type ImportHistoricalJournalsInput = z.infer<
+  typeof importHistoricalJournalsInput
+>;
+
+export const openingFixedAssetStatuses = [
+  "Active",
+  "Under Construction"
+] as const;
+
+export const openingFixedAssetRowInput = z.object({
+  ...migrationRowProvenanceFields,
+  fixedAssetId: z.string().trim().min(1).max(128).optional(),
+  name: z.string().trim().min(1).max(200),
+  description: z.string().trim().max(1000).nullish(),
+  serialNumber: z.string().trim().max(200).nullish(),
+  fixedAssetClassId: z.string().trim().min(1).optional(),
+  fixedAssetClassName: z.string().trim().min(1).max(200).optional(),
+  status: z.enum(openingFixedAssetStatuses).optional().default("Active"),
+  acquisitionDate: isoDateString,
+  inServiceDate: isoDateString.nullish(),
+  depreciationStartDate: isoDateString.nullish(),
+  acquisitionCost: z.number().positive().finite(),
+  accumulatedDepreciation: z.number().min(0).finite().optional().default(0),
+  depreciationMethod: z.enum(depreciationMethods).optional(),
+  usefulLifeMonths: z.number().int().positive().optional(),
+  residualValuePercent: z.number().min(0).max(100).finite().optional(),
+  assetLifetimeUsage: z.number().positive().finite().nullish(),
+  locationId: z.string().trim().min(1).nullish(),
+  workCenterId: z.string().trim().min(1).nullish(),
+  accumulatedTaxDepreciation: z.number().min(0).finite().optional().default(0),
+  taxDepreciationMethod: z.enum(taxDepreciationMethods).nullish(),
+  taxUsefulLifeMonths: z.number().int().positive().nullish(),
+  taxResidualValuePercent: z.number().min(0).max(100).finite().nullish(),
+  macrsPropertyClass: z.enum(macrsPropertyClasses).nullish(),
+  macrsConvention: z.enum(macrsConventions).nullish(),
+  bonusDepreciationPercent: z.number().min(0).max(100).finite().nullish()
+});
+
+export const importOpeningFixedAssetsInput = z.object({
+  ...migrationBatchEnvelopeFields,
+  cutoverDate: isoDateString
+    .optional()
+    .describe(
+      "Optional target cutover date D; when supplied, every asset acquisitionDate must predate D."
+    ),
+  rows: z
+    .array(openingFixedAssetRowInput)
+    .describe("1 to 500 opening fixed assets per batch (max 1 MiB).")
+});
+
+export type ImportOpeningFixedAssetsInput = z.infer<
+  typeof importOpeningFixedAssetsInput
+>;
+
+export const expectedTrialBalanceLineInput = z.object({
+  accountId: z.string().trim().min(1),
+  debit: z.number().min(0).finite(),
+  credit: z.number().min(0).finite()
+});
+
+export const cutoverReadinessInput = z.object({
+  cutoverDate: cutoverDateField
+});
+
+export const cutoverMigrationClearingInput = z.object({
+  cutoverDate: cutoverDateField,
+  preservePreCutoverLayers: z.boolean().optional()
+});
+
+export const saveOpeningTrialBalanceInput = z.object({
+  cutoverDate: cutoverDateField,
+  lines: z.array(expectedTrialBalanceLineInput)
+});
+
+export const enableAccountingCutoverInput = z.object({
+  cutoverDate: cutoverDateField,
+  confirmation: z.string().trim().min(1),
+  confirmationToken: z.string().trim().min(1).max(512).optional(),
+  idempotencyKey: z.string().trim().min(1).max(128).optional(),
+  preservePreCutoverLayers: z.boolean().optional(),
+  expectedInventoryTotal: z.number().finite().min(0).optional(),
+  expectedInventoryByAccount: z
+    .record(z.string(), z.number().finite().min(0))
+    .optional(),
+  expectedTrialBalance: z.array(expectedTrialBalanceLineInput).optional()
+});

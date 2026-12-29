@@ -7,7 +7,7 @@
 // outbound movements after the cutover date. No database reads or writes here —
 // the enable transaction feeds these and writes what they return.
 
-import { parseDate } from "@internationalized/date";
+import { parseDate, startOfMonth } from "@internationalized/date";
 import { assertCurrencyDecimals } from "./accounting-currency";
 import { isBeforeCutover } from "./accounting-cutover-dates";
 import {
@@ -154,6 +154,7 @@ export type OpeningJournalLine = {
 export const SETTLED_BEFORE_CUTOVER_SUFFIX = " (settled before cutover)";
 export const MIGRATION_CLEARING_DESCRIPTION = "Migration Clearing";
 export const OPENING_BALANCE_DESCRIPTION = "Opening Balance";
+export const HISTORICAL_RECLASS_DESCRIPTION = "Historical GL Reclassification";
 export const OPENING_STATEMENT_BALANCE_DESCRIPTION =
   "Opening Statement Balance";
 
@@ -167,37 +168,13 @@ function openingTotal(amounts: number[], scale: number) {
   return total;
 }
 
-/**
- * The opening journal's lines:
- * - per open item, its original amount with its own description, document
- *   keys and accrual flag, and, when part was settled before the cutover,
- *   that part with the opposite sign under a description the readers ignore;
- * - one Migration Clearing line per control account offsetting its items;
- * - per trial balance row on a non-control account, a line on that account
- *   and a Migration Clearing line offsetting it.
- * A trial balance row on a control account is an assertion only (it feeds
- * `migrationClearingByAccount`), never a line.
- *
- * Migration Clearing must be an Equity account; the lines are signed by its
- * class, and the function refuses lines that do not balance.
- */
-export function buildOpeningJournalLines(
-  items: OpenItem[],
-  trialBalance: TrialBalanceLine[],
+function appendOpenItemLines(
+  items: readonly OpenItem[],
   controlAccountIds: ReadonlySet<string>,
-  clearing: MigrationClearingAccount
-): OpeningJournalLine[] {
-  if (clearing.accountClass !== MIGRATION_CLEARING_ACCOUNT_CLASS) {
-    throw new Error(
-      `Migration Clearing must be an ${MIGRATION_CLEARING_ACCOUNT_CLASS} account, not ${clearing.accountClass}`
-    );
-  }
-
-  const lines: OpeningJournalLine[] = [];
-  const classByAccount = new Map<string, AccountClass>([
-    [clearing.accountId, clearing.accountClass]
-  ]);
-
+  clearing: MigrationClearingAccount,
+  lines: OpeningJournalLine[],
+  classByAccount: Map<string, AccountClass>
+): void {
   for (const item of items) {
     if (!controlAccountIds.has(item.accountId)) {
       throw new Error(
@@ -255,6 +232,61 @@ export function buildOpeningJournalLines(
       quantity: null
     });
   }
+}
+
+function assertOpeningLinesBalanced(
+  lines: readonly OpeningJournalLine[],
+  classByAccount: ReadonlyMap<string, AccountClass>,
+  label: string
+): void {
+  const signedAmounts = lines.map((line) => {
+    const accountClass = classByAccount.get(line.accountId);
+    if (!accountClass) {
+      throw new Error(`Opening journal line on ${line.accountId} has no class`);
+    }
+    return debitSigned(accountClass, line.amount);
+  });
+  assertBalanced(openingTotal(signedAmounts, SCALE), 0, EPSILON, label);
+}
+
+/**
+ * The opening journal's lines:
+ * - per open item, its original amount with its own description, document
+ *   keys and accrual flag, and, when part was settled before the cutover,
+ *   that part with the opposite sign under a description the readers ignore;
+ * - one Migration Clearing line per control account offsetting its items;
+ * - per trial balance row on a non-control account, a line on that account
+ *   and a Migration Clearing line offsetting it.
+ * A trial balance row on a control account is an assertion only (it feeds
+ * `migrationClearingByAccount`), never a line.
+ *
+ * Migration Clearing must be an Equity account; the lines are signed by its
+ * class, and the function refuses lines that do not balance.
+ */
+export function buildOpeningJournalLines(
+  items: OpenItem[],
+  trialBalance: TrialBalanceLine[],
+  controlAccountIds: ReadonlySet<string>,
+  clearing: MigrationClearingAccount
+): OpeningJournalLine[] {
+  if (clearing.accountClass !== MIGRATION_CLEARING_ACCOUNT_CLASS) {
+    throw new Error(
+      `Migration Clearing must be an ${MIGRATION_CLEARING_ACCOUNT_CLASS} account, not ${clearing.accountClass}`
+    );
+  }
+
+  const lines: OpeningJournalLine[] = [];
+  const classByAccount = new Map<string, AccountClass>([
+    [clearing.accountId, clearing.accountClass]
+  ]);
+
+  appendOpenItemLines(
+    items,
+    controlAccountIds,
+    clearing,
+    lines,
+    classByAccount
+  );
 
   for (const row of trialBalance) {
     if (controlAccountIds.has(row.accountId)) continue;
@@ -281,21 +313,365 @@ export function buildOpeningJournalLines(
     });
   }
 
-  const signedAmounts = lines.map((line) => {
-    const accountClass = classByAccount.get(line.accountId);
-    if (!accountClass) {
-      throw new Error(`Opening journal line on ${line.accountId} has no class`);
+  assertOpeningLinesBalanced(lines, classByAccount, "Opening journal");
+  return lines;
+}
+
+/** One account's cumulative natural-signed balance from staged Historical journals <= D - 1. */
+export type HistoricalAccountBalance = {
+  accountId: string;
+  accountClass: AccountClass;
+  /** Natural-balance-signed cumulative sum of staged Historical lines through D - 1. */
+  balance: number;
+};
+
+/**
+ * Converts staged Historical ending balances to debit/credit `TrialBalanceLine`
+ * rows so settlement-precision control evaluation shares one code path.
+ */
+export function historicalEndingToTrialBalanceLines(
+  historicalEnding: readonly HistoricalAccountBalance[]
+): TrialBalanceLine[] {
+  const byAccount = new Map<
+    string,
+    { accountClass: AccountClass; amounts: number[] }
+  >();
+  for (const row of historicalEnding) {
+    const debitValue = debitSigned(row.accountClass, row.balance);
+    const existing = byAccount.get(row.accountId);
+    if (existing) {
+      existing.amounts.push(debitValue);
+    } else {
+      byAccount.set(row.accountId, {
+        accountClass: row.accountClass,
+        amounts: [debitValue]
+      });
     }
-    return debitSigned(accountClass, line.amount);
-  });
-  assertBalanced(
-    openingTotal(signedAmounts, SCALE),
-    0,
-    EPSILON,
-    "Opening journal"
+  }
+  const lines: TrialBalanceLine[] = [];
+  for (const [accountId, entry] of byAccount) {
+    const debitTotal = normalizeZero(openingTotal(entry.amounts, SCALE));
+    lines.push({
+      accountId,
+      accountClass: entry.accountClass,
+      debit: debitTotal > 0 ? round(debitTotal) : 0,
+      credit: debitTotal < 0 ? round(-debitTotal) : 0
+    });
+  }
+  return lines;
+}
+
+/**
+ * Builds the `D - 1` Opening Balance handover journal when comparative
+ * `'Historical'` journals already bring every account to its exact `D - 1`
+ * balance:
+ * - Non-control accounts emit zero lines (zero double-counting).
+ * - Each control account (including qualifying bank registers) emits a
+ *   `"Historical GL Reclassification"` offset (`-historicalBalance`,
+ *   `documentId = null`) paired against `Migration Clearing`, followed by
+ *   every document-keyed `OpenItem` paired against `Migration Clearing`.
+ * When Historical GL control balances equal Carbon's open sub-ledgers, the
+ * handover nets to zero on every control account and `Migration Clearing === 0`.
+ */
+export function buildHistoricalHandoverLines(args: {
+  items: readonly OpenItem[];
+  historicalEnding: readonly HistoricalAccountBalance[];
+  controlAccountIds: ReadonlySet<string>;
+  clearing: MigrationClearingAccount;
+}): OpeningJournalLine[] {
+  const { items, historicalEnding, controlAccountIds, clearing } = args;
+  if (clearing.accountClass !== MIGRATION_CLEARING_ACCOUNT_CLASS) {
+    throw new Error(
+      `Migration Clearing must be an ${MIGRATION_CLEARING_ACCOUNT_CLASS} account, not ${clearing.accountClass}`
+    );
+  }
+
+  const lines: OpeningJournalLine[] = [];
+  const classByAccount = new Map<string, AccountClass>([
+    [clearing.accountId, clearing.accountClass]
+  ]);
+
+  const historicalByControl = new Map<
+    string,
+    { accountClass: AccountClass; amounts: number[] }
+  >();
+  for (const row of historicalEnding) {
+    if (!controlAccountIds.has(row.accountId)) continue;
+    const debitValue = debitSigned(row.accountClass, row.balance);
+    const existing = historicalByControl.get(row.accountId);
+    if (existing) {
+      existing.amounts.push(debitValue);
+    } else {
+      historicalByControl.set(row.accountId, {
+        accountClass: row.accountClass,
+        amounts: [debitValue]
+      });
+    }
+  }
+
+  for (const [accountId, entry] of historicalByControl) {
+    const debitValue = openingTotal(entry.amounts, SCALE);
+    if (Math.abs(debitValue) <= EPSILON) continue;
+    classByAccount.set(accountId, entry.accountClass);
+    lines.push({
+      accountId,
+      amount: round(debitSigned(entry.accountClass, -debitValue)),
+      description: HISTORICAL_RECLASS_DESCRIPTION,
+      documentType: null,
+      documentId: null,
+      documentLineReference: null,
+      quantity: null
+    });
+    lines.push({
+      accountId: clearing.accountId,
+      amount: round(debitSigned(clearing.accountClass, debitValue)),
+      description: MIGRATION_CLEARING_DESCRIPTION,
+      documentType: null,
+      documentId: null,
+      documentLineReference: accountId,
+      quantity: null
+    });
+  }
+
+  appendOpenItemLines(
+    items,
+    controlAccountIds,
+    clearing,
+    lines,
+    classByAccount
   );
 
+  assertOpeningLinesBalanced(
+    lines,
+    classByAccount,
+    "Historical handover opening journal"
+  );
   return lines;
+}
+
+/**
+ * Migration Clearing per control account when staged `'Historical'` journals
+ * drive the cutover balances at `D - 1`.
+ */
+export function historicalMigrationClearingByAccount(
+  items: readonly OpenItem[],
+  historicalEnding: readonly HistoricalAccountBalance[],
+  controlAccountIds: ReadonlySet<string>
+): {
+  rows: MigrationClearingRow[];
+  total: number;
+  historicalTrialBalanceImbalance: number;
+} {
+  const carbonAmounts = new Map<string, number[]>();
+  for (const item of items) {
+    const debitValue = debitSigned(item.accountClass, item.amount);
+    const list = carbonAmounts.get(item.accountId);
+    if (list) list.push(debitValue);
+    else carbonAmounts.set(item.accountId, [debitValue]);
+  }
+
+  const historicalControlAmounts = new Map<string, number[]>();
+  const allAccountDebits: number[] = [];
+  for (const row of historicalEnding) {
+    const debitValue = debitSigned(row.accountClass, row.balance);
+    allAccountDebits.push(debitValue);
+    if (controlAccountIds.has(row.accountId)) {
+      const list = historicalControlAmounts.get(row.accountId);
+      if (list) list.push(debitValue);
+      else historicalControlAmounts.set(row.accountId, [debitValue]);
+    }
+  }
+
+  const rows = [...controlAccountIds].map((accountId) => {
+    const historicalAmount = normalizeZero(
+      openingTotal(historicalControlAmounts.get(accountId) ?? [], SCALE)
+    );
+    const carbonAmount = normalizeZero(
+      openingTotal(carbonAmounts.get(accountId) ?? [], SCALE)
+    );
+    return {
+      accountId,
+      trialBalance: historicalAmount,
+      carbon: carbonAmount,
+      difference: normalizeZero(
+        openingTotal([historicalAmount, -carbonAmount], SCALE)
+      )
+    };
+  });
+
+  const totalRaw = openingTotal(
+    rows.map((row) => row.difference),
+    SCALE
+  );
+  const imbalanceRaw = openingTotal(allAccountDebits, SCALE);
+  return {
+    rows,
+    total: Math.abs(totalRaw) <= EPSILON ? 0 : normalizeZero(totalRaw),
+    historicalTrialBalanceImbalance:
+      Math.abs(imbalanceRaw) <= EPSILON ? 0 : normalizeZero(imbalanceRaw)
+  };
+}
+
+export type HistoricalTrialBalanceMismatch = {
+  accountId: string;
+  historicalDebit: number;
+  expectedDebit: number;
+  difference: number;
+};
+
+/**
+ * Compares staged `'Historical'` ending balances at `D - 1` against an
+ * optional `expectedTrialBalance` assertion (either supplied inline or saved
+ * as a Draft opening trial balance) at settlement precision.
+ */
+export function validateHistoricalTrialBalanceAssertion(
+  historicalEnding: readonly HistoricalAccountBalance[],
+  expectedTrialBalance: readonly TrialBalanceLine[],
+  currencyDecimals: number = SCALE
+): HistoricalTrialBalanceMismatch[] {
+  assertCurrencyDecimals(currencyDecimals);
+  const historicalAmounts = new Map<string, number[]>();
+  for (const row of historicalEnding) {
+    const debitValue = debitSigned(row.accountClass, row.balance);
+    const list = historicalAmounts.get(row.accountId);
+    if (list) list.push(debitValue);
+    else historicalAmounts.set(row.accountId, [debitValue]);
+  }
+  const expectedAmounts = new Map<string, number[]>();
+  for (const row of expectedTrialBalance) {
+    const debitValue = netDebit(row);
+    const list = expectedAmounts.get(row.accountId);
+    if (list) list.push(debitValue);
+    else expectedAmounts.set(row.accountId, [debitValue]);
+  }
+
+  const allIds = new Set([
+    ...historicalAmounts.keys(),
+    ...expectedAmounts.keys()
+  ]);
+  const mismatches: HistoricalTrialBalanceMismatch[] = [];
+  for (const accountId of [...allIds].sort()) {
+    const historicalDebit = normalizeZero(
+      openingTotal(historicalAmounts.get(accountId) ?? [], currencyDecimals)
+    );
+    const expectedDebit = normalizeZero(
+      openingTotal(expectedAmounts.get(accountId) ?? [], currencyDecimals)
+    );
+    const difference = controlAccountDifferenceAtScale(
+      historicalDebit,
+      expectedDebit,
+      currencyDecimals
+    );
+    if (!equals(difference, 0)) {
+      mismatches.push({
+        accountId,
+        historicalDebit,
+        expectedDebit,
+        difference
+      });
+    }
+  }
+  return mismatches;
+}
+
+export type FiscalYearEndCloseWarning = {
+  code: "FiscalYearEndClosingJournalDetected";
+  externalId: string;
+  postingDate: string;
+  message: string;
+};
+
+/**
+ * True when `postingDate` is the final calendar day of a fiscal year starting
+ * in `fiscalStartMonth` (1 = January .. 12 = December).
+ */
+export function isFiscalYearEndDate(
+  postingDate: string,
+  fiscalStartMonth: number
+): boolean {
+  const clampedStartMonth = Math.min(
+    12,
+    Math.max(1, Math.trunc(fiscalStartMonth))
+  );
+  try {
+    const nextDay = parseDate(postingDate).add({ days: 1 });
+    return nextDay.day === 1 && nextDay.month === clampedStartMonth;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Detects historical journals dated on a fiscal year-end that post directly
+ * between `retainedEarningsAccount` and Income Statement accounts. Carbon
+ * computes fiscal year-end closing virtually on financial statements, so
+ * importing a physical legacy closing entry would zero out year-end P&L.
+ */
+export function detectFiscalYearEndCloseWarnings(args: {
+  journals: readonly {
+    externalId: string;
+    postingDate: string;
+    lines: readonly {
+      accountId: string;
+      debit: number;
+      credit: number;
+    }[];
+  }[];
+  retainedEarningsAccountId: string | null;
+  fiscalStartMonth: number;
+  incomeBalanceByAccountId: ReadonlyMap<
+    string,
+    "Balance Sheet" | "Income Statement" | null
+  >;
+}): FiscalYearEndCloseWarning[] {
+  const {
+    journals,
+    retainedEarningsAccountId,
+    fiscalStartMonth,
+    incomeBalanceByAccountId
+  } = args;
+  if (!retainedEarningsAccountId) return [];
+
+  const warnings: FiscalYearEndCloseWarning[] = [];
+  for (const journal of journals) {
+    if (!isFiscalYearEndDate(journal.postingDate, fiscalStartMonth)) continue;
+    let touchesRetainedEarnings = false;
+    let touchesIncomeStatement = false;
+    for (const line of journal.lines) {
+      if (Math.abs(line.debit) <= EPSILON && Math.abs(line.credit) <= EPSILON) {
+        continue;
+      }
+      if (line.accountId === retainedEarningsAccountId) {
+        touchesRetainedEarnings = true;
+      }
+      if (incomeBalanceByAccountId.get(line.accountId) === "Income Statement") {
+        touchesIncomeStatement = true;
+      }
+    }
+    if (touchesRetainedEarnings && touchesIncomeStatement) {
+      warnings.push({
+        code: "FiscalYearEndClosingJournalDetected",
+        externalId: journal.externalId,
+        postingDate: journal.postingDate,
+        message: `Journal "${journal.externalId}" on fiscal year-end ${journal.postingDate} posts between Retained Earnings and Income Statement account(s). Carbon performs fiscal year-end closing virtually; importing a legacy physical closing journal may zero out year-end P&L.`
+      });
+    }
+  }
+  return warnings;
+}
+
+/**
+ * Counts inclusive calendar months spanning `[earliestDate, latestDate]`.
+ * Returns `0` if `earliestDate > latestDate`.
+ */
+export function countMonthlyPeriodsBetween(
+  earliestDate: string,
+  latestDate: string
+): number {
+  const start = startOfMonth(parseDate(earliestDate));
+  const end = startOfMonth(parseDate(latestDate));
+  if (start.compare(end) > 0) return 0;
+  return (end.year - start.year) * 12 + (end.month - start.month) + 1;
 }
 
 type BankOpeningAccount = {

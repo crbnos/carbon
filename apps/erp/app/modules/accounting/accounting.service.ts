@@ -49,18 +49,27 @@ import {
 import {
   ACTIVATION_CUTOVER_PARAM,
   buildBankOpeningOpenItems,
+  buildHistoricalHandoverLines,
   buildOpeningJournalLines,
+  detectFiscalYearEndCloseWarnings,
+  type FiscalYearEndCloseWarning,
   formatPreservedInventoryIssues,
+  HISTORICAL_RECLASS_DESCRIPTION,
+  type HistoricalTrialBalanceMismatch as HistoricalTrialBalanceMismatchItem,
   isMigrationClearingZero,
   MIGRATION_CLEARING_ACCOUNT_CLASS,
+  MIGRATION_CLEARING_TOLERANCE,
+  OPENING_STATEMENT_BALANCE_DESCRIPTION,
   type OpenItem,
   planInventoryReset,
   type PreservedInventoryCutoverPlan,
   type RecostEvent,
   recostOutbound,
   splitOpeningLayersByStripe,
+  type TrialBalanceLine,
   validateBankOpeningTieOut,
-  validateExpectedInventoryConfirmation
+  validateExpectedInventoryConfirmation,
+  validateHistoricalTrialBalanceAssertion
 } from "@carbon/database/accounting-cutover";
 import {
   ACCOUNTING_ALREADY_SET_UP,
@@ -170,13 +179,35 @@ import {
   salesInvoiceStatus,
   trackedEntityStatus
 } from "@carbon/database/lifecycle";
+import {
+  buildMigrationMappingMetadata,
+  computeDefaultMigrationBatchId,
+  computeMigrationBeforeDigest,
+  computeMigrationPayloadDigest,
+  computeMigrationPlanDigest,
+  computeMigrationResultDigest,
+  computeMigrationRowDigest,
+  isValidIsoCalendarDate,
+  type MigrationConfirmationDigests,
+  type MigrationConfirmationScope,
+  type MigrationPlannerRowInput,
+  type MigrationRowPlan,
+  measureMigrationBatchBytes,
+  migrationIntegrationKey,
+  planMigrationBatchRows,
+  signMigrationConfirmationToken,
+  validateMigrationBatchLimits,
+  verifyMigrationConfirmationToken
+} from "@carbon/database/migration-batch";
 import { readPaymentProcessorFees } from "@carbon/database/payment-processor-fee";
 import {
   assertBalanced,
   EPSILON,
   equals,
   isBalanced,
-  round
+  round,
+  SCALE,
+  sumAtScale
 } from "@carbon/database/precision";
 import { canonicalJson } from "@carbon/database/production-record";
 import { inOrder, rpcValue, updateRowsById } from "@carbon/database/rows";
@@ -338,19 +369,29 @@ import {
   getOffsetAccount,
   invokePosting,
   loadContractPositions,
+  loadMigrationMappingsByExternalIds,
   loadTaxAccountClasses,
   loadTaxCodes,
+  lockCompanyForMigrationBatch,
   lockContractPositions,
+  MigrationBatchInvalid,
+  MigrationCrosswalkConflict,
+  MigrationDependencyMissing,
+  type MigrationMappingWriteEntry,
+  MigrationPayloadConflict,
   type PostingLine,
   purchaseTaxLedgerLines,
   REIMBURSEMENT_VOID_BEFORE_CUTOVER_ERROR,
+  recordMigrationBatchCheckpoint,
   refuseVoidBeforeCutover,
   resolveAccountingPeriod,
   resolveInventoryAccount,
   salesTaxLedgerLines,
   syncDraftRecognitionRuns,
   taxCodesInForceOn,
-  withPurchaseTax
+  withMigrationSyncSuppression,
+  withPurchaseTax,
+  writeMigrationMappings
 } from "~/modules/shared/shared.service";
 import type { Cursor } from "~/utils/cursor";
 import { decodeCursor, toPage } from "~/utils/cursor";
@@ -409,6 +450,9 @@ import {
   cashFlowCategoryInput,
   CONSTRUCTION_IN_PROGRESS_ENABLED,
   isRunJournalSource,
+  type ImportHistoricalJournalsInput,
+  type ImportOpeningFixedAssetsInput,
+  expectedTrialBalanceLineInput,
   JOURNAL_BALANCE_TOLERANCE,
   RUN_JOURNAL_SOURCES,
   type RunJournalSource
@@ -18330,9 +18374,36 @@ export const applyAccountImportInput = accountImportInput.extend({
 });
 
 type ImportRows = z.output<typeof accountImportInput>;
-class StaleConfirmation extends defineServiceError(
+export class StaleConfirmation extends defineServiceError(
   "StaleConfirmation",
   "conflict"
+) {}
+
+export class HistoricalTrialBalanceMismatch extends defineServiceError(
+  "HistoricalTrialBalanceMismatch",
+  "rule"
+)<{
+  mismatches?: HistoricalTrialBalanceMismatchItem[];
+}> {}
+
+export class MigrationClearingUnbalanced extends defineServiceError(
+  "MigrationClearingUnbalanced",
+  "rule"
+) {}
+
+export class BankOpeningReconciliationMismatch extends defineServiceError(
+  "BankOpeningReconciliationMismatch",
+  "rule"
+) {}
+
+export class CutoverDateInvalid extends defineServiceError(
+  "CutoverDateInvalid",
+  "validation"
+) {}
+
+export class AlreadyActivated extends defineServiceError(
+  "AlreadyActivated",
+  "rule"
 ) {}
 
 /** Bind the review to its caller, original state, exact inputs and resulting plan. */
@@ -26629,11 +26700,15 @@ export const activateAccountingInput = z.object({
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Expected a YYYY-MM-DD date"),
   confirmation: z.string(),
+  confirmationToken: z.string().trim().min(1).max(512).optional(),
+  idempotencyKey: z.string().trim().min(1).max(128).optional(),
   preservePreCutoverLayers: z.boolean().optional().default(false),
   expectedInventoryTotal: z.number().finite().min(0).optional(),
   expectedInventoryByAccount: z
     .record(z.string(), z.number().finite().min(0))
-    .optional()
+    .optional(),
+  expectedTrialBalance: z.array(expectedTrialBalanceLineInput).optional(),
+  requireConfirmationToken: z.boolean().optional()
 });
 
 export type ActivateAccountingResult = {
@@ -26642,9 +26717,17 @@ export type ActivateAccountingResult = {
   openingJournalId: string | null;
   /** Legacy documents dated on or after the cutover that got their journal. */
   legacyJournals: LegacyJournalCounts;
+  /** Number of staged `'Historical'` journals promoted to `Posted`. */
+  historicalJournalsPromoted: number;
+  /** Number of pre-cutover accounting periods closed and snapshotted. */
+  historicalPeriodsClosed: number;
+  /** True when returned from an idempotent timeout-recovery retry. */
+  replayed: boolean;
 };
 
 const OPENING_JOURNAL_DESCRIPTION = "Opening Balance";
+const CUTOVER_ACTIVATION_INTEGRATION = "migration:accounting-cutover";
+const CUTOVER_ACTIVATION_ENTITY_TYPE = "accountingCutoverActivation";
 
 export type BankOpeningValidationBlocker = {
   bankAccountId: string;
@@ -26658,11 +26741,19 @@ export type BankOpeningValidationBlocker = {
   variance: number;
 };
 
+export type BankOpeningPreClearRegister = {
+  bankAccountId: string;
+  glAccountId: string;
+  openingStatementBalance: number;
+};
+
 export type BankOpeningValidationResult = {
   /** Opening statement and staged uncleared items for every valid register. */
   items: OpenItem[];
   /** GL account IDs whose trial balance lines are replaced by `items`. */
   replacedGlAccountIds: string[];
+  /** Qualifying bank registers whose opening/reclassification lines are marked PreCleared in Historical GL handovers. */
+  preClearRegisters: BankOpeningPreClearRegister[];
   /** Exact count of staged `accountingCutoverBankItem` rows to link on activation. */
   stagedItemCount: number;
   /** Every register that failed opening validation. */
@@ -26710,6 +26801,7 @@ async function getBankOpeningItems(
     return {
       items: [],
       replacedGlAccountIds: [],
+      preClearRegisters: [],
       stagedItemCount: 0,
       blockers: [],
       errorMessage: null
@@ -26801,15 +26893,27 @@ async function getBankOpeningItems(
 
   const itemsByRegister = Map.groupBy(stagedRows, (row) => row.bankAccountId);
   const tbBalanceByAccount = new Map<string, number>();
-  for (const line of clearing.trialBalance) {
-    tbBalanceByAccount.set(
-      line.accountId,
-      (tbBalanceByAccount.get(line.accountId) ?? 0) + (line.debit - line.credit)
-    );
+  if (clearing.historicalGl.hasHistoricalGl) {
+    for (const row of clearing.historicalGl.endingBalances) {
+      tbBalanceByAccount.set(
+        row.accountId,
+        (tbBalanceByAccount.get(row.accountId) ?? 0) +
+          debitSigned(row.accountClass, row.balance)
+      );
+    }
+  } else {
+    for (const line of clearing.trialBalance) {
+      tbBalanceByAccount.set(
+        line.accountId,
+        (tbBalanceByAccount.get(line.accountId) ?? 0) +
+          (line.debit - line.credit)
+      );
+    }
   }
 
   const items: OpenItem[] = [];
   const replacedGlAccountIds: string[] = [];
+  const preClearRegisters: BankOpeningPreClearRegister[] = [];
   const blockers: BankOpeningValidationBlocker[] = [];
   let stagedItemCount = 0;
 
@@ -26989,6 +27093,11 @@ async function getBankOpeningItems(
       items.push(...built);
       if (built.length > 0 || hasGlExposure) {
         replacedGlAccountIds.push(bank.glAccountId);
+        preClearRegisters.push({
+          bankAccountId: bank.id,
+          glAccountId: bank.glAccountId,
+          openingStatementBalance: round(openingStatementBalance, decimals)
+        });
       }
       stagedItemCount += group.length;
     } catch (cause) {
@@ -27014,6 +27123,7 @@ async function getBankOpeningItems(
   return {
     items,
     replacedGlAccountIds,
+    preClearRegisters,
     stagedItemCount,
     blockers,
     errorMessage:
@@ -27045,14 +27155,509 @@ export async function getActivationOpeningValidation(
     clearing,
     lockRegisters: args.lockRegisters ?? false
   });
+  const historicalValid =
+    clearing.historicalGl.journalsOnOrAfterCutover === 0 &&
+    Math.abs(clearing.historicalGl.imbalance) <= MIGRATION_CLEARING_TOLERANCE &&
+    clearing.historicalTrialBalanceMismatches.length === 0;
   return {
     clearing,
     bankOpening,
     passed:
+      historicalValid &&
       clearing.reconciliationBlockers.length === 0 &&
       isMigrationClearingZero(clearing.total) &&
       bankOpening.blockers.length === 0
   };
+}
+
+function cutoverConfirmationScope(
+  ctx: ServiceContext,
+  cutoverDate: string
+): MigrationConfirmationScope {
+  return {
+    operation: "accounting_enableAccountingCutover",
+    companyId: ctx.company.id,
+    companyGroupId: ctx.company.groupId,
+    actorType: ctx.actor.type,
+    auditUserId: ctx.auditUserId,
+    integration: CUTOVER_ACTIVATION_INTEGRATION,
+    entityType: CUTOVER_ACTIVATION_ENTITY_TYPE,
+    snapshotId: cutoverDate
+  };
+}
+
+export function computeCutoverConfirmationDigests(args: {
+  cutoverDate: string;
+  readinessPassed: boolean;
+  clearing: Awaited<ReturnType<typeof getMigrationClearing>>;
+  bankOpening: BankOpeningValidationResult;
+}): MigrationConfirmationDigests {
+  const { cutoverDate, readinessPassed, clearing, bankOpening } = args;
+  const sortText = (
+    a: string | null | undefined,
+    b: string | null | undefined
+  ) => (a ?? "").localeCompare(b ?? "");
+
+  const before = computeMigrationPayloadDigest({
+    cutoverDate,
+    readinessPassed,
+    historicalGl: {
+      hasHistoricalGl: clearing.historicalGl.hasHistoricalGl,
+      journalCount: clearing.historicalGl.journalCount,
+      earliestDate: clearing.historicalGl.earliestDate,
+      latestDate: clearing.historicalGl.latestDate,
+      journalsOnOrAfterCutover: clearing.historicalGl.journalsOnOrAfterCutover,
+      imbalance: clearing.historicalGl.imbalance,
+      endingBalances: [...clearing.historicalGl.endingBalances]
+        .sort((a, b) => sortText(a.accountId, b.accountId))
+        .map((row) => ({
+          accountId: row.accountId,
+          accountClass: row.accountClass,
+          balance: row.balance
+        }))
+    },
+    trialBalance: [...clearing.trialBalance]
+      .sort((a, b) => sortText(a.accountId, b.accountId))
+      .map((line) => ({
+        accountId: line.accountId,
+        debit: line.debit,
+        credit: line.credit
+      })),
+    frozenSourceTrialBalance: [...clearing.frozenSourceTrialBalance]
+      .sort((a, b) => sortText(a.accountId, b.accountId))
+      .map((line) => ({
+        accountId: line.accountId,
+        debit: line.debit,
+        credit: line.credit
+      })),
+    adoptedCarbonBridge: clearing.adoptedCarbonBridge,
+    openItems: [...clearing.items]
+      .map((item) => ({
+        openItemType: item.openItemType,
+        accountId: item.accountId,
+        amount: item.amount,
+        originalAmount: item.originalAmount,
+        settledBeforeCutover: item.settledBeforeCutover,
+        documentType: item.documentType,
+        documentId: item.documentId,
+        documentLineReference: item.documentLineReference
+      }))
+      .sort(
+        (a, b) =>
+          sortText(a.accountId, b.accountId) ||
+          sortText(a.openItemType, b.openItemType) ||
+          sortText(a.documentId, b.documentId) ||
+          sortText(a.documentLineReference, b.documentLineReference) ||
+          a.amount - b.amount
+      ),
+    ignoredItems: clearing.ignoredItems
+      .map((item) => item.documentId ?? "")
+      .sort(sortText),
+    bankOpening: {
+      stagedItemCount: bankOpening.stagedItemCount,
+      replacedGlAccountIds: [...bankOpening.replacedGlAccountIds].sort(
+        sortText
+      ),
+      blockerCount: bankOpening.blockers.length,
+      items: [...bankOpening.items]
+        .map((item) => ({
+          accountId: item.accountId,
+          amount: item.amount,
+          documentLineReference: item.documentLineReference
+        }))
+        .sort(
+          (a, b) =>
+            sortText(a.accountId, b.accountId) ||
+            sortText(a.documentLineReference, b.documentLineReference) ||
+            a.amount - b.amount
+        )
+    },
+    clearingTotal: clearing.total
+  });
+
+  const plan = computeMigrationPayloadDigest({
+    cutoverDate,
+    hasHistoricalGl: clearing.historicalGl.hasHistoricalGl,
+    rows: [...clearing.rows].sort((a, b) => sortText(a.accountId, b.accountId)),
+    controlBlockers: clearing.controlBlockers.length,
+    bankBlockers: bankOpening.blockers.length,
+    historicalMismatches: clearing.historicalTrialBalanceMismatches.length
+  });
+
+  const result = computeMigrationPayloadDigest({
+    cutoverDate,
+    clearingTotal: clearing.total,
+    historicalJournalCount: clearing.historicalGl.journalCount,
+    openItemCount: clearing.items.length,
+    bankStagedItemCount: bankOpening.stagedItemCount
+  });
+
+  return { before, result, plan };
+}
+
+export function signCutoverConfirmationToken(
+  ctx: ServiceContext,
+  args: {
+    cutoverDate: string;
+    readinessPassed: boolean;
+    clearing: Awaited<ReturnType<typeof getMigrationClearing>>;
+    bankOpening: BankOpeningValidationResult;
+  }
+): string {
+  const digests = computeCutoverConfirmationDigests(args);
+  return signMigrationConfirmationToken(
+    SESSION_SECRET ?? "",
+    cutoverConfirmationScope(ctx, args.cutoverDate),
+    digests
+  );
+}
+
+/**
+ * Published readiness preview combining core activation checks, bank opening
+ * tie-out, and staged Historical GL summary.
+ */
+export async function getCutoverReadinessReport(
+  db: Db,
+  args: { companyId: string; cutoverDate: string }
+) {
+  const [readiness, openingValidation] = await Promise.all([
+    getActivationReadiness(db, args),
+    getActivationOpeningValidation(db, args)
+  ]);
+  const { clearing, bankOpening } = openingValidation;
+  const bankCheck = {
+    key: "bank-opening-tieout" as const,
+    label: "Bank opening balances tie to the ledger",
+    passed: bankOpening.blockers.length === 0,
+    detail: bankOpening.errorMessage,
+    reasons: [] as string[],
+    items: bankOpening.blockers.map((blocker) => ({
+      type: "BankAccount",
+      id: blocker.bankAccountId,
+      readableId: blocker.bankAccountName,
+      status: `variance ${blocker.variance}`
+    })),
+    count: bankOpening.blockers.length
+  };
+  const checks = [...readiness.checks, bankCheck];
+  const historicalDateValid =
+    clearing.historicalGl.journalsOnOrAfterCutover === 0;
+  return {
+    cutoverDate: args.cutoverDate,
+    openingDate: dayBeforeCutover(args.cutoverDate),
+    passed: readiness.passed && bankCheck.passed && historicalDateValid,
+    readinessPassed: readiness.passed,
+    checks,
+    bankOpening: {
+      passed: bankCheck.passed,
+      stagedItemCount: bankOpening.stagedItemCount,
+      blockers: bankOpening.blockers,
+      errorMessage: bankOpening.errorMessage
+    },
+    historicalGl: {
+      hasHistoricalGl: clearing.historicalGl.hasHistoricalGl,
+      journalCount: clearing.historicalGl.journalCount,
+      earliestDate: clearing.historicalGl.earliestDate,
+      latestDate: clearing.historicalGl.latestDate,
+      periodCount: clearing.historicalGl.periodCount,
+      journalsOnOrAfterCutover: clearing.historicalGl.journalsOnOrAfterCutover,
+      imbalance: clearing.historicalGl.imbalance
+    }
+  };
+}
+
+/**
+ * Published Migration Clearing preview returning control account assertions,
+ * Historical GL vs open-item breakdown, bank opening tie-out, inventory layer
+ * summary, and a fresh HMAC `confirmationToken` when ready to activate.
+ */
+export async function getCutoverClearingPreview(
+  ctx: ServiceContext,
+  args: { cutoverDate: string; preservePreCutoverLayers?: boolean }
+) {
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  const cutoverArgs = { companyId, cutoverDate: args.cutoverDate };
+  const [readiness, openingValidation, inventoryCutover] = await Promise.all([
+    getActivationReadiness(db, cutoverArgs),
+    getActivationOpeningValidation(db, cutoverArgs),
+    getCutoverInventoryPlan(db, {
+      ...cutoverArgs,
+      preservePreCutoverLayers: args.preservePreCutoverLayers ?? false
+    })
+  ]);
+  const { clearing, bankOpening, passed: openingPassed } = openingValidation;
+  const canActivate = readiness.passed && openingPassed;
+  const confirmationToken = canActivate
+    ? signCutoverConfirmationToken(ctx, {
+        cutoverDate: args.cutoverDate,
+        readinessPassed: readiness.passed,
+        clearing,
+        bankOpening
+      })
+    : null;
+
+  return {
+    cutoverDate: args.cutoverDate,
+    openingDate: dayBeforeCutover(args.cutoverDate),
+    readinessPassed: readiness.passed,
+    passed: openingPassed,
+    canActivate,
+    total: clearing.total,
+    isClearingZero: isMigrationClearingZero(clearing.total),
+    rows: clearing.rows.map((row) => ({
+      ...row,
+      accountLabel:
+        clearing.controlAccountLabels.get(row.accountId) ?? row.accountId
+    })),
+    controlAssertions: clearing.controlAssertions,
+    controlBlockers: clearing.controlBlockers,
+    reconciliationBlockers: clearing.reconciliationBlockers,
+    reconciliationErrorMessage: clearing.reconciliationErrorMessage,
+    unreviewedCarbonBridge: clearing.unreviewedCarbonBridge,
+    staleCarbonBridge: clearing.staleCarbonBridge,
+    openItemCount: clearing.items.length,
+    ignoredItemCount: clearing.ignoredItems.length,
+    historicalGl: {
+      hasHistoricalGl: clearing.historicalGl.hasHistoricalGl,
+      journalCount: clearing.historicalGl.journalCount,
+      earliestDate: clearing.historicalGl.earliestDate,
+      latestDate: clearing.historicalGl.latestDate,
+      periodCount: clearing.historicalGl.periodCount,
+      journalsOnOrAfterCutover: clearing.historicalGl.journalsOnOrAfterCutover,
+      imbalance: clearing.historicalGl.imbalance,
+      endingBalances: clearing.historicalGl.endingBalances,
+      trialBalanceMismatches: clearing.historicalTrialBalanceMismatches
+    },
+    bankOpening: {
+      passed: bankOpening.blockers.length === 0,
+      stagedItemCount: bankOpening.stagedItemCount,
+      replacedGlAccountIds: bankOpening.replacedGlAccountIds,
+      blockers: bankOpening.blockers,
+      errorMessage: bankOpening.errorMessage
+    },
+    inventory: {
+      total: inventoryCutover.valuation.total,
+      accounts: inventoryCutover.valuation.accounts,
+      hasImportedOpeningLayers: inventoryCutover.hasImportedOpeningLayers,
+      preservedLayerCount: inventoryCutover.plan.summary.preservedLayerCount,
+      preservationIssues: inventoryCutover.plan.issues
+    },
+    confirmationToken
+  };
+}
+
+type CutoverActivationCheckpoint = {
+  version: 1;
+  idempotencyKey: string;
+  requestDigest: string;
+  result: Omit<ActivateAccountingResult, "replayed">;
+  activatedAt: string;
+  activatedBy: string;
+};
+
+function parseCutoverActivationCheckpoint(
+  metadata: unknown
+): CutoverActivationCheckpoint | null {
+  if (typeof metadata !== "object" || metadata === null) return null;
+  const record = metadata as Record<string, unknown>;
+  if (
+    record.version !== 1 ||
+    typeof record.idempotencyKey !== "string" ||
+    typeof record.requestDigest !== "string" ||
+    typeof record.result !== "object" ||
+    record.result === null
+  ) {
+    return null;
+  }
+  const result = record.result as Record<string, unknown>;
+  if (
+    typeof result.cutoverDate !== "string" ||
+    (result.openingJournalId !== null &&
+      typeof result.openingJournalId !== "string") ||
+    typeof result.legacyJournals !== "object" ||
+    result.legacyJournals === null
+  ) {
+    return null;
+  }
+  return {
+    version: 1,
+    idempotencyKey: record.idempotencyKey,
+    requestDigest: record.requestDigest,
+    result: {
+      cutoverDate: result.cutoverDate,
+      openingJournalId: result.openingJournalId,
+      legacyJournals: result.legacyJournals as LegacyJournalCounts,
+      historicalJournalsPromoted: Number(
+        result.historicalJournalsPromoted ?? 0
+      ),
+      historicalPeriodsClosed: Number(result.historicalPeriodsClosed ?? 0)
+    },
+    activatedAt:
+      typeof record.activatedAt === "string" ? record.activatedAt : "",
+    activatedBy:
+      typeof record.activatedBy === "string" ? record.activatedBy : ""
+  };
+}
+
+/**
+ * Ensures monthly `accountingPeriod` rows exist (in `Open` status) for every
+ * calendar month from `earliestDate` through `latestDate` inclusive in one
+ * bulk statement, using the company's configured fiscal year start month.
+ */
+async function ensureHistoricalPeriodsExist(
+  trx: KyselyTx,
+  args: { companyId: string; earliestDate: string; latestDate: string }
+): Promise<void> {
+  const { companyId, earliestDate, latestDate } = args;
+  let cursor = startOfMonth(parseDate(earliestDate));
+  const lastMonth = startOfMonth(parseDate(latestDate));
+  if (cursor.compare(lastMonth) > 0) return;
+
+  const fiscalSettings = await trx
+    .selectFrom("fiscalYearSettings")
+    .select("startMonth")
+    .where("companyId", "=", companyId)
+    .executeTakeFirst();
+  const startMonth = fiscalSettings?.startMonth
+    ? (MONTH_NUMBER[fiscalSettings.startMonth] ?? 1)
+    : 1;
+
+  const periodsToEnsure: Array<{
+    startDate: string;
+    endDate: string;
+    fiscalYear: number;
+    periodNumber: number;
+    status: "Inactive";
+    closeStatus: "Open";
+    companyId: string;
+    createdBy: string;
+  }> = [];
+
+  while (cursor.compare(lastMonth) <= 0) {
+    const { fiscalYear, periodNumber } = fiscalYearAndPeriodFor(
+      cursor.year,
+      cursor.month,
+      startMonth
+    );
+    periodsToEnsure.push({
+      startDate: cursor.toString(),
+      endDate: endOfMonth(cursor).toString(),
+      fiscalYear,
+      periodNumber,
+      status: "Inactive",
+      closeStatus: "Open",
+      companyId,
+      createdBy: "system"
+    });
+    cursor = cursor.add({ months: 1 });
+  }
+
+  for (const chunk of chunkArray(periodsToEnsure, ROWS_PER_STATEMENT)) {
+    await trx
+      .insertInto("accountingPeriod")
+      .values(chunk)
+      .onConflict((oc) =>
+        oc.columns(["companyId", "fiscalYear", "periodNumber"]).doNothing()
+      )
+      .execute();
+  }
+}
+
+/**
+ * Populates `accountingPeriodBalance` snapshots for all Closed `periodIds` in
+ * one set-based cumulative-window SQL statement, avoiding per-period loops
+ * across 33+ historical months.
+ */
+async function snapshotClosedPeriodsSetBased(
+  trx: KyselyTx,
+  args: {
+    companyId: string;
+    companyGroupId: string;
+    periodIds: readonly string[];
+    userId: string;
+  }
+): Promise<void> {
+  const { companyId, companyGroupId, periodIds, userId } = args;
+  if (periodIds.length === 0) return;
+
+  await sql`
+    WITH target_periods AS (
+      SELECT "id", "startDate", "endDate"
+      FROM "accountingPeriod"
+      WHERE "companyId" = ${companyId}
+        AND "id" = ANY(${[...periodIds]}::text[])
+        AND "closeStatus" = 'Closed'
+    ),
+    leaf_accounts AS (
+      SELECT "id"
+      FROM "account"
+      WHERE "companyGroupId" = ${companyGroupId}
+        AND "isGroup" = false
+    ),
+    max_bound AS (
+      SELECT MAX("endDate") AS "maxEndDate" FROM target_periods
+    ),
+    bucketed_lines AS (
+      SELECT
+        jl."accountId",
+        (
+          SELECT tp."id"
+          FROM target_periods tp
+          WHERE tp."endDate" >= j."postingDate"
+          ORDER BY tp."endDate" ASC
+          LIMIT 1
+        ) AS "firstPeriodId",
+        jl."amount"
+      FROM "journalLine" jl
+      JOIN "journal" j
+        ON j."id" = jl."journalId"
+       AND j."companyId" = jl."companyId"
+      CROSS JOIN max_bound mb
+      WHERE jl."companyId" = ${companyId}
+        AND jl."accountId" IS NOT NULL
+        AND j."status" IN ('Posted', 'Reversed')
+        AND j."postingDate" <= mb."maxEndDate"
+    ),
+    line_buckets AS (
+      SELECT "accountId", "firstPeriodId", SUM("amount") AS "delta"
+      FROM bucketed_lines
+      WHERE "firstPeriodId" IS NOT NULL
+      GROUP BY "accountId", "firstPeriodId"
+    ),
+    grid AS (
+      SELECT
+        la."id" AS "accountId",
+        tp."id" AS "accountingPeriodId",
+        tp."endDate",
+        COALESCE(lb."delta", 0) AS "periodDelta"
+      FROM leaf_accounts la
+      CROSS JOIN target_periods tp
+      LEFT JOIN line_buckets lb
+        ON lb."accountId" = la."id"
+       AND lb."firstPeriodId" = tp."id"
+    )
+    INSERT INTO "accountingPeriodBalance"
+      ("companyId", "accountingPeriodId", "accountId", "endingBalance", "endingBalanceDate", "createdBy")
+    SELECT
+      ${companyId},
+      g."accountingPeriodId",
+      g."accountId",
+      SUM(g."periodDelta") OVER (
+        PARTITION BY g."accountId"
+        ORDER BY g."endDate" ASC
+        ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+      ) AS "endingBalance",
+      g."endDate" AS "endingBalanceDate",
+      ${userId}
+    FROM grid g
+    ON CONFLICT ("accountId", "accountingPeriodId", "companyId")
+    DO UPDATE SET
+      "endingBalance" = EXCLUDED."endingBalance",
+      "endingBalanceDate" = EXCLUDED."endingBalanceDate",
+      "updatedBy" = ${userId},
+      "updatedAt" = NOW()
+  `.execute(trx);
 }
 
 export async function activateAccounting(
@@ -27062,23 +27667,44 @@ export async function activateAccounting(
   const {
     cutoverDate,
     confirmation,
+    confirmationToken,
+    idempotencyKey,
     preservePreCutoverLayers,
     expectedInventoryTotal,
-    expectedInventoryByAccount
+    expectedInventoryByAccount,
+    expectedTrialBalance,
+    requireConfirmationToken
   } = activateAccountingInput.parse(raw);
   const db = ctx.asSystem.pg;
   const companyId = ctx.company.id;
   const userId = ctx.auditUserId;
+  const requestDigest = computeMigrationPayloadDigest({
+    cutoverDate,
+    confirmation: confirmation.trim(),
+    preservePreCutoverLayers,
+    expectedInventoryTotal: expectedInventoryTotal ?? null,
+    expectedInventoryByAccount: expectedInventoryByAccount ?? null,
+    expectedTrialBalance: expectedTrialBalance
+      ? [...expectedTrialBalance]
+          .map((line) => ({
+            accountId: line.accountId,
+            debit: round(line.debit),
+            credit: round(line.credit)
+          }))
+          .sort((a, b) => a.accountId.localeCompare(b.accountId))
+      : null
+  });
+
   return db
     .transaction()
     .execute(async (trx): Promise<ActivateAccountingResult> => {
-      const refuse = (reason: string): never => {
+      const refuse = (reason: string, error?: ServiceError): never => {
         activateAccountingLogger.warning("Refused the accounting enable", {
           companyId,
           cutoverDate,
           reason
         });
-        throw new ValidationError({ message: reason });
+        throw error ?? new ValidationError({ message: reason });
       };
       const now = datetime.timestamp();
 
@@ -27092,7 +27718,34 @@ export async function activateAccounting(
         .executeTakeFirst();
       if (!settings)
         throw new NotFoundError({ message: "Company settings not found" });
-      if (settings.accountingCutoverDate) refuse(ACCOUNTING_ALREADY_SET_UP);
+      if (settings.accountingCutoverDate) {
+        if (idempotencyKey) {
+          const prior = await trx
+            .selectFrom("externalIntegrationMapping")
+            .select("metadata")
+            .where("companyId", "=", companyId)
+            .where("integration", "=", CUTOVER_ACTIVATION_INTEGRATION)
+            .where("entityType", "=", CUTOVER_ACTIVATION_ENTITY_TYPE)
+            .where("externalId", "=", idempotencyKey)
+            .executeTakeFirst();
+          const checkpoint = parseCutoverActivationCheckpoint(prior?.metadata);
+          if (
+            checkpoint &&
+            checkpoint.requestDigest === requestDigest &&
+            checkpoint.result.cutoverDate === settings.accountingCutoverDate
+          ) {
+            activateAccountingLogger.info(
+              "Recovered prior accounting activation via idempotencyKey",
+              { companyId, cutoverDate, idempotencyKey }
+            );
+            return { ...checkpoint.result, replayed: true };
+          }
+        }
+        refuse(
+          ACCOUNTING_ALREADY_SET_UP,
+          new AlreadyActivated({ message: ACCOUNTING_ALREADY_SET_UP })
+        );
+      }
 
       // Step 1, continued. The typed company name.
       const company = await trx
@@ -27114,35 +27767,156 @@ export async function activateAccounting(
       const args = { companyId, cutoverDate };
       const readiness = await getActivationReadiness(trx, args);
       const failed = readiness.checks.find((check) => !check.passed);
-      if (failed) refuse(failed.detail ?? failed.label);
+      if (failed) {
+        const message = failed.detail ?? failed.label;
+        if (failed.key === "cutover-date") {
+          refuse(message, new CutoverDateInvalid({ message }));
+        }
+        refuse(message);
+      }
       const { clearing, bankOpening: bankValidation } =
         await getActivationOpeningValidation(trx, {
           ...args,
           lockRegisters: true
         });
-      if (clearing.reconciliationBlockers.length > 0) {
+      const hasHistoricalGl = clearing.historicalGl.hasHistoricalGl;
+
+      if (clearing.historicalGl.journalsOnOrAfterCutover > 0) {
+        const message = `Found ${clearing.historicalGl.journalsOnOrAfterCutover} staged Historical journal(s) dated on or after cutover date ${cutoverDate}. Every Historical journal must predate the cutover.`;
+        refuse(message, new CutoverDateInvalid({ message }));
+      }
+      if (
+        hasHistoricalGl &&
+        Math.abs(clearing.historicalGl.imbalance) > MIGRATION_CLEARING_TOLERANCE
+      ) {
+        const message = `Staged Historical journals are out of balance by ${clearing.historicalGl.imbalance} as of ${dayBeforeCutover(cutoverDate)}.`;
+        refuse(message, new HistoricalTrialBalanceMismatch({ message }));
+      }
+
+      if (
+        hasHistoricalGl &&
+        expectedTrialBalance &&
+        expectedTrialBalance.length > 0
+      ) {
+        const expectedAccountIds = [
+          ...new Set(expectedTrialBalance.map((row) => row.accountId))
+        ];
+        const expectedAccountRows = await trx
+          .selectFrom("account")
+          .select(["id", "class", "isGroup"])
+          .where("companyGroupId", "=", companyGroupId)
+          .where("id", "in", expectedAccountIds)
+          .execute();
+        const expectedAccountById = new Map(
+          expectedAccountRows.map((row) => [row.id, row])
+        );
+        const expectedLines: TrialBalanceLine[] = [];
+        for (const row of expectedTrialBalance) {
+          const account = expectedAccountById.get(row.accountId);
+          if (!account || account.isGroup || !isAccountClass(account.class)) {
+            const message = `expectedTrialBalance references invalid or unknown posting account "${row.accountId}".`;
+            refuse(message, new ValidationError({ message }));
+          }
+          expectedLines.push({
+            accountId: row.accountId,
+            accountClass: account.class,
+            debit: row.debit,
+            credit: row.credit
+          });
+        }
+        const mismatches = validateHistoricalTrialBalanceAssertion(
+          clearing.historicalGl.endingBalances,
+          expectedLines,
+          clearing.currencyDecimals
+        );
+        if (mismatches.length > 0) {
+          const summary = mismatches
+            .slice(0, 5)
+            .map(
+              (m) =>
+                `${m.accountId} (historical ${m.historicalDebit}, expected ${m.expectedDebit}, diff ${m.difference})`
+            )
+            .join("; ");
+          const message = `Staged Historical GL ending balances do not match expectedTrialBalance: ${summary}.`;
+          refuse(
+            message,
+            new HistoricalTrialBalanceMismatch({ message, mismatches })
+          );
+        }
+      }
+
+      // Step 1, continued. Verify HMAC confirmationToken under the lock FIRST
+      // so any concurrent mutation since preview is refused with
+      // StaleConfirmation rather than a downstream validation error.
+      if (confirmationToken !== undefined) {
+        const liveDigests = computeCutoverConfirmationDigests({
+          cutoverDate,
+          readinessPassed: readiness.passed,
+          clearing,
+          bankOpening: bankValidation
+        });
+        const verified = verifyMigrationConfirmationToken(
+          SESSION_SECRET ?? "",
+          confirmationToken,
+          cutoverConfirmationScope(ctx, cutoverDate),
+          { ...liveDigests, allRowsAlreadyApplied: false }
+        );
+        if (!verified.ok) {
+          refuse(
+            verified.reason,
+            new StaleConfirmation({ message: verified.reason })
+          );
+        }
+      } else if (requireConfirmationToken || ctx.actor.type === "apiKey") {
+        const message =
+          "A fresh confirmationToken from getMigrationClearing is required to enable accounting.";
+        refuse(message, new StaleConfirmation({ message }));
+      }
+
+      if (
+        hasHistoricalGl &&
+        clearing.historicalTrialBalanceMismatches.length > 0
+      ) {
+        const summary = clearing.historicalTrialBalanceMismatches
+          .slice(0, 5)
+          .map(
+            (m) =>
+              `${m.accountId} (historical ${m.historicalDebit}, draft TB ${m.expectedDebit}, diff ${m.difference})`
+          )
+          .join("; ");
+        const message = `Staged Historical GL ending balances do not match the saved opening trial balance: ${summary}.`;
         refuse(
-          clearing.reconciliationErrorMessage ??
-            "Reconcile control accounts on the trial balance before setting up accounting."
+          message,
+          new HistoricalTrialBalanceMismatch({
+            message,
+            mismatches: clearing.historicalTrialBalanceMismatches
+          })
         );
       }
+
+      if (clearing.reconciliationBlockers.length > 0) {
+        const message =
+          clearing.reconciliationErrorMessage ??
+          "Reconcile control accounts on the trial balance before setting up accounting.";
+        refuse(message, new MigrationClearingUnbalanced({ message }));
+      }
       if (!isMigrationClearingZero(clearing.total)) {
-        refuse(
-          `Migration Clearing totals ${clearing.total}. It must be zero to set up accounting.`
-        );
+        const message = `Migration Clearing totals ${clearing.total}. It must be zero to set up accounting.`;
+        refuse(message, new MigrationClearingUnbalanced({ message }));
       }
       const migrationClearing =
         clearing.migrationClearingAccount ??
         refuse(missingDefaultMessage("migrationClearingAccount"));
       if (bankValidation.blockers.length > 0) {
-        refuse(
+        const message =
           bankValidation.errorMessage ??
-            "Check bank opening balances before setting up accounting."
-        );
+          "Check bank opening balances before setting up accounting.";
+        refuse(message, new BankOpeningReconciliationMismatch({ message }));
       }
       const bankOpening = {
         items: bankValidation.items,
         replacedGlAccountIds: bankValidation.replacedGlAccountIds,
+        preClearRegisters: bankValidation.preClearRegisters,
         count: bankValidation.stagedItemCount
       };
       const defaults = await trx
@@ -27194,7 +27968,9 @@ export async function activateAccounting(
         preservedPlan: inventoryCutover.plan
       });
 
-      // Step 4. Journals before the cutover leave the ledger for good.
+      // Step 4. Operational journals before the cutover leave the ledger for
+      // good. Staged comparative `'Historical'` journals remain Provisional
+      // until Step 7 promotes them into their closed historical periods.
       await trx
         .updateTable("journal")
         .set({ status: "Superseded", updatedBy: userId, updatedAt: now })
@@ -27205,6 +27981,7 @@ export async function activateAccounting(
           journalStatus.from("Superseded", ["Provisional"])
         )
         .where("postingDate", "<", cutoverDate)
+        .where(sql<boolean>`"sourceType" IS DISTINCT FROM 'Historical'`)
         .execute();
 
       // Step 5. Recognition and lease interest due before the cutover is in
@@ -27263,19 +28040,75 @@ export async function activateAccounting(
         .where("sourceType", "=", "Opening Balance")
         .execute();
 
-      const openingLines = buildOpeningJournalLines(
-        [...clearing.items, ...bankOpening.items],
-        clearing.trialBalance,
-        new Set([
-          ...clearing.controlAccountIds,
-          ...bankOpening.replacedGlAccountIds,
-          ...bankOpening.items.map((item) => item.accountId)
-        ]),
-        migrationClearing
-      );
+      // When staged `'Historical'` journals exist, ensure every monthly period
+      // spanning `[earliestHistoricalDate, D - 1]` exists in Open status, assign
+      // each historical journal its period, and promote them to Posted BEFORE
+      // Step 10 closes and snapshots those periods.
+      let historicalJournalsPromoted = 0;
+      if (hasHistoricalGl && clearing.historicalGl.earliestDate) {
+        await ensureHistoricalPeriodsExist(trx, {
+          companyId,
+          earliestDate: clearing.historicalGl.earliestDate,
+          latestDate: openingDate
+        });
+        await sql`
+          UPDATE "journal" AS j
+          SET "accountingPeriodId" = p."id"
+          FROM "accountingPeriod" AS p
+          WHERE j."companyId" = ${companyId}
+            AND j."status" = 'Provisional'
+            AND j."sourceType" = 'Historical'
+            AND j."postingDate" < ${cutoverDate}::date
+            AND p."companyId" = j."companyId"
+            AND j."postingDate" BETWEEN p."startDate" AND p."endDate"
+        `.execute(trx);
+
+        const promoted = await trx
+          .updateTable("journal")
+          .set({
+            status: "Posted",
+            postedAt: now,
+            postedBy: userId,
+            updatedBy: userId,
+            updatedAt: now
+          })
+          .where("companyId", "=", companyId)
+          .where("sourceType", "=", "Historical")
+          .where("postingDate", "<", cutoverDate)
+          .where("status", "in", journalStatus.from("Posted", ["Provisional"]))
+          .returning("id")
+          .execute();
+        historicalJournalsPromoted = promoted.length;
+      }
+
+      const effectiveControlAccountIds = new Set([
+        ...clearing.controlAccountIds,
+        ...bankOpening.replacedGlAccountIds,
+        ...bankOpening.items.map((item) => item.accountId)
+      ]);
+      const openingLines = hasHistoricalGl
+        ? buildHistoricalHandoverLines({
+            items: [...clearing.items, ...bankOpening.items],
+            historicalEnding: clearing.historicalGl.endingBalances,
+            controlAccountIds: effectiveControlAccountIds,
+            clearing: migrationClearing
+          })
+        : buildOpeningJournalLines(
+            [...clearing.items, ...bankOpening.items],
+            clearing.trialBalance,
+            effectiveControlAccountIds,
+            migrationClearing
+          );
       // A company with nothing open and no trial balance opens with no
       // journal at all, rather than an empty one.
       let openingJournalId: string | null = null;
+      let openingPeriodId: string | null = null;
+      const insertedOpeningLines: Array<{
+        id: string;
+        accountId: string | null;
+        description: string | null;
+        documentLineReference: string | null;
+      }> = [];
       if (openingLines.length > 0) {
         const openingPeriod = await resolveAccountingPeriod(
           trx,
@@ -27283,6 +28116,7 @@ export async function activateAccounting(
           openingDate,
           "historical"
         );
+        openingPeriodId = openingPeriod.id;
         const openingJournal = await trx
           .insertInto("journal")
           .values({
@@ -27313,7 +28147,7 @@ export async function activateAccounting(
           .executeTakeFirstOrThrow();
         openingJournalId = openingJournal.id;
         for (const rows of chunkArray(openingLines, ROWS_PER_STATEMENT)) {
-          await trx
+          const inserted = await trx
             .insertInto("journalLine")
             .values(
               rows.map((line) => ({
@@ -27331,7 +28165,14 @@ export async function activateAccounting(
                 createdBy: userId
               }))
             )
+            .returning([
+              "id",
+              "accountId",
+              "description",
+              "documentLineReference"
+            ])
             .execute();
+          insertedOpeningLines.push(...inserted);
         }
       }
 
@@ -27362,6 +28203,117 @@ export async function activateAccounting(
           refuse("Check the outstanding bank items before activating.");
       }
 
+      // In Historical GL handovers, mark each qualifying bank register's
+      // `"Opening Statement Balance"` and `"Historical GL Reclassification"`
+      // lines `PreCleared` via a Completed opening `bankReconciliation` on
+      // `D - 1` so only staged uncleared items remain open for month 1.
+      if (
+        hasHistoricalGl &&
+        openingJournalId &&
+        openingPeriodId &&
+        bankOpening.preClearRegisters.length > 0
+      ) {
+        const registersWithLines = bankOpening.preClearRegisters
+          .map((reg) => {
+            const lineIds = insertedOpeningLines
+              .filter(
+                (line) =>
+                  line.accountId === reg.glAccountId &&
+                  (line.documentLineReference ===
+                    `bank-opening-statement:${reg.bankAccountId}` ||
+                    line.description === HISTORICAL_RECLASS_DESCRIPTION ||
+                    line.description === OPENING_STATEMENT_BALANCE_DESCRIPTION)
+              )
+              .map((line) => line.id);
+            return { reg, lineIds: [...new Set(lineIds)] };
+          })
+          .filter((entry) => entry.lineIds.length > 0);
+
+        if (registersWithLines.length > 0) {
+          await trx
+            .insertInto("sequence")
+            .values({
+              table: "bankReconciliation",
+              name: "Bank Reconciliation",
+              prefix: "BR-",
+              suffix: null,
+              next: 0,
+              size: 6,
+              step: 1,
+              companyId,
+              updatedBy: userId
+            })
+            .onConflict((oc) => oc.columns(["table", "companyId"]).doNothing())
+            .execute();
+          const recIds = await getNextSequences(
+            trx,
+            "bankReconciliation",
+            companyId,
+            registersWithLines.length
+          );
+          const insertedRecs = await trx
+            .insertInto("bankReconciliation")
+            .values(
+              registersWithLines.map(({ reg }, index) => ({
+                companyId,
+                bankAccountId: reg.bankAccountId,
+                reconciliationId: recIds[index]!,
+                accountingPeriodId: openingPeriodId,
+                statementDate: openingDate,
+                beginningBalance: reg.openingStatementBalance,
+                endingStatementBalance: reg.openingStatementBalance,
+                clearedBalance: reg.openingStatementBalance,
+                status: "Completed" as const,
+                completedAt: now,
+                completedBy: userId,
+                notes: "Pre-cleared opening cutover balance",
+                createdBy: userId
+              }))
+            )
+            .returning(["id", "bankAccountId"])
+            .execute();
+          const recByBank = new Map(
+            insertedRecs.map((rec) => [rec.bankAccountId, rec.id])
+          );
+          const insertedMatches = await trx
+            .insertInto("bankReconciliationMatch")
+            .values(
+              registersWithLines.map(({ reg }) => ({
+                companyId,
+                bankAccountId: reg.bankAccountId,
+                bankReconciliationId: recByBank.get(reg.bankAccountId)!,
+                matchSource: "PreCleared" as const,
+                createdBy: userId
+              }))
+            )
+            .returning(["id", "bankAccountId"])
+            .execute();
+          const matchByBank = new Map(
+            insertedMatches.map((m) => [m.bankAccountId, m.id])
+          );
+          const matchJournalLines = registersWithLines.flatMap(
+            ({ reg, lineIds }) => {
+              const matchId = matchByBank.get(reg.bankAccountId)!;
+              return lineIds.map((journalLineId) => ({
+                companyId,
+                matchId,
+                journalLineId,
+                createdBy: userId
+              }));
+            }
+          );
+          for (const chunk of chunkArray(
+            matchJournalLines,
+            ROWS_PER_STATEMENT
+          )) {
+            await trx
+              .insertInto("bankReconciliationMatchJournalLine")
+              .values(chunk)
+              .execute();
+          }
+        }
+      }
+
       // Step 8. Periods for the journals that stay. A Superseded journal keeps
       // none.
       const staying = { cutoverDate };
@@ -27373,8 +28325,8 @@ export async function activateAccounting(
       // Step 9, continued. Promote.
       await promoteJournals(trx, companyId, userId, staying);
 
-      // Step 10. Close every period before the cutover, oldest first. Not
-      // closeAccountingPeriod: it opens its own transaction.
+      // Step 10. Close every period before the cutover and snapshot all closed
+      // periods in one set-based cumulative-window query.
       const periodsToClose = await trx
         .selectFrom("accountingPeriod")
         .select("id")
@@ -27384,6 +28336,7 @@ export async function activateAccounting(
         .orderBy("startDate")
         .execute();
       if (periodsToClose.length > 0) {
+        const periodIds = periodsToClose.map((period) => period.id);
         await trx
           .updateTable("accountingPeriod")
           .set({
@@ -27394,24 +28347,19 @@ export async function activateAccounting(
             updatedAt: now
           })
           .where("companyId", "=", companyId)
-          .where(
-            "id",
-            "in",
-            periodsToClose.map((period) => period.id)
-          )
+          .where("id", "in", periodIds)
           .where(
             "closeStatus",
             "in",
             accountingPeriodCloseStatus.from("Closed")
           )
           .execute();
-        // The snapshot takes one period; the periods are few (at most
-        // three before the current one, plus the opening journal's).
-        for (const period of periodsToClose) {
-          await sql`SELECT "snapshotAccountingPeriodBalances"(${companyId}, ${period.id}, ${userId})`.execute(
-            trx
-          );
-        }
+        await snapshotClosedPeriodsSetBased(trx, {
+          companyId,
+          companyGroupId,
+          periodIds,
+          userId
+        });
       }
 
       // Step 10a. Make the period that holds today Active, as the first
@@ -27430,13 +28378,51 @@ export async function activateAccounting(
         .where("id", "=", companyId)
         .execute();
 
+      const activationResult: Omit<ActivateAccountingResult, "replayed"> = {
+        cutoverDate,
+        openingJournalId,
+        legacyJournals: legacy.counts,
+        historicalJournalsPromoted,
+        historicalPeriodsClosed: periodsToClose.length
+      };
+
+      if (idempotencyKey) {
+        const checkpoint: CutoverActivationCheckpoint = {
+          version: 1,
+          idempotencyKey,
+          requestDigest,
+          result: activationResult,
+          activatedAt: now,
+          activatedBy: userId
+        };
+        await trx
+          .insertInto("externalIntegrationMapping")
+          .values({
+            companyId,
+            integration: CUTOVER_ACTIVATION_INTEGRATION,
+            entityType: CUTOVER_ACTIVATION_ENTITY_TYPE,
+            entityId: openingJournalId ?? `cutover:${companyId}:${cutoverDate}`,
+            externalId: idempotencyKey,
+            allowDuplicateExternalId: false,
+            metadata: toJson(checkpoint),
+            lastSyncedAt: now,
+            createdBy: userId,
+            updatedBy: userId,
+            createdAt: now,
+            updatedAt: now
+          })
+          .execute();
+      }
+
       activateAccountingLogger.info("Set up accounting", {
         companyId,
         cutoverDate,
         openingJournalId,
+        historicalJournalsPromoted,
+        historicalPeriodsClosed: periodsToClose.length,
         legacyJournals: legacy.counts
       });
-      return { cutoverDate, openingJournalId, legacyJournals: legacy.counts };
+      return { ...activationResult, replayed: false };
     });
 }
 
@@ -34429,4 +35415,1863 @@ export async function loadProductionReportExceptions(
     row.workCenter
   ]);
   return { all, rows };
+}
+
+// ─── Historical Comparative GL & Opening Fixed Assets Bulk Migration ────────
+
+const historicalMigrationLogger = getLogger(
+  "erp",
+  "accounting",
+  "historical-migration"
+);
+
+type ResolvedHistoricalJournalLine = {
+  accountId: string;
+  accountClass: "Asset" | "Liability" | "Equity" | "Revenue" | "Expense";
+  debit: number;
+  credit: number;
+  naturalAmount: number;
+  description: string | null;
+  externalDocumentId: string | null;
+  quantity: number;
+  dimensions: Array<{ dimensionId: string; valueId: string }>;
+};
+
+type NormalizedHistoricalJournalRow = {
+  index: number;
+  raw: ImportHistoricalJournalsInput["rows"][number];
+  externalId: string;
+  sourceObjectType: string;
+  parentExternalId: string | null;
+  sourceRevision: string;
+  allowDuplicateExternalId: boolean;
+  crosswalkKey: string | null;
+  payloadDigest: string;
+  suppliedPayloadDigest: string | null;
+};
+
+async function loadAndPlanHistoricalJournals(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    companyGroupId: string;
+    integration: string;
+    cutoverDate?: string;
+    normalizedRows: readonly NormalizedHistoricalJournalRow[];
+    payloadBytes: number;
+  }
+) {
+  const {
+    companyId,
+    companyGroupId,
+    integration,
+    cutoverDate,
+    normalizedRows,
+    payloadBytes
+  } = args;
+
+  const accountIds = new Set<string>();
+  const accountNumbers = new Set<string>();
+  const suppliedEntryIds = new Set<string>();
+  let hasAnyDimensions = false;
+  let hasDimensionKeys = false;
+
+  for (const row of normalizedRows) {
+    if (row.raw.journalEntryId) suppliedEntryIds.add(row.raw.journalEntryId);
+    for (const line of row.raw.lines) {
+      if (line.accountId) accountIds.add(line.accountId);
+      if (line.accountNumber) accountNumbers.add(line.accountNumber);
+      if (line.dimensions && line.dimensions.length > 0) {
+        hasAnyDimensions = true;
+        for (const dim of line.dimensions) {
+          if (dim.dimensionKey || dim.valueKey) hasDimensionKeys = true;
+        }
+      }
+    }
+  }
+
+  const [
+    accountsByIdRows,
+    accountsByNumberRows,
+    fiscalSettings,
+    defaults,
+    existingJournalsByNumber,
+    dimensionsRows,
+    dimensionValuesRows,
+    dimMappingRows,
+    existingByExternalId
+  ] = await Promise.all([
+    accountIds.size > 0
+      ? readByIds([...accountIds], (ids) =>
+          db
+            .selectFrom("account")
+            .select([
+              "id",
+              "number",
+              "name",
+              "class",
+              "incomeBalance",
+              "isGroup"
+            ])
+            .where("companyGroupId", "=", companyGroupId)
+            .where("id", "in", ids)
+            .execute()
+        )
+      : Promise.resolve([]),
+    accountNumbers.size > 0
+      ? readByIds([...accountNumbers], (nums) =>
+          db
+            .selectFrom("account")
+            .select([
+              "id",
+              "number",
+              "name",
+              "class",
+              "incomeBalance",
+              "isGroup"
+            ])
+            .where("companyGroupId", "=", companyGroupId)
+            .where("number", "in", nums)
+            .execute()
+        )
+      : Promise.resolve([]),
+    db
+      .selectFrom("fiscalYearSettings")
+      .select("startMonth")
+      .where("companyId", "=", companyId)
+      .executeTakeFirst(),
+    db
+      .selectFrom("accountDefault")
+      .select("retainedEarningsAccount")
+      .where("companyId", "=", companyId)
+      .executeTakeFirst(),
+    suppliedEntryIds.size > 0
+      ? readByIds([...suppliedEntryIds], (ids) =>
+          db
+            .selectFrom("journal")
+            .select(["id", "journalEntryId"])
+            .where("companyId", "=", companyId)
+            .where("journalEntryId", "in", ids)
+            .execute()
+        )
+      : Promise.resolve([]),
+    hasAnyDimensions
+      ? db
+          .selectFrom("dimension")
+          .select(["id", "name"])
+          .where("companyGroupId", "=", companyGroupId)
+          .execute()
+      : Promise.resolve([]),
+    hasAnyDimensions
+      ? db
+          .selectFrom("dimensionValue")
+          .select(["id", "dimensionId", "name"])
+          .where("companyGroupId", "=", companyGroupId)
+          .execute()
+      : Promise.resolve([]),
+    hasDimensionKeys
+      ? db
+          .selectFrom("externalIntegrationMapping")
+          .select(["entityType", "entityId", "externalId"])
+          .where("companyId", "=", companyId)
+          .where("integration", "=", integration)
+          .where("entityType", "in", ["dimension", "dimensionValue"])
+          .execute()
+      : Promise.resolve([]),
+    loadMigrationMappingsByExternalIds(db, {
+      companyId,
+      integration,
+      entityType: "journal",
+      externalIds: normalizedRows.map((r) => r.externalId),
+      checkLiveEntityIds: async (entityIds) => {
+        if (entityIds.length === 0) return new Set();
+        const live = await readByIds(entityIds, (ids) =>
+          db
+            .selectFrom("journal")
+            .select("id")
+            .where("companyId", "=", companyId)
+            .where("id", "in", ids)
+            .execute()
+        );
+        return new Set(live.map((row) => row.id));
+      }
+    })
+  ]);
+
+  const accountById = new Map<
+    string,
+    {
+      id: string;
+      number: string | null;
+      name: string;
+      class: string | null;
+      incomeBalance: "Balance Sheet" | "Income Statement" | null;
+      isGroup: boolean;
+    }
+  >();
+  const accountByNumber = new Map<string, (typeof accountsByIdRows)[number]>();
+  for (const acc of [...accountsByIdRows, ...accountsByNumberRows]) {
+    accountById.set(acc.id, acc);
+    if (acc.number) accountByNumber.set(acc.number, acc);
+  }
+
+  const dimensionById = new Map(dimensionsRows.map((d) => [d.id, d]));
+  const dimensionByLowerName = new Map(
+    dimensionsRows.map((d) => [d.name.trim().toLowerCase(), d])
+  );
+  const valueById = new Map(dimensionValuesRows.map((v) => [v.id, v]));
+  const valueByDimAndLowerName = new Map(
+    dimensionValuesRows.map((v) => [
+      `${v.dimensionId}\0${v.name.trim().toLowerCase()}`,
+      v
+    ])
+  );
+  const mappedDimIdByExternal = new Map<string, string>();
+  const mappedValIdByExternal = new Map<string, string>();
+  for (const m of dimMappingRows) {
+    if (!m.externalId) continue;
+    if (m.entityType === "dimension") {
+      mappedDimIdByExternal.set(m.externalId, m.entityId);
+    } else if (m.entityType === "dimensionValue") {
+      mappedValIdByExternal.set(m.externalId, m.entityId);
+    }
+  }
+
+  const existingEntryIdByReadable = new Map(
+    existingJournalsByNumber.map((j) => [j.journalEntryId, j.id])
+  );
+  const mappedLiveEntityIds = new Set<string>();
+  for (const list of existingByExternalId.values()) {
+    for (const m of list) {
+      if (m.entityExists) mappedLiveEntityIds.add(m.entityId);
+    }
+  }
+
+  const resolvedLinesByIndex = new Map<
+    number,
+    ResolvedHistoricalJournalLine[]
+  >();
+  const plannerInputs: MigrationPlannerRowInput[] = [];
+  const warningCandidates: Array<{
+    externalId: string;
+    postingDate: string;
+    lines: Array<{ accountId: string; debit: number; credit: number }>;
+  }> = [];
+  const seenBatchEntryIds = new Set<string>();
+
+  for (const row of normalizedRows) {
+    let domainIssue: MigrationPlannerRowInput["domainIssue"] = null;
+    let naturalKeyConflict: MigrationPlannerRowInput["naturalKeyConflict"] =
+      null;
+
+    const postingDate = row.raw.postingDate;
+    if (!isValidIsoCalendarDate(postingDate)) {
+      domainIssue = {
+        code: "MigrationBatchInvalid",
+        reason: `Journal "${row.externalId}" has invalid postingDate "${postingDate}".`
+      };
+    } else {
+      const yearRefusal = postingYearRefusal(postingDate);
+      if (yearRefusal) {
+        domainIssue = { code: "MigrationBatchInvalid", reason: yearRefusal };
+      } else if (cutoverDate && postingDate >= cutoverDate) {
+        domainIssue = {
+          code: "MigrationBatchInvalid",
+          reason: `Historical journal "${row.externalId}" postingDate ${postingDate} must predate cutoverDate ${cutoverDate}.`
+        };
+      }
+    }
+
+    if (!domainIssue && row.raw.journalEntryId) {
+      if (seenBatchEntryIds.has(row.raw.journalEntryId)) {
+        domainIssue = {
+          code: "MigrationBatchInvalid",
+          reason: `Duplicate journalEntryId "${row.raw.journalEntryId}" within batch.`
+        };
+      }
+      seenBatchEntryIds.add(row.raw.journalEntryId);
+      const existingId = existingEntryIdByReadable.get(row.raw.journalEntryId);
+      if (existingId && !mappedLiveEntityIds.has(existingId)) {
+        naturalKeyConflict = {
+          existingEntityId: existingId,
+          reason: `Journal entry number "${row.raw.journalEntryId}" already exists on an unmapped journal.`
+        };
+      }
+    }
+
+    const resolvedLines: ResolvedHistoricalJournalLine[] = [];
+    if (!domainIssue) {
+      const debitAmounts: number[] = [];
+      const creditAmounts: number[] = [];
+
+      for (let lineIdx = 0; lineIdx < row.raw.lines.length; lineIdx++) {
+        const line = row.raw.lines[lineIdx]!;
+        const account = line.accountId
+          ? accountById.get(line.accountId)
+          : line.accountNumber
+            ? accountByNumber.get(line.accountNumber)
+            : undefined;
+        if (!account) {
+          domainIssue = {
+            code: "MigrationDependencyMissing",
+            reason: `Journal "${row.externalId}" line ${lineIdx + 1} references unknown account "${line.accountId ?? line.accountNumber ?? ""}".`
+          };
+          break;
+        }
+        if (account.isGroup || !isAccountClass(account.class)) {
+          domainIssue = {
+            code: "MigrationBatchInvalid",
+            reason: `Journal "${row.externalId}" line ${lineIdx + 1} targets group or unclassified account "${account.name}".`
+          };
+          break;
+        }
+        const debitVal = Number(line.debit ?? 0);
+        const creditVal = Number(line.credit ?? 0);
+        if (debitVal < 0 || creditVal < 0 || (debitVal > 0 && creditVal > 0)) {
+          domainIssue = {
+            code: "MigrationBatchInvalid",
+            reason: `Journal "${row.externalId}" line ${lineIdx + 1} must specify a non-negative debit or credit, not both.`
+          };
+          break;
+        }
+        debitAmounts.push(debitVal);
+        creditAmounts.push(creditVal);
+
+        const resolvedDims: Array<{ dimensionId: string; valueId: string }> =
+          [];
+        const seenDimIds = new Set<string>();
+        for (const dim of line.dimensions ?? []) {
+          const resolvedDim = dim.dimensionId
+            ? dimensionById.get(dim.dimensionId)
+            : dim.dimensionKey
+              ? (dimensionById.get(
+                  mappedDimIdByExternal.get(dim.dimensionKey) ?? ""
+                ) ??
+                dimensionById.get(dim.dimensionKey) ??
+                dimensionByLowerName.get(dim.dimensionKey.trim().toLowerCase()))
+              : undefined;
+          if (!resolvedDim) {
+            domainIssue = {
+              code: "MigrationDependencyMissing",
+              reason: `Journal "${row.externalId}" line ${lineIdx + 1} references unknown dimension "${dim.dimensionId ?? dim.dimensionKey ?? ""}".`
+            };
+            break;
+          }
+          if (seenDimIds.has(resolvedDim.id)) {
+            domainIssue = {
+              code: "MigrationBatchInvalid",
+              reason: `Journal "${row.externalId}" line ${lineIdx + 1} repeats dimension "${resolvedDim.name}".`
+            };
+            break;
+          }
+          seenDimIds.add(resolvedDim.id);
+
+          const candidateVal = dim.valueId
+            ? valueById.get(dim.valueId)
+            : dim.valueKey
+              ? (valueById.get(mappedValIdByExternal.get(dim.valueKey) ?? "") ??
+                valueById.get(dim.valueKey) ??
+                valueByDimAndLowerName.get(
+                  `${resolvedDim.id}\0${dim.valueKey.trim().toLowerCase()}`
+                ))
+              : undefined;
+          if (!candidateVal || candidateVal.dimensionId !== resolvedDim.id) {
+            domainIssue = {
+              code: "MigrationDependencyMissing",
+              reason: `Journal "${row.externalId}" line ${lineIdx + 1} references unknown value "${dim.valueId ?? dim.valueKey ?? ""}" for dimension "${resolvedDim.name}".`
+            };
+            break;
+          }
+          resolvedDims.push({
+            dimensionId: resolvedDim.id,
+            valueId: candidateVal.id
+          });
+        }
+        if (domainIssue) break;
+
+        resolvedLines.push({
+          accountId: account.id,
+          accountClass: account.class,
+          debit: round(debitVal),
+          credit: round(creditVal),
+          naturalAmount: round(
+            toStoredAmount(debitVal, creditVal, account.class)
+          ),
+          description: line.description ?? null,
+          externalDocumentId: line.externalDocumentId ?? null,
+          quantity: Number(line.quantity ?? 0),
+          dimensions: resolvedDims
+        });
+      }
+
+      if (!domainIssue) {
+        const totalDebit = sumAtScale(debitAmounts, SCALE);
+        const totalCredit = sumAtScale(creditAmounts, SCALE);
+        if (Math.abs(totalDebit - totalCredit) > JOURNAL_BALANCE_TOLERANCE) {
+          domainIssue = {
+            code: "MigrationBatchInvalid",
+            reason: `Journal "${row.externalId}" is unbalanced: debits ${totalDebit} != credits ${totalCredit}.`
+          };
+        } else if (totalDebit <= EPSILON && totalCredit <= EPSILON) {
+          domainIssue = {
+            code: "MigrationBatchInvalid",
+            reason: `Journal "${row.externalId}" has zero total debits and credits.`
+          };
+        }
+      }
+    }
+
+    if (!domainIssue) {
+      resolvedLinesByIndex.set(row.index, resolvedLines);
+      warningCandidates.push({
+        externalId: row.externalId,
+        postingDate,
+        lines: resolvedLines.map((l) => ({
+          accountId: l.accountId,
+          debit: l.debit,
+          credit: l.credit
+        }))
+      });
+    }
+
+    plannerInputs.push({
+      index: row.index,
+      externalId: row.externalId,
+      sourceRevision: row.sourceRevision,
+      payloadDigest: row.payloadDigest,
+      suppliedPayloadDigest: row.suppliedPayloadDigest,
+      allowDuplicateExternalId: row.allowDuplicateExternalId,
+      crosswalkKey: row.crosswalkKey,
+      domainIssue,
+      naturalKeyConflict
+    });
+  }
+
+  const plan = planMigrationBatchRows({
+    rows: plannerInputs,
+    existingByExternalId,
+    payloadBytes,
+    updateOnNewRevision: false
+  });
+
+  const fiscalStartMonth = fiscalSettings?.startMonth
+    ? (MONTH_NUMBER[fiscalSettings.startMonth] ?? 1)
+    : 1;
+  const incomeBalanceByAccountId = new Map<
+    string,
+    "Balance Sheet" | "Income Statement" | null
+  >();
+  for (const [id, acc] of accountById) {
+    incomeBalanceByAccountId.set(id, acc.incomeBalance);
+  }
+  const warnings: FiscalYearEndCloseWarning[] =
+    detectFiscalYearEndCloseWarnings({
+      journals: warningCandidates,
+      retainedEarningsAccountId: defaults?.retainedEarningsAccount ?? null,
+      fiscalStartMonth,
+      incomeBalanceByAccountId
+    });
+
+  const allExistingMappings = [...existingByExternalId.values()].flat();
+  const digests: MigrationConfirmationDigests = {
+    before: computeMigrationBeforeDigest({
+      existingMappings: allExistingMappings,
+      dependencies: {
+        accounts: [...accountById.keys()].sort(),
+        fiscalStartMonth,
+        retainedEarningsAccount: defaults?.retainedEarningsAccount ?? null
+      },
+      naturalKeys: [...existingEntryIdByReadable.entries()].sort(([a], [b]) =>
+        a.localeCompare(b)
+      )
+    }),
+    result: computeMigrationResultDigest(plan.rows),
+    plan: computeMigrationPlanDigest(plan.rows)
+  };
+
+  return {
+    plan,
+    warnings,
+    resolvedLinesByIndex,
+    existingByExternalId,
+    digests
+  };
+}
+
+/**
+ * Bulk pre-cutover loader for comparative `'Historical'` journals (`1..500`
+ * journals per batch). Supports side-effect-free `dryRun: true` previews with
+ * fiscal year-end closing journal warnings, HMAC confirmation tokens, and
+ * idempotent atomic chunked Kysely commits (`status = 'Provisional'`,
+ * `sourceType = 'Historical'`, `accountingPeriodId = NULL`).
+ */
+export async function importHistoricalJournals(
+  ctx: ServiceContext,
+  input: ImportHistoricalJournalsInput
+) {
+  const payloadBytes = measureMigrationBatchBytes(input);
+  const limitCheck = validateMigrationBatchLimits(
+    input.rows.length,
+    payloadBytes
+  );
+  if (!limitCheck.ok) {
+    return new MigrationBatchInvalid({
+      entityType: "journal",
+      message: limitCheck.message
+    });
+  }
+
+  let integration: string;
+  try {
+    integration = migrationIntegrationKey(
+      input.sourceSystem,
+      input.sourceCompanyId
+    );
+  } catch (cause) {
+    return new MigrationBatchInvalid({
+      entityType: "journal",
+      message:
+        cause instanceof Error ? cause.message : "Invalid migration source."
+    });
+  }
+
+  const batchRevision = input.sourceRevision ?? "1";
+  const normalizedRows: NormalizedHistoricalJournalRow[] = input.rows.map(
+    (raw, index) => {
+      const sourceRevision = raw.sourceRevision ?? batchRevision;
+      const payloadDigest = computeMigrationRowDigest({
+        entityType: "journal",
+        parentExternalId: raw.parentExternalId ?? null,
+        crosswalkKey: raw.crosswalkKey ?? null,
+        originalDate: raw.originalDate ?? null,
+        postingDate: raw.postingDate,
+        period: raw.period ?? null,
+        currencyCode: raw.currencyCode ?? null,
+        exchangeRate: raw.exchangeRate ?? null,
+        supportingReferences: raw.supportingReferences ?? null,
+        data: {
+          description: raw.description,
+          journalEntryId: raw.journalEntryId ?? null,
+          lines: raw.lines.map((line) => ({
+            accountId: line.accountId ?? null,
+            accountNumber: line.accountNumber ?? null,
+            debit: round(Number(line.debit ?? 0)),
+            credit: round(Number(line.credit ?? 0)),
+            description: line.description ?? null,
+            externalDocumentId: line.externalDocumentId ?? null,
+            quantity: Number(line.quantity ?? 0),
+            dimensions: line.dimensions ?? []
+          }))
+        }
+      });
+      return {
+        index,
+        raw,
+        externalId: raw.externalId,
+        sourceObjectType: raw.sourceObjectType ?? "historical_journal",
+        parentExternalId: raw.parentExternalId ?? null,
+        sourceRevision,
+        allowDuplicateExternalId: raw.allowDuplicateExternalId ?? false,
+        crosswalkKey: raw.crosswalkKey ?? null,
+        payloadDigest,
+        suppliedPayloadDigest: raw.payloadDigest ?? null
+      };
+    }
+  );
+
+  const batchId =
+    input.batchId ??
+    computeDefaultMigrationBatchId({
+      snapshotId: input.snapshotId,
+      entityType: "journal",
+      rows: normalizedRows
+    });
+
+  const scope: MigrationConfirmationScope = {
+    operation: "accounting_importHistoricalJournals",
+    companyId: ctx.company.id,
+    companyGroupId: ctx.company.groupId,
+    actorType: ctx.actor.type,
+    auditUserId: ctx.auditUserId,
+    integration,
+    entityType: "journal",
+    snapshotId: input.snapshotId
+  };
+
+  if (input.dryRun) {
+    const cutoverDate = await readAccountingCutoverDate(
+      ctx.asSystem.pg,
+      ctx.company.id
+    );
+    if (cutoverDate) {
+      return new AlreadyActivated({ message: ACCOUNTING_ALREADY_SET_UP });
+    }
+    const planned = await loadAndPlanHistoricalJournals(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      companyGroupId: ctx.company.groupId,
+      integration,
+      cutoverDate: input.cutoverDate,
+      normalizedRows,
+      payloadBytes
+    });
+    const confirmationToken = planned.plan.canCommit
+      ? signMigrationConfirmationToken(
+          SESSION_SECRET ?? "",
+          scope,
+          planned.digests
+        )
+      : null;
+
+    return {
+      status: "preview" as const,
+      integration,
+      entityType: "journal" as const,
+      snapshotId: input.snapshotId,
+      batchId,
+      canCommit: planned.plan.canCommit,
+      summary: planned.plan.summary,
+      projectedTotals: {
+        totalRows: planned.plan.summary.totalRows,
+        toCreate: planned.plan.summary.createCount,
+        toUpdate: planned.plan.summary.updateCount,
+        toSkip: planned.plan.summary.skipCount,
+        conflicts: planned.plan.summary.conflictCount,
+        errors: planned.plan.summary.errorCount
+      },
+      warnings: planned.warnings,
+      rows: planned.plan.rows,
+      errors: [...planned.plan.conflicts, ...planned.plan.errors],
+      skippedExternalIds: planned.plan.skippedExternalIds,
+      confirmationToken
+    };
+  }
+
+  const settled = await ctx.transaction(async (tx) => {
+    const trx = tx.asSystem.pg;
+    const { accountingCutoverDate } = await lockCompanyForMigrationBatch(trx, {
+      companyId: tx.company.id,
+      companyGroupId: tx.company.groupId,
+      entityType: "journal"
+    });
+    if (accountingCutoverDate) {
+      return new AlreadyActivated({ message: ACCOUNTING_ALREADY_SET_UP });
+    }
+
+    const planned = await loadAndPlanHistoricalJournals(trx, {
+      companyId: tx.company.id,
+      companyGroupId: tx.company.groupId,
+      integration,
+      cutoverDate: input.cutoverDate,
+      normalizedRows,
+      payloadBytes
+    });
+
+    if (input.confirmationToken) {
+      const verified = verifyMigrationConfirmationToken(
+        SESSION_SECRET ?? "",
+        input.confirmationToken,
+        scope,
+        {
+          ...planned.digests,
+          allRowsAlreadyApplied: planned.plan.allSkipped
+        }
+      );
+      if (!verified.ok) {
+        return new StaleConfirmation({ message: verified.reason });
+      }
+    }
+
+    if (!planned.plan.canCommit) {
+      const { plan } = planned;
+      switch (plan.blockingCode) {
+        case "MigrationCrosswalkConflict":
+          return new MigrationCrosswalkConflict({
+            integration,
+            entityType: "journal",
+            conflicts: plan.conflicts,
+            summary: plan.summary,
+            message:
+              plan.conflicts[0]?.reason ??
+              `Historical journal batch has ${plan.conflicts.length} crosswalk conflict(s).`
+          });
+        case "MigrationPayloadConflict":
+          return new MigrationPayloadConflict({
+            integration,
+            entityType: "journal",
+            conflicts: plan.conflicts,
+            summary: plan.summary,
+            message:
+              plan.conflicts[0]?.reason ??
+              `Historical journal batch has ${plan.conflicts.length} payload conflict(s).`
+          });
+        case "MigrationDependencyMissing":
+          return new MigrationDependencyMissing({
+            integration,
+            entityType: "journal",
+            errors: plan.errors,
+            summary: plan.summary,
+            message:
+              plan.errors[0]?.reason ??
+              `Historical journal batch has ${plan.errors.length} missing dependency error(s).`
+          });
+        default:
+          return new MigrationBatchInvalid({
+            entityType: "journal",
+            errors: plan.errors,
+            summary: plan.summary,
+            message:
+              plan.errors[0]?.reason ??
+              `Historical journal batch failed validation with ${plan.errors.length} error(s).`
+          });
+      }
+    }
+
+    if (planned.plan.allSkipped) {
+      const entityIdByExternalId: Record<string, string> = {};
+      for (const row of planned.plan.rows) {
+        if (row.entityId && !row.allowDuplicateExternalId) {
+          entityIdByExternalId[row.externalId] = row.entityId;
+        }
+      }
+      return {
+        status: "unchanged" as const,
+        integration,
+        entityType: "journal" as const,
+        snapshotId: input.snapshotId,
+        batchId,
+        createdIds: [] as string[],
+        skippedExternalIds: planned.plan.skippedExternalIds,
+        entityIdByExternalId,
+        summary: planned.plan.summary,
+        warnings: planned.warnings,
+        rows: planned.plan.rows
+      };
+    }
+
+    const now = datetime.timestamp();
+    const rowByIndex = new Map(normalizedRows.map((r) => [r.index, r]));
+    const rowsToCreate = planned.plan.rows.filter(
+      (r) => r.disposition === "create"
+    );
+    const orphanMappingIdsToDelete = rowsToCreate.flatMap((r) =>
+      (planned.existingByExternalId.get(r.externalId) ?? [])
+        .filter((m) => !m.entityExists)
+        .map((m) => m.id)
+    );
+
+    const writtenEntityIdByIndex = await withMigrationSyncSuppression(
+      trx,
+      async () => {
+        const companyId = tx.company.id;
+        const userId = tx.auditUserId;
+        const needSequences = rowsToCreate.filter(
+          (r) => !rowByIndex.get(r.index)!.raw.journalEntryId
+        ).length;
+        const allocatedEntryIds =
+          needSequences > 0
+            ? await getNextSequences(
+                trx,
+                "journalEntry",
+                companyId,
+                needSequences
+              )
+            : [];
+        let seqCursor = 0;
+
+        const journalInsertSpecs = rowsToCreate.map((planRow) => {
+          const norm = rowByIndex.get(planRow.index)!;
+          const journalEntryId =
+            norm.raw.journalEntryId ?? allocatedEntryIds[seqCursor++]!;
+          return {
+            index: planRow.index,
+            journalEntryId,
+            postingDate: norm.raw.postingDate,
+            description: norm.raw.description
+          };
+        });
+
+        const writtenIds = new Map<number, string>();
+        for (const chunk of chunkArray(
+          journalInsertSpecs,
+          ROWS_PER_STATEMENT
+        )) {
+          const inserted = await trx
+            .insertInto("journal")
+            .values(
+              chunk.map((spec) => ({
+                journalEntryId: spec.journalEntryId,
+                accountingPeriodId: null,
+                description: spec.description,
+                postingDate: spec.postingDate,
+                sourceType: "Historical" as const,
+                status: "Provisional" as const,
+                companyId,
+                createdBy: userId
+              }))
+            )
+            .returning(["id", "journalEntryId"])
+            .execute();
+          const byReadable = new Map(
+            inserted.map((row) => [row.journalEntryId, row.id])
+          );
+          for (const spec of chunk) {
+            const id = byReadable.get(spec.journalEntryId);
+            if (!id) {
+              throw new InternalError({
+                message: `Failed to retrieve inserted journal ID for "${spec.journalEntryId}".`
+              });
+            }
+            writtenIds.set(spec.index, id);
+          }
+        }
+
+        const lineSpecs: Array<{
+          journalId: string;
+          accountId: string;
+          amount: number;
+          description: string | null;
+          externalDocumentId: string | null;
+          quantity: number;
+          journalLineReference: string;
+          dimensions: Array<{ dimensionId: string; valueId: string }>;
+        }> = [];
+        for (const spec of journalInsertSpecs) {
+          const journalId = writtenIds.get(spec.index)!;
+          const resolvedLines =
+            planned.resolvedLinesByIndex.get(spec.index) ?? [];
+          for (const line of resolvedLines) {
+            lineSpecs.push({
+              journalId,
+              accountId: line.accountId,
+              amount: line.naturalAmount,
+              description: line.description,
+              externalDocumentId: line.externalDocumentId,
+              quantity: line.quantity,
+              journalLineReference: nanoid(),
+              dimensions: line.dimensions
+            });
+          }
+        }
+
+        const dimsByLineRef = new Map<
+          string,
+          Array<{ dimensionId: string; valueId: string }>
+        >();
+        for (const line of lineSpecs) {
+          if (line.dimensions.length > 0) {
+            dimsByLineRef.set(line.journalLineReference, line.dimensions);
+          }
+        }
+
+        const dimensionInserts: Array<{
+          journalLineId: string;
+          dimensionId: string;
+          valueId: string;
+          companyId: string;
+        }> = [];
+
+        for (const chunk of chunkArray(lineSpecs, ROWS_PER_STATEMENT)) {
+          const insertedLines = await trx
+            .insertInto("journalLine")
+            .values(
+              chunk.map((line) => ({
+                journalId: line.journalId,
+                accountId: line.accountId,
+                amount: line.amount,
+                description: line.description,
+                externalDocumentId: line.externalDocumentId,
+                quantity: line.quantity,
+                journalLineReference: line.journalLineReference,
+                companyId,
+                createdBy: userId
+              }))
+            )
+            .returning(["id", "journalLineReference"])
+            .execute();
+          for (const insertedLine of insertedLines) {
+            const dims = dimsByLineRef.get(insertedLine.journalLineReference);
+            if (!dims) continue;
+            for (const dim of dims) {
+              dimensionInserts.push({
+                journalLineId: insertedLine.id,
+                dimensionId: dim.dimensionId,
+                valueId: dim.valueId,
+                companyId
+              });
+            }
+          }
+        }
+
+        for (const chunk of chunkArray(dimensionInserts, ROWS_PER_STATEMENT)) {
+          await trx.insertInto("journalLineDimension").values(chunk).execute();
+        }
+
+        const mappingEntries: MigrationMappingWriteEntry[] = rowsToCreate.map(
+          (p) => {
+            const norm = rowByIndex.get(p.index)!;
+            return {
+              mode: "create",
+              entityId: writtenIds.get(p.index)!,
+              externalId: norm.externalId,
+              allowDuplicateExternalId: norm.allowDuplicateExternalId,
+              metadata: buildMigrationMappingMetadata({
+                sourceSystem: input.sourceSystem.trim().toLowerCase(),
+                sourceCompanyId: input.sourceCompanyId.trim(),
+                snapshotId: input.snapshotId,
+                batchId,
+                sourceObjectType: norm.sourceObjectType,
+                sourceRevision: norm.sourceRevision,
+                parentExternalId: norm.parentExternalId,
+                crosswalkKey: norm.crosswalkKey,
+                payloadDigest: norm.payloadDigest,
+                importedAt: now,
+                importedBy: userId,
+                envelope: {
+                  postingDate: norm.raw.postingDate,
+                  period: norm.raw.period ?? null
+                }
+              })
+            };
+          }
+        );
+
+        await writeMigrationMappings(trx, {
+          companyId,
+          integration,
+          entityType: "journal",
+          userId,
+          now,
+          orphanMappingIdsToDelete,
+          entries: mappingEntries
+        });
+
+        const finalRows: MigrationRowPlan[] = planned.plan.rows.map((r) => ({
+          ...r,
+          entityId: writtenIds.get(r.index) ?? r.entityId
+        }));
+        await recordMigrationBatchCheckpoint(trx, {
+          companyId,
+          integration,
+          entityType: "journal",
+          snapshotId: input.snapshotId,
+          batchId,
+          sourceSystem: input.sourceSystem.trim().toLowerCase(),
+          sourceCompanyId: input.sourceCompanyId.trim(),
+          sourceRevision: batchRevision,
+          userId,
+          now,
+          summary: planned.plan.summary,
+          rows: finalRows
+        });
+
+        return writtenIds;
+      }
+    );
+
+    const finalRows: MigrationRowPlan[] = planned.plan.rows.map((r) => ({
+      ...r,
+      entityId: writtenEntityIdByIndex.get(r.index) ?? r.entityId
+    }));
+    const createdIds: string[] = [];
+    const entityIdByExternalId: Record<string, string> = {};
+    for (const row of finalRows) {
+      if (row.disposition === "create" && row.entityId) {
+        createdIds.push(row.entityId);
+      }
+      if (row.entityId && !row.allowDuplicateExternalId) {
+        entityIdByExternalId[row.externalId] = row.entityId;
+      }
+    }
+
+    historicalMigrationLogger.info("Imported historical journals batch", {
+      companyId: tx.company.id,
+      integration,
+      snapshotId: input.snapshotId,
+      batchId,
+      created: createdIds.length,
+      skipped: planned.plan.summary.skipCount,
+      warnings: planned.warnings.length
+    });
+
+    return {
+      status: "applied" as const,
+      integration,
+      entityType: "journal" as const,
+      snapshotId: input.snapshotId,
+      batchId,
+      createdIds,
+      skippedExternalIds: planned.plan.skippedExternalIds,
+      entityIdByExternalId,
+      summary: planned.plan.summary,
+      warnings: planned.warnings,
+      rows: finalRows
+    };
+  });
+
+  if (settled.isErr()) return settled.error;
+  return settled.value;
+}
+
+// ─── Opening Fixed Assets Bulk Import (Group D) ─────────────────────────────
+
+type NormalizedOpeningFixedAssetRow = {
+  index: number;
+  raw: ImportOpeningFixedAssetsInput["rows"][number];
+  externalId: string;
+  sourceObjectType: string;
+  parentExternalId: string | null;
+  sourceRevision: string;
+  allowDuplicateExternalId: boolean;
+  crosswalkKey: string | null;
+  payloadDigest: string;
+  suppliedPayloadDigest: string | null;
+};
+
+type ResolvedOpeningFixedAsset = {
+  fixedAssetClassId: string;
+  fixedAssetId: string | null;
+  name: string;
+  description: string | null;
+  serialNumber: string | null;
+  status: "Active" | "Under Construction";
+  acquisitionDate: string;
+  depreciationStartDate: string | null;
+  acquisitionCost: number;
+  accumulatedDepreciation: number;
+  accumulatedTaxDepreciation: number;
+  depreciationMethod: Database["public"]["Enums"]["depreciationMethod"];
+  usefulLifeMonths: number;
+  residualValuePercent: number;
+  assetLifetimeUsage: number | null;
+  locationId: string | null;
+  workCenterId: string | null;
+  taxDepreciationMethod:
+    | Database["public"]["Enums"]["taxDepreciationMethod"]
+    | null;
+  taxUsefulLifeMonths: number | null;
+  taxResidualValuePercent: number | null;
+  macrsPropertyClass: Database["public"]["Enums"]["macrsPropertyClass"] | null;
+  macrsConvention: Database["public"]["Enums"]["macrsConvention"] | null;
+  bonusDepreciationPercent: number | null;
+};
+
+async function loadAndPlanOpeningFixedAssets(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    integration: string;
+    cutoverDate?: string;
+    normalizedRows: readonly NormalizedOpeningFixedAssetRow[];
+    payloadBytes: number;
+  }
+) {
+  const { companyId, integration, cutoverDate, normalizedRows, payloadBytes } =
+    args;
+
+  const suppliedAssetNumbers = new Set<string>();
+  const locationIds = new Set<string>();
+  const workCenterIds = new Set<string>();
+
+  for (const row of normalizedRows) {
+    if (row.raw.fixedAssetId) suppliedAssetNumbers.add(row.raw.fixedAssetId);
+    if (row.raw.locationId) locationIds.add(row.raw.locationId);
+    if (row.raw.workCenterId) workCenterIds.add(row.raw.workCenterId);
+  }
+
+  const [
+    assetClasses,
+    locations,
+    workCenters,
+    existingByNumber,
+    existingByExternalId
+  ] = await Promise.all([
+    db
+      .selectFrom("fixedAssetClass")
+      .select([
+        "id",
+        "name",
+        "isConstructionInProgress",
+        "depreciationMethod",
+        "usefulLifeMonths",
+        "residualValuePercent",
+        "taxDepreciationMethod",
+        "taxUsefulLifeMonths",
+        "taxResidualValuePercent",
+        "macrsPropertyClass",
+        "macrsConvention",
+        "bonusDepreciationPercent"
+      ])
+      .where("companyId", "=", companyId)
+      .execute(),
+    locationIds.size > 0
+      ? readByIds([...locationIds], (ids) =>
+          db
+            .selectFrom("location")
+            .select("id")
+            .where("companyId", "=", companyId)
+            .where("id", "in", ids)
+            .execute()
+        )
+      : Promise.resolve([]),
+    workCenterIds.size > 0
+      ? readByIds([...workCenterIds], (ids) =>
+          db
+            .selectFrom("workCenter")
+            .select("id")
+            .where("companyId", "=", companyId)
+            .where("id", "in", ids)
+            .execute()
+        )
+      : Promise.resolve([]),
+    suppliedAssetNumbers.size > 0
+      ? readByIds([...suppliedAssetNumbers], (nums) =>
+          db
+            .selectFrom("fixedAsset")
+            .select(["id", "fixedAssetId"])
+            .where("companyId", "=", companyId)
+            .where("fixedAssetId", "in", nums)
+            .execute()
+        )
+      : Promise.resolve([]),
+    loadMigrationMappingsByExternalIds(db, {
+      companyId,
+      integration,
+      entityType: "fixedAsset",
+      externalIds: normalizedRows.map((r) => r.externalId),
+      checkLiveEntityIds: async (entityIds) => {
+        if (entityIds.length === 0) return new Set();
+        const live = await readByIds(entityIds, (ids) =>
+          db
+            .selectFrom("fixedAsset")
+            .select("id")
+            .where("companyId", "=", companyId)
+            .where("id", "in", ids)
+            .execute()
+        );
+        return new Set(live.map((row) => row.id));
+      }
+    })
+  ]);
+
+  const classById = new Map(assetClasses.map((c) => [c.id, c]));
+  const classByLowerName = new Map(
+    assetClasses.map((c) => [c.name.trim().toLowerCase(), c])
+  );
+  const validLocationIds = new Set(locations.map((l) => l.id));
+  const validWorkCenterIds = new Set(workCenters.map((w) => w.id));
+  const existingAssetIdByReadable = new Map(
+    existingByNumber.map((a) => [a.fixedAssetId, a.id])
+  );
+  const mappedLiveEntityIds = new Set<string>();
+  for (const list of existingByExternalId.values()) {
+    for (const m of list) {
+      if (m.entityExists) mappedLiveEntityIds.add(m.entityId);
+    }
+  }
+
+  const resolvedByIndex = new Map<number, ResolvedOpeningFixedAsset>();
+  const plannerInputs: MigrationPlannerRowInput[] = [];
+  const seenBatchNumbers = new Set<string>();
+
+  for (const row of normalizedRows) {
+    let domainIssue: MigrationPlannerRowInput["domainIssue"] = null;
+    let naturalKeyConflict: MigrationPlannerRowInput["naturalKeyConflict"] =
+      null;
+
+    const assetClass = row.raw.fixedAssetClassId
+      ? classById.get(row.raw.fixedAssetClassId)
+      : row.raw.fixedAssetClassName
+        ? classByLowerName.get(row.raw.fixedAssetClassName.trim().toLowerCase())
+        : undefined;
+
+    if (!assetClass) {
+      domainIssue = {
+        code: "MigrationDependencyMissing",
+        reason: `Fixed asset "${row.externalId}" references unknown asset class "${row.raw.fixedAssetClassId ?? row.raw.fixedAssetClassName ?? ""}".`
+      };
+    }
+
+    const status = row.raw.status ?? "Active";
+    const acquisitionDate = row.raw.acquisitionDate;
+    const acquisitionCost = round(row.raw.acquisitionCost);
+    const accumulatedDepreciation = round(row.raw.accumulatedDepreciation ?? 0);
+    const accumulatedTaxDepreciation = round(
+      row.raw.accumulatedTaxDepreciation ?? 0
+    );
+
+    if (!domainIssue) {
+      if (!isValidIsoCalendarDate(acquisitionDate)) {
+        domainIssue = {
+          code: "MigrationBatchInvalid",
+          reason: `Fixed asset "${row.externalId}" has invalid acquisitionDate "${acquisitionDate}".`
+        };
+      } else {
+        const yearRefusal = postingYearRefusal(acquisitionDate);
+        if (yearRefusal) {
+          domainIssue = { code: "MigrationBatchInvalid", reason: yearRefusal };
+        } else if (cutoverDate && acquisitionDate >= cutoverDate) {
+          domainIssue = {
+            code: "MigrationBatchInvalid",
+            reason: `Opening fixed asset "${row.externalId}" acquisitionDate ${acquisitionDate} must predate cutoverDate ${cutoverDate}.`
+          };
+        }
+      }
+    }
+
+    let depreciationStartDate: string | null = null;
+    if (!domainIssue && assetClass) {
+      if (status === "Active") {
+        if (assetClass.isConstructionInProgress) {
+          domainIssue = {
+            code: "MigrationBatchInvalid",
+            reason: `Fixed asset "${row.externalId}" uses construction-in-progress class "${assetClass.name}" and must have status "Under Construction".`
+          };
+        } else if (accumulatedDepreciation > acquisitionCost + EPSILON) {
+          domainIssue = {
+            code: "MigrationBatchInvalid",
+            reason: `Fixed asset "${row.externalId}" accumulatedDepreciation (${accumulatedDepreciation}) exceeds acquisitionCost (${acquisitionCost}).`
+          };
+        } else {
+          depreciationStartDate =
+            row.raw.depreciationStartDate ??
+            row.raw.inServiceDate ??
+            acquisitionDate;
+          if (!isValidIsoCalendarDate(depreciationStartDate)) {
+            domainIssue = {
+              code: "MigrationBatchInvalid",
+              reason: `Fixed asset "${row.externalId}" has invalid depreciationStartDate "${depreciationStartDate}".`
+            };
+          } else if (cutoverDate && depreciationStartDate >= cutoverDate) {
+            domainIssue = {
+              code: "MigrationBatchInvalid",
+              reason: `Opening fixed asset "${row.externalId}" depreciationStartDate ${depreciationStartDate} must predate cutoverDate ${cutoverDate}.`
+            };
+          }
+        }
+      } else {
+        if (accumulatedDepreciation > EPSILON) {
+          domainIssue = {
+            code: "MigrationBatchInvalid",
+            reason: `Under Construction fixed asset "${row.externalId}" must have accumulatedDepreciation = 0.`
+          };
+        }
+        depreciationStartDate = null;
+      }
+    }
+
+    if (
+      !domainIssue &&
+      row.raw.locationId &&
+      !validLocationIds.has(row.raw.locationId)
+    ) {
+      domainIssue = {
+        code: "MigrationDependencyMissing",
+        reason: `Fixed asset "${row.externalId}" references unknown locationId "${row.raw.locationId}".`
+      };
+    }
+    if (
+      !domainIssue &&
+      row.raw.workCenterId &&
+      !validWorkCenterIds.has(row.raw.workCenterId)
+    ) {
+      domainIssue = {
+        code: "MigrationDependencyMissing",
+        reason: `Fixed asset "${row.externalId}" references unknown workCenterId "${row.raw.workCenterId}".`
+      };
+    }
+
+    if (!domainIssue && row.raw.fixedAssetId) {
+      if (seenBatchNumbers.has(row.raw.fixedAssetId)) {
+        domainIssue = {
+          code: "MigrationBatchInvalid",
+          reason: `Duplicate fixedAssetId "${row.raw.fixedAssetId}" within batch.`
+        };
+      }
+      seenBatchNumbers.add(row.raw.fixedAssetId);
+      const existingId = existingAssetIdByReadable.get(row.raw.fixedAssetId);
+      if (existingId && !mappedLiveEntityIds.has(existingId)) {
+        naturalKeyConflict = {
+          existingEntityId: existingId,
+          reason: `Fixed asset number "${row.raw.fixedAssetId}" already exists on an unmapped fixed asset.`
+        };
+      }
+    }
+
+    if (!domainIssue && assetClass) {
+      resolvedByIndex.set(row.index, {
+        fixedAssetClassId: assetClass.id,
+        fixedAssetId: row.raw.fixedAssetId ?? null,
+        name: row.raw.name,
+        description: row.raw.description ?? null,
+        serialNumber: row.raw.serialNumber ?? null,
+        status,
+        acquisitionDate,
+        depreciationStartDate,
+        acquisitionCost,
+        accumulatedDepreciation,
+        accumulatedTaxDepreciation,
+        depreciationMethod:
+          row.raw.depreciationMethod ?? assetClass.depreciationMethod,
+        usefulLifeMonths:
+          row.raw.usefulLifeMonths ?? assetClass.usefulLifeMonths,
+        residualValuePercent:
+          row.raw.residualValuePercent ?? assetClass.residualValuePercent,
+        assetLifetimeUsage: row.raw.assetLifetimeUsage ?? null,
+        locationId: row.raw.locationId ?? null,
+        workCenterId: row.raw.workCenterId ?? null,
+        taxDepreciationMethod:
+          row.raw.taxDepreciationMethod !== undefined
+            ? row.raw.taxDepreciationMethod
+            : assetClass.taxDepreciationMethod,
+        taxUsefulLifeMonths:
+          row.raw.taxUsefulLifeMonths !== undefined
+            ? row.raw.taxUsefulLifeMonths
+            : assetClass.taxUsefulLifeMonths,
+        taxResidualValuePercent:
+          row.raw.taxResidualValuePercent !== undefined
+            ? row.raw.taxResidualValuePercent
+            : assetClass.taxResidualValuePercent,
+        macrsPropertyClass:
+          row.raw.macrsPropertyClass !== undefined
+            ? row.raw.macrsPropertyClass
+            : assetClass.macrsPropertyClass,
+        macrsConvention:
+          row.raw.macrsConvention !== undefined
+            ? row.raw.macrsConvention
+            : assetClass.macrsConvention,
+        bonusDepreciationPercent:
+          row.raw.bonusDepreciationPercent !== undefined
+            ? row.raw.bonusDepreciationPercent
+            : assetClass.bonusDepreciationPercent
+      });
+    }
+
+    plannerInputs.push({
+      index: row.index,
+      externalId: row.externalId,
+      sourceRevision: row.sourceRevision,
+      payloadDigest: row.payloadDigest,
+      suppliedPayloadDigest: row.suppliedPayloadDigest,
+      allowDuplicateExternalId: row.allowDuplicateExternalId,
+      crosswalkKey: row.crosswalkKey,
+      domainIssue,
+      naturalKeyConflict
+    });
+  }
+
+  const plan = planMigrationBatchRows({
+    rows: plannerInputs,
+    existingByExternalId,
+    payloadBytes,
+    updateOnNewRevision: false
+  });
+
+  const allExistingMappings = [...existingByExternalId.values()].flat();
+  const digests: MigrationConfirmationDigests = {
+    before: computeMigrationBeforeDigest({
+      existingMappings: allExistingMappings,
+      dependencies: {
+        classes: assetClasses.map((c) => c.id).sort(),
+        locations: [...validLocationIds].sort(),
+        workCenters: [...validWorkCenterIds].sort()
+      },
+      naturalKeys: [...existingAssetIdByReadable.entries()].sort(([a], [b]) =>
+        a.localeCompare(b)
+      )
+    }),
+    result: computeMigrationResultDigest(plan.rows),
+    plan: computeMigrationPlanDigest(plan.rows)
+  };
+
+  return { plan, resolvedByIndex, existingByExternalId, digests };
+}
+
+/**
+ * Bulk pre-cutover loader registering `Active` or `Under Construction` fixed
+ * assets (`1..500` assets per batch) with `acquisitionDate < D`,
+ * `acquisitionCost`, and `accumulatedDepreciation` as of `D - 1`.
+ */
+export async function importOpeningFixedAssets(
+  ctx: ServiceContext,
+  input: ImportOpeningFixedAssetsInput
+) {
+  const payloadBytes = measureMigrationBatchBytes(input);
+  const limitCheck = validateMigrationBatchLimits(
+    input.rows.length,
+    payloadBytes
+  );
+  if (!limitCheck.ok) {
+    return new MigrationBatchInvalid({
+      entityType: "fixedAsset",
+      message: limitCheck.message
+    });
+  }
+
+  let integration: string;
+  try {
+    integration = migrationIntegrationKey(
+      input.sourceSystem,
+      input.sourceCompanyId
+    );
+  } catch (cause) {
+    return new MigrationBatchInvalid({
+      entityType: "fixedAsset",
+      message:
+        cause instanceof Error ? cause.message : "Invalid migration source."
+    });
+  }
+
+  const batchRevision = input.sourceRevision ?? "1";
+  const normalizedRows: NormalizedOpeningFixedAssetRow[] = input.rows.map(
+    (raw, index) => {
+      const sourceRevision = raw.sourceRevision ?? batchRevision;
+      const payloadDigest = computeMigrationRowDigest({
+        entityType: "fixedAsset",
+        parentExternalId: raw.parentExternalId ?? null,
+        crosswalkKey: raw.crosswalkKey ?? null,
+        originalDate: raw.originalDate ?? null,
+        postingDate: raw.acquisitionDate,
+        period: raw.period ?? null,
+        currencyCode: raw.currencyCode ?? null,
+        exchangeRate: raw.exchangeRate ?? null,
+        amount: round(raw.acquisitionCost),
+        supportingReferences: raw.supportingReferences ?? null,
+        data: {
+          fixedAssetId: raw.fixedAssetId ?? null,
+          name: raw.name,
+          description: raw.description ?? null,
+          serialNumber: raw.serialNumber ?? null,
+          fixedAssetClassId: raw.fixedAssetClassId ?? null,
+          fixedAssetClassName: raw.fixedAssetClassName ?? null,
+          status: raw.status ?? "Active",
+          acquisitionDate: raw.acquisitionDate,
+          inServiceDate: raw.inServiceDate ?? null,
+          depreciationStartDate: raw.depreciationStartDate ?? null,
+          acquisitionCost: round(raw.acquisitionCost),
+          accumulatedDepreciation: round(raw.accumulatedDepreciation ?? 0),
+          depreciationMethod: raw.depreciationMethod ?? null,
+          usefulLifeMonths: raw.usefulLifeMonths ?? null,
+          residualValuePercent: raw.residualValuePercent ?? null,
+          assetLifetimeUsage: raw.assetLifetimeUsage ?? null,
+          locationId: raw.locationId ?? null,
+          workCenterId: raw.workCenterId ?? null
+        }
+      });
+      return {
+        index,
+        raw,
+        externalId: raw.externalId,
+        sourceObjectType: raw.sourceObjectType ?? "opening_fixed_asset",
+        parentExternalId: raw.parentExternalId ?? null,
+        sourceRevision,
+        allowDuplicateExternalId: raw.allowDuplicateExternalId ?? false,
+        crosswalkKey: raw.crosswalkKey ?? null,
+        payloadDigest,
+        suppliedPayloadDigest: raw.payloadDigest ?? null
+      };
+    }
+  );
+
+  const batchId =
+    input.batchId ??
+    computeDefaultMigrationBatchId({
+      snapshotId: input.snapshotId,
+      entityType: "fixedAsset",
+      rows: normalizedRows
+    });
+
+  const scope: MigrationConfirmationScope = {
+    operation: "accounting_importOpeningFixedAssets",
+    companyId: ctx.company.id,
+    companyGroupId: ctx.company.groupId,
+    actorType: ctx.actor.type,
+    auditUserId: ctx.auditUserId,
+    integration,
+    entityType: "fixedAsset",
+    snapshotId: input.snapshotId
+  };
+
+  if (input.dryRun) {
+    const cutoverDate = await readAccountingCutoverDate(
+      ctx.asSystem.pg,
+      ctx.company.id
+    );
+    if (cutoverDate) {
+      return new AlreadyActivated({ message: ACCOUNTING_ALREADY_SET_UP });
+    }
+    const planned = await loadAndPlanOpeningFixedAssets(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      integration,
+      cutoverDate: input.cutoverDate,
+      normalizedRows,
+      payloadBytes
+    });
+    const confirmationToken = planned.plan.canCommit
+      ? signMigrationConfirmationToken(
+          SESSION_SECRET ?? "",
+          scope,
+          planned.digests
+        )
+      : null;
+
+    return {
+      status: "preview" as const,
+      integration,
+      entityType: "fixedAsset" as const,
+      snapshotId: input.snapshotId,
+      batchId,
+      canCommit: planned.plan.canCommit,
+      summary: planned.plan.summary,
+      projectedTotals: {
+        totalRows: planned.plan.summary.totalRows,
+        toCreate: planned.plan.summary.createCount,
+        toUpdate: planned.plan.summary.updateCount,
+        toSkip: planned.plan.summary.skipCount,
+        conflicts: planned.plan.summary.conflictCount,
+        errors: planned.plan.summary.errorCount
+      },
+      rows: planned.plan.rows,
+      errors: [...planned.plan.conflicts, ...planned.plan.errors],
+      skippedExternalIds: planned.plan.skippedExternalIds,
+      confirmationToken
+    };
+  }
+
+  const settled = await ctx.transaction(async (tx) => {
+    const trx = tx.asSystem.pg;
+    const { accountingCutoverDate } = await lockCompanyForMigrationBatch(trx, {
+      companyId: tx.company.id,
+      companyGroupId: tx.company.groupId,
+      entityType: "fixedAsset"
+    });
+    if (accountingCutoverDate) {
+      return new AlreadyActivated({ message: ACCOUNTING_ALREADY_SET_UP });
+    }
+
+    const planned = await loadAndPlanOpeningFixedAssets(trx, {
+      companyId: tx.company.id,
+      integration,
+      cutoverDate: input.cutoverDate,
+      normalizedRows,
+      payloadBytes
+    });
+
+    if (input.confirmationToken) {
+      const verified = verifyMigrationConfirmationToken(
+        SESSION_SECRET ?? "",
+        input.confirmationToken,
+        scope,
+        {
+          ...planned.digests,
+          allRowsAlreadyApplied: planned.plan.allSkipped
+        }
+      );
+      if (!verified.ok) {
+        return new StaleConfirmation({ message: verified.reason });
+      }
+    }
+
+    if (!planned.plan.canCommit) {
+      const { plan } = planned;
+      switch (plan.blockingCode) {
+        case "MigrationCrosswalkConflict":
+          return new MigrationCrosswalkConflict({
+            integration,
+            entityType: "fixedAsset",
+            conflicts: plan.conflicts,
+            summary: plan.summary,
+            message:
+              plan.conflicts[0]?.reason ??
+              `Opening fixed asset batch has ${plan.conflicts.length} crosswalk conflict(s).`
+          });
+        case "MigrationPayloadConflict":
+          return new MigrationPayloadConflict({
+            integration,
+            entityType: "fixedAsset",
+            conflicts: plan.conflicts,
+            summary: plan.summary,
+            message:
+              plan.conflicts[0]?.reason ??
+              `Opening fixed asset batch has ${plan.conflicts.length} payload conflict(s).`
+          });
+        case "MigrationDependencyMissing":
+          return new MigrationDependencyMissing({
+            integration,
+            entityType: "fixedAsset",
+            errors: plan.errors,
+            summary: plan.summary,
+            message:
+              plan.errors[0]?.reason ??
+              `Opening fixed asset batch has ${plan.errors.length} missing dependency error(s).`
+          });
+        default:
+          return new MigrationBatchInvalid({
+            entityType: "fixedAsset",
+            errors: plan.errors,
+            summary: plan.summary,
+            message:
+              plan.errors[0]?.reason ??
+              `Opening fixed asset batch failed validation with ${plan.errors.length} error(s).`
+          });
+      }
+    }
+
+    if (planned.plan.allSkipped) {
+      const entityIdByExternalId: Record<string, string> = {};
+      for (const row of planned.plan.rows) {
+        if (row.entityId && !row.allowDuplicateExternalId) {
+          entityIdByExternalId[row.externalId] = row.entityId;
+        }
+      }
+      return {
+        status: "unchanged" as const,
+        integration,
+        entityType: "fixedAsset" as const,
+        snapshotId: input.snapshotId,
+        batchId,
+        createdIds: [] as string[],
+        skippedExternalIds: planned.plan.skippedExternalIds,
+        entityIdByExternalId,
+        summary: planned.plan.summary,
+        rows: planned.plan.rows
+      };
+    }
+
+    const now = datetime.timestamp();
+    const rowByIndex = new Map(normalizedRows.map((r) => [r.index, r]));
+    const rowsToCreate = planned.plan.rows.filter(
+      (r) => r.disposition === "create"
+    );
+    const orphanMappingIdsToDelete = rowsToCreate.flatMap((r) =>
+      (planned.existingByExternalId.get(r.externalId) ?? [])
+        .filter((m) => !m.entityExists)
+        .map((m) => m.id)
+    );
+
+    const writtenEntityIdByIndex = await withMigrationSyncSuppression(
+      trx,
+      async () => {
+        const companyId = tx.company.id;
+        const userId = tx.auditUserId;
+        const needSequences = rowsToCreate.filter(
+          (r) => !planned.resolvedByIndex.get(r.index)!.fixedAssetId
+        ).length;
+        if (needSequences > 0) {
+          await trx
+            .insertInto("sequence")
+            .values({
+              table: "fixedAsset",
+              name: "Fixed Asset",
+              prefix: "FA-",
+              suffix: null,
+              next: 0,
+              size: 6,
+              step: 1,
+              companyId,
+              updatedBy: userId
+            })
+            .onConflict((oc) => oc.columns(["table", "companyId"]).doNothing())
+            .execute();
+        }
+        const allocatedNumbers =
+          needSequences > 0
+            ? await getNextSequences(
+                trx,
+                "fixedAsset",
+                companyId,
+                needSequences
+              )
+            : [];
+        let seqCursor = 0;
+
+        const assetSpecs = rowsToCreate.map((planRow) => {
+          const resolved = planned.resolvedByIndex.get(planRow.index)!;
+          const fixedAssetId =
+            resolved.fixedAssetId ?? allocatedNumbers[seqCursor++]!;
+          return { index: planRow.index, fixedAssetId, resolved };
+        });
+
+        const writtenIds = new Map<number, string>();
+        const cipCostRows: Array<{
+          fixedAssetId: string;
+          sourceType: string;
+          amount: number;
+          costDate: string;
+          journalId: null;
+          companyId: string;
+          createdBy: string;
+        }> = [];
+
+        for (const chunk of chunkArray(assetSpecs, ROWS_PER_STATEMENT)) {
+          const inserted = await trx
+            .insertInto("fixedAsset")
+            .values(
+              chunk.map(({ fixedAssetId, resolved }) => ({
+                fixedAssetId,
+                fixedAssetClassId: resolved.fixedAssetClassId,
+                name: resolved.name,
+                description: resolved.description,
+                serialNumber: resolved.serialNumber,
+                status: resolved.status,
+                acquisitionDate: resolved.acquisitionDate,
+                depreciationStartDate: resolved.depreciationStartDate,
+                acquisitionCost: resolved.acquisitionCost,
+                accumulatedDepreciation: resolved.accumulatedDepreciation,
+                accumulatedTaxDepreciation: resolved.accumulatedTaxDepreciation,
+                depreciationMethod: resolved.depreciationMethod,
+                usefulLifeMonths: resolved.usefulLifeMonths,
+                residualValuePercent: resolved.residualValuePercent,
+                assetLifetimeUsage: resolved.assetLifetimeUsage,
+                locationId: resolved.locationId,
+                workCenterId: resolved.workCenterId,
+                taxDepreciationMethod: resolved.taxDepreciationMethod,
+                taxUsefulLifeMonths: resolved.taxUsefulLifeMonths,
+                taxResidualValuePercent: resolved.taxResidualValuePercent,
+                macrsPropertyClass: resolved.macrsPropertyClass,
+                macrsConvention: resolved.macrsConvention,
+                bonusDepreciationPercent: resolved.bonusDepreciationPercent,
+                companyId,
+                createdBy: userId,
+                updatedBy: userId
+              }))
+            )
+            .returning(["id", "fixedAssetId"])
+            .execute();
+          const byReadable = new Map(
+            inserted.map((row) => [row.fixedAssetId, row.id])
+          );
+          for (const spec of chunk) {
+            const id = byReadable.get(spec.fixedAssetId);
+            if (!id) {
+              throw new InternalError({
+                message: `Failed to retrieve inserted fixed asset ID for "${spec.fixedAssetId}".`
+              });
+            }
+            writtenIds.set(spec.index, id);
+            if (
+              spec.resolved.status === "Under Construction" &&
+              spec.resolved.acquisitionCost > 0
+            ) {
+              cipCostRows.push({
+                fixedAssetId: id,
+                sourceType: "Manual",
+                amount: spec.resolved.acquisitionCost,
+                costDate: spec.resolved.acquisitionDate,
+                journalId: null,
+                companyId,
+                createdBy: userId
+              });
+            }
+          }
+        }
+
+        for (const chunk of chunkArray(cipCostRows, ROWS_PER_STATEMENT)) {
+          await trx.insertInto("fixedAssetCipCost").values(chunk).execute();
+        }
+
+        const mappingEntries: MigrationMappingWriteEntry[] = rowsToCreate.map(
+          (p) => {
+            const norm = rowByIndex.get(p.index)!;
+            return {
+              mode: "create",
+              entityId: writtenIds.get(p.index)!,
+              externalId: norm.externalId,
+              allowDuplicateExternalId: norm.allowDuplicateExternalId,
+              metadata: buildMigrationMappingMetadata({
+                sourceSystem: input.sourceSystem.trim().toLowerCase(),
+                sourceCompanyId: input.sourceCompanyId.trim(),
+                snapshotId: input.snapshotId,
+                batchId,
+                sourceObjectType: norm.sourceObjectType,
+                sourceRevision: norm.sourceRevision,
+                parentExternalId: norm.parentExternalId,
+                crosswalkKey: norm.crosswalkKey,
+                payloadDigest: norm.payloadDigest,
+                importedAt: now,
+                importedBy: userId,
+                envelope: {
+                  acquisitionDate: norm.raw.acquisitionDate,
+                  acquisitionCost: round(norm.raw.acquisitionCost),
+                  accumulatedDepreciation: round(
+                    norm.raw.accumulatedDepreciation ?? 0
+                  )
+                }
+              })
+            };
+          }
+        );
+
+        await writeMigrationMappings(trx, {
+          companyId,
+          integration,
+          entityType: "fixedAsset",
+          userId,
+          now,
+          orphanMappingIdsToDelete,
+          entries: mappingEntries
+        });
+
+        const finalRows: MigrationRowPlan[] = planned.plan.rows.map((r) => ({
+          ...r,
+          entityId: writtenIds.get(r.index) ?? r.entityId
+        }));
+        await recordMigrationBatchCheckpoint(trx, {
+          companyId,
+          integration,
+          entityType: "fixedAsset",
+          snapshotId: input.snapshotId,
+          batchId,
+          sourceSystem: input.sourceSystem.trim().toLowerCase(),
+          sourceCompanyId: input.sourceCompanyId.trim(),
+          sourceRevision: batchRevision,
+          userId,
+          now,
+          summary: planned.plan.summary,
+          rows: finalRows
+        });
+
+        return writtenIds;
+      }
+    );
+
+    const finalRows: MigrationRowPlan[] = planned.plan.rows.map((r) => ({
+      ...r,
+      entityId: writtenEntityIdByIndex.get(r.index) ?? r.entityId
+    }));
+    const createdIds: string[] = [];
+    const entityIdByExternalId: Record<string, string> = {};
+    for (const row of finalRows) {
+      if (row.disposition === "create" && row.entityId) {
+        createdIds.push(row.entityId);
+      }
+      if (row.entityId && !row.allowDuplicateExternalId) {
+        entityIdByExternalId[row.externalId] = row.entityId;
+      }
+    }
+
+    historicalMigrationLogger.info("Imported opening fixed assets batch", {
+      companyId: tx.company.id,
+      integration,
+      snapshotId: input.snapshotId,
+      batchId,
+      created: createdIds.length,
+      skipped: planned.plan.summary.skipCount
+    });
+
+    return {
+      status: "applied" as const,
+      integration,
+      entityType: "fixedAsset" as const,
+      snapshotId: input.snapshotId,
+      batchId,
+      createdIds,
+      skippedExternalIds: planned.plan.skippedExternalIds,
+      entityIdByExternalId,
+      summary: planned.plan.summary,
+      rows: finalRows
+    };
+  });
+
+  if (settled.isErr()) return settled.error;
+  return settled.value;
 }

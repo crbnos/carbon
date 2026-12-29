@@ -46,12 +46,14 @@ import {
 } from "~/modules/accounting/accounting.models";
 import {
   getActivationCutover,
-  getActivationOpeningValidation
+  getActivationOpeningValidation,
+  signCutoverConfirmationToken
 } from "~/modules/accounting/accounting.service";
 import {
   ActivationFooter,
   activationStepPath
 } from "~/modules/accounting/ui/Activation";
+import { serviceContext } from "~/modules/service-context.server";
 import { getDatabaseClient } from "~/services/database.server";
 import type { Handle } from "~/utils/handle";
 import { path } from "~/utils/path";
@@ -101,16 +103,15 @@ const expectedInventoryByAccountRecordSchema = z.record(
 );
 
 const enableAccountingFormValidator = activateAccountingValidator.extend({
+  confirmationToken: zfd.text(z.string().optional()),
   preservePreCutoverLayers: zfd.checkbox().optional(),
   expectedInventoryTotal: zfd.numeric(z.number().finite().min(0).optional()),
   expectedInventoryByAccount: z.string().optional()
 });
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(
-    request,
-    accountingActivationGate("View")
-  );
+  const auth = await authorize(request, accountingActivationGate("View"));
+  const { client, companyId } = auth;
   const { cutoverDate } = await getActivationCutover(
     client,
     companyId,
@@ -140,8 +141,18 @@ export async function loader({ request }: LoaderFunctionArgs) {
       account.value
     ])
   );
+  const confirmationToken =
+    readiness.passed && openingValidation.passed
+      ? signCutoverConfirmationToken(serviceContext(auth), {
+          cutoverDate,
+          readinessPassed: readiness.passed,
+          clearing,
+          bankOpening
+        })
+      : null;
   return {
     cutoverDate,
+    confirmationToken,
     readinessPassed: readiness.passed,
     openItemCount: clearing.items.filter(
       (item) => !AGGREGATE_ITEM_TYPES.has(item.openItemType)
@@ -156,6 +167,17 @@ export async function loader({ request }: LoaderFunctionArgs) {
     })),
     unreviewedCarbonBridge: clearing.unreviewedCarbonBridge,
     staleCarbonBridge: clearing.staleCarbonBridge,
+    historicalGl: {
+      hasHistoricalGl: clearing.historicalGl.hasHistoricalGl,
+      journalCount: clearing.historicalGl.journalCount,
+      periodCount: clearing.historicalGl.periodCount,
+      earliestDate: clearing.historicalGl.earliestDate,
+      latestDate: clearing.historicalGl.latestDate,
+      journalsOnOrAfterCutover: clearing.historicalGl.journalsOnOrAfterCutover,
+      trialBalanceMismatchCount:
+        clearing.historicalTrialBalanceMismatches.length
+    },
+    bankOpeningStagedItemCount: bankOpening.stagedItemCount,
     bankOpeningBlockers: bankOpening.blockers,
     inventory: {
       total: inventoryPlan.valuation.total,
@@ -209,6 +231,9 @@ export async function action(args: ActionFunctionArgs) {
   const result = await api.accounting.enableAccountingCutover({
     cutoverDate: input.data.cutoverDate,
     confirmation: input.data.confirmation,
+    ...(input.data.confirmationToken
+      ? { confirmationToken: input.data.confirmationToken }
+      : {}),
     preservePreCutoverLayers: Boolean(input.data.preservePreCutoverLayers),
     expectedInventoryTotal: input.data.expectedInventoryTotal,
     expectedInventoryByAccount
@@ -225,6 +250,7 @@ export default function AccountingActivationEnableRoute() {
   const { t, i18n } = useLingui();
   const {
     cutoverDate,
+    confirmationToken,
     readinessPassed,
     openItemCount,
     migrationClearingTotal,
@@ -232,6 +258,8 @@ export default function AccountingActivationEnableRoute() {
     controlBlockers,
     unreviewedCarbonBridge,
     staleCarbonBridge,
+    historicalGl,
+    bankOpeningStagedItemCount,
     bankOpeningBlockers,
     inventory,
     legacyDocuments
@@ -258,6 +286,8 @@ export default function AccountingActivationEnableRoute() {
     isClearingZero &&
     reconciliationBlockerCount === 0 &&
     bankOpeningBlockers.length === 0 &&
+    historicalGl.journalsOnOrAfterCutover === 0 &&
+    historicalGl.trialBalanceMismatchCount === 0 &&
     activePreservationBlockers.length === 0 &&
     permissions.has(accountingActivationGate("Edit"));
 
@@ -278,6 +308,17 @@ export default function AccountingActivationEnableRoute() {
               <Trans>Open items</Trans>
             </dt>
             <dd className="tabular-nums">{openItemCount}</dd>
+            {historicalGl.hasHistoricalGl && (
+              <>
+                <dt className="text-muted-foreground">
+                  <Trans>Historical periods ready</Trans>
+                </dt>
+                <dd className="tabular-nums">
+                  {historicalGl.periodCount} ({historicalGl.journalCount}{" "}
+                  <Trans>journals</Trans>)
+                </dd>
+              </>
+            )}
             {(inventory.total > 0 || inventory.hasLayeredInventory) && (
               <>
                 <dt className="text-muted-foreground">
@@ -288,7 +329,8 @@ export default function AccountingActivationEnableRoute() {
                 </dd>
               </>
             )}
-            {inventory.hasLayeredInventory && (
+            {(inventory.hasLayeredInventory ||
+              inventory.preservedLayerCount > 0) && (
               <>
                 <dt className="text-muted-foreground">
                   <Trans>Preserved opening cost layers</Trans>
@@ -300,6 +342,14 @@ export default function AccountingActivationEnableRoute() {
                     <Trans>Reset to blended unit cost</Trans>
                   )}
                 </dd>
+              </>
+            )}
+            {bankOpeningStagedItemCount > 0 && (
+              <>
+                <dt className="text-muted-foreground">
+                  <Trans>Staged uncleared bank items</Trans>
+                </dt>
+                <dd className="tabular-nums">{bankOpeningStagedItemCount}</dd>
               </>
             )}
             <dt className="text-muted-foreground">
@@ -513,6 +563,7 @@ export default function AccountingActivationEnableRoute() {
             defaultValues={{
               cutoverDate,
               confirmation: "",
+              confirmationToken: confirmationToken ?? "",
               preservePreCutoverLayers: defaultPreservePreCutoverLayers,
               expectedInventoryTotal: inventory.total,
               expectedInventoryByAccount: inventory.expectedByAccountJson
@@ -520,6 +571,7 @@ export default function AccountingActivationEnableRoute() {
             className="flex w-full max-w-xl flex-col gap-4"
           >
             <Hidden name="cutoverDate" />
+            {confirmationToken && <Hidden name="confirmationToken" />}
             <Hidden name="expectedInventoryTotal" />
             <Hidden name="expectedInventoryByAccount" />
             {inventory.hasLayeredInventory &&

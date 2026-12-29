@@ -464,7 +464,8 @@ async function getLegacyOpenJobs(
     .selectFrom("journal")
     .select((eb) => eb.fn.min("createdAt").as("createdAt"))
     .where("companyId", "=", companyId)
-    .where("status", "in", [...PRE_CUTOVER_JOURNAL_STATUSES])}, now())`;
+    .where("status", "in", [...PRE_CUTOVER_JOURNAL_STATUSES])
+    .where(sql<boolean>`"sourceType" IS DISTINCT FROM 'Historical'`)}, now())`;
   const rows = await db
     .selectFrom("job")
     .select([

@@ -12,7 +12,11 @@ import {
   getCompanyTimeZone
 } from "@carbon/database";
 import { Permissions } from "@carbon/database/access";
-import { setCutoverItemCost as saveCutoverItemCost } from "@carbon/database/accounting-cutover-reads";
+import {
+  ACCOUNTING_ALREADY_SET_UP,
+  saveOpeningTrialBalance as persistOpeningTrialBalance,
+  setCutoverItemCost as saveCutoverItemCost
+} from "@carbon/database/accounting-cutover-reads";
 import { classify } from "@carbon/database/database-error";
 import { fixedAssetStatus, MoveRefusedError } from "@carbon/database/lifecycle";
 import { Result } from "@carbon/database/postgrest";
@@ -64,6 +68,12 @@ import {
   bankStatementLinesInput,
   bankStatementFileInput,
   bankStatementImportKey,
+  cutoverMigrationClearingInput,
+  cutoverReadinessInput,
+  enableAccountingCutoverInput,
+  importHistoricalJournalsInput,
+  importOpeningFixedAssetsInput,
+  saveOpeningTrialBalanceInput,
   undoBankStatementGate,
   defaultAccountValidator,
   distinctIntercompanyAccounts,
@@ -2699,41 +2709,176 @@ export const importChartOfAccounts = defineServiceFn({
   }
 });
 
-// ── Accounting cutover ──────────────────────────────────────────────────────
+// ── Historical Migration & Accounting Cutover ───────────────────────────────
+
+/**
+ * Bulk import pre-cutover comparative Historical general ledger journals.
+ *
+ * @remarks
+ * Stages 1 to 500 balanced `Provisional` journals with `sourceType = 'Historical'`
+ * and optional dimension tags before accounting cutover. Set `dryRun: true` for a
+ * side-effect-free preview returning row dispositions, a `confirmationToken`, and
+ * warnings if any fiscal year-end journal posts between `retainedEarningsAccount`
+ * and Income Statement accounts. Identical retries return `status: "unchanged"`;
+ * mutated payloads for the same `externalId` refuse with `MigrationPayloadConflict`.
+ * Refused once accounting is activated (`AlreadyActivated`).
+ *
+ * @mcp
+ */
+export const importHistoricalJournals = defineServiceFn({
+  input: importHistoricalJournalsInput,
+  permission: Permissions.Accounting.JournalEntries.Create,
+  async run(ctx, input) {
+    return service.importHistoricalJournals(ctx, input);
+  }
+});
+
+/**
+ * Bulk import pre-cutover opening fixed assets.
+ *
+ * @remarks
+ * Registers 1 to 500 `Active` or `Under Construction` fixed assets acquired before
+ * cutover with opening `acquisitionCost` and `accumulatedDepreciation` as of
+ * `D - 1`. Set `dryRun: true` for a side-effect-free preview and confirmation
+ * token. Identical retries return `status: "unchanged"` with zero duplicates;
+ * mutated payloads refuse with `MigrationPayloadConflict`. Refused once accounting
+ * is activated (`AlreadyActivated`).
+ *
+ * @mcp
+ */
+export const importOpeningFixedAssets = defineServiceFn({
+  input: importOpeningFixedAssetsInput,
+  permission: Permissions.Accounting.Assets.Create,
+  async run(ctx, input) {
+    return service.importOpeningFixedAssets(ctx, input);
+  }
+});
+
+/**
+ * Check accounting cutover readiness, bank opening tie-out, and staged history.
+ *
+ * @remarks
+ * Runs all pre-cutover readiness checks (account defaults, fiscal settings,
+ * cutover date window, pending pre-cutover documents, legacy open jobs,
+ * posted opening balance, and bank register opening tie-outs) plus staged
+ * `'Historical'` GL summary metadata.
+ *
+ * @param cutoverDate - Target accounting cutover date (first day of a period, YYYY-MM-DD).
+ *
+ * @mcp read
+ */
+export const getCutoverReadiness = defineServiceFn({
+  input: cutoverReadinessInput,
+  permission: { anyOf: accountingActivationGate("View") },
+  async run(ctx, input) {
+    return service.getCutoverReadinessReport(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      cutoverDate: input.cutoverDate
+    });
+  }
+});
+
+/**
+ * Preview Migration Clearing, Historical GL tie-out, and activation token.
+ *
+ * @remarks
+ * Computes per-control-account comparisons between asserted opening balances
+ * (or staged `'Historical'` GL ending balances) and Carbon open sub-ledger
+ * items, validates bank register tie-outs, summarizes opening inventory layers,
+ * and signs a fresh HMAC `confirmationToken` for `accounting_enableAccountingCutover`
+ * when every check passes.
+ *
+ * @param cutoverDate - Target accounting cutover date (YYYY-MM-DD).
+ * @param preservePreCutoverLayers - Optional inventory layer preservation mode preview.
+ *
+ * @mcp read
+ */
+export const getMigrationClearing = defineServiceFn({
+  input: cutoverMigrationClearingInput,
+  permission: { anyOf: accountingActivationGate("View") },
+  async run(ctx, input) {
+    return service.getCutoverClearingPreview(ctx, input);
+  }
+});
+
+/**
+ * Save the opening trial balance assertion as of the day before cutover.
+ *
+ * @remarks
+ * Stores the prior system's opening trial balance on the Draft `Opening Balance`
+ * journal dated `D - 1` and preserves frozen source assertions for control
+ * reconciliation (or historical GL verification). Refused after accounting is
+ * activated (`AlreadyActivated`).
+ *
+ * @param cutoverDate - Target accounting cutover date (YYYY-MM-DD).
+ * @param lines - Debit/credit rows per active posting account.
+ *
+ * @mcp
+ */
+export const saveOpeningTrialBalance = defineServiceFn({
+  input: saveOpeningTrialBalanceInput,
+  permission: { anyOf: accountingActivationGate("Edit") },
+  async run(ctx, input) {
+    const saved = await Result.tryPromise({
+      try: () =>
+        persistOpeningTrialBalance(ctx.asSystem.pg, {
+          companyId: ctx.company.id,
+          cutoverDate: input.cutoverDate,
+          userId: ctx.auditUserId,
+          lines: input.lines
+        }),
+      catch: (cause) => cause
+    });
+    if (saved.isErr()) {
+      const message =
+        saved.error instanceof Error
+          ? saved.error.message
+          : "Failed to save opening trial balance";
+      if (message === ACCOUNTING_ALREADY_SET_UP) {
+        return new service.AlreadyActivated({ message });
+      }
+      return new ValidationError({ message });
+    }
+    return {
+      journalId: saved.value.journalId,
+      cutoverDate: input.cutoverDate,
+      lineCount: input.lines.length
+    };
+  }
+});
 
 /**
  * Enable accounting from a cutover date.
  *
  * @remarks
- * One-way. `confirmation` must be the company's name. Refuses while a
- * readiness check fails or Migration Clearing does not total zero. Posts the
- * opening balance journal the day before the cutover, turns Provisional
- * journals dated on or after it into Posted and those before it into
- * Superseded, journals legacy documents, and records the cutover. Not
- * published: the one-way enable runs from the activation wizard only.
+ * One-way, atomic activation. `confirmation` must equal the company's name.
+ * API key callers must supply a fresh `confirmationToken` from
+ * `accounting_getMigrationClearing`; stale state since preview is refused with
+ * `StaleConfirmation`. When staged `'Historical'` journals exist, verifies
+ * optional `expectedTrialBalance`, promotes historical journals into closed
+ * monthly periods with snapshots, and posts a zero-net control handover on
+ * `D - 1`. Pass `idempotencyKey` to recover safely from network timeouts on
+ * retry; any other second activation refuses with `AlreadyActivated`.
+ *
+ * @mcp destructive
  */
 export const enableAccountingCutover = defineServiceFn({
-  input: z.object({
-    cutoverDate: z.string(),
-    confirmation: z.string(),
-    preservePreCutoverLayers: z.boolean().optional(),
-    expectedInventoryTotal: z.number().finite().min(0).optional(),
-    expectedInventoryByAccount: z
-      .record(z.string(), z.number().finite().min(0))
-      .optional()
-  }),
+  input: enableAccountingCutoverInput,
   permission: { anyOf: accountingActivationGate("Edit") },
   async run(ctx, input) {
     const result = await invokePosting(
       ctx,
       "activate-accounting",
-      input,
+      {
+        ...input,
+        requireConfirmationToken: ctx.actor.type === "apiKey"
+      },
       service.activateAccounting
     );
     if (result.error) {
       return withFailureMessage(result.error, "Failed to enable accounting");
     }
-    return { cutoverDate: input.cutoverDate };
+    return result.data;
   }
 });
 
@@ -2741,10 +2886,15 @@ export const enableAccountingCutover = defineServiceFn({
  * Set the opening unit cost of a FIFO or LIFO item.
  *
  * @remarks
- * Wizard state for the enable: the item opens at this cost instead of the
+ * Cutover state for the enable: the item opens at this cost instead of the
  * value of its cost layers. A null unit cost clears it. Refused after the
  * cutover, and for an item that is not FIFO or LIFO. Never changes the item's
- * own unit cost. Not published: the activation wizard is its only caller.
+ * own unit cost.
+ *
+ * @param itemId - FIFO or LIFO item ID.
+ * @param unitCost - Opening unit cost (>= 0), or null to clear the override.
+ *
+ * @mcp
  */
 export const setCutoverItemCost = defineServiceFn({
   input: z.object({
@@ -2759,7 +2909,12 @@ export const setCutoverItemCost = defineServiceFn({
       itemId: input.itemId,
       unitCost: input.unitCost
     });
-    if (refusal) return new RuleError({ message: refusal });
+    if (refusal) {
+      if (refusal === ACCOUNTING_ALREADY_SET_UP) {
+        return new service.AlreadyActivated({ message: refusal });
+      }
+      return new RuleError({ message: refusal });
+    }
     return { itemId: input.itemId };
   }
 });
