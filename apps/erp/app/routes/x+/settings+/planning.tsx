@@ -100,6 +100,9 @@ export async function loader({ request }: LoaderFunctionArgs) {
     defaultResponsibleEmployee:
       companySettings.data.defaultResponsibleEmployee ?? null,
     rescheduleToleranceDays: companySettings.data.rescheduleToleranceDays ?? 7,
+    // null is no limit
+    reschedulePullInLimitDays:
+      companySettings.data.reschedulePullInLimitDays ?? null,
     defaultPlanningHorizonDays:
       companySettings.data.defaultPlanningHorizonDays ?? null,
     forecastConsumptionBackwardPeriods:
@@ -171,7 +174,10 @@ const planningSettingsForm = z.discriminatedUnion("intent", [
   settingsToggle("setReorderPointFromStock", "planReorderPointItemsFromStock"),
   rescheduleToleranceValidator
     .extend({ intent: z.literal("setTolerance") })
-    .transform(({ days }) => ({ rescheduleToleranceDays: days })),
+    .transform(({ days, pullInLimitDays }) => ({
+      rescheduleToleranceDays: days,
+      reschedulePullInLimitDays: pullInLimitDays ?? null
+    })),
   planningHorizonValidator
     .extend({ intent: z.literal("setPlanningHorizon") })
     .transform(({ days }) => ({ defaultPlanningHorizonDays: days ?? null })),
@@ -199,6 +205,7 @@ export default function PlanningSettingsRoute() {
   const {
     defaultResponsibleEmployee,
     rescheduleToleranceDays,
+    reschedulePullInLimitDays,
     defaultPlanningHorizonDays,
     forecastConsumptionBackwardPeriods,
     forecastConsumptionForwardPeriods,
@@ -228,6 +235,7 @@ export default function PlanningSettingsRoute() {
         <MrpScheduleCard mrpRunTime={mrpRunTime} />
         <RescheduleToleranceCard
           rescheduleToleranceDays={rescheduleToleranceDays}
+          reschedulePullInLimitDays={reschedulePullInLimitDays}
         />
         <PlanningHorizonCard
           defaultPlanningHorizonDays={defaultPlanningHorizonDays}

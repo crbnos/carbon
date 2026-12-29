@@ -1211,6 +1211,13 @@ export const updatePlanningSettings = defineServiceFn({
     planReorderPointItemsFromStock: z.boolean().optional(),
     planningWeekStartDay: z.enum(weekStartDays).optional(),
     rescheduleToleranceDays: z.number().int().min(0).max(365).optional(),
+    reschedulePullInLimitDays: z
+      .number()
+      .int()
+      .min(0)
+      .max(365)
+      .nullable()
+      .optional(),
     defaultPlanningHorizonDays: z
       .number()
       .int()

@@ -86583,6 +86583,9 @@ export default {
             $ref: "#/parameters/rowFilter.materials.suppliers"
           },
           {
+            $ref: "#/parameters/rowFilter.materials.searchText"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -125604,6 +125607,9 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.defaultInvoiceBcc"
           },
           {
+            $ref: "#/parameters/rowFilter.companySettings.reschedulePullInLimitDays"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -126008,6 +126014,9 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.defaultInvoiceBcc"
           },
           {
+            $ref: "#/parameters/rowFilter.companySettings.reschedulePullInLimitDays"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -126364,6 +126373,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.companySettings.defaultInvoiceBcc"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.reschedulePullInLimitDays"
           },
           {
             $ref: "#/parameters/body.companySettings"
@@ -189582,6 +189594,10 @@ export default {
             type: "string"
           },
           type: "array"
+        },
+        searchText: {
+          format: "text",
+          type: "string"
         }
       },
       type: "object"
@@ -209165,6 +209181,11 @@ export default {
             type: "string"
           },
           type: "array"
+        },
+        reschedulePullInLimitDays: {
+          default: 14,
+          format: "integer",
+          type: "integer"
         }
       },
       type: "object"
@@ -255572,6 +255593,12 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.materials.searchText": {
+      name: "searchText",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.modelUpload": {
       name: "modelUpload",
       description: "modelUpload",
@@ -277307,6 +277334,12 @@ export default {
     },
     "rowFilter.companySettings.defaultInvoiceBcc": {
       name: "defaultInvoiceBcc",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.companySettings.reschedulePullInLimitDays": {
+      name: "reschedulePullInLimitDays",
       required: false,
       in: "query",
       type: "string"

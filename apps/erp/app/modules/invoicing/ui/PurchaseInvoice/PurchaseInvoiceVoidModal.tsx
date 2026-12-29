@@ -89,7 +89,10 @@ const PurchaseInvoiceVoidModal = ({
                   <Trans>Update the purchase order quantities</Trans>
                 </li>
                 <li>
-                  <Trans>Leave any related receipts untouched</Trans>
+                  <Trans>
+                    Void the posted receipts it created. Receipts of purchase
+                    orders stay as they are
+                  </Trans>
                 </li>
               </ul>
             </AlertDescription>

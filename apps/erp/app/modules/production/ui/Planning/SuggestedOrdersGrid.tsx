@@ -31,15 +31,27 @@ import {
   type SuggestedOrderDates,
   withDatesInStep
 } from "./suggested-order-dates";
+import {
+  FirmQuantity,
+  FirmToggleButton,
+  SuggestionChip
+} from "./SuggestedOrderFirmParts";
+import type { SuggestedOrderFirm } from "./useSuggestedPlannedOrders";
 
 // The drawer's Suggested Orders / Suggested Jobs: orders that do not exist
 // yet. A cell edit changes a draft held by the planning grid; nothing is
-// written until the drawer's Order / Make button creates them.
+// written until the drawer's Order / Make button creates them. The one
+// exception is Firm / Unfirm on a row that stands for a planned order: it
+// saves at once, with the row's quantity and due date.
 
 /** A draft cell has nothing to persist: the grid's `onDataChange` is the save. */
 const draftMutation = async () => SAVED;
 
-type SuggestedOrder = SuggestedOrderDates & { quantity: number };
+type SuggestedOrder = SuggestedOrderDates & {
+  quantity: number;
+  /** The planned order the row stands for, if any. */
+  plannedOrderId?: string;
+};
 
 type SuggestedOrdersGridProps<O extends SuggestedOrder> = {
   title: ReactNode;
@@ -61,7 +73,29 @@ type SuggestedOrdersGridProps<O extends SuggestedOrder> = {
   resetKey?: number;
   onChange: (orders: O[]) => void;
   onAdd: () => void;
+  /** Firm / Unfirm on a row that stands for a planned order
+   *  (`useSuggestedPlannedOrders`). Left out, no row has the control. */
+  firm?: SuggestedOrderFirm<O>;
 };
+
+/** A grid row: the order, with what its planned order says baked in. `Grid`
+ *  copies its rows a render after it gets them, so a cell that read the
+ *  planned order from a closure would describe the next rows. */
+type Row<O> = O & {
+  firmStatus: "Planned" | "Firm" | null;
+  /** A Firm row the planner edited: its control saves the edit. */
+  isFirmEdited: boolean;
+  firmAction: ReturnType<SuggestedOrderFirm<O>["actionOf"]>;
+};
+
+function withoutRowFields<O>({
+  firmStatus: _status,
+  isFirmEdited: _edited,
+  firmAction: _action,
+  ...order
+}: Row<O>): O {
+  return order as unknown as O;
+}
 
 export function SuggestedOrdersGrid<O extends SuggestedOrder>({
   title,
@@ -74,7 +108,8 @@ export function SuggestedOrdersGrid<O extends SuggestedOrder>({
   isDisabled = false,
   resetKey,
   onChange,
-  onAdd
+  onAdd,
+  firm
 }: SuggestedOrdersGridProps<O>) {
   const { t } = useLingui();
   const { locale } = useLocale();
@@ -82,15 +117,30 @@ export function SuggestedOrdersGrid<O extends SuggestedOrder>({
 
   const editableComponents = useMemo(
     () => ({
-      quantity: EditableNumber<O>(draftMutation, QUANTITY_FIELD),
-      dueDate: EditableDate<O>(draftMutation),
-      startDate: EditableDate<O>(draftMutation)
+      quantity: EditableNumber<Row<O>>(draftMutation, QUANTITY_FIELD),
+      dueDate: EditableDate<Row<O>>(draftMutation),
+      startDate: EditableDate<Row<O>>(draftMutation)
     }),
     []
   );
 
+  const rows = useMemo<Row<O>[]>(
+    () =>
+      orders.map((order) => ({
+        ...order,
+        firmStatus: firm?.statusOf(order) ?? null,
+        isFirmEdited:
+          firm?.statusOf(order) === "Firm" && firm.isEditedOf(order),
+        firmAction: firm?.actionOf(order) ?? null
+      })),
+    [orders, firm]
+  );
+
   const onGridChange = useCallback(
-    (next: O[]) => onChange(withDatesInStep(next, orders, leadTime, todayIso)),
+    (next: Row<O>[]) =>
+      onChange(
+        withDatesInStep(next.map(withoutRowFields), orders, leadTime, todayIso)
+      ),
     [onChange, orders, leadTime, todayIso]
   );
 
@@ -100,22 +150,29 @@ export function SuggestedOrdersGrid<O extends SuggestedOrder>({
     locale
   );
 
-  const columns = useMemo<ColumnDef<O>[]>(() => {
-    const cols: ColumnDef<O>[] = [
+  const columns = useMemo<ColumnDef<Row<O>>[]>(() => {
+    const cols: ColumnDef<Row<O>>[] = [
       {
         accessorKey: "quantity",
         header: quantityHeader,
-        size: 120,
-        cell: ({ row }) => (
-          <span className="block min-w-[72px] tabular-nums">
-            {formatQuantity(row.original.quantity)}
-          </span>
-        )
+        size: 110,
+        cell: ({ row }) => {
+          const value = (
+            <span className="block min-w-[72px] tabular-nums">
+              {formatQuantity(row.original.quantity)}
+            </span>
+          );
+          return row.original.firmStatus === "Firm" ? (
+            <FirmQuantity>{value}</FirmQuantity>
+          ) : (
+            value
+          );
+        }
       },
       {
         accessorKey: "dueDate",
         header: t`Due Date`,
-        size: 140,
+        size: 128,
         cell: ({ row }) => (
           <span className="block min-w-[104px] tabular-nums">
             {row.original.dueDate
@@ -129,7 +186,7 @@ export function SuggestedOrdersGrid<O extends SuggestedOrder>({
         // date; red once it has passed.
         accessorKey: "startDate",
         header: orderByHeader,
-        size: 172,
+        size: 150,
         cell: ({ row }) => {
           const orderBy = planningOrderStart(row.original, leadTime);
           if (!orderBy) return "—";
@@ -177,6 +234,45 @@ export function SuggestedOrdersGrid<O extends SuggestedOrder>({
       }
     ];
 
+    // Firm keeps the planned order out of MRP's hands: its quantity and dates
+    // stay through every run. Only a row that stands for one has it, and only
+    // for a person who may change planned orders. MRP's suggestion for that
+    // planned order (an Expedite of a Firm one) sits beside it.
+    const hasAction = rows.some((order) => !!order.firmAction);
+    if (firm && (firm.canChange || hasAction)) {
+      cols.push({
+        id: "firm",
+        header: "",
+        size: 128,
+        cell: ({ row }) => {
+          const status = row.original.firmStatus;
+          if (!status) return null;
+          const suggestion = row.original.firmAction;
+          return (
+            <span className="flex items-center gap-1.5">
+              {suggestion && (
+                <SuggestionChip
+                  action={suggestion.action}
+                  suggestedQuantity={suggestion.suggestedQuantity}
+                  todayIso={firm.todayIso}
+                  handlers={firm.actionHandlers}
+                />
+              )}
+              {firm.canChange && (
+                <FirmToggleButton
+                  status={status}
+                  isEdited={row.original.isFirmEdited}
+                  isLoading={firm.changingId === row.original.plannedOrderId}
+                  isDisabled={firm.changingId !== null || firm.isBusy}
+                  onToggle={() => firm.onToggle(withoutRowFields(row.original))}
+                />
+              )}
+            </span>
+          );
+        }
+      });
+    }
+
     // A suggestion is unsaved state until Order is pressed, so removing one
     // costs nothing and needs no confirmation — one click, as price breaks do.
     if (!isDisabled) {
@@ -211,16 +307,18 @@ export function SuggestedOrdersGrid<O extends SuggestedOrder>({
     rescheduledDue,
     isDisabled,
     orders,
+    rows,
     onChange,
+    firm,
     t
   ]);
 
   return (
     <div className="flex w-full flex-col gap-2">
       <SectionTitle action={titleAction}>{title}</SectionTitle>
-      <Grid<O>
+      <Grid<Row<O>>
         key={resetKey}
-        data={orders}
+        data={rows}
         columns={columns}
         canEdit={!isDisabled}
         editableComponents={editableComponents}
