@@ -30,7 +30,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { LuChevronRight, LuFileUp, LuTriangleAlert } from "react-icons/lu";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { useLoaderData, useSearchParams } from "react-router";
+import { useLoaderData, useOutletContext, useSearchParams } from "react-router";
 import { DateTime } from "~/components";
 import { Combobox, Hidden, Input, Select, Submit } from "~/components/Form";
 import { Confirm } from "~/components/Modals";
@@ -42,7 +42,12 @@ import {
 } from "~/modules/accounting/accounting.models";
 import { moduleMeta } from "~/utils/meta";
 import { path } from "~/utils/path";
-import type { loader as accountsLoader } from "./bank-accounts";
+import type {
+  loader as accountsLoader,
+  StatementDraftContext
+} from "./bank-accounts";
+
+export { RouteErrorBoundary as ErrorBoundary } from "@carbon/react/ErrorBoundary";
 
 export const meta = moduleMeta("Import Bank Statement");
 
@@ -110,8 +115,9 @@ export default function ImportBankStatementRoute() {
   const selected = banks.find(
     (bank) => bank.id === params.get("bankAccountId")
   );
+  const [draft, setDraft] = useOutletContext<StatementDraftContext>();
   const [file, setFile] = useState<{ name: string; content: string } | null>(
-    null
+    draft ? { name: draft.name, content: draft.input.content } : null
   );
   const [fileError, setFileError] = useState<string>();
   const [reading, setReading] = useState(false);
@@ -146,22 +152,31 @@ export default function ImportBankStatementRoute() {
           method="post"
           action={path.to.importBankStatement}
           fetcher={fetcher}
-          defaultValues={{
-            bankAccountId:
-              selected?.id ?? (banks.length === 1 ? banks[0]?.id : ""),
-            format: "CSV",
-            csvMapping: {
-              dateColumn: "Date",
-              amountColumn: "Amount",
-              amountSignConvention: "standard",
-              dateFormat: "MDY"
-            }
+          onSubmit={({ bankAccountId, format, csvMapping, content }) => {
+            if (file)
+              setDraft({
+                name: file.name,
+                input: { bankAccountId, format, csvMapping, content }
+              });
           }}
+          defaultValues={
+            draft?.input ?? {
+              bankAccountId:
+                selected?.id ?? (banks.length === 1 ? banks[0]?.id : ""),
+              format: "CSV",
+              csvMapping: {
+                dateColumn: "Date",
+                amountColumn: "Amount",
+                amountSignConvention: "standard",
+                dateFormat: "MDY"
+              }
+            }
+          }
           className="flex min-h-0 flex-1 flex-col"
         >
           <DrawerBody>
             <Hidden name="intent" value={review ? "import" : "preview"} />
-            <Hidden name="content" value={file?.content ?? ""} />
+            <input type="hidden" name="content" value={file?.content ?? ""} />
             <fieldset hidden={!!review} disabled={fetcher.isPending}>
               <VStack spacing={4}>
                 <Combobox
@@ -192,6 +207,7 @@ export default function ImportBankStatementRoute() {
                     event.target.value = "";
                     if (!picked) return;
                     fetcher.reset();
+                    setDraft(undefined);
                     setFileError(undefined);
                     if (!picked.size || picked.size > 2 * 1024 * 1024) {
                       setFile(null);

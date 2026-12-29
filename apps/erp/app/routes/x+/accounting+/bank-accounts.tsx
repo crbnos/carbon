@@ -8,9 +8,14 @@ import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import { RecordOutlet, VStack } from "@carbon/react";
 import { msg } from "@lingui/core/macro";
+import { useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { useLoaderData } from "react-router";
-import { bankStatementImportKey } from "~/modules/accounting/accounting.models";
+import { useLoaderData, useMatch } from "react-router";
+import type { z } from "zod";
+import {
+  type bankStatementFormValidator,
+  bankStatementImportKey
+} from "~/modules/accounting/accounting.models";
 import BankAccountsTable from "~/modules/accounting/ui/BankAccounts/BankAccountsTable";
 import type { Handle } from "~/utils/handle";
 import { path } from "~/utils/path";
@@ -39,12 +44,34 @@ export async function action(args: ActionFunctionArgs) {
   });
 }
 
+type StatementDraft = {
+  name: string;
+  input: Pick<
+    z.infer<typeof bankStatementFormValidator>,
+    "content" | "bankAccountId" | "format" | "csvMapping"
+  >;
+};
+
+export type StatementDraftContext = [
+  StatementDraft | undefined,
+  (draft: StatementDraft | undefined) => void
+];
+
+// A network retry remounts the import route. Keep its input only while the
+// drawer route is active, and never restore a confirmation or submit intent.
+function StatementOutlet() {
+  const draft = useState<StatementDraft>();
+  return <RecordOutlet context={draft} />;
+}
+
 export default function BankAccountsRoute() {
   const { accounts } = useLoaderData<typeof loader>();
+  const importing = useMatch(path.to.importBankStatement);
   return (
     <VStack spacing={0} className="h-full">
+      {importing && <StatementOutlet />}
       <BankAccountsTable data={accounts} />
-      <RecordOutlet />
+      {!importing && <RecordOutlet />}
     </VStack>
   );
 }
