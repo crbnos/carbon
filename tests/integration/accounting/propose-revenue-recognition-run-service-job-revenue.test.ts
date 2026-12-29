@@ -7,15 +7,19 @@
 // becomes one Accrual row (Dr Contract Assets / Cr Service Revenue) per run.
 
 import { type Db } from "@tests/helpers/database";
+import { handlesOf } from "@tests/helpers/handles";
 import {
   type ServiceCompany,
   createServiceCompany
 } from "@tests/helpers/service-job";
 import { expect, test } from "@tests/helpers/test";
 import {
+  proposeRevenueRecognitionRun,
+  selectDueScheduleRows,
   SERVICE_REVENUE_CONTRACT_ASSETS_MISSING,
   synthesizeServiceJobRevenue
 } from "~/modules/accounting/accounting.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 
 const PERIOD_END = "2026-10-31";
 const CREATED_AT = "2026-10-01T12:00:00Z";
@@ -352,4 +356,475 @@ test("with no Service Revenue default the accrual credits the sales account", as
   await synthesize(f);
   const [row] = await accruals(f, job.id);
   expect(row?.creditAccountId).toBe(f.account("misc"));
+});
+
+test("a later-period posted invoice still preserves prior-period earned revenue in the cutoff proposal", async ({
+  db
+}) => {
+  const { f, locationId } = await fixture(db);
+  const unbilled = await addJob(f, { locationId, laborBillRate: 95 });
+  const invoicedLater = await addJob(f, {
+    locationId,
+    status: "Invoiced",
+    laborBillRate: 95
+  });
+  await f.addTime(unbilled.id, { hours: 3 });
+  await f.addTime(invoicedLater.id, { hours: 3 });
+
+  const laterInvoiceId = `${f.prefix}-later-invoice`;
+  await f.db
+    .insertInto("salesInvoice")
+    .values({
+      id: laterInvoiceId,
+      invoiceId: `INV-LATER-${f.prefix}`,
+      customerId: f.customerId,
+      currencyCode: "USD",
+      exchangeRate: 1,
+      status: "Submitted",
+      postingDate: "2026-11-02",
+      companyId: f.companyId,
+      createdBy: "system"
+    })
+    .execute();
+  await f.db
+    .insertInto("salesInvoiceLine")
+    .values({
+      invoiceId: laterInvoiceId,
+      invoiceLineType: "Service",
+      description: "Labor",
+      quantity: 3,
+      unitPrice: 95,
+      exchangeRate: 1,
+      unitOfMeasureCode: "EA",
+      serviceJobId: invoicedLater.id,
+      sortOrder: 1,
+      companyId: f.companyId,
+      createdBy: "system"
+    })
+    .execute();
+  await f.db
+    .updateTable("serviceJob")
+    .set({ salesInvoiceId: laterInvoiceId })
+    .where("id", "=", invoicedLater.id)
+    .where("companyId", "=", f.companyId)
+    .execute();
+
+  await synthesize(f, "2026-10-31");
+  expect(await amounts(f, unbilled.id)).toEqual([285]);
+  expect(await amounts(f, invoicedLater.id)).toEqual([285]);
+
+  // Re-running October adds no duplicate row.
+  await synthesize(f, "2026-10-31");
+  expect(await amounts(f, invoicedLater.id)).toEqual([285]);
+});
+
+test("future schedule rows are excluded from prior-period totals", async ({
+  db
+}) => {
+  const { f, locationId } = await fixture(db);
+  const job = await addJob(f, { locationId, laborBillRate: 95 });
+  await f.addTime(job.id, { hours: 3 });
+
+  // A future November accrual already exists on the job.
+  await f.db
+    .insertInto("revenueRecognitionSchedule")
+    .values({
+      type: "Accrual",
+      status: "Planned",
+      serviceJobId: job.id,
+      periodStart: "2026-11-01",
+      periodEnd: "2026-11-30",
+      scheduledDate: "2026-11-30",
+      amount: 190,
+      debitAccountId: f.account("contract-assets"),
+      creditAccountId: f.account("service-revenue"),
+      companyId: f.companyId,
+      createdBy: "system"
+    })
+    .execute();
+
+  await synthesize(f, "2026-10-31");
+  const octRows = (await accruals(f, job.id)).filter(
+    (row) => row.periodEnd === "2026-10-31"
+  );
+  expect(octRows.map((row) => row.amount)).toEqual([285]);
+
+  // selectDueScheduleRows for October never claims the future November row.
+  const due = await f.db
+    .transaction()
+    .execute((trx) =>
+      selectDueScheduleRows(
+        trx,
+        { companyId: f.companyId, periodEnd: "2026-10-31", userId: "system" },
+        "Revenue Recognition"
+      )
+    );
+  expect(due.map((row) => Number(row.amount))).toEqual([285]);
+});
+
+test("invoice void effective date controls when unbilled earnings return to accrual", async ({
+  db
+}) => {
+  const { f, locationId } = await fixture(db);
+  const voidedInNov = await addJob(f, {
+    locationId,
+    status: "Completed",
+    laborBillRate: 95
+  });
+  const voidedInOct = await addJob(f, {
+    locationId,
+    status: "Completed",
+    laborBillRate: 95
+  });
+  await f.addTime(voidedInNov.id, { hours: 3 });
+  await f.addTime(voidedInOct.id, { hours: 3 });
+
+  await f.db
+    .insertInto("account")
+    .values({
+      id: f.account("accounts-receivable"),
+      name: "Accounts receivable",
+      class: "Asset",
+      incomeBalance: "Balance Sheet",
+      companyGroupId: f.groupId,
+      createdBy: "system"
+    })
+    .execute();
+
+  const seedVoidedInvoice = async (args: {
+    key: string;
+    jobId: string;
+    postingDate: string;
+    voidDate: string;
+  }) => {
+    const invoiceId = `${f.prefix}-void-inv-${args.key}`;
+    const readable = `INV-V-${args.key}`;
+    await f.db
+      .insertInto("salesInvoice")
+      .values({
+        id: invoiceId,
+        invoiceId: readable,
+        customerId: f.customerId,
+        currencyCode: "USD",
+        exchangeRate: 1,
+        status: "Voided",
+        postingDate: args.postingDate,
+        companyId: f.companyId,
+        createdBy: "system"
+      })
+      .execute();
+    await f.db
+      .insertInto("salesInvoiceLine")
+      .values({
+        invoiceId,
+        invoiceLineType: "Service",
+        description: "Labor",
+        quantity: 3,
+        unitPrice: 95,
+        exchangeRate: 1,
+        unitOfMeasureCode: "EA",
+        serviceJobId: args.jobId,
+        sortOrder: 1,
+        companyId: f.companyId,
+        createdBy: "system"
+      })
+      .execute();
+    const voidJournal = await f.db
+      .insertInto("journal")
+      .values({
+        journalEntryId: `JE-VOID-${args.key}`,
+        description: `VOID Sales Invoice ${readable}`,
+        postingDate: args.voidDate,
+        sourceType: "Sales Invoice",
+        status: "Posted",
+        companyId: f.companyId,
+        createdBy: "system"
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    await f.db
+      .insertInto("journalLine")
+      .values([
+        {
+          journalId: voidJournal.id,
+          accountId: f.account("accounts-receivable"),
+          description: "VOID: Accounts Receivable",
+          amount: -285,
+          documentType: "Invoice",
+          documentId: invoiceId,
+          journalLineReference: `void-ref-${args.key}`,
+          companyId: f.companyId
+        },
+        {
+          journalId: voidJournal.id,
+          accountId: f.account("service-revenue"),
+          description: "VOID: Service Revenue",
+          amount: -285,
+          documentType: "Invoice",
+          documentId: invoiceId,
+          journalLineReference: `void-ref-${args.key}`,
+          companyId: f.companyId
+        }
+      ])
+      .execute();
+  };
+
+  await seedVoidedInvoice({
+    key: "nov",
+    jobId: voidedInNov.id,
+    postingDate: "2026-10-20",
+    voidDate: "2026-11-05"
+  });
+  await seedVoidedInvoice({
+    key: "oct",
+    jobId: voidedInOct.id,
+    postingDate: "2026-10-20",
+    voidDate: "2026-10-25"
+  });
+
+  // As of Oct 31: voidedInNov was still billed on Oct 20; voidedInOct was
+  // already voided on Oct 25.
+  await synthesize(f, "2026-10-31");
+  expect(await amounts(f, voidedInNov.id)).toEqual([]);
+  expect(await amounts(f, voidedInOct.id)).toEqual([285]);
+
+  // As of Nov 30: the Nov 5 void is effective, so voidedInNov accrues $285.
+  await synthesize(f, "2026-11-30");
+  expect(await amounts(f, voidedInNov.id)).toEqual([285]);
+  expect(await amounts(f, voidedInOct.id)).toEqual([285]);
+});
+
+test("partial billing before cutoff accrues only the unbilled remainder and a credit memo does not re-accrue", async ({
+  db
+}) => {
+  const { f, locationId } = await fixture(db);
+  const partialJob = await addJob(f, { locationId, laborBillRate: 95 });
+  await f.addTime(partialJob.id, { hours: 3 });
+
+  const partialInvoiceId = `${f.prefix}-partial-oct`;
+  await f.db
+    .insertInto("salesInvoice")
+    .values({
+      id: partialInvoiceId,
+      invoiceId: `INV-PART-${f.prefix}`,
+      customerId: f.customerId,
+      currencyCode: "USD",
+      exchangeRate: 1,
+      status: "Submitted",
+      postingDate: "2026-10-20",
+      companyId: f.companyId,
+      createdBy: "system"
+    })
+    .execute();
+  await f.db
+    .insertInto("salesInvoiceLine")
+    .values({
+      invoiceId: partialInvoiceId,
+      invoiceLineType: "Service",
+      description: "Progress billing",
+      quantity: 1,
+      unitPrice: 100,
+      exchangeRate: 1,
+      unitOfMeasureCode: "EA",
+      serviceJobId: partialJob.id,
+      sortOrder: 1,
+      companyId: f.companyId,
+      createdBy: "system"
+    })
+    .execute();
+
+  // Credit memo concession applied against a fully billed job must not
+  // fabricate a new Contract Asset.
+  const creditedJob = await addJob(f, {
+    locationId,
+    status: "Invoiced",
+    laborBillRate: 95
+  });
+  await f.addTime(creditedJob.id, { hours: 3 });
+  const creditedInvoiceId = `${f.prefix}-credited-oct`;
+  await f.db
+    .insertInto("salesInvoice")
+    .values({
+      id: creditedInvoiceId,
+      invoiceId: `INV-CRED-${f.prefix}`,
+      customerId: f.customerId,
+      currencyCode: "USD",
+      exchangeRate: 1,
+      status: "Submitted",
+      postingDate: "2026-10-20",
+      companyId: f.companyId,
+      createdBy: "system"
+    })
+    .execute();
+  await f.db
+    .insertInto("salesInvoiceLine")
+    .values({
+      invoiceId: creditedInvoiceId,
+      invoiceLineType: "Service",
+      description: "Labor",
+      quantity: 3,
+      unitPrice: 95,
+      exchangeRate: 1,
+      unitOfMeasureCode: "EA",
+      serviceJobId: creditedJob.id,
+      sortOrder: 1,
+      companyId: f.companyId,
+      createdBy: "system"
+    })
+    .execute();
+  const memoId = `${f.prefix}-cm-oct`;
+  await f.db
+    .insertInto("memo")
+    .values({
+      id: memoId,
+      memoId: `CM-${f.prefix}`,
+      direction: "Credit",
+      status: "Posted",
+      customerId: f.customerId,
+      currencyCode: "USD",
+      exchangeRate: 1,
+      amount: 85,
+      taxAmount: 0,
+      memoDate: "2026-10-25",
+      postingDate: "2026-10-25",
+      companyId: f.companyId,
+      createdBy: "system"
+    })
+    .execute();
+  await f.db
+    .insertInto("invoiceSettlement")
+    .values({
+      memoId,
+      targetSalesInvoiceId: creditedInvoiceId,
+      appliedAmount: 85,
+      sourceAmount: 85,
+      appliedDate: "2026-10-25",
+      sourceExchangeRate: 1,
+      targetExchangeRate: 1,
+      companyId: f.companyId,
+      createdBy: "system"
+    })
+    .execute();
+
+  await synthesize(f, "2026-10-31");
+  expect(await amounts(f, partialJob.id)).toEqual([185]);
+  expect(await amounts(f, creditedJob.id)).toEqual([]);
+});
+
+test("Fixed Price job respects completion date cutoff even when invoiced in a later period", async ({
+  db
+}) => {
+  const { f, locationId } = await fixture(db);
+  const job = await addJob(f, {
+    locationId,
+    billingMethod: "Fixed Price",
+    estimateStatus: "Accepted",
+    status: "Invoiced"
+  });
+  await f.db
+    .updateTable("serviceJob")
+    .set({
+      fixedPrice: 1000,
+      completedAt: "2026-11-15T12:00:00Z"
+    })
+    .where("id", "=", job.id)
+    .where("companyId", "=", f.companyId)
+    .execute();
+  await f.db
+    .insertInto("serviceJobEstimateLine")
+    .values({
+      serviceJobId: job.id,
+      itemId: null,
+      quantity: 10,
+      unitPrice: 100,
+      companyId: f.companyId,
+      createdBy: "system"
+    })
+    .execute();
+  await f.addTime(job.id, { hours: 4 });
+  const decInvoiceId = `${f.prefix}-fp-dec`;
+  await f.db
+    .insertInto("salesInvoice")
+    .values({
+      id: decInvoiceId,
+      invoiceId: `INV-FP-${f.prefix}`,
+      customerId: f.customerId,
+      currencyCode: "USD",
+      exchangeRate: 1,
+      status: "Submitted",
+      postingDate: "2026-12-10",
+      companyId: f.companyId,
+      createdBy: "system"
+    })
+    .execute();
+  await f.db
+    .insertInto("salesInvoiceLine")
+    .values({
+      invoiceId: decInvoiceId,
+      invoiceLineType: "Service",
+      description: "Fixed price repair",
+      quantity: 1,
+      unitPrice: 1000,
+      exchangeRate: 1,
+      unitOfMeasureCode: "EA",
+      serviceJobId: job.id,
+      sortOrder: 1,
+      companyId: f.companyId,
+      createdBy: "system"
+    })
+    .execute();
+  await f.db
+    .updateTable("serviceJob")
+    .set({ salesInvoiceId: decInvoiceId })
+    .where("id", "=", job.id)
+    .where("companyId", "=", f.companyId)
+    .execute();
+
+  // October: 4/10 hours earned ($400); completion is Nov 15 and invoice is Dec 10.
+  await synthesize(f, "2026-10-31");
+  expect(await amounts(f, job.id)).toEqual([400]);
+
+  // November: completed on Nov 15 ($1,000 earned), invoice still in Dec -> +$600.
+  await synthesize(f, "2026-11-30");
+  expect(await amounts(f, job.id)).toEqual([400, 600]);
+});
+
+test("a Planned reservation held by one Draft run cannot enter a second active run", async ({
+  db
+}) => {
+  const { f, locationId } = await fixture(db);
+  await f.db
+    .insertInto("sequence")
+    .values({
+      table: "revenueRecognitionRun",
+      name: "Revenue Recognition Run",
+      prefix: "RR-",
+      companyId: f.companyId
+    })
+    .onConflict((oc) => oc.doNothing())
+    .execute();
+
+  const job = await addJob(f, { locationId, laborBillRate: 95 });
+  await f.addTime(job.id, { hours: 3 });
+
+  const octRun = await invokePosting(
+    handlesOf(f.ctx),
+    "propose-revenue-recognition-run",
+    { periodEnd: "2026-10-31" },
+    proposeRevenueRecognitionRun
+  );
+  expect(octRun.error).toBeNull();
+  expect(octRun.data?.lineCount).toBe(1);
+
+  // While October's Draft holds the Planned $285 reservation, proposing
+  // November sees zero new earnings and zero unclaimed rows.
+  const novRun = await invokePosting(
+    handlesOf(f.ctx),
+    "propose-revenue-recognition-run",
+    { periodEnd: "2026-11-30" },
+    proposeRevenueRecognitionRun
+  );
+  expect(novRun.error).toBeNull();
+  expect(novRun.data).toBeNull();
+  expect(await amounts(f, job.id)).toEqual([285]);
 });

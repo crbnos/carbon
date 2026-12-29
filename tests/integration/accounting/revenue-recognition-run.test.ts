@@ -5,17 +5,34 @@
 // A revenue recognition run from Draft to books and back: it moves deferred
 // revenue to sales, each month in its own period.
 
-import { seed, unwrap } from "@tests/helpers/company";
+import { getCompanyTimeZone } from "@carbon/database";
+import { datetime } from "@carbon/utils/datetime";
+import { endOfMonth, startOfMonth } from "@internationalized/date";
+import { seed, seedBatch, unwrap } from "@tests/helpers/company";
 import type { Db } from "@tests/helpers/database";
+import { handlesOf } from "@tests/helpers/handles";
+import { PROJECT_TEST_USER } from "@tests/helpers/project";
 import { createBillingCompany } from "@tests/helpers/project-billing";
+import { backendPid } from "@tests/helpers/row-lock-race";
+import { createServiceCompany } from "@tests/helpers/service-job";
 import { operationContext } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
+import { sql } from "kysely";
 import {
   createRevenueRecognitionRun,
   postRevenueRecognitionRun,
   recalculateRevenueRecognitionRun,
   reverseRevenueRecognitionRun
 } from "~/modules/accounting/accounting.server";
+import {
+  postMemo,
+  postSalesInvoice
+} from "~/modules/invoicing/invoicing.service";
+import { createServiceInvoice } from "~/modules/service/service.service";
+import {
+  invokePosting,
+  lockContractPositions
+} from "~/modules/shared/shared.service";
 
 type Client = Parameters<typeof operationContext>[1];
 
@@ -260,4 +277,1071 @@ test("a run posts once, and only a posted run is reversed", async ({
   const again = await postRevenueRecognitionRun(f.ctx, { runId: id });
   expect(again).toBeRefused({ category: "conflict" });
   expect(await f.books()).toEqual(POSTED);
+});
+
+/**
+ * A service-job company with three explicit monthly accounting periods
+ * (`priorMonth`, `middleMonth`, `currentMonth` derived from the company's
+ * today), accounts for AR / Contract Assets / Sales / Service Revenue /
+ * Sales Returns, and helpers to invoice, credit, recognize, void and inspect
+ * posted period balances.
+ */
+async function serviceRecognitionFixture(db: Db, client: Client) {
+  const f = await createServiceCompany(db);
+  const todayDate = datetime.today(await getCompanyTimeZone(db, f.companyId));
+  const currentStart = startOfMonth(todayDate);
+  const middleStart = currentStart.subtract({ months: 1 });
+  const priorStart = currentStart.subtract({ months: 2 });
+
+  const priorMonth = {
+    start: priorStart.toString(),
+    end: endOfMonth(priorStart).toString(),
+    fiscalYear: priorStart.year,
+    periodNumber: priorStart.month
+  };
+  const middleMonth = {
+    start: middleStart.toString(),
+    end: endOfMonth(middleStart).toString(),
+    fiscalYear: middleStart.year,
+    periodNumber: middleStart.month
+  };
+  const currentMonth = {
+    start: currentStart.toString(),
+    end: endOfMonth(currentStart).toString(),
+    fiscalYear: currentStart.year,
+    periodNumber: currentStart.month
+  };
+  const today = todayDate.toString();
+
+  const periodIds = new Map<string, string>();
+  await seedBatch(f, async (trx) => {
+    await trx
+      .deleteFrom("accountingPeriod")
+      .where("companyId", "=", f.companyId)
+      .execute();
+    const insertedPeriods = await trx
+      .insertInto("accountingPeriod")
+      .values(
+        [
+          { ...priorMonth, status: "Inactive" as const },
+          { ...middleMonth, status: "Inactive" as const },
+          { ...currentMonth, status: "Active" as const }
+        ].map((p) => ({
+          startDate: p.start,
+          endDate: p.end,
+          fiscalYear: p.fiscalYear,
+          periodNumber: p.periodNumber,
+          status: p.status,
+          closeStatus: "Open" as const,
+          companyId: f.companyId,
+          createdBy: PROJECT_TEST_USER
+        }))
+      )
+      .returning(["id", sql<string>`"endDate"::text`.as("endDate")])
+      .execute();
+    for (const p of insertedPeriods) periodIds.set(p.endDate, p.id);
+
+    await trx
+      .insertInto("account")
+      .values(
+        (
+          [
+            ["receivables", "Accounts receivable", "Asset"],
+            ["contract-asset", "Contract assets", "Asset"],
+            ["sales", "Sales", "Revenue"],
+            ["service-revenue", "Service revenue", "Revenue"],
+            ["sales-returns", "Sales returns", "Revenue"]
+          ] as const
+        ).map(([key, name, accountClass]) => ({
+          id: f.account(key),
+          name,
+          class: accountClass,
+          incomeBalance:
+            accountClass === "Asset"
+              ? ("Balance Sheet" as const)
+              : ("Income Statement" as const),
+          companyGroupId: f.groupId,
+          createdBy: PROJECT_TEST_USER
+        }))
+      )
+      .execute();
+    await trx
+      .updateTable("accountDefault")
+      .set({
+        receivablesAccount: f.account("receivables"),
+        salesAccount: f.account("sales"),
+        salesReturnsAccount: f.account("sales-returns"),
+        salesDiscountAccount: f.account("sales-returns"),
+        contractAssetAccount: f.account("contract-asset"),
+        serviceRevenueAccount: f.account("service-revenue")
+      })
+      .where("companyId", "=", f.companyId)
+      .execute();
+    await trx
+      .insertInto("sequence")
+      .values([
+        {
+          table: "salesInvoice",
+          name: "Sales Invoice",
+          prefix: "INV-",
+          companyId: f.companyId
+        },
+        {
+          table: "revenueRecognitionRun",
+          name: "Revenue Recognition Run",
+          prefix: "RR-",
+          companyId: f.companyId
+        }
+      ])
+      .onConflict((oc) => oc.doNothing())
+      .execute();
+  });
+
+  const { locationId } = await f.addStockedItem("unit", {
+    quantity: 1,
+    unitCost: 10
+  });
+  const opCtx = operationContext(
+    { db, companyId: f.companyId, groupId: f.groupId },
+    client,
+    PROJECT_TEST_USER
+  );
+
+  const accountName = new Map<string, string>([
+    [f.account("receivables"), "ar"],
+    [f.account("contract-asset"), "contractAsset"],
+    [f.account("service-revenue"), "serviceRevenue"],
+    [f.account("sales"), "sales"],
+    [f.account("sales-returns"), "salesReturns"]
+  ]);
+
+  const addDatedTime = (
+    serviceJobId: string,
+    hours: number,
+    entryDate: string
+  ) =>
+    db
+      .insertInto("serviceJobTime")
+      .values({
+        serviceJobId,
+        employeeId: PROJECT_TEST_USER,
+        entryDate,
+        hours,
+        companyId: f.companyId,
+        createdBy: PROJECT_TEST_USER
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+
+  const postInvoice = (
+    invoiceId: string,
+    type: "post" | "void",
+    conn: Db = db
+  ) =>
+    invokePosting(
+      handlesOf({
+        db: conn,
+        companyId: f.companyId,
+        userId: PROJECT_TEST_USER
+      }),
+      "post-sales-invoice",
+      { type, invoiceId },
+      postSalesInvoice
+    );
+
+  const invoiceAndPost = async (serviceJobId: string) => {
+    const created = await invokePosting(
+      handlesOf(f.ctx),
+      "create-service-invoice",
+      { serviceJobId },
+      createServiceInvoice
+    );
+    expect(created.error).toBeNull();
+    const invoiceId = created.data!.salesInvoiceId;
+    const posted = await postInvoice(invoiceId, "post");
+    expect(posted.error).toBeNull();
+    const lines = await db
+      .selectFrom("salesInvoiceLine")
+      .select(["id"])
+      .where("invoiceId", "=", invoiceId)
+      .where("companyId", "=", f.companyId)
+      .orderBy("sortOrder")
+      .orderBy("id")
+      .execute();
+    return {
+      invoiceId,
+      readableId: created.data!.invoiceId,
+      firstLineId: lines[0]!.id
+    };
+  };
+
+  const draftAndPostPartialInvoice = async (args: {
+    key: string;
+    serviceJobId: string;
+    amount: number;
+  }) => {
+    const invoiceId = `${f.prefix}-partial-${args.key}`;
+    const lineId = `${f.prefix}-partial-line-${args.key}`;
+    const opportunity = await db
+      .insertInto("opportunity")
+      .values({ companyId: f.companyId, customerId: f.customerId })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    await db
+      .insertInto("salesInvoice")
+      .values({
+        id: invoiceId,
+        invoiceId: `INV-P-${args.key}`,
+        status: "Draft",
+        customerId: f.customerId,
+        currencyCode: "USD",
+        exchangeRate: 1,
+        subtotal: args.amount,
+        totalAmount: args.amount,
+        opportunityId: opportunity.id,
+        companyId: f.companyId,
+        createdBy: PROJECT_TEST_USER
+      })
+      .execute();
+    await db
+      .insertInto("salesInvoiceShipment")
+      .values({
+        id: invoiceId,
+        shippingCost: 0,
+        companyId: f.companyId,
+        createdBy: PROJECT_TEST_USER
+      })
+      .execute();
+    await db
+      .insertInto("salesInvoiceLine")
+      .values({
+        id: lineId,
+        invoiceId,
+        invoiceLineType: "Service",
+        description: `Partial ${args.key}`,
+        quantity: 1,
+        unitPrice: args.amount,
+        exchangeRate: 1,
+        unitOfMeasureCode: "EA",
+        serviceJobId: args.serviceJobId,
+        sortOrder: 1,
+        companyId: f.companyId,
+        createdBy: PROJECT_TEST_USER
+      })
+      .execute();
+    const posted = await postInvoice(invoiceId, "post");
+    expect(posted.error).toBeNull();
+    return { invoiceId, lineId };
+  };
+
+  const postCreditMemoOnInvoice = async (args: {
+    key: string;
+    invoiceId: string;
+    amount: number;
+  }) => {
+    const memoId = `${f.prefix}-cm-${args.key}`;
+    await db
+      .insertInto("memo")
+      .values({
+        id: memoId,
+        memoId: `CM-${args.key}`,
+        direction: "Credit",
+        status: "Draft",
+        customerId: f.customerId,
+        currencyCode: "USD",
+        exchangeRate: 1,
+        amount: args.amount,
+        taxAmount: 0,
+        memoDate: today,
+        companyId: f.companyId,
+        createdBy: PROJECT_TEST_USER
+      })
+      .execute();
+    await db
+      .insertInto("invoiceSettlement")
+      .values({
+        memoId,
+        targetSalesInvoiceId: args.invoiceId,
+        appliedAmount: args.amount,
+        sourceAmount: args.amount,
+        appliedDate: today,
+        sourceExchangeRate: 1,
+        targetExchangeRate: 1,
+        companyId: f.companyId,
+        createdBy: PROJECT_TEST_USER
+      })
+      .execute();
+    const posted = await invokePosting(
+      handlesOf(f.ctx),
+      "post-memo",
+      { type: "post", memoId },
+      postMemo
+    );
+    expect(posted.error).toBeNull();
+    return memoId;
+  };
+
+  const balancesByPeriod = async () => {
+    const lines = await db
+      .selectFrom("journalLine as jl")
+      .innerJoin("journal as j", (join) =>
+        join
+          .onRef("j.id", "=", "jl.journalId")
+          .onRef("j.companyId", "=", "jl.companyId")
+      )
+      .innerJoin("accountingPeriod as p", (join) =>
+        join
+          .onRef("p.id", "=", "j.accountingPeriodId")
+          .onRef("p.companyId", "=", "j.companyId")
+      )
+      .select([
+        sql<string>`p."endDate"::text`.as("periodEnd"),
+        "jl.accountId",
+        "jl.amount"
+      ])
+      .where("jl.companyId", "=", f.companyId)
+      .where("j.status", "in", ["Posted", "Reversed"])
+      .execute();
+    const byPeriod: Record<string, Record<string, number>> = {};
+    const cumulative: Record<string, number> = {};
+    for (const line of lines) {
+      const key = line.accountId ? accountName.get(line.accountId) : undefined;
+      if (!key) continue;
+      const period = (byPeriod[line.periodEnd] ??= {});
+      period[key] = Number(
+        ((period[key] ?? 0) + Number(line.amount)).toFixed(2)
+      );
+      cumulative[key] = Number(
+        ((cumulative[key] ?? 0) + Number(line.amount)).toFixed(2)
+      );
+    }
+    return { byPeriod, cumulative };
+  };
+
+  return {
+    ...f,
+    opCtx,
+    locationId,
+    today,
+    priorMonth,
+    middleMonth,
+    currentMonth,
+    periodIds,
+    addDatedTime,
+    postInvoice,
+    invoiceAndPost,
+    draftAndPostPartialInvoice,
+    postCreditMemoOnInvoice,
+    balancesByPeriod
+  };
+}
+
+test("service job recognition and later-period invoicing yield identical posted period balances in every order, and reruns are idempotent", async ({
+  db,
+  client
+}) => {
+  const setupOrder = async (
+    order: "accrual-first" | "invoice-first" | "proposal-then-invoice"
+  ) => {
+    const f = await serviceRecognitionFixture(db, client);
+    const job = await f.addJob({
+      locationId: f.locationId,
+      status: "Completed",
+      laborBillRate: 95
+    });
+    await f.addDatedTime(job.id, 3, f.priorMonth.start);
+
+    let invoiceId: string;
+    let firstLineId: string;
+    let invoiceJournalIdBefore: string | null = null;
+    let invoiceJournalLinesBefore: {
+      accountId: string | null;
+      amount: number;
+    }[] = [];
+
+    if (order === "accrual-first") {
+      const run = unwrap(
+        await createRevenueRecognitionRun(f.opCtx, {
+          type: "Revenue Recognition",
+          periodEnd: f.priorMonth.end
+        })
+      );
+      unwrap(await postRevenueRecognitionRun(f.opCtx, { runId: run.id }));
+      ({ invoiceId, firstLineId } = await f.invoiceAndPost(job.id));
+    } else if (order === "invoice-first") {
+      ({ invoiceId, firstLineId } = await f.invoiceAndPost(job.id));
+      const invJournal = await db
+        .selectFrom("journal")
+        .select("id")
+        .where("companyId", "=", f.companyId)
+        .where("sourceType", "=", "Sales Invoice")
+        .executeTakeFirstOrThrow();
+      invoiceJournalIdBefore = invJournal.id;
+      invoiceJournalLinesBefore = (
+        await db
+          .selectFrom("journalLine")
+          .select(["accountId", "amount"])
+          .where("journalId", "=", invJournal.id)
+          .where("companyId", "=", f.companyId)
+          .orderBy("accountId")
+          .execute()
+      ).map((l) => ({ accountId: l.accountId, amount: Number(l.amount) }));
+
+      const run = unwrap(
+        await createRevenueRecognitionRun(f.opCtx, {
+          type: "Revenue Recognition",
+          periodEnd: f.priorMonth.end
+        })
+      );
+      unwrap(await postRevenueRecognitionRun(f.opCtx, { runId: run.id }));
+    } else {
+      // Proposal-then-invoice: Draft run created first, invoice posts before
+      // run posts (Contract Asset stays $0 while Draft), then run posts.
+      const run = unwrap(
+        await createRevenueRecognitionRun(f.opCtx, {
+          type: "Revenue Recognition",
+          periodEnd: f.priorMonth.end
+        })
+      );
+      ({ invoiceId, firstLineId } = await f.invoiceAndPost(job.id));
+      const beforePost = await f.balancesByPeriod();
+      expect(beforePost.cumulative.contractAsset ?? 0).toBe(0);
+      expect(beforePost.cumulative.serviceRevenue).toBe(285);
+
+      unwrap(await postRevenueRecognitionRun(f.opCtx, { runId: run.id }));
+    }
+
+    // Verify original invoice journal was never mutated in invoice-first order.
+    if (invoiceJournalIdBefore) {
+      const afterLines = (
+        await db
+          .selectFrom("journalLine")
+          .select(["accountId", "amount"])
+          .where("journalId", "=", invoiceJournalIdBefore)
+          .where("companyId", "=", f.companyId)
+          .orderBy("accountId")
+          .execute()
+      ).map((l) => ({ accountId: l.accountId, amount: Number(l.amount) }));
+      expect(afterLines).toEqual(invoiceJournalLinesBefore);
+    }
+
+    // Schedule row is Posted and linked to the invoice's first line.
+    const schedule = await db
+      .selectFrom("revenueRecognitionSchedule")
+      .select(["status", "amount", "billedBySalesInvoiceLineId"])
+      .where("companyId", "=", f.companyId)
+      .where("serviceJobId", "=", job.id)
+      .execute();
+    expect(schedule).toEqual([
+      {
+        status: "Posted",
+        amount: 285,
+        billedBySalesInvoiceLineId: firstLineId
+      }
+    ]);
+
+    const balances = await f.balancesByPeriod();
+    expect(balances.byPeriod[f.priorMonth.end]).toEqual({
+      contractAsset: 285,
+      serviceRevenue: 285
+    });
+    expect(balances.byPeriod[f.currentMonth.end]).toEqual({
+      ar: 285,
+      contractAsset: -285,
+      ...(balances.byPeriod[f.currentMonth.end]?.serviceRevenue !== undefined
+        ? { serviceRevenue: 0 }
+        : {})
+    });
+    expect(balances.cumulative).toEqual({
+      ar: 285,
+      contractAsset: 0,
+      serviceRevenue: 285
+    });
+
+    // Idempotent reruns for both prior and current periods add no journal.
+    const journalCountBefore = Number(
+      (
+        await db
+          .selectFrom("journal")
+          .select((eb) => eb.fn.countAll<number>().as("n"))
+          .where("companyId", "=", f.companyId)
+          .executeTakeFirstOrThrow()
+      ).n
+    );
+    const rerunPrior = await createRevenueRecognitionRun(f.opCtx, {
+      type: "Revenue Recognition",
+      periodEnd: f.priorMonth.end
+    });
+    expect(rerunPrior).toBeRefused({ category: "rule" });
+    const rerunCurrent = await createRevenueRecognitionRun(f.opCtx, {
+      type: "Revenue Recognition",
+      periodEnd: f.currentMonth.end
+    });
+    expect(rerunCurrent).toBeRefused({ category: "rule" });
+    const journalCountAfter = Number(
+      (
+        await db
+          .selectFrom("journal")
+          .select((eb) => eb.fn.countAll<number>().as("n"))
+          .where("companyId", "=", f.companyId)
+          .executeTakeFirstOrThrow()
+      ).n
+    );
+    expect(journalCountAfter).toBe(journalCountBefore);
+    return { invoiceId, balances };
+  };
+
+  await setupOrder("accrual-first");
+  await setupOrder("invoice-first");
+  await setupOrder("proposal-then-invoice");
+});
+
+test("partial invoices reconcile identically in accrual-first and invoice-first orders", async ({
+  db,
+  client
+}) => {
+  const runCase = async (order: "accrual-first" | "invoice-first") => {
+    const f = await serviceRecognitionFixture(db, client);
+    const job = await f.addJob({
+      locationId: f.locationId,
+      status: "In Progress",
+      laborBillRate: 95
+    });
+    await f.addDatedTime(job.id, 3, f.priorMonth.start);
+
+    if (order === "accrual-first") {
+      const run = unwrap(
+        await createRevenueRecognitionRun(f.opCtx, {
+          type: "Revenue Recognition",
+          periodEnd: f.priorMonth.end
+        })
+      );
+      unwrap(await postRevenueRecognitionRun(f.opCtx, { runId: run.id }));
+      await f.draftAndPostPartialInvoice({
+        key: "a1",
+        serviceJobId: job.id,
+        amount: 100
+      });
+      const mid = await f.balancesByPeriod();
+      expect(mid.cumulative).toEqual({
+        ar: 100,
+        contractAsset: 185,
+        serviceRevenue: 285
+      });
+      await f.draftAndPostPartialInvoice({
+        key: "a2",
+        serviceJobId: job.id,
+        amount: 185
+      });
+    } else {
+      await f.draftAndPostPartialInvoice({
+        key: "i1",
+        serviceJobId: job.id,
+        amount: 100
+      });
+      await f.draftAndPostPartialInvoice({
+        key: "i2",
+        serviceJobId: job.id,
+        amount: 185
+      });
+      const run = unwrap(
+        await createRevenueRecognitionRun(f.opCtx, {
+          type: "Revenue Recognition",
+          periodEnd: f.priorMonth.end
+        })
+      );
+      unwrap(await postRevenueRecognitionRun(f.opCtx, { runId: run.id }));
+    }
+
+    const balances = await f.balancesByPeriod();
+    expect(balances.byPeriod[f.priorMonth.end]).toEqual({
+      contractAsset: 285,
+      serviceRevenue: 285
+    });
+    expect(balances.byPeriod[f.currentMonth.end]?.ar).toBe(285);
+    expect(balances.byPeriod[f.currentMonth.end]?.contractAsset).toBe(-285);
+    expect(balances.byPeriod[f.currentMonth.end]?.serviceRevenue ?? 0).toBe(0);
+    expect(balances.cumulative).toEqual({
+      ar: 285,
+      contractAsset: 0,
+      serviceRevenue: 285
+    });
+  };
+
+  await runCase("accrual-first");
+  await runCase("invoice-first");
+});
+
+test("voiding a linked invoice and reversing a recognition run never lose accruals or double-reverse", async ({
+  db,
+  client
+}) => {
+  // 1) Invoice-first -> Post run -> Void invoice -> Reverse run (zero double reversal).
+  const f1 = await serviceRecognitionFixture(db, client);
+  const job1 = await f1.addJob({
+    locationId: f1.locationId,
+    status: "Completed",
+    laborBillRate: 95
+  });
+  await f1.addDatedTime(job1.id, 3, f1.priorMonth.start);
+  const inv1 = await f1.invoiceAndPost(job1.id);
+  const run1 = unwrap(
+    await createRevenueRecognitionRun(f1.opCtx, {
+      type: "Revenue Recognition",
+      periodEnd: f1.priorMonth.end
+    })
+  );
+  unwrap(await postRevenueRecognitionRun(f1.opCtx, { runId: run1.id }));
+
+  expect((await f1.postInvoice(inv1.invoiceId, "void")).error).toBeNull();
+  const afterVoid = await f1.balancesByPeriod();
+  expect(afterVoid.byPeriod[f1.priorMonth.end]).toEqual({
+    contractAsset: 285,
+    serviceRevenue: 285
+  });
+  expect(afterVoid.byPeriod[f1.currentMonth.end]).toEqual({
+    ar: 0,
+    contractAsset: 0,
+    serviceRevenue: 0
+  });
+  expect(afterVoid.cumulative).toEqual({
+    ar: 0,
+    contractAsset: 285,
+    serviceRevenue: 285
+  });
+
+  // Schedule row is unlinked again and the reclass journal was marked Reversed.
+  const sched1 = await db
+    .selectFrom("revenueRecognitionSchedule")
+    .select(["status", "billedBySalesInvoiceLineId"])
+    .where("companyId", "=", f1.companyId)
+    .where("serviceJobId", "=", job1.id)
+    .executeTakeFirstOrThrow();
+  expect(sched1).toEqual({
+    status: "Posted",
+    billedBySalesInvoiceLineId: null
+  });
+
+  // Now reversing the prior run reverses ONLY the prior accrual (never double-reversing reclass).
+  unwrap(await reverseRevenueRecognitionRun(f1.opCtx, { runId: run1.id }));
+  const afterRunReverse = await f1.balancesByPeriod();
+  expect(afterRunReverse.cumulative).toEqual({
+    ar: 0,
+    contractAsset: 0,
+    serviceRevenue: 0
+  });
+
+  // 2) Invoice-first -> Post run -> Reverse run -> Re-post run.
+  const f2 = await serviceRecognitionFixture(db, client);
+  const job2 = await f2.addJob({
+    locationId: f2.locationId,
+    status: "Completed",
+    laborBillRate: 95
+  });
+  await f2.addDatedTime(job2.id, 3, f2.priorMonth.start);
+  await f2.invoiceAndPost(job2.id);
+  const run2 = unwrap(
+    await createRevenueRecognitionRun(f2.opCtx, {
+      type: "Revenue Recognition",
+      periodEnd: f2.priorMonth.end
+    })
+  );
+  unwrap(await postRevenueRecognitionRun(f2.opCtx, { runId: run2.id }));
+  unwrap(await reverseRevenueRecognitionRun(f2.opCtx, { runId: run2.id }));
+  const afterReverseOnly = await f2.balancesByPeriod();
+  expect(afterReverseOnly.byPeriod[f2.priorMonth.end]).toEqual({
+    contractAsset: 0,
+    serviceRevenue: 0
+  });
+  expect(afterReverseOnly.cumulative).toEqual({
+    ar: 285,
+    contractAsset: 0,
+    serviceRevenue: 285
+  });
+
+  unwrap(await postRevenueRecognitionRun(f2.opCtx, { runId: run2.id }));
+  const afterRepost = await f2.balancesByPeriod();
+  expect(afterRepost.byPeriod[f2.priorMonth.end]).toEqual({
+    contractAsset: 285,
+    serviceRevenue: 285
+  });
+  expect(afterRepost.cumulative).toEqual({
+    ar: 285,
+    contractAsset: 0,
+    serviceRevenue: 285
+  });
+
+  // 3) Accrual-first -> Post run -> Post invoice -> Reverse run refused until invoice is voided.
+  const f3 = await serviceRecognitionFixture(db, client);
+  const job3 = await f3.addJob({
+    locationId: f3.locationId,
+    status: "Completed",
+    laborBillRate: 95
+  });
+  await f3.addDatedTime(job3.id, 3, f3.priorMonth.start);
+  const run3 = unwrap(
+    await createRevenueRecognitionRun(f3.opCtx, {
+      type: "Revenue Recognition",
+      periodEnd: f3.priorMonth.end
+    })
+  );
+  unwrap(await postRevenueRecognitionRun(f3.opCtx, { runId: run3.id }));
+  const inv3 = await f3.invoiceAndPost(job3.id);
+
+  const blockedReverse = await reverseRevenueRecognitionRun(f3.opCtx, {
+    runId: run3.id
+  });
+  expect(blockedReverse).toBeRefused({
+    category: "rule",
+    message: expect.stringContaining(inv3.readableId)
+  });
+
+  expect((await f3.postInvoice(inv3.invoiceId, "void")).error).toBeNull();
+  unwrap(await reverseRevenueRecognitionRun(f3.opCtx, { runId: run3.id }));
+  expect((await f3.balancesByPeriod()).cumulative).toEqual({
+    ar: 0,
+    contractAsset: 0,
+    serviceRevenue: 0
+  });
+});
+
+test("a credit memo applied to a later-period service invoice yields identical balances in either order", async ({
+  db,
+  client
+}) => {
+  const runCase = async (order: "accrual-first" | "invoice-first") => {
+    const f = await serviceRecognitionFixture(db, client);
+    const job = await f.addJob({
+      locationId: f.locationId,
+      status: "Completed",
+      laborBillRate: 95
+    });
+    await f.addDatedTime(job.id, 3, f.priorMonth.start);
+
+    if (order === "accrual-first") {
+      const run = unwrap(
+        await createRevenueRecognitionRun(f.opCtx, {
+          type: "Revenue Recognition",
+          periodEnd: f.priorMonth.end
+        })
+      );
+      unwrap(await postRevenueRecognitionRun(f.opCtx, { runId: run.id }));
+      const inv = await f.invoiceAndPost(job.id);
+      await f.postCreditMemoOnInvoice({
+        key: order,
+        invoiceId: inv.invoiceId,
+        amount: 85
+      });
+    } else {
+      const inv = await f.invoiceAndPost(job.id);
+      await f.postCreditMemoOnInvoice({
+        key: order,
+        invoiceId: inv.invoiceId,
+        amount: 85
+      });
+      const run = unwrap(
+        await createRevenueRecognitionRun(f.opCtx, {
+          type: "Revenue Recognition",
+          periodEnd: f.priorMonth.end
+        })
+      );
+      unwrap(await postRevenueRecognitionRun(f.opCtx, { runId: run.id }));
+    }
+
+    const balances = await f.balancesByPeriod();
+    expect(balances.byPeriod[f.priorMonth.end]).toEqual({
+      contractAsset: 285,
+      serviceRevenue: 285
+    });
+    expect(balances.cumulative.ar).toBe(200);
+    expect(balances.cumulative.contractAsset).toBe(0);
+    expect(
+      (balances.cumulative.serviceRevenue ?? 0) +
+        (balances.cumulative.sales ?? 0) +
+        (balances.cumulative.salesReturns ?? 0)
+    ).toBe(200);
+
+    // Rerunning recognition does not re-accrue the credited $85.
+    const rerun = await createRevenueRecognitionRun(f.opCtx, {
+      type: "Revenue Recognition",
+      periodEnd: f.currentMonth.end
+    });
+    expect(rerun).toBeRefused({ category: "rule" });
+  };
+
+  await runCase("accrual-first");
+  await runCase("invoice-first");
+});
+
+test("reclassification into a closed target period is rejected with affected document IDs", async ({
+  db,
+  client
+}) => {
+  const f = await serviceRecognitionFixture(db, client);
+  const job = await f.addJob({
+    locationId: f.locationId,
+    status: "Completed",
+    laborBillRate: 95
+  });
+  await f.addDatedTime(job.id, 3, f.priorMonth.start);
+  const inv = await f.invoiceAndPost(job.id);
+
+  const run = unwrap(
+    await createRevenueRecognitionRun(f.opCtx, {
+      type: "Revenue Recognition",
+      periodEnd: f.priorMonth.end
+    })
+  );
+
+  // Close the current month where the invoice posted.
+  const currentPeriodId = f.periodIds.get(f.currentMonth.end)!;
+  await db
+    .updateTable("accountingPeriod")
+    .set({
+      closeStatus: "Closed",
+      closedAt: datetime.timestamp(),
+      closedBy: PROJECT_TEST_USER
+    })
+    .where("id", "=", currentPeriodId)
+    .where("companyId", "=", f.companyId)
+    .execute();
+
+  const refused = await postRevenueRecognitionRun(f.opCtx, { runId: run.id });
+  expect(refused).toBeRefused({
+    category: "validation",
+    message: expect.stringContaining(inv.readableId)
+  });
+  if (refused.isErr()) {
+    expect(refused.error.message).toContain(job.serviceJobId);
+    expect(refused.error.message).toContain(f.today);
+  }
+
+  // Entire transaction rolled back: run remains Draft and prior period has $0.
+  const runStatus = await db
+    .selectFrom("revenueRecognitionRun")
+    .select("status")
+    .where("id", "=", run.id)
+    .where("companyId", "=", f.companyId)
+    .executeTakeFirstOrThrow();
+  expect(runStatus.status).toBe("Draft");
+  expect(
+    (await f.balancesByPeriod()).byPeriod[f.priorMonth.end]
+  ).toBeUndefined();
+
+  // Reopen the period and verify posting now succeeds.
+  await db
+    .updateTable("accountingPeriod")
+    .set({ closeStatus: "Open", closedAt: null, closedBy: null })
+    .where("id", "=", currentPeriodId)
+    .where("companyId", "=", f.companyId)
+    .execute();
+  unwrap(await postRevenueRecognitionRun(f.opCtx, { runId: run.id }));
+  expect((await f.balancesByPeriod()).cumulative).toEqual({
+    ar: 285,
+    contractAsset: 0,
+    serviceRevenue: 285
+  });
+});
+
+test("Fixed Price and Warranty service jobs reconcile across periods in either order", async ({
+  db,
+  client
+}) => {
+  const runFixedPrice = async (order: "accrual-first" | "invoice-first") => {
+    const f = await serviceRecognitionFixture(db, client);
+    const job = await f.addJob({
+      locationId: f.locationId,
+      billingMethod: "Fixed Price",
+      estimateStatus: "Accepted",
+      status: "Completed"
+    });
+    const warranty = await f.addJob({
+      locationId: f.locationId,
+      coverage: "Warranty",
+      status: "Completed",
+      laborBillRate: 95
+    });
+    await db
+      .updateTable("serviceJob")
+      .set({
+        fixedPrice: 1000,
+        completedAt: `${f.middleMonth.start}T12:00:00Z`
+      })
+      .where("id", "=", job.id)
+      .where("companyId", "=", f.companyId)
+      .execute();
+    await db
+      .insertInto("serviceJobEstimateLine")
+      .values({
+        serviceJobId: job.id,
+        itemId: null,
+        quantity: 10,
+        unitPrice: 100,
+        companyId: f.companyId,
+        createdBy: PROJECT_TEST_USER
+      })
+      .execute();
+    await f.addDatedTime(job.id, 4, f.priorMonth.start);
+    await f.addDatedTime(warranty.id, 2, f.priorMonth.start);
+
+    if (order === "accrual-first") {
+      const r1 = unwrap(
+        await createRevenueRecognitionRun(f.opCtx, {
+          type: "Revenue Recognition",
+          periodEnd: f.priorMonth.end
+        })
+      );
+      unwrap(await postRevenueRecognitionRun(f.opCtx, { runId: r1.id }));
+      const r2 = unwrap(
+        await createRevenueRecognitionRun(f.opCtx, {
+          type: "Revenue Recognition",
+          periodEnd: f.middleMonth.end
+        })
+      );
+      unwrap(await postRevenueRecognitionRun(f.opCtx, { runId: r2.id }));
+      await f.invoiceAndPost(job.id);
+    } else {
+      await f.invoiceAndPost(job.id);
+      const r1 = unwrap(
+        await createRevenueRecognitionRun(f.opCtx, {
+          type: "Revenue Recognition",
+          periodEnd: f.priorMonth.end
+        })
+      );
+      unwrap(await postRevenueRecognitionRun(f.opCtx, { runId: r1.id }));
+      const r2 = unwrap(
+        await createRevenueRecognitionRun(f.opCtx, {
+          type: "Revenue Recognition",
+          periodEnd: f.middleMonth.end
+        })
+      );
+      unwrap(await postRevenueRecognitionRun(f.opCtx, { runId: r2.id }));
+    }
+
+    const balances = await f.balancesByPeriod();
+    expect(balances.byPeriod[f.priorMonth.end]).toEqual({
+      contractAsset: 400,
+      serviceRevenue: 400
+    });
+    expect(balances.byPeriod[f.middleMonth.end]).toEqual({
+      contractAsset: 600,
+      serviceRevenue: 600
+    });
+    expect(balances.byPeriod[f.currentMonth.end]?.ar).toBe(1000);
+    expect(balances.byPeriod[f.currentMonth.end]?.contractAsset).toBe(-1000);
+    expect(balances.byPeriod[f.currentMonth.end]?.serviceRevenue ?? 0).toBe(0);
+    expect(balances.cumulative).toEqual({
+      ar: 1000,
+      contractAsset: 0,
+      serviceRevenue: 1000
+    });
+  };
+
+  await runFixedPrice("accrual-first");
+  await runFixedPrice("invoice-first");
+});
+
+test("concurrent invoice posting and recognition run posting serialize cleanly without double revenue", async ({
+  db,
+  client,
+  connect
+}) => {
+  const f = await serviceRecognitionFixture(db, client);
+  const job = await f.addJob({
+    locationId: f.locationId,
+    status: "Completed",
+    laborBillRate: 95
+  });
+  await f.addDatedTime(job.id, 3, f.priorMonth.start);
+
+  const run = unwrap(
+    await createRevenueRecognitionRun(f.opCtx, {
+      type: "Revenue Recognition",
+      periodEnd: f.priorMonth.end
+    })
+  );
+  const createdInvoice = await invokePosting(
+    handlesOf(f.ctx),
+    "create-service-invoice",
+    { serviceJobId: job.id },
+    createServiceInvoice
+  );
+  expect(createdInvoice.error).toBeNull();
+  const invoiceId = createdInvoice.data!.salesInvoiceId;
+
+  const [blocker, invoiceConn, runConn] = await Promise.all([
+    connect(),
+    connect(),
+    connect()
+  ]);
+  const blockerPid = await backendPid(blocker);
+  let release!: () => void;
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let held!: () => void;
+  const isHeld = new Promise<void>((resolve) => {
+    held = resolve;
+  });
+  let holding: Promise<void> | undefined;
+
+  try {
+    holding = blocker.transaction().execute(async (trx) => {
+      await lockContractPositions(trx, f.companyId);
+      held();
+      await released;
+    });
+    await isHeld;
+
+    const runOpCtx = operationContext(
+      { db: runConn, companyId: f.companyId, groupId: f.groupId },
+      client,
+      PROJECT_TEST_USER
+    );
+    const invoicePost = f.postInvoice(invoiceId, "post", invoiceConn);
+    const runPost = postRevenueRecognitionRun(runOpCtx, { runId: run.id });
+
+    // Wait until both writers queue behind the position lock.
+    const deadline = Date.now() + 5000;
+    while (Date.now() < deadline) {
+      const blocked = await sql<{ count: string }>`
+        SELECT count(*) AS count
+        FROM pg_stat_activity
+        WHERE pid <> ${blockerPid}
+          AND ${blockerPid} = ANY(pg_blocking_pids(pid))
+      `.execute(db);
+      if (Number(blocked.rows[0]?.count ?? 0) >= 2) break;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+
+    release();
+    await holding;
+
+    const [invoiceResult, runResult] = await Promise.all([
+      invoicePost,
+      runPost
+    ]);
+    unwrap(runResult);
+    // If the recognition run acquired the lock first, the invoice detects the
+    // changed Posted accrual snapshot and refuses cleanly; retrying settles it.
+    if (invoiceResult.error) {
+      expect(invoiceResult.error.message).toContain("accrued revenue changed");
+      const retry = await f.postInvoice(invoiceId, "post");
+      expect(retry.error).toBeNull();
+    }
+
+    const balances = await f.balancesByPeriod();
+    expect(balances.byPeriod[f.priorMonth.end]).toEqual({
+      contractAsset: 285,
+      serviceRevenue: 285
+    });
+    expect(balances.cumulative).toEqual({
+      ar: 285,
+      contractAsset: 0,
+      serviceRevenue: 285
+    });
+  } finally {
+    release();
+    await holding?.catch(() => undefined);
+  }
 });

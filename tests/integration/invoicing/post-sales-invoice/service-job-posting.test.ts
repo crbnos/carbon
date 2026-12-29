@@ -112,13 +112,13 @@ async function createServicePosting(
   return {
     ...f,
     job,
-    /** A Planned Accrual row of the job, as the recognition run writes it. */
-    async accrue(amount: number) {
+    /** An Accrual row of the job (Posted by default, matching a posted run). */
+    async accrue(amount: number, status: "Planned" | "Posted" = "Posted") {
       const row = await f.db
         .insertInto("revenueRecognitionSchedule")
         .values({
           type: "Accrual",
-          status: "Planned",
+          status,
           serviceJobId: job.id,
           periodStart: "2026-10-01",
           periodEnd: "2026-10-31",
@@ -390,5 +390,156 @@ test("with no Service Revenue account, a service job line credits the sales acco
   expect(await f.postedByAccount()).toEqual({
     [f.account("receivables")]: 285,
     [f.account("sales")]: 285
+  });
+});
+
+test("an unposted Planned accrual is not settled at invoice posting and stays unlinked", async ({
+  db
+}) => {
+  const f = await createServicePosting(db, {
+    serviceRevenueAccount: true,
+    charge: false
+  });
+  const plannedId = await f.accrue(285, "Planned");
+  await f.invoiceAndPost();
+
+  // Contract Assets has $0 posted, so the invoice credits Service Revenue
+  // directly and leaves the Planned row unlinked for its recognition run.
+  expect(await f.postedByAccount()).toEqual({
+    [f.account("receivables")]: 285,
+    [f.account("service-revenue")]: 285
+  });
+  expect(await f.stamps([plannedId])).toEqual({ [plannedId]: null });
+});
+
+test("partial invoices settle a Posted accrual incrementally and voiding the first reopens its share", async ({
+  db
+}) => {
+  const f = await createServicePosting(db, {
+    serviceRevenueAccount: true,
+    charge: false
+  });
+  const accrualId = await f.accrue(285, "Posted");
+
+  const draftPartial = async (key: string, amount: number) => {
+    const invoiceId = `${f.prefix}-partial-${key}`;
+    const lineId = `${f.prefix}-partial-line-${key}`;
+    const opportunity = await f.db
+      .insertInto("opportunity")
+      .values({ companyId: f.companyId, customerId: f.customerId })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    await f.db
+      .insertInto("salesInvoice")
+      .values({
+        id: invoiceId,
+        invoiceId: `INV-P-${key}`,
+        status: "Draft",
+        customerId: f.customerId,
+        currencyCode: "USD",
+        exchangeRate: 1,
+        subtotal: amount,
+        totalAmount: amount,
+        opportunityId: opportunity.id,
+        companyId: f.companyId,
+        createdBy: PROJECT_TEST_USER
+      })
+      .execute();
+    await f.db
+      .insertInto("salesInvoiceShipment")
+      .values({
+        id: invoiceId,
+        shippingCost: 0,
+        companyId: f.companyId,
+        createdBy: PROJECT_TEST_USER
+      })
+      .execute();
+    await f.db
+      .insertInto("salesInvoiceLine")
+      .values({
+        id: lineId,
+        invoiceId,
+        invoiceLineType: "Service",
+        description: `Partial ${key}`,
+        quantity: 1,
+        unitPrice: amount,
+        exchangeRate: 1,
+        unitOfMeasureCode: "EA",
+        serviceJobId: f.job.id,
+        sortOrder: 1,
+        companyId: f.companyId,
+        createdBy: PROJECT_TEST_USER
+      })
+      .execute();
+    return { invoiceId, lineId };
+  };
+
+  const journalByAccount = async (invoiceId: string) => {
+    const rows = await f.db
+      .selectFrom("journalLine as jl")
+      .innerJoin("journal as j", (join) =>
+        join
+          .onRef("j.id", "=", "jl.journalId")
+          .onRef("j.companyId", "=", "jl.companyId")
+      )
+      .select(["jl.accountId", sql<number>`SUM(jl."amount")`.as("amount")])
+      .where("jl.companyId", "=", f.companyId)
+      .where("jl.documentId", "=", invoiceId)
+      .where("j.status", "in", ["Posted", "Reversed"])
+      .groupBy("jl.accountId")
+      .execute();
+    return Object.fromEntries(
+      rows.map((row) => [row.accountId, Number(row.amount)])
+    );
+  };
+
+  const first = await draftPartial("1", 100);
+  const postedFirst = await invokePosting(
+    handlesOf(f.ctx),
+    "post-sales-invoice",
+    { type: "post", invoiceId: first.invoiceId },
+    postSalesInvoice
+  );
+  expect(postedFirst.error).toBeNull();
+  // Only $100 clears off Contract Assets; the remaining $185 stays open.
+  expect(await journalByAccount(first.invoiceId)).toEqual({
+    [f.account("receivables")]: 100,
+    [f.account("contract-asset")]: -100
+  });
+  expect(await f.stamps([accrualId])).toEqual({ [accrualId]: null });
+
+  const second = await draftPartial("2", 185);
+  const postedSecond = await invokePosting(
+    handlesOf(f.ctx),
+    "post-sales-invoice",
+    { type: "post", invoiceId: second.invoiceId },
+    postSalesInvoice
+  );
+  expect(postedSecond.error).toBeNull();
+  expect(await journalByAccount(second.invoiceId)).toEqual({
+    [f.account("receivables")]: 185,
+    [f.account("contract-asset")]: -185
+  });
+  expect(await f.stamps([accrualId])).toEqual({ [accrualId]: second.lineId });
+
+  // Voiding the first partial invoice restores $100 on Contract Assets and
+  // reopens the accrual stamp so a replacement $100 invoice settles it cleanly.
+  expect((await f.void(first.invoiceId)).error).toBeNull();
+  expect(await f.stamps([accrualId])).toEqual({ [accrualId]: null });
+
+  const replacement = await draftPartial("3", 100);
+  const postedReplacement = await invokePosting(
+    handlesOf(f.ctx),
+    "post-sales-invoice",
+    { type: "post", invoiceId: replacement.invoiceId },
+    postSalesInvoice
+  );
+  expect(postedReplacement.error).toBeNull();
+  expect(await journalByAccount(replacement.invoiceId)).toEqual({
+    [f.account("receivables")]: 100,
+    [f.account("contract-asset")]: -100
+  });
+  expect(await f.stamps([accrualId])).toEqual({
+    [accrualId]: replacement.lineId
   });
 });

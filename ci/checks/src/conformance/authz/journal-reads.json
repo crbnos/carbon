@@ -29,6 +29,7 @@
     "getSettlementRelatedItems",
     "loadInvoiceProjectCharges",
     "loadPurchaseDateLines",
+    "loadServiceJobSettledContractAssets",
     "loadTransactionInvoices",
     "loadTransactionReimbursements",
     "planPurchaseInvoiceLedgerPosting",

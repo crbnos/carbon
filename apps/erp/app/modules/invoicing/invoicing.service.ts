@@ -91,6 +91,7 @@ import {
   fixedAssetStatus,
   forceDeleteRequestStatus,
   inspectionStatus,
+  journalStatus,
   leasePaymentStatus,
   memoStatus,
   paymentStatus,
@@ -8664,8 +8665,317 @@ export type ServiceJobPostingAccounts = {
   contractAsset: SalesPostingAccount | null;
 };
 
-/** An unbilled Accrual row of a service job (any status). */
+/** An unbilled Posted Accrual row of a service job, with its remaining unsettled amount. */
 export type ServiceJobAccrualFact = { id: string; amount: number };
+
+export const SERVICE_JOB_LINE_REF_PREFIX = "service-job:";
+export const SERVICE_JOB_RECLASS_REF_PREFIX = "service-job-reclass:";
+
+export function serviceJobLineRef(serviceJobId: string): string {
+  return `${SERVICE_JOB_LINE_REF_PREFIX}${serviceJobId}`;
+}
+
+export function serviceJobReclassRef(
+  runId: string,
+  serviceJobId: string
+): string {
+  return `${SERVICE_JOB_RECLASS_REF_PREFIX}${runId}:${serviceJobId}`;
+}
+
+export function serviceJobIdFromJournalLineRef(
+  reference: string | null | undefined
+): string | null {
+  if (!reference) return null;
+  if (reference.startsWith(SERVICE_JOB_LINE_REF_PREFIX)) {
+    return reference.slice(SERVICE_JOB_LINE_REF_PREFIX.length) || null;
+  }
+  if (reference.startsWith(SERVICE_JOB_RECLASS_REF_PREFIX)) {
+    const rest = reference.slice(SERVICE_JOB_RECLASS_REF_PREFIX.length);
+    const separator = rest.lastIndexOf(":");
+    return separator >= 0 ? rest.slice(separator + 1) || null : null;
+  }
+  return null;
+}
+
+/**
+ * Net Contract Assets already settled (credited) for each service job across
+ * sales invoice postings, later-period recognition reclassifications, and
+ * their voids/reversals. Positive means Contract Assets has been credited
+ * (settled); a void or reversal negates that credit back down.
+ */
+export async function loadServiceJobSettledContractAssets(
+  db: Kysely<KyselyDatabase> | KyselyTx,
+  args: {
+    companyId: string;
+    serviceJobIds: readonly string[];
+    contractAssetAccountIds: readonly string[];
+    throughDate?: string;
+  }
+): Promise<{
+  byJob: Map<string, number>;
+  byInvoiceAndJob: Map<string, number>;
+}> {
+  const byJob = new Map<string, number>();
+  const byInvoiceAndJob = new Map<string, number>();
+  const jobIds = [...new Set(args.serviceJobIds)];
+  const accountIds = [...new Set(args.contractAssetAccountIds)];
+  if (jobIds.length === 0 || accountIds.length === 0) {
+    return { byJob, byInvoiceAndJob };
+  }
+
+  const requestedJobs = new Set(jobIds);
+  const linkedInvoiceIds = new Set<string>();
+  const jobsByInvoice = new Map<string, Set<string>>();
+  const addInvoiceJob = (invoiceId: string, serviceJobId: string) => {
+    linkedInvoiceIds.add(invoiceId);
+    const jobs = jobsByInvoice.get(invoiceId) ?? new Set<string>();
+    jobs.add(serviceJobId);
+    jobsByInvoice.set(invoiceId, jobs);
+  };
+
+  for (const chunk of chunkArray(jobIds, 100)) {
+    const [lines, jobs] = await Promise.all([
+      db
+        .selectFrom("salesInvoiceLine")
+        .select(["invoiceId", "serviceJobId"])
+        .where("companyId", "=", args.companyId)
+        .where("serviceJobId", "in", chunk)
+        .where("invoiceLineType", "<>", "Comment")
+        .execute(),
+      db
+        .selectFrom("serviceJob")
+        .select(["id", "salesInvoiceId"])
+        .where("companyId", "=", args.companyId)
+        .where("id", "in", chunk)
+        .where("salesInvoiceId", "is not", null)
+        .execute()
+    ]);
+    for (const line of lines) {
+      if (line.serviceJobId) addInvoiceJob(line.invoiceId, line.serviceJobId);
+    }
+    for (const job of jobs) {
+      if (job.salesInvoiceId) addInvoiceJob(job.salesInvoiceId, job.id);
+    }
+  }
+
+  const invoiceIds = [...linkedInvoiceIds];
+  if (invoiceIds.length === 0) return { byJob, byInvoiceAndJob };
+
+  // Include every service job billed on those invoices so a legacy line with
+  // no documentLineReference is only attributed when the invoice bills one job.
+  for (const chunk of chunkArray(invoiceIds, 100)) {
+    const allLines = await db
+      .selectFrom("salesInvoiceLine")
+      .select(["invoiceId", "serviceJobId"])
+      .where("companyId", "=", args.companyId)
+      .where("invoiceId", "in", chunk)
+      .where("serviceJobId", "is not", null)
+      .where("invoiceLineType", "<>", "Comment")
+      .execute();
+    for (const line of allLines) {
+      if (line.serviceJobId) addInvoiceJob(line.invoiceId, line.serviceJobId);
+    }
+  }
+
+  for (const chunk of chunkArray(invoiceIds, 100)) {
+    let query = db
+      .selectFrom("journalLine as jl")
+      .innerJoin("journal as j", (join) =>
+        join
+          .onRef("j.id", "=", "jl.journalId")
+          .onRef("j.companyId", "=", "jl.companyId")
+      )
+      .select([
+        "jl.documentId as invoiceId",
+        "jl.documentLineReference",
+        "jl.amount"
+      ])
+      .where("jl.companyId", "=", args.companyId)
+      .where("jl.documentType", "=", "Invoice")
+      .where("jl.documentId", "in", chunk)
+      .where("jl.accountId", "in", accountIds)
+      .where("j.status", "in", [...DOCUMENT_JOURNAL_STATUSES]);
+    if (args.throughDate) {
+      query = query.where("j.postingDate", "<=", args.throughDate);
+    }
+    const ledgerRows = await query.execute();
+    for (const row of ledgerRows) {
+      if (!row.invoiceId) continue;
+      let jobId = serviceJobIdFromJournalLineRef(row.documentLineReference);
+      if (!jobId && !row.documentLineReference) {
+        const jobs = jobsByInvoice.get(row.invoiceId);
+        if (jobs?.size === 1) jobId = [...jobs][0]!;
+      }
+      if (!jobId || !requestedJobs.has(jobId)) continue;
+      // Contract Assets is an Asset account (debit-normal): a settlement credit
+      // stores a negative amount; a void or reversal stores a positive amount.
+      const settledDelta = -Number(row.amount);
+      byJob.set(jobId, round((byJob.get(jobId) ?? 0) + settledDelta));
+      const key = `${row.invoiceId}|${jobId}`;
+      byInvoiceAndJob.set(
+        key,
+        round((byInvoiceAndJob.get(key) ?? 0) + settledDelta)
+      );
+    }
+  }
+
+  return { byJob, byInvoiceAndJob };
+}
+
+type ServiceJobPostingAccrualSnapshot = {
+  accrualsByJob: Map<string, ServiceJobAccrualFact[]>;
+  finalJobIds: Set<string>;
+  fingerprint: string;
+};
+
+/**
+ * Reads each service job's unsettled Posted accruals eligible for an invoice on
+ * `postingDate`, separating Planned reservations (never settled at invoice
+ * posting) from Posted amounts already booked on Contract Assets.
+ */
+async function readUnsettledPostedServiceAccruals(
+  db: Kysely<KyselyDatabase> | KyselyTx,
+  args: {
+    companyId: string;
+    serviceJobIds: readonly string[];
+    postingDate: string;
+    currentInvoiceId: string;
+    defaultContractAssetAccountId: string | null;
+  }
+): Promise<ServiceJobPostingAccrualSnapshot> {
+  const accrualsByJob = new Map<string, ServiceJobAccrualFact[]>();
+  const finalJobIds = new Set<string>();
+  const sortedJobIds = [...new Set(args.serviceJobIds)].sort();
+  if (sortedJobIds.length === 0) {
+    return { accrualsByJob, finalJobIds, fingerprint: "" };
+  }
+
+  const [jobs, postedRows] = await Promise.all([
+    db
+      .selectFrom("serviceJob")
+      .select(["id", "status", "salesInvoiceId"])
+      .where("companyId", "=", args.companyId)
+      .where("id", "in", sortedJobIds)
+      .orderBy("id")
+      .execute(),
+    db
+      .selectFrom("revenueRecognitionSchedule")
+      .select([
+        "id",
+        "serviceJobId",
+        "amount",
+        "debitAccountId",
+        "billedBySalesInvoiceLineId",
+        sql<string>`"scheduledDate"::text`.as("scheduledDate")
+      ])
+      .where("companyId", "=", args.companyId)
+      .where("serviceJobId", "in", sortedJobIds)
+      .where("type", "=", "Accrual")
+      .where("status", "=", "Posted")
+      .where("periodStart", "<=", args.postingDate)
+      .orderBy("scheduledDate")
+      .orderBy("id")
+      .execute()
+  ]);
+
+  for (const job of jobs) {
+    if (
+      job.salesInvoiceId === args.currentInvoiceId &&
+      job.status === "Invoiced"
+    ) {
+      finalJobIds.add(job.id);
+    }
+  }
+
+  const contractAssetAccountIds = [
+    ...new Set(
+      [
+        args.defaultContractAssetAccountId,
+        ...postedRows.map((row) => row.debitAccountId)
+      ].filter((id): id is string => Boolean(id))
+    )
+  ];
+  const settled = await loadServiceJobSettledContractAssets(db, {
+    companyId: args.companyId,
+    serviceJobIds: sortedJobIds,
+    contractAssetAccountIds
+  });
+
+  const rowsByJob = new Map<string, typeof postedRows>();
+  for (const row of postedRows) {
+    if (!row.serviceJobId) continue;
+    const list = rowsByJob.get(row.serviceJobId) ?? [];
+    list.push(row);
+    rowsByJob.set(row.serviceJobId, list);
+  }
+
+  const parts: string[] = [];
+  for (const jobId of sortedJobIds) {
+    const rowsOfJob = rowsByJob.get(jobId) ?? [];
+    const totalPosted = round(
+      rowsOfJob.reduce((sum, row) => sum + Number(row.amount), 0)
+    );
+    const alreadySettled = settled.byJob.get(jobId) ?? 0;
+    const unsettled = round(totalPosted - alreadySettled);
+    const unlinked = rowsOfJob.filter(
+      (row) => row.billedBySalesInvoiceLineId === null
+    );
+    const facts: ServiceJobAccrualFact[] = [];
+
+    if (unsettled > EPSILON) {
+      const unlinkedSum = round(
+        unlinked.reduce((sum, row) => sum + Number(row.amount), 0)
+      );
+      if (unlinked.length > 0 && equals(unlinkedSum, unsettled)) {
+        for (const row of unlinked) {
+          facts.push({ id: row.id, amount: Number(row.amount) });
+        }
+      } else if (unlinked.length > 0) {
+        // Partial settlement already consumed part of the unlinked rows in GL:
+        // peel the already-settled portion off the oldest unlinked positive rows
+        // so the remaining facts sum to the exact unsettled balance.
+        let consumed = round(unlinkedSum - unsettled);
+        for (const row of unlinked) {
+          const rowAmount = Number(row.amount);
+          if (consumed > EPSILON && rowAmount > 0) {
+            const take = round(Math.min(consumed, rowAmount));
+            consumed = round(consumed - take);
+            const remaining = round(rowAmount - take);
+            if (Math.abs(remaining) >= EPSILON) {
+              facts.push({ id: row.id, amount: remaining });
+            }
+          } else {
+            facts.push({ id: row.id, amount: rowAmount });
+          }
+        }
+        const factSum = round(facts.reduce((sum, row) => sum + row.amount, 0));
+        if (!equals(factSum, unsettled) && facts.length > 0) {
+          facts[facts.length - 1]!.amount = round(
+            facts[facts.length - 1]!.amount + (unsettled - factSum)
+          );
+        }
+      } else if (rowsOfJob.length > 0) {
+        // Every schedule row still carries an old stamp even though a partial
+        // void reopened part of Contract Assets; bill the unsettled remainder
+        // without re-stamping an already-stamped row.
+        facts.push({ id: "", amount: unsettled });
+      }
+    }
+
+    if (facts.length > 0) accrualsByJob.set(jobId, facts);
+    parts.push(
+      `${jobId}|${finalJobIds.has(jobId) ? 1 : 0}|${unsettled}|${facts
+        .map((fact) => `${fact.id}:${fact.amount}`)
+        .join(",")}`
+    );
+  }
+
+  return {
+    accrualsByJob,
+    finalJobIds,
+    fingerprint: parts.join(";")
+  };
+}
 
 /** A service job line, with its revenue in base (`salesRevenueBase`). */
 export type ServiceJobLineFact = {
@@ -8685,15 +8995,19 @@ export type ServiceJobRevenuePlan = {
 };
 
 /**
- * Spreads each job's unbilled accrual over the job's invoice lines in sort
- * order: each line takes min(accrual left, its revenue) off Contract Assets.
- * What is left after the job's last line is its `excess`, which that line
- * reclasses (`planServiceJobLine`). A revenue leg can never be larger than
- * its line (`buildSalesPostingLines`), so one line cannot take it all.
+ * Spreads each job's unsettled Posted accrual over the job's invoice lines in
+ * sort order: each line takes min(accrual left, its revenue) off Contract
+ * Assets. For a job's final close-out invoice, any accrual left after the last
+ * line becomes `excess` (`planServiceJobLine`) so Contract Assets clears in
+ * full; for a partial invoice, the remainder stays on Contract Assets for
+ * subsequent invoices and only fully settled accrual rows are stamped.
  */
 export function planServiceJobRevenue(
   lines: readonly ServiceJobLineFact[],
-  accruals: ReadonlyMap<string, readonly ServiceJobAccrualFact[]>
+  accruals: ReadonlyMap<string, readonly ServiceJobAccrualFact[]>,
+  options?: {
+    finalServiceJobIds?: ReadonlySet<string>;
+  }
 ): ServiceJobRevenuePlan {
   const plan: ServiceJobRevenuePlan = {
     shares: new Map(),
@@ -8707,7 +9021,8 @@ export function planServiceJobRevenue(
         a.sortOrder - b.sortOrder || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
     );
     const rows = accruals.get(serviceJobId) ?? [];
-    let left = round(rows.reduce((sum, row) => sum + row.amount, 0));
+    const initialLeft = round(rows.reduce((sum, row) => sum + row.amount, 0));
+    let left = initialLeft;
     for (const line of ordered) {
       const share =
         left > 0 && line.revenueBase > 0
@@ -8716,9 +9031,29 @@ export function planServiceJobRevenue(
       plan.shares.set(line.id, share);
       left = round(left - share);
     }
+    const isFinal =
+      !options?.finalServiceJobIds ||
+      options.finalServiceJobIds.has(serviceJobId);
     const last = ordered[ordered.length - 1]!;
-    if (left !== 0) plan.excess.set(last.id, left);
-    for (const row of rows) plan.billedAccruals.set(row.id, ordered[0]!.id);
+    if (left !== 0 && isFinal) plan.excess.set(last.id, left);
+
+    if (isFinal || left <= EPSILON) {
+      for (const row of rows) {
+        if (row.id) plan.billedAccruals.set(row.id, ordered[0]!.id);
+      }
+    } else {
+      let settledRemaining = round(initialLeft - left);
+      for (const row of rows) {
+        if (!row.id) continue;
+        if (row.amount > 0 && row.amount <= settledRemaining + EPSILON) {
+          plan.billedAccruals.set(row.id, ordered[0]!.id);
+          settledRemaining = round(settledRemaining - row.amount);
+        } else if (row.amount <= 0 && settledRemaining > EPSILON) {
+          plan.billedAccruals.set(row.id, ordered[0]!.id);
+          settledRemaining = round(settledRemaining - row.amount);
+        }
+      }
+    }
   }
   return plan;
 }
@@ -9450,10 +9785,11 @@ export type SalesInvoiceJournalFacts = {
   rental: SalesInvoiceRentalFacts | null;
   /** Required by a `disposal` line. */
   disposal: SalesInvoiceDisposalFacts | null;
-  /** A `service` line's job accruals: unbilled Accrual rows (any status),
+  /** A `service` line's job accruals: unsettled Posted Accrual rows,
    *  by service job. None means nothing accrued. */
   serviceJob?: {
     accruals: ReadonlyMap<string, readonly ServiceJobAccrualFact[]>;
+    finalJobIds?: ReadonlySet<string>;
   } | null;
 };
 
@@ -9680,7 +10016,8 @@ export function buildSalesInvoiceJournal(
   }
   const servicePlan = planServiceJobRevenue(
     serviceLines,
-    facts.serviceJob?.accruals ?? new Map()
+    facts.serviceJob?.accruals ?? new Map(),
+    { finalServiceJobIds: facts.serviceJob?.finalJobIds }
   );
   for (const [accrualId, lineId] of servicePlan.billedAccruals) {
     journal.billedAccruals.set(accrualId, lineId);
@@ -9726,7 +10063,9 @@ export function buildSalesInvoiceJournal(
       externalDocumentId: invoice.customerReference,
       documentLineReference: line.salesOrderLineId
         ? journalReference.to.salesInvoice(line.salesOrderLineId)
-        : null,
+        : line.serviceJobId
+          ? serviceJobLineRef(line.serviceJobId)
+          : null,
       journalLineReference: nanoid(),
       intercompanyPartnerId: facts.intercompanyPartnerId
     };
@@ -11724,8 +12063,10 @@ export async function postSalesInvoice(
           return byLine;
         };
 
-        // Each service job's revenue the run accrued and no invoice billed
-        // yet, Planned or Posted: the job's lines bill it off Contract Assets.
+        // Each service job's Posted accruals still unsettled on Contract
+        // Assets: Planned reservations are NOT settled at invoice posting
+        // (posting their recognition run later reclassifies on this invoice's
+        // posting date so either order produces identical period balances).
         const serviceJobIds = [
           ...new Set(
             salesInvoiceLines.data
@@ -11735,34 +12076,17 @@ export async function postSalesInvoice(
               )
               .map((line: InvoiceLineRecord) => line.serviceJobId!)
           )
-        ];
-        const serviceAccruals = await (serviceJobIds.length > 0
-          ? many(
-              db,
-              "revenueRecognitionSchedule",
-              {
-                companyId,
-                serviceJobId: serviceJobIds,
-                type: "Accrual",
-                billedBySalesInvoiceLineId: isNull
-              },
-              { columns: ["id", "serviceJobId", "amount"], orderBy: ["id"] }
-            )
-          : noRows<
-              Pick<
-                rows.Tables["revenueRecognitionSchedule"]["Row"],
-                "id" | "serviceJobId" | "amount"
-              >
-            >());
-        if (serviceAccruals.error)
-          throw new Error("Failed to fetch service job accruals");
-        const serviceAccrualsByJob = new Map<string, ServiceJobAccrualFact[]>();
-        for (const row of serviceAccruals.data ?? []) {
-          if (!row.serviceJobId) continue;
-          const facts = serviceAccrualsByJob.get(row.serviceJobId) ?? [];
-          facts.push({ id: row.id, amount: Number(row.amount) });
-          serviceAccrualsByJob.set(row.serviceJobId, facts);
-        }
+        ].sort();
+        const serviceAccrualsRead = await readUnsettledPostedServiceAccruals(
+          db,
+          {
+            companyId,
+            serviceJobIds,
+            postingDate,
+            currentInvoiceId: invoiceId,
+            defaultContractAssetAccountId: defaults.contractAssetAccount
+          }
+        );
 
         // Lines that bill a project's billable items or a service job: a
         // part issued to either already left stock and posted its cost, so
@@ -11834,7 +12158,10 @@ export async function postSalesInvoice(
             assets: assetsById,
             latestDisposal: latestDisposalByAsset
           },
-          serviceJob: { accruals: serviceAccrualsByJob }
+          serviceJob: {
+            accruals: serviceAccrualsRead.accrualsByJob,
+            finalJobIds: serviceAccrualsRead.finalJobIds
+          }
         });
         const journalLineInserts = journal.lines;
 
@@ -11979,10 +12306,14 @@ export async function postSalesInvoice(
             salesOrderLines,
             "A sales order line changed while this invoice was posting. Post the invoice again."
           );
-          // The movements above were computed from positions read before
-          // this transaction; refuse if another writer moved one since.
-          if (contractPositionsRead.size > 0) {
+          // The movements and service job settlements above were computed from
+          // positions/accruals read before this transaction; take the company
+          // position lock first, then lock jobs and schedules in stable ID
+          // order and refuse if another writer moved them since.
+          if (contractPositionsRead.size > 0 || serviceJobIds.length > 0) {
             await lockContractPositions(trx, companyId);
+          }
+          if (contractPositionsRead.size > 0) {
             const current = await loadContractPositions(trx, companyId, [
               ...contractPositionsRead.keys()
             ]);
@@ -11992,6 +12323,42 @@ export async function postSalesInvoice(
                   "A contract line's revenue position changed while this invoice was posting; post it again"
                 );
               }
+            }
+          }
+          if (serviceJobIds.length > 0) {
+            await trx
+              .selectFrom("serviceJob")
+              .select("id")
+              .where("companyId", "=", companyId)
+              .where("id", "in", serviceJobIds)
+              .orderBy("id")
+              .forUpdate()
+              .execute();
+            await trx
+              .selectFrom("revenueRecognitionSchedule")
+              .select("id")
+              .where("companyId", "=", companyId)
+              .where("serviceJobId", "in", serviceJobIds)
+              .where("type", "=", "Accrual")
+              .orderBy("id")
+              .forUpdate()
+              .execute();
+            const currentServiceAccruals =
+              await readUnsettledPostedServiceAccruals(trx, {
+                companyId,
+                serviceJobIds,
+                postingDate,
+                currentInvoiceId: invoiceId,
+                defaultContractAssetAccountId: defaults.contractAssetAccount
+              });
+            if (
+              currentServiceAccruals.fingerprint !==
+              serviceAccrualsRead.fingerprint
+            ) {
+              throw new ConflictError({
+                message:
+                  "A service job's accrued revenue changed while this invoice was posting; post it again"
+              });
             }
           }
 
@@ -12345,13 +12712,12 @@ export async function postSalesInvoice(
                 .execute();
             }
 
-            // Accrued rent or service revenue this invoice bills moved off
-            // the contract asset; stamp each Accrual row with the line that
-            // billed it (a service job's rows with the job's first line). A
-            // row still Planned debits the contract asset when its run posts,
-            // cancelling this credit, so the balance nets to zero whichever
-            // posts first. The guard columns make a concurrent bill fail
-            // loudly instead of crediting the contract asset twice.
+            // Accrued rent or Posted service revenue this invoice bills moved
+            // off the contract asset; stamp each Accrual row with the line
+            // that billed it (a service job's rows with the job's first line).
+            // Service job rows are only stamped once Posted; the guard columns
+            // make a concurrent bill fail loudly instead of crediting the
+            // contract asset twice.
             if (journal.billedAccruals.size > 0) {
               const billed = [...journal.billedAccruals];
               const stamped = await trx
@@ -12375,6 +12741,12 @@ export async function postSalesInvoice(
                 )
                 .where("type", "=", "Accrual")
                 .where("billedBySalesInvoiceLineId", "is", null)
+                .where((eb) =>
+                  eb.or([
+                    eb("serviceJobId", "is", null),
+                    eb("status", "=", "Posted")
+                  ])
+                )
                 .executeTakeFirst();
               if (Number(stamped.numUpdatedRows) !== billed.length) {
                 throw new Error(
@@ -12974,14 +13346,105 @@ export async function postSalesInvoice(
             salesOrderLines,
             "A sales order line changed while this invoice was voiding. Void the invoice again."
           );
+          // The position lock before reading invoice journals or locking
+          // service jobs/schedule rows, so a concurrent revenue recognition run
+          // cannot commit a later-period reclassification journal after our
+          // read, and lock ordering matches proposal/post/reverse/delete.
+          if (holdsSchedules) await lockContractPositions(trx, companyId);
+
+          const voidedServiceJobIds = [
+            ...new Set(
+              salesInvoiceLines.data.flatMap((line) =>
+                line.serviceJobId ? [line.serviceJobId] : []
+              )
+            )
+          ].sort();
+          if (voidedServiceJobIds.length > 0) {
+            await trx
+              .selectFrom("serviceJob")
+              .select("id")
+              .where("companyId", "=", companyId)
+              .where("id", "in", voidedServiceJobIds)
+              .orderBy("id")
+              .forUpdate()
+              .execute();
+            await trx
+              .selectFrom("revenueRecognitionSchedule")
+              .select("id")
+              .where("companyId", "=", companyId)
+              .where("serviceJobId", "in", voidedServiceJobIds)
+              .where("type", "=", "Accrual")
+              .orderBy("id")
+              .forUpdate()
+              .execute();
+          }
+
           // Before the cutover the invoice's Posted lines are the opening
           // journal's receivable, not its posting: it is built again below.
-          const journalEntries = beforeCutover
+          const rawJournalEntries = beforeCutover
             ? []
             : await documentJournalLines(trx, companyId, {
                 documentId: invoiceId,
                 documentType: "Invoice"
               });
+
+          // Any active (Posted, non-reversal) later-period recognition
+          // reclassification journals linked to this invoice are reversed
+          // alongside the invoice and flipped Posted -> Reversed so a later
+          // run reversal never double-reverses them. Reclass journals already
+          // reversed by a run reversal (and their reversals) are skipped.
+          const rawJournalIds = [
+            ...new Set(rawJournalEntries.map((entry) => entry.journalId))
+          ];
+          const rawJournals =
+            rawJournalIds.length === 0
+              ? []
+              : await trx
+                  .selectFrom("journal")
+                  .select(["id", "sourceType", "status", "reversalOfId"])
+                  .where("companyId", "=", companyId)
+                  .where("id", "in", rawJournalIds)
+                  .execute();
+          const activeReclassJournalIds = rawJournals
+            .filter(
+              (journal) =>
+                journal.sourceType === "Revenue Recognition" &&
+                journal.status === "Posted" &&
+                journal.reversalOfId === null
+            )
+            .map((journal) => journal.id)
+            .sort();
+          const ignoredReclassJournalIds = new Set(
+            rawJournals
+              .filter(
+                (journal) =>
+                  journal.sourceType === "Revenue Recognition" &&
+                  (journal.status !== "Posted" || journal.reversalOfId !== null)
+              )
+              .map((journal) => journal.id)
+          );
+          if (activeReclassJournalIds.length > 0) {
+            const lockedReclass = await trx
+              .selectFrom("journal")
+              .select(["id", "status"])
+              .where("companyId", "=", companyId)
+              .where("id", "in", activeReclassJournalIds)
+              .orderBy("id")
+              .forUpdate()
+              .execute();
+            if (
+              lockedReclass.length !== activeReclassJournalIds.length ||
+              lockedReclass.some((journal) => journal.status !== "Posted")
+            ) {
+              throw new ConflictError({
+                message:
+                  "A linked revenue recognition reclassification changed while voiding this invoice; try again."
+              });
+            }
+          }
+          const journalEntries = rawJournalEntries.filter(
+            (entry) => !ignoredReclassJournalIds.has(entry.journalId)
+          );
 
           // A Rental line's revenue legs reference the rental agreement, not
           // the invoice, so the query above misses them; a contract line's
@@ -13059,12 +13522,6 @@ export async function postSalesInvoice(
             });
             return dimensionValues ?? [];
           });
-
-          // The position lock before any schedule row, as a recognition
-          // proposal and a run's Recalculate, Post, Reverse and Delete take it
-          // before they touch the run or its schedule rows. Taken after them,
-          // a void holding a Draft run's row deadlocked with that run.
-          if (holdsSchedules) await lockContractPositions(trx, companyId);
 
           if (invoiceLineIds.length > 0) {
             // Re-checked under lock: a run may have posted since the check
@@ -13244,15 +13701,9 @@ export async function postSalesInvoice(
               .execute();
           }
 
-          // A service job invoice: the job is Completed again, with no
-          // invoice, so it can be invoiced again.
-          const voidedServiceJobIds = [
-            ...new Set(
-              salesInvoiceLines.data.flatMap((line) =>
-                line.serviceJobId ? [line.serviceJobId] : []
-              )
-            )
-          ];
+          // A service job invoice: only return jobs pointed at this invoice
+          // (or with no other invoice pointer) to Completed so voiding a
+          // secondary partial invoice does not overwrite another active bill.
           await trx
             .updateTable("serviceJob")
             .set({
@@ -13271,7 +13722,10 @@ export async function postSalesInvoice(
               voidedServiceJobIds.length > 0
                 ? eb.or([
                     eb("salesInvoiceId", "=", invoiceId),
-                    eb("id", "in", voidedServiceJobIds)
+                    eb.and([
+                      eb("salesInvoiceId", "is", null),
+                      eb("id", "in", voidedServiceJobIds)
+                    ])
                   ])
                 : eb("salesInvoiceId", "=", invoiceId)
             )
@@ -13563,6 +14017,114 @@ export async function postSalesInvoice(
                   }
                 ]
               });
+            }
+
+            if (activeReclassJournalIds.length > 0) {
+              const flippedReclass = await trx
+                .updateTable("journal")
+                .set({
+                  status: "Reversed",
+                  reversedById: voidJournalResult.id,
+                  updatedBy: userId
+                })
+                .where("companyId", "=", companyId)
+                .where("id", "in", activeReclassJournalIds)
+                .where(
+                  "status",
+                  "in",
+                  journalStatus.from("Reversed", ["Posted"])
+                )
+                .returning(["id"])
+                .execute();
+              if (flippedReclass.length !== activeReclassJournalIds.length) {
+                throw new ConflictError({
+                  message:
+                    "A linked revenue recognition reclassification changed while voiding this invoice; try again."
+                });
+              }
+            }
+
+            // If voiding a partial invoice reopened Contract Assets on a job
+            // whose single accrual row was stamped by a later invoice, clear
+            // the stamp so the reopened balance is tracked as unbilled again.
+            if (voidedServiceJobIds.length > 0) {
+              const [serviceDefaults, jobAccruals] = await Promise.all([
+                trx
+                  .selectFrom("accountDefault")
+                  .select("contractAssetAccount")
+                  .where("companyId", "=", companyId)
+                  .executeTakeFirst(),
+                trx
+                  .selectFrom("revenueRecognitionSchedule")
+                  .select([
+                    "id",
+                    "serviceJobId",
+                    "amount",
+                    "debitAccountId",
+                    "billedBySalesInvoiceLineId",
+                    sql<string>`"scheduledDate"::text`.as("scheduledDate")
+                  ])
+                  .where("companyId", "=", companyId)
+                  .where("serviceJobId", "in", voidedServiceJobIds)
+                  .where("type", "=", "Accrual")
+                  .where("status", "=", "Posted")
+                  .orderBy("scheduledDate", "desc")
+                  .orderBy("id", "desc")
+                  .execute()
+              ]);
+              const caAccountIds = [
+                ...new Set(
+                  [
+                    serviceDefaults?.contractAssetAccount,
+                    ...jobAccruals.map((row) => row.debitAccountId)
+                  ].filter((id): id is string => Boolean(id))
+                )
+              ];
+              const settledAfterVoid =
+                await loadServiceJobSettledContractAssets(trx, {
+                  companyId,
+                  serviceJobIds: voidedServiceJobIds,
+                  contractAssetAccountIds: caAccountIds
+                });
+              const rowsByJob = Map.groupBy(
+                jobAccruals,
+                (row) => row.serviceJobId ?? ""
+              );
+              const reopenIds: string[] = [];
+              for (const jobId of voidedServiceJobIds) {
+                const rowsOfJob = rowsByJob.get(jobId) ?? [];
+                if (rowsOfJob.length === 0) continue;
+                const totalPosted = round(
+                  rowsOfJob.reduce((sum, row) => sum + Number(row.amount), 0)
+                );
+                const settledNow = settledAfterVoid.byJob.get(jobId) ?? 0;
+                const unsettledNow = round(totalPosted - settledNow);
+                if (unsettledNow <= EPSILON) continue;
+                let unstampedSum = round(
+                  rowsOfJob
+                    .filter((row) => row.billedBySalesInvoiceLineId === null)
+                    .reduce((sum, row) => sum + Number(row.amount), 0)
+                );
+                for (const row of rowsOfJob) {
+                  if (unstampedSum + EPSILON >= unsettledNow) break;
+                  if (row.billedBySalesInvoiceLineId !== null) {
+                    reopenIds.push(row.id);
+                    unstampedSum = round(unstampedSum + Number(row.amount));
+                  }
+                }
+              }
+              if (reopenIds.length > 0) {
+                await trx
+                  .updateTable("revenueRecognitionSchedule")
+                  .set({
+                    billedBySalesInvoiceLineId: null,
+                    updatedBy: userId,
+                    updatedAt: datetime.timestamp()
+                  })
+                  .where("companyId", "=", companyId)
+                  .where("id", "in", reopenIds)
+                  .execute();
+              }
             }
 
             if (contractVoidEntries.length > 0) {

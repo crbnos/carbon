@@ -199,6 +199,7 @@ import {
 } from "@carbon/database/run-type";
 import {
   allocateSalesHeaderShipping,
+  roundSalesPostingAmounts,
   type SalesPostingAccount
 } from "@carbon/database/sales-posting-amounts";
 import {
@@ -291,6 +292,7 @@ import {
   calculatePurchasePostingAmounts,
   isItemLineType,
   loadLeasePostingFacts,
+  loadServiceJobSettledContractAssets,
   type PurchaseInvoiceItem,
   type PurchaseInvoicePostingLine,
   planSalesInvoiceAccounts,
@@ -300,7 +302,8 @@ import {
   resolveSalesInvoiceAccounts,
   type SalesInvoiceLine,
   type SalesLineRevenue,
-  salesLineDimensions
+  salesLineDimensions,
+  serviceJobReclassRef
 } from "~/modules/invoicing/invoicing.service";
 import {
   buildProjectCipRow,
@@ -13365,14 +13368,72 @@ export type DimensionEntityType =
   Database["public"]["Enums"]["dimensionEntityType"];
 
 /**
+ * Resolves and locks (`FOR SHARE`) the accounting period for a recognition run
+ * posting or later-period reclassification date inside `trx`. Open and Locked
+ * periods accept accounting run postings; a Closed period is rejected with the
+ * affected document IDs so the caller must reopen it or post an authorized
+ * adjustment.
+ */
+async function resolveRunDatePeriodInTransaction(
+  trx: KyselyTx,
+  args: {
+    companyId: string;
+    date: string;
+    runReadableId: string;
+    affectedDocuments: readonly string[];
+  }
+): Promise<{ id: string; postingDate: string }> {
+  const { companyId, date, runReadableId } = args;
+  const affected = [...new Set(args.affectedDocuments.filter(Boolean))];
+  const closedMessage = () =>
+    `Cannot post ${runReadableId}: the accounting period for ${date} is closed` +
+    (affected.length > 0
+      ? ` (affected documents: ${affected.join(", ")})`
+      : "") +
+    ". Reopen the period or post an authorized adjustment.";
+
+  const period = await trx
+    .selectFrom("accountingPeriod")
+    .select(["id", "closeStatus", "closedAt"])
+    .where("companyId", "=", companyId)
+    .where("startDate", "<=", date)
+    .where("endDate", ">=", date)
+    .orderBy("startDate")
+    .orderBy("id")
+    .forShare()
+    .executeTakeFirst();
+
+  if (period) {
+    if (period.closeStatus === "Closed" || period.closedAt !== null) {
+      throw new ValidationError({ message: closedMessage() });
+    }
+    return { id: period.id, postingDate: date };
+  }
+
+  try {
+    return await resolveAccountingPeriod(trx, companyId, date, "historical");
+  } catch (err) {
+    if (
+      err instanceof Error &&
+      /accounting period is (closed|locked)/i.test(err.message)
+    ) {
+      throw new ValidationError({ message: closedMessage() });
+    }
+    throw err;
+  }
+}
+
+/**
  * Posts a Draft revenue recognition run as one journal per month its rows
  * fall in (`sourceType` 'Revenue Recognition'), each in that month's period —
  * the run's own when the month is Closed: two lines per schedule row, each
  * row's own debit/credit accounts, signed by account class. Stamps each row
  * with its month's journal, the run with the journal of its own period, and
- * flips both to Posted, all in one transaction. The route resolves the
- * periods (`resolveRunPostingPeriods`, `source: "accounting"`, so a Locked
- * period accepts them) and the dimension ids before calling.
+ * flips both to Posted, all in one transaction. When a service job's accrual
+ * posts after a later-period invoice already credited Service Revenue, posts
+ * one linked reclassification journal on the invoice's posting date (DR Service
+ * Revenue / CR Contract Assets) and stamps the accrual row so either event
+ * order produces identical period balances.
  */
 export async function postRevenueRecognitionRun(
   db: Kysely<KyselyDatabase>,
@@ -13399,7 +13460,13 @@ export async function postRevenueRecognitionRun(
     await lockContractPositions(trx, companyId);
     const run = await trx
       .selectFrom("revenueRecognitionRun")
-      .select(["id", "runId", "status", "periodEnd", "type"])
+      .select([
+        "id",
+        "runId",
+        "status",
+        sql<string>`"periodEnd"::text`.as("periodEnd"),
+        "type"
+      ])
       .where("id", "=", runId)
       .where("companyId", "=", companyId)
       .forUpdate()
@@ -13422,7 +13489,10 @@ export async function postRevenueRecognitionRun(
         "s.amount as scheduleAmount",
         "s.status as scheduleStatus",
         "s.id as scheduleId",
+        sql<string>`s."periodStart"::text`.as("periodStart"),
+        sql<string>`s."periodEnd"::text`.as("periodEnd"),
         sql<string>`s."scheduledDate"::text`.as("scheduledDate"),
+        "s.billedBySalesInvoiceLineId",
         "s.type",
         "s.debitAccountId",
         "s.creditAccountId",
@@ -13443,6 +13513,76 @@ export async function postRevenueRecognitionRun(
         `${runLabelSentence(run.type)} ${run.runId} has no lines`
       );
     }
+
+    // Lock affected service jobs and their Accrual schedules in stable ID
+    // order (after lockContractPositions and the run lock) before checking
+    // drift or planning later-period reclassifications.
+    const serviceJobIds = [
+      ...new Set(
+        rows
+          .map((row) => row.serviceJobId)
+          .filter((id): id is string => Boolean(id))
+      )
+    ].sort();
+    const serviceJobs =
+      serviceJobIds.length === 0
+        ? []
+        : await trx
+            .selectFrom("serviceJob as sj")
+            .innerJoin("company as co", "co.id", "sj.companyId")
+            .select([
+              "sj.id",
+              "sj.serviceJobId",
+              "sj.customerId",
+              "sj.locationId",
+              "sj.coverage",
+              "sj.status",
+              "sj.billingMethod",
+              "sj.laborBillRate",
+              "sj.fixedPrice",
+              "sj.estimateStatus",
+              "sj.salesInvoiceId",
+              sql<
+                string | null
+              >`(sj."completedAt" AT TIME ZONE co."timezone")::date::text`.as(
+                "completedOn"
+              )
+            ])
+            .where("sj.companyId", "=", companyId)
+            .where("sj.id", "in", serviceJobIds)
+            .orderBy("sj.id")
+            .forUpdate("sj")
+            .execute();
+    const allServiceAccruals =
+      serviceJobIds.length === 0
+        ? []
+        : await trx
+            .selectFrom("revenueRecognitionSchedule")
+            .select([
+              "id",
+              "serviceJobId",
+              "status",
+              "amount",
+              "debitAccountId",
+              "creditAccountId",
+              sql<string>`"periodStart"::text`.as("periodStart"),
+              sql<string>`"periodEnd"::text`.as("periodEnd"),
+              sql<string>`"scheduledDate"::text`.as("scheduledDate"),
+              "billedBySalesInvoiceLineId"
+            ])
+            .where("companyId", "=", companyId)
+            .where("serviceJobId", "in", serviceJobIds)
+            .where("type", "=", "Accrual")
+            .orderBy("id")
+            .forUpdate()
+            .execute();
+    const serviceJobInvoices =
+      serviceJobIds.length === 0
+        ? new Map<string, ServiceJobInvoiceFact[]>()
+        : await loadServiceJobInvoicesAndVoidDates(trx, {
+            companyId,
+            jobIds: serviceJobIds
+          });
 
     // A Draft is a snapshot of the schedule when it was proposed. Posting it
     // after a row it holds changed, or after another row fell due by its
@@ -13488,6 +13628,23 @@ export async function postRevenueRecognitionRun(
               )
             )
             .executeTakeFirst();
+    // A same-or-prior-period service invoice, void, or performance change
+    // occurring after a Draft service job accrual was synthesized changes the
+    // unbilled target as of `run.periodEnd`, so the Draft must be recalculated.
+    // Later-period invoices (postingDate > run.periodEnd) do NOT change the
+    // target as of `run.periodEnd` — they are settled via linked
+    // reclassification journals below.
+    const staleServiceBilling =
+      serviceJobs.length > 0 &&
+      (
+        await computeServiceJobUnbilledDeltas(trx, {
+          companyId,
+          periodEnd: run.periodEnd,
+          jobs: serviceJobs,
+          scheduleRows: allServiceAccruals,
+          invoicesByJob: serviceJobInvoices
+        })
+      ).length > 0;
     // Only a contract month's Deferral or Accrual row names its month row; a
     // Cost Relief or Loss Provision row is written with the line and no month
     // row by design.
@@ -13499,7 +13656,12 @@ export async function postRevenueRecognitionRun(
           row.customerContractLineId &&
           !row.customerContractRevenueId)
     );
-    if (unclaimed || unsynthesizedContractRevenue || drifted) {
+    if (
+      unclaimed ||
+      unsynthesizedContractRevenue ||
+      staleServiceBilling ||
+      drifted
+    ) {
       throw new RunOutOfDateError(
         `${runLabelSentence(run.type)} ${run.runId} is out of date with its schedule; recalculate it before posting`
       );
@@ -13674,23 +13836,7 @@ export async function postRevenueRecognitionRun(
             .where("sl.companyId", "=", companyId)
             .execute();
 
-    // Service job accruals reference the job, with its customer and location.
-    const serviceJobIds = [
-      ...new Set(
-        rows
-          .map((row) => row.serviceJobId)
-          .filter((id): id is string => Boolean(id))
-      )
-    ];
-    const serviceJobs =
-      serviceJobIds.length === 0
-        ? []
-        : await trx
-            .selectFrom("serviceJob")
-            .select(["id", "customerId", "locationId"])
-            .where("id", "in", serviceJobIds)
-            .where("companyId", "=", companyId)
-            .execute();
+    const serviceJobById = new Map(serviceJobs.map((job) => [job.id, job]));
 
     const sources: RecognitionSources = {
       invoiceLines: invoiceLineById,
@@ -13698,7 +13844,7 @@ export async function postRevenueRecognitionRun(
       contractLines: contractLineById,
       leases: new Map(leases.map((lease) => [lease.id, lease])),
       leaseAssets: new Map(leaseAssets.map((asset) => [asset.id, asset])),
-      serviceJobs: new Map(serviceJobs.map((job) => [job.id, job]))
+      serviceJobs: serviceJobById
     };
     // Throws when an account has no class.
     const { journals, runJournal } = buildRecognitionJournals({
@@ -13717,6 +13863,317 @@ export async function postRevenueRecognitionRun(
       ProjectElement: dimensionIds.projectElement,
       Supplier: dimensionIds.supplier
     };
+
+    // Guard every accrual posting date inside the transaction (FOR SHARE) so a
+    // period closed since resolveRunPostingPeriods rejects cleanly naming the
+    // affected documents.
+    for (const journal of journals) {
+      const journalScheduleIds = new Set(journal.scheduleIds);
+      const affectedDocs = [
+        run.runId,
+        ...rows
+          .filter((row) => journalScheduleIds.has(row.scheduleId))
+          .flatMap((row) => {
+            const job = row.serviceJobId
+              ? serviceJobById.get(row.serviceJobId)
+              : undefined;
+            return job ? [job.serviceJobId] : [];
+          })
+      ];
+      const verified = await resolveRunDatePeriodInTransaction(trx, {
+        companyId,
+        date: journal.postingDate,
+        runReadableId: run.runId,
+        affectedDocuments: affectedDocs
+      });
+      periodIdByDate.set(journal.postingDate, verified.id);
+    }
+
+    // Plan and validate later-period reclassifications for service job
+    // accruals whose invoices already posted after the accrual's period end
+    // (Invoice-first order). Validated before writing any journal so a closed
+    // target period rejects the entire run atomically with affected doc IDs.
+    type PlannedReclassJournal = {
+      invoiceId: string;
+      invoiceReadableId: string;
+      postingDate: string;
+      accountingPeriodId: string;
+      lines: RunJournal["lines"];
+    };
+    const plannedReclassByInvoice = new Map<string, PlannedReclassJournal>();
+    const scheduleStampsByScheduleId = new Map<string, string>();
+
+    if (serviceJobIds.length > 0) {
+      const defaults = await trx
+        .selectFrom("accountDefault")
+        .select("contractAssetAccount")
+        .where("companyId", "=", companyId)
+        .executeTakeFirst();
+      const contractAssetAccountIds = [
+        ...new Set(
+          [
+            defaults?.contractAssetAccount,
+            ...allServiceAccruals.map((row) => row.debitAccountId)
+          ].filter((id): id is string => Boolean(id))
+        )
+      ];
+      const settledCA = await loadServiceJobSettledContractAssets(trx, {
+        companyId,
+        serviceJobIds,
+        contractAssetAccountIds
+      });
+
+      const runScheduleIds = new Set(rows.map((row) => row.scheduleId));
+      const allAccrualsByJob = Map.groupBy(
+        allServiceAccruals,
+        (row) => row.serviceJobId ?? ""
+      );
+      const runRowsByJob = Map.groupBy(
+        rows.filter((row) => row.type === "Accrual" && row.serviceJobId),
+        (row) => row.serviceJobId!
+      );
+
+      for (const jobId of serviceJobIds) {
+        const job = serviceJobById.get(jobId);
+        const runJobRows = runRowsByJob.get(jobId) ?? [];
+        if (!job || runJobRows.length === 0) continue;
+
+        const minRunPeriodEnd = runJobRows.reduce(
+          (min, row) => (row.periodEnd < min ? row.periodEnd : min),
+          runJobRows[0]!.periodEnd
+        );
+        const allInvoicesOfJob = serviceJobInvoices.get(jobId) ?? [];
+        const laterInvoices = allInvoicesOfJob.filter(
+          (inv) =>
+            inv.status !== "Voided" &&
+            !inv.legacyFullBilling &&
+            inv.firstLineId !== null &&
+            inv.postingDate !== null &&
+            inv.postingDate > minRunPeriodEnd
+        );
+        if (laterInvoices.length === 0) continue;
+
+        // Project the job's Posted accrual set once this run commits.
+        const projectedPostedRows = (allAccrualsByJob.get(jobId) ?? [])
+          .filter(
+            (row) => row.status === "Posted" || runScheduleIds.has(row.id)
+          )
+          .sort(
+            (a, b) =>
+              a.scheduledDate.localeCompare(b.scheduledDate) ||
+              a.id.localeCompare(b.id)
+          );
+
+        // Account pair carried by this run's service job accrual rows.
+        const accountPairs: {
+          debitAccountId: string;
+          creditAccountId: string;
+          amount: number;
+        }[] = [];
+        for (const row of runJobRows) {
+          const existing = accountPairs.find(
+            (pair) =>
+              pair.debitAccountId === row.debitAccountId &&
+              pair.creditAccountId === row.creditAccountId
+          );
+          if (existing) {
+            existing.amount = round(existing.amount + Number(row.amount));
+          } else {
+            accountPairs.push({
+              debitAccountId: row.debitAccountId,
+              creditAccountId: row.creditAccountId,
+              amount: Number(row.amount)
+            });
+          }
+        }
+        const defaultPair = accountPairs[0]!;
+        const plannedSettledByInvoice = new Map<string, number>();
+
+        for (let invIndex = 0; invIndex < laterInvoices.length; invIndex++) {
+          const inv = laterInvoices[invIndex]!;
+          const invPostingDate = inv.postingDate!;
+
+          // Only accruals from strictly earlier periods (periodEnd < invDate)
+          // are settled by this later-period invoice.
+          const eligibleProjected = projectedPostedRows.filter(
+            (row) => row.periodEnd < invPostingDate
+          );
+          if (eligibleProjected.length === 0) continue;
+
+          const totalEligiblePosted = round(
+            eligibleProjected.reduce((sum, row) => sum + Number(row.amount), 0)
+          );
+          let settledUpToInv = 0;
+          for (const otherInv of allInvoicesOfJob) {
+            if (
+              otherInv.postingDate !== null &&
+              otherInv.postingDate <= invPostingDate
+            ) {
+              settledUpToInv = round(
+                settledUpToInv +
+                  (settledCA.byInvoiceAndJob.get(`${otherInv.id}|${jobId}`) ??
+                    0) +
+                  (plannedSettledByInvoice.get(otherInv.id) ?? 0)
+              );
+            }
+          }
+          const unsettled = round(totalEligiblePosted - settledUpToInv);
+          const invAlreadySettled = round(
+            (settledCA.byInvoiceAndJob.get(`${inv.id}|${jobId}`) ?? 0) +
+              (plannedSettledByInvoice.get(inv.id) ?? 0)
+          );
+          const invRemainingReclassifiable = round(
+            inv.billedBase - invAlreadySettled
+          );
+          const isFinalCloseOut =
+            job.salesInvoiceId === inv.id &&
+            job.status === "Invoiced" &&
+            invIndex === laterInvoices.length - 1;
+
+          let reclassAmount = 0;
+          if (isFinalCloseOut) {
+            if (unsettled > EPSILON) {
+              reclassAmount = unsettled;
+            } else if (unsettled < -EPSILON && invAlreadySettled > EPSILON) {
+              reclassAmount = round(Math.max(unsettled, -invAlreadySettled));
+            }
+          } else if (
+            unsettled > EPSILON &&
+            invRemainingReclassifiable > EPSILON
+          ) {
+            reclassAmount = round(
+              Math.min(unsettled, invRemainingReclassifiable)
+            );
+          } else if (unsettled < -EPSILON && invAlreadySettled > EPSILON) {
+            reclassAmount = round(Math.max(unsettled, -invAlreadySettled));
+          }
+          if (Math.abs(reclassAmount) < EPSILON) continue;
+
+          const reclassPeriod = await resolveRunDatePeriodInTransaction(trx, {
+            companyId,
+            date: invPostingDate,
+            runReadableId: run.runId,
+            affectedDocuments: [run.runId, job.serviceJobId, inv.invoiceId]
+          });
+
+          const entry = plannedReclassByInvoice.get(inv.id) ?? {
+            invoiceId: inv.id,
+            invoiceReadableId: inv.invoiceId,
+            postingDate: reclassPeriod.postingDate,
+            accountingPeriodId: reclassPeriod.id,
+            lines: []
+          };
+          plannedReclassByInvoice.set(inv.id, entry);
+
+          // Split across account pairs if defaults changed between months; in
+          // the normal single-pair case this emits one balanced DR/CR pair.
+          const activePairs =
+            accountPairs.length === 1
+              ? [{ ...defaultPair, amount: reclassAmount }]
+              : (() => {
+                  const allocations: {
+                    debitAccountId: string;
+                    creditAccountId: string;
+                    amount: number;
+                  }[] = [];
+                  let remaining = reclassAmount;
+                  for (const pair of accountPairs) {
+                    if (Math.abs(remaining) < EPSILON) break;
+                    if (
+                      (remaining > 0 && pair.amount > 0) ||
+                      (remaining < 0 && pair.amount < 0)
+                    ) {
+                      const share =
+                        remaining > 0
+                          ? round(Math.min(remaining, pair.amount))
+                          : round(Math.max(remaining, pair.amount));
+                      if (Math.abs(share) >= EPSILON) {
+                        allocations.push({ ...pair, amount: share });
+                        remaining = round(remaining - share);
+                      }
+                    }
+                  }
+                  if (Math.abs(remaining) >= EPSILON) {
+                    allocations.push({ ...defaultPair, amount: remaining });
+                  }
+                  return allocations;
+                })();
+
+          const ref = serviceJobReclassRef(run.id, jobId);
+          for (const alloc of activePairs) {
+            const magnitude = Math.abs(alloc.amount);
+            const revenueClass = classById.get(alloc.creditAccountId);
+            const assetClass = classById.get(alloc.debitAccountId);
+            if (!revenueClass || !assetClass) {
+              throw new Error(
+                `Account on the revenue schedule for ${job.serviceJobId} has no class`
+              );
+            }
+            const dimensions = {
+              Customer: job.customerId,
+              Location: job.locationId
+            };
+            entry.lines.push(
+              {
+                accountId: alloc.creditAccountId,
+                description: "Service revenue reclassified to contract assets",
+                amount:
+                  alloc.amount > 0
+                    ? toStoredAmount(magnitude, 0, revenueClass)
+                    : toStoredAmount(0, magnitude, revenueClass),
+                documentType: "Invoice",
+                documentId: inv.id,
+                documentLineReference: ref,
+                dimensions
+              },
+              {
+                accountId: alloc.debitAccountId,
+                description: "Contract assets settled against later invoice",
+                amount:
+                  alloc.amount > 0
+                    ? toStoredAmount(0, magnitude, assetClass)
+                    : toStoredAmount(magnitude, 0, assetClass),
+                documentType: "Invoice",
+                documentId: inv.id,
+                documentLineReference: ref,
+                dimensions
+              }
+            );
+          }
+
+          plannedSettledByInvoice.set(
+            inv.id,
+            round((plannedSettledByInvoice.get(inv.id) ?? 0) + reclassAmount)
+          );
+
+          // Stamp schedule rows covered by this reclassification so subsequent
+          // runs and invoice postings see them as settled.
+          const remainingUnsettled = round(unsettled - reclassAmount);
+          const unlinkedEligible = eligibleProjected.filter(
+            (row) =>
+              row.billedBySalesInvoiceLineId === null &&
+              !scheduleStampsByScheduleId.has(row.id)
+          );
+          if (isFinalCloseOut || remainingUnsettled <= EPSILON) {
+            for (const row of unlinkedEligible) {
+              scheduleStampsByScheduleId.set(row.id, inv.firstLineId!);
+            }
+          } else if (reclassAmount > EPSILON) {
+            let stampRemaining = reclassAmount;
+            for (const row of unlinkedEligible) {
+              const rowAmount = Number(row.amount);
+              if (rowAmount > 0 && rowAmount <= stampRemaining + EPSILON) {
+                scheduleStampsByScheduleId.set(row.id, inv.firstLineId!);
+                stampRemaining = round(stampRemaining - rowAmount);
+              } else if (rowAmount <= 0 && stampRemaining > EPSILON) {
+                scheduleStampsByScheduleId.set(row.id, inv.firstLineId!);
+                stampRemaining = round(stampRemaining - rowAmount);
+              }
+            }
+          }
+        }
+      }
+    }
 
     const written = new Map<
       (typeof journals)[number],
@@ -13785,6 +14242,60 @@ export async function postRevenueRecognitionRun(
           .where("id", "in", journal.lesseeScheduleLineIds)
           .where("companyId", "=", companyId)
           .execute();
+      }
+    }
+
+    // Post each linked later-period reclassification journal (one per invoice)
+    // and stamp the settled Posted accrual rows in the same transaction.
+    for (const planned of plannedReclassByInvoice.values()) {
+      if (planned.lines.length === 0) continue;
+      await insertPostedRunJournal(
+        trx,
+        {
+          description: `Revenue Recognition ${run.runId} reclass (${planned.invoiceReadableId})`,
+          sourceType: "Revenue Recognition",
+          lines: planned.lines
+        },
+        {
+          accountingPeriodId: planned.accountingPeriodId,
+          postingDate: planned.postingDate,
+          dimensionIds: recognitionDimensionIds,
+          companyId,
+          userId,
+          now
+        }
+      );
+    }
+    if (scheduleStampsByScheduleId.size > 0) {
+      const stampedPairs = [...scheduleStampsByScheduleId];
+      const stamped = await trx
+        .updateTable("revenueRecognitionSchedule")
+        .set({
+          billedBySalesInvoiceLineId: sql<string>`CASE "id" ${sql.join(
+            stampedPairs.map(
+              ([scheduleId, invoiceLineId]) =>
+                sql`WHEN ${scheduleId} THEN ${invoiceLineId}`
+            ),
+            sql` `
+          )} END`,
+          updatedBy: userId,
+          updatedAt: now
+        })
+        .where("companyId", "=", companyId)
+        .where(
+          "id",
+          "in",
+          stampedPairs.map(([scheduleId]) => scheduleId)
+        )
+        .where("type", "=", "Accrual")
+        .where("status", "=", "Posted")
+        .where("billedBySalesInvoiceLineId", "is", null)
+        .executeTakeFirst();
+      if (Number(stamped.numUpdatedRows) !== stampedPairs.length) {
+        throw new ConflictError({
+          message:
+            "A service job accrual changed while posting this recognition run; try again."
+        });
       }
     }
 
@@ -14231,6 +14742,9 @@ export async function reverseRevenueRecognitionRun(
       .select([
         "s.id",
         "s.journalId",
+        "s.type",
+        "s.serviceJobId",
+        "s.billedBySalesInvoiceLineId",
         "s.rentalLeaseScheduleLineId",
         "s.customerContractRevenueId",
         "s.leaseScheduleLineId",
@@ -14249,7 +14763,179 @@ export async function reverseRevenueRecognitionRun(
       )
     ];
 
-    await reverseRunJournals(trx, { journalIds, periods, companyId, userId });
+    // Any still-Posted later-period reclassification journals created by this
+    // run reverse alongside the run's period journals. Reclass journals already
+    // reversed by an invoice void are status = 'Reversed' and skipped so they
+    // are never double-reversed.
+    const reclassJournals = await trx
+      .selectFrom("journal as j")
+      .innerJoin("journalLine as l", (join) =>
+        join
+          .onRef("l.journalId", "=", "j.id")
+          .onRef("l.companyId", "=", "j.companyId")
+      )
+      .select([
+        "j.id",
+        sql<string>`j."postingDate"::text`.as("postingDate"),
+        "l.documentId as invoiceId"
+      ])
+      .where("j.companyId", "=", companyId)
+      .where("j.sourceType", "=", "Revenue Recognition")
+      .where("j.status", "=", "Posted")
+      .where("j.reversalOfId", "is", null)
+      .where(
+        "l.documentLineReference",
+        "like",
+        `service-job-reclass:${runId}:%`
+      )
+      .orderBy("j.id")
+      .forUpdate("j")
+      .execute();
+    const reclassedInvoiceIds = new Set(
+      reclassJournals
+        .map((row) => row.invoiceId)
+        .filter((id): id is string => Boolean(id))
+    );
+
+    // If a service job accrual in this run was settled directly by a later
+    // sales invoice (not by this run's own reclassification), reversing the
+    // run would leave Contract Assets negative: require voiding the invoice
+    // first.
+    const linkedServiceLineIds = [
+      ...new Set(
+        rows
+          .filter(
+            (row) =>
+              row.type === "Accrual" &&
+              row.serviceJobId &&
+              row.billedBySalesInvoiceLineId
+          )
+          .map((row) => row.billedBySalesInvoiceLineId!)
+      )
+    ];
+    const unlinkScheduleIds: string[] = [];
+    if (linkedServiceLineIds.length > 0) {
+      const linkedLines = await trx
+        .selectFrom("salesInvoiceLine as sil")
+        .innerJoin("salesInvoice as si", (join) =>
+          join
+            .onRef("si.id", "=", "sil.invoiceId")
+            .onRef("si.companyId", "=", "sil.companyId")
+        )
+        .select([
+          "sil.id as lineId",
+          "si.id as invoiceId",
+          "si.invoiceId as readableInvoiceId",
+          "si.status"
+        ])
+        .where("sil.companyId", "=", companyId)
+        .where("sil.id", "in", linkedServiceLineIds)
+        .execute();
+      const linkedByLineId = new Map(
+        linkedLines.map((line) => [line.lineId, line])
+      );
+      const blockingInvoices: string[] = [];
+      for (const row of rows) {
+        if (
+          row.type !== "Accrual" ||
+          !row.serviceJobId ||
+          !row.billedBySalesInvoiceLineId
+        ) {
+          continue;
+        }
+        const invoice = linkedByLineId.get(row.billedBySalesInvoiceLineId);
+        if (!invoice || invoice.status === "Voided") {
+          unlinkScheduleIds.push(row.id);
+        } else if (reclassedInvoiceIds.has(invoice.invoiceId)) {
+          unlinkScheduleIds.push(row.id);
+        } else {
+          blockingInvoices.push(invoice.readableInvoiceId);
+        }
+      }
+      if (blockingInvoices.length > 0) {
+        const uniqueBlocking = [...new Set(blockingInvoices)].sort();
+        throw new RunReversalError(
+          `Cannot reverse ${run.runId}: service job accrual was already settled by invoice ${uniqueBlocking.join(", ")}. Void the invoice before reversing this run.`
+        );
+      }
+    }
+
+    const uniqueReclassJournalIds = [
+      ...new Set(reclassJournals.map((row) => row.id))
+    ];
+    const effectivePeriods: RunPostingPeriods = new Map(periods);
+    const missingReclassDates = [
+      ...new Set(
+        reclassJournals
+          .map((row) => row.postingDate)
+          .filter((date) => !effectivePeriods.has(date))
+      )
+    ].sort();
+    if (missingReclassDates.length > 0) {
+      const [companyToday, existingPeriods] = await Promise.all([
+        getCompanyTimeZone(trx, companyId).then((tz) =>
+          datetime.today(tz).toString()
+        ),
+        trx
+          .selectFrom("accountingPeriod")
+          .select([
+            "id",
+            sql<string>`"startDate"::text`.as("startDate"),
+            sql<string>`"endDate"::text`.as("endDate"),
+            "closeStatus",
+            "closedAt"
+          ])
+          .where("companyId", "=", companyId)
+          .where(
+            "startDate",
+            "<=",
+            missingReclassDates[missingReclassDates.length - 1]!
+          )
+          .where("endDate", ">=", missingReclassDates[0]!)
+          .orderBy("startDate")
+          .orderBy("id")
+          .forShare()
+          .execute()
+      ]);
+      for (const reclassDate of missingReclassDates) {
+        const existingPeriod = existingPeriods.find(
+          (period) =>
+            period.startDate <= reclassDate && period.endDate >= reclassDate
+        );
+        if (
+          existingPeriod &&
+          existingPeriod.closeStatus !== "Closed" &&
+          existingPeriod.closedAt === null
+        ) {
+          effectivePeriods.set(reclassDate, {
+            accountingPeriodId: existingPeriod.id,
+            postingDate: reclassDate
+          });
+          continue;
+        }
+        const targetDate = existingPeriod ? companyToday : reclassDate;
+        const resolved = await resolveRunDatePeriodInTransaction(trx, {
+          companyId,
+          date: targetDate,
+          runReadableId: run.runId,
+          affectedDocuments: [run.runId]
+        });
+        effectivePeriods.set(reclassDate, {
+          accountingPeriodId: resolved.id,
+          postingDate: resolved.postingDate
+        });
+      }
+    }
+
+    const allJournalIdsToReverse = [
+      ...new Set([...journalIds, ...uniqueReclassJournalIds])
+    ];
+    await reverseRunJournals(trx, {
+      journalIds: allJournalIdsToReverse,
+      periods: effectivePeriods,
+      companyId,
+      userId
+    });
 
     const scheduleIds = rows.map((row) => row.id);
     if (scheduleIds.length > 0) {
@@ -14260,6 +14946,14 @@ export async function reverseRevenueRecognitionRun(
         .where("companyId", "=", companyId)
         .where("status", "in", revenueRecognitionScheduleStatus.from("Planned"))
         .execute();
+      if (unlinkScheduleIds.length > 0) {
+        await trx
+          .updateTable("revenueRecognitionSchedule")
+          .set({ billedBySalesInvoiceLineId: null, updatedBy: userId })
+          .where("id", "in", unlinkScheduleIds)
+          .where("companyId", "=", companyId)
+          .execute();
+      }
       await trx
         .updateTable("customerContractLedgerEntry")
         .set({ journalId: null })
@@ -25673,98 +26367,379 @@ export async function synthesizeRentalAccruals(
 export const SERVICE_REVENUE_CONTRACT_ASSETS_MISSING =
   "Set the Contract Assets account default before recognizing service revenue.";
 
+type ServiceJobInvoiceFact = {
+  id: string;
+  invoiceId: string;
+  status: Database["public"]["Enums"]["salesInvoiceStatus"];
+  postingDate: string | null;
+  voidDate: string | null;
+  createdAt: string;
+  billedBase: number;
+  firstLineId: string | null;
+  legacyFullBilling: boolean;
+};
+
+function isServiceInvoiceValidAsOf(
+  inv: Pick<ServiceJobInvoiceFact, "status" | "postingDate" | "voidDate">,
+  cutoffDate: string
+): boolean {
+  if (inv.postingDate !== null && inv.postingDate > cutoffDate) return false;
+  if (inv.status === "Voided") {
+    return inv.voidDate !== null && inv.voidDate > cutoffDate;
+  }
+  return true;
+}
+
 /**
- * Accrues the revenue a Billable service job has earned but not yet billed
- * (Dr Contract Assets / Cr Service Revenue), so revenue is earned over time,
- * not at the invoice.
- *
- * Which jobs: Billable and not Cancelled, created on or before `periodEnd`,
- * with no invoice or one that is still Draft or Pending. A job that has
- * since become non-billable (Warranty, Contract, Cancelled) but still holds
- * unbilled accruals earns 0, so its accruals reverse. A job whose invoice
- * posted is skipped: the invoice cleared its accruals.
- *
- * Earned to date at `periodEnd`:
- * - Time and Materials: billable closed hours (`entryDate` ≤ `periodEnd`)
- *   × the job's `laborBillRate`, plus billable Part and Charge lines created
- *   by then × their price.
- * - Fixed Price: `fixedPrice` × min(1, closed billable hours ÷ the Accepted
- *   estimate's labor hours). With no labor hours on the estimate it is 0
- *   until the job completes; a completed job has earned all of `fixedPrice`.
- *
- * The row is cumulative: earned to date minus every unbilled Accrual row of
- * the job (any status), so an hour added or deleted after an accrual posted
- * is caught up by the next run, and proposing the same period twice writes
- * nothing new. A negative difference is a negative row. Amounts are in the
- * base currency: a job bills at its rate in the company's currency.
+ * Loads every posted (including voided, with its effective void date) sales
+ * invoice linked to `jobIds`, computing each job's exact base billed revenue
+ * per invoice (`roundSalesPostingAmounts`, matching `buildSalesInvoiceJournal`)
+ * and tracking legacy headers with no service-job lines separately.
  */
-export async function synthesizeServiceJobRevenue(
+async function loadServiceJobInvoicesAndVoidDates(
   trx: KyselyTx,
-  ctx: RunProposalContext
-): Promise<void> {
-  const { companyId, periodEnd, userId } = ctx;
-  const { year, month } = parseIsoDate(periodEnd);
-  const monthStart = formatIsoDate(year, month, 1);
+  args: { companyId: string; jobIds: readonly string[] }
+): Promise<Map<string, ServiceJobInvoiceFact[]>> {
+  const { companyId } = args;
+  const jobIds = [...new Set(args.jobIds)];
+  const byJob = new Map<string, ServiceJobInvoiceFact[]>();
+  if (jobIds.length === 0) return byJob;
 
-  // Serialize concurrent proposals: the accrued sum below is read-then-insert.
-  await lockRecognitionProposals(trx, companyId);
+  const invoiceMetaById = new Map<
+    string,
+    {
+      id: string;
+      invoiceId: string;
+      status: Database["public"]["Enums"]["salesInvoiceStatus"];
+      postingDate: string | null;
+      updatedOn: string | null;
+      createdAt: string;
+      shippingCost: number;
+    }
+  >();
+  const jobToInvoiceIds = new Map<string, Set<string>>();
+  const jobLineInvoices = new Set<string>();
+  const legacyJobInvoices: { jobId: string; invoiceId: string }[] = [];
 
-  const jobs = await trx
-    .selectFrom("serviceJob as sj")
-    .innerJoin("company as co", "co.id", "sj.companyId")
-    .leftJoin("salesInvoice as si", (join) =>
-      join
-        .onRef("si.id", "=", "sj.salesInvoiceId")
-        .onRef("si.companyId", "=", "sj.companyId")
-    )
-    .select([
-      "sj.id",
-      "sj.coverage",
-      "sj.status",
-      "sj.billingMethod",
-      "sj.laborBillRate",
-      "sj.fixedPrice",
-      "sj.estimateStatus",
-      // The company's day, never the session's UTC one.
-      sql<
-        string | null
-      >`(sj."completedAt" AT TIME ZONE co."timezone")::date::text`.as(
-        "completedOn"
-      )
-    ])
-    .where("sj.companyId", "=", companyId)
-    // No job-creation filter: earned to date already counts only hours dated
-    // by the period end (a back-dated entry belongs to its own month, as its
-    // cost does), and a job with nothing by then earns 0.
-    .where((eb) =>
-      eb.or([
-        eb("sj.salesInvoiceId", "is", null),
-        eb("si.status", "in", ["Draft", "Pending"])
-      ])
-    )
-    .where((eb) =>
-      eb.or([
-        eb.and([
-          eb("sj.coverage", "=", "Billable"),
-          eb("sj.status", "<>", "Cancelled")
-        ]),
-        eb.exists(
-          eb
-            .selectFrom("revenueRecognitionSchedule as s")
-            .select("s.id")
-            .whereRef("s.serviceJobId", "=", "sj.id")
-            .where("s.companyId", "=", companyId)
-            .where("s.type", "=", "Accrual")
-            .where("s.billedBySalesInvoiceLineId", "is", null)
+  for (const chunk of chunkArray(jobIds, 100)) {
+    const [lineInvoices, headerInvoices] = await Promise.all([
+      trx
+        .selectFrom("salesInvoiceLine as sil")
+        .innerJoin("salesInvoice as si", (join) =>
+          join
+            .onRef("si.id", "=", "sil.invoiceId")
+            .onRef("si.companyId", "=", "sil.companyId")
         )
+        .innerJoin("company as co", "co.id", "si.companyId")
+        .leftJoin("salesInvoiceShipment as ship", (join) =>
+          join
+            .onRef("ship.id", "=", "si.id")
+            .onRef("ship.companyId", "=", "si.companyId")
+        )
+        .select([
+          "sil.serviceJobId",
+          "si.id",
+          "si.invoiceId",
+          "si.status",
+          sql<string | null>`si."postingDate"::text`.as("postingDate"),
+          sql<
+            string | null
+          >`(si."updatedAt" AT TIME ZONE co."timezone")::date::text`.as(
+            "updatedOn"
+          ),
+          sql<string>`si."createdAt"::text`.as("createdAt"),
+          "ship.shippingCost"
+        ])
+        .where("sil.companyId", "=", companyId)
+        .where("sil.serviceJobId", "in", chunk)
+        .where("sil.invoiceLineType", "<>", "Comment")
+        .where("si.status", "not in", ["Draft", "Pending"])
+        .execute(),
+      trx
+        .selectFrom("serviceJob as sj")
+        .innerJoin("salesInvoice as si", (join) =>
+          join
+            .onRef("si.id", "=", "sj.salesInvoiceId")
+            .onRef("si.companyId", "=", "sj.companyId")
+        )
+        .innerJoin("company as co", "co.id", "si.companyId")
+        .leftJoin("salesInvoiceShipment as ship", (join) =>
+          join
+            .onRef("ship.id", "=", "si.id")
+            .onRef("ship.companyId", "=", "si.companyId")
+        )
+        .select([
+          "sj.id as serviceJobId",
+          "si.id",
+          "si.invoiceId",
+          "si.status",
+          sql<string | null>`si."postingDate"::text`.as("postingDate"),
+          sql<
+            string | null
+          >`(si."updatedAt" AT TIME ZONE co."timezone")::date::text`.as(
+            "updatedOn"
+          ),
+          sql<string>`si."createdAt"::text`.as("createdAt"),
+          "ship.shippingCost"
+        ])
+        .where("sj.companyId", "=", companyId)
+        .where("sj.id", "in", chunk)
+        .where("si.status", "not in", ["Draft", "Pending"])
+        .execute()
+    ]);
+
+    for (const row of lineInvoices) {
+      if (!row.serviceJobId) continue;
+      invoiceMetaById.set(row.id, {
+        id: row.id,
+        invoiceId: row.invoiceId,
+        status: row.status,
+        postingDate: row.postingDate,
+        updatedOn: row.updatedOn,
+        createdAt: row.createdAt,
+        shippingCost: Number(row.shippingCost ?? 0)
+      });
+      const set = jobToInvoiceIds.get(row.serviceJobId) ?? new Set<string>();
+      set.add(row.id);
+      jobToInvoiceIds.set(row.serviceJobId, set);
+      jobLineInvoices.add(`${row.serviceJobId}|${row.id}`);
+    }
+    for (const row of headerInvoices) {
+      invoiceMetaById.set(row.id, {
+        id: row.id,
+        invoiceId: row.invoiceId,
+        status: row.status,
+        postingDate: row.postingDate,
+        updatedOn: row.updatedOn,
+        createdAt: row.createdAt,
+        shippingCost: Number(row.shippingCost ?? 0)
+      });
+      if (!jobLineInvoices.has(`${row.serviceJobId}|${row.id}`)) {
+        legacyJobInvoices.push({
+          jobId: row.serviceJobId,
+          invoiceId: row.id
+        });
+      }
+    }
+  }
+
+  const allInvoiceIds = [...invoiceMetaById.keys()];
+  if (allInvoiceIds.length === 0) return byJob;
+
+  const voidedInvoiceIds = allInvoiceIds.filter(
+    (id) => invoiceMetaById.get(id)!.status === "Voided"
+  );
+  const voidDateByInvoice = await readVoidDates(
+    trx,
+    companyId,
+    "Invoice",
+    voidedInvoiceIds
+  );
+  const allLinesByInvoice = new Map<
+    string,
+    {
+      id: string;
+      invoiceId: string;
+      serviceJobId: string | null;
+      invoiceLineType: Database["public"]["Enums"]["salesInvoiceLineType"];
+      sortOrder: number;
+      quantity: number;
+      unitPrice: number;
+      discountPercent: number;
+      shippingCost: number;
+      addOnCost: number;
+      nonTaxableAddOnCost: number;
+      taxPercent: number;
+      taxesShipping: boolean;
+      exchangeRate: number;
+    }[]
+  >();
+
+  for (const chunk of chunkArray(allInvoiceIds, 100)) {
+    const lines = await trx
+      .selectFrom("salesInvoiceLine")
+      .select([
+        "id",
+        "invoiceId",
+        "serviceJobId",
+        "invoiceLineType",
+        "sortOrder",
+        "quantity",
+        "unitPrice",
+        "discountPercent",
+        "shippingCost",
+        "addOnCost",
+        "nonTaxableAddOnCost",
+        "taxPercent",
+        "taxesShipping",
+        "exchangeRate"
       ])
-    )
-    .orderBy("sj.id")
-    .execute();
-  if (jobs.length === 0) return;
+      .where("companyId", "=", companyId)
+      .where("invoiceId", "in", chunk)
+      .where("invoiceLineType", "<>", "Comment")
+      .orderBy("sortOrder")
+      .orderBy("id")
+      .execute();
+
+    for (const line of lines) {
+      const list = allLinesByInvoice.get(line.invoiceId) ?? [];
+      list.push({
+        id: line.id,
+        invoiceId: line.invoiceId,
+        serviceJobId: line.serviceJobId,
+        invoiceLineType: line.invoiceLineType,
+        sortOrder: line.sortOrder ?? 0,
+        quantity: Number(line.quantity ?? 0),
+        unitPrice: Number(line.unitPrice ?? 0),
+        discountPercent: Number(line.discountPercent ?? 0),
+        shippingCost: Number(line.shippingCost ?? 0),
+        addOnCost: Number(line.addOnCost ?? 0),
+        nonTaxableAddOnCost: Number(line.nonTaxableAddOnCost ?? 0),
+        taxPercent: Number(line.taxPercent ?? 0),
+        taxesShipping: Boolean(line.taxesShipping),
+        exchangeRate: Number(line.exchangeRate ?? 1)
+      });
+      allLinesByInvoice.set(line.invoiceId, list);
+    }
+  }
+
+  const billedByInvoiceAndJob = new Map<
+    string,
+    { billedBase: number; firstLineId: string }
+  >();
+  for (const [invoiceId, lines] of allLinesByInvoice) {
+    const meta = invoiceMetaById.get(invoiceId);
+    if (!meta) continue;
+    const headerShipping = allocateSalesHeaderShipping(
+      lines,
+      meta.shippingCost
+    );
+    for (const line of lines) {
+      if (!line.serviceJobId) continue;
+      const revenueBase = roundSalesPostingAmounts({
+        ...line,
+        allocatedHeaderShipping: headerShipping.get(line.id) ?? 0
+      }).salesRevenueBase;
+      const key = `${invoiceId}|${line.serviceJobId}`;
+      const existing = billedByInvoiceAndJob.get(key);
+      if (existing) {
+        existing.billedBase = round(existing.billedBase + revenueBase);
+      } else {
+        billedByInvoiceAndJob.set(key, {
+          billedBase: revenueBase,
+          firstLineId: line.id
+        });
+      }
+    }
+  }
+
+  const pushFact = (jobId: string, fact: ServiceJobInvoiceFact) => {
+    const list = byJob.get(jobId) ?? [];
+    list.push(fact);
+    byJob.set(jobId, list);
+  };
+
+  for (const [jobId, invoiceIds] of jobToInvoiceIds) {
+    for (const invoiceId of invoiceIds) {
+      const meta = invoiceMetaById.get(invoiceId)!;
+      const billed = billedByInvoiceAndJob.get(`${invoiceId}|${jobId}`);
+      pushFact(jobId, {
+        id: meta.id,
+        invoiceId: meta.invoiceId,
+        status: meta.status,
+        postingDate: meta.postingDate,
+        voidDate:
+          meta.status === "Voided"
+            ? (voidDateByInvoice.get(meta.id) ??
+              meta.updatedOn ??
+              meta.postingDate)
+            : null,
+        createdAt: meta.createdAt,
+        billedBase: billed?.billedBase ?? 0,
+        firstLineId: billed?.firstLineId ?? null,
+        legacyFullBilling: false
+      });
+    }
+  }
+
+  for (const { jobId, invoiceId } of legacyJobInvoices) {
+    const meta = invoiceMetaById.get(invoiceId)!;
+    pushFact(jobId, {
+      id: meta.id,
+      invoiceId: meta.invoiceId,
+      status: meta.status,
+      postingDate: meta.postingDate,
+      voidDate:
+        meta.status === "Voided"
+          ? (voidDateByInvoice.get(meta.id) ??
+            meta.updatedOn ??
+            meta.postingDate)
+          : null,
+      createdAt: meta.createdAt,
+      billedBase: 0,
+      firstLineId: null,
+      legacyFullBilling: true
+    });
+  }
+
+  for (const list of byJob.values()) {
+    list.sort(
+      (a, b) =>
+        (a.postingDate ?? "").localeCompare(b.postingDate ?? "") ||
+        a.createdAt.localeCompare(b.createdAt) ||
+        a.id.localeCompare(b.id)
+    );
+  }
+  return byJob;
+}
+
+type ServiceJobCutoffInput = {
+  id: string;
+  coverage: string;
+  status: string;
+  billingMethod: string;
+  laborBillRate: number | string | null;
+  fixedPrice: number | string | null;
+  estimateStatus: string | null;
+  completedOn: string | null;
+};
+
+type ServiceJobAccrualCutoffRow = {
+  serviceJobId: string | null;
+  status: string;
+  amount: number | string;
+  debitAccountId: string;
+  periodEnd: string;
+};
+
+/**
+ * Evaluates earned consideration, valid billings, and outstanding accruals
+ * strictly through `periodEnd` for a locked set of service jobs, returning the
+ * non-zero unbilled catch-up delta for each job.
+ */
+async function computeServiceJobUnbilledDeltas(
+  trx: KyselyTx,
+  args: {
+    companyId: string;
+    periodEnd: string;
+    jobs: readonly ServiceJobCutoffInput[];
+    scheduleRows: readonly ServiceJobAccrualCutoffRow[];
+    invoicesByJob: Map<string, ServiceJobInvoiceFact[]>;
+    defaultContractAssetAccount?: string | null;
+  }
+): Promise<{ serviceJobId: string; amount: number }[]> {
+  const {
+    companyId,
+    periodEnd,
+    jobs,
+    scheduleRows,
+    invoicesByJob,
+    defaultContractAssetAccount
+  } = args;
+  if (jobs.length === 0) return [];
   const jobIds = jobs.map((job) => job.id);
 
-  const [hours, items, estimateHours, accrued] = await Promise.all([
+  const [hours, items, estimateHours] = await Promise.all([
     // Closed entries only: a running clock has not earned anything yet.
     trx
       .selectFrom("serviceJobTime")
@@ -25810,20 +26785,24 @@ export async function synthesizeServiceJobRevenue(
       .where("serviceJobId", "in", jobIds)
       .where("itemId", "is", null)
       .groupBy("serviceJobId")
-      .execute(),
-    trx
-      .selectFrom("revenueRecognitionSchedule")
-      .select([
-        "serviceJobId",
-        sql<number>`COALESCE(SUM("amount"), 0)`.as("amount")
-      ])
-      .where("companyId", "=", companyId)
-      .where("serviceJobId", "in", jobIds)
-      .where("type", "=", "Accrual")
-      .where("billedBySalesInvoiceLineId", "is", null)
-      .groupBy("serviceJobId")
       .execute()
   ]);
+
+  const contractAssetAccountIds = [
+    ...new Set(
+      [
+        defaultContractAssetAccount,
+        ...scheduleRows.map((row) => row.debitAccountId)
+      ].filter((id): id is string => Boolean(id))
+    )
+  ];
+  const settledThroughCutoff = await loadServiceJobSettledContractAssets(trx, {
+    companyId,
+    serviceJobIds: jobIds,
+    contractAssetAccountIds,
+    throughDate: periodEnd
+  });
+
   const sumByJob = <K extends string>(
     rows: ({ serviceJobId: string | null } & Record<K, number>)[],
     key: K
@@ -25836,15 +26815,28 @@ export async function synthesizeServiceJobRevenue(
   const hoursByJob = sumByJob(hours, "hours");
   const itemsByJob = sumByJob(items, "amount");
   const estimateHoursByJob = sumByJob(estimateHours, "hours");
-  const accruedByJob = sumByJob(accrued, "amount");
 
-  const earnedToDate = (job: (typeof jobs)[number]): number => {
+  // Separate Posted accruals from Planned reservations, strictly excluding
+  // future schedule rows (periodEnd > cutoff).
+  const postedAccruedByJob = new Map<string, number>();
+  const plannedReservedByJob = new Map<string, number>();
+  for (const row of scheduleRows) {
+    if (!row.serviceJobId || row.periodEnd > periodEnd) continue;
+    const target =
+      row.status === "Posted" ? postedAccruedByJob : plannedReservedByJob;
+    target.set(
+      row.serviceJobId,
+      round((target.get(row.serviceJobId) ?? 0) + Number(row.amount))
+    );
+  }
+
+  const earnedToDate = (job: ServiceJobCutoffInput): number => {
     if (job.coverage !== "Billable" || job.status === "Cancelled") return 0;
     const loggedHours = hoursByJob.get(job.id) ?? 0;
     if (job.billingMethod === "Time and Materials") {
-      return (
+      return round(
         loggedHours * Number(job.laborBillRate ?? 0) +
-        (itemsByJob.get(job.id) ?? 0)
+          (itemsByJob.get(job.id) ?? 0)
       );
     }
     if (job.fixedPrice === null) return 0;
@@ -25859,25 +26851,158 @@ export async function synthesizeServiceJobRevenue(
         ? (estimateHoursByJob.get(job.id) ?? 0)
         : 0;
     if (laborHours <= EPSILON) return 0;
-    return fixedPrice * Math.min(1, loggedHours / laborHours);
+    return round(fixedPrice * Math.min(1, loggedHours / laborHours));
   };
 
-  const accruals = jobs.flatMap((job) => {
-    const amount = round(earnedToDate(job) - (accruedByJob.get(job.id) ?? 0));
+  return jobs.flatMap((job) => {
+    const earned = earnedToDate(job);
+    const validInvoices = (invoicesByJob.get(job.id) ?? []).filter((inv) =>
+      isServiceInvoiceValidAsOf(inv, periodEnd)
+    );
+    const fullyBilledByLegacyHeader = validInvoices.some(
+      (inv) => inv.legacyFullBilling
+    );
+    const validBilled = round(
+      validInvoices.reduce((sum, inv) => sum + inv.billedBase, 0)
+    );
+    const targetUnbilled = fullyBilledByLegacyHeader
+      ? 0
+      : round(Math.max(0, earned - validBilled));
+
+    const postedAccrued = postedAccruedByJob.get(job.id) ?? 0;
+    const plannedReserved = plannedReservedByJob.get(job.id) ?? 0;
+    const settledContractAssets = settledThroughCutoff.byJob.get(job.id) ?? 0;
+    const outstandingAccruals = round(
+      postedAccrued + plannedReserved - settledContractAssets
+    );
+
+    const amount = round(targetUnbilled - outstandingAccruals);
     return Math.abs(amount) < EPSILON ? [] : [{ serviceJobId: job.id, amount }];
+  });
+}
+
+/**
+ * Accrues the revenue a Billable service job has earned but not yet billed as
+ * of `periodEnd` (Dr Contract Assets / Cr Service Revenue), independent of
+ * whether a later-period invoice (`postingDate > periodEnd`) has already
+ * posted.
+ *
+ * Period-cutoff evaluation as of `periodEnd`:
+ * - Earned to date:
+ *   - Time and Materials: closed billable hours (`entryDate <= periodEnd`) ×
+ *     the job's `laborBillRate`, plus billable Part/Charge lines created on or
+ *     before `periodEnd` × their price.
+ *   - Fixed Price: `fixedPrice` once completed on or before `periodEnd`, else
+ *     `fixedPrice × min(1, closed billable hours / Accepted estimate labor
+ *     hours)`.
+ *   - Non-billable (Warranty, Contract) or Cancelled jobs earn 0, so prior
+ *     unbilled accruals reverse.
+ * - Valid billings through `periodEnd`: posted sales invoices for the job with
+ *   `postingDate <= periodEnd` that are not voided as of `periodEnd` (a later
+ *   void restores unbilled earnings in the void's period, never before).
+ * - Outstanding accruals through `periodEnd`: separates Planned reservations
+ *   and Posted accruals with `periodEnd <= cutoff` (excluding future schedule
+ *   rows) minus Contract Assets settled on or before `periodEnd`.
+ */
+export async function synthesizeServiceJobRevenue(
+  trx: KyselyTx,
+  ctx: RunProposalContext
+): Promise<void> {
+  const { companyId, periodEnd, userId } = ctx;
+  const { year, month } = parseIsoDate(periodEnd);
+  const monthStart = formatIsoDate(year, month, 1);
+
+  // Follow the global lock order: position lock first, then proposal lock,
+  // then candidate service jobs and their Accrual schedules in stable ID order.
+  await lockContractPositions(trx, companyId);
+  await lockRecognitionProposals(trx, companyId);
+
+  const jobs = await trx
+    .selectFrom("serviceJob as sj")
+    .innerJoin("company as co", "co.id", "sj.companyId")
+    .select([
+      "sj.id",
+      "sj.coverage",
+      "sj.status",
+      "sj.billingMethod",
+      "sj.laborBillRate",
+      "sj.fixedPrice",
+      "sj.estimateStatus",
+      // The company's day, never the session's UTC one.
+      sql<
+        string | null
+      >`(sj."completedAt" AT TIME ZONE co."timezone")::date::text`.as(
+        "completedOn"
+      )
+    ])
+    .where("sj.companyId", "=", companyId)
+    // Include every Billable/non-Cancelled job (even if a later-period invoice
+    // already set status = 'Invoiced') and any job holding Accrual rows (so a
+    // switch to Warranty/Contract/Cancelled reverses its unbilled accruals).
+    .where((eb) =>
+      eb.or([
+        eb.and([
+          eb("sj.coverage", "=", "Billable"),
+          eb("sj.status", "<>", "Cancelled")
+        ]),
+        eb.exists(
+          eb
+            .selectFrom("revenueRecognitionSchedule as s")
+            .select("s.id")
+            .whereRef("s.serviceJobId", "=", "sj.id")
+            .where("s.companyId", "=", companyId)
+            .where("s.type", "=", "Accrual")
+        )
+      ])
+    )
+    .orderBy("sj.id")
+    .forUpdate("sj")
+    .execute();
+  if (jobs.length === 0) return;
+  const jobIds = jobs.map((job) => job.id);
+
+  // Lock all existing Accrual rows of the candidate jobs in stable ID order.
+  const scheduleRows = await trx
+    .selectFrom("revenueRecognitionSchedule")
+    .select([
+      "id",
+      "serviceJobId",
+      "status",
+      "amount",
+      "debitAccountId",
+      sql<string>`"periodEnd"::text`.as("periodEnd")
+    ])
+    .where("companyId", "=", companyId)
+    .where("serviceJobId", "in", jobIds)
+    .where("type", "=", "Accrual")
+    .orderBy("id")
+    .forUpdate()
+    .execute();
+
+  const [invoicesByJob, defaults] = await Promise.all([
+    loadServiceJobInvoicesAndVoidDates(trx, { companyId, jobIds }),
+    trx
+      .selectFrom("accountDefault")
+      .select([
+        "contractAssetAccount",
+        "serviceRevenueAccount",
+        "salesAccount",
+        "retainedEarningsAccount"
+      ])
+      .where("companyId", "=", companyId)
+      .executeTakeFirst()
+  ]);
+
+  const accruals = await computeServiceJobUnbilledDeltas(trx, {
+    companyId,
+    periodEnd,
+    jobs,
+    scheduleRows,
+    invoicesByJob,
+    defaultContractAssetAccount: defaults?.contractAssetAccount
   });
   if (accruals.length === 0) return;
 
-  const defaults = await trx
-    .selectFrom("accountDefault")
-    .select([
-      "contractAssetAccount",
-      "serviceRevenueAccount",
-      "salesAccount",
-      "retainedEarningsAccount"
-    ])
-    .where("companyId", "=", companyId)
-    .executeTakeFirst();
   if (!defaults?.contractAssetAccount) {
     throw new Error(SERVICE_REVENUE_CONTRACT_ASSETS_MISSING);
   }
@@ -26165,7 +27290,7 @@ export function runRowSynthesizers(type: RunType): RunRowSynthesizer[] {
 export type RunProposal = { id: string; runId: string; lineCount: number };
 
 /** Every Planned row of the run type dated on or before `periodEnd` that no
- *  run holds yet. */
+ *  active run holds yet (excluding future-period service job rows). */
 export async function selectDueScheduleRows(
   trx: KyselyTx,
   { companyId, periodEnd }: RunProposalContext,
@@ -26179,6 +27304,19 @@ export async function selectDueScheduleRows(
     .where("status", "=", "Planned")
     .where("runLineId", "is", null)
     .where("scheduledDate", "<=", periodEnd)
+    .where((eb) =>
+      eb.or([eb("serviceJobId", "is", null), eb("periodEnd", "<=", periodEnd)])
+    )
+    .where(({ not, exists, selectFrom }) =>
+      not(
+        exists(
+          selectFrom("revenueRecognitionRunLine as rl")
+            .select("rl.id")
+            .whereRef("rl.scheduleId", "=", "revenueRecognitionSchedule.id")
+            .where("rl.companyId", "=", companyId)
+        )
+      )
+    )
     .orderBy("scheduledDate")
     .orderBy("id")
     .execute();
