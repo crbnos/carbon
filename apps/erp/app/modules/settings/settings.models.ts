@@ -456,10 +456,26 @@ export const timekeepingSettingsValidator =
     )
   });
 
-/** Planning settings (MRP suggestions). Whole days / whole weekly buckets. */
-export const rescheduleToleranceValidator = z.object({
-  days: zfd.numeric(z.number().int().min(0).max(365))
-});
+/**
+ * Planning settings (MRP suggestions). Whole days / whole weekly buckets.
+ * Rescheduling: `days` is the tolerance, below which MRP suggests no move;
+ * `pullInLimitDays` the most days MRP counts on moving an order earlier.
+ * Empty is no limit. A limit under the tolerance would leave no gap to
+ * expedite in, so it is refused.
+ */
+export const rescheduleToleranceValidator = z
+  .object({
+    days: zfd.numeric(z.number().int().min(0).max(365)),
+    pullInLimitDays: zfd.numeric(z.number().int().min(0).max(365).optional())
+  })
+  .refine(
+    ({ days, pullInLimitDays }) =>
+      pullInLimitDays === undefined || pullInLimitDays >= days,
+    {
+      message: "The pull-in limit can't be shorter than the tolerance",
+      path: ["pullInLimitDays"]
+    }
+  );
 
 /**
  * Empty clears the default: items without their own horizon then have no fence.
