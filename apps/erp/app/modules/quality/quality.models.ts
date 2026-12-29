@@ -5,7 +5,10 @@
 import { Permissions } from "@carbon/database/access";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
-import { procedureStepType } from "~/modules/shared/shared.models";
+import {
+  procedureStepType,
+  tiptapDocJson
+} from "~/modules/shared/shared.models";
 import {
   requiredActionIdList,
   inspectionLevels,
@@ -66,6 +69,15 @@ export const nonConformanceTaskStatus = [
   "Completed",
   "Skipped"
 ] as const;
+
+/** What a supplier posts from the unauthenticated SCAR page. */
+export const scarValidator = z.object({
+  taskId: zfd.text(z.string()),
+  type: z.enum(["action"]),
+  supplierId: zfd.text(z.string()),
+  status: z.enum(nonConformanceTaskStatus).optional(),
+  content: tiptapDocJson
+});
 
 export const nonConformancePriority = [
   "Low",

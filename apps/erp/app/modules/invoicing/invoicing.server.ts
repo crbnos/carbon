@@ -2957,7 +2957,8 @@ export const updateSalesInvoiceExchangeRate = defineServiceFn({
  * Changes the purchase invoice `id`. Once the invoice is posted, a different
  * supplier, currency or exchange rate is refused. A header change that sends
  * one of those on a Draft is written only while the invoice is still a
- * Draft. Use `postPurchaseInvoice` to post it.
+ * Draft. Header changes cannot change the invoice's status. Use
+ * `postPurchaseInvoice` to post it.
  *
  * @param datePaid - The Date Paid value shown in Properties. Null clears it.
  *
@@ -3925,8 +3926,9 @@ export const getAvailableOnAccountCreditSources = defineServiceFn({
  * value in the same currency. Switching to the company's base currency sets
  * the rate to 1. Switching to a foreign currency requires a positive rate.
  * An omitted payment method or check number is preserved. Switching away
- * from Check clears the number.
- * Use `settings_setRecordCustomFields` to edit custom fields after posting.
+ * from Check clears the number. This operation does not post the payment.
+ * To edit custom fields on a posted payment, use
+ * `settings_setRecordCustomFields` with the same Edit permission.
  *
  * @mcp
  */
@@ -4165,7 +4167,8 @@ export const createMemo = defineServiceFn({
  * @remarks
  * Changes the Draft memo `id`. Takes the same fields as `createMemo`. The memo
  * keeps the tax it already stores unless its tax code changes.
- * Use `settings_setRecordCustomFields` to edit custom fields after posting.
+ * To edit custom fields on a posted memo, use
+ * `settings_setRecordCustomFields` with the same Edit permission.
  *
  * @mcp
  */

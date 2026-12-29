@@ -5,7 +5,7 @@ INSERT INTO "periodCloseTaskDefinition" ("companyId", name, "createdBy") VALUES
   ('sql-tests', 'Reconcile bank accounts', 'system'),
   ('sql-tests', 'Reconcile bank accounts (2)', 'system');
 
-\ir ../../../packages/database/supabase/migrations/20261228185235_bank-reconciliation-close-task.sql
+\ir ../../../packages/database/supabase/migrations/20261229101505_bank-reconciliation-close-task.sql
 
 DO $$
 BEGIN
@@ -21,7 +21,7 @@ END $$;
 
 UPDATE "periodCloseTaskDefinition" SET active = false, name = 'Check the bank'
 WHERE "companyId" = 'sql-tests' AND "autoCheckKey" = 'bank-reconciliation-complete';
-\ir ../../../packages/database/supabase/migrations/20261228185235_bank-reconciliation-close-task.sql
+\ir ../../../packages/database/supabase/migrations/20261229101505_bank-reconciliation-close-task.sql
 
 DO $$
 BEGIN

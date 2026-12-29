@@ -600,7 +600,8 @@ test("MRP keys a Monday company's worklist to its own weeks beside another compa
       type: "company",
       id: f.companyId,
       companyId: f.companyId,
-      userId: USER
+      userId: USER,
+      trigger: "Manual"
     });
   // The other company's run makes this horizon's Sunday weeks.
   await run(otherCompany);
@@ -663,7 +664,8 @@ test("an MRP run that read the old start day plans again in the new weeks", asyn
       type: "company",
       id: company.companyId,
       companyId: company.companyId,
-      userId: USER
+      userId: USER,
+      trigger: "Manual"
     }).finally(() => {
       done = true;
     });
