@@ -17,6 +17,10 @@ import {
   UpdatedImage,
   UploadImagesPlugin
 } from "@carbon/tiptap";
+import {
+  parseVideoEmbed,
+  VIDEO_EMBED_SANDBOX
+} from "@carbon/utils/video-embed";
 import { Extension, Node } from "@tiptap/core";
 import Table from "@tiptap/extension-table";
 import TableCell from "@tiptap/extension-table-cell";
@@ -58,13 +62,34 @@ const HTMLContent = Node.create({
   },
 
   renderHTML({ node }) {
-    const container = document.createElement("div");
-    container.setAttribute("data-video-embed", node.attrs.type);
-    container.setAttribute("tabindex", "0");
-    container.className =
-      "focus:ring-2 focus:ring-primary hover:bg-zinc-200 dark:hover:bg-zinc-800 p-2 border bg-zinc-100 dark:bg-zinc-900 cursor-move rounded-lg";
-    container.innerHTML = node.attrs.html;
-    return container;
+    // The attributes are untrusted: everything rendered comes from `embed`.
+    // Without one the box stays, empty, so an editor can select and delete it.
+    const embed = parseVideoEmbed(node.attrs.html);
+    const container = {
+      "data-video-embed": embed?.type ?? "",
+      tabindex: "0",
+      class:
+        "focus:ring-2 focus:ring-primary hover:bg-zinc-200 dark:hover:bg-zinc-800 p-2 border bg-zinc-100 dark:bg-zinc-900 cursor-move rounded-lg"
+    };
+    if (!embed) return ["div", container];
+    return [
+      "div",
+      container,
+      [
+        "div",
+        { class: "relative aspect-video" },
+        [
+          "iframe",
+          {
+            sandbox: VIDEO_EMBED_SANDBOX,
+            src: embed.src,
+            title: embed.type,
+            allowfullscreen: "",
+            class: "absolute inset-0 size-full"
+          }
+        ]
+      ]
+    ];
   }
 });
 

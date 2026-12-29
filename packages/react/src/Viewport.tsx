@@ -31,13 +31,50 @@ const readViewport = (): Viewport => {
   return "desktop";
 };
 
+/*
+ * One store for every reader. Each reader with a media-query listener of its
+ * own renders alone when its listener runs, before its neighbours' listeners:
+ * a popover's trigger then renders its phone part inside a desktop root and
+ * Radix throws. Here one listener records the size and tells every reader in
+ * the same turn, so React renders them together.
+ */
+const readers = new Set<() => void>();
+let recorded: Viewport | null = null;
+let stopListening: (() => void) | null = null;
+
 const subscribe = (onChange: () => void) => {
-  const queries = [PHONE_QUERY, TABLET_QUERY].map((q) => window.matchMedia(q));
-  for (const mql of queries) mql.addEventListener("change", onChange);
+  if (readers.size === 0) {
+    recorded = readViewport();
+    const queries = [PHONE_QUERY, TABLET_QUERY].map((q) =>
+      window.matchMedia(q)
+    );
+    const onQueryChange = () => {
+      const next = readViewport();
+      if (next === recorded) return;
+      recorded = next;
+      for (const reader of Array.from(readers)) reader();
+    };
+    for (const mql of queries) mql.addEventListener("change", onQueryChange);
+    stopListening = () => {
+      for (const mql of queries) {
+        mql.removeEventListener("change", onQueryChange);
+      }
+    };
+  }
+  readers.add(onChange);
   return () => {
-    for (const mql of queries) mql.removeEventListener("change", onChange);
+    readers.delete(onChange);
+    if (readers.size > 0) return;
+    stopListening?.();
+    stopListening = null;
+    recorded = null;
   };
 };
+
+// While anything listens, the recorded size: a media query matches before its
+// change event fires, and a part that renders in between must not read ahead
+// of its root.
+const getViewport = (): Viewport => recorded ?? readViewport();
 
 const noSubscription = () => () => undefined;
 
@@ -53,13 +90,13 @@ export const ViewportProvider = ({
 }: ViewportProviderProps) => {
   const viewport = useSyncExternalStore(
     subscribe,
-    readViewport,
+    getViewport,
     () => initialViewport
   );
 
   useEffect(() => {
     const write = () => {
-      document.cookie = viewportHintCookie(readViewport());
+      document.cookie = viewportHintCookie(getViewport());
     };
     write();
     return subscribe(write);
@@ -80,10 +117,10 @@ export function useViewport(): {
   isDesktop: boolean;
 } {
   const provided = useContext(Context);
-  // Without a provider (tests, embeds), read the media queries directly.
+  // Without a provider (tests, embeds, the academy), read the shared store.
   const own = useSyncExternalStore(
     provided ? noSubscription : subscribe,
-    provided ? () => provided : readViewport,
+    provided ? () => provided : getViewport,
     () => provided ?? "desktop"
   );
   const viewport = provided ?? own;
