@@ -38,7 +38,7 @@ export const ID_REF_COLUMNS: Partial<Record<string, readonly string[]>> = {
   approvalRequest: ["documentId"],
   approvalRule: ["approverGroupIds"],
   changeOrder: ["requiredActionIds", "sourceId"],
-  costLedger: ["appliesToCostLedgerId", "documentId"],
+  costLedger: ["appliesToCostLedgerId", "documentId", "externalDocumentId"],
   customerContractInvoice: ["salesInvoiceId"],
   customerContractInvoiceLine: [
     "salesInvoiceLineId",
