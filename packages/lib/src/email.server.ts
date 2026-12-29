@@ -15,6 +15,8 @@ import { isConsoleOperatorEmail } from "@carbon/utils/const";
 import type { Transporter } from "nodemailer";
 import nodemailer from "nodemailer";
 import addressparser from "nodemailer/lib/addressparser";
+import type SMTPTransport from "nodemailer/lib/smtp-transport";
+import { connectOutbound, isCloud } from "./private-address.server";
 
 const log = getLogger("lib", "email");
 
@@ -87,7 +89,7 @@ const getTransporter = (): Transporter | null => {
       "SMTP_* not set — falling back to RESEND_API_KEY via smtp.resend.com; migrate to SMTP_* vars"
     );
   }
-  transporter = settings && createSmtpTransport(settings);
+  transporter = settings && nodemailer.createTransport(smtpOptions(settings));
 
   return transporter;
 };
@@ -148,8 +150,23 @@ export function smtpOptions(config: SmtpTransportConfig) {
   };
 }
 
+const CONNECT_TIMEOUT_MS = 30_000;
+
+/**
+ * The transport of a company's own account. On Cloud it connects only to public
+ * addresses; a self-hosted install's mail server is often inside its network.
+ */
 export function createSmtpTransport(config: SmtpTransportConfig): Transporter {
-  return nodemailer.createTransport(smtpOptions(config));
+  const options: SMTPTransport.Options = smtpOptions(config);
+  if (isCloud) {
+    options.getSocket = (_options, done) => {
+      connectOutbound(config, CONNECT_TIMEOUT_MS).then(
+        (connection) => done(null, { connection }),
+        (error) => done(error, undefined)
+      );
+    };
+  }
+  return nodemailer.createTransport(options);
 }
 
 /** Never throws: a failure is the result's `error`. */
