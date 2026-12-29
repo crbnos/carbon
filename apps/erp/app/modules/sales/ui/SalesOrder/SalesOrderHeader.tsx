@@ -82,6 +82,7 @@ import { path } from "~/utils/path";
 import { CancelSalesOrderModal } from "./CancelSalesOrderModal";
 import SalesOrderToContractModal from "./SalesOrderToContractModal";
 import SalesStatus from "./SalesStatus";
+import ShipDueByModal from "./ShipDueByModal";
 import { useSalesOrder } from "./useSalesOrder";
 
 type SalesOrderConfirmModalProps = {
@@ -235,6 +236,8 @@ const SalesOrderHeader = () => {
       }[];
     }>;
     defaultCc: string[];
+    /** The default "due by" date for a shipment; null with no delivery line. */
+    shipDueBy: string | null;
   }>(path.to.salesOrder(orderId));
 
   if (!routeData?.salesOrder) throw new Error("Failed to load sales order");
@@ -255,7 +258,21 @@ const SalesOrderHeader = () => {
   const confirmDisclosure = useDisclosure();
   const deleteSalesOrderModal = useDisclosure();
   const cancelDisclosure = useDisclosure();
+  const shipDueByDisclosure = useDisclosure();
   const [customers] = useCustomers();
+
+  // A scheduled order ships only the deliveries due by a date, so Ship asks
+  // for the date first.
+  const hasDeliveryLines = (routeData?.lines ?? []).some(
+    (line) => line.deliveryScheduleId
+  );
+  const startShipment = () => {
+    if (hasDeliveryLines) {
+      shipDueByDisclosure.onOpen();
+    } else {
+      ship(routeData.salesOrder);
+    }
+  };
 
   // A contract takes Service lines no invoice has touched.
   const contractEligibleLines = useMemo(
@@ -563,9 +580,7 @@ const SalesOrderHeader = () => {
                                     routeData?.salesOrder?.status ?? ""
                                   )
                                 }
-                                onClick={() => {
-                                  ship(routeData?.salesOrder);
-                                }}
+                                onClick={startShipment}
                               >
                                 <DropdownMenuIcon icon={<LuCirclePlus />} />
                                 <Trans>New Shipment</Trans>
@@ -595,9 +610,7 @@ const SalesOrderHeader = () => {
                             leftIcon={<LuTruck />}
                             isDisabled={!isShipStep}
                             variant={isShipStep ? "primary" : "secondary"}
-                            onClick={() => {
-                              ship(routeData?.salesOrder);
-                            }}
+                            onClick={startShipment}
                           >
                             <Trans>Ship</Trans>
                           </Button>
@@ -727,6 +740,12 @@ const SalesOrderHeader = () => {
         salesOrder={routeData?.salesOrder}
         onClose={confirmDisclosure.onClose}
         defaultCc={routeData?.defaultCc ?? []}
+      />
+      <ShipDueByModal
+        open={shipDueByDisclosure.isOpen}
+        salesOrder={routeData.salesOrder}
+        defaultDueBy={routeData?.shipDueBy ?? null}
+        onClose={shipDueByDisclosure.onClose}
       />
       <CancelSalesOrderModal
         orderId={orderId}
