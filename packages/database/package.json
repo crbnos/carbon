@@ -32,6 +32,7 @@
     "./supersession-pick": "./src/supersession-pick.ts",
     "./account-import": "./src/account-import.ts",
     "./account-import-reads": "./src/account-import-reads.ts",
+    "./migration-batch": "./src/migration-batch.ts",
     "./strict-backflush": "./src/strict-backflush.ts",
     "./supplier-part-price": "./src/supplier-part-price.ts",
     "./contract-schedule": "./src/contract-schedule.ts",

@@ -70,6 +70,7 @@ import { path } from "~/utils/path";
 import {
   type CreatableLookup,
   creatableLookups,
+  importMasterDataBatchValidator,
   importPermissions,
   importSchemas,
   assignableTables,
@@ -1568,5 +1569,66 @@ export const getEnforcementRuleAssignmentCounts = defineServiceFn({
         payload(ctx, input.ruleIds).build()
       )
     );
+  }
+});
+
+/**
+ * Preview or commit a source-independent master data migration batch.
+ *
+ * @remarks
+ * Source-agnostic batch staging for master data (`dimension`, `dimensionValue`,
+ * `taxCode`, `paymentTerm`, `unitOfMeasure`, `itemPostingGroup`, `location`,
+ * `storageUnit`, `customer`, `supplier`, and `item`). Accepts 1 to 500 rows
+ * (up to 1 MiB). Destination tenancy always comes from the caller's authorized
+ * company; source tenants are isolated in `externalIntegrationMapping` under
+ * `migration:<sourceSystem>:<sourceCompanyId>`.
+ *
+ * Set `dryRun: true` for a side-effect-free preview returning row dispositions
+ * (`create`, `skip`, `update`, `conflict`, `error`), projected totals, and an
+ * HMAC `confirmationToken`. Set `dryRun: false` to commit atomically under the
+ * company settings lock and per-entity advisory lock, writing records,
+ * provenance digests, and a durable batch checkpoint in one transaction while
+ * suppressing outbound webhook/sync delivery and retaining audit events.
+ * Identical replays return `status: "unchanged"` with zero duplicate writes.
+ * Conflicting payloads at the same `(source, entityType, externalId,
+ * sourceRevision)` are refused with `MigrationPayloadConflict`; stale preview
+ * tokens are refused with `StaleConfirmation`; missing dependencies are refused
+ * with `MigrationDependencyMissing`.
+ *
+ * Needs Edit on the page that owns `entityType` (`accounting.dimensions`,
+ * `accounting.taxCodes`, `accounting.paymentTerms`, `parts.units`,
+ * `parts.itemGroups` or `accounting.defaultAccounts`, `resources.locations`,
+ * `inventory.storageUnits` or `parts.parts`, `sales.customers`,
+ * `purchasing.suppliers`, or each item row's item-type page). API keys require
+ * the same page grants (`refuseKeyWithout`).
+ *
+ * @param sourceSystem - Source ERP slug (letters, digits, `.`, `_`, `-`).
+ * @param sourceCompanyId - Source ERP company id preserved verbatim as text.
+ * @param snapshotId - Frozen source snapshot identifier.
+ * @param batchId - Optional batch identifier for checkpoint correlation.
+ * @param sourceRevision - Optional batch-level source revision (defaults to `"1"`).
+ * @param extractedAt - Optional ISO extraction timestamp from the source snapshot.
+ * @param entityType - Master data entity type for all rows in this batch.
+ * @param dryRun - True for side-effect-free preview; false for atomic commit.
+ * @param confirmationToken - Optional HMAC preview token checked under lock.
+ * @param updateOnNewRevision - False by default; true permits updates when `sourceRevision` advances.
+ * @param rows - 1 to 500 master data row envelopes to preview or commit.
+ *
+ * @mcp
+ */
+export const importMasterDataBatch = defineServiceFn({
+  input: importMasterDataBatchValidator,
+  permission: "employee",
+
+  async run(ctx, input) {
+    const requiredGate = service.masterDataBatchPermissionGate(
+      input.entityType,
+      input.rows
+    );
+    const refusedKey = service.refuseKeyWithout(ctx, requiredGate);
+    if (refusedKey) return refusedKey;
+    const lacking = ctx.lacks(requiredGate);
+    if (lacking) return lacking;
+    return service.stageMasterDataBatch(ctx, input);
   }
 });
