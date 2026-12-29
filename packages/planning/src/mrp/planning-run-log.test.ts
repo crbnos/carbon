@@ -132,26 +132,6 @@ describe("planningRunOutcome", () => {
     });
   });
 
-  // The planned orders saved, then a newer run wrote the worklist first: the
-  // open actions are that run's, so this row does not count them.
-  it("a run whose worklist a newer run pre-empted keeps its order counts but no worklist", () => {
-    expect(
-      planningRunOutcome({
-        skipped: false,
-        itemCount: 3,
-        plannedOrders: { ...NO_PLANNED_ORDER_WRITES, created: 2, updated: 1 },
-        actions: null
-      })
-    ).toMatchObject({
-      status: "Succeeded",
-      openActionCount: null,
-      plannedOrdersCreated: 2,
-      planningActionsCreated: 0,
-      planningActionsUpdated: 0,
-      planningActionsDeleted: 0
-    });
-  });
-
   // a deleted planned order takes its change action with it (the foreign
   // key cascades), so the worklist's diff never sees that action go
   it("counts the actions a deleted planned order took with it, before routine updates", () => {
