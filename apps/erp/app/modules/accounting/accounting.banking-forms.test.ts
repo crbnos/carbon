@@ -3,7 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { expect, it } from "vitest";
-import { bankStatementFormValidator } from "./accounting.models";
+import {
+  bankBalanceCorrectionFormValidator,
+  bankStatementFormValidator
+} from "./accounting.models";
 
 it("previews a bank statement but requires the reviewer to confirm before import", () => {
   const statement = {
@@ -20,4 +23,22 @@ it("previews a bank statement but requires the reviewer to confirm before import
   expect(
     bankStatementFormValidator.parse({ ...commit, reviewed: "on" })
   ).toMatchObject(commit);
+});
+
+it("tells the reviewer what is missing from a balance correction", () => {
+  const result = bankBalanceCorrectionFormValidator.safeParse({
+    bankAccountId: "checking",
+    expectedEndingStatementBalance: "120.00",
+    endingStatementBalance: "",
+    statementReference: " ",
+    reason: ""
+  });
+  expect(result.error?.issues).toMatchObject([
+    {
+      path: ["endingStatementBalance"],
+      message: "Enter the corrected ending balance."
+    },
+    { path: ["statementReference"], message: "Enter the statement reference." },
+    { path: ["reason"], message: "Enter the reason for the correction." }
+  ]);
 });

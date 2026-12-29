@@ -159,15 +159,25 @@ export const bankReconciliationInput = z.object({
 export const bankBalanceCorrectionInput = bankReconciliationInput.extend({
   expectedEndingStatementBalance: z.number(),
   endingStatementBalance: z.number(),
-  statementReference: z.string().trim().min(1).max(200),
-  reason: z.string().trim().min(1).max(500)
+  statementReference: z
+    .string()
+    .trim()
+    .min(1, "Enter the statement reference.")
+    .max(200, "Use up to 200 characters for the statement reference."),
+  reason: z
+    .string()
+    .trim()
+    .min(1, "Enter the reason for the correction.")
+    .max(500, "Use up to 500 characters for the reason.")
 });
 
 export const bankBalanceCorrectionFormValidator = bankBalanceCorrectionInput
   .omit({ id: true })
   .extend({
     expectedEndingStatementBalance: zfd.numeric(z.number()),
-    endingStatementBalance: zfd.numeric(z.number())
+    endingStatementBalance: zfd.numeric(
+      z.number({ error: "Enter the corrected ending balance." })
+    )
   });
 
 // An opening selection has to explain the entire difference in one operation.

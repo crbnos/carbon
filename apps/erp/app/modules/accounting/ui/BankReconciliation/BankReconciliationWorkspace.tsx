@@ -336,6 +336,7 @@ function BalanceCorrectionForm({
       <ModalFooter>
         <Submit
           isDisabled={
+            fetcher.isPending ||
             !permissions.has(Permissions.Accounting.BankReconciliation.Full)
           }
         >
@@ -656,7 +657,14 @@ export default function BankReconciliationWorkspace({
           if (!next) setCorrecting(null);
         }}
       >
-        <ModalContent>
+        <ModalContent
+          onOpenAutoFocus={(event) => {
+            // The menu returns focus as it closes. Do not blur and validate
+            // the empty amount before the reviewer enters the dialog.
+            event.preventDefault();
+            (event.currentTarget as HTMLElement).focus();
+          }}
+        >
           <BalanceCorrectionForm
             bank={bank}
             reconciliation={reconciliation}
