@@ -1605,7 +1605,7 @@ describe("HTTP /api/v1 bulk migration & sub-ledger APIs", () => {
     expect(conflict.status).toBe(409);
     expect(conflict.json.data?.code).toBe("MigrationPayloadConflict");
 
-    // Activate cutover and confirm post-cutover refusal
+    // Activate cutover with preserved historical cost layers and confirm post-cutover refusal
     await seedBalancedOpeningTrialBalance(f.company, [
       { accountId: f.company.account("inventory"), debit: 2100, credit: 0 }
     ]);
@@ -1616,7 +1616,8 @@ describe("HTTP /api/v1 bulk migration & sub-ledger APIs", () => {
         {
           type: "activate",
           cutoverDate: f.dates.cutoverDate,
-          confirmation: f.company.companyName
+          confirmation: f.company.companyName,
+          preservePreCutoverLayers: true
         },
         activateAccounting
       )
@@ -2010,7 +2011,8 @@ describe("HTTP /api/v1 bulk migration & sub-ledger APIs", () => {
         {
           type: "activate",
           cutoverDate: f.dates.cutoverDate,
-          confirmation: f.company.companyName
+          confirmation: f.company.companyName,
+          preservePreCutoverLayers: true
         },
         activateAccounting
       )
