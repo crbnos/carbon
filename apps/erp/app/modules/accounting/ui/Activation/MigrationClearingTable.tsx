@@ -3,13 +3,18 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
+  type ControlAccountAssertion,
   isMigrationClearingZero,
   type JournalLineDocumentType,
   type MigrationClearingRow,
   type OpenItemType
 } from "@carbon/database/accounting-cutover";
+import { equals } from "@carbon/database/precision";
 import { useAction } from "@carbon/query";
 import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
   Button,
   cn,
   IconButton,
@@ -23,7 +28,7 @@ import {
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
-import { LuChevronDown, LuChevronRight } from "react-icons/lu";
+import { LuChevronDown, LuChevronRight, LuTriangleAlert } from "react-icons/lu";
 import { Link } from "react-router";
 import Money from "~/components/Money";
 import { usePermissions, useBaseCurrency } from "~/hooks";
@@ -64,13 +69,19 @@ export default function MigrationClearingTable({
   rows,
   total,
   items,
-  ignoredItems
+  ignoredItems,
+  blockers = [],
+  unreviewedCarbonBridge = false,
+  staleCarbonBridge = false
 }: {
   cutoverDate: string;
   rows: MigrationClearingRow[];
   total: number;
   items: MigrationClearingItem[];
   ignoredItems: MigrationClearingItem[];
+  blockers?: ControlAccountAssertion[];
+  unreviewedCarbonBridge?: boolean;
+  staleCarbonBridge?: boolean;
 }) {
   const { t } = useLingui();
   const baseCurrency = useBaseCurrency();
@@ -80,10 +91,16 @@ export default function MigrationClearingTable({
   const action = activationStepPath("trial-balance", cutoverDate);
   const ignore = useAction();
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const blockerAccountIds = new Set(
+    blockers.map((blocker) => blocker.accountId)
+  );
 
   // A control account with nothing on either side tells the reader nothing.
   const shown = rows.filter(
-    (row) => row.trialBalance !== 0 || row.carbon !== 0
+    (row) =>
+      row.trialBalance !== 0 ||
+      row.carbon !== 0 ||
+      blockerAccountIds.has(row.accountId)
   );
   const itemsByAccount = new Map<string, MigrationClearingItem[]>();
   for (const item of items) {
@@ -117,6 +134,68 @@ export default function MigrationClearingTable({
 
   return (
     <div className="flex w-full flex-col gap-8">
+      {blockers.length > 0 && (
+        <Alert variant="destructive">
+          <LuTriangleAlert className="h-4 w-4" />
+          <AlertTitle>
+            <Trans>Control accounts must reconcile individually</Trans>
+          </AlertTitle>
+          <AlertDescription className="flex flex-col gap-2">
+            {unreviewedCarbonBridge && (
+              <p>
+                <Trans>
+                  Your original source trial balance assertion is preserved.
+                  Reconcile the source balances or record a reviewed bridge
+                  before enabling accounting.
+                </Trans>
+              </p>
+            )}
+            {staleCarbonBridge && (
+              <p>
+                <Trans>
+                  The reviewed bridge is stale because opening balances changed
+                  after approval.
+                </Trans>
+              </p>
+            )}
+            <ul className="list-disc pl-4">
+              {blockers.map((blocker) => {
+                const label = accountLabel(accountsById, blocker.accountId);
+                return (
+                  <li key={blocker.accountId}>
+                    {blocker.status === "missing-assertion" ? (
+                      <Trans>
+                        {label}: missing trial balance assertion, Carbon{" "}
+                        <Money value={blocker.carbon} currency={baseCurrency} />
+                        , difference{" "}
+                        <Money
+                          value={blocker.settlementDifference}
+                          currency={baseCurrency}
+                        />
+                      </Trans>
+                    ) : (
+                      <Trans>
+                        {label}: asserted{" "}
+                        <Money
+                          value={blocker.trialBalance}
+                          currency={baseCurrency}
+                        />
+                        , Carbon{" "}
+                        <Money value={blocker.carbon} currency={baseCurrency} />
+                        , difference{" "}
+                        <Money
+                          value={blocker.settlementDifference}
+                          currency={baseCurrency}
+                        />
+                      </Trans>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </AlertDescription>
+        </Alert>
+      )}
       <Table>
         <Thead>
           <Tr>
@@ -178,7 +257,8 @@ export default function MigrationClearingTable({
                   <Td
                     className={cn(
                       "text-right tabular-nums",
-                      !isMigrationClearingZero(row.difference) &&
+                      (!equals(row.difference, 0) ||
+                        blockerAccountIds.has(row.accountId)) &&
                         "text-destructive"
                     )}
                   >

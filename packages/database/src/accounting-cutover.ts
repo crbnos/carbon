@@ -8,6 +8,7 @@
 // the enable transaction feeds these and writes what they return.
 
 import { parseDate } from "@internationalized/date";
+import { assertCurrencyDecimals } from "./accounting-currency";
 import { isBeforeCutover } from "./accounting-cutover-dates";
 import {
   type CostingMethod,
@@ -325,7 +326,58 @@ export type BankOpeningTieOutResult = {
   balanced: boolean;
 };
 
-type BankOpening = BankOpeningAccount & {
+function normalizeZero(value: number): number {
+  return value === 0 ? 0 : value;
+}
+
+export type ControlAccountSources = {
+  defaultAccountIds: Iterable<string | null | undefined>;
+  fixedAssetClassAccountIds?: Iterable<string | null | undefined>;
+  itemAccountIds?: Iterable<string | null | undefined>;
+  importedControlAccountIds?: Iterable<string | null | undefined>;
+};
+
+/**
+ * Builds the complete control account set from account defaults, fixed asset
+ * class mappings, open/inventory item accounts, and imported control mappings.
+ */
+export function collectControlAccountIds(
+  sources: ControlAccountSources
+): Set<string> {
+  const ids = new Set<string>();
+  for (const group of [
+    sources.defaultAccountIds,
+    sources.fixedAssetClassAccountIds ?? [],
+    sources.itemAccountIds ?? [],
+    sources.importedControlAccountIds ?? []
+  ]) {
+    for (const id of group) {
+      if (id) ids.add(id);
+    }
+  }
+  return ids;
+}
+
+/**
+ * Debit-signed difference between an asserted source balance and Carbon's
+ * supporting open-item balance, evaluated at settlement/currency precision.
+ * Any single minor-unit miss (e.g. $0.01 in USD, 1 in JPY, 0.001 in KWD) is
+ * nonzero and never masked by `MIGRATION_CLEARING_TOLERANCE`.
+ */
+export function controlAccountDifferenceAtScale(
+  trialBalance: number,
+  carbon: number,
+  currencyDecimals: number = SCALE
+): number {
+  assertCurrencyDecimals(currencyDecimals);
+  const assertedAtScale = openingTotal([trialBalance], currencyDecimals);
+  const carbonAtScale = openingTotal([carbon], currencyDecimals);
+  return normalizeZero(
+    openingTotal([assertedAtScale, -carbonAtScale], currencyDecimals)
+  );
+}
+
+export type BankOpening = BankOpeningAccount & {
   baseCurrencyCode: string;
   cutoverDate: string;
   openingStatementDate: string;
@@ -337,14 +389,15 @@ type BankOpening = BankOpeningAccount & {
 
 /**
  * The adjusted statement must agree with the ledger.
- * @param currencyDecimals - Use settlement precision for existing postings. The
- * opening journal replaces trial balance lines, so it keeps ledger precision.
+ * @param currencyDecimals - Settlement precision (`currency.decimalPlaces`).
+ * Defaults to internal ledger precision (`SCALE`) when omitted.
  * @throws If the statement or any staged item is invalid for this bank opening.
  */
 export function validateBankOpeningTieOut(
   args: BankOpening,
   currencyDecimals = SCALE
 ): BankOpeningTieOutResult {
+  assertCurrencyDecimals(currencyDecimals);
   if (args.openingStatementDate !== dayBeforeCutover(args.cutoverDate)) {
     throw new Error("The opening statement must end the day before cutover");
   }
@@ -390,12 +443,16 @@ export function validateBankOpeningTieOut(
   }
 
   const sum = (values: number[]) => openingTotal(values, currencyDecimals);
-  const openingStatementBalance = sum([args.openingStatementBalance]);
-  const unclearedTotal = sum(amounts);
+  const openingStatementBalance = normalizeZero(
+    sum([args.openingStatementBalance])
+  );
+  const unclearedTotal = normalizeZero(sum(amounts));
   // A check for half a minor unit rounds differently on its own than as part of a positive balance.
-  const impliedBookBalance = sum([args.openingStatementBalance, ...amounts]);
-  const glBookBalance = sum([args.glBookBalance]);
-  const variance = sum([impliedBookBalance, -glBookBalance]);
+  const impliedBookBalance = normalizeZero(
+    sum([args.openingStatementBalance, ...amounts])
+  );
+  const glBookBalance = normalizeZero(sum([args.glBookBalance]));
+  const variance = normalizeZero(sum([impliedBookBalance, -glBookBalance]));
 
   return {
     bankAccountId: args.bankAccountId,
@@ -412,18 +469,25 @@ export function validateBankOpeningTieOut(
 /**
  * Split the opening journal into the statement balance and one line per outstanding check or deposit.
  * Only lines linked to outstanding items can match a later statement.
+ * @param currencyDecimals - Must match the settlement precision passed to preview/validation.
  * @throws If the bank opening does not reconcile to its GL account.
  */
-export function buildBankOpeningOpenItems(args: BankOpening): OpenItem[] {
-  const tieOut = validateBankOpeningTieOut(args);
+export function buildBankOpeningOpenItems(
+  args: BankOpening,
+  currencyDecimals = SCALE
+): OpenItem[] {
+  const tieOut = validateBankOpeningTieOut(args, currencyDecimals);
   if (!tieOut.balanced) {
     throw new Error(
       `Bank opening for ${args.bankAccountId} differs from the ledger by ${tieOut.variance}`
     );
   }
   const items: OpenItem[] = [];
-  const statementNatural = round(
-    debitSigned(args.glAccountClass, args.openingStatementBalance)
+  const statementNatural = normalizeZero(
+    round(
+      debitSigned(args.glAccountClass, args.openingStatementBalance),
+      currencyDecimals
+    )
   );
   if (Math.abs(statementNatural) > EPSILON) {
     items.push({
@@ -441,7 +505,9 @@ export function buildBankOpeningOpenItems(args: BankOpening): OpenItem[] {
   }
 
   for (const item of args.unclearedItems) {
-    const natural = round(debitSigned(args.glAccountClass, item.amount));
+    const natural = normalizeZero(
+      round(debitSigned(args.glAccountClass, item.amount), currencyDecimals)
+    );
     if (Math.abs(natural) <= EPSILON) continue;
     const labelParts = [item.description.trim()];
     if (item.checkNumber?.trim()) {
@@ -477,6 +543,22 @@ export type MigrationClearingRow = {
   difference: number;
 };
 
+export type ControlAccountAssertionStatus =
+  | "matched"
+  | "mismatch"
+  | "missing-assertion"
+  | "explicit-zero-mismatch";
+
+export type ControlAccountAssertion = MigrationClearingRow & {
+  /** True when the source trial balance explicitly carried a row for this account (including explicit zero). */
+  hasSourceAssertion: boolean;
+  /** Debit-signed balance asserted in the source trial balance, or null when omitted. */
+  assertedSourceBalance: number | null;
+  /** Debit-signed difference evaluated at settlement/currency precision. */
+  settlementDifference: number;
+  status: ControlAccountAssertionStatus;
+};
+
 /**
  * Migration Clearing per control account, and its total. The total is the
  * debit-signed balance Migration Clearing ends at after the opening journal:
@@ -510,13 +592,15 @@ export function migrationClearingByAccount(
   }
 
   const rows = [...controlAccountIds].map((accountId) => {
-    const trialBalanceAmount = round(asserted.get(accountId) ?? 0);
-    const carbonAmount = round(carbon.get(accountId) ?? 0);
+    const trialBalanceAmount = normalizeZero(
+      round(asserted.get(accountId) ?? 0)
+    );
+    const carbonAmount = normalizeZero(round(carbon.get(accountId) ?? 0));
     return {
       accountId,
       trialBalance: trialBalanceAmount,
       carbon: carbonAmount,
-      difference: round(trialBalanceAmount - carbonAmount)
+      difference: normalizeZero(round(trialBalanceAmount - carbonAmount))
     };
   });
 
@@ -527,16 +611,137 @@ export function migrationClearingByAccount(
   return { rows, total: total === 0 ? 0 : total };
 }
 
-/** Required control balances reconcile independently of offsetting differences. */
+/**
+ * Evaluates every control account independently at settlement precision,
+ * preserving the distinction between missing assertions and explicit zero
+ * assertions, and never letting opposite-sign control differences cancel out.
+ */
+export function evaluateControlAccountAssertions(
+  items: readonly OpenItem[],
+  sourceTrialBalance: readonly TrialBalanceLine[],
+  controlAccountIds: ReadonlySet<string>,
+  requiredAccountIds: ReadonlySet<string> = controlAccountIds,
+  currencyDecimals: number = SCALE
+): {
+  assertions: ControlAccountAssertion[];
+  blockers: ControlAccountAssertion[];
+} {
+  assertCurrencyDecimals(currencyDecimals);
+  const carbon = new Map<string, number>();
+  for (const item of items) {
+    carbon.set(
+      item.accountId,
+      (carbon.get(item.accountId) ?? 0) +
+        debitSigned(item.accountClass, item.amount)
+    );
+  }
+  const asserted = new Map<string, number>();
+  const assertedAccountIds = new Set<string>();
+  for (const row of sourceTrialBalance) {
+    if (!controlAccountIds.has(row.accountId)) continue;
+    assertedAccountIds.add(row.accountId);
+    asserted.set(
+      row.accountId,
+      (asserted.get(row.accountId) ?? 0) + netDebit(row)
+    );
+  }
+
+  const assertions: ControlAccountAssertion[] = [...controlAccountIds].map(
+    (accountId) => {
+      const hasSourceAssertion = assertedAccountIds.has(accountId);
+      const assertedSourceBalance = hasSourceAssertion
+        ? normalizeZero(round(asserted.get(accountId) ?? 0))
+        : null;
+      const trialBalanceAmount = assertedSourceBalance ?? 0;
+      const carbonAmount = normalizeZero(round(carbon.get(accountId) ?? 0));
+      const difference = normalizeZero(
+        round(trialBalanceAmount - carbonAmount)
+      );
+      const settlementDifference = controlAccountDifferenceAtScale(
+        trialBalanceAmount,
+        carbonAmount,
+        currencyDecimals
+      );
+      let status: ControlAccountAssertionStatus;
+      if (equals(settlementDifference, 0)) {
+        status = "matched";
+      } else if (!hasSourceAssertion) {
+        status = "missing-assertion";
+      } else if (equals(assertedSourceBalance ?? 0, 0)) {
+        status = "explicit-zero-mismatch";
+      } else {
+        status = "mismatch";
+      }
+      return {
+        accountId,
+        trialBalance: trialBalanceAmount,
+        carbon: carbonAmount,
+        difference,
+        hasSourceAssertion,
+        assertedSourceBalance,
+        settlementDifference,
+        status
+      };
+    }
+  );
+
+  const blockers = assertions.filter(
+    (row) => requiredAccountIds.has(row.accountId) && row.status !== "matched"
+  );
+  return { assertions, blockers };
+}
+
+/**
+ * Required control balances reconcile independently of offsetting differences
+ * and at settlement precision (a single minor-unit miss blocks).
+ */
 export function migrationReconciliationBlockers(
   rows: MigrationClearingRow[],
-  requiredAccountIds: ReadonlySet<string>
+  requiredAccountIds: ReadonlySet<string>,
+  currencyDecimals: number = SCALE
 ): MigrationClearingRow[] {
-  return rows.filter(
-    (row) =>
-      requiredAccountIds.has(row.accountId) &&
-      !isMigrationClearingZero(row.difference)
-  );
+  assertCurrencyDecimals(currencyDecimals);
+  return rows.filter((row) => {
+    if (!requiredAccountIds.has(row.accountId)) return false;
+    const diff = controlAccountDifferenceAtScale(
+      row.trialBalance,
+      row.carbon,
+      currencyDecimals
+    );
+    return !equals(diff, 0);
+  });
+}
+
+/**
+ * Formats an account-specific refusal message detailing each unreconciled
+ * control account's asserted balance, Carbon supporting balance, and difference.
+ */
+export function formatControlReconciliationError(
+  blockers: readonly Pick<
+    ControlAccountAssertion,
+    "accountId" | "trialBalance" | "carbon" | "settlementDifference" | "status"
+  >[],
+  options?: {
+    accountLabels?: ReadonlyMap<string, string>;
+    unreviewedBridge?: boolean;
+    staleBridge?: boolean;
+  }
+): string {
+  const details = blockers.map((blocker) => {
+    const label =
+      options?.accountLabels?.get(blocker.accountId) ?? blocker.accountId;
+    const assertedText =
+      blocker.status === "missing-assertion"
+        ? "missing assertion"
+        : `asserted ${blocker.trialBalance}`;
+    return `${label} (${assertedText}, Carbon ${blocker.carbon}, difference ${blocker.settlementDifference})`;
+  });
+  const suffix = options?.staleBridge
+    ? " The reviewed trial balance bridge is stale because opening balances changed."
+    : options?.unreviewedBridge
+      ? " Adopting Carbon balances requires a reviewed bridge or reconciling the source trial balance."
+      : "";
+  return `Reconcile control accounts on the trial balance before setting up accounting: ${details.join("; ")}.${suffix}`;
 }
 
 /**

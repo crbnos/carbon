@@ -96,22 +96,37 @@ test("offsetting control differences cannot hide an unrecorded supplier advance 
   });
   const clearing = await getMigrationClearing(db, args);
   expect(clearing.total).toBe(0);
-  expect(clearing.reconciliationBlockers).toEqual([
-    {
-      accountId: company.account("fixed-assets"),
-      trialBalance: 100,
-      carbon: 0,
-      difference: 100
-    }
-  ]);
+  expect(clearing.reconciliationBlockers).toEqual(
+    expect.arrayContaining([
+      {
+        accountId: company.account("fixed-assets"),
+        trialBalance: 100,
+        carbon: 0,
+        difference: 100
+      },
+      {
+        accountId: company.account("payables"),
+        trialBalance: -100,
+        carbon: 0,
+        difference: -100
+      }
+    ])
+  );
+  expect(clearing.reconciliationBlockers).toHaveLength(2);
   const refused = await invokePosting(
     handlesOf(company.ctx),
     "activate-accounting",
     { ...args, confirmation: company.companyName },
     activateAccounting
   );
-  expect(refused.error?.message).toBe(
-    "Reconcile supplier prepayments on the trial balance before setting up accounting."
+  expect(refused.error?.message).toContain(
+    "Reconcile control accounts on the trial balance before setting up accounting:"
+  );
+  expect(refused.error?.message).toContain(
+    "asserted 100, Carbon 0, difference 100"
+  );
+  expect(refused.error?.message).toContain(
+    "asserted -100, Carbon 0, difference -100"
   );
   expect(
     await db

@@ -24526,87 +24526,413 @@ export type ActivateAccountingResult = {
 
 const OPENING_JOURNAL_DESCRIPTION = "Opening Balance";
 
-// Replace just the bank's trial balance line with the same total in detail.
-// Migration Clearing and the control accounts keep their original totals.
+export type BankOpeningValidationBlocker = {
+  bankAccountId: string;
+  bankAccountName: string;
+  glAccountId: string;
+  reason: string;
+  openingStatementBalance: number;
+  unclearedTotal: number;
+  impliedBookBalance: number;
+  glBookBalance: number;
+  variance: number;
+};
+
+export type BankOpeningValidationResult = {
+  /** Opening statement and staged uncleared items for every valid register. */
+  items: OpenItem[];
+  /** GL account IDs whose trial balance lines are replaced by `items`. */
+  replacedGlAccountIds: string[];
+  /** Exact count of staged `accountingCutoverBankItem` rows to link on activation. */
+  stagedItemCount: number;
+  /** Every register that failed opening validation. */
+  blockers: BankOpeningValidationBlocker[];
+  /** Combined refusal message, or null when every register reconciles. */
+  errorMessage: string | null;
+};
+
+// Lock scoped bank registers by ID before loading staged items in a second
+// bounded query. Never lock the nullable side of an outer join, and validate
+// every register with an opening statement or GL exposure (including zero
+// outstanding items).
 async function getBankOpeningItems(
   db: Db,
-  companyId: string,
-  cutoverDate: string,
-  clearing: Awaited<ReturnType<typeof getMigrationClearing>>
-) {
-  const rows = await db
-    .selectFrom("accountingCutoverBankItem as i")
-    .innerJoin("bankAccount as b", (join) =>
-      join
-        .onRef("b.companyId", "=", "i.companyId")
-        .onRef("b.id", "=", "i.bankAccountId")
-    )
-    .innerJoin("company as c", "c.id", "i.companyId")
-    .innerJoin("account as a", (join) =>
-      join
-        .onRef("a.companyGroupId", "=", "c.companyGroupId")
-        .onRef("a.id", "=", "b.glAccountId")
-    )
+  {
+    companyId,
+    cutoverDate,
+    clearing,
+    lockRegisters = false
+  }: {
+    companyId: string;
+    cutoverDate: string;
+    clearing: Awaited<ReturnType<typeof getMigrationClearing>>;
+    lockRegisters?: boolean;
+  }
+): Promise<BankOpeningValidationResult> {
+  let registerQuery = db
+    .selectFrom("bankAccount")
     .select([
-      "i.id",
-      "i.companyId",
-      "i.bankAccountId",
-      "i.amount",
-      "i.transactionDate",
-      "i.description",
-      "i.checkNumber",
-      "i.reference",
-      "b.glAccountId",
-      "b.currencyCode",
-      "b.openingStatementDate",
-      "b.openingStatementBalance",
-      "b.active",
-      "a.class",
-      "c.baseCurrencyCode"
+      "id",
+      "name",
+      "glAccountId",
+      "currencyCode",
+      "openingStatementDate",
+      "openingStatementBalance",
+      "active"
     ])
-    .where("i.companyId", "=", companyId)
-    .forShare()
-    .execute();
+    .where("companyId", "=", companyId)
+    .orderBy("id");
+  if (lockRegisters) {
+    registerQuery = registerQuery.forUpdate();
+  }
+  const registers = await registerQuery.execute();
+  if (registers.length === 0) {
+    return {
+      items: [],
+      replacedGlAccountIds: [],
+      stagedItemCount: 0,
+      blockers: [],
+      errorMessage: null
+    };
+  }
+
+  const company = await db
+    .selectFrom("company")
+    .select(["companyGroupId", "baseCurrencyCode"])
+    .where("id", "=", companyId)
+    .executeTakeFirst();
+  if (!company?.companyGroupId) {
+    throw new NotFoundError({ message: "Company not found" });
+  }
+
+  const registerIds = registers.map((register) => register.id);
+  const stagedRows: Array<{
+    id: string;
+    companyId: string;
+    bankAccountId: string;
+    amount: number;
+    transactionDate: string;
+    description: string;
+    checkNumber: string | null;
+    reference: string | null;
+    journalLineId: string | null;
+  }> = [];
+  for (const ids of chunkArray(registerIds, 100)) {
+    const batch = await db
+      .selectFrom("accountingCutoverBankItem")
+      .select([
+        "id",
+        "companyId",
+        "bankAccountId",
+        "amount",
+        "transactionDate",
+        "description",
+        "checkNumber",
+        "reference",
+        "journalLineId"
+      ])
+      .where("companyId", "=", companyId)
+      .where("bankAccountId", "in", ids)
+      .orderBy("bankAccountId")
+      .orderBy("transactionDate")
+      .orderBy("id")
+      .execute();
+    stagedRows.push(...batch);
+  }
+
+  const glAccountIds = [...new Set(registers.map((r) => r.glAccountId))];
+  const accountRows: Array<{
+    id: string;
+    name: string;
+    class: string | null;
+    accountType: string | null;
+    active: boolean;
+    isGroup: boolean;
+  }> = [];
+  for (const ids of chunkArray(glAccountIds, 100)) {
+    const batch = await db
+      .selectFrom("account")
+      .select(["id", "name", "class", "accountType", "active", "isGroup"])
+      .where("companyGroupId", "=", company.companyGroupId)
+      .where("id", "in", ids)
+      .execute();
+    accountRows.push(...batch);
+  }
+  const accountsById = new Map(accountRows.map((row) => [row.id, row]));
+
+  const currencyCodes = [
+    ...new Set(
+      [
+        company.baseCurrencyCode,
+        ...registers.map((register) => register.currencyCode)
+      ].filter((code): code is string => Boolean(code))
+    )
+  ];
+  const currencyRows =
+    currencyCodes.length > 0
+      ? await db
+          .selectFrom("currency")
+          .select(["code", "decimalPlaces", "active"])
+          .where("companyGroupId", "=", company.companyGroupId)
+          .where("code", "in", currencyCodes)
+          .execute()
+      : [];
+  const currenciesByCode = new Map(currencyRows.map((row) => [row.code, row]));
+
+  const itemsByRegister = Map.groupBy(stagedRows, (row) => row.bankAccountId);
+  const tbBalanceByAccount = new Map<string, number>();
+  for (const line of clearing.trialBalance) {
+    tbBalanceByAccount.set(
+      line.accountId,
+      (tbBalanceByAccount.get(line.accountId) ?? 0) + (line.debit - line.credit)
+    );
+  }
+
   const items: OpenItem[] = [];
-  for (const group of Map.groupBy(rows, (row) => row.bankAccountId).values()) {
-    const bank = group[0]!;
-    const glAccountClass = bank.class;
+  const replacedGlAccountIds: string[] = [];
+  const blockers: BankOpeningValidationBlocker[] = [];
+  let stagedItemCount = 0;
+
+  for (const bank of registers) {
+    const group = itemsByRegister.get(bank.id) ?? [];
+    const openingStatementBalance = Number(bank.openingStatementBalance ?? 0);
+    const glBookBalance = round(tbBalanceByAccount.get(bank.glAccountId) ?? 0);
+    const unclearedRawTotal = round(
+      group.reduce((sum, row) => sum + Number(row.amount), 0)
+    );
+    const hasOpeningDate = Boolean(bank.openingStatementDate);
+    const hasOpeningBalance = !equals(openingStatementBalance, 0);
+    const hasGlExposure = !equals(glBookBalance, 0);
+    const hasStagedItems = group.length > 0;
+
+    const pushBlocker = (
+      reason: string,
+      metrics?: {
+        openingStatementBalance?: number;
+        unclearedTotal?: number;
+        impliedBookBalance?: number;
+        glBookBalance?: number;
+        variance?: number;
+      }
+    ) => {
+      const statement =
+        metrics?.openingStatementBalance ?? openingStatementBalance;
+      const uncleared = metrics?.unclearedTotal ?? unclearedRawTotal;
+      const implied =
+        metrics?.impliedBookBalance ?? round(statement + uncleared);
+      const book = metrics?.glBookBalance ?? glBookBalance;
+      const variance = metrics?.variance ?? round(implied - book);
+      blockers.push({
+        bankAccountId: bank.id,
+        bankAccountName: bank.name,
+        glAccountId: bank.glAccountId,
+        reason,
+        openingStatementBalance: statement,
+        unclearedTotal: uncleared,
+        impliedBookBalance: implied,
+        glBookBalance: book,
+        variance
+      });
+    };
+
+    if (!bank.active) {
+      if (hasGlExposure || hasOpeningBalance || hasStagedItems) {
+        pushBlocker(
+          `Bank register "${bank.name}" (${bank.id}) is inactive with unresolved balances (statement ${openingStatementBalance}, ledger ${glBookBalance}, staged items ${group.length}).`
+        );
+      }
+      continue;
+    }
+
     if (
-      !bank.active ||
-      !bank.openingStatementDate ||
-      !bank.baseCurrencyCode ||
+      !hasOpeningDate &&
+      !hasOpeningBalance &&
+      !hasGlExposure &&
+      !hasStagedItems
+    ) {
+      continue;
+    }
+
+    if (!bank.openingStatementDate) {
+      pushBlocker(
+        `Bank register "${bank.name}" (${bank.id}) is missing an opening statement date for its opening or ledger balance (statement ${openingStatementBalance}, ledger ${glBookBalance}).`
+      );
+      continue;
+    }
+
+    const account = accountsById.get(bank.glAccountId);
+    const glAccountClass = account?.class ?? null;
+    if (
+      !account ||
+      !account.active ||
+      account.isGroup ||
       !isAccountClass(glAccountClass) ||
+      (glAccountClass !== "Asset" && glAccountClass !== "Liability") ||
+      (account.accountType !== null &&
+        !isBankRegisterAccount({
+          class: glAccountClass,
+          accountType: account.accountType as Parameters<
+            typeof isBankRegisterAccount
+          >[0]["accountType"]
+        })) ||
       clearing.controlAccountIds.has(bank.glAccountId)
     ) {
-      throw new ValidationError({
-        message:
-          "Check the register and trial balance account for outstanding bank items."
-      });
-    }
-    const balance = clearing.trialBalance.find(
-      (line) => line.accountId === bank.glAccountId
-    );
-    try {
-      items.push(
-        ...buildBankOpeningOpenItems({
-          ...bank,
-          cutoverDate,
-          glAccountClass,
-          baseCurrencyCode: bank.baseCurrencyCode,
-          openingStatementDate: bank.openingStatementDate,
-          glBookBalance: balance ? balance.debit - balance.credit : 0,
-          unclearedItems: group.map((row) => ({ ...row, glAccountClass }))
-        })
+      pushBlocker(
+        `Bank register "${bank.name}" (${bank.id}) must map to an active non-control Asset (Bank/Cash) or Liability (Credit Card) posting account.`
       );
+      continue;
+    }
+
+    if (group.some((row) => row.journalLineId !== null)) {
+      pushBlocker(
+        `Bank register "${bank.name}" (${bank.id}) has opening items already linked to a journal line.`
+      );
+      continue;
+    }
+
+    if (
+      !company.baseCurrencyCode ||
+      bank.currencyCode !== company.baseCurrencyCode
+    ) {
+      pushBlocker(
+        `Bank register "${bank.name}" (${bank.id}) requires a statement in the GL base currency (${company.baseCurrencyCode ?? "unset"}).`
+      );
+      continue;
+    }
+    const currency = currenciesByCode.get(bank.currencyCode);
+    if (!currency || !currency.active) {
+      pushBlocker(
+        `Bank register "${bank.name}" (${bank.id}) uses an inactive or unconfigured currency (${bank.currencyCode}).`
+      );
+      continue;
+    }
+    const decimals = currency.decimalPlaces;
+
+    if (round(openingStatementBalance, decimals) !== openingStatementBalance) {
+      pushBlocker(
+        `Bank register "${bank.name}" (${bank.id}) opening statement balance (${openingStatementBalance}) exceeds ${bank.currencyCode} precision (${decimals} decimal places).`
+      );
+      continue;
+    }
+    const invalidPrecisionItem = group.find(
+      (row) => round(Number(row.amount), decimals) !== Number(row.amount)
+    );
+    if (invalidPrecisionItem) {
+      pushBlocker(
+        `Bank register "${bank.name}" (${bank.id}) staged item ${invalidPrecisionItem.id} (${invalidPrecisionItem.amount}) exceeds ${bank.currencyCode} precision (${decimals} decimal places).`
+      );
+      continue;
+    }
+    if (round(glBookBalance, decimals) !== glBookBalance) {
+      pushBlocker(
+        `Bank register "${bank.name}" (${bank.id}) trial balance ledger amount (${glBookBalance}) exceeds ${bank.currencyCode} precision (${decimals} decimal places).`
+      );
+      continue;
+    }
+
+    const bankOpeningInput = {
+      companyId,
+      bankAccountId: bank.id,
+      glAccountId: bank.glAccountId,
+      glAccountClass,
+      currencyCode: bank.currencyCode,
+      baseCurrencyCode: company.baseCurrencyCode,
+      cutoverDate,
+      openingStatementDate: bank.openingStatementDate,
+      openingStatementBalance,
+      glBookBalance,
+      unclearedItems: group.map((row) => ({
+        id: row.id,
+        companyId: row.companyId,
+        bankAccountId: row.bankAccountId,
+        glAccountId: bank.glAccountId,
+        glAccountClass,
+        currencyCode: bank.currencyCode,
+        transactionDate: row.transactionDate,
+        amount: Number(row.amount),
+        checkNumber: row.checkNumber,
+        reference: row.reference,
+        description: row.description
+      }))
+    };
+
+    try {
+      const tieOut = validateBankOpeningTieOut(bankOpeningInput, decimals);
+      if (!tieOut.balanced) {
+        pushBlocker(
+          `Bank opening for ${bank.name} (${bank.id}) differs from the ledger by ${tieOut.variance} (statement ${tieOut.openingStatementBalance}, uncleared ${tieOut.unclearedTotal}, implied book ${tieOut.impliedBookBalance}, ledger ${tieOut.glBookBalance}).`,
+          tieOut
+        );
+        continue;
+      }
+      const built = buildBankOpeningOpenItems(bankOpeningInput, decimals);
+      items.push(...built);
+      if (built.length > 0 || hasGlExposure) {
+        replacedGlAccountIds.push(bank.glAccountId);
+      }
+      stagedItemCount += group.length;
     } catch (cause) {
-      throw new ValidationError({
-        message:
-          cause instanceof Error ? cause.message : "Invalid bank opening.",
-        cause
-      });
+      pushBlocker(
+        `${bank.name} (${bank.id}): ${cause instanceof Error ? cause.message : "Invalid bank opening."}`,
+        {
+          openingStatementBalance: round(openingStatementBalance, decimals),
+          unclearedTotal: round(unclearedRawTotal, decimals),
+          impliedBookBalance: round(
+            openingStatementBalance + unclearedRawTotal,
+            decimals
+          ),
+          glBookBalance: round(glBookBalance, decimals),
+          variance: round(
+            openingStatementBalance + unclearedRawTotal - glBookBalance,
+            decimals
+          )
+        }
+      );
     }
   }
-  return { items, count: rows.length };
+
+  return {
+    items,
+    replacedGlAccountIds,
+    stagedItemCount,
+    blockers,
+    errorMessage:
+      blockers.length > 0
+        ? blockers.map((blocker) => blocker.reason).join(" ")
+        : null
+  };
+}
+
+/**
+ * Shared opening control & bank tie-out validation used by both the activation
+ * wizard previews and `activateAccounting` under its settings lock.
+ */
+export async function getActivationOpeningValidation(
+  db: Db,
+  args: {
+    companyId: string;
+    cutoverDate: string;
+    lockRegisters?: boolean;
+  }
+) {
+  const clearing = await getMigrationClearing(db, {
+    companyId: args.companyId,
+    cutoverDate: args.cutoverDate
+  });
+  const bankOpening = await getBankOpeningItems(db, {
+    companyId: args.companyId,
+    cutoverDate: args.cutoverDate,
+    clearing,
+    lockRegisters: args.lockRegisters ?? false
+  });
+  return {
+    clearing,
+    bankOpening,
+    passed:
+      clearing.reconciliationBlockers.length === 0 &&
+      isMigrationClearingZero(clearing.total) &&
+      bankOpening.blockers.length === 0
+  };
 }
 
 export async function activateAccounting(
@@ -24663,10 +24989,15 @@ export async function activateAccounting(
       const readiness = await getActivationReadiness(trx, args);
       const failed = readiness.checks.find((check) => !check.passed);
       if (failed) refuse(failed.detail ?? failed.label);
-      const clearing = await getMigrationClearing(trx, args);
+      const { clearing, bankOpening: bankValidation } =
+        await getActivationOpeningValidation(trx, {
+          ...args,
+          lockRegisters: true
+        });
       if (clearing.reconciliationBlockers.length > 0) {
         refuse(
-          "Reconcile supplier prepayments on the trial balance before setting up accounting."
+          clearing.reconciliationErrorMessage ??
+            "Reconcile control accounts on the trial balance before setting up accounting."
         );
       }
       if (!isMigrationClearingZero(clearing.total)) {
@@ -24677,12 +25008,17 @@ export async function activateAccounting(
       const migrationClearing =
         clearing.migrationClearingAccount ??
         refuse(missingDefaultMessage("migrationClearingAccount"));
-      const bankOpening = await getBankOpeningItems(
-        trx,
-        companyId,
-        cutoverDate,
-        clearing
-      );
+      if (bankValidation.blockers.length > 0) {
+        refuse(
+          bankValidation.errorMessage ??
+            "Check bank opening balances before setting up accounting."
+        );
+      }
+      const bankOpening = {
+        items: bankValidation.items,
+        replacedGlAccountIds: bankValidation.replacedGlAccountIds,
+        count: bankValidation.stagedItemCount
+      };
       const defaults = await trx
         .selectFrom("accountDefault")
         .selectAll()
@@ -24785,6 +25121,7 @@ export async function activateAccounting(
         clearing.trialBalance,
         new Set([
           ...clearing.controlAccountIds,
+          ...bankOpening.replacedGlAccountIds,
           ...bankOpening.items.map((item) => item.accountId)
         ]),
         migrationClearing
@@ -24814,6 +25151,14 @@ export async function activateAccounting(
             status: "Posted",
             postedAt: now,
             postedBy: userId,
+            ...(clearing.openingTrialBalanceMeta
+              ? {
+                  customFields: toJson({
+                    openingTrialBalanceAssertion:
+                      clearing.openingTrialBalanceMeta
+                  })
+                }
+              : {}),
             companyId,
             createdBy: userId
           })
@@ -24843,7 +25188,10 @@ export async function activateAccounting(
         }
       }
 
-      if (bankOpening.count && openingJournalId) {
+      if (bankOpening.count > 0) {
+        if (!openingJournalId) {
+          refuse("Check the outstanding bank items before activating.");
+        }
         const linked = await trx
           .updateTable("accountingCutoverBankItem as i")
           .from("journalLine as l")

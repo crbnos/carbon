@@ -11,7 +11,6 @@ import {
 import {
   getActivationReadiness,
   getLegacyDocumentCounts,
-  getMigrationClearing,
   type LegacyDocumentFamily
 } from "@carbon/database/accounting-cutover-reads";
 import { ValidatedForm, validator } from "@carbon/form";
@@ -37,7 +36,10 @@ import {
   accountingActivationGate,
   activateAccountingValidator
 } from "~/modules/accounting/accounting.models";
-import { getActivationCutover } from "~/modules/accounting/accounting.service";
+import {
+  getActivationCutover,
+  getActivationOpeningValidation
+} from "~/modules/accounting/accounting.service";
 import {
   ActivationFooter,
   activationStepPath
@@ -96,11 +98,12 @@ export async function loader({ request }: LoaderFunctionArgs) {
     request
   );
   const db = getDatabaseClient();
-  const [readiness, clearing, legacyCounts] = await Promise.all([
+  const [readiness, openingValidation, legacyCounts] = await Promise.all([
     getActivationReadiness(db, { companyId, cutoverDate }),
-    getMigrationClearing(db, { companyId, cutoverDate }),
+    getActivationOpeningValidation(db, { companyId, cutoverDate }),
     getLegacyDocumentCounts(db, { companyId, cutoverDate })
   ]);
+  const { clearing, bankOpening } = openingValidation;
   return {
     cutoverDate,
     readinessPassed: readiness.passed,
@@ -109,6 +112,15 @@ export async function loader({ request }: LoaderFunctionArgs) {
     ).length,
     migrationClearingTotal: clearing.total,
     reconciliationBlockerCount: clearing.reconciliationBlockers.length,
+    controlBlockers: clearing.controlBlockers.map((blocker) => ({
+      ...blocker,
+      accountLabel:
+        clearing.controlAccountLabels.get(blocker.accountId) ??
+        blocker.accountId
+    })),
+    unreviewedCarbonBridge: clearing.unreviewedCarbonBridge,
+    staleCarbonBridge: clearing.staleCarbonBridge,
+    bankOpeningBlockers: bankOpening.blockers,
     // In the order the enable journals them.
     legacyDocuments: (
       Object.entries(legacyCounts) as [LegacyDocumentFamily, number][]
@@ -140,6 +152,10 @@ export default function AccountingActivationEnableRoute() {
     openItemCount,
     migrationClearingTotal,
     reconciliationBlockerCount,
+    controlBlockers,
+    unreviewedCarbonBridge,
+    staleCarbonBridge,
+    bankOpeningBlockers,
     legacyDocuments
   } = useLoaderData<typeof loader>();
   const { company } = useUser();
@@ -152,6 +168,7 @@ export default function AccountingActivationEnableRoute() {
     readinessPassed &&
     isClearingZero &&
     reconciliationBlockerCount === 0 &&
+    bankOpeningBlockers.length === 0 &&
     permissions.has(accountingActivationGate("Edit"));
 
   return (
@@ -198,17 +215,103 @@ export default function AccountingActivationEnableRoute() {
             </p>
           )}
           {reconciliationBlockerCount > 0 && (
-            <p className="text-sm text-destructive">
-              <Trans>
-                Supplier prepayments must reconcile with the trial balance.{" "}
-                <Link
-                  to={activationStepPath("trial-balance", cutoverDate)}
-                  className="underline"
-                >
-                  Go to Trial Balance
-                </Link>
-              </Trans>
-            </p>
+            <Alert variant="destructive" className="max-w-xl">
+              <LuTriangleAlert className="h-4 w-4" />
+              <AlertTitle>
+                <Trans>
+                  Control accounts must reconcile with the trial balance
+                </Trans>
+              </AlertTitle>
+              <AlertDescription className="flex flex-col gap-2">
+                {unreviewedCarbonBridge && (
+                  <p>
+                    <Trans>
+                      Adopting Carbon totals over a saved trial balance requires
+                      a reviewed bridge or reconciling the original source
+                      balances.
+                    </Trans>
+                  </p>
+                )}
+                {staleCarbonBridge && (
+                  <p>
+                    <Trans>
+                      The reviewed trial balance bridge is stale because opening
+                      balances changed.
+                    </Trans>
+                  </p>
+                )}
+                <ul className="list-disc pl-4">
+                  {controlBlockers.map((blocker) => (
+                    <li key={blocker.accountId}>
+                      {blocker.status === "missing-assertion" ? (
+                        <Trans>
+                          {blocker.accountLabel}: missing trial balance
+                          assertion, Carbon{" "}
+                          <Money
+                            value={blocker.carbon}
+                            currency={baseCurrency}
+                          />
+                          , difference{" "}
+                          <Money
+                            value={blocker.settlementDifference}
+                            currency={baseCurrency}
+                          />
+                        </Trans>
+                      ) : (
+                        <Trans>
+                          {blocker.accountLabel}: asserted{" "}
+                          <Money
+                            value={blocker.trialBalance}
+                            currency={baseCurrency}
+                          />
+                          , Carbon{" "}
+                          <Money
+                            value={blocker.carbon}
+                            currency={baseCurrency}
+                          />
+                          , difference{" "}
+                          <Money
+                            value={blocker.settlementDifference}
+                            currency={baseCurrency}
+                          />
+                        </Trans>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+                <p>
+                  <Link
+                    to={activationStepPath("trial-balance", cutoverDate)}
+                    className="underline"
+                  >
+                    <Trans>Go to Trial Balance</Trans>
+                  </Link>
+                </p>
+              </AlertDescription>
+            </Alert>
+          )}
+          {bankOpeningBlockers.length > 0 && (
+            <Alert variant="destructive" className="max-w-xl">
+              <LuTriangleAlert className="h-4 w-4" />
+              <AlertTitle>
+                <Trans>Bank registers must reconcile before enabling</Trans>
+              </AlertTitle>
+              <AlertDescription className="flex flex-col gap-2">
+                <ul className="list-disc pl-4">
+                  {bankOpeningBlockers.map((blocker) => (
+                    <li key={blocker.bankAccountId}>{blocker.reason}</li>
+                  ))}
+                </ul>
+                <p>
+                  <Link
+                    to={activationStepPath("trial-balance", cutoverDate)}
+                    className="underline"
+                  >
+                    <Trans>Go to Trial Balance</Trans>
+                  </Link>
+                </p>
+              </AlertDescription>
+            </Alert>
           )}
           {!isClearingZero && (
             <p className="text-sm text-destructive">

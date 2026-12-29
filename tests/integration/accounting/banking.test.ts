@@ -1102,6 +1102,88 @@ test("cutover splits the trial balance into the statement and outstanding lines 
   );
 });
 
+test("cutover validates a bank register with zero outstanding items against its trial balance", async ({
+  db
+}) => {
+  const company = await createUnbookedCompany(db);
+  const { companyId, beforeCutover, cutoverDate, account } = company;
+  const ctx = systemServiceOf(company.ctx, company.groupId);
+  await db
+    .updateTable("accountDefault")
+    .set({ scrapAccount: account("scrap") })
+    .where("companyId", "=", companyId)
+    .execute();
+  const { id: bankAccountId } = (
+    await upsertBankAccount(ctx, {
+      name: "Operating",
+      currencyCode: "USD",
+      glAccountId: account("bank"),
+      openingStatementBalance: 200,
+      openingStatementDate: beforeCutover
+    })
+  ).unwrap();
+  await saveOpeningTrialBalance(db, {
+    companyId,
+    cutoverDate,
+    userId: USER,
+    lines: [
+      { accountId: account("bank"), debit: 140, credit: 0 },
+      { accountId: account("retained-earnings"), debit: 0, credit: 140 }
+    ]
+  });
+  const activate = () =>
+    invokePosting(
+      handlesOf(company.ctx),
+      "activate-accounting",
+      { companyId, cutoverDate, confirmation: company.companyName },
+      activateAccounting
+    );
+  const refused = await activate();
+  expect(refused.error?.message).toContain("differs from the ledger by 60");
+  expect(
+    (
+      await db
+        .selectFrom("companySettings")
+        .select("accountingCutoverDate")
+        .where("id", "=", companyId)
+        .executeTakeFirstOrThrow()
+    ).accountingCutoverDate
+  ).toBeNull();
+
+  (
+    await upsertBankAccount(ctx, {
+      id: bankAccountId,
+      name: "Operating",
+      currencyCode: "USD",
+      glAccountId: account("bank"),
+      openingStatementBalance: 140,
+      openingStatementDate: beforeCutover
+    })
+  ).unwrap();
+  const { openingJournalId } = unwrap(await activate());
+  const lines = await db
+    .selectFrom("journalLine")
+    .select(["amount", "description", "documentLineReference"])
+    .where("companyId", "=", companyId)
+    .where("journalId", "=", openingJournalId!)
+    .where("accountId", "=", account("bank"))
+    .execute();
+  expect(lines).toEqual([
+    {
+      amount: 140,
+      description: "Opening Statement Balance",
+      documentLineReference: `bank-opening-statement:${bankAccountId}`
+    }
+  ]);
+  expect(
+    await db
+      .selectFrom("accountingCutoverBankItem")
+      .select("id")
+      .where("companyId", "=", companyId)
+      .execute()
+  ).toEqual([]);
+});
+
 test("a register needs a unique active bank leaf in the company's chart and its base currency", async ({
   db
 }) => {

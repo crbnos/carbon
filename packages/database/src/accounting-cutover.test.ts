@@ -7,8 +7,13 @@ import {
   applyCarbonToTrialBalance,
   buildBankOpeningOpenItems,
   buildOpeningJournalLines,
+  collectControlAccountIds,
+  controlAccountDifferenceAtScale,
   dayBeforeCutover,
+  evaluateControlAccountAssertions,
+  formatControlReconciliationError,
   isIgnorableOpenItem,
+  isMigrationClearingZero,
   MIGRATION_CLEARING_DESCRIPTION,
   type MigrationClearingAccount,
   migrationClearingByAccount,
@@ -734,5 +739,277 @@ describe("validateBankOpeningTieOut & buildBankOpeningOpenItems", () => {
     });
     expect(outOfBalance.balanced).toBe(false);
     expect(outOfBalance.variance).toBe(500);
+  });
+
+  it("enforces liability credit card signs and 0/3-decimal currency precision with empty or staged items", () => {
+    const cardBank = {
+      companyId: "company",
+      bankAccountId: "bnk-card",
+      glAccountId: "acct-card",
+      glAccountClass: "Liability" as const,
+      currencyCode: "USD"
+    };
+    const cardOpening = {
+      ...cardBank,
+      baseCurrencyCode: "USD",
+      cutoverDate: "2026-10-01",
+      openingStatementDate: "2026-09-30",
+      openingStatementBalance: -400,
+      glBookBalance: -500,
+      unclearedItems: [
+        {
+          ...cardBank,
+          id: "cbi-charge",
+          transactionDate: "2026-09-29",
+          amount: -100,
+          description: "Pending hotel charge"
+        }
+      ]
+    };
+    expect(validateBankOpeningTieOut(cardOpening, 2)).toMatchObject({
+      openingStatementBalance: -400,
+      unclearedTotal: -100,
+      impliedBookBalance: -500,
+      glBookBalance: -500,
+      variance: 0,
+      balanced: true
+    });
+    expect(
+      buildBankOpeningOpenItems(cardOpening, 2).map((item) => item.amount)
+    ).toEqual([400, 100]);
+    expect(
+      validateBankOpeningTieOut(
+        { ...cardOpening, openingStatementBalance: 400 },
+        2
+      )
+    ).toMatchObject({ variance: 800, balanced: false });
+
+    // Zero-outstanding register in JPY (0 decimals) and KWD (3 decimals).
+    const jpyZeroItems = {
+      ...bank,
+      currencyCode: "JPY",
+      baseCurrencyCode: "JPY",
+      cutoverDate: "2026-10-01",
+      openingStatementDate: "2026-09-30",
+      openingStatementBalance: 10000,
+      glBookBalance: 10000,
+      unclearedItems: []
+    };
+    expect(validateBankOpeningTieOut(jpyZeroItems, 0)).toMatchObject({
+      variance: 0,
+      balanced: true
+    });
+    expect(buildBankOpeningOpenItems(jpyZeroItems, 0)).toEqual([
+      expect.objectContaining({
+        amount: 10000,
+        documentLineReference: "bank-opening-statement:bnk-1"
+      })
+    ]);
+    expect(
+      validateBankOpeningTieOut({ ...jpyZeroItems, glBookBalance: 10001 }, 0)
+    ).toMatchObject({ variance: -1, balanced: false });
+
+    const kwdOpening = {
+      ...bank,
+      currencyCode: "KWD",
+      baseCurrencyCode: "KWD",
+      cutoverDate: "2026-10-01",
+      openingStatementDate: "2026-09-30",
+      openingStatementBalance: 100.125,
+      glBookBalance: 100.12,
+      unclearedItems: [
+        {
+          ...bank,
+          currencyCode: "KWD",
+          id: "kwd-1",
+          transactionDate: "2026-09-29",
+          amount: -0.005,
+          description: "Bank fee"
+        }
+      ]
+    };
+    expect(
+      buildBankOpeningOpenItems(kwdOpening, 3).map((item) => item.amount)
+    ).toEqual([100.125, -0.005]);
+    expect(() =>
+      buildBankOpeningOpenItems({ ...kwdOpening, glBookBalance: 100.121 }, 3)
+    ).toThrow(/differs from the ledger by -0.001/);
+    // Invalid currency precision is rejected upfront.
+    expect(() => validateBankOpeningTieOut(kwdOpening, -1)).toThrow(
+      /nonnegative integer/
+    );
+  });
+});
+
+describe("independent per-control-account reconciliation (M1)", () => {
+  const INV = "acct-inventory";
+  const GRNI = "acct-grni";
+  const CUSTOM = "acct-custom-control";
+
+  it("collects control accounts from defaults, classes, items and imported mappings, and formats account-specific blockers", () => {
+    const ids = collectControlAccountIds({
+      defaultAccountIds: [AR, AP, null, undefined],
+      fixedAssetClassAccountIds: ["acct-fa", ACCUMULATED_DEPRECIATION],
+      itemAccountIds: [INV, AR],
+      importedControlAccountIds: [CUSTOM]
+    });
+    expect([...ids].sort()).toEqual(
+      [AR, AP, "acct-fa", ACCUMULATED_DEPRECIATION, INV, CUSTOM].sort()
+    );
+    expect(collectControlAccountIds({ defaultAccountIds: [AR] })).toEqual(
+      new Set([AR])
+    );
+
+    const controlSet = new Set([INV, GRNI]);
+    const tb: TrialBalanceLine[] = [
+      { accountId: INV, accountClass: "Asset", debit: 100, credit: 0 },
+      { accountId: GRNI, accountClass: "Liability", debit: 0, credit: 100 }
+    ];
+    expect(migrationClearingByAccount([], tb, controlSet).total).toBe(0);
+    const evaluated = evaluateControlAccountAssertions(
+      [],
+      tb,
+      controlSet,
+      controlSet,
+      2
+    );
+    expect(evaluated.blockers).toEqual([
+      {
+        accountId: INV,
+        trialBalance: 100,
+        carbon: 0,
+        difference: 100,
+        hasSourceAssertion: true,
+        assertedSourceBalance: 100,
+        settlementDifference: 100,
+        status: "mismatch"
+      },
+      {
+        accountId: GRNI,
+        trialBalance: -100,
+        carbon: 0,
+        difference: -100,
+        hasSourceAssertion: true,
+        assertedSourceBalance: -100,
+        settlementDifference: -100,
+        status: "mismatch"
+      }
+    ]);
+    expect(
+      formatControlReconciliationError(evaluated.blockers, {
+        accountLabels: new Map([
+          [INV, "1200 Inventory"],
+          [GRNI, "2150 GR/IR Clearing"]
+        ]),
+        unreviewedBridge: true
+      })
+    ).toBe(
+      "Reconcile control accounts on the trial balance before setting up accounting: 1200 Inventory (asserted 100, Carbon 0, difference 100); 2150 GR/IR Clearing (asserted -100, Carbon 0, difference -100). Adopting Carbon balances requires a reviewed bridge or reconciling the source trial balance."
+    );
+    expect(
+      formatControlReconciliationError([evaluated.blockers[0]!], {
+        staleBridge: true
+      })
+    ).toBe(
+      `Reconcile control accounts on the trial balance before setting up accounting: ${INV} (asserted 100, Carbon 0, difference 100). The reviewed trial balance bridge is stale because opening balances changed.`
+    );
+  });
+
+  it("distinguishes missing assertions from explicit zero assertions, enforces negative signs, and blocks one-cent misses at scale", () => {
+    const controlSet = new Set([AR, AP]);
+    const openItems: OpenItem[] = [
+      receivable("inv-1", 50),
+      {
+        openItemType: "Payable",
+        accountId: AP,
+        accountClass: "Liability",
+        amount: 50,
+        originalAmount: 50,
+        settledBeforeCutover: 0,
+        documentType: "Invoice",
+        documentId: "pinv-1",
+        documentLineReference: null,
+        description: "Accounts Payable"
+      }
+    ];
+    // Explicit zero on AR, missing assertion on AP, plus non-control row ignored.
+    const evaluated = evaluateControlAccountAssertions(
+      openItems,
+      [
+        { accountId: AR, accountClass: "Asset", debit: 0, credit: 0 },
+        { accountId: CASH, accountClass: "Asset", debit: 99, credit: 0 }
+      ],
+      controlSet,
+      controlSet,
+      2
+    );
+    expect(evaluated.blockers).toEqual([
+      expect.objectContaining({
+        accountId: AR,
+        hasSourceAssertion: true,
+        assertedSourceBalance: 0,
+        carbon: 50,
+        settlementDifference: -50,
+        status: "explicit-zero-mismatch"
+      }),
+      expect.objectContaining({
+        accountId: AP,
+        hasSourceAssertion: false,
+        assertedSourceBalance: null,
+        carbon: -50,
+        settlementDifference: 50,
+        status: "missing-assertion"
+      })
+    ]);
+    expect(formatControlReconciliationError([evaluated.blockers[1]!])).toBe(
+      `Reconcile control accounts on the trial balance before setting up accounting: ${AP} (missing assertion, Carbon -50, difference 50).`
+    );
+
+    // Negative debit-signed AR (unapplied customer credit) matches only credit side.
+    const negativeAr: OpenItem = {
+      ...receivable("pay-1", -40),
+      openItemType: "Unapplied Credit",
+      documentType: "Payment"
+    };
+    expect(
+      evaluateControlAccountAssertions(
+        [negativeAr],
+        [{ accountId: AR, accountClass: "Asset", debit: 40, credit: 0 }],
+        new Set([AR])
+      ).blockers
+    ).toEqual([
+      expect.objectContaining({
+        trialBalance: 40,
+        carbon: -40,
+        settlementDifference: 80
+      })
+    ]);
+    expect(
+      evaluateControlAccountAssertions(
+        [negativeAr],
+        [{ accountId: AR, accountClass: "Asset", debit: 0, credit: 40 }],
+        new Set([AR])
+      ).blockers
+    ).toEqual([]);
+
+    // One-cent miss sits on MIGRATION_CLEARING_TOLERANCE (0.01) yet blocks at settlement scale.
+    const oneCentItems = [receivable("inv-1", 100)];
+    const oneCentTb: TrialBalanceLine[] = [
+      { accountId: AR, accountClass: "Asset", debit: 100.01, credit: 0 },
+      { accountId: EQUITY, accountClass: "Equity", debit: 0, credit: 100.01 }
+    ];
+    const clearing = migrationClearingByAccount(
+      oneCentItems,
+      oneCentTb,
+      new Set([AR])
+    );
+    expect(clearing.total).toBe(0.01);
+    expect(isMigrationClearingZero(clearing.total)).toBe(true);
+    expect(
+      migrationReconciliationBlockers(clearing.rows, new Set([AR]), 2)
+    ).toEqual([expect.objectContaining({ accountId: AR, difference: 0.01 })]);
+    expect(controlAccountDifferenceAtScale(1001, 1000, 0)).toBe(1);
+    expect(controlAccountDifferenceAtScale(100.001, 100, 3)).toBe(0.001);
+    expect(controlAccountDifferenceAtScale(100, 100.004, 2)).toBe(0);
   });
 });

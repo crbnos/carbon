@@ -6,24 +6,29 @@
 // opening journal the wizard keeps, everything the opening journal is built
 // from, and Migration Clearing per control account.
 
-import { sql } from "kysely";
+import { type Transaction, sql } from "kysely";
 import { nanoid } from "nanoid";
 import {
   applyCarbonToTrialBalance,
+  collectControlAccountIds,
+  type ControlAccountAssertion,
   dayBeforeCutover,
+  evaluateControlAccountAssertions,
+  formatControlReconciliationError,
   isIgnorableOpenItem,
   type MigrationClearingAccount,
   type MigrationClearingRow,
   migrationClearingByAccount,
-  migrationReconciliationBlockers,
   type OpenItem,
   type TrialBalanceLine
 } from "../accounting-cutover";
-import { withTransaction } from "../client";
+import { type KyselyDatabase, withTransaction } from "../client";
 import { configuredDefaultAccount } from "../journal-posting-status";
+import { toJson } from "../json";
 import { debitSigned, isAccountClass } from "../ledger";
-import { round } from "../precision";
+import { equals, round, SCALE } from "../precision";
 import { getNextSequence } from "../sequence";
+import type { Json } from "../types";
 import { getCutoverFixedAssets } from "./fixed-assets";
 import { inventoryFor, inventoryValueByAccount } from "./inventory";
 import { type DraftItem, finishItems, openItemsFor } from "./open-items";
@@ -41,11 +46,121 @@ import {
 } from "./shared";
 
 const OPENING_TRIAL_BALANCE_DESCRIPTION = "Opening trial balance";
+const OPENING_TRIAL_BALANCE_META_KEY = "openingTrialBalanceAssertion";
+
+export type FrozenTrialBalanceLine = {
+  accountId: string;
+  debit: number;
+  credit: number;
+};
+
+export type AdoptedCarbonBridgeAdjustment = {
+  accountId: string;
+  sourceDebitSigned: number;
+  carbonDebitSigned: number;
+  difference: number;
+};
+
+export type AdoptedCarbonBridge = {
+  appliedAt: string;
+  appliedBy: string;
+  reviewedBridge: boolean;
+  bridgeNote: string | null;
+  adjustments: AdoptedCarbonBridgeAdjustment[];
+};
+
+export type FrozenTrialBalanceAssertion = {
+  cutoverDate: string;
+  recordedAt: string;
+  recordedBy: string;
+  lines: FrozenTrialBalanceLine[];
+  adoptedCarbonBridge: AdoptedCarbonBridge | null;
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function parseFrozenAssertion(
+  customFields: unknown
+): FrozenTrialBalanceAssertion | null {
+  if (!isRecord(customFields)) return null;
+  const raw = customFields[OPENING_TRIAL_BALANCE_META_KEY];
+  if (!isRecord(raw) || !Array.isArray(raw.lines)) return null;
+  const lines: FrozenTrialBalanceLine[] = [];
+  for (const entry of raw.lines) {
+    if (
+      !isRecord(entry) ||
+      typeof entry.accountId !== "string" ||
+      typeof entry.debit !== "number" ||
+      typeof entry.credit !== "number" ||
+      !Number.isFinite(entry.debit) ||
+      !Number.isFinite(entry.credit)
+    ) {
+      return null;
+    }
+    lines.push({
+      accountId: entry.accountId,
+      debit: entry.debit,
+      credit: entry.credit
+    });
+  }
+  let adoptedCarbonBridge: AdoptedCarbonBridge | null = null;
+  if (isRecord(raw.adoptedCarbonBridge)) {
+    const bridge = raw.adoptedCarbonBridge;
+    const rawAdjustments = Array.isArray(bridge.adjustments)
+      ? bridge.adjustments
+      : [];
+    const adjustments: AdoptedCarbonBridgeAdjustment[] = [];
+    for (const item of rawAdjustments) {
+      if (
+        isRecord(item) &&
+        typeof item.accountId === "string" &&
+        typeof item.sourceDebitSigned === "number" &&
+        typeof item.carbonDebitSigned === "number" &&
+        typeof item.difference === "number"
+      ) {
+        adjustments.push({
+          accountId: item.accountId,
+          sourceDebitSigned: item.sourceDebitSigned,
+          carbonDebitSigned: item.carbonDebitSigned,
+          difference: item.difference
+        });
+      }
+    }
+    adoptedCarbonBridge = {
+      appliedAt: typeof bridge.appliedAt === "string" ? bridge.appliedAt : "",
+      appliedBy: typeof bridge.appliedBy === "string" ? bridge.appliedBy : "",
+      reviewedBridge: bridge.reviewedBridge === true,
+      bridgeNote:
+        typeof bridge.bridgeNote === "string" ? bridge.bridgeNote : null,
+      adjustments
+    };
+  }
+  return {
+    cutoverDate: typeof raw.cutoverDate === "string" ? raw.cutoverDate : "",
+    recordedAt: typeof raw.recordedAt === "string" ? raw.recordedAt : "",
+    recordedBy: typeof raw.recordedBy === "string" ? raw.recordedBy : "",
+    lines,
+    adoptedCarbonBridge
+  };
+}
+
+function mergeOpeningTrialBalanceMeta(
+  existingCustomFields: unknown,
+  assertion: FrozenTrialBalanceAssertion
+): Json {
+  const base = isRecord(existingCustomFields) ? existingCustomFields : {};
+  return toJson({
+    ...base,
+    [OPENING_TRIAL_BALANCE_META_KEY]: assertion
+  });
+}
 
 async function getDraftOpeningJournal(db: CutoverDb, companyId: string) {
   return db
     .selectFrom("journal")
-    .select(["id", "journalEntryId", "postingDate"])
+    .select(["id", "journalEntryId", "postingDate", "customFields"])
     .where("companyId", "=", companyId)
     .where("status", "=", "Draft")
     .where("sourceType", "=", OPENING_BALANCE_SOURCE)
@@ -61,27 +176,48 @@ export async function getOpeningTrialBalance(
   db: CutoverDb,
   { companyId }: { companyId: string }
 ): Promise<{ journalId: string | null; lines: TrialBalanceLine[] }> {
-  return openingTrialBalanceFor(db, await getCompany(db, companyId));
+  const { journalId, lines } = await openingTrialBalanceFor(
+    db,
+    await getCompany(db, companyId)
+  );
+  return { journalId, lines };
 }
 
 async function openingTrialBalanceFor(
   db: CutoverDb,
   company: CutoverCompany
-): Promise<{ journalId: string | null; lines: TrialBalanceLine[] }> {
+): Promise<{
+  journalId: string | null;
+  lines: TrialBalanceLine[];
+  frozenSourceLines: TrialBalanceLine[];
+  hasFrozenSource: boolean;
+  adoptedCarbonBridge: AdoptedCarbonBridge | null;
+  openingTrialBalanceMeta: FrozenTrialBalanceAssertion | null;
+}> {
   const companyId = company.id;
   const journal = await getDraftOpeningJournal(db, companyId);
-  if (!journal) return { journalId: null, lines: [] };
+  if (!journal) {
+    return {
+      journalId: null,
+      lines: [],
+      frozenSourceLines: [],
+      hasFrozenSource: false,
+      adoptedCarbonBridge: null,
+      openingTrialBalanceMeta: null
+    };
+  }
   const rows = await db
     .selectFrom("journalLine")
     .select(["accountId", "amount"])
     .where("companyId", "=", companyId)
     .where("journalId", "=", journal.id)
     .execute();
-  const accounts = await getAccounts(
-    db,
-    company.companyGroupId,
-    rows.map((row) => row.accountId).filter((id): id is string => !!id)
-  );
+  const parsedAssertion = parseFrozenAssertion(journal.customFields);
+  const allAccountIds = [
+    ...rows.map((row) => row.accountId).filter((id): id is string => !!id),
+    ...(parsedAssertion?.lines.map((line) => line.accountId) ?? [])
+  ];
+  const accounts = await getAccounts(db, company.companyGroupId, allAccountIds);
   const debitByAccount = new Map<string, number>();
   for (const row of rows) {
     if (!row.accountId) continue;
@@ -92,14 +228,39 @@ async function openingTrialBalanceFor(
       debitSigned(accountClass, Number(row.amount))
     );
   }
-  return {
-    journalId: journal.id,
-    lines: [...debitByAccount].map(([accountId, debitValue]) => ({
+  const lines: TrialBalanceLine[] = [...debitByAccount].map(
+    ([accountId, debitValue]) => ({
       accountId,
       accountClass: requireClass(accounts, accountId),
       debit: debitValue > 0 ? round(debitValue) : 0,
       credit: debitValue < 0 ? round(-debitValue) : 0
-    }))
+    })
+  );
+  if (parsedAssertion) {
+    const frozenSourceLines: TrialBalanceLine[] = parsedAssertion.lines.map(
+      (line) => ({
+        accountId: line.accountId,
+        accountClass: requireClass(accounts, line.accountId),
+        debit: round(line.debit),
+        credit: round(line.credit)
+      })
+    );
+    return {
+      journalId: journal.id,
+      lines,
+      frozenSourceLines,
+      hasFrozenSource: frozenSourceLines.length > 0,
+      adoptedCarbonBridge: parsedAssertion.adoptedCarbonBridge,
+      openingTrialBalanceMeta: parsedAssertion
+    };
+  }
+  return {
+    journalId: journal.id,
+    lines,
+    frozenSourceLines: lines,
+    hasFrozenSource: lines.length > 0,
+    adoptedCarbonBridge: null,
+    openingTrialBalanceMeta: null
   };
 }
 
@@ -115,9 +276,21 @@ export type CutoverOpeningInputs = {
   /** Open invoices Carbon settles on or after the cutover; never ignorable. */
   settledFromCutoverIds: Set<string>;
   trialBalance: TrialBalanceLine[];
+  /**
+   * Original source trial balance assertions preserved independently of
+   * `applyCarbonToOpeningTrialBalance` (including explicit zero assertions).
+   */
+  frozenSourceTrialBalance: TrialBalanceLine[];
+  hasFrozenSource: boolean;
+  adoptedCarbonBridge: AdoptedCarbonBridge | null;
+  openingTrialBalanceMeta: FrozenTrialBalanceAssertion | null;
+  /** Settlement precision (`currency.decimalPlaces`) of the company's base currency. */
+  currencyDecimals: number;
   /** Accounts whose opening balance comes from Carbon, not the trial balance. */
   controlAccountIds: Set<string>;
   requiredReconciliationAccountIds: Set<string>;
+  /** Readable labels (`number name` or `name`) for control accounts. */
+  controlAccountLabels: Map<string, string>;
   migrationClearingAccountId: string | null;
   /**
    * The Migration Clearing default with its class, for
@@ -130,8 +303,8 @@ export type CutoverOpeningInputs = {
 /**
  * Everything the opening journal and Migration Clearing are built from. The
  * control accounts are the defaults that carry open items, every fixed asset
- * class's asset and accumulated depreciation accounts, and every account an
- * item lands on.
+ * class's asset and accumulated depreciation accounts, every account an item
+ * lands on, and any imported control mappings.
  */
 export async function getCutoverOpeningInputs(
   db: CutoverDb,
@@ -139,19 +312,41 @@ export async function getCutoverOpeningInputs(
 ): Promise<CutoverOpeningInputs> {
   const context = await loadCutoverContext(db, args);
   const { companyId, company, defaults } = context;
-  const [openItems, inventory, fixedAssets, classes, trialBalance, ignored] =
-    await Promise.all([
-      openItemsFor(db, context),
-      inventoryFor(db, context),
-      getCutoverFixedAssets(db, args),
-      db
-        .selectFrom("fixedAssetClass")
-        .select(["assetAccountId", "accumulatedDepreciationAccountId"])
-        .where("companyId", "=", companyId)
-        .execute(),
-      openingTrialBalanceFor(db, company),
-      getIgnoredInvoiceIds(db, companyId)
-    ]);
+  const [
+    openItems,
+    inventory,
+    fixedAssets,
+    classes,
+    trialBalance,
+    ignored,
+    currencyRow,
+    importedControlRows
+  ] = await Promise.all([
+    openItemsFor(db, context),
+    inventoryFor(db, context),
+    getCutoverFixedAssets(db, args),
+    db
+      .selectFrom("fixedAssetClass")
+      .select(["assetAccountId", "accumulatedDepreciationAccountId"])
+      .where("companyId", "=", companyId)
+      .execute(),
+    openingTrialBalanceFor(db, company),
+    getIgnoredInvoiceIds(db, companyId),
+    company.baseCurrencyCode
+      ? db
+          .selectFrom("currency")
+          .select("decimalPlaces")
+          .where("companyGroupId", "=", company.companyGroupId)
+          .where("code", "=", company.baseCurrencyCode)
+          .executeTakeFirst()
+      : Promise.resolve(undefined),
+    db
+      .selectFrom("externalIntegrationMapping")
+      .select(["entityType", "entityId", "metadata"])
+      .where("companyId", "=", companyId)
+      .where("entityType", "in", ["account", "controlAccount"])
+      .execute()
+  ]);
   const settledFromCutoverIds = await getInvoicesSettledFromCutover(
     db,
     args,
@@ -220,8 +415,28 @@ export async function getCutoverOpeningInputs(
     ...(await finishItems(db, company.companyGroupId, drafts))
   ];
 
-  const controlAccountIds = new Set<string>(
-    [
+  const candidateImportedControlIds = importedControlRows
+    .filter(
+      (row) =>
+        row.entityType === "controlAccount" ||
+        (isRecord(row.metadata) &&
+          (row.metadata.isControlAccount === true ||
+            row.metadata.controlAccount === true))
+    )
+    .map((row) => row.entityId);
+  // Scope imported mappings strictly to accounts belonging to this company group.
+  const verifiedImportedAccounts =
+    candidateImportedControlIds.length > 0
+      ? await getAccounts(
+          db,
+          company.companyGroupId,
+          candidateImportedControlIds
+        )
+      : new Map();
+  const importedControlAccountIds = [...verifiedImportedAccounts.keys()];
+
+  const controlAccountIds = collectControlAccountIds({
+    defaultAccountIds: [
       defaults.receivablesAccount,
       defaults.payablesAccount,
       defaults.intercompanyReceivablesAccount,
@@ -236,27 +451,46 @@ export async function getCutoverOpeningInputs(
       defaults.workInProgressAccount,
       defaults.rawMaterialsAccount,
       defaults.finishedGoodsAccount,
+      defaults.assetAquisitionCostAccount,
+      defaults.accumulatedDepreciationAccount,
       defaults.deferredRevenueAccount,
       defaults.netInvestmentInLeasesAccount,
       defaults.leaseLiabilityAccount,
       defaults.rightOfUseAssetAccount,
-      defaults.accumulatedRightOfUseAmortizationAccount,
-      ...classes.flatMap((row) => [
-        row.assetAccountId,
-        row.accumulatedDepreciationAccountId
-      ]),
-      ...items.map((item) => item.accountId)
-    ].filter((id): id is string => Boolean(id))
-  );
+      defaults.accumulatedRightOfUseAmortizationAccount
+    ],
+    fixedAssetClassAccountIds: classes.flatMap((row) => [
+      row.assetAccountId,
+      row.accumulatedDepreciationAccountId
+    ]),
+    itemAccountIds: [
+      ...inventory.map((item) => item.inventoryAccountId),
+      ...items.map((item) => item.accountId),
+      ...ignoredItems.map((item) => item.accountId)
+    ],
+    importedControlAccountIds
+  });
 
   const migrationClearingAccountId = defaults.migrationClearingAccount;
+  const accountLookupIds = [
+    ...controlAccountIds,
+    ...(migrationClearingAccountId ? [migrationClearingAccountId] : [])
+  ];
+  const accountDetails =
+    accountLookupIds.length > 0
+      ? await db
+          .selectFrom("account")
+          .select(["id", "number", "name", "class"])
+          .where("companyGroupId", "=", company.companyGroupId)
+          .where("id", "in", [...new Set(accountLookupIds)])
+          .execute()
+      : [];
+  const accountById = new Map(accountDetails.map((row) => [row.id, row]));
+
   let migrationClearingAccount: MigrationClearingAccount | null = null;
   if (migrationClearingAccountId) {
-    const accounts = await getAccounts(db, company.companyGroupId, [
-      migrationClearingAccountId
-    ]);
     const accountClass =
-      accounts.get(migrationClearingAccountId)?.class ?? null;
+      accountById.get(migrationClearingAccountId)?.class ?? null;
     if (isAccountClass(accountClass)) {
       migrationClearingAccount = {
         accountId: migrationClearingAccountId,
@@ -265,30 +499,69 @@ export async function getCutoverOpeningInputs(
     }
   }
 
+  const controlAccountLabels = new Map<string, string>();
+  for (const accountId of controlAccountIds) {
+    const account = accountById.get(accountId);
+    if (!account) continue;
+    controlAccountLabels.set(
+      accountId,
+      account.number ? `${account.number} ${account.name}` : account.name
+    );
+  }
+
+  const currencyDecimals =
+    typeof currencyRow?.decimalPlaces === "number"
+      ? currencyRow.decimalPlaces
+      : SCALE;
+
   return {
     items,
     ignoredItems,
     settledFromCutoverIds,
     trialBalance: trialBalance.lines,
+    frozenSourceTrialBalance: trialBalance.frozenSourceLines,
+    hasFrozenSource: trialBalance.hasFrozenSource,
+    adoptedCarbonBridge: trialBalance.adoptedCarbonBridge,
+    openingTrialBalanceMeta: trialBalance.openingTrialBalanceMeta,
+    currencyDecimals,
     controlAccountIds,
-    requiredReconciliationAccountIds: new Set(
-      [
-        defaults.supplierPrepaymentAccount,
-        ...items
-          .filter((item) => item.openItemType === "Supplier Prepayment")
-          .map((item) => item.accountId)
-      ].filter((id): id is string => Boolean(id))
-    ),
+    requiredReconciliationAccountIds: new Set(controlAccountIds),
+    controlAccountLabels,
     migrationClearingAccountId,
     migrationClearingAccount
   };
 }
 
+function isReviewedBridgeCurrent(
+  bridge: AdoptedCarbonBridge,
+  sourceBlockers: readonly ControlAccountAssertion[],
+  workingBlockers: readonly ControlAccountAssertion[]
+): boolean {
+  if (!bridge.reviewedBridge || !bridge.bridgeNote?.trim()) return false;
+  if (workingBlockers.length > 0) return false;
+  const byAccount = new Map(
+    bridge.adjustments.map((adjustment) => [adjustment.accountId, adjustment])
+  );
+  if (byAccount.size !== sourceBlockers.length) return false;
+  for (const blocker of sourceBlockers) {
+    const adjustment = byAccount.get(blocker.accountId);
+    if (!adjustment) return false;
+    if (
+      !equals(adjustment.sourceDebitSigned, blocker.trialBalance) ||
+      !equals(adjustment.carbonDebitSigned, blocker.carbon) ||
+      !equals(adjustment.difference, blocker.settlementDifference)
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 /**
  * Migration Clearing per control account: what the trial balance asserts,
  * what Carbon's open items, inventory and fixed assets hold, and the
- * difference. The enable needs `total` to be zero within
- * `MIGRATION_CLEARING_TOLERANCE`.
+ * difference. Every control account must reconcile independently at settlement
+ * precision, and the net total must be zero within `MIGRATION_CLEARING_TOLERANCE`.
  */
 export async function getMigrationClearing(
   db: CutoverDb,
@@ -298,6 +571,11 @@ export async function getMigrationClearing(
     rows: MigrationClearingRow[];
     total: number;
     reconciliationBlockers: MigrationClearingRow[];
+    controlAssertions: ControlAccountAssertion[];
+    controlBlockers: ControlAccountAssertion[];
+    unreviewedCarbonBridge: boolean;
+    staleCarbonBridge: boolean;
+    reconciliationErrorMessage: string | null;
   } & CutoverOpeningInputs
 > {
   const inputs = await getCutoverOpeningInputs(db, args);
@@ -306,21 +584,228 @@ export async function getMigrationClearing(
     inputs.trialBalance,
     inputs.controlAccountIds
   );
+  const workingEvaluation = evaluateControlAccountAssertions(
+    inputs.items,
+    inputs.trialBalance,
+    inputs.controlAccountIds,
+    inputs.requiredReconciliationAccountIds,
+    inputs.currencyDecimals
+  );
+  const sourceEvaluation = inputs.hasFrozenSource
+    ? evaluateControlAccountAssertions(
+        inputs.items,
+        inputs.frozenSourceTrialBalance,
+        inputs.controlAccountIds,
+        inputs.requiredReconciliationAccountIds,
+        inputs.currencyDecimals
+      )
+    : workingEvaluation;
+
+  let unreviewedCarbonBridge = false;
+  let staleCarbonBridge = false;
+  let controlAssertions = sourceEvaluation.assertions;
+  let controlBlockers = sourceEvaluation.blockers;
+
+  if (inputs.hasFrozenSource && inputs.adoptedCarbonBridge) {
+    const bridge = inputs.adoptedCarbonBridge;
+    if (!bridge.reviewedBridge) {
+      unreviewedCarbonBridge = sourceEvaluation.blockers.length > 0;
+      const merged = new Map<string, ControlAccountAssertion>();
+      for (const blocker of sourceEvaluation.blockers) {
+        merged.set(blocker.accountId, blocker);
+      }
+      for (const blocker of workingEvaluation.blockers) {
+        if (!merged.has(blocker.accountId)) {
+          merged.set(blocker.accountId, blocker);
+        }
+      }
+      controlBlockers = [...merged.values()];
+    } else if (
+      isReviewedBridgeCurrent(
+        bridge,
+        sourceEvaluation.blockers,
+        workingEvaluation.blockers
+      )
+    ) {
+      controlAssertions = workingEvaluation.assertions;
+      controlBlockers = [];
+    } else {
+      staleCarbonBridge = true;
+      controlAssertions = workingEvaluation.assertions;
+      controlBlockers =
+        workingEvaluation.blockers.length > 0
+          ? workingEvaluation.blockers
+          : sourceEvaluation.blockers;
+    }
+  }
+
+  const reconciliationBlockers: MigrationClearingRow[] = controlBlockers.map(
+    ({ accountId, trialBalance, carbon, difference }) => ({
+      accountId,
+      trialBalance,
+      carbon,
+      difference
+    })
+  );
+  const reconciliationErrorMessage =
+    controlBlockers.length > 0
+      ? formatControlReconciliationError(controlBlockers, {
+          accountLabels: inputs.controlAccountLabels,
+          unreviewedBridge: unreviewedCarbonBridge,
+          staleBridge: staleCarbonBridge
+        })
+      : null;
+
   return {
     rows,
     total,
-    reconciliationBlockers: migrationReconciliationBlockers(
-      rows,
-      inputs.requiredReconciliationAccountIds
-    ),
+    reconciliationBlockers,
+    controlAssertions,
+    controlBlockers,
+    unreviewedCarbonBridge,
+    staleCarbonBridge,
+    reconciliationErrorMessage,
     ...inputs
   };
+}
+
+async function writeDraftOpeningJournal(
+  trx: Transaction<KyselyDatabase>,
+  {
+    companyId,
+    cutoverDate,
+    userId,
+    lines,
+    assertionMeta
+  }: CutoverArgs & {
+    userId: string;
+    lines: { accountId: string; debit: number; credit: number }[];
+    assertionMeta: FrozenTrialBalanceAssertion;
+  }
+): Promise<{ journalId: string; normalizedLines: FrozenTrialBalanceLine[] }> {
+  const company = await getCompany(trx, companyId);
+  const accounts = await getAccounts(
+    trx,
+    company.companyGroupId,
+    lines.map((line) => line.accountId)
+  );
+  const amountByAccount = new Map<string, number>();
+  const debitByAccount = new Map<string, number>();
+  for (const line of lines) {
+    const account = accounts.get(line.accountId);
+    if (!account) {
+      throw new Error(`Account ${line.accountId} not found`);
+    }
+    // The same rule as the CSV import: the enable copies non-control rows
+    // onto the opening journal, which cannot post to a group or an
+    // inactive account.
+    if (account.isGroup || !account.active) {
+      throw new Error(
+        `Account ${account.name} must be an active posting account`
+      );
+    }
+    const accountClass = requireClass(accounts, line.accountId);
+    const lineDebit = Number(line.debit ?? 0) - Number(line.credit ?? 0);
+    addTo(debitByAccount, line.accountId, lineDebit);
+    addTo(
+      amountByAccount,
+      line.accountId,
+      debitSigned(accountClass, lineDebit)
+    );
+  }
+
+  const normalizedLines: FrozenTrialBalanceLine[] = [...debitByAccount].map(
+    ([accountId, debitValue]) => {
+      const rounded = round(debitValue);
+      return {
+        accountId,
+        debit: rounded > 0 ? rounded : 0,
+        credit: rounded < 0 ? -rounded : 0
+      };
+    }
+  );
+  const finalMeta: FrozenTrialBalanceAssertion = {
+    ...assertionMeta,
+    lines:
+      assertionMeta.lines.length > 0 || assertionMeta.adoptedCarbonBridge
+        ? assertionMeta.lines
+        : normalizedLines
+  };
+
+  const postingDate = dayBeforeCutover(cutoverDate);
+  const existing = await getDraftOpeningJournal(trx, companyId);
+  const customFields = mergeOpeningTrialBalanceMeta(
+    existing?.customFields,
+    finalMeta
+  );
+  let journalId: string;
+  if (existing) {
+    journalId = existing.id;
+    await trx
+      .updateTable("journal")
+      .set({
+        postingDate,
+        accountingPeriodId: null,
+        customFields,
+        updatedBy: userId,
+        updatedAt: sql`now()`
+      })
+      .where("id", "=", journalId)
+      .where("companyId", "=", companyId)
+      .execute();
+    await trx
+      .deleteFrom("journalLine")
+      .where("journalId", "=", journalId)
+      .where("companyId", "=", companyId)
+      .execute();
+  } else {
+    const journalEntryId = await getNextSequence(
+      trx,
+      "journalEntry",
+      companyId
+    );
+    const journal = await trx
+      .insertInto("journal")
+      .values({
+        journalEntryId,
+        description: OPENING_TRIAL_BALANCE_DESCRIPTION,
+        postingDate,
+        status: "Draft",
+        sourceType: OPENING_BALANCE_SOURCE,
+        accountingPeriodId: null,
+        customFields,
+        companyId,
+        createdBy: userId
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    journalId = journal.id;
+  }
+
+  const inserts = [...amountByAccount]
+    .map(([accountId, amount]) => ({ accountId, amount: round(amount) }))
+    .filter((line) => line.amount !== 0)
+    .map((line) => ({
+      journalId,
+      accountId: line.accountId,
+      amount: line.amount,
+      description: OPENING_TRIAL_BALANCE_DESCRIPTION,
+      quantity: 0,
+      journalLineReference: nanoid(),
+      companyId,
+      createdBy: userId
+    }));
+  if (inserts.length > 0) {
+    await trx.insertInto("journalLine").values(inserts).execute();
+  }
+  return { journalId, normalizedLines };
 }
 
 /**
  * Keeps one Draft opening balance journal, dated the day before the cutover
  * with no accounting period, and replaces its lines with `lines`. Each line
- * becomes a natural-balance-signed amount on its account.
+ * becomes a natural-balance-signed amount on its account, and the frozen
+ * source assertions (including explicit zero rows) are stored independently.
  */
 export async function saveOpeningTrialBalance(
   db: CutoverDb,
@@ -336,97 +821,22 @@ export async function saveOpeningTrialBalance(
 ): Promise<{ journalId: string }> {
   return withTransaction(db, async (trx) => {
     await refuseAfterCutover(trx, companyId);
-    const company = await getCompany(trx, companyId);
-    const accounts = await getAccounts(
-      trx,
-      company.companyGroupId,
-      lines.map((line) => line.accountId)
-    );
-    const amountByAccount = new Map<string, number>();
-    for (const line of lines) {
-      const account = accounts.get(line.accountId);
-      if (!account) {
-        throw new Error(`Account ${line.accountId} not found`);
+    const { rows } = await sql<{
+      now: string;
+    }>`SELECT now()::text AS now`.execute(trx);
+    const { journalId } = await writeDraftOpeningJournal(trx, {
+      companyId,
+      cutoverDate,
+      userId,
+      lines,
+      assertionMeta: {
+        cutoverDate,
+        recordedAt: rows[0]?.now ?? "",
+        recordedBy: userId,
+        lines: [],
+        adoptedCarbonBridge: null
       }
-      // The same rule as the CSV import: the enable copies non-control rows
-      // onto the opening journal, which cannot post to a group or an
-      // inactive account.
-      if (account.isGroup || !account.active) {
-        throw new Error(
-          `Account ${account.name} must be an active posting account`
-        );
-      }
-      const accountClass = requireClass(accounts, line.accountId);
-      addTo(
-        amountByAccount,
-        line.accountId,
-        debitSigned(
-          accountClass,
-          Number(line.debit ?? 0) - Number(line.credit ?? 0)
-        )
-      );
-    }
-
-    const postingDate = dayBeforeCutover(cutoverDate);
-    const existing = await getDraftOpeningJournal(trx, companyId);
-    let journalId: string;
-    if (existing) {
-      journalId = existing.id;
-      await trx
-        .updateTable("journal")
-        .set({
-          postingDate,
-          accountingPeriodId: null,
-          updatedBy: userId,
-          updatedAt: sql`now()`
-        })
-        .where("id", "=", journalId)
-        .where("companyId", "=", companyId)
-        .execute();
-      await trx
-        .deleteFrom("journalLine")
-        .where("journalId", "=", journalId)
-        .where("companyId", "=", companyId)
-        .execute();
-    } else {
-      const journalEntryId = await getNextSequence(
-        trx,
-        "journalEntry",
-        companyId
-      );
-      const journal = await trx
-        .insertInto("journal")
-        .values({
-          journalEntryId,
-          description: OPENING_TRIAL_BALANCE_DESCRIPTION,
-          postingDate,
-          status: "Draft",
-          sourceType: OPENING_BALANCE_SOURCE,
-          accountingPeriodId: null,
-          companyId,
-          createdBy: userId
-        })
-        .returning("id")
-        .executeTakeFirstOrThrow();
-      journalId = journal.id;
-    }
-
-    const inserts = [...amountByAccount]
-      .map(([accountId, amount]) => ({ accountId, amount: round(amount) }))
-      .filter((line) => line.amount !== 0)
-      .map((line) => ({
-        journalId,
-        accountId: line.accountId,
-        amount: line.amount,
-        description: OPENING_TRIAL_BALANCE_DESCRIPTION,
-        quantity: 0,
-        journalLineReference: nanoid(),
-        companyId,
-        createdBy: userId
-      }));
-    if (inserts.length > 0) {
-      await trx.insertInto("journalLine").values(inserts).execute();
-    }
+    });
     return { journalId };
   });
 }
@@ -573,23 +983,37 @@ export async function setCutoverInvoiceIgnored(
 }
 
 /**
- * Sets every control account on the trial balance to Carbon's opening total
- * for it, keeping every other row and putting what that leaves out of balance
- * on retained earnings (`applyCarbonToTrialBalance`), so Migration Clearing
- * totals zero.
+ * Sets every control account on the working trial balance to Carbon's opening
+ * total for it, keeping every other row and putting what that leaves out of
+ * balance on retained earnings (`applyCarbonToTrialBalance`).
+ *
+ * When a prior source trial balance was asserted, the original frozen source
+ * lines are preserved independently so adopting Carbon values never silently
+ * erases source control discrepancies: activation still blocks unless an
+ * explicit `reviewedBridge: true` with a non-empty `bridgeNote` is recorded.
  */
 export async function applyCarbonToOpeningTrialBalance(
   db: CutoverDb,
-  args: CutoverArgs & { userId: string }
+  args: CutoverArgs & {
+    userId: string;
+    reviewedBridge?: boolean;
+    bridgeNote?: string | null;
+  }
 ): Promise<{ journalId: string }> {
   return withTransaction(db, async (trx) => {
-    const [clearing, defaults] = await Promise.all([
+    await refuseAfterCutover(trx, args.companyId);
+    const trimmedNote = args.bridgeNote?.trim() || null;
+    if (args.reviewedBridge && !trimmedNote) {
+      throw new Error("A reviewed bridge requires an explanation note");
+    }
+    const [clearing, defaults, nowResult] = await Promise.all([
       getMigrationClearing(trx, args),
       trx
         .selectFrom("accountDefault")
         .select("retainedEarningsAccount")
         .where("companyId", "=", args.companyId)
-        .executeTakeFirst()
+        .executeTakeFirst(),
+      sql<{ now: string }>`SELECT now()::text AS now`.execute(trx)
     ]);
     const retainedEarnings = defaults?.retainedEarningsAccount;
     if (!retainedEarnings) {
@@ -597,14 +1021,63 @@ export async function applyCarbonToOpeningTrialBalance(
         "Set the Retained Earnings default account before applying Carbon's totals"
       );
     }
-    return saveOpeningTrialBalance(trx, {
-      ...args,
-      lines: applyCarbonToTrialBalance(
-        clearing.trialBalance,
-        clearing.rows,
-        clearing.controlAccountIds,
-        retainedEarnings
-      )
+    const now = nowResult.rows[0]?.now ?? "";
+    const workingLines = applyCarbonToTrialBalance(
+      clearing.trialBalance,
+      clearing.rows,
+      clearing.controlAccountIds,
+      retainedEarnings
+    );
+    const hadPriorSource = clearing.hasFrozenSource;
+    const preservedLines: FrozenTrialBalanceLine[] = hadPriorSource
+      ? clearing.frozenSourceTrialBalance.map(
+          ({ accountId, debit, credit }) => ({
+            accountId,
+            debit,
+            credit
+          })
+        )
+      : [];
+    const sourceEvaluation = hadPriorSource
+      ? evaluateControlAccountAssertions(
+          clearing.items,
+          clearing.frozenSourceTrialBalance,
+          clearing.controlAccountIds,
+          clearing.requiredReconciliationAccountIds,
+          clearing.currencyDecimals
+        )
+      : null;
+    const adjustments: AdoptedCarbonBridgeAdjustment[] = sourceEvaluation
+      ? sourceEvaluation.blockers.map((blocker) => ({
+          accountId: blocker.accountId,
+          sourceDebitSigned: blocker.trialBalance,
+          carbonDebitSigned: blocker.carbon,
+          difference: blocker.settlementDifference
+        }))
+      : [];
+    const existingMeta = clearing.openingTrialBalanceMeta;
+    const assertionMeta: FrozenTrialBalanceAssertion = {
+      cutoverDate: existingMeta?.cutoverDate || args.cutoverDate,
+      recordedAt: existingMeta?.recordedAt || now,
+      recordedBy: existingMeta?.recordedBy || args.userId,
+      lines: preservedLines,
+      adoptedCarbonBridge: {
+        appliedAt: now,
+        appliedBy: args.userId,
+        reviewedBridge: hadPriorSource ? Boolean(args.reviewedBridge) : true,
+        bridgeNote: hadPriorSource
+          ? trimmedNote
+          : (trimmedNote ?? "Adopted Carbon balances"),
+        adjustments
+      }
+    };
+    const { journalId } = await writeDraftOpeningJournal(trx, {
+      companyId: args.companyId,
+      cutoverDate: args.cutoverDate,
+      userId: args.userId,
+      lines: workingLines,
+      assertionMeta
     });
+    return { journalId };
   });
 }
