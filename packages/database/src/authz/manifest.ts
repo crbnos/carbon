@@ -1702,6 +1702,7 @@ export const manifest = {
   }),
   salesInvoiceShipment: company(),
   salesOrder: company(),
+  salesOrderDeliverySchedule: company(),
   salesOrderFavorite: policies({
     select: owner("userId"),
     insert: owner("userId"),

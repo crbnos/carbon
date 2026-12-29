@@ -76033,6 +76033,166 @@ export type Database = {
           }
         ];
       };
+      salesOrderDeliverySchedule: {
+        Row: {
+          companyId: string;
+          createdAt: string;
+          createdBy: string;
+          endDate: string | null;
+          frequency: Database["public"]["Enums"]["deliveryScheduleFrequency"];
+          id: string;
+          salesOrderId: string;
+          startDate: string;
+          updatedAt: string | null;
+          updatedBy: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          companyId: string;
+          createdAt?: string;
+          createdBy: string;
+          endDate?: string | null;
+          frequency: Database["public"]["Enums"]["deliveryScheduleFrequency"];
+          id?: string;
+          salesOrderId: string;
+          startDate: string;
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+        };
+        Update: {
+          companyId?: string;
+          createdAt?: string;
+          createdBy?: string;
+          endDate?: string | null;
+          frequency?: Database["public"]["Enums"]["deliveryScheduleFrequency"];
+          id?: string;
+          salesOrderId?: string;
+          startDate?: string;
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "salesOrderDeliverySchedule_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "salesOrderDeliverySchedule_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "company";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "salesOrderDeliverySchedule_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "customFieldTables";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "salesOrderDeliverySchedule_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "integrations";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "salesOrderDeliverySchedule_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "salesOrderDeliverySchedule_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "salesOrderDeliverySchedule_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "salesOrderDeliverySchedule_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "salesOrderDeliverySchedule_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          },
+          {
+            foreignKeyName: "salesOrderDeliverySchedule_salesOrderId_fkey";
+            columns: ["salesOrderId"];
+            isOneToOne: false;
+            referencedRelation: "salesOrder";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "salesOrderDeliverySchedule_salesOrderId_fkey";
+            columns: ["salesOrderId"];
+            isOneToOne: false;
+            referencedRelation: "salesOrderLocations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "salesOrderDeliverySchedule_salesOrderId_fkey";
+            columns: ["salesOrderId"];
+            isOneToOne: false;
+            referencedRelation: "salesOrders";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "salesOrderDeliverySchedule_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "salesOrderDeliverySchedule_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "salesOrderDeliverySchedule_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "salesOrderDeliverySchedule_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "salesOrderDeliverySchedule_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          }
+        ];
+      };
       salesOrderFavorite: {
         Row: {
           salesOrderId: string;
@@ -76131,6 +76291,7 @@ export type Database = {
           deliveryDateStatus:
             | Database["public"]["Enums"]["deliveryDateStatus"]
             | null;
+          deliveryScheduleId: string | null;
           description: string | null;
           earliestDeliveryDate: string | null;
           exchangeRate: number | null;
@@ -76199,6 +76360,7 @@ export type Database = {
           deliveryDateStatus?:
             | Database["public"]["Enums"]["deliveryDateStatus"]
             | null;
+          deliveryScheduleId?: string | null;
           description?: string | null;
           earliestDeliveryDate?: string | null;
           exchangeRate?: number | null;
@@ -76266,6 +76428,7 @@ export type Database = {
           deliveryDateStatus?:
             | Database["public"]["Enums"]["deliveryDateStatus"]
             | null;
+          deliveryScheduleId?: string | null;
           description?: string | null;
           earliestDeliveryDate?: string | null;
           exchangeRate?: number | null;
@@ -76407,6 +76570,13 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "userDefaults";
             referencedColumns: ["userId"];
+          },
+          {
+            foreignKeyName: "salesOrderLine_deliveryScheduleId_fkey";
+            columns: ["deliveryScheduleId", "companyId"];
+            isOneToOne: false;
+            referencedRelation: "salesOrderDeliverySchedule";
+            referencedColumns: ["id", "companyId"];
           },
           {
             foreignKeyName: "salesOrderLine_itemId_fkey";
@@ -109732,6 +109902,7 @@ export type Database = {
           deliveryDateStatus:
             | Database["public"]["Enums"]["deliveryDateStatus"]
             | null;
+          deliveryScheduleId: string | null;
           description: string | null;
           earliestDeliveryDate: string | null;
           exchangeRate: number | null;
@@ -109883,6 +110054,13 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "userDefaults";
             referencedColumns: ["userId"];
+          },
+          {
+            foreignKeyName: "salesOrderLine_deliveryScheduleId_fkey";
+            columns: ["deliveryScheduleId", "companyId"];
+            isOneToOne: false;
+            referencedRelation: "salesOrderDeliverySchedule";
+            referencedColumns: ["id", "companyId"];
           },
           {
             foreignKeyName: "salesOrderLine_itemId_fkey";
@@ -119302,6 +119480,7 @@ export type Database = {
       deliveryDateConstraint: "Lead Time" | "Stock" | "Capacity";
       deliveryDateControl: "None" | "Lead Time" | "Stock" | "Capacity";
       deliveryDateStatus: "Met" | "Missed" | "Pending";
+      deliveryScheduleFrequency: "Week" | "2 Weeks" | "Month" | "Quarter";
       demandForecastSourceType:
         | "Job Material"
         | "Sales Order"
