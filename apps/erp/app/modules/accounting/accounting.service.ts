@@ -8878,6 +8878,7 @@ export async function updateFixedAsset(
     macrsPropertyClass?: (typeof macrsPropertyClasses)[number] | null;
     macrsConvention?: (typeof macrsConventions)[number] | null;
     bonusDepreciationPercent?: number | null;
+    customFields?: Json;
   }
 ): Promise<{
   data: { id: string } | null;
