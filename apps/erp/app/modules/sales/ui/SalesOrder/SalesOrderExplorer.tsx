@@ -462,7 +462,7 @@ export default function SalesOrderExplorer() {
           )}
           isOpen={unscheduleDisclosure.isOpen}
           title={t`Unschedule Deliveries`}
-          text={t`The deliveries stay on the order as separate lines, with their dates and quantities. Only the schedule that groups them is removed.`}
+          text={t`The deliveries stay on the order as separate lines, with their dates and quantities. Only the schedule that groups them is removed, so the next shipment takes every open line, whatever its date.`}
           confirmText={t`Unschedule`}
           onCancel={unscheduleDisclosure.onClose}
           onSubmit={unscheduleDisclosure.onClose}
@@ -498,7 +498,10 @@ function DeliveryScheduleHeader({
   const lastDate = formatDate(last?.promisedDate, undefined, locale);
   const totalText = quantityFormatter.format(total);
   const shippedText = quantityFormatter.format(shipped);
-  const remainingText = quantityFormatter.format(total - shipped);
+  // An over-shipment leaves nothing to ship, not a negative remainder.
+  const remainingText = quantityFormatter.format(
+    total > shipped ? total - shipped : 0
+  );
 
   return (
     <HStack

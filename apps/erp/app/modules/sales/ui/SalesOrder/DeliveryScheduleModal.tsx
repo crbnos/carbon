@@ -35,7 +35,7 @@ import { formatDate } from "@carbon/utils/date";
 import { SCALE_FORMAT } from "@carbon/utils/format";
 import { getItemReadableId } from "@carbon/utils/items";
 import { parseDate } from "@internationalized/date";
-import { Trans, useLingui } from "@lingui/react/macro";
+import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useLocale, useNumberFormatter } from "@react-aria/i18n";
 import { useEffect, useMemo, useState } from "react";
 import { LuInfo } from "react-icons/lu";
@@ -221,6 +221,11 @@ function DeliveryScheduleBody({
       totalQuantity: line.saleQuantity ?? 0
     };
   });
+  // The quantity the deliveries replace: a different total changes the
+  // order's quantity, so the dialog says so.
+  const replacedTotal = schedule
+    ? replacedLines.reduce((sum, l) => sum + (l.saleQuantity ?? 0), 0)
+    : (line.saleQuantity ?? 0);
   // Hand edits to the generated rows, by index. A new generator input
   // regenerates the rows and drops them.
   const [edits, setEdits] = useState<Record<number, RowEdit>>({});
@@ -257,8 +262,15 @@ function DeliveryScheduleBody({
   const isComplete =
     rows.length > 0 && rows.every((row) => !!row.date && row.quantity > 0);
 
+  // ISO dates compare in order. Past-due deliveries always ship, so a
+  // back-dated schedule becomes one large shipment.
+  const pastCount = rows.filter(
+    (row) => row.date && row.date < companyToday
+  ).length;
+
   const scheduledText = quantityFormatter.format(scheduled);
   const totalText = quantityFormatter.format(inputs.totalQuantity);
+  const replacedTotalText = quantityFormatter.format(replacedTotal);
   const differenceText = quantityFormatter.format(difference);
 
   const frequencyOptions = deliveryScheduleFrequencies.map((frequency) => ({
@@ -353,6 +365,7 @@ function DeliveryScheduleBody({
                 <DatePicker
                   name="endDate"
                   label={t`End Date`}
+                  isRequired
                   value={inputs.endDate}
                   onChange={(value) => updateInputs({ endDate: value ?? "" })}
                 />
@@ -360,6 +373,7 @@ function DeliveryScheduleBody({
                 <NumberControlled
                   name="count"
                   label={t`Number of Deliveries`}
+                  isOptional={false}
                   value={inputs.count}
                   minValue={DEFAULT_DELIVERY_COUNT}
                   step={1}
@@ -393,6 +407,28 @@ function DeliveryScheduleBody({
             )}
             {plan.error && (
               <p className="text-sm text-destructive">{plan.error}</p>
+            )}
+            {inputs.totalQuantity > 0 &&
+              !equals(inputs.totalQuantity, replacedTotal) && (
+                <Alert>
+                  <AlertDescription>
+                    <Trans>
+                      The deliveries add up to {totalText}, not{" "}
+                      {replacedTotalText}: the order quantity changes.
+                    </Trans>
+                  </AlertDescription>
+                </Alert>
+              )}
+            {pastCount > 0 && (
+              <Alert variant="warning">
+                <AlertDescription>
+                  <Plural
+                    value={pastCount}
+                    one="# delivery is before today. A past-due delivery ships with the next shipment."
+                    other="# deliveries are before today. Past-due deliveries ship together with the next shipment."
+                  />
+                </AlertDescription>
+              </Alert>
             )}
 
             {keptLines.length > 0 && (

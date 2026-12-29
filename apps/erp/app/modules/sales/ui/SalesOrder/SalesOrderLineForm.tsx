@@ -144,7 +144,7 @@ function DeliveryScheduleNote({
       <AlertDescription>
         <Trans>
           This line is delivery {deliveryNumber} of {deliveryCount} of a
-          delivery schedule.
+          delivery schedule. A new quantity keeps the schedule's unit price.
         </Trans>
       </AlertDescription>
     </Alert>
@@ -190,6 +190,11 @@ const SalesOrderLineForm = ({
 
   const isLocked = isSalesOrderLocked(routeData?.salesOrder?.status);
   const isEditable = !isLocked;
+  // A delivery keeps the price of its schedule: a smaller delivery must not
+  // lose the quantity break of the whole schedule.
+  const isDelivery = !!(routeData?.lines ?? []).find(
+    (line) => line.id === initialValues.id
+  )?.deliveryScheduleId;
 
   const baseCurrency = company?.baseCurrencyCode ?? "USD";
   const currencyDecimals = useCurrencyDecimals(baseCurrency);
@@ -436,6 +441,7 @@ const SalesOrderLineForm = ({
 
   const onQuantityChange = (qty: number) => {
     setSaleQuantity(qty);
+    if (isDelivery) return;
     setIsPriceResolving(true);
     debouncedQuantityResolve(qty, itemData.unitPrice);
   };

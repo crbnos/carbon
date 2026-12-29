@@ -745,6 +745,7 @@ const SalesOrderHeader = () => {
         open={shipDueByDisclosure.isOpen}
         salesOrder={routeData.salesOrder}
         defaultDueBy={routeData?.shipDueBy ?? null}
+        lines={routeData?.lines ?? []}
         onClose={shipDueByDisclosure.onClose}
       />
       <CancelSalesOrderModal
