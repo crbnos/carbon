@@ -4494,6 +4494,202 @@ async function lockPeriodLifecycle(trx: Kysely<DB>, companyId: string) {
   );
 }
 
+/**
+ * Fingerprints the committed inputs read by the speculative pre-lock run
+ * previews (`previewRevenueRecognitionRun` and `buildDepreciationRunLines`).
+ * Captured before running `previewRuns` and recomputed inside `closeAccountingPeriod`
+ * after acquiring the lifecycle and period locks so concurrent edits to
+ * schedules, fixed assets, depreciation runs or synthesizer sources cannot
+ * slip past stale preview evidence.
+ */
+async function snapshotClosePreviewInputs(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  endDate: string
+): Promise<string> {
+  const result = await sql<{ digest: string | null }>`
+    SELECT jsonb_build_object(
+      'settings', (
+        SELECT jsonb_build_object(
+          'cutover', cs."accountingCutoverDate",
+          'taxDep', cs."assetTaxDepreciationEnabled"
+        )
+        FROM "companySettings" cs
+        WHERE cs."id" = ${companyId}
+      ),
+      'depreciationRun', (
+        SELECT jsonb_build_object(
+          'count', COUNT(*)::int,
+          'draftCount', COUNT(*) FILTER (WHERE r."status" = 'Draft')::int,
+          'postedCount', COUNT(*) FILTER (WHERE r."status" = 'Posted')::int,
+          'maxPeriodEnd', MAX(r."periodEnd"),
+          'maxPostedAt', MAX(r."postedAt"),
+          'maxCreatedAt', MAX(r."createdAt")
+        )
+        FROM "depreciationRun" r
+        WHERE r."companyId" = ${companyId}
+      ),
+      'depreciationRunLine', (
+        SELECT jsonb_build_object(
+          'count', COUNT(*)::int,
+          'amount', COALESCE(SUM(l."amount"), 0)
+        )
+        FROM "depreciationRunLine" l
+        WHERE l."companyId" = ${companyId}
+      ),
+      'fixedAsset', (
+        SELECT jsonb_build_object(
+          'count', COUNT(*)::int,
+          'activeCount', COUNT(*) FILTER (WHERE a."status" = 'Active')::int,
+          'cost', COALESCE(SUM(a."acquisitionCost"), 0),
+          'accumDep', COALESCE(SUM(a."accumulatedDepreciation"), 0),
+          'accumTaxDep', COALESCE(SUM(a."accumulatedTaxDepreciation"), 0),
+          'maxUpdatedAt', MAX(a."updatedAt"),
+          'maxCreatedAt', MAX(a."createdAt")
+        )
+        FROM "fixedAsset" a
+        WHERE a."companyId" = ${companyId}
+      ),
+      'fixedAssetTransfer', (
+        SELECT jsonb_build_object(
+          'count', COUNT(*)::int,
+          'amount', COALESCE(SUM(t."amount"), 0),
+          'maxUpdatedAt', MAX(t."updatedAt"),
+          'maxCreatedAt', MAX(t."createdAt")
+        )
+        FROM "fixedAssetTransfer" t
+        WHERE t."companyId" = ${companyId}
+          AND t."type" = 'Cost Adjustment'
+          AND t."status" = 'Posted'
+      ),
+      'fixedAssetUsageLog', (
+        SELECT jsonb_build_object(
+          'count', COUNT(*)::int,
+          'units', COALESCE(SUM(u."unitsProduced"), 0),
+          'maxCreatedAt', MAX(u."createdAt")
+        )
+        FROM "fixedAssetUsageLog" u
+        WHERE u."companyId" = ${companyId}
+          AND u."periodEnd" <= ${endDate}::date
+      ),
+      'fixedAssetCipCost', (
+        SELECT jsonb_build_object(
+          'count', COUNT(*)::int,
+          'amount', COALESCE(SUM(c."amount"), 0),
+          'maxUpdatedAt', MAX(c."updatedAt"),
+          'maxCreatedAt', MAX(c."createdAt")
+        )
+        FROM "fixedAssetCipCost" c
+        WHERE c."companyId" = ${companyId}
+          AND c."postCapitalization" = true
+      ),
+      'revenueSchedule', (
+        SELECT jsonb_build_object(
+          'count', COUNT(*)::int,
+          'plannedCount', COUNT(*) FILTER (WHERE s."status" = 'Planned')::int,
+          'unclaimedCount', COUNT(*) FILTER (WHERE s."runLineId" IS NULL)::int,
+          'amount', COALESCE(SUM(s."amount"), 0),
+          'maxUpdatedAt', MAX(s."updatedAt"),
+          'maxCreatedAt', MAX(s."createdAt")
+        )
+        FROM "revenueRecognitionSchedule" s
+        WHERE s."companyId" = ${companyId}
+          AND s."scheduledDate" <= ${endDate}::date
+      ),
+      'revenueRun', (
+        SELECT jsonb_build_object(
+          'count', COUNT(*)::int,
+          'draftCount', COUNT(*) FILTER (WHERE r."status" = 'Draft')::int,
+          'maxUpdatedAt', MAX(r."updatedAt"),
+          'maxCreatedAt', MAX(r."createdAt")
+        )
+        FROM "revenueRecognitionRun" r
+        WHERE r."companyId" = ${companyId}
+      ),
+      'revenueRunLine', (
+        SELECT jsonb_build_object(
+          'count', COUNT(*)::int,
+          'amount', COALESCE(SUM(l."amount"), 0),
+          'maxUpdatedAt', MAX(l."updatedAt"),
+          'maxCreatedAt', MAX(l."createdAt")
+        )
+        FROM "revenueRecognitionRunLine" l
+        WHERE l."companyId" = ${companyId}
+      ),
+      'contractRevenue', (
+        SELECT jsonb_build_object(
+          'count', COUNT(*)::int,
+          'amount', COALESCE(SUM(cr."amount"), 0),
+          'maxUpdatedAt', MAX(cr."updatedAt"),
+          'maxCreatedAt', MAX(cr."createdAt")
+        )
+        FROM "customerContractRevenue" cr
+        WHERE cr."companyId" = ${companyId}
+          AND cr."periodEnd" <= ${endDate}::date
+      ),
+      'rentalAgreementLine', (
+        SELECT jsonb_build_object(
+          'count', COUNT(*)::int,
+          'rateSum', COALESCE(SUM(rl."rate" * rl."quantity"), 0),
+          'maxUpdatedAt', MAX(rl."updatedAt"),
+          'maxCreatedAt', MAX(rl."createdAt")
+        )
+        FROM "rentalAgreementLine" rl
+        WHERE rl."companyId" = ${companyId}
+      ),
+      'rentalLeaseScheduleLine', (
+        SELECT jsonb_build_object(
+          'count', COUNT(*)::int,
+          'interest', COALESCE(SUM(ls."interestAmount"), 0),
+          'payment', COALESCE(SUM(ls."paymentAmount"), 0),
+          'maxUpdatedAt', MAX(ls."updatedAt"),
+          'maxCreatedAt', MAX(ls."createdAt")
+        )
+        FROM "rentalLeaseScheduleLine" ls
+        WHERE ls."companyId" = ${companyId}
+          AND ls."periodDate" <= ${endDate}::date
+      ),
+      'serviceJob', (
+        SELECT jsonb_build_object(
+          'count', COUNT(*)::int,
+          'completedCount', COUNT(*) FILTER (WHERE sj."status" = 'Completed')::int,
+          'invoicedCount', COUNT(*) FILTER (WHERE sj."salesInvoiceId" IS NOT NULL)::int,
+          'maxUpdatedAt', MAX(sj."updatedAt"),
+          'maxCreatedAt', MAX(sj."createdAt")
+        )
+        FROM "serviceJob" sj
+        WHERE sj."companyId" = ${companyId}
+      ),
+      'serviceJobTime', (
+        SELECT jsonb_build_object(
+          'count', COUNT(*)::int,
+          'hours', COALESCE(SUM(st."hours"), 0),
+          'maxUpdatedAt', MAX(st."updatedAt"),
+          'maxCreatedAt', MAX(st."createdAt")
+        )
+        FROM "serviceJobTime" st
+        WHERE st."companyId" = ${companyId}
+          AND st."entryDate" <= ${endDate}::date
+      ),
+      'serviceJobItem', (
+        SELECT jsonb_build_object(
+          'count', COUNT(*)::int,
+          'amount', COALESCE(SUM(si."quantity" * si."unitPrice"), 0),
+          'maxUpdatedAt', MAX(si."updatedAt"),
+          'maxCreatedAt', MAX(si."createdAt")
+        )
+        FROM "serviceJobItem" si
+        WHERE si."companyId" = ${companyId}
+      )
+    )::text AS digest
+  `.execute(db);
+  const digest = result.rows[0]?.digest;
+  if (!digest) {
+    throw new Error("Failed to fingerprint period close preview inputs");
+  }
+  return digest;
+}
+
 export async function closeAccountingPeriod(
   client: SupabaseClient<Database>,
   db: Kysely<KyselyDatabase>,
@@ -4540,7 +4736,16 @@ export async function closeAccountingPeriod(
     .lt("startDate", period.data.startDate)
     .neq("closeStatus", "Closed");
   if (earlierOpen.error) return { data: null, error: earlierOpen.error };
-  if ((earlierOpen.count ?? 0) > 0) {
+  if (earlierOpen.count === null || earlierOpen.count === undefined) {
+    return {
+      data: null,
+      error: {
+        message:
+          "Failed to verify whether earlier accounting periods are closed"
+      }
+    };
+  }
+  if (earlierOpen.count > 0) {
     return {
       data: null,
       error: {
@@ -4556,32 +4761,80 @@ export async function closeAccountingPeriod(
   // the DB close trigger remains the backstop for the invariant.
 
   // Run previews synthesize schedules in their own rolled-back transactions.
-  // Finish those before holding the period lock to avoid inverted lock order.
-  const runPreview = await previewRuns(period.data.endDate);
-  const { startDate } = period.data;
+  // Finish those before holding the period lock to avoid inverted lock order,
+  // and fingerprint their inputs so changed evidence is rejected under lock.
+  const previewStartDate = period.data.startDate;
+  const previewEndDate = period.data.endDate;
+  let previewEvidenceBefore: string;
+  let runPreview: PeriodRunPreview;
+  try {
+    previewEvidenceBefore = await snapshotClosePreviewInputs(
+      db,
+      args.companyId,
+      previewEndDate
+    );
+    runPreview = await previewRuns(previewEndDate);
+  } catch (err) {
+    return {
+      data: null,
+      error: {
+        message: err instanceof Error ? err.message : "Failed to close period"
+      }
+    };
+  }
+
   const now = datetime.timestamp();
   try {
     await db.transaction().execute(async (trx) => {
       // Taken before the period, as reopen takes it: the earlier-period check
       // below then sees a reopen that committed first.
       await lockPeriodLifecycle(trx, args.companyId);
+
+      // Revalidate accounting cutover inside the transaction.
+      const cutoverRow = await trx
+        .selectFrom("companySettings")
+        .select("accountingCutoverDate")
+        .where("id", "=", args.companyId)
+        .executeTakeFirst();
+      if (!hasAccountingCutover(cutoverRow)) {
+        throw new Error(ACCOUNTING_NOT_STARTED);
+      }
+
       // Match posting's FOR SHARE before reading the checklist. NO KEY UPDATE
-      // still permits its separate client's task inserts to check their FK.
+      // still permits concurrent task inserts to check their FK.
       const lockedPeriod = await trx
         .selectFrom("accountingPeriod")
-        .select("closeStatus")
+        .select(["closeStatus", "startDate", "endDate"])
         .where("id", "=", args.periodId)
         .where("companyId", "=", args.companyId)
         .forNoKeyUpdate()
         .executeTakeFirst();
-      if (lockedPeriod?.closeStatus !== "Locked") {
+      if (!lockedPeriod) {
+        throw new Error("Period not found");
+      }
+      if (lockedPeriod.closeStatus === "Closed") {
+        throw new Error("Period is already closed");
+      }
+      if (lockedPeriod.closeStatus !== "Locked") {
         throw new Error("Period must be locked before closing.");
       }
+
+      const lockedStartDate = String(lockedPeriod.startDate);
+      const lockedEndDate = String(lockedPeriod.endDate);
+      if (
+        lockedStartDate !== previewStartDate ||
+        lockedEndDate !== previewEndDate
+      ) {
+        throw new Error(
+          "Accounting period dates changed before close locks were acquired; retry closing the period."
+        );
+      }
+
       const earlierStillOpen = await trx
         .selectFrom("accountingPeriod")
         .select("id")
         .where("companyId", "=", args.companyId)
-        .where("startDate", "<", startDate)
+        .where("startDate", "<", lockedStartDate)
         .where("closeStatus", "!=", "Closed")
         .limit(1)
         .executeTakeFirst();
@@ -4590,6 +4843,21 @@ export async function closeAccountingPeriod(
           "Earlier periods must be closed first (sequential close)"
         );
       }
+
+      // Revalidate pre-lock preview inputs under the lifecycle and period locks
+      // so concurrent changes to runs, schedules, fixed assets or synthesizer
+      // sources cannot slip past a stale speculative preview.
+      const previewEvidenceAfter = await snapshotClosePreviewInputs(
+        trx,
+        args.companyId,
+        lockedEndDate
+      );
+      if (previewEvidenceAfter !== previewEvidenceBefore) {
+        throw new Error(
+          "Period close preview evidence changed while preparing close; retry closing the period."
+        );
+      }
+
       const checklist = await loadPeriodCloseChecklist(
         client,
         trx,
@@ -4609,21 +4877,40 @@ export async function closeAccountingPeriod(
         );
       }
 
+      // Bulk-update changed Auto-task states in at most two statements (Done / Open)
+      // and verify every expected row was updated under the lock.
+      const statesByStatus = new Map<
+        (typeof periodCloseTaskStatuses)[number],
+        string[]
+      >();
       for (const state of checklist.data.autoTaskStates) {
-        await trx
+        const list = statesByStatus.get(state.status) ?? [];
+        list.push(state.id);
+        statesByStatus.set(state.status, list);
+      }
+      for (const [status, ids] of statesByStatus) {
+        if (ids.length === 0) continue;
+        const updated = await trx
           .updateTable("periodCloseTask")
           .set({
-            status: state.status,
-            completedAt: state.status === "Done" ? now : null,
+            status,
+            completedAt: status === "Done" ? now : null,
             updatedBy: args.userId,
             updatedAt: now
           })
-          .where("id", "=", state.id)
+          .where("id", "in", ids)
           .where("companyId", "=", args.companyId)
+          .where("accountingPeriodId", "=", args.periodId)
+          .returning("id")
           .execute();
+        if (updated.length !== ids.length) {
+          throw new Error(
+            "Close checklist task changed during period close; retry closing the period."
+          );
+        }
       }
 
-      await trx
+      const closedPeriod = await trx
         .updateTable("accountingPeriod")
         .set({
           closeStatus: "Closed",
@@ -4639,7 +4926,11 @@ export async function closeAccountingPeriod(
           "in",
           accountingPeriodCloseStatus.from("Closed", ["Locked"])
         )
-        .execute();
+        .returning("id")
+        .executeTakeFirst();
+      if (!closedPeriod) {
+        throw new Error("Period must be locked before closing.");
+      }
 
       // Write the per-account cumulative GL balance snapshot for this period
       // *inside* the close transaction, after the flip to Closed. The snapshot
@@ -5742,6 +6033,7 @@ export function periodRunChecks(args: {
     data:
       | {
           amount: number;
+          lineCount?: number;
           run: { id: string; runId: string; periodEnd: string; type: RunType };
         }[]
       | null;
@@ -5776,7 +6068,7 @@ export function periodRunChecks(args: {
         periodEnd: line.run.periodEnd
       });
       amount += Number(line.amount);
-      count += 1;
+      count += line.lineCount ?? 1;
     }
     return { draftRuns, amount, count: heldRunRows.error ? 1 : count };
   };
@@ -5840,10 +6132,88 @@ export function periodRunChecks(args: {
   ];
 }
 
+/** Rejects missing or malformed SQL counts rather than coercing them to 0. */
+function requireExactCount(
+  count: number | string | null | undefined,
+  label: string
+): number {
+  if (count === null || count === undefined) {
+    throw new Error(`Missing count for period close check: ${label}`);
+  }
+  const value = Number(count);
+  if (!Number.isInteger(value) || value < 0) {
+    throw new Error(`Invalid count for period close check: ${label}`);
+  }
+  return value;
+}
+
+/**
+ * Counts posted journals in `[startDate, endDate]` (inclusive) whose debit and
+ * credit totals differ by more than `JOURNAL_BALANCE_TOLERANCE`. Runs directly
+ * on the supplied Kysely handle (`db` or active `trx`) so period close audits
+ * every posted journal without a PostgREST row cap.
+ */
+export async function countUnbalancedJournals(
+  db: Db,
+  companyId: string,
+  startDate: string,
+  endDate: string
+): Promise<number> {
+  const result = await sql<{ exceptions: number | null }>`
+    SELECT COUNT(*)::int AS exceptions
+    FROM "journalEntries" j
+    WHERE j."companyId" = ${companyId}
+      AND j.status = 'Posted'
+      AND j."postingDate" BETWEEN ${startDate}::date AND ${endDate}::date
+      AND ABS(j."totalDebits" - j."totalCredits") > ${JOURNAL_BALANCE_TOLERANCE}::numeric
+  `.execute(db);
+  return requireExactCount(
+    result.rows[0]?.exceptions,
+    "unbalanced posted journals"
+  );
+}
+
+/** Blocker auto-checks that must always pass before a period may close, even
+ *  if a company's task definitions or task rows are incomplete. */
+const MANDATORY_PERIOD_CLOSE_CHECK_KEYS = [
+  "pending-postings",
+  "draft-journals",
+  "tb-balanced",
+  "external-gl-sync",
+  "bank-reconciliation-complete"
+] as const;
+
+function matchesUnpostedDateWindow<
+  TB extends
+    | "receipt"
+    | "shipment"
+    | "salesInvoice"
+    | "purchaseInvoice"
+    | "payment"
+    | "memo"
+>(
+  eb: ExpressionBuilder<KyselyDatabase, TB>,
+  startDate: string,
+  endDate: string,
+  includeUndatedDrafts: boolean
+) {
+  const inPeriod = eb.and([
+    eb("postingDate", ">=", startDate),
+    eb("postingDate", "<=", endDate)
+  ]);
+  return includeUndatedDrafts
+    ? eb.or([eb("postingDate", "is", null), inPeriod])
+    : inPeriod;
+}
+
 /**
  * Evaluates every Auto close check for the period. `runPreview` is what new
  * revenue recognition and depreciation runs for `endDate` would hold
  * (`getPeriodRunPreview`). `entitlements` gates the commercial checks.
+ *
+ * All mandatory counts run directly on `db` (which is the active `trx` inside
+ * `closeAccountingPeriod`), separating exact counts from bounded detail lists
+ * and failing closed on read errors or missing counts.
  */
 export async function computePeriodReadiness(
   client: SupabaseClient<Database>,
@@ -5864,139 +6234,584 @@ export async function computePeriodReadiness(
   // still running (or in the future) when it posts — closing an already-ended
   // period is not blocked by new drafts, which would post into a later period.
   const todayDate = datetime
-    .today(await getCompanyTimeZone(client, companyId))
+    .today(await getCompanyTimeZone(db, companyId))
     .toString();
-  const unpostedDateFilter =
-    endDate >= todayDate
-      ? `postingDate.is.null,and(postingDate.gte.${startDate},postingDate.lte.${endDate})`
-      : `and(postingDate.gte.${startDate},postingDate.lte.${endDate})`;
+  const includeUndatedDrafts = endDate >= todayDate;
 
+  const readDraftJournals = async () => {
+    const countRow = await db
+      .selectFrom("journal")
+      .select((eb) => eb.fn.countAll<number>().as("count"))
+      .where("companyId", "=", companyId)
+      .where("status", "=", "Draft")
+      .where("postingDate", ">=", startDate)
+      .where("postingDate", "<=", endDate)
+      .executeTakeFirst();
+    const count = requireExactCount(countRow?.count, "draft journals");
+    const rows =
+      count > 0
+        ? await db
+            .selectFrom("journal")
+            .select(["id", "journalEntryId", "status"])
+            .where("companyId", "=", companyId)
+            .where("status", "=", "Draft")
+            .where("postingDate", ">=", startDate)
+            .where("postingDate", "<=", endDate)
+            .orderBy("journalEntryId", "asc")
+            .orderBy("id", "asc")
+            .limit(UNPOSTED_DOCUMENT_LIMIT)
+            .execute()
+        : [];
+    return { count, rows };
+  };
+
+  const readDraftDepreciationRuns = async () => {
+    const rows = await db
+      .selectFrom("depreciationRun as r")
+      .leftJoin("depreciationRunLine as l", (join) =>
+        join
+          .onRef("l.depreciationRunId", "=", "r.id")
+          .onRef("l.companyId", "=", "r.companyId")
+      )
+      .select([
+        "r.id",
+        "r.depreciationRunId",
+        "r.periodEnd",
+        sql<number>`COALESCE(SUM(l."amount"), 0)`.as("amount")
+      ])
+      .where("r.companyId", "=", companyId)
+      .where("r.status", "=", "Draft")
+      .where("r.periodEnd", ">=", startDate)
+      .where("r.periodEnd", "<=", endDate)
+      .groupBy(["r.id", "r.depreciationRunId", "r.periodEnd"])
+      .orderBy("r.depreciationRunId", "asc")
+      .orderBy("r.id", "asc")
+      .execute();
+    return {
+      data: rows.map((row) => ({
+        id: row.id,
+        depreciationRunId: row.depreciationRunId,
+        periodEnd: String(row.periodEnd),
+        depreciationRunLine: [{ amount: Number(row.amount) }]
+      })),
+      error: null
+    };
+  };
+
+  const readUnmatchedIcCount = async () => {
+    const row = await db
+      .selectFrom("intercompanyTransaction")
+      .select((eb) => eb.fn.countAll<number>().as("count"))
+      .where("status", "=", "Unmatched")
+      .where((eb) =>
+        eb.or([
+          eb("sourceCompanyId", "=", companyId),
+          eb("targetCompanyId", "=", companyId)
+        ])
+      )
+      .executeTakeFirst();
+    return requireExactCount(row?.count, "unmatched intercompany transactions");
+  };
+
+  const readPendingReceipts = async () => {
+    const countRow = await db
+      .selectFrom("receipt")
+      .select((eb) => eb.fn.countAll<number>().as("count"))
+      .where("companyId", "=", companyId)
+      .where("status", "in", ["Draft", "Pending"])
+      .where((eb) =>
+        matchesUnpostedDateWindow(eb, startDate, endDate, includeUndatedDrafts)
+      )
+      .executeTakeFirst();
+    const count = requireExactCount(countRow?.count, "pending receipts");
+    const rows =
+      count > 0
+        ? await db
+            .selectFrom("receipt")
+            .select(["id", "receiptId", "status"])
+            .where("companyId", "=", companyId)
+            .where("status", "in", ["Draft", "Pending"])
+            .where((eb) =>
+              matchesUnpostedDateWindow(
+                eb,
+                startDate,
+                endDate,
+                includeUndatedDrafts
+              )
+            )
+            .orderBy("receiptId", "asc")
+            .orderBy("id", "asc")
+            .limit(UNPOSTED_DOCUMENT_LIMIT)
+            .execute()
+        : [];
+    return { count, rows };
+  };
+
+  const readPendingShipments = async () => {
+    const countRow = await db
+      .selectFrom("shipment")
+      .select((eb) => eb.fn.countAll<number>().as("count"))
+      .where("companyId", "=", companyId)
+      .where("status", "in", ["Draft", "Pending"])
+      .where((eb) =>
+        matchesUnpostedDateWindow(eb, startDate, endDate, includeUndatedDrafts)
+      )
+      .executeTakeFirst();
+    const count = requireExactCount(countRow?.count, "pending shipments");
+    const rows =
+      count > 0
+        ? await db
+            .selectFrom("shipment")
+            .select(["id", "shipmentId", "status"])
+            .where("companyId", "=", companyId)
+            .where("status", "in", ["Draft", "Pending"])
+            .where((eb) =>
+              matchesUnpostedDateWindow(
+                eb,
+                startDate,
+                endDate,
+                includeUndatedDrafts
+              )
+            )
+            .orderBy("shipmentId", "asc")
+            .orderBy("id", "asc")
+            .limit(UNPOSTED_DOCUMENT_LIMIT)
+            .execute()
+        : [];
+    return { count, rows };
+  };
+
+  const readPendingSalesInvoices = async () => {
+    const countRow = await db
+      .selectFrom("salesInvoice")
+      .select((eb) => eb.fn.countAll<number>().as("count"))
+      .where("companyId", "=", companyId)
+      .where("status", "in", ["Draft", "Pending"])
+      .where((eb) =>
+        matchesUnpostedDateWindow(eb, startDate, endDate, includeUndatedDrafts)
+      )
+      .executeTakeFirst();
+    const count = requireExactCount(countRow?.count, "pending sales invoices");
+    const rows =
+      count > 0
+        ? await db
+            .selectFrom("salesInvoice")
+            .select(["id", "invoiceId", "status"])
+            .where("companyId", "=", companyId)
+            .where("status", "in", ["Draft", "Pending"])
+            .where((eb) =>
+              matchesUnpostedDateWindow(
+                eb,
+                startDate,
+                endDate,
+                includeUndatedDrafts
+              )
+            )
+            .orderBy("invoiceId", "asc")
+            .orderBy("id", "asc")
+            .limit(UNPOSTED_DOCUMENT_LIMIT)
+            .execute()
+        : [];
+    return { count, rows };
+  };
+
+  const readPendingPurchaseInvoices = async () => {
+    const countRow = await db
+      .selectFrom("purchaseInvoice")
+      .select((eb) => eb.fn.countAll<number>().as("count"))
+      .where("companyId", "=", companyId)
+      .where("status", "in", ["Draft", "Pending"])
+      .where((eb) =>
+        matchesUnpostedDateWindow(eb, startDate, endDate, includeUndatedDrafts)
+      )
+      .executeTakeFirst();
+    const count = requireExactCount(
+      countRow?.count,
+      "pending purchase invoices"
+    );
+    const rows =
+      count > 0
+        ? await db
+            .selectFrom("purchaseInvoice")
+            .select(["id", "invoiceId", "status"])
+            .where("companyId", "=", companyId)
+            .where("status", "in", ["Draft", "Pending"])
+            .where((eb) =>
+              matchesUnpostedDateWindow(
+                eb,
+                startDate,
+                endDate,
+                includeUndatedDrafts
+              )
+            )
+            .orderBy("invoiceId", "asc")
+            .orderBy("id", "asc")
+            .limit(UNPOSTED_DOCUMENT_LIMIT)
+            .execute()
+        : [];
+    return { count, rows };
+  };
+
+  const readPendingPayments = async () => {
+    const countRow = await db
+      .selectFrom("payment")
+      .select((eb) => eb.fn.countAll<number>().as("count"))
+      .where("companyId", "=", companyId)
+      .where("status", "=", "Draft")
+      .where((eb) =>
+        matchesUnpostedDateWindow(eb, startDate, endDate, includeUndatedDrafts)
+      )
+      .executeTakeFirst();
+    const count = requireExactCount(countRow?.count, "pending payments");
+    const rows =
+      count > 0
+        ? await db
+            .selectFrom("payment")
+            .select(["id", "paymentId", "status"])
+            .where("companyId", "=", companyId)
+            .where("status", "=", "Draft")
+            .where((eb) =>
+              matchesUnpostedDateWindow(
+                eb,
+                startDate,
+                endDate,
+                includeUndatedDrafts
+              )
+            )
+            .orderBy("paymentId", "asc")
+            .orderBy("id", "asc")
+            .limit(UNPOSTED_DOCUMENT_LIMIT)
+            .execute()
+        : [];
+    return { count, rows };
+  };
+
+  const readPendingMemos = async () => {
+    const countRow = await db
+      .selectFrom("memo")
+      .select((eb) => eb.fn.countAll<number>().as("count"))
+      .where("companyId", "=", companyId)
+      .where("status", "=", "Draft")
+      .where((eb) =>
+        matchesUnpostedDateWindow(eb, startDate, endDate, includeUndatedDrafts)
+      )
+      .executeTakeFirst();
+    const count = requireExactCount(countRow?.count, "pending memos");
+    const rows =
+      count > 0
+        ? await db
+            .selectFrom("memo")
+            .select(["id", "memoId", "status", "direction"])
+            .where("companyId", "=", companyId)
+            .where("status", "=", "Draft")
+            .where((eb) =>
+              matchesUnpostedDateWindow(
+                eb,
+                startDate,
+                endDate,
+                includeUndatedDrafts
+              )
+            )
+            .orderBy("memoId", "asc")
+            .orderBy("id", "asc")
+            .limit(UNPOSTED_DOCUMENT_LIMIT)
+            .execute()
+        : [];
+    return { count, rows };
+  };
+
+  const readHeldRunRows = async () => {
+    const rows = await db
+      .selectFrom("revenueRecognitionRunLine as line")
+      .innerJoin("revenueRecognitionRun as run", (join) =>
+        join
+          .onRef("run.id", "=", "line.runId")
+          .onRef("run.companyId", "=", "line.companyId")
+      )
+      .innerJoin("revenueRecognitionSchedule as schedule", (join) =>
+        join
+          .onRef("schedule.id", "=", "line.scheduleId")
+          .onRef("schedule.companyId", "=", "line.companyId")
+      )
+      .select([
+        "run.id as runId",
+        "run.runId as runReadableId",
+        "run.periodEnd as runPeriodEnd",
+        "run.type as runType",
+        sql<number>`COUNT(*)::int`.as("lineCount"),
+        sql<number>`COALESCE(SUM(line."amount"), 0)`.as("amount")
+      ])
+      .where("line.companyId", "=", companyId)
+      .where("run.status", "=", "Draft")
+      .where("schedule.status", "=", "Planned")
+      .where("schedule.scheduledDate", "<=", endDate)
+      .groupBy(["run.id", "run.runId", "run.periodEnd", "run.type"])
+      .orderBy("run.runId", "asc")
+      .orderBy("run.id", "asc")
+      .execute();
+    return {
+      data: rows.map((row) => ({
+        amount: Number(row.amount),
+        lineCount: requireExactCount(
+          row.lineCount,
+          "held revenue/lease run rows"
+        ),
+        run: {
+          id: row.runId,
+          runId: row.runReadableId,
+          periodEnd: String(row.runPeriodEnd),
+          type: row.runType as RunType
+        }
+      })),
+      error: null
+    };
+  };
+
+  const readExternalGlSyncFromDb = async (): Promise<{
+    failing: boolean;
+    count: number;
+    postingSyncEnabled: boolean;
+  }> => {
+    try {
+      return await readPeriodCheck(db, async () => {
+        const integrations = await db
+          .selectFrom("companyIntegration")
+          .select(["id", "metadata"])
+          .where("companyId", "=", companyId)
+          .where("active", "=", true)
+          .where("id", "in", ACCOUNTING_SYNC_INTEGRATION_IDS)
+          .execute();
+        const enabledIntegrationIds = integrations
+          .filter(
+            (integration) =>
+              (
+                integration.metadata as {
+                  settings?: { syncEnabled?: unknown };
+                } | null
+              )?.settings?.syncEnabled !== false
+          )
+          .map((integration) => integration.id);
+
+        if (enabledIntegrationIds.length === 0) {
+          return { failing: false, count: 0, postingSyncEnabled: false };
+        }
+
+        const journals = await db
+          .selectFrom("journal")
+          .select(["id", "reversalOfId", "sourceType"])
+          .where("companyId", "=", companyId)
+          .where("status", "in", [...GL_JOURNAL_STATUSES])
+          .where("postingDate", ">=", startDate)
+          .where("postingDate", "<=", endDate)
+          .orderBy("id", "asc")
+          .execute();
+        const sales = await db
+          .selectFrom("salesInvoice")
+          .select("id")
+          .where("companyId", "=", companyId)
+          .where("status", "not in", ["Draft", "Pending"])
+          .where("postingDate", ">=", startDate)
+          .where("postingDate", "<=", endDate)
+          .orderBy("id", "asc")
+          .execute();
+        const purchases = await db
+          .selectFrom("purchaseInvoice")
+          .select("id")
+          .where("companyId", "=", companyId)
+          .where("status", "not in", ["Draft", "Pending"])
+          .where("postingDate", ">=", startDate)
+          .where("postingDate", "<=", endDate)
+          .orderBy("id", "asc")
+          .execute();
+        const memos = await db
+          .selectFrom("memo")
+          .select(["id", "customerId", "supplierId"])
+          .where("companyId", "=", companyId)
+          .where("status", "in", ["Posted", "Voided"])
+          .where("postingDate", ">=", startDate)
+          .where("postingDate", "<=", endDate)
+          .orderBy("id", "asc")
+          .execute();
+        const payments = await db
+          .selectFrom("payment")
+          .select("id")
+          .where("companyId", "=", companyId)
+          .where("status", "in", ["Posted", "Voided"])
+          .where("postingDate", ">=", startDate)
+          .where("postingDate", "<=", endDate)
+          .orderBy("id", "asc")
+          .execute();
+
+        const pushes = {
+          journalEntry: journals
+            .filter((row) => row.sourceType !== "Historical")
+            .map((row) =>
+              row.reversalOfId ? `${row.reversalOfId}:reversal` : row.id
+            ),
+          invoice: sales.map((row) => row.id),
+          bill: purchases.map((row) => row.id),
+          creditMemo: memos
+            .filter((row) => row.customerId)
+            .map((row) => row.id),
+          supplierCredit: memos
+            .filter((row) => row.supplierId)
+            .map((row) => row.id),
+          payment: payments.map((row) => row.id)
+        };
+
+        const paymentSet = new Set(pushes.payment);
+        const refusedLinks: {
+          integration: string;
+          paymentId: string;
+          externalId: string;
+        }[] = [];
+        if (paymentSet.size > 0) {
+          const refusedPulls = await db
+            .selectFrom("accountingSyncOperation")
+            .select("entityId")
+            .distinct()
+            .where("companyId", "=", companyId)
+            .where("integration", "in", enabledIntegrationIds)
+            .where("entityType", "=", "payment")
+            .where("direction", "=", "pull-from-accounting")
+            .where("status", "in", [...REFUSED_SYNC_STATUSES])
+            .execute();
+          const refusedExternalIds = refusedPulls.map((row) => row.entityId);
+          for (const batch of chunkArray(refusedExternalIds, 100)) {
+            const mapped = await db
+              .selectFrom("externalIntegrationMapping")
+              .select(["integration", "entityId", "externalId"])
+              .where("companyId", "=", companyId)
+              .where("integration", "in", enabledIntegrationIds)
+              .where("entityType", "=", "payment")
+              .where("externalId", "in", batch)
+              .orderBy("id", "asc")
+              .execute();
+            for (const { integration, entityId, externalId } of mapped) {
+              const [paymentId] = entityId.split(":");
+              if (externalId && paymentId && paymentSet.has(paymentId)) {
+                refusedLinks.push({ integration, paymentId, externalId });
+              }
+            }
+          }
+        }
+
+        const ids = new Set(Object.values(pushes).flat());
+        for (const link of refusedLinks) ids.add(link.externalId);
+        const latest = new Map<string, Enums["syncOperationStatus"]>();
+        const entityTypes = Object.keys(pushes);
+        for (const batch of chunkArray([...ids], 100)) {
+          const ops = await db
+            .selectFrom("accountingSyncOperation")
+            .select([
+              "integration",
+              "direction",
+              "entityType",
+              "entityId",
+              "status"
+            ])
+            .where("companyId", "=", companyId)
+            .where("integration", "in", enabledIntegrationIds)
+            .where("entityType", "in", entityTypes)
+            .where("entityId", "in", batch)
+            .orderBy("createdAt", "desc")
+            .orderBy("id", "desc")
+            .execute();
+          for (const row of ops) {
+            const key = `${row.integration}:${row.direction}:${row.entityType}:${row.entityId}`;
+            if (!latest.has(key)) latest.set(key, row.status);
+          }
+        }
+
+        const undelivered = new Set<string>();
+        for (const [type, entityIds] of Object.entries(pushes)) {
+          for (const id of entityIds) {
+            const entity = `${type}:${id}`;
+            const blocked = enabledIntegrationIds.some((integration) => {
+              const status = latest.get(
+                `${integration}:push-to-accounting:${entity}`
+              );
+              if (!status) return type === "journalEntry";
+              return type === "journalEntry"
+                ? !TERMINAL_SYNC_OPERATION_STATUSES.has(status)
+                : REFUSED_SYNC_STATUSES.has(status);
+            });
+            if (blocked) undelivered.add(entity);
+          }
+        }
+        for (const { integration, externalId, paymentId } of refusedLinks) {
+          const status = latest.get(
+            `${integration}:pull-from-accounting:payment:${externalId}`
+          );
+          if (status && REFUSED_SYNC_STATUSES.has(status)) {
+            undelivered.add(`payment:${paymentId}`);
+          }
+        }
+
+        return {
+          failing: undelivered.size > 0,
+          count: undelivered.size,
+          postingSyncEnabled: true
+        };
+      });
+    } catch (error) {
+      getLogger("erp", "accounting", "period-close").error(
+        "Failed to read external accounting sync evidence",
+        { companyId, startDate, endDate, error }
+      );
+      return { failing: true, count: 1, postingSyncEnabled: true };
+    }
+  };
+
+  const readExternalGlSync = () =>
+    db.isTransaction
+      ? readExternalGlSyncFromDb()
+      : getPeriodExternalGlSyncReadiness(client, companyId, startDate, endDate);
+
+  // Inside a transaction, keep queries sequential on the single PG connection
+  // so errors and savepoints never interleave across concurrent commands.
   const [
     draftJournals,
-    journalsInPeriod,
+    unbalancedCount,
     draftDepreciationRuns,
-    unmatchedIC,
+    unmatchedIcCount,
     pendingReceipts,
     pendingShipments,
     pendingSalesInvoices,
     pendingPurchaseInvoices,
     pendingPayments,
     pendingMemos,
-    externalGlSync
-  ] = await Promise.all([
-    client
-      .from("journal")
-      .select("id, journalEntryId, status", { count: "exact" })
-      .eq("companyId", companyId)
-      .eq("status", "Draft")
-      .gte("postingDate", startDate)
-      .lte("postingDate", endDate)
-      .order("journalEntryId", { ascending: true })
-      .limit(UNPOSTED_DOCUMENT_LIMIT),
-    client
-      .from("journalEntries")
-      .select("id, journalEntryId, totalDebits, totalCredits")
-      .eq("companyId", companyId)
-      .eq("status", "Posted")
-      .gte("postingDate", startDate)
-      .lte("postingDate", endDate),
-    // Draft depreciation runs ending in the period: they hold depreciation
-    // that is not posted yet, so the preview does not count it again.
-    client
-      .from("depreciationRun")
-      .select("id, depreciationRunId, periodEnd, depreciationRunLine(amount)")
-      .eq("companyId", companyId)
-      .eq("status", "Draft")
-      .gte("periodEnd", startDate)
-      .lte("periodEnd", endDate)
-      .order("depreciationRunId"),
-    client
-      .from("intercompanyTransaction")
-      .select("id", { count: "exact", head: true })
-      .eq("status", "Unmatched")
-      .or(`sourceCompanyId.eq.${companyId},targetCompanyId.eq.${companyId}`),
-    // Un-posted operational documents that threaten this period. Draft/Pending
-    // are the pre-posting states for receipts, shipments and invoices; Posted
-    // (or Open/Submitted for invoices) and Voided are terminal. Rows are fetched
-    // (not just counted) so the checklist can list them; counts stay exact even
-    // when rows are capped.
-    client
-      .from("receipt")
-      .select("id, receiptId, status", { count: "exact" })
-      .eq("companyId", companyId)
-      .in("status", ["Draft", "Pending"])
-      .or(unpostedDateFilter)
-      .order("receiptId", { ascending: true })
-      .limit(UNPOSTED_DOCUMENT_LIMIT),
-    client
-      .from("shipment")
-      .select("id, shipmentId, status", { count: "exact" })
-      .eq("companyId", companyId)
-      .in("status", ["Draft", "Pending"])
-      .or(unpostedDateFilter)
-      .order("shipmentId", { ascending: true })
-      .limit(UNPOSTED_DOCUMENT_LIMIT),
-    client
-      .from("salesInvoice")
-      .select("id, invoiceId, status", { count: "exact" })
-      .eq("companyId", companyId)
-      .in("status", ["Draft", "Pending"])
-      .or(unpostedDateFilter)
-      .order("invoiceId", { ascending: true })
-      .limit(UNPOSTED_DOCUMENT_LIMIT),
-    client
-      .from("purchaseInvoice")
-      .select("id, invoiceId, status", { count: "exact" })
-      .eq("companyId", companyId)
-      .in("status", ["Draft", "Pending"])
-      .or(unpostedDateFilter)
-      .order("invoiceId", { ascending: true })
-      .limit(UNPOSTED_DOCUMENT_LIMIT),
-    // Payments and credit/debit memos are payment-shaped operational documents
-    // with the same Draft -> Posted -> Voided lifecycle; post-payment/post-memo
-    // stamp postingDate the same way the other post-* functions do.
-    client
-      .from("payment")
-      .select("id, paymentId, status", { count: "exact" })
-      .eq("companyId", companyId)
-      .eq("status", "Draft")
-      .or(unpostedDateFilter)
-      .order("paymentId", { ascending: true })
-      .limit(UNPOSTED_DOCUMENT_LIMIT),
-    client
-      .from("memo")
-      .select("id, memoId, status, direction", { count: "exact" })
-      .eq("companyId", companyId)
-      .eq("status", "Draft")
-      .or(unpostedDateFilter)
-      .order("memoId", { ascending: true })
-      .limit(UNPOSTED_DOCUMENT_LIMIT),
-    getPeriodExternalGlSyncReadiness(client, companyId, startDate, endDate)
-  ]);
-
-  // Planned rows due on or before the period end that a Draft run holds.
-  // The preview counts only the rows no run holds. Not bounded below: an
-  // overdue row from an earlier period is still unrecognized revenue.
-  const heldRunRows = await fetchAllFromTable<{
-    amount: number;
-    run: {
-      id: string;
-      runId: string;
-      periodEnd: string;
-      type: RunType;
-    };
-  }>(
-    client,
-    "revenueRecognitionRunLine",
-    "amount, run:revenueRecognitionRun!revenueRecognitionRunLine_run_fkey!inner(id, runId, periodEnd, status, type), schedule:revenueRecognitionSchedule!revenueRecognitionRunLine_schedule_fkey!inner(scheduledDate, status)",
-    (query: any) =>
-      query
-        .eq("companyId", companyId)
-        .eq("run.status", "Draft")
-        .eq("schedule.status", "Planned")
-        .lte("schedule.scheduledDate", endDate)
-        .order("id")
-  );
+    externalGlSync,
+    heldRunRows
+  ] = db.isTransaction
+    ? ([
+        await readDraftJournals(),
+        await countUnbalancedJournals(db, companyId, startDate, endDate),
+        await readDraftDepreciationRuns(),
+        await readUnmatchedIcCount(),
+        await readPendingReceipts(),
+        await readPendingShipments(),
+        await readPendingSalesInvoices(),
+        await readPendingPurchaseInvoices(),
+        await readPendingPayments(),
+        await readPendingMemos(),
+        await readExternalGlSync(),
+        await readHeldRunRows()
+      ] as const)
+    : await Promise.all([
+        readDraftJournals(),
+        countUnbalancedJournals(db, companyId, startDate, endDate),
+        readDraftDepreciationRuns(),
+        readUnmatchedIcCount(),
+        readPendingReceipts(),
+        readPendingShipments(),
+        readPendingSalesInvoices(),
+        readPendingPurchaseInvoices(),
+        readPendingPayments(),
+        readPendingMemos(),
+        readExternalGlSync(),
+        readHeldRunRows()
+      ]);
 
   const runChecks = periodRunChecks({
     runPreview,
@@ -6006,8 +6821,12 @@ export async function computePeriodReadiness(
 
   let unreconciledBanks = 0;
   if (!externalGlSync.postingSyncEnabled) {
-    const { count } = await requiredBankAccountsAtClose(db, companyId, endDate)
-      .select((eb) => eb.fn.countAll().as("count"))
+    const bankCountRow = await requiredBankAccountsAtClose(
+      db,
+      companyId,
+      endDate
+    )
+      .select((eb) => eb.fn.countAll<number>().as("count"))
       // A journal can still post after completion. Recheck the book and adjusted
       // statement under the close lock, rounding each total once as in the workspace.
       .where((eb) =>
@@ -6041,7 +6860,10 @@ export async function computePeriodReadiness(
         ])
       )
       .executeTakeFirstOrThrow();
-    unreconciledBanks = Number(count);
+    unreconciledBanks = requireExactCount(
+      bankCountRow.count,
+      "unreconciled bank accounts"
+    );
   }
 
   // Read last, and only in DCAA mode (see the helper).
@@ -6083,55 +6905,46 @@ export async function computePeriodReadiness(
         readShippedNotInvoiced()
       ]);
 
-  const unbalanced = (journalsInPeriod.data ?? []).filter(
-    (j) =>
-      !isBalanced(
-        Number(j.totalDebits ?? 0),
-        Number(j.totalCredits ?? 0),
-        JOURNAL_BALANCE_TOLERANCE
-      )
-  );
-
   const pendingPostings =
-    (pendingReceipts.count ?? 0) +
-    (pendingShipments.count ?? 0) +
-    (pendingSalesInvoices.count ?? 0) +
-    (pendingPurchaseInvoices.count ?? 0) +
-    (pendingPayments.count ?? 0) +
-    (pendingMemos.count ?? 0);
+    pendingReceipts.count +
+    pendingShipments.count +
+    pendingSalesInvoices.count +
+    pendingPurchaseInvoices.count +
+    pendingPayments.count +
+    pendingMemos.count;
 
   const unpostedDocuments: PeriodCloseUnpostedDocument[] = [
-    ...(pendingReceipts.data ?? []).map((d) => ({
+    ...pendingReceipts.rows.map((d) => ({
       documentType: "Receipt" as const,
       id: d.id,
       readableId: d.receiptId,
       status: d.status as string
     })),
-    ...(pendingShipments.data ?? []).map((d) => ({
+    ...pendingShipments.rows.map((d) => ({
       documentType: "Shipment" as const,
       id: d.id,
       readableId: d.shipmentId,
       status: d.status as string
     })),
-    ...(pendingSalesInvoices.data ?? []).map((d) => ({
+    ...pendingSalesInvoices.rows.map((d) => ({
       documentType: "Sales Invoice" as const,
       id: d.id,
       readableId: d.invoiceId,
       status: d.status as string
     })),
-    ...(pendingPurchaseInvoices.data ?? []).map((d) => ({
+    ...pendingPurchaseInvoices.rows.map((d) => ({
       documentType: "Purchase Invoice" as const,
       id: d.id,
       readableId: d.invoiceId,
       status: d.status as string
     })),
-    ...(pendingPayments.data ?? []).map((d) => ({
+    ...pendingPayments.rows.map((d) => ({
       documentType: "Payment" as const,
       id: d.id,
       readableId: d.paymentId,
       status: d.status as string
     })),
-    ...(pendingMemos.data ?? []).map((d) => ({
+    ...pendingMemos.rows.map((d) => ({
       documentType:
         d.direction === "Debit"
           ? ("Debit Memo" as const)
@@ -6142,14 +6955,13 @@ export async function computePeriodReadiness(
     }))
   ];
 
-  const draftJournalDocuments: PeriodCloseUnpostedDocument[] = (
-    draftJournals.data ?? []
-  ).map((d) => ({
-    documentType: "Journal Entry" as const,
-    id: d.id,
-    readableId: d.journalEntryId,
-    status: d.status as string
-  }));
+  const draftJournalDocuments: PeriodCloseUnpostedDocument[] =
+    draftJournals.rows.map((d) => ({
+      documentType: "Journal Entry" as const,
+      id: d.id,
+      readableId: d.journalEntryId,
+      status: d.status as string
+    }));
 
   const checks: PeriodReadinessCheck[] = [
     {
@@ -6164,16 +6976,16 @@ export async function computePeriodReadiness(
       autoCheckKey: "draft-journals",
       severity: "Blocker",
       label: "Draft journal entries dated in this period",
-      failing: (draftJournals.count ?? 0) > 0,
-      count: draftJournals.count ?? 0,
+      failing: draftJournals.count > 0,
+      count: draftJournals.count,
       documents: draftJournalDocuments
     },
     {
       autoCheckKey: "tb-balanced",
       severity: "Blocker",
       label: "Posted journal entries with unequal debits and credits",
-      failing: unbalanced.length > 0,
-      count: unbalanced.length
+      failing: unbalancedCount > 0,
+      count: unbalancedCount
     },
     {
       autoCheckKey: "external-gl-sync",
@@ -6195,8 +7007,8 @@ export async function computePeriodReadiness(
       autoCheckKey: "unmatched-ic",
       severity: "Warning",
       label: "Unmatched intercompany transactions involving this company",
-      failing: (unmatchedIC.count ?? 0) > 0,
-      count: unmatchedIC.count ?? 0
+      failing: unmatchedIcCount > 0,
+      count: unmatchedIcCount
     },
     // This evaluator MUST exist for the seeded "Timesheets complete" task
     // (Government Contracting 5a): an Auto task with no evaluator fails closed.
@@ -6269,28 +7081,37 @@ export async function getPeriodCloseReadiness(
       error: period.error ?? { message: "Period not found" }
     };
   }
-  const { checks, blockers, warnings } = await computePeriodReadiness(
-    client,
-    db,
-    companyId,
-    period.data.startDate,
-    period.data.endDate,
-    await getPeriodRunPreview(client, db, {
-      ...args,
-      periodEnd: period.data.endDate
-    }),
-    await periodCloseEntitlements(companyId)
-  );
-  return { data: { checks, blockers, warnings }, error: null };
+  try {
+    const { checks, blockers, warnings } = await computePeriodReadiness(
+      client,
+      db,
+      companyId,
+      period.data.startDate,
+      period.data.endDate,
+      await getPeriodRunPreview(client, db, {
+        ...args,
+        periodEnd: period.data.endDate
+      }),
+      await periodCloseEntitlements(companyId)
+    );
+    return { data: { checks, blockers, warnings }, error: null };
+  } catch (err) {
+    return {
+      data: null,
+      error: {
+        message:
+          err instanceof Error
+            ? err.message
+            : "Failed to evaluate period close readiness"
+      }
+    };
+  }
 }
 
 // ---------------------------------------------------------------------------
 // NetSuite-style close checklist: company-level task definitions template +
 // per-period task instances, gating the period close.
 // ---------------------------------------------------------------------------
-
-const PERIOD_CLOSE_TASK_COLUMNS =
-  "id, companyId, accountingPeriodId, definitionId, name, taskType, autoCheckKey, sortOrder, required, severity, status, assigneeId, completedBy, completedAt, skippedReason, notes";
 
 const PERIOD_CLOSE_DEFINITION_COLUMNS =
   "id, companyId, name, taskType, autoCheckKey, sortOrder, required, severity, active, isSystem, defaultAssigneeId";
@@ -6351,15 +7172,34 @@ export function checklistTasksToCreate<T extends { id: string }>(
 }
 
 /**
+ * Whether a stored `Skipped` status satisfies Carbon's approved skip policy
+ * (`closeTaskChangeRefusal` + `skipCloseTask`): Blocker invariants can never
+ * be skipped, and non-Blocker skips require an explicit non-empty reason.
+ */
+function isApprovedSkippedCloseTask(
+  task: Pick<PeriodCloseTaskRow, "status" | "severity" | "skippedReason">,
+  checkSeverity: PeriodReadinessCheck["severity"] | null
+): boolean {
+  if (task.status !== "Skipped") return false;
+  if (task.severity === "Blocker" || checkSeverity === "Blocker") {
+    return false;
+  }
+  return Boolean(task.skippedReason?.trim());
+}
+
+/**
  * Pure: overlay live readiness onto tasks and decide whether the period can
- * close. An Auto task is Done when its evaluator passes (or has none), Open
- * when it fails; a manual Skip is preserved. Close is allowed only when every
- * required task resolves to Done/Skipped and no Blocker auto-check is failing.
+ * close. An Auto task is Done when its evaluator passes, Open when it fails or
+ * has no evaluator; an approved non-Blocker skip with a reason is preserved.
+ * Close is allowed only when every required task resolves to Done/Skipped,
+ * every mandatory check key is present and passing, and no Blocker auto-check
+ * is failing (even if its task row was deleted or deactivated).
  */
 export function evaluateCloseChecklist(
   tasks: PeriodCloseTaskRow[],
   checks: PeriodReadinessCheck[],
-  closeStatus: (typeof periodCloseStatuses)[number]
+  closeStatus: (typeof periodCloseStatuses)[number],
+  options: { mandatoryCheckKeys?: readonly string[] } = {}
 ): {
   tasks: PeriodCloseTaskView[];
   canClose: boolean;
@@ -6388,12 +7228,14 @@ export function evaluateCloseChecklist(
         failing: true,
         count: 0
       };
-      const effectiveStatus =
-        task.status === "Skipped"
-          ? "Skipped"
-          : autoCheck.failing
-            ? "Open"
-            : "Done";
+      const effectiveStatus = isApprovedSkippedCloseTask(
+        task,
+        autoCheck.severity
+      )
+        ? "Skipped"
+        : autoCheck.failing
+          ? "Open"
+          : "Done";
       return { ...task, autoCheck, effectiveStatus };
     }
     if (task.taskType === "Action" && task.name === LOCK_PERIOD_TASK_NAME) {
@@ -6401,25 +7243,59 @@ export function evaluateCloseChecklist(
         closeStatus === "Locked" || closeStatus === "Closed" ? "Done" : "Open";
       return { ...task, autoCheck: null, effectiveStatus };
     }
-    return { ...task, autoCheck: null, effectiveStatus: task.status };
+    const effectiveStatus =
+      task.status === "Skipped" && !isApprovedSkippedCloseTask(task, null)
+        ? "Open"
+        : task.status;
+    return { ...task, autoCheck: null, effectiveStatus };
   });
 
   const failingBlocker = views.find(
     (v) =>
-      v.autoCheck?.severity === "Blocker" &&
-      v.autoCheck.failing &&
-      v.effectiveStatus !== "Skipped"
+      (v.autoCheck?.severity === "Blocker" || v.severity === "Blocker") &&
+      v.autoCheck?.failing
   );
+
+  const attachedAutoKeys = new Set(
+    views
+      .filter((v) => v.taskType === "Auto" && v.autoCheckKey)
+      .map((v) => v.autoCheckKey as string)
+  );
+  const unattachedFailingBlocker = checks.find(
+    (c) =>
+      c.severity === "Blocker" &&
+      c.failing &&
+      !attachedAutoKeys.has(c.autoCheckKey)
+  );
+
+  const missingMandatoryKey = (options.mandatoryCheckKeys ?? []).find(
+    (key) => !checkByKey.has(key)
+  );
+  const failingMandatoryCheck = (options.mandatoryCheckKeys ?? [])
+    .map((key) => checkByKey.get(key))
+    .find((check): check is PeriodReadinessCheck => Boolean(check?.failing));
+
   const incomplete = views.find(
     (v) => v.required && v.effectiveStatus === "Open"
   );
 
-  const canClose = !failingBlocker && !incomplete;
+  const canClose =
+    !failingBlocker &&
+    !unattachedFailingBlocker &&
+    !missingMandatoryKey &&
+    !failingMandatoryCheck &&
+    !incomplete;
   const blockingReason = failingBlocker
     ? `"${failingBlocker.name}" has unresolved blocking issues`
-    : incomplete
-      ? `Task "${incomplete.name}" is not complete`
-      : null;
+    : unattachedFailingBlocker
+      ? `"${unattachedFailingBlocker.label}" has unresolved blocking issues`
+      : missingMandatoryKey
+        ? `Mandatory close check "${missingMandatoryKey}" did not run`
+        : failingMandatoryCheck
+          ? `"${failingMandatoryCheck.label}" has unresolved blocking issues`
+          : incomplete
+            ? `Task "${incomplete.name}" is not complete`
+            : null;
 
   // Auto tasks whose derived state differs from what is persisted get flushed
   // to the DB at close time.
@@ -6455,8 +7331,48 @@ export async function getPeriodCloseChecklist(
   );
 }
 
+async function selectPeriodCloseTasks(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  periodId: string
+): Promise<PeriodCloseTaskRow[]> {
+  const rows = await db
+    .selectFrom("periodCloseTask")
+    .select([
+      "id",
+      "companyId",
+      "accountingPeriodId",
+      "definitionId",
+      "name",
+      "taskType",
+      "autoCheckKey",
+      "sortOrder",
+      "required",
+      "severity",
+      "status",
+      "assigneeId",
+      "completedBy",
+      "completedAt",
+      "skippedReason",
+      "notes"
+    ])
+    .where("companyId", "=", companyId)
+    .where("accountingPeriodId", "=", periodId)
+    .orderBy("sortOrder", "asc")
+    .orderBy("id", "asc")
+    .execute();
+  return rows.map((row) => ({
+    ...row,
+    taskType: row.taskType as (typeof periodCloseTaskTypes)[number],
+    severity: row.severity as (typeof periodCloseTaskSeverities)[number] | null,
+    status: row.status as (typeof periodCloseTaskStatuses)[number]
+  }));
+}
+
 /** `getPeriodCloseChecklist` with the run previewer and the entitlements
- *  passed in. */
+ *  passed in. When called with an active Kysely transaction (`trx`), every
+ *  period, definition, task instantiation, and readiness query executes on
+ *  that transaction handle. */
 export async function loadPeriodCloseChecklist(
   client: SupabaseClient<Database>,
   db: Kysely<KyselyDatabase>,
@@ -6465,93 +7381,141 @@ export async function loadPeriodCloseChecklist(
   previewRuns: PeriodRunPreviewer,
   entitlements: PeriodCloseEntitlements = {}
 ) {
-  const period = await getAccountingPeriodById(client, periodId, companyId);
-  if (period.error || !period.data) {
+  try {
+    const periodRow = await db
+      .selectFrom("accountingPeriod")
+      .select([
+        "id",
+        "startDate",
+        "endDate",
+        "closeStatus",
+        "fiscalYear",
+        "periodNumber"
+      ])
+      .where("id", "=", periodId)
+      .where("companyId", "=", companyId)
+      .executeTakeFirst();
+    if (!periodRow) {
+      return {
+        data: null,
+        error: { message: "Period not found" }
+      };
+    }
+
+    const readDefinitions = async (): Promise<
+      PeriodCloseTaskDefinitionRow[]
+    > => {
+      const rows = await db
+        .selectFrom("periodCloseTaskDefinition")
+        .select([
+          "id",
+          "companyId",
+          "name",
+          "taskType",
+          "autoCheckKey",
+          "sortOrder",
+          "required",
+          "severity",
+          "active",
+          "isSystem",
+          "defaultAssigneeId"
+        ])
+        .where("companyId", "=", companyId)
+        .where("active", "=", true)
+        .orderBy("sortOrder", "asc")
+        .orderBy("id", "asc")
+        .execute();
+      return rows.map((row) => ({
+        ...row,
+        taskType: row.taskType as (typeof periodCloseTaskTypes)[number],
+        severity: row.severity as
+          | (typeof periodCloseTaskSeverities)[number]
+          | null
+      }));
+    };
+
+    const [definitions, initialTasks] = db.isTransaction
+      ? ([
+          await readDefinitions(),
+          await selectPeriodCloseTasks(db, companyId, periodId)
+        ] as const)
+      : await Promise.all([
+          readDefinitions(),
+          selectPeriodCloseTasks(db, companyId, periodId)
+        ]);
+
+    let tasks = initialTasks;
+    const toCreate = checklistTasksToCreate(definitions, tasks);
+    if (toCreate.length > 0) {
+      // The unique (companyId, accountingPeriodId, definitionId) key makes a
+      // concurrent instantiation a no-op rather than a duplicate-row error.
+      await db
+        .insertInto("periodCloseTask")
+        .values(
+          toCreate.map((d) => ({
+            companyId,
+            accountingPeriodId: periodId,
+            definitionId: d.id,
+            name: d.name,
+            taskType: d.taskType,
+            autoCheckKey: d.autoCheckKey,
+            sortOrder: d.sortOrder,
+            required: d.required,
+            severity: d.severity,
+            status: "Open",
+            assigneeId: d.defaultAssigneeId ?? null,
+            createdBy: "system"
+          }))
+        )
+        .onConflict((oc) =>
+          oc
+            .columns(["companyId", "accountingPeriodId", "definitionId"])
+            .doNothing()
+        )
+        .execute();
+
+      tasks = await selectPeriodCloseTasks(db, companyId, periodId);
+    }
+
+    const periodStart = String(periodRow.startDate);
+    const periodEnd = String(periodRow.endDate);
+    const readiness = await computePeriodReadiness(
+      client,
+      db,
+      companyId,
+      periodStart,
+      periodEnd,
+      await previewRuns(periodEnd),
+      entitlements
+    );
+
+    const evaluated = evaluateCloseChecklist(
+      tasks,
+      readiness.checks,
+      periodRow.closeStatus as (typeof periodCloseStatuses)[number],
+      { mandatoryCheckKeys: MANDATORY_PERIOD_CLOSE_CHECK_KEYS }
+    );
+    evaluated.tasks.sort((a, b) => a.sortOrder - b.sortOrder);
+
+    return {
+      data: {
+        ...evaluated,
+        readiness: {
+          blockers: readiness.blockers,
+          warnings: readiness.warnings
+        }
+      },
+      error: null
+    };
+  } catch (err) {
     return {
       data: null,
-      error: period.error ?? { message: "Period not found" }
+      error: {
+        message:
+          err instanceof Error ? err.message : "Failed to load close checklist"
+      }
     };
   }
-
-  const [defsRes, tasksRes] = await Promise.all([
-    (client as any)
-      .from("periodCloseTaskDefinition")
-      .select(PERIOD_CLOSE_DEFINITION_COLUMNS)
-      .eq("companyId", companyId)
-      .eq("active", true)
-      .order("sortOrder", { ascending: true }),
-    (client as any)
-      .from("periodCloseTask")
-      .select(PERIOD_CLOSE_TASK_COLUMNS)
-      .eq("companyId", companyId)
-      .eq("accountingPeriodId", periodId)
-  ]);
-  if (defsRes.error) return { data: null, error: defsRes.error };
-  if (tasksRes.error) return { data: null, error: tasksRes.error };
-
-  const definitions = (defsRes.data ?? []) as PeriodCloseTaskDefinitionRow[];
-  let tasks = (tasksRes.data ?? []) as PeriodCloseTaskRow[];
-
-  const toCreate = checklistTasksToCreate(definitions, tasks);
-  if (toCreate.length > 0) {
-    const rows = toCreate.map((d) => ({
-      companyId,
-      accountingPeriodId: periodId,
-      definitionId: d.id,
-      name: d.name,
-      taskType: d.taskType,
-      autoCheckKey: d.autoCheckKey,
-      sortOrder: d.sortOrder,
-      required: d.required,
-      severity: d.severity,
-      status: "Open",
-      assigneeId: d.defaultAssigneeId ?? null,
-      createdBy: "system"
-    }));
-    // The unique (companyId, accountingPeriodId, definitionId) key makes a
-    // concurrent instantiation a no-op rather than a duplicate-row error.
-    const inserted = await (client as any)
-      .from("periodCloseTask")
-      .upsert(rows, {
-        onConflict: "companyId, accountingPeriodId, definitionId",
-        ignoreDuplicates: true
-      })
-      .select("id");
-    if (inserted.error) return { data: null, error: inserted.error };
-
-    const reload = await (client as any)
-      .from("periodCloseTask")
-      .select(PERIOD_CLOSE_TASK_COLUMNS)
-      .eq("companyId", companyId)
-      .eq("accountingPeriodId", periodId);
-    if (reload.error) return { data: null, error: reload.error };
-    tasks = (reload.data ?? []) as PeriodCloseTaskRow[];
-  }
-
-  const readiness = await computePeriodReadiness(
-    client,
-    db,
-    companyId,
-    period.data.startDate,
-    period.data.endDate,
-    await previewRuns(period.data.endDate),
-    entitlements
-  );
-
-  const evaluated = evaluateCloseChecklist(
-    tasks,
-    readiness.checks,
-    period.data.closeStatus
-  );
-  evaluated.tasks.sort((a, b) => a.sortOrder - b.sortOrder);
-
-  return {
-    data: {
-      ...evaluated,
-      readiness: { blockers: readiness.blockers, warnings: readiness.warnings }
-    },
-    error: null
-  };
 }
 
 async function getPeriodCloseTaskById(

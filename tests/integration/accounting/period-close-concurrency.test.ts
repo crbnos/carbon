@@ -28,8 +28,8 @@ import {
   closeAccountingPeriod,
   computePeriodReadiness,
   lockAccountingPeriod,
-  postJournalEntry,
   reopenAccountingPeriod,
+  reverseJournalEntry,
   unlockAccountingPeriod
 } from "~/modules/accounting/accounting.service";
 
@@ -371,41 +371,21 @@ test("close can instantiate checklist tasks while holding its period lock and re
 }) => {
   const company = await createInvoicedCompany(db);
   const instantiator = await connect();
+  const adjuster = await connect();
   const monitor = await connect();
   const held = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
   let instantiating: Promise<void> | undefined;
   let closing: ReturnType<typeof closeAccountingPeriod> | undefined;
-  let postingResult: ReturnType<typeof postJournalEntry> | undefined;
+  let reversalResult: ReturnType<typeof reverseJournalEntry> | undefined;
   try {
     const args = await prepareClose(company);
-    const journal = await db
-      .insertInto("journal")
-      .values({
-        companyId: company.companyId,
-        journalEntryId: "CLOSE-LATE-ADJUSTMENT",
-        sourceType: "Manual",
-        status: "Draft",
-        postingDate: "2026-09-15",
-        createdBy: "system"
-      })
-      .returning("id")
+    const original = await db
+      .selectFrom("journal")
+      .select("id")
+      .where("companyId", "=", company.companyId)
+      .where("status", "=", "Posted")
       .executeTakeFirstOrThrow();
-    await db
-      .insertInto("journalLine")
-      .values(
-        [
-          { accountId: company.account("bank"), amount: 10 },
-          { accountId: company.account("sales"), amount: 10 }
-        ].map((line) => ({
-          ...line,
-          companyId: company.companyId,
-          journalId: journal.id,
-          quantity: 1,
-          journalLineReference: journal.id
-        }))
-      )
-      .execute();
     const definition = await db
       .insertInto("periodCloseTaskDefinition")
       .values({
@@ -419,9 +399,10 @@ test("close can instantiate checklist tasks while holding its period lock and re
       })
       .returning("id")
       .executeTakeFirstOrThrow();
-    const [instantiatorPid, closePid] = await Promise.all([
+    const [instantiatorPid, closePid, adjusterPid] = await Promise.all([
       backendPid(instantiator),
-      backendPid(db)
+      backendPid(db),
+      backendPid(adjuster)
     ]);
     instantiating = instantiator.transaction().execute(async (trx) => {
       // A competing checklist insertion pauses the close at its FK-compatible upsert.
@@ -445,15 +426,20 @@ test("close can instantiate checklist tasks while holding its period lock and re
     });
     await Promise.race([held.promise, instantiating]);
     closing = closeAccountingPeriod(client, db, args);
-    // PostgREST uses a separate connection to insert the checklist tasks.
     await expectBlocked(
       closing,
       waitUntilAnyBlockedBy(monitor, instantiatorPid, () => false)
     );
-    postingResult = postJournalEntry(client, journal.id, "system");
+    // An accounting adjustment (reversal) dated in the Locked period resolves
+    // September, then blocks behind the close's FOR NO KEY UPDATE lock.
+    reversalResult = reverseJournalEntry(client, adjuster, original.id, {
+      companyId: company.companyId,
+      userId: "system",
+      postingDate: "2026-09-15"
+    });
     await expectBlocked(
-      postingResult,
-      waitUntilAnyBlockedBy(monitor, closePid, () => false)
+      reversalResult,
+      waitUntilBlocked(monitor, closePid, adjusterPid)
     );
     release.resolve();
     await instantiating;
@@ -461,22 +447,21 @@ test("close can instantiate checklist tasks while holding its period lock and re
       data: { id: args.periodId },
       error: null
     });
-    const rejectedPosting = await postingResult;
-    expect(rejectedPosting).toMatchObject({
+    const rejectedReversal = await reversalResult;
+    expect(rejectedReversal).toMatchObject({
       data: null,
       error: {
-        code: "P0001",
-        message: "Accounting period is closed for posting date 2026-09-15"
+        message: "Accounting period is closed. Reopen it before posting."
       }
     });
     expect(
       await db
         .selectFrom("journal")
-        .select("status")
+        .select(["status", "reversedById"])
         .where("companyId", "=", company.companyId)
-        .where("id", "=", journal.id)
+        .where("id", "=", original.id)
         .executeTakeFirstOrThrow()
-    ).toEqual({ status: "Draft" });
+    ).toEqual({ status: "Posted", reversedById: null });
     expect(
       await db
         .selectFrom("periodCloseTask")
@@ -496,8 +481,168 @@ test("close can instantiate checklist tasks while holding its period lock and re
     ).toEqual({ endingBalance: 0 });
   } finally {
     release.resolve();
-    await Promise.allSettled([instantiating, closing, postingResult]);
+    await Promise.allSettled([instantiating, closing, reversalResult]);
   }
+});
+
+test("close waits for an in-flight posting that commits an unbalanced journal and refuses without snapshots", async ({
+  client,
+  connect,
+  db
+}) => {
+  const company = await createInvoicedCompany(db);
+  const writer = await connect();
+  const monitor = await connect();
+  const held = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  let writing: Promise<void> | undefined;
+  let closing: ReturnType<typeof closeAccountingPeriod> | undefined;
+  try {
+    const args = await prepareClose(company);
+    await db
+      .insertInto("periodCloseTaskDefinition")
+      .values({
+        companyId: company.companyId,
+        name: "Trial balance in balance for the period",
+        taskType: "Auto",
+        autoCheckKey: "tb-balanced",
+        required: true,
+        severity: "Blocker",
+        createdBy: "system"
+      })
+      .execute();
+    const [writerPid, closePid] = await Promise.all([
+      backendPid(writer),
+      backendPid(db)
+    ]);
+    writing = writer.transaction().execute(async (trx) => {
+      await trx
+        .selectFrom("accountingPeriod")
+        .select("id")
+        .where("id", "=", args.periodId)
+        .where("companyId", "=", company.companyId)
+        .forShare()
+        .executeTakeFirstOrThrow();
+      const inserted = await trx
+        .insertInto("journal")
+        .values({
+          companyId: company.companyId,
+          accountingPeriodId: args.periodId,
+          journalEntryId: "CLOSE-CONCURRENT-UNBALANCED",
+          sourceType: "Manual",
+          status: "Posted",
+          postingDate: "2026-09-15",
+          createdBy: "system"
+        })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      await trx
+        .insertInto("journalLine")
+        .values({
+          companyId: company.companyId,
+          journalId: inserted.id,
+          journalLineReference: inserted.id,
+          quantity: 1,
+          amount: 1,
+          accountId: company.account("bank")
+        })
+        .execute();
+      held.resolve();
+      await release.promise;
+    });
+    await Promise.race([held.promise, writing]);
+    closing = closeAccountingPeriod(client, db, args);
+    await waitUntilBlocked(monitor, writerPid, closePid);
+    release.resolve();
+    await writing;
+    expect(await closing).toEqual({
+      data: null,
+      error: expect.objectContaining({
+        message:
+          '"Trial balance in balance for the period" has unresolved blocking issues'
+      })
+    });
+    expect(
+      await db
+        .selectFrom("accountingPeriod")
+        .select(["closeStatus", "closedAt", "closedBy"])
+        .where("companyId", "=", company.companyId)
+        .where("id", "=", args.periodId)
+        .executeTakeFirstOrThrow()
+    ).toEqual({ closeStatus: "Locked", closedAt: null, closedBy: null });
+    expect(
+      await db
+        .selectFrom("accountingPeriodBalance")
+        .select("id")
+        .where("companyId", "=", company.companyId)
+        .execute()
+    ).toEqual([]);
+    expect(
+      await db
+        .selectFrom("periodCloseTask")
+        .select("id")
+        .where("companyId", "=", company.companyId)
+        .where("accountingPeriodId", "=", args.periodId)
+        .where("status", "=", "Done")
+        .execute()
+    ).toEqual([]);
+  } finally {
+    release.resolve();
+    await Promise.allSettled([writing, closing]);
+  }
+});
+
+test("a manual journal inserted into the period while close holds its lock is rejected by the DB close trigger", async ({
+  client,
+  connect,
+  db
+}) => {
+  const company = await createInvoicedCompany(db);
+  const args = await prepareClose(company);
+  const other = await connect();
+  const monitor = await connect();
+  const [closePid, otherPid] = await Promise.all([
+    backendPid(db),
+    backendPid(other)
+  ]);
+  let lateInsert: Promise<unknown> | undefined;
+
+  const closing = pausingAfterSelect(db, "bankAccount", async () => {
+    // check_accounting_period_open takes FOR SHARE on accountingPeriod, so an
+    // insert dated in the closing period blocks behind closePid until commit.
+    lateInsert = other
+      .insertInto("journal")
+      .values({
+        companyId: company.companyId,
+        journalEntryId: "CLOSE-LATE-ADJUSTMENT",
+        sourceType: "Manual",
+        status: "Draft",
+        postingDate: "2026-09-15",
+        createdBy: "system"
+      })
+      .execute();
+    await expectBlocked(
+      lateInsert,
+      waitUntilBlocked(monitor, closePid, otherPid)
+    );
+  });
+
+  expect(await closeAccountingPeriod(client, closing, args)).toEqual({
+    data: { id: args.periodId },
+    error: null
+  });
+  await expect(lateInsert).rejects.toMatchObject({
+    code: "P0001",
+    message: "Accounting period is closed for posting date 2026-09-15"
+  });
+  expect(
+    await db
+      .selectFrom("journal")
+      .select("id")
+      .where("companyId", "=", company.companyId)
+      .where("journalEntryId", "=", "CLOSE-LATE-ADJUSTMENT")
+      .execute()
+  ).toEqual([]);
 });
 
 test("a reopen of the period before a close in flight waits for the close, then refuses", async ({

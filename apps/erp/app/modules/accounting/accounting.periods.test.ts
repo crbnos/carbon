@@ -114,13 +114,112 @@ describe("evaluateCloseChecklist", () => {
     expect(result.canClose).toBe(false);
   });
 
-  it("does not let a skipped task hold the close", () => {
+  it("does not let a skipped Warning task with an explicit reason hold the close", () => {
+    const warningTask = task({
+      id: "warn1",
+      taskType: "Auto",
+      autoCheckKey: "unmatched-ic",
+      severity: "Warning",
+      name: "Match & eliminate intercompany transactions",
+      status: "Skipped",
+      skippedReason: "Reviewed and carried forward by controller"
+    });
+    const warningCheck: PeriodReadinessCheck = {
+      autoCheckKey: "unmatched-ic",
+      severity: "Warning",
+      label: "Unmatched intercompany transactions involving this company",
+      failing: true,
+      count: 1
+    };
     const result = evaluateCloseChecklist(
-      [task({ ...draftJournalsTask, status: "Skipped" })],
-      [draftJournalsCheck(true)],
+      [warningTask],
+      [warningCheck],
       "Locked"
     );
     expect(result.canClose).toBe(true);
+    expect(result.tasks[0]?.effectiveStatus).toBe("Skipped");
+  });
+
+  it("refuses to close when a Blocker task is marked Skipped while failing", () => {
+    const result = evaluateCloseChecklist(
+      [
+        task({
+          ...draftJournalsTask,
+          status: "Skipped",
+          skippedReason: "Attempted override"
+        })
+      ],
+      [draftJournalsCheck(true)],
+      "Locked"
+    );
+    expect(result.canClose).toBe(false);
+    expect(result.tasks[0]?.effectiveStatus).toBe("Open");
+    expect(result.blockingReason).toContain(
+      "Post or re-date draft journal entries"
+    );
+  });
+
+  it("refuses to close when a required Warning or Manual task is Skipped without a reason", () => {
+    const warningTask = task({
+      id: "warn1",
+      taskType: "Auto",
+      autoCheckKey: "unmatched-ic",
+      severity: "Warning",
+      name: "Match & eliminate intercompany transactions",
+      status: "Skipped",
+      skippedReason: "   "
+    });
+    const warningCheck: PeriodReadinessCheck = {
+      autoCheckKey: "unmatched-ic",
+      severity: "Warning",
+      label: "Unmatched intercompany transactions involving this company",
+      failing: true,
+      count: 1
+    };
+    const warningResult = evaluateCloseChecklist(
+      [warningTask],
+      [warningCheck],
+      "Locked"
+    );
+    expect(warningResult.canClose).toBe(false);
+    expect(warningResult.tasks[0]?.effectiveStatus).toBe("Open");
+
+    const manualResult = evaluateCloseChecklist(
+      [
+        task({
+          name: "Review financials",
+          status: "Skipped",
+          skippedReason: null
+        })
+      ],
+      [],
+      "Locked"
+    );
+    expect(manualResult.canClose).toBe(false);
+    expect(manualResult.tasks[0]?.effectiveStatus).toBe("Open");
+  });
+
+  it("blocks the close when a Blocker auto-check fails even if its task row is missing", () => {
+    const result = evaluateCloseChecklist(
+      [task({ status: "Done" })],
+      [draftJournalsCheck(true)],
+      "Locked"
+    );
+    expect(result.canClose).toBe(false);
+    expect(result.blockingReason).toBe(
+      '"Draft journal entries dated in this period" has unresolved blocking issues'
+    );
+  });
+
+  it("fails closed when a mandatory auto-check result is missing from checks", () => {
+    const result = evaluateCloseChecklist(
+      [task({ status: "Done" })],
+      [draftJournalsCheck(false)],
+      "Locked",
+      { mandatoryCheckKeys: ["draft-journals", "tb-balanced"] }
+    );
+    expect(result.canClose).toBe(false);
+    expect(result.blockingReason).toMatch(/tb-balanced/);
   });
 
   it("allows the close and reports the Auto tasks whose stored status is stale", () => {
