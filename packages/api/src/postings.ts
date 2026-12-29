@@ -744,7 +744,8 @@ export const createInput = z.discriminatedUnion("type", [
     type: z.literal("shipmentFromSalesOrder"),
     locationId: z.string(),
     salesOrderId: z.string(),
-    shipmentId: z.string().optional()
+    shipmentId: z.string().optional(),
+    dueBy: z.string().optional()
   }),
   z.object({
     type: z.literal("shipmentFromSalesOrderLine"),

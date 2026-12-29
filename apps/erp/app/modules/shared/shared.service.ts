@@ -2615,6 +2615,28 @@ export async function getLocationTimeZone(
   return own ?? getCompanyTimeZone(db, companyId);
 }
 
+/**
+ * The default "ship deliveries due by" date of a sales order with a delivery
+ * schedule: the last day of the current planning week, in the location's
+ * time zone (the company's when there is no location).
+ */
+export async function defaultDeliveryDueBy(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  locationId: string | null
+): Promise<string> {
+  const timeZone = locationId
+    ? await getLocationTimeZone(db, locationId, companyId)
+    : await getCompanyTimeZone(db, companyId);
+  const today = datetime.today(timeZone);
+  return startOfPlanningWeek(
+    today,
+    await getPlanningWeekStartDay(db, companyId)
+  )
+    .add({ days: 6 })
+    .toString();
+}
+
 /** Drop the cached company timezone — call after writing `company.timezone`. */
 export async function invalidateCompanyTimeZone(
   companyId: string
@@ -12919,6 +12941,23 @@ export async function outsideProcessingTargetsRefusal(
   return null;
 }
 
+/**
+ * A delivery of a scheduled sales order line promised after `dueBy` waits for
+ * a later shipment. Past-due and undated deliveries ship, and so does every
+ * line outside a delivery schedule (`dueBy` is null for an unscheduled order).
+ */
+function isDeliveryAfterDueBy(
+  line: { deliveryScheduleId: string | null; promisedDate: string | null },
+  dueBy: string | null
+): boolean {
+  return (
+    dueBy !== null &&
+    !!line.deliveryScheduleId &&
+    !!line.promisedDate &&
+    line.promisedDate.slice(0, 10) > dueBy
+  );
+}
+
 /** Creates receipts, shipments, NCR tasks, purchase orders and journal entries, per `type`. */
 export async function createDocument(
   ctx: ServiceContext,
@@ -15912,6 +15951,16 @@ export async function createDocument(
         throw new NotFoundError({ message: "Sales order not found" });
       if (salesOrderLines.error) throw new Error(salesOrderLines.error.message);
 
+      // A delivery schedule splits the order into dated lines; the shipment
+      // holds only the deliveries due by `dueBy`.
+      const hasSchedule = salesOrderLines.data.some(
+        (line) => line.deliveryScheduleId
+      );
+      const dueBy = hasSchedule
+        ? (payload.dueBy ??
+          (await defaultDeliveryDueBy(db, companyId, locationId)))
+        : null;
+
       const items = await many(
         db,
         "item",
@@ -16033,7 +16082,8 @@ export async function createDocument(
               (line) =>
                 !!line.itemId &&
                 untrackedItemIds.has(line.itemId) &&
-                line.methodType !== "Make to Order"
+                line.methodType !== "Make to Order" &&
+                !isDeliveryAfterDueBy(line, dueBy)
             )
             .map((line) => ({
               itemId: line.itemId!,
@@ -16047,7 +16097,8 @@ export async function createDocument(
           if (
             !salesOrderLine.itemId ||
             !salesOrderLine.saleQuantity ||
-            salesOrderLine.salesOrderLineType === "Service"
+            salesOrderLine.salesOrderLineType === "Service" ||
+            isDeliveryAfterDueBy(salesOrderLine, dueBy)
           ) {
             continue;
           }
