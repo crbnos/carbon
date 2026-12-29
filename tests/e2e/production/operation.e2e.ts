@@ -20,6 +20,20 @@ test.describe("production.operation", () => {
     await expect(ui.named("Steps")).toBeEnabled();
   });
 
+  test("another operation can be added right after a new one's first save", async ({
+    carbon,
+    ui
+  }) => {
+    const part = await carbon.part.create({ replenishmentSystem: "Make" });
+    const job = await carbon.job.create({ part, quantity: 1 });
+    await carbon.operation.create({
+      job,
+      workCenter: await carbon.setup.workCenter()
+    });
+
+    await expect(ui.action("job.addOperation").locator).toBeEnabled();
+  });
+
   test("a job released in the ERP is made in the MES", async ({ carbon }) => {
     const part = await carbon.part.create({ replenishmentSystem: "Make" });
     const job = await carbon.job.create({ part, quantity: 5 });
