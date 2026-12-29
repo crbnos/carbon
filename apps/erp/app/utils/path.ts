@@ -2313,6 +2313,9 @@ export const path = {
     planningGroup: (id: string) =>
       generatePath(`${x}/projects/planning-groups/${id}`),
     planningGroups: `${x}/projects/planning-groups`,
+    planningRun: (id: string) =>
+      generatePath(`${x}/production/planning-runs/${id}`),
+    planningRuns: `${x}/production/planning-runs`,
     planningSettings: `${x}/settings/planning`,
     postJournalEntry: (id: string) =>
       generatePath(`${x}/journal-entry/${id}/post`),
@@ -2522,6 +2525,9 @@ export const path = {
     purchasesReport: `${x}/reports/purchases`,
     purchasing: `${x}/purchasing`,
     purchasingPlanning: `${x}/purchasing/planning`,
+    purchasingPlanningRun: (id: string) =>
+      generatePath(`${x}/purchasing/planning-runs/${id}`),
+    purchasingPlanningRuns: `${x}/purchasing/planning-runs`,
 
     // Purchasing RFQ paths
     purchasingRfq: (id: string) => generatePath(`${x}/purchasing-rfq/${id}`),
