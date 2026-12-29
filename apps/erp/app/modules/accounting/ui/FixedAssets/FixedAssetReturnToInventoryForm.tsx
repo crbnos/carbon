@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import {
   Button,
@@ -22,7 +23,7 @@ import type { z } from "zod";
 import { DatePicker, Location, StorageUnit, Submit } from "~/components/Form";
 import Money from "~/components/Money";
 import { usePermissions, useUser } from "~/hooks";
-import { fixedAssetReturnToInventoryValidator } from "../../accounting.models";
+import { fixedAssetReturnToInventoryValidator } from "~/modules/accounting/accounting.models";
 
 type FixedAssetReturnToInventoryFormProps = {
   initialValues: z.infer<typeof fixedAssetReturnToInventoryValidator>;
@@ -102,7 +103,7 @@ const FixedAssetReturnToInventoryForm = ({
               <HStack>
                 <Submit
                   isDisabled={
-                    !permissions.has({ "accounting.assets": "Create" })
+                    !permissions.has(Permissions.Accounting.Assets.Create)
                   }
                 >
                   <Trans>Return to Inventory</Trans>

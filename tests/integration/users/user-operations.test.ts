@@ -21,7 +21,6 @@ import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 import {
-  bulkUpdatePermissions,
   createGroup,
   deactivateUsers,
   inviteCustomerContact,
@@ -267,12 +266,10 @@ async function createPeople(db: Db) {
     stateOf,
     clientThat,
     as,
-    /** The `user-admin` and `update-permissions` events sent for our company. */
+    /** The `user-admin` events sent for our company. */
     queued: async () =>
       receivedEvents({ companyId: ours })
-        .filter(({ name }) =>
-          ["carbon/user-admin", "carbon/update-permissions"].includes(name)
-        )
+        .filter(({ name }) => name === "carbon/user-admin")
         .map(({ data }) => data),
     emails: async () =>
       receivedEvents({ companyId: ours })
@@ -367,7 +364,10 @@ test("revoking several invites queues their deactivations with the request's IP"
     { ipAddress: ORIGIN.ip, userAgent: ORIGIN.userAgent },
     { ipAddress: ORIGIN.ip, userAgent: ORIGIN.userAgent }
   ]);
-  const queued = await people.queued();
+  // Revocations follow the database's unordered user lookup.
+  const queued = (await people.queued()).sort((left, right) =>
+    String(left.id).localeCompare(String(right.id))
+  );
   expect(queued).toEqual([
     deactivation(people, a!, expect.any(String)),
     deactivation(people, b!, queued[0]!.revokedAt)
@@ -400,7 +400,8 @@ test("revoking leaves an invite accepted after the check, and its account, alone
       active: true,
       isMember: true
     });
-    expect((await people.queued()).map((event) => event.id)).toEqual(rest);
+    const queued = (await people.queued()).map((event) => event.id);
+    expect(queued.sort()).toEqual(rest.sort());
   }
 });
 
@@ -427,7 +428,8 @@ test("invites stay revoked when queuing their deactivation fails, and a second r
 
   const retried = await revokeInvites(ctx, { userIds: [a!, b!] });
   expect(retried).toBeOk({ revoked: 0 });
-  expect((await people.queued()).map((event) => event.id)).toEqual([a, b]);
+  const queued = (await people.queued()).map((event) => event.id);
+  expect(queued.sort()).toEqual([a, b]);
   expect([
     (await people.stateOf(a!)).revokedAt,
     (await people.stateOf(b!)).revokedAt
@@ -721,38 +723,6 @@ test("deactivating refuses a person of another company and takes every kind of t
   expect((await people.queued()).map((event) => event.id)).toEqual(ids);
 
   expect(await deactivate([people.admin])).toBeRefused({ category: "rule" });
-});
-
-test("a bulk permission change takes the company's employees and carries the request's IP", async ({
-  db,
-  client: _client
-}) => {
-  const people = await createPeople(db);
-  const [a] = await people.invited("a");
-  const elsewhere = await people.person("elsewhere");
-  await people.employee(elsewhere, people.theirs);
-  const grants = [{ module: "Sales", page: null, level: "View" }];
-  const change = (userIds: string[]) =>
-    bulkUpdatePermissions(people.as({ users: { update: [people.ours] } }), {
-      editType: "add",
-      userIds,
-      grants,
-      ...FORGED
-    } as never);
-  expect(await change([a!, elsewhere])).toBeRefused({ category: "notFound" });
-  expect(await people.queued()).toEqual([]);
-
-  expect(await change([a!, a!])).toBeOk({ count: 1 });
-  expect(await people.queued()).toEqual([
-    {
-      id: a,
-      grants,
-      addOnly: true,
-      companyId: people.ours,
-      actorId: people.admin,
-      ip: ORIGIN.ip
-    }
-  ]);
 });
 
 // Members are written with the service role, keyed on global ids.

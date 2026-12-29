@@ -8,8 +8,7 @@
 // One row per line per tax component; a line with no components (a legacy
 // line that only has `taxPercent`, or an exempt one) writes one row. Amounts
 // are base currency at internal scale (journal parity) plus the document
-// currency at its own decimals (what the document showed). See
-// .ai/specs/2026-10-16-multi-jurisdiction-tax.md ("The tax subledger").
+// currency at its own decimals (what the document showed).
 
 import { toDocumentAmount } from "./accounting-currency.ts";
 import { round } from "./precision.ts";

@@ -142,9 +142,13 @@ test.describe("users.page-permissions", () => {
     ]);
     const person = await carbon.employee.create({ employeeType: type.name });
     const them = await person.join();
+    // A refused page answers 403 where it was asked for (the ERP's in-place
+    // refusal), so the URL alone does not say it opened.
     const opens = async (path: string) => {
-      await them.page.goto(path);
-      return new URL(them.page.url()).pathname === path;
+      const response = await them.page.goto(path);
+      return (
+        response?.ok() === true && new URL(them.page.url()).pathname === path
+      );
     };
     expect(await opens("/x/inventory/receipts")).toBe(true);
     expect(await opens("/x/inventory/shipments")).toBe(false);

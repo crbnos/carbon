@@ -4,6 +4,7 @@
 
 import { useCarbon } from "@carbon/auth";
 import type { Database } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { Button, HStack } from "@carbon/react";
 import { patchOf } from "@carbon/utils/object";
 import { useLingui } from "@lingui/react/macro";
@@ -25,9 +26,9 @@ import { Hyperlink, Table } from "~/components";
 import { EditableNumber } from "~/components/Editable";
 import { Enumerable } from "~/components/Enumerable";
 import { usePermissions, useUser } from "~/hooks";
+import type { JobOperation } from "~/modules/production/types";
 import { operationTypes } from "~/modules/shared/shared.models";
 import { path } from "~/utils/path";
-import type { JobOperation } from "../../types";
 import { JobOperationStatus } from "./JobOperationStatus";
 
 type JobOperationsTableProps = {
@@ -35,6 +36,8 @@ type JobOperationsTableProps = {
   count: number;
   // The loader's cursor for the next page (infinite scroll).
   nextCursor: string | null;
+  // Whether a scrap approval rule is on: Qty. Scrapped is then not typed here.
+  scrapNeedsApproval: boolean;
 };
 
 const editableOperationQuantities = [
@@ -45,7 +48,7 @@ const editableOperationQuantities = [
 ] as const;
 
 const JobOperationsTable = memo((props: JobOperationsTableProps) => {
-  const { data, count, nextCursor } = props;
+  const { data, count, nextCursor, scrapNeedsApproval } = props;
   const { jobId } = useParams();
   const { t } = useLingui();
   if (!jobId) throw new Error("Job ID is required");
@@ -177,14 +180,18 @@ const JobOperationsTable = memo((props: JobOperationsTableProps) => {
     [carbon, userId]
   );
 
+  // While a scrap rule is on, scrap is recorded on the job's Quantities, which
+  // keep the reason and the sign-off; the database refuses a typed total.
   const editableComponents = useMemo(() => {
     return {
       operationQuantity: EditableNumber(onCellEdit),
-      quantityScrapped: EditableNumber(onCellEdit),
+      ...(scrapNeedsApproval
+        ? {}
+        : { quantityScrapped: EditableNumber(onCellEdit) }),
       quantityComplete: EditableNumber(onCellEdit),
       quantityReworked: EditableNumber(onCellEdit)
     };
-  }, [onCellEdit]);
+  }, [onCellEdit, scrapNeedsApproval]);
 
   const pendingItems = usePendingItems();
   // The Table reads a new `data` array as a revalidation and re-reads every
@@ -221,7 +228,7 @@ const JobOperationsTable = memo((props: JobOperationsTableProps) => {
       columns={columns}
       data={optimisticData}
       primaryAction={
-        data.length > 0 && permissions.has({ "production.jobs": "Edit" }) ? (
+        data.length > 0 && permissions.has(Permissions.Production.Jobs.Edit) ? (
           <fetcher.Form action={path.to.jobRecalculate(jobId)} method="post">
             <Button
               leftIcon={<LuRefreshCcwDot />}
@@ -237,7 +244,7 @@ const JobOperationsTable = memo((props: JobOperationsTableProps) => {
       }
       editableComponents={editableComponents}
       title={t`Operations`}
-      withInlineEditing={permissions.has({ "production.jobs": "Edit" })}
+      withInlineEditing={permissions.has(Permissions.Production.Jobs.Edit)}
     />
   );
 });

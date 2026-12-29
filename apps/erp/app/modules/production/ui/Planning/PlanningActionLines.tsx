@@ -44,16 +44,16 @@ import { Assignee, DateTime } from "~/components";
 import { useQuantityFormatter } from "~/hooks";
 import type { planningActionType } from "~/modules/production/production.models";
 import type { PlanningAction } from "~/modules/production/types";
+import JobStatus from "~/modules/production/ui/Jobs/JobStatus";
 import PurchasingStatus from "~/modules/purchasing/ui/PurchaseOrder/PurchasingStatus";
 import { path } from "~/utils/path";
-import JobStatus from "../Jobs/JobStatus";
 import {
   isPlanningActionLate,
   type PlanningPurchaseOrder,
   planningActionNeedsReview
 } from "./planning-review";
 
-// The MRP action worklist (spec §P1.7) rendered INSIDE the planning grid: one
+// The MRP action worklist rendered INSIDE the planning grid: one
 // persisted planningAction per line, shown in the expanded row of the item it
 // belongs to. The grid row is the item; the action is the dated decision.
 

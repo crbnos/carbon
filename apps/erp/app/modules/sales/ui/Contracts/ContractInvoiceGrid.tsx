@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { equals, round } from "@carbon/database/precision";
 import {
   Badge,
@@ -60,7 +61,7 @@ type RowAmount = { lineId: string; amount: number; isAdjustment: boolean };
 /**
  * The invoice schedule of a Draft as a spreadsheet: a row per planned
  * invoice, a column per line, each cell what that invoice bills for that
- * line. Editing only moves money (plan D10) — the footer shows what each
+ * line. Editing only moves money — the footer shows what each
  * line still has to invoice, and Confirm waits for it to be zero.
  */
 const ContractInvoiceGrid = ({
@@ -87,7 +88,7 @@ const ContractInvoiceGrid = ({
   const contractId = contract.id!;
   const { currencyCode } = contract;
   const decimals = useCurrencyDecimals(currencyCode);
-  const canEdit = permissions.has({ "sales.serviceContracts": "Edit" });
+  const canEdit = permissions.has(Permissions.Sales.ServiceContracts.Edit);
   const action = path.to.contractSchedule(contractId);
 
   // Every invoice with its rows, persisted or planned live.

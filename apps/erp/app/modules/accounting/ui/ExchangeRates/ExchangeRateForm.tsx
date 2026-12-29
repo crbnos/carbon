@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { downloadCsv } from "@carbon/files/csv";
 import { ValidatedForm } from "@carbon/form";
 import {
@@ -63,11 +64,11 @@ import {
   Submit
 } from "~/components/Form";
 import { usePermissions, useUser } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   currencyFormValidator,
   type currencyValidator
-} from "../../accounting.models";
+} from "~/modules/accounting/accounting.models";
+import { path } from "~/utils/path";
 import ExchangeRateSourceBadge from "./ExchangeRateSourceBadge";
 
 type ExchangeRateHistoryRow = {
@@ -106,8 +107,8 @@ const CurrencyForm = ({
 
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.has({ "accounting.exchangeRates": "Edit" })
-    : !permissions.has({ "accounting.exchangeRates": "Create" });
+    ? !permissions.has(Permissions.Accounting.ExchangeRates.Edit)
+    : !permissions.has(Permissions.Accounting.ExchangeRates.Create);
 
   const chartConfig = useMemo<ChartConfig>(
     () => ({

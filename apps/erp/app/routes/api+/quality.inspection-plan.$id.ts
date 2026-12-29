@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import type { LoaderFunctionArgs } from "react-router";
 import { data } from "react-router";
 
@@ -20,9 +21,10 @@ function getErrorMessage(error: unknown, fallback: string) {
 }
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { companyId, api } = await authorize(request, {
-    "quality.inspectionPlans": "View"
-  });
+  const { companyId, api } = await authorize(
+    request,
+    Permissions.Quality.InspectionPlans.View
+  );
 
   const { id } = params;
   if (!id) {

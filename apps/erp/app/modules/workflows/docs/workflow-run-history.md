@@ -37,7 +37,7 @@ cd tests && pnpm exec vitest list integration/workflows/run-log integration/work
 - Terminal run — Succeeded, Failed, Blocked or Skipped. Retention deletes and compacts only terminal runs. An open run is closed by the reap pass first.
 - Run age — `COALESCE("completedAt", "createdAt")`. A Blocked run (the matcher's loop guard) and a scheduler Skipped run are inserted terminal with no timestamps. A run skipped at the engine's load step has `completedAt` but no `startedAt`.
 - Test run — a run from the builder. It has real side effects, so it writes a real `workflowRun` row with `isTest = true` and a real run id. A write it makes is chained and loop-guarded as in production. Its `sourceEventId` starts with `manual:`.
-- Trigger step — a step row the engine records, never executes. It is always Succeeded, its output is the trigger's outputs, and its `sequence` is 0.
+- Trigger step — a step row the engine records, never executes. It is always Succeeded and its `sequence` is 0. Show raw keeps the trigger's before and after custom fields with secret keys masked. Find results and their downstream copies hide the whole custom field object.
 - Not reached — a node of the definition with no step row. It shows greyed in the step list. A step whose node is not in the definition goes last.
 - `detail` — diagnostics, never node data: the per-clause evaluation of a condition (`NodeDetail`). Set on Succeeded and Skipped steps only.
 - Compacted — payloads cut to a readable outline by `compactForLog`, with the same markers as truncation, so a cut value never looks complete.
@@ -65,7 +65,6 @@ pnpm exec turbo run typecheck --filter=erp
 
 ## Design records
 
-- `.ai/specs/implemented/2026-07-31-workflows-run-history.md`
 - Module guide: `apps/erp/app/modules/workflows/AGENTS.md`
 - Engine: `packages/jobs/src/workflows/docs/workflow-engine.md`
 

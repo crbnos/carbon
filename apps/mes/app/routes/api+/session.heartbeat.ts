@@ -18,7 +18,11 @@ import { data } from "react-router";
  */
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId, sessionUserId, consoleMode } = await authorize(request);
+  const { companyId, sessionUserId, consoleMode } = await authorize(
+    request,
+    {},
+    { allowUnpinnedConsole: true }
+  );
   if (consoleMode) {
     const pinIn = await resolveConsolePinIn(request, companyId, sessionUserId);
     if (!pinIn) return data({ ok: false });

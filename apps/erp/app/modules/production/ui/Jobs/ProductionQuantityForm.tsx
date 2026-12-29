@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import {
   Button,
@@ -28,7 +29,7 @@ import {
 } from "~/components/Form";
 import ScrapReason from "~/components/Form/ScrapReason";
 import { usePermissions } from "~/hooks";
-import { productionQuantityValidator } from "../../production.models";
+import { productionQuantityValidator } from "~/modules/production/production.models";
 
 type ProductionQuantityFormProps = {
   initialValues: z.infer<typeof productionQuantityValidator>;
@@ -60,8 +61,8 @@ const ProductionQuantityForm = ({
 
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.has({ "production.jobs": "Edit" })
-    : !permissions.has({ "production.jobs": "Create" });
+    ? !permissions.has(Permissions.Production.Jobs.Edit)
+    : !permissions.has(Permissions.Production.Jobs.Create);
   return (
     <Drawer
       open={dialog.open}

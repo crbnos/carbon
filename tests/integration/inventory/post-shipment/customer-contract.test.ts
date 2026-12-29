@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// Contract deliveries (spec section 10.4): a delivery of a part CLIN moves no
+// Contract deliveries: a delivery of a part CLIN moves no
 // stock and posts no journal; a Fixed Price line's delivered units take their
 // share of its next billing event to the delivery date, and void puts it back.
 // Runs `create` and `post-shipment` through their real entry points on a

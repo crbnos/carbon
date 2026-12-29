@@ -5,10 +5,10 @@
 // The item writes that land in one transaction
 // or not at all, read back from the rows.
 
-import { SERVICE_RULE_ERROR_CODE } from "@carbon/api";
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import type { Database } from "@carbon/database";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import { SERVICE_RULE_ERROR_CODE } from "@carbon/errors/rule-error";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { insertCompany, locationOf, seed } from "@tests/helpers/company";
 import { type Db, testId } from "@tests/helpers/database";
@@ -18,6 +18,7 @@ import { sql } from "kysely";
 import { describe, vi } from "vitest";
 import * as items from "~/modules/items/items.server";
 import * as itemsService from "~/modules/items/items.service";
+import { setCustomFields } from "~/utils/form";
 
 const client = getTestServiceRoleClient();
 
@@ -221,6 +222,75 @@ const groupExists = async (id: string) =>
     .select("id")
     .where("id", "=", id)
     .executeTakeFirst()) !== undefined;
+
+async function storageTypes(key: string) {
+  const ours = `${prefix}-${key}-frozen`;
+  const theirs = `${prefix}-${key}-other`;
+  await db
+    .insertInto("storageType")
+    .values([
+      { id: ours, name: "Frozen", companyId: ids.company, createdBy: "system" },
+      {
+        id: theirs,
+        name: "Frozen",
+        companyId: ids.otherCompany,
+        createdBy: "system"
+      }
+    ])
+    .execute();
+  return { ours, theirs };
+}
+
+// Direct writes bypass the inventory card's check. The database must refuse them too.
+test("an item cannot be assigned another company's storage type by insert or update", async () => {
+  const { ours, theirs } = await storageTypes("direct");
+  const link = {
+    itemId: ids.part,
+    companyId: ids.company,
+    createdBy: "system"
+  };
+  const assign = (storageTypeId: string) =>
+    db
+      .insertInto("itemStorage")
+      .values({ ...link, storageTypeId })
+      .execute();
+  const foreignType = {
+    code: "23503",
+    cause: { constraint: "itemStorage_storageTypeId_fkey" }
+  };
+  await expect(assign(theirs)).rejects.toMatchObject(foreignType);
+  await assign(ours);
+  await expect(
+    db
+      .updateTable("itemStorage")
+      .set({ storageTypeId: theirs })
+      .where("itemId", "=", link.itemId)
+      .where("companyId", "=", link.companyId)
+      .execute()
+  ).rejects.toMatchObject(foreignType);
+  await expect(
+    db
+      .updateTable("storageType")
+      .set({ companyId: ids.otherCompany })
+      .where("id", "=", ours)
+      .where("companyId", "=", ids.company)
+      .execute()
+  ).rejects.toMatchObject(foreignType);
+  await db
+    .deleteFrom("storageType")
+    .where("id", "=", ours)
+    .where("companyId", "=", ids.company)
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  expect(
+    await db
+      .selectFrom("itemStorage")
+      .select("storageTypeId")
+      .where("itemId", "=", link.itemId)
+      .where("companyId", "=", link.companyId)
+      .execute()
+  ).toEqual([]);
+});
 
 describe("deleting a configuration parameter group", () => {
   test("refuses the Ungrouped group", async () => {
@@ -595,21 +665,97 @@ describe("creating a material", () => {
     expect(await materialRowExists(readableId)).toBe(true);
   });
 
-  test("takes over the material row its deleted items left behind", async () => {
+  test("reusing a material number replaces the deleted item's custom fields", async () => {
     const readableId = `${prefix}-MAT-REUSED`;
     await db
       .insertInto("material")
-      .values({ id: readableId, companyId: ids.company, createdBy: "system" })
+      .values({
+        id: readableId,
+        companyId: ids.company,
+        createdBy: "system",
+        customFields: JSON.stringify({ discontinued: "yes" })
+      })
       .execute();
 
+    const form = new FormData();
+    form.set("original-custom-grade", "A");
+    form.set("custom-grade", "A");
     const result = await items.createMaterial(ctx(), {
-      ...material(readableId)
+      ...material(readableId),
+      customFields: setCustomFields(form, { isCreate: true })
     });
 
     expect(result).toBeOk();
     expect((await revisionsOf(readableId)).map((row) => row.revision)).toEqual([
       "0"
     ]);
+    expect(
+      await db
+        .selectFrom("material")
+        .select("customFields")
+        .where("companyId", "=", ids.company)
+        .where("id", "=", readableId)
+        .executeTakeFirstOrThrow()
+    ).toEqual({ customFields: { grade: "A" } });
+  });
+
+  test("opening inventory preserves a pick method saved after the initial lookup", async () => {
+    const created = await items.createMaterial(
+      ctx(),
+      material(`${prefix}-PICK-RACE`)
+    );
+    const itemId = created.unwrap()!.id;
+    const key = {
+      itemId,
+      companyId: ids.company,
+      locationId: ids.location,
+      createdBy: "system"
+    };
+    const read = () =>
+      itemsService.getPickMethod(client, itemId, ids.company, ids.location);
+    const missing = await read();
+    expect(missing.error).toBeNull();
+    expect(missing.data).toBeNull();
+
+    // Another form creates the row before this loader can initialize it.
+    const saved = await itemsService.upsertPickMethod(client, {
+      ...key,
+      customFields: { bin: "B2" },
+      defaultStorageUnitId: ids.storageUnit
+    });
+    expect(saved.error).toBeNull();
+    const initialized = await itemsService.initializePickMethod(client, key);
+    expect(initialized.error).toBeNull();
+    const stored = await read();
+    expect(stored.error).toBeNull();
+    expect(stored.data?.customFields).toEqual({ bin: "B2" });
+    expect(stored.data?.defaultStorageUnitId).toBe(ids.storageUnit);
+  });
+
+  test("a missing pick method refuses the inventory save before changing shelf life", async () => {
+    const created = await items.createMaterial(ctx(), {
+      ...material(`${prefix}-MISSING-PICK`),
+      itemTrackingType: "Batch",
+      shelfLifeMode: "Set on Receipt"
+    });
+    const itemId = created.unwrap()!.id;
+    await expect(
+      itemsService.upsertPickMethodWithShelfLife(db, {
+        itemId,
+        locationId: ids.location,
+        companyId: ids.company,
+        userId: "system",
+        shelfLife: { mode: "NotManaged" }
+      })
+    ).rejects.toThrow("Pick method not found");
+    expect(
+      await db
+        .selectFrom("itemShelfLife")
+        .select("mode")
+        .where("companyId", "=", ids.company)
+        .where("itemId", "=", itemId)
+        .executeTakeFirstOrThrow()
+    ).toEqual({ mode: "Set on Receipt" });
   });
 
   test("writes the pick method and shelf life of every revision with it", async () => {
@@ -690,6 +836,7 @@ describe("creating a material", () => {
     const created = await items.createMaterial(ctx(), {
       ...material(readableId),
       itemTrackingType: "Batch",
+      defaultStorageUnitId: ids.storageUnit,
       shelfLifeMode: "Set on Receipt"
     });
     expect(created).toBeOk();
@@ -717,6 +864,47 @@ describe("creating a material", () => {
 
     await card({ mode: "NotManaged" });
     expect(await policy()).toBeUndefined();
+  });
+
+  test("saves an item's storage type from the inventory card, refuses another company's, and clears it", async () => {
+    const readableId = `${prefix}-MAT-CARD-STORAGE`;
+    const created = await items.createMaterial(ctx(), material(readableId));
+    expect(created).toBeOk();
+    const itemId = created.unwrap()!.id;
+    // Opening the inventory card initializes the pick method before the first save.
+    const initialized = await itemsService.initializePickMethod(client, {
+      itemId,
+      companyId: ids.company,
+      locationId: ids.location,
+      createdBy: "system"
+    });
+    expect(initialized.error).toBeNull();
+    const { ours, theirs } = await storageTypes("card");
+    const card = (storageTypeId: string | null) =>
+      itemsService.upsertPickMethodWithShelfLife(db, {
+        itemId,
+        locationId: ids.location,
+        companyId: ids.company,
+        userId: "system",
+        shelfLife: { mode: "NotManaged" },
+        storageTypeId
+      });
+    const storageType = () =>
+      db
+        .selectFrom("itemStorage")
+        .select("storageTypeId")
+        .where("itemId", "=", itemId)
+        .where("companyId", "=", ids.company)
+        .executeTakeFirst();
+
+    await card(ours);
+    expect(await storageType()).toEqual({ storageTypeId: ours });
+
+    await expect(card(theirs)).rejects.toThrow("Storage type not found");
+    expect(await storageType()).toEqual({ storageTypeId: ours });
+
+    await card(null);
+    expect(await storageType()).toBeUndefined();
   });
 
   test("rolls the whole create back when the shelf life is refused, and the ID stays free", async () => {
@@ -1001,6 +1189,39 @@ describe("creating a part, tool or consumable", () => {
       .where("readableId", "=", readableId)
       .where("companyId", "=", ids.company)
       .execute();
+
+  test.each(creates)(
+    "%s clears custom fields when a blank form reuses the number of a deleted item",
+    async (name, create) => {
+      const table = {
+        createPart: "part",
+        createTool: "tool",
+        createConsumable: "consumable"
+      } as const;
+      const id = `${prefix}-${name}-REUSED`;
+      await db
+        .insertInto(table[name])
+        .values({
+          id,
+          companyId: ids.company,
+          createdBy: "system",
+          customFields: JSON.stringify({ discontinued: "yes" })
+        })
+        .execute();
+      const result = await create(id, {
+        customFields: setCustomFields(new FormData(), { isCreate: true })
+      });
+      expect(result).toBeOk();
+      expect(
+        await db
+          .selectFrom(table[name])
+          .select("customFields")
+          .where("companyId", "=", ids.company)
+          .where("id", "=", id)
+          .executeTakeFirstOrThrow()
+      ).toEqual({ customFields: {} });
+    }
+  );
 
   test.each(creates)(
     "%s rolls the whole create back when the shelf life is refused, and the number stays free",

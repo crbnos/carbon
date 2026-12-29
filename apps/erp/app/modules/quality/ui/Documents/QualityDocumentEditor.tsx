@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import { useAction } from "@carbon/query";
 import type { JSONContent } from "@carbon/react";
 import { generateHTML, useDebounce } from "@carbon/react";
@@ -76,7 +77,7 @@ export default function QualityDocumentEditor() {
 
   const isDraft = loaderData?.document?.status === "Draft";
   const canEdit =
-    permissions.has({ "quality.qualityDocuments": "Edit" }) && isDraft;
+    permissions.has(Permissions.Quality.QualityDocuments.Edit) && isDraft;
 
   // Mirror the live title only while editing; clear it when editing ends (e.g.
   // a Draft→Active transition that doesn't remount the route) or on unmount, so

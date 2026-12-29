@@ -5,10 +5,10 @@
 import type { MessageDescriptor } from "@lingui/core";
 import { useLingui } from "@lingui/react/macro";
 import { useMatches } from "react-router";
+import { useCompactModuleSidebar } from "~/components/Layout/Navigation/CollapsibleSidebar";
+import { useBreadcrumbs } from "~/components/Layout/Topbar/Breadcrumbs";
 import { useUser } from "~/hooks";
 import type { Handle } from "~/utils/handle";
-import { useCompactModuleSidebar } from "../Navigation/CollapsibleSidebar";
-import { useBreadcrumbs } from "../Topbar/Breadcrumbs";
 import { deriveAppBar, mergeAppBar } from "./appBar";
 import { useAppBarOverride } from "./useAppBarOverride";
 

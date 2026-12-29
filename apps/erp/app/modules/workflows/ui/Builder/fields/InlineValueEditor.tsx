@@ -10,8 +10,8 @@ import {
 } from "@carbon/react/VariableText";
 import { useLingui } from "@lingui/react/macro";
 import { useCallback, useEffect, useRef } from "react";
-import { useCustomFieldLabels } from "../catalog";
-import { useBuilderStoreApi } from "../context";
+import { useCustomFieldLabels } from "~/modules/workflows/ui/Builder/catalog";
+import { useBuilderStoreApi } from "~/modules/workflows/ui/Builder/context";
 import { InlineVariableMenu } from "./InlineVariableMenu";
 import { publishVariableMenuData, retractVariableMenuData } from "./menuBridge";
 import { leafOfLabel } from "./tokenId";

@@ -5,6 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import { Heading, ScrollArea, VStack } from "@carbon/react";
@@ -47,9 +48,10 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId, api } = await authorize(request, {
-    "settings.planning": "View"
-  });
+  const { client, companyId, api } = await authorize(
+    request,
+    Permissions.Settings.Planning.View
+  );
 
   const [companySettings, locations, itemGroups, responsibilities] =
     await Promise.all([
@@ -98,6 +100,9 @@ export async function loader({ request }: LoaderFunctionArgs) {
     defaultResponsibleEmployee:
       companySettings.data.defaultResponsibleEmployee ?? null,
     rescheduleToleranceDays: companySettings.data.rescheduleToleranceDays ?? 7,
+    // null is no limit
+    reschedulePullInLimitDays:
+      companySettings.data.reschedulePullInLimitDays ?? null,
     defaultPlanningHorizonDays:
       companySettings.data.defaultPlanningHorizonDays ?? null,
     forecastConsumptionBackwardPeriods:
@@ -169,7 +174,10 @@ const planningSettingsForm = z.discriminatedUnion("intent", [
   settingsToggle("setReorderPointFromStock", "planReorderPointItemsFromStock"),
   rescheduleToleranceValidator
     .extend({ intent: z.literal("setTolerance") })
-    .transform(({ days }) => ({ rescheduleToleranceDays: days })),
+    .transform(({ days, pullInLimitDays }) => ({
+      rescheduleToleranceDays: days,
+      reschedulePullInLimitDays: pullInLimitDays ?? null
+    })),
   planningHorizonValidator
     .extend({ intent: z.literal("setPlanningHorizon") })
     .transform(({ days }) => ({ defaultPlanningHorizonDays: days ?? null })),
@@ -197,6 +205,7 @@ export default function PlanningSettingsRoute() {
   const {
     defaultResponsibleEmployee,
     rescheduleToleranceDays,
+    reschedulePullInLimitDays,
     defaultPlanningHorizonDays,
     forecastConsumptionBackwardPeriods,
     forecastConsumptionForwardPeriods,
@@ -226,6 +235,7 @@ export default function PlanningSettingsRoute() {
         <MrpScheduleCard mrpRunTime={mrpRunTime} />
         <RescheduleToleranceCard
           rescheduleToleranceDays={rescheduleToleranceDays}
+          reschedulePullInLimitDays={reschedulePullInLimitDays}
         />
         <PlanningHorizonCard
           defaultPlanningHorizonDays={defaultPlanningHorizonDays}

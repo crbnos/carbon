@@ -6,7 +6,7 @@ import { cn, Status } from "@carbon/react";
 import { ASSEMBLY_STEP_STATUS_COLOR_MAP } from "@carbon/utils/status-colors";
 import { useLingui } from "@lingui/react/macro";
 import { LuCircleCheck, LuCircleDashed, LuClock } from "react-icons/lu";
-import { assemblyStepStatuses } from "../../production.models";
+import { assemblyStepStatuses } from "~/modules/production/production.models";
 
 export type AssemblyStepStatusValue = (typeof assemblyStepStatuses)[number];
 

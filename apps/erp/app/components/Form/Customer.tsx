@@ -6,10 +6,10 @@ import type { CreatableComboboxProps } from "@carbon/form";
 import { CreatableCombobox } from "@carbon/form";
 import { useLingui } from "@lingui/react/macro";
 import { useMemo, useRef } from "react";
+import CustomerAvatar from "~/components/CustomerAvatar";
 import { useDrawerItem, useUser } from "~/hooks";
 import CustomerForm from "~/modules/sales/ui/Customer/CustomerForm";
 import { useCustomers } from "~/stores";
-import CustomerAvatar from "../CustomerAvatar";
 import { useEmptyState } from "./emptyStates";
 
 type CustomerSelectProps = Omit<

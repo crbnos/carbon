@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Badge,
   Copy,
@@ -26,8 +27,8 @@ import { Enumerable } from "~/components/Enumerable";
 import { useSubstance } from "~/components/Form/Substance";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions, useUrlParams } from "~/hooks";
+import type { MaterialGrade } from "~/modules/items/types";
 import { path } from "~/utils/path";
-import type { MaterialGrade } from "../../types";
 
 type MaterialGradesTableProps = {
   data: MaterialGrade[];
@@ -125,7 +126,7 @@ const MaterialGradesTable = memo(
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.edit}
               disabled={
-                !permissions.has({ "parts.grades": "Edit" }) ||
+                !permissions.has(Permissions.Parts.Grades.Edit) ||
                 row.companyId === null
               }
               onClick={() => {
@@ -140,7 +141,7 @@ const MaterialGradesTable = memo(
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.delete}
               disabled={
-                !permissions.has({ "parts.grades": "Full" }) ||
+                !permissions.has(Permissions.Parts.Grades.Full) ||
                 row.companyId === null
               }
               destructive
@@ -172,7 +173,7 @@ const MaterialGradesTable = memo(
           }
         ]}
         primaryAction={
-          permissions.has({ "parts.grades": "Create" }) && (
+          permissions.has(Permissions.Parts.Grades.Create) && (
             <New
               label={t`Material Grade`}
               to={`${path.to.newMaterialGrade}?${params.toString()}`}

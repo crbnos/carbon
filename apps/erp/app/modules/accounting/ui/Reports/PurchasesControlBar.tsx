@@ -28,12 +28,15 @@ import { PeriodSelector } from "~/components";
 import { DimensionEntityTypeIcon } from "~/components/Icons";
 import { AppBarAction } from "~/components/New";
 import { useUrlParams } from "~/hooks";
-import type { PivotMeasure, PivotState } from "../../accounting.models";
+import type {
+  PivotMeasure,
+  PivotState
+} from "~/modules/accounting/accounting.models";
 import {
   financialReportColumns,
   pivotMeasures,
   purchaseGroupingFields
-} from "../../accounting.models";
+} from "~/modules/accounting/accounting.models";
 
 type PurchasesControlBarProps = {
   state: PivotState;

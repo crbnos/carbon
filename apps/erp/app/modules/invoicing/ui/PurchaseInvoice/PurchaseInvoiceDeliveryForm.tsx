@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import {
   Card,
@@ -146,7 +147,7 @@ const PurchaseInvoiceDeliveryForm = forwardRef<
         <CardFooter>
           <Submit
             isDisabled={
-              !permissions.has({ "invoicing.purchaseInvoices": "Edit" })
+              !permissions.has(Permissions.Invoicing.PurchaseInvoices.Edit)
             }
           >
             <Trans>Save</Trans>

@@ -27,20 +27,30 @@ import {
 import { getTestId } from "@carbon/testing";
 import { getItemReadableId } from "@carbon/utils/items";
 import type { TrackedEntityAttributes } from "@carbon/utils/types";
-import { getLocalTimeZone, parseDate, today } from "@internationalized/date";
+import {
+  getLocalTimeZone,
+  parseDate,
+  startOfMonth,
+  today
+} from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { LuTriangleAlert } from "react-icons/lu";
 import { useNavigation, useParams } from "react-router";
 import { DateTime } from "~/components";
-import { useCompanyToday, useSettings, useUser } from "~/hooks";
-import { useItems } from "~/stores";
-import { path } from "~/utils/path";
+import {
+  useCompanyToday,
+  useDateFormatter,
+  useSettings,
+  useUser
+} from "~/hooks";
 import {
   getShipmentTracking,
   serialLineShortfalls
-} from "../../inventory.utils";
-import type { Shipment, ShipmentLine } from "../../types";
+} from "~/modules/inventory/inventory.utils";
+import type { Shipment, ShipmentLine } from "~/modules/inventory/types";
+import { useItems } from "~/stores";
+import { path } from "~/utils/path";
 import { isShippable } from "./ShipmentLines";
 
 type ExpiredEntityPolicy = "Warn" | "Block" | "BlockWithOverride";
@@ -91,8 +101,21 @@ const ShipmentPostBody = ({
   // A rental or contract delivery is dated: the day the customer received it.
   const isDelivery =
     isRental || routeData?.shipment?.sourceDocument === "Customer Contract";
+  // A sales order shipment is dated too: the day the goods left, which its
+  // cost of goods and packing slip take.
+  const isSalesOrder = routeData?.shipment?.sourceDocument === "Sales Order";
+  const isDated = isDelivery || isSalesOrder;
   const companyToday = useCompanyToday();
   const [postingDate, setPostingDate] = useState(companyToday);
+  const { formatDate } = useDateFormatter();
+  // Books kept outside Carbon may already be closed for an earlier month.
+  const isEarlierMonth =
+    isSalesOrder &&
+    parseDate(postingDate).compare(startOfMonth(parseDate(companyToday))) < 0;
+  const postingMonth = formatDate(postingDate, {
+    month: "long",
+    year: "numeric"
+  });
 
   // Mirror the statuses lines.tracking accepted when the entity was assigned:
   // On Hold on a return to a customer, Available or Rejected on a return to
@@ -304,18 +327,36 @@ const ShipmentPostBody = ({
         <p className="text-sm text-muted-foreground mb-4">
           <Trans>Are you sure you want to post this shipment?</Trans>
         </p>
-        {isDelivery && (
-          <FormControl className="mb-4">
+        {isDated && (
+          <FormControl
+            className="mb-4"
+            data-testid={getTestId("field", "postingDate")}
+          >
             <FormLabel>
-              <Trans>Delivered on</Trans>
+              {isSalesOrder ? (
+                <Trans>Shipped on</Trans>
+              ) : (
+                <Trans>Delivered on</Trans>
+              )}
             </FormLabel>
             <DatePicker
-              aria-label={t`Delivered on`}
+              aria-label={isSalesOrder ? t`Shipped on` : t`Delivered on`}
               value={parseDate(postingDate)}
               maxValue={parseDate(companyToday)}
               onChange={(d) => d && setPostingDate(d.toString())}
             />
           </FormControl>
+        )}
+        {isEarlierMonth && (
+          <Alert variant="warning" className="mb-4">
+            <LuTriangleAlert className="h-4 w-4" />
+            <AlertTitle>
+              <Trans>This shipment posts to {postingMonth}</Trans>
+            </AlertTitle>
+            <AlertDescription>
+              <Trans>Check that the month is still open in your books.</Trans>
+            </AlertDescription>
+          </Alert>
         )}
         {validationErrors.length > 0 && (
           <Alert variant="destructive">
@@ -401,7 +442,7 @@ const ShipmentPostBody = ({
             onSubmit={(e) => {
               e.preventDefault();
               const formData = new FormData();
-              if (isDelivery) formData.set("postingDate", postingDate);
+              if (isDated) formData.set("postingDate", postingDate);
               ruleViolations.submit(formData);
             }}
           >

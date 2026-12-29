@@ -30,6 +30,7 @@ const sourceDocumentContexts: Record<string, PrinterContext> = {
   Receipt: "receiving",
   StockTransfer: "inventory",
   PickingList: "inventory",
+  PickingListLine: "inventory",
   StorageUnit: "inventory",
   Kanban: "kanban",
   PackingSlip: "documents",

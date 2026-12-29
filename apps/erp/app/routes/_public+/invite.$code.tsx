@@ -221,6 +221,7 @@ async function requestNewInvite(
   }
 
   const newCode = nanoid();
+  // oxlint-disable-next-line carbon/route-action-shape -- the invited person has no account yet
   const refreshed = await serviceRole
     .from("invite")
     // Not accepted and not revoked (guarded above) — self-serve reissue only

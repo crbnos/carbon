@@ -79,11 +79,11 @@ import DateRangeFields, {
   type DateRangeValue
 } from "~/components/DateRangeFields";
 import { EnumerableGroup } from "~/components/EnumerableGroup";
+import type { jobStatus } from "~/modules/production/production.models";
+import type { BatchCandidate } from "~/modules/production/types";
+import JobStatus from "~/modules/production/ui/Jobs/JobStatus";
 import type { action as batchingAction } from "~/routes/x+/priority+/batching.update";
 import { path } from "~/utils/path";
-import type { jobStatus } from "../../production.models";
-import type { BatchCandidate } from "../../types";
-import JobStatus from "../Jobs/JobStatus";
 import {
   type BatchAddTarget,
   batchPlanBreakdown,

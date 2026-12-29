@@ -18,7 +18,7 @@ import {
   LuPlus,
   LuTrash2
 } from "react-icons/lu";
-import type { DepartmentTreeNode } from "../../types";
+import type { DepartmentTreeNode } from "~/modules/people/types";
 
 interface DepartmentsListViewProps {
   departments: DepartmentTreeNode[];

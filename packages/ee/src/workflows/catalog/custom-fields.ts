@@ -33,9 +33,8 @@ export type CustomFieldDef = {
 };
 
 /**
- * What a company adds to the shipped catalog. Merged in at the two places a catalog is
- * built: the builder (client) and the engine (server). The catalog itself is build-time
- * and global, so per-company fields cannot be generated into it.
+ * The builder, validation and execution each merge these company fields into the
+ * shared catalog. The generated catalog cannot contain any company's fields.
  */
 export type CatalogOverlay = {
   /** entity -> property path -> type */

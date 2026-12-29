@@ -5,6 +5,7 @@
 import { assertIsPost, error, notFound, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
@@ -15,7 +16,7 @@ import { DocumentForm } from "~/modules/documents/ui";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, { documents: "View" });
+  const { api } = await authorize(request, Permissions.Documents.View);
 
   const { documentId } = params;
   if (!documentId) throw notFound("documentId not found");
@@ -36,7 +37,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, userId } = await authorize(request, { documents: "Edit" });
+  const { client, userId } = await authorize(
+    request,
+    Permissions.Documents.Edit
+  );
 
   const validation = await validator(documentValidator).validate(
     await request.formData()

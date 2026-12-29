@@ -10,7 +10,7 @@ import {
   LuShieldX,
   LuTriangleAlert
 } from "react-icons/lu";
-import type { RequirementStatus } from "../../projects.models";
+import type { RequirementStatus } from "~/modules/projects/projects.models";
 
 const REQUIREMENT_STATUS_COLOR = {
   Pass: "green",

@@ -4,7 +4,7 @@
 
 import { Status } from "@carbon/react";
 import { CHANGE_ORDER_STATUS_COLOR_MAP } from "@carbon/utils/status-colors";
-import type { ChangeNoticeStatus as ChangeNoticeStatusType } from "../../types";
+import type { ChangeNoticeStatus as ChangeNoticeStatusType } from "~/modules/items/types";
 
 type ChangeNoticeStatusProps = {
   status?: ChangeNoticeStatusType | null;

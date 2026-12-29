@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { datetime } from "@carbon/utils/datetime";
 import type { LoaderFunctionArgs } from "react-router";
 import { renderRentalInvoicePreviewPdf } from "~/modules/sales/sales.pdf";
@@ -14,10 +15,13 @@ import { getDatabaseClient } from "~/services/database.server";
  *  printed with the agreement's invoice edit as the run will copy it.
  *  Nothing is saved: the invoice is planned in memory and rendered. */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api, client, companyId, companyGroupId } = await authorize(request, {
-    "sales.rentalAgreements": "View",
-    "invoicing.salesInvoices": "View"
-  });
+  const { api, client, companyId, companyGroupId } = await authorize(
+    request,
+    Permissions.all(
+      Permissions.Sales.RentalAgreements.View,
+      Permissions.Invoicing.SalesInvoices.View
+    )
+  );
 
   const { id } = params;
   if (!id) throw new Error("Could not find id");

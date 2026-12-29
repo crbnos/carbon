@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { getLogger } from "@carbon/logger";
 import { requiresItarEntityCertification } from "@carbon/utils/const";
 import { redirect } from "@carbon/utils/redirect";
@@ -53,7 +54,7 @@ export async function action({ request }: ActionFunctionArgs) {
     // never renders Screen 1 (that is an ERP admin action), but this endpoint is
     // still live and writes via the service-role client (RLS bypassed), so
     // enforce the same permission the ERP action does.
-    await authorize(request, { "users.accounts": "Edit" });
+    await authorize(request, Permissions.Users.Accounts.Edit);
 
     // Carbon staff hold Edit on Accounts in every tenant they provisioned, so the
     // permission check alone would let us bind a customer to a document only

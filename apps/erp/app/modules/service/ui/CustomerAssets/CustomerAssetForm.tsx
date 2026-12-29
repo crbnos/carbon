@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import {
   Button,
@@ -28,8 +29,8 @@ import {
   Submit
 } from "~/components/Form";
 import { usePermissions } from "~/hooks";
+import { customerAssetValidator } from "~/modules/service/service.models";
 import { path } from "~/utils/path";
-import { customerAssetValidator } from "../../service.models";
 
 type CustomerAssetFormProps = {
   initialValues: Partial<z.input<typeof customerAssetValidator>>;
@@ -111,7 +112,7 @@ const CustomerAssetForm = ({
                 <Submit
                   hideShortcutKey
                   isDisabled={
-                    !permissions.has({ "service.customerAssets": "Create" })
+                    !permissions.has(Permissions.Service.CustomerAssets.Create)
                   }
                 >
                   <Trans>Save</Trans>

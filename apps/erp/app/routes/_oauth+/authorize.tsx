@@ -5,6 +5,7 @@
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { getUserClaims } from "@carbon/auth/users.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import { Button, Heading, VStack } from "@carbon/react";
@@ -25,7 +26,7 @@ const logger = getLogger("erp", "oauth-authorize");
  * mint a token holding the creator's full access, above the key's own grants.
  */
 async function authorizeConsent(request: Request) {
-  const auth = await authorize(request, { "settings.apiKeys": "Edit" });
+  const auth = await authorize(request, Permissions.Settings.ApiKeys.Edit);
   if (auth.caller === "apiKey") {
     logger.warning("Refused an API key on the OAuth consent screen", {
       companyId: auth.companyId
@@ -177,6 +178,7 @@ export async function action({ request }: ActionFunctionArgs) {
 
   // Generate and store authorization code
   const code = crypto.randomUUID();
+  // oxlint-disable-next-line carbon/route-action-shape -- the OAuth server's own record, written before a company is known
   const codeResult = await serviceRole.from("oauthCode").insert([
     {
       code,

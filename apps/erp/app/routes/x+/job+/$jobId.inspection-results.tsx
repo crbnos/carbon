@@ -6,6 +6,7 @@
 // or a device, with its metric snapshot and files.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import {
   Badge,
   Button,
@@ -38,9 +39,10 @@ import { getPrivateUrl, path } from "~/utils/path";
 const PAGE = 100;
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api, client, companyId } = await authorize(request, {
-    "production.jobs": "View"
-  });
+  const { api, client, companyId } = await authorize(
+    request,
+    Permissions.Production.Jobs.View
+  );
   const { jobId } = params;
   if (!jobId) throw new Error("Could not find jobId");
   const cursor = new URL(request.url).searchParams.get("cursor") || undefined;

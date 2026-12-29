@@ -6,13 +6,12 @@
 // server functions and the ERP (quality-disposition). Quantities round at THIS
 // persist boundary, so every caller inherits it.
 //
-// Convention (spec .ai/specs/implemented/2026-08-04-batch-split-identity-flip.md): on a
-// partial draw of quantity q from a parent batch, the PARENT KEEPS its id and
-// is decremented; a NEW child entity departs with q, tagged
-// "Split From Entity ID": parent.id. The Split activity records input
-// parent@q → output child@q (never a survivor self-loop), and the ledger gets
-// exactly two net-zero Batch Split rows (−q parent, +q child) at the parent's
-// resolved bin. Returns MERGE quantity back into the parent (Merge activity).
+// Convention: on a partial draw of quantity q from a parent batch, the PARENT
+// KEEPS its id and is decremented; a NEW child entity departs with q, tagged
+// "Split From Entity ID": parent.id. The Split activity records input parent@q
+// → output child@q (never a survivor self-loop), and the ledger gets exactly
+// two net-zero Batch Split rows (−q parent, +q child) at the parent's resolved
+// bin. Returns MERGE quantity back into the parent (Merge activity).
 
 import { equals, round } from "./precision.ts";
 

@@ -4,13 +4,11 @@
 
 // The ICE schedules of one fiscal year (Government Contracting 5b). Each
 // schedule loads only what it needs, with the rate run's readers, and reads
-// each table once: never per contract or per year (B15).
-// Plan: .ai/plans/2026-10-09-government-contracting-phase-5b.md (Task 14)
+// each table once: never per contract or per year.
 
 import type { Database } from "@carbon/database";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { MONTH_NUMBER } from "@carbon/utils/accounting";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
 import { requireEntitlement } from "../entitlements.server";
 import { fiscalYearRange, type PoolDef, type PoolMapping } from "./compute";
@@ -284,14 +282,13 @@ async function loadStatementLines(
  */
 export async function buildIceSchedule(
   db: Db,
-  client: SupabaseClient<Database>,
   {
     companyId,
     fiscalYear,
     schedule
   }: { companyId: string; fiscalYear: number; schedule: IceSchedule }
 ): Promise<IceTable> {
-  await requireEntitlement(client, companyId, "GOVERNMENT_CONTRACTING");
+  await requireEntitlement(companyId, "GOVERNMENT_CONTRACTING");
   const year = await loadFiscalYear(db, companyId, fiscalYear);
 
   switch (schedule) {

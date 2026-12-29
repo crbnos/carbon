@@ -3,6 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import type { Database } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import {
   Badge,
   Copy,
@@ -25,11 +26,11 @@ import { useNavigate } from "react-router";
 import { CustomerAvatar, DateTime, Hyperlink, New, Table } from "~/components";
 import type { InfiniteOptions } from "~/components/Table";
 import { useCompanyTimeZone, usePermissions, useUrlParams } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   customerPortalExpired,
   customerPortalExpiryDate
-} from "../../sales.utils";
+} from "~/modules/sales/sales.utils";
+import { path } from "~/utils/path";
 
 type CustomerPortal = Database["public"]["Tables"]["externalLink"]["Row"];
 
@@ -149,7 +150,7 @@ const CustomerPortalsTable = memo(
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.delete}
               destructive
-              disabled={!permissions.has({ "sales.portals": "Full" })}
+              disabled={!permissions.has(Permissions.Sales.Portals.Full)}
               onClick={() => {
                 navigate(
                   `${path.to.deleteCustomerPortal(row.id)}?${params.toString()}`
@@ -172,7 +173,7 @@ const CustomerPortalsTable = memo(
         count={count}
         infinite={infinite}
         primaryAction={
-          permissions.has({ "sales.portals": "Create" }) && (
+          permissions.has(Permissions.Sales.Portals.Create) && (
             <New
               label={t`Customer Portal`}
               to={`${path.to.newCustomerPortal}?${params.toString()}`}

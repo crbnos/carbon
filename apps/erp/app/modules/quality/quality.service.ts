@@ -4,6 +4,7 @@
 
 import type { Database, Json } from "@carbon/database";
 import { fetchAllFromTable, getCompanyTimeZone } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { EPSILON, round } from "@carbon/database/precision";
 import { storage } from "@carbon/files";
 import { getLogger } from "@carbon/logger";
@@ -35,14 +36,7 @@ const logger = getLogger("erp", "quality");
 import { openai } from "@ai-sdk/openai";
 
 import type { PermissionRule } from "@carbon/api/permissions";
-import {
-  ConflictRefusal,
-  InternalFailure,
-  NotFoundRefusal,
-  RuleRefusal,
-  type ServiceError,
-  ValidationRefusal
-} from "@carbon/api/refusal";
+import { completeIssueWithDispositionInput } from "@carbon/api/postings";
 import { type ServiceContext } from "@carbon/api/service-fn.server";
 import {
   loadTrackedEntityStripes,
@@ -79,14 +73,30 @@ import {
 import { inOrder, many, newIds } from "@carbon/database/rows";
 import { openApprovalRequests } from "@carbon/ee/approvals/document.server";
 import { notifyIssueCreated } from "@carbon/ee/notifications";
+import {
+  ConflictError,
+  InternalError,
+  isServiceError,
+  NotFoundError,
+  RuleError,
+  type ServiceError,
+  ValidationError
+} from "@carbon/errors";
 import { trigger } from "@carbon/jobs";
 import { NotificationEvent } from "@carbon/notifications";
 import { generateText, Output } from "ai";
 import { sql } from "kysely";
 import template from "lodash.template";
 import { nanoid } from "nanoid";
+import {
+  approveErpStockScraps,
+  type RecordedScrapApproval,
+  type ScrapWriteOutcome,
+  settleErpStockScrapApprovals
+} from "~/modules/production/production.service";
 import { systemContext } from "~/modules/service-context.server";
 import { getCachedCompanyIntegrations } from "~/modules/settings/settings.service";
+import type { inspectionStatus } from "~/modules/shared/shared.models";
 import {
   type AdjustmentItemCost,
   assertCompanyRecords,
@@ -103,7 +113,6 @@ import {
 } from "~/modules/shared/shared.service";
 import { getUserDefaults } from "~/modules/users/users.service";
 import { ERP_URL, path } from "~/utils/path";
-import type { inspectionStatus } from "../shared/shared.models";
 import type {
   gaugeCalibrationStatus,
   gaugeRole,
@@ -1818,7 +1827,7 @@ async function supplierRefusal(
     .where("companyId", "=", companyId)
     .executeTakeFirst();
   if (supplier) return null;
-  return new NotFoundRefusal({
+  return new NotFoundError({
     message:
       "The supplier could not be found. It may have been deleted, or it belongs to another company."
   });
@@ -1841,7 +1850,7 @@ async function approverRefusal(
     .where("active", "=", true)
     .executeTakeFirst();
   if (employee) return null;
-  return new ValidationRefusal({
+  return new ValidationError({
     message: "Approved By must be an active employee of this company"
   });
 }
@@ -2074,7 +2083,7 @@ export async function saveGaugeCalibrationRecord(
       ? await lockStoredCalibration(db, companyId, args.id)
       : undefined;
     if (args.id && !stored) {
-      return new NotFoundRefusal({ message: "Calibration record not found" });
+      return new NotFoundError({ message: "Calibration record not found" });
     }
     const decided = calibrationFlags({
       requiresAction: record.requiresAction ?? stored?.requiresAction,
@@ -2086,7 +2095,7 @@ export async function saveGaugeCalibrationRecord(
       ...decided,
       inspectionStatus: record.inspectionStatus
     });
-    if (contradiction) return new ValidationRefusal({ message: contradiction });
+    if (contradiction) return new ValidationError({ message: contradiction });
     if (record.supplierId && record.supplierId !== stored?.supplierId) {
       const refused = await supplierRefusal(db, companyId, record.supplierId);
       if (refused) return refused;
@@ -2100,7 +2109,7 @@ export async function saveGaugeCalibrationRecord(
       stored?.gaugeId ?? record.gaugeId
     ]);
     const gauge = gauges.find((row) => row.id === record.gaugeId);
-    if (!gauge) return new NotFoundRefusal({ message: "Gauge not found" });
+    if (!gauge) return new NotFoundError({ message: "Gauge not found" });
 
     const id = await writeCalibrationRecord(db, {
       companyId,
@@ -2533,7 +2542,7 @@ export async function refuseUnlessAllOwned(
     .eq("companyId", ctx.company.id)
     .in("id", wanted);
   if (error) {
-    return new InternalFailure({
+    return new InternalError({
       message: `Failed to read the ${name}s`,
       cause: error
     });
@@ -2541,7 +2550,7 @@ export async function refuseUnlessAllOwned(
   const found = new Set(data.map((row) => row.id));
   const missing = wanted.filter((id) => !found.has(id));
   if (missing.length === 0) return null;
-  return new NotFoundRefusal({
+  return new NotFoundError({
     message: `${name.charAt(0).toUpperCase()}${name.slice(1)} ${missing.join(", ")} could not be found. It may have been deleted, or it belongs to another company.`
   });
 }
@@ -3852,12 +3861,12 @@ export async function inspectionDocumentLockRefusal(
     .where("companyId", "=", ctx.company.id)
     .executeTakeFirst();
   if (!plan) {
-    return new NotFoundRefusal({
+    return new NotFoundError({
       message: "The inspection plan could not be found"
     });
   }
   if (plan.status !== "Draft") {
-    return new RuleRefusal({
+    return new RuleError({
       message: `This inspection plan version is ${plan.status}. Make a new version to change it.`
     });
   }
@@ -3874,7 +3883,7 @@ export async function inspectionDocumentWriteRefusal(
 ) {
   return (
     (await inspectionDocumentLockRefusal(ctx, id)) ??
-    new ConflictRefusal({
+    new ConflictError({
       message: "The inspection plan changed. Reload it and try again."
     })
   );
@@ -5481,11 +5490,243 @@ async function planHeldWriteOffBins(
   return planned;
 }
 
+/** Untracked or tracked stock of one item that closing an issue writes off as Scrap. */
+export type IssueScrapWriteOff = { itemId: string; quantity: number };
+
+type IssueScrapApproval = {
+  approve: (
+    scrap: IssueScrapWriteOff[],
+    readableId: string
+  ) => Promise<boolean>;
+  settle: (
+    outcome: ScrapWriteOutcome,
+    writtenOffItemIds: string[]
+  ) => Promise<void>;
+};
+
+/**
+ * The scrap approval rules for one close, as `closeIssue`'s `scrapApproval`
+ * hook, and the refusal they gave. `unattended` is a close no person asked
+ * for (an integration's): scrap a rule applies to is refused, so an approver
+ * completes the issue.
+ */
+export function issueScrapApproval(
+  ctx: ServiceContext,
+  { unattended = false }: { unattended?: boolean } = {}
+): { hook: IssueScrapApproval; refusal: () => ServiceError | null } {
+  let refused: ServiceError | null = null;
+  let scrapRequests: RecordedScrapApproval[] = [];
+  return {
+    refusal: () => refused,
+    hook: {
+      approve: async (writeOffs, readableId) => {
+        const approved = await approveErpStockScraps(
+          ctx,
+          writeOffs.map((writeOff) => ({
+            ...writeOff,
+            notes: `NC ${readableId} scrap`
+          })),
+          { unattended }
+        );
+        if (isServiceError(approved)) {
+          refused = approved;
+          return false;
+        }
+        scrapRequests = approved.scrapRequests;
+        return true;
+      },
+      settle: (outcome, writtenOffItemIds) =>
+        settleErpStockScrapApprovals(
+          ctx,
+          scrapRequests,
+          outcome,
+          writtenOffItemIds
+        )
+    }
+  };
+}
+
+export const completeIssueWithDispositionPermission = Permissions.Quality.Issues
+  .Edit satisfies PermissionRule<
+  z.output<typeof completeIssueWithDispositionInput>
+>;
+
+/**
+ * Complete an issue whose outcome an integration decided: one disposition on
+ * every part still Pending, then the close through `closeIssue`, so the
+ * stock rules and refusals of the Complete button apply unchanged.
+ *
+ * @returns `closedNow` false when the issue was already Closed, by a person.
+ * @throws RuleError, writing nothing, when the issue needs an approval, has
+ * no parts, or a person set a different disposition on a part; for
+ * `serialOnly`, when a part is not serial-tracked or has no units on the
+ * issue. A refusal by `closeIssue` keeps the dispositions already set.
+ * @throws ForbiddenError when a scrap approval rule applies to what the
+ * close writes off: an approver completes the issue in Carbon.
+ * @throws InternalError when the close failed in a way a retry can pass.
+ */
+export async function completeIssueWithDisposition(
+  ctx: ServiceContext,
+  raw: z.input<typeof completeIssueWithDispositionInput>
+): Promise<{ id: string; closedNow: boolean; warning?: string }> {
+  const { nonConformanceId, disposition, serialOnly } =
+    completeIssueWithDispositionInput.parse(raw);
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  const userId = ctx.auditUserId;
+
+  const issue = await db
+    .selectFrom("nonConformance")
+    .select("id")
+    .where("id", "=", nonConformanceId)
+    .where("companyId", "=", companyId)
+    .executeTakeFirst();
+  if (!issue) throw new NotFoundError({ message: "Issue not found" });
+
+  // Decided under the issue lock and the parts' row locks: a person setting a
+  // disposition updates the part's row, so that write waits for this one or
+  // is read here.
+  const open = await withTransaction(db, async (trx) => {
+    const { status } = await lockIssueDispositions(trx, {
+      nonConformanceId,
+      companyId
+    });
+    if (isIssueLocked(status)) return false;
+    const { approvals } = await trx
+      .selectFrom("nonConformance")
+      // The driver returns an enum array as its text ("{}"), so it is
+      // counted in SQL.
+      .select(
+        sql<number>`coalesce(cardinality("approvalRequirements"), 0)::int`.as(
+          "approvals"
+        )
+      )
+      .where("id", "=", nonConformanceId)
+      .where("companyId", "=", companyId)
+      .executeTakeFirstOrThrow();
+    if (Number(approvals) > 0) {
+      throw new RuleError({
+        message:
+          "The issue needs an approval in Carbon, so a person completes it."
+      });
+    }
+
+    const items = await trx
+      .selectFrom("nonConformanceItem as nci")
+      .innerJoin("item", (join) =>
+        join
+          .onRef("item.id", "=", "nci.itemId")
+          .onRef("item.companyId", "=", "nci.companyId")
+      )
+      .select((eb) => [
+        "nci.id",
+        "nci.disposition",
+        "item.readableId",
+        "item.itemTrackingType",
+        eb
+          .selectFrom("nonConformanceItemTrackedEntity as link")
+          .select((inner) => inner.fn.countAll<string>().as("count"))
+          .whereRef("link.nonConformanceItemId", "=", "nci.id")
+          .where("link.companyId", "=", companyId)
+          .as("units")
+      ])
+      .where("nci.nonConformanceId", "=", nonConformanceId)
+      .where("nci.companyId", "=", companyId)
+      .forUpdate("nci")
+      .execute();
+    if (items.length === 0) {
+      throw new RuleError({
+        message: "The issue has no parts to set a disposition on."
+      });
+    }
+    const names = (rows: typeof items) =>
+      rows.map((row) => row.readableId ?? row.id).join(", ");
+    const decided = items.filter(
+      (row) =>
+        row.disposition &&
+        row.disposition !== "Pending" &&
+        row.disposition !== disposition
+    );
+    if (decided.length > 0) {
+      throw new RuleError({
+        message: `A different disposition is already set in Carbon on ${names(decided)}.`
+      });
+    }
+    if (serialOnly) {
+      const notSerial = items.filter(
+        (row) =>
+          row.itemTrackingType !== "Serial" || Number(row.units ?? 0) === 0
+      );
+      if (notSerial.length > 0) {
+        throw new RuleError({
+          message: `Scrap of serial units needs every part serial-tracked, with its units on the issue: ${names(notSerial)}.`
+        });
+      }
+    }
+
+    await trx
+      .updateTable("nonConformanceItem")
+      .set({ disposition, updatedBy: userId, updatedAt: datetime.timestamp() })
+      .where("nonConformanceId", "=", nonConformanceId)
+      .where("companyId", "=", companyId)
+      .where((eb) =>
+        eb.or([
+          eb("disposition", "is", null),
+          eb("disposition", "=", "Pending")
+        ])
+      )
+      .execute();
+    return true;
+  });
+  if (!open) return { id: nonConformanceId, closedNow: false };
+
+  const scrap = issueScrapApproval(ctx, { unattended: true });
+  const closed = await closeIssue(ctx.asSystem.supabase, db, {
+    nonConformanceId,
+    companyId,
+    userId,
+    disposition,
+    scrapApproval: scrap.hook
+  });
+  const scrapRefused = scrap.refusal();
+  if (scrapRefused) throw scrapRefused;
+  if (closed.error) {
+    // A failed write, or a race the close reports as one to retry, is not a
+    // refusal: the caller tries again instead of handing it to a person.
+    if (closed.error.cause || /please retry\.$/.test(closed.error.message)) {
+      throw new InternalError({
+        message: closed.error.message,
+        cause: closed.error.cause ?? closed.error
+      });
+    }
+    throw new RuleError({ message: closed.error.message });
+  }
+  return {
+    id: closed.data.id,
+    closedNow: closed.data.closedNow,
+    warning: closed.data.warning
+  };
+}
+
 export async function closeIssue(
   client: SupabaseClient<Database>,
   db: Kysely<KyselyDatabase>,
-  args: { nonConformanceId: string; companyId: string; userId: string }
-): Promise<Result<{ id: string; warning?: string }>> {
+  args: {
+    nonConformanceId: string;
+    companyId: string;
+    userId: string;
+    /** Refuse unless every part has this disposition when the close runs. */
+    disposition?: string;
+    /**
+     * Meets the scrap approval rules. `approve` gets what the close writes
+     * off as Scrap, before anything posts, and refuses the close by returning
+     * false; `settle` is told afterwards what came of the close and, when it
+     * was written, the items a Scrap movement wrote off (the others wrote off
+     * nothing).
+     */
+    scrapApproval?: IssueScrapApproval;
+  }
+): Promise<Result<{ id: string; closedNow: boolean; warning?: string }>> {
   const { nonConformanceId, companyId, userId } = args;
 
   // Preflight reads via Supabase (uses nested selects / RLS-aware service role)
@@ -5659,7 +5900,7 @@ export async function closeIssue(
     return errResult("Issue not found");
   }
   if (issueResult.data.status === "Closed") {
-    return { data: { id: issueResult.data.id }, error: null };
+    return { data: { id: issueResult.data.id, closedNow: false }, error: null };
   }
   const readableNc = issueResult.data.nonConformanceId ?? nonConformanceId;
   const locationId = issueResult.data.locationId;
@@ -5832,6 +6073,22 @@ export async function closeIssue(
   const movements: DispositionMovement[] = [];
   // Mutable copy: shipped-via-return coverage consumed as it offsets rows.
   const remainingCoverageByItem = new Map(shippedCoverageByItem);
+  // What the Scrap rows write off, by item: what a scrap approval rule values.
+  const scrapByItem = new Map<string, number>();
+  // The items a Scrap movement writes off; a held remainder's joins once drawn.
+  const scrappedItemIds = new Set<string>();
+  const addScrap = (row: DispositionRow, quantity: number) => {
+    if (row.disposition !== "Scrap") return;
+    scrapByItem.set(
+      row.itemId,
+      round((scrapByItem.get(row.itemId) ?? 0) + quantity)
+    );
+  };
+  const addScrapMovement = (row: DispositionRow, quantity: number) => {
+    if (row.disposition !== "Scrap" || quantity <= EPSILON) return;
+    addScrap(row, quantity);
+    scrappedItemIds.add(row.itemId);
+  };
   for (const row of plan) {
     const isScrap =
       row.disposition === "Scrap" || row.disposition === "Return to Supplier";
@@ -5863,6 +6120,7 @@ export async function closeIssue(
               quantity: -link.quantity,
               comment: `NC ${readableNc} ${suffix}`
             });
+            addScrapMovement(row, link.quantity);
             continue;
           }
           let left = round(link.quantity);
@@ -5879,6 +6137,8 @@ export async function closeIssue(
               quantity: -take,
               comment: `NC ${readableNc} ${suffix}`
             });
+            // A unit with ledger history and no stock writes off nothing.
+            addScrapMovement(row, take);
           }
           if (left > EPSILON) writtenOffShort.add(link.trackedEntityId);
         }
@@ -5899,6 +6159,8 @@ export async function closeIssue(
       if (writeOff <= EPSILON) continue;
       const held = heldPartial?.itemId === row.itemId ? heldPartial : null;
       if (held) {
+        // Valued as asked: the close draws it, up to what the lot holds.
+        addScrap(row, writeOff);
         held.requested = round(held.requested + writeOff);
         continue;
       }
@@ -5912,6 +6174,7 @@ export async function closeIssue(
         comment: `NC ${readableNc} scrap`,
         fromHeldStock: true
       });
+      addScrapMovement(row, writeOff);
       continue;
     }
     if (isKeep && inspectionOriginated) {
@@ -5951,15 +6214,48 @@ export async function closeIssue(
     }
   }
 
+  // A scrap approval rule is met before anything posts: a refusal leaves the
+  // issue open. A tracked unit counts what its movements write off; a held
+  // remainder counts as asked, and the close can write off less of it.
+  const scrap = [...scrapByItem].map(([itemId, quantity]) => ({
+    itemId,
+    quantity
+  }));
+  if (
+    args.scrapApproval &&
+    scrap.length > 0 &&
+    !(await args.scrapApproval.approve(scrap, readableNc))
+  ) {
+    return errResult("This scrap needs an approver");
+  }
+
+  let settled = false;
+  // A transaction whose callback never ran, or threw (rolled back), posted
+  // nothing. Any other failure (the commit itself) may have committed.
+  let started = false;
+  let rolledBack = false;
   try {
     let warning: string | undefined;
     const result = await db.transaction().execute(async (trx) => {
+      started = true;
+      try {
+        return await closeInTransaction(trx);
+      } catch (error) {
+        rolledBack = true;
+        throw error;
+      }
+    });
+    async function closeInTransaction(trx: KyselyTx) {
       const { status } = await lockIssueDispositions(trx, {
         nonConformanceId,
         companyId
       });
       if (status === "Closed")
-        return { id: nonConformanceId, closedNow: false };
+        return {
+          id: nonConformanceId,
+          closedNow: false,
+          scrappedItemIds: [] as string[]
+        };
       // Closing refreshes the receipts of its lots (their Put Away counts the
       // Use As Is part). Lock them now, before the lots: a lot decision takes
       // its receipt, then the lot, and the other order deadlocks with it.
@@ -6002,6 +6298,14 @@ export async function closeIssue(
         .orderBy("createdAt", "asc")
         .forUpdate()
         .execute();
+      if (
+        args.disposition &&
+        itemRows.some((row) => row.disposition !== args.disposition)
+      ) {
+        throw new Error(
+          "A person set another disposition on a part, so a person completes the issue."
+        );
+      }
 
       const linkRows = await trx
         .selectFrom("nonConformanceItemTrackedEntity as link")
@@ -6289,6 +6593,10 @@ export async function closeIssue(
             comment: `NC ${readableNc} scrap`
           });
         }
+        // A remainder with no claimable stock writes off nothing.
+        if (writtenOff > EPSILON && scrapByItem.has(heldPartial.itemId)) {
+          scrappedItemIds.add(heldPartial.itemId);
+        }
       }
 
       if (movements.length > 0) {
@@ -6446,10 +6754,20 @@ export async function closeIssue(
       // Reads the issue as Closed, so its own hold no longer counts.
       await releaseAcceptedUnits(trx, companyId, headerOnlyLinks);
 
-      return { id: updated.id, closedNow: true };
-    });
+      return {
+        id: updated.id,
+        closedNow: true,
+        scrappedItemIds: [...scrappedItemIds]
+      };
+    }
 
-    const { closedNow, ...closed } = result;
+    const { closedNow, scrappedItemIds: writtenOffItemIds, ...closed } = result;
+    settled = true;
+    // An issue someone else closed meanwhile posted nothing of this close.
+    await args.scrapApproval?.settle(
+      closedNow ? "written" : "refused",
+      writtenOffItemIds
+    );
     if (closedNow) {
       const notes = [warning];
       if (writtenOffShort.size > 0) {
@@ -6468,13 +6786,19 @@ export async function closeIssue(
     } else {
       warning = undefined;
     }
-    return { data: { ...closed, warning }, error: null };
+    return { data: { ...closed, closedNow, warning }, error: null };
   } catch (err) {
     logger.error("Failed to close the issue", {
       companyId,
       nonConformanceId,
       error: err
     });
+    if (!settled) {
+      await args.scrapApproval?.settle(
+        !started || rolledBack ? "refused" : { error: err },
+        []
+      );
+    }
     return engine.engineErrResult(err, "Failed to close NCR");
   }
 }
@@ -7164,20 +7488,20 @@ export async function attachJobOperationToIssue(
     .eq("job.companyId", companyId)
     .maybeSingle();
   if (visible.error) {
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to load the job operation",
       cause: visible.error
     });
   }
   if (!visible.data)
-    return new NotFoundRefusal({ message: "Job operation not found" });
+    return new NotFoundError({ message: "Job operation not found" });
 
   return withTransaction(ctx.asSystem.pg, async (trx) => {
     const { status } = await lockIssueDispositions(trx, {
       companyId,
       nonConformanceId
     });
-    if (isIssueLocked(status)) return new RuleRefusal({ message: issueLocked });
+    if (isIssueLocked(status)) return new RuleError({ message: issueLocked });
     const operation = await trx
       .selectFrom("jobOperation as op")
       .innerJoin("job", (join) =>
@@ -7192,7 +7516,7 @@ export async function attachJobOperationToIssue(
       .forShare()
       .executeTakeFirst();
     if (!operation)
-      return new NotFoundRefusal({ message: "Job operation not found" });
+      return new NotFoundError({ message: "Job operation not found" });
 
     const existing = await trx
       .selectFrom("nonConformanceJobOperation")
@@ -7494,7 +7818,7 @@ export async function activateQualityDocuments(
         })
       : ({ status: "not-required" } as const);
   if (opened.status === "failed") {
-    return new InternalFailure({ message: "Failed to submit for approval" });
+    return new InternalError({ message: "Failed to submit for approval" });
   }
 
   const awaitingApproval = new Set(
@@ -7544,7 +7868,7 @@ export async function activateQualityDocuments(
       .eq("companyId", companyId)
       .in("status", qualityDocumentStatus.from("Active"));
     if (update.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update the document",
         cause: update.error
       });
@@ -7649,17 +7973,17 @@ export async function scarTask(
     link.data.companyId !== ctx.company.id ||
     link.data.documentType !== "Non-Conformance Supplier"
   ) {
-    return new NotFoundRefusal({ message: "Could not find id" });
+    return new NotFoundError({ message: "Could not find id" });
   }
   const issue = await getIssueFromExternalLink(
     serviceRole,
     link.data.documentId
   );
   if (!issue.data || issue.data.companyId !== ctx.company.id) {
-    return new NotFoundRefusal({ message: "Could not find the issue" });
+    return new NotFoundError({ message: "Could not find the issue" });
   }
   if (issue.data.nonConformance?.status === "Closed") {
-    return new RuleRefusal({
+    return new RuleError({
       message: "Issue has been closed already. Unable to make changes"
     });
   }
@@ -7670,7 +7994,7 @@ export async function scarTask(
     issue.data.supplierId
   );
   if (!tasks.data?.some((task) => task.id === taskId)) {
-    return new NotFoundRefusal({ message: "Invalid task id" });
+    return new NotFoundError({ message: "Invalid task id" });
   }
   return taskId;
 }
@@ -7710,10 +8034,6 @@ export const postNonConformanceInput = z.object({
     )
     .min(1)
 });
-
-export const postNonconformancePermission = {
-  "quality.issues": "Edit"
-} satisfies PermissionRule<z.output<typeof postNonConformanceInput>>;
 
 export async function postNonconformance(
   ctx: ServiceContext,
@@ -7920,7 +8240,7 @@ export async function postNonconformance(
     for (const movement of effectiveMovements) {
       const itemRow = itemById.get(movement.itemId);
       if (!itemRow)
-        throw new NotFoundRefusal({
+        throw new NotFoundError({
           message: `Item ${movement.itemId} not found`
         });
       const costRow = costByItem.get(movement.itemId);
@@ -8093,7 +8413,7 @@ export async function openInspectionNcr(
       getIssueTypesList(client, companyId)
     ]);
   if (inspection.error || !inspection.data) {
-    return new InternalFailure({
+    return new InternalError({
       message: `${args.outcome}, but failed to load it for NCR`,
       cause: inspection.error
     });
@@ -8107,7 +8427,7 @@ export async function openInspectionNcr(
     receiptLotIssueType(issueTypes.data);
   const locationId = lotLocationId ?? userDefaults.data?.locationId ?? null;
   if (!issueType || !locationId) {
-    return new RuleRefusal({
+    return new RuleError({
       message: `${args.outcome}. Configure at least one Issue Type and a default user location to auto-create an NCR.`
     });
   }
@@ -8154,7 +8474,7 @@ export async function openInspectionNcr(
     createdBy: userId
   });
   if (created.error || !created.data) {
-    return new InternalFailure({
+    return new InternalError({
       message: `${args.outcome}, but failed to create NCR`,
       cause: created.error
     });
@@ -8180,7 +8500,7 @@ export async function openInspectionNcr(
   };
   const abandon = async (message: string, cause: unknown) => {
     await removeOpenedIssue();
-    return new InternalFailure({ message: message, cause: cause });
+    return new InternalError({ message: message, cause: cause });
   };
 
   // Every tracked entity in the lot: the sampled ones plus the un-sampled
@@ -8342,7 +8662,7 @@ export async function openInspectionNcr(
   } catch (err) {
     if (err instanceof LotHasNcrError) {
       await removeOpenedIssue();
-      return new ConflictRefusal({ message: err.message });
+      return new ConflictError({ message: err.message });
     }
     return abandon(
       `${args.outcome}, but failed to link the NCR to the lot`,
@@ -8395,10 +8715,10 @@ export type IssueUpdate =
 export function issuePatch(
   field: (typeof issueArrayFields)[number] | IssueValueField,
   value: string | string[] | null | undefined
-): IssueUpdate | ValidationRefusal {
+): IssueUpdate | ValidationError {
   const list = Array.isArray(value) ? value : value ? value.split(",") : [];
   const text = (Array.isArray(value) ? value.join(",") : value) || null;
-  const invalid = (message: string) => new ValidationRefusal({ message });
+  const invalid = (message: string) => new ValidationError({ message });
   switch (field) {
     case "requiredActionIds":
       return { requiredActionIds: list };

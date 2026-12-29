@@ -18,14 +18,21 @@ import { inngest } from "../../client";
  * Posts (and emails, or sends via Stripe) one drafted recurring invoice per
  * its source's invoice automation. Fired by Invoice / Sell to Customer for the
  * invoices they drafted; a person's Send is the sales-invoice-send job's. The
- * daily recurring-billing job runs the same steps inline. One run per invoice
- * at a time; every step is idempotent.
+ * daily recurring-billing job runs the same steps inline. One run per contract
+ * at a time for a contract's invoices, else per invoice: posting a contract
+ * invoice checks the contract lines' revenue position, and two postings at once
+ * refuse each other. Every step is idempotent.
  */
 export const invoiceAutomateFunction = inngest.createFunction(
   {
     id: "invoice-automate",
     retries: 2,
-    concurrency: { key: "event.data.invoiceId", limit: 1 },
+    concurrency: {
+      // Not has(): Inngest then gives every invoice without a contract one
+      // shared key, and they all post in a single queue.
+      key: "event.data.contractId != null ? event.data.contractId : event.data.invoiceId",
+      limit: 1
+    },
     triggers: { event: "carbon/invoice.automate" }
   },
   async ({ event, step, logger }) => {

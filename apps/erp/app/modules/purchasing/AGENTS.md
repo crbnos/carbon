@@ -67,7 +67,6 @@ pnpm exec turbo run typecheck --filter=erp
 
 ## Design records
 
-- Leases: `.ai/specs/implemented/2026-10-11-lessee-leases.md`
 - Planned orders: `packages/planning/docs/mrp-system.md` (Planned orders)
 
 ## Feature guides

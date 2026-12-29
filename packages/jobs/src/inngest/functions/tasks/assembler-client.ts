@@ -29,7 +29,7 @@ import { getJobDatabaseClient } from "../../../db";
 // Shared client for the assembler service's `/v1` action-RPC API. Submit
 // creates a job (202) with upload URLs + a completion-callback URL in the
 // request; the run then waits on the callback's event in slices, polling the
-// job between slices. See .ai/specs/2026-07-15-assembler-deployment.md.
+// job between slices.
 
 // Submits and polls are short; a tight per-request timeout catches an
 // unreachable service.

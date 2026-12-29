@@ -5,8 +5,8 @@
 import { replaceEqualDeep } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { createContext, useContext, useMemo, useRef } from "react";
-import type { DisplaySettings } from "../types";
-import { useScheduleToday } from "../useScheduleToday";
+import type { DisplaySettings } from "~/modules/production/ui/Schedule/Kanban/types";
+import { useScheduleToday } from "~/modules/production/ui/Schedule/Kanban/useScheduleToday";
 
 /** Tap-to-move for a card (phones): its target columns and the drop's move. */
 export type KanbanMoveTo = {

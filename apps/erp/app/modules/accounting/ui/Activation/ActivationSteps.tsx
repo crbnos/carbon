@@ -9,8 +9,8 @@ import { useMemo } from "react";
 import { Link } from "react-router";
 import { SetupFooter, SetupSteps } from "~/components/Setup";
 import { useRouteData } from "~/hooks";
+import type { AccountListItem } from "~/modules/accounting/types";
 import { path } from "~/utils/path";
-import type { AccountListItem } from "../../types";
 
 export const activationSteps = [
   "chart",

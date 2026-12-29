@@ -5,6 +5,7 @@
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { fetchAllRecords } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { getLogger } from "@carbon/logger";
 import type { LoaderFunctionArgs } from "react-router";
 import { getSalesInvoicePostFacts } from "~/modules/invoicing/invoicing.service";
@@ -30,9 +31,10 @@ const answer = (body: SalesInvoicePostFactsResponse) => Response.json(body);
 export async function loader({ request, params }: LoaderFunctionArgs) {
   // Employees only: the service-role read below is for the invoice screen,
   // not for an API key, so the caller is checked.
-  const { client, companyId, caller } = await authorize(request, {
-    "invoicing.salesInvoices": "View"
-  });
+  const { client, companyId, caller } = await authorize(
+    request,
+    Permissions.Invoicing.SalesInvoices.View
+  );
   if (caller !== "session") {
     throw new Response("Forbidden", { status: 403 });
   }

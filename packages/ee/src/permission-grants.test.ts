@@ -6,7 +6,8 @@ import {
   claimsFor,
   type Grant,
   type Level,
-  type ModuleEnum
+  type ModuleEnum,
+  Permissions
 } from "@carbon/database/access";
 import { describe, expect, it } from "vitest";
 
@@ -14,8 +15,7 @@ import {
   ACCESS_READER_GATE,
   accessSubject,
   bulkEditGrants,
-  claimsMayEditAccounts,
-  keyGrantsAboveActor,
+  grantsAboveActor,
   pageName,
   refusedModules,
   rowLevel,
@@ -29,54 +29,161 @@ const g = (module: ModuleEnum, page: string | null, level: Level) => ({
 });
 
 describe("bulkEditGrants", () => {
-  it("Add never lowers a level the person has through a module override", () => {
+  const SALES_PAGES = [
+    "sales.customers",
+    "sales.portals",
+    "sales.rfqs",
+    "sales.quotes",
+    "sales.salesOrders",
+    "sales.returns",
+    "sales.serviceContracts",
+    "sales.projectContracts",
+    "sales.rentalAgreements",
+    "sales.priceLists",
+    "sales.pricingRules",
+    "sales.salesRules",
+    "sales.noQuoteReasons",
+    "sales.returnReasons",
+    "sales.statuses",
+    "sales.types"
+  ];
+  const INVENTORY_PAGES = [
+    "inventory.quantities",
+    "inventory.movements",
+    "inventory.inventoryCount",
+    "inventory.kanbans",
+    "inventory.receipts",
+    "inventory.shipments",
+    "inventory.pickingLists",
+    "inventory.stockTransfers",
+    "inventory.warehouseTransfers",
+    "inventory.trackedEntities",
+    "inventory.traceability",
+    "inventory.storageUnits",
+    "inventory.storageTypes",
+    "inventory.storageRules",
+    "inventory.shippingMethods"
+  ];
+  // One row per page at `level`, but for the pages `except` names.
+  const at = (
+    module: ModuleEnum,
+    pages: string[],
+    level: Level | null,
+    except: Record<string, Level | null> = {}
+  ) =>
+    pages.map((page) => ({
+      module,
+      page,
+      level: page in except ? except[page] : level
+    }));
+  // A person's Inventory module own setting at Edit, kept on each page the edit did not choose.
+  // Traceability is View-only, so Edit there equals the role's View and stores nothing.
+  const carriedInventory = at(
+    "Inventory",
+    INVENTORY_PAGES.filter(
+      (page) =>
+        page !== "inventory.receipts" && page !== "inventory.traceability"
+    ),
+    "Edit"
+  );
+
+  it("Add of a module keeps a higher role page and writes page rows only", () => {
     const result = bulkEditGrants({
-      chosen: [g("Inventory", "inventory.receipts", "Create")],
-      own: [g("Inventory", null, "Edit")],
-      role: [g("Inventory", null, "View")],
+      grants: [g("Sales", null, "Edit")],
+      own: [],
+      role: [g("Sales", null, "View"), g("Sales", "sales.quotes", "Full")],
       admin: false,
       addOnly: true
     });
-    // Edit through the module override: nothing to store on the page.
+    // Quotes stays Full from the role; Project Contracts tops out at View, the role's level.
+    expect(result).toEqual(
+      at("Sales", SALES_PAGES, "Edit", {
+        "sales.quotes": null,
+        "sales.projectContracts": null
+      })
+    );
+  });
+
+  it("Update of a module drops the module own setting and stores pages only where the role differs", () => {
+    const result = bulkEditGrants({
+      grants: [g("Sales", null, "View")],
+      own: [g("Sales", null, "Edit")],
+      role: [g("Sales", null, "View"), g("Sales", "sales.quotes", "Full")],
+      admin: false,
+      addOnly: false
+    });
+    expect(result).toEqual(
+      at("Sales", SALES_PAGES, null, Permissions.Sales.Quotes.View)
+    );
+  });
+
+  it("stores nothing for a level equal to the role", () => {
+    const result = bulkEditGrants({
+      grants: [g("Inventory", "inventory.receipts", "Edit")],
+      own: [],
+      role: [g("Inventory", null, "Edit")],
+      admin: false,
+      addOnly: false
+    });
     expect(result).toEqual([
-      { module: "Inventory", page: null, level: "Edit" },
       { module: "Inventory", page: "inventory.receipts", level: null }
     ]);
   });
 
-  it("Update keeps a page override that differs from the person's module override", () => {
+  it("Update of one page keeps the module own setting on the other pages as page rows", () => {
     const result = bulkEditGrants({
-      chosen: [g("Inventory", "inventory.receipts", "View")],
+      grants: [g("Inventory", "inventory.receipts", "View")],
       own: [g("Inventory", null, "Edit")],
       role: [g("Inventory", null, "View")],
       admin: false,
       addOnly: false
     });
-    // View equals the role but not the person's module override (Edit).
-    expect(result).toContainEqual({
-      module: "Inventory",
-      page: "inventory.receipts",
-      level: "View"
-    });
+    expect(result).toEqual([
+      ...carriedInventory,
+      { module: "Inventory", page: "inventory.receipts", level: null }
+    ]);
   });
 
-  it("a page with no person override inherits the role's page, then its module", () => {
+  it("a page chosen with its module wins over the module", () => {
     const result = bulkEditGrants({
-      chosen: [
-        g("Inventory", "inventory.receipts", "Edit"),
-        g("Inventory", "inventory.shipments", "View")
-      ],
+      grants: [g("Sales", "sales.quotes", "View"), g("Sales", null, "Edit")],
       own: [],
-      role: [
-        g("Inventory", null, "View"),
-        g("Inventory", "inventory.receipts", "Edit")
-      ],
+      role: [g("Sales", null, "View")],
+      admin: false,
+      addOnly: false
+    });
+    expect(result).toEqual(
+      at("Sales", SALES_PAGES, "Edit", {
+        "sales.quotes": null,
+        "sales.projectContracts": null
+      })
+    );
+  });
+
+  it("keeps the person's grants in modules the edit did not touch", () => {
+    const result = bulkEditGrants({
+      grants: [g("Sales", null, "Edit")],
+      own: [g("Inventory", "inventory.receipts", "Full")],
+      role: [g("Sales", null, "View")],
+      admin: false,
+      addOnly: true
+    });
+    expect(result).toEqual([
+      { module: "Inventory", page: "inventory.receipts", level: "Full" },
+      ...at("Sales", SALES_PAGES, "Edit", { "sales.projectContracts": null })
+    ]);
+  });
+
+  it("a module that is its own page keeps its one row", () => {
+    const result = bulkEditGrants({
+      grants: [g("Documents", null, "Edit")],
+      own: [],
+      role: [],
       admin: false,
       addOnly: false
     });
     expect(result).toEqual([
-      { module: "Inventory", page: "inventory.receipts", level: null },
-      { module: "Inventory", page: "inventory.shipments", level: null }
+      { module: "Documents", page: null, level: "Edit" }
     ]);
   });
 });
@@ -135,31 +242,6 @@ describe("refusedModules", () => {
   });
 });
 
-describe("claimsMayEditAccounts", () => {
-  const claims = (grants: unknown[]) => ({
-    role: "employee",
-    admin: false,
-    grants,
-    portal: {}
-  });
-
-  it("refuses an actor without Users → Accounts at Edit", () => {
-    expect(
-      claimsMayEditAccounts(
-        claims([
-          {
-            subject: "role",
-            module: "Users",
-            page: "users.accounts",
-            level: "View"
-          }
-        ]),
-        "co_1"
-      )
-    ).toBe(false);
-  });
-});
-
 describe("accessSubject", () => {
   it("round-trips through subjectTypeOf", () => {
     for (const type of ["role", "person", "key"] as const) {
@@ -168,7 +250,7 @@ describe("accessSubject", () => {
   });
 });
 
-describe("keyGrantsAboveActor", () => {
+describe("grantsAboveActor", () => {
   const companyId = "co_1";
   const actor = (grants: Grant[], admin = false) =>
     claimsFor({ role: "employee", admin, grants }, companyId).permissions;
@@ -179,7 +261,8 @@ describe("keyGrantsAboveActor", () => {
 
   it("refuses a module grant on each page of the module the actor holds lower", () => {
     expect(
-      keyGrantsAboveActor({
+      grantsAboveActor({
+        type: "key",
         actor: actor([
           person("Users", null, "Edit"),
           person("Users", "users.groups", "View")
@@ -194,7 +277,8 @@ describe("keyGrantsAboveActor", () => {
   it("allows lowering, removing and keeping what the key already held", () => {
     const before = [g("Users", null, "Full"), g("Sales", null, "Edit")];
     expect(
-      keyGrantsAboveActor({
+      grantsAboveActor({
+        type: "key",
         actor: actor([person("Users", null, "View")]),
         companyId,
         before,
@@ -206,7 +290,8 @@ describe("keyGrantsAboveActor", () => {
       })
     ).toEqual([]);
     expect(
-      keyGrantsAboveActor({
+      grantsAboveActor({
+        type: "key",
         actor: actor([]),
         companyId,
         before,
@@ -224,8 +309,11 @@ describe("pageName", () => {
 
 describe("ACCESS_READER_GATE", () => {
   it("admits a viewer of the page each person and role is read on", () => {
-    expect(ACCESS_READER_GATE).toEqual({
-      anyOf: [{ "users.accounts": "View" }, { "users.employeeTypes": "View" }]
-    });
+    expect(ACCESS_READER_GATE).toEqual(
+      Permissions.some(
+        Permissions.Users.Accounts.View,
+        Permissions.Users.EmployeeTypes.View
+      )
+    );
   });
 });

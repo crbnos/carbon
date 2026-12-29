@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Json } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import {
   DatePicker,
   InputControlled,
@@ -33,9 +34,15 @@ import {
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Suspense, useCallback, useState } from "react";
-import { LuCopy, LuKeySquare, LuLink, LuUnlink2 } from "react-icons/lu";
+import {
+  LuCopy,
+  LuGitPullRequestArrow,
+  LuKeySquare,
+  LuLink,
+  LuUnlink2
+} from "react-icons/lu";
 import { RiProgress8Line } from "react-icons/ri";
-import { Await, useParams } from "react-router";
+import { Await, Link, useParams } from "react-router";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 import {
@@ -58,17 +65,17 @@ import CustomFormInlineFields from "~/components/Form/CustomFormInlineFields";
 import { ItemThumbnailUpload } from "~/components/ItemThumnailUpload";
 import { usePermissions, useRouteData } from "~/hooks";
 import type { TrackedEntity } from "~/modules/inventory/types";
-import type { MethodItemType } from "~/modules/shared/types";
-import type { action } from "~/routes/x+/items+/update";
-import { path } from "~/utils/path";
-import { copyToClipboard } from "~/utils/string";
 import {
   deadlineRequiresDueDate,
   deadlineTypes,
   isJobLocked
-} from "../../production.models";
-import type { JobProjectCharge } from "../../production.service";
-import type { Job, JobMakeMethod } from "../../types";
+} from "~/modules/production/production.models";
+import type { JobProjectCharge } from "~/modules/production/production.service";
+import type { Job, JobMakeMethod } from "~/modules/production/types";
+import type { MethodItemType } from "~/modules/shared/types";
+import type { action } from "~/routes/x+/items+/update";
+import { path } from "~/utils/path";
+import { copyToClipboard } from "~/utils/string";
 import { getDeadlineIcon } from "./Deadline";
 
 const JobProperties = () => {
@@ -231,7 +238,7 @@ const JobProperties = () => {
       ? optimisticAssignment
       : routeData?.job?.assignee;
 
-  const canUpdate = permissions.has({ "production.jobs": "Edit" });
+  const canUpdate = permissions.has(Permissions.Production.Jobs.Edit);
   const isLocked = isJobLocked(routeData?.job?.status);
   const isDisabled = !canUpdate || isLocked;
 
@@ -369,29 +376,52 @@ const JobProperties = () => {
                         : `${trackingType} Number`;
 
                     return (
-                      <ValidatedForm
-                        key={entity.id}
-                        defaultValues={{
-                          trackingNumber
-                        }}
-                        validator={z.object({
-                          trackingNumber: zfd.text(z.string().optional())
-                        })}
-                        className="w-full"
-                      >
-                        <InputControlled
-                          name="trackingNumber"
-                          label={label}
-                          value={trackingNumber}
-                          size="sm"
-                          inline
-                          onBlur={(e) => {
-                            const next = e.target.value.trim();
-                            if (next === (trackingNumber ?? "").trim()) return;
-                            onUpdateBatchNumber(entity.id, next);
+                      <HStack key={entity.id} className="w-full" spacing={1}>
+                        <ValidatedForm
+                          defaultValues={{
+                            trackingNumber
                           }}
-                        />
-                      </ValidatedForm>
+                          validator={z.object({
+                            trackingNumber: zfd.text(z.string().optional())
+                          })}
+                          className="min-w-0 flex-1"
+                        >
+                          <InputControlled
+                            name="trackingNumber"
+                            label={label}
+                            value={trackingNumber}
+                            size="sm"
+                            inline
+                            onBlur={(e) => {
+                              const next = e.target.value.trim();
+                              if (next === (trackingNumber ?? "").trim())
+                                return;
+                              onUpdateBatchNumber(entity.id, next);
+                            }}
+                          />
+                        </ValidatedForm>
+                        {trackingType === "Serial" &&
+                          permissions.has(
+                            Permissions.Production.TraceabilityCorrections.View
+                          ) && (
+                            <Button
+                              asChild
+                              isIcon
+                              variant="ghost"
+                              size="sm"
+                              aria-label={t`Correct traceability of ${trackingNumber}`}
+                            >
+                              <Link
+                                to={path.to.jobUnitTraceability(
+                                  jobId,
+                                  entity.id
+                                )}
+                              >
+                                <LuGitPullRequestArrow />
+                              </Link>
+                            </Button>
+                          )}
+                      </HStack>
                     );
                   })}
                   {total > shown && (

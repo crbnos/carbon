@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Accordion,
   AccordionContent,
@@ -157,7 +158,7 @@ RuleSectionCard.displayName = "RuleSectionCard";
 const StorageRulesGroups = memo(({ rules }: StorageRulesGroupsProps) => {
   const { t } = useLingui();
   const permissions = usePermissions();
-  const canCreate = permissions.has({ "inventory.storageRules": "Create" });
+  const canCreate = permissions.has(Permissions.Inventory.StorageRules.Create);
 
   // Only item (storage) rules are shown here; workCenter rules are managed via
   // Resources and hidden until their entry point + MES modal ship.
@@ -208,8 +209,8 @@ const StorageRuleCard = memo(({ rule }: { rule: RuleListItem }) => {
   const permissions = usePermissions();
   const deleteDisclosure = useDisclosure();
 
-  const canEdit = permissions.has({ "inventory.storageRules": "Edit" });
-  const canDelete = permissions.has({ "inventory.storageRules": "Full" });
+  const canEdit = permissions.has(Permissions.Inventory.StorageRules.Edit);
+  const canDelete = permissions.has(Permissions.Inventory.StorageRules.Full);
   const { broadcastLabel, showAssignments } = ruleReach(rule);
 
   const handleEdit = useCallback(() => {

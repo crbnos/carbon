@@ -5,7 +5,7 @@
 import { Status } from "@carbon/react";
 import { PROJECT_CHANGE_REQUEST_STATUS_COLOR_MAP } from "@carbon/utils/status-colors";
 import { useLingui } from "@lingui/react/macro";
-import type { ProjectChangeRequestStatus } from "../../projects.models";
+import type { ProjectChangeRequestStatus } from "~/modules/projects/projects.models";
 
 const ChangeRequestStatus = ({
   status

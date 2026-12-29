@@ -6,12 +6,12 @@ import type { ComboboxProps } from "@carbon/form";
 import { CreatableCombobox, useControlField } from "@carbon/form";
 import { useLoaderQuery } from "@carbon/query";
 import { useCallback, useMemo, useRef } from "react";
+import { Enumerable } from "~/components/Enumerable";
 import { useDrawerItem } from "~/hooks";
 import { batchRuleInitialValues } from "~/modules/resources/resources.models";
 import type { getProcessesList } from "~/modules/resources/resources.service";
 import ProcessForm from "~/modules/resources/ui/Processes/ProcessForm";
 import { path } from "~/utils/path";
-import { Enumerable } from "../Enumerable";
 import { useEmptyState } from "./emptyStates";
 
 type ProcessSelectProps = Omit<ComboboxProps, "options" | "inline"> & {

@@ -2,10 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { ValidationRefusal } from "@carbon/api/refusal";
 import { debitSigned } from "@carbon/database/ledger";
 import { SCALE } from "@carbon/database/precision";
 import { splitLineTax } from "@carbon/database/tax-components";
+import { ValidationError } from "@carbon/errors";
 import { credit, debit } from "@carbon/utils/accounting";
 import { describe, expect, test } from "vitest";
 import {
@@ -853,7 +853,7 @@ describe("recoverable purchase tax", () => {
     test("refuses a line that also carries a supplier tax amount", () => {
       expect(() =>
         withPurchaseTax([line(82.5)], new Map([["use-tax", useTax]]))
-      ).toThrow(ValidationRefusal);
+      ).toThrow(ValidationError);
       expect(() =>
         withPurchaseTax([line(82.5)], new Map([["use-tax", useTax]]))
       ).toThrow(/Clear the line's tax amount/);

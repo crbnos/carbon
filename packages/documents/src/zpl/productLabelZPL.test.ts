@@ -215,6 +215,52 @@ describe("generateProductLabelZPL", () => {
     expect(zpl).not.toContain(": Blue");
   });
 
+  it("prints the batch expiry, shelf-life type and an item custom field in a field block", () => {
+    const template = resolveTemplate("trackingLabel", null);
+    const zpl = generateProductLabelZPL(
+      {
+        ...item,
+        expirationDate: "2027-01-10",
+        shelfLifeType: "Fixed Shelf Life",
+        customFields: { VCE7bU3N3hmDy3QSZF1hs8: "Keep dry" }
+      },
+      size("label4x2"),
+      {
+        ...template,
+        blocks: [
+          ...template.blocks,
+          {
+            id: "f",
+            type: "field",
+            visible: true,
+            label: "",
+            value:
+              "{label.expirationDate} {item.shelfLifeType} {item.custom.VCE7bU3N3hmDy3QSZF1hs8}"
+          }
+        ]
+      }
+    );
+    expect(zpl).toContain("^FH^FD2027-01-10 Fixed Shelf Life Keep dry^FS");
+  });
+
+  it("leaves out a labelled field whose value resolves empty, as the PDF does", () => {
+    const template = resolveTemplate("trackingLabel", null);
+    const zpl = generateProductLabelZPL(item, size("label4x2"), {
+      ...template,
+      blocks: [
+        ...template.blocks,
+        {
+          id: "f",
+          type: "field",
+          visible: true,
+          label: "Expiry",
+          value: "{label.expirationDate}"
+        }
+      ]
+    });
+    expect(zpl).not.toContain("Expiry");
+  });
+
   it("draws a denser printer's label in its own dots, same physical size", () => {
     // 2" x 1" at 300 dpi is 600 x 300 dots; scale = min(600/406, 300/203).
     const zpl = generateProductLabelZPL(

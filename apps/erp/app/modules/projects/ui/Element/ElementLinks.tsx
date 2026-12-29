@@ -19,22 +19,22 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useMemo, useState } from "react";
 import { LuCheck, LuLink, LuPlus, LuTrash } from "react-icons/lu";
 import { Link } from "react-router";
-import { path } from "~/utils/path";
 import {
   allowedLinkEnds,
   canLink,
   type ProjectElementLinkType,
   projectElementLinkTypes
-} from "../../projects.models";
-import type { ProjectElementPage } from "../../projects.service";
-import type { ProjectElementLink } from "../../types";
+} from "~/modules/projects/projects.models";
+import type { ProjectElementPage } from "~/modules/projects/projects.service";
+import type { ProjectElementLink } from "~/modules/projects/types";
 import {
   useActiveChangeRequestId,
   withChangeRequest
-} from "../ChangeRequests/useActiveChangeRequest";
-import { ElementTypeIcon } from "../Elements/ElementTypeIcon";
-import { SuspectBadge } from "../Elements/VerificationStatus";
-import { StateIcon } from "../Project/StateIcon";
+} from "~/modules/projects/ui/ChangeRequests/useActiveChangeRequest";
+import { ElementTypeIcon } from "~/modules/projects/ui/Elements/ElementTypeIcon";
+import { SuspectBadge } from "~/modules/projects/ui/Elements/VerificationStatus";
+import { StateIcon } from "~/modules/projects/ui/Project/StateIcon";
+import { path } from "~/utils/path";
 
 type ListElement = ProjectElementPage["elements"][number];
 

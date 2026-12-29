@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { round } from "@carbon/database/precision";
 import { cn, DatePicker, HStack, VStack } from "@carbon/react";
 import { formatDate } from "@carbon/utils/date";
@@ -39,9 +40,10 @@ function parseAsOf(raw: string | null): string | null {
 }
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId, api } = await authorize(request, {
-    "accounting.reporting": "View"
-  });
+  const { client, companyId, api } = await authorize(
+    request,
+    Permissions.Accounting.Reporting.View
+  );
 
   const url = new URL(request.url);
   const asOf =

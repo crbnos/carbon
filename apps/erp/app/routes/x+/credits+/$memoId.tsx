@@ -5,7 +5,7 @@
 import { assertIsPost, error, notFound, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { anyOf } from "@carbon/database/access";
+import { Permissions } from "@carbon/database/access";
 import { round } from "@carbon/database/precision";
 import { validationError, validator } from "@carbon/form";
 import { redirect } from "@carbon/utils/redirect";
@@ -64,7 +64,10 @@ export const meta: MetaFunction<typeof loader> = ({ data }) =>
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { client, companyId, api } = await authorize(
     request,
-    anyOf(["invoicing.supplierCredits", "invoicing.creditMemos"], "View")
+    Permissions.some(
+      Permissions.Invoicing.SupplierCredits.View,
+      Permissions.Invoicing.CreditMemos.View
+    )
   );
   const { memoId } = params;
   if (!memoId) throw notFound("Missing memoId");
@@ -104,7 +107,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
   const { client, companyId, companyGroupId, userId } = await authorize(
     request,
-    anyOf(["invoicing.supplierCredits", "invoicing.creditMemos"], "Edit")
+    Permissions.some(
+      Permissions.Invoicing.SupplierCredits.Edit,
+      Permissions.Invoicing.CreditMemos.Edit
+    )
   );
   const { memoId } = params;
   if (!memoId) throw notFound("Missing memoId");

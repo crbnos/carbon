@@ -2,19 +2,21 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { Database } from "@carbon/database";
+import type { Database, Json } from "@carbon/database";
 import {
   buildSupplierPriceMap,
   type SupplierPriceBreak,
   supplierPartCurrency
 } from "@carbon/database/supplier-part-price";
 import { getLogger } from "@carbon/logger";
+import { isInitialRevision } from "@carbon/utils/items";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { itemRevisionsValidator } from "~/modules/items/items.models";
 import type {
   SupplierPartPricing,
   SupplierPriceMap
-} from "../shared/shared.models";
-import { lookupBuyPriceFromMap } from "../shared/shared.utils";
+} from "~/modules/shared/shared.models";
+import { lookupBuyPriceFromMap } from "~/modules/shared/shared.utils";
 
 const logger = getLogger("erp", "items");
 
@@ -48,6 +50,38 @@ export function getNextRevision(maxRevision: string): string {
     return firstChar + String.fromCharCode(secondChar.charCodeAt(0) + 1);
   }
   return maxRevision;
+}
+
+/**
+ * A material's items, from the `revisions` of its `materials` view row, in the
+ * view's order. Each size is its own item, whose revision is the size; the item
+ * of a material made without sizes has the initial revision, so no size.
+ * Revisions of another shape give none, with a warning: the view changed.
+ */
+export function getMaterialItems(
+  revisions: Json | null | undefined
+): { id: string; size: string | null }[] {
+  if (revisions == null) return [];
+  const parsed = itemRevisionsValidator.safeParse(revisions);
+  if (!parsed.success) {
+    logger.warning("A material's revisions are not of the expected shape", {
+      error: parsed.error.message
+    });
+    return [];
+  }
+  return parsed.data.map(({ id, revision }) => ({
+    id,
+    size: isInitialRevision(revision) ? null : revision
+  }));
+}
+
+/** A material's sizes: those of its items that have one. */
+export function getMaterialSizes(
+  revisions: Json | null | undefined
+): { id: string; size: string }[] {
+  return getMaterialItems(revisions).flatMap(({ id, size }) =>
+    size === null ? [] : [{ id, size }]
+  );
 }
 
 export async function getConfigurationParameters(

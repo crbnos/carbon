@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { salesOrderStatus } from "@carbon/database/lifecycle";
 import { useRuleViolations } from "@carbon/ee/rules";
 import { ValidatedForm } from "@carbon/form";
@@ -64,13 +65,20 @@ import { ShipmentStatus } from "~/modules/inventory/ui/Shipments";
 import type { SalesInvoice } from "~/modules/invoicing/types";
 import SalesInvoiceStatus from "~/modules/invoicing/ui/SalesInvoice/SalesInvoiceStatus";
 import type { Job } from "~/modules/production/types";
+import {
+  isSalesOrderLocked,
+  salesConfirmValidator
+} from "~/modules/sales/sales.models";
+import { createContractFromSalesOrderPermission } from "~/modules/sales/sales.utils";
+import type {
+  Opportunity,
+  SalesOrder,
+  SalesOrderLine
+} from "~/modules/sales/types";
 import { SalesReturnOrderStatus } from "~/modules/sales/ui/SalesReturnOrders";
 import type { action as statusAction } from "~/routes/x+/sales-order+/$orderId.status";
 import { useCustomers } from "~/stores/customers";
 import { path } from "~/utils/path";
-import { isSalesOrderLocked, salesConfirmValidator } from "../../sales.models";
-import { createContractFromSalesOrderPermission } from "../../sales.utils";
-import type { Opportunity, SalesOrder, SalesOrderLine } from "../../types";
 import { CancelSalesOrderModal } from "./CancelSalesOrderModal";
 import SalesOrderToContractModal from "./SalesOrderToContractModal";
 import SalesStatus from "./SalesStatus";
@@ -249,7 +257,7 @@ const SalesOrderHeader = () => {
   const cancelDisclosure = useDisclosure();
   const [customers] = useCustomers();
 
-  // A contract takes Service lines no invoice has touched (decision 7).
+  // A contract takes Service lines no invoice has touched.
   const contractEligibleLines = useMemo(
     () =>
       (routeData?.lines ?? []).filter(
@@ -329,7 +337,7 @@ const SalesOrderHeader = () => {
           !["To Ship and Invoice", "To Ship"].includes(
             routeData?.salesOrder?.status ?? ""
           ) ||
-          !permissions.has({ "production.jobs": "Create" }) ||
+          !permissions.has(Permissions.Production.Jobs.Create) ||
           !permissions.is("employee") ||
           !linesRequireJobs
         }
@@ -366,7 +374,7 @@ const SalesOrderHeader = () => {
         disabled={
           !nextStatuses.includes("Draft") ||
           statusFetcher.state !== "idle" ||
-          !permissions.has({ "sales.salesOrders": "Edit" })
+          !permissions.has(Permissions.Sales.SalesOrders.Edit)
         }
         onClick={() => {
           statusFetcher.submit(
@@ -386,7 +394,7 @@ const SalesOrderHeader = () => {
         destructive
         disabled={
           isLocked ||
-          !permissions.has({ "sales.salesOrders": "Full" }) ||
+          !permissions.has(Permissions.Sales.SalesOrders.Full) ||
           !permissions.is("employee")
         }
         onClick={deleteSalesOrderModal.onOpen}
@@ -474,7 +482,7 @@ const SalesOrderHeader = () => {
                     routeData?.salesOrder?.status ?? ""
                   ) ||
                   routeData?.lines.length === 0 ||
-                  !permissions.has({ "sales.salesOrders": "Edit" })
+                  !permissions.has(Permissions.Sales.SalesOrders.Edit)
                 }
               >
                 <Trans>Confirm</Trans>
@@ -489,7 +497,7 @@ const SalesOrderHeader = () => {
                 isDisabled={
                   !nextStatuses.includes("Cancelled") ||
                   statusFetcher.state !== "idle" ||
-                  !permissions.has({ "sales.salesOrders": "Edit" })
+                  !permissions.has(Permissions.Sales.SalesOrders.Edit)
                 }
                 isLoading={
                   statusFetcher.state !== "idle" &&

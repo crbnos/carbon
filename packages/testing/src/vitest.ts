@@ -87,8 +87,8 @@ function containing(expected: unknown): unknown {
   );
 }
 
-type RefusalClass = abstract new (...args: never[]) => unknown;
-type RefusalExpectation = string | RefusalClass | Record<string, unknown>;
+type ServiceErrorClass = abstract new (...args: never[]) => unknown;
+type RefusalExpectation = string | ServiceErrorClass | Record<string, unknown>;
 
 expect.addEqualityTesters([
   function resultEquality(a, b, customTesters) {
@@ -176,7 +176,7 @@ interface ResultMatchers<R = unknown> {
   toBeOk(value?: unknown): R;
   /**
    * The Result was refused: by this tag (`"Conflict"`), this class
-   * (`ConflictRefusal`), or with these fields, compared as `toMatchObject`
+   * (`ConflictError`), or with these fields, compared as `toMatchObject`
    * does (`{ category: "rule", message: expect.stringMatching(/period/) }`).
    */
   toBeRefused(expected?: RefusalExpectation): R;

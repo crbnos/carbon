@@ -13,18 +13,21 @@ import {
   useWorkflowCatalog,
   useWorkflowLabel,
   workflowFieldHelp
-} from "../../catalog";
-import { lockedChoices, useChoiceOptions } from "../../fields/choiceOptions";
-import { MultiChoiceField } from "../../fields/MultiChoiceField";
-import { OptionsField } from "../../fields/OptionsField";
-import { PairsField } from "../../fields/PairsField";
-import { TemplateField } from "../../fields/TemplateField";
-import { ValueField } from "../../fields/ValueField";
+} from "~/modules/workflows/ui/Builder/catalog";
+import {
+  lockedChoices,
+  useChoiceOptions
+} from "~/modules/workflows/ui/Builder/fields/choiceOptions";
+import { MultiChoiceField } from "~/modules/workflows/ui/Builder/fields/MultiChoiceField";
+import { OptionsField } from "~/modules/workflows/ui/Builder/fields/OptionsField";
+import { PairsField } from "~/modules/workflows/ui/Builder/fields/PairsField";
+import { TemplateField } from "~/modules/workflows/ui/Builder/fields/TemplateField";
+import { ValueField } from "~/modules/workflows/ui/Builder/fields/ValueField";
 import {
   issueForField,
   partIssuesForField,
   rowIssuesForField
-} from "../../issues";
+} from "~/modules/workflows/ui/Builder/issues";
 
 /**
  * One input of a step, whatever kind of step it is.

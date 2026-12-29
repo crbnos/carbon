@@ -25,10 +25,10 @@ import { LuMailX } from "react-icons/lu";
 import { useFetcher } from "react-router";
 import { SupplierContact } from "~/components/Form";
 import { useIntegrations } from "~/hooks/useIntegrations";
+import { purchasingRfqFinalizeValidator } from "~/modules/purchasing/purchasing.models";
+import type { PurchasingRFQLine } from "~/modules/purchasing/types";
+import SupplierFilesPicker from "~/modules/purchasing/ui/SupplierQuote/SupplierFilesPicker";
 import { path } from "~/utils/path";
-import { purchasingRfqFinalizeValidator } from "../../purchasing.models";
-import type { PurchasingRFQLine } from "../../types";
-import SupplierFilesPicker from "../SupplierQuote/SupplierFilesPicker";
 
 type FinalizeRFQModalProps = {
   rfqId: string;

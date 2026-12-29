@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Json } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import {
   DatePicker,
   InputControlled,
@@ -35,18 +36,19 @@ import { Enumerable } from "~/components/Enumerable";
 import { Tags } from "~/components/Form";
 import CustomFormInlineFields from "~/components/Form/CustomFormInlineFields";
 import { usePermissions, useRouteData } from "~/hooks";
-import type { action } from "~/routes/x+/items+/update";
-import type { ListItem, StorageItem } from "~/types";
-import { path } from "~/utils/path";
-import { copyToClipboard } from "~/utils/string";
 import {
   isIssueLocked,
   nonConformanceApprovalRequirement,
   nonConformancePriority,
   nonConformanceSource
-} from "../../quality.models";
-import type { Issue } from "../../types";
+} from "~/modules/quality/quality.models";
+import type { Issue } from "~/modules/quality/types";
+import type { action } from "~/routes/x+/items+/update";
+import type { ListItem, StorageItem } from "~/types";
+import { path } from "~/utils/path";
+import { copyToClipboard } from "~/utils/string";
 import { getPriorityIcon, getSourceIcon } from "./IssueIcons";
+import { IssueMountStatus } from "./IssueMountStatus";
 
 const IssueProperties = () => {
   const { id } = useParams();
@@ -155,7 +157,7 @@ const IssueProperties = () => {
   );
 
   const disableStructureUpdate =
-    !permissions.has({ "quality.issues": "Full" }) || isStarted || isLocked;
+    !permissions.has(Permissions.Quality.Issues.Full) || isStarted || isLocked;
 
   return (
     <VStack
@@ -259,7 +261,7 @@ const IssueProperties = () => {
           table="nonConformance"
           size="sm"
           value={assignee ?? ""}
-          isReadOnly={!permissions.has({ "quality.issues": "Edit" })}
+          isReadOnly={!permissions.has(Permissions.Quality.Issues.Edit)}
         />
       </VStack>
 
@@ -447,13 +449,15 @@ const IssueProperties = () => {
           label={t`Open Date`}
           inline
           isDisabled={
-            !permissions.has({ "quality.issues": "Edit" }) || isLocked
+            !permissions.has(Permissions.Quality.Issues.Edit) || isLocked
           }
           onChange={(date) => {
             onUpdate("openDate", date);
           }}
         />
       </ValidatedForm>
+
+      <IssueMountStatus issueId={id} />
 
       <VStack spacing={2}>
         <h3 className="text-xs text-muted-foreground">
@@ -479,7 +483,7 @@ const IssueProperties = () => {
           label={t`Due Date`}
           inline
           isDisabled={
-            !permissions.has({ "quality.issues": "Edit" }) || isLocked
+            !permissions.has(Permissions.Quality.Issues.Edit) || isLocked
           }
           onChange={(date) => {
             onUpdate("dueDate", date);
@@ -501,7 +505,7 @@ const IssueProperties = () => {
           label={t`Close Date`}
           inline
           isDisabled={
-            !permissions.has({ "quality.issues": "Edit" }) || isLocked
+            !permissions.has(Permissions.Quality.Issues.Edit) || isLocked
           }
           onChange={(date) => {
             onUpdate("closeDate", date);

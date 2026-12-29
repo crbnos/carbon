@@ -6,7 +6,8 @@ import {
   expandClaims,
   type Grant,
   holdsGate,
-  pagesOf
+  pagesOf,
+  Permissions
 } from "@carbon/database/access";
 import { describe, expect, it } from "vitest";
 
@@ -31,13 +32,35 @@ describe("Console Operator defaults", () => {
   it("pass the gates the MES routes ask for", () => {
     const claims = roleClaims();
     for (const gate of [
-      { "production.jobs": "Edit" },
-      { "production.batches": "Edit" },
-      { "quality.inspections": "Edit" },
-      { "quality.issues": "Create" }
+      Permissions.Production.Jobs.Edit,
+      Permissions.Production.Batches.Edit,
+      Permissions.Quality.Inspections.Edit,
+      Permissions.Quality.Issues.Create
     ] as const) {
       expect(holdsGate(claims, gate, COMPANY)).toBe(true);
     }
+  });
+
+  // The MES maintenance and service job screens write on these pages.
+  it("edit dispatches and service jobs, and only view other Resources pages", () => {
+    const claims = roleClaims();
+    for (const page of ["resources.dispatches", "service.jobs"] as const) {
+      expect(holdsGate(claims, { [page]: "Edit" }, COMPANY)).toBe(true);
+      expect(holdsGate(claims, { [page]: "Full" }, COMPANY)).toBe(false);
+    }
+    expect(
+      holdsGate(claims, Permissions.Resources.Schedules.View, COMPANY)
+    ).toBe(true);
+    expect(
+      holdsGate(claims, Permissions.Resources.Schedules.Edit, COMPANY)
+    ).toBe(false);
+    expect(holdsGate(claims, Permissions.Service.Schedule.View, COMPANY)).toBe(
+      false
+    );
+    // An operator's own timesheet needs company membership, not Projects.
+    expect(holdsGate(claims, Permissions.Projects.Projects.View, COMPANY)).toBe(
+      false
+    );
   });
 
   it("open every MES screen", () => {
@@ -47,15 +70,26 @@ describe("Console Operator defaults", () => {
     }
   });
 
+  // Off until an administrator grants it, for a role made at any time.
+  it("do not open a finished unit's traceability", () => {
+    expect(
+      holdsGate(
+        roleClaims(),
+        Permissions.Production.TraceabilityCorrections.View,
+        COMPANY
+      )
+    ).toBe(false);
+  });
+
   it("grant no delete and no administration", () => {
     const claims = roleClaims();
-    expect(holdsGate(claims, { "production.jobs": "Full" }, COMPANY)).toBe(
+    expect(holdsGate(claims, Permissions.Production.Jobs.Full, COMPANY)).toBe(
       false
     );
-    expect(holdsGate(claims, { "users.accounts": "Edit" }, COMPANY)).toBe(
+    expect(holdsGate(claims, Permissions.Users.Accounts.Edit, COMPANY)).toBe(
       false
     );
-    expect(holdsGate(claims, { "settings.people": "Edit" }, COMPANY)).toBe(
+    expect(holdsGate(claims, Permissions.Settings.People.Edit, COMPANY)).toBe(
       false
     );
   });

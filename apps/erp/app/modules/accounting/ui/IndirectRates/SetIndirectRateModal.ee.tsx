@@ -40,7 +40,7 @@ type SetIndirectRateModalProps = {
 
 /**
  * Sets a Provisional, Target or Final rate from a period to the end of the
- * year (B12). Actual rates come from the period run only.
+ * year. Actual rates come from the period run only.
  */
 const SetIndirectRateModal = ({
   open = true,

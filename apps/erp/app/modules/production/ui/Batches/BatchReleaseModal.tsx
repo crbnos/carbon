@@ -24,9 +24,9 @@ import { LuShoppingCart, LuTriangleAlert } from "react-icons/lu";
 import { Link } from "react-router";
 import Select from "~/components/Select";
 import SupplierAvatar from "~/components/SupplierAvatar";
+import type { JobReleaseReadiness } from "~/modules/production/production.service";
 import { useSuppliers } from "~/stores";
 import { path } from "~/utils/path";
-import type { JobReleaseReadiness } from "../../production.service";
 
 /**
  * Releasing a batch releases its Draft/Planned member jobs, so this is the job

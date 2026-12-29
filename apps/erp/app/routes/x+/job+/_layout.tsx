@@ -7,6 +7,7 @@ import { RecordOutlet } from "@carbon/react";
 import { msg } from "@lingui/core/macro";
 import type { LoaderFunctionArgs } from "react-router";
 
+import { Permissions } from "@carbon/database/access";
 import type { Handle } from "~/utils/handle";
 import { moduleMeta } from "~/utils/meta";
 import { path } from "~/utils/path";
@@ -25,7 +26,7 @@ export const handle: Handle = {
  * children gate themselves.
  */
 export async function loader({ request }: LoaderFunctionArgs) {
-  await authorize(request, { "production.jobs": "View" });
+  await authorize(request, Permissions.Production.Jobs.View);
 
   return {};
 }

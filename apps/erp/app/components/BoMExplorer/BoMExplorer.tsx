@@ -40,19 +40,19 @@ import {
   LuTable
 } from "react-icons/lu";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { useOptimisticLocation, useQuantityFormatter } from "~/hooks";
-import { useCompanySettings } from "~/hooks/useCompanySettings";
-import { useIntegrations } from "~/hooks/useIntegrations";
-import { getLinkToItemDetails } from "~/modules/items/ui/Item/ItemForm";
-import { generateBomIds } from "~/utils/bom";
 import {
   MethodIcon,
   MethodItemTypeIcon,
   OnshapeStatus,
   ReplenishmentSystemIcon
-} from "../Icons";
-import type { FlatTree, FlatTreeItem, NodeState } from "../TreeView";
-import { LevelLine, TreeView, useTree } from "../TreeView";
+} from "~/components/Icons";
+import type { FlatTree, FlatTreeItem, NodeState } from "~/components/TreeView";
+import { LevelLine, TreeView, useTree } from "~/components/TreeView";
+import { useOptimisticLocation, useQuantityFormatter } from "~/hooks";
+import { useCompanySettings } from "~/hooks/useCompanySettings";
+import { useIntegrations } from "~/hooks/useIntegrations";
+import { getLinkToItemDetails } from "~/modules/items/ui/Item/ItemForm";
+import { generateBomIds } from "~/utils/bom";
 
 /**
  * Structural contract every BoM tree node (JobMethod / Method / QuoteMethod)

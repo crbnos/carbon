@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Button,
   MENU_ITEM_SHORTCUTS,
@@ -31,8 +32,8 @@ import { Hyperlink, New, Table } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
 import { usePermissions, useUrlParams } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
+import type { getTaxRegistrations } from "~/modules/accounting/accounting.service";
 import { path } from "~/utils/path";
-import type { getTaxRegistrations } from "../../accounting.service";
 
 type TaxRegistration = NonNullable<
   Awaited<ReturnType<typeof getTaxRegistrations>>["data"]
@@ -190,7 +191,7 @@ const TaxRegistrationsTable = memo(
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.edit}
               disabled={
-                !permissions.has({ "accounting.taxRegistrations": "Edit" })
+                !permissions.has(Permissions.Accounting.TaxRegistrations.Edit)
               }
               onClick={() => {
                 navigate(
@@ -204,7 +205,7 @@ const TaxRegistrationsTable = memo(
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.delete}
               disabled={
-                !permissions.has({ "accounting.taxRegistrations": "Full" })
+                !permissions.has(Permissions.Accounting.TaxRegistrations.Full)
               }
               onClick={() => {
                 navigate(
@@ -227,7 +228,7 @@ const TaxRegistrationsTable = memo(
         columns={columns}
         count={count}
         primaryAction={
-          permissions.has({ "accounting.taxRegistrations": "Create" }) && (
+          permissions.has(Permissions.Accounting.TaxRegistrations.Create) && (
             <New label={t`Tax Registration`} to={`new?${params.toString()}`} />
           )
         }

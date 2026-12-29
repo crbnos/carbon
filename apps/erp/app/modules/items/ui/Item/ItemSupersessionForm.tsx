@@ -42,14 +42,14 @@ import {
   Submit
 } from "~/components/Form";
 import { usePermissions } from "~/hooks";
-import { path } from "~/utils/path";
-import type { SupersessionMode } from "../../items.models";
+import type { SupersessionMode } from "~/modules/items/items.models";
 import {
   itemSupersessionValidator,
   predecessorSupersessionValidator,
   supersessionModeMeta,
   supersessionModes
-} from "../../items.models";
+} from "~/modules/items/items.models";
+import { path } from "~/utils/path";
 
 /**
  * Derived lifecycle status shown on the item header (PRD: Active has no badge).

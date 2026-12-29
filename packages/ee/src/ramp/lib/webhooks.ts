@@ -17,7 +17,7 @@ import { RampIntegrationMetadataSchema } from "./models";
 import { patchRampWebhook } from "./state";
 
 /**
- * Webhook events Carbon subscribes to on install (spec §Install step 5). The
+ * Webhook events Carbon subscribes to on install. The
  * ready-to-sync / updated / paid events are what drive the `ramp-sync` pulls.
  */
 export const RAMP_WEBHOOK_EVENT_TYPES = [

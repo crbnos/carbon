@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Button,
   DropdownMenu,
@@ -428,9 +429,9 @@ const PeopleWeekBoard = ({
 }: PeopleWeekBoardProps) => {
   const { t } = useLingui();
   const permissions = usePermissions();
-  const isDisabled = !permissions.has({
-    "production.resourcePlanning": "Edit"
-  });
+  const isDisabled = !permissions.has(
+    Permissions.Production.ResourcePlanning.Edit
+  );
   const weekStart = weekDates[0];
   // qualified for the whole week = not expiring by its last day
   const { fitFor } = useAbilityFit({

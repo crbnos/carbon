@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Badge,
   Button,
@@ -20,9 +21,11 @@ import {
   LuChevronRight,
   LuCopy,
   LuExternalLink,
+  LuGitPullRequestArrow,
   LuLink
 } from "react-icons/lu";
 import { Link, useFetcher } from "react-router";
+import { usePermissions } from "~/hooks";
 import type { Activity, TrackedEntity } from "~/modules/inventory/types";
 import { path } from "~/utils/path";
 import { capitalize, copyToClipboard } from "~/utils/string";
@@ -119,6 +122,15 @@ export function TraceabilitySidebar({
   const sourceDocReadableId =
     entity?.sourceDocumentReadableId ?? activity?.sourceDocumentReadableId;
   const sourceHref = sourceLinkHref(sourceDoc, sourceDocId);
+
+  // A unit a job makes: its parts are corrected on the job's page for it.
+  const canCorrect = usePermissions().has(
+    Permissions.Production.TraceabilityCorrections.View
+  );
+  const unitJobId =
+    canCorrect && entity && selectedNodeAttributes["Job Make Method"]
+      ? selectedNodeAttributes.Job
+      : null;
 
   // Older inspections are stored as zero-quantity self-loops; read them as one
   // input, so they do not show as a split.
@@ -402,6 +414,26 @@ export function TraceabilitySidebar({
             ) : null}
           </div>
           <div className="flex items-center gap-0.5 shrink-0">
+            {entity && unitJobId && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    asChild
+                    variant="ghost"
+                    aria-label={t`Correct this unit's parts`}
+                    size="sm"
+                    className="p-1 h-7 w-7"
+                  >
+                    <Link
+                      to={path.to.jobUnitTraceability(unitJobId, entity.id)}
+                    >
+                      <LuGitPullRequestArrow className="w-3.5 h-3.5" />
+                    </Link>
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{t`Correct this unit's parts`}</TooltipContent>
+              </Tooltip>
+            )}
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button

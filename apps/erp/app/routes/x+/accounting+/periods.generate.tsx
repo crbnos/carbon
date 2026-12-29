@@ -6,6 +6,7 @@ import { respond } from "@carbon/api/carbon.server";
 import { assertIsPost, error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import {
   Button,
@@ -40,9 +41,10 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    "accounting.accountingPeriods": "View"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Accounting.AccountingPeriods.View
+  );
 
   // The month the preview shows the range from. The form sends it back, and
   // the action refuses when the settings changed since.
@@ -73,9 +75,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { api } = await authorize(request, {
-    "accounting.accountingPeriods": "Create"
-  });
+  const { api } = await authorize(
+    request,
+    Permissions.Accounting.AccountingPeriods.Create
+  );
 
   const formData = await request.formData();
   const validation = await validator(

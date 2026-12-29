@@ -6,6 +6,7 @@ import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import {
   Hidden,
   Input,
@@ -67,9 +68,10 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { companyId, api } = await authorize(request, {
-    "settings.invoicing": "View"
-  });
+  const { companyId, api } = await authorize(
+    request,
+    Permissions.Settings.Invoicing.View
+  );
 
   const [companySettings, arBillingAddress, stripeAccountId] =
     await Promise.all([

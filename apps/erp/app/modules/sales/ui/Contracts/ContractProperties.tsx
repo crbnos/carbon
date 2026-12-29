@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Json } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { round } from "@carbon/database/precision";
 import { TiptapText } from "@carbon/files/markdown";
 import {
@@ -39,9 +40,6 @@ import {
 import CustomFormInlineFields from "~/components/Form/CustomFormInlineFields";
 import { TermForm } from "~/components/Setup";
 import { usePermissions, useRouteData, useSettings } from "~/hooks";
-import { inheritableInvoiceAutomations } from "~/modules/settings/settings.models";
-import { path } from "~/utils/path";
-import { copyToClipboard } from "~/utils/string";
 import {
   type ContractDuration,
   contractBillingAlignments,
@@ -52,8 +50,11 @@ import {
   contractRenewals,
   type customerContractResearchFields,
   customerContractTypes
-} from "../../sales.models";
-import { useInvoiceAutomationHint } from "../useInvoiceAutomationHint";
+} from "~/modules/sales/sales.models";
+import { useInvoiceAutomationHint } from "~/modules/sales/ui/useInvoiceAutomationHint";
+import { inheritableInvoiceAutomations } from "~/modules/settings/settings.models";
+import { path } from "~/utils/path";
+import { copyToClipboard } from "~/utils/string";
 import ContractProject from "./ContractProject";
 import type { Contract, ContractRouteData } from "./types";
 import { useContractLabels } from "./useContractLabels";
@@ -196,7 +197,7 @@ const ContractProperties = () => {
 
   const companyLabel =
     labels.invoiceAutomation[companySettings.invoiceAutomation];
-  const canUpdate = permissions.has({ "sales.serviceContracts": "Edit" });
+  const canUpdate = permissions.has(Permissions.Sales.ServiceContracts.Edit);
   const isDisabled = contract.status !== "Draft" || !canUpdate;
   const isEnded = contract.status === "Ended";
   const billTo = contract.invoiceCustomerId ?? contract.customerId ?? "";
@@ -744,8 +745,7 @@ const ContractProperties = () => {
 };
 
 /**
- * The R&D tax facts of a contract (Government Contracting 5d): funded
- * research (Default follows decision D10) and the two tests of
+ * The R&D tax facts of a contract: funded research and the two tests of
  * §41(d)(4)(H). Editable in any status: they are tax facts, not terms.
  */
 function ContractResearchFlags({

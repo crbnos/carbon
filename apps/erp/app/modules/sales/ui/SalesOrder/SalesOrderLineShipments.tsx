@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Button,
   Card,
@@ -25,13 +26,13 @@ import { useFetcher, useParams } from "react-router";
 import { DateTime, Empty, Hyperlink } from "~/components";
 import { usePermissions } from "~/hooks";
 import { ShipmentStatus } from "~/modules/inventory/ui/Shipments";
-import { path } from "~/utils/path";
 import type {
   Opportunity,
   SalesOrder,
   SalesOrderLine,
   SalesOrderLineShipment
-} from "../../types";
+} from "~/modules/sales/types";
+import { path } from "~/utils/path";
 
 type SalesOrderLineShipmentsProps = {
   salesOrder: SalesOrder;
@@ -69,7 +70,7 @@ export function SalesOrderLineShipments({
             </CardTitle>
           </CardHeader>
           <CardAction>
-            {permissions.has({ "inventory.shipments": "Create" }) &&
+            {permissions.has(Permissions.Inventory.Shipments.Create) &&
               hasShipments && (
                 <fetcher.Form
                   method="post"
@@ -155,7 +156,7 @@ export function SalesOrderLineShipments({
             </Table>
           ) : (
             <Empty className="pb-12">
-              {permissions.has({ "inventory.shipments": "Create" }) && (
+              {permissions.has(Permissions.Inventory.Shipments.Create) && (
                 <fetcher.Form
                   method="post"
                   action={path.to.newSalesOrderLineShipment(orderId, lineId)}

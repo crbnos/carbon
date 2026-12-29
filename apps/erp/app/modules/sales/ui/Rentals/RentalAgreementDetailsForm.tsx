@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import { useAutofillQuery, ValidatedForm } from "@carbon/form";
 import { ChoiceCardGroup } from "@carbon/react";
 import { getTestId } from "@carbon/testing";
@@ -26,7 +27,7 @@ import {
 } from "~/components/Form";
 import { SetupBody, SetupFooter, SetupSection } from "~/components/Setup";
 import { usePermissions } from "~/hooks";
-import { rentalAgreementValidator } from "../../sales.models";
+import { rentalAgreementValidator } from "~/modules/sales/sales.models";
 import RentalContactsEditor, {
   type RentalContactsValue
 } from "./RentalContactsEditor";
@@ -287,8 +288,8 @@ const RentalAgreementDetailsForm = ({
             isDisabled={
               isMissingEndDate ||
               (isEditing
-                ? !permissions.has({ "sales.rentalAgreements": "Edit" })
-                : !permissions.has({ "sales.rentalAgreements": "Create" }))
+                ? !permissions.has(Permissions.Sales.RentalAgreements.Edit)
+                : !permissions.has(Permissions.Sales.RentalAgreements.Create))
             }
           >
             <Trans>Next</Trans>

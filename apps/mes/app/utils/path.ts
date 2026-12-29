@@ -16,6 +16,12 @@ const file = `/file`;
 // operator chrome (sidebar, pin-in overlay, time-card warning).
 const display = "/display";
 
+/** A label download's path, with the label size asked for when there is one. */
+const labelDownload = (url: string, { labelSize }: { labelSize?: string }) =>
+  generatePath(
+    labelSize ? `${url}?${new URLSearchParams({ labelSize })}` : url
+  );
+
 /** Marks an operation link a traveler scan opened (`?scanned`). */
 export const TRAVELER_PARAM = "scanned";
 
@@ -105,6 +111,7 @@ export const path = {
     endIdleTimers: `${x}/idle-stop`,
     idleHeartbeat: `${x}/idle-heartbeat`,
     erpAccountSecurity: `${ERP_URL}/x/account/security`,
+    erpEmployeeAccounts: `${ERP_URL}/x/users/employees`,
     // The ERP's API routes, through the proxy (`x+/proxy.$.tsx`).
     erpApi: `${x}/proxy/api`,
     erpInspection: (id: string) => `${ERP_URL}/x/inspection/${id}`,
@@ -153,6 +160,14 @@ export const path = {
 
         return generatePath(url);
       },
+      pickingListLineLabelPdf: (
+        id: string,
+        options: { labelSize?: string } = {}
+      ) => labelDownload(`${file}/picking-list-line/${id}/label.pdf`, options),
+      pickingListLineLabelZpl: (
+        id: string,
+        options: { labelSize?: string } = {}
+      ) => labelDownload(`${file}/picking-list-line/${id}/label.zpl`, options),
       pickingListTravelersPdf: (
         id: string,
         { labelSize }: { labelSize?: string } = {}

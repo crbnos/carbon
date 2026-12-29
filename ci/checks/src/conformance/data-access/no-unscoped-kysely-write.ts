@@ -14,7 +14,7 @@ import { lineOf } from "../../sources/text";
 // RLS never applies to it — the `.where("companyId", …)` in the statement is
 // the ONLY thing between a caller and another tenant's rows. The ids these
 // statements key on usually come from the request body or the URL, and
-// `requirePermissions` proves the caller may act in THEIR company, nothing
+// `authorize` proves the caller may act in THEIR company, nothing
 // about the ids. The public API makes that worse: it auto-publishes every
 // `*.service.ts` export and hands a `db` parameter that same superuser client,
 // so a service that updates by `id` alone is a cross-tenant write reachable

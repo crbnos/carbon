@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { useRuleViolations } from "@carbon/ee/rules";
 import {
   Button,
@@ -25,10 +26,13 @@ import { DateTime, EmployeeAvatar } from "~/components";
 import { DocumentPageHeader } from "~/components/DocumentPage";
 import { ConfirmDelete } from "~/components/Modals";
 import { usePermissions, useRouteData } from "~/hooks";
+import { isWarehouseTransferLocked } from "~/modules/inventory/inventory.models";
+import type {
+  WarehouseTransfer,
+  WarehouseTransferLine
+} from "~/modules/inventory/types";
 import type { action as statusAction } from "~/routes/x+/warehouse-transfer+/$transferId.status";
 import { path } from "~/utils/path";
-import { isWarehouseTransferLocked } from "../../inventory.models";
-import type { WarehouseTransfer, WarehouseTransferLine } from "../../types";
 import WarehouseTransferStatus from "./WarehouseTransferStatus";
 
 const SHIPPABLE_STATUSES = ["To Ship", "To Ship and Receive"];
@@ -65,7 +69,9 @@ const WarehouseTransferHeader = () => {
   const status = warehouseTransfer.status;
   const isDraft = status === "Draft";
   const isLocked = isWarehouseTransferLocked(status);
-  const canUpdate = permissions.has({ "inventory.warehouseTransfers": "Edit" });
+  const canUpdate = permissions.has(
+    Permissions.Inventory.WarehouseTransfers.Edit
+  );
   const isChangingStatus = statusFetcher.state !== "idle";
   const pendingStatus = statusFetcher.formData?.get("status");
 
@@ -145,7 +151,9 @@ const WarehouseTransferHeader = () => {
               shortcut={MENU_ITEM_SHORTCUTS.delete}
               disabled={
                 isLocked ||
-                !permissions.has({ "inventory.warehouseTransfers": "Full" }) ||
+                !permissions.has(
+                  Permissions.Inventory.WarehouseTransfers.Full
+                ) ||
                 !permissions.is("employee")
               }
               destructive

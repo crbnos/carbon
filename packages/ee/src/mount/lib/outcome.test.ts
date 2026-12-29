@@ -8,11 +8,13 @@ import {
   describePublishForNotification,
   failPublishRecord,
   isFinalBatch,
+  MOUNT_CHANGE_PUBLISH_BATCH_SIZE,
+  MOUNT_CHANGE_PUBLISH_MAX_BATCHES,
   MOUNT_PUBLISH_MAX_BATCHES,
   type MountPublishRun,
   startPublishRecord
 } from "./outcome";
-import type { MountPublishSummary } from "./publish";
+import { MOUNT_PUBLISH_BATCH_SIZE, type MountPublishSummary } from "./publish";
 
 const RUN: MountPublishRun = {
   runId: "run_1",
@@ -142,6 +144,14 @@ describe("isFinalBatch", () => {
         MOUNT_PUBLISH_MAX_BATCHES - 1
       )
     ).toBe(true);
+  });
+
+  // Smaller batches let the NC loop in between them; they must not shrink
+  // how much a bulk import pushes before the run stops.
+  it("caps a change run at as many records as a press of Push", () => {
+    expect(
+      MOUNT_CHANGE_PUBLISH_BATCH_SIZE * MOUNT_CHANGE_PUBLISH_MAX_BATCHES
+    ).toBe(MOUNT_PUBLISH_BATCH_SIZE * MOUNT_PUBLISH_MAX_BATCHES);
   });
 });
 

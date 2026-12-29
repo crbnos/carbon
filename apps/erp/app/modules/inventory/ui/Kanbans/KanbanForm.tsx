@@ -40,11 +40,11 @@ import {
   UnitOfMeasure
 } from "~/components/Form";
 import { useUser } from "~/hooks";
-import type { MethodItemType } from "~/modules/shared/types";
 import {
   kanbanReplenishmentSystemTypes,
   kanbanValidator
-} from "../../inventory.models";
+} from "~/modules/inventory/inventory.models";
+import type { MethodItemType } from "~/modules/shared/types";
 
 type KanbanFormValues = z.infer<typeof kanbanValidator>;
 

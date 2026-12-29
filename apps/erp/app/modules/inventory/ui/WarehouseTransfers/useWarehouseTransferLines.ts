@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { useAction } from "@carbon/query";
 import { useCallback } from "react";
 import { usePermissions } from "~/hooks";
@@ -17,7 +18,8 @@ export default function useWarehouseTransferLines(
 
   const isEditable = ["Draft"].includes(warehouseTransfer.status);
   const canEdit =
-    isEditable && permissions.has({ "inventory.warehouseTransfers": "Edit" });
+    isEditable &&
+    permissions.has(Permissions.Inventory.WarehouseTransfers.Edit);
 
   const onCellEdit = useCallback(
     (id: string, value: any, field: string) => {

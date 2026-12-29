@@ -20,8 +20,8 @@ import { LuMoveDown, LuMoveUp, LuPencil, LuPlus } from "react-icons/lu";
 import { DateTime, EmployeeAvatar, Hyperlink } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
 import { useNonNettableStorageUnits } from "~/hooks/useNonNettableStorageUnits";
+import type { StockMovement } from "~/modules/inventory/types";
 import { path } from "~/utils/path";
-import type { StockMovement } from "../../types";
 
 type InventoryCountHistoryProps = {
   movements: StockMovement[];

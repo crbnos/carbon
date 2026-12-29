@@ -6,6 +6,7 @@
 // carrying the creator's full access, above the key's own grants.
 import { createHash } from "node:crypto";
 import { USER } from "@tests/helpers/company";
+import { callRoute } from "@tests/helpers/route";
 import { employeeSession } from "@tests/helpers/session";
 import { expect, test } from "@tests/helpers/test";
 import { action, loader } from "~/routes/_oauth+/authorize";
@@ -43,16 +44,14 @@ test("only a signed-in person with Edit on API keys reaches the OAuth consent", 
     })
     .execute();
   const post = async (headers: Record<string, string>) =>
-    action({
-      request: new Request(
-        "http://localhost/oauth/authorize?response_type=token",
-        {
-          method: "POST",
-          headers,
-          body: new URLSearchParams({ company_id: company.companyId })
-        }
-      )
-    } as never);
+    callRoute(
+      action,
+      new Request("http://localhost/oauth/authorize?response_type=token", {
+        method: "POST",
+        headers,
+        body: new URLSearchParams({ company_id: company.companyId })
+      })
+    );
 
   const withKey = { "carbon-key": rawKey };
   const refusal = {
@@ -60,11 +59,10 @@ test("only a signed-in person with Edit on API keys reaches the OAuth consent", 
     text: "Only a signed-in person can authorize an app"
   };
   const show = async () =>
-    loader({
-      request: new Request("http://localhost/oauth/authorize", {
-        headers: withKey
-      })
-    } as never);
+    callRoute(
+      loader,
+      new Request("http://localhost/oauth/authorize", { headers: withKey })
+    );
   const thrownBy = (run: Promise<unknown>) =>
     run.then(
       () => null,

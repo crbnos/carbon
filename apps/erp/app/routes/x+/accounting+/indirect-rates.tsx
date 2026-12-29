@@ -5,6 +5,7 @@
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { indirectRateEntryValidator } from "@carbon/ee/indirect-rates";
 import {
   getIndirectPools,
@@ -47,9 +48,10 @@ function parseFiscalYear(raw: string | null): number | null {
  * overlay. Every intent runs an operation, and the ee functions lock.
  */
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    "accounting.indirectRates": "View"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Accounting.IndirectRates.View
+  );
 
   const { fiscalYear: currentFiscalYear, startMonth } =
     await getCurrentFiscalYear(client, companyId);
@@ -206,7 +208,7 @@ export default function IndirectRatesRoute() {
         onFiscalYearChange={(value) => setParams({ fiscalYear: value })}
         canTrueUp={canTrueUp}
         action={path.to.indirectRates}
-        isDisabled={!permissions.has({ "accounting.indirectRates": "Edit" })}
+        isDisabled={!permissions.has(Permissions.Accounting.IndirectRates.Edit)}
       />
       <RecordOutlet />
     </VStack>

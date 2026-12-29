@@ -6,6 +6,7 @@ import { respond } from "@carbon/api/carbon.server";
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
@@ -31,9 +32,10 @@ import { path } from "~/utils/path";
  * reads nothing but the status.
  */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    "invoicing.reimbursements": "Edit"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Invoicing.Reimbursements.Edit
+  );
 
   const { reimbursementId } = params;
   if (!reimbursementId) throw new Error("Could not find reimbursementId");

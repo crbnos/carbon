@@ -5,6 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { storage } from "@carbon/files";
 import {
   Input,
@@ -63,9 +64,10 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId, api } = await authorize(request, {
-    "settings.purchasing": "View"
-  });
+  const { client, companyId, api } = await authorize(
+    request,
+    Permissions.Settings.Purchasing.View
+  );
 
   const [companySettings, apBillingAddress, defaultAttachmentsResult] =
     await Promise.all([

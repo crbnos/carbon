@@ -5,6 +5,7 @@
 import { assertIsPost, error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
@@ -22,12 +23,14 @@ import { path } from "~/utils/path";
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client: viewClient } = await authorize(request, {
-    "purchasing.rfqs": "View"
-  });
-  const { client, companyId, userId } = await authorize(request, {
-    "purchasing.rfqs": "Create"
-  });
+  const { client: viewClient } = await authorize(
+    request,
+    Permissions.Purchasing.Rfqs.View
+  );
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.Purchasing.Rfqs.Create
+  );
 
   const { rfqId } = params;
   if (!rfqId) {
@@ -57,7 +60,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     ...d,
     companyId,
     createdBy: userId,
-    customFields: setCustomFields(formData)
+    customFields: setCustomFields(formData, { isCreate: true })
   });
   if (insertLine.error) {
     throw redirect(

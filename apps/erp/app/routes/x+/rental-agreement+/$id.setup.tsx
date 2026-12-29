@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { Button, RecordOutlet, useDisclosure } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -27,9 +28,10 @@ import { path } from "~/utils/path";
 /** The setup wizard is for a Draft: once activated, an agreement is worked
  *  on from its page. */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    "sales.rentalAgreements": "Edit"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Sales.RentalAgreements.Edit
+  );
 
   const { id } = params;
   if (!id) throw new Error("Could not find id");
@@ -145,7 +147,7 @@ export default function RentalAgreementSetupRoute() {
                     isDisabled={
                       !hasLines ||
                       hasUnpricedUnit ||
-                      !permissions.has({ "sales.rentalAgreements": "Edit" })
+                      !permissions.has(Permissions.Sales.RentalAgreements.Edit)
                     }
                     onClick={activate.onOpen}
                   >

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   CreatableCombobox,
   DatePicker,
@@ -32,16 +33,16 @@ import {
   Submit
 } from "~/components/Form";
 import { usePermissions } from "~/hooks";
-import { useItems } from "~/stores/items";
-import type { ListItem } from "~/types";
-import { path } from "~/utils/path";
 import {
   issueValidator,
   nonConformanceApprovalRequirement,
   nonConformancePriority,
   nonConformanceSource
-} from "../../quality.models";
-import type { IssueWorkflow } from "../../types";
+} from "~/modules/quality/quality.models";
+import type { IssueWorkflow } from "~/modules/quality/types";
+import { useItems } from "~/stores/items";
+import type { ListItem } from "~/types";
+import { path } from "~/utils/path";
 import { getPriorityIcon, getSourceIcon } from "./IssueIcons";
 
 type IssueFormValues = z.infer<typeof issueValidator>;
@@ -260,8 +261,8 @@ const IssueForm = ({
           <Submit
             isDisabled={
               isEditing
-                ? !permissions.has({ "quality.issues": "Edit" })
-                : !permissions.has({ "quality.issues": "Create" })
+                ? !permissions.has(Permissions.Quality.Issues.Edit)
+                : !permissions.has(Permissions.Quality.Issues.Create)
             }
           >
             <Trans>Save</Trans>

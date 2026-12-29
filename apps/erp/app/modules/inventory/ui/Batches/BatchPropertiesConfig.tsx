@@ -56,12 +56,12 @@ import { useFetchers, useSubmit } from "react-router";
 import { DateTime, EmployeeAvatar } from "~/components";
 import { ConfiguratorDataTypeIcon } from "~/components/Configurator/Icons";
 import { ConfirmDelete } from "~/components/Modals";
+import { batchPropertyValidator } from "~/modules/inventory/inventory.models";
+import type { BatchProperty } from "~/modules/inventory/types";
 import { batchPropertyDataTypes } from "~/modules/items/items.models";
 import type { action as batchPropertyAction } from "~/routes/x+/inventory+/batch-property+/$itemId.property";
 import { path } from "~/utils/path";
 import { capitalize } from "~/utils/string";
-import { batchPropertyValidator } from "../../inventory.models";
-import type { BatchProperty } from "../../types";
 
 export default function BatchPropertiesConfig({
   itemId,

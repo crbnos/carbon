@@ -11,7 +11,10 @@ export type DocumentTypeDefinition = {
   builtInRenderer: "zpl" | "pdf" | null;
   defaultFormat: "zpl" | "pdf";
   description: string;
-  /** The page a user must be able to view to print it. Labels need none. */
+  /**
+   * The page a user must be able to view to print it: the page that owns the
+   * source document. The product, kanban and storage unit labels need none.
+   */
   viewPermission?: PageId;
 };
 
@@ -32,6 +35,19 @@ export const documentTypeRegistry = [
     builtInRenderer: "zpl" as const,
     defaultFormat: "zpl" as const,
     description: "Labels for tracked entities (serial/batch numbers)"
+  },
+  {
+    id: "pickLabel",
+    displayName: "Pick Label",
+    sourceDocuments: ["PickingListLine"],
+    builtInRenderer: "zpl" as const,
+    defaultFormat: "zpl" as const,
+    description:
+      "Labels for picked material: the job, the quantity picked and where it goes",
+    // The page that owns picking list lines, as the packing slip and the
+    // invoice name theirs: the print task reads as the service role. The other
+    // labels need none.
+    viewPermission: "inventory.pickingLists"
   },
   {
     id: "kanbanCard",

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
@@ -18,8 +19,8 @@ import { DateTime, Hyperlink, Table } from "~/components";
 import { ConfirmDelete } from "~/components/Modals";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions } from "~/hooks";
+import type { DepreciationRunListItem } from "~/modules/accounting/types";
 import { path } from "~/utils/path";
-import type { DepreciationRunListItem } from "../../types";
 import DepreciationRunStatus from "./DepreciationRunStatus";
 
 type DepreciationRunTableProps = {
@@ -100,7 +101,9 @@ const DepreciationRunTable = memo(
         <>
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.view}
-            disabled={!permissions.has({ "accounting.depreciation": "View" })}
+            disabled={
+              !permissions.has(Permissions.Accounting.Depreciation.View)
+            }
             onClick={() => navigate(path.to.depreciationRun(row.id))}
           >
             <MenuIcon icon={<LuEye />} />
@@ -109,7 +112,9 @@ const DepreciationRunTable = memo(
           {row.status === "Draft" && (
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.delete}
-              disabled={!permissions.has({ "accounting.depreciation": "Full" })}
+              disabled={
+                !permissions.has(Permissions.Accounting.Depreciation.Full)
+              }
               destructive
               onClick={() => {
                 setSelectedRun(row);

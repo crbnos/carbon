@@ -133,6 +133,7 @@ export async function action({ request }: ActionFunctionArgs) {
     }
 
     // Atomically consume the authorization code (delete-first prevents replay)
+    // oxlint-disable-next-line carbon/route-action-shape -- the OAuth server's own record, written before a company is known
     const oauthCode = await client
       .from("oauthCode")
       .delete()
@@ -218,6 +219,7 @@ export async function action({ request }: ActionFunctionArgs) {
       expiresAt: new Date(Date.now() + ACCESS_TOKEN_TTL_MS).toISOString()
     };
 
+    // oxlint-disable-next-line carbon/route-action-shape -- the OAuth server's own record, written before a company is known
     const tokenResult = await client.from("oauthToken").insert([tokenInsert]);
 
     if (tokenResult.error) {
@@ -272,6 +274,7 @@ export async function action({ request }: ActionFunctionArgs) {
     }
 
     if (isRefreshTokenIdle(refreshTokenData.expiresAt, Date.now())) {
+      // oxlint-disable-next-line carbon/route-action-shape -- the OAuth server's own record, written before a company is known
       await client.from("oauthToken").delete().eq("id", refreshTokenData.id);
       return jsonResponse(
         { error: "invalid_grant", error_description: "Refresh token expired" },
@@ -285,6 +288,7 @@ export async function action({ request }: ActionFunctionArgs) {
     const rawNewAccessToken = crypto.randomUUID();
     const rawNewRefreshToken = crypto.randomUUID();
 
+    // oxlint-disable-next-line carbon/route-action-shape -- the OAuth server's own record, written before a company is known
     const updateResult = await client
       .from("oauthToken")
       .update({

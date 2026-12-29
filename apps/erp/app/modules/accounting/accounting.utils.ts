@@ -4,6 +4,7 @@
 
 import { journalReference, type Database } from "@carbon/database";
 import type { PageGate } from "@carbon/database/access";
+import { Permissions } from "@carbon/database/access";
 import {
   ACCOUNT_DEFAULT_COLUMNS,
   ACCOUNT_TYPES,
@@ -53,6 +54,11 @@ import {
   today
 } from "@internationalized/date";
 import { z } from "zod";
+import {
+  journalLinesReadGate,
+  type macrsConventions,
+  type macrsPropertyClasses
+} from "~/modules/accounting/accounting.models";
 
 /**
  * Display figures for one depreciation-run line: the accumulated depreciation
@@ -153,19 +159,6 @@ export function acquisitionLines(
   });
   return lines;
 }
-
-export const macrsPropertyClasses = [
-  "3",
-  "5",
-  "7",
-  "10",
-  "15",
-  "20",
-  "27.5",
-  "39"
-] as const;
-
-export const macrsConventions = ["Half-Year", "Mid-Quarter"] as const;
 
 export type MacrsPropertyClass = (typeof macrsPropertyClasses)[number];
 export type MacrsConvention = (typeof macrsConventions)[number];
@@ -1206,7 +1199,6 @@ export function activationCutoverDates(
 }
 
 // -- Tax determination --
-// See .ai/specs/2026-10-16-multi-jurisdiction-tax.md ("Determination").
 
 export type LineTaxDecision = {
   taxCodeId: string | null;
@@ -1851,11 +1843,24 @@ export function fiscalYearPeriodDates(
 }
 
 /** `accounting.importChartOfAccounts`: the import also re-points the default accounts and the asset classes. */
-export const importChartOfAccountsPermission = {
-  "accounting.chartOfAccounts": "Edit",
-  "accounting.defaultAccounts": "Edit",
-  "accounting.assetClasses": "Edit"
-} satisfies PageGate;
+export const importChartOfAccountsPermission = Permissions.all(
+  Permissions.Accounting.ChartOfAccounts.Edit,
+  Permissions.Accounting.DefaultAccounts.Edit,
+  Permissions.Accounting.AssetClasses.Edit
+) satisfies PageGate;
+
+/** A drill-down link to an account's ledger drawer, made only by `ledgerPathFor`. */
+export type LedgerPath = ((accountId: string) => string) & {
+  readonly ledgerChecked: true;
+};
+
+/** The drill-down link, only for a person the ledger drawer lets in; a refused drawer would replace the report. */
+export function ledgerPathFor(
+  has: (gate: PageGate) => boolean,
+  to: (accountId: string) => string
+): LedgerPath | undefined {
+  return has(journalLinesReadGate) ? (to as LedgerPath) : undefined;
+}
 
 // Trial balance
 
@@ -2270,8 +2275,7 @@ export function mapTrialBalanceAccounts(
 
 // The two files of a chart of accounts import. The chart says which accounts
 // exist; the default accounts file says which of them each default role uses.
-// Pure: the route plans and applies the rows
-// (.ai/specs/implemented/2026-10-12-chart-of-accounts-import.md).
+// Pure: the route plans and applies the rows.
 
 /** The columns of the chart template, in order. */
 export const CHART_CSV_COLUMNS = [
@@ -2834,7 +2838,7 @@ function groupByAsset<T extends { leaseLineId: string }>(rows: T[]) {
 }
 
 /**
- * The lessee's lease balances as of `asOf` (spec §11). One row per leased
+ * The lessee's lease balances as of `asOf`. One row per leased
  * asset classified Operating or Finance whose lease has commenced by `asOf`
  * and that is still on the books: it has schedule months after `asOf`, or it
  * ends after `asOf` (`endedOn`). A Terminated or Purchased asset drops out on

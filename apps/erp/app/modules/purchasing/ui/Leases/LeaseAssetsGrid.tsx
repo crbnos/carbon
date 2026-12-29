@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import {
   Button,
@@ -46,8 +47,8 @@ import {
   useCellSave
 } from "~/components/Setup";
 import { useCurrencyDecimals, useDrawerItem, usePermissions } from "~/hooks";
+import { leaseLineValidator } from "~/modules/purchasing/purchasing.models";
 import { path } from "~/utils/path";
-import { leaseLineValidator } from "../../purchasing.models";
 import type { Lease, LeaseLine } from "./types";
 
 type AssetRow = {
@@ -78,10 +79,10 @@ const LeaseAssetsGrid = ({ lease, lines }: LeaseAssetsGridProps) => {
   const currencyDecimals = useCurrencyDecimals(currencyCode);
   const canEdit =
     lease.status === "Draft" &&
-    permissions.has({ "purchasing.leases": "Edit" });
+    permissions.has(Permissions.Purchasing.Leases.Edit);
   const canAdd =
     lease.status === "Draft" &&
-    permissions.has({ "purchasing.leases": "Create" });
+    permissions.has(Permissions.Purchasing.Leases.Create);
 
   const addAsset = useDisclosure();
   const deleting = useDrawerItem<AssetRow>();
@@ -192,7 +193,7 @@ const LeaseAssetsGrid = ({ lease, lines }: LeaseAssetsGridProps) => {
         destructive
         disabled={
           lease.status !== "Draft" ||
-          !permissions.has({ "purchasing.leases": "Full" })
+          !permissions.has(Permissions.Purchasing.Leases.Full)
         }
         onClick={() => openDeleting(row)}
       >

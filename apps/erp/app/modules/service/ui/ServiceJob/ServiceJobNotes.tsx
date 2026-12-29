@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import { RoundingMode, round } from "@carbon/database/precision";
 import {
   convertKbToString,
@@ -103,7 +104,8 @@ export function ServiceJobProblem({
   const { t } = useLingui();
   const permissions = usePermissions();
   const onUpdate = useUpdateServiceJobField(id);
-  const isReadOnly = isDisabled || !permissions.has({ "service.jobs": "Edit" });
+  const isReadOnly =
+    isDisabled || !permissions.has(Permissions.Service.Jobs.Edit);
   const [repairable, setRepairable] = useState(initialRepairable);
 
   return (
@@ -206,7 +208,7 @@ export function ServiceJobNotes({
         </CardTitle>
       </CardHeader>
       <CardContent>
-        {permissions.has({ "service.jobs": "Edit" }) && !isDisabled ? (
+        {permissions.has(Permissions.Service.Jobs.Edit) && !isDisabled ? (
           <Editor
             initialValue={(content ?? {}) as JSONContent}
             onUpload={onUploadImage}
@@ -280,7 +282,7 @@ export function ServiceJobFiles({
                 jobId={jobId}
                 files={resolvedFiles ?? []}
                 isReadOnly={
-                  !permissions.has({ "service.jobs": "Edit" }) || isDisabled
+                  !permissions.has(Permissions.Service.Jobs.Edit) || isDisabled
                 }
               />
             )}

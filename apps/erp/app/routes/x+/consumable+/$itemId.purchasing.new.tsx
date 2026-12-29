@@ -22,7 +22,8 @@ export async function action(args: ActionFunctionArgs) {
   const { api } = await authorize(args.request);
   const result = await api.items.createSupplierPart({
     ...supplierPart,
-    customFields: input.formData && setCustomFields(input.formData)
+    customFields:
+      input.formData && setCustomFields(input.formData, { isCreate: true })
   });
   // One supplier part per item and supplier: shown under the Supplier field.
   if (result.error?.category === "conflict") {

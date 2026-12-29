@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import type { ContractBillingBasis } from "@carbon/database/contract-schedule";
 import { round } from "@carbon/database/precision";
 import { useAutofillQuery, ValidatedForm } from "@carbon/form";
@@ -55,8 +56,6 @@ import {
 } from "~/hooks";
 import { usePlanGate } from "~/hooks/usePlanGate";
 import { useGovernmentContracting } from "~/modules/projects/ui/useGovernmentContracting";
-import { useItems } from "~/stores";
-import { path } from "~/utils/path";
 import {
   type contractBillingMethods,
   contractBillingMethodsFor,
@@ -66,7 +65,9 @@ import {
   contractRevenueTypes,
   customerContractLineValidator,
   isProjectBillingMethod
-} from "../../sales.models";
+} from "~/modules/sales/sales.models";
+import { useItems } from "~/stores";
+import { path } from "~/utils/path";
 import {
   ContractLineBillingFields,
   ProjectRevenueUpgrade,
@@ -131,7 +132,7 @@ const ContractLineForm = ({
   const [itemId, setItemId] = useState(initialValues.itemId ?? "");
   const [items] = useItems();
   // A project contract's CLIN may name a part (a prototype): its quantity is
-  // the units to deliver (spec section 10).
+  // the units to deliver.
   const isPartLine =
     billingBasis === "Project" &&
     items.find((item) => item.id === itemId)?.type === "Part";
@@ -208,7 +209,7 @@ const ContractLineForm = ({
   const billingMethodLabels = useBillingMethodLabels(billingBasis);
 
   // A billing line bills project work: no quantity, rate or schedule. The
-  // revenue methods follow the billing method (plan decision P6); Percent
+  // revenue methods follow the billing method; Percent
   // Complete on a Fixed line also needs a billing element. Every line of a
   // project contract is One-time at quantity 1: a Fixed Price line is its
   // price.
@@ -236,12 +237,12 @@ const ContractLineForm = ({
   const isDisabled =
     isLocked ||
     (isEditing
-      ? !permissions.has({ "sales.serviceContracts": "Edit" })
-      : !permissions.has({ "sales.serviceContracts": "Create" }));
+      ? !permissions.has(Permissions.Sales.ServiceContracts.Edit)
+      : !permissions.has(Permissions.Sales.ServiceContracts.Create));
   const canDelete =
     isEditing &&
     !isLocked &&
-    permissions.has({ "sales.serviceContracts": "Full" });
+    permissions.has(Permissions.Sales.ServiceContracts.Full);
 
   // A non-taxable item takes no tax.
   const itemAutofill = useAutofillQuery({

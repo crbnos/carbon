@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Checkbox,
   MENU_ITEM_SHORTCUTS,
@@ -20,8 +21,8 @@ import { Enumerable } from "~/components/Enumerable";
 import { ConfirmDelete } from "~/components/Modals";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions, useUrlParams } from "~/hooks";
+import type { RequiredAction } from "~/modules/quality/types";
 import { path } from "~/utils/path";
-import type { RequiredAction } from "../../types";
 
 type RequiredActionsTableProps = {
   data: RequiredAction[];
@@ -86,7 +87,7 @@ const RequiredActionsTable = memo(
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.delete}
               destructive
-              disabled={!permissions.has({ "quality.actionTypes": "Full" })}
+              disabled={!permissions.has(Permissions.Quality.ActionTypes.Full)}
               onClick={() => {
                 flushSync(() => {
                   setSelectedRequiredAction(row);
@@ -111,7 +112,7 @@ const RequiredActionsTable = memo(
           columns={columns}
           count={count}
           primaryAction={
-            permissions.has({ "quality.actionTypes": "Create" }) && (
+            permissions.has(Permissions.Quality.ActionTypes.Create) && (
               <New
                 label={t`Required Action`}
                 to={`${path.to.newRequiredAction}?${params.toString()}`}

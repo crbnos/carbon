@@ -129,6 +129,8 @@ import {
   PrintButton
 } from "#/components";
 import { MethodItemTypeIcon } from "#/components/Icons";
+import ItemThumbnail from "#/components/ItemThumbnail";
+import { MesAppBar } from "#/components/MesAppBar";
 import { ReworkBadge } from "#/components/ReworkBadge";
 import { UnitHoldBanner } from "#/components/UnitHoldBanner";
 import { useDateFormatter, useUrlParams, useUser } from "#/hooks";
@@ -177,8 +179,6 @@ import {
   shownRecordIndex,
   isSerialEntityIncompleteForOperation
 } from "#/utils/workUnit";
-import ItemThumbnail from "../ItemThumbnail";
-import { MesAppBar } from "../MesAppBar";
 import { BatchCompleteModal } from "./components/BatchCompleteModal";
 import { BatchOverview } from "./components/BatchOverview";
 import { OperationChat, useOperationNotes } from "./components/Chat";

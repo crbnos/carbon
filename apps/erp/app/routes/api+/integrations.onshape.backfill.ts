@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import {
   getOnshapeIntegration,
   isOnshapeAssetSyncOn
@@ -27,9 +28,10 @@ export const config = {
  * company has turned Onshape asset sync on.
  */
 export async function action({ request }: ActionFunctionArgs) {
-  const { client, companyId, userId } = await authorize(request, {
-    "settings.integrations": "Edit"
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.Settings.Integrations.Edit
+  );
 
   const integration = await getOnshapeIntegration(client, companyId);
 

@@ -6,7 +6,7 @@ import { BsExclamationSquareFill } from "react-icons/bs";
 import { HighPriorityIcon } from "~/assets/icons/HighPriorityIcon";
 import { LowPriorityIcon } from "~/assets/icons/LowPriorityIcon";
 import { MediumPriorityIcon } from "~/assets/icons/MediumPriorityIcon";
-import type { maintenanceDispatchPriority } from "../../resources.models";
+import type { maintenanceDispatchPriority } from "~/modules/resources/resources.models";
 
 type MaintenancePriorityProps = {
   priority?: (typeof maintenanceDispatchPriority)[number] | null;

@@ -6,6 +6,7 @@ import { respond } from "@carbon/api/carbon.server";
 import { assertIsPost, error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { requireFeature } from "@carbon/ee/plan.server";
 import { stopWorkValidator } from "@carbon/ee/project-control";
 import { validator } from "@carbon/form";
@@ -25,9 +26,10 @@ const logger = getLogger("erp", "project-stop-work");
  */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { api, client, companyId } = await authorize(request, {
-    "projects.projects": "Edit"
-  });
+  const { api, companyId } = await authorize(
+    request,
+    Permissions.Projects.Projects.Edit
+  );
 
   const { projectId } = params;
   if (!projectId) throw new Error("Could not find projectId");
@@ -39,7 +41,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
   if (intent === "stop") {
     await requireFeature({
       request,
-      client,
       companyId,
       redirectTo: back,
       feature: "GOVERNMENT_CONTRACTING"

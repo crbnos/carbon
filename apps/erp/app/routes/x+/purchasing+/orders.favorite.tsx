@@ -5,6 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
@@ -12,9 +13,10 @@ import { updatePurchaseOrderFavorite } from "~/modules/purchasing/purchasing.ser
 import { favoriteSchema } from "~/types/validators";
 
 export async function action({ request }: ActionFunctionArgs) {
-  const { client, userId } = await authorize(request, {
-    "purchasing.purchaseOrders": "View"
-  });
+  const { client, userId } = await authorize(
+    request,
+    Permissions.Purchasing.PurchaseOrders.View
+  );
 
   const validation = await validator(favoriteSchema).validate(
     await request.formData()

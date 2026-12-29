@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { RecordOutlet } from "@carbon/react";
 import { msg } from "@lingui/core/macro";
 import type { LoaderFunctionArgs } from "react-router";
@@ -19,7 +20,7 @@ export const meta = moduleMeta("Assembly");
  * children gate themselves.
  */
 export async function loader({ request }: LoaderFunctionArgs) {
-  await authorize(request, { "production.assemblies": "View" });
+  await authorize(request, Permissions.Production.Assemblies.View);
 
   return null;
 }

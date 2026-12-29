@@ -9,7 +9,6 @@
 // the feature can still save its documents.
 //
 // Reached only through `@carbon/ee/project-control.server` (`./server.ts`).
-// Plan: .ai/plans/2026-10-09-government-contracting-phase-5c.md (Task 8, C2–C5)
 
 import type { Database } from "@carbon/database";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
@@ -60,8 +59,8 @@ import {
 const OK: BudgetCheckResult = { status: "ok", overruns: [] };
 
 /**
- * Checks each charge against the budget of its nearest budgeted element
- * (C2–C4). The element's committed cost (open PO lines and the open
+ * Checks each charge against the budget of its nearest budgeted element.
+ * The element's committed cost (open PO lines and the open
  * planning group supply pegged to the project) and actual cost (ledger rows
  * without Burden) cover its whole subtree. The reads are 5 queries over all
  * the charged projects. The `db` client bypasses RLS, so
@@ -73,13 +72,12 @@ const OK: BudgetCheckResult = { status: "ok", overruns: [] };
  */
 export async function checkBudgetAvailability(
   db: Kysely<KyselyDatabase>,
-  client: SupabaseClient<Database>,
   input: BudgetCheckInput
 ): Promise<BudgetCheckResult> {
   const { companyId, source } = input;
   if (input.charges.length === 0) return OK;
   if (
-    !(await companyHasFeature(client, companyId, {
+    !(await companyHasFeature(companyId, {
       feature: "GOVERNMENT_CONTRACTING"
     }))
   ) {
@@ -326,7 +324,7 @@ export async function formatBudgetCheckMessage(
 }
 
 /**
- * The budget check of a saved timesheet entry (C4). The amount is hours × the
+ * The budget check of a saved timesheet entry. The amount is hours × the
  * labor category's cost rate on the entry date: the rate with the latest
  * `effectiveFrom` on or before it, the rule `post-timesheet` posts with. A
  * timesheet is never refused: the status is "ok" or "warn". `notices` are
@@ -335,7 +333,6 @@ export async function formatBudgetCheckMessage(
  */
 export async function checkTimesheetBudget(
   db: Kysely<KyselyDatabase>,
-  client: SupabaseClient<Database>,
   input: {
     companyId: string;
     projectId: string;
@@ -357,7 +354,7 @@ export async function checkTimesheetBudget(
     .orderBy("effectiveFrom", "desc")
     .limit(1)
     .executeTakeFirst();
-  const result = await checkBudgetAvailability(db, client, {
+  const result = await checkBudgetAvailability(db, {
     companyId: input.companyId,
     source: "timesheet",
     charges: [
@@ -449,12 +446,12 @@ function controlAccountAbove(
 }
 
 /**
- * The earned value of one project at `periodEnd` (C6–C10). A work package is
- * an element with a technique whose nearest ancestor is a control account
- * (C7). BAC and the dates come from the baseline; the technique, the percent,
+ * The earned value of one project at `periodEnd`. A work package is
+ * an element with a technique whose nearest ancestor is a control account.
+ * BAC and the dates come from the baseline; the technique, the percent,
  * the base element and the state come from the live element. ACWP is the
  * direct cost of the work package's subtree: element budgets are direct
- * budgets (C3), so burden stays out of ACWP and CPI. `acwpByElement` keeps
+ * budgets, so burden stays out of ACWP and CPI. `acwpByElement` keeps
  * every element of cost, burden included. Apportioned work packages are
  * computed last, from their base element's BCWP.
  */
@@ -617,11 +614,10 @@ export function computeProjectEarnedValue(
  */
 export async function getEarnedValue(
   db: Kysely<KyselyDatabase>,
-  client: SupabaseClient<Database>,
   args: { companyId: string; projectId: string; asOf: string }
 ): Promise<({ gated: false } & ProjectEarnedValue) | { gated: true }> {
   const { companyId, projectId, asOf } = args;
-  if (!(await companyHasFeature(client, companyId, { feature: FEATURE }))) {
+  if (!(await companyHasFeature(companyId, { feature: FEATURE }))) {
     return { gated: true };
   }
   const [packages, acwp] = await Promise.all([
@@ -710,7 +706,7 @@ export async function getEarnedValueSnapshots(
 }
 
 /**
- * Writes the earned value snapshot of a Locked period (C13): one
+ * Writes the earned value snapshot of a Locked period: one
  * `earnedValuePeriod` row per work package of every Released, On Hold or
  * Technically Complete project, cumulative to the period end. A rerun
  * replaces the period's rows. The freeze trigger refuses any write once the
@@ -719,7 +715,6 @@ export async function getEarnedValueSnapshots(
  */
 export async function closeEarnedValuePeriod(
   db: Kysely<KyselyDatabase>,
-  client: SupabaseClient<Database>,
   args: { companyId: string; userId: string; accountingPeriodId: string }
 ): Promise<
   | {
@@ -729,7 +724,7 @@ export async function closeEarnedValuePeriod(
   | { data: null; error: { message: string } }
 > {
   const { companyId, userId, accountingPeriodId } = args;
-  await requireEntitlement(client, companyId, FEATURE);
+  await requireEntitlement(companyId, FEATURE);
 
   const period = await loadRatePeriod(db, { companyId, accountingPeriodId });
   if (period.period.closeStatus === "Closed") {
@@ -833,7 +828,7 @@ export async function updateProjectControlSettings(
     userId: string;
   }
 ) {
-  await requireEntitlement(client, input.companyId, FEATURE);
+  await requireEntitlement(input.companyId, FEATURE);
   return client
     .from("project")
     .update({
@@ -862,7 +857,7 @@ export async function updateElementEarnedValue(
   }
 ) {
   const { companyId, userId } = input;
-  await requireEntitlement(client, companyId, FEATURE);
+  await requireEntitlement(companyId, FEATURE);
 
   const element = await client
     .from("projectElement")
@@ -966,14 +961,13 @@ export const ACWP_EXPORT_FIELDS = [
 ];
 
 /**
- * The period-closed ACWP for Cobra (C15): one row per charge number × element
+ * The period-closed ACWP for Cobra: one row per charge number × element
  * of cost with a non-zero amount, in hours (Labor rows only) and dollars,
  * marked Direct or Burden. The projects are the Direct cost objective ones,
  * or only `projectId` when it is set. Refuses unless the period is Closed.
  */
 export async function buildAcwpExport(
   db: Kysely<KyselyDatabase>,
-  client: SupabaseClient<Database>,
   args: { companyId: string; accountingPeriodId: string; projectId?: string }
 ): Promise<
   | {
@@ -988,7 +982,7 @@ export async function buildAcwpExport(
   | { data: null; error: { message: string } }
 > {
   const { companyId, accountingPeriodId, projectId } = args;
-  await requireEntitlement(client, companyId, FEATURE);
+  await requireEntitlement(companyId, FEATURE);
 
   const period = await loadRatePeriod(db, { companyId, accountingPeriodId });
   if (period.period.closeStatus !== "Closed") {
@@ -1096,7 +1090,7 @@ export async function stopWork(
   }
 ) {
   const { companyId, userId, projectId, orderDate } = args;
-  await requireEntitlement(client, companyId, FEATURE);
+  await requireEntitlement(companyId, FEATURE);
 
   const project = await client
     .from("project")

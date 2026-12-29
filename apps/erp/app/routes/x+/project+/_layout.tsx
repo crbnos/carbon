@@ -6,6 +6,7 @@ import { authorize } from "@carbon/auth/auth.server";
 import { RecordOutlet } from "@carbon/react";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 
+import { Permissions } from "@carbon/database/access";
 import { projectsSidebarCounts } from "~/modules/projects/projects.service";
 import type { Handle } from "~/utils/handle";
 
@@ -23,9 +24,10 @@ export const meta: MetaFunction = () => {
 export const handle: Handle = {};
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId, permissions } = await authorize(request, {
-    "projects.projects": "View"
-  });
+  const { client, companyId, permissions } = await authorize(
+    request,
+    Permissions.Projects.Projects.View
+  );
   return projectsSidebarCounts(client, { companyId, permissions });
 }
 

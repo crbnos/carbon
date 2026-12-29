@@ -6,7 +6,6 @@ import type { ExpandedClaims } from "@carbon/database/access";
 import {
   batchCandidates,
   buildCatalogOverlay,
-  type CustomFieldDef,
   createWorkflowCatalog,
   eventGate,
   executorFor,
@@ -25,7 +24,10 @@ import {
   type WorkflowDefinition,
   type WorkflowNode
 } from "@carbon/ee/workflows";
-import { workflowsEnabledForCompany } from "@carbon/ee/workflows.server";
+import {
+  readWorkflowCustomFields,
+  workflowsEnabledForCompany
+} from "@carbon/ee/workflows.server";
 import { NotificationEvent } from "@carbon/notifications";
 import { datetime } from "@carbon/utils/datetime";
 import { NonRetriableError } from "inngest";
@@ -39,7 +41,12 @@ import {
   type RunLedger,
   settleStep
 } from "./ledger";
-import { createEntityLoader, type EntityCache, triggerOutputs } from "./loader";
+import {
+  createEntityLoader,
+  type EntityCache,
+  invalidateActionRecord,
+  triggerOutputs
+} from "./loader";
 import { claimRun, finishRun, loadRunContext, type RunContext } from "./log";
 import { getOwnerClient, ownerRefusal, readOwnerPermissions } from "./owner";
 import {
@@ -257,6 +264,7 @@ async function recordStep(
 
   await ledger.settleStep({
     stepRunId: claim.stepRunId,
+    nodeType: node.type,
     status: result.status,
     statusReason:
       result.status === "Skipped"
@@ -528,21 +536,10 @@ export async function executeWorkflowRun(params: {
   // transient read failure retries without redoing the run claim above.
   const customFields = await step.run("custom-fields", async () => {
     const client = await getOwnerClient(payload.ownerId, payload.runId);
-    const { data, error } = await client
-      .from("customField")
-      .select("table, id, name, dataTypeId, listOptions, active")
-      .eq("companyId", payload.companyId)
-      .eq("active", true);
-    // A refused read is an empty set under RLS, not an error, so an error here is transient
-    // and worth the retry — swallowing it would silently run against the shipped catalog.
-    if (error)
-      throw new Error(`Could not read custom fields: ${error.message}`);
-    return data ?? [];
+    return readWorkflowCustomFields(client, payload.companyId);
   });
 
-  const catalog = createWorkflowCatalog(
-    buildCatalogOverlay(customFields as CustomFieldDef[])
-  );
+  const catalog = createWorkflowCatalog(buildCatalogOverlay(customFields));
 
   const ledger = createDatabaseLedger(getJobDatabaseClient(), {
     runId: payload.runId,
@@ -652,6 +649,7 @@ export async function walkWorkflow(params: {
       if (!claim.claimed) return null;
       await ledger.settleStep({
         stepRunId: claim.stepRunId,
+        nodeType: trigger.type,
         status: "Succeeded",
         output: outputs[trigger.id] ?? {},
         startedAt: claimedAt
@@ -711,7 +709,11 @@ export async function walkWorkflow(params: {
       failed = true;
       if (firstError === null && outcome.error) firstError = outcome.error;
     }
-    if (outcome.outputs !== null) outputs[nodeId] = outcome.outputs;
+    if (outcome.outputs !== null) {
+      if (node.type === "action")
+        invalidateActionRecord(cache, outcome.outputs.record);
+      outputs[nodeId] = outcome.outputs;
+    }
     advance(state, definition, nodeId, outcome.handle);
   }
 

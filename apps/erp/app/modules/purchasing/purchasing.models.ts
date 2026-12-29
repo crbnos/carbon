@@ -4,6 +4,7 @@
 
 import type { Database, WeekStartDay } from "@carbon/database";
 import type { PageGate } from "@carbon/database/access";
+import { Permissions } from "@carbon/database/access";
 import {
   purchaseOrderStatus,
   purchaseReturnOrderStatus,
@@ -30,6 +31,7 @@ import {
   isValidSwiftBic
 } from "@carbon/utils/bank";
 import { colorNames } from "@carbon/utils/color";
+import { dateYearRangeMessage, isDateInYearRange } from "@carbon/utils/date";
 import { startOfPlanningWeek } from "@carbon/utils/datetime";
 import { addMonths } from "@carbon/utils/lease-math";
 import { groupBy } from "@carbon/utils/object";
@@ -53,14 +55,6 @@ import {
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 import {
-  address,
-  contact,
-  contactEmailRequiredMessage,
-  contactNameOrEmailMessage,
-  hasContactEmail,
-  hasContactNameOrEmail
-} from "~/types/validators";
-import {
   FORCE_DELETE_MIN_REASON_LENGTH,
   forceDeleteApprovalRefusal,
   forceDeleteWithdrawRefusal,
@@ -68,7 +62,15 @@ import {
   isForceDeleteConfirmed,
   itemType,
   taxExemptionReasons
-} from "../shared/shared.models";
+} from "~/modules/shared/shared.models";
+import {
+  address,
+  contact,
+  contactEmailRequiredMessage,
+  contactNameOrEmailMessage,
+  hasContactEmail,
+  hasContactNameOrEmail
+} from "~/types/validators";
 
 /**
  * Each KPI names the pages it reads, so the dashboard shows only what the person may see.
@@ -77,27 +79,27 @@ export const KPIs = [
   {
     key: "supplierQuoteCount",
     label: "Supplier Quotes",
-    gate: { "purchasing.supplierQuotes": "View" }
+    gate: Permissions.Purchasing.SupplierQuotes.View
   },
   {
     key: "purchaseOrderCount",
     label: "Purchase Orders",
-    gate: { "purchasing.purchaseOrders": "View" }
+    gate: Permissions.Purchasing.PurchaseOrders.View
   },
   {
     key: "purchaseInvoiceCount",
     label: "Purchase Invoices",
-    gate: { "invoicing.purchaseInvoices": "View" }
+    gate: Permissions.Invoicing.PurchaseInvoices.View
   },
   {
     key: "purchaseOrderAmount",
     label: "Purchase Order Amount",
-    gate: { "purchasing.purchaseOrders": "View" }
+    gate: Permissions.Purchasing.PurchaseOrders.View
   },
   {
     key: "purchaseInvoiceAmount",
     label: "Purchase Invoice Amount",
-    gate: { "invoicing.purchaseInvoices": "View" }
+    gate: Permissions.Invoicing.PurchaseInvoices.View
   }
   // {
   //   key: "turnaroundTime",
@@ -2483,8 +2485,7 @@ export const purchaseReturnOrderCreditValidator = z.object({
 });
 
 // -- Leases (lessee, ASC 842) -------------------------------------------------
-// Spec: `.ai/specs/implemented/2026-10-11-lessee-leases.md`. Every enum value comes from
-// these arrays — the DB enums of the same name.
+// Every enum value comes from these arrays — the DB enums of the same name.
 
 export const leaseStatuses = [
   "Draft",
@@ -2545,11 +2546,18 @@ const leaseDate = (required: string) =>
   z
     .string()
     .min(1, { message: required })
-    .refine(isIsoDate, { message: INVALID_DATE });
+    .refine(isIsoDate, { message: INVALID_DATE })
+    .refine(isDateInYearRange, { message: dateYearRangeMessage });
 
 /** An optional lease date: a cleared DatePicker posts "". */
 const optionalLeaseDate = () =>
-  zfd.text(z.string().refine(isIsoDate, { message: INVALID_DATE }).optional());
+  zfd.text(
+    z
+      .string()
+      .refine(isIsoDate, { message: INVALID_DATE })
+      .refine(isDateInYearRange, { message: dateYearRangeMessage })
+      .optional()
+  );
 
 /** How long a lease runs, as the Details step asks it (the AR contract's
  *  Duration): N months from commencement, open-ended, or a custom end date.
@@ -3067,10 +3075,10 @@ export function purchaseOrderStatusAfterReversal(
 }
 
 /** `purchasing.finalizePurchasingRfqAndNotify`: the posting writes the supplier quotes as the system. */
-export const finalizePurchasingRfqAndNotifyPermission = {
-  "purchasing.rfqs": "Edit",
-  "purchasing.supplierQuotes": "Create"
-} satisfies PageGate;
+export const finalizePurchasingRfqAndNotifyPermission = Permissions.all(
+  Permissions.Purchasing.Rfqs.Edit,
+  Permissions.Purchasing.SupplierQuotes.Create
+) satisfies PageGate;
 
 /** A purchase requisition: anyone asks purchasing to buy a quantity of a part. */
 export const purchaseRequisitionValidator = z.object({

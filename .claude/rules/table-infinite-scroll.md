@@ -61,7 +61,7 @@ Applies when you write or change an ERP list: its loader, its service query, its
 ## Enforced by a check
 
 - `list-select-covers-columns` — every `accessorKey`, sort and id column is in the list's `*_LIST_COLUMNS`.
-- `no-raw-or-search` — search text goes into `.or()` only through `searchFilter`.
+- `carbon/no-raw-or-search` — search text goes into `.or()` only through `searchFilter`.
 
 ## Copy from
 
@@ -84,4 +84,3 @@ Applies when you write or change an ERP list: its loader, its service query, its
 - Tests: `cd apps/erp && pnpm exec vitest list app/components/Table app/utils/cursor app/utils/query app/utils/table-jobs`; `packages/jobs/src/table-jobs/`; `tests/integration/purchasing/deep-list-search.test.ts`.
 - `.claude/rules/table-csv-export.md` — the export.
 - `.claude/rules/realtime-system.md` — revalidation of loaded pages.
-- `.ai/specs/2026-10-13-infinite-scroll-tables.md`

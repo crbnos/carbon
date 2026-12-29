@@ -5,7 +5,7 @@
 import { Status } from "@carbon/react";
 import { PROJECT_STATUS_COLOR_MAP } from "@carbon/utils/status-colors";
 import { useLingui } from "@lingui/react/macro";
-import type { ProjectStatus as ProjectStatusType } from "../../projects.models";
+import type { ProjectStatus as ProjectStatusType } from "~/modules/projects/projects.models";
 
 type ProjectStatusProps = {
   status?: ProjectStatusType | null;

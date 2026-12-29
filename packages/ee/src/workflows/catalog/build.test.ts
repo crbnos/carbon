@@ -2,6 +2,7 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+import { Permissions } from "@carbon/database/access";
 import swaggerDocsSchema from "@carbon/database/swagger-docs-schema";
 import { describe, expect, it } from "vitest";
 import type { EventPermission } from "../definition/catalog";
@@ -30,6 +31,8 @@ const schema: SwaggerSchema = {
     order: {
       properties: {
         id: text,
+        orderId: text,
+        jobReadableId: text,
         status: { enum: ["Draft", "Sent"], type: "string" },
         supplierId: text,
         buyerId: {
@@ -117,6 +120,12 @@ describe("buildCatalog — labels", () => {
     // supplierId is in `watch` with label "supplier"
     expect(built.labels["entity.order.supplierId"]).toBe("Supplier");
     expect(built.labels["entity.order.status"]).toBe("Status");
+  });
+
+  // "Order" alone reads as the order record, not its number.
+  it("names a record's own number after the record, with ID", () => {
+    expect(built.labels["entity.order.orderId"]).toBe("Order ID");
+    expect(built.labels["entity.order.jobReadableId"]).toBe("Job ID");
   });
 });
 
@@ -286,7 +295,7 @@ describe("validateCatalogInputs", () => {
       {
         notify: {
           label: "Notify",
-          permission: { "users.accounts": "View" },
+          permission: Permissions.Users.Accounts.View,
           call: "notify",
           inputs: {
             payload: { type: recordType, required: true, label: "Payload" }
@@ -300,7 +309,7 @@ describe("validateCatalogInputs", () => {
       {
         "integration.x.y": {
           label: "X: Y",
-          permission: { "workflows.workflows": "Edit" },
+          permission: Permissions.Workflows.Workflows.Edit,
           // A LIST of objects is refused for the same reason a single one is.
           inputs: {
             rows: {
@@ -385,7 +394,7 @@ describe("validateCatalogInputs", () => {
       {
         "order.archive": {
           label: "Archive an order",
-          permission: { "purchasing.purchaseOrders": "Edit" },
+          permission: Permissions.Purchasing.PurchaseOrders.Edit,
           call: "purchasing_archiveOrder",
           inputs: {
             score: {
@@ -414,7 +423,7 @@ describe("validateCatalogInputs", () => {
       {
         "order.archive": {
           label: "Archive an order",
-          permission: { "purchasing.purchaseOrders": "Edit" },
+          permission: Permissions.Purchasing.PurchaseOrders.Edit,
           call: "purchasing_archiveOrder",
           inputs: {
             channels: input as unknown as ActionInputLike
@@ -484,7 +493,7 @@ describe("validateCatalogInputs", () => {
       {
         "order.archive": {
           label: "Archive an order",
-          permission: { "purchasing.purchaseOrders": "Edit" },
+          permission: Permissions.Purchasing.PurchaseOrders.Edit,
           call: "purchasing_archiveOrder",
           inputs: {
             method: {
@@ -608,7 +617,9 @@ describe("buildCatalog — actions and operations", () => {
       of: "person"
     });
     expect(action.update).toEqual({ entity: "order" });
-    expect(action.permission).toEqual({ "purchasing.purchaseOrders": "Edit" });
+    expect(action.permission).toEqual(
+      Permissions.Purchasing.PurchaseOrders.Edit
+    );
     expect(built.labels["order.update"]).toBe("Update an order");
   });
 
@@ -625,7 +636,7 @@ describe("buildCatalog — actions and operations", () => {
         {
           "order.update": {
             label: "Update an order by hand",
-            permission: { "purchasing.purchaseOrders": "Edit" },
+            permission: Permissions.Purchasing.PurchaseOrders.Edit,
             inputs: {},
             outputs: {},
             batchable: false,
@@ -646,7 +657,7 @@ describe("buildCatalog — actions and operations", () => {
       {
         "order.archive": {
           label: "Archive an order",
-          permission: { "purchasing.purchaseOrders": "Edit" },
+          permission: Permissions.Purchasing.PurchaseOrders.Edit,
           inputs: {},
           outputs: {},
           batchable: false

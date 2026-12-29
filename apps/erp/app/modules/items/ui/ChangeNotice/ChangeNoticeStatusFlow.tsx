@@ -4,8 +4,8 @@
 
 import { cn, Menubar } from "@carbon/react";
 import { LuCheck, LuCircle, LuCircleDot } from "react-icons/lu";
-import { changeNoticeStageFlow } from "../../items.models";
-import type { ChangeNoticeStatus } from "../../types";
+import { changeNoticeStageFlow } from "~/modules/items/items.models";
+import type { ChangeNoticeStatus } from "~/modules/items/types";
 
 /**
  * The change-order stage flow, mirroring the sales OpportunityState bar: one

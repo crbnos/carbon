@@ -35,8 +35,11 @@ import { ConfirmDelete } from "~/components/Modals";
 import { NewPlacementContext } from "~/components/New";
 import { useUrlParams } from "~/hooks";
 
+import type {
+  Attribute,
+  AttributeCategoryDetailType
+} from "~/modules/people/types";
 import { path } from "~/utils/path";
-import type { Attribute, AttributeCategoryDetailType } from "../../types";
 
 type AttributeCategoryDetailProps = {
   attributeCategory: AttributeCategoryDetailType;

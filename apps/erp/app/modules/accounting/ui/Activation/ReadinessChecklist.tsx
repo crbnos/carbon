@@ -22,6 +22,8 @@ import { plural } from "@lingui/core/macro";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { type ComponentProps, useMemo } from "react";
 import { Link } from "react-router";
+import { useAccountDefaultGroups } from "~/modules/accounting/ui/AccountDefaults";
+import { JournalEntryStatus } from "~/modules/accounting/ui/JournalEntries";
 import { ReceiptStatus } from "~/modules/inventory/ui/Receipts";
 import { ShipmentStatus } from "~/modules/inventory/ui/Shipments";
 import { MemoStatus } from "~/modules/invoicing/ui/Memo";
@@ -30,8 +32,6 @@ import { PurchaseInvoicingStatus } from "~/modules/invoicing/ui/PurchaseInvoice"
 import SalesInvoiceStatus from "~/modules/invoicing/ui/SalesInvoice/SalesInvoiceStatus";
 import { JobStatus } from "~/modules/production/ui/Jobs";
 import { path } from "~/utils/path";
-import { useAccountDefaultGroups } from "../AccountDefaults";
-import { JournalEntryStatus } from "../JournalEntries";
 
 /** Where a blocker lives, when it has a page of its own. */
 function itemPath(item: ActivationCheckItem): string | null {

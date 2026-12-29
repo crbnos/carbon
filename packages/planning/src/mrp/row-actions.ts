@@ -123,6 +123,8 @@ export type DeriveRowActionsInput = {
   /** What the row's segment takes from common stock, per period. */
   draws: { periodId: string; quantity: number }[];
   toleranceDays: number;
+  /** `companySettings.reschedulePullInLimitDays`: null is no limit. */
+  pullInLimitDays?: number | null;
   todayDate: string;
   /**
    * MRP v2: the row as the engine sized it with planned orders. When set it
@@ -281,6 +283,7 @@ function rpcRowSizing(
     policy: planningPolicyRowOf(row),
     preferredSupplierId: (row as RpcPlanningRow).preferredSupplierId ?? null,
     toleranceDays: input.toleranceDays,
+    pullInLimitDays: input.pullInLimitDays,
     todayDate: input.todayDate
   });
   return { changeActions, merged: newSupply };

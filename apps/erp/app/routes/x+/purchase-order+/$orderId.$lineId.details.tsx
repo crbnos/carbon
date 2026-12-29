@@ -6,6 +6,7 @@ import { dataOrThrow, respond } from "@carbon/api/carbon.server";
 import { assertIsPost, error, notFound } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import { type JSONContent, RecordOutlet } from "@carbon/react";
@@ -43,7 +44,7 @@ const logger = getLogger("erp", "purchase-order-line-details");
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { client, companyId, api } = await authorize(
     request,
-    { "purchasing.purchaseOrders": "View" },
+    Permissions.Purchasing.PurchaseOrders.View,
     { bypassRls: true }
   );
 
@@ -97,9 +98,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
   if (!orderId) throw new Error("Could not find orderId");
   if (!lineId) throw new Error("Could not find lineId");
 
-  const { client, companyId, api } = await authorize(request, {
-    "purchasing.purchaseOrders": "Edit"
-  });
+  const { client, companyId, api } = await authorize(
+    request,
+    Permissions.Purchasing.PurchaseOrders.Edit
+  );
 
   const formData = await request.formData();
   const validation = await validator(purchaseOrderLineValidator).validate(
@@ -144,7 +146,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     );
   }
   const budget = d.projectId
-    ? await checkProjectBudget(getDatabaseClient(), client, {
+    ? await checkProjectBudget(getDatabaseClient(), {
         companyId,
         source: "purchase",
         charges: [
@@ -280,7 +282,7 @@ export default function EditPurchaseOrderLineRoute() {
       <CadModel
         isReadOnly={
           isReadOnly ||
-          !permissions.has({ "purchasing.purchaseOrders": "Edit" })
+          !permissions.has(Permissions.Purchasing.PurchaseOrders.Edit)
         }
         metadata={{
           itemId: line?.itemId ?? undefined

@@ -2,6 +2,11 @@
   "$schema": "https://turborepo.org/schema.json",
   "extends": ["//"],
   "tasks": {
+    // No `test` script here (`crbn test` runs these), but Turborepo still runs
+    // what the task depends on: the ERP's and the MES's production builds.
+    "test": {
+      "dependsOn": []
+    },
     "typecheck": {
       // tsconfig.json covers tests/e2e too, which is its own workspace package
       // (@carbon/e2e-tests), so its files are not this package's by default.

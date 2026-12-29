@@ -19,11 +19,11 @@ import { Trans } from "@lingui/react/macro";
 import { useEffect } from "react";
 import { LuCircleCheck } from "react-icons/lu";
 import { useFetcher } from "react-router";
-import { path } from "~/utils/path";
 import type {
   ChangeNoticeChangeType,
   ChangeNoticeItemDiff
-} from "../../items.models";
+} from "~/modules/items/items.models";
+import { path } from "~/utils/path";
 import ChangeNoticeDiffViewer from "./ChangeNoticeDiffViewer";
 import {
   setReleaseDialogOpen,

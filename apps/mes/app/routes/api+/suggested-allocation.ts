@@ -3,11 +3,11 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { suggestLotsAtLocation } from "@carbon/lib/production/issue-lots.server";
+import { getLogger } from "@carbon/logger";
 import type { LoaderFunctionArgs } from "react-router";
-import {
-  getJobOperationIssueScope,
-  getSuggestedAllocationForMaterial
-} from "#/services/inventory.service";
+import { getDatabaseClient } from "#/services/database.server";
+import { getJobOperationIssueScope } from "#/services/inventory.service";
 
 /**
  * On-the-fly batch/lot suggestion for issuing a tracked material with no picking
@@ -28,24 +28,34 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
   // Suggest only what the job can draw: stock at its own location (read here,
   // never taken from the browser), in its project's stripe, then common stock.
-  const scope = operationId
-    ? await getJobOperationIssueScope(client, {
-        jobOperationId: operationId,
-        companyId
-      })
-    : undefined;
-  const locationId = scope
-    ? scope.locationId
-    : url.searchParams.get("locationId");
-  if (!locationId) return { data: [], error: null };
-
-  const data = await getSuggestedAllocationForMaterial(client, {
-    itemId,
-    companyId,
-    locationId,
-    quantity,
-    projectIds: scope?.stripes
-  });
-
-  return { data, error: null };
+  try {
+    const scope = operationId
+      ? await getJobOperationIssueScope(client, {
+          jobOperationId: operationId,
+          companyId
+        })
+      : undefined;
+    if (scope?.error) throw scope.error;
+    const locationId = scope
+      ? scope.locationId
+      : url.searchParams.get("locationId");
+    if (!locationId) return { data: [], error: null };
+    const data = await suggestLotsAtLocation(getDatabaseClient(), {
+      itemId,
+      companyId,
+      locationId,
+      quantity,
+      projectIds: scope?.stripes
+    });
+    return { data, error: null };
+  } catch (error) {
+    // A suggestion is optional. Keep manual selection available on a failed read.
+    getLogger("mes", "issue").error("Failed to suggest lots", {
+      companyId,
+      operationId,
+      itemId,
+      error
+    });
+    return { data: [], error: "Failed to suggest lots" };
+  }
 }

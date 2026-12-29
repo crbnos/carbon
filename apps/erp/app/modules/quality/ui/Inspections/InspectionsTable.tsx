@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { Badge, MENU_ITEM_SHORTCUTS, MenuIcon, MenuItem } from "@carbon/react";
 import { getItemReadableId } from "@carbon/utils/items";
 import { useLingui } from "@lingui/react/macro";
@@ -95,7 +96,7 @@ const InspectionsTable = memo((props: InspectionsTableProps) => {
           {isManual && (
             <MenuItem
               disabled={
-                !permissions.has({ "quality.inspections": "Edit" }) ||
+                !permissions.has(Permissions.Quality.Inspections.Edit) ||
                 !canCancelInspection(row)
               }
               onClick={() => setPending({ action: "cancel", row })}
@@ -109,7 +110,7 @@ const InspectionsTable = memo((props: InspectionsTableProps) => {
               shortcut={MENU_ITEM_SHORTCUTS.delete}
               destructive
               disabled={
-                !permissions.has({ "quality.inspections": "Full" }) ||
+                !permissions.has(Permissions.Quality.Inspections.Full) ||
                 !canDeleteInspection(row, row.inspectionSample ?? []) ||
                 measurementCount > 0
               }
@@ -292,7 +293,7 @@ const InspectionsTable = memo((props: InspectionsTableProps) => {
         columns={columns}
         count={count ?? 0}
         primaryAction={
-          permissions.has({ "quality.inspections": "Create" }) && (
+          permissions.has(Permissions.Quality.Inspections.Create) && (
             <New
               label={t`Inspection`}
               to={`${path.to.newInspection}?${params.toString()}`}

@@ -5,6 +5,7 @@
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
@@ -17,9 +18,10 @@ import { path } from "~/utils/path";
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(request, {
-    "resources.abilities": "Create"
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.Resources.Abilities.Create
+  );
 
   const formData = await request.formData();
   const validation = await validator(contractorValidator).validate(formData);
@@ -35,7 +37,7 @@ export async function action({ request }: ActionFunctionArgs) {
     id,
     hoursPerWeek,
     abilities: abilities ?? [],
-    customFields: setCustomFields(formData),
+    customFields: setCustomFields(formData, { isCreate: true }),
     companyId,
     createdBy: userId
   });

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Badge,
   Button,
@@ -22,8 +23,8 @@ import { Hyperlink, New, Table } from "~/components";
 import { ConfirmDelete } from "~/components/Modals";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions, useUrlParams } from "~/hooks";
+import type { AttributeCategory } from "~/modules/people/types";
 import { path } from "~/utils/path";
-import type { AttributeCategory } from "../../types";
 
 type AttributeCategoriesTableProps = {
   data: AttributeCategory[];
@@ -168,7 +169,7 @@ const AttributeCategoriesTable = memo(
               destructive
               disabled={
                 row.protected ||
-                !permissions.has({ "people.attributes": "Full" })
+                !permissions.has(Permissions.People.Attributes.Full)
               }
               onClick={() => onDelete(row)}
             >
@@ -191,7 +192,7 @@ const AttributeCategoriesTable = memo(
           columns={columns}
           count={count ?? 0}
           primaryAction={
-            permissions.has({ "people.attributes": "Edit" }) && (
+            permissions.has(Permissions.People.Attributes.Edit) && (
               <New label={t`Category`} to={`new?${params.toString()}`} />
             )
           }

@@ -5,6 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { RecordOutlet } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
@@ -31,9 +32,10 @@ export const meta: MetaFunction<typeof loader> = ({ data }) =>
   recordMeta(data?.journalEntry?.journalEntryId, "Journal Entry");
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, api } = await authorize(request, {
-    "accounting.journalEntries": "View"
-  });
+  const { client, companyId, api } = await authorize(
+    request,
+    Permissions.Accounting.JournalEntries.View
+  );
 
   const { journalEntryId } = params;
   if (!journalEntryId) throw new Error("Could not find journalEntryId");

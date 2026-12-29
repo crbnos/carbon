@@ -39,6 +39,7 @@ import type { TrackedActivityAttributes } from "@carbon/utils/types";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import type { z } from "zod";
 import { erpPosting } from "#/services/erp";
+import type { JobSort } from "#/utils/jobSort";
 import { materialStockShortages } from "#/utils/materialStock";
 import { sanitize } from "#/utils/supabase";
 import { getPickedQuantitiesByJobMaterial } from "./inventory.service";
@@ -95,9 +96,15 @@ function isMissingQuantityColumn(
   return failure?.kind === "schemaMismatch" && failure.column === "quantity";
 }
 
+const openJobsOrder = {
+  newest: { column: "releasedDate", ascending: false },
+  oldest: { column: "releasedDate", ascending: true },
+  due: { column: "dueDate", ascending: true }
+} as const satisfies Record<JobSort, { column: string; ascending: boolean }>;
+
 export async function getOpenJobs(
   client: SupabaseClient<Database>,
-  args: { companyId: string; locationId: string }
+  args: { companyId: string; locationId: string; sort: JobSort }
 ) {
   // Floor rule: an operation in a Released (Active/Completing) batch is
   // floor-visible even when its own job is not released yet, so the jobs
@@ -130,7 +137,10 @@ export async function getOpenJobs(
     query = query.in("status", [...activeJobStatuses]);
   }
 
-  return query.order("jobId", { ascending: true });
+  const { column, ascending } = openJobsOrder[args.sort];
+  return query
+    .order(column, { ascending, nullsFirst: false })
+    .order("createdAt", { ascending });
 }
 
 /**
@@ -444,10 +454,9 @@ export async function finishJobOperation(
       if (unposted.error) throw unposted.error;
       if (unposted.data.length === 0) return;
 
-      const caller = { companyId: args.companyId, userId: args.userId };
       await async.map(
         unposted.data,
-        (event) => postEventTime(caller, event.id),
+        (event) => postEventTime(client, args, event.id),
         { concurrency: 4 }
       );
     },
@@ -812,6 +821,22 @@ export async function getJobOperationForCompany(
     .from("jobOperation")
     .select(
       "id, jobId, jobMakeMethodId, jobOperationBatchId, operationType, jobMakeMethod(requiresSerialTracking)"
+    )
+    .eq("id", operationId)
+    .eq("companyId", companyId)
+    .maybeSingle();
+}
+
+/** What a scanned start or end link names, for the operator to confirm. */
+export async function getScannedOperation(
+  client: SupabaseClient<Database>,
+  operationId: string,
+  companyId: string
+) {
+  return client
+    .from("jobOperation")
+    .select(
+      "id, description, job(jobId), jobMakeMethod(item(readableIdWithRevision, name))"
     )
     .eq("id", operationId)
     .eq("companyId", companyId)
@@ -2451,7 +2476,8 @@ export async function insertScrapQuantity(
  * Posts the events a press ended (machine cost to WIP), as an operator's own
  * End posts theirs. Batch timers post at batch completion, so they are left.
  * A failure is logged, never thrown: the operation-finish catch-up posts what
- * is still unposted.
+ * is still unposted. The postings run as `client`: the operator, whose timer
+ * End gate is the posting's own, or the service role.
  */
 export async function postEndedProductionEvents(
   client: SupabaseClient<Database>,
@@ -2471,9 +2497,8 @@ export async function postEndedProductionEvents(
     });
     return;
   }
-  const caller = { companyId: args.companyId, userId: args.userId };
   for (const event of events.data ?? []) {
-    await postEventTime(caller, event.id);
+    await postEventTime(client, args, event.id);
   }
 }
 
@@ -2483,9 +2508,11 @@ export async function postEndedProductionEvents(
  * operation-finish and job-completion catch-ups post it later.
  */
 async function postEventTime(
-  caller: { companyId: string; userId: string },
+  client: SupabaseClient<Database>,
+  { companyId, userId }: { companyId: string; userId: string },
   productionEventId: string
 ) {
+  const caller = { companyId, userId, client };
   const posted = await erpPosting("post-production-event", caller, {
     productionEventId
   });
@@ -2521,6 +2548,7 @@ export async function endProductionEventsForJobOperation(
     .eq("companyId", args.companyId);
 }
 
+/** Ends every open event of the employee; returns the ended ids to post. */
 export async function endProductionEvents(
   client: SupabaseClient<Database>,
   args: { companyId: string; employeeId: string; endTime: string }
@@ -2532,7 +2560,8 @@ export async function endProductionEvents(
     })
     .is("endTime", null)
     .eq("employeeId", args.employeeId)
-    .eq("companyId", args.companyId);
+    .eq("companyId", args.companyId)
+    .select("id");
 }
 
 /** Ends every open event on the work center; returns the ended ids to post. */

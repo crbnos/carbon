@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { Button, RecordOutlet, VStack } from "@carbon/react";
 import { msg } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
@@ -61,7 +62,7 @@ export default function FleetRoute() {
         count={count}
         infinite={infinite}
         primaryAction={
-          permissions.has({ "production.jobs": "Create" }) && (
+          permissions.has(Permissions.Production.Jobs.Create) && (
             <Button
               leftIcon={<LuHammer />}
               variant="primary"

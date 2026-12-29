@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -27,12 +28,12 @@ import { useFetcher } from "react-router";
 import { Combobox, DatePicker, Submit } from "~/components/Form";
 import Money from "~/components/Money";
 import { usePermissions, useUser } from "~/hooks";
+import { placeInServiceValidator } from "~/modules/projects/projects.models";
 import type {
   PlaceInServiceResult,
   loader as placeInServiceLoader
 } from "~/routes/x+/project+/$projectId.place-in-service";
 import { path } from "~/utils/path";
-import { placeInServiceValidator } from "../../projects.models";
 
 type PlaceInServiceModalProps = {
   open?: boolean;
@@ -243,10 +244,12 @@ function PlaceInServiceBody({
               withBlocker={false}
               isDisabled={
                 selected.length === 0 ||
-                !permissions.has({
-                  "accounting.assets": "Create",
-                  "projects.projects": "Edit"
-                })
+                !permissions.has(
+                  Permissions.all(
+                    Permissions.Accounting.Assets.Create,
+                    Permissions.Projects.Projects.Edit
+                  )
+                )
               }
             >
               <Trans>Place in Service</Trans>

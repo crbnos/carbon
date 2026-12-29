@@ -5,6 +5,7 @@
 import { assertIsPost, error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import {
@@ -64,9 +65,10 @@ const logger = getLogger("erp", "projects-reports");
 const PIN_PREFIX = "projects:";
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId, userId } = await authorize(request, {
-    "projects.reports": "View"
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.Projects.Reports.View
+  );
 
   const pins = await getReportPins(client, userId, companyId);
   if (pins.error) {
@@ -89,7 +91,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
   // The role gate the loader has; the pin itself is the operation's.
-  const { api } = await authorize(request, { "projects.reports": "View" });
+  const { api } = await authorize(request, Permissions.Projects.Reports.View);
 
   const validation = await validator(reportPinValidator).validate(
     await request.formData()

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Button,
   Copy,
@@ -91,10 +92,10 @@ const LeaseHeader = ({
   const status = lease.status;
   const isDraft = status === "Draft";
   const isActive = status === "Active";
-  const canUpdate = permissions.has({ "purchasing.leases": "Edit" });
+  const canUpdate = permissions.has(Permissions.Purchasing.Leases.Edit);
   // Invoicing drafts purchase invoices, so it needs the invoicing permission.
   const canInvoice =
-    canUpdate && permissions.has({ "invoicing.purchaseInvoices": "Create" });
+    canUpdate && permissions.has(Permissions.Invoicing.PurchaseInvoices.Create);
   // `create-lease-invoices` bills an Active lease and an ended one (its last
   // rows can come due after it ends); never a Draft or a Cancelled one.
   const isBillable = !isDraft && status !== "Cancelled";
@@ -188,7 +189,7 @@ const LeaseHeader = ({
                   destructive
                   disabled={
                     !isDraft ||
-                    !permissions.has({ "purchasing.leases": "Full" })
+                    !permissions.has(Permissions.Purchasing.Leases.Full)
                   }
                   onClick={deleteDisclosure.onOpen}
                 >

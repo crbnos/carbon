@@ -17,6 +17,8 @@ export async function action(args: ActionFunctionArgs) {
   return api.production.createJobMaterial({
     ...input.data,
     jobId: input.params.jobId,
-    customFields: setCustomFields(input.formData ?? new FormData())
+    customFields: setCustomFields(input.formData ?? new FormData(), {
+      isCreate: true
+    })
   });
 }

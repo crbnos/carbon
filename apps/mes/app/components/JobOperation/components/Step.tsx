@@ -70,6 +70,7 @@ import {
 } from "react-icons/lu";
 import { useFetcher } from "react-router";
 import { DateTime } from "#/components";
+import FileDropzone from "#/components/FileDropzone";
 import { ProcedureStepTypeIcon } from "#/components/Icons";
 import { PassFailButtons } from "#/components/Inspection/PassFail";
 import ItemThumbnail from "#/components/ItemThumbnail";
@@ -82,7 +83,6 @@ import type { CorrectionSuggestion } from "#/services/operations.service";
 import type { JobOperationStep } from "#/services/types";
 import { useItems, usePeople } from "#/stores";
 import { getPrivateUrl, path } from "#/utils/path";
-import FileDropzone from "../../FileDropzone";
 import { CorrectionPrompt } from "./CorrectionPrompt";
 import {
   InspectionResultBody,

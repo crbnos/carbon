@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { batchRecordPermission } from "@carbon/api/postings";
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
@@ -23,7 +24,7 @@ import { queueStepRecordBackflush } from "#/services/step-record.server";
  */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId, userId } = await authorize(request, {});
+  const { companyId, userId } = await authorize(request, batchRecordPermission);
   const { batchId } = params;
   if (!batchId) throw new Error("Batch ID is required");
 

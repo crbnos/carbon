@@ -99,7 +99,7 @@ const buildingArgs = {
   timing: "Advance",
   discountRate: 5
 } as const;
-// B: the spec's worked example — 36 months, 10,000 a month in arrears at 6 %.
+// B: a worked example — 36 months, 10,000 a month in arrears at 6 %.
 const forkliftArgs = {
   id: "lse-b",
   commencementDate: "2026-01-01",

@@ -71,7 +71,6 @@ pnpm exec turbo run typecheck --filter=@carbon/jobs
 
 ## Design records
 
-- Spec: `.ai/specs/implemented/2026-10-12-oee-provider-integration.md`
 - Production: `apps/erp/app/modules/production/AGENTS.md`
 - Locks and the press order: `packages/database/AGENTS.md`
 - Gates: `packages/ee/AGENTS.md`

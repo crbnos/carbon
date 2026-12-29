@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Card,
   CardAction,
@@ -32,7 +33,7 @@ const SupplierLocations = ({ locations }: SupplierLocationsProps) => {
   const { supplierId } = useParams();
   if (!supplierId) throw new Error("supplierId not found");
   const permissions = usePermissions();
-  const canEdit = permissions.has({ "purchasing.suppliers": "Create" });
+  const canEdit = permissions.has(Permissions.Purchasing.Suppliers.Create);
   const isEmpty = locations === undefined || locations?.length === 0;
 
   const deleteLocationModal = useDisclosure();
@@ -41,7 +42,7 @@ const SupplierLocations = ({ locations }: SupplierLocationsProps) => {
   const getActions = useCallback(
     (location: SupplierLocation) => {
       const actions = [];
-      if (permissions.has({ "purchasing.suppliers": "Edit" })) {
+      if (permissions.has(Permissions.Purchasing.Suppliers.Edit)) {
         actions.push({
           label: t`Edit Location`,
           icon: <LuPencil />,
@@ -50,7 +51,7 @@ const SupplierLocations = ({ locations }: SupplierLocationsProps) => {
           }
         });
       }
-      if (permissions.has({ "purchasing.suppliers": "Full" })) {
+      if (permissions.has(Permissions.Purchasing.Suppliers.Full)) {
         actions.push({
           label: t`Delete Location`,
           icon: <LuTrash />,
@@ -62,7 +63,7 @@ const SupplierLocations = ({ locations }: SupplierLocationsProps) => {
         });
       }
 
-      if (permissions.has({ "resources.abilities": "Create" })) {
+      if (permissions.has(Permissions.Resources.Abilities.Create)) {
         actions.push({
           label: t`Add Partner`,
           icon: <IoMdAdd />,

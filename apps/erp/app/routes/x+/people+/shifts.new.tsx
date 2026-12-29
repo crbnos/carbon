@@ -18,7 +18,8 @@ export async function action(args: ActionFunctionArgs) {
   const { api } = await authorize(args.request);
   const result = await api.people.createShift({
     ...shift,
-    customFields: input.formData && setCustomFields(input.formData)
+    customFields:
+      input.formData && setCustomFields(input.formData, { isCreate: true })
   });
   return respond(args.request, result).redirect(path.to.shifts, {
     message: "Shift created"

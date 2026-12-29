@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Array as ArrayInput,
   Boolean as BooleanInput,
@@ -69,20 +70,20 @@ import { PhotoCaptures } from "~/components/Form/PhotoCaptures";
 import { ProcedureStepTypeIcon } from "~/components/Icons";
 import { useImageUpload, usePermissions, useUser } from "~/hooks";
 import { useItemMentions } from "~/hooks/useItemMentions";
-import { procedureStepType } from "~/modules/shared/shared.models";
-import { path } from "~/utils/path";
 import {
   assemblyInstructionStepValidator,
   fastenerSchema,
   stepPlanWarningsSchema
-} from "../../production.models";
-import type { FlattenedBomMaterial } from "../../production.service";
+} from "~/modules/production/production.models";
+import type { FlattenedBomMaterial } from "~/modules/production/production.service";
 import type {
   AssemblyInstructionStepRow,
   AssemblyStepMaterial,
   AssemblyStepSlide,
   AssemblyStepTool
-} from "../../types";
+} from "~/modules/production/types";
+import { procedureStepType } from "~/modules/shared/shared.models";
+import { path } from "~/utils/path";
 import AssemblyCameraRow from "./AssemblyCameraRow";
 import AssemblyOrientationRow from "./AssemblyOrientationRow";
 import PlaybackRow from "./AssemblyPlaybackRow";
@@ -493,7 +494,7 @@ function StepForm({
   const componentNodeIds = draftComponentNodeIds ?? step.componentNodeIds ?? [];
 
   const cannotSave =
-    isDisabled || !permissions.has({ "production.assemblies": "Edit" });
+    isDisabled || !permissions.has(Permissions.Production.Assemblies.Edit);
 
   const hasSavedView = isSavedView(step.camera);
   const isEditingMotion = motionEditing.isEditingStep;

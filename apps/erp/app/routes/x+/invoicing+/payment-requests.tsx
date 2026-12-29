@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import {
   Badge,
   Card,
@@ -46,7 +47,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     .filter((s): s is PaymentRequestStatus =>
       (paymentRequestStatusTypes as readonly string[]).includes(s)
     );
-  const { api } = await authorize(request, { "invoicing.payments": "View" });
+  const { api } = await authorize(request, Permissions.Invoicing.Payments.View);
   const result = await api.invoicing.getPaymentRequests({
     status,
     supplierId: url.searchParams.get("supplierId") ?? undefined,

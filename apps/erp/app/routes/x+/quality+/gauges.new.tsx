@@ -4,6 +4,7 @@
 
 import { respond } from "@carbon/api/carbon.server";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import { useRouteDialog } from "@carbon/react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
@@ -15,7 +16,7 @@ import { setCustomFields } from "~/utils/form";
 import { getParams, path } from "~/utils/path";
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  await authorize(request, { "quality.gauges": "Create" });
+  await authorize(request, Permissions.Quality.Gauges.Create);
 
   return null;
 }
@@ -28,7 +29,9 @@ export async function action(args: ActionFunctionArgs) {
   const result = await api.quality.insertGauge({
     ...gauge,
     gaugeId: gauge.gaugeId || undefined,
-    customFields: input.formData ? setCustomFields(input.formData) : undefined
+    customFields: input.formData
+      ? setCustomFields(input.formData, { isCreate: true })
+      : undefined
   });
   if (result.error || !result.data) {
     return respond(args.request, result).redirect(path.to.gauges, {

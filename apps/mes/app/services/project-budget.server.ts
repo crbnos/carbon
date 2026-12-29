@@ -2,13 +2,11 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { Database } from "@carbon/database";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { checkTimesheetBudget } from "@carbon/ee/project-control.server";
 import { trigger } from "@carbon/jobs";
 import { getLogger } from "@carbon/logger";
 import { NotificationEvent } from "@carbon/notifications";
-import type { SupabaseClient } from "@supabase/supabase-js";
 
 const logger = getLogger("mes", "project-budget");
 
@@ -22,7 +20,6 @@ const logger = getLogger("mes", "project-budget");
  */
 export async function timesheetBudgetWarning(
   db: Kysely<KyselyDatabase>,
-  client: SupabaseClient<Database>,
   args: {
     companyId: string;
     projectId: string;
@@ -33,7 +30,7 @@ export async function timesheetBudgetWarning(
   }
 ): Promise<string | null> {
   try {
-    const budget = await checkTimesheetBudget(db, client, {
+    const budget = await checkTimesheetBudget(db, {
       ...args,
       projectElementId: args.projectElementId || null
     });

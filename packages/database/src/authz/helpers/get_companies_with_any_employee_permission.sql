@@ -30,6 +30,7 @@ BEGIN
     WHERE api_key_company IS NULL
       AND utc."userId" = auth.uid()::text
       AND utc."role" = 'employee'
+      AND (request_company_scope() IS NULL OR utc."companyId" = request_company_scope())
   ) c
   WHERE EXISTS (
     SELECT 1 FROM wanted w

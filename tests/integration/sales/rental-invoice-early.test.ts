@@ -15,6 +15,7 @@ import {
 } from "@carbon/utils/rental-invoice-plan";
 import { findInvoicesToAutomate } from "@packages/jobs/src/invoicing/automate-invoice";
 import { seedBatch } from "@tests/helpers/company";
+import { needsAccess } from "@tests/helpers/page-claims";
 import { createRental } from "@tests/helpers/rental";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
@@ -44,7 +45,7 @@ function earlyArgs(
     rentalAgreementId: f.agreementId,
     periods,
     fromPeriodStart,
-    canDraftCreditMemo: true
+    creditMemoRefusal: () => null
   };
 }
 
@@ -834,7 +835,10 @@ test("an early invoice with an early-return credit due needs permission to creat
     await userContext(rental, invoicing),
     input
   );
-  expect(refused).toBeRefused({ category: "forbidden" });
+  expect(refused).toBeRefused({
+    category: "forbidden",
+    reason: needsAccess("invoicing.creditMemos", "Create")
+  });
   expect(await writtenRows(rental)).toEqual(before);
 
   const drafted = await sales.invoiceRentalAgreementPeriods(

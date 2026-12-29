@@ -2,20 +2,21 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { describe, expect, it } from "vitest";
 import { gateOfRoute, moduleOfMatches, urlOwners, visibleGroups } from "./nav";
 
 describe("gateOfRoute", () => {
   it("shows an entry behind View on its page, its own gate, or nothing", () => {
-    expect(gateOfRoute({ to: "/x/sales/quotes" })).toEqual({
-      "sales.quotes": "View"
-    });
+    expect(gateOfRoute({ to: "/x/sales/quotes" })).toEqual(
+      Permissions.Sales.Quotes.View
+    );
     expect(
       gateOfRoute({
         to: "/x/projects/issue",
-        gate: { "inventory.quantities": "Edit" }
+        gate: Permissions.Inventory.Quantities.Edit
       })
-    ).toEqual({ "inventory.quantities": "Edit" });
+    ).toEqual(Permissions.Inventory.Quantities.Edit);
     expect(gateOfRoute({ to: "/x/timesheet" })).toEqual({});
   });
 });

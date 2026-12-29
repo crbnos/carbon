@@ -5,6 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import {
   Badge,
   Card,
@@ -22,9 +23,10 @@ import { getAttributeCategoryWithValues } from "~/modules/users/users.service";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    "people.employees": "View"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.People.Employees.View
+  );
 
   const { personId, categoryId } = params;
   if (!personId) throw new Error("Could not find personId");

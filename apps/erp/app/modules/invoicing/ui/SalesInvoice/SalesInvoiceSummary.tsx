@@ -38,17 +38,17 @@ import {
   useRouteData,
   useUser
 } from "~/hooks";
-import { getPrivateUrl, path } from "~/utils/path";
 import {
   isItemlessServiceLine,
   isSalesInvoiceLocked
-} from "../../invoicing.models";
-import { salesInvoiceLineAmounts } from "../../invoicing.utils";
+} from "~/modules/invoicing/invoicing.models";
+import { salesInvoiceLineAmounts } from "~/modules/invoicing/invoicing.utils";
 import type {
   SalesInvoice,
   SalesInvoiceLine,
   SalesInvoiceShipment
-} from "../../types";
+} from "~/modules/invoicing/types";
+import { getPrivateUrl, path } from "~/utils/path";
 import { useSalesInvoiceLineName } from "./useSalesInvoiceLineName";
 import { useSalesInvoiceTotals } from "./useSalesInvoiceTotals";
 

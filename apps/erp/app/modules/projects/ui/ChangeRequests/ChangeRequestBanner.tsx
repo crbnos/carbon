@@ -6,8 +6,8 @@ import { Button } from "@carbon/react";
 import { Trans } from "@lingui/react/macro";
 import { LuGitPullRequestArrow, LuLogOut } from "react-icons/lu";
 import { Link, useLocation, useSearchParams } from "react-router";
+import type { ProjectChangeRequestStatus } from "~/modules/projects/projects.models";
 import { path } from "~/utils/path";
-import type { ProjectChangeRequestStatus } from "../../projects.models";
 import ChangeRequestStatus from "./ChangeRequestStatus";
 
 export type ActiveChangeRequest = {

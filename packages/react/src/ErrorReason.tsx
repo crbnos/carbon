@@ -2,24 +2,38 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { needsAccessList } from "@carbon/database/access";
 import {
   describeCause,
   type FailureReason,
-  type FailureReasonCode,
-  reasonText
+  reasonText,
+  type ValueReason
 } from "@carbon/utils/error-reason";
 import { useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { toast } from "./Toast";
+import { useLevelWord } from "./useLevelWord";
 
 // The translated text of a reason. A function declaration, so Lingui folds
 // each `t` into this hook (see `.claude/rules/i18n-lingui-system.md`). The
 // English matches `reasonText` in `@carbon/database/database-error`; `raw` is
 // not translated.
 function useReasonText(reason: FailureReason): string {
-  const { t } = useLingui();
+  const { i18n, t } = useLingui();
+  const levelWord = useLevelWord();
+  if (reason.code === "needsAccess") {
+    const list = needsAccessList(reason.values, i18n.locale, levelWord);
+    const pageList = list.pages;
+    if (list.level) {
+      const levelName = levelWord(list.level);
+      return t`You need ${pageList}: ${levelName}`;
+    }
+    return list.perPage
+      ? t`You need ${pageList}`
+      : t`You need access to ${pageList}`;
+  }
   const { columns, table, target, column, constraint, text } = reason.values;
-  const code: FailureReasonCode = reason.code;
+  const code: ValueReason["code"] = reason.code;
   switch (code) {
     case "duplicate":
       return columns
@@ -58,6 +72,8 @@ function useReasonText(reason: FailureReason): string {
       return t`The database is not available right now. Try again in a moment.`;
     case "unauthenticated":
       return t`Your session has ended. Sign in again.`;
+    case "consoleUnpinned":
+      return t`Pin in to continue.`;
     case "raw":
       return text ?? "";
     default: {

@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { CSV_CONTENT_TYPE, encodeCsv } from "@carbon/files/csv";
 import { getLogger } from "@carbon/logger";
 import type { LoaderFunctionArgs } from "react-router";
@@ -22,9 +23,10 @@ const logger = getLogger("erp", "project-wbs-csv");
  * code.
  */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    "projects.projects": "View"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Projects.Projects.View
+  );
   const { projectId } = params;
   if (!projectId)
     throw new Response("The project could not be found", { status: 404 });

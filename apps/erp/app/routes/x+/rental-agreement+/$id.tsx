@@ -5,6 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { RecordOutlet, VStack } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
@@ -37,9 +38,10 @@ export const meta: MetaFunction<typeof loader> = ({ data }) =>
   recordMeta(data?.rentalAgreement?.rentalAgreementId, "Rental Agreement");
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, api } = await authorize(request, {
-    "sales.rentalAgreements": "View"
-  });
+  const { client, companyId, api } = await authorize(
+    request,
+    Permissions.Sales.RentalAgreements.View
+  );
 
   const { id } = params;
   if (!id) throw new Error("Could not find id");
@@ -127,7 +129,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
           .in("id", invoiceLineIds)
       : null;
 
-  // Lease classification (spec §4): the company's thresholds, and — while the
+  // Lease classification: the company's thresholds, and — while the
   // agreement is Draft — what activation will derecognize each line at (the
   // fleet unit's net book value), so the Activate confirmation can preview
   // the commencement journal. Each line is priced at its own rate.

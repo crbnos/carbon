@@ -13,6 +13,7 @@ import {
   parsePermissionKey,
   permissionKey
 } from "./levels";
+import { Permissions } from "./permissions";
 import { pagesOf } from "./registry";
 import {
   accessHolders,
@@ -119,25 +120,22 @@ describe("holdsGate forms", () => {
 
 describe("widenReads", () => {
   // The pages a View on any one Inventory page widens to: its own module.
-  const inventory = anyOf(
-    [
-      "inventory.quantities",
-      "inventory.movements",
-      "inventory.inventoryCount",
-      "inventory.kanbans",
-      "inventory.receipts",
-      "inventory.shipments",
-      "inventory.pickingLists",
-      "inventory.stockTransfers",
-      "inventory.warehouseTransfers",
-      "inventory.trackedEntities",
-      "inventory.traceability",
-      "inventory.storageUnits",
-      "inventory.storageTypes",
-      "inventory.storageRules",
-      "inventory.shippingMethods"
-    ],
-    "View"
+  const inventory = Permissions.some(
+    Permissions.Inventory.Quantities.View,
+    Permissions.Inventory.Movements.View,
+    Permissions.Inventory.InventoryCount.View,
+    Permissions.Inventory.Kanbans.View,
+    Permissions.Inventory.Receipts.View,
+    Permissions.Inventory.Shipments.View,
+    Permissions.Inventory.PickingLists.View,
+    Permissions.Inventory.StockTransfers.View,
+    Permissions.Inventory.WarehouseTransfers.View,
+    Permissions.Inventory.TrackedEntities.View,
+    Permissions.Inventory.Traceability.View,
+    Permissions.Inventory.StorageUnits.View,
+    Permissions.Inventory.StorageTypes.View,
+    Permissions.Inventory.StorageRules.View,
+    Permissions.Inventory.ShippingMethods.View
   );
   // The item pages are all Parts pages, so each widens to the Parts module:
   // the pages whose View RLS admits for an item row.

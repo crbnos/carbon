@@ -2,9 +2,13 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
-import { procedureStepType } from "../shared/shared.models";
+import {
+  procedureStepType,
+  tiptapDocJson
+} from "~/modules/shared/shared.models";
 import {
   requiredActionIdList,
   inspectionLevels,
@@ -65,6 +69,15 @@ export const nonConformanceTaskStatus = [
   "Completed",
   "Skipped"
 ] as const;
+
+/** What a supplier posts from the unauthenticated SCAR page. */
+export const scarValidator = z.object({
+  taskId: zfd.text(z.string()),
+  type: z.enum(["action"]),
+  supplierId: zfd.text(z.string()),
+  status: z.enum(nonConformanceTaskStatus).optional(),
+  content: tiptapDocJson
+});
 
 export const nonConformancePriority = [
   "Low",
@@ -423,34 +436,38 @@ export const QualityKPIs = [
   {
     key: "weeklyTracking",
     label: "Issue Trend",
-    gate: { "quality.issues": "View" }
+    gate: Permissions.Quality.Issues.View
   },
   {
     key: "statusDistribution",
     label: "Status Distribution",
-    gate: { "quality.issues": "View" }
+    gate: Permissions.Quality.Issues.View
   },
   {
     key: "paretoByType",
     label: "Pareto by Type",
-    gate: { "quality.issues": "View" }
+    gate: Permissions.Quality.Issues.View
   },
   {
     key: "ncrsByType",
     label: "NCRs by Type",
-    gate: { "quality.issues": "View" }
+    gate: Permissions.Quality.Issues.View
   },
   {
     key: "sourceAnalysis",
     label: "Source Analysis",
-    gate: { "quality.issues": "View" }
+    gate: Permissions.Quality.Issues.View
   },
   {
     key: "supplierQuality",
     label: "Supplier Quality",
-    gate: { "quality.issues": "View" }
+    gate: Permissions.Quality.Issues.View
   },
-  { key: "weeksOpen", label: "Weeks Open", gate: { "quality.issues": "View" } }
+  {
+    key: "weeksOpen",
+    label: "Weeks Open",
+    gate: Permissions.Quality.Issues.View
+  }
 ] as const;
 
 export const riskRegisterValidator = z.object({

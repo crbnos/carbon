@@ -33,8 +33,7 @@ const MAX_CONVERT_WAIT_MS = 10 * 60 * 1000;
  * Converts an uploaded CAD model (STEP) into web artifacts via the assembler
  * service: a meshopt-optimised GLB and an assembly graph JSON. Async job model:
  * create → long-poll GET /v1/jobs/{id} → the service late-mint uploads both
- * artifacts to signed URLs handed over on each poll. See
- * .ai/specs/2026-07-04-animated-work-instructions-contracts.md.
+ * artifacts to signed URLs handed over on each poll.
  */
 export const assemblyConvertFunction = inngest.createFunction(
   {

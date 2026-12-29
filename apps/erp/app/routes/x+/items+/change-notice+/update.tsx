@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import type { ActionFunctionArgs } from "react-router";
 import { isChangeNoticeLocked } from "~/modules/items/items.models";
 import { updateChangeNotice } from "~/modules/items/items.service";
@@ -24,9 +25,10 @@ const EDITABLE_FIELDS = [
 type EditableField = (typeof EDITABLE_FIELDS)[number];
 
 export async function action({ request }: ActionFunctionArgs) {
-  const { client, companyId, userId } = await authorize(request, {
-    "parts.changeNotices": "Edit"
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.Parts.ChangeNotices.Edit
+  );
 
   const formData = await request.formData();
   const id = formData.get("id");

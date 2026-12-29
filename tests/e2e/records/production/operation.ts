@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
+  any,
   expect,
   faker,
   form,
@@ -14,10 +15,12 @@ import {
 import type {
   issueValidator,
   materialRequestValidator,
-  nonScrapQuantityValidator
+  nonScrapQuantityValidator,
+  scrapQuantityValidator
 } from "@mes/services/models";
 import type { jobOperationValidator } from "~/modules/production/production.models";
 import type { operationStepValidator } from "~/modules/shared/shared.models";
+import { mesPage } from "../../context.ts";
 
 const newOperation =
   form<TestFormInput<typeof jobOperationValidator>>("job.operation");
@@ -26,6 +29,8 @@ const newStep =
 const issued = form<TestFormInput<typeof issueValidator>>("operation.issue");
 const completed =
   form<TestFormInput<typeof nonScrapQuantityValidator>>("operation.quantity");
+const scrapped =
+  form<TestFormInput<typeof scrapQuantityValidator>>("operation.quantity");
 const requested =
   form<TestFormInput<typeof materialRequestValidator>>("materialRequest");
 
@@ -77,6 +82,20 @@ export class Operation extends TestRecord<Made<typeof create>> {
       .tap({ waitForPage: true });
   }
 
+  /** The link its traveler's Start code holds, for a `type` timer. */
+  async startLink(type: "Setup" | "Labor" | "Machine") {
+    await this.openInMes();
+    const id = await this.ui.recordId("operation");
+    return mesPage(`/x/start/${id}?type=${type}`);
+  }
+
+  /** The link its traveler's Complete code holds. */
+  async endLink() {
+    await this.openInMes();
+    const id = await this.ui.recordId("operation");
+    return mesPage(`/x/end/${id}`);
+  }
+
   /** Starts its timer with Start, as the operator who is signed in. */
   async start() {
     await this.openInMes();
@@ -118,6 +137,15 @@ export class Operation extends TestRecord<Made<typeof create>> {
     await this.openInMes();
     await this.ui.action("operation.logCompleted").tap();
     await this.ui.save(completed, { quantity });
+  }
+
+  /** Logs `quantity` scrapped, for any of the company's scrap reasons. Under a
+   *  scrap approval rule the dialog stays open, asking for an approver. */
+  async logScrapped(quantity: number) {
+    await this.openInMes();
+    await this.ui.press("More actions");
+    await this.ui.press("Scrap");
+    await this.ui.save(scrapped, { quantity, scrapReasonId: any });
   }
 
   /** Adds a step named `name` to it, with `image` as its one slide and
@@ -215,11 +243,11 @@ export class Operation extends TestRecord<Made<typeof create>> {
     },
     /** What its MES page says of its timer and the good parts logged. */
     hasProgressInMes: async (progress: {
-      timer: RegExp;
+      timer?: RegExp;
       completed: string;
     }) => {
       await this.openInMes();
-      await this.ui.sees(progress.timer);
+      if (progress.timer) await this.ui.sees(progress.timer);
       await this.ui.sees(progress.completed);
     }
   };

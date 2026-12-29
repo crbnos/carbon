@@ -18,9 +18,9 @@ import {
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useNavigate } from "react-router";
 import { Hidden, Submit } from "~/components/Form";
+import { productionRecordActionValidator } from "~/modules/production/production.models";
+import type { ProductionRecordVersion } from "~/modules/production/types";
 import { path } from "~/utils/path";
-import { productionRecordActionValidator } from "../../production.models";
-import type { ProductionRecordVersion } from "../../types";
 
 /** Sends the version's id and hash so the server refuses a stale confirm. */
 export default function ProductionRecordConfirmModal({

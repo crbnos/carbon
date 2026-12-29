@@ -4,6 +4,7 @@
 
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { getMountIntegration } from "@carbon/ee/mount.server";
 import { trigger } from "@carbon/jobs";
 import { getLogger } from "@carbon/logger";
@@ -24,9 +25,10 @@ const PublishRequestSchema = z.object({
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(request, {
-    "settings.integrations": "Edit"
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.Settings.Integrations.Edit
+  );
 
   const parsed = PublishRequestSchema.safeParse({
     entityType: new URL(request.url).searchParams.get("entityType")

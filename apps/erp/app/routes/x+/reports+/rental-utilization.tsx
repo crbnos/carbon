@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { Combobox, cn, DatePicker, HStack, VStack } from "@carbon/react";
 import { datetime } from "@carbon/utils/datetime";
 import { parseDate } from "@internationalized/date";
@@ -44,9 +45,10 @@ function parseDateParam(raw: string | null): string | null {
 }
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId, api } = await authorize(request, {
-    "accounting.reporting": "View"
-  });
+  const { client, companyId, api } = await authorize(
+    request,
+    Permissions.Accounting.Reporting.View
+  );
 
   const url = new URL(request.url);
   // Default: quarter to date in the company's calendar. Stopping at today

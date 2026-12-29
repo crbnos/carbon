@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { generateDownloadToken } from "@carbon/auth/download-token.server";
+import { Permissions } from "@carbon/database/access";
 import { ERP_URL } from "@carbon/env";
 import {
   DOCUMENTS_PAGING,
@@ -82,7 +83,7 @@ const documentExport = {
 
 export const documentsList = {
   key: "documents",
-  gate: { documents: "View" },
+  gate: Permissions.Documents.View,
   ...DOCUMENTS_PAGING,
   query: documentsQuery(false),
   ...documentExport
@@ -94,7 +95,7 @@ export const documentsList = {
  */
 export const recentDocumentsList = {
   key: "recent-documents",
-  gate: { documents: "View" },
+  gate: Permissions.Documents.View,
   ...RECENT_DOCUMENTS_PAGING,
   query: documentsQuery(true),
   ...documentExport

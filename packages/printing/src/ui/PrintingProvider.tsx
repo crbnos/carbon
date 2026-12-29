@@ -6,11 +6,11 @@ import type { ReactNode } from "react";
 import { createContext, useCallback, useContext, useMemo } from "react";
 import type { PrinterContext } from "../assignments";
 import { resolveContextAssignment } from "../assignments";
-import type { PrinterRoute, PrintingSettings } from "../types";
+import type { PrinterChoice, PrintingSettings } from "../types";
 
 export type PrintingProviderValue = {
   printing: PrintingSettings | null;
-  printerRoutes: PrinterRoute[];
+  printerRoutes: PrinterChoice[];
   useMetric: boolean;
   /** POST target for queueing a manual print job */
   printPath: string;
@@ -54,7 +54,7 @@ export function usePrinting() {
       locationId: string | undefined,
       printerContext: PrinterContext,
       workCenterId?: string
-    ): PrinterRoute | null => {
+    ): PrinterChoice | null => {
       if (!locationId || !printing) return null;
 
       const assignment = printing.assignments?.[locationId];

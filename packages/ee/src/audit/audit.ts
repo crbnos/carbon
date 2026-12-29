@@ -2,7 +2,6 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import type { Database } from "@carbon/database";
 import {
   auditConfig,
   getAuditableTableNames
@@ -252,11 +251,7 @@ export async function enableAuditLog(
   // skipped there (a controlled deployment is Enterprise edition and would pass
   // `companyHasFeature` anyway; this is belt-and-suspenders).
   if (!CONTROLLED_ENVIRONMENT) {
-    await requireEntitlement(
-      client as unknown as SupabaseClient<Database>,
-      companyId,
-      "AUDIT_LOG"
-    );
+    await requireEntitlement(companyId, "AUDIT_LOG");
   }
 
   // Create the per-company audit log table

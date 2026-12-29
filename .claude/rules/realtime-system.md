@@ -66,8 +66,8 @@ cd apps/erp && pnpm exec vitest list app/components/Table/infiniteRowsStore
 
 ## Never
 
-- Subscribe with `postgres_changes` (the `no-postgres-changes` check fails it), or call `carbon.channel(...)` or `useRealtimeChannel` for a broadcast topic.
-- Import `useRevalidator` from anywhere but `@carbon/query` (`no-raw-revalidator`).
+- Subscribe with `postgres_changes` (`carbon/no-postgres-changes` fails it), or call `carbon.channel(...)` or `useRealtimeChannel` for a broadcast topic.
+- Import `useRevalidator` from anywhere but `@carbon/query` (`no-restricted-imports`).
 - Read `payload.new` or `payload.old`; they do not exist. Re-read by id.
 - Filter on a column that only ends in `Id` but is not a foreign key (`readableId`). It is never sent, so the filter matches every change.
 - Add `useRealtime(table, "id=in.(…)")` with the loaded ids to a list table.
@@ -88,5 +88,4 @@ pnpm exec turbo run typecheck --filter=@carbon/query
 
 ## Design records
 
-- `.ai/specs/2026-10-04-client-query-cache-and-realtime-broadcast.md`
 - Package guide: `packages/query/AGENTS.md`

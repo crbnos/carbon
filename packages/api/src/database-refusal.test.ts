@@ -5,12 +5,12 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
+import { InternalError } from "@carbon/errors";
 import {
   databaseRefusal,
   withCallerValues,
   withConstraintColumns
-} from "./database-refusal";
-import { InternalFailure } from "./refusal";
+} from "@carbon/errors/database-refusal";
 import {
   createServiceContext,
   defineServiceFn,
@@ -81,7 +81,7 @@ describe("a service function's database refusal", () => {
       input: z.object({}),
       permission: {},
       async run(ctx) {
-        return new InternalFailure({
+        return new InternalError({
           message: `Failed to apply planning actions: ${missingTable.message}`,
           cause: missingTable
         });
@@ -99,7 +99,7 @@ describe("a service function's database refusal", () => {
       input: z.object({}),
       permission: {},
       async run(ctx) {
-        return new InternalFailure({
+        return new InternalError({
           message: duplicateId.message,
           cause: duplicateId
         });

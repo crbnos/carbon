@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -24,8 +25,8 @@ import type { PostgrestResponse } from "@supabase/supabase-js";
 import type { z } from "zod";
 import { CustomFormFields, Hidden, Input, Submit } from "~/components/Form";
 import { usePermissions } from "~/hooks";
+import { customerTypeValidator } from "~/modules/sales/sales.models";
 import { path } from "~/utils/path";
-import { customerTypeValidator } from "../../sales.models";
 
 type CustomerTypeFormProps = {
   initialValues: z.infer<typeof customerTypeValidator>;
@@ -59,8 +60,8 @@ const CustomerTypeForm = ({
 
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.has({ "sales.types": "Edit" })
-    : !permissions.has({ "sales.types": "Create" });
+    ? !permissions.has(Permissions.Sales.Types.Edit)
+    : !permissions.has(Permissions.Sales.Types.Create);
 
   return (
     <ModalDrawerProvider type={type}>

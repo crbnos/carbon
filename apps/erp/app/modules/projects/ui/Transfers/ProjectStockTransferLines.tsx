@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -57,13 +58,13 @@ import Money from "~/components/Money";
 import { usePermissions, useUser, useBaseCurrency } from "~/hooks";
 import { useDrawerItem } from "~/hooks/useDrawerItem";
 import { useQuantityFormatter } from "~/hooks/useQuantityFormatter";
-import { useItems } from "~/stores";
-import { path } from "~/utils/path";
-import { projectStockTransferLineValidator } from "../../projects.models";
+import { projectStockTransferLineValidator } from "~/modules/projects/projects.models";
 import type {
   ProjectStockTransfer,
   ProjectStockTransferLine
-} from "../../types";
+} from "~/modules/projects/types";
+import { useItems } from "~/stores";
+import { path } from "~/utils/path";
 import { StockOwner } from "./StockOwner";
 
 type OnHandRow = {
@@ -311,7 +312,7 @@ export default function ProjectStockTransferLines({
 
   const isEditable =
     transfer.status === "Draft" &&
-    permissions.has({ "projects.projects": "Edit" });
+    permissions.has(Permissions.Projects.Projects.Edit);
   const isPosted = transfer.status === "Posted";
 
   return (

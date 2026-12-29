@@ -5,6 +5,7 @@
 import { assertIsPost, error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 import {
@@ -16,9 +17,10 @@ import { getDatabaseClient } from "~/services/database.server";
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId } = await authorize(request, {
-    "parts.changeNotices": "Full"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Parts.ChangeNotices.Full
+  );
 
   const { id: changeNoticeId, affectedId } = params;
   if (!changeNoticeId) throw new Error("Could not find id");

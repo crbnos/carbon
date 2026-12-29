@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -43,9 +44,9 @@ export default function PaymentVoidModal({
   const { t } = useLingui();
   const today = useCompanyToday();
   // A past date needs Edit on Journal Entries; without it the void posts today.
-  const canBackdate = usePermissions().has({
-    "accounting.journalEntries": "Edit"
-  });
+  const canBackdate = usePermissions().has(
+    Permissions.Accounting.JournalEntries.Edit
+  );
   const fetcher = useAction<typeof action>({
     onSuccess: () => {
       toast.success(t`Payment voided`);

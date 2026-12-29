@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { round } from "@carbon/database/precision";
 import { useRuleViolations } from "@carbon/ee/rules";
 import { useAction } from "@carbon/query";
@@ -151,7 +152,7 @@ const StockTransferHeader = () => {
                 <DropdownMenuItem
                   disabled={
                     statusFetcher.state !== "idle" ||
-                    !permissions.has({ "inventory.stockTransfers": "Full" })
+                    !permissions.has(Permissions.Inventory.StockTransfers.Full)
                   }
                   onClick={() => {
                     statusFetcher.submit(
@@ -172,7 +173,7 @@ const StockTransferHeader = () => {
             <DropdownMenuItem
               shortcut={MENU_ITEM_SHORTCUTS.delete}
               disabled={
-                !permissions.has({ "inventory.stockTransfers": "Full" }) ||
+                !permissions.has(Permissions.Inventory.StockTransfers.Full) ||
                 !permissions.is("employee") ||
                 !["Released", "Draft"].includes(status) ||
                 hasPickedItems ||
@@ -194,7 +195,7 @@ const StockTransferHeader = () => {
               value={assignee ?? ""}
               table="stockTransfer"
               isReadOnly={
-                !permissions.has({ "inventory.stockTransfers": "Edit" })
+                !permissions.has(Permissions.Inventory.StockTransfers.Edit)
               }
             />
             {hasTrackedLines && (
@@ -216,7 +217,7 @@ const StockTransferHeader = () => {
                 variant="primary"
                 isDisabled={
                   releaseFetcher.state !== "idle" ||
-                  !permissions.has({ "inventory.stockTransfers": "Edit" })
+                  !permissions.has(Permissions.Inventory.StockTransfers.Edit)
                 }
                 isLoading={releaseFetcher.state !== "idle"}
                 onClick={() => {
@@ -235,7 +236,7 @@ const StockTransferHeader = () => {
                 variant="primary"
                 isDisabled={
                   pickAllFetcher.state !== "idle" ||
-                  !permissions.has({ "inventory.stockTransfers": "Create" })
+                  !permissions.has(Permissions.Inventory.StockTransfers.Create)
                 }
                 isLoading={pickAllFetcher.state !== "idle"}
                 onClick={() =>

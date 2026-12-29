@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Alert,
   AlertDescription,
@@ -42,13 +43,16 @@ import { usePanels } from "~/components/Layout";
 import { RecordAction, RecordHeader } from "~/components/Layout/RecordHeader";
 import ConfirmDelete from "~/components/Modals/ConfirmDelete";
 import { usePermissions, useRouteData } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   finalizePurchasingRfqAndNotifyPermission,
   isRfqLocked
-} from "../../purchasing.models";
-import type { PurchasingRFQ, PurchasingRFQLine } from "../../types";
-import { SupplierQuoteCompareDrawer } from "../SupplierQuote";
+} from "~/modules/purchasing/purchasing.models";
+import type {
+  PurchasingRFQ,
+  PurchasingRFQLine
+} from "~/modules/purchasing/types";
+import { SupplierQuoteCompareDrawer } from "~/modules/purchasing/ui/SupplierQuote";
+import { path } from "~/utils/path";
 import FinalizeRFQModal from "./FinalizeRFQModal";
 import PurchasingRFQStatus from "./PurchasingRFQStatus";
 
@@ -97,7 +101,7 @@ const PurchasingRFQHeader = () => {
         disabled={
           status !== "Closed" ||
           statusFetcher.state !== "idle" ||
-          !permissions.has({ "purchasing.rfqs": "Edit" })
+          !permissions.has(Permissions.Purchasing.Rfqs.Edit)
         }
         onClick={() => {
           statusFetcher.submit(
@@ -116,7 +120,7 @@ const PurchasingRFQHeader = () => {
         shortcut={MENU_ITEM_SHORTCUTS.delete}
         disabled={
           isLocked ||
-          !permissions.has({ "purchasing.rfqs": "Full" }) ||
+          !permissions.has(Permissions.Purchasing.Rfqs.Full) ||
           !permissions.is("employee")
         }
         destructive
@@ -266,7 +270,7 @@ const PurchasingRFQHeader = () => {
                 onClick={cancelReasonModal.onOpen}
                 isDisabled={
                   (status !== "Draft" && status !== "Requested") ||
-                  !permissions.has({ "purchasing.rfqs": "Edit" })
+                  !permissions.has(Permissions.Purchasing.Rfqs.Edit)
                 }
                 leftIcon={<LuCircleX />}
                 variant="secondary"

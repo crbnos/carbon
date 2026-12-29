@@ -112,6 +112,7 @@ import { useSettings } from "~/hooks";
 // Deep service import (not the ~/modules/accounting barrel) to keep this
 // route's type graph light — see the TS2589 note in
 // ~/modules/settings/ui/Integrations/index.ts.
+import { Permissions } from "@carbon/database/access";
 import {
   getActiveDimensionsWithValues,
   getTaxCodesList
@@ -126,6 +127,8 @@ import {
   dimensionSlotsUpdateValidator,
   dimensionValueMappingBulkUpsertValidator,
   dimensionValueMappingUpsertValidator,
+  mountNcSyncValidator,
+  mountPushOnChangeValidator,
   postingSyncSettingsValidator,
   syncEnabledValidator,
   syncOperationTransitionValidator,
@@ -138,6 +141,7 @@ import {
   getOeeDevicesTabData,
   getProviderDimensionTargets,
   getProviderTaxRateOptions,
+  getRampDefaultCodingOptions,
   installsOnlyThroughConsent,
   invalidateIntegrationHealthCache,
   isIntegrationInstallWithheld,
@@ -151,6 +155,10 @@ import { AccountMapping } from "~/modules/settings/ui/Integrations/AccountMappin
 import { ConnectionsTab } from "~/modules/settings/ui/Integrations/ConnectionsTab";
 import { DimensionMapping } from "~/modules/settings/ui/Integrations/DimensionMapping";
 import type { IntegrationFormTab } from "~/modules/settings/ui/Integrations/IntegrationForm";
+import {
+  MountNcSyncAction,
+  MountNonConformances
+} from "~/modules/settings/ui/Integrations/MountNonConformances";
 import { useMountActionStates } from "~/modules/settings/ui/Integrations/MountPublishStatus";
 import { OeeDevices } from "~/modules/settings/ui/Integrations/OeeDevices.ee";
 import { PostingSyncSettings } from "~/modules/settings/ui/Integrations/PostingSyncSettings";
@@ -576,9 +584,10 @@ async function getTaxRateTabData(
 }
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, companyGroupId, api } = await authorize(request, {
-    "settings.integrations": "Edit"
-  });
+  const { client, companyId, companyGroupId, api } = await authorize(
+    request,
+    Permissions.Settings.Integrations.Edit
+  );
 
   const { id: integrationId } = params;
   if (!integrationId) throw new Error("Integration ID not found");
@@ -618,6 +627,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     dynamicOptions.statementBankAccountId = assetOptions;
     dynamicOptions.cashbackIncomeAccountId = optionsForClass("Revenue");
     dynamicOptions.reimbursementBankAccountId = assetOptions;
+    dynamicOptions.billDefaultCoding = await getRampDefaultCodingOptions(
+      getCarbonServiceRole(),
+      companyId
+    );
   }
 
   // A failed read still opens the page, with no Gmail accounts to pick.
@@ -1311,6 +1324,30 @@ export async function action(args: ActionFunctionArgs) {
         syncEnabled: input.data.syncEnabled
       });
     }
+    case "update-mount-nc-sync": {
+      const input = await validator(mountNcSyncValidator).request(args, params);
+      if ("invalid" in input) return input.invalid;
+      if (input.params.id !== "mount") {
+        return data({ error: "Only Mount has this switch" }, { status: 400 });
+      }
+      const { api } = await authorize(args.request);
+      return api.settings.setMountNcSync({ ncSync: input.data.ncSync });
+    }
+    case "update-mount-push-on-change": {
+      const input = await validator(mountPushOnChangeValidator).request(
+        args,
+        params
+      );
+      if ("invalid" in input) return input.invalid;
+      if (input.params.id !== "mount") {
+        return data({ error: "Only Mount has this switch" }, { status: 400 });
+      }
+      const { api } = await authorize(args.request);
+      return api.settings.setMountPushOnChange({
+        entityType: input.data.entityType,
+        pushOnChange: input.data.pushOnChange
+      });
+    }
     case "update-posting-settings": {
       const input = await validator(postingSyncSettingsValidator).request(
         args,
@@ -1349,9 +1386,10 @@ export async function action(args: ActionFunctionArgs) {
  */
 async function installIntegration({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId, email } = await authorize(request, {
-    "settings.integrations": "Edit"
-  });
+  const { client, companyId, userId, email } = await authorize(
+    request,
+    Permissions.Settings.Integrations.Edit
+  );
 
   const { id: integrationId } = params;
   if (!integrationId) throw new Error("Integration ID not found");
@@ -1361,7 +1399,6 @@ async function installIntegration({ request, params }: ActionFunctionArgs) {
   if (!isIntegrationWhitelisted(integrationId)) {
     await requireFeature({
       request,
-      client,
       companyId,
       feature: "INTEGRATIONS",
       redirectTo: path.to.integrations
@@ -1792,7 +1829,7 @@ export default function IntegrationRoute() {
   const [searchParams] = useSearchParams();
   const { id: integrationId } = useParams();
 
-  const collapseSettings = integrationId === "mount" && installed;
+  const isMountInstalled = integrationId === "mount" && installed;
   const mountActions = useMountActionStates(metadata);
 
   // Accounting-category integrations get Account Mapping, Posting, Dimensions,
@@ -1925,6 +1962,16 @@ export default function IntegrationRoute() {
     });
   }
 
+  if (isMountInstalled) {
+    tabs.push({
+      value: "non-conformances",
+      label: <Trans>Non-conformances</Trans>,
+      content: (tabBar) => (
+        <MountNonConformances tabs={tabBar} metadata={metadata} />
+      )
+    });
+  }
+
   const tabParam = searchParams.get("tab");
   const defaultTab = tabs.some((tab) => tab.value === tabParam)
     ? (tabParam ?? undefined)
@@ -1934,9 +1981,10 @@ export default function IntegrationRoute() {
     <IntegrationForm
       installed={installed}
       metadata={metadata}
-      collapseSettings={collapseSettings}
-      settingsLabel={
-        collapseSettings ? <Trans>Integration credentials</Trans> : undefined
+      actionsTab={
+        isMountInstalled
+          ? { extra: <MountNcSyncAction metadata={metadata} /> }
+          : undefined
       }
       dynamicOptions={dynamicOptions}
       tabs={tabs.length > 0 ? tabs : undefined}

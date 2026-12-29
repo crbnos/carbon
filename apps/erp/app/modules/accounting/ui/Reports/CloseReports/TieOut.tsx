@@ -20,8 +20,12 @@ import type { ReactNode } from "react";
 import { Fragment } from "react";
 import Money from "~/components/Money";
 import { useBaseCurrency } from "~/hooks";
-import { journalEntrySourceTypes } from "../../../accounting.models";
-import type { TieOutAccount, TieOutLine } from "../../../accounting.utils";
+import { journalEntrySourceTypes } from "~/modules/accounting/accounting.models";
+import type {
+  TieOutAccount,
+  TieOutLine
+} from "~/modules/accounting/accounting.utils";
+import { useCanReadLedger } from "~/modules/accounting/ui/Reports/useLedgerPath";
 import AmountLink from "./AmountLink";
 import { generalLedgerPath } from "./closeReportLinks";
 
@@ -126,6 +130,7 @@ export const TieOutAccounts = ({
   period
 }: TieOutAccountsProps) => {
   const currency = useBaseCurrency();
+  const canReadLedger = useCanReadLedger();
   return (
     <Card>
       <CardHeader>
@@ -165,14 +170,18 @@ export const TieOutAccounts = ({
                   </Td>
                   <Td />
                   <Td className="text-right">
-                    <AmountLink
-                      value={account.trialBalance}
-                      currency={currency}
-                      to={generalLedgerPath({
-                        accountId: account.accountId,
-                        ...period
-                      })}
-                    />
+                    {canReadLedger ? (
+                      <AmountLink
+                        value={account.trialBalance}
+                        currency={currency}
+                        to={generalLedgerPath({
+                          accountId: account.accountId,
+                          ...period
+                        })}
+                      />
+                    ) : (
+                      <Money value={account.trialBalance} currency={currency} />
+                    )}
                   </Td>
                   <Td className="text-right">
                     <Difference value={account.difference} />
@@ -183,7 +192,7 @@ export const TieOutAccounts = ({
                     <Td className="pl-12">{sourceType}</Td>
                     <Td />
                     <Td className="text-right">
-                      {isLedgerSource(sourceType) ? (
+                      {canReadLedger && isLedgerSource(sourceType) ? (
                         <AmountLink
                           value={amount}
                           currency={currency}

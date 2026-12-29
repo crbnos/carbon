@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import {
   Alert,
@@ -35,7 +36,7 @@ import {
 } from "~/components/Form";
 import Money from "~/components/Money";
 import { useCurrencyDecimals, usePermissions, useUser } from "~/hooks";
-import { fixedAssetCapitalizeValidator } from "../../accounting.models";
+import { fixedAssetCapitalizeValidator } from "~/modules/accounting/accounting.models";
 
 type FixedAssetCapitalizeFormProps = {
   initialValues: z.infer<typeof fixedAssetCapitalizeValidator>;
@@ -68,7 +69,7 @@ const FixedAssetCapitalizeForm = ({
   // here instead.
   const hasNoCost = cost !== null && cost <= 0;
   // Entering a cost is recosting, which takes accounting update.
-  const canEnterCost = permissions.has({ "accounting.assets": "Edit" });
+  const canEnterCost = permissions.has(Permissions.Accounting.Assets.Edit);
 
   return (
     <ModalDrawerProvider type="modal">
@@ -180,7 +181,7 @@ const FixedAssetCapitalizeForm = ({
               <HStack>
                 <Submit
                   isDisabled={
-                    !permissions.has({ "accounting.assets": "Create" }) ||
+                    !permissions.has(Permissions.Accounting.Assets.Create) ||
                     (hasNoCost && !canEnterCost)
                   }
                 >

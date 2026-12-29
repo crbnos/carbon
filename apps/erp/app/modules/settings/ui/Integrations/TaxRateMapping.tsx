@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { Combobox, Submit, ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -143,7 +144,7 @@ export function TaxRateMapping({
   const isStale = (taxCodeId: string, direction: TaxDirection) =>
     stale.has(mappingKey(taxCodeId, direction));
   const permissions = usePermissions();
-  const canUpdate = permissions.has({ "settings.integrations": "Edit" });
+  const canUpdate = permissions.has(Permissions.Settings.Integrations.Edit);
   const percentFormatter = usePercentFormatter();
   const [showMatchDrawer, setShowMatchDrawer] = useState(false);
 

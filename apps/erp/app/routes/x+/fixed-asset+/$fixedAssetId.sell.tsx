@@ -6,6 +6,7 @@ import { respond } from "@carbon/api/carbon.server";
 import { error, notFound } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm, validator } from "@carbon/form";
 import {
   Button,
@@ -31,7 +32,7 @@ const sellAssetValidator = z.object({
 });
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, { "accounting.assets": "View" });
+  const { api } = await authorize(request, Permissions.Accounting.Assets.View);
 
   const { fixedAssetId } = params;
   if (!fixedAssetId) throw notFound("fixedAssetId not found");
@@ -97,7 +98,9 @@ export default function SellFixedAssetRoute() {
           <ModalFooter>
             <HStack>
               <Submit
-                isDisabled={!permissions.has({ "sales.salesOrders": "Create" })}
+                isDisabled={
+                  !permissions.has(Permissions.Sales.SalesOrders.Create)
+                }
               >
                 Create Sales Order
               </Submit>

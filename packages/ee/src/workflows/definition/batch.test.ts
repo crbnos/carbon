@@ -2,6 +2,7 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+import { Permissions } from "@carbon/database/access";
 import { describe, expect, it } from "vitest";
 import { batchCandidates, batchPlan } from "./batch";
 import type { CatalogAction } from "./catalog";
@@ -19,7 +20,7 @@ const action = (overrides: Partial<CatalogAction> = {}): CatalogAction => ({
   },
   outputs: {},
   batchable: true,
-  permission: { "parts.parts": "Edit" },
+  permission: Permissions.Parts.Parts.Edit,
   ...overrides
 });
 

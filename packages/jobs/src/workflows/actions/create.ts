@@ -66,14 +66,27 @@ export async function runCreateAction(params: {
     return { ok: false, error: messageOf(envelope.error) };
   }
 
-  const id = idIn(
-    envelope !== undefined && "data" in envelope ? envelope.data : result.data
-  );
+  const payload =
+    envelope !== undefined && "data" in envelope ? envelope.data : result.data;
+  const id = idIn(payload);
   if (id === undefined) return { ok: false, error: UNREADABLE };
 
+  // An operation that does more than create says what it did.
+  const summary = isRecord(payload) ? payload.summary : undefined;
+  if (isRecord(payload) && payload.skipped === true) {
+    return {
+      ok: true,
+      skipped: true,
+      outputs: {},
+      summary: typeof summary === "string" ? summary : "Nothing changed."
+    };
+  }
   return {
     ok: true,
     outputs: { record: entityValue(entity, id) },
-    summary: `Created ${id}.`
+    summary:
+      typeof summary === "string" && summary.trim().length > 0
+        ? summary
+        : `Created ${id}.`
   };
 }

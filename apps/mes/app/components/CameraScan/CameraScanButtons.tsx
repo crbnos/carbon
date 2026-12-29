@@ -5,7 +5,7 @@
 import { IconButton, NavRailItem } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
 import { LuCamera, LuQrCode } from "react-icons/lu";
-import { useMorePage } from "../MoreSheet";
+import { useMorePage } from "#/components/MoreSheet";
 import { openCameraScan, useCameraScanEnabled } from "./useCameraScan";
 
 /**

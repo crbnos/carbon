@@ -22,7 +22,8 @@ describe("describeCause", () => {
       code: "raw",
       values: { text: "Storage is full" }
     });
-    const text = describeCause("x".repeat(400))?.values.text ?? "";
+    const cut = describeCause("x".repeat(400));
+    const text = cut?.code === "raw" ? (cut.values.text ?? "") : "";
     expect(text).toHaveLength(300);
     expect(text.endsWith("…")).toBe(true);
   });
@@ -71,6 +72,26 @@ describe("describeCause", () => {
       describeCause({ code: "08006", message: "connection refused" })
     ).toEqual({ code: "unavailable", values: {} });
     expect(describeCause(new Error(""))).toBe(null);
+  });
+
+  it("never shows Postgres' own text, which names tables and functions", () => {
+    expect(
+      describeCause({
+        code: "42883",
+        message: "function public.secret_fn(text) does not exist",
+        details: null,
+        hint: null
+      })
+    ).toBe(null);
+    expect(
+      describeCause({
+        message: "Failed to post the receipt",
+        cause: {
+          code: "42883",
+          message: "function public.secret_fn() does not exist"
+        }
+      })
+    ).toEqual({ code: "raw", values: { text: "Failed to post the receipt" } });
   });
 
   it("shows the message of an error a building block wrote by hand", () => {

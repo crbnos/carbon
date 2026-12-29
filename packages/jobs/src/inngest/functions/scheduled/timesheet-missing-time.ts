@@ -5,7 +5,6 @@
 // The daily missing-time check (Government Contracting 5a). In DCAA
 // timekeeping mode every employee enters time each day. Each morning this
 // notifies the employees who entered none for yesterday, and their managers.
-// Plan: .ai/plans/2026-10-09-government-contracting-phase-5a.md (Task 29).
 
 import type { Events } from "@carbon/lib/events";
 import { NotificationEvent } from "@carbon/notifications";

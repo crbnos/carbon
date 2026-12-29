@@ -366,3 +366,23 @@ export function expandTwoDigitYear(year: number, currentYear: number): number {
   const expanded = windowStart - (windowStart % 100) + year;
   return expanded < windowStart ? expanded + 100 : expanded;
 }
+
+/** The years a date field accepts: the first ledger year to well past any plan. */
+export const DATE_YEAR_RANGE = { min: 1900, max: 2199 } as const;
+
+/** What a date field says when its year is outside `DATE_YEAR_RANGE`. */
+export const dateYearRangeMessage = `Enter a year from ${DATE_YEAR_RANGE.min} to ${DATE_YEAR_RANGE.max}`;
+
+/**
+ * Whether a `YYYY-MM-DD` date, or the date part of a timestamp, has a year in
+ * `DATE_YEAR_RANGE`. An empty value passes, so an optional field stays
+ * optional, and so does one that is not a date, for the field's own format
+ * check to refuse.
+ */
+export function isDateInYearRange(value: string | null | undefined): boolean {
+  const year = /^(\d{4,})-\d{2}-\d{2}/.exec(value ?? "")?.[1];
+  if (!year) return true;
+  return (
+    Number(year) >= DATE_YEAR_RANGE.min && Number(year) <= DATE_YEAR_RANGE.max
+  );
+}

@@ -82,7 +82,7 @@ export function budgetAvailability(input: {
   return { limit, projected, overBy, over };
 }
 
-// ── Earned value (decisions C7–C12, C17) ─────────────────────────────────
+// ── Earned value ─────────────────────────────────
 
 /** The days from `start` to `end`, both included. */
 function daysInclusive(start: string, end: string): number {
@@ -105,12 +105,12 @@ export type PlannedInput = {
   start: string | null;
   end: string | null;
   periodEnd: string;
-  /** The baseline children of a Milestone work package (C9). */
+  /** The baseline children of a Milestone work package. */
   milestones: { budget: number; targetDate: string | null }[];
 };
 
 /**
- * The cumulative BCWS at `periodEnd` (C10). Dates are `YYYY-MM-DD`, so
+ * The cumulative BCWS at `periodEnd`. Dates are `YYYY-MM-DD`, so
  * string order is date order. A Milestone work package with budgeted
  * milestones places its BCWS by their target dates. Every other case needs
  * both baseline dates and returns 0 without them.
@@ -156,13 +156,13 @@ export type EarnedInput = {
   bac: number;
   bcws: number;
   stateGroup: "Backlog" | "Unstarted" | "Started" | "Completed" | "Cancelled";
-  /** `projectElement.earnedValuePercent`, a fraction (C8). */
+  /** `projectElement.earnedValuePercent`, a fraction. */
   percent: number | null;
   milestones: { budget: number; completed: boolean }[];
   apportioned: { factor: number; baseBcwp: number } | null;
 };
 
-/** The cumulative BCWP (C10). */
+/** The cumulative BCWP. */
 export function earnedValue(input: EarnedInput): number {
   const { technique, bac, stateGroup } = input;
   const zeroHundred = stateGroup === "Completed" ? bac : 0;
@@ -203,7 +203,7 @@ export type PerformanceIndexes = {
 
 /**
  * Cost and schedule variances, CPI and SPI at the internal scale, and EAC by
- * the CPI method (C17). Without ACWP, CPI has no value and EAC equals BAC.
+ * the CPI method. Without ACWP, CPI has no value and EAC equals BAC.
  */
 export function performanceIndexes(input: {
   bac: number;
@@ -246,7 +246,7 @@ const ACWP_ELEMENT_BY_COST_TYPE: Record<
 };
 
 /**
- * The ACWP element of cost of a ledger row (C11). A Burden row goes to G&A
+ * The ACWP element of cost of a ledger row. A Burden row goes to G&A
  * for a G&A pool, else to Overhead. v1 does not split Travel.
  */
 export function acwpElementFor(
@@ -321,7 +321,7 @@ export type MaterialIssue = {
 };
 
 /**
- * The material point of measurement Issue (C12). Per item, the issues on or
+ * The material point of measurement Issue. Per item, the issues on or
  * before `periodEnd` consume the receipts on or before it, oldest receipt
  * first, by quantity. Returns the recognized amount per element: the quantity
  * issued × the receipt's amount ÷ its quantity. The key of a receipt with no

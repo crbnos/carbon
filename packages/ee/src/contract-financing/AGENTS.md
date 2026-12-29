@@ -65,8 +65,6 @@ pnpm exec turbo run typecheck --filter=@carbon/ee
 
 ## Design records
 
-- Spec: `.ai/specs/2026-10-12-wbs-interop-and-contract-financing.md` (Phase B)
-- Research: `.ai/research/wbs-interop-and-contract-financing.md` (SF 1443 lines)
 - Projects, cost objectives, unallowable cost: `apps/erp/app/modules/projects/docs/government-contracting.md`
 - Contracts: `apps/erp/app/modules/sales/AGENTS.md`
 

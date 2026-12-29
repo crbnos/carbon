@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import {
   Button,
@@ -23,14 +24,17 @@ import { useFetcher } from "react-router";
 import type { z } from "zod";
 import { Combobox, Hidden, Input, Select, Submit } from "~/components/Form";
 import { usePermissions } from "~/hooks";
-import { useGovernmentContracting } from "~/modules/projects/ui/useGovernmentContracting";
-import { path } from "~/utils/path";
 import {
   accountAllowabilities,
   accountValidator,
   elementsOfCost
-} from "../../accounting.models";
-import type { AccountClass, AccountIncomeBalance } from "../../types";
+} from "~/modules/accounting/accounting.models";
+import type {
+  AccountClass,
+  AccountIncomeBalance
+} from "~/modules/accounting/types";
+import { useGovernmentContracting } from "~/modules/projects/ui/useGovernmentContracting";
+import { path } from "~/utils/path";
 
 type GroupAccount = {
   id: string;
@@ -106,8 +110,8 @@ const ChartOfAccountForm = ({
 
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.has({ "accounting.chartOfAccounts": "Edit" })
-    : !permissions.has({ "accounting.chartOfAccounts": "Create" });
+    ? !permissions.has(Permissions.Accounting.ChartOfAccounts.Edit)
+    : !permissions.has(Permissions.Accounting.ChartOfAccounts.Create);
 
   const onParentChange = (newValue: { value: string } | null) => {
     if (newValue) {

@@ -8,6 +8,7 @@
 // path constants, storage SurfaceChips, and targetType copy; a fork is the
 // smaller diff and leaves storage behavior untouched.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Badge,
   Button,
@@ -89,7 +90,7 @@ export default function SalesRuleAssignmentsList({
   const { isGated } = usePlanGate({ feature: "SALES_RULES" });
   // Assignment mutations are gated on Edit on Sales Rules (the assign and
   // unassign routes), so the UI mirrors that single permission.
-  const canUpdate = permissions.has({ "sales.salesRules": "Edit" });
+  const canUpdate = permissions.has(Permissions.Sales.SalesRules.Edit);
   const description = t`Enforce checks on quote, sales order, and sales invoice lines for this item.`;
 
   const assignedSet = useMemo(

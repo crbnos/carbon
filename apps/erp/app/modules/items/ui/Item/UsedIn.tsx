@@ -3,7 +3,12 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database, Json } from "@carbon/database";
-import { anyOf, ITEM_PAGES, type PageId } from "@carbon/database/access";
+import {
+  anyOf,
+  ITEM_PAGES,
+  type PageId,
+  Permissions
+} from "@carbon/database/access";
 import {
   Badge,
   Count,
@@ -44,21 +49,21 @@ import {
   LuTruck
 } from "react-icons/lu";
 import { Link, useParams } from "react-router";
-import { z } from "zod";
 import { Hyperlink, MethodIcon } from "~/components";
 import { Confirm } from "~/components/Modals";
 import { LevelLine } from "~/components/TreeView";
 import { usePermissions } from "~/hooks";
+import { itemRevisionsValidator } from "~/modules/items/items.models";
 import { getNextRevision } from "~/modules/items/items.utils";
-import type { ItemType } from "~/modules/shared/types";
-import { path } from "~/utils/path";
-import type { ChangeNoticeStatus as ChangeNoticeStatusType } from "../../types";
-import ChangeNoticeStatus from "../ChangeNotice/ChangeNoticeStatus";
+import type { ChangeNoticeStatus as ChangeNoticeStatusType } from "~/modules/items/types";
+import ChangeNoticeStatus from "~/modules/items/ui/ChangeNotice/ChangeNoticeStatus";
 import {
   ItemChangeNoticeLock,
   useItemOpenChangeNotices
-} from "../ChangeNotice/ItemChangeNoticeLock";
-import { getPathToMakeMethod } from "../Methods/utils";
+} from "~/modules/items/ui/ChangeNotice/ItemChangeNoticeLock";
+import { getPathToMakeMethod } from "~/modules/items/ui/Methods/utils";
+import type { ItemType } from "~/modules/shared/types";
+import { path } from "~/utils/path";
 import RevisionForm from "./RevisionForm";
 
 export function UsedInSkeleton() {
@@ -139,15 +144,6 @@ export type UsedInNode = {
   }[];
 };
 
-const revisionValidator = z.array(
-  z.object({
-    id: z.string(),
-    revision: z.string(),
-    methodType: z.string(),
-    type: z.string()
-  })
-);
-
 export type JobMaterialUsage = {
   byMaterialId: Record<string, number>;
   byJobId: Record<string, number>;
@@ -180,13 +176,13 @@ export function UsedInTree({
   const jobQuantities = jobMaterialUsage?.byJobId ?? {};
 
   const revisions = (
-    revisionValidator.safeParse(revisionsJson)?.data ?? []
+    itemRevisionsValidator.safeParse(revisionsJson)?.data ?? []
   )?.map((r) => ({
     id: r.id,
     documentReadableId: getReadableIdWithRevision(itemReadableId, r.revision),
-    methodType: r.methodType,
+    methodType: r.methodType ?? undefined,
     type: r.type,
-    revision: r.revision
+    revision: r.revision ?? undefined
   }));
 
   return (
@@ -334,7 +330,7 @@ export function RevisionsItem({
             </div>
           </button>
         </UsedInGroupTooltip>
-        {permissions.has({ "parts.parts": "Create" }) &&
+        {permissions.has(Permissions.Parts.Parts.Create) &&
           (isChangeNoticeLocked ? (
             <ItemChangeNoticeLock
               changeNotices={openChangeNotices}
@@ -400,7 +396,7 @@ export function RevisionsItem({
                     />
                     <span className="truncate">{child.documentReadableId}</span>
                   </Hyperlink>
-                  {permissions.has({ "parts.parts": "Edit" }) && (
+                  {permissions.has(Permissions.Parts.Parts.Edit) && (
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <IconButton

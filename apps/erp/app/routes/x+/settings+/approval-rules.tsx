@@ -6,6 +6,7 @@ import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { getApprovalRules } from "@carbon/ee/approvals.server";
 import { RecordOutlet } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
@@ -26,9 +27,10 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    "settings.approvalRules": "View"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Settings.ApprovalRules.View
+  );
 
   const serviceRole = getCarbonServiceRole();
 
@@ -83,13 +85,17 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const changeRequestRules = enrichedRules.filter(
     (r) => r.documentType === "projectChangeRequest"
   );
+  const scrapRules = enrichedRules
+    .filter((r) => r.documentType === "scrap")
+    .sort((a, b) => (a.lowerBoundAmount ?? 0) - (b.lowerBoundAmount ?? 0));
 
   return {
     poRules,
     qdRules,
     supplierRules,
     changeOrderRules,
-    changeRequestRules
+    changeRequestRules,
+    scrapRules
   };
 }
 
@@ -99,7 +105,8 @@ export default function ApprovalSettingsRoute() {
     qdRules,
     supplierRules,
     changeOrderRules,
-    changeRequestRules
+    changeRequestRules,
+    scrapRules
   } = useLoaderData<typeof loader>();
   const { isGated } = usePlanGate({ feature: "APPROVAL_RULES" });
 
@@ -115,6 +122,7 @@ export default function ApprovalSettingsRoute() {
         supplierRules={supplierRules}
         changeOrderRules={changeOrderRules}
         changeRequestRules={changeRequestRules}
+        scrapRules={scrapRules}
       />
       <RecordOutlet />
     </>

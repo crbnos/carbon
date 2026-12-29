@@ -7,6 +7,7 @@ import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import type { Json } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
@@ -26,9 +27,10 @@ export const handle: Handle = {
 };
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api, client, companyId } = await authorize(request, {
-    "service.customerAssets": "View"
-  });
+  const { api, client, companyId } = await authorize(
+    request,
+    Permissions.Service.CustomerAssets.View
+  );
   const { assetId } = params;
   if (!assetId) throw new Error("Could not find assetId");
 
@@ -57,9 +59,10 @@ export async function action(args: ActionFunctionArgs) {
   if ("invalid" in input) return input.invalid;
   const { assetId } = input.params;
   const formData = await args.request.formData();
-  const { api } = await authorize(args.request, {
-    "service.customerAssets": "Edit"
-  });
+  const { api } = await authorize(
+    args.request,
+    Permissions.Service.CustomerAssets.Edit
+  );
 
   if (formData.get("intent") === "field") {
     if (formData.get("field") !== "notes") {

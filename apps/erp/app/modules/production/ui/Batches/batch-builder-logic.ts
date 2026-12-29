@@ -19,8 +19,8 @@ import {
   type BatchType
 } from "@carbon/utils/batch-duration";
 import { type CalendarDate, parseDate } from "@internationalized/date";
+import type { BatchCandidate, BatchMaterial } from "~/modules/production/types";
 import { makeDurations } from "~/utils/duration";
-import type { BatchCandidate, BatchMaterial } from "../../types";
 
 /**
  * Default rules resolve to substance/grade/dimension = guide, form/finish/item =

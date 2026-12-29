@@ -16,6 +16,7 @@ import { sql } from "kysely";
 import { vi } from "vitest";
 import { setRecordCustomFields } from "~/modules/settings/settings.server";
 import { DataType } from "~/modules/shared/types";
+import { getCustomFields, setCustomFields } from "~/utils/form";
 
 const USER = "system";
 
@@ -111,6 +112,84 @@ async function createCompany(db: Db) {
 }
 
 type Fixture = Awaited<ReturnType<typeof createCompany>>;
+
+function submitCustomerForm(
+  caller: Awaited<ReturnType<Fixture["keyWith"]>>,
+  company: Fixture,
+  form: FormData
+) {
+  return caller
+    .from("customer")
+    .update({ customFields: setCustomFields(form) })
+    .setHeader("x-carbon-custom-fields", "merge")
+    .eq("companyId", company.companyId)
+    .eq("id", company.customerId)
+    .select("id");
+}
+
+test("a custom field form needs Edit on customers in the record's company", async ({
+  db
+}) => {
+  const company = await createCompany(db);
+  const other = await createCompany(db);
+  const before = await company.stored();
+  const otherBefore = await other.stored();
+  const viewer = await company.keyWith("View");
+  const editor = await company.keyWith("Edit");
+  const support = await editor.rpc("supports_custom_field_merge", {
+    p_table: "customer"
+  });
+  expect(support.error).toBeNull();
+  expect(support.data).toBe(true);
+
+  const form = new FormData();
+  form.set(`custom-${company.field("color")}`, "Green");
+  const readOnly = await submitCustomerForm(viewer, company, form);
+  expect(readOnly.error).toBeNull();
+  expect(readOnly.data).toEqual([]);
+  expect(await company.stored()).toEqual(before);
+
+  const foreign = await submitCustomerForm(editor, other, form);
+  expect(foreign.error).toBeNull();
+  expect(foreign.data).toEqual([]);
+  expect(await other.stored()).toEqual(otherBefore);
+
+  const allowed = await submitCustomerForm(editor, company, form);
+  expect(allowed.error).toBeNull();
+  expect(allowed.data).toEqual([{ id: company.customerId }]);
+  expect(await company.stored()).toEqual({
+    [company.field("color")]: "Green",
+    [company.field("size")]: "S",
+    [company.field("due")]: "2026-01-01"
+  });
+});
+
+test("a stale form changing size preserves another editor's change to color", async ({
+  db
+}) => {
+  const company = await createCompany(db);
+  const editor = await company.keyWith("Edit");
+  const initial = getCustomFields(await company.stored());
+  const openForm = () => {
+    const form = new FormData();
+    for (const [key, value] of Object.entries(initial)) {
+      form.set(key, String(value));
+      form.set(`original-${key}`, String(value));
+    }
+    return form;
+  };
+  const first = openForm();
+  const second = openForm();
+  first.set(`custom-${company.field("color")}`, "Red");
+  second.set(`custom-${company.field("size")}`, "L");
+  expect((await submitCustomerForm(editor, company, first)).error).toBeNull();
+  expect((await submitCustomerForm(editor, company, second)).error).toBeNull();
+  expect(await company.stored()).toEqual({
+    [company.field("color")]: "Red",
+    [company.field("size")]: "L",
+    [company.field("due")]: "2026-01-01"
+  });
+});
 
 function contextOf(f: Fixture, caller: unknown, system: unknown) {
   return createServiceContext({

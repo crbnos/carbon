@@ -6,6 +6,7 @@ import { dataOrThrow, respond } from "@carbon/api/carbon.server";
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import type { JSONContent } from "@carbon/react";
 import {
@@ -60,7 +61,7 @@ import { path } from "~/utils/path";
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { client, companyId, api } = await authorize(
     request,
-    { "production.jobs": "View" },
+    Permissions.Production.Jobs.View,
     { bypassRls: true }
   );
 
@@ -295,7 +296,7 @@ export default function JobDetailsRoute() {
         </DeferredFiles>
 
         <CadModel
-          isReadOnly={!permissions.has({ "production.jobs": "Edit" })}
+          isReadOnly={!permissions.has(Permissions.Production.Jobs.Edit)}
           metadata={{
             jobId: jobData?.job?.id ?? undefined,
             itemId: jobData?.job?.itemId ?? undefined

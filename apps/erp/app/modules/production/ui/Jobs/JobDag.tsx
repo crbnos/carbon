@@ -29,7 +29,7 @@ import {
 import "@xyflow/react/dist/style.css";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { LuArrowDown, LuArrowRight, LuInfo, LuMaximize } from "react-icons/lu";
-import type { JobOperation } from "../../types";
+import type { JobOperation } from "~/modules/production/types";
 import { JobOperationEdge } from "./JobOperationEdge";
 import { JobOperationNode } from "./JobOperationNode";
 

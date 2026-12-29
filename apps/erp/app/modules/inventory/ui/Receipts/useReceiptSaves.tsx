@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { createContext, useContext, useEffect, useRef } from "react";
-import type { ReceiptSaveTracker } from "../../inventory.utils";
+import type { ReceiptSaveTracker } from "~/modules/inventory/inventory.utils";
 
 /** The receipt editor's saves (`createReceiptSaveTracker`), for every line. */
 export const ReceiptSavesContext = createContext<ReceiptSaveTracker | null>(

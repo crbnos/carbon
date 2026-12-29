@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Button,
   Card,
@@ -27,17 +28,17 @@ import {
   useRouteData
 } from "~/hooks";
 import { useGovernmentContracting } from "~/modules/projects/ui/useGovernmentContracting";
-import { path } from "~/utils/path";
 import type {
   contractRateUnits,
   contractRevenueMethods,
   contractRevenueTypes
-} from "../../sales.models";
+} from "~/modules/sales/sales.models";
 import {
   contractLineNextStep,
   isProjectBillingMethod
-} from "../../sales.models";
-import type { getContractLine } from "../../sales.service";
+} from "~/modules/sales/sales.models";
+import type { getContractLine } from "~/modules/sales/sales.service";
+import { path } from "~/utils/path";
 import { useBillingMethodLabels } from "./ContractLineBillingFields";
 import ContractLineBuildModal from "./ContractLineBuildModal";
 import type { ContractRouteData } from "./types";
@@ -149,7 +150,7 @@ export default function ContractLineSummary({
     </span>
   ) : null;
 
-  // The CLIN's one next action (D35): Build, then Deliver.
+  // The CLIN's one next action: Build, then Deliver.
   const nextStep = prototype
     ? contractLineNextStep(
         { isPart: true, quantity: Number(line.quantity) },
@@ -160,14 +161,18 @@ export default function ContractLineSummary({
   const buildingQuantity = (prototype?.jobs ?? [])
     .filter((job) => job.status !== "Cancelled")
     .reduce((sum, job) => sum + job.quantity, 0);
-  const canBuild = permissions.has({
-    "sales.serviceContracts": "Edit",
-    "production.jobs": "Create"
-  });
-  const canDeliver = permissions.has({
-    "sales.serviceContracts": "Edit",
-    "inventory.shipments": "Create"
-  });
+  const canBuild = permissions.has(
+    Permissions.all(
+      Permissions.Sales.ServiceContracts.Edit,
+      Permissions.Production.Jobs.Create
+    )
+  );
+  const canDeliver = permissions.has(
+    Permissions.all(
+      Permissions.Sales.ServiceContracts.Edit,
+      Permissions.Inventory.Shipments.Create
+    )
+  );
 
   return (
     <Card>

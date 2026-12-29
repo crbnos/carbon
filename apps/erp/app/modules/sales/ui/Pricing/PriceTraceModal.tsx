@@ -28,8 +28,8 @@ import { useState } from "react";
 import { LuCalculator, LuExternalLink } from "react-icons/lu";
 import { Link } from "react-router";
 import { useCurrencyFormatter } from "~/hooks/useCurrencyFormatter";
+import type { PriceTraceStep } from "~/modules/sales/types";
 import { path } from "~/utils/path";
-import type { PriceTraceStep } from "../../types";
 
 type BadgeVariant = NonNullable<ComponentProps<typeof Badge>["variant"]>;
 

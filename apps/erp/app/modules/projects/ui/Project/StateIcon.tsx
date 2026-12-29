@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { ProjectStateGroup } from "../../projects.models";
+import type { ProjectStateGroup } from "~/modules/projects/projects.models";
 
 type StateIconProps = {
   group: ProjectStateGroup;

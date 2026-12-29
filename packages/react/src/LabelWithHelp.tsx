@@ -15,9 +15,10 @@ import { cn } from "./utils/cn";
 
 type LabelWithHelpProps = {
   termId: TermId | undefined;
-  /** Free-text fallback for the ⓘ hover when no glossary term exists — e.g. a
-   * third-party vendor's own field description. Ignored when `termId` is set. */
-  text?: string;
+  /** Fallback for the ⓘ hover when no glossary term exists — e.g. a
+   * third-party vendor's own field description, or copy with an in-app link.
+   * Ignored when `termId` is set. */
+  text?: ReactNode;
   children: ReactNode;
   className?: string;
   /** Delay (ms) before the help popup opens on hover. */
@@ -63,7 +64,7 @@ export function LabelWithHelp({
   const entry = termId === undefined ? undefined : getEntry(termId);
 
   const translatedTerm = entry === undefined ? "" : i18n._(entry.term);
-  const translatedDefinition =
+  const translatedDefinition: ReactNode =
     entry === undefined ? (text ?? "") : i18n._(entry.definition);
   const learnMoreUrl =
     entry?.href === undefined ? undefined : docUrl(entry.href);

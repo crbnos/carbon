@@ -13,7 +13,7 @@ import {
   LuSquareCheck,
   LuSquareFunction
 } from "react-icons/lu";
-import type { ProjectElementType } from "../../projects.models";
+import type { ProjectElementType } from "~/modules/projects/projects.models";
 
 const icons: Record<ProjectElementType, IconType> = {
   System: LuBox,

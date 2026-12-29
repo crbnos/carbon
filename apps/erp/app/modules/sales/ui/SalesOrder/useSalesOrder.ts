@@ -4,8 +4,8 @@
 
 import { useCallback } from "react";
 import { useNavigate, useSubmit } from "react-router";
+import type { SalesOrder } from "~/modules/sales/types";
 import { path } from "~/utils/path";
-import type { SalesOrder } from "../../types";
 
 export const useSalesOrder = () => {
   const navigate = useNavigate();

@@ -26,9 +26,9 @@ import {
   RiProgress8Line
 } from "react-icons/ri";
 import { Link, useNavigate } from "react-router";
+import type { SupplierInteraction } from "~/modules/purchasing/types";
 import { useSuppliers } from "~/stores/suppliers";
 import { path } from "~/utils/path";
-import type { SupplierInteraction } from "../../types";
 
 type LinkedPurchasingRFQ = {
   id: string;

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Button,
   Card,
@@ -127,7 +128,7 @@ const RentalDeposits = ({ rentalAgreement, deposits }: RentalDepositsProps) => {
           <Button
             variant="secondary"
             leftIcon={<LuPlus />}
-            isDisabled={!permissions.has({ "invoicing.payments": "Create" })}
+            isDisabled={!permissions.has(Permissions.Invoicing.Payments.Create)}
             asChild
           >
             <Link to={recordDepositUrl}>

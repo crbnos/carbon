@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import {
   Card,
   CardAction,
@@ -46,8 +47,8 @@ const SupplierProccesses = ({ processes }: SupplierProccessesProps) => {
   const navigate = useNavigate();
   const permissions = usePermissions();
 
-  const canEdit = permissions.has({ "purchasing.suppliers": "Edit" });
-  const canDelete = permissions.has({ "purchasing.suppliers": "Full" });
+  const canEdit = permissions.has(Permissions.Purchasing.Suppliers.Edit);
+  const canDelete = permissions.has(Permissions.Purchasing.Suppliers.Full);
   const { carbon } = useCarbon();
 
   const baseCurrency = company?.baseCurrencyCode ?? "USD";

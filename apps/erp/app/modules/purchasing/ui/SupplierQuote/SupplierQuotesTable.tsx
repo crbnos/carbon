@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   HStack,
   MENU_ITEM_SHORTCUTS,
@@ -37,10 +38,10 @@ import { ConfirmDelete } from "~/components/Modals";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
+import { supplierQuoteStatusType } from "~/modules/purchasing/purchasing.models";
+import type { SupplierQuote } from "~/modules/purchasing/types";
 import { usePeople, useSuppliers } from "~/stores";
 import { path } from "~/utils/path";
-import { supplierQuoteStatusType } from "../../purchasing.models";
-import type { SupplierQuote } from "../../types";
 import {
   default as QuoteStatus,
   default as SupplierQuoteStatus
@@ -256,7 +257,9 @@ const SupplierQuotesTable = memo(
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
             destructive
-            disabled={!permissions.has({ "purchasing.supplierQuotes": "Full" })}
+            disabled={
+              !permissions.has(Permissions.Purchasing.SupplierQuotes.Full)
+            }
             onClick={() => {
               setSelectedSupplierQuote(row);
               deleteSupplierQuoteModal.onOpen();
@@ -289,7 +292,7 @@ const SupplierQuotesTable = memo(
             updatedBy: false
           }}
           primaryAction={
-            permissions.has({ "purchasing.supplierQuotes": "Create" }) && (
+            permissions.has(Permissions.Purchasing.SupplierQuotes.Create) && (
               <New label={t`Supplier Quote`} to={path.to.newSupplierQuote} />
             )
           }

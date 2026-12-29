@@ -5,6 +5,7 @@
 import { getAppUrl, XERO_CLIENT_ID, XERO_CLIENT_SECRET } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { consumeOAuthState } from "@carbon/auth/oauth-state.server";
+import { Permissions } from "@carbon/database/access";
 import { Xero } from "@carbon/ee";
 import {
   connectedOrganizationId,
@@ -34,7 +35,10 @@ export const config = {
 const logger = getLogger("erp", "xero", "oauth");
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const caller = await authorize(request, { "settings.integrations": "Edit" });
+  const caller = await authorize(
+    request,
+    Permissions.Settings.Integrations.Edit
+  );
   const { client, userId, companyId } = caller;
 
   const url = new URL(request.url);
@@ -178,7 +182,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
       .single();
 
     if (companyError || !company?.baseCurrencyCode) {
-      return refuse("Company base currency not configured", 400);
+      return await refuse("Company base currency not configured", 400);
     }
 
     // Fetch Xero organisation to get base currency
@@ -200,7 +204,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
         status: xeroOrgResponse.status,
         body: await xeroOrgResponse.text()
       });
-      return refuse("Failed to fetch Xero organization details", 500);
+      return await refuse("Failed to fetch Xero organization details", 500);
     }
 
     let xeroOrgData;
@@ -210,18 +214,21 @@ export async function loader({ request }: LoaderFunctionArgs) {
       logger.error("Failed to parse Xero Organisation response", {
         error: parseError
       });
-      return refuse("Invalid response from Xero organization API", 500);
+      return await refuse("Invalid response from Xero organization API", 500);
     }
 
     const xeroBaseCurrency = xeroOrgData?.Organisations?.[0]?.BaseCurrency;
 
     if (!xeroBaseCurrency) {
-      return refuse("Could not determine Xero organization base currency", 500);
+      return await refuse(
+        "Could not determine Xero organization base currency",
+        500
+      );
     }
 
     // Check if Carbon's base currency matches Xero's base currency
     if (company.baseCurrencyCode !== xeroBaseCurrency) {
-      return refuse(
+      return await refuse(
         `Currency mismatch: Your Carbon company uses ${company.baseCurrencyCode}, but your Xero organization uses ${xeroBaseCurrency}. Please ensure both systems use the same base currency before connecting.`,
         400
       );
@@ -255,7 +262,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
         headers: { "Set-Cookie": consumedState.cookie }
       });
     } else {
-      return refuse("Failed to save Xero integration", 500);
+      return await refuse("Failed to save Xero integration", 500);
     }
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err);

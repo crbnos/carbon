@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import {
   DOCUMENT_CATALOG,
   type DocumentGroup
@@ -35,7 +36,7 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  await authorize(request, { "settings.documentTemplates": "View" });
+  await authorize(request, Permissions.Settings.DocumentTemplates.View);
   return null;
 }
 

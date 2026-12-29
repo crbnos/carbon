@@ -6,7 +6,7 @@
  * Machine-availability ladder — pure resolution of a work center's operating
  * windows from shift data. No DB access (the provider does the reads and hands
  * the rows in), so the engine consumes one snapshot and the ladder is unit
- * testable without a database (§7 serializable-snapshot invariant).
+ * testable without a database.
  *
  * Per work center, resolved in order:
  *   1. `alwaysOn` → one continuous window across the range (lights-out 24×7).

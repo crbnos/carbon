@@ -2,10 +2,11 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { dataOrThrow } from "@carbon/api/carbon.server";
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
-import { getLogger } from "@carbon/logger";
 import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import {
@@ -15,13 +16,9 @@ import {
   useLoaderData
 } from "react-router";
 import { timesheetCellValidator } from "~/modules/projects/projects.models";
-import { getTimesheetWeekView } from "~/modules/projects/projects.service";
 import TimesheetGrid from "~/modules/projects/ui/Timesheet/TimesheetGrid";
-import { getDatabaseClient } from "~/services/database.server";
 import type { Handle } from "~/utils/handle";
 import { path } from "~/utils/path";
-
-const logger = getLogger("erp", "employee-timesheet");
 
 export const handle: Handle = {
   breadcrumb: msg`Timesheet`,
@@ -31,9 +28,10 @@ export const handle: Handle = {
 export async function loader({ request, params }: LoaderFunctionArgs) {
   // Another employee's week is changed from Approvals: the same page
   // `saveTimesheetEntry` and RLS on `timesheetEntry` ask for.
-  const { client, companyId, userId } = await authorize(request, {
-    "projects.approvals": "Edit"
-  });
+  const { api, userId } = await authorize(
+    request,
+    Permissions.Projects.Approvals.Edit
+  );
   const { employeeId } = params;
   if (!employeeId) throw new Error("Could not find employeeId");
   // Your own week is My Time, where you certify it.
@@ -41,34 +39,26 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   const url = new URL(request.url);
   const weekOffset = Number.parseInt(url.searchParams.get("week") ?? "0", 10);
-  const [view, employee] = await Promise.all([
-    getTimesheetWeekView(client, { companyId, employeeId, weekOffset }),
-    client.from("user").select("fullName").eq("id", employeeId).maybeSingle()
-  ]);
-  if (employee.error) {
-    logger.error("Failed to load the employee", {
-      companyId,
-      error: employee.error
-    });
-  }
+  const {
+    week,
+    isDcaa,
+    today,
+    settings,
+    revisedEntryIds,
+    employeeName,
+    absenceDays
+  } = dataOrThrow(
+    await api.projects.getTimesheetApprovalView({
+      employeeId,
+      weekOffset: Number.isFinite(weekOffset) ? weekOffset : 0
+    })
+  );
 
-  // The days the employee is recorded absent: the only days an approver can
-  // create an entry for them (DCAA supervisor entry). Read after the access
-  // check, so the people module's own read permission does not apply.
-  const absences = await getDatabaseClient()
-    .selectFrom("peopleAbsence")
-    .select("date")
-    .where("companyId", "=", companyId)
-    .where("employeeId", "=", employeeId)
-    .where("date", ">=", view.week.weekStart)
-    .where("date", "<=", view.week.weekEnd)
-    .execute();
-
-  const controls = view.isDcaa
+  const controls = isDcaa
     ? {
-        today: view.today,
-        windowDays: view.settings?.timesheetEntryWindowDays ?? 0,
-        revisedEntryIds: view.revisedEntryIds,
+        today,
+        windowDays: settings?.timesheetEntryWindowDays ?? 0,
+        revisedEntryIds,
         // Only the employee certifies and reviews.
         certificationText: null,
         pendingReview: []
@@ -76,12 +66,12 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     : null;
 
   return {
-    ...view.week,
+    ...week,
     controls,
     employee: {
       id: employeeId,
-      name: employee.data?.fullName ?? "",
-      absenceDays: absences.map((absence) => String(absence.date))
+      name: employeeName ?? "",
+      absenceDays
     }
   };
 }

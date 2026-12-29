@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import {
   Button,
   DropdownMenuIcon,
@@ -81,7 +82,7 @@ const DepreciationRunHeader = () => {
               {isPosted && (
                 <DropdownMenuItem
                   disabled={
-                    !permissions.has({ "accounting.depreciation": "Create" })
+                    !permissions.has(Permissions.Accounting.Depreciation.Create)
                   }
                   onClick={repeatModal.onOpen}
                 >
@@ -92,7 +93,7 @@ const DepreciationRunHeader = () => {
               {isPosted && (
                 <DropdownMenuItem
                   disabled={
-                    !permissions.has({ "accounting.depreciation": "Edit" })
+                    !permissions.has(Permissions.Accounting.Depreciation.Edit)
                   }
                   destructive
                   onClick={reverseModal.onOpen}
@@ -105,7 +106,7 @@ const DepreciationRunHeader = () => {
                 <DropdownMenuItem
                   shortcut={MENU_ITEM_SHORTCUTS.delete}
                   disabled={
-                    !permissions.has({ "accounting.depreciation": "Full" })
+                    !permissions.has(Permissions.Accounting.Depreciation.Full)
                   }
                   destructive
                   onClick={deleteModal.onOpen}
@@ -118,7 +119,8 @@ const DepreciationRunHeader = () => {
           ) : undefined
         }
         actions={
-          isDraft && permissions.has({ "accounting.depreciation": "Edit" }) ? (
+          isDraft &&
+          permissions.has(Permissions.Accounting.Depreciation.Edit) ? (
             <>
               <Button
                 variant="secondary"

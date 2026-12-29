@@ -130,7 +130,7 @@ async function financedContract(db: Db, client: Client, method: Method) {
   });
 
   const actor = { companyId, userId: USER, customerContractId };
-  await upsertContractFinancing(client, db, {
+  await upsertContractFinancing(db, {
     ...actor,
     financingMethod: method,
     contractPrice: 1_000_000,
@@ -138,7 +138,7 @@ async function financedContract(db: Db, client: Client, method: Method) {
     isSmallBusiness: false,
     maximumPaymentShare: 0.9
   });
-  await addFinancingRate(client, db, {
+  await addFinancingRate(db, {
     ...actor,
     effectiveDate: "2026-01-01",
     progressPaymentRate: method === "Progress Payments" ? 0.8 : undefined,
@@ -151,7 +151,7 @@ async function financedContract(db: Db, client: Client, method: Method) {
     ...company,
     actor,
     create: () =>
-      createFinancingRequest(client, db, {
+      createFinancingRequest(db, {
         ...actor,
         requestDate: "2026-09-01",
         costsThroughDate: "2026-08-31",
@@ -161,22 +161,22 @@ async function financedContract(db: Db, client: Client, method: Method) {
       requestId: string,
       override: { value?: number; reason?: string }
     ) =>
-      overrideRequestLine(client, db, {
+      overrideRequestLine(db, {
         ...onRequest(requestId),
         line: "12b",
         ...override
       }),
     submit: (requestId: string) =>
-      submitFinancingRequest(client, db, onRequest(requestId)),
+      submitFinancingRequest(db, onRequest(requestId)),
     approve: (requestId: string, approvedAmount: number) =>
-      approveFinancingRequest(client, db, {
+      approveFinancingRequest(db, {
         ...onRequest(requestId),
         approvedAmount
       }),
     withdraw: (requestId: string) =>
-      withdrawFinancingRequest(client, db, onRequest(requestId)),
+      withdrawFinancingRequest(db, onRequest(requestId)),
     link: (requestId: string, paymentId: string) =>
-      linkFinancingPayment(client, db, { ...onRequest(requestId), paymentId }),
+      linkFinancingPayment(db, { ...onRequest(requestId), paymentId }),
     request: async (requestId: string) => {
       const request = await getFinancingRequest(db, {
         companyId,
@@ -258,7 +258,7 @@ async function financedContract(db: Db, client: Client, method: Method) {
       return invoiceId;
     },
     expectedLiquidation: (salesInvoiceId: string) =>
-      getExpectedLiquidation(client, db, { companyId, salesInvoiceId })
+      getExpectedLiquidation(db, { companyId, salesInvoiceId })
   };
 }
 
@@ -412,7 +412,7 @@ describe("a progress payment request", () => {
 
     for (const step of [
       () =>
-        upsertContractFinancing(client, db, {
+        upsertContractFinancing(db, {
           ...actor,
           financingMethod: "Progress Payments",
           contractPrice: 1,
@@ -420,13 +420,13 @@ describe("a progress payment request", () => {
           isSmallBusiness: true
         }),
       () =>
-        createFinancingRequest(client, db, {
+        createFinancingRequest(db, {
           ...actor,
           requestDate: "2026-09-01",
           costsThroughDate: "2026-08-31"
         }),
-      () => submitFinancingRequest(client, db, { ...actor, requestId: id }),
-      () => withdrawFinancingRequest(client, db, { ...actor, requestId: id })
+      () => submitFinancingRequest(db, { ...actor, requestId: id }),
+      () => withdrawFinancingRequest(db, { ...actor, requestId: id })
     ]) {
       await expect(step()).rejects.toThrow(FinancingError);
     }
@@ -438,7 +438,7 @@ describe("a progress payment request", () => {
     const f = await financedContract(db, client, "Progress Payments");
     const two = await connect({ maxConnections: 2 });
     const create = () =>
-      createFinancingRequest(client, two, {
+      createFinancingRequest(two, {
         ...f.actor,
         requestDate: "2026-09-01",
         costsThroughDate: "2026-08-31"
@@ -460,7 +460,7 @@ describe("a performance-based payment request", () => {
   async function withEvents(db: Db, client: Client) {
     const f = await financedContract(db, client, "Performance-Based Payments");
     const event = (sequence: number, eventCode: string, amount: number) =>
-      upsertPbpEvent(client, db, {
+      upsertPbpEvent(db, {
         ...f.actor,
         sequence,
         eventCode,
@@ -469,7 +469,7 @@ describe("a performance-based payment request", () => {
         amount
       });
     const complete = (id: string) =>
-      completePbpEvent(client, db, {
+      completePbpEvent(db, {
         ...f.actor,
         id,
         completedDate: "2026-08-31"

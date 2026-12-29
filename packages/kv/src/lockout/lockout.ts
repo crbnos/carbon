@@ -88,6 +88,11 @@ export interface LockoutStatus {
   locked: boolean;
   /** Whole seconds until the lock lifts (ceil); 0 when not locked. */
   retryAfterSeconds: number;
+  /**
+   * `recordFailure` only: Redis did not answer, so the attempt was not counted
+   * and `locked: false` is the fail-open default.
+   */
+  unavailable?: true;
 }
 
 const NOT_LOCKED: LockoutStatus = { locked: false, retryAfterSeconds: 0 };
@@ -182,7 +187,8 @@ export class AccountLockout {
       const existing = await this.status(email);
       if (existing.locked) return existing;
 
-      const { success } = await this.ratelimit.limit(id);
+      const { success, unavailable } = await this.ratelimit.limit(id);
+      if (unavailable) return { ...NOT_LOCKED, unavailable };
       if (success) return NOT_LOCKED;
 
       // Window exceeded → claim the lock. NX makes this the atomic mutual-
@@ -199,7 +205,7 @@ export class AccountLockout {
         // A peer already engaged → report their lock; Redis down → NOT_LOCKED.
         // Either way this reads the persisted TTL rather than inventing one, so
         // there is no `{ locked: true, retryAfterSeconds: 0 }` phantom lock.
-        return this.status(email);
+        return await this.status(email);
       }
 
       // We own the lock (currently at base TTL). Escalate the level ONCE and, if
@@ -222,7 +228,7 @@ export class AccountLockout {
 
       return { locked: true, retryAfterSeconds: seconds };
     } catch {
-      return NOT_LOCKED; // fail open
+      return { ...NOT_LOCKED, unavailable: true }; // fail open
     }
   }
 

@@ -5,6 +5,7 @@
 "use client";
 import { useCarbon } from "@carbon/auth";
 import type { Database } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { useAutofillQuery, ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -82,15 +83,15 @@ import {
   MaterialRowDetails,
   MaterialRowTitle
 } from "~/modules/items/ui/Item/MethodRow";
+import type { quoteOperationValidator } from "~/modules/sales/sales.models";
+import { quoteMaterialValidator } from "~/modules/sales/sales.models";
+import type { Quotation } from "~/modules/sales/types";
 import type { MethodItemType, MethodType } from "~/modules/shared/types";
 import type { action as editQuoteMaterialAction } from "~/routes/x+/quote+/methods+/$quoteId.$lineId.material.$id";
 import type { action as newQuoteMaterialAction } from "~/routes/x+/quote+/methods+/$quoteId.$lineId.material.new";
 import type { Item as ItemType } from "~/stores";
 import { useItems } from "~/stores";
 import { path } from "~/utils/path";
-import type { quoteOperationValidator } from "../../sales.models";
-import { quoteMaterialValidator } from "../../sales.models";
-import type { Quotation } from "../../types";
 
 type Material = z.infer<typeof quoteMaterialValidator> & {
   item: {
@@ -293,10 +294,11 @@ const QuoteBillOfMaterial = ({
 
   const quoteData = useRouteData<{ quote: Quotation }>(path.to.quote(quoteId));
   const isDisabled = quoteData?.quote?.status !== "Draft";
-  const isReadOnly = isDisabled || !permissions.has({ "sales.quotes": "Edit" });
+  const isReadOnly =
+    isDisabled || !permissions.has(Permissions.Sales.Quotes.Edit);
 
   const onToggleItem = (id: string) => {
-    if (!permissions.has({ "sales.quotes": "Edit" }) || isDisabled) return;
+    if (!permissions.has(Permissions.Sales.Quotes.Edit) || isDisabled) return;
     setCheckedState((prev) => ({
       ...prev,
       [id]: !prev[id]
@@ -304,7 +306,7 @@ const QuoteBillOfMaterial = ({
   };
 
   const onAddItem = () => {
-    if (!permissions.has({ "sales.quotes": "Edit" }) || isDisabled) return;
+    if (!permissions.has(Permissions.Sales.Quotes.Edit) || isDisabled) return;
     const materialId = nanoid();
     setSelectedItemId(materialId);
     setSearchParams({ materialId: materialId });
@@ -335,7 +337,7 @@ const QuoteBillOfMaterial = ({
   // One request for every saved row, so "Delete Selected" removes the checked
   // rows together rather than racing one fetcher submit per row.
   const onRemoveItems = (ids: string[]) => {
-    if (!permissions.has({ "sales.quotes": "Edit" }) || isDisabled) return;
+    if (!permissions.has(Permissions.Sales.Quotes.Edit) || isDisabled) return;
 
     const without = <T,>(state: Record<string, T>) =>
       Object.fromEntries(
@@ -378,7 +380,7 @@ const QuoteBillOfMaterial = ({
   );
 
   const onReorder = (items: ItemWithData[]) => {
-    if (!permissions.has({ "sales.quotes": "Edit" }) || isDisabled) return;
+    if (!permissions.has(Permissions.Sales.Quotes.Edit) || isDisabled) return;
 
     // Create new order state
     const newOrderState = items.reduce<OrderState>((acc, item, index) => {
@@ -506,7 +508,7 @@ const QuoteBillOfMaterial = ({
               ref={addItemButtonRef}
               variant="secondary"
               isDisabled={
-                isDisabled || !permissions.has({ "sales.quotes": "Edit" })
+                isDisabled || !permissions.has(Permissions.Sales.Quotes.Edit)
               }
               onClick={onAddItem}
             >

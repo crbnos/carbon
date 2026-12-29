@@ -25,12 +25,12 @@ import {
   TextArea
 } from "~/components/Form";
 import { useCurrencyDecimals, useUser } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   type BillableItemAction,
   billableItemActionValidator
-} from "../../projects.models";
-import type { ContractBillableItem } from "../../types";
+} from "~/modules/projects/projects.models";
+import type { ContractBillableItem } from "~/modules/projects/types";
+import { path } from "~/utils/path";
 
 /**
  * One review action on the selected billable items: hold or write off (a
@@ -50,7 +50,7 @@ export default function BillableItemActionModal({
 }) {
   const { t } = useLingui();
   const { company } = useUser();
-  // Billing lines need the contract currency to be the base currency (P5).
+  // Billing lines need the contract currency to be the base currency.
   const currencyCode = company.baseCurrencyCode ?? "USD";
   const decimals = useCurrencyDecimals(currencyCode);
   const fetcher = useAction<{ error?: { message: string } | null }>({

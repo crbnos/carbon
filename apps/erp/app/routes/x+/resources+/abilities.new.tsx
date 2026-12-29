@@ -4,6 +4,7 @@
 
 import { respond } from "@carbon/api/carbon.server";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import { useRouteDialog } from "@carbon/react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
@@ -14,9 +15,10 @@ import { AbilityForm } from "~/modules/resources/ui";
 import { path } from "~/utils/path";
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    "resources.abilities": "Create"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Resources.Abilities.Create
+  );
   const processes = await getProcessesWithoutAbility(client, companyId);
 
   return {

@@ -12,8 +12,9 @@ Applies when you build, move or gate a commercial feature, or touch `packages/ee
 
 - Treat `packages/ee/` and every file whose name contains `.ee.` as commercial (`packages/ee/LICENSE`). Everything else is AGPL-3.0-only.
 - Put the body of a commercial feature (the service or engine) in `packages/ee`. Community code calls it and never reimplements it.
-- Call `requireEntitlement(client, companyId, feature)` at the top of every commercial authoring function, inside `packages/ee`. That is the lock.
+- Call `requireEntitlement(companyId, feature)` at the top of every commercial authoring function, inside `packages/ee`. That is the lock.
 - In a runtime path that must degrade, not throw, use `companyHasFeature`.
+- In a runtime path that enforces a rule and must not read a failed plan read as "off", use `companyHasFeatureOrThrow`: it throws where `companyHasFeature` answers false.
 - Add the feature's key to `FEATURE_PLANS` (`packages/ee/src/plan.ts`). Every helper reads it.
 - In the open route, use `requireFeature` on the write loaders and actions (`new`, `$id`, `delete`) for the upgrade redirect. It is UX only.
 - Let the primary list or editor route load, and render an upgrade overlay when `usePlanGate({ feature })` says it is gated. Keep the nav entry.
@@ -34,7 +35,7 @@ Applies when you build, move or gate a commercial feature, or touch `packages/ee
 ## Never
 
 - Gate a feature only with `usePlanGate`, or only with `requireFeature` or `requirePlan` in an open route, while its body is community code. That is UX, not a lock.
-- Use `companyHasPlan` or `requirePlan` for a feature Community must not have. Off Cloud they pass. Use `companyHasFeature` and `requireEntitlement`.
+- Use `requirePlan` for a feature Community must not have. Off Cloud they pass. Use `companyHasFeature` and `requireEntitlement`.
 - Put `requireEntitlement` in an `apps/erp` file.
 - Reimplement a commercial engine in community code to avoid the import.
 - Hide a gated feature from the nav, or redirect its page away.

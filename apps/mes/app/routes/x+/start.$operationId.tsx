@@ -2,31 +2,96 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { postingGate } from "@carbon/api/postings";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
-import { rejectCrossSiteNavigation } from "@carbon/auth/middleware/security.server";
+import { mustConfirmScan } from "@carbon/auth/middleware/security.server";
 import { holdsGate } from "@carbon/database/access";
-import type { LoaderFunctionArgs } from "react-router";
+import { redirectBeforeLoaders } from "@carbon/utils/redirect";
+import { useLingui } from "@lingui/react/macro";
+import type {
+  ActionFunctionArgs,
+  LoaderFunctionArgs,
+  MetaFunction
+} from "react-router";
+import { useLoaderData } from "react-router";
+import { ScannedOperationConfirmation } from "#/components/ScannedOperationConfirmation";
 import { getDatabaseClient } from "#/services/database.server";
-import { erpPosting } from "#/services/erp";
-import { startOperationByScan } from "#/services/kanban-scan.server";
+import {
+  scannedOperationConfirmation,
+  scanStartType,
+  startOperationByScan
+} from "#/services/kanban-scan.server";
+import { recordMeta } from "#/utils/meta";
 
-export async function loader({ request, params }: LoaderFunctionArgs) {
-  // Writes on GET: a link on another site must not trigger it.
-  rejectCrossSiteNavigation(request);
-  const { userId, companyId, permissions } = await authorize(request, {});
-  const { operationId } = params;
-  if (!operationId) throw new Error("Operation ID is required");
+// Starts a timer past RLS, as `x+/event.tsx` does.
+const startGate = postingGate("operation-timer", "Start");
 
+export const meta: MetaFunction<typeof loader> = ({ data }) =>
+  recordMeta(
+    [data?.operation.jobReadableId, data?.operation.description],
+    "Start"
+  );
+
+async function start(request: Request, operationId: string): Promise<never> {
+  const { userId, companyId, permissions } = await authorize(
+    request,
+    startGate
+  );
   return startOperationByScan(
     {
-      client: getCarbonServiceRole(),
+      serviceRole: getCarbonServiceRole(),
       db: getDatabaseClient,
-      post: erpPosting,
-      requireMachinePermission: () =>
-        authorize(request, { "production.jobs": "Create" }),
       permitted: (gate) => holdsGate(permissions, gate, companyId)
     },
     { request, companyId, userId, operationId }
+  );
+}
+
+export async function loader({ request, params }: LoaderFunctionArgs) {
+  const { operationId } = params;
+  if (!operationId) throw new Error("Operation ID is required");
+
+  // Writes on GET. A camera app's scan writes nothing: the operator confirms
+  // from this page.
+  if (mustConfirmScan(request)) {
+    const { companyId } = await authorize(request, startGate);
+    const operation = await scannedOperationConfirmation(
+      getCarbonServiceRole(),
+      { request, companyId, operationId }
+    );
+    return { operation, type: scanStartType(new URL(request.url)) };
+  }
+
+  return start(request, operationId);
+}
+
+/**
+ * A scan that writes ends in a redirect: it runs before the layout's loaders,
+ * whose reads the redirect would throw away.
+ */
+export const middleware = [redirectBeforeLoaders(loader)];
+
+/** The confirm on the page above, posted from this site. */
+export async function action({ request, params }: ActionFunctionArgs) {
+  const { operationId } = params;
+  if (!operationId) throw new Error("Operation ID is required");
+  return start(request, operationId);
+}
+
+export default function ConfirmStartRoute() {
+  const { operation, type } = useLoaderData<typeof loader>();
+  const { t } = useLingui();
+  const confirmLabel = {
+    Setup: t`Start Setup`,
+    Labor: t`Start Labor`,
+    Machine: t`Start Machine`
+  }[type];
+
+  return (
+    <ScannedOperationConfirmation
+      operation={operation}
+      confirmLabel={confirmLabel}
+    />
   );
 }

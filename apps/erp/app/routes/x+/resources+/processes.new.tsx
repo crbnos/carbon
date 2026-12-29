@@ -21,7 +21,8 @@ export async function action(args: ActionFunctionArgs) {
   const { api } = await authorize(args.request);
   const result = await api.resources.createProcess({
     ...input.data,
-    customFields: input.formData && setCustomFields(input.formData)
+    customFields:
+      input.formData && setCustomFields(input.formData, { isCreate: true })
   });
   // A taken name stays on the form, as a field error.
   if (result.error?.category === "conflict") {

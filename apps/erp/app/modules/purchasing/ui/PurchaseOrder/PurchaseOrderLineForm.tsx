@@ -4,6 +4,7 @@
 
 import { useCarbon } from "@carbon/auth";
 import type { Database } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { round } from "@carbon/database/precision";
 import { convertUnitPrice } from "@carbon/database/supplier-part-price";
 import {
@@ -435,8 +436,8 @@ const PurchaseOrderLineForm = ({
   });
 
   const isDisabled = isEditing
-    ? !permissions.has({ "purchasing.purchaseOrders": "Edit" })
-    : !permissions.has({ "purchasing.purchaseOrders": "Create" });
+    ? !permissions.has(Permissions.Purchasing.PurchaseOrders.Edit)
+    : !permissions.has(Permissions.Purchasing.PurchaseOrders.Create);
 
   const deleteDisclosure = useDisclosure();
   // These badges render DOCUMENT-currency values, so both formatters take the

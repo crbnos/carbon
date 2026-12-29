@@ -67,7 +67,7 @@ export abstract class ChargeSyncerBase<
           this.provider.id
         )
       ]);
-      return this.pushLoadedToAccounting(entityId, localEntity, mapping);
+      return await this.pushLoadedToAccounting(entityId, localEntity, mapping);
     } catch (error) {
       return this.failedPush(entityId, error);
     }

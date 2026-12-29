@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { equals, round } from "@carbon/database/precision";
 import { ValidatedForm } from "@carbon/form";
 import {
@@ -76,8 +77,6 @@ import {
   useQuantityFormatter
 } from "~/hooks";
 import { usePlanGate } from "~/hooks/usePlanGate";
-import type { ContractAmendmentPreview } from "~/modules/sales/sales.service";
-import { type Item, useItems } from "~/stores";
 import {
   type contractAmendmentChangeValidator,
   contractAmendmentEffects,
@@ -93,7 +92,9 @@ import {
   customerContractTypes,
   isProjectBillingMethod,
   newContractLineBillingValues
-} from "../../sales.models";
+} from "~/modules/sales/sales.models";
+import type { ContractAmendmentPreview } from "~/modules/sales/sales.service";
+import { type Item, useItems } from "~/stores";
 import {
   ContractLineBillingFields,
   ProjectRevenueUpgrade,
@@ -134,7 +135,7 @@ type AmendRow = {
   taxPercent: number;
   end: boolean;
   /** How the line bills. An existing Time & Materials or Cost Plus line
-   *  cannot change through Amend (plan decision P9), only end. */
+   *  cannot change through Amend, only end. */
   billing: BillingTerms;
 };
 
@@ -688,7 +689,7 @@ const ContractAmendBody = ({
         ) : (
           editor(props)
         );
-    // An existing billing line only ends (P9); any billing line has no
+    // An existing billing line only ends; any billing line has no
     // quantity, rate, rate unit or discount.
     const never = (row: AmendRow) => !row.isNew && isBillingRow(row);
     // Every project contract line is One-time.
@@ -1001,7 +1002,7 @@ const ContractAmendBody = ({
               !isValid ||
               isRefused ||
               needsUpgrade ||
-              !permissions.has({ "sales.serviceContracts": "Edit" })
+              !permissions.has(Permissions.Sales.ServiceContracts.Edit)
             }
           >
             <Trans>Amend</Trans>

@@ -76,7 +76,8 @@ export const eventQueueFunction = inngest.createFunction(
             SEARCH: [],
             AUDIT: [],
             EMBEDDING: [],
-            ISSUE_SYNC: []
+            ISSUE_SYNC: [],
+            MOUNT_PUBLISH: []
           };
 
           // Unknown handler types are poison: pushing into a missing bucket
@@ -247,7 +248,25 @@ export const eventQueueFunction = inngest.createFunction(
         }
       }
 
-      // 10. Delete processed messages from PGMQ (archived poison ids are
+      // 10. Dispatch Mount push-on-change records (chunked). The handler
+      // keeps the changes to fields Mount receives and asks for one debounced
+      // push per company and entity type.
+      if (grouped.MOUNT_PUBLISH.length > 0) {
+        const records = grouped.MOUNT_PUBLISH.map((job) => ({
+          event: job.message.event,
+          companyId: job.message.companyId
+        }));
+
+        const chunks = packBySize(records, MAX_EVENT_BYTES, MAX_RECORDS);
+        for (let i = 0; i < chunks.length; i++) {
+          await step.sendEvent(`dispatch-mount-publishes-${pass}-${i}`, {
+            name: "carbon/event-mount-publish" as const,
+            data: { records: chunks[i] }
+          });
+        }
+      }
+
+      // 11. Delete processed messages from PGMQ (archived poison ids are
       // excluded — archive already dequeued them)
       if (allIds.length > 0) {
         await step.run(`delete-processed-${pass}`, async () => {

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Checkbox,
   MENU_ITEM_SHORTCUTS,
@@ -26,12 +27,12 @@ import { useNavigate } from "react-router";
 import { Empty, Hyperlink, New, Table } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
 import { usePermissions, useUrlParams } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   planningGroupExcessRules,
   planningGroupPriorityRules
-} from "../../projects.models";
-import type { PlanningGroup } from "../../types";
+} from "~/modules/projects/projects.models";
+import type { PlanningGroup } from "~/modules/projects/types";
+import { path } from "~/utils/path";
 import { usePlanningGroupExcessRuleLabels } from "./usePlanningGroupLabels";
 
 type PlanningGroupsTableProps = {
@@ -152,7 +153,9 @@ const PlanningGroupsTable = memo(
         <>
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.edit}
-            disabled={!permissions.has({ "projects.planningGroups": "Edit" })}
+            disabled={
+              !permissions.has(Permissions.Projects.PlanningGroups.Edit)
+            }
             onClick={() => navigate(path.to.planningGroup(row.id))}
           >
             <MenuIcon icon={<LuPencil />} />
@@ -161,7 +164,9 @@ const PlanningGroupsTable = memo(
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
             destructive
-            disabled={!permissions.has({ "projects.planningGroups": "Full" })}
+            disabled={
+              !permissions.has(Permissions.Projects.PlanningGroups.Full)
+            }
             onClick={() => navigate(path.to.deletePlanningGroup(row.id))}
           >
             <MenuIcon icon={<LuTrash />} />
@@ -178,7 +183,7 @@ const PlanningGroupsTable = memo(
         columns={columns}
         count={count}
         primaryAction={
-          permissions.has({ "projects.planningGroups": "Create" }) && (
+          permissions.has(Permissions.Projects.PlanningGroups.Create) && (
             <New label={t`Planning Group`} to={path.to.newPlanningGroup} />
           )
         }

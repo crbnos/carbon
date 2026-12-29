@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { getLogger } from "@carbon/logger";
 import { cachedClientLoader } from "@carbon/query/cache";
 import type { LoaderFunctionArgs } from "react-router";
@@ -22,7 +23,8 @@ const plannedOrdersQueryValidator = z.object({
 });
 
 /**
- * The planning drawer's Planned Orders section: one item's Planned and Firm
+ * The planning drawer's planned orders (its suggested rows' Firm / Unfirm and
+ * its Not being ordered section): one item's Planned and Firm
  * planned orders at one location, and the time fence that marks the held
  * ones. Read as the caller, so RLS applies; a Make order needs View on
  * production's Material Planning, a Buy order on purchasing's, the pages
@@ -49,8 +51,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const { client, companyId } = await authorize(
     request,
     orderType === "Make"
-      ? { "production.materialPlanning": "View" }
-      : { "purchasing.materialPlanning": "View" }
+      ? Permissions.Production.MaterialPlanning.View
+      : Permissions.Purchasing.MaterialPlanning.View
   );
 
   const args = { companyId, itemId, locationId };

@@ -5,6 +5,7 @@
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { ScrollArea } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
@@ -28,7 +29,10 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, { "accounting.fiscalYear": "View" });
+  const { api } = await authorize(
+    request,
+    Permissions.Accounting.FiscalYear.View
+  );
 
   const [settings, committed] = await Promise.all([
     api.accounting.getFiscalYearSettings({}),
@@ -52,9 +56,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(request, {
-    "accounting.fiscalYear": "Edit"
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.Accounting.FiscalYear.Edit
+  );
 
   const validation = await validator(fiscalYearSettingsValidator).validate(
     await request.formData()

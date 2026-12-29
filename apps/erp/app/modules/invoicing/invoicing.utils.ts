@@ -12,7 +12,7 @@ import {
 import { memoAmounts } from "@carbon/database/tax-components";
 import { parseDate } from "@internationalized/date";
 import { msg } from "@lingui/core/macro";
-import { flatChargeShare } from "../shared/shared.utils";
+import { flatChargeShare } from "~/modules/shared/shared.utils";
 
 /** The fields of a sales invoice line its amounts are built from. */
 export type SalesInvoiceLineMoney = {
@@ -349,7 +349,7 @@ export function memoKeepsStoredTaxRate(
 }
 
 /**
- * The one decision for a memo's stored amounts (spec "Memo tax"), shared by
+ * The one decision for a memo's stored amounts, shared by
  * `upsertMemo` and `MemoForm` so the form shows what a save stores. Stored tax
  * is never dropped silently:
  *

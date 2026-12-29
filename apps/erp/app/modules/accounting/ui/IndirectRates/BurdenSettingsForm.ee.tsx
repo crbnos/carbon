@@ -28,7 +28,7 @@ type BurdenSettingsFormProps = {
 };
 
 /**
- * Which rate burdens projects, and whether burden posts to the ledger (B9).
+ * Which rate burdens projects, and whether burden posts to the ledger.
  * A card of Settings → Accounting; it posts `intent=burdenSettings` there.
  */
 const BurdenSettingsForm = ({

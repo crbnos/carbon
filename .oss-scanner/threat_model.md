@@ -6,7 +6,7 @@ Carbon is a multi-tenant manufacturing ERP (`apps/erp`) and shop-floor MES (`app
 
 Treat all of these as untrusted:
 
-- **Authenticated users of another company.** Any signed-in user is untrusted with respect to every company they do not belong to, and to permissions their role lacks inside their own company (`requirePermissions`, `packages/auth`).
+- **Authenticated users of another company.** Any signed-in user is untrusted with respect to every company they do not belong to, and to permissions their role lacks inside their own company (`authorize`, `packages/auth`).
 - **Login and session flows**: `apps/erp/app/routes/_public+` (login, magic link, MFA, invite, callback, refresh-session, unlock).
 - **The public API and MCP server**: `apps/erp/app/routes/api+/v1+` (API-key authenticated, `api+/v1+/lib/authenticate.server.ts`), `api+/mcp+`, and the OAuth authorization server for MCP clients (`_oauth+`, `.well-known` routes).
 - **Inbound webhooks**, each meant to verify its sender: `api+/webhook.*` (Stripe, Stripe Connect, Xero, QuickBooks, Ramp, Rillet, Jira, Linear, Onshape, Paperless Parts), `api+/integrations.slack.*`, and the Inngest endpoint `api+/inngest.ts`.
@@ -31,7 +31,7 @@ Most important:
 
 Less important, still in scope: the academy app (`apps/academy`), the starter example (`apps/starter`), docs (`docs/`), and bugs inside OpenCASCADE, FCL or Draco themselves (report them, but say they are upstream).
 
-Out of scope: `contrib/` (examples and deploy recipes), `.ai/` and `.claude/` (developer notes), generated files (`packages/database/src/types.ts`, swagger output), and local dev tooling (`packages/dev`).
+Out of scope: `contrib/` (examples and deploy recipes), `.claude/` (developer notes), generated files (`packages/database/src/types.ts`, swagger output), and local dev tooling (`packages/dev`).
 
 ## How to exercise it
 

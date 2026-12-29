@@ -14,7 +14,7 @@ import {
   sql,
   TableNode
 } from "kysely";
-import { vi } from "vitest";
+import { expect, vi } from "vitest";
 import type { Connect } from "./database";
 
 type Db = Kysely<KyselyDatabase>;
@@ -51,23 +51,26 @@ export async function waitUntilBlocked(
   );
 }
 
-/** Waits until any connection waits on a lock `blocker` holds, or until
- *  `finished()`. For a write whose connection the test cannot name: a pool's,
- *  or PostgREST's. `monitor` is a connection of its own: the worker's may be
- *  the one that waits. */
+/** Waits for connections queued behind `blocker`, directly or behind another
+ *  waiter, or until `finished()`. For writers whose connections the test
+ *  cannot name, such as PostgREST's. */
 export async function waitUntilAnyBlockedBy(
   monitor: Db,
   blocker: number,
-  finished: () => boolean
+  finished: () => boolean,
+  count = 1
 ) {
   await vi.waitUntil(
     async () => {
       if (finished()) return true;
       const { rows } = await sql<{ blocked: boolean }>`
-      SELECT EXISTS (
-        SELECT 1 FROM pg_stat_activity
-        WHERE ${blocker} = ANY(pg_blocking_pids(pid))
-      ) AS blocked
+      WITH RECURSIVE waiting AS (
+        SELECT ${blocker}::int AS pid
+        UNION
+        SELECT a.pid FROM pg_stat_activity a, waiting w
+        WHERE w.pid = ANY(pg_blocking_pids(a.pid))
+      )
+      SELECT count(*) - 1 >= ${count} AS blocked FROM waiting
     `.execute(monitor);
       return rows[0]?.blocked;
     },
@@ -75,15 +78,45 @@ export async function waitUntilAnyBlockedBy(
   );
 }
 
-/** Runs every post at once, each on its own connection, while another
- *  connection holds `FOR UPDATE` on one row. The row is released only when
- *  every post waits on a lock, so they all read before any of them writes:
- *  without a lock of their own on that row, each acts on the same stale read.
- *  Returns the posts' results in order. */
+/** Holds a row lock until the expected number of edits are queued behind it. */
+export async function runBehindWrite<T>(
+  connect: Connect,
+  monitor: Db,
+  write: (trx: Db) => Promise<unknown>,
+  edit: () => Promise<T>,
+  count = 1
+): Promise<T> {
+  const holder = await connect();
+  const { pending } = await holder.transaction().execute(async (trx) => {
+    const blocker = await backendPid(trx);
+    await write(trx);
+    let finished = false;
+    const pending = edit().finally(() => {
+      finished = true;
+    });
+    await waitUntilAnyBlockedBy(monitor, blocker, () => finished, count);
+    expect(finished, "the edit must wait for the competing write").toBe(false);
+    return { pending };
+  });
+  return pending;
+}
+
+/** Runs the posts in order, each on its own connection and started once the
+ *  one before waits on a lock, while another connection holds `FOR UPDATE` on
+ *  one row. The row is released only when every post waits, so they all read
+ *  before any of them writes: without a lock of their own on that row, each
+ *  acts on the same stale read. Returns the posts' results in order. */
 export async function raceBehindRowLock<T>(
   connect: Connect,
   row: {
-    table: "trackedEntity" | "materialRequest" | "jobOperation" | "serviceJob";
+    table:
+      | "trackedEntity"
+      | "materialRequest"
+      | "jobOperation"
+      | "jobMaterial"
+      | "serviceJob"
+      | "employee"
+      | "contact";
     id: string;
   },
   posts: Array<(db: Db) => Promise<T>>
@@ -97,16 +130,18 @@ export async function raceBehindRowLock<T>(
       await sql`SELECT 1 FROM ${sql.table(row.table)} WHERE "id" = ${row.id} FOR UPDATE`.execute(
         trx
       );
-      started.push(...posts.map((post, i) => post(connections[i]!)));
-      await vi.waitUntil(
-        async () => {
-          const waiting = await sql<{ count: number }>`
-          SELECT count(*)::int AS count FROM pg_stat_activity
-          WHERE pid = ANY(${pids}) AND wait_event_type = 'Lock'`.execute(trx);
-          return waiting.rows[0]!.count === posts.length;
-        },
-        { timeout: 15_000, interval: 25 }
-      );
+      for (const [i, post] of posts.entries()) {
+        started.push(post(connections[i]!));
+        await vi.waitUntil(
+          async () => {
+            const waiting = await sql<{ count: number }>`
+            SELECT count(*)::int AS count FROM pg_stat_activity
+            WHERE pid = ANY(${pids}) AND wait_event_type = 'Lock'`.execute(trx);
+            return waiting.rows[0]!.count === started.length;
+          },
+          { timeout: 15_000, interval: 25 }
+        );
+      }
     });
     return await Promise.all(started);
   } finally {

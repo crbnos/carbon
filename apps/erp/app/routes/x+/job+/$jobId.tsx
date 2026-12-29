@@ -6,6 +6,7 @@ import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { activeJobStatuses } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { getLogger } from "@carbon/logger";
 import { RecordOutlet } from "@carbon/react";
 import { datetime } from "@carbon/utils/datetime";
@@ -110,7 +111,7 @@ const logger = getLogger("erp", "job");
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { client, companyId, api } = await authorize(
     request,
-    { "production.jobs": "View" },
+    Permissions.Production.Jobs.View,
     { bypassRls: true }
   );
 

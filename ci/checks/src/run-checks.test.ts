@@ -79,7 +79,7 @@ describe("findOnWorkers", () => {
         const ids = [
           "test-mocks-own-module",
           "test-reads-source",
-          "database-tests-home"
+          "no-claude-md"
         ];
         const found = await findOnWorkers(ids, root, 2);
         expect(

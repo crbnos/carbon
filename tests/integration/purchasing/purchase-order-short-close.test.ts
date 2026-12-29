@@ -143,7 +143,12 @@ test("stopping receiving on a released order closes the line and recomputes the 
   });
   // 4 received and none invoiced: the remainder is written off, the
   // received part is still to bill.
-  expect(closed).toEqual({ found: true, refusal: null, status: "To Invoice" });
+  expect(closed).toEqual({
+    found: true,
+    refusal: null,
+    status: "To Invoice",
+    requisitionsReceived: []
+  });
   expect(await state(company, purchaseOrderId, lineId)).toEqual({
     status: "To Invoice",
     receivedComplete: true,
@@ -169,7 +174,8 @@ test("stopping receiving on a released order closes the line and recomputes the 
   expect(reopened).toEqual({
     found: true,
     refusal: null,
-    status: "To Receive and Invoice"
+    status: "To Receive and Invoice",
+    requisitionsReceived: []
   });
 });
 

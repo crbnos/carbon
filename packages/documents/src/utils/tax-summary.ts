@@ -6,8 +6,7 @@
 // component and rate, with the base it was charged on. A posted invoice reads
 // its `taxLedger` rows (what the journal posted); a draft invoice, an order or
 // a quote splits each line's tax across its code's components. Pure — the
-// callers load the rows. See .ai/specs/2026-10-16-multi-jurisdiction-tax.md
-// ("Registrations and documents").
+// callers load the rows.
 
 import type { Database } from "@carbon/database";
 import {

@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Json } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { CreatableMultiSelect, DatePicker, ValidatedForm } from "@carbon/form";
 import { toastServiceError, useAction } from "@carbon/query";
 import {
@@ -30,13 +31,19 @@ import {
 import { Employee, Location } from "~/components/Form";
 import CustomFormInlineFields from "~/components/Form/CustomFormInlineFields";
 import { usePermissions, useRouteData } from "~/hooks";
+import {
+  isRfqEditable,
+  isRfqLocked
+} from "~/modules/purchasing/purchasing.models";
+import type {
+  PurchasingRFQ,
+  PurchasingRFQSupplier
+} from "~/modules/purchasing/types";
+import { SupplierForm } from "~/modules/purchasing/ui/Supplier";
 import type { action } from "~/routes/x+/items+/update";
 import { useSuppliers } from "~/stores";
 import { path } from "~/utils/path";
 import { copyToClipboard } from "~/utils/string";
-import { isRfqEditable, isRfqLocked } from "../../purchasing.models";
-import type { PurchasingRFQ, PurchasingRFQSupplier } from "../../types";
-import { SupplierForm } from "../Supplier";
 
 const PurchasingRFQProperties = () => {
   const { rfqId } = useParams();
@@ -152,7 +159,7 @@ const PurchasingRFQProperties = () => {
       : routeData?.rfqSummary?.assignee;
   const permissions = usePermissions();
 
-  const canUpdate = permissions.has({ "purchasing.rfqs": "Edit" });
+  const canUpdate = permissions.has(Permissions.Purchasing.Rfqs.Edit);
   const isLocked = isRfqLocked(routeData?.rfqSummary?.status);
   const isDisabled =
     !canUpdate || !isRfqEditable(routeData?.rfqSummary?.status) || isLocked;

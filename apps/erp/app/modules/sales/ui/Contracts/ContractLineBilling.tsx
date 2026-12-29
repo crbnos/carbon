@@ -52,9 +52,9 @@ import Money from "~/components/Money";
 import { useDateFormatter, useQuantityFormatter } from "~/hooks";
 import type { ProjectCostType } from "~/modules/projects/projects.models";
 import { useGovernmentContracting } from "~/modules/projects/ui/useGovernmentContracting";
+import { contractLineFundingValidator } from "~/modules/sales/sales.models";
 import { BillableItemStatus } from "~/modules/service/ui/ServiceStatus";
 import { path } from "~/utils/path";
-import { contractLineFundingValidator } from "../../sales.models";
 import ContractFundingActions, {
   type ContractFundingAction
 } from "./ContractFundingActions";

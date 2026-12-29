@@ -5,12 +5,13 @@
 /**
  * Ready payment requests → Ramp draft bills, one bill per request.
  *
- * Spec: .ai/specs/implemented/2026-11-23-supplier-payment-requests.md ("Ramp: outbound").
  * Selection is by status, not by a posting-date window, so a request on an old
  * (even pre-cutover) invoice still goes out. The bill has ONE line coded to a
  * balance-sheet account: the AP control account for an invoice request (it pays
  * a liability Carbon already booked), the supplier prepayment account for a
- * deposit request. So the push needs no posted journal.
+ * deposit request. So the push needs no posted journal. A push-only install can
+ * code an invoice request from the invoice's posted journal instead
+ * (`bill-coding.ts`).
  *
  * Retry safety (Ramp documents no idempotency window on bill create):
  *   1. a request already mapped skips straight to step 4;
@@ -36,13 +37,22 @@ import {
 } from "@carbon/database/payment-requests";
 import { sql } from "kysely";
 import { createMappingService } from "../../accounting/core/external-mapping";
-import { loadPushedCoding } from "../../spend/bill-source";
+import {
+  loadBillPushLines,
+  loadPushedCoding,
+  type SpendPushedCoding
+} from "../../spend/bill-source";
 import {
   describeMissingVendorFields,
   loadSpendVendorParties
 } from "../../spend/parties";
+import {
+  buildRequestBillLines,
+  RAMP_BILL_CODING_OFF,
+  type RampBillCoding,
+  type RampInvoiceCoding
+} from "./bill-coding";
 import { buildRampIdempotencyKey, type RampClient } from "./client";
-import { buildLineCodingSelections } from "./coding";
 import {
   prepareRampVendorResolution,
   resolveOrCreateRampSpendVendor
@@ -61,11 +71,14 @@ export type ReadyPaymentRequest = {
   supplierId: string;
   /** "invoice" pays part of a posted invoice; "order" is a deposit. */
   kind: "invoice" | "order";
+  purchaseInvoiceId: string | null;
   readableId: string;
   supplierReference: string | null;
   issuedAt: string | null;
   purchaseOrderReadableIds: string[];
   accountId: string | null;
+  /** The supplier prepayment account an invoice's applied deposits are released from. */
+  prepaymentAccountId: string | null;
   draftBillId: string | null;
   /** What the mapped draft asks Ramp to pay, as recorded when it was mapped. */
   draftTerms: DraftTerms | null;
@@ -168,6 +181,7 @@ export async function loadReadyPaymentRequests(
         THEN ad."payablesAccount" ELSE ad."supplierPrepaymentAccount" END`.as(
         "accountId"
       ),
+      "ad.supplierPrepaymentAccount as prepaymentAccountId",
       sql<string[] | null>`(
         SELECT array_agg(DISTINCT o."purchaseOrderId" ORDER BY o."purchaseOrderId")
         FROM "purchaseInvoiceLine" l
@@ -201,6 +215,7 @@ export async function loadReadyPaymentRequests(
       description: row.description,
       supplierId: row.supplierId,
       kind: isInvoice ? "invoice" : "order",
+      purchaseInvoiceId: row.purchaseInvoiceId,
       readableId:
         (isInvoice ? row.invoiceReadableId : row.orderReadableId) ?? row.id,
       supplierReference: row.supplierReference,
@@ -211,6 +226,7 @@ export async function loadReadyPaymentRequests(
           ? [row.orderReadableId]
           : [],
       accountId: row.accountId,
+      prepaymentAccountId: row.prepaymentAccountId,
       draftBillId: row.draftBillId,
       draftTerms: row.draftBillId ? draftTermsOf(row.draftMetadata) : null
     };
@@ -249,6 +265,8 @@ export async function pushReadyPaymentRequests(args: {
   userId: string;
   /** The integration whose coding options Ramp shows (see `RampProvider`). */
   codingIdentityIntegrationId?: string;
+  /** The push-only coding settings (`readRampBillCoding`); off when omitted. */
+  billCoding?: RampBillCoding;
 }): Promise<PaymentRequestPushResult> {
   const { db, ramp, companyId } = args;
   const result: PaymentRequestPushResult = {
@@ -290,7 +308,10 @@ export async function pushReadyPaymentRequests(args: {
 
   const mapping = createMappingService(db, companyId);
   const delegatedTo = args.codingIdentityIntegrationId;
+  const billCoding = args.billCoding ?? RAMP_BILL_CODING_OFF;
   const unsent = requests.filter((r) => !r.draftBillId);
+  // One read per invoice, however many of its requests this run sends.
+  const invoiceSources = new Map<string, Promise<InvoiceCodingSource>>();
   // Vendors, their resolution and the coding options: once per run.
   const parties = unsent.length
     ? await loadSpendVendorParties(db, companyId, [
@@ -371,6 +392,34 @@ export async function pushReadyPaymentRequests(args: {
     if (!supplier || !resolution || !pushed) {
       throw new Error(`Supplier ${request.supplierId} not found`);
     }
+    // Before the vendor, so a request its invoice cannot code changes nothing in Ramp.
+    // Ramp's options are the seat holder's, and only Carbon's integration with
+    // that system knows their ids: without it every line would arrive uncoded.
+    // A deposit's bill is not coded from an invoice, so it is sent as before.
+    const fromInvoice =
+      billCoding.fromInvoice && Boolean(request.purchaseInvoiceId);
+    if (fromInvoice && !delegatedTo) {
+      throw new Error(
+        `Cannot code ${request.readableId} request ${request.requestNumber}: "Code bills from the invoice" needs Carbon connected to the accounting system that holds Ramp's connection. Connect it, or turn the setting off.`
+      );
+    }
+    const { lineItems, uncodedAccountIds } = buildRequestBillLines({
+      request: {
+        amount: Number(request.amount),
+        description: request.description,
+        accountId: request.accountId
+      },
+      invoice: await loadInvoiceCoding(request),
+      pushed,
+      defaults: billCoding.defaults
+    });
+    // The other system books the payable from this bill alone, and a draft is
+    // never updated: an uncoded line could not be put right later.
+    if (fromInvoice && uncodedAccountIds.length) {
+      throw new Error(
+        `Cannot code ${request.readableId} request ${request.requestNumber}: Carbon has no mapping to the accounting system that holds Ramp's connection for ${await describeAccounts(db, companyId, uncodedAccountIds)}. Map ${uncodedAccountIds.length === 1 ? "it" : "them"} on the Account Mapping tab of that system's integration in Carbon, then retry.`
+      );
+    }
     const vendorId = await resolveOrCreateRampSpendVendor(
       mapping,
       ramp,
@@ -393,20 +442,7 @@ export async function pushReadyPaymentRequests(args: {
         due_at: request.dueDate,
         ...(request.issuedAt ? { issued_at: request.issuedAt } : {}),
         memo: paymentRequestMemo(request),
-        line_items: [
-          {
-            memo: request.description ?? undefined,
-            amount: Number(request.amount),
-            accounting_field_selections: buildLineCodingSelections(
-              {
-                accountId: request.accountId,
-                costCenterId: null,
-                projectId: null
-              },
-              pushed
-            )
-          }
-        ]
+        line_items: lineItems
       },
       buildRampIdempotencyKey({
         companyId,
@@ -421,4 +457,124 @@ export async function pushReadyPaymentRequests(args: {
     }
     return created.id;
   }
+
+  /**
+   * What an invoice request's bill is coded from when the install codes bills
+   * from the invoice, else null. An invoice with no posted journal throws, as
+   * the whole-invoice push did: coding it to payables instead is the booking
+   * this setting exists to stop.
+   */
+  async function loadInvoiceCoding(
+    request: ReadyPaymentRequest
+  ): Promise<RampInvoiceCoding | null> {
+    const invoiceId = request.purchaseInvoiceId;
+    if (!billCoding.fromInvoice || !invoiceId || !pushed) return null;
+    let source = invoiceSources.get(invoiceId);
+    if (!source) {
+      source = loadInvoiceCodingSource(db, companyId, invoiceId, pushed);
+      invoiceSources.set(invoiceId, source);
+    }
+    const { lines, currencyCode, decimalPlaces, prepaid, requests } =
+      await source;
+    if (currencyCode !== request.currencyCode) {
+      throw new Error(
+        `Cannot code ${request.readableId} request ${request.requestNumber} from its invoice: the request is in ${request.currencyCode} and the invoice in ${currencyCode}`
+      );
+    }
+    return {
+      lines,
+      decimalPlaces,
+      prepayment: { amount: prepaid, accountId: request.prepaymentAccountId },
+      requestedBefore: requests
+        .filter((r) => r.requestNumber < request.requestNumber)
+        .reduce((sum, r) => sum + r.amount, 0)
+    };
+  }
+}
+
+type InvoiceCodingSource = Awaited<ReturnType<typeof loadBillPushLines>> & {
+  /** The deposits applied to the invoice, in its currency. */
+  prepaid: number;
+  requests: Array<{ requestNumber: number; amount: number }>;
+};
+
+async function loadInvoiceCodingSource(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  invoiceId: string,
+  pushed: SpendPushedCoding
+): Promise<InvoiceCodingSource> {
+  const [costed, deposits, requests] = await Promise.all([
+    loadBillPushLines(db, { companyId, billId: invoiceId, pushed }),
+    // A deposit is a payment on a purchase order. Summed as the invoice's
+    // balance sums its settlements, so it matches the requests' amounts.
+    db
+      .selectFrom("invoiceSettlement as s")
+      .innerJoin("payment as via", (join) =>
+        join
+          .onRef("via.id", "=", "s.paymentId")
+          .onRef("via.companyId", "=", "s.companyId")
+      )
+      .innerJoin("payment as deposit", (join) =>
+        join
+          .onRef("deposit.id", "=", "s.sourcePaymentId")
+          .onRef("deposit.companyId", "=", "s.companyId")
+      )
+      .select(
+        sql<string>`COALESCE(SUM(COALESCE(s."sourceAmount", s."appliedAmount")), 0)`.as(
+          "prepaid"
+        )
+      )
+      .where("s.companyId", "=", companyId)
+      .where("s.targetPurchaseInvoiceId", "=", invoiceId)
+      .where("via.status", "=", "Posted")
+      .where("deposit.purchaseOrderId", "is not", null)
+      .executeTakeFirst(),
+    db
+      .selectFrom("paymentRequest")
+      .select(["requestNumber", "amount"])
+      .where("companyId", "=", companyId)
+      .where("purchaseInvoiceId", "=", invoiceId)
+      .where("status", "!=", "Cancelled")
+      .execute()
+  ]);
+  return {
+    ...costed,
+    prepaid: Number(deposits?.prepaid ?? 0),
+    requests: requests.map((r) => ({
+      requestNumber: r.requestNumber,
+      amount: Number(r.amount ?? 0)
+    }))
+  };
+}
+
+/** `1300 Inventory Clearing, 1410 Supplier Prepayments`: the accounts as a person knows them. */
+async function describeAccounts(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  accountIds: Array<string | null>
+): Promise<string> {
+  const ids = accountIds.filter((id): id is string => Boolean(id));
+  const rows = ids.length
+    ? await db
+        .selectFrom("account as a")
+        .innerJoin("company as c", "c.companyGroupId", "a.companyGroupId")
+        .select(["a.id", "a.number", "a.name"])
+        .where("c.id", "=", companyId)
+        .where("a.id", "in", ids)
+        .execute()
+    : [];
+  const labels = new Map(
+    rows.map((row) => [
+      row.id,
+      [row.number, row.name].filter(Boolean).join(" ") || row.id
+    ])
+  );
+  return accountIds
+    .map((id) =>
+      id
+        ? (labels.get(id) ?? id)
+        : "a line with no account (an Accounting default is not set)"
+    )
+    .join(", ");
 }

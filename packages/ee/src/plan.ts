@@ -41,7 +41,7 @@ export const FEATURE_PLANS = {
   PLANNING_GROUPS: [Plan.Business, Plan.Partner],
   // Cost Plus billing, Percent Complete revenue and the contract loss provision.
   PROJECT_REVENUE: [Plan.Business, Plan.Partner],
-  // Indirect rates, burden, earned value and project budget control (spec 2026-10-09, Q1).
+  // Indirect rates, burden, earned value and project budget control.
   GOVERNMENT_CONTRACTING: [Plan.Business, Plan.Partner]
 } as const satisfies Record<string, Plan[]>;
 
@@ -118,6 +118,15 @@ export function planMeetsRequirement(
 ): boolean {
   if (requirement.length === 0) return true;
   return requirement.includes(current);
+}
+
+/** A failed plan read is unknown, never refused: a caller that tears something down on `false` must not on a blip. */
+export function planGateState(
+  passes: boolean,
+  readOk: boolean
+): boolean | null {
+  if (passes) return true;
+  return readOk ? false : null;
 }
 
 export function defaultUpgradeMessage(requirement: Plan[]): string {

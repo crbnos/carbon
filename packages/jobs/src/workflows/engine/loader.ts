@@ -16,6 +16,18 @@ import { selectInCompany, withoutMembership } from "../company-scope";
 
 export type EntityCache = Map<string, Record<string, unknown> | null>;
 
+/** Refresh the next read without changing the trigger's before/after snapshots. */
+export function invalidateActionRecord(
+  cache: EntityCache,
+  record: RuntimeValue | undefined
+) {
+  if (!record) return;
+  const records = record.kind === "list" ? record.items : [record];
+  for (const entry of records) {
+    if (entry.kind === "entity") cache.delete(`${entry.of}:${entry.id}`);
+  }
+}
+
 /** Reads as the workflow owner, so anything they may not see comes back as null.
  * `client` must never be a privileged one. */
 export function createEntityLoader(params: {

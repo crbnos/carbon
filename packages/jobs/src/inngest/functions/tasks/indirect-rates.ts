@@ -2,7 +2,6 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { runIndirectRatePeriod } from "@carbon/ee/indirect-rates.server";
 import { companyHasFeature } from "@carbon/ee/plan.server";
 import { getJobDatabaseClient } from "../../../db";
@@ -26,7 +25,7 @@ export const indirectRatesFunction = inngest.createFunction(
     const { companyId, accountingPeriodId, userId } = event.data;
 
     const entitled = await step.run("check-feature", () =>
-      companyHasFeature(getCarbonServiceRole(), companyId, {
+      companyHasFeature(companyId, {
         feature: "GOVERNMENT_CONTRACTING"
       })
     );
@@ -45,11 +44,11 @@ export const indirectRatesFunction = inngest.createFunction(
     if (pools === 0) return { skipped: "no pools" };
 
     return step.run("run", async () => {
-      const result = await runIndirectRatePeriod(
-        getJobDatabaseClient(),
-        getCarbonServiceRole(),
-        { companyId, accountingPeriodId, userId }
-      );
+      const result = await runIndirectRatePeriod(getJobDatabaseClient(), {
+        companyId,
+        accountingPeriodId,
+        userId
+      });
       if (result.error) {
         logger.error("Indirect rate run failed for {companyId}", {
           companyId,

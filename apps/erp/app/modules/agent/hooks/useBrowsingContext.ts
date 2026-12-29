@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useLocation, useParams } from "react-router";
-import type { BrowsingContext } from "../types";
+import type { BrowsingContext } from "~/modules/agent/types";
 
 function titleCase(value: string): string {
   return value

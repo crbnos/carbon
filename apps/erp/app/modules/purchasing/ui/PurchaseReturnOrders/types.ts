@@ -10,7 +10,7 @@ import type {
   getPurchaseReturnOrderLineTrackedEntities,
   getPurchaseReturnOrderShipments,
   getReturnableEntitiesForSupplier
-} from "../../purchasing.service";
+} from "~/modules/purchasing/purchasing.service";
 
 export type PurchaseReturnOrder =
   Database["public"]["Tables"]["purchaseReturnOrder"]["Row"];

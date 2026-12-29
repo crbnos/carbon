@@ -5,7 +5,8 @@
 import type { Clause, ValueType, WorkflowIssue } from "@carbon/ee/workflows";
 import {
   expectedClauseRightType,
-  operatorsForType
+  operatorsForType,
+  pickableProperties
 } from "@carbon/ee/workflows";
 import { Combobox, cn, IconButton } from "@carbon/react";
 import type { Operator } from "@carbon/utils/rules";
@@ -18,12 +19,15 @@ import {
   propertyLabelKey,
   useWorkflowCatalog,
   useWorkflowLabel
-} from "../catalog";
-import { Field } from "../fields/Field";
-import type { FieldContext } from "../fields/types";
-import { ValueField } from "../fields/ValueField";
-import { issueForField, partIssuesForField } from "../issues";
-import { useValueTypeResolver } from "../useDefinition";
+} from "~/modules/workflows/ui/Builder/catalog";
+import { Field } from "~/modules/workflows/ui/Builder/fields/Field";
+import type { FieldContext } from "~/modules/workflows/ui/Builder/fields/types";
+import { ValueField } from "~/modules/workflows/ui/Builder/fields/ValueField";
+import {
+  issueForField,
+  partIssuesForField
+} from "~/modules/workflows/ui/Builder/issues";
+import { useValueTypeResolver } from "~/modules/workflows/ui/Builder/useDefinition";
 
 /**
  * One row: property, operator, value. `minmax(0,…)` on every track so a long variable
@@ -123,19 +127,21 @@ function ClauseRowImpl({
   }, [leftType, comparable, availableOps, clause.operator, index, onChange]);
 
   // Column options for "column" mode
+  const savedColumn =
+    clause.left?.kind === "literal" && typeof clause.left.value === "string"
+      ? clause.left.value
+      : undefined;
   const columnOptions = useMemo(() => {
     if (leftMode !== "column" || !entity) return [];
-    return Object.entries(catalog.getEntity(entity)?.properties ?? {}).map(
-      ([col]) => ({
-        // A custom field has no translated key — fall back to the customer's own name.
-        label: label(
-          propertyLabelKey(entity, col),
-          catalog.getPropertyLabel(entity, col) ?? col
-        ),
-        value: col
-      })
-    );
-  }, [leftMode, entity, label, catalog]);
+    return pickableProperties(catalog, entity, savedColumn).map(([col]) => ({
+      // A custom field has no translated key — fall back to the customer's own name.
+      label: label(
+        propertyLabelKey(entity, col),
+        catalog.getPropertyLabel(entity, col) ?? col
+      ),
+      value: col
+    }));
+  }, [leftMode, entity, label, catalog, savedColumn]);
 
   const currentColumn =
     leftMode === "column" &&

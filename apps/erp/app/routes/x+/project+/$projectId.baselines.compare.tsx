@@ -5,6 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { getLogger } from "@carbon/logger";
 import { redirect } from "@carbon/utils/redirect";
 import {
@@ -28,9 +29,10 @@ import { path } from "~/utils/path";
 const logger = getLogger("erp", "project-baseline-compare");
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api, client, companyId } = await authorize(request, {
-    "projects.projects": "View"
-  });
+  const { api, client, companyId } = await authorize(
+    request,
+    Permissions.Projects.Projects.View
+  );
 
   const { projectId } = params;
   if (!projectId) throw new Error("Could not find projectId");

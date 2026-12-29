@@ -5,6 +5,7 @@
 import { assertIsPost, error, notFound, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { useRouteDialog } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
@@ -17,7 +18,7 @@ import { getCustomFields, setCustomFields } from "~/utils/form";
 import { getParams, path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, { "parts.itemGroups": "View" });
+  const { api } = await authorize(request, Permissions.Parts.ItemGroups.View);
 
   const { groupId } = params;
   if (!groupId) throw notFound("groupId not found");
@@ -31,9 +32,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, userId } = await authorize(request, {
-    "parts.itemGroups": "Edit"
-  });
+  const { client, userId } = await authorize(
+    request,
+    Permissions.Parts.ItemGroups.Edit
+  );
 
   const { groupId } = params;
   if (!groupId) throw new Error("Could not find groupId");

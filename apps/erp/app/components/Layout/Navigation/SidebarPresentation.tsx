@@ -11,7 +11,7 @@ import {
 } from "@carbon/react";
 import type { ReactNode } from "react";
 import { createContext, useContext } from "react";
-import { SheetRowContent } from "../Mobile/SheetRow";
+import { SheetRowContent } from "~/components/Layout/Mobile/SheetRow";
 
 /**
  * Where a module sidebar renders: the desktop side panel, the compact section

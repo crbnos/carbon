@@ -6,6 +6,7 @@ import { respond } from "@carbon/api/carbon.server";
 import { CONTROLLED_ENVIRONMENT } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
+import { Permissions } from "@carbon/database/access";
 import {
   enableAuditLog,
   getAuditLogArchives,
@@ -39,9 +40,10 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    "settings.auditLogs": "View"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Settings.AuditLogs.View
+  );
 
   let enabled = false;
   try {

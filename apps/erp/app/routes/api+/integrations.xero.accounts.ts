@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import {
   getAccountingIntegration,
   getProviderIntegration,
@@ -24,9 +25,10 @@ export const config = {
  * Returns accounts formatted for use in select dropdowns
  */
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    "settings.integrations": "View"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Settings.Integrations.View
+  );
 
   try {
     // Get Xero integration

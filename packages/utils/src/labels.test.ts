@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { canResendToPrinter } from "./labels";
+import { canResendToPrinter, compareLabelItems } from "./labels";
 
 describe("canResendToPrinter", () => {
   it("refuses a 600 dpi label for a 203 dpi printer", () => {
@@ -16,4 +16,19 @@ describe("canResendToPrinter", () => {
       expect(canResendToPrinter("zpl", 203, printerDpi)).toBe(true);
     }
   );
+});
+
+describe("compareLabelItems", () => {
+  it("orders labels by item, then by number", () => {
+    const labels = [
+      { itemId: "RM-200", number: "LOT-A" },
+      { itemId: "RM-100", number: "LOT-B" },
+      { itemId: "RM-100", number: "LOT-A" }
+    ];
+    expect(labels.sort(compareLabelItems)).toEqual([
+      { itemId: "RM-100", number: "LOT-A" },
+      { itemId: "RM-100", number: "LOT-B" },
+      { itemId: "RM-200", number: "LOT-A" }
+    ]);
+  });
 });

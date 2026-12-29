@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { SelectControlled, ValidatedForm } from "@carbon/form";
 import {
   Drawer,
@@ -19,11 +20,11 @@ import type { z } from "zod";
 import { Array, Boolean, Hidden, Input, Submit } from "~/components/Form";
 import { DimensionEntityTypeIcon } from "~/components/Icons";
 import { usePermissions } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   dimensionEntityTypes,
   dimensionValidator
-} from "../../accounting.models";
+} from "~/modules/accounting/accounting.models";
+import { path } from "~/utils/path";
 import { dimensionEntityTypeLabels } from "./entityTypeLabels";
 
 type DimensionFormProps = {
@@ -42,8 +43,8 @@ const DimensionForm = ({
 
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.has({ "accounting.dimensions": "Edit" })
-    : !permissions.has({ "accounting.dimensions": "Create" });
+    ? !permissions.has(Permissions.Accounting.Dimensions.Edit)
+    : !permissions.has(Permissions.Accounting.Dimensions.Create);
 
   const [entityType, setEntityType] = useState<string>(
     initialValues.entityType

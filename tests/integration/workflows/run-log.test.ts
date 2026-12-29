@@ -5,6 +5,7 @@
 // The run log: the two tables that say what a workflow did, and stop it doing
 // it twice. An id is unique within a company only, so every write names both.
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import { entityValue } from "@carbon/ee/workflows";
 import { datetime } from "@carbon/utils/datetime";
 import {
   claimStep,
@@ -232,6 +233,41 @@ test("a step is claimed once for each node and item, so a replay acts on nothing
   });
 });
 
+test("trigger history keeps both custom field snapshots and still masks secrets", async ({
+  companies,
+  company
+}) => {
+  await runs(companies);
+  const { db, companyId } = company;
+  const step = await claimStep(db, {
+    runId: RUN,
+    companyId,
+    nodeId: "start",
+    nodeType: "trigger",
+    itemKey: "",
+    sequence: 0
+  });
+  if (!step.claimed) throw new Error("not claimed");
+  const snapshot = (daily: number) =>
+    entityValue("job", "j1", { customFields: { daily, apiKey: "private" } });
+  await settleStep(db, {
+    stepRunId: step.stepRunId,
+    companyId,
+    nodeType: "trigger",
+    status: "Succeeded",
+    output: { before: snapshot(3), after: snapshot(4) },
+    startedAt: STARTED
+  });
+  expect(await stepsOf(company)).toMatchObject([
+    {
+      output: {
+        before: { row: { customFields: { daily: 3, apiKey: "[REDACTED]" } } },
+        after: { row: { customFields: { daily: 4, apiKey: "[REDACTED]" } } }
+      }
+    }
+  ]);
+});
+
 test("a step keeps no secret it was given or produced", async ({
   companies,
   company
@@ -243,6 +279,7 @@ test("a step keeps no secret it was given or produced", async ({
   if (!claimed.claimed) throw new Error("not claimed");
   await settleStep(company.db, {
     stepRunId: claimed.stepRunId,
+    nodeType: "action",
     companyId: company.companyId,
     status: "Succeeded",
     output: { client_secret: "cs-1", id: "evt_1" },
@@ -270,6 +307,7 @@ test("a step is settled in its own company only", async ({
   if (!claimed.claimed) throw new Error("not claimed");
   await settleStep(company.db, {
     stepRunId: claimed.stepRunId,
+    nodeType: "action",
     companyId: company.companyId,
     status: "Succeeded",
     startedAt: STARTED
@@ -289,6 +327,7 @@ test("a step left open fails as interrupted, and a settled one stays as it ended
   if (!done.claimed) throw new Error("not claimed");
   await settleStep(company.db, {
     stepRunId: done.stepRunId,
+    nodeType: "action",
     companyId: company.companyId,
     status: "Succeeded",
     startedAt: STARTED

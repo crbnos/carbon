@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { MultiSelect, Select, ValidatedForm } from "@carbon/form";
 import {
   Alert,
@@ -37,11 +38,11 @@ import {
   useCellSave
 } from "~/components/Setup";
 import { useCurrencyDecimals, useDrawerItem, usePermissions } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   rentalAgreementLinesAddValidator,
   rentalRateUnits
-} from "../../sales.models";
+} from "~/modules/sales/sales.models";
+import { path } from "~/utils/path";
 import type {
   RentableFleetAsset,
   RentalAgreement,
@@ -82,7 +83,7 @@ const RentalUnitsGrid = ({
   const agreementId = rentalAgreement.id!;
   const currencyCode = rentalAgreement.currencyCode ?? "";
   const currencyDecimals = useCurrencyDecimals(currencyCode);
-  const canEdit = permissions.has({ "sales.rentalAgreements": "Edit" });
+  const canEdit = permissions.has(Permissions.Sales.RentalAgreements.Edit);
 
   const addUnits = useDisclosure();
   const {
@@ -199,7 +200,7 @@ const RentalUnitsGrid = ({
         <MenuItem
           shortcut={MENU_ITEM_SHORTCUTS.delete}
           destructive
-          disabled={!permissions.has({ "sales.rentalAgreements": "Full" })}
+          disabled={!permissions.has(Permissions.Sales.RentalAgreements.Full)}
           onClick={() => openDelete(line)}
         >
           <MenuIcon icon={<LuTrash />} />
@@ -215,7 +216,7 @@ const RentalUnitsGrid = ({
     [columns, renderRowMenu, t]
   );
 
-  const canAdd = permissions.has({ "sales.rentalAgreements": "Create" });
+  const canAdd = permissions.has(Permissions.Sales.RentalAgreements.Create);
 
   return (
     <div className="flex w-full flex-col gap-4">

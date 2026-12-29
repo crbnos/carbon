@@ -33,7 +33,7 @@ export async function upsertCustomerPortal(
         id: string;
       })
 ) {
-  await requireEntitlement(client, companyId, "CUSTOMER_PORTALS");
+  await requireEntitlement(companyId, "CUSTOMER_PORTALS");
 
   if ("id" in portal && portal.id) {
     return client
@@ -61,7 +61,7 @@ export async function deleteCustomerPortal(
   id: string,
   companyId: string
 ) {
-  await requireEntitlement(client, companyId, "CUSTOMER_PORTALS");
+  await requireEntitlement(companyId, "CUSTOMER_PORTALS");
 
   return client
     .from("externalLink")

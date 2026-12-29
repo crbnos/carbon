@@ -8,7 +8,7 @@ import { configDefaults, defineConfig } from "vitest/config";
 
 // The files that load modules of their own: they mock one, or replace a global
 // that one reads as it loads. A module another file loaded first would ignore it.
-const ISOLATED = ["app/routes/api+/login.verify-code.test.ts"];
+const ISOLATED = ["app/components/Form/CustomFormFields.test.tsx", "app/modules/accounting/ui/PeriodEndPicker.test.tsx", "app/routes/api+/login.verify-code.test.ts"];
 
 export default defineConfig({
   // Compile Lingui macros in .ts modules as the app does, so a service that

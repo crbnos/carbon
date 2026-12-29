@@ -285,7 +285,12 @@ export async function loadPushedCoding(
 export async function loadBillPushLines(
   db: Kysely<KyselyDatabase>,
   args: { companyId: string; billId: string; pushed: SpendPushedCoding }
-): Promise<{ lines: SpendBillLine[]; currencyCode: string }> {
+): Promise<{
+  lines: SpendBillLine[];
+  currencyCode: string;
+  /** The document currency's decimal places, for scaling the lines. */
+  decimalPlaces: number;
+}> {
   const costing = await loadBillCostingLines(db, {
     companyId: args.companyId,
     billId: args.billId
@@ -298,6 +303,7 @@ export async function loadBillPushLines(
 
   return {
     currencyCode: costing.currencyCode,
+    decimalPlaces: costing.decimalPlaces,
     lines: documentLines.map((line) => ({
       memo: (line.sourceItem?.name ?? line.description) || undefined,
       amount: line.amount,

@@ -5,6 +5,7 @@
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { deleteRequiredAction } from "~/modules/quality/quality.service";
@@ -15,9 +16,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
   const { id } = params;
   if (!id) throw new Error("Required action ID is required");
 
-  const { client } = await authorize(request, {
-    "quality.actionTypes": "Full"
-  });
+  const { client } = await authorize(
+    request,
+    Permissions.Quality.ActionTypes.Full
+  );
 
   const deleteResult = await deleteRequiredAction(client, id);
 

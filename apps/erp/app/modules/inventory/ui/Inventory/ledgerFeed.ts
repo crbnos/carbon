@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { round } from "@carbon/database/precision";
-import type { ItemLedger } from "../../types";
+import type { ItemLedger } from "~/modules/inventory/types";
 
 export type RunningBalance = {
   /** On-hand before this entry; null when the feed has no anchor for it. */

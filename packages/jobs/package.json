@@ -57,7 +57,8 @@
     "./integrations": "./src/workflows/integrations/index.ts",
     "./inngest": "./src/inngest/index.ts",
     "./outbound": "./src/email/outbound.ts",
-    "./onshape-assets": "./src/inngest/functions/integrations/onshape-asset-state.ts"
+    "./onshape-assets": "./src/inngest/functions/integrations/onshape-asset-state.ts",
+    "./url-guard": "./src/workflows/actions/url-guard.ts"
   },
   "main": "./src/index.ts",
   "name": "@carbon/jobs",

@@ -26,7 +26,7 @@ export const PAGES = [
       "contact"
     ],
     where: { table: "contact", column: "isCustomer", value: true },
-    readers: ["paymentTerm"],
+    readers: ["paymentTerm", "customerPartToItem"],
     // Suppliers writes the addresses of its own locations.
     alsoWrittenBy: { address: ["purchasing.suppliers"] },
     paths: ["/x/sales/customers", "/x/customer/"]

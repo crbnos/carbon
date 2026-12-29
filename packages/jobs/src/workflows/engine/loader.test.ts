@@ -4,12 +4,17 @@
 
 import {
   createWorkflowCatalog,
+  entityValue,
   type RuntimeContext,
   type RuntimeValue,
   resolveRef
 } from "@carbon/ee/workflows";
 import { describe, expect, it } from "vitest";
-import { type EntityCache, triggerOutputs } from "./loader";
+import {
+  type EntityCache,
+  invalidateActionRecord,
+  triggerOutputs
+} from "./loader";
 
 const catalog = createWorkflowCatalog();
 
@@ -40,6 +45,31 @@ function contextFor(outputs: Record<string, RuntimeValue>): RuntimeContext {
 }
 
 describe("triggerOutputs", () => {
+  it("forgets the updated job's cached rate but keeps trigger snapshots and unrelated jobs", () => {
+    const cache: EntityCache = new Map([["job:j2", { id: "j2" }]]);
+    const before = { id: "j1", status: "Draft", customFields: { daily: "3" } };
+    const after = { ...before, status: "Ready" };
+    const outputs = triggerOutputs({
+      eventId: "job.status.changed",
+      trigger: {
+        kind: "record",
+        table: "job",
+        recordId: "j1",
+        operation: "UPDATE",
+        record: after,
+        before,
+        after
+      },
+      catalog,
+      cache
+    });
+    expect(cache.get("job:j1")).toEqual(after);
+    invalidateActionRecord(cache, entityValue("job", "j1"));
+    expect([...cache]).toEqual([["job:j2", { id: "j2" }]]);
+    expect(outputs.before).toEqual(entityValue("job", "j1", before));
+    expect(outputs.after).toEqual(entityValue("job", "j1", after));
+  });
+
   it("keeps the before and after sides of a change apart", async () => {
     const cache: EntityCache = new Map();
     const outputs = triggerOutputs({

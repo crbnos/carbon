@@ -7,6 +7,7 @@
 // permission checks use `sales`.
 
 import type { Json } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import {
   Badge,
   MENU_ITEM_SHORTCUTS,
@@ -148,7 +149,7 @@ const SalesRulesTable = memo(({ data, count }: SalesRulesTableProps) => {
       <>
         <MenuItem
           shortcut={MENU_ITEM_SHORTCUTS.edit}
-          disabled={!permissions.has({ "sales.salesRules": "Edit" })}
+          disabled={!permissions.has(Permissions.Sales.SalesRules.Edit)}
           onClick={() => {
             navigate(`${path.to.salesRule(row.id)}?${params.toString()}`);
           }}
@@ -158,7 +159,7 @@ const SalesRulesTable = memo(({ data, count }: SalesRulesTableProps) => {
         </MenuItem>
         <MenuItem
           shortcut={MENU_ITEM_SHORTCUTS.delete}
-          disabled={!permissions.has({ "sales.salesRules": "Full" })}
+          disabled={!permissions.has(Permissions.Sales.SalesRules.Full)}
           destructive
           onClick={() => {
             navigate(`${path.to.deleteSalesRule(row.id)}?${params.toString()}`);
@@ -178,7 +179,7 @@ const SalesRulesTable = memo(({ data, count }: SalesRulesTableProps) => {
       columns={columns}
       count={count}
       primaryAction={
-        permissions.has({ "sales.salesRules": "Create" }) && (
+        permissions.has(Permissions.Sales.SalesRules.Create) && (
           <New
             label={t`Rule`}
             to={`${path.to.newSalesRule}?${params.toString()}`}

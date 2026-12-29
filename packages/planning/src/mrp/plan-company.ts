@@ -1001,7 +1001,7 @@ export function planCompany(input: PlanCompanyInputs): PlanCompanyOutputs {
   }
 
   // Project segments explode through the BOM as authored: supersession
-  // applies to the common segment only (spec decision 24). The copy is made
+  // applies to the common segment only. The copy is made
   // only when a swap can happen and some demand is in a project segment, so
   // a company with no project stock levels its BOM exactly as before.
   const hasSegmentDemand = [...grossDemand.keys()].some(

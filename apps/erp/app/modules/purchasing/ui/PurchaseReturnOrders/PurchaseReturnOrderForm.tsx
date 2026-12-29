@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import {
   Card,
@@ -30,12 +31,12 @@ import {
   SupplierLocation
 } from "~/components/Form";
 import { usePermissions, useRouteData } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   isPurchaseReturnOrderLocked,
   purchaseReturnOrderValidator
-} from "../../purchasing.models";
-import { useSupplierAutofill } from "../Supplier/useSupplierAutofill";
+} from "~/modules/purchasing/purchasing.models";
+import { useSupplierAutofill } from "~/modules/purchasing/ui/Supplier/useSupplierAutofill";
+import { path } from "~/utils/path";
 
 type PurchaseReturnOrderFormValues = z.infer<
   typeof purchaseReturnOrderValidator
@@ -189,8 +190,8 @@ const PurchaseReturnOrderForm = ({
           <Submit
             isDisabled={
               isEditing
-                ? !permissions.has({ "purchasing.returns": "Edit" })
-                : !permissions.has({ "purchasing.returns": "Create" })
+                ? !permissions.has(Permissions.Purchasing.Returns.Edit)
+                : !permissions.has(Permissions.Purchasing.Returns.Create)
             }
           >
             <Trans>Save</Trans>

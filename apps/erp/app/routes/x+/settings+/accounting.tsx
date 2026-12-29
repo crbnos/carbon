@@ -5,6 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import {
   getLegacyDocumentCounts,
   hasLegacyDocuments
@@ -115,9 +116,10 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { companyId, client, api } = await authorize(request, {
-    "settings.accounting": "View"
-  });
+  const { companyId, client, api } = await authorize(
+    request,
+    Permissions.Settings.Accounting.View
+  );
 
   const [companySettings, accountDefaults, burdenSettings] = await Promise.all([
     api.settings.getCompanySettings({}),
@@ -367,10 +369,12 @@ export default function AccountingSettingsRoute() {
                       isLoading={legacyFetcher.state !== "idle"}
                       isDisabled={
                         legacyFetcher.state !== "idle" ||
-                        !permissions.has({ "settings.accounting": "Edit" }) ||
-                        !permissions.has({
-                          "accounting.journalEntries": "Edit"
-                        })
+                        !permissions.has(
+                          Permissions.Settings.Accounting.Edit
+                        ) ||
+                        !permissions.has(
+                          Permissions.Accounting.JournalEntries.Edit
+                        )
                       }
                     >
                       <Trans>Write missing journals</Trans>
@@ -578,7 +582,7 @@ export default function AccountingSettingsRoute() {
             key={`${burdenSettings.burdenRateType}:${burdenSettings.postAppliedBurden}`}
             initialValues={burdenSettings}
             action={path.to.accountingSettings}
-            isDisabled={!permissions.has({ "settings.accounting": "Edit" })}
+            isDisabled={!permissions.has(Permissions.Settings.Accounting.Edit)}
           />
         )}
       </SettingsPage>

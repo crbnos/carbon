@@ -132,6 +132,7 @@ export function createWorkflowServices(params: {
             companyId,
             companyGroupId,
             userId: ownerId,
+            workflowRunId: runId,
             permissions
           },
           call: route.call,
@@ -153,6 +154,7 @@ export function createWorkflowServices(params: {
       entity: string;
       returns: "one" | "list";
       criteria: SearchCriterion[];
-    }): Promise<SearchOutcome> => runSearch({ client, companyId, ...search })
+    }): Promise<SearchOutcome> =>
+      runSearch({ client, companyId, catalog, ...search })
   };
 }

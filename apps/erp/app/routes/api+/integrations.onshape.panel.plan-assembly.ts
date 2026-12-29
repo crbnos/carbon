@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
+import { Permissions } from "@carbon/database/access";
 import type {
   PlanItemRow,
   PlanMappingContext,
@@ -83,10 +84,10 @@ const FILE_READS_BUDGET_MS = 45_000;
 /** Plan an assembly push without writing; the apply reuses the stored plan. */
 export async function action({ request }: ActionFunctionArgs) {
   const fileReadsDeadline = Date.now() + FILE_READS_BUDGET_MS;
-  const { client, companyId, userId } = await authorizePanel(request, {
-    // Full: re-pushing replaces the BOM lines an earlier push wrote.
-    "parts.parts": "Full"
-  });
+  const { client, companyId, userId } = await authorizePanel(
+    request,
+    Permissions.Parts.Parts.Full
+  );
 
   const parsed = payloadSchema.safeParse(
     await request.json().catch(() => null)

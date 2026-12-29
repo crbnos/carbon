@@ -4,7 +4,12 @@
 
 import { dataOrThrow } from "@carbon/api/carbon.server";
 import { authorize } from "@carbon/auth/auth.server";
-import { anyOf, holdsGate, pagesOf } from "@carbon/database/access";
+import {
+  anyOf,
+  holdsGate,
+  pagesOf,
+  Permissions
+} from "@carbon/database/access";
 import { round } from "@carbon/database/precision";
 import { useLoaderQuery } from "@carbon/query";
 import {
@@ -104,11 +109,11 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const can = {
     salesOrders: holdsGate(
       permissions,
-      { "sales.salesOrders": "View" },
+      Permissions.Sales.SalesOrders.View,
       companyId
     ),
-    quotes: holdsGate(permissions, { "sales.quotes": "View" }, companyId),
-    rfqs: holdsGate(permissions, { "sales.rfqs": "View" }, companyId)
+    quotes: holdsGate(permissions, Permissions.Sales.Quotes.View, companyId),
+    rfqs: holdsGate(permissions, Permissions.Sales.Rfqs.View, companyId)
   };
   const none = { data: [], count: 0 } as const;
 

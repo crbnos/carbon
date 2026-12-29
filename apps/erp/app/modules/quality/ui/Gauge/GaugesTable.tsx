@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
@@ -37,15 +38,15 @@ import { Confirm, ConfirmDelete } from "~/components/Modals";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions, useUrlParams } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
-import { usePeople } from "~/stores/people";
-import type { ListItem } from "~/types";
-import { path } from "~/utils/path";
 import {
   gaugeCalibrationStatus,
   gaugeRole,
   gaugeStatus
-} from "../../quality.models";
-import type { Gauge } from "../../types";
+} from "~/modules/quality/quality.models";
+import type { Gauge } from "~/modules/quality/types";
+import { usePeople } from "~/stores/people";
+import type { ListItem } from "~/types";
+import { path } from "~/utils/path";
 import { GaugeCalibrationStatus, GaugeRole, GaugeStatus } from "./GaugeStatus";
 
 type GaugesTableProps = {
@@ -315,7 +316,7 @@ const GaugesTable = memo((props: GaugesTableProps) => {
         <>
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.edit}
-            disabled={!permissions.has({ "quality.gauges": "Edit" })}
+            disabled={!permissions.has(Permissions.Quality.Gauges.Edit)}
             onClick={() => {
               navigate(`${path.to.gauge(row.id!)}?${params?.toString()}`);
             }}
@@ -326,7 +327,7 @@ const GaugesTable = memo((props: GaugesTableProps) => {
           {row.gaugeStatus === "Active" ? (
             <MenuItem
               destructive
-              disabled={!permissions.has({ "quality.gauges": "Edit" })}
+              disabled={!permissions.has(Permissions.Quality.Gauges.Edit)}
               onClick={() => {
                 flushSync(() => {
                   setSelectedGauge(row);
@@ -339,7 +340,7 @@ const GaugesTable = memo((props: GaugesTableProps) => {
             </MenuItem>
           ) : (
             <MenuItem
-              disabled={!permissions.has({ "quality.gauges": "Edit" })}
+              disabled={!permissions.has(Permissions.Quality.Gauges.Edit)}
               onClick={() => {
                 flushSync(() => {
                   setSelectedGauge(row);
@@ -354,7 +355,7 @@ const GaugesTable = memo((props: GaugesTableProps) => {
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
             destructive
-            disabled={!permissions.has({ "quality.gauges": "Full" })}
+            disabled={!permissions.has(Permissions.Quality.Gauges.Full)}
             onClick={() => {
               flushSync(() => {
                 setSelectedGauge(row);
@@ -387,7 +388,7 @@ const GaugesTable = memo((props: GaugesTableProps) => {
         count={count}
         defaultColumnVisibility={defaultColumnVisibility}
         primaryAction={
-          permissions.has({ "quality.gauges": "Create" }) && (
+          permissions.has(Permissions.Quality.Gauges.Create) && (
             <New
               label={t`Gauge`}
               to={`${path.to.newGauge}?${params?.toString()}`}

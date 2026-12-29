@@ -10,7 +10,7 @@ import type {
   getSalesReturnOrderLines,
   getSalesReturnOrderLineTrackedEntities,
   getSalesReturnOrderReceipts
-} from "../../sales.service";
+} from "~/modules/sales/sales.service";
 
 export type SalesReturnOrder =
   Database["public"]["Tables"]["salesReturnOrder"]["Row"];

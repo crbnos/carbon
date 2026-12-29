@@ -325,13 +325,13 @@ async function main(db: Kysely<KyselyDatabase>) {
 }
 
 const { db, pool } = connect();
-main(db)
-  .catch((err) => {
-    if (err instanceof BaselineError) fail(err.message);
-    console.error(err instanceof Error ? err.message : err);
-    process.exitCode = 1;
-  })
-  .finally(async () => {
-    // Without this the pool keeps the event loop alive and the script never exits.
-    await db.destroy().catch(() => pool.end());
-  });
+try {
+  await main(db);
+} catch (err) {
+  if (err instanceof BaselineError) fail(err.message);
+  console.error(err instanceof Error ? err.message : err);
+  process.exitCode = 1;
+} finally {
+  // Without this the pool keeps the event loop alive and the script never exits.
+  await db.destroy().catch(() => pool.end());
+}

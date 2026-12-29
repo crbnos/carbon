@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -110,8 +111,8 @@ const StockTransferLineForm = ({
   const isDisabled =
     isLocked ||
     (isEditing
-      ? !permissions.has({ "inventory.stockTransfers": "Edit" })
-      : !permissions.has({ "inventory.stockTransfers": "Create" }));
+      ? !permissions.has(Permissions.Inventory.StockTransfers.Edit)
+      : !permissions.has(Permissions.Inventory.StockTransfers.Create));
 
   return (
     <ModalDrawerProvider type={type}>

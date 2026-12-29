@@ -2,6 +2,7 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+import { Permissions } from "@carbon/database/access";
 import {
   type ApprovalDocumentType,
   type ApprovalRule,
@@ -92,13 +93,14 @@ const ApprovalRuleCard = memo(
       changeOrder: t`Change Notice`,
       projectChangeRequest: t`Project Change Request`,
       purchaseOrderForceDelete: t`Purchase Order Force Delete`,
-      documentForceDelete: t`Force Delete`
+      documentForceDelete: t`Force Delete`,
+      scrap: t`Scrap`
     };
     const documentTypeLabel = documentTypeLabels[documentType];
 
-    const canEdit = permissions.has({ "settings.approvalRules": "Edit" });
+    const canEdit = permissions.has(Permissions.Settings.ApprovalRules.Edit);
     // The delete route needs settings delete; offer it only to those who hold it.
-    const canDelete = permissions.has({ "settings.approvalRules": "Full" });
+    const canDelete = permissions.has(Permissions.Settings.ApprovalRules.Full);
 
     const handleEdit = useCallback(() => {
       if (!rule.id) return;
@@ -118,7 +120,7 @@ const ApprovalRuleCard = memo(
     return (
       <>
         {/* A rule's own part of the page, named by its heading, which says
-            what it covers ("Purchase Order over $5.00K"). */}
+            what it covers ("Purchase Order $5.00K and above"). */}
         <Card className="p-0 border" role="group" aria-labelledby={headingId}>
           <Accordion type="multiple" className="w-full">
             <AccordionItem value={rule.id} className="border-none">
@@ -150,17 +152,24 @@ const ApprovalRuleCard = memo(
                               compact
                             />
                           </>
-                        ) : (
+                        ) : (rule.lowerBoundAmount ?? 0) > 0 ? (
+                          // A tier's floor is inclusive: the rule applies at
+                          // the floor and above.
                           <>
                             {" "}
                             <Trans>
-                              over{" "}
                               <MoneyText
                                 value={rule.lowerBoundAmount ?? 0}
                                 formatter={currencyFormatter}
                                 compact
-                              />
+                              />{" "}
+                              and above
                             </Trans>
+                          </>
+                        ) : (
+                          <>
+                            {" "}
+                            <Trans>of any value</Trans>
                           </>
                         ))}
                     </Heading>

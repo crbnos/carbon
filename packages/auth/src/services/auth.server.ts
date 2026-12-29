@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
-import { admits, type Gate } from "@carbon/database/access";
+import { admits, type Gate, userActor } from "@carbon/database/access";
 import {
   ApiKeyNotFoundError,
   checkApiKeyRateLimit
@@ -12,6 +12,7 @@ import { redis } from "@carbon/kv";
 import { getLogger } from "@carbon/logger";
 import { addLogContext, oncePerRequest } from "@carbon/logger/context.server";
 import { annotateRequestSpan } from "@carbon/logger/span";
+import { reasonText } from "@carbon/utils/error-reason";
 import {
   getClientIp,
   originOf,
@@ -25,6 +26,7 @@ import {
   type SupabaseClient
 } from "@supabase/supabase-js";
 import { createHash } from "crypto";
+import { data } from "react-router";
 import {
   CARBON_TEST_SIGN_IN,
   CarbonEdition,
@@ -45,6 +47,7 @@ import {
   requestFetch
 } from "../lib/supabase/client.server";
 import type { AuthSession, CompanyRole, Permission } from "../types";
+import { consoleUnpinnedBody } from "../utils/console-unpinned";
 import { allowsBypassSignIn } from "../utils/dev-bypass";
 import { path } from "../utils/path";
 import { error } from "../utils/result";
@@ -53,10 +56,15 @@ import {
   getApiKeyRecord,
   hashApiKey
 } from "./api-key.server";
-import { logAuthEvent } from "./auth-events.server";
+import { logPermissionDenied } from "./auth-events.server";
 import { getCompanyPlanId, isCarbonOwnedCompany } from "./company.server";
 import { resolveConsolePinIn } from "./console-pin.server";
-import { sessionAccess } from "./session-access";
+import {
+  refusalOutcome,
+  routeRefusalReason,
+  sessionAccess,
+  refusesUnpinnedConsole
+} from "./session-access";
 import {
   destroyAuthSession,
   flash,
@@ -271,17 +279,17 @@ export function makeAuthSession(
  * `console-pin-{companyId}` cookie, re-validated against the database on every
  * request (`resolveConsolePinIn`): a forged, legacy, stale or foreign cookie,
  * a pinned user who is not an active employee of this company, or console mode
- * switched off for the company all fall back to the session user.
+ * switched off for the company all read as nobody pinned in.
  */
-async function getEffectiveUser(
+async function getPinnedOperator(
   request: Request,
   companyId: string,
   sessionUserId: string,
   consoleMode: boolean
-): Promise<string> {
-  if (!consoleMode) return sessionUserId;
+): Promise<string | null> {
+  if (!consoleMode) return null;
   const pinIn = await resolveConsolePinIn(request, companyId, sessionUserId);
-  return pinIn?.userId ?? sessionUserId;
+  return pinIn?.userId ?? null;
 }
 
 /** How a gate authenticates, beside the pages it needs. */
@@ -296,6 +304,8 @@ export type GateOptions = {
    * reach.
    */
   allowPortalAccounts?: boolean;
+  /** Admit a console terminal with nobody pinned in: only for routes that keep it running and write no business data. */
+  allowUnpinnedConsole?: true;
 };
 
 /** The caller `authorize` authenticated. */
@@ -364,7 +374,8 @@ export async function authorizeApiKey(
   };
 }
 
-async function requirePermissions(
+/** The caller of `request`, refused unless they hold `gate`. Only `authorize` calls it. */
+async function authenticate(
   request: Request,
   gate: Gate,
   options: GateOptions
@@ -376,11 +387,27 @@ async function requirePermissions(
   const { accessToken, companyId, companyGroupId, email, userId } = authSession;
   addLogContext({ companyId, userId });
   const consoleMode = authSession.console === companyId;
+  // A terminal's session in another company (a switch that kept `console`):
+  // no pin stands there, so it acts for no one, as an unpinned terminal.
+  const strandedConsole = Boolean(authSession.console) && !consoleMode;
 
-  const [sessionClaims, effectiveUserId] = await Promise.all([
+  const [sessionClaims, pinnedOperator] = await Promise.all([
     getUserClaims(userId, companyId),
-    getEffectiveUser(request, companyId, userId, consoleMode)
+    getPinnedOperator(request, companyId, userId, consoleMode)
   ]);
+  const effectiveUserId = pinnedOperator ?? userId;
+
+  if (
+    refusesUnpinnedConsole({
+      consoleMode: consoleMode || strandedConsole,
+      pinnedIn: pinnedOperator !== null,
+      optedIn: options.allowUnpinnedConsole === true
+    })
+  ) {
+    // A 403, never a sign-out: the terminal stays signed in and the MES shell shows the PIN pad.
+    throw data(consoleUnpinnedBody(), { status: 403 });
+  }
+
   const { claims: myClaims, refusedBy } = sessionAccess(
     companyId,
     gate,
@@ -398,7 +425,7 @@ async function requirePermissions(
     // redirect: there is no page in the apps to send them to.
     const portal =
       refusedBy.role === "customer" || refusedBy.role === "supplier";
-    logAuthEvent("permission_denied", {
+    logPermissionDenied({
       userId,
       actor: email,
       companyId,
@@ -415,13 +442,35 @@ async function requirePermissions(
     if (refusedBy.role === null) {
       throw redirect("/", await destroyAuthSession(request));
     }
-    throw redirect(
-      path.to.authenticatedRoot,
-      await flash(
-        request,
-        error({ myClaims: refusedBy, gate }, "Access Denied")
-      )
+    const reason = routeRefusalReason(gate, userActor(refusedBy), companyId, {
+      refusedTerminalAccount:
+        effectiveUserId !== userId && refusedBy === sessionClaims
+    });
+    const outcome = refusalOutcome(
+      request,
+      registration?.loadersRefuseInPlace === true
     );
+    switch (outcome.kind) {
+      case "in-place-403":
+        // Plain text, so a resource route (a PDF link) shows a readable sentence too.
+        throw new Response(reasonText(reason), {
+          status: 403,
+          headers: { "Content-Type": "text/plain; charset=utf-8" }
+        });
+      case "back-to-page": {
+        // A thrown non-redirect would replace the page with the error boundary, so go back to it.
+        const { page } = outcome;
+        throw redirect(
+          `${page.pathname}${page.search}`,
+          await flash(request, error({ reason }, "Access Denied"))
+        );
+      }
+      case "redirect":
+        throw redirect(
+          path.to.authenticatedRoot,
+          await flash(request, error({ reason }, "Access Denied"))
+        );
+    }
   }
 
   return {
@@ -478,11 +527,22 @@ type RegisteredApi = Register extends { api: infer A } ? A : never;
 /** A caller, with the operations bound to them. */
 export type Authorized<A extends CallerAuth> = A & { api: RegisteredApi };
 
-let bindApi: ((auth: CallerAuth) => unknown) | null = null;
+/** What an app registers at server start (`registerApi`). */
+export type ApiRegistration = {
+  /** How `api` is built for a caller. */
+  bind: (auth: CallerAuth) => unknown;
+  /**
+   * The app's shell shows why a page was refused: a refused GET answers a 403
+   * on the same URL. Otherwise the person is sent home.
+   */
+  loadersRefuseInPlace?: boolean;
+};
 
-/** Called once at server start: how `api` is built for a caller. */
-export function registerApi(bind: (auth: CallerAuth) => unknown) {
-  bindApi = bind;
+let registration: ApiRegistration | null = null;
+
+/** Called once at server start. */
+export function registerApi(app: ApiRegistration) {
+  registration = app;
 }
 
 /** `authorize` for a caller another gate authenticated: the Onshape panel's bearer token (`authorizePanel`). */
@@ -492,7 +552,7 @@ export function authorize<A extends CallerAuth>(
 /**
  * The caller of this request, refused unless they hold `gate`, with the
  * operations bound to them:
- * `const { api, companyId } = await authorize(request, { "sales.customers": "View" })`.
+ * `const { api, companyId } = await authorize(request, Permissions.Sales.Customers.View)`.
  * With no gate, any employee or API key of the company passes (`admits`);
  * each call on `api` is still checked against its own permission. `options`
  * sets the service-role client and portal access.
@@ -508,18 +568,16 @@ export async function authorize(
   options: GateOptions = {}
 ): Promise<Authorized<CallerAuth>> {
   const auth =
-    from instanceof Request
-      ? await requirePermissions(from, gate, options)
-      : from;
+    from instanceof Request ? await authenticate(from, gate, options) : from;
   let api: unknown;
   // Bound on first read: most loaders never call a service function.
   return Object.defineProperty({ ...auth }, "api", {
     enumerable: true,
     get() {
-      if (!bindApi) {
+      if (!registration) {
         throw new Error("authorize(): the app has not called registerApi");
       }
-      api ??= bindApi(auth);
+      api ??= registration.bind(auth);
       return api;
     }
   }) as Authorized<CallerAuth>;

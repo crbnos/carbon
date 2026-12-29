@@ -62,7 +62,3 @@ cargo check -p optimize
 ```
 
 The Draco bridge links Draco: from Homebrew's default prefix, or from `DRACO_PREFIX`.
-
-## Design records
-
-- `.ai/specs/2026-07-15-assembler-model-pipeline.md`

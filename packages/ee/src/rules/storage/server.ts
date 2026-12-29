@@ -32,6 +32,7 @@ import {
   buildLineContext,
   type ItemCtxRow,
   itemPostingGroupIdFromEmbed,
+  itemStorageTypeIdFromEmbed,
   type RuleLineInput,
   type StorageUnitCtxRow,
   type WorkCenterCtxRow
@@ -49,10 +50,9 @@ type Client = SupabaseClient<Database>;
 // ---------------------------------------------------------------------------
 
 export const isStorageRulesEnabledForCompany = (
-  client: Client,
   companyId: string
 ): Promise<boolean> =>
-  companyHasFeature(client, companyId, { feature: "STORAGE_RULES" });
+  companyHasFeature(companyId, { feature: "STORAGE_RULES" });
 
 // ---------------------------------------------------------------------------
 // Block decision
@@ -233,31 +233,22 @@ export async function buildConditionValueResolver(
   companyId: string,
   conditions: Iterable<Condition>
 ): Promise<(cond: Condition) => string | undefined> {
-  const byLoader = new Map<ValueOptionsLoader, Set<string>>();
+  // Each loader reads the company's whole list, so only which ones matters.
+  const loaders = new Set<ValueOptionsLoader>();
   for (const cond of conditions) {
     const def = getFieldDef(cond.field);
     if (!def?.valueOptionsLoader) continue;
     if (def.type !== "id" && def.type !== "storageUnit") continue;
     if (LOADERS[def.valueOptionsLoader] === null) continue;
-    if (cond.value == null) continue;
-
-    let bucket = byLoader.get(def.valueOptionsLoader);
-    if (!bucket) {
-      bucket = new Set<string>();
-      byLoader.set(def.valueOptionsLoader, bucket);
-    }
-    if (Array.isArray(cond.value)) {
-      for (const v of cond.value) bucket.add(String(v));
-    } else {
-      bucket.add(String(cond.value));
-    }
+    if (cond.value == null && !cond.valueField) continue;
+    loaders.add(def.valueOptionsLoader);
   }
 
-  if (byLoader.size === 0) return EMPTY_RESOLVER;
+  if (loaders.size === 0) return EMPTY_RESOLVER;
 
   const labels = new Map<ValueOptionsLoader, Map<string, string>>();
   await Promise.all(
-    Array.from(byLoader.keys()).map(async (loader) => {
+    Array.from(loaders).map(async (loader) => {
       const fn = LOADERS[loader]!;
       const rows = await fn(client, companyId);
       const map = new Map<string, string>();
@@ -337,8 +328,7 @@ export async function evaluateLinesForSurface({
   lines
 }: EvaluateLinesForSurfaceArgs): Promise<EvaluateLinesForSurfaceResult> {
   if (lines.length === 0) return EMPTY_RESULT;
-  if (!(await isStorageRulesEnabledForCompany(client, companyId)))
-    return EMPTY_RESULT;
+  if (!(await isStorageRulesEnabledForCompany(companyId))) return EMPTY_RESULT;
 
   const targetIds = new Set<string>();
   const itemIds = new Set<string>();
@@ -429,7 +419,7 @@ export async function evaluateLinesForSurface({
             // left as-is and tracked separately rather than changed inside a
             // refactor. Do not copy this shape into a new evaluator.
             .select(
-              "id, type, replenishmentSystem, itemTrackingType, name, readableId, itemCost(itemPostingGroupId)"
+              "id, type, replenishmentSystem, itemTrackingType, name, readableId, itemCost(itemPostingGroupId), itemStorage(storageTypeId)"
             )
             .in("id", Array.from(itemIds))
         : Promise.resolve({ data: [], error: null }),
@@ -464,13 +454,13 @@ export async function evaluateLinesForSurface({
   for (const it of itemsRes.data ?? []) {
     const row = it as unknown as Record<string, unknown>;
     const readable = row.readableId as string | undefined;
-    // Flatten the 1:1 `itemCost` embed's posting group onto the item ctx; drop
-    // the nested object.
-    const { itemCost, ...rest } = row;
+    // Flatten the 1:1 `itemCost` and `itemStorage` embeds onto the item ctx.
+    const { itemCost, itemStorage, ...rest } = row;
     itemsById.set(row.id as string, {
       ...rest,
       id: readable ?? (row.id as string),
-      itemPostingGroupId: itemPostingGroupIdFromEmbed(itemCost) ?? undefined
+      itemPostingGroupId: itemPostingGroupIdFromEmbed(itemCost) ?? undefined,
+      storageTypeId: itemStorageTypeIdFromEmbed(itemStorage)
     });
   }
 

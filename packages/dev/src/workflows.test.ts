@@ -29,6 +29,22 @@ function envLines(text: string): string[] {
   return found;
 }
 
+describe("the nightly browser run", () => {
+  it("watches every file the apps' build is keyed by", () => {
+    const text = readFileSync(join(workflows, "browser-tests.yml"), "utf8");
+    const paths = text
+      .match(/nightly-changed\.sh browser-tests\.yml([\s\S]*?)>>/)?.[1]
+      ?.trim()
+      .split(/\s+/);
+    const key = text.match(/key=e2e-test-apps-.*hashFiles\((.*?)\)/)?.[1];
+    const built = [...(key ?? "").matchAll(/'([^']+)'/g)]
+      .map(([, file = ""]) => file.replace(/\*\*$/, ""))
+      .filter((file) => !file.startsWith("!"));
+    expect(built).toContain("packages/");
+    expect(paths).toEqual(expect.arrayContaining(built));
+  });
+});
+
 describe("a workflow's env", () => {
   it("is found at the workflow's level and a job's, not a step's", () => {
     expect(

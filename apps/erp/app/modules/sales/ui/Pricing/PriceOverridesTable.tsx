@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Badge,
   Button,
@@ -93,8 +94,8 @@ const PriceListTable = memo(
     const duplicate = useDrawerItem<{ overrideIds?: string[] }>();
     const { open: openDuplicate } = duplicate;
 
-    const canCreate = permissions.has({ "sales.priceLists": "Create" });
-    const canDelete = permissions.has({ "sales.priceLists": "Full" });
+    const canCreate = permissions.has(Permissions.Sales.PriceLists.Create);
+    const canDelete = permissions.has(Permissions.Sales.PriceLists.Full);
 
     const currentCustomerId = searchParams.get("customerId") ?? undefined;
     const currentCustomerTypeId =
@@ -314,7 +315,7 @@ const PriceListTable = memo(
 
     const renderContextMenu = useCallback(
       (row: PriceListRow) => {
-        const canUpdate = permissions.has({ "sales.priceLists": "Edit" });
+        const canUpdate = permissions.has(Permissions.Sales.PriceLists.Edit);
         return (
           <>
             <MenuItem

@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { getLogger } from "@carbon/logger";
 import { RecordOutlet } from "@carbon/react";
 import type { LoaderFunctionArgs } from "react-router";
@@ -22,9 +23,10 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
  * and the Manual peg route enforces the plan.
  */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api, companyId } = await authorize(request, {
-    "projects.projects": "View"
-  });
+  const { api, companyId } = await authorize(
+    request,
+    Permissions.Projects.Projects.View
+  );
 
   const { projectId } = params;
   if (!projectId) throw new Error("Could not find projectId");

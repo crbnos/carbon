@@ -5,6 +5,7 @@
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
@@ -17,9 +18,10 @@ import { path } from "~/utils/path";
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(request, {
-    "sales.serviceContracts": "Full"
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.Sales.ServiceContracts.Full
+  );
 
   const { id } = params;
   if (!id) throw new Error("Could not find id");

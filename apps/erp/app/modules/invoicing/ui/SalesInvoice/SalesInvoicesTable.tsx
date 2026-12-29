@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Checkbox,
   HStack,
@@ -409,7 +410,7 @@ const SalesInvoicesTable = memo((props: SalesInvoicesTableProps) => {
       <>
         <MenuItem
           shortcut={MENU_ITEM_SHORTCUTS.edit}
-          disabled={!permissions.has({ "invoicing.salesInvoices": "View" })}
+          disabled={!permissions.has(Permissions.Invoicing.SalesInvoices.View)}
           onClick={() => navigate(path.to.salesInvoice(row.id!))}
         >
           <MenuIcon icon={<LuPencil />} />
@@ -419,7 +420,7 @@ const SalesInvoicesTable = memo((props: SalesInvoicesTableProps) => {
           shortcut={MENU_ITEM_SHORTCUTS.delete}
           disabled={
             row.status !== "Draft" ||
-            !permissions.has({ "invoicing.salesInvoices": "Full" })
+            !permissions.has(Permissions.Invoicing.SalesInvoices.Full)
           }
           destructive
           onClick={() => {
@@ -466,7 +467,7 @@ const SalesInvoicesTable = memo((props: SalesInvoicesTableProps) => {
           updatedBy: false
         }}
         primaryAction={
-          permissions.has({ "invoicing.salesInvoices": "Create" }) && (
+          permissions.has(Permissions.Invoicing.SalesInvoices.Create) && (
             <New label={t`Sales Invoice`} to={path.to.newSalesInvoice} />
           )
         }

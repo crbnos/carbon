@@ -46,7 +46,7 @@ BEGIN
   RAISE NOTICE 'PASS real child-only RLS sees parent metadata/chart but cannot read parent defaults';
   RESET ROLE;
 
-  -- The server resolver runs these two scoped reads only after requirePermissions
+  -- The server resolver runs these two scoped reads only after authorize
   -- authorizes accounting_view for the employee and supplies the authenticated group.
   SET LOCAL ROLE service_role;
   ASSERT EXISTS (SELECT 1 FROM "company" WHERE id=parent_id AND "companyGroupId"=group_id AND "parentCompanyId" IS NULL), 'Authorized root resolves';

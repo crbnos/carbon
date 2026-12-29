@@ -13,8 +13,8 @@ import {
 } from "~/components/BoMExplorer";
 import type { FlatTree, FlatTreeItem } from "~/components/TreeView";
 import { useOptimisticLocation } from "~/hooks";
+import type { QuoteMethod } from "~/modules/sales/types";
 import { path } from "~/utils/path";
-import type { QuoteMethod } from "../../types";
 
 type QuoteBoMExplorerProps = {
   methods: FlatTree<QuoteMethod>;

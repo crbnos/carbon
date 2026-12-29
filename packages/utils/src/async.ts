@@ -149,7 +149,7 @@ function onBackground(
  * `Promise.all`, `Promise.allSettled` and `items.map` with a limit on how many
  * run at once (8 unless told otherwise). Tasks are functions, since a promise
  * is already running. Database calls inside a request need no limit of their
- * own: the Supabase client from `requirePermissions` runs at most 8 at once.
+ * own: the Supabase client from `authorize` runs at most 8 at once.
  *
  *   const [order, lines] = await async.all([
  *     () => getOrder(client, id),

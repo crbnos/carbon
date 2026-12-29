@@ -5,7 +5,7 @@
 import { Status } from "@carbon/react";
 import { TIMESHEET_ENTRY_STATUS_COLOR_MAP } from "@carbon/utils/status-colors";
 import { useLingui } from "@lingui/react/macro";
-import type { TimesheetEntryStatus as TimesheetEntryStatusType } from "../../projects.models";
+import type { TimesheetEntryStatus as TimesheetEntryStatusType } from "~/modules/projects/projects.models";
 
 export function TimesheetEntryStatus({
   status,

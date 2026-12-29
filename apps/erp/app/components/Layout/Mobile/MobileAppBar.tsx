@@ -7,7 +7,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
 import { LuChevronDown, LuChevronLeft } from "react-icons/lu";
 import { Link, useLocation } from "react-router";
-import { SidebarPresentationProvider } from "../Navigation/SidebarPresentation";
+import { SidebarPresentationProvider } from "~/components/Layout/Navigation/SidebarPresentation";
 import { AppBarActionsTarget } from "./ChromeSlots";
 import { SectionSwitcherSheet } from "./SectionSwitcherSheet";
 import { useAppBar } from "./useAppBar";

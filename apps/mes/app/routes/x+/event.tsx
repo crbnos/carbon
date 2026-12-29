@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { postingGate } from "@carbon/api/postings";
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
@@ -31,18 +32,24 @@ export async function action(args: ActionFunctionArgs) {
 
 async function startOrEnd({ request }: ActionFunctionArgs) {
   assertIsPost(request);
+  const formData = await request.formData();
+  // A Start or End writes past RLS: Create to start, Edit to end (anything else ends, and the form refuses it).
   const { client, companyId, userId, permissions } = await authorize(
     request,
-    {}
+    postingGate(
+      "operation-timer",
+      formData.get("action") === "Start" ? "Start" : "End"
+    )
   );
   return productionEventAction(
     {
       client,
       serviceRole: getCarbonServiceRole(),
       db: getDatabaseClient,
-      permitted: async (gate) => holdsGate(permissions, gate, companyId),
+      // Priorities Edit starts out of the next-job order; not a page gate.
+      permitted: (gate) => holdsGate(permissions, gate, companyId),
       numberUnit: assignSerialNumberOnFirstTouch
     },
-    { request, companyId, userId }
+    { request, formData, companyId, userId }
   );
 }

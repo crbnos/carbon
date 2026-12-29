@@ -18,7 +18,7 @@ import {
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Hidden, Submit, TextArea } from "~/components/Form";
 import { useQuantityFormatter } from "~/hooks";
-import { timesheetChangeValidator } from "../../projects.models";
+import { timesheetChangeValidator } from "~/modules/projects/projects.models";
 
 export type TimesheetChangeReasons = {
   reason?: string;

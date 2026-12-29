@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { getLogger } from "@carbon/logger";
 import { Button, LabelWithHelp } from "@carbon/react";
 import { datetime } from "@carbon/utils/datetime";
@@ -34,7 +35,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   // Contract billing: a contracts page as well as the projects one.
   const { api, client, companyId } = await authorize(
     request,
-    withContractRead({ "projects.projects": "View" })
+    withContractRead(Permissions.Projects.Projects.View)
   );
 
   const { projectId } = params;
@@ -117,7 +118,7 @@ export default function ProjectBillingRoute() {
         title={t`No project contract bills this project`}
         description={t`A project contract sets how this project bills: Time & Materials, Cost Plus or Fixed Price.`}
       >
-        {permissions.has({ "sales.serviceContracts": "Create" }) && (
+        {permissions.has(Permissions.Sales.ServiceContracts.Create) && (
           <Button asChild leftIcon={<LuCirclePlus />} className="mt-4">
             <Link to={path.to.newProjectContractForProject(projectId)}>
               <Trans>New Project Contract</Trans>

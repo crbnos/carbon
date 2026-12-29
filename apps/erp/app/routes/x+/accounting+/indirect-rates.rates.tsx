@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Button,
   Drawer,
@@ -75,7 +76,7 @@ export default function IndirectRatesRatesRoute() {
               variant="secondary"
               leftIcon={<LuPlus />}
               isDisabled={
-                !permissions.has({ "accounting.indirectRates": "Edit" }) ||
+                !permissions.has(Permissions.Accounting.IndirectRates.Edit) ||
                 activePools.length === 0
               }
               onClick={settingRate.onOpen}

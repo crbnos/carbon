@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { text } from "node:stream/consumers";
-import { expect, unique } from "@carbon/testing/helpers";
+import { createUi, expect, unique } from "@carbon/testing/helpers";
 import { type Carbon, test } from "../test.ts";
 
 async function serialReceipt(carbon: Carbon, purchaseQuantity = 3) {
@@ -112,14 +112,9 @@ test("a unit scanned in another tab requires a fresh confirmation before the fil
   try {
     await scanner.goto(page.url());
     const boxes = scanner.getByPlaceholder(/^Serial \d+$/);
-    const trackingSaved = scanner.waitForResponse(
-      (response) =>
-        response.request().method() === "POST" &&
-        new URL(response.url()).pathname.endsWith("/receipt/lines/tracking")
-    );
     await boxes.nth(0).fill(scanned);
     await boxes.nth(0).blur();
-    expect((await trackingSaved).ok()).toBe(true);
+    await createUi(scanner).idle();
 
     await dialog.press("Apply to draft", { saves: true });
     await dialog.sees(

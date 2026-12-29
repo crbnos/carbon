@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { FlatTree, FlatTreeItem } from "~/components/TreeView";
-import { NET_INCOME_ACCOUNT_ID } from "../../types";
+import { NET_INCOME_ACCOUNT_ID } from "~/modules/accounting/types";
 
 /**
  * The minimal account shape the report trees need to build/filter a hierarchy.

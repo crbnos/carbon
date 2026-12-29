@@ -1,0 +1,234 @@
+---
+title: "Shop floor rules, purchase requisitions, MRP-made jobs, and the job Production Record"
+description: "Shop floor rules, purchase requisitions, and a Production Record per job. Plus MRP that creates its own jobs."
+date: "2026-12-14"
+tags: ["mes", "production", "planning", "purchasing", "accounting", "self-hosting"]
+image: "/changelog/2026-12-14-shop-floor-rules-requisitions-mrp-jobs.svg"
+---
+
+A busy floor needs rules a supervisor can set once: which job is next, which step comes first, and why a job stopped. This release adds those rules to the MES, lets anyone ask purchasing for a part, lets MRP make its own jobs, and keeps a reviewed Production Record for every job.
+
+<Callout type="warn" title="Changes to know">
+
+- A purchase invoice now posts on its **Date Issued**, not today. Check the Posting Date in the Post dialog.
+- Demand forecasts no longer drive Fixed Reorder Quantity or Maximum Quantity items, and these items can get more than 5 orders a week.
+- With **Start the timer automatically** on, the timer starts only for an operator pinned in at a console terminal, not for personal sign-ins.
+- A payment that leaves a rounding difference is refused while the **Rounding Account** default is a bank, receivables, payables or prepayment account, or is inactive.
+- A Ramp connection's environment is fixed once a document has synced. A sandbox connection made before this release may read as production and needs a reconnect.
+- Project cost treatments are renamed No project accounting, Expense, Contract WIP and Fixed Asset. The API keeps the stored names.
+- The Material Planning column "Part ID" is now "Item ID", and the packing slip field "Serial or Batch" is now "Serial / Batch Number".
+- A job that has a Production Record cannot be deleted.
+- Self-hosted servers must set [`SUPABASE_JWT_SECRET`](/docs/platform/self-hosting/environment-variables), and app images no longer run `pnpm`. See Self-hosting below.
+
+</Callout>
+
+## Shop floor rules
+
+Under **Shop Floor** in `Settings → Production`, you can make operators [take the next job](/docs/reference/mes#taking-the-next-job) on their work center, [run steps in order](/docs/reference/mes#when-steps-must-run-in-order) with a warning or a block, and [give a reason](/docs/reference/mes#pausing-with-a-reason) every time they pause. A work center with **One job at a time** runs one job on its machine, and the Work Centers list shows each machine as Free or Busy. Every rule is off until you turn it on.
+
+## Timers that start and stop themselves
+
+With **Start the timer automatically** on, an operator pinned in at a [console terminal](/docs/reference/mes#console-shared-station-mode), on the Business plan, starts the timer the first time they open an operation. With **Stop idle timers** set, an idle MES asks whether the operator is still working. If nobody answers within a minute, their Setup or Labor time stops at their last input. Both are in `Settings → Production`.
+
+## Pause a job
+
+**Pause** in a job's header puts a Ready or In Progress job on hold and stops the timers running on it. While a [job is paused](/docs/reference/jobs#pausing-a-job), no time can be logged on it in the MES or the office. **Resume** returns it to Ready.
+
+## Material from the line
+
+- On **Line feed**, the line feeder delivers a material request from the bin they take it from, and the part is issued to the job. A serial or batch part goes straight into the operator's unit when they scan its label.
+- A request can be dismissed with a reason or cancelled by whoever asked for it. With no stock, **Request purchase** turns it into a purchase requisition.
+- Type `@` in a work instruction to link a part. In the MES, tapping the link opens a card where the operator can issue, scrap or request that part.
+
+## Required photos on Inspection steps
+
+An Inspection step can list up to 10 named photos, each with an optional reference image. The operator takes every required photo before recording the step, and Pass and Fail are two touch-sized buttons. See [inspections](/docs/reference/inspections#inspection-templates-and-step-types).
+
+## The job Production Record
+
+Each job has a [Production Record](/docs/reference/production-record#review-and-confirm) with its materials and lots, steps with people and equipment, scrap, output and custom fields. Once a job is Completed or Closed, Edit on Jobs reviews it into a numbered version and Full on Jobs confirms it. It [downloads](/docs/reference/production-record#print-and-export) as PDF, CSV or JSON.
+
+**Edit document** can now add and reorder sections, and switch header parts on or off, on [every document type](/docs/reference/document-templates#editing-one-document).
+
+## Purchase requisitions
+
+Anyone can ask purchasing for a part with a quantity, a needed-by date, a location and an optional job. Start one from **Request Purchase** on an item or **Request purchase** on a job material. Buyers work the queue in `Purchasing → Requisitions`. **Create PO** adds the line to the supplier's Draft order or starts one, priced from the supplier's price breaks. A dismissed requisition shows the requester the reason.
+
+## Supplier serial numbers on a receipt
+
+On a Draft receipt, [import a supplier's CSV](/docs/reference/receipts#import-supplier-serial-numbers) of serial numbers from **Receipt Lines → Import serial numbers**. Carbon matches the columns and previews the quantities and serials. **Apply to draft** saves them. If any row fails, the draft does not change.
+
+## MRP creates jobs
+
+An item's **Planning** tab has [Auto-create jobs](/docs/reference/planning#auto-created-jobs): Off, Create, or Create and release. After each MRP run, Make suggestions become Planned jobs, and Create and release also releases and schedules them when their checks pass. MRP also raises an [Overdue](/docs/reference/planning#planning-actions) action for a late purchase order line or job that is still needed.
+
+## Reorder points and planning weeks
+
+- Fixed Reorder Quantity and Maximum Quantity items raise as many orders in a week as a refill takes, one per working day. They used to stop at 5.
+- [Plan from stock levels only](/docs/reference/reordering#planning-from-stock-levels-only) plans these items from on hand, open jobs and open purchase orders.
+- **Planning Week** in `Settings → Planning` starts weeks on Sunday or Monday, for MRP, the [planning grids](/docs/reference/planning#reading-the-grid) and forecasts.
+
+## Scheduling
+
+The scheduler works out each day in each time zone once, not once per person, machine and job. On test data with no database, 150 jobs scheduled in 0.23 s instead of 12.7 s, and 600 jobs in 1.29 s instead of 65.8 s. A real run also reads and writes the database, so it gains less. Machine-only work that needs a qualified person starts when the machine is open, and a night shift belongs to the day it starts. Need-by dates no longer come out a working day early. See [scheduling](/docs/reference/scheduling#people-are-part-of-capacity).
+
+## Posting dates you control
+
+- A purchase invoice posts on its Date Issued. A posted one on the wrong day moves with **Change Posting Date**, without a void. See [posting](/docs/reference/invoices#posting).
+- Post Invoice on a sales invoice asks you to confirm the Invoice Date and Due Date.
+- **Copy Entry** makes a Draft from any [journal entry](/docs/reference/accounting#the-journal), and **Reverse Entry** asks for a Reversal Date.
+
+A past date needs Edit on Journal Entries, and its period must be open.
+
+## QuickBooks Online and Ramp
+
+- [QuickBooks Online](/docs/integrations/accounting) can be installed from `Settings → Integrations`.
+- Connect [Ramp](/docs/integrations/setup/ramp#connect-ramp) in Production or Sandbox, with Carbon's Ramp app or your own.
+- A supplier payment request in `Invoicing → Payment Requests` pays part of an invoice, or a deposit on a purchase order, by a date. With Ramp connected, each one goes to Ramp as its own bill.
+
+These integrations are on the Business plan.
+
+## Check delivery on a quote
+
+A Draft or Sent quote can [check delivery](/docs/reference/quotes#checking-delivery-before-you-convert) for each quantity against today plus its lead time. An **Earliest** badge names the first date that passes. The check only warns.
+
+## Rented units on Customer Assets
+
+[Customer Assets](/docs/reference/customer-assets) also lists units out on rent, with Type Rental and status On Rent, and filters by Sale or Rental.
+
+## Amounts look the same everywhere
+
+Amounts across the ERP show dimmed decimals, a true minus sign and no minus on zero. Your base currency shows its narrow symbol. A foreign currency that would look like yours shows its code, such as USD 1,234.50 on a CAD company.
+
+## MCP tools by what they do
+
+New MCP sessions list `call_read_tool`, `call_write_tool` and `call_destructive_tool` in place of `call_tool`, and read operations run through the read-only tool. `call_tool` still works for sessions that use it but is deprecated. [MCP and the API](/docs/building/api-keys#what-the-key-unlocks) are on the Business plan.
+
+- Twelve create operations no longer take an `id`, so they no longer update an existing record.
+- Deleting a journal entry, fixed asset or depreciation run that is not Draft now fails. It used to report success and delete nothing.
+- `settings_getApiKeys` no longer returns `keyHash`, and `people_updateAttribute` requires `id`.
+- `production_pauseJob` refuses while timers run unless the call sends `stopRunningTimers: true`.
+- Planning actions have a new type, `Overdue`.
+
+## Self-hosting
+
+- `SUPABASE_JWT_SECRET` is now [required](/docs/platform/self-hosting/environment-variables) at startup. The MES signs each console operator's database access with it. The Docker and SST recipes already set it.
+- App images run Node 26.14.0 on Debian slim, with no pnpm inside. The command is `node ./server/node.ts`, so change any override that runs `pnpm run start`.
+- No image runs as root: the apps run as user 1000.
+- The bootstrap image seeds with `pnpm run db:seed`, as it no longer has `tsx`.
+- Images are smaller: the ERP image went from 602 MB to 455 MB, and the MES image from 453 MB to 340 MB.
+
+<Accordion title="Improvements">
+
+- Quotes, sales orders, purchase orders and both invoice types show a **Total** in the header.
+- Select purchase orders and choose **Approve Purchase Orders** to [approve](/docs/reference/approvals) them at once. Suppliers are not emailed.
+- Sales order screens show each line's part number the way the PDF prints it.
+- A job's pick lists open from its MES operation screen and from the ERP job header.
+- The MES operation header shows the method version and its status, such as "V3 Active".
+- The MES timer is green to start and red to pause, and recording a step moves to the next one.
+- Tapping a part on Line feed shows its stock by bin and the stations that need it.
+- **Need material** starts at a quantity of 1, and a material request notification opens the MES Material requests board.
+- The scrap dialog has a number keypad, part search or scan, and the station's recent reasons. Scrap tiles show the part description.
+- A material shows "Replacement requested" while the water spider brings a replacement.
+- **Take photo** opens the webcam on a desktop.
+- On the Resource Planning board you assign people from a picker, and can undo an unassign.
+- In the MES, **Back to ERP** opens the record on screen.
+- Parts have a **Loose Kit** flag, and scanning a free serial unit's traveler starts it on a released job that needs it.
+- A batch-tracked item with no sequence of its own takes its lot number from the company's **Batch Number** sequence.
+- The item planning chart shows Available to promise per week.
+- Both Material Planning grids filter by Latest Order Date and 1st Negative On Hand, and the Type filter offers every item type.
+- **Pick made parts from stock** in `Settings → Production` adds made parts to release picking lists.
+- Deleting a production quantity undoes its completion, and the operation reopens.
+- Tracked Entities finds every unit of an item.
+- Quantity labels name the item's unit, such as "Quantity (SF)", and Unit Cost help text follows the costing method.
+- A subassembly's make method shows a **Files** card.
+- **Add Step** on a bill of process is a single button.
+- An automatic purchase order takes the supplier's purchasing contact and shipping location.
+- The MCP tools `production_startOperationTimer` and `production_endOperationTimer` start and stop an operator's timer.
+- MCP tools list material requests and count them by part.
+- A [workflow](/docs/reference/workflows#what-starts-a-workflow) can start when a material request is created.
+- The opening cost of a FIFO or LIFO item can be edited in accounting setup.
+- Open invoices and payments loaded before the cutover post on their own dates and keep their due dates.
+- **Post to GL** books a pre-cutover purchase invoice whose amount never reached the ledger.
+- A Ramp payment that pays several bills syncs as one payment, and a bill from Ramp posts on its accounting date.
+- Rejected Ramp confirmations show in Sync Activity, and a paid invoice's open payment requests are cancelled before they reach Ramp.
+- Deleting an employee type that people still have is refused, and names them.
+- The force delete dialog offers **Void Instead** first and lets you pick the approving Admin.
+- A modal opened with a keyboard shortcut appears without animation.
+- Summary cards no longer show the customer or supplier avatar.
+- Issue updates synced to Slack include investigation, approval and review tasks.
+- The module sidebar toggle is in the top bar on every page that has a module sidebar.
+- Record pages render on the server, so a full load no longer shows an empty content area.
+- The ERP finds the page behind each navigation link faster.
+
+</Accordion>
+
+<Accordion title="Fixes">
+
+- On a console terminal, data access follows the pinned-in operator, not the station account.
+- The operator picker has **Exit console mode**.
+- An operator can start and stop their own Setup and Labor time without Create on Jobs.
+- Pausing in the MES keeps the time already logged, and Setup and Labor show only the operator's own time.
+- Shop Floor and the MES Schedule open in Safari without hanging, and a large Schedule opens quickly.
+- A traveler scan works at a location with hundreds of active operations.
+- Issuing a serial or batch material line to a serial unit works, and the Issue dialog keeps the picked lot.
+- A serial or batch delivery shows the bins and their open lots.
+- **Take photo** on a webcam that sends no frames shows an error with a retry.
+- A lot entered before the item's lots load is checked once they arrive.
+- A batch completed within a second of its timer starting finishes completing.
+- Posting a shipment, receipt or invoice no longer reopens a Closed or Cancelled sales order or job.
+- Cancelling a job closes the picking lists whose lines it cancelled.
+- Switching method version shows that version's work instructions.
+- Copies of a method keep each step's parts and tools.
+- A job's Properties panel shows the selected sub-assembly's part and picture.
+- Saving a job operation always closes the form with a toast.
+- Create forms and Save View close on the first save, with one error toast.
+- A saved view is selected right after you save it, and Shift-click selects a range in more lists.
+- Work center forms open again.
+- A process picker keeps showing a saved process after it is deactivated, and picking a process keeps a description you wrote.
+- A change notice's drafts are discarded all together or not at all.
+- A supplier part or supplier with price breaks can be deleted.
+- Batch to Serial is allowed on a running job that holds the item only as single units.
+- The Gauges list shows a gauge past its calibration date as Out-of-Calibration.
+- A packing slip prints each unit's serial or batch number.
+- A background CSV export of more than 1,000 rows writes what the table shows.
+- Long lists of progress bars no longer stretch the page.
+- If a receipt's quantities change while you confirm a posting warning, the warning shows again.
+- An employee's Job page saves outside DCAA timekeeping.
+- Files whose names contain an accent, a dash or an emoji upload.
+- Closing a drawer with reduced motion no longer leaves a layer that blocks the page.
+- The "Clocked in since" badge has its space back, and dimension entity types show readable labels.
+- A payment's sub-cent rounding posts to the Rounding Account, not realized FX, and a same-currency payment with one syncs.
+- A provider rate limit retries after its Retry-After instead of failing the sync.
+- A retried or crashed sync never creates a second document in Xero or QuickBooks.
+- **Retry all** moves every row it can, and the account mapping tab lists only your own accounts.
+- Ramp bills match their invoices when they come back, a bill naming no Carbon invoice is imported, and partial payment confirmations go through.
+- Importing purchase orders from Xero works again.
+- A journal entry is reversed once and an invoice is voided once, even on a retry.
+- A paid or partly paid invoice cannot be voided, and a Voided invoice is never marked Paid.
+- A recurring invoice is emailed once, even when two senders run at once.
+- A closed job refuses a completion.
+- A voided purchase invoice closes its cost layer, and intercompany sales and purchases match one to one.
+- Voiding a deposit puts the financing request it paid back to Approved.
+- A financial report with a malformed date in its address opens with its default date.
+- Account defaults save with a blank optional account.
+- Switching company from accounting setup no longer ends on the error page.
+- On Carbon Cloud, app emails such as invites send again, and an office that shares one IP address is no longer rate limited.
+
+</Accordion>
+
+<Accordion title="Under the hood">
+
+- Every high vulnerability Trivy reported is fixed, and cross-spawn moves to 6.0.7 and 7.1.0. Trivy now scans every pull request and the published images, in place of Dependabot.
+- Node 26.14.0, pnpm 12 and Turborepo 2.11.13. An install with `node_modules` in place takes 0.9 s instead of 7.4 s.
+- oxc-node replaces tsx for scripts, and `generate:mcp` went from 57 s to 15 s.
+- A Kysely patch cuts the ERP typecheck from 27.0 s to 18.9 s, and local typechecks run on tsrs.
+- Database errors are one typed `DatabaseError`, and operations refuse with tagged errors.
+- Every status column has a declared state machine, and a check fails a status write that skips it.
+- A check fails new unit tests that catch nothing new, and mutation testing pruned the redundant ones.
+- The browser tests run on Playwright's runner against the built ERP and MES, in 6.5 min in CI.
+- `crbn test` runs every suite on a stack of its own, and `crbn up` offers to start Docker.
+- API-key and MCP clients no longer keep each request in memory, and the 3D viewer frees a closed model.
+- The docs site builds in half the time.
+
+</Accordion>

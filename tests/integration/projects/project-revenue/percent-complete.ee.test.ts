@@ -5,8 +5,8 @@
 // @vitest-environment-options {"CARBON_EDITION":"enterprise"}
 
 // The commercial Percent Complete synthesizer through the real revenue
-// recognition proposal: the spec's Phase 4b cases (Percent Complete, the next
-// month's catch-up, the ceiling, the loss provision), a rebuilt month that
+// recognition proposal: Percent Complete, the next
+// month's catch-up, the ceiling, the loss provision, and a rebuilt month that
 // relieves each ledger row once.
 
 import { generateCostPlusItems } from "@carbon/ee/project-revenue.server";
@@ -580,7 +580,7 @@ test("an ended Percent Complete line and its follow-on on one element each earn 
   );
 });
 
-// Audit B2: the copy of a partly invoiced Fixed line schedules only what the
+// The copy of a partly invoiced Fixed line schedules only what the
 // old line had not billed, so the price is the chain's: billed + scheduled.
 test("a change copy of a partly invoiced Fixed Percent Complete line is priced at the new price", async ({
   db

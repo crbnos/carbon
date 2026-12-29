@@ -9,8 +9,8 @@ import { DateTime } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
 import Money from "~/components/Money";
 import { useUser } from "~/hooks";
+import type { getFixedAssetCipCosts } from "~/modules/accounting/accounting.service";
 import { path } from "~/utils/path";
-import type { getFixedAssetCipCosts } from "../../accounting.service";
 
 export type FixedAssetCipCost = NonNullable<
   Awaited<ReturnType<typeof getFixedAssetCipCosts>>["data"]

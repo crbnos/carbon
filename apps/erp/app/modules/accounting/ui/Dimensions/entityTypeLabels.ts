@@ -4,7 +4,7 @@
 
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
-import type { dimensionEntityTypes } from "../../accounting.models";
+import type { dimensionEntityTypes } from "~/modules/accounting/accounting.models";
 
 type DimensionEntityType = (typeof dimensionEntityTypes)[number];
 

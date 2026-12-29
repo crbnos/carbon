@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   AvatarGroup,
   AvatarGroupList,
@@ -110,7 +111,7 @@ const GroupsTable = memo(({ data, count, isTruncated }: GroupsTableProps) => {
               row.isEmployeeTypeGroup ||
               row.isCustomerTypeGroup ||
               row.isSupplierTypeGroup ||
-              !permissions.has({ "users.groups": "Edit" })
+              !permissions.has(Permissions.Users.Groups.Edit)
             }
             onClick={() => {
               navigate(path.to.group(row.id));
@@ -126,7 +127,7 @@ const GroupsTable = memo(({ data, count, isTruncated }: GroupsTableProps) => {
               row.isEmployeeTypeGroup ||
               row.isCustomerTypeGroup ||
               row.isSupplierTypeGroup ||
-              !permissions.has({ "users.groups": "Full" })
+              !permissions.has(Permissions.Users.Groups.Full)
             }
             onClick={() => {
               navigate(path.to.deleteGroup(row.id));
@@ -148,7 +149,7 @@ const GroupsTable = memo(({ data, count, isTruncated }: GroupsTableProps) => {
       isTruncated={isTruncated}
       columns={columns}
       primaryAction={
-        permissions.has({ "users.groups": "Create" }) && (
+        permissions.has(Permissions.Users.Groups.Create) && (
           <New label={t`Group`} to={`new?${params.toString()}`} />
         )
       }

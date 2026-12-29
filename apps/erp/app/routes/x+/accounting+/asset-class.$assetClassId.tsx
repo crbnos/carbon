@@ -5,6 +5,7 @@
 import { assertIsPost, error, notFound, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { useRouteDialog } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
@@ -16,9 +17,10 @@ import { AssetClassForm } from "~/modules/accounting/ui/FixedAssets";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, {
-    "accounting.assetClasses": "View"
-  });
+  const { api } = await authorize(
+    request,
+    Permissions.Accounting.AssetClasses.View
+  );
 
   const { assetClassId } = params;
   if (!assetClassId) throw notFound("Asset Class ID was not found");
@@ -44,9 +46,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, userId } = await authorize(request, {
-    "accounting.assetClasses": "Edit"
-  });
+  const { client, userId } = await authorize(
+    request,
+    Permissions.Accounting.AssetClasses.Edit
+  );
 
   const formData = await request.formData();
   const validation = await validator(fixedAssetClassValidator).validate(

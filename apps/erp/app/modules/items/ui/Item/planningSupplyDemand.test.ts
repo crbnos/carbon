@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import type { PlannedOrder } from "../../../purchasing/purchasing.models";
+import type { PlannedOrder } from "~/modules/purchasing/purchasing.models";
 import {
   bucketSupplyByPeriod,
   existingRowId,

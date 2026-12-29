@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import {
   Button,
   DropdownMenuIcon,
@@ -51,8 +52,8 @@ const PaymentHeader = () => {
   const status = payment.status;
   const isDraft = status === "Draft";
   const isPosted = status === "Posted";
-  const canMutate = permissions.has({ "invoicing.payments": "Edit" });
-  const canDelete = permissions.has({ "invoicing.payments": "Full" });
+  const canMutate = permissions.has(Permissions.Invoicing.Payments.Edit);
+  const canDelete = permissions.has(Permissions.Invoicing.Payments.Full);
 
   return (
     <>

@@ -4,6 +4,7 @@
 
 import { useCarbon } from "@carbon/auth";
 import type { Json } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import {
   Combobox as ComboboxField,
   DatePicker,
@@ -52,9 +53,9 @@ import {
 } from "~/components/Form";
 import CustomFormInlineFields from "~/components/Form/CustomFormInlineFields";
 import { usePermissions, useRouteData } from "~/hooks";
+import { isSalesReturnOrderLocked } from "~/modules/sales/sales.models";
 import { path } from "~/utils/path";
 import { copyToClipboard } from "~/utils/string";
-import { isSalesReturnOrderLocked } from "../../sales.models";
 import type { SalesReturnOrder } from "./types";
 
 // path.ts has no bulkUpdateSalesReturnOrder helper yet; the static `update`
@@ -216,7 +217,7 @@ const SalesReturnOrderProperties = () => {
       ? optimisticAssignment
       : routeData?.salesReturnOrder?.assignee;
 
-  const canUpdate = permissions.has({ "sales.returns": "Edit" });
+  const canUpdate = permissions.has(Permissions.Sales.Returns.Edit);
   const isLocked = isSalesReturnOrderLocked(
     routeData?.salesReturnOrder?.status
   );

@@ -48,10 +48,8 @@ type Client = SupabaseClient<Database>;
 // ---------------------------------------------------------------------------
 
 export const isSalesRulesEnabledForCompany = (
-  client: Client,
   companyId: string
-): Promise<boolean> =>
-  companyHasFeature(client, companyId, { feature: "SALES_RULES" });
+): Promise<boolean> => companyHasFeature(companyId, { feature: "SALES_RULES" });
 
 // ---------------------------------------------------------------------------
 // Per-line evaluator — single entry point the sales line actions call
@@ -93,7 +91,7 @@ export async function evaluateSalesRuleLines({
   if (lines.length === 0) {
     return emptyResult();
   }
-  if (!(await isSalesRulesEnabledForCompany(client, companyId))) {
+  if (!(await isSalesRulesEnabledForCompany(companyId))) {
     return emptyResult();
   }
 
@@ -469,7 +467,7 @@ export async function evaluateSalesRulesForSalesDocument({
   documentType,
   documentId
 }: EvaluateSalesRulesForSalesDocumentArgs): Promise<EvaluateSalesRuleLinesResult> {
-  if (!(await isSalesRulesEnabledForCompany(client, companyId))) {
+  if (!(await isSalesRulesEnabledForCompany(companyId))) {
     return emptyResult();
   }
 

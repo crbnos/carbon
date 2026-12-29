@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Badge,
   Button,
@@ -120,8 +121,8 @@ export default function RuleAssignmentsList({
   const fetcher = useFetcher();
   const { isGated } = usePlanGate({ feature: "STORAGE_RULES" });
   // An assignment row sits under Storage Rules, for an item or a work center.
-  const canCreate = permissions.has({ "inventory.storageRules": "Create" });
-  const canDelete = permissions.has({ "inventory.storageRules": "Full" });
+  const canCreate = permissions.has(Permissions.Inventory.StorageRules.Create);
+  const canDelete = permissions.has(Permissions.Inventory.StorageRules.Full);
   const targetCopy = TARGET_COPY[targetType];
   const description = `Enforce constraints on ${targetCopy.surfaceBlurb} for this ${targetCopy.noun}.`;
 

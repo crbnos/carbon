@@ -5,6 +5,7 @@
 import { assertIsPost, error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { getDatabaseErrorMessage } from "@carbon/utils/errors";
 import { redirect } from "@carbon/utils/redirect";
@@ -16,7 +17,7 @@ import CustomerPartForm from "~/modules/items/ui/Item/CustomerPartForm";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, { "parts.parts": "View" });
+  const { api } = await authorize(request, Permissions.Parts.Parts.View);
 
   const { itemId } = params;
   if (!itemId) throw new Error("Could not find itemId");
@@ -31,9 +32,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId } = await authorize(request, {
-    "parts.parts": "Create"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Parts.Parts.Create
+  );
 
   const { itemId } = params;
   if (!itemId) throw new Error("Could not find itemId");

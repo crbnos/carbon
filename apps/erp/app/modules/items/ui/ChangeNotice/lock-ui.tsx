@@ -9,10 +9,10 @@ import type { ReactNode } from "react";
 import { LuLock } from "react-icons/lu";
 import { Link } from "react-router";
 import { useRouteData } from "~/hooks";
+import { canEditChangeNoticeEngineering } from "~/modules/items/items.models";
+import type { ChangeNoticeForItem } from "~/modules/items/items.service";
+import type { ChangeNotice } from "~/modules/items/types";
 import { path } from "~/utils/path";
-import { canEditChangeNoticeEngineering } from "../../items.models";
-import type { ChangeNoticeForItem } from "../../items.service";
-import type { ChangeNotice } from "../../types";
 
 // -----------------------------------------------------------------------------
 // Shared Change Notice lock UI.

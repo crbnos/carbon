@@ -45,6 +45,7 @@ cd apps/mes && pnpm exec vitest list app/utils/kanban
 - Level signal — a Transfer kanban with `replenishmentLevel` fires strictly below the level and moves the fewest whole kanban quantities that reach it. A scan always moves one quantity, with no level test.
 - Collision — a Make scan while the kanban has a linked job. Remove Job on that page only unlinks it.
 - Card — one action per card: Create (`order`), Start, Complete. Never put two codes on one card; an operator would scan the wrong one. Start and Complete are Make only.
+- Camera scan — a card's link opened by a phone's camera or lens app arrives from another site. It writes nothing until the person confirms on a page that names the operation (Start, Complete) or, with View on kanbans, the card (Replenish) (`mustConfirmScan`). The confirm stays in the link, so Back or a reload asks again. The Start and Complete cards redirect to the MES on the server, so the MES sees the scan as cross-site too. A scanner that types into a Carbon page is same-site and runs at once.
 - Output setting — `companySettings.kanbanOutput` (label, qrcode, url) and `kanbanLabelSize` decide what the list offers and what a label prints on.
 
 ### Labels
@@ -78,7 +79,6 @@ pnpm exec turbo run typecheck --filter=erp
 
 ## Design records
 
-- Level signal: `.ai/specs/implemented/2026-10-06-kanban-internal-replenishment-level.md`
 - Inventory module: `apps/erp/app/modules/inventory/AGENTS.md`
 - Printing: `packages/printing/docs/printing-system.md`
 

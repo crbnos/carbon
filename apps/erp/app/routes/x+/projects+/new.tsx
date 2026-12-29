@@ -5,6 +5,7 @@
 import { error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import { useRouteDialog } from "@carbon/react";
@@ -37,9 +38,10 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    "projects.projects": "Create"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Projects.Projects.Create
+  );
 
   // The projects a new one can copy: templates first.
   const projects = await client

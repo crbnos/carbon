@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { toBaseAmount } from "@carbon/database/accounting-currency";
 import {
   MENU_ITEM_SHORTCUTS,
@@ -37,9 +38,12 @@ import { ConfirmDelete } from "~/components/Modals";
 import Money from "~/components/Money";
 import type { InfiniteOptions } from "~/components/Table";
 import { useBaseCurrency, useCurrencyFormatter, usePermissions } from "~/hooks";
+import {
+  paymentStatus,
+  paymentType
+} from "~/modules/invoicing/invoicing.models";
 import { useCustomers, useSuppliers } from "~/stores";
 import { path } from "~/utils/path";
-import { paymentStatus, paymentType } from "../../invoicing.models";
 import PaymentStatus from "./PaymentStatus";
 
 type PaymentRow = Database["public"]["Tables"]["payment"]["Row"];
@@ -87,7 +91,7 @@ const PaymentsTable = memo((props: PaymentsTableProps) => {
           destructive
           disabled={
             row.status !== "Draft" ||
-            !permissions.has({ "invoicing.payments": "Full" })
+            !permissions.has(Permissions.Invoicing.Payments.Full)
           }
           onClick={() => {
             setSelectedPayment(row);
@@ -232,7 +236,7 @@ const PaymentsTable = memo((props: PaymentsTableProps) => {
           reference: false
         }}
         primaryAction={
-          permissions.has({ "invoicing.payments": "Create" }) && (
+          permissions.has(Permissions.Invoicing.Payments.Create) && (
             <New label={t`Payment`} to={path.to.paymentNew} />
           )
         }

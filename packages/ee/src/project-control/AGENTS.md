@@ -71,7 +71,6 @@ pnpm exec turbo run typecheck --filter=erp
 
 ## Design records
 
-- `.ai/specs/implemented/2026-10-09-government-contracting.md` (Phase 5c)
 - Commercial code: `packages/ee/AGENTS.md`
 
 ## Code outside this folder

@@ -5,6 +5,7 @@
 import { error, notFound, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { useRouteDialog } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
 import { useLingui } from "@lingui/react/macro";
@@ -15,7 +16,10 @@ import { activateProcess } from "~/modules/resources/resources.service";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, { "resources.processes": "View" });
+  const { api } = await authorize(
+    request,
+    Permissions.Resources.Processes.View
+  );
 
   const { processId } = params;
   if (!processId) throw notFound("processId not found");
@@ -34,9 +38,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
-  const { client } = await authorize(request, {
-    "resources.processes": "Full"
-  });
+  const { client } = await authorize(
+    request,
+    Permissions.Resources.Processes.Full
+  );
 
   const { processId } = params;
   if (!processId) {

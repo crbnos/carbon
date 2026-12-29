@@ -4,6 +4,7 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
+import { Permissions } from "@carbon/database/access";
 import {
   Badge,
   Card,
@@ -49,9 +50,10 @@ const TARGET_UPDATERS = {
 type LogoTarget = keyof typeof TARGET_UPDATERS;
 
 export async function action({ request }: ActionFunctionArgs) {
-  const { companyId } = await authorize(request, {
-    "settings.logos": "Edit"
-  });
+  const { companyId } = await authorize(
+    request,
+    Permissions.Settings.Logos.Edit
+  );
 
   const formData = await request.formData();
   const target = formData.get("target");

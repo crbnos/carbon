@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// Contract revenue posting (plan D5/D6): the invoice moves its contract line's
+// Contract revenue posting: the invoice moves its contract line's
 // position, the recognition run synthesizes Deferral / Accrual rows from the
 // revenue plan, and a VOID negates and normalizes. The pure planner is pinned
 // first; the rest runs against the live database on `paymentFixture`'s company.
@@ -71,7 +71,7 @@ describe("planContractInvoiceLine", () => {
     });
   });
 
-  test("clears an accrual first, defers the rest (spec acceptance)", () => {
+  test("clears an accrual first, defers the rest", () => {
     const plan = planContractInvoiceLine({
       position: { ...EMPTY_POSITION, assetAmount: 20_000, assetBase: 20_000 },
       revenueBase: 30_000,

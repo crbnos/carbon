@@ -25,6 +25,7 @@ AS $function$
     WHEN 'mes.inspections' THEN 'View'::public."permissionLevel"
     WHEN 'mes.lineFeed' THEN 'View'::public."permissionLevel"
     WHEN 'mes.materialRequests' THEN 'View'::public."permissionLevel"
+    WHEN 'production.traceabilityCorrections' THEN 'Edit'::public."permissionLevel"
     WHEN 'production.forecast' THEN 'View'::public."permissionLevel"
     WHEN 'production.outbound' THEN 'View'::public."permissionLevel"
     WHEN 'projects.reports' THEN 'View'::public."permissionLevel"

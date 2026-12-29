@@ -4,7 +4,7 @@
 
 import { Badge, Status } from "@carbon/react";
 import { LuLock } from "react-icons/lu";
-import type { procedureStatus } from "../../production.models";
+import type { procedureStatus } from "~/modules/production/production.models";
 
 type ProcedureStatusProps = {
   status?: (typeof procedureStatus)[number] | null;

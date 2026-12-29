@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import { toastServiceError } from "@carbon/query";
 import { Card, CardContent, CardHeader, CardTitle } from "@carbon/react";
@@ -52,7 +53,7 @@ const RentalAgreementContacts = ({
   const isReadOnly =
     !(
       rentalAgreement.status === "Draft" || rentalAgreement.status === "Active"
-    ) || !permissions.has({ "sales.rentalAgreements": "Edit" });
+    ) || !permissions.has(Permissions.Sales.RentalAgreements.Edit);
 
   const save = (next: RentalContactsValue) => {
     const formData = new FormData();

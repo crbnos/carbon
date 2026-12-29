@@ -6,9 +6,16 @@ import { cn } from "@carbon/react";
 import { Handle, type NodeProps, Position, useStore } from "@xyflow/react";
 import { memo } from "react";
 import { LuChevronDown, LuChevronUp, LuMinus } from "react-icons/lu";
-import { NODE_RADIUS, NODE_SIZE } from "../constants";
-import { entityStatusMeta } from "../metadata";
-import { type EntityNodeData, entityHeadline, formatQuantity } from "../utils";
+import {
+  NODE_RADIUS,
+  NODE_SIZE
+} from "~/modules/inventory/ui/Traceability/constants";
+import { entityStatusMeta } from "~/modules/inventory/ui/Traceability/metadata";
+import {
+  type EntityNodeData,
+  entityHeadline,
+  formatQuantity
+} from "~/modules/inventory/ui/Traceability/utils";
 
 type Props = NodeProps & {
   data: EntityNodeData & {

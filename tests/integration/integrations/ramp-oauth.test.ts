@@ -11,6 +11,7 @@ import { resolveIntegrationSecrets } from "@carbon/ee/integrations/secrets";
 import { rampOnUninstall } from "@carbon/ee/ramp/hooks.server";
 import { type Company, USER } from "@tests/helpers/company";
 import { type Db, testId } from "@tests/helpers/database";
+import { callRoute } from "@tests/helpers/route";
 import { employeeSession } from "@tests/helpers/session";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test as base } from "@tests/helpers/test";
@@ -115,21 +116,20 @@ type Connect = (
   options?: { integrationId?: string }
 ) => Promise<Started>;
 
-const connectRequest = (
+const postConnect = (
   form: Record<string, string>,
   cookie: string,
   integrationId = "ramp"
-) => ({
-  request: new Request(
-    `http://localhost/api/integrations/${integrationId}/connect`,
-    {
+) =>
+  callRoute(
+    connectAction,
+    new Request(`http://localhost/api/integrations/${integrationId}/connect`, {
       method: "POST",
       headers: { Cookie: cookie },
       body: new URLSearchParams({ mode: "provider", ...form })
-    }
-  ),
-  params: { id: integrationId }
-});
+    }),
+    { params: { id: integrationId } }
+  );
 
 /** A session that may edit integrations. */
 const test = base
@@ -161,16 +161,16 @@ const test = base
         state: state ?? issued.state,
         ...query
       })}`;
-      const response = (await loader({
-        request: new Request(url, {
+      const response = (await callRoute(
+        loader,
+        new Request(url, {
           headers: {
             Cookie: [session.headers.Cookie, replay ?? issued.cookie]
               .map((cookie) => cookie.split(";")[0])
               .join("; ")
           }
-        }),
-        params: {}
-      } as never)) as Response;
+        })
+      )) as Response;
       const location = new URL(response.headers.get("Location")!);
       return {
         location: location.pathname + location.search,
@@ -182,8 +182,10 @@ const test = base
   /** The connect step's form, posted to the connect route. */
   .extend("startConnect", async ({ session }): Promise<Connect> => {
     return async (form, { integrationId }: { integrationId?: string } = {}) => {
-      const response = (await connectAction(
-        connectRequest(form, session.headers.Cookie, integrationId) as never
+      const response = (await postConnect(
+        form,
+        session.headers.Cookie,
+        integrationId
       )) as Response;
       const location = new URL(response.headers.get("Location")!);
       return {
@@ -423,13 +425,14 @@ test("starts a connect with a connect step only from its form", async ({
   company,
   session
 }) => {
-  const response = (await connectLoader({
-    request: new Request(
+  const response = (await callRoute(
+    connectLoader,
+    new Request(
       "http://localhost/api/integrations/ramp/connect?mode=provider",
       { headers: { Cookie: session.headers.Cookie } }
     ),
-    params: { id: "ramp" }
-  } as never)) as Response;
+    { params: { id: "ramp" } }
+  )) as Response;
 
   expect(
     new URL(response.headers.get("Location")!).searchParams.get("error")
@@ -456,9 +459,7 @@ test("refuses a caller who may not edit integrations, staging nothing", async ({
   const viewer = await employeeSession(company, [
     { module: "Settings", page: "settings.integrations", level: "View" }
   ]);
-  const refused = await connectAction(
-    connectRequest(sandboxOwnApp, viewer.headers.Cookie) as never
-  ).then(
+  const refused = await postConnect(sandboxOwnApp, viewer.headers.Cookie).then(
     () => undefined,
     (thrown: unknown) => thrown as Response
   );
@@ -664,6 +665,9 @@ const DOCUMENT_LINKS = [
   "reimbursement"
 ];
 
+/** A Default coding that names an option of the old environment's fields. */
+const DEFAULT_CODING = JSON.stringify(["dept-field", "dept-manufacturing"]);
+
 /**
  * Ramp-side ids of a connected company, its links, a warning each way and a
  * push still to send. `documents`: whether documents synced.
@@ -679,6 +683,7 @@ async function seedRampState(company: Company, { documents = true } = {}) {
         connectionId: "conn-old",
         webhookId: "webhook-old",
         entityId: "entity-old",
+        billDefaultCoding: DEFAULT_CODING,
         "cursors.repaymentsRepaidAt": "2026-09-01T00:00:00Z"
       },
       p_secret_patch: { webhookSecret: "old-webhook-secret" }
@@ -744,6 +749,7 @@ async function rampState(company: Company) {
     connectionId: metadata.connectionId,
     webhookSecret: metadata.webhookSecret,
     entityId: metadata.entityId,
+    billDefaultCoding: metadata.billDefaultCoding,
     cursors: metadata.cursors,
     mappings: mappings.map((m) => m.entityType).sort(),
     inbox: inbox.map((row) => `${row.direction} ${row.status}`).sort()
@@ -776,6 +782,7 @@ test("clears the old environment's ids when an uninstalled connection with nothi
     connectionId: "conn-1",
     webhookSecret: "webhook-secret",
     entityId: undefined,
+    billDefaultCoding: undefined,
     cursors: undefined,
     mappings: [],
     inbox: ["push-to-accounting Pending"]
@@ -787,6 +794,7 @@ const seededRampState = {
   connectionId: "conn-old",
   webhookSecret: "old-webhook-secret",
   entityId: "entity-old",
+  billDefaultCoding: DEFAULT_CODING,
   cursors: { repaymentsRepaidAt: "2026-09-01T00:00:00Z" },
   mappings: [...SETUP_LINKS, ...DOCUMENT_LINKS].sort(),
   inbox: SEEDED_INBOX

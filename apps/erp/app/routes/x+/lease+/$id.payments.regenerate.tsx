@@ -5,6 +5,7 @@
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { regenerateLeasePayments } from "~/modules/purchasing/purchasing.service";
@@ -16,9 +17,10 @@ import { path, requestReferrer } from "~/utils/path";
  *  the lease currency's decimal places inside `regenerateLeasePayments`. */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId, userId } = await authorize(request, {
-    "purchasing.leases": "Edit"
-  });
+  const { companyId, userId } = await authorize(
+    request,
+    Permissions.Purchasing.Leases.Edit
+  );
 
   const { id } = params;
   if (!id) throw new Error("Could not find id");

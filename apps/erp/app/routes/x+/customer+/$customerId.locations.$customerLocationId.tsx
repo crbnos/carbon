@@ -11,6 +11,7 @@ import {
 } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { useRouteDialog } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
@@ -22,7 +23,7 @@ import { getCustomFields, setCustomFields } from "~/utils/form";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, { "sales.customers": "View" });
+  const { api } = await authorize(request, Permissions.Sales.Customers.View);
 
   const { customerId, customerLocationId } = params;
   if (!customerId) throw notFound("customerId not found");
@@ -46,7 +47,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { api } = await authorize(request, { "sales.customers": "Edit" });
+  const { api } = await authorize(request, Permissions.Sales.Customers.Edit);
 
   const { customerId, customerLocationId } = params;
   if (!customerId) throw notFound("customerId not found");

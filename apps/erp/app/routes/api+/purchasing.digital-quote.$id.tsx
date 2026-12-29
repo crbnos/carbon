@@ -21,10 +21,11 @@ import {
 } from "~/modules/purchasing/purchasing.server";
 import { getSupplierQuoteByExternalLinkId } from "~/modules/purchasing/purchasing.service";
 import { shareLinkContext } from "~/modules/service-context.server";
+import { tiptapDocJson } from "~/modules/shared/shared.models";
 
 const logger = getLogger("erp", "purchasing", "digital-quote");
 
-const response = z.discriminatedUnion("intent", [
+export const digitalQuoteResponse = z.discriminatedUnion("intent", [
   externalSupplierQuoteValidator.extend({
     intent: z.literal("submit"),
     // lineId → quantity → the supplier's price for that quantity.
@@ -36,7 +37,7 @@ const response = z.discriminatedUnion("intent", [
   z.object({
     intent: z.literal("updateNotes"),
     lineId: z.string().min(1),
-    notes: zfd.json(z.unknown()).optional()
+    notes: tiptapDocJson
   })
 ]);
 
@@ -45,7 +46,9 @@ const response = z.discriminatedUnion("intent", [
  * names states the company and the actor.
  */
 export async function action(args: ActionFunctionArgs) {
-  const input = await validator(response).request(args, { params: ["id"] });
+  const input = await validator(digitalQuoteResponse).request(args, {
+    params: ["id"]
+  });
   if ("invalid" in input) return input.invalid;
 
   const quote = await getSupplierQuoteByExternalLinkId(

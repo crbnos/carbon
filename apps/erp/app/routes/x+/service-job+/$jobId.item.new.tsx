@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import { useRouteDialog } from "@carbon/react";
 import { isServiceJobLocked } from "@carbon/utils/service-job";
@@ -18,7 +19,7 @@ import { path } from "~/utils/path";
 export async function loader(args: LoaderFunctionArgs) {
   const { jobId } = args.params;
   if (!jobId) throw new Error("Could not find jobId");
-  const { api } = await authorize(args.request, { "service.jobs": "Edit" });
+  const { api } = await authorize(args.request, Permissions.Service.Jobs.Edit);
   const result = await api.service.getLinkableCostLines({
     serviceJobId: jobId
   });
@@ -30,7 +31,7 @@ export async function action(args: ActionFunctionArgs) {
     params: ["jobId"]
   });
   if ("invalid" in input) return input.invalid;
-  const { api } = await authorize(args.request, { "service.jobs": "Edit" });
+  const { api } = await authorize(args.request, Permissions.Service.Jobs.Edit);
   return api.service.upsertServiceJobCharge({
     ...input.data,
     id: undefined,

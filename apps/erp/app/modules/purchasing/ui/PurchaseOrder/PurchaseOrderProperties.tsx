@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Json } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { getPurchaseOrderDisplayId } from "@carbon/documents/utils";
 import { DatePicker, InputControlled, ValidatedForm } from "@carbon/form";
 import { toastServiceError, useAction } from "@carbon/query";
@@ -53,16 +54,16 @@ import {
   useSupplierApprovalRequired,
   useUser
 } from "~/hooks";
-import type { action } from "~/routes/x+/items+/update";
-import type { action as exchangeRateAction } from "~/routes/x+/purchase-order+/$orderId.exchange-rate";
-import { path } from "~/utils/path";
-import { copyToClipboard } from "~/utils/string";
 import {
   isPurchaseOrderAmendable,
   isPurchaseOrderEditLocked,
   isPurchaseOrderPromisedDateEditable
-} from "../../purchasing.models";
-import type { PurchaseOrder, SupplierQuote } from "../../types";
+} from "~/modules/purchasing/purchasing.models";
+import type { PurchaseOrder, SupplierQuote } from "~/modules/purchasing/types";
+import type { action } from "~/routes/x+/items+/update";
+import type { action as exchangeRateAction } from "~/routes/x+/purchase-order+/$orderId.exchange-rate";
+import { path } from "~/utils/path";
+import { copyToClipboard } from "~/utils/string";
 
 const PurchaseOrderProperties = () => {
   const { orderId } = useParams();
@@ -135,7 +136,7 @@ const PurchaseOrderProperties = () => {
       ? optimisticAssignment
       : routeData?.purchaseOrder?.assignee;
 
-  const canUpdate = permissions.has({ "purchasing.purchaseOrders": "Edit" });
+  const canUpdate = permissions.has(Permissions.Purchasing.PurchaseOrders.Edit);
   const isLocked = isPurchaseOrderEditLocked(routeData?.purchaseOrder?.status);
   const isDisabled = !canUpdate || isLocked;
   // A released order never changes who it buys from or in what currency.

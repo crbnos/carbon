@@ -22,7 +22,8 @@ export async function action(args: ActionFunctionArgs) {
   const { api } = await authorize(args.request);
   const result = await api.resources.createWorkCenter({
     ...withoutOperatingHours(input.data),
-    customFields: input.formData && setCustomFields(input.formData)
+    customFields:
+      input.formData && setCustomFields(input.formData, { isCreate: true })
   });
   // The modal form reads the result and closes itself.
   if (input.formData?.get("type") === "modal") return result;

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { useAction } from "@carbon/query";
 import {
   Button,
@@ -22,10 +23,10 @@ import { useParams } from "react-router";
 import { RecordAction, RecordHeader } from "~/components/Layout/RecordHeader";
 import ConfirmDelete from "~/components/Modals/ConfirmDelete";
 import { usePermissions, useRouteData } from "~/hooks";
+import { isMaintenanceDispatchLocked } from "~/modules/resources/resources.models";
+import type { MaintenanceDispatchDetail } from "~/modules/resources/types";
 import type { action as statusAction } from "~/routes/x+/maintenance+/$dispatchId.status";
 import { path } from "~/utils/path";
-import { isMaintenanceDispatchLocked } from "../../resources.models";
-import type { MaintenanceDispatchDetail } from "../../types";
 import MaintenanceStatus from "./MaintenanceStatus";
 
 const MaintenanceDispatchHeader = () => {
@@ -55,7 +56,7 @@ const MaintenanceDispatchHeader = () => {
         disabled={
           !["In Progress", "Completed"].includes(status ?? "") ||
           statusFetcher.state !== "idle" ||
-          !permissions.has({ "resources.dispatches": "Edit" })
+          !permissions.has(Permissions.Resources.Dispatches.Edit)
         }
         onClick={() => {
           statusFetcher.submit(
@@ -75,7 +76,7 @@ const MaintenanceDispatchHeader = () => {
         destructive
         disabled={
           isLocked ||
-          !permissions.has({ "resources.dispatches": "Full" }) ||
+          !permissions.has(Permissions.Resources.Dispatches.Full) ||
           !permissions.is("employee")
         }
         onClick={deleteModal.onOpen}
@@ -116,7 +117,7 @@ const MaintenanceDispatchHeader = () => {
                   isDisabled={
                     !["Open", "Assigned"].includes(status ?? "") ||
                     statusFetcher.state !== "idle" ||
-                    !permissions.has({ "resources.dispatches": "Edit" })
+                    !permissions.has(Permissions.Resources.Dispatches.Edit)
                   }
                   isLoading={
                     statusFetcher.state !== "idle" &&
@@ -141,7 +142,7 @@ const MaintenanceDispatchHeader = () => {
                   isDisabled={
                     status !== "In Progress" ||
                     statusFetcher.state !== "idle" ||
-                    !permissions.has({ "resources.dispatches": "Edit" })
+                    !permissions.has(Permissions.Resources.Dispatches.Edit)
                   }
                   isLoading={
                     statusFetcher.state !== "idle" &&

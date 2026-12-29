@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -75,8 +76,8 @@ const StorageUnitForm = ({
   const permissions = usePermissions();
   const isEditing = !!initialValues?.id;
   const isDisabled = isEditing
-    ? !permissions.has({ "inventory.storageUnits": "Edit" })
-    : !permissions.has({ "inventory.storageUnits": "Create" });
+    ? !permissions.has(Permissions.Inventory.StorageUnits.Edit)
+    : !permissions.has(Permissions.Inventory.StorageUnits.Create);
 
   // Phones, edit only: a full-height sheet with Save in its header.
   const { isPhone } = useViewport();

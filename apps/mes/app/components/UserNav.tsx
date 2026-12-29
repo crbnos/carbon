@@ -21,6 +21,7 @@ import {
   ItarDisclosure,
   NavRailItem,
   Switch,
+  toast,
   useDisclosure,
   useMode,
   useModePreference,
@@ -44,6 +45,7 @@ import {
 } from "react-icons/lu";
 import { useFetcher, useNavigation, useSubmit } from "react-router";
 import { CameraScanMenuSwitch } from "#/components/CameraScan/CameraScanSwitch";
+import { ConsoleModeConfirm } from "#/components/ConsoleModeConfirm";
 import { useUser } from "#/hooks";
 import { useConsolePinAction } from "#/hooks/useConsolePinAction";
 import type { action } from "#/root";
@@ -52,7 +54,7 @@ import type { PinnedInUser } from "#/types";
 import { path } from "#/utils/path";
 
 type UserNavProps = {
-  consoleEnabled?: boolean;
+  canToggleConsoleMode?: boolean;
   consoleMode: boolean;
   location: string;
   locations: Location[];
@@ -132,10 +134,29 @@ export function useUserNav({
     submitPinChange(null, path.to.consolePinOut);
   };
 
-  const toggleConsoleMode = () => {
+  const { t } = useLingui();
+  const { action: consoleToggle, submit: submitConsoleToggle } =
+    useConsolePinAction({
+      onError: (result) =>
+        toast.error(t`Console mode was not changed`, {
+          description: result.error
+        })
+    });
+  const submitConsoleMode = (on: boolean) => {
     const formData = new FormData();
-    formData.append("consoleMode", consoleMode ? "false" : "true");
-    fetcher.submit(formData, { method: "post", action: path.to.consoleToggle });
+    formData.append("consoleMode", on ? "true" : "false");
+    submitConsoleToggle(formData, path.to.consoleToggle);
+  };
+
+  // Turning it on asks first: leaving console mode then takes the station account's console PIN, or a sign-out.
+  const consoleConfirm = useDisclosure();
+  const toggleConsoleMode = () => {
+    if (consoleMode) submitConsoleMode(false);
+    else consoleConfirm.onOpen();
+  };
+  const confirmConsoleMode = () => {
+    consoleConfirm.onClose();
+    submitConsoleMode(true);
   };
 
   const { updateLocation, optimisticLocation } = useLocationSwitch(location);
@@ -143,9 +164,10 @@ export function useUserNav({
   const itarDisclosure = useDisclosure();
 
   // useUser().id returns the effective (operator) ID — read the original station user ID directly
-  const routeData = useRouteData<{ user: { id: string } | null }>(
-    path.to.authenticatedRoot
-  );
+  const routeData = useRouteData<{
+    user: { id: string } | null;
+    canExitWithPin: boolean;
+  }>(path.to.authenticatedRoot);
   const sessionUserId = routeData?.user?.id;
   const isOperatorPinnedIn = Boolean(
     consoleMode &&
@@ -161,6 +183,7 @@ export function useUserNav({
 
   return {
     stationName,
+    canExitWithPin: routeData?.canExitWithPin ?? true,
     mode,
     modePreference,
     onModeChange,
@@ -168,6 +191,9 @@ export function useUserNav({
     switchCompany,
     switchOperator,
     toggleConsoleMode,
+    consoleConfirm,
+    confirmConsoleMode,
+    consoleTogglePending: consoleToggle.state !== "idle",
     optimisticLocation,
     itarDisclosure,
     isOperatorPinnedIn,
@@ -178,7 +204,7 @@ export function useUserNav({
 }
 
 export function UserNav({
-  consoleEnabled,
+  canToggleConsoleMode,
   consoleMode,
   pinnedInUser
 }: Omit<UserNavProps, "location" | "locations">) {
@@ -200,11 +226,15 @@ export function UserNav({
   }, [accountSettingsOpen]);
   const {
     stationName,
+    canExitWithPin,
     mode,
     modePreference,
     onModeChange,
     switchOperator,
     toggleConsoleMode,
+    consoleConfirm,
+    confirmConsoleMode,
+    consoleTogglePending,
     itarDisclosure,
     isOperatorPinnedIn,
     showingOperator,
@@ -318,7 +348,7 @@ export function UserNav({
           <CameraScanMenuSwitch />
           {!isOperatorPinnedIn && (
             <>
-              {consoleEnabled && (
+              {canToggleConsoleMode && (
                 // The item itself is the toggle; the switch only shows its state.
                 // The menu closes on select: left open under the operator
                 // picker, its modal layer swallowed the picker's first tap.
@@ -361,6 +391,13 @@ export function UserNav({
         </DropdownMenuContent>
       </DropdownMenu>
       {CONTROLLED_ENVIRONMENT && <ItarDisclosure disclosure={itarDisclosure} />}
+      <ConsoleModeConfirm
+        open={consoleConfirm.isOpen}
+        onClose={consoleConfirm.onClose}
+        onConfirm={confirmConsoleMode}
+        isPending={consoleTogglePending}
+        canExitWithPin={canExitWithPin}
+      />
     </>
   );
 }

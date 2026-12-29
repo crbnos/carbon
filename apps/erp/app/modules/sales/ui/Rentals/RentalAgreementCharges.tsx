@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Badge,
   Button,
@@ -182,9 +183,9 @@ const RentalAgreementCharges = ({
                             variant="ghost"
                             size="sm"
                             isDisabled={
-                              !permissions.has({
-                                "sales.rentalAgreements": "Full"
-                              })
+                              !permissions.has(
+                                Permissions.Sales.RentalAgreements.Full
+                              )
                             }
                             onClick={() => openDelete(charge)}
                           />
@@ -204,7 +205,7 @@ const RentalAgreementCharges = ({
               leftIcon={<LuPlus />}
               isDisabled={
                 !hasLines ||
-                !permissions.has({ "sales.rentalAgreements": "Create" })
+                !permissions.has(Permissions.Sales.RentalAgreements.Create)
               }
               onClick={() => setAdding(true)}
             >

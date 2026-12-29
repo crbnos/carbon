@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import type { LoaderFunctionArgs } from "react-router";
 import {
   getJobReceiptHolds,
@@ -16,7 +17,10 @@ import { getDatabaseClient } from "~/services/database.server";
  * users see this receipt without requiring access to the entire ledger.
  */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { companyId } = await authorize(request, { "production.jobs": "View" });
+  const { companyId } = await authorize(
+    request,
+    Permissions.Production.Jobs.View
+  );
 
   const { jobId } = params;
   if (!jobId) throw new Error("Could not find jobId");

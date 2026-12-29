@@ -6,6 +6,7 @@ import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
@@ -54,9 +55,10 @@ async function sweepIfOperationDone(
  */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(request, {
-    "quality.inspections": "Edit"
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.Quality.Inspections.Edit
+  );
   const { id } = params;
   if (!id) throw new Error("id is required");
 
@@ -136,7 +138,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
       jobOperationId: state.jobOperationId,
       quantity: candidates.length,
       companyId,
-      userId
+      userId,
+      client
     });
     if (backflushCheck.error) {
       return fail(backflushCheck.error, backflushCheck.message!);
@@ -148,6 +151,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
       workCenterId: state.operation.workCenterId,
       inspectionId: id,
       eventIds,
+      client,
       companyId,
       userId
     });
@@ -197,7 +201,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
     jobOperationId: state.jobOperationId,
     quantity,
     companyId,
-    userId
+    userId,
+    client
   });
   if (backflushCheck.error) {
     return fail(backflushCheck.error, backflushCheck.message!);

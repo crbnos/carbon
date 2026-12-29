@@ -6,6 +6,7 @@ import { respond } from "@carbon/api/carbon.server";
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { SINGLE_TENANT } from "@carbon/env";
 import { validator } from "@carbon/form";
 import { useRouteDialog } from "@carbon/react";
@@ -21,9 +22,10 @@ import { getParams, path } from "~/utils/path";
  * The list holds only the rows scrolled so far, so the drawer reads its own key.
  */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, api } = await authorize(request, {
-    "settings.apiKeys": "Edit"
-  });
+  const { client, companyId, api } = await authorize(
+    request,
+    Permissions.Settings.ApiKeys.Edit
+  );
 
   const { id } = params;
   if (!id) throw new Error("Could not find id");
@@ -44,7 +46,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   return {
     apiKey: apiKey.data,
-    grants: grants.data,
+    access: grants.data,
     canSetRateLimit: SINGLE_TENANT
   };
 }
@@ -67,20 +69,21 @@ export async function action(args: ActionFunctionArgs) {
 
 export default function EditApiKeyRoute() {
   const dialog = useRouteDialog();
-  const { apiKey, grants, canSetRateLimit } = useLoaderData<typeof loader>();
+  const { apiKey, access, canSetRateLimit } = useLoaderData<typeof loader>();
 
   const initialValues = {
     id: apiKey.id,
     name: apiKey.name,
     expiresAt: apiKey.expiresAt ?? undefined,
-    rateLimit: apiKey.rateLimit
+    rateLimit: apiKey.rateLimit,
+    expectedVersion: access.accessVersion
   };
 
   return (
     <ApiKeyForm
       key={initialValues.id}
       initialValues={initialValues}
-      existingGrants={grants}
+      existingGrants={access.grants}
       canSetRateLimit={canSetRateLimit}
       open={dialog.open}
       onClose={dialog.close}

@@ -44,13 +44,13 @@ import type { z } from "zod";
 import { useAccounts } from "~/components/Form/Account";
 import { useCurrencyDecimals, useUser } from "~/hooks";
 import { useCurrencyFormatter } from "~/hooks/useCurrencyFormatter";
-import { getPrivateUrl, path } from "~/utils/path";
-import type { selectedLineSchema } from "../../purchasing.models";
+import type { selectedLineSchema } from "~/modules/purchasing/purchasing.models";
 import type {
   SupplierQuote,
   SupplierQuoteLine,
   SupplierQuoteLinePrice
-} from "../../types";
+} from "~/modules/purchasing/types";
+import { getPrivateUrl, path } from "~/utils/path";
 
 type SupplierQuoteToOrderDrawerProps = {
   isOpen: boolean;

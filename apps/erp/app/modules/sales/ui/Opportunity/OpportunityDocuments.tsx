@@ -61,10 +61,10 @@ import { Outlet, useFetchers, useSubmit } from "react-router";
 import { DateTime, DocumentPreview, FileDropzone } from "~/components";
 import DocumentIcon from "~/components/DocumentIcon";
 import { useFileUpload, usePermissions, useUser } from "~/hooks";
+import type { Opportunity } from "~/modules/sales/types";
+import { useOptimisticDocumentDrag } from "~/modules/sales/ui/SalesRFQ/useOptimiticDocumentDrag";
 import { path } from "~/utils/path";
 import { stripSpecialCharacters } from "~/utils/string";
-import type { Opportunity } from "../../types";
-import { useOptimisticDocumentDrag } from "../SalesRFQ/useOptimiticDocumentDrag";
 
 const logger = getLogger("erp", "opportunitydocuments");
 

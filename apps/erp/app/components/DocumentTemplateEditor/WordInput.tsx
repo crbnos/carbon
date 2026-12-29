@@ -140,6 +140,18 @@ export function WordInput({
         range.selectNodeContents(el);
         range.collapse(false);
       }
+      // A click on a chip leaves the caret in its label: insert after the chip,
+      // since `read` keeps only the chip's own token.
+      const inChip = (
+        range.startContainer.nodeType === Node.ELEMENT_NODE
+          ? (range.startContainer as HTMLElement)
+          : range.startContainer.parentElement
+      )?.closest<HTMLElement>("[data-token]");
+      if (inChip && el.contains(inChip)) {
+        range = document.createRange();
+        range.setStartAfter(inChip);
+        range.collapse(true);
+      }
       const node = labels[token]
         ? chip(token, labels[token])
         : document.createTextNode(snippet);

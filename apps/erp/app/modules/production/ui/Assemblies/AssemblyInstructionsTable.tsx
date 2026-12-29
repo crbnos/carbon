@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Badge,
   MENU_ITEM_SHORTCUTS,
@@ -42,10 +43,10 @@ import { ConfirmDelete } from "~/components/Modals";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions } from "~/hooks";
 import { getLinkToItemDetails } from "~/modules/items/ui/Item/ItemForm";
+import type { AssemblyInstructionListItem } from "~/modules/production/types";
 import type { MethodItemType } from "~/modules/shared/types";
 import { useItems } from "~/stores";
 import { path } from "~/utils/path";
-import type { AssemblyInstructionListItem } from "../../types";
 import AssemblyInstructionStatus from "./AssemblyInstructionStatus";
 
 type AssemblyInstructionsTableProps = {
@@ -260,7 +261,9 @@ const AssemblyInstructionsTable = memo(
           <>
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.edit}
-              disabled={!permissions.has({ "production.assemblies": "Edit" })}
+              disabled={
+                !permissions.has(Permissions.Production.Assemblies.Edit)
+              }
               onClick={() => {
                 navigate(path.to.assemblyInstruction(row.id!));
               }}
@@ -271,7 +274,9 @@ const AssemblyInstructionsTable = memo(
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.delete}
               destructive
-              disabled={!permissions.has({ "production.assemblies": "Full" })}
+              disabled={
+                !permissions.has(Permissions.Production.Assemblies.Full)
+              }
               onClick={() => {
                 flushSync(() => {
                   setSelectedInstruction(row);
@@ -296,7 +301,7 @@ const AssemblyInstructionsTable = memo(
           count={count}
           infinite={infinite}
           primaryAction={
-            permissions.has({ "production.assemblies": "Create" }) && (
+            permissions.has(Permissions.Production.Assemblies.Create) && (
               <New
                 label={t`Assembly Instruction`}
                 to={path.to.newAssemblyInstruction}

@@ -19,7 +19,6 @@ import { ProviderID } from "./models";
  * provider rate, so duplicate external ids are allowed. The provider rate's
  * name and percentage live in metadata, for display only: the syncers check
  * against the provider's live rates (core/provider-tax.ts).
- * See .ai/specs/2026-10-16-multi-jurisdiction-tax.md.
  */
 
 export const TAX_CODE_MAPPING_ENTITY_TYPE = "taxCode";

@@ -8,7 +8,7 @@
 // of truth for HTTP and MCP.
 
 import type { ManifestEntry } from "@carbon/api";
-import raw from "../../mcp+/lib/tool-metadata.json";
+import raw from "~/routes/api+/mcp+/lib/tool-metadata.json";
 
 export const OPERATIONS = (raw as { tools: ManifestEntry[] }).tools;
 

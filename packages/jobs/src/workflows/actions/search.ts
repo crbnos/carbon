@@ -4,6 +4,7 @@
 
 import type { Database } from "@carbon/database";
 import {
+  CUSTOM_FIELD_PREFIX,
   entityValue,
   isNull,
   listValue,
@@ -13,7 +14,8 @@ import {
   type RuntimeValue,
   type SearchCriterion,
   type SearchOutcome,
-  WORKFLOW_ENTITIES
+  WORKFLOW_ENTITIES,
+  type WorkflowCatalog
 } from "@carbon/ee/workflows";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { selectInCompany, withoutMembership } from "../company-scope";
@@ -72,10 +74,16 @@ type SearchFilter =
 export function planSearch(
   entity: string,
   returns: "one" | "list",
-  criteria: SearchCriterion[]
+  criteria: SearchCriterion[],
+  catalog?: WorkflowCatalog
 ):
   | { answer: SearchOutcome }
-  | { table: string; columns: string; filters: SearchFilter[] } {
+  | {
+      table: string;
+      columns: string;
+      filters: SearchFilter[];
+      customFieldIds: Set<string>;
+    } {
   const table = REGISTRY_ENTRIES[entity]?.table;
   const columns = selectedColumns(entity);
   if (table === undefined || columns === undefined) {
@@ -148,22 +156,34 @@ export function planSearch(
         };
     }
   }
-  return { table, columns, filters };
+  // A field id is a JSON key. Never splice it into the PostgREST selector.
+  const customFieldIds = new Set(
+    Object.keys(catalog?.getEntity(entity)?.properties ?? {})
+      .filter((key) => key.startsWith(CUSTOM_FIELD_PREFIX))
+      .map((key) => key.slice(CUSTOM_FIELD_PREFIX.length))
+  );
+  return {
+    table,
+    columns: customFieldIds.size ? `${columns}, customFields` : columns,
+    filters,
+    customFieldIds
+  };
 }
 
 /** Runs one Lookup node's search as the workflow's owner. */
 export async function runSearch(params: {
   client: SupabaseClient<Database>;
   companyId: string;
+  catalog?: WorkflowCatalog;
   entity: string;
   returns: "one" | "list";
   criteria: SearchCriterion[];
 }): Promise<SearchOutcome> {
   const { client, companyId, entity, returns, criteria } = params;
 
-  const plan = planSearch(entity, returns, criteria);
+  const plan = planSearch(entity, returns, criteria, params.catalog);
   if ("answer" in plan) return plan.answer;
-  const { table, columns, filters } = plan;
+  const { table, columns, filters, customFieldIds } = plan;
 
   // The entity is only known at run time; typing it costs a 350-way instantiation.
   const untyped = client as unknown as SupabaseClient;
@@ -214,6 +234,14 @@ export async function runSearch(params: {
   const rows = (data ?? []) as unknown as Record<string, unknown>[];
   const found: RuntimeValue[] = [];
   for (const row of rows) {
+    // Only active fields in the owner's catalog may travel with a result.
+    if (row.customFields && typeof row.customFields === "object") {
+      row.customFields = Object.fromEntries(
+        Object.entries(row.customFields).filter(([id]) =>
+          customFieldIds.has(id)
+        )
+      );
+    }
     // The row rides along, so a later dot-path costs no second read.
     if (typeof row.id === "string")
       found.push(entityValue(entity, row.id, withoutMembership(table, row)));

@@ -325,14 +325,7 @@ test.describe("inventory.receipt", () => {
     await expect.poll(() => shownSerials(page)).toEqual(all);
     await expectBox(page, part, 1100, serial(1100), /Jun 30, 2027/);
 
-    // One unit's own date changes; its neighbour keeps the other date. A
-    // typed date saves a moment after the last keystroke: the person waits
-    // for that save before reloading.
-    const dateSaved = page.waitForResponse(
-      (response) =>
-        response.request().method() === "POST" &&
-        response.url().includes("/lines/tracking")
-    );
+    // One unit's own date changes; its neighbour keeps the other date.
     await page
       .getByRole("button", {
         name: `Expiration date of serial 1099 for ${part.readableId}`,
@@ -344,7 +337,7 @@ test.describe("inventory.receipt", () => {
       "2028-03-15"
     );
     await page.keyboard.press("Tab");
-    expect((await dateSaved).ok()).toBe(true);
+    await carbon.ui.idle();
     await page.reload();
     await expectBox(page, part, 1099, serial(1099), /Mar 15, 2028/);
     await expectBox(page, part, 1100, serial(1100), /Jun 30, 2027/);

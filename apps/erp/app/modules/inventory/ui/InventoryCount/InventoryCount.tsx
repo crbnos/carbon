@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { useAction, useRevalidator } from "@carbon/query";
 import {
   Button,
@@ -91,7 +92,7 @@ const InventoryCountDetails = ({
 }: InventoryCountDetailsProps) => {
   const { t } = useLingui();
   const permissions = usePermissions();
-  const canUpdate = permissions.has({ "inventory.inventoryCount": "Edit" });
+  const canUpdate = permissions.has(Permissions.Inventory.InventoryCount.Edit);
 
   const confirmModal = useDisclosure();
   const notesModal = useDisclosure();

@@ -192,10 +192,9 @@ export const ENTITY_DEFINITIONS: Record<
     // an entity while a declared dependency is disabled, so the stale `item` here
     // made "bills on, items off" an invalid config — blocking the one thing a
     // customer would most reasonably want. Purchase/sales ORDERS and sales
-    // INVOICES keep the dependency: they genuinely reference items (see
-    // `.ai/specs/implemented/2026-08-05-accounting-document-representation.md`
-    // — AP replays the journal, AR is item-referenced to the item's revenue
-    // account, and non-posting documents carry item detail as pure benefit).
+    // INVOICES keep the dependency: they genuinely reference items (AP replays
+    // the journal, AR is item-referenced to the item's revenue account, and
+    // non-posting documents carry item detail as pure benefit).
     dependsOn: ["vendor"],
     supportedDirections: ["two-way", "push-to-accounting"]
   },
@@ -356,8 +355,7 @@ export const DEFAULT_SYNC_CONFIG: GlobalSyncConfig = {
       owner: "carbon"
     },
     // Employee reimbursements are opt-in: an upgrading integration must not
-    // start pushing a new AP document to the customer's ledger unasked. Spec
-    // `.ai/specs/implemented/2026-09-23-reimbursements-first-class.md`: defaultEnabled false.
+    // start pushing a new AP document to the customer's ledger unasked.
     reimbursement: {
       enabled: false,
       direction: "push-to-accounting",
@@ -442,7 +440,6 @@ export type PostingPolicyEntry = {
  * The total posting policy: EVERY "journalEntrySourceType" enum value has a
  * row (Record<> makes omission a compile error — adding an enum value
  * without deciding its policy breaks typecheck, not production).
- * Spec: .ai/specs/2026-08-02-accounting-sync-engine-v3.md §2.
  */
 export const POSTING_POLICY: Record<
   JournalEntrySourceType,
@@ -551,7 +548,6 @@ export const POSTING_POLICY: Record<
   // type added after the returns types, they never start pushing to a
   // customer's external ledger unasked (see 'Revenue Recognition' below).
   // A customer turns each one on in the integration's posting settings.
-  // Spec: .ai/specs/2026-10-03-projects.md.
   Timesheet: {
     representation: "journal",
     defaultEnabled: false,
@@ -585,7 +581,7 @@ export const POSTING_POLICY: Record<
     defaultEnabled: false,
     defaultGranularity: "individual"
   },
-  // Project close (audit D11): Dr cost of goods sold / Cr Project WIP for the
+  // Project close: Dr cost of goods sold / Cr Project WIP for the
   // cost no progress contract line relieves. Off by default for the same
   // reason as 'Revenue Recognition'.
   "Project Close": {
@@ -604,8 +600,7 @@ export const POSTING_POLICY: Record<
     defaultGranularity: "individual"
   },
   // Off by default like the returns types above: a new journal type must never
-  // start pushing to a customer's external ledger unasked (plan decision 1,
-  // `.ai/plans/implemented/2026-09-22-revenue-recognition-rentals-and-contracts.md` Part I).
+  // start pushing to a customer's external ledger unasked.
   "Revenue Recognition": {
     representation: "journal",
     defaultEnabled: false,
@@ -895,7 +890,7 @@ const PostingSyncStoredSchema = z.object({
   enabled: z.boolean().default(true),
   syncFromDate: z.string().optional(),
   /**
-   * AR/AP family representation (spec §2): documents (default — native
+   * AR/AP family representation: documents (default — native
    * provider documents; journals are DOC_BACKED), journals (documents NOT
    * pushed; the journals push, forced individual), none (explicit opt-out —
    * journals record FAMILY_OFF). Explicit, never derived from entity sync

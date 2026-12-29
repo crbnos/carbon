@@ -20,8 +20,18 @@ import { getLogger } from "@carbon/logger";
  * navigation to the bare URL ask the server at all. A fetcher that LOADS the
  * bare URL to read a parent's data would be redirected as well.
  *
+ * A 401 or 403 the loader throws is left to the loader phase, which runs the
+ * loader again and throws it there. A throw from middleware stops every
+ * loader, so the parents' error boundaries would have nothing to render: an
+ * unpinned MES console terminal would get the root error page, not the
+ * shell's PIN pad. A loader given here must refuse before it writes, as one
+ * that calls `authorize` first does: the second run then writes nothing, and
+ * `authorize` logs the refusal once per request (`logPermissionDenied`). Any
+ * other throw stays in middleware: a loader that writes on GET (the MES scan
+ * links) may fail after its write.
+ *
  * Every index route that has a loader and renders nothing must export this:
- * the `index-redirect-before-loaders` check (`@carbon/checks`) enforces it.
+ * the `index-redirect-before-loaders` lint rule enforces it.
  */
 export function redirectBeforeLoaders<Args extends { request: Request }>(
   loader: (args: Args) => unknown
@@ -32,12 +42,35 @@ export function redirectBeforeLoaders<Args extends { request: Request }>(
   ): Promise<Result> => {
     const { method } = args.request;
     if (method === "GET" || method === "HEAD") {
+      let result: unknown;
+      try {
+        result = await loader(args);
+      } catch (thrown) {
+        if (isRefusal(thrown)) return next();
+        throw thrown;
+      }
       // A loader may return its redirect instead of throwing it.
-      const result = await loader(args);
       if (result instanceof Response) return result as Result;
     }
     return next();
   };
+}
+
+/**
+ * A thrown 401 or 403: a `Response`, or React Router's `data()`, which throws
+ * a `DataWithResponseInit` (matched by shape: this package does not depend on
+ * React Router).
+ */
+function isRefusal(thrown: unknown): boolean {
+  const status =
+    thrown instanceof Response
+      ? thrown.status
+      : typeof thrown === "object" &&
+          thrown !== null &&
+          (thrown as { type?: unknown }).type === "DataWithResponseInit"
+        ? (thrown as { init?: { status?: unknown } | null }).init?.status
+        : undefined;
+  return status === 401 || status === 403;
 }
 
 const logger = getLogger("utils", "redirect");
@@ -128,7 +161,7 @@ function redirectResponse(url: string, init: number | ResponseInit = 302) {
 }
 
 /**
- * The only `redirect` a loader or action uses (`no-raw-redirect` check). It
+ * The only `redirect` a loader or action uses (lint enforces it). It
  * goes to a path on this origin; anything else — an absolute URL, `//host`, an
  * empty value — lands on the home page, so a destination read from a query
  * string, a form or a database row cannot send the browser off-site.

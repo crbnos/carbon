@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Button,
   DropdownMenuIcon,
@@ -20,7 +21,7 @@ import { LuCopy, LuRotateCcw, LuTrash } from "react-icons/lu";
 import { useFetcher, useSubmit } from "react-router";
 import { ConfirmDelete } from "~/components/Modals";
 import { usePermissions } from "~/hooks";
-import { RUN_JOURNAL_SOURCES } from "~/modules/accounting/accounting.models";
+import { isRunJournalSource } from "~/modules/accounting/accounting.models";
 import type { JournalEntry } from "~/modules/accounting/types";
 import { path } from "~/utils/path";
 import {
@@ -45,15 +46,15 @@ export function useJournalEntryMenu(
   const copyFetcher = useFetcher();
   const submit = useSubmit();
 
-  const canEdit = permissions.has({ "accounting.journalEntries": "Edit" });
+  const canEdit = permissions.has(Permissions.Accounting.JournalEntries.Edit);
   const isDraft = journalEntry.status === "Draft";
   // A run's journal is reversed through its run (Reverse Run), not here.
   const canReverse =
     canEdit &&
     journalEntry.status === "Posted" &&
-    !RUN_JOURNAL_SOURCES[journalEntry.sourceType ?? ""];
+    !isRunJournalSource(journalEntry.sourceType);
   const canDelete =
-    permissions.has({ "accounting.journalEntries": "Full" }) &&
+    permissions.has(Permissions.Accounting.JournalEntries.Full) &&
     permissions.is("employee");
 
   const items =

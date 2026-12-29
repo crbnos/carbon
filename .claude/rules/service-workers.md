@@ -71,5 +71,4 @@ The workers and `offline.html` are plain JS: no oxlint, no typecheck, no bundlin
 
 ## Design records
 
-- Web push: `.ai/specs/implemented/2026-10-08-web-push-notifications.md`
 - Notification jobs: `packages/jobs/AGENTS.md`

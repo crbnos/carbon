@@ -6,6 +6,7 @@ import { respond } from "@carbon/api/carbon.server";
 import { error, notFound } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { flags } from "@carbon/env/flags.server";
 import { validator } from "@carbon/form";
 import {
@@ -34,9 +35,10 @@ const subsidiaryDetailsValidator = subsidiaryValidator.safeExtend({
 });
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, email, api } = await authorize(request, {
-    "settings.companies": "View"
-  });
+  const { client, companyId, email, api } = await authorize(
+    request,
+    Permissions.Settings.Companies.View
+  );
 
   // Multi-company management: Carbon staff, and the companies the
   // `multi-company-management` flag turns it on for.

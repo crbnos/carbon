@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { DefaultDisabledSubmit, ValidatedForm } from "@carbon/form";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { z } from "zod";
@@ -114,8 +115,8 @@ const ReceiptForm = ({ initialValues, status }: ReceiptFormProps) => {
           formId={formId}
           isDisabled={
             isEditing
-              ? !permissions.has({ "inventory.receipts": "Edit" })
-              : !permissions.has({ "inventory.receipts": "Create" })
+              ? !permissions.has(Permissions.Inventory.Receipts.Edit)
+              : !permissions.has(Permissions.Inventory.Receipts.Create)
           }
         >
           <Trans>Save</Trans>

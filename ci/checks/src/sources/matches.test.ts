@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { type Bans, findBanned, matchViolations } from "./matches";
+import { type Bans, findBanned } from "./matches";
 
 describe("findBanned", () => {
   const banned = [
@@ -91,25 +91,5 @@ describe("findBanned", () => {
     expect(findBanned("f.ts", "c", bans)).toEqual([]);
     expect(findBanned("skip.ts", "a b", bans)).toEqual([]);
     expect(findBanned("gen/f.ts", "a b", bans)).toEqual([]);
-  });
-});
-
-describe("matchViolations", () => {
-  it("places each match at the line it starts on", () => {
-    expect(
-      matchViolations("f.ts", "a\nb(\n)\nb()", /b\(\s*\)/g, (match) => ({
-        snippet: match[0].replace(/\s+/g, " "),
-        message: "no b()"
-      }))
-    ).toEqual([
-      { file: "f.ts", line: 2, snippet: "b( )", message: "no b()" },
-      { file: "f.ts", line: 4, snippet: "b()", message: "no b()" }
-    ]);
-  });
-
-  it("gives nothing when the pattern does not match", () => {
-    expect(
-      matchViolations("f.ts", "a", /b/g, () => ({ snippet: "", message: "" }))
-    ).toEqual([]);
   });
 });

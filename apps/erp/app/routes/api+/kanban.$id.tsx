@@ -4,12 +4,14 @@
 
 import { error, notFound } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
-import { rejectCrossSiteNavigation } from "@carbon/auth/middleware/security.server";
+import { mustConfirmScan } from "@carbon/auth/middleware/security.server";
 import { flash } from "@carbon/auth/session.server";
-import { Loading } from "@carbon/react";
-import { redirect } from "@carbon/utils/redirect";
+import { getLogger } from "@carbon/logger";
+import { Loading, ScanConfirmation } from "@carbon/react";
+import { redirect, redirectExternal } from "@carbon/utils/redirect";
+import { useLingui } from "@lingui/react/macro";
 import { Suspense } from "react";
-import type { LoaderFunctionArgs } from "react-router";
+import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { Await, useLoaderData } from "react-router";
 import { Redirect } from "~/components/Redirect";
 import {
@@ -18,6 +20,8 @@ import {
 } from "~/modules/inventory/inventory.server";
 import { serviceContext } from "~/modules/service-context.server";
 import { path } from "~/utils/path";
+
+const logger = getLogger("erp", "kanban");
 
 /** Where a scan's result opens. */
 function destination(kanbanId: string, scan: KanbanScan): string {
@@ -36,29 +40,97 @@ function destination(kanbanId: string, scan: KanbanScan): string {
   }
 }
 
-export async function loader({ request, params }: LoaderFunctionArgs) {
-  // Writes on GET: a link on another site must not trigger it.
-  rejectCrossSiteNavigation(request);
+/** Replenishes the kanban: what scanning its card does. */
+async function replenish(
+  request: Request,
+  id: string
+): Promise<{ data: string; error: null } | { data: null; error: string }> {
   const auth = await authorize(request, {});
+  const scanned = await scanKanban(serviceContext(auth), { kanbanId: id });
+  // A redirect, not data(): the root's flash middleware clears a flash set on
+  // this request.
+  if (scanned.isErr()) return { data: null, error: scanned.error.message };
+  if (scanned.value.type === "job" && scanned.value.message) {
+    throw redirect(
+      path.to.job(scanned.value.jobId),
+      await flash(request, error(null, scanned.value.message))
+    );
+  }
+  return { data: destination(id, scanned.value), error: null };
+}
 
+export async function loader({ request, params }: LoaderFunctionArgs) {
   const { id } = params;
   if (!id) throw notFound("id not found");
 
-  const scan = await scanKanban(serviceContext(auth), { kanbanId: id });
-  // A redirect, not data(): the root's flash middleware clears a flash set on
-  // this request.
-  if (scan.isErr()) return { data: null, error: scan.error.message };
-  if (scan.value.type === "job" && scan.value.message) {
+  // Writes on GET. A camera app's scan writes nothing: the person confirms
+  // from this page.
+  if (mustConfirmScan(request)) {
+    const { api } = await authorize(request, {});
+    // Any employee may scan a card, but reading one takes View on kanbans:
+    // without it the page names no item, and the scan still runs.
+    const kanban = await api.inventory.getKanban({ kanbanId: id });
+    if (kanban.error?.category === "notFound") {
+      throw redirect(
+        path.to.authenticatedRoot,
+        await flash(request, error(kanban.error, "Kanban not found"))
+      );
+    }
+    if (kanban.error && kanban.error.category !== "forbidden") {
+      logger.warning("Kanban scan confirmation could not read the card", {
+        kanbanId: id,
+        error: kanban.error
+      });
+    }
+    const card = kanban.data
+      ? {
+          readableIdWithRevision: kanban.data.readableIdWithRevision,
+          name: kanban.data.name,
+          quantity: kanban.data.quantity,
+          locationName: kanban.data.locationName
+        }
+      : null;
+    return { confirm: { card }, data: null, error: null };
+  }
+
+  return { confirm: null, ...(await replenish(request, id)) };
+}
+
+/** The confirm on the page above, posted from this site. */
+export async function action({ request, params }: ActionFunctionArgs) {
+  const { id } = params;
+  if (!id) throw notFound("id not found");
+
+  const result = await replenish(request, id);
+  if (result.error !== null) {
     throw redirect(
-      path.to.job(scan.value.jobId),
-      await flash(request, error(null, scan.value.message))
+      path.to.authenticatedRoot,
+      await flash(request, error(null, result.error))
     );
   }
-  return { data: destination(id, scan.value), error: null };
+  // MES links are built by the server, never taken from the request.
+  throw result.data.startsWith("/")
+    ? redirect(result.data)
+    : redirectExternal(result.data);
 }
 
 export default function KanbanRedirectRoute() {
   const promise = useLoaderData<typeof loader>();
+  const { t } = useLingui();
+
+  if (promise.confirm) {
+    const { card } = promise.confirm;
+    return (
+      <div className="flex h-screen w-screen">
+        <ScanConfirmation
+          title={card?.readableIdWithRevision ?? t`Kanban Card`}
+          details={card ? [card.name, card.quantity, card.locationName] : []}
+          confirmLabel={t`Replenish`}
+          cancelTo={path.to.authenticatedRoot}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-screen w-screen items-center justify-center">

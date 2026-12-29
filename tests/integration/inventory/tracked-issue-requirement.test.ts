@@ -137,8 +137,11 @@ describe("tracked issue requirement", () => {
         issue
       );
 
+    // Each scrap attempt names its own reason: the names are unique.
+    let scrapAttempts = 0;
     /** Scraps the kit the job consumed, as the dialog's Scrap tab does. */
-    const scrapIssuedKit = async () => {
+    const scrapIssuedKit = async (expectedQuantity?: number) => {
+      scrapAttempts += 1;
       // The issue split the consumed kit off the lot, under the lot's number.
       const consumedKit = await f.db
         .selectFrom("trackedEntity")
@@ -150,7 +153,7 @@ describe("tracked issue requirement", () => {
       const reason = await f.db
         .insertInto("scrapReason")
         .values({
-          name: `Damaged ${key}`,
+          name: `Damaged ${key} ${scrapAttempts}`,
           companyId: f.companyId,
           createdBy: USER
         })
@@ -164,7 +167,8 @@ describe("tracked issue requirement", () => {
           trackedEntityId: consumedKit.id,
           materialId: material.id,
           parentTrackedEntityId: parentId,
-          scrapReasonId: reason.id
+          scrapReasonId: reason.id,
+          expectedQuantity
         },
         issue
       );
@@ -199,6 +203,22 @@ describe("tracked issue requirement", () => {
     expect(await job.state()).toEqual({ issued: 1, leftInLot: 4 });
   });
 
+  // A typo in the quantity would otherwise post silently while the job still
+  // needs part of the material.
+  test("more kits than the job still needs ask for a confirmation from the Issue dialog", async () => {
+    const job = await jobNeedingOneKit("beyond");
+
+    const refused = await job.issueKits(3);
+    expect(refused.error).toMatchObject({
+      overIssue: true,
+      message: "This job needs only 1 EA more Station kit"
+    });
+    expect(await job.state()).toEqual({ issued: 0, leftInLot: 5 });
+
+    expect((await job.issueKits(3, true)).error).toBeNull();
+    expect(await job.state()).toEqual({ issued: 3, leftInLot: 2 });
+  });
+
   test("a replacement for a scrapped kit is issued without a confirmation", async () => {
     const job = await jobNeedingOneKit("scrapped");
 
@@ -207,6 +227,30 @@ describe("tracked issue requirement", () => {
 
     expect((await job.issueKits(1)).error).toBeNull();
     expect(await job.state()).toEqual({ issued: 1, leftInLot: 3 });
+  });
+
+  // A scrap approval valued the entity at one quantity; a write since then
+  // must not let the posting scrap another.
+  test("refuses to scrap a kit whose quantity is not the one approved", async () => {
+    const job = await jobNeedingOneKit("approved");
+    expect((await job.issueKits(1)).error).toBeNull();
+    const kitStatus = async () =>
+      (
+        await f.db
+          .selectFrom("trackedEntity")
+          .select("status")
+          .where("readableId", "=", "KIT-approved")
+          .where("status", "in", ["Consumed", "Scrapped"])
+          .where("companyId", "=", f.companyId)
+          .executeTakeFirstOrThrow()
+      ).status;
+
+    const changed = await job.scrapIssuedKit(2);
+    expect(changed.error?.status).toBe(409);
+    expect(await kitStatus()).toBe("Consumed");
+
+    expect((await job.scrapIssuedKit(1)).error).toBeNull();
+    expect(await kitStatus()).toBe("Scrapped");
   });
 
   test("a confirmed extra kit is issued past the requirement", async () => {

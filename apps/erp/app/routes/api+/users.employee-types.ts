@@ -7,7 +7,7 @@ import { ACCESS_READER_GATE } from "@carbon/ee/permission-grants";
 import type { LoaderFunctionArgs } from "react-router";
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, ACCESS_READER_GATE.anyOf);
+  const { api } = await authorize(request, ACCESS_READER_GATE);
 
   const page = await api.users.getEmployeeTypes({});
   return {

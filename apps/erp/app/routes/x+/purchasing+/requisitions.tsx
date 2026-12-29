@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import { Button, Combobox, HStack, VStack } from "@carbon/react";
 import { msg } from "@lingui/core/macro";
@@ -26,9 +27,10 @@ export const handle: Handle = {
 const QUEUE_LIMIT = 200;
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, {
-    "purchasing.purchaseOrders": "View"
-  });
+  const { api } = await authorize(
+    request,
+    Permissions.Purchasing.PurchaseOrders.View
+  );
   const locationId = new URL(request.url).searchParams.get("location");
   const queue = await api.purchasing.getPurchaseRequisitions({
     locationId,

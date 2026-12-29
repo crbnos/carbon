@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Boolean,
   Hidden,
@@ -136,8 +137,8 @@ const WorkCenterForm = ({
 
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.has({ "resources.workCenters": "Edit" })
-    : !permissions.has({ "resources.workCenters": "Create" });
+    ? !permissions.has(Permissions.Resources.WorkCenters.Edit)
+    : !permissions.has(Permissions.Resources.WorkCenters.Create);
 
   return (
     <ModalDrawerProvider type={type}>

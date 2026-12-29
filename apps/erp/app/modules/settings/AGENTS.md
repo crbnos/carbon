@@ -32,7 +32,7 @@ cd apps/erp && pnpm exec vitest list app/modules/settings
 - A base-currency change: `getBaseCurrencyChange` (`settings.server.ts`), `updateCompanyWithBaseCurrencyChange` (`settings.service.ts`).
 - A planning week start change: `setPlanningWeekStartDay` (`settings.service.ts`), in `updatePlanningSettings`'s transaction. It moves the demand projections, the open and dismissed planning actions and the Firm planned orders to the new weeks and deletes MRP's actuals on the old ones; MRP then runs.
 - A new company and what it is seeded with: `createCompany` (`settings.server.ts`), `seedCompany` (`settings.service.ts`).
-- Custom field values on any record: `setRecordCustomFields` (`settings.server.ts`).
+- Properties panel edits use `setRecordCustomFields` (`settings.server.ts`). Forms use `setCustomFields` (`apps/erp/app/utils/form.ts`). Edits merge changed keys via `apply_custom_field_patch` for PostgREST or `customFieldsPlugin` for Kysely.
 - The language and formats documents print with: `updateCompanyFormats` (`settings.server.ts`), read by `getCompanyFormats` (`@carbon/lib/document-edit.server`).
 - A template preview from a real record: `buildPreviewProps` (`document-edit.pdf.tsx`), which reads the type's `preview` in `DOCUMENT_EDIT_PRINTERS`.
 - Backups: `exportCompanyBackup`, `startCompanyRestore` (`settings.service.ts`).
@@ -83,4 +83,3 @@ pnpm exec turbo run typecheck --filter=erp
 - Backups: `packages/jobs/src/backups/AGENTS.md`
 - Printing: `packages/printing/docs/printing-system.md`
 - Audit log: `.claude/rules/audit-log-system.md`
-- Base currency: `.ai/specs/implemented/2026-11-21-base-currency-change.md`

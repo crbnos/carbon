@@ -28,9 +28,12 @@ import {
 } from "~/components/Form";
 import { Confirm } from "~/components/Modals";
 import { useCurrencyDecimals, usePermissions, useUser } from "~/hooks";
+import {
+  itemCostingMethods,
+  itemCostValidator
+} from "~/modules/items/items.models";
 import { useItems } from "~/stores/items";
 import { path } from "~/utils/path";
-import { itemCostingMethods, itemCostValidator } from "../../items.models";
 
 type ItemCostingFormProps = {
   initialValues: z.infer<typeof itemCostValidator>;
@@ -93,7 +96,7 @@ const ItemCostingForm = ({ initialValues }: ItemCostingFormProps) => {
             />
 
             {/* <Boolean name="costIsAdjusted" label={t`Cost Is Adjusted`} /> */}
-            <CustomFormFields table="partCost" />
+            <CustomFormFields table="itemCost" />
           </div>
         </CardContent>
         <CardFooter>

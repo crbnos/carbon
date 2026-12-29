@@ -61,9 +61,10 @@ No skill runs the whole pipeline: call each phase. The two stops are real: `/spe
 - Workflow skills announce themselves at start ("Using the {name} skill — …") so the human always knows which playbook is running.
 - Typecheck is always scoped: `pnpm exec turbo run typecheck --filter=<pkg>`. Whole-repo typecheck OOMs — no skill may prescribe it.
 - `pnpm run generate:types` after any migration, before typechecking.
-- Every file a skill writes under `.ai/research/`, `.ai/specs/`, `.ai/plans/` or `.ai/runs/`, and its hand-off message, is written in STE-80 from the first draft and passes the STE-80 review pass. The human never checks the style. The skill rewrites subagent results in STE-80 before they go into a file, and repeats the review pass after every merge (`.claude/rules/writing-ste.md` → Enforcement).
+- `.ai/` is git-ignored: what a skill writes there stays on this machine. Copy what a reviewer needs into the PR body before the PR is ready.
+- Every research note, spec, plan and run log a skill writes under `.ai/`, and its hand-off message, is written in STE-80 from the first draft and passes the STE-80 review pass. The human never checks the style. The skill rewrites subagent results in STE-80 before they go into a file, and repeats the review pass after every merge (`.claude/rules/writing-ste.md` → Enforcement).
 - Commits only through `/check-and-commit` (explicit file staging, conventional messages); push only when the branch tracks a remote or the user asked.
-- Ephemeral output (screenshots, debug logs) goes to gitignored `.ai/scratch/`, never into tracked trees.
+- Ephemeral output (screenshots, debug logs) goes to `.ai/scratch/`, never into tracked trees.
 - A skill linked by pnpm (a symlink into `node_modules`) is never edited here: change its commit in `.claude/package.json` and its approval in `pnpm-workspace.yaml`, then read the new text before you approve it. It is absent until `pnpm install` has run.
 
 ## Attribution

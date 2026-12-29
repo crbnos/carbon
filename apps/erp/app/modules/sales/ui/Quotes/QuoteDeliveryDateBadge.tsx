@@ -13,7 +13,7 @@ import { formatDate } from "@carbon/utils/date";
 import { Trans } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import { LuCalendarCheck, LuCalendarX } from "react-icons/lu";
-import { DeliveryDateReason } from "../SalesOrder/DeliveryDateReason";
+import { DeliveryDateReason } from "~/modules/sales/ui/SalesOrder/DeliveryDateReason";
 import type { useQuoteDeliveryDateCheck } from "./useQuoteDeliveryDateCheck";
 
 type QuoteDeliveryCheck = ReturnType<

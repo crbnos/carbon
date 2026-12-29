@@ -6,6 +6,7 @@ import { dataOrThrow } from "@carbon/api/carbon.server";
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { RecordOutlet } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
@@ -38,9 +39,10 @@ export const meta: MetaFunction<typeof loader> = ({ data }) =>
  * only for the update permission and the Draft-only lock on a direct URL.
  */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, companyGroupId, api } = await authorize(request, {
-    "invoicing.reimbursements": "View"
-  });
+  const { client, companyId, companyGroupId, api } = await authorize(
+    request,
+    Permissions.Invoicing.Reimbursements.View
+  );
 
   const { reimbursementId } = params;
   if (!reimbursementId) throw new Error("Could not find reimbursementId");

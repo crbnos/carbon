@@ -170,11 +170,11 @@ export function resolveTimeline(
         timing:
           start && startDate && gateDate
             ? `${formatDate(startDate)} – ${formatDate(gateDate)}`
-            : weeksOverridden
-              ? i18n._(
-                  msg`Weeks ${Math.round(startWeek) + 1} to ${Math.round(endWeek)}`
-                )
-              : i18n._(s.timing),
+            : i18n._(
+                weeksOverridden
+                  ? msg`Weeks ${Math.round(startWeek) + 1} to ${Math.round(endWeek)}`
+                  : s.timing
+              ),
         gateDate,
         gateDateKey: gateDateKey(s.key),
         gateDateValue: overrideValue

@@ -4,6 +4,7 @@
 
 import { dataOrThrow } from "@carbon/api/carbon.server";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { round } from "@carbon/database/precision";
 import { Combobox, cn, DatePicker, HStack, VStack } from "@carbon/react";
 import { datetime } from "@carbon/utils/datetime";
@@ -41,9 +42,10 @@ function parseDateParam(raw: string | null): string | null {
 }
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { api, client, companyId } = await authorize(request, {
-    "accounting.taxLiability": "View"
-  });
+  const { api, client, companyId } = await authorize(
+    request,
+    Permissions.Accounting.TaxLiability.View
+  );
 
   const url = new URL(request.url);
   // Default: quarter to date in the company's calendar.

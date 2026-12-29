@@ -44,9 +44,12 @@ import type { z } from "zod";
 import Money from "~/components/Money";
 import { useUser } from "~/hooks";
 import { useCurrencyFormatter } from "~/hooks/useCurrencyFormatter";
+import type { selectedLineSchema } from "~/modules/purchasing/purchasing.models";
+import type {
+  SupplierQuoteLine,
+  SupplierQuoteLinePrice
+} from "~/modules/purchasing/types";
 import { getPrivateUrl, path } from "~/utils/path";
-import type { selectedLineSchema } from "../../purchasing.models";
-import type { SupplierQuoteLine, SupplierQuoteLinePrice } from "../../types";
 
 type SelectedLine = z.infer<typeof selectedLineSchema>;
 

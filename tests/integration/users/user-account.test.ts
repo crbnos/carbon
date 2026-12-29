@@ -8,6 +8,7 @@
 import { clientRefusing } from "@tests/helpers/callers";
 import { type Company, seedBatch } from "@tests/helpers/company";
 import { testId } from "@tests/helpers/database";
+import { needsAccess } from "@tests/helpers/page-claims";
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
 import { DataType } from "~/modules/shared/types";
@@ -143,6 +144,8 @@ describe("an attribute's value", () => {
       .select(["userId", "valueText"])
       .where("userAttributeId", "=", userAttributeId)
       .execute();
+  // A refusal names the page that would admit the change.
+  const NEEDS_ATTRIBUTES_EDIT = needsAccess("people.attributes", "Edit");
   const value = (userAttributeId: string, userId: string) => ({
     userAttributeId,
     userId,
@@ -168,7 +171,10 @@ describe("an attribute's value", () => {
         as.employee(held, { userId }),
         value(id, other)
       );
-      expect(refused).toBeRefused({ category: "forbidden" });
+      expect(refused).toBeRefused({
+        category: "forbidden",
+        reason: NEEDS_ATTRIBUTES_EDIT
+      });
     }
     expect(await valuesOf(company, id)).toEqual([]);
 
@@ -220,7 +226,10 @@ describe("an attribute's value", () => {
       })
     ];
     for (const result of results) {
-      expect(result).toBeRefused({ category: "forbidden" });
+      expect(result).toBeRefused({
+        category: "forbidden",
+        reason: NEEDS_ATTRIBUTES_EDIT
+      });
     }
     expect(await valuesOf(company, managed)).toEqual([
       { userId, valueText: "Kept" }

@@ -3,7 +3,6 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 // The MES side of a service job: the Service queue, the job page, the clock.
-// Spec: `.ai/specs/implemented/2026-10-22-service-jobs-and-returns.md` (MES, phase 2).
 
 import type { Database, Json } from "@carbon/database";
 import { getCompanyTimeZone } from "@carbon/database";
@@ -500,7 +499,8 @@ export async function updateServiceJobFields(
 /**
  * Posts the job's time cost in the ERP (`post-service-job`, `post-time`): it
  * reconciles every closed entry's journal with its hours. Idempotent, so call
- * it after any write to the job's time.
+ * it after any write to the job's time. Callers pass the service role: it
+ * follows a write the request already made, which a refusal would orphan.
  */
 export async function postServiceJobTime(
   client: Client,

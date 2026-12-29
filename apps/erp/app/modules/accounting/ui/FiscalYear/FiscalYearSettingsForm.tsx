@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { TermId } from "@carbon/content/glossary";
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import {
   Button,
@@ -16,9 +17,9 @@ import { useMemo } from "react";
 import type { z } from "zod";
 import { Select, Submit } from "~/components/Form";
 import { usePermissions } from "~/hooks";
+import { fiscalYearSettingsValidator } from "~/modules/accounting/accounting.models";
 import { months } from "~/modules/shared/shared.models";
 import { path } from "~/utils/path";
-import { fiscalYearSettingsValidator } from "../../accounting.models";
 
 type FiscalYearSettingsField = {
   name: string;
@@ -43,7 +44,7 @@ const FiscalYearSettingsForm = ({
   const onClose = () => closeRoute();
 
   const isDisabled =
-    !permissions.has({ "accounting.fiscalYear": "Edit" }) ||
+    !permissions.has(Permissions.Accounting.FiscalYear.Edit) ||
     !permissions.is("employee");
 
   const fields: FiscalYearSettingsField[] = useMemo(

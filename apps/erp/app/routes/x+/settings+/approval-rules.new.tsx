@@ -6,8 +6,11 @@ import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import {
   type ApprovalDocumentType,
+  adminApprovedDocumentTypes,
+  approvalDocumentType,
   approvalRuleValidator
 } from "@carbon/ee/approvals";
 import { upsertApprovalRule } from "@carbon/ee/approvals.server";
@@ -21,13 +24,13 @@ import { ApprovalRuleForm } from "~/modules/settings/ui";
 import { path } from "~/utils/path";
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    "settings.approvalRules": "View"
-  });
+  const { companyId } = await authorize(
+    request,
+    Permissions.Settings.ApprovalRules.View
+  );
 
   await requireFeature({
     request,
-    client,
     companyId,
     redirectTo: path.to.settings,
     feature: "APPROVAL_RULES"
@@ -35,13 +38,11 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
   const url = new URL(request.url);
   const typeParam = url.searchParams.get("type");
+  // Admin-approved types take no rule.
   const documentType: ApprovalDocumentType | null =
-    typeParam === "purchaseOrder" ||
-    typeParam === "qualityDocument" ||
-    typeParam === "supplier" ||
-    typeParam === "changeOrder"
-      ? typeParam
-      : null;
+    approvalDocumentType.find(
+      (type) => type === typeParam && !adminApprovedDocumentTypes.includes(type)
+    ) ?? null;
 
   return {
     rule: null,
@@ -52,13 +53,13 @@ export async function loader({ request }: LoaderFunctionArgs) {
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
 
-  const { client, companyId, userId } = await authorize(request, {
-    "settings.approvalRules": "Edit"
-  });
+  const { companyId, userId } = await authorize(
+    request,
+    Permissions.Settings.ApprovalRules.Edit
+  );
 
   await requireFeature({
     request,
-    client,
     companyId,
     redirectTo: path.to.settings,
     feature: "APPROVAL_RULES"

@@ -10,8 +10,8 @@ import {
   hasYearEndClose,
   type TrialBalanceAccount,
   type TrialBalanceRow
-} from "../../accounting.utils";
-import type { ChartPeriodSeries } from "../../types";
+} from "~/modules/accounting/accounting.utils";
+import type { ChartPeriodSeries } from "~/modules/accounting/types";
 import { computeExecutivePnl, type ExecutivePnlRowKey } from "./executivePnl";
 import { accountsToFlatTree, filterAccounts } from "./reportTree";
 

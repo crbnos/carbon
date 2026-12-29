@@ -11,7 +11,10 @@ export const SAMPLE_TRACKING_LABEL = {
       quantity: 1,
       number: "04/06/2026",
       trackedEntityId: "trk_demo_0042",
-      trackingType: "Serial"
+      trackingType: "Serial",
+      expirationDate: "2027-01-10",
+      shelfLifeType: "Fixed Shelf Life",
+      customFields: { demofield01: "Keep dry" }
     }
   ],
   labelSize: {

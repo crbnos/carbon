@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { EntitlementError } from "@carbon/ee/entitlements.server";
+import { EntitlementError } from "@carbon/errors";
 import { testContext } from "@tests/helpers/test-context";
 import { describe, expect, it } from "vitest";
 import {
@@ -88,7 +88,12 @@ describe("a contract line write's refusal", () => {
 describe("a sales rule write", () => {
   it("turns only the entitlement throw into a refusal", () => {
     expect(
-      salesRulesEntitlementRefusal(ctx, new EntitlementError("SALES_RULES"))
+      salesRulesEntitlementRefusal(
+        ctx,
+        new EntitlementError({
+          message: "SALES_RULES requires an upgraded plan"
+        })
+      )
     ).toMatchObject({ category: "entitlement" });
     const failure = new Error("connection reset");
     expect(() => salesRulesEntitlementRefusal(ctx, failure)).toThrow(failure);

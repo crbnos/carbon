@@ -6,10 +6,10 @@ import { Card, CardContent, CardHeader, CardTitle, cn } from "@carbon/react";
 import { Trans } from "@lingui/react/macro";
 import { Link } from "react-router";
 import { Enumerable } from "~/components/Enumerable";
+import { isChangeNoticeLocked } from "~/modules/items/items.models";
+import type { ChangeNoticeForItem } from "~/modules/items/items.service";
 import type { ListItem } from "~/types";
 import { path } from "~/utils/path";
-import { isChangeNoticeLocked } from "../../items.models";
-import type { ChangeNoticeForItem } from "../../items.service";
 import ChangeNoticeStatus from "./ChangeNoticeStatus";
 
 type ItemChangeNoticesProps = {

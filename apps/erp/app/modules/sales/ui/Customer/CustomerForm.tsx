@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -39,10 +40,10 @@ import {
 } from "~/components/Form";
 import { useTaxCodes } from "~/components/Form/TaxCode";
 import { useCompanySettings, usePermissions } from "~/hooks";
+import { customerValidator } from "~/modules/sales/sales.models";
+import type { Customer } from "~/modules/sales/types";
 import { upsertIntoListStore, useCustomers } from "~/stores";
 import { path } from "~/utils/path";
-import { customerValidator } from "../../sales.models";
-import type { Customer } from "../../types";
 
 type CustomerFormProps = {
   initialValues: z.infer<typeof customerValidator>;
@@ -106,8 +107,8 @@ const CustomerForm = ({
 
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.has({ "sales.customers": "Edit" })
-    : !permissions.has({ "sales.customers": "Create" });
+    ? !permissions.has(Permissions.Sales.Customers.Edit)
+    : !permissions.has(Permissions.Sales.Customers.Create);
 
   const Wrapper = type === "card" ? "div" : Fragment;
 

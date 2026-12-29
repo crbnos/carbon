@@ -5,6 +5,7 @@
 import { respond } from "@carbon/api/carbon.server";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import { msg } from "@lingui/core/macro";
@@ -26,9 +27,10 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId, userId } = await authorize(request, {
-    "service.jobs": "Create"
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.Service.Jobs.Create
+  );
 
   const searchParams = new URL(request.url).searchParams;
 
@@ -59,7 +61,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
 export async function action(args: ActionFunctionArgs) {
   const input = await validator(serviceJobValidator).request(args);
   if ("invalid" in input) return input.invalid;
-  const { api } = await authorize(args.request, { "service.jobs": "Create" });
+  const { api } = await authorize(
+    args.request,
+    Permissions.Service.Jobs.Create
+  );
   const result = await api.service.createServiceJob(input.data);
   return respond(args.request, result).redirect(
     result.data ? path.to.serviceJob(result.data.id) : path.to.serviceJobs,

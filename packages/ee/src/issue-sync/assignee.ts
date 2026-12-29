@@ -3,7 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 /**
- * The Carbon assignee an inbound issue implies (spec Q8, Q9).
+ * The Carbon assignee an inbound issue implies.
  * - `undefined`: leave the Carbon assignee unchanged.
  * - `null`: clear it (the issue is unassigned).
  * - a user id: set it.

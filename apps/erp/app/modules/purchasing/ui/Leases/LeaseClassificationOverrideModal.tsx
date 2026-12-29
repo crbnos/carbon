@@ -18,8 +18,8 @@ import {
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useFetcher } from "react-router";
 import { Select, Submit, TextArea } from "~/components/Form";
+import { leaseClassificationValidator } from "~/modules/purchasing/purchasing.models";
 import { path } from "~/utils/path";
-import { leaseClassificationValidator } from "../../purchasing.models";
 import { useLesseeClassificationLabel } from "./LesseeClassificationBadge";
 import type { LeaseLine, LesseeClassificationType } from "./types";
 

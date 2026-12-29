@@ -74,8 +74,6 @@ export function sendsProviderNoTax(
  *   net × the provider rate, so a code mapped to a rate with a different
  *   percentage is caught before the push, not on the VAT return.
  * - When the line's account class is known, the rate must apply to it.
- *
- * See .ai/specs/2026-10-16-multi-jurisdiction-tax.md (grills 8 and 9).
  */
 export function resolveProviderTaxRate(args: {
   documentId: string;

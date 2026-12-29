@@ -5,6 +5,7 @@
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
@@ -25,9 +26,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
   const { orderId } = params;
   if (!orderId) throw new Error("Could not find orderId");
 
-  const { client: viewClient } = await authorize(request, {
-    "sales.salesOrders": "View"
-  });
+  const { client: viewClient } = await authorize(
+    request,
+    Permissions.Sales.SalesOrders.View
+  );
 
   const salesOrder = await getSalesOrder(viewClient, orderId);
   await requireUnlocked({
@@ -37,9 +39,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
     message: "Cannot modify a locked sales order. Reopen it first."
   });
 
-  const { client, userId } = await authorize(request, {
-    "sales.salesOrders": "Edit"
-  });
+  const { client, userId } = await authorize(
+    request,
+    Permissions.Sales.SalesOrders.Edit
+  );
 
   const formData = await request.formData();
   const validation = await validator(salesOrderPaymentValidator).validate(

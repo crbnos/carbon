@@ -22,9 +22,6 @@ import {
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
 
-/** The check reads no plan row in Enterprise; it has no use for a client. */
-const noClient = {} as never;
-
 /** Cost charged to one project's element: an open PO line, a pegged share of a
  *  planning group's PO line, and posted labor. */
 async function addCost(
@@ -292,7 +289,7 @@ async function budgetFixture(db: Db) {
         excludePurchaseOrderLineIds?: string[];
       } = {}
     ) =>
-      checkBudgetAvailability(f.db, noClient, {
+      checkBudgetAvailability(f.db, {
         companyId: f.companyId,
         source,
         charges: [
@@ -510,7 +507,7 @@ describe("buildAcwpExport", () => {
         companyId = f.companyId,
         accountingPeriodId = `${f.prefix}-period`
       ) =>
-        buildAcwpExport(f.db, noClient, {
+        buildAcwpExport(f.db, {
           companyId,
           accountingPeriodId,
           projectId: f.projectId

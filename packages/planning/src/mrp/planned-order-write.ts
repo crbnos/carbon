@@ -2,8 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// MRP v2 Phase 2a: the diff-write of `plannedOrder` in the MRP write phase
-// (spec §2a.6). A Planned row is MRP's; it keeps its id while its natural key
+// MRP v2 Phase 2a: the diff-write of `plannedOrder` in the MRP write phase.
+// A Planned row is MRP's; it keeps its id while its natural key
 // stays, and is written only when a value changed. Firm and Converted rows
 // are a person's or a document's, and are never touched.
 
@@ -346,14 +346,14 @@ function changed(row: StoredPlannedOrder, order: GeneratedPlannedOrder) {
 }
 
 /**
- * The diff of one run (spec §2a.6), pure.
+ * The diff of one run, pure.
  *
  * 1. A generated order that matches a Planned row on the natural key
  *    updates the row, only when a value changed. The id stays.
  * 2. A generated order that matches no row is inserted.
  * 3. A Planned row that matches no generated order is deleted, unless it is
  *    held (inside the time fence): a held row keeps its values and gets a
- *    Cancel action instead (§2a.4 rule 3).
+ *    Cancel action instead.
  *
  * `existing` holds Planned rows only, so Firm and Converted rows are never
  * matched, updated or deleted. A held row is never matched either: its

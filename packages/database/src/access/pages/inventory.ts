@@ -49,7 +49,7 @@ export const PAGES = [
     label: "Receipts",
     maxLevel: "Full",
     tables: ["receipt", "receiptLine", "receiptFixedAssetLine"],
-    readers: ["purchaseOrder", "batchProperty"],
+    readers: ["purchaseOrder", "batchProperty", "supplier", "customer"],
     paths: ["/x/inventory/receipts", "/x/receipt/"]
   },
   {
@@ -57,7 +57,7 @@ export const PAGES = [
     label: "Shipments",
     maxLevel: "Full",
     tables: ["shipment", "shipmentLine", "shipmentFixedAssetLine"],
-    readers: ["salesOrder", "fulfillment"],
+    readers: ["salesOrder", "fulfillment", "customer", "supplier"],
     alsoWrittenBy: { shipmentLine: ["sales.salesOrders"] },
     paths: ["/x/inventory/shipments", "/x/shipment/"]
   },

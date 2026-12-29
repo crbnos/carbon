@@ -19,9 +19,9 @@ import { Trans } from "@lingui/react/macro";
 import { type ReactNode, useState } from "react";
 import { LuRefreshCcw } from "react-icons/lu";
 import { useCurrencyFormatter } from "~/hooks/useCurrencyFormatter";
-import { repricedUnitPrice } from "../../sales.utils";
-import type { QuoteLinePriceTrace } from "../../types";
-import { PriceTraceTable } from "../Pricing/PriceTraceModal";
+import { repricedUnitPrice } from "~/modules/sales/sales.utils";
+import type { QuoteLinePriceTrace } from "~/modules/sales/types";
+import { PriceTraceTable } from "~/modules/sales/ui/Pricing/PriceTraceModal";
 
 function repricedTo(price: QuoteLinePriceTrace, precision: number) {
   return repricedUnitPrice(price.currentTrace, price.unitPrice, precision);

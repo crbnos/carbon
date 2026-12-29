@@ -8,7 +8,7 @@ import {
   parseDate,
   toCalendarDateTime
 } from "@internationalized/date";
-import { hasRecordPicker } from "./recordPickerEntities";
+import { canPickRecord } from "./recordPickerEntities";
 
 /** Which control a value field renders. */
 export type ControlKind = "inline" | "chip" | "pick" | "literal";
@@ -29,7 +29,7 @@ export function isWritableList(type: ValueType): boolean {
  * an earlier step. */
 function variableOnly(type: ValueType): boolean {
   if (type.kind === "list") return !isWritableList(type);
-  return type.kind === "entity" && !hasRecordPicker(type.of);
+  return type.kind === "entity" && !canPickRecord(type.of);
 }
 
 /**
@@ -54,6 +54,15 @@ export function pickControl(
   if (value?.kind === "ref" || value?.kind === "item") return "chip";
   if (variableOnly(type)) return "pick";
   return "literal";
+}
+
+/** An empty picker still holds its saved value until the author removes it. */
+export function canClearUnavailableOption(input: {
+  value: ValueOrRef | undefined;
+  required?: boolean;
+  isReadOnly?: boolean;
+}): boolean {
+  return input.value !== undefined && !input.required && !input.isReadOnly;
 }
 
 const BARE_DATE = /^\d{4}-\d{2}-\d{2}$/;

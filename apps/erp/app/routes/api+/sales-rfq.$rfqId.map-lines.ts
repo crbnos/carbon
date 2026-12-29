@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { z } from "zod";
@@ -11,9 +12,10 @@ import { resolveItemIdFromExtractedText } from "~/modules/items/items.service";
 import { mapSalesRfqLines } from "~/modules/sales/sales.server";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    "sales.rfqs": "View"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Sales.Rfqs.View
+  );
 
   const { rfqId } = params;
   if (!rfqId) throw new Error("rfqId required");

@@ -42,15 +42,15 @@ import {
   useRouteData,
   useUser
 } from "~/hooks";
-import { getPrivateUrl, path } from "~/utils/path";
-import { isQuoteLocked } from "../../sales.models";
+import { isQuoteLocked } from "~/modules/sales/sales.models";
 import type {
   Quotation,
   QuotationLine,
   QuotationPrice,
   QuotationShipment,
   SalesOrderLine
-} from "../../types";
+} from "~/modules/sales/types";
+import { getPrivateUrl, path } from "~/utils/path";
 import {
   deselectedLine,
   type SelectedLine,

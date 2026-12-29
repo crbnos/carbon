@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import {
   Button,
@@ -19,7 +20,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useFetcher } from "react-router";
 import { Combobox, Submit } from "~/components/Form";
 import { usePermissions } from "~/hooks";
-import { fixedAssetAttachJobValidator } from "../../accounting.models";
+import { fixedAssetAttachJobValidator } from "~/modules/accounting/accounting.models";
 
 type FixedAssetAttachJobFormProps = {
   jobs: { value: string; label: string; helper?: string }[];
@@ -73,7 +74,7 @@ const FixedAssetAttachJobForm = ({
               <HStack>
                 <Submit
                   isDisabled={
-                    !permissions.has({ "accounting.assets": "Create" })
+                    !permissions.has(Permissions.Accounting.Assets.Create)
                   }
                 >
                   <Trans>Attach</Trans>

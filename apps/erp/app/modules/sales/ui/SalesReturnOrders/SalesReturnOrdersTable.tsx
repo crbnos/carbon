@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
@@ -35,9 +36,9 @@ import { ConfirmDelete } from "~/components/Modals";
 import type { InfiniteOptions } from "~/components/Table";
 import { useDateFormatter, usePermissions } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
+import { salesReturnOrderStatusType } from "~/modules/sales/sales.models";
 import { useCustomers, usePeople } from "~/stores";
 import { path } from "~/utils/path";
-import { salesReturnOrderStatusType } from "../../sales.models";
 import SalesReturnOrderStatus from "./SalesReturnOrderStatus";
 import type { SalesReturnOrderListItem } from "./types";
 
@@ -202,7 +203,7 @@ const SalesReturnOrdersTable = memo(
         <>
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.edit}
-            disabled={!permissions.has({ "sales.returns": "View" })}
+            disabled={!permissions.has(Permissions.Sales.Returns.View)}
             onClick={() => {
               navigate(path.to.salesReturnOrderDetails(row.id!));
             }}
@@ -212,7 +213,7 @@ const SalesReturnOrdersTable = memo(
           </MenuItem>
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
-            disabled={!permissions.has({ "sales.returns": "Full" })}
+            disabled={!permissions.has(Permissions.Sales.Returns.Full)}
             destructive
             onClick={() => {
               setSelectedSalesReturnOrder(row);
@@ -237,7 +238,7 @@ const SalesReturnOrdersTable = memo(
             left: ["salesReturnOrderId"]
           }}
           primaryAction={
-            permissions.has({ "sales.returns": "Create" }) && (
+            permissions.has(Permissions.Sales.Returns.Create) && (
               <New label={t`RMA`} to={path.to.newSalesReturnOrder} />
             )
           }

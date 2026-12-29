@@ -21,6 +21,15 @@ export class Shipment extends TestRecord<{ id: string }> {
     await this.ui.dialog("shipment.post").submit();
   }
 
+  /** Posts a sales order shipment as shipped on `date` (`YYYY-MM-DD`). */
+  async postShippedOn(date: string) {
+    const { ui } = this;
+    await this.app.goto(this.page);
+    await ui.action("shipment.post").tap();
+    await ui.dialog("shipment.post").type("Shipped on", date);
+    await ui.dialog("shipment.post").submit();
+  }
+
   /** Posts a contract's delivery, which asks the day it was delivered:
    *  today, as it opens. */
   async postDelivery() {
@@ -55,6 +64,22 @@ export class Shipment extends TestRecord<{ id: string }> {
       expect(file.type).toContain("application/pdf");
       const printed = pdfText(file.body);
       for (const text of texts) expect(printed).toContain(text);
+    },
+    /** Its post dialog says `warning` for a sales order shipment dated
+     *  `flagged`, and drops it for one dated `clear`. */
+    warnsForShipDate: async (
+      flagged: string,
+      clear: string,
+      warning: string
+    ) => {
+      const { ui } = this;
+      await this.app.goto(this.page);
+      await ui.action("shipment.post").tap();
+      const dialog = ui.dialog("shipment.post");
+      await dialog.type("Shipped on", flagged);
+      await dialog.sees(warning);
+      await dialog.type("Shipped on", clear);
+      await dialog.lacks(warning);
     },
     /** Its post stops on a warning that says these. */
     warnsOnPost: async (...texts: (string | RegExp)[]) => {

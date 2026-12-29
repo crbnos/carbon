@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   keepRoutesParamOutOfPageUrl,
   redirect,
+  redirectBeforeLoaders,
   redirectExternal,
   safePath
 } from "./redirect";
@@ -55,6 +56,53 @@ describe("redirect", () => {
   it("leaves a query without _routes as it was written", () => {
     const to = "/x/a?filter=a:b&index&redirectTo=%2Fx%3F_routes%3Droot";
     expect(location(redirect(to))).toBe(to);
+  });
+});
+
+// Which throws the middleware keeps. A redirect, a POST, and a refusal under a
+// real router (React Router's own `data()`) are tested where routes use it:
+// `apps/erp/app/utils/redirect-before-loaders.test.ts`.
+describe("redirectBeforeLoaders", () => {
+  const LOADERS_RAN = "loaders ran";
+  /** What the middleware ends in: its answer, what it threw, or LOADERS_RAN. */
+  const run = (loader: () => unknown) =>
+    redirectBeforeLoaders(loader)(
+      { request: new Request("https://mes/x") },
+      async () => LOADERS_RAN
+    ).catch((thrown: unknown) => thrown);
+  const throwing = (value: unknown) => () => {
+    throw value;
+  };
+  // A stand-in for what `data(body, { status })` throws: this package does
+  // not depend on React Router. That ERP test throws the real one.
+  const dataWithStatus = (status: number) => ({
+    type: "DataWithResponseInit",
+    data: { message: "Pin in to continue." },
+    init: { status }
+  });
+
+  // Thrown from middleware no loader runs, so the parents' error boundaries
+  // have no data: the MES shell could not show its PIN pad.
+  it.each([
+    ["a 403 Response", throwing(new Response("Forbidden", { status: 403 }))],
+    ["a 401 Response", throwing(new Response(null, { status: 401 }))],
+    ["a 403 from data()", throwing(dataWithStatus(403))]
+  ])("leaves %s to the loaders", async (_label, loader) => {
+    expect(await run(loader)).toBe(LOADERS_RAN);
+  });
+
+  // A loader that writes on GET may fail after its write: the loader phase
+  // would run it, and write, again.
+  it.each([
+    ["an error", new Error("post failed")],
+    ["a 500 Response", new Response(null, { status: 500 })],
+    ["a 500 from data()", dataWithStatus(500)]
+  ])("throws %s from middleware", async (_label, thrown) => {
+    expect(await run(throwing(thrown))).toBe(thrown);
+  });
+
+  it("runs the loaders when the loader returns no redirect", async () => {
+    expect(await run(() => null)).toBe(LOADERS_RAN);
   });
 });
 

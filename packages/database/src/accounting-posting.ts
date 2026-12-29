@@ -2,8 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// The journal statuses each kind of reader may read
-// (.ai/specs/implemented/2026-10-08-accounting-cutover.md section 2). A Provisional
+// The journal statuses each kind of reader may read. A Provisional
 // journal counts nowhere until the accounting cutover; a Superseded one never
 // counts again.
 

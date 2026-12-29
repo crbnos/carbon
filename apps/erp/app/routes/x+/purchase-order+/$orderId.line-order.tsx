@@ -5,6 +5,7 @@
 import { assertIsPost, error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 import { updatePurchaseOrderLineOrder } from "~/modules/purchasing/purchasing.service";
@@ -13,9 +14,10 @@ import { getDatabaseClient } from "~/services/database.server";
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId, userId } = await authorize(request, {
-    "purchasing.purchaseOrders": "Edit"
-  });
+  const { companyId, userId } = await authorize(
+    request,
+    Permissions.Purchasing.PurchaseOrders.Edit
+  );
 
   if (!params.orderId) throw new Error("Could not find orderId");
 

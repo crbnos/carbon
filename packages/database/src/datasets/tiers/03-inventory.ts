@@ -153,6 +153,16 @@ export async function runTier3(ctx: Ctx): Promise<void> {
       mode: "Fixed Duration",
       days: shelfLife.days
     });
+    if (shelfLife.storageType) {
+      await insertRow(ctx, "itemStorage", {
+        itemId: itemRef.id,
+        storageTypeId: need(
+          ctx.refs.misc,
+          `storagetype:${shelfLife.storageType}`,
+          "storage type"
+        )
+      });
+    }
   }
 
   ctx.log("kanban cards");

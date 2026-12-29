@@ -8,7 +8,7 @@ import type { EdgeProps } from "@xyflow/react";
 import { EdgeLabelRenderer, getBezierPath, useStore } from "@xyflow/react";
 import { memo, useEffect, useState } from "react";
 import { LuX } from "react-icons/lu";
-import { useBuilderStore } from "../context";
+import { useBuilderStore } from "~/modules/workflows/ui/Builder/context";
 
 function WorkflowEdgeImpl({
   id,

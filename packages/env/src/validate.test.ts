@@ -33,6 +33,44 @@ describe("validateEnv", () => {
     expect(text).toMatch(/REDIS_URL\s+Invalid URL/);
   });
 
+  it("warns on a malformed WEBHOOK_ALLOWED_PRIVATE_ADDRESSES entry, without stopping startup", () => {
+    const report = validateEnv({
+      ...base,
+      WEBHOOK_ALLOWED_PRIVATE_ADDRESSES: "10.20.0.0/16, *.plant.local"
+    });
+    expect(report.fatal).toBe(false);
+    expect(formatReport(report)).toMatch(
+      /WEBHOOK_ALLOWED_PRIVATE_ADDRESSES\s+each entry must be an IP address/
+    );
+  });
+
+  it("accepts IPs, CIDR ranges and host names in WEBHOOK_ALLOWED_PRIVATE_ADDRESSES", () => {
+    const report = validateEnv({
+      ...base,
+      WEBHOOK_ALLOWED_PRIVATE_ADDRESSES:
+        "10.20.0.0/16, 192.168.1.50, fd12:3456::/48, mes.plant.local"
+    });
+    expect(report.problems).toEqual([]);
+  });
+
+  it("warns that WEBHOOK_ALLOWED_PRIVATE_ADDRESSES does nothing on Cloud", () => {
+    const report = validateEnv({
+      ...base,
+      CARBON_EDITION: "cloud",
+      WEBHOOK_ALLOWED_PRIVATE_ADDRESSES: "10.20.0.0/16"
+    });
+    expect(report.fatal).toBe(false);
+    expect(report.problems).toEqual([
+      {
+        section: "Ignored",
+        name: "WEBHOOK_ALLOWED_PRIVATE_ADDRESSES",
+        message:
+          "ignored on Cloud: no company may reach the install's private network",
+        level: "warn"
+      }
+    ]);
+  });
+
   it("flags a half-configured feature", () => {
     const report = validateEnv({ ...base, STRIPE_SECRET_KEY: "sk_live_abc" });
     expect(formatReport(report)).toMatch(

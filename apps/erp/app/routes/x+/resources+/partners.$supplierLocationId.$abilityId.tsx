@@ -5,6 +5,7 @@
 import { assertIsPost, error, notFound, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
@@ -16,7 +17,10 @@ import { getCustomFields, setCustomFields } from "~/utils/form";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, { "resources.abilities": "View" });
+  const { api } = await authorize(
+    request,
+    Permissions.Resources.Abilities.View
+  );
 
   const { supplierLocationId, abilityId } = params;
   if (!supplierLocationId) throw notFound("Partner ID was not found");
@@ -41,9 +45,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, userId } = await authorize(request, {
-    "resources.abilities": "Create"
-  });
+  const { client, userId } = await authorize(
+    request,
+    Permissions.Resources.Abilities.Create
+  );
 
   const formData = await request.formData();
   const validation = await validator(partnerValidator).validate(formData);

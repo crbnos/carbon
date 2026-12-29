@@ -6,6 +6,7 @@ import { dataOrThrow } from "@carbon/api/carbon.server";
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import { useRouteDialog } from "@carbon/react";
@@ -31,7 +32,7 @@ export const handle: Handle = {
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { companyId, api } = await authorize(
     request,
-    { "quality.records": "View" },
+    Permissions.Quality.Records.View,
     { bypassRls: true }
   );
 
@@ -71,9 +72,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { api } = await authorize(request, {
-    "quality.records": "Create"
-  });
+  const { api } = await authorize(request, Permissions.Quality.Records.Create);
 
   const formData = await request.formData();
   const validation = await validator(gaugeCalibrationRecordValidator).validate(

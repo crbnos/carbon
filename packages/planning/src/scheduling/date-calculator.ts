@@ -17,7 +17,7 @@ import type { BaseOperation, ScheduledOperation } from "./types.ts";
  * plain per-operation builder — durations computed, `startDate` and
  * `projectedCompletionAt` left null pre-placement (forward-ASAP placement in
  * the work-center selector fills them for EVERY op, pinned included — a pin
- * owns the TARGET, not the placement; spec 2026-08-15 dual dates).
+ * owns the TARGET, not the placement).
  *
  * `dueDate` is the backward need-by target: it starts null and is only seeded
  * from storage for a manually-scheduled (pinned) operation, whose stored value

@@ -78,7 +78,6 @@ pnpm exec turbo run typecheck --filter=@carbon/ee
 
 ## Design records
 
-- `.ai/specs/implemented/2026-08-31-workflow-integration-outputs.md` and the `2026-09-01-*-workflow-piece.md` specs in the same folder
 - Actions: `packages/jobs/src/workflows/docs/workflow-actions.md`
 
 ## Code outside this folder

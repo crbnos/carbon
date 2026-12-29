@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Json } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { DatePicker, InputControlled, ValidatedForm } from "@carbon/form";
 import { toastServiceError, useAction } from "@carbon/query";
 import {
@@ -35,12 +36,12 @@ import {
 } from "~/components/Form";
 import CustomFormInlineFields from "~/components/Form/CustomFormInlineFields";
 import { usePermissions, useRouteData, useUser } from "~/hooks";
+import { isSupplierQuoteLocked } from "~/modules/purchasing/purchasing.models";
+import type { SupplierQuote } from "~/modules/purchasing/types";
 import type { action } from "~/routes/x+/items+/update";
 import type { action as exchangeRateAction } from "~/routes/x+/supplier-quote+/$id.exchange-rate";
 import { path } from "~/utils/path";
 import { copyToClipboard } from "~/utils/string";
-import { isSupplierQuoteLocked } from "../../purchasing.models";
-import type { SupplierQuote } from "../../types";
 
 const SupplierQuoteProperties = () => {
   const { id } = useParams();
@@ -107,7 +108,7 @@ const SupplierQuoteProperties = () => {
       : routeData?.quote?.assignee;
   const permissions = usePermissions();
 
-  const canUpdate = permissions.has({ "purchasing.supplierQuotes": "Edit" });
+  const canUpdate = permissions.has(Permissions.Purchasing.SupplierQuotes.Edit);
   const isLocked = isSupplierQuoteLocked(routeData?.quote?.status);
   const isDisabled = !canUpdate || isLocked;
 

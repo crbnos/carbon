@@ -5,8 +5,8 @@
 import { useLingui } from "@lingui/react/macro";
 import { useParams } from "react-router";
 import { ConfirmDelete } from "~/components/Modals";
+import type { PurchaseInvoiceLine } from "~/modules/invoicing/types";
 import { path } from "~/utils/path";
-import type { PurchaseInvoiceLine } from "../../types";
 
 export default function DeletePurchaseInvoiceLine({
   isOpen = true,

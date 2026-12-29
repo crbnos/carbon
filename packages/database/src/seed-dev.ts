@@ -167,4 +167,4 @@ function planCompany({
   }
 }
 
-main();
+void main();

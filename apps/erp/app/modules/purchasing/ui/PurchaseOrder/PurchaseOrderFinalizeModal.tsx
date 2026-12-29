@@ -26,9 +26,9 @@ import AttachmentsList, {
 } from "~/components/AttachmentsList";
 import { Recipients, SupplierContact } from "~/components/Form";
 import { useIntegrations } from "~/hooks/useIntegrations";
+import { purchaseOrderFinalizeValidator } from "~/modules/purchasing/purchasing.models";
+import type { PurchaseOrder } from "~/modules/purchasing/types";
 import { path } from "~/utils/path";
-import { purchaseOrderFinalizeValidator } from "../../purchasing.models";
-import type { PurchaseOrder } from "../../types";
 
 type PurchaseOrderFinalizeModalProps = {
   purchaseOrder?: PurchaseOrder;

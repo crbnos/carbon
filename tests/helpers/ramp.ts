@@ -10,7 +10,6 @@ import {
   type PostingOutcome,
   registerPostings
 } from "@carbon/api/postings.server";
-import { InternalFailure } from "@carbon/api/refusal";
 import type { Database } from "@carbon/database";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { createMappingService } from "@carbon/ee/accounting";
@@ -21,6 +20,7 @@ import {
   type RampIntegrationMetadata,
   type RampTransaction
 } from "@carbon/ee/ramp.server";
+import { InternalError } from "@carbon/errors";
 import type { RampSyncContext } from "@packages/jobs/src/inngest/functions/integrations/ramp-sync-shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { postings } from "~/modules/postings.server";
@@ -43,7 +43,7 @@ const heard = <T>(
   lostOutcomes.delete(name)
     ? {
         data: null,
-        error: new InternalFailure({ message: "outcome lost after commit" })
+        error: new InternalError({ message: "outcome lost after commit" })
       }
     : outcome;
 

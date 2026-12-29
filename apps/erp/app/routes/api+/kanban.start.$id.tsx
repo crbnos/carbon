@@ -5,12 +5,10 @@
 import { notFound } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import type { Database } from "@carbon/database";
-import { Loading } from "@carbon/react";
+import { redirect, redirectExternal } from "@carbon/utils/redirect";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { Suspense } from "react";
 import type { LoaderFunctionArgs } from "react-router";
-import { Await, useLoaderData } from "react-router";
-import { Redirect } from "~/components/Redirect";
+import { useLoaderData } from "react-router";
 import { getKanban } from "~/modules/inventory/inventory.service";
 import { getActiveJobOperationByJobId } from "~/modules/production/production.service";
 import { path } from "~/utils/path";
@@ -75,24 +73,23 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const { id } = params;
   if (!id) throw notFound("id not found");
 
-  return await handleKanbanStart({ client, companyId, id });
+  const result = await handleKanbanStart({ client, companyId, id });
+  if (result.error !== null) return { error: result.error };
+
+  // A redirect, not a page that sends the browser on: a link opened from
+  // another site still reaches the MES from another site, so the MES asks
+  // before it starts the timer.
+  throw result.data.startsWith("/")
+    ? redirect(result.data)
+    : redirectExternal(result.data);
 }
 
-export default function KanbanRedirectRoute() {
-  const promise = useLoaderData<typeof loader>();
+export default function KanbanStartRoute() {
+  const { error } = useLoaderData<typeof loader>();
 
   return (
     <div className="flex h-screen w-screen items-center justify-center">
-      <Suspense fallback={<Loading className="size-8" isLoading />}>
-        <Await resolve={promise}>
-          {(resolvedPromise) => {
-            if (resolvedPromise.error) {
-              return <div>{resolvedPromise.error}</div>;
-            }
-            return <Redirect path={resolvedPromise?.data ?? ""} />;
-          }}
-        </Await>
-      </Suspense>
+      {error}
     </div>
   );
 }

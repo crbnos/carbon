@@ -20,9 +20,9 @@ import {
 import { EmployeeAvatar, Hyperlink, Table } from "~/components";
 import Money from "~/components/Money";
 import type { InfiniteOptions } from "~/components/Table";
+import { reimbursementStatuses } from "~/modules/invoicing/invoicing.models";
 import { usePeople } from "~/stores";
 import { path } from "~/utils/path";
-import { reimbursementStatuses } from "../../invoicing.models";
 import ReimbursementStatus from "./ReimbursementStatus";
 
 type ReimbursementRow = Database["public"]["Tables"]["reimbursement"]["Row"];

@@ -3,7 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import type { TermId } from "@carbon/content/glossary";
-import { anyOf, type Gate } from "@carbon/database/access";
+import { type Gate, Permissions } from "@carbon/database/access";
 import type { LinksDeclaration, OptionsSource } from "../definition/catalog";
 import { t, type ValueType } from "../definition/types";
 
@@ -76,6 +76,54 @@ export interface IntegrationDeclarationLike extends Omit<
 /** Identity helper, so each entry's shape is checked where it is written. */
 const action = (entry: ActionDeclarationLike) => entry;
 
+function refillAction(
+  label: string,
+  call: string,
+  rateRequired: boolean
+): ActionDeclarationLike {
+  return action({
+    label,
+    permission: Permissions.all(
+      Permissions.Production.Jobs.Edit,
+      Permissions.Inventory.StockTransfers.View
+    ),
+    inputs: {
+      stockTransferId: {
+        type: t.entity("stockTransfer"),
+        required: true,
+        label: "stock transfer",
+        description:
+          "To use the transfer that started the workflow, tab to this field and type an opening brace. Choose Record under the trigger."
+      },
+      jobId: { type: t.entity("job"), required: true, label: "job" },
+      itemId: {
+        type: t.entity("item"),
+        required: true,
+        label: "item",
+        help: "item"
+      },
+      jobOperationId: {
+        type: t.entity("jobOperation"),
+        required: false,
+        label: "operation",
+        description:
+          "Use an operation from an earlier step if the item appears on multiple lines."
+      },
+      rateField: {
+        type: t.string,
+        required: rateRequired,
+        label: "daily rate field",
+        options: { provider: "job.numericFields" },
+        description:
+          "Select a numeric Job custom field. Use a separate field for each material."
+      }
+    },
+    outputs: { record: t.entity("job") },
+    batchable: false,
+    call
+  });
+}
+
 /**
  * Hand-written actions. The `<entity>.update` family is generated from the
  * registry's `write` allowlist instead — see build.ts.
@@ -83,7 +131,7 @@ const action = (entry: ActionDeclarationLike) => entry;
 export const WORKFLOW_ACTIONS = {
   "job.create": action({
     label: "Create a job",
-    permission: { "production.jobs": "Create" },
+    permission: Permissions.Production.Jobs.Create,
     inputs: {
       itemId: {
         type: t.entity("item"),
@@ -109,9 +157,41 @@ export const WORKFLOW_ACTIONS = {
     batchable: true,
     call: "production_insertJob"
   }),
+  "job.issueMaterial": action({
+    label: "Issue material to job",
+    permission: Permissions.Production.Jobs.Edit,
+    inputs: {
+      jobId: { type: t.entity("job"), required: true, label: "job" },
+      itemId: {
+        type: t.entity("item"),
+        required: true,
+        label: "item",
+        help: "item"
+      },
+      quantity: { type: t.number, required: true, label: "quantity" },
+      jobOperationId: {
+        type: t.entity("jobOperation"),
+        required: false,
+        label: "operation"
+      }
+    },
+    outputs: { record: t.entity("job") },
+    batchable: true,
+    call: "production_issueItemToJob"
+  }),
+  "job.consumePreviousBatch": refillAction(
+    "Consume previous batch",
+    "production_consumePreviousBatch",
+    false
+  ),
+  "job.recalculateConsumptionRate": refillAction(
+    "Recalculate consumption rate",
+    "production_recalculateConsumptionRate",
+    true
+  ),
   "nonConformance.create": action({
     label: "Create an issue",
-    permission: { "quality.issues": "Create" },
+    permission: Permissions.Quality.Issues.Create,
     // `locationId`, `nonConformanceTypeId` and `source` are NOT NULL on the table with no
     // default, so they are required here however optional they look on the issue form.
     inputs: {
@@ -139,7 +219,7 @@ export const WORKFLOW_ACTIONS = {
   }),
   "purchaseOrder.create": action({
     label: "Create a purchase order",
-    permission: { "purchasing.purchaseOrders": "Create" },
+    permission: Permissions.Purchasing.PurchaseOrders.Create,
     inputs: {
       supplierId: {
         type: t.entity("supplier"),
@@ -160,7 +240,7 @@ export const WORKFLOW_ACTIONS = {
   }),
   "salesOrder.create": action({
     label: "Create a sales order",
-    permission: { "sales.salesOrders": "Create" },
+    permission: Permissions.Sales.SalesOrders.Create,
     inputs: {
       customerId: {
         type: t.entity("customer"),
@@ -182,7 +262,10 @@ export const WORKFLOW_ACTIONS = {
   notify: action({
     label: "Notify someone",
     // The person or the group it notifies.
-    permission: anyOf(["users.accounts", "users.groups"], "View"),
+    permission: Permissions.some(
+      Permissions.Users.Accounts.View,
+      Permissions.Users.Groups.View
+    ),
     inputs: {
       user: { type: t.entity("user"), required: false, label: "person" },
       // The stored key stays `role`; renaming it would need a v4 format migration for a
@@ -236,7 +319,7 @@ export const WORKFLOW_ACTIONS = {
   }),
   webhook: action({
     label: "Call an outside URL",
-    permission: { "workflows.workflows": "Edit" },
+    permission: Permissions.Workflows.Workflows.Edit,
     inputs: {
       url: {
         type: t.string,

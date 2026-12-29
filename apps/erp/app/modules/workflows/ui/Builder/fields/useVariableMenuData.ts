@@ -4,9 +4,15 @@
 
 import type { ValueType } from "@carbon/ee/workflows";
 import { useCallback, useRef } from "react";
-import { useWorkflowCatalog, useWorkflowLabel } from "../catalog";
-import { describeVariable } from "../labelKeys";
-import { useLoopItemTypeGetter, useVariablesGetter } from "../useDefinition";
+import {
+  useWorkflowCatalog,
+  useWorkflowLabel
+} from "~/modules/workflows/ui/Builder/catalog";
+import { describeVariable } from "~/modules/workflows/ui/Builder/labelKeys";
+import {
+  useLoopItemTypeGetter,
+  useVariablesGetter
+} from "~/modules/workflows/ui/Builder/useDefinition";
 import type { VariableMenuData } from "./menuBridge";
 import type { FieldContext } from "./types";
 import { variableMenuItems, variableTree } from "./variableMenu";

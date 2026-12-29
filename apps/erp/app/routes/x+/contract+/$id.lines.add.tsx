@@ -5,6 +5,7 @@
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
@@ -20,9 +21,10 @@ import { path, requestReferrer } from "~/utils/path";
  *  the contract's billing frequency from its start date. */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(request, {
-    "sales.serviceContracts": "Create"
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.Sales.ServiceContracts.Create
+  );
 
   const { id } = params;
   if (!id) throw new Error("Could not find id");

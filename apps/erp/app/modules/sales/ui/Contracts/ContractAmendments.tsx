@@ -33,7 +33,7 @@ type ContractAmendmentsProps = Pick<
 >;
 
 /** What a cancellation changed, stored on its amendment so it can be
- *  reverted (`post-customer-contract`, plan decision 11). */
+ *  reverted (`post-customer-contract`). */
 type PreviousState = {
   lineEndDates: Record<string, string | null>;
 };

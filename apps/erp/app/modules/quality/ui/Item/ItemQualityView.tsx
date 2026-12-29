@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import {
   Badge,
@@ -56,7 +57,7 @@ const ItemQualityView = ({
 }: ItemQualityViewProps) => {
   const { t } = useLingui();
   const permissions = usePermissions();
-  const canUpdate = permissions.has({ "quality.inspectionPlans": "Edit" });
+  const canUpdate = permissions.has(Permissions.Quality.InspectionPlans.Edit);
   const newDocumentDisclosure = useDisclosure();
   // Archived plans are retired versions — hide them from the list. They stay
   // reachable from Quality → Inspection Plans.
@@ -75,7 +76,7 @@ const ItemQualityView = ({
             </CardDescription>
           </CardHeader>
           <CardAction>
-            {permissions.has({ "quality.inspectionPlans": "Create" }) && (
+            {permissions.has(Permissions.Quality.InspectionPlans.Create) && (
               <Button
                 variant="secondary"
                 leftIcon={<LuPlus />}

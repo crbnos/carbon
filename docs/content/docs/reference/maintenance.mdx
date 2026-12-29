@@ -29,7 +29,7 @@ Maintenance targets a **work center**, not a <Term id="fixed-asset">fixed asset<
 
 ## Preventive schedules
 
-A **maintenance schedule** defines a work center, frequency (Daily, Weekly, Monthly, Quarterly, or Annual), required parts, and generation lead time. A daily background job creates an **Open** dispatch when an active schedule enters its advance window. The dispatch has source `Scheduled`, severity `Preventive`, and a copy of the scheduled parts. Daily schedules can select weekdays and exclude holidays.
+A **maintenance schedule** defines a work center, frequency (Daily, Weekly, Monthly, Quarterly, or Annual), required parts, and generation lead time. A daily background job creates an **Open** dispatch when an active schedule enters its advance window. The dispatch has source `Scheduled`, severity `Preventive`, and a copy of the scheduled parts. Daily schedules can select weekdays and exclude holidays. A schedule that fell behind, such as one saved with a **"Next Due Date"** in the past, gets one dispatch for its latest missed occurrence, not one for each.
 
 ## Blocking and OEE impact
 

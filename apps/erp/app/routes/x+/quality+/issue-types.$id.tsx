@@ -5,6 +5,7 @@
 import { assertIsPost, error, notFound, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { classify } from "@carbon/database/database-error";
 import { validationError, validator } from "@carbon/form";
 import { useRouteDialog } from "@carbon/react";
@@ -21,7 +22,7 @@ import { getCustomFields, setCustomFields } from "~/utils/form";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, { "quality.issueTypes": "View" });
+  const { api } = await authorize(request, Permissions.Quality.IssueTypes.View);
 
   const { id } = params;
   if (!id) throw notFound("id not found");
@@ -47,9 +48,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(request, {
-    "quality.issueTypes": "Edit"
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.Quality.IssueTypes.Edit
+  );
 
   const formData = await request.formData();
   const validation = await validator(issueTypeValidator).validate(formData);

@@ -40,19 +40,22 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LuInfo, LuMaximize, LuSearch } from "react-icons/lu";
 import { useNavigate, useSearchParams } from "react-router";
 import { useStore } from "zustand";
-import { path } from "~/utils/path";
 import type {
   ProjectElementLinkType,
   ProjectElementType
-} from "../../projects.models";
-import { canLink, projectElementLinkTypes } from "../../projects.models";
-import type { ProjectElementListItem } from "../../projects.service";
-import type { ProjectElementLink } from "../../types";
+} from "~/modules/projects/projects.models";
+import {
+  canLink,
+  projectElementLinkTypes
+} from "~/modules/projects/projects.models";
+import type { ProjectElementListItem } from "~/modules/projects/projects.service";
+import type { ProjectElementLink } from "~/modules/projects/types";
 import {
   useActiveChangeRequestId,
   withChangeRequest
-} from "../ChangeRequests/useActiveChangeRequest";
-import { useLinkTypeLabels } from "../Element/ElementLinks";
+} from "~/modules/projects/ui/ChangeRequests/useActiveChangeRequest";
+import { useLinkTypeLabels } from "~/modules/projects/ui/Element/ElementLinks";
+import { path } from "~/utils/path";
 import { ElementTypeIcon } from "./ElementTypeIcon";
 import type { ElementBoxGraphNode } from "./graph/ElementBoxNode";
 import { ElementBoxNode } from "./graph/ElementBoxNode";

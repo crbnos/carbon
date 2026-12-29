@@ -39,13 +39,13 @@ import {
 import { itemTypeIdLabel } from "~/components/Form/itemTypeLabel";
 import { ReplenishmentSystemIcon } from "~/components/Icons";
 import { usePermissions } from "~/hooks";
-import type { ItemType } from "~/modules/shared/types";
-import { path } from "~/utils/path";
 import {
   itemReplenishmentSystems,
   itemTrackingTypes,
   itemValidator
-} from "../../items.models";
+} from "~/modules/items/items.models";
+import type { ItemType } from "~/modules/shared/types";
+import { path } from "~/utils/path";
 
 type ItemFormProps = {
   initialValues: z.infer<typeof itemValidator>;

@@ -5,7 +5,8 @@
 import {
   pushReadyPaymentRequests,
   RAMP_PAYMENT_REQUEST_OVER_BALANCE,
-  type RampClient
+  type RampClient,
+  readRampBillCoding
 } from "@carbon/ee/ramp.server";
 import {
   clearUnreportedPaymentRequestOperations,
@@ -32,7 +33,8 @@ export async function pushRampPaymentRequests(
     ramp,
     companyId: ctx.companyId,
     userId: ctx.createdBy,
-    codingIdentityIntegrationId
+    codingIdentityIntegrationId,
+    billCoding: readRampBillCoding(ctx.metadata)
   });
   const scope = {
     entityType: "paymentRequest",

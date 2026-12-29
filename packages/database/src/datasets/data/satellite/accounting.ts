@@ -1076,7 +1076,7 @@ export const PLANNING_GROUPS: PlanningGroupSpec[] = [
  * Government contracting Phase 5b: the A&D cost structure. Fringe on total
  * labor, overhead on direct labor and G&A on total cost input. Administrative
  * salaries are G&A cost and part of the fringe base, so the fringe on them
- * carries into G&A (decision B3). Burden and Actual rates come from the
+ * carries into G&A. Burden and Actual rates come from the
  * period run, which the seed does not run.
  */
 export const INDIRECT_POOLS: IndirectPoolSpec[] = [

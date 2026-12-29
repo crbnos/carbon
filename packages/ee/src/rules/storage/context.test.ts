@@ -32,7 +32,8 @@ const ITEM_ROW = {
   type: "Part",
   replenishmentSystem: "Buy",
   itemTrackingType: "Inventory",
-  itemPostingGroupId: "ipg_1"
+  itemPostingGroupId: "ipg_1",
+  storageTypeId: "st_1"
 };
 const STORAGE_ROW = {
   id: "su_1",
@@ -79,6 +80,7 @@ const ITEM_LINE_VALUES = {
   "item.replenishmentSystem": "Buy",
   "item.itemTrackingType": "Inventory",
   "item.itemPostingGroupId": "ipg_1",
+  "item.storageTypeId": "st_1",
   "storageUnit.id": "su_1",
   "storageUnit.storageTypeId": ["st_1"],
   "storageUnit.locationId": "loc_1",

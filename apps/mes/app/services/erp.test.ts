@@ -3,10 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { verifyInternalCall } from "@carbon/api/internal-call";
-import { isServiceError } from "@carbon/api/refusal";
+import { isServiceError } from "@carbon/errors";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const { callerAuthorization, erpPosting, erpPostingRequest, erpPostingUrl } =
+const { callerAuthorization, erpPostingAs, erpPostingRequest, erpPostingUrl } =
   await import("./erp");
 
 // SESSION_SECRET and SUPABASE_SERVICE_ROLE_KEY as vitest.config.ts sets them.
@@ -14,6 +14,8 @@ const SECRET = "test";
 const companyId = "c1";
 const userId = "u1";
 const input = { type: "jobRequirements" as const, id: "job1" };
+// The vitest config's SUPABASE_SERVICE_ROLE_KEY: the system.
+const system = { key: SECRET };
 
 /** The ERP, at the network boundary: records what it was sent. */
 function erp(answer: Response) {
@@ -33,10 +35,11 @@ afterEach(() => vi.unstubAllGlobals());
 describe("erpPosting", () => {
   it("signs a system call the ERP can verify", async () => {
     const sent = erp(Response.json({ data: { success: true }, error: null }));
-    const result = await erpPosting(
+    const result = await erpPostingAs(
       "recalculate",
       { companyId, userId },
-      input
+      input,
+      system
     );
     expect(result).toEqual({ data: { success: true }, error: null });
 
@@ -97,10 +100,11 @@ describe("erpPosting", () => {
         { status: 400 }
       )
     );
-    const { data, error } = await erpPosting(
+    const { data, error } = await erpPostingAs(
       "recalculate",
       { companyId, userId },
-      input
+      input,
+      system
     );
     expect(data).toBeNull();
     expect(isServiceError(error)).toBe(true);
@@ -126,10 +130,11 @@ describe("erpPosting", () => {
         { status: 409 }
       )
     );
-    const { error } = await erpPosting(
+    const { error } = await erpPostingAs(
       "recalculate",
       { companyId, userId },
-      input
+      input,
+      system
     );
     expect(error).toMatchObject({
       category: "conflict",
@@ -162,7 +167,8 @@ describe("erpPosting", () => {
     };
     erp(new Response("<html>Bad gateway</html>", { status: 502 }));
     expect(
-      (await erpPosting("recalculate", { companyId, userId }, input)).error
+      (await erpPostingAs("recalculate", { companyId, userId }, input, system))
+        .error
     ).toMatchObject(unavailable);
     vi.stubGlobal(
       "fetch",
@@ -171,7 +177,8 @@ describe("erpPosting", () => {
       })
     );
     expect(
-      (await erpPosting("recalculate", { companyId, userId }, input)).error
+      (await erpPostingAs("recalculate", { companyId, userId }, input, system))
+        .error
     ).toMatchObject(unavailable);
   });
 });

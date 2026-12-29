@@ -15,7 +15,7 @@ import {
 import { DateTime, Table } from "~/components";
 import Money from "~/components/Money";
 import type { InfiniteOptions } from "~/components/Table";
-import { intercompanyTransactionStatuses } from "../../accounting.models";
+import { intercompanyTransactionStatuses } from "~/modules/accounting/accounting.models";
 import IntercompanyTransactionStatus from "./IntercompanyTransactionStatus";
 
 type IntercompanyTransaction = {

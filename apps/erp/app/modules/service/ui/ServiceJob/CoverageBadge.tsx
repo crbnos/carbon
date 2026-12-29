@@ -5,7 +5,7 @@
 import { Badge } from "@carbon/react";
 import { SERVICE_COVERAGE_COLOR_MAP } from "@carbon/utils/status-colors";
 import { useLingui } from "@lingui/react/macro";
-import type { ServiceCoverage } from "../../service.models";
+import type { ServiceCoverage } from "~/modules/service/service.models";
 
 export function useCoverageLabels(): Record<ServiceCoverage, string> {
   const { t } = useLingui();

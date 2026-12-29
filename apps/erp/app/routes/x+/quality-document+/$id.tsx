@@ -7,6 +7,7 @@ import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { approvalDecisionValidator } from "@carbon/ee/approvals";
 import { getDocumentApprovalState } from "@carbon/ee/approvals/document.server";
 import { validator } from "@carbon/form";
@@ -60,7 +61,7 @@ export const meta: MetaFunction<typeof loader> = ({ data }) =>
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { companyId, userId, api } = await authorize(
     request,
-    { "quality.qualityDocuments": "View" },
+    Permissions.Quality.QualityDocuments.View,
     { bypassRls: true }
   );
 

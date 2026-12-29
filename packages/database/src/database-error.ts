@@ -14,6 +14,7 @@
 // names, which are the API's own field names.
 
 import { TaggedError } from "better-result";
+import { type NeedsAccessReason, needsAccessText } from "./access/needs-access";
 
 export type FailureReasonCode =
   | "duplicate"
@@ -28,12 +29,19 @@ export type FailureReasonCode =
   | "contention"
   | "unavailable"
   | "unauthenticated"
+  /** The pages a refused caller needs (`refusalReason`, `./access`). */
+  | "needsAccess"
+  /** A shop-floor console with no operator pinned in. */
+  | "consoleUnpinned"
   | "raw";
 
-export type FailureReason = {
-  code: FailureReasonCode;
+/** A reason whose values are names (columns, a table, a constraint, text): every code but `needsAccess`. */
+export type ValueReason = {
+  code: Exclude<FailureReasonCode, "needsAccess">;
   values: Record<string, string>;
 };
+
+export type FailureReason = ValueReason | NeedsAccessReason;
 
 /**
  * What a database failure means. The first nine are refusals the caller can
@@ -75,7 +83,7 @@ export type Classification = {
    * Why, for the person to read. Not for branching: a trigger's own text is a
    * `raw` reason under any kind (a unit's taken code is `duplicate`, `raw`).
    */
-  reason: FailureReason | null;
+  reason: ValueReason | null;
   /** The constraint Postgres named, for a caller that tells two of a table's keys apart. */
   constraint?: string;
   /** For `schemaMismatch`, the column the database does not have. */
@@ -315,9 +323,9 @@ function capitalize(text: string): string {
 }
 
 function reason(
-  code: FailureReasonCode,
+  code: ValueReason["code"],
   values: Record<string, string | undefined> = {}
-): FailureReason {
+): ValueReason {
   const defined: Record<string, string> = {};
   for (const [key, value] of Object.entries(values)) {
     if (value) defined[key] = value;
@@ -326,7 +334,7 @@ function reason(
 }
 
 /** Text that cannot be translated (a RAISE, an exception's message), cut to 300 characters. */
-export function rawReason(text: string): FailureReason {
+export function rawReason(text: string): ValueReason {
   return reason("raw", {
     text:
       text.length > RAW_TEXT_LIMIT
@@ -339,7 +347,7 @@ function keyReason(
   code: "duplicate" | "noMatch",
   f: Fields,
   values: Record<string, string | undefined> = {}
-): FailureReason {
+): ValueReason {
   const columns = keyColumns(f.details);
   // Row-level security drops the key from the detail ("Key is not present
   // in table …"); the constraint lets the server look its columns up.
@@ -370,7 +378,7 @@ function kindOf(f: Fields): DatabaseErrorKind {
 }
 
 /** Why, for a kind the caller can act on; null for one whose text is for the log. */
-function reasonOf(kind: DatabaseErrorKind, f: Fields): FailureReason | null {
+function reasonOf(kind: DatabaseErrorKind, f: Fields): ValueReason | null {
   switch (kind) {
     case "duplicate":
       return keyReason("duplicate", f);
@@ -495,7 +503,7 @@ type Words = (
 // can render them its own way (`reasonText`'s `formatValue`); nothing is
 // joined until something reads it.
 const MESSAGES: {
-  [C in FailureReasonCode]: (
+  [C in ValueReason["code"]]: (
     values: Record<string, string>,
     words: Words
   ) => MessagePart[];
@@ -529,11 +537,14 @@ const MESSAGES: {
   unavailable: (_, w) =>
     w`The database is not available right now. Try again in a moment.`,
   unauthenticated: (_, w) => w`Your session has ended. Sign in again.`,
+  consoleUnpinned: (_, w) => w`Pin in to continue.`,
   raw: (_, w) => w`${"text"}`
 };
 
 /** What a reason says, as its words and the values in them: nothing joined yet. */
-export function describeReason({ code, values }: FailureReason): MessagePart[] {
+export function describeReason(reason: FailureReason): MessagePart[] {
+  if (reason.code === "needsAccess") return [needsAccessText(reason.values)];
+  const { code, values } = reason;
   const words: Words = (strings, ...names) =>
     strings.flatMap((text, i) => {
       const name = names[i];
@@ -568,7 +579,7 @@ export type PostgrestFailure = {
 
 type DatabaseErrorProps = {
   kind: DatabaseErrorKind;
-  reason: FailureReason | null;
+  reason: ValueReason | null;
   code: string;
   cause: PostgrestFailure | (Error & { code?: string });
 };
@@ -677,6 +688,11 @@ export function nothingWritten(error: unknown): boolean {
  * itself. For code that reads the driver's own fields (`detail`,
  * `constraint`, `severity`).
  */
+/** Whether `error` is Postgres' or PostgREST's own (it has their error code), not a wrapper of one. */
+export function isDriverError(error: unknown): boolean {
+  return databaseFields(error) !== null;
+}
+
 export function rawDatabaseError(error: unknown): unknown {
   return DatabaseError.is(error) ? error.cause : error;
 }

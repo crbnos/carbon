@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Badge,
   Copy,
@@ -26,8 +27,8 @@ import { Enumerable } from "~/components/Enumerable";
 import { useShape } from "~/components/Form/Shape";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions, useUrlParams } from "~/hooks";
+import type { MaterialDimension } from "~/modules/items/types";
 import { path } from "~/utils/path";
-import type { MaterialDimension } from "../../types";
 
 type MaterialDimensionsTableProps = {
   data: MaterialDimension[];
@@ -125,7 +126,7 @@ const MaterialDimensionsTable = memo(
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.edit}
               disabled={
-                !permissions.has({ "parts.dimensions": "Edit" }) ||
+                !permissions.has(Permissions.Parts.Dimensions.Edit) ||
                 row.companyId === null
               }
               onClick={() => {
@@ -140,7 +141,7 @@ const MaterialDimensionsTable = memo(
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.delete}
               disabled={
-                !permissions.has({ "parts.dimensions": "Full" }) ||
+                !permissions.has(Permissions.Parts.Dimensions.Full) ||
                 row.companyId === null
               }
               destructive
@@ -174,7 +175,7 @@ const MaterialDimensionsTable = memo(
           }
         ]}
         primaryAction={
-          permissions.has({ "parts.dimensions": "Create" }) && (
+          permissions.has(Permissions.Parts.Dimensions.Create) && (
             <New
               label={t`Material Dimension`}
               to={`${path.to.newMaterialDimension}?${params.toString()}`}

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { Badge, MENU_ITEM_SHORTCUTS, MenuIcon, MenuItem } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -18,9 +19,9 @@ import { Hyperlink, New, Table } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions, useUrlParams } from "~/hooks";
+import { dimensionEntityTypes } from "~/modules/accounting/accounting.models";
+import type { Dimension } from "~/modules/accounting/types";
 import { path } from "~/utils/path";
-import { dimensionEntityTypes } from "../../accounting.models";
-import type { Dimension } from "../../types";
 import { dimensionEntityTypeLabels } from "./entityTypeLabels";
 
 type DimensionsTableProps = {
@@ -112,7 +113,7 @@ const DimensionsTable = memo((props: DimensionsTableProps) => {
         <>
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.edit}
-            disabled={!permissions.has({ "accounting.dimensions": "Edit" })}
+            disabled={!permissions.has(Permissions.Accounting.Dimensions.Edit)}
             onClick={() => {
               navigate(`${path.to.dimension(row.id)}?${params.toString()}`);
             }}
@@ -122,7 +123,7 @@ const DimensionsTable = memo((props: DimensionsTableProps) => {
           </MenuItem>
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
-            disabled={!permissions.has({ "accounting.dimensions": "Full" })}
+            disabled={!permissions.has(Permissions.Accounting.Dimensions.Full)}
             onClick={() => {
               navigate(
                 `${path.to.deleteDimension(row.id)}?${params.toString()}`
@@ -145,7 +146,7 @@ const DimensionsTable = memo((props: DimensionsTableProps) => {
       columns={columns}
       count={count}
       primaryAction={
-        permissions.has({ "accounting.dimensions": "Create" }) && (
+        permissions.has(Permissions.Accounting.Dimensions.Create) && (
           <New label={t`Dimension`} to={`new?${params.toString()}`} />
         )
       }

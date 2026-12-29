@@ -26,7 +26,7 @@ const logger = getLogger("erp", "document-edit", "values");
  * draft's formats, so a value reads as the preview prints it.
  */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyGroupId, key } = await requireDocumentEditRecord(
+  const { client, companyGroupId, role, key } = await requireDocumentEditRecord(
     request,
     params
   );
@@ -42,6 +42,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       documentId: key.documentId,
       companyId: key.companyId,
       companyGroupId,
+      role,
       edit: {
         blocks: Object.fromEntries(
           template.blocks.map((block) => [

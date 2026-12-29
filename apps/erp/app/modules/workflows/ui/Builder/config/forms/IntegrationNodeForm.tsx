@@ -25,16 +25,19 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { useEffect, useMemo } from "react";
 import { Link } from "react-router";
-import { path } from "~/utils/path";
 import {
   actionInputLabelKey,
   useWorkflowCatalog,
   useWorkflowLabel
-} from "../../catalog";
-import { useBuilderStore } from "../../context";
-import { useWorkflowOptions } from "../../fields/useWorkflowOptions";
-import { useNoticeCopy } from "../../noticeCopy";
-import { FormStack, Section } from "../layout";
+} from "~/modules/workflows/ui/Builder/catalog";
+import {
+  FormStack,
+  Section
+} from "~/modules/workflows/ui/Builder/config/layout";
+import { useBuilderStore } from "~/modules/workflows/ui/Builder/context";
+import { useWorkflowOptions } from "~/modules/workflows/ui/Builder/fields/useWorkflowOptions";
+import { useNoticeCopy } from "~/modules/workflows/ui/Builder/noticeCopy";
+import { path } from "~/utils/path";
 import type { NodeFormProps } from "./index";
 import { StepInput } from "./StepInput";
 

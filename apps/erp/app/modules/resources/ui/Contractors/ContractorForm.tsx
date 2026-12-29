@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import {
   Button,
@@ -48,8 +49,8 @@ const ContractorForm = ({ initialValues }: ContractorFormProps) => {
 
   const isEditing = !location.pathname.includes("new");
   const isDisabled = isEditing
-    ? !permissions.has({ "resources.abilities": "Edit" })
-    : !permissions.has({ "resources.abilities": "Create" });
+    ? !permissions.has(Permissions.Resources.Abilities.Edit)
+    : !permissions.has(Permissions.Resources.Abilities.Create);
 
   return (
     <Drawer

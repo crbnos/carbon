@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { useAction } from "@carbon/query";
 import {
   ActionMenu,
@@ -26,12 +27,12 @@ import {
 import Grid from "~/components/Grid";
 import { useCellSave } from "~/components/Setup";
 import { usePermissions } from "~/hooks";
+import type { ProjectStateGroup } from "~/modules/projects/projects.models";
+import { projectStateGroups } from "~/modules/projects/projects.models";
+import type { ProjectState } from "~/modules/projects/types";
+import { sortStates } from "~/modules/projects/ui/Elements/ElementProperties";
+import { StateIcon } from "~/modules/projects/ui/Project/StateIcon";
 import { path } from "~/utils/path";
-import type { ProjectStateGroup } from "../../projects.models";
-import { projectStateGroups } from "../../projects.models";
-import type { ProjectState } from "../../types";
-import { sortStates } from "../Elements/ElementProperties";
-import { StateIcon } from "../Project/StateIcon";
 import { ColorCell } from "./ColorCell";
 
 /**
@@ -43,7 +44,7 @@ import { ColorCell } from "./ColorCell";
 export function ProjectStatesGrid({ states }: { states: ProjectState[] }) {
   const { t } = useLingui();
   const permissions = usePermissions();
-  const canEdit = permissions.has({ "settings.projects": "Edit" });
+  const canEdit = permissions.has(Permissions.Settings.Projects.Edit);
   const save = useCellSave();
   const action = path.to.projectsSettings;
   const fetcher = useAction<{ message?: string }>({

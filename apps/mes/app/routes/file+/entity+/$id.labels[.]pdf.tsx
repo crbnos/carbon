@@ -3,7 +3,9 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { ProductLabelPDF } from "@carbon/documents/pdf";
+import { loadProductLabelItems } from "@carbon/lib/item-print-facts.server";
 import { labelSizes } from "@carbon/utils/labels";
 import { redirect } from "@carbon/utils/redirect";
 import { renderToStream } from "@react-pdf/renderer";
@@ -17,19 +19,15 @@ import {
   getCompanyLogoForLabel,
   resolveLabelLogo
 } from "#/services/labelLogo.server";
-import { getTrackedEntity } from "#/services/operations.service";
 import { path } from "#/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {});
+  const { client, role, companyId } = await authorize(request, {});
 
   const { id } = params;
   if (!id) throw new Error("Could not find id");
 
-  const [companySettings, trackedEntity] = await Promise.all([
-    getCompanySettings(client, companyId),
-    getTrackedEntity(client, id)
-  ]);
+  const companySettings = await getCompanySettings(client, companyId);
 
   // Get the label size from query params or default to avery5163
   const url = new URL(request.url);
@@ -53,25 +51,16 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     );
   }
 
-  const item = await client
-    .from("item")
-    .select("readableId, revision")
-    .eq("id", trackedEntity.data?.sourceDocumentId ?? "")
-    .single();
-  if (!item.data) {
-    return new Response("Item not found", { status: 404 });
-  }
-
-  const items = [
+  const items = await loadProductLabelItems(
+    { client, role, serviceRole: getCarbonServiceRole() },
     {
-      itemId: item.data.readableId,
-      revision: item.data.revision ?? "0",
-      number: trackedEntity.data?.readableId ?? "",
-      trackedEntityId: id,
-      quantity: trackedEntity.data?.quantity ?? 1,
-      trackingType: "Batch"
+      companyId,
+      trackedEntityIds: [id]
     }
-  ];
+  );
+  if (items.length === 0) {
+    return new Response("Tracked entity not found", { status: 404 });
+  }
 
   const template = await getDocumentTemplateConfig(
     client,

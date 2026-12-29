@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Json } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { DatePicker, InputControlled, ValidatedForm } from "@carbon/form";
 import { toastServiceError, useAction } from "@carbon/query";
 import {
@@ -42,12 +43,12 @@ import {
   useSupplierApprovalRequired,
   useUser
 } from "~/hooks";
+import { isPurchaseInvoiceLocked } from "~/modules/invoicing/invoicing.models";
+import type { PurchaseInvoice } from "~/modules/invoicing/types";
 import type { action as exchangeRateAction } from "~/routes/x+/purchase-invoice+/$invoiceId.exchange-rate";
 import type { action } from "~/routes/x+/purchase-invoice+/update";
 import { path } from "~/utils/path";
 import { copyToClipboard } from "~/utils/string";
-import { isPurchaseInvoiceLocked } from "../../invoicing.models";
-import type { PurchaseInvoice } from "../../types";
 
 const PurchaseInvoiceProperties = () => {
   const { t } = useLingui();
@@ -115,7 +116,9 @@ const PurchaseInvoiceProperties = () => {
       ? optimisticAssignment
       : routeData?.purchaseInvoice?.assignee;
 
-  const canUpdate = permissions.has({ "invoicing.purchaseInvoices": "Edit" });
+  const canUpdate = permissions.has(
+    Permissions.Invoicing.PurchaseInvoices.Edit
+  );
   const isLocked = isPurchaseInvoiceLocked(routeData?.purchaseInvoice?.status);
   const isDisabled = !canUpdate || isLocked;
 

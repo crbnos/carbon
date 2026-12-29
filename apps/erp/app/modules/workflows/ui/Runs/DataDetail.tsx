@@ -4,7 +4,7 @@
 
 import type { CardRefusal, NodeDetail } from "@carbon/ee/workflows";
 import { Plural, Trans } from "@lingui/react/macro";
-import { useDataOperationLabel } from "../Builder/dataOperationLabels";
+import { useDataOperationLabel } from "~/modules/workflows/ui/Builder/dataOperationLabels";
 
 type DataCards = Extract<NodeDetail, { kind: "data" }>["cards"];
 type DataCard = DataCards[number];

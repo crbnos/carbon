@@ -16,7 +16,7 @@ import {
   EDGE_STYLE,
   edgeLabelPoint,
   type LineageEdgeData
-} from "../utils";
+} from "~/modules/inventory/ui/Traceability/utils";
 
 type Props = EdgeProps & {
   data?: LineageEdgeData & {

@@ -10,13 +10,13 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { LuCircleAlert, LuCircleSlash, LuTriangle } from "react-icons/lu";
 import { EmployeeAvatar, Hyperlink } from "~/components";
-import { path } from "~/utils/path";
+import { useWorkflowEventLabel } from "~/modules/workflows/ui/Builder/catalog";
 import type {
   WorkflowRunChainEntry,
   WorkflowRunDetail as WorkflowRunDetailType,
   WorkflowRunStep
-} from "../../workflows.service";
-import { useWorkflowEventLabel } from "../Builder/catalog";
+} from "~/modules/workflows/workflows.service";
+import { path } from "~/utils/path";
 import { EntityRecordLink } from "./EntityRecordLink";
 import { RunLiveUpdates } from "./RunLiveUpdates";
 import { runOutcome } from "./runOutcome";

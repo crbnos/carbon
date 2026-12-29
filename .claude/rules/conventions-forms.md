@@ -26,7 +26,7 @@ Applies when you build a form: a zod validator in `.models.ts`, a `ValidatedForm
 - Pass the raw schema to `ValidatedForm`: `validator={thingValidator}`. The `validator(...)` wrapper is for actions.
 - Type form props with `z.infer<typeof thingValidator>`.
 - Add `<Hidden name="id" />` for edit support, and `<Hidden name="type" value={type} />` when the action branches on a modal versus a page submission.
-- Render `<CustomFormFields table="{tableName}" />` when the table has custom fields, and save them in the action with `setCustomFields(input.formData)` (`~/utils/form`).
+- Render `<CustomFormFields table="{tableName}" />` when the table has custom fields, and collect them in the action with `setCustomFields(input.formData)` (`~/utils/form`). Pass `{ isCreate: true }` as the second argument on creates to keep defaults. Edits send only changed controls.
 - Drive `isDisabled` on `<Submit>` from a permission check.
 - Inside a `ValidatedForm`, submit with `<Submit>`. On a `fetcher.Form` or `<Form>`, bind the button to the submission: `isLoading={fetcher.state !== "idle"}`, or `navigation.formAction` for a navigation form.
 - Pass a `fetcher` to a form in a drawer or modal. A plain page form may omit it.
@@ -56,7 +56,7 @@ Applies when you build a form: a zod validator in `.models.ts`, a `ValidatedForm
 - Never answer an action with `json(...)`. Use `data`.
 - Never write to the database in a route action. Call the service function.
 - Never write a new action in the legacy shape (`assertIsPost`, a permission gate in the route, then `validator(schema).validate(formData)` and a flash redirect). Many remain; leave them until their module moves.
-- Never export a `clientAction` or name the lists a form changes: `createInvalidationMiddleware` in the app root marks every cached loader stale after any action.
+- Never name the lists a form changes: `createInvalidationMiddleware` in the app root marks every cached loader stale after any action.
 - Never find a field in a test by its label or placeholder.
 - Never write a test id as a string.
 - Never unmount a field of a form whose action saves the whole record (a closed fold, a conditional card): the save clears its column. Hide it and keep it mounted, as `FormFold` does.
@@ -64,11 +64,12 @@ Applies when you build a form: a zod validator in `.models.ts`, a `ValidatedForm
 ## Enforced by a check
 
 - `no-unguarded-submit`: a submit button disables while its submission is in flight. An `isDisabled` bound to anything else does not count.
-- `route-action-shape`: no client, Kysely or `invokePosting` write in an ERP route.
+- `no-restricted-exports` (oxlint): no route exports a `clientAction`.
+- `carbon/route-action-shape`: no client, Kysely or `invokePosting` write in an ERP route.
 - `form-field-budget`: a form with more than 14 fields groups them (`FormGroup`, `FormFold`) or steps them.
-- `no-default-on-effects`: use `.prefault()` when a default must run through a schema with transforms.
-- `no-literal-test-id`: a `data-testid` comes from `@carbon/testing`.
-- `lingui-macro-misuse`: translate with `useLingui().t` or `<Trans>`.
+- `carbon/no-default-on-effects`: put a default before a transform (`z.preprocess(fn, schema.default(x))`), or use `.prefault()` to run it through. When the transform returns undefined for an empty field, only the first fills it in.
+- `carbon/no-literal-test-id`: a `data-testid` comes from `@carbon/testing`.
+- `carbon/lingui-macro-misuse`: translate with `useLingui().t` or `<Trans>`.
 
 ## Copy from
 

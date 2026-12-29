@@ -30,14 +30,14 @@ import {
   usePercentFormatter,
   useQuantityFormatter
 } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   type SalesDetailAmount,
   type SalesDetailRow,
   type SalesDetailType,
   salesDetailTypes,
   type salesDetailOptions
-} from "../../../accounting.utils";
+} from "~/modules/accounting/accounting.utils";
+import { path } from "~/utils/path";
 import { salesDetailExport } from "./closeReportLinks";
 import { useItemLink } from "./useItemLink";
 import { type CloseReportViews, useReportViews } from "./useReportViews";

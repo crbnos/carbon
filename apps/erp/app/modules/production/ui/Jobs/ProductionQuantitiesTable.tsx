@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Badge,
   MENU_ITEM_SHORTCUTS,
@@ -18,9 +19,13 @@ import { DateTime, EmployeeAvatar, Hyperlink, New, Table } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
 import { ConfirmDelete } from "~/components/Modals";
 import { usePermissions, useUrlParams } from "~/hooks";
+import { productionQuantityEditGate } from "~/modules/production/production.models";
+import type {
+  ProductionQuantity,
+  ScrapReason
+} from "~/modules/production/types";
 import { usePeople } from "~/stores";
 import { path } from "~/utils/path";
-import type { ProductionQuantity, ScrapReason } from "../../types";
 
 type ProductionQuantitiesTableProps = {
   data: ProductionQuantity[];
@@ -196,18 +201,19 @@ const ProductionQuantitiesTable = memo(
     >(
       (row) => (
         <>
-          <MenuItem
-            shortcut={MENU_ITEM_SHORTCUTS.edit}
-            disabled={!permissions.has({ "production.jobs": "Edit" })}
-            onClick={() => navigate(row.id)}
-          >
-            <MenuIcon icon={<LuPencil />} />
-            Edit Quantity
-          </MenuItem>
+          {permissions.has(productionQuantityEditGate) && (
+            <MenuItem
+              shortcut={MENU_ITEM_SHORTCUTS.edit}
+              onClick={() => navigate(row.id)}
+            >
+              <MenuIcon icon={<LuPencil />} />
+              Edit Quantity
+            </MenuItem>
+          )}
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
             destructive
-            disabled={!permissions.has({ "production.jobs": "Full" })}
+            disabled={!permissions.has(Permissions.Production.Jobs.Full)}
             onClick={() => onDelete(row)}
           >
             <MenuIcon icon={<LuTrash />} />
@@ -230,7 +236,7 @@ const ProductionQuantitiesTable = memo(
           columns={columns}
           data={data}
           primaryAction={
-            permissions.has({ "production.jobs": "Create" }) && (
+            permissions.has(Permissions.Production.Jobs.Create) && (
               <New
                 label={t`Production Quantity`}
                 to={`new?${params.toString()}`}

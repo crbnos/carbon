@@ -8,19 +8,21 @@ import { useRevalidator } from "@carbon/query";
 import { Avatar } from "@carbon/react";
 import { useState } from "react";
 import { LuChevronDown } from "react-icons/lu";
-import type { PinnedInUser } from "#/types";
+import type { ConsoleOperator, PinnedInUser } from "#/types";
 import { PinInOverlay } from "./PinInOverlay";
 
 export function ConsolePill({
   user,
   companyId,
-  locationEmployeeIds,
-  sessionUserId
+  operators,
+  sessionUserId,
+  canExitWithPin
 }: {
   user: PinnedInUser;
   companyId: string;
-  locationEmployeeIds: string[];
+  operators: ConsoleOperator[];
   sessionUserId: string;
+  canExitWithPin: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const revalidator = useRevalidator();
@@ -48,8 +50,9 @@ export function ConsolePill({
       {open && (
         <PinInOverlay
           companyId={companyId}
-          locationEmployeeIds={locationEmployeeIds}
+          operators={operators}
           sessionUserId={sessionUserId}
+          canExitWithPin={canExitWithPin}
           hasPinnedUser={!!user}
           dismissable
           onDismiss={handleDismiss}

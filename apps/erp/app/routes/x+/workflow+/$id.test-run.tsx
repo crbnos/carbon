@@ -5,51 +5,51 @@
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
-import {
-  fkDisplayRegistry,
-  isFkDisplayTable
-} from "@carbon/database/audit.config";
+import { Permissions } from "@carbon/database/access";
+import { isFkDisplayTable } from "@carbon/database/audit.config";
 import { requireFeature } from "@carbon/ee/plan.server";
 import {
   CURRENT_DEFINITION_FORMAT_VERSION,
-  createWorkflowCatalog,
   eventGate,
   REGISTRY_ENTRIES,
   type RunTrigger,
   validateDefinition,
   WORKFLOW_ENTITY_REGISTRY,
+  type WorkflowCatalog,
   type WorkflowIssue,
   workflowDefinitionSchema
 } from "@carbon/ee/workflows";
+import { getWorkflowCatalog } from "@carbon/ee/workflows.server";
 import { validator } from "@carbon/form";
 import { executeManualWorkflowRun, ownerRefusal } from "@carbon/jobs/inngest";
+import { getLogger } from "@carbon/logger";
 import { datetime } from "@carbon/utils/datetime";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { data } from "react-router";
-import { z } from "zod";
+import { collectEntityRefs } from "~/modules/workflows/ui/Runs/entityRefs";
 import {
   workflowTestRunInputSchema,
   workflowTestRunValidator
 } from "~/modules/workflows/workflows.models";
 import {
-  getWorkflow,
+  checkWorkflowTestAccess,
+  getWorkflowRecordOptions,
+  getWorkflowRunRecordNames,
   getWorkflowRunSteps,
-  getWorkflowVersionOwnership
+  getWorkflowVersionOwnership,
+  type WorkflowTable
 } from "~/modules/workflows/workflows.service";
 import { MAX_RUN_STEPS } from "~/modules/workflows/workflows.utils";
 import { path } from "~/utils/path";
+import { wireWorkflowDispatch } from "~/utils/workflow-dispatch.server";
 
-// The picker filters this page locally, so it has to be big enough to be useful.
-const RECORD_LIMIT = 50;
-
-type EntityTable =
-  (typeof WORKFLOW_ENTITY_REGISTRY)[keyof typeof WORKFLOW_ENTITY_REGISTRY]["table"];
+const logger = getLogger("erp", "workflows");
 
 const ENTITY_TABLES: ReadonlySet<string> = new Set(
   Object.values(WORKFLOW_ENTITY_REGISTRY).map((entry) => entry.table)
 );
 
-function isEntityTable(table: string): table is EntityTable {
+function isEntityTable(table: string): table is WorkflowTable {
   return ENTITY_TABLES.has(table);
 }
 
@@ -59,14 +59,15 @@ function refuse(error: string, status = 400, issues: WorkflowIssue[] = []) {
   return data({ ok: false as const, error, issues }, { status });
 }
 
-/** The run acts as the owner, so anyone else firing it would be borrowing the owner's
- * permissions. This is the authorization boundary, not a UI nicety. */
-async function requireOwnedWorkflow(request: Request, id: string | undefined) {
+async function requireWorkflowEditor(
+  request: Request,
+  id: string | undefined,
+  intent: "lookup" | "run"
+) {
   const { client, companyId, companyGroupId, userId, permissions } =
-    await authorize(request, { "workflows.workflows": "Edit" });
+    await authorize(request, Permissions.Workflows.Workflows.Edit);
   await requireFeature({
     request,
-    client,
     companyId,
     feature: "WORKFLOWS",
     redirectTo: path.to.workflows
@@ -76,14 +77,14 @@ async function requireOwnedWorkflow(request: Request, id: string | undefined) {
     return { refused: refuse("Workflow not found", 404) };
   }
 
-  const workflow = await getWorkflow(client, id, companyId);
-  if (workflow.error || !workflow.data) {
-    return { refused: refuse("Workflow not found", 404) };
-  }
-  if (workflow.data.ownerId !== userId) {
-    return {
-      refused: refuse("Only the owner of this workflow can test it", 403)
-    };
+  const access = await checkWorkflowTestAccess(client, {
+    companyId,
+    workflowId: id,
+    userId,
+    intent
+  });
+  if (!access.ok) {
+    return { refused: refuse(access.message, access.status) };
   }
 
   return {
@@ -92,17 +93,18 @@ async function requireOwnedWorkflow(request: Request, id: string | undefined) {
     companyGroupId,
     userId,
     permissions,
-    workflow: workflow.data
+    workflowId: id
   };
 }
 
 /** Options for the test-run record picker. Reads through the request's own client, so
  * RLS applies and only records the author can already see are offered. */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const gate = await requireOwnedWorkflow(request, params.id);
+  const gate = await requireWorkflowEditor(request, params.id, "lookup");
   if ("refused" in gate) return gate.refused;
 
-  const entity = new URL(request.url).searchParams.get("entity") ?? "";
+  const search = new URL(request.url).searchParams;
+  const entity = search.get("entity") ?? "";
 
   const entry = REGISTRY_ENTRIES[entity];
   if (entry === undefined) {
@@ -117,39 +119,29 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   if (table === "user") {
     return refuse("Unknown record type");
   }
-  const columns: readonly string[] = fkDisplayRegistry[table];
-  if (columns.length === 0) {
-    return data({ ok: true as const, options: [] });
-  }
-
-  const result = await gate.client
-    .from(table)
-    .select(["id", ...columns].join(", "))
-    .eq("companyId", gate.companyId)
-    .order("createdAt", { ascending: false })
-    .limit(RECORD_LIMIT);
+  const result = await getWorkflowRecordOptions(
+    gate.client,
+    gate.companyId,
+    table,
+    {
+      q: search.get("q"),
+      selected: search.get("selected")
+    }
+  );
   if (result.error) {
-    return refuse(result.error.message, 500);
-  }
-
-  const options = z
-    .array(z.record(z.string(), z.unknown()))
-    .parse(result.data)
-    .map((row) => {
-      const id = String(row.id);
-      const label = columns
-        .map((column) => row[column])
-        .filter(Boolean)
-        .join(" ");
-      return { value: id, label: label || id };
+    logger.error("Failed to load workflow records", {
+      companyId: gate.companyId,
+      table,
+      error: result.error
     });
-
-  return data({ ok: true as const, options });
+    return refuse("Could not load records", 500);
+  }
+  return data({ ok: true as const, options: result.data });
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const gate = await requireOwnedWorkflow(request, params.id);
+  const gate = await requireWorkflowEditor(request, params.id, "run");
   if ("refused" in gate) return gate.refused;
 
   const validation = await validator(workflowTestRunValidator).validate(
@@ -177,7 +169,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     versionId,
     gate.companyId
   );
-  if (version.error || version.data?.workflowId !== gate.workflow.id) {
+  if (version.error || version.data?.workflowId !== gate.workflowId) {
     return refuse("That version does not belong to this workflow", 404);
   }
 
@@ -203,7 +195,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     );
   }
 
-  const catalog = createWorkflowCatalog();
+  const catalog = await getWorkflowCatalog(gate.client, gate.companyId);
 
   // A half-configured workflow runs nothing at all — a test run has real side effects.
   const issues = validateDefinition(definition.data, catalog);
@@ -244,12 +236,14 @@ export async function action({ request, params }: ActionFunctionArgs) {
     return refuse(built.error);
   }
 
+  wireWorkflowDispatch();
   const result = await executeManualWorkflowRun({
+    catalog,
     definition: definition.data,
     companyId: gate.companyId,
     companyGroupId: gate.companyGroupId,
     ownerId: gate.userId,
-    workflowId: gate.workflow.id,
+    workflowId: gate.workflowId,
     workflowVersionId: versionId,
     eventId: eventId ?? "",
     triggerNodeId,
@@ -264,14 +258,28 @@ export async function action({ request, params }: ActionFunctionArgs) {
     result.runId,
     gate.companyId
   );
+  if (steps.error) {
+    logger.error("Failed to read test run steps", {
+      companyId: gate.companyId,
+      runId: result.runId,
+      error: steps.error
+    });
+  }
   const rows = steps.data ?? [];
+  const visible = rows.slice(0, MAX_RUN_STEPS);
+  const recordNames = await getWorkflowRunRecordNames(
+    gate.client,
+    gate.companyId,
+    collectEntityRefs(visible.flatMap((step) => [step.input, step.output]))
+  );
 
   return data({
     ok: true as const,
     runId: result.runId,
     status: result.status,
     error: result.error,
-    steps: rows.slice(0, MAX_RUN_STEPS),
+    steps: visible,
+    recordNames,
     truncated: rows.length > MAX_RUN_STEPS
   });
 }
@@ -286,7 +294,7 @@ function summarizeIssues(issues: WorkflowIssue[]): string {
 
 type BuildTriggerArgs = {
   /** Absent for a schedule trigger. */
-  event: ReturnType<ReturnType<typeof createWorkflowCatalog>["getEvent"]>;
+  event: ReturnType<WorkflowCatalog["getEvent"]>;
   input: unknown;
   companyId: string;
   previousValue: string | undefined;

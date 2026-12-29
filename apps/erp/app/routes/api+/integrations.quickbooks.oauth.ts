@@ -9,6 +9,7 @@ import {
 } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { consumeOAuthState } from "@carbon/auth/oauth-state.server";
+import { Permissions } from "@carbon/database/access";
 import { QuickBooks } from "@carbon/ee";
 import {
   getProviderIntegration,
@@ -32,7 +33,10 @@ export const config = {
 const logger = getLogger("erp", "quickbooks", "oauth");
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const caller = await authorize(request, { "settings.integrations": "Edit" });
+  const caller = await authorize(
+    request,
+    Permissions.Settings.Integrations.Edit
+  );
   const { client, userId, companyId } = caller;
 
   const url = new URL(request.url);

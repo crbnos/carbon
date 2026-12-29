@@ -2,7 +2,23 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { type ExpandedClaims, moduleOf, PAGES } from "@carbon/database/access";
+import {
+  type ExpandedClaims,
+  type GateLevel,
+  moduleOf,
+  type NeedsAccessReason,
+  PAGES,
+  type PageId
+} from "@carbon/database/access";
+
+/** The reason a caller is refused for lacking `level` on `page` alone. */
+export const needsAccess = (
+  page: PageId,
+  level: GateLevel
+): NeedsAccessReason => ({
+  code: "needsAccess",
+  values: { pages: [{ page, level }], match: "all" }
+});
 
 /**
  * Claims written per module, as a module grant resolves them: every page of

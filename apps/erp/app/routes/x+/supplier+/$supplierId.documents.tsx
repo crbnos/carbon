@@ -3,15 +3,17 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { storage } from "@carbon/files";
 import type { LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
 import RecordDocuments from "~/components/RecordDocuments";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    "purchasing.suppliers": "View"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Purchasing.Suppliers.View
+  );
 
   const { supplierId } = params;
   if (!supplierId) throw new Error("Missing supplierId");

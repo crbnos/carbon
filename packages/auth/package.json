@@ -61,6 +61,7 @@
   "dependencies": {
     "@carbon/documents": "workspace:*",
     "@carbon/env": "workspace:*",
+    "@carbon/errors": "workspace:*",
     "@carbon/kv": "workspace:*",
     "@carbon/lib": "workspace:*",
     "@carbon/logger": "workspace:*",

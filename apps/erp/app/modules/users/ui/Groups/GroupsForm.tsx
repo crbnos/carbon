@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import {
   Button,
@@ -36,8 +37,8 @@ const GroupForm = ({ initialValues }: GroupFormProps) => {
   const isEditing = !!initialValues.id;
 
   const isDisabled = isEditing
-    ? !permissions.has({ "users.groups": "Edit" })
-    : !permissions.has({ "users.groups": "Create" });
+    ? !permissions.has(Permissions.Users.Groups.Edit)
+    : !permissions.has(Permissions.Users.Groups.Create);
 
   return (
     <Drawer

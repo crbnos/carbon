@@ -16,6 +16,7 @@ import { suggestionValidator } from "#/services/models";
 const log = getLogger("mes");
 
 export async function action({ request }: ActionFunctionArgs) {
+  // `{}`: a suggestion is the person's own record, which RLS lets every employee create (manifest `suggestion`).
   const { userId, companyId } = await authorize(request, {});
 
   const formData = await request.formData();

@@ -39,7 +39,6 @@ import {
   useRouteData,
   useBaseCurrency
 } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   type ContractDuration,
   contractBillingAlignments,
@@ -50,10 +49,11 @@ import {
   type contractRevenueTypes,
   contractTermFromServicePeriods,
   createContractFromSalesOrderValidator
-} from "../../sales.models";
-import { createContractFromSalesOrderPermission } from "../../sales.utils";
-import type { SalesOrder, SalesOrderLine } from "../../types";
-import { useContractLabels } from "../Contracts/useContractLabels";
+} from "~/modules/sales/sales.models";
+import { createContractFromSalesOrderPermission } from "~/modules/sales/sales.utils";
+import type { SalesOrder, SalesOrderLine } from "~/modules/sales/types";
+import { useContractLabels } from "~/modules/sales/ui/Contracts/useContractLabels";
+import { path } from "~/utils/path";
 
 type RevenueType = (typeof contractRevenueTypes)[number];
 type RateUnit = (typeof contractRateUnits)[number];
