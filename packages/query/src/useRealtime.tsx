@@ -53,7 +53,16 @@ const invalidateLoaders = () => invalidateLoaderEntries(getClientCache());
 // the shell) owns exactly one channel per topic that has listeners.
 
 /** `null` after a reconnect: nothing is replayed, so the listener catches up. */
-type Listener = (change: BroadcastChange | null) => void;
+type OnMessage = (change: BroadcastChange | null) => void;
+
+type Listener = {
+  onMessage: OnMessage;
+  /**
+   * The channel joined for the first time. For a listener that read its rows
+   * before the join: a change made between the two was never sent to it.
+   */
+  onJoined?: () => void;
+};
 
 const listeners = new Map<string, Set<Listener>>();
 const watchers = new Set<() => void>();
@@ -66,7 +75,7 @@ const publishTopics = () => {
 };
 
 const dispatch = (topic: string, change: BroadcastChange | null) => {
-  for (const listener of listeners.get(topic) ?? []) listener(change);
+  for (const listener of listeners.get(topic) ?? []) listener.onMessage(change);
 };
 
 function listen(topic: string, listener: Listener) {
@@ -91,13 +100,21 @@ function listen(topic: string, listener: Listener) {
  * Listen to a private broadcast topic. Any number of components may listen to
  * one topic; they share its channel. `onMessage(null)` means "reconnected".
  */
-export function useTopic(topic: string, onMessage: Listener, enabled = true) {
-  const onMessageRef = useRef(onMessage);
-  onMessageRef.current = onMessage;
+export function useTopic(
+  topic: string,
+  onMessage: OnMessage,
+  enabled = true,
+  onJoined?: () => void
+) {
+  const listener = useRef<Listener>({ onMessage, onJoined });
+  listener.current = { onMessage, onJoined };
 
   useEffect(() => {
     if (!enabled) return;
-    return listen(topic, (change) => onMessageRef.current(change));
+    return listen(topic, {
+      onMessage: (change) => listener.current.onMessage(change),
+      onJoined: () => listener.current.onJoined?.()
+    });
   }, [topic, enabled]);
 }
 
@@ -108,6 +125,7 @@ function TopicChannel({ topic }: { topic: string }) {
     dependencies: [topic],
     onSubscribed: (isReconnect) => {
       if (isReconnect) dispatch(topic, null);
+      else for (const { onJoined } of listeners.get(topic) ?? []) onJoined?.();
     },
     setup(channel) {
       return channel.on("broadcast", { event: "*" }, ({ payload }) => {
@@ -160,19 +178,23 @@ export function useRealtimeRevalidator() {
 /**
  * Calls `onChange` for each change to `table` in the company, and with `null`
  * after a reconnect (nothing is replayed, so the caller catches up).
+ * `onJoined` runs at the first join: a caller that read its rows before it
+ * catches up then too.
  */
 export function useTableChanges({
   companyId,
   table,
   enabled = true,
-  onChange
+  onChange,
+  onJoined
 }: {
   companyId: string;
   table: RealtimeTable;
   enabled?: boolean;
   onChange: (change: BroadcastChange | null) => void;
+  onJoined?: () => void;
 }) {
-  useTopic(companyTopic(companyId, table), onChange, enabled);
+  useTopic(companyTopic(companyId, table), onChange, enabled, onJoined);
 }
 
 /**
