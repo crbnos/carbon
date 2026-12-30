@@ -543,8 +543,10 @@ export default function AccountingActivationEnableRoute() {
               </AlertTitle>
               <AlertDescription className="flex flex-col gap-2">
                 <ul className="list-disc pl-4">
-                  {activePreservationBlockers.map((issue, index) => (
-                    <li key={`${issue.code}-${issue.itemId ?? index}`}>
+                  {activePreservationBlockers.map((issue) => (
+                    <li
+                      key={`${issue.code}:${issue.itemId ?? issue.accountId ?? ""}:${issue.message}`}
+                    >
                       {issue.message}
                     </li>
                   ))}

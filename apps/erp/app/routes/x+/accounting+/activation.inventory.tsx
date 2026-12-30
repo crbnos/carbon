@@ -177,8 +177,10 @@ export default function AccountingActivationInventoryRoute() {
               </AlertTitle>
               <AlertDescription>
                 <ul className="list-disc pl-4">
-                  {nonOverrideIssues.map((issue, index) => (
-                    <li key={`${issue.code}-${issue.itemId ?? index}`}>
+                  {nonOverrideIssues.map((issue) => (
+                    <li
+                      key={`${issue.code}:${issue.itemId ?? issue.accountId ?? ""}:${issue.message}`}
+                    >
                       {issue.message}
                     </li>
                   ))}

@@ -61,25 +61,12 @@ type CashFlowStatementTreeProps = {
   ledgerPath?: LedgerPath;
 };
 
-function CashFlowStatementTreeInner({
-  statement,
-  periods,
-  columns,
-  showTranslated = false,
-  nativeCurrency,
-  parentCurrency,
-  search,
-  ledgerPath
-}: CashFlowStatementTreeProps) {
+function useCashFlowColumns(
+  periods: ReportPeriodBucket[],
+  columns: CashFlowStatementTreeProps["columns"]
+) {
   const { t } = useLingui();
   const { locale } = useLocale();
-  const money = useCurrencyFormatter({
-    currency: (showTranslated ? parentCurrency : nativeCurrency) ?? undefined
-  });
-  useRealtime("journal");
-  const navigate = useNavigate();
-  const [params] = useUrlParams();
-  const parentRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLElement | null>(null);
   const headerRef = useRef<HTMLDivElement>(null);
 
@@ -130,6 +117,67 @@ function CashFlowStatementTreeInner({
     element.addEventListener("scroll", sync, { passive: true });
     return () => element.removeEventListener("scroll", sync);
   }, []);
+
+  const rowWidth = step.isPhone
+    ? undefined
+    : ACCOUNT_COLUMN_WIDTH + displayColumns.length * PERIOD_COLUMN_WIDTH + 16;
+
+  return { bucketKeys, headerRef, rowWidth, scrollRef, step, visibleColumns };
+}
+
+function CashFlowColumnHeaders({ columns }: { columns: CashFlowColumn[] }) {
+  const { t } = useLingui();
+  return (
+    <>
+      <div
+        role="columnheader"
+        className="sticky left-0 z-[2] flex h-full shrink-0 items-center bg-card px-4"
+        style={{ width: ACCOUNT_COLUMN_WIDTH }}
+      >
+        <Trans>Account</Trans>
+      </div>
+      {columns.map((column) => (
+        <div
+          key={column.key}
+          role="columnheader"
+          className={cn(
+            "flex shrink-0 flex-col items-end justify-center px-2 text-right",
+            column.isTotal && "border-l border-border font-semibold"
+          )}
+          style={{ width: PERIOD_COLUMN_WIDTH }}
+        >
+          <span className="whitespace-nowrap">{column.label}</span>
+          {column.isPartial && (
+            <span className="text-xs font-normal text-muted-foreground">
+              {t`To Date`}
+            </span>
+          )}
+        </div>
+      ))}
+    </>
+  );
+}
+
+function CashFlowStatementTreeInner({
+  statement,
+  periods,
+  columns,
+  showTranslated = false,
+  nativeCurrency,
+  parentCurrency,
+  search,
+  ledgerPath
+}: CashFlowStatementTreeProps) {
+  const { t } = useLingui();
+  const money = useCurrencyFormatter({
+    currency: (showTranslated ? parentCurrency : nativeCurrency) ?? undefined
+  });
+  useRealtime("journal");
+  const navigate = useNavigate();
+  const [params] = useUrlParams();
+  const parentRef = useRef<HTMLDivElement>(null);
+  const { bucketKeys, headerRef, rowWidth, scrollRef, step, visibleColumns } =
+    useCashFlowColumns(periods, columns);
 
   const labels = useMemo<CashFlowLabels>(
     () => ({
@@ -184,10 +232,6 @@ function CashFlowStatementTreeInner({
     navigate(qs ? `${ledgerPath(accountId)}?${qs}` : ledgerPath(accountId));
   };
 
-  const rowWidth = step.isPhone
-    ? undefined
-    : ACCOUNT_COLUMN_WIDTH + displayColumns.length * PERIOD_COLUMN_WIDTH + 16;
-
   return (
     <div
       role="treegrid"
@@ -205,31 +249,7 @@ function CashFlowStatementTreeInner({
           className="flex h-12 items-center border-b border-border bg-card pr-4 text-sm font-medium text-foreground/80"
           style={{ minWidth: rowWidth }}
         >
-          <div
-            role="columnheader"
-            className="sticky left-0 z-[2] flex h-full shrink-0 items-center bg-card px-4"
-            style={{ width: ACCOUNT_COLUMN_WIDTH }}
-          >
-            <Trans>Account</Trans>
-          </div>
-          {visibleColumns.map((column) => (
-            <div
-              key={column.key}
-              role="columnheader"
-              className={cn(
-                "flex shrink-0 flex-col items-end justify-center px-2 text-right",
-                column.isTotal && "border-l border-border font-semibold"
-              )}
-              style={{ width: PERIOD_COLUMN_WIDTH }}
-            >
-              <span className="whitespace-nowrap">{column.label}</span>
-              {column.isPartial && (
-                <span className="text-xs font-normal text-muted-foreground">
-                  {t`To Date`}
-                </span>
-              )}
-            </div>
-          ))}
+          <CashFlowColumnHeaders columns={visibleColumns} />
         </div>
       </div>
 

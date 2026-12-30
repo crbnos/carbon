@@ -350,61 +350,14 @@ function BalanceCorrectionForm({
   );
 }
 
-/** Show the statement and ledger side by side, with completed matches locked. */
-export default function BankReconciliationWorkspace({
-  bank,
-  reconciliation,
-  openingPage
-}: WorkspaceProps) {
-  const { t } = useLingui();
-  const permissions = usePermissions();
-  const {
-    id,
-    reconciliationId,
-    status,
-    summary,
-    statementLines,
-    journalLines
-  } = reconciliation;
-  const bankAccountId = bank.id;
-  const currency = bank.currencyCode;
-  const decimals = useCurrencyDecimals(currency);
-  const open = status === "In Progress";
-  const canEdit =
-    open && permissions.has(Permissions.Accounting.BankReconciliation.Edit);
-  const full = permissions.has(Permissions.Accounting.BankReconciliation.Full);
-  // Keep the balance the user saw when opening the dialog across revalidations.
-  const [correcting, setCorrecting] = useState<number | null>(null);
-  const [confirm, setConfirm] = useState<
-    "complete" | "reopen" | "delete" | null
-  >(null);
-  const { selected, toggle, clear } = useLineSelection();
-  const match = useAction({ onSuccess: clear });
-  const unmatch = useAction();
-  const busy = match.isPending || unmatch.isPending;
-  const statements = statementLines.filter(
-    (line) => !line.matchId && line.status === "Unmatched"
-  );
-  const postings = journalLines.filter((line) => !line.matchId);
-  const previous = full
-    ? postings.filter((line) => line.canReplaceOpening)
-    : [];
-  const chosenStatements = statements.filter((line) => selected.has(line.id));
-  const chosenPostings = postings.filter((line) => selected.has(line.id));
-  const validation = validateMatchGroup({
-    statementLines: chosenStatements,
-    journalLines: chosenPostings,
-    matchSource: "Manual",
-    currencyDecimals: decimals
-  });
-  const groups = new Map<string, Line[]>();
-  for (const line of [...statementLines, ...journalLines]) {
-    if (!line.matchId) continue;
-    const group = groups.get(line.matchId);
-    if (group) group.push(line);
-    else groups.set(line.matchId, [line]);
-  }
-  const facts = (items: [string, number][]) => (
+function BalanceFacts({
+  currency,
+  items
+}: {
+  currency: string;
+  items: [string, number][];
+}) {
+  return (
     <dl className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
       {items.map(([label, value]) => (
         <div key={label}>
@@ -416,12 +369,264 @@ export default function BankReconciliationWorkspace({
       ))}
     </dl>
   );
+}
+
+function useReconciliationMatches({
+  statementLines,
+  journalLines
+}: BankReconciliation) {
+  const { selected, toggle, clear } = useLineSelection();
+  const match = useAction({ onSuccess: clear });
+  const unmatch = useAction();
+  const busy = match.isPending || unmatch.isPending;
+  const statements = statementLines.filter(
+    (line) => !line.matchId && line.status === "Unmatched"
+  );
+  const postings = journalLines.filter((line) => !line.matchId);
+  const groups = new Map<string, Line[]>();
+  for (const line of [...statementLines, ...journalLines]) {
+    if (!line.matchId) continue;
+    const group = groups.get(line.matchId);
+    if (group) group.push(line);
+    else groups.set(line.matchId, [line]);
+  }
+  return {
+    selected,
+    toggle,
+    match,
+    unmatch,
+    busy,
+    statements,
+    postings,
+    groups
+  };
+}
+
+function MatchingTabs({
+  bank,
+  reconciliation,
+  matches,
+  canEdit
+}: WorkspaceProps & {
+  matches: ReturnType<typeof useReconciliationMatches>;
+  canEdit: boolean;
+}) {
+  const { t } = useLingui();
+  const { id, status } = reconciliation;
+  const bankAccountId = bank.id;
+  const currency = bank.currencyCode;
+  const decimals = useCurrencyDecimals(currency);
+  const {
+    selected,
+    toggle,
+    match,
+    unmatch,
+    busy,
+    statements,
+    postings,
+    groups
+  } = matches;
+  const chosenStatements = statements.filter((line) => selected.has(line.id));
+  const chosenPostings = postings.filter((line) => selected.has(line.id));
+  const validation = validateMatchGroup({
+    statementLines: chosenStatements,
+    journalLines: chosenPostings,
+    matchSource: "Manual",
+    currencyDecimals: decimals
+  });
+  return (
+    <Tabs
+      key={status}
+      defaultValue={status === "In Progress" ? "unmatched" : "matched"}
+    >
+      <TabsList>
+        <TabsTrigger value="unmatched">
+          <Trans>Unmatched</Trans> ({statements.length + postings.length})
+        </TabsTrigger>
+        <TabsTrigger value="matched">
+          <Trans>Matched Groups</Trans> ({groups.size})
+        </TabsTrigger>
+      </TabsList>
+      <TabsContent value="unmatched" className="mt-3 space-y-4">
+        {canEdit && (
+          <match.Form
+            method="post"
+            action={path.to.bankReconciliationAction(id, "match")}
+            className="flex flex-wrap items-center gap-4"
+          >
+            <input type="hidden" name="bankAccountId" value={bankAccountId} />
+            {chosenStatements.map((line) => (
+              <input
+                key={line.id}
+                type="hidden"
+                name="statementLineIds"
+                value={line.id}
+              />
+            ))}
+            {chosenPostings.map((line) => (
+              <input
+                key={line.id}
+                type="hidden"
+                name="journalLineIds"
+                value={line.id}
+              />
+            ))}
+            <div className="flex-1">
+              <BalanceFacts
+                currency={currency}
+                items={[
+                  [t`Statement Selected`, validation.statementTotal],
+                  [t`Ledger Selected`, validation.journalTotal],
+                  [t`Difference`, validation.variance]
+                ]}
+              />
+            </div>
+            <Button
+              type="submit"
+              variant="secondary"
+              isDisabled={
+                busy ||
+                !validation.valid ||
+                chosenStatements.length > 500 ||
+                chosenPostings.length > 500
+              }
+              isLoading={match.isPending}
+            >
+              <Trans>Match Selected</Trans>
+            </Button>
+          </match.Form>
+        )}
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+          <Lines
+            title={t`Bank Statement`}
+            lines={statements}
+            selected={selected}
+            toggle={canEdit && !busy ? toggle : undefined}
+          />
+          <Lines
+            title={t`General Ledger`}
+            lines={postings}
+            selected={selected}
+            toggle={canEdit && !busy ? toggle : undefined}
+          />
+        </div>
+      </TabsContent>
+      <TabsContent value="matched" className="mt-3 space-y-4">
+        {!groups.size && (
+          <p className="text-sm text-muted-foreground">
+            <Trans>No matched groups</Trans>
+          </p>
+        )}
+        {Array.from(groups, ([matchId, lines], index) => (
+          <div key={matchId} className="space-y-2">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-medium">
+                <Trans>Match {index + 1}</Trans>
+              </h3>
+              {canEdit && (
+                <unmatch.Form
+                  method="post"
+                  action={path.to.bankReconciliationAction(id, "unmatch")}
+                >
+                  <input
+                    type="hidden"
+                    name="bankAccountId"
+                    value={bankAccountId}
+                  />
+                  <input type="hidden" name="matchId" value={matchId} />
+                  <Button
+                    type="submit"
+                    variant="secondary"
+                    isDisabled={busy}
+                    isLoading={unmatch.isPending}
+                  >
+                    <Trans>Unmatch</Trans>
+                  </Button>
+                </unmatch.Form>
+              )}
+            </div>
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+              <Lines
+                title={t`Bank Statement`}
+                lines={lines.filter((line) => "transactionDate" in line)}
+              />
+              <Lines
+                title={t`General Ledger`}
+                lines={lines.filter((line) => "postingDate" in line)}
+              />
+            </div>
+          </div>
+        ))}
+      </TabsContent>
+    </Tabs>
+  );
+}
+
+type Confirmation = "complete" | "reopen" | "delete";
+
+function ReconciliationConfirmation({
+  bank,
+  reconciliation,
+  confirm,
+  onClose
+}: WorkspaceProps & {
+  confirm: Confirmation | null;
+  onClose: () => void;
+}) {
+  const { t } = useLingui();
+  const { id, reconciliationId } = reconciliation;
   const title =
     confirm === "delete"
       ? t`Delete Reconciliation`
       : confirm === "reopen"
         ? t`Reopen Reconciliation`
         : t`Complete Reconciliation`;
+  return (
+    <Confirm
+      isOpen={confirm !== null}
+      action={
+        confirm ? path.to.bankReconciliationAction(id, confirm) : undefined
+      }
+      title={title}
+      confirmText={title}
+      text={
+        confirm === "delete"
+          ? t`Delete ${reconciliationId}? Imported transactions will stay in the register.`
+          : confirm === "reopen"
+            ? t`Reopen ${reconciliationId} to change its matches?`
+            : t`Complete ${reconciliationId} and lock its matches?`
+      }
+      onSubmit={onClose}
+      onCancel={onClose}
+    >
+      <input type="hidden" name="bankAccountId" value={bank.id} />
+    </Confirm>
+  );
+}
+
+/** Show the statement and ledger side by side, with completed matches locked. */
+export default function BankReconciliationWorkspace({
+  bank,
+  reconciliation,
+  openingPage
+}: WorkspaceProps) {
+  const { t } = useLingui();
+  const permissions = usePermissions();
+  const { reconciliationId, status, summary } = reconciliation;
+  const bankAccountId = bank.id;
+  const currency = bank.currencyCode;
+  const open = status === "In Progress";
+  const canEdit =
+    open && permissions.has(Permissions.Accounting.BankReconciliation.Edit);
+  const full = permissions.has(Permissions.Accounting.BankReconciliation.Full);
+  // Keep the balance the user saw when opening the dialog across revalidations.
+  const [correcting, setCorrecting] = useState<number | null>(null);
+  const [confirm, setConfirm] = useState<Confirmation | null>(null);
+  const matches = useReconciliationMatches(reconciliation);
+  const { busy, postings, groups } = matches;
+  const previous = full
+    ? postings.filter((line) => line.canReplaceOpening)
+    : [];
   return (
     <DocumentPage
       header={
@@ -498,14 +703,17 @@ export default function BankReconciliationWorkspace({
           </CardTitle>
         </CardHeader>
         <CardContent>
-          {facts([
-            [t`Beginning Balance`, summary.beginningBalance],
-            [t`Cleared Deposits`, summary.clearedDeposits],
-            [t`Cleared Withdrawals`, summary.clearedWithdrawals],
-            [t`Cleared Balance`, summary.clearedBalance],
-            [t`Ending Balance`, summary.endingStatementBalance],
-            [t`Difference`, summary.difference]
-          ])}
+          <BalanceFacts
+            currency={currency}
+            items={[
+              [t`Beginning Balance`, summary.beginningBalance],
+              [t`Cleared Deposits`, summary.clearedDeposits],
+              [t`Cleared Withdrawals`, summary.clearedWithdrawals],
+              [t`Cleared Balance`, summary.clearedBalance],
+              [t`Ending Balance`, summary.endingStatementBalance],
+              [t`Difference`, summary.difference]
+            ]}
+          />
         </CardContent>
       </Card>
       <Card isCollapsible defaultCollapsed={summary.bookVariance === 0}>
@@ -515,13 +723,16 @@ export default function BankReconciliationWorkspace({
           </CardTitle>
         </CardHeader>
         <CardContent>
-          {facts([
-            [t`Deposits in Transit`, summary.depositsInTransit],
-            [t`Outstanding Checks`, summary.outstandingChecks],
-            [t`Adjusted Balance`, summary.adjustedStatementBalance],
-            [t`GL Book Balance`, summary.glBookBalanceAtStatementDate],
-            [t`Difference`, summary.bookVariance]
-          ])}
+          <BalanceFacts
+            currency={currency}
+            items={[
+              [t`Deposits in Transit`, summary.depositsInTransit],
+              [t`Outstanding Checks`, summary.outstandingChecks],
+              [t`Adjusted Balance`, summary.adjustedStatementBalance],
+              [t`GL Book Balance`, summary.glBookBalanceAtStatementDate],
+              [t`Difference`, summary.bookVariance]
+            ]}
+          />
         </CardContent>
       </Card>
       {canEdit && reconciliation.canSelectOpening && (
@@ -533,124 +744,12 @@ export default function BankReconciliationWorkspace({
           openingPage={openingPage}
         />
       )}
-      <Tabs key={status} defaultValue={open ? "unmatched" : "matched"}>
-        <TabsList>
-          <TabsTrigger value="unmatched">
-            <Trans>Unmatched</Trans> ({statements.length + postings.length})
-          </TabsTrigger>
-          <TabsTrigger value="matched">
-            <Trans>Matched Groups</Trans> ({groups.size})
-          </TabsTrigger>
-        </TabsList>
-        <TabsContent value="unmatched" className="mt-3 space-y-4">
-          {canEdit && (
-            <match.Form
-              method="post"
-              action={path.to.bankReconciliationAction(id, "match")}
-              className="flex flex-wrap items-center gap-4"
-            >
-              <input type="hidden" name="bankAccountId" value={bankAccountId} />
-              {chosenStatements.map((line) => (
-                <input
-                  key={line.id}
-                  type="hidden"
-                  name="statementLineIds"
-                  value={line.id}
-                />
-              ))}
-              {chosenPostings.map((line) => (
-                <input
-                  key={line.id}
-                  type="hidden"
-                  name="journalLineIds"
-                  value={line.id}
-                />
-              ))}
-              <div className="flex-1">
-                {facts([
-                  [t`Statement Selected`, validation.statementTotal],
-                  [t`Ledger Selected`, validation.journalTotal],
-                  [t`Difference`, validation.variance]
-                ])}
-              </div>
-              <Button
-                type="submit"
-                variant="secondary"
-                isDisabled={
-                  busy ||
-                  !validation.valid ||
-                  chosenStatements.length > 500 ||
-                  chosenPostings.length > 500
-                }
-                isLoading={match.isPending}
-              >
-                <Trans>Match Selected</Trans>
-              </Button>
-            </match.Form>
-          )}
-          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-            <Lines
-              title={t`Bank Statement`}
-              lines={statements}
-              selected={selected}
-              toggle={canEdit && !busy ? toggle : undefined}
-            />
-            <Lines
-              title={t`General Ledger`}
-              lines={postings}
-              selected={selected}
-              toggle={canEdit && !busy ? toggle : undefined}
-            />
-          </div>
-        </TabsContent>
-        <TabsContent value="matched" className="mt-3 space-y-4">
-          {!groups.size && (
-            <p className="text-sm text-muted-foreground">
-              <Trans>No matched groups</Trans>
-            </p>
-          )}
-          {Array.from(groups, ([matchId, lines], index) => (
-            <div key={matchId} className="space-y-2">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-medium">
-                  <Trans>Match {index + 1}</Trans>
-                </h3>
-                {canEdit && (
-                  <unmatch.Form
-                    method="post"
-                    action={path.to.bankReconciliationAction(id, "unmatch")}
-                  >
-                    <input
-                      type="hidden"
-                      name="bankAccountId"
-                      value={bankAccountId}
-                    />
-                    <input type="hidden" name="matchId" value={matchId} />
-                    <Button
-                      type="submit"
-                      variant="secondary"
-                      isDisabled={busy}
-                      isLoading={unmatch.isPending}
-                    >
-                      <Trans>Unmatch</Trans>
-                    </Button>
-                  </unmatch.Form>
-                )}
-              </div>
-              <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-                <Lines
-                  title={t`Bank Statement`}
-                  lines={lines.filter((line) => "transactionDate" in line)}
-                />
-                <Lines
-                  title={t`General Ledger`}
-                  lines={lines.filter((line) => "postingDate" in line)}
-                />
-              </div>
-            </div>
-          ))}
-        </TabsContent>
-      </Tabs>
+      <MatchingTabs
+        bank={bank}
+        reconciliation={reconciliation}
+        matches={matches}
+        canEdit={canEdit}
+      />
       <Modal
         open={correcting !== null}
         onOpenChange={(next) => {
@@ -673,25 +772,12 @@ export default function BankReconciliationWorkspace({
           />
         </ModalContent>
       </Modal>
-      <Confirm
-        isOpen={confirm !== null}
-        action={
-          confirm ? path.to.bankReconciliationAction(id, confirm) : undefined
-        }
-        title={title}
-        confirmText={title}
-        text={
-          confirm === "delete"
-            ? t`Delete ${reconciliationId}? Imported transactions will stay in the register.`
-            : confirm === "reopen"
-              ? t`Reopen ${reconciliationId} to change its matches?`
-              : t`Complete ${reconciliationId} and lock its matches?`
-        }
-        onSubmit={() => setConfirm(null)}
-        onCancel={() => setConfirm(null)}
-      >
-        <input type="hidden" name="bankAccountId" value={bankAccountId} />
-      </Confirm>
+      <ReconciliationConfirmation
+        bank={bank}
+        reconciliation={reconciliation}
+        confirm={confirm}
+        onClose={() => setConfirm(null)}
+      />
     </DocumentPage>
   );
 }

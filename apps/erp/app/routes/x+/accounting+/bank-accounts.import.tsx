@@ -102,12 +102,152 @@ const formatNames = {
   MT940: "MT940"
 };
 
-export default function ImportBankStatementRoute() {
+type StatementFile = { name: string; content: string };
+type StatementReview = {
+  reviewed?: boolean;
+  bankAccountId: string;
+  accountVerification?: ParsedBankStatement["accountVerification"];
+  format: (typeof formats)[number];
+  imported: number;
+  skipped: number;
+  preview: { transactionDate: string; amount: number }[];
+};
+
+function StatementFilePicker({
+  fileName,
+  reading,
+  onStart,
+  onRead
+}: {
+  fileName?: string;
+  reading: boolean;
+  onStart: () => void;
+  onRead: (file: StatementFile | null) => void;
+}) {
   const { t } = useLingui();
+  const [fileError, setFileError] = useState<string>();
+  return (
+    <>
+      <File
+        type="button"
+        accept=".csv,.qbo,.qfx,.ofx,.xml,.camt053,.bai,.bai2,.mt940,.sta,.txt"
+        leftIcon={<LuFileUp />}
+        isLoading={reading}
+        onChange={async (event) => {
+          const picked = event.target.files?.[0];
+          event.target.value = "";
+          if (!picked) return;
+          onStart();
+          setFileError(undefined);
+          if (!picked.size || picked.size > 2 * 1024 * 1024) {
+            onRead(null);
+            setFileError(t`Choose a nonempty statement up to 2 MB.`);
+            return;
+          }
+          try {
+            onRead({
+              name: picked.name,
+              content: await picked.text()
+            });
+          } catch {
+            onRead(null);
+            setFileError(t`Could not read the statement file.`);
+          }
+        }}
+      >
+        {fileName ? t`Replace statement` : t`Upload statement`}
+      </File>
+      {fileError && (
+        <Alert variant="destructive">
+          <AlertTitle>{fileError}</AlertTitle>
+        </Alert>
+      )}
+      <p className="text-sm text-muted-foreground break-all">
+        {fileName ?? t`Up to 2 MB and 5,000 transactions.`}
+      </p>
+    </>
+  );
+}
+
+// The preview carries no bank identifiers. Equal fees can recur on one date.
+function previewRows(preview: StatementReview["preview"]) {
+  const occurrences = new Map<string, number>();
+  return preview.map((row) => {
+    const signature = `${row.transactionDate}:${row.amount}`;
+    const count = (occurrences.get(signature) ?? 0) + 1;
+    occurrences.set(signature, count);
+    return { ...row, key: `${signature}:${count}` };
+  });
+}
+
+function StatementPreview({
+  review,
+  reviewBank,
+  fileName,
+  pending,
+  onReviewed
+}: {
+  review: StatementReview;
+  reviewBank?: { name: string; currencyCode: string };
+  fileName?: string;
+  pending: boolean;
+  onReviewed: (reviewed: boolean) => void;
+}) {
+  const { t } = useLingui();
+  return (
+    <VStack spacing={2}>
+      <p className="font-medium">{reviewBank?.name}</p>
+      <p className="break-all">
+        {fileName} · {formatNames[review.format]}
+      </p>
+      {review.accountVerification !== "full" && (
+        <Alert variant="warning">
+          <LuTriangleAlert />
+          <AlertTitle className="leading-5">
+            {review.accountVerification === "last4"
+              ? t`Only the last four digits matched. Check the selected account before importing.`
+              : t`Carbon could not verify the account number. Check the selected account before importing.`}
+          </AlertTitle>
+        </Alert>
+      )}
+      <p>
+        <Trans>New transactions</Trans> · {review.imported}
+      </p>
+      <p>
+        <Trans>Skipped transactions</Trans> · {review.skipped}
+      </p>
+      {reviewBank && review.preview.length > 0 && (
+        <VStack spacing={1} className="pt-2">
+          <p className="font-medium">
+            <Trans>First new transactions</Trans>
+          </p>
+          {previewRows(review.preview).map(
+            ({ transactionDate, amount, key }) => (
+              <div key={key} className="flex w-full justify-between text-sm">
+                <DateTime value={transactionDate} variant="date" />
+                <Money value={amount} currency={reviewBank.currencyCode} />
+              </div>
+            )
+          )}
+        </VStack>
+      )}
+      {review.imported > 0 && (
+        <label className="flex items-center gap-2 text-sm">
+          <Checkbox
+            name="reviewed"
+            disabled={pending}
+            isChecked={!!review.reviewed}
+            onCheckedChange={(checked) => onReviewed(checked === true)}
+          />
+          <Trans>I reviewed the account and transactions</Trans>
+        </label>
+      )}
+    </VStack>
+  );
+}
+
+function useStatementAccounts() {
   const [params] = useSearchParams();
-  const undo = useDrawerItem<RemovableImport>();
-  const dialog = useRouteDialog(path.to.companyBankAccounts);
-  const permissions = usePermissions();
   const data = useRouteData<Awaited<ReturnType<typeof accountsLoader>>>(
     path.to.companyBankAccounts
   );
@@ -115,21 +255,25 @@ export default function ImportBankStatementRoute() {
   const selected = banks.find(
     (bank) => bank.id === params.get("bankAccountId")
   );
+  return {
+    banks,
+    defaultBankId: selected?.id ?? (banks.length === 1 ? banks[0]?.id : "")
+  };
+}
+
+export default function ImportBankStatementRoute() {
+  const { t } = useLingui();
+  const undo = useDrawerItem<RemovableImport>();
+  const dialog = useRouteDialog(path.to.companyBankAccounts);
+  const permissions = usePermissions();
+  const { banks, defaultBankId } = useStatementAccounts();
   const [draft, setDraft] = useOutletContext<StatementDraftContext>();
-  const [file, setFile] = useState<{ name: string; content: string } | null>(
+  const [file, setFile] = useState<StatementFile | null>(
     draft ? { name: draft.name, content: draft.input.content } : null
   );
-  const [fileError, setFileError] = useState<string>();
+  const fileName = file?.name;
   const [reading, setReading] = useState(false);
-  const [review, setReview] = useState<{
-    reviewed?: boolean;
-    bankAccountId: string;
-    accountVerification?: ParsedBankStatement["accountVerification"];
-    format: (typeof formats)[number];
-    imported: number;
-    skipped: number;
-    preview: { transactionDate: string; amount: number }[];
-  } | null>(null);
+  const [review, setReview] = useState<StatementReview | null>(null);
   const fetcher = useAction<typeof action>({ onSuccess: setReview });
   const reviewBank = banks.find((bank) => bank.id === review?.bankAccountId);
 
@@ -161,8 +305,7 @@ export default function ImportBankStatementRoute() {
           }}
           defaultValues={
             draft?.input ?? {
-              bankAccountId:
-                selected?.id ?? (banks.length === 1 ? banks[0]?.id : ""),
+              bankAccountId: defaultBankId,
               format: "CSV",
               csvMapping: {
                 dateColumn: "Date",
@@ -197,107 +340,30 @@ export default function ImportBankStatementRoute() {
                     label: formatNames[value]
                   }))}
                 />
-                <File
-                  type="button"
-                  accept=".csv,.qbo,.qfx,.ofx,.xml,.camt053,.bai,.bai2,.mt940,.sta,.txt"
-                  leftIcon={<LuFileUp />}
-                  isLoading={reading}
-                  onChange={async (event) => {
-                    const picked = event.target.files?.[0];
-                    event.target.value = "";
-                    if (!picked) return;
+                <StatementFilePicker
+                  fileName={fileName}
+                  reading={reading}
+                  onStart={() => {
                     fetcher.reset();
                     setDraft(undefined);
-                    setFileError(undefined);
-                    if (!picked.size || picked.size > 2 * 1024 * 1024) {
-                      setFile(null);
-                      setFileError(t`Choose a nonempty statement up to 2 MB.`);
-                      return;
-                    }
                     setReading(true);
-                    try {
-                      setFile({
-                        name: picked.name,
-                        content: await picked.text()
-                      });
-                    } catch {
-                      setFile(null);
-                      setFileError(t`Could not read the statement file.`);
-                    } finally {
-                      setReading(false);
-                    }
                   }}
-                >
-                  {file ? t`Replace statement` : t`Upload statement`}
-                </File>
-                {fileError && (
-                  <Alert variant="destructive">
-                    <AlertTitle>{fileError}</AlertTitle>
-                  </Alert>
-                )}
-                <p className="text-sm text-muted-foreground break-all">
-                  {file?.name ?? t`Up to 2 MB and 5,000 transactions.`}
-                </p>
+                  onRead={(file) => {
+                    setFile(file);
+                    setReading(false);
+                  }}
+                />
                 <CsvColumns />
               </VStack>
             </fieldset>
             {review && (
-              <VStack spacing={2}>
-                <p className="font-medium">{reviewBank?.name}</p>
-                <p className="break-all">
-                  {file?.name} · {formatNames[review.format]}
-                </p>
-                {review.accountVerification !== "full" && (
-                  <Alert variant="warning">
-                    <LuTriangleAlert />
-                    <AlertTitle className="leading-5">
-                      {review.accountVerification === "last4"
-                        ? t`Only the last four digits matched. Check the selected account before importing.`
-                        : t`Carbon could not verify the account number. Check the selected account before importing.`}
-                    </AlertTitle>
-                  </Alert>
-                )}
-                <p>
-                  <Trans>New transactions</Trans> · {review.imported}
-                </p>
-                <p>
-                  <Trans>Skipped transactions</Trans> · {review.skipped}
-                </p>
-                {reviewBank && review.preview.length > 0 && (
-                  <VStack spacing={1} className="pt-2">
-                    <p className="font-medium">
-                      <Trans>First new transactions</Trans>
-                    </p>
-                    {review.preview.map(
-                      ({ transactionDate, amount }, index) => (
-                        <div
-                          key={index}
-                          className="flex w-full justify-between text-sm"
-                        >
-                          <DateTime value={transactionDate} variant="date" />
-                          <Money
-                            value={amount}
-                            currency={reviewBank.currencyCode}
-                          />
-                        </div>
-                      )
-                    )}
-                  </VStack>
-                )}
-                {review.imported > 0 && (
-                  <label className="flex items-center gap-2 text-sm">
-                    <Checkbox
-                      name="reviewed"
-                      disabled={fetcher.isPending}
-                      isChecked={!!review.reviewed}
-                      onCheckedChange={(checked) =>
-                        setReview({ ...review, reviewed: checked === true })
-                      }
-                    />
-                    <Trans>I reviewed the account and transactions</Trans>
-                  </label>
-                )}
-              </VStack>
+              <StatementPreview
+                review={review}
+                reviewBank={reviewBank}
+                fileName={fileName}
+                pending={fetcher.isPending}
+                onReviewed={(reviewed) => setReview({ ...review, reviewed })}
+              />
             )}
           </DrawerBody>
           <DrawerFooter>
