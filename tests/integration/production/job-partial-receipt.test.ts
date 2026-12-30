@@ -52,8 +52,10 @@ import { expect, test } from "@tests/helpers/test";
 import { sql, type Transaction } from "kysely";
 import { describe, vi } from "vitest";
 import {
+  assignShipmentLineEntity,
   correctStockMovement,
-  postShipment as postDraft
+  postShipment as postDraft,
+  updateTrackedEntityExpiry
 } from "~/modules/inventory/inventory.server";
 import {
   issueMaterial,
@@ -2984,6 +2986,124 @@ describe("a finished unit sent to rework is not received early while its rework 
     expect(await receivedUnits(company, job.jobId)).toEqual([1, 2]);
   });
 });
+
+// The receipt marks its serials, and the holds of the job's next completion
+// rest on that mark. Each of these writes the serial's attributes too.
+test.for([
+  "put on a shipment line",
+  "taken off a shipment line",
+  "given an expiry date"
+] as const)(
+  "a serial received early while it is %s still holds the completion for an open issue",
+  async (change, { company, connect }) => {
+    const { companyId, db } = company;
+    const job = await openJob(company, 4);
+    const { jobId } = job;
+    await finishUnits(company, job, [1]);
+    const spare = `${company.prefix}-spare`;
+    const shipmentId = `${company.prefix}-shipment`;
+    const shipmentLineId = `${company.prefix}-shipment-line`;
+    await seedBatch(company, async (trx) => {
+      await trx
+        .insertInto("trackedEntity")
+        .values({
+          id: spare,
+          readableId: "SPARE",
+          quantity: 1,
+          status: "Available",
+          sourceDocument: "Item",
+          sourceDocumentId: company.assemblyId,
+          itemId: company.assemblyId,
+          attributes: {},
+          companyId,
+          createdBy: USER
+        })
+        .execute();
+      await trx
+        .insertInto("shipment")
+        .values({
+          id: shipmentId,
+          shipmentId: "SHP-1",
+          status: "Draft",
+          locationId: company.locationId,
+          companyId,
+          createdBy: USER
+        })
+        .execute();
+      await trx
+        .insertInto("shipmentLine")
+        .values({
+          id: shipmentLineId,
+          shipmentId,
+          itemId: company.assemblyId,
+          orderQuantity: 1,
+          outstandingQuantity: 1,
+          shippedQuantity: 1,
+          requiresSerialTracking: true,
+          unitOfMeasure: "EA",
+          unitPrice: 150,
+          companyId,
+          createdBy: USER
+        })
+        .execute();
+    });
+    const assign = (trackedEntityId: string) =>
+      assignShipmentLineEntity(contextOf(company), {
+        trackingType: "serial",
+        shipmentId,
+        shipmentLineId,
+        trackedEntityId,
+        index: 0
+      });
+    if (change === "taken off a shipment line") {
+      expect(await assign(unit(company, 1))).toBeOk();
+    }
+    const confirmation = await receiveConfirmation(company, jobId, 1);
+
+    const [received, changed] = await queuedBehind(
+      connect,
+      { table: "trackedEntity", id: unit(company, 1) },
+      () => receive(company, confirmation),
+      async () =>
+        change === "given an expiry date"
+          ? updateTrackedEntityExpiry(contextOf(company), {
+              trackedEntityId: unit(company, 1),
+              expirationDate: "2030-01-31",
+              reason: "Re-tested"
+            })
+          : assign(
+              change === "put on a shipment line" ? unit(company, 1) : spare
+            )
+    );
+    expect(received).toBeOk();
+    expect(changed).toBeOk();
+    const { attributes, expirationDate } = await db
+      .selectFrom("trackedEntity")
+      .select(["attributes", "expirationDate"])
+      .where("id", "=", unit(company, 1))
+      .where("companyId", "=", companyId)
+      .executeTakeFirstOrThrow();
+    // The change itself is kept.
+    expect({
+      line: (attributes as Record<string, unknown>)["Shipment Line"],
+      expirationDate
+    }).toEqual({
+      line: change === "put on a shipment line" ? shipmentLineId : undefined,
+      expirationDate: change === "given an expiry date" ? "2030-01-31" : null
+    });
+
+    await raiseIssue(company, 3);
+    expect(
+      await complete(company, await completeConfirmation(company, jobId, 1))
+    ).toBeRefused({
+      message: expect.stringMatching(/blocked by a quality issue/i)
+    });
+    expect(await jobState(company, jobId)).toMatchObject({
+      status: "In Progress"
+    });
+    expect(await receivedUnits(company, jobId)).toEqual([1]);
+  }
+);
 
 const RECEIVED_UNIT =
   "A unit has already been received to inventory for this job";

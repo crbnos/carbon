@@ -3957,62 +3957,67 @@ export async function getTrackedEntity(
  *   ]
  */
 export async function updateTrackedEntityExpiry(
-  client: SupabaseClient<Database>,
+  db: Kysely<KyselyDatabase>,
   args: {
     trackedEntityId: string;
+    companyId: string;
     expirationDate: string | null;
     reason: string;
     userId: string;
     source?: string;
   }
-) {
-  const existing = await client
-    .from("trackedEntity")
-    .select("expirationDate, attributes, status")
-    .eq("id", args.trackedEntityId)
-    .single();
-  if (existing.error) return existing;
+): Promise<{ id: string }[] | ServiceError> {
+  return db.transaction().execute(async (trx) => {
+    // Locked: the attributes are written back whole, and another write to them,
+    // such as the mark an early job receipt leaves, must not be lost.
+    const existing = await trx
+      .selectFrom("trackedEntity")
+      .select(["expirationDate", "attributes", "status"])
+      .where("id", "=", args.trackedEntityId)
+      .where("companyId", "=", args.companyId)
+      .forUpdate()
+      .executeTakeFirst();
+    if (!existing) {
+      return new NotFoundError({ message: "Tracked entity not found" });
+    }
+    if (existing.status === "Consumed") {
+      return new RuleError({
+        message: "Cannot edit expiry of a consumed tracked entity"
+      });
+    }
 
-  if (existing.data?.status === "Consumed") {
-    return {
-      data: null,
-      error: ruleError(
-        "Cannot edit expiry of a consumed tracked entity"
-      ) as unknown as PostgrestError
+    const prevAttrs =
+      (existing.attributes as Record<string, unknown> | null) ?? {};
+    const prevHistory = Array.isArray(prevAttrs.expiryOverrides)
+      ? (prevAttrs.expiryOverrides as Record<string, unknown>[])
+      : [];
+
+    const nextAttrs = {
+      ...prevAttrs,
+      expiryOverrides: [
+        ...prevHistory,
+        {
+          previous: existing.expirationDate ?? null,
+          next: args.expirationDate,
+          reason: args.reason,
+          source: args.source ?? null,
+          userId: args.userId,
+          at: datetime.timestamp()
+        }
+      ]
     };
-  }
 
-  const prevAttrs =
-    (existing.data?.attributes as Record<string, unknown> | null) ?? {};
-  const prevHistory = Array.isArray(prevAttrs.expiryOverrides)
-    ? (prevAttrs.expiryOverrides as Record<string, unknown>[])
-    : [];
-
-  const nextAttrs = {
-    ...prevAttrs,
-    expiryOverrides: [
-      ...prevHistory,
-      {
-        previous: existing.data?.expirationDate ?? null,
-        next: args.expirationDate,
-        reason: args.reason,
-        source: args.source ?? null,
-        userId: args.userId,
-        at: datetime.timestamp()
-      }
-    ]
-  };
-
-  return requireAffected(
-    client
-      .from("trackedEntity")
-      .update({
+    return trx
+      .updateTable("trackedEntity")
+      .set({
         expirationDate: args.expirationDate,
         attributes: nextAttrs as unknown as NonNullable<Json>
       })
-      .eq("id", args.trackedEntityId)
-      .select("id")
-  );
+      .where("id", "=", args.trackedEntityId)
+      .where("companyId", "=", args.companyId)
+      .returning("id")
+      .execute();
+  });
 }
 
 export async function getTrackedEntitiesByOperationId(
@@ -28261,6 +28266,7 @@ async function planInventoryAdjustment(
       .select(["expirationDate", "attributes", "status"])
       .where("id", "=", targetEntityId)
       .where("companyId", "=", companyId)
+      .forUpdate()
       .executeTakeFirst();
     if (!existing || existing.expirationDate === providedExpirationDate) return;
     if (existing.status === "Consumed") {
