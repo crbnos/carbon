@@ -60,6 +60,19 @@ export function companySettings({ app, ui }: RecordContext) {
       await ui.press("Use console mode", { saves: true });
       await expect(consoleMode).not.toBeChecked();
     },
+    /** Switches a feature of the AI integration on or off, and installs the
+     *  integration the first time. A new company has it uninstalled. Installed
+     *  with every feature on and no provider of its own, it works as
+     *  uninstalled: each feature uses the server's key. */
+    async aiFeature(feature: "Assistant chat", on: boolean) {
+      await app.goto("/x/settings/integrations/ai");
+      const toggle = ui.switch(feature);
+      await expect(toggle).toBeChecked({ checked: !on });
+      await ui.press(feature);
+      await expect(toggle).toBeChecked({ checked: on });
+      const installed = (await ui.named("Update").count()) > 0;
+      await ui.press(installed ? "Update" : "Install", { saves: true });
+    },
     /** Which promised dates a sales order line is warned about, for an
      *  item that sets no check of its own. A new company checks none. */
     async checkDeliveryDatesBy(check: "None" | "Lead Time") {
