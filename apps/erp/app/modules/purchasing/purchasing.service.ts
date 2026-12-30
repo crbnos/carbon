@@ -282,6 +282,7 @@ import type {
   supplierValidator
 } from "./purchasing.models";
 import {
+  DEFAULT_SUPPLIER_QUOTE_MESSAGE,
   exceedsApprovedAmount,
   isPurchaseOrderAmendable,
   outsideProcessingTargetRefusal,
@@ -344,7 +345,6 @@ import {
 } from "./purchasing.models";
 import { renderPurchaseOrderPdf } from "./purchasing.pdf";
 import { priceOutsideProcessingLines } from "./purchasing.utils";
-import { DEFAULT_SUPPLIER_QUOTE_MESSAGE } from "./supplierQuoteEmailDefaults";
 import type {
   PurchaseOrder,
   PurchaseOrderStatus,

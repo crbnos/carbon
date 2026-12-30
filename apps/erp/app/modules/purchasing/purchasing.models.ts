@@ -226,6 +226,9 @@ export const purchaseOrderValidator = z.object({
   exchangeRateUpdatedAt: zfd.text(z.string().optional())
 });
 
+export const DEFAULT_SUPPLIER_QUOTE_MESSAGE =
+  "Please provide pricing and lead times for the items in this request.";
+
 export const supplierQuoteFinalizeValidator = z
   .object({
     notification: z.enum(["Email", "Share"]).optional(),

@@ -25,8 +25,10 @@ import { LuMailX } from "react-icons/lu";
 import { useFetcher } from "react-router";
 import { SupplierContact, TextArea } from "~/components/Form";
 import { useIntegrations } from "~/hooks/useIntegrations";
-import { purchasingRfqFinalizeValidator } from "~/modules/purchasing/purchasing.models";
-import { DEFAULT_SUPPLIER_QUOTE_MESSAGE } from "~/modules/purchasing/supplierQuoteEmailDefaults";
+import {
+  DEFAULT_SUPPLIER_QUOTE_MESSAGE,
+  purchasingRfqFinalizeValidator
+} from "~/modules/purchasing/purchasing.models";
 import type { PurchasingRFQLine } from "~/modules/purchasing/types";
 import SupplierFilesPicker from "~/modules/purchasing/ui/SupplierQuote/SupplierFilesPicker";
 import { path } from "~/utils/path";

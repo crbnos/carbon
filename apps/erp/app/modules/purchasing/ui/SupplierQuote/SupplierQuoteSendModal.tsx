@@ -23,8 +23,10 @@ import { useState } from "react";
 import type { FetcherWithComponents } from "react-router";
 import { Recipients, SupplierContact, TextArea } from "~/components/Form";
 import { useIntegrations } from "~/hooks/useIntegrations";
-import { supplierQuoteFinalizeValidator } from "~/modules/purchasing/purchasing.models";
-import { DEFAULT_SUPPLIER_QUOTE_MESSAGE } from "~/modules/purchasing/supplierQuoteEmailDefaults";
+import {
+  DEFAULT_SUPPLIER_QUOTE_MESSAGE,
+  supplierQuoteFinalizeValidator
+} from "~/modules/purchasing/purchasing.models";
 import type {
   SupplierQuote,
   SupplierQuoteLine
