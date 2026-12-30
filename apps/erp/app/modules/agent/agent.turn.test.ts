@@ -18,21 +18,24 @@ const question: ChatMessage = {
 };
 const findJobs = { name: "find_page", input: { query: "jobs" } };
 
-async function runTurn(responses: FakeResponseStep[]) {
+/** `disconnectAt`: the browser leaves once an event of that type reaches it. */
+async function runTurn(responses: FakeResponseStep[], disconnectAt?: string) {
   const adapter = fakeText();
   adapter.setResponses(responses);
+  const abortController = new AbortController();
   const events: Array<Record<string, unknown>> = [];
   let result: TurnResult | undefined;
   for await (const event of answerTurn({
     model: { adapter, middleware: [], threadId: "thread-1" },
     history: [question],
     today: "2026-12-30",
-    abortController: new AbortController(),
+    abortController,
     onEnd: async (ended) => {
       result = ended;
     }
   })) {
     events.push(event as unknown as Record<string, unknown>);
+    if (event.type === disconnectAt) abortController.abort();
   }
   return { events, result: result!, modelCalls: adapter.state.callCount };
 }
@@ -83,6 +86,18 @@ describe("answerTurn", () => {
       .getMessages()
       .filter((message) => message.role === "assistant");
     expect(answers.map((message) => message.id)).toEqual([result.message.id]);
+  });
+
+  it("keeps an answer the browser left mid-stream as aborted, with what it had streamed", async () => {
+    const { result } = await runTurn(
+      [{ toolCalls: [findJobs] }, { text: "Here are your jobs." }],
+      "TOOL_CALL_RESULT"
+    );
+
+    expect(result).toMatchObject({ failed: false, finishReason: "aborted" });
+    expect(result.message.parts).toMatchObject([
+      { type: "tool", name: "find_page", state: "done" }
+    ]);
   });
 
   it("hands the turn back to the user after present_choice", async () => {

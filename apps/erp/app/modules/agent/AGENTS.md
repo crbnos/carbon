@@ -13,7 +13,6 @@ cd apps/erp && pnpm exec vitest list app/modules/agent
 - The chat route resolves the model before `startAgentTurn` saves the question. An "off" model answers 409 with its reason. The plan gate is in `resolveModel`: a company with its own provider has the agent on every plan.
 - The panel shows a refusal's body text. The chat client drops a non-2xx body, so the `fetcher` in `useAgentThread` reads it and throws it.
 - `useChat` keys on one client id for the panel's life, not on the thread id. A new `threadId` replaces the chat client, and the thread is created during the first send.
-- A browser that disconnects stops the run (`toServerSentEventsResponse` cancels it). The answer so far is saved with the finish reason "aborted".
 - A retry sets `retryingRef` before `reload()`, so the request says `trigger: "regenerate-message"`. `reload()` has no such field.
 - The agent is hidden where the server would refuse it (`useAgentAvailable`, from `aiShellState` in the layout loader).
 

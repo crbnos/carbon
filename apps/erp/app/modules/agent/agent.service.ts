@@ -17,8 +17,11 @@ import {
   type AgentLoopStrategy,
   type ChatMiddleware,
   chat,
+  EventType,
   getChunkRunId,
   type ModelMessage,
+  type RunErrorEvent,
+  type StreamChunk,
   toolDefinition,
   toServerSentEventsResponse
 } from "@tanstack/ai";
@@ -334,9 +337,6 @@ function agentTurnMiddleware(usage: TurnUsage): ChatMiddleware {
   };
 }
 
-/** A stream event, read by the fields the agent uses. */
-type WireChunk = { type: string } & Record<string, unknown>;
-
 /**
  * Builds the turn's answer from the stream's events, as Carbon stores and shows it: the
  * text between tool calls, and each tool call with its input and result.
@@ -348,59 +348,61 @@ export function createAnswer(id: string) {
 
   return {
     message: (): ChatMessage => ({ id, role: "assistant", parts }),
-    add(chunk: WireChunk) {
-      const toolCallId =
-        typeof chunk.toolCallId === "string" ? chunk.toolCallId : null;
+    add(chunk: StreamChunk) {
       switch (chunk.type) {
-        case "TEXT_MESSAGE_CONTENT": {
-          const delta = typeof chunk.delta === "string" ? chunk.delta : "";
+        case EventType.TEXT_MESSAGE_CONTENT: {
           const last = parts.at(-1);
-          if (last?.type === "text") last.text += delta;
-          else if (delta) parts.push({ type: "text", text: delta });
+          if (last?.type === "text") last.text += chunk.delta;
+          else if (chunk.delta) parts.push({ type: "text", text: chunk.delta });
           return;
         }
         case "TOOL_CALL_START": {
           // A tool's result may announce its call again: keep the first.
-          if (!toolCallId || tools.has(toolCallId)) return;
+          if (tools.has(chunk.toolCallId)) return;
           const part: ChatToolPart = {
             type: "tool",
-            toolCallId,
-            name: String(chunk.toolCallName),
+            toolCallId: chunk.toolCallId,
+            name: chunk.toolCallName,
             state: "running",
             input: undefined
           };
-          tools.set(toolCallId, part);
+          tools.set(chunk.toolCallId, part);
           parts.push(part);
           return;
         }
-        case "TOOL_CALL_ARGS": {
-          if (!toolCallId) return;
-          args.set(
-            toolCallId,
-            (args.get(toolCallId) ?? "") + String(chunk.delta ?? "")
-          );
+        case EventType.TOOL_CALL_ARGS: {
+          const sofar = args.get(chunk.toolCallId) ?? "";
+          args.set(chunk.toolCallId, sofar + chunk.delta);
           return;
         }
         case "TOOL_CALL_END": {
-          const part = toolCallId ? tools.get(toolCallId) : undefined;
+          const part = tools.get(chunk.toolCallId);
           if (!part) return;
           part.input = chunk.input ?? parseToolJson(args.get(part.toolCallId));
           return;
         }
-        case "TOOL_CALL_RESULT": {
-          const part = toolCallId ? tools.get(toolCallId) : undefined;
+        case EventType.TOOL_CALL_RESULT: {
+          const part = tools.get(chunk.toolCallId);
           if (!part) return;
-          const meta = chunk.metadata as
-            | { tanstack?: { state?: string } }
-            | undefined;
-          part.state =
-            meta?.tanstack?.state === "output-error" ? "error" : "done";
+          part.state = toolFailed(chunk) ? "error" : "done";
           part.output = parseToolJson(chunk.content);
           return;
         }
       }
     }
   };
+}
+
+/** chat() marks a tool that threw in the result's `metadata.tanstack.state`. */
+function toolFailed(chunk: { metadata?: unknown }): boolean {
+  const { metadata } = chunk;
+  if (typeof metadata !== "object" || metadata === null) return false;
+  const tanstack = (metadata as { tanstack?: unknown }).tanstack;
+  return (
+    typeof tanstack === "object" &&
+    tanstack !== null &&
+    (tanstack as { state?: unknown }).state === "output-error"
+  );
 }
 
 /**
@@ -427,9 +429,9 @@ function withAnswerId<T extends object>(chunk: T, answerId: string): T {
  * A failed run, as the browser sees it: a plain message, no internals. It names its
  * run at the top level, as chat()'s own RUN_ERROR does, so the client ends that run.
  */
-function turnFailed(run: { runId?: string; threadId: string }) {
+function turnFailed(run: { runId?: string; threadId: string }): RunErrorEvent {
   return {
-    type: "RUN_ERROR",
+    type: EventType.RUN_ERROR,
     timestamp: Date.now(),
     message: TURN_FAILED_MESSAGE,
     ...run
@@ -499,29 +501,27 @@ export function answerTurn(args: {
     let finishReason = "stop";
     try {
       for await (const event of stream) {
-        const chunk = event as unknown as WireChunk;
-        if (chunk.type === "RUN_STARTED") run.runId = getChunkRunId(event);
-        if (chunk.type === "RUN_ERROR") {
+        if (event.type === EventType.RUN_STARTED) {
+          run.runId = getChunkRunId(event);
+        }
+        if (event.type === EventType.RUN_ERROR) {
           failed = true;
           log.error("Agent model call failed", {
             threadId: model.threadId,
-            message: chunk.message,
-            code: chunk.code
+            message: event.message,
+            code: event.code
           });
-          yield turnFailed(run) as unknown as typeof event;
+          yield turnFailed(run);
           continue;
         }
         // The panel shows no reasoning. Sent on, it opens a message of its own in the
         // browser's chat client, and the answer's text then joins it: two messages.
-        if (chunk.type.startsWith("REASONING_")) continue;
-        if (
-          chunk.type === "RUN_FINISHED" &&
-          typeof chunk.finishReason === "string"
-        ) {
-          finishReason = chunk.finishReason;
+        if (event.type.startsWith("REASONING_")) continue;
+        if (event.type === EventType.RUN_FINISHED && event.finishReason) {
+          finishReason = event.finishReason;
         }
         const relayed = withAnswerId(event, answerId);
-        answer.add(relayed as unknown as WireChunk);
+        answer.add(relayed);
         yield relayed;
       }
       finished = true;
@@ -529,12 +529,17 @@ export function answerTurn(args: {
       if (abortController.signal.aborted) return;
       failed = true;
       log.error("Agent turn failed", { error, threadId: model.threadId });
-      yield turnFailed(run) as never;
+      yield turnFailed(run);
     } finally {
       await args.onEnd({
         message: answer.message(),
         failed,
-        finishReason: finished ? finishReason : "aborted",
+        // A cancelled chat() ends its stream without an error, so the loop above
+        // can finish after the browser left.
+        finishReason:
+          finished && !abortController.signal.aborted
+            ? finishReason
+            : "aborted",
         usage
       });
     }
@@ -579,10 +584,15 @@ export async function streamChat(
     : Promise.resolve();
 
   const timeZone = await getCompanyTimeZone(client, companyId);
+  // The browser may have left while the question and time zone were read: an
+  // abort listener added after that never fires.
   const abortController = new AbortController();
-  args.abortSignal?.addEventListener("abort", () => abortController.abort(), {
-    once: true
-  });
+  if (args.abortSignal?.aborted) abortController.abort();
+  else {
+    args.abortSignal?.addEventListener("abort", () => abortController.abort(), {
+      once: true
+    });
+  }
 
   const events = answerTurn({
     model,
