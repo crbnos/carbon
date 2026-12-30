@@ -42,7 +42,7 @@ import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { LuTriangleAlert } from "react-icons/lu";
 import type { FetcherWithComponents } from "react-router";
-import { useFetcher } from "react-router";
+import { useFetcher, useFetchers } from "react-router";
 import { CustomerAvatar, DateTime } from "~/components";
 import {
   CustomerContact,
@@ -511,8 +511,13 @@ const SalesInvoicePostBody = ({
   const companyToday = parseDate(today);
   const defaultPostingDate =
     dateIssued && dateIssued <= today ? dateIssued : today;
-  const [postingDate, setPostingDate] = useState<string | null>(
-    defaultPostingDate
+  // Until a date is picked here, the draft's: a date just saved on it can reach
+  // this page after the dialog opens.
+  const [pickedDate, setPickedDate] = useState<string | null>();
+  const postingDate =
+    pickedDate === undefined ? defaultPostingDate : pickedDate;
+  const isSavingDraft = useFetchers().some(
+    ({ formAction }) => formAction === path.to.bulkUpdateSalesInvoice
   );
   const refresh = fetcher.data?.refreshDatePreview;
   // A fetcher retains its previous response when the dialog reopens. Only
@@ -699,7 +704,7 @@ const SalesInvoicePostBody = ({
             value={postingDate ?? ""}
             maxValue={companyToday}
             isRequired
-            onChange={setPostingDate}
+            onChange={setPickedDate}
           />
           {expectedDueDate && (
             <Hidden name="expectedDueDate" value={expectedDueDate} />
@@ -796,6 +801,7 @@ const SalesInvoicePostBody = ({
           <Button
             isDisabled={
               fetcher.state !== "idle" ||
+              isSavingDraft ||
               isStripeBlocked ||
               !expectedDueDate ||
               (notificationType === "Email" && contactMissingEmail)
