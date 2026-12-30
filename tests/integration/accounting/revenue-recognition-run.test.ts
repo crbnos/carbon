@@ -996,7 +996,25 @@ test.for([20, 100])(
       .where("serviceJobId", "=", job.id)
       .execute();
     expect(lines).toEqual([{ serviceJobFinalBilling: true }]);
-    expect(await propose(f.middleMonth.end)).toBeRefused({ category: "rule" });
+    expect(await propose(f.middleMonth.end)).toBeRefused({
+      category: "rule",
+      message: "Nothing to post for this period"
+    });
+
+    // On upgrade an already voided bill has neither a final flag nor a live job link.
+    await db
+      .updateTable("salesInvoiceLine")
+      .set({ serviceJobFinalBilling: false })
+      .where("companyId", "=", f.companyId)
+      .where("invoiceId", "=", invoiceId)
+      .where("serviceJobId", "=", job.id)
+      .executeTakeFirstOrThrow();
+    const before = await f.balancesByPeriod();
+    expect(await propose(f.middleMonth.end)).toBeRefused({
+      category: "rule",
+      message: expect.stringContaining("final bill")
+    });
+    expect(await f.balancesByPeriod()).toEqual(before);
     const run = unwrap(await propose(f.currentMonth.end));
     unwrap(await postRevenueRecognitionRun(f.opCtx, { runId: run.id }));
     expect((await f.balancesByPeriod()).cumulative).toEqual({

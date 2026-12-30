@@ -29103,6 +29103,7 @@ type ServiceJobInvoiceFact = {
   firstLineId: string | null;
   legacyFullBilling: boolean;
   finalBill: boolean;
+  discounted: boolean;
 };
 
 function isServiceInvoiceValidAsOf(
@@ -29341,7 +29342,7 @@ async function loadServiceJobInvoicesAndVoidDates(
 
   const billedByInvoiceAndJob = new Map<
     string,
-    { billedBase: number; firstLineId: string }
+    { billedBase: number; firstLineId: string; discounted: boolean }
   >();
   for (const [invoiceId, lines] of allLinesByInvoice) {
     const meta = invoiceMetaById.get(invoiceId);
@@ -29360,10 +29361,12 @@ async function loadServiceJobInvoicesAndVoidDates(
       const existing = billedByInvoiceAndJob.get(key);
       if (existing) {
         existing.billedBase = round(existing.billedBase + revenueBase);
+        existing.discounted ||= line.discountPercent > 0;
       } else {
         billedByInvoiceAndJob.set(key, {
           billedBase: revenueBase,
-          firstLineId: line.id
+          firstLineId: line.id,
+          discounted: line.discountPercent > 0
         });
       }
     }
@@ -29394,6 +29397,7 @@ async function loadServiceJobInvoicesAndVoidDates(
         billedBase: billed?.billedBase ?? 0,
         firstLineId: billed?.firstLineId ?? null,
         legacyFullBilling: false,
+        discounted: billed?.discounted ?? false,
         finalBill: finalBills.has(`${jobId}|${invoiceId}`)
       });
     }
@@ -29416,6 +29420,7 @@ async function loadServiceJobInvoicesAndVoidDates(
       billedBase: 0,
       firstLineId: null,
       legacyFullBilling: true,
+      discounted: false,
       finalBill: true
     });
   }
@@ -29623,6 +29628,16 @@ async function computeServiceJobUnbilledDeltas(
     );
 
     const amount = round(targetUnbilled - outstandingAccruals);
+    if (amount >= EPSILON && targetUnbilled > 0) {
+      const uncertain = validInvoices.find(
+        (invoice) => invoice.status === "Voided" && invoice.discounted
+      );
+      if (uncertain) {
+        throw new RuleError({
+          message: `Verify whether discounted invoice ${uncertain.invoiceId} was the final bill before recognizing more revenue for this period.`
+        });
+      }
+    }
     return Math.abs(amount) < EPSILON ? [] : [{ serviceJobId: job.id, amount }];
   });
 }
