@@ -17,8 +17,7 @@ import { msg } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import { useState } from "react";
-import type { LoaderFunctionArgs } from "react-router";
-import { useLoaderData } from "react-router";
+import { type LoaderFunctionArgs, useLoaderData } from "react-router";
 import { financialReportParamsValidator } from "~/modules/accounting/accounting.models";
 import {
   applyCtaToReportPeriodSeriesForReport,
@@ -26,7 +25,10 @@ import {
   getFinancialStatementPeriodSeries,
   getReportFiscalStartMonth
 } from "~/modules/accounting/accounting.service";
-import { selectReportCompanyIds } from "~/modules/accounting/accounting.utils";
+import {
+  reportCurrencies,
+  selectReportCompanyIds
+} from "~/modules/accounting/accounting.utils";
 import {
   exportPeriodReport,
   getPeriodColumnLabel,
@@ -264,6 +266,7 @@ export default function BalanceSheetRoute() {
     parentCurrency,
     fiscalStartMonth
   } = useLoaderData<typeof loader>();
+  const currencies = reportCurrencies(companies, selectedCompanyIds);
   const ledgerPath = useLedgerPath(path.to.balanceSheetLedger);
   const [search, setSearch] = useState("");
   const { locale } = useLocale();
@@ -301,6 +304,7 @@ export default function BalanceSheetRoute() {
         onSearchChange={setSearch}
       />
       <MultiPeriodStatementTree
+        nativeCurrency={currencies.nativeCurrency}
         data={balanceSheet}
         periods={periods}
         columns={columns}
@@ -310,7 +314,7 @@ export default function BalanceSheetRoute() {
         search={search}
         ledgerPath={ledgerPath}
       />
-      <RecordOutlet />
+      <RecordOutlet context={currencies} />
     </VStack>
   );
 }

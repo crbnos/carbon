@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { TrialBalanceLine } from "@carbon/database/accounting-cutover";
-import { equals, round } from "@carbon/database/precision";
+import { equals, round, sumDecimals } from "@carbon/database/precision";
 import { useAction } from "@carbon/query";
 import {
   Alert,
@@ -125,7 +125,10 @@ export default function TrialBalanceEditor({
   const saved = useMemo(() => {
     const byAccount = new Map<string, number>();
     for (const line of lines) {
-      byAccount.set(line.accountId, round(line.debit - line.credit));
+      byAccount.set(
+        line.accountId,
+        round(sumDecimals([line.debit, -line.credit]))
+      );
     }
     return byAccount;
   }, [lines]);
@@ -166,7 +169,7 @@ export default function TrialBalanceEditor({
     debit: balance > 0 ? balance : 0,
     credit: balance < 0 ? -balance : 0
   }));
-  const total = round(entered.reduce((sum, line) => sum + line.balance, 0));
+  const total = round(sumDecimals(entered.map((line) => line.balance)));
   const isBalanced = equals(total, 0);
   const hasEdits = Object.keys(edits).length > 0;
 

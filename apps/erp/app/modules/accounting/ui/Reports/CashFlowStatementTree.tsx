@@ -8,10 +8,6 @@ import type {
   ReportColumnGranularity,
   ReportPeriodBucket
 } from "@carbon/utils/accounting";
-import {
-  DEFAULT_CURRENCY_DECIMALS,
-  moneyFormatOptions
-} from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import { memo, useEffect, useMemo, useRef } from "react";
@@ -30,7 +26,7 @@ import {
   useRovingTreeFocus,
   useTree
 } from "~/components/TreeView";
-import { useRealtime, useUrlParams } from "~/hooks";
+import { useCurrencyFormatter, useRealtime, useUrlParams } from "~/hooks";
 import type { LedgerPath } from "~/modules/accounting/accounting.utils";
 import {
   buildCashFlowTree,
@@ -59,6 +55,7 @@ type CashFlowStatementTreeProps = {
   columns: ReportColumnGranularity | "total";
   showTranslated?: boolean;
   parentCurrency?: string | null;
+  nativeCurrency?: string | null;
   search: string;
   /** When provided, clicking an account row opens its ledger drill-down. */
   ledgerPath?: LedgerPath;
@@ -69,20 +66,16 @@ function CashFlowStatementTreeInner({
   periods,
   columns,
   showTranslated = false,
+  nativeCurrency,
   parentCurrency,
   search,
   ledgerPath
 }: CashFlowStatementTreeProps) {
   const { t } = useLingui();
   const { locale } = useLocale();
-  const currencyFormatter = useMemo(
-    () =>
-      new Intl.NumberFormat(
-        locale,
-        moneyFormatOptions(DEFAULT_CURRENCY_DECIMALS)
-      ),
-    [locale]
-  );
+  const money = useCurrencyFormatter({
+    currency: (showTranslated ? parentCurrency : nativeCurrency) ?? undefined
+  });
   useRealtime("journal");
   const navigate = useNavigate();
   const [params] = useUrlParams();
@@ -399,7 +392,7 @@ function CashFlowStatementTreeInner({
                     {value == null ? (
                       ""
                     ) : (
-                      <MoneyText value={value} formatter={currencyFormatter} />
+                      <MoneyText value={value} formatter={money} />
                     )}
                   </span>
                 );

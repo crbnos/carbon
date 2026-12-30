@@ -164,7 +164,7 @@ import { lineRevenueDates } from "@carbon/utils/contract-revenue";
 import { formatDate } from "@carbon/utils/date";
 import { datetime } from "@carbon/utils/datetime";
 import {
-  DEFAULT_CURRENCY_DECIMALS,
+  cldrCurrencyDecimals,
   formatPercent,
   moneyFormatOptions
 } from "@carbon/utils/format";
@@ -233,7 +233,6 @@ import { render } from "react-email";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 import {
-  getCurrencyByCode,
   getExchangeRate,
   getTaxCodeInputs,
   resolveLineTaxes
@@ -8619,7 +8618,6 @@ export async function createSalesReturnOrderCredit(
   {
     salesReturnOrderId,
     companyId,
-    companyGroupId,
     userId,
     memoDate,
     lines
@@ -8646,13 +8644,6 @@ export async function createSalesReturnOrderCredit(
       `Cannot issue credit for a return order in ${order.data.status} status`
     );
   }
-
-  const currency = await getCurrencyByCode(
-    client,
-    companyGroupId,
-    order.data.currencyCode
-  );
-  const decimalPlaces = currency.data?.decimalPlaces ?? 2;
 
   const requested = new Map(
     lines
@@ -8809,6 +8800,11 @@ export async function createSalesReturnOrderCredit(
     // One memo per tax rate. A rate whose lines credit nothing (zero-priced
     // returns) gets no memo of its own; its credit lines join the first memo
     // so the quantity still counts against the creditable cap.
+    const decimalPlaces = await currencyDecimals(
+      trx,
+      companyId,
+      order.data.currencyCode
+    );
     const groups = groupByTaxRate(credits, (credit) => credit.tax).map(
       (group) => ({
         ...group,
@@ -26647,7 +26643,10 @@ async function processProjectBillingContract(
         billedRows.map((row) => ({ ...row, amount: Number(row.amount) }))
       ),
       // Only the comment's figures read it; the amounts stay unrounded.
-      { decimalPlaces: currency?.decimalPlaces ?? DEFAULT_CURRENCY_DECIMALS }
+      {
+        decimalPlaces:
+          currency?.decimalPlaces ?? cldrCurrencyDecimals(contract.currencyCode)
+      }
     );
     sections = planned.sections;
     allocations = planned.allocations;

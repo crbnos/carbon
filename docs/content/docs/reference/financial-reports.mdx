@@ -1,17 +1,18 @@
 ---
 title: Financial statement reports
-description: "The Balance Sheet, Income Statement and Trial Balance, and the ledger, sales, production and tax reports for a close."
+description: "How to read the balance sheet, income statement, cash flows and trial balance, and check the ledger at close."
 ---
 
-Three reports read the posted [general ledger](/docs/reference/accounting). The **Balance Sheet** shows cumulative assets, liabilities, and equity at each selected period end. The **Income Statement** shows revenue and expense activity by period. The **Trial Balance** shows each account's beginning and ending balances plus its debits and credits for one date range. All three use the same balance engine.
+The financial statements read the posted [general ledger](/docs/reference/accounting). The **Balance Sheet** shows cumulative assets, liabilities, and equity at each selected period end. The **Income Statement** shows revenue and expense activity by period. The **Trial Balance** shows each account's beginning and ending balances plus its debits and credits for one date range. The **Statement of Cash Flows** reconciles opening and closing cash.
 
 The reports are under Accounting and need View on **Accounting › Reporting**. The General Ledger and the account ledger drawer also need View on **Accounting › Journal Entries**, because they show journal lines: without it, a report's rows do not open the drawer, an analytics cell does not open its lines, and the Reports page does not list the General Ledger. They are available after the company [sets up accounting](/docs/reference/accounting#setting-up-accounting). Before that, every posting writes a *Provisional* journal, and the reports count only Posted and Reversed journals.
 
-## The three statements
+## The statements
 
 <FieldTable>
   <Field name="Balance Sheet">Shows one column per selected month, quarter, or fiscal year. Each value is cumulative through that period's end. Carbon appends a computed **"Net Income"** equity line so the sheet ties.</Field>
   <Field name="Income Statement">Shows Revenue and Expense activity within each selected period.</Field>
+  <Field name="Statement of Cash Flows">Starts with net income and adjusts for noncash items and changes in working capital. Operating, investing and financing flows explain the change in cash. A translated report shows the effect of exchange rates separately. The Total column uses the first opening balance and the last closing balance.</Field>
   <Field name="Trial Balance">Lists every posting account (no group accounts) by account number for one selected date range. **Beginning** is the cumulative balance before the range and **Ending** is cumulative through the end date. Both are debit-signed: a debit balance is positive and a credit balance is negative, whatever the account's class. **Debits** and **Credits** are every debit and every credit the account took in the range, so they tie to the General Ledger. Revenue and Expense accounts show only the current fiscal year: profit from earlier fiscal years is shown in Retained Earnings, as if each year had been closed. When the range crosses a fiscal year end, a **Year-End Close** column shows what moved to Retained Earnings at that year end. With no search filter, the **Total** row ties out: Beginning, Year-End Close and Ending total zero, and Debits equal Credits. With a search filter, it adds up only the matching accounts. With more than one company selected, Debits and Credits show net movement and no year is closed.</Field>
 </FieldTable>
 
@@ -47,14 +48,16 @@ The calculation leaves journal lines unchanged. Open Retained Earnings to see th
 
 ## Period and date selection
 
-All three reports use a start and end date and default to the trailing six months:
+Choose the start and end dates for the report.
 
-- The **Balance Sheet** and **Income Statement** can group the range into monthly, quarterly, or yearly columns. A Balance Sheet value remains an as-of figure because each column is cumulative through that column's end date.
+- The **Balance Sheet**, **Income Statement** and **Statement of Cash Flows** can group the range into monthly, quarterly, or yearly columns. A Balance Sheet value remains an as-of figure because each column is cumulative through that column's end date.
 - The **Trial Balance** keeps the range as one period and shows its beginning balance, debits, credits, and ending balance. Fiscal presets follow the company's fiscal start month from [fiscal year settings](/docs/reference/period-close).
 
 These pickers slice by **posting date**, not by the [accounting period](/docs/reference/period-close) a journal landed in, so a report window can span open and closed periods freely. Closing a period doesn't change what a report shows; it just snapshots balances so the reads stay fast.
 
-Alongside the date picker, a company selector lets you view a single company or roll several together (multi-company consolidation, with currency translation when a **"Show translated"** toggle is on), and an account search filters the accounts by name or number.
+Select a company to see amounts in its base currency. **Show translated** displays the parent currency. When a consolidated trial balance covers different base currencies, the screen and CSV show only the translated ending balance. Open the ledger to see each entry in its own company’s currency.
+
+Cash flow and trial balance totals use the underlying ledger amounts. The screen rounds the total once using the currency’s configured decimal places. The CSV keeps the underlying amounts, so adding rounded rows by hand can give a different result. Search by account name or number to narrow the report.
 
 The Balance Sheet uses the selected company's fiscal year. A consolidated Balance Sheet calculates each company's prior earnings before currency translation.
 
@@ -176,6 +179,6 @@ By Job lists a job when it has a WIP balance at either end of the range, or when
 ### Preconditions to check first
 - Accounting must be set up (the company has a cutover date), or every balance is zero.
 - The report window is by **posting date**, independent of accounting-period close status; closing a period does not hide its postings from reports.
-- The signed-in user needs View on Accounting › Reporting to open any of the three reports.
+- The signed-in user needs View on Accounting › Reporting to open the statements.
 - The General Ledger and the account ledger drawer also need View on Accounting › Journal Entries. Without it, clicking a report row does nothing, and the General Ledger is not on the Reports page.
 </AgentContext>

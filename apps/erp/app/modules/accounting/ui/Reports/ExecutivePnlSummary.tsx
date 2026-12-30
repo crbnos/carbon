@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { cn } from "@carbon/react";
+import { MoneyText, cn } from "@carbon/react";
 import type {
   ReportColumnGranularity,
   ReportPeriodBucket
@@ -10,7 +10,11 @@ import type {
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import { memo, useEffect, useMemo, useRef } from "react";
-import { useRealtime } from "~/hooks";
+import {
+  useCurrencyFormatter,
+  usePercentFormatter,
+  useRealtime
+} from "~/hooks";
 import type { ChartPeriodSeries } from "~/modules/accounting/types";
 import { reportFrameClassName } from "./ColumnStepper";
 import { computeExecutivePnl, type ExecutivePnlRowKey } from "./executivePnl";
@@ -29,15 +33,8 @@ type ExecutivePnlSummaryProps = {
   columns: ReportColumnGranularity;
   showTranslated?: boolean;
   parentCurrency?: string | null;
+  nativeCurrency?: string | null;
 };
-
-function formatCurrency(value: number | null | undefined): string {
-  if (value == null) return "-";
-  return value.toLocaleString(undefined, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  });
-}
 
 const ExecutivePnlSummary = memo(
   ({
@@ -45,6 +42,7 @@ const ExecutivePnlSummary = memo(
     periods,
     columns,
     showTranslated = false,
+    nativeCurrency,
     parentCurrency
   }: ExecutivePnlSummaryProps) => {
     const { t } = useLingui();
@@ -53,6 +51,9 @@ const ExecutivePnlSummary = memo(
       columns
     );
     const { locale } = useLocale();
+    const money = useCurrencyFormatter({
+      currency: (showTranslated ? parentCurrency : nativeCurrency) ?? undefined
+    });
     useRealtime("journal");
     const scrollRef = useRef<HTMLDivElement>(null);
     const headerRef = useRef<HTMLDivElement>(null);
@@ -91,15 +92,7 @@ const ExecutivePnlSummary = memo(
       netIncome: t`Net Income`
     };
 
-    const percentFormatter = useMemo(
-      () =>
-        new Intl.NumberFormat(locale, {
-          style: "percent",
-          minimumFractionDigits: 1,
-          maximumFractionDigits: 1
-        }),
-      [locale]
-    );
+    const percentFormatter = usePercentFormatter();
 
     const rowWidth = isPhone
       ? undefined
@@ -188,7 +181,11 @@ const ExecutivePnlSummary = memo(
                           !row.isSubtotal && "text-muted-foreground"
                         )}
                       >
-                        {formatCurrency(value)}
+                        {value == null ? (
+                          "-"
+                        ) : (
+                          <MoneyText value={value} formatter={money} />
+                        )}
                       </span>
                       {row.margins != null && (
                         <span className="text-xs font-normal text-muted-foreground">

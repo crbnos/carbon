@@ -206,7 +206,8 @@ import {
   isBalanced,
   round,
   SCALE,
-  sumAtScale
+  sumAtScale,
+  sumDecimals
 } from "@carbon/database/precision";
 import { canonicalJson } from "@carbon/database/production-record";
 import { inOrder, rpcValue, updateRowsById } from "@carbon/database/rows";
@@ -537,8 +538,7 @@ import { NET_INCOME_ACCOUNT_ID } from "./types";
 
 /**
  * Sign multiplier for root account aggregation.
- * Asset and Revenue have normal debit balances and add to parent.
- * Liability, Equity, and Expense have normal credit balances and subtract.
+ * Present assets less liabilities and equity, and revenue less expenses.
  */
 function rootSignMultiplier(accountClass: string | null): number {
   switch (accountClass) {
@@ -552,6 +552,23 @@ function rootSignMultiplier(accountClass: string | null): number {
     default:
       return 1;
   }
+}
+
+function signedBalances(
+  rows: readonly {
+    class: string | null;
+    balance: number;
+    balanceAtDate: number;
+    netChange: number;
+  }[]
+) {
+  const total = (field: "balance" | "balanceAtDate" | "netChange") =>
+    sumDecimals(rows.map((row) => rootSignMultiplier(row.class) * row[field]));
+  return {
+    balance: total("balance"),
+    balanceAtDate: total("balanceAtDate"),
+    netChange: total("netChange")
+  };
 }
 
 /**
@@ -592,28 +609,14 @@ function applyRootSignCorrection<
     if (!rootIds.has(account.id)) return account;
 
     const children = childrenByRoot.get(account.id) ?? [];
-    let balance = 0;
-    let balanceAtDate = 0;
-    let netChange = 0;
-    let translatedBalance = 0;
-
-    for (const child of children) {
-      const sign = rootSignMultiplier(child.class);
-      balance += sign * child.balance;
-      balanceAtDate += sign * child.balanceAtDate;
-      netChange += sign * child.netChange;
-      if (
-        "translatedBalance" in child &&
-        typeof child.translatedBalance === "number"
-      ) {
-        translatedBalance += sign * child.translatedBalance;
-      }
-    }
-
-    const result = { ...account, balance, balanceAtDate, netChange };
+    const result = { ...account, ...signedBalances(children) };
     if ("translatedBalance" in account) {
-      (result as T & { translatedBalance: number }).translatedBalance =
-        translatedBalance;
+      result.translatedBalance = sumDecimals(
+        children.map(
+          (child) =>
+            rootSignMultiplier(child.class) * (child.translatedBalance ?? 0)
+        )
+      );
     }
     return result;
   });
@@ -1445,22 +1448,20 @@ export async function getFinancialStatementBalances(
     if (balanceSheetRoot && equityGroup) {
       // Net income = Revenue − Expenses over income-statement LEAF accounts,
       // signed exactly like the Income Statement report's bottom line.
-      let balance = 0;
-      let balanceAtDate = 0;
-      let netChange = 0;
-      for (const a of mapped) {
-        if (a.incomeBalance !== "Income Statement" || a.isGroup) continue;
-        const sign = rootSignMultiplier(a.class);
-        balance += sign * a.balance;
-        balanceAtDate += sign * a.balanceAtDate;
-        netChange += sign * a.netChange;
-      }
+      const { balance, balanceAtDate, netChange } = signedBalances(
+        mapped.filter(
+          (row) => row.incomeBalance === "Income Statement" && !row.isGroup
+        )
+      );
       // Roll into the Equity group subtotal so the section ties out;
       // applyRootSignCorrection recomputes the Balance Sheet root from its
       // direct children, so the root nets to ~0.
-      equityGroup.balance += balance;
-      equityGroup.balanceAtDate += balanceAtDate;
-      equityGroup.netChange += netChange;
+      equityGroup.balance = sumDecimals([equityGroup.balance, balance]);
+      equityGroup.balanceAtDate = sumDecimals([
+        equityGroup.balanceAtDate,
+        balanceAtDate
+      ]);
+      equityGroup.netChange = sumDecimals([equityGroup.netChange, netChange]);
       // Clone the Equity group to inherit every account column the report needs,
       // then override identity + balances. Must NOT be isSystem — a system row
       // is treated as a root by applyRootSignCorrection and recomputed to zero.
@@ -1511,6 +1512,33 @@ function accountPeriodSeriesQuery(
   });
 }
 
+function signedPeriodTotals(
+  rows: readonly {
+    class: string | null;
+    periods: Record<string, PeriodCell>;
+  }[],
+  key: string
+) {
+  const total = (field: keyof PeriodCell) =>
+    sumDecimals(
+      rows.map(
+        (row) =>
+          rootSignMultiplier(row.class) * (row.periods[key]?.[field] ?? 0)
+      )
+    );
+  return {
+    netChange: total("netChange"),
+    balanceAtDate: total("balanceAtDate"),
+    translatedBalance: total("translatedBalance"),
+    translatedNetChange: total("translatedNetChange")
+  };
+}
+
+/** Re-expressing existing balances at par must preserve all ledger digits. */
+function translatedReportAmount(amount: number, rate: number) {
+  return rate === 1 ? amount : round(amount * rate);
+}
+
 /**
  * Recalculates every period cell for system (root) accounts using the same
  * sign-aware aggregation as applyRootSignCorrection.
@@ -1548,27 +1576,17 @@ function applyRootSignCorrectionToSeries<
     const periods: Record<string, PeriodCell> = {};
 
     for (const key of bucketKeys) {
-      let netChange = 0;
-      let balanceAtDate = 0;
-      let translatedBalance = 0;
-      let translatedNetChange = 0;
-      let hasTranslated = false;
-
-      for (const child of children) {
-        const sign = rootSignMultiplier(child.class);
-        const cell = child.periods[key];
-        netChange += sign * (cell?.netChange ?? 0);
-        balanceAtDate += sign * (cell?.balanceAtDate ?? 0);
-        if (typeof cell?.translatedBalance === "number") {
-          hasTranslated = true;
-          translatedBalance += sign * cell.translatedBalance;
-        }
-        if (typeof cell?.translatedNetChange === "number") {
-          hasTranslated = true;
-          translatedNetChange += sign * cell.translatedNetChange;
-        }
-      }
-
+      const {
+        netChange,
+        balanceAtDate,
+        translatedBalance,
+        translatedNetChange
+      } = signedPeriodTotals(children, key);
+      const hasTranslated = children.some(
+        ({ periods }) =>
+          typeof periods[key]?.translatedBalance === "number" ||
+          typeof periods[key]?.translatedNetChange === "number"
+      );
       periods[key] = {
         netChange,
         balanceAtDate,
@@ -1631,17 +1649,12 @@ function rollUpTranslatedGroups<
             typeof cell?.translatedNetChange === "number"
         };
       } else {
-        let tb = 0;
-        let tnc = 0;
-        let has = false;
-        for (const child of children) {
-          const childCell = compute(child)[key]!;
-          if (childCell.has) {
-            has = true;
-            tb += childCell.tb;
-            tnc += childCell.tnc;
-          }
-        }
+        const cells = children
+          .map((child) => compute(child)[key]!)
+          .filter((cell) => cell.has);
+        const has = cells.length > 0;
+        const tb = sumDecimals(cells.map((cell) => cell.tb));
+        const tnc = sumDecimals(cells.map((cell) => cell.tnc));
         out[key] = { tb, tnc, has };
       }
     }
@@ -1775,7 +1788,7 @@ export function applyReportCta(args: {
     }
     translatedCta.periods[key] = {
       ...cell,
-      translatedBalance: round(cell.translatedBalance + cta)
+      translatedBalance: sumDecimals([cell.translatedBalance, cta])
     };
 
     // Single-company translation deliberately excludes the synthetic income
@@ -1787,21 +1800,16 @@ export function applyReportCta(args: {
       incomeCell &&
       typeof incomeCell.translatedBalance !== "number"
     ) {
-      let translatedBalance = 0;
-      let translatedNetChange = 0;
-      for (const account of accounts) {
-        if (account.incomeBalance !== "Income Statement" || account.isGroup)
-          continue;
-        const sign = rootSignMultiplier(account.class);
-        translatedBalance +=
-          sign * (account.periods[key]?.translatedBalance ?? 0);
-        translatedNetChange +=
-          sign * (account.periods[key]?.translatedNetChange ?? 0);
-      }
+      const { translatedBalance, translatedNetChange } = signedPeriodTotals(
+        accounts.filter(
+          (row) => row.incomeBalance === "Income Statement" && !row.isGroup
+        ),
+        key
+      );
       netIncome.periods[key] = {
         ...incomeCell,
-        translatedBalance: round(translatedBalance),
-        translatedNetChange: round(translatedNetChange)
+        translatedBalance,
+        translatedNetChange
       };
     }
   }
@@ -1842,7 +1850,10 @@ function overlayTranslationOnSeries<
         // Translated period delta: apply the same per-account rate to netChange
         // so flow reads (income statement / executive P&L) get a translated
         // activity figure rather than the translated cumulative balance.
-        translatedNetChange: round(existing.netChange * exchangeRate),
+        translatedNetChange: translatedReportAmount(
+          existing.netChange,
+          exchangeRate
+        ),
         exchangeRate
       };
     }
@@ -2090,24 +2101,19 @@ export async function getFinancialStatementPeriodSeries(
     );
     if (balanceSheetRoot && equityGroup) {
       const netIncomePeriods: Record<string, PeriodCell> = {};
+      const income = mapped.filter(
+        (row) => row.incomeBalance === "Income Statement" && !row.isGroup
+      );
       for (const key of bucketKeys) {
-        let balanceAtDate = 0;
-        let netChange = 0;
-        for (const a of mapped) {
-          if (a.incomeBalance !== "Income Statement" || a.isGroup) continue;
-          const sign = rootSignMultiplier(a.class);
-          const cell = a.periods[key];
-          balanceAtDate += sign * (cell?.balanceAtDate ?? 0);
-          netChange += sign * (cell?.netChange ?? 0);
-        }
+        const { balanceAtDate, netChange } = signedPeriodTotals(income, key);
         const equityCell = equityGroup.periods[key] ?? {
           netChange: 0,
           balanceAtDate: 0
         };
         equityGroup.periods[key] = {
           ...equityCell,
-          netChange: equityCell.netChange + netChange,
-          balanceAtDate: equityCell.balanceAtDate + balanceAtDate
+          netChange: sumDecimals([equityCell.netChange, netChange]),
+          balanceAtDate: sumDecimals([equityCell.balanceAtDate, balanceAtDate])
         };
         netIncomePeriods[key] = { netChange, balanceAtDate };
       }
@@ -2318,13 +2324,14 @@ export async function getConsolidatedPeriodSeries(
         if (!cell) continue;
         const agg = record[key] ?? { netChange: 0, balanceAtDate: 0 };
         record[key] = {
-          netChange: agg.netChange + cell.netChange,
-          balanceAtDate: agg.balanceAtDate + cell.balanceAtDate,
+          netChange: sumDecimals([agg.netChange, cell.netChange]),
+          balanceAtDate: sumDecimals([agg.balanceAtDate, cell.balanceAtDate]),
           ...(agg.yearEndClose || cell.yearEndClose
             ? {
-                yearEndClose: round(
-                  (agg.yearEndClose ?? 0) + (cell.yearEndClose ?? 0)
-                )
+                yearEndClose: sumDecimals([
+                  agg.yearEndClose ?? 0,
+                  cell.yearEndClose ?? 0
+                ])
               }
             : {})
         };
@@ -2379,7 +2386,7 @@ export async function getConsolidatedPeriodSeries(
       netChangeByAccount.set(row.id, rec);
     }
     for (const [key, bucket] of Object.entries(translation.byBucket)) {
-      ctaByBucket[key] = (ctaByBucket[key] ?? 0) + bucket.cta;
+      ctaByBucket[key] = sumDecimals([ctaByBucket[key] ?? 0, bucket.cta]);
       for (const row of bucket.balances) {
         let record = translatedByAccount.get(row.accountId);
         if (!record) {
@@ -2388,14 +2395,18 @@ export async function getConsolidatedPeriodSeries(
         }
         const rate = Number(row.exchangeRate);
         const netChange = netChangeByAccount.get(row.accountId)?.[key] ?? 0;
-        const translatedNetChange = round(netChange * rate);
+        const translatedNetChange = translatedReportAmount(netChange, rate);
         const existing = record[key];
         record[key] = existing
           ? {
-              translatedBalance:
-                existing.translatedBalance + Number(row.translatedBalance),
-              translatedNetChange:
-                existing.translatedNetChange + translatedNetChange,
+              translatedBalance: sumDecimals([
+                existing.translatedBalance,
+                Number(row.translatedBalance)
+              ]),
+              translatedNetChange: sumDecimals([
+                existing.translatedNetChange,
+                translatedNetChange
+              ]),
               exchangeRate: existing.exchangeRate
             }
           : {
@@ -2449,25 +2460,12 @@ export async function getConsolidatedPeriodSeries(
     );
     if (balanceSheetRoot && equityGroup) {
       const netIncomePeriods: Record<string, PeriodCell> = {};
+      const income = consolidated.filter(
+        (row) => row.incomeBalance === "Income Statement" && !row.isGroup
+      );
       for (const key of bucketKeys) {
-        let netChange = 0;
-        let balanceAtDate = 0;
-        let translatedBalance = 0;
-        let translatedNetChange = 0;
-        for (const a of consolidated) {
-          if (a.incomeBalance !== "Income Statement" || a.isGroup) continue;
-          const sign = rootSignMultiplier(a.class);
-          const cell = a.periods[key];
-          netChange += sign * (cell?.netChange ?? 0);
-          balanceAtDate += sign * (cell?.balanceAtDate ?? 0);
-          translatedBalance += sign * (cell?.translatedBalance ?? 0);
-          translatedNetChange += sign * (cell?.translatedNetChange ?? 0);
-        }
         netIncomePeriods[key] = {
-          netChange,
-          balanceAtDate,
-          translatedBalance,
-          translatedNetChange,
+          ...signedPeriodTotals(income, key),
           exchangeRate: 1
         };
       }
@@ -2608,7 +2606,7 @@ async function readDirectAssetFinancing(
     const cell = chart.get(row.companyId)?.get(row.accountId)?.periods[row.key];
     if (!cell)
       throw new Error(`Missing cash flow balance for account ${row.accountId}`);
-    cell.cashFlowChange = round(cell.netChange - Number(row.amount));
+    cell.cashFlowChange = sumDecimals([cell.netChange, -row.amount]);
   }
 }
 
@@ -2889,10 +2887,17 @@ export async function getCashFlowStatementPeriodSeries(
           };
         }
 
-        const translatedBalance = round(cell.balanceAtDate * balanceRate);
-        const translatedNetChange = round(cell.netChange * balanceRate);
-        const cashFlowChange = round(
-          (cell.cashFlowChange ?? cell.netChange) * flowRate
+        const translatedBalance = translatedReportAmount(
+          cell.balanceAtDate,
+          balanceRate
+        );
+        const translatedNetChange = translatedReportAmount(
+          cell.netChange,
+          balanceRate
+        );
+        const cashFlowChange = translatedReportAmount(
+          cell.cashFlowChange ?? cell.netChange,
+          flowRate
         );
 
         let record = summedByAccount.get(account.id);
@@ -2903,12 +2908,23 @@ export async function getCashFlowStatementPeriodSeries(
         const existing = record[bucket.key];
         record[bucket.key] = existing
           ? {
-              netChange: existing.netChange + cell.netChange,
-              balanceAtDate: existing.balanceAtDate + cell.balanceAtDate,
-              translatedNetChange:
-                existing.translatedNetChange + translatedNetChange,
-              translatedBalance: existing.translatedBalance + translatedBalance,
-              cashFlowChange: existing.cashFlowChange + cashFlowChange
+              netChange: sumDecimals([existing.netChange, cell.netChange]),
+              balanceAtDate: sumDecimals([
+                existing.balanceAtDate,
+                cell.balanceAtDate
+              ]),
+              translatedNetChange: sumDecimals([
+                existing.translatedNetChange,
+                translatedNetChange
+              ]),
+              translatedBalance: sumDecimals([
+                existing.translatedBalance,
+                translatedBalance
+              ]),
+              cashFlowChange: sumDecimals([
+                existing.cashFlowChange,
+                cashFlowChange
+              ])
             }
           : {
               netChange: cell.netChange,
@@ -2932,11 +2948,17 @@ export async function getCashFlowStatementPeriodSeries(
               }
             };
           }
-          const nativeOpening = cell.balanceAtDate - cell.netChange;
-          openingCashAtStart += debitSigned(
-            account.class,
-            round(nativeOpening * openingRate)
-          );
+          const nativeOpening = sumDecimals([
+            cell.balanceAtDate,
+            -cell.netChange
+          ]);
+          openingCashAtStart = sumDecimals([
+            openingCashAtStart,
+            debitSigned(
+              account.class,
+              translatedReportAmount(nativeOpening, openingRate)
+            )
+          ]);
         }
       }
 
@@ -2974,7 +2996,7 @@ export async function getCashFlowStatementPeriodSeries(
       data: buildIndirectCashFlowSeries(cashFlowAccounts, {
         bucketKeys,
         useTranslated: true,
-        openingCashAtStart: round(openingCashAtStart),
+        openingCashAtStart,
         includeZeroAccounts: args.includeZeroAccounts
       }),
       error: null
@@ -4028,11 +4050,6 @@ export async function getCurrency(
     .single();
 }
 
-/**
- * Settlement decimals for the company's base currency. Fixed-asset and GL
- * amounts are booked in base currency, so this is the scale their rounding must
- * use. Falls back to 2 only when the currency row is unreachable.
- */
 export async function getBaseCurrencyDecimalPlaces(
   client: SupabaseClient<Database>,
   companyId: string,
@@ -4044,16 +4061,21 @@ export async function getBaseCurrencyDecimalPlaces(
     .eq("id", companyId)
     .single();
 
-  if (company.error || !company.data?.baseCurrencyCode) return 2;
+  if (company.error) throw company.error;
+  if (!company.data?.baseCurrencyCode)
+    throw new Error("Company base currency is missing");
 
   const currency = await client
     .from("currencies")
     .select("decimalPlaces")
     .eq("code", company.data.baseCurrencyCode)
     .eq("companyGroupId", companyGroupId)
-    .single();
+    .maybeSingle();
 
-  return currency.data?.decimalPlaces ?? 2;
+  if (currency.error) throw currency.error;
+  if (currency.data?.decimalPlaces == null)
+    throw new Error("Base currency precision is missing");
+  return currency.data.decimalPlaces;
 }
 
 export async function getCurrencyByCode(
@@ -9070,7 +9092,10 @@ export function translateBalances(
         error: `Invalid ${account.consolidatedRate ?? "Current"} consolidation rate for account ${account.id}`
       };
     }
-    const translatedBalance = round(localBalance * exchangeRate);
+    const translatedBalance = translatedReportAmount(
+      localBalance,
+      exchangeRate
+    );
 
     rows.push({
       accountId: account.id,
@@ -9225,7 +9250,10 @@ export async function getConsolidatedBalances(
     for (const row of translation.data) {
       const existing = translationByAccount.get(row.accountId);
       if (existing) {
-        existing.translatedBalance += Number(row.translatedBalance);
+        existing.translatedBalance = sumDecimals([
+          existing.translatedBalance,
+          Number(row.translatedBalance)
+        ]);
       } else {
         translationByAccount.set(row.accountId, {
           translatedBalance: Number(row.translatedBalance),
@@ -9236,7 +9264,7 @@ export async function getConsolidatedBalances(
   }
 
   // Sum CTA across all companies
-  const totalCta = translations.reduce((sum, t) => sum + t.cta, 0);
+  const totalCta = sumDecimals(translations.map((t) => t.cta));
 
   // Merge all company balances into one set of accounts, summing balances
   const accountMap = new Map<
@@ -9255,9 +9283,18 @@ export async function getConsolidatedBalances(
     for (const account of result.data) {
       const existing = accountMap.get(account.id);
       if (existing) {
-        existing.balance += account.balance ?? 0;
-        existing.balanceAtDate += account.balanceAtDate ?? 0;
-        existing.netChange += account.netChange ?? 0;
+        existing.balance = sumDecimals([
+          existing.balance,
+          account.balance ?? 0
+        ]);
+        existing.balanceAtDate = sumDecimals([
+          existing.balanceAtDate,
+          account.balanceAtDate ?? 0
+        ]);
+        existing.netChange = sumDecimals([
+          existing.netChange,
+          account.netChange ?? 0
+        ]);
       } else {
         accountMap.set(account.id, {
           balance: account.balance ?? 0,

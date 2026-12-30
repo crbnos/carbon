@@ -218,7 +218,9 @@ function PlanErrorMessage({
     }
     case "account-has-history":
       return (
-        <Trans>{account} has posted history, so it cannot be removed.</Trans>
+        <Trans>
+          {account} has accounting history. Keep this account and its class.
+        </Trans>
       );
     case "target-not-in-chart":
       return (

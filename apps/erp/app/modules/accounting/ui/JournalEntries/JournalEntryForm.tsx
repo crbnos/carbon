@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { isBalanced } from "@carbon/database/precision";
+import { isBalanced, sumDecimals } from "@carbon/database/precision";
 import { ValidatedForm } from "@carbon/form";
 import { LabelWithHelp, Status } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -10,7 +10,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { LuPlus } from "react-icons/lu";
 import { DatePicker, Hidden, Input, Select } from "~/components/Form";
 import Money from "~/components/Money";
-import { useUser } from "~/hooks";
+import { useBaseCurrency } from "~/hooks";
 import {
   JOURNAL_BALANCE_TOLERANCE,
   journalEntrySourceTypes,
@@ -81,7 +81,7 @@ const JournalEntryForm = ({
   isDisabled = false
 }: JournalEntryFormProps) => {
   const { t } = useLingui();
-  const { company } = useUser();
+  const baseCurrency = useBaseCurrency();
   const [lines, setLines] = useState<ClientJournalLine[]>(() => {
     if (initialLines.length === 0) {
       return [createEmptyLine(), createEmptyLine()];
@@ -104,9 +104,9 @@ const JournalEntryForm = ({
     value: type
   }));
 
-  const totalDebits = lines.reduce((sum, line) => sum + (line.debit || 0), 0);
-  const totalCredits = lines.reduce((sum, line) => sum + (line.credit || 0), 0);
-  const difference = totalDebits - totalCredits;
+  const totalDebits = sumDecimals(lines.map((line) => line.debit || 0));
+  const totalCredits = sumDecimals(lines.map((line) => line.credit || 0));
+  const difference = sumDecimals([totalDebits, -totalCredits]);
   // The server's own test: an entry the form calls balanced posts.
   const balanced = isBalanced(
     totalDebits,
@@ -231,7 +231,7 @@ const JournalEntryForm = ({
               key={line.id}
               line={line}
               index={index}
-              currencyCode={company.baseCurrencyCode}
+              currencyCode={baseCurrency}
               onChange={(updatedLine) => handleLineChange(index, updatedLine)}
               onDelete={() => handleDeleteLine(index)}
               canDelete={lines.length > 2}
@@ -279,7 +279,7 @@ const JournalEntryForm = ({
                     (
                     <Money
                       value={Math.abs(difference)}
-                      currency={company.baseCurrencyCode}
+                      currency={baseCurrency}
                     />{" "}
                     {difference > 0 ? t`more debits` : t`more credits`})
                   </span>
@@ -293,7 +293,7 @@ const JournalEntryForm = ({
             <div className={journalLineCell.narrowLabel}>
               <Trans>Debit</Trans>
             </div>
-            <Money value={totalDebits} currency={company.baseCurrencyCode} />
+            <Money value={totalDebits} currency={baseCurrency} />
           </div>
           <div
             className={`${journalLineCell.credit} text-right font-mono text-sm tabular-nums truncate`}
@@ -301,7 +301,7 @@ const JournalEntryForm = ({
             <div className={journalLineCell.narrowLabel}>
               <Trans>Credit</Trans>
             </div>
-            <Money value={totalCredits} currency={company.baseCurrencyCode} />
+            <Money value={totalCredits} currency={baseCurrency} />
           </div>
         </div>
       </div>

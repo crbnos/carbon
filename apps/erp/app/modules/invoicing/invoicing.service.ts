@@ -15633,7 +15633,7 @@ export async function rebuildMemoJournals(
   }
   const company = await trx
     .selectFrom("company")
-    .select("companyGroupId")
+    .select(["companyGroupId", "baseCurrencyCode"])
     .where("id", "=", companyId)
     .executeTakeFirst();
   if (!company?.companyGroupId) {
@@ -15744,7 +15744,11 @@ export async function rebuildMemoJournals(
   );
   const carriedCosts = await supplierReturnCarriedCosts(trx, memos, companyId);
   const currencyCodes = [
-    ...new Set(taxedMemos.map((memo) => memo.currencyCode).filter(Boolean))
+    ...new Set(
+      memos
+        .map((memo) => memo.currencyCode ?? company.baseCurrencyCode)
+        .filter(Boolean)
+    )
   ] as string[];
   const decimalsByCurrency = new Map(
     currencyCodes.length > 0
@@ -15755,7 +15759,7 @@ export async function rebuildMemoJournals(
             .where("companyGroupId", "=", companyGroupId)
             .where("code", "in", currencyCodes)
             .execute()
-        ).map((row) => [row.code, row.decimalPlaces ?? 2])
+        ).map((row) => [row.code, row.decimalPlaces])
       : []
   );
   const dimensions = await loadPartyDimensions(trx, companyGroupId);
@@ -15768,7 +15772,13 @@ export async function rebuildMemoJournals(
         "Memo accounts must be active posting accounts in this company group with the correct control class"
       );
     }
-    const memoTax = Number(memo.taxAmount ?? 0);
+    const currencyCode = memo.currencyCode ?? company.baseCurrencyCode;
+    const decimals = currencyCode && decimalsByCurrency.get(currencyCode);
+    if (typeof decimals !== "number")
+      throw new ValidationError({
+        message: "Memo currency is not set up for this company"
+      });
+    const memoTax = memo.taxAmount ?? 0;
     const taxCode = memo.taxCodeId
       ? taxCodesInForceOn(taxCodes, {
           taxCodeIds: [memo.taxCodeId],
@@ -15781,7 +15791,7 @@ export async function rebuildMemoJournals(
       amount: Number(memo.amount),
       taxAmount: memoTax,
       exchangeRate: Number(memo.exchangeRate),
-      decimals: decimalsByCurrency.get(memo.currencyCode ?? "") ?? 2,
+      decimals,
       taxCode
     });
     const reverseChargeAccountId = taxPlan.selfAssessedBase

@@ -3,12 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { cn, MoneyText } from "@carbon/react";
-import {
-  DEFAULT_CURRENCY_DECIMALS,
-  moneyFormatOptions
-} from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useLocale } from "@react-aria/i18n";
 import { memo, useMemo, useRef } from "react";
 import { useNavigate } from "react-router";
 import type { FlatTree } from "~/components/TreeView";
@@ -18,9 +13,9 @@ import {
   useRovingTreeFocus,
   useTree
 } from "~/components/TreeView";
-import { useRealtime, useUrlParams } from "~/hooks";
-import type { LedgerPath } from "~/modules/accounting/accounting.utils";
+import { useCurrencyFormatter, useRealtime, useUrlParams } from "~/hooks";
 import {
+  type LedgerPath,
   getTrialBalanceRows,
   getTrialBalanceTotals,
   hasYearEndClose,
@@ -38,6 +33,7 @@ type TrialBalanceListProps = {
   data: TrialBalanceAccount[];
   showTranslated?: boolean;
   parentCurrency?: string | null;
+  nativeCurrency?: string | null;
   search: string;
   /** When provided, clicking an account opens its ledger drill-down */
   ledgerPath?: LedgerPath;
@@ -49,21 +45,20 @@ const TrialBalanceList = memo(
   ({
     data,
     showTranslated = false,
+    nativeCurrency,
     parentCurrency,
     search,
     ledgerPath
   }: TrialBalanceListProps) => {
     const { t } = useLingui();
-    const { locale } = useLocale();
-    const formatter = useMemo(
-      () =>
-        new Intl.NumberFormat(
-          locale,
-          moneyFormatOptions(DEFAULT_CURRENCY_DECIMALS)
-        ),
-      [locale]
-    );
-    const format = (value: number | null) =>
+    const base = useCurrencyFormatter({
+      currency: nativeCurrency ?? undefined
+    });
+    const translatedOnly = nativeCurrency === null && showTranslated;
+    const translated = useCurrencyFormatter({
+      currency: parentCurrency ?? undefined
+    });
+    const format = (value: number | null, formatter = base) =>
       value == null || value === 0 ? (
         "-"
       ) : (
@@ -75,14 +70,18 @@ const TrialBalanceList = memo(
       () => hasYearEndClose(getTrialBalanceRows(data, "")),
       [data]
     );
-    const columnLabels = [
-      t`Beginning`,
-      t`Debits`,
-      t`Credits`,
-      ...(showClose ? [t`Year-End Close`] : []),
-      t`Ending`,
-      ...(showTranslated ? [t`Ending (${parentCurrency ?? "Translated"})`] : [])
-    ];
+    const columnLabels = translatedOnly
+      ? [t`Ending (${parentCurrency ?? "Translated"})`]
+      : [
+          t`Beginning`,
+          t`Debits`,
+          t`Credits`,
+          ...(showClose ? [t`Year-End Close`] : []),
+          t`Ending`,
+          ...(showTranslated
+            ? [t`Ending (${parentCurrency ?? "Translated"})`]
+            : [])
+        ];
     // Phones: one value column at a time, starting on Ending.
     const {
       isPhone,
@@ -91,7 +90,7 @@ const TrialBalanceList = memo(
       stepper
     } = useReportColumnStep({
       count: columnLabels.length,
-      initial: showClose ? 4 : 3,
+      initial: translatedOnly ? 0 : showClose ? 4 : 3,
       label: (index) => columnLabels[index]
     });
     useRealtime("journal");
@@ -152,38 +151,45 @@ const TrialBalanceList = memo(
         | "translatedEnding"
       >,
       endingClassName?: string
-    ) => [
-      <span key="beginning" role="gridcell" className={cellClass}>
-        {format(values.beginning)}
-      </span>,
-      <span key="debits" role="gridcell" className={cellClass}>
-        {format(values.debits)}
-      </span>,
-      <span key="credits" role="gridcell" className={cellClass}>
-        {format(values.credits)}
-      </span>,
-      ...(showClose
-        ? [
-            <span key="close" role="gridcell" className={cellClass}>
-              {format(values.close)}
-            </span>
-          ]
-        : []),
-      <span
-        key="ending"
-        role="gridcell"
-        className={cn(cellClass, endingClassName)}
-      >
-        {format(values.ending)}
-      </span>,
-      ...(showTranslated
+    ) =>
+      translatedOnly
         ? [
             <span key="translated" role="gridcell" className={cellClass}>
-              {format(values.translatedEnding)}
+              {format(values.translatedEnding, translated)}
             </span>
           ]
-        : [])
-    ];
+        : [
+            <span key="beginning" role="gridcell" className={cellClass}>
+              {format(values.beginning)}
+            </span>,
+            <span key="debits" role="gridcell" className={cellClass}>
+              {format(values.debits)}
+            </span>,
+            <span key="credits" role="gridcell" className={cellClass}>
+              {format(values.credits)}
+            </span>,
+            ...(showClose
+              ? [
+                  <span key="close" role="gridcell" className={cellClass}>
+                    {format(values.close)}
+                  </span>
+                ]
+              : []),
+            <span
+              key="ending"
+              role="gridcell"
+              className={cn(cellClass, endingClassName)}
+            >
+              {format(values.ending)}
+            </span>,
+            ...(showTranslated
+              ? [
+                  <span key="translated" role="gridcell" className={cellClass}>
+                    {format(values.translatedEnding, translated)}
+                  </span>
+                ]
+              : [])
+          ];
 
     const totalCells = valueCells(totals);
 

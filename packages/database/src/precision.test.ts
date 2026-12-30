@@ -11,7 +11,8 @@ import {
   round,
   SCALE,
   scrapAllowance,
-  sumAtScale
+  sumAtScale,
+  sumDecimals
 } from "./precision.ts";
 
 describe("round", () => {
@@ -20,6 +21,13 @@ describe("round", () => {
     expect(round(-Infinity)).toBe(-Infinity);
     expect(Number.isNaN(round(NaN))).toBe(true);
   });
+});
+
+it("sums ledger decimals before choosing a currency precision", () => {
+  expect(sumDecimals([1e12, 0.794999, -1e12])).toBe(0.794999);
+  expect(sumDecimals([0.1, 0.2, -0.3])).toBe(0);
+  expect(sumDecimals([1e-7, -2e-7])).toBe(-1e-7);
+  expect(sumDecimals([NaN])).toBeNaN();
 });
 
 describe("sumAtScale", () => {

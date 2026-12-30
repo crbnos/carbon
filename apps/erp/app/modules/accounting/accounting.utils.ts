@@ -28,7 +28,12 @@ import {
   isAccountClass,
   type AccountClass
 } from "@carbon/database/ledger";
-import { applyRate, equals, round } from "@carbon/database/precision";
+import {
+  applyRate,
+  equals,
+  round,
+  sumDecimals
+} from "@carbon/database/precision";
 import {
   allocateSalesHeaderShipping,
   roundSalesPostingAmounts,
@@ -1733,6 +1738,27 @@ export function generalLedgerCounterparty(
   };
 }
 
+/** The native ledger never mixes the base amounts of different currencies. */
+export function reportCurrencies(
+  companies: readonly { id: string; baseCurrencyCode?: string | null }[],
+  selectedCompanyIds: readonly string[]
+) {
+  const selected = new Set(selectedCompanyIds);
+  const currencyByCompany = new Map(
+    companies
+      .filter((c) => selected.has(c.id))
+      .map((c) => [c.id, c.baseCurrencyCode])
+  );
+  const currencies = new Set(currencyByCompany.values());
+  return {
+    currencyByCompany,
+    nativeCurrency:
+      currencies.size === 1
+        ? (currencies.values().next().value ?? undefined)
+        : null
+  };
+}
+
 /** The companies a financial report covers: every company for "all", the one
  *  named, else the user's own. Null when the selection is empty or names a
  *  company outside the group, so a report never reads another group's ledger. */
@@ -2250,7 +2276,7 @@ export function getTrialBalanceRows(
     .map((account) => {
       const ending = toDebitSigned(account.class, account.balanceAtDate ?? 0);
       const netChange = toDebitSigned(account.class, account.netChange ?? 0);
-      const beginning = ending - netChange;
+      const beginning = sumDecimals([ending, -netChange]);
       const hasGross = account.debits != null && account.credits != null;
       const debits = hasGross
         ? (account.debits ?? 0)
@@ -2269,7 +2295,7 @@ export function getTrialBalanceRows(
         beginning,
         debits,
         credits,
-        close: round(netChange - (debits - credits)),
+        close: sumDecimals([netChange, -debits, credits]),
         ending,
         translatedEnding:
           account.translatedBalance == null
@@ -2293,33 +2319,17 @@ export function trialBalanceLedgerSummary(row: TrialBalanceRow) {
   };
 }
 
-/** Column totals, summed first and rounded once. */
 export function getTrialBalanceTotals(
   rows: TrialBalanceRow[]
 ): TrialBalanceTotals {
-  let beginning = 0;
-  let debits = 0;
-  let credits = 0;
-  let close = 0;
-  let ending = 0;
-  let translatedEnding: number | null = null;
-  for (const row of rows) {
-    beginning += row.beginning;
-    debits += row.debits;
-    credits += row.credits;
-    close += row.close;
-    ending += row.ending;
-    if (row.translatedEnding != null) {
-      translatedEnding = (translatedEnding ?? 0) + row.translatedEnding;
-    }
-  }
+  const translated = rows.flatMap((row) => row.translatedEnding ?? []);
   return {
-    beginning: round(beginning),
-    debits: round(debits),
-    credits: round(credits),
-    close: round(close),
-    ending: round(ending),
-    translatedEnding: translatedEnding == null ? null : round(translatedEnding)
+    beginning: sumDecimals(rows.map((row) => row.beginning)),
+    debits: sumDecimals(rows.map((row) => row.debits)),
+    credits: sumDecimals(rows.map((row) => row.credits)),
+    close: sumDecimals(rows.map((row) => row.close)),
+    ending: sumDecimals(rows.map((row) => row.ending)),
+    translatedEnding: translated.length ? sumDecimals(translated) : null
   };
 }
 

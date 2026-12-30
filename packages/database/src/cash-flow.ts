@@ -10,7 +10,7 @@
 
 import { Constants } from "./constants";
 import { debitSigned, isAccountClass } from "./ledger";
-import { EPSILON, equals, round } from "./precision";
+import { equals, round, sumDecimals } from "./precision";
 
 export const CASH_FLOW_CATEGORIES = Constants.public.Enums.cashFlowCategory;
 
@@ -186,11 +186,6 @@ function zeroByBucket(bucketKeys: readonly string[]): Record<string, number> {
   return Object.fromEntries(bucketKeys.map((key) => [key, 0]));
 }
 
-function normalizeZero(value: number): number {
-  const rounded = round(value);
-  return Math.abs(rounded) <= EPSILON ? 0 : rounded;
-}
-
 function compareAccounts(
   a: Pick<CashFlowLineItem, "number" | "name">,
   b: Pick<CashFlowLineItem, "number" | "name">
@@ -206,7 +201,7 @@ function hasNonZeroValue(
   values: Record<string, number>,
   bucketKeys: readonly string[]
 ): boolean {
-  return bucketKeys.some((key) => Math.abs(values[key] ?? 0) > EPSILON);
+  return bucketKeys.some((key) => (values[key] ?? 0) !== 0);
 }
 
 function sumLineValues(
@@ -215,11 +210,7 @@ function sumLineValues(
 ): Record<string, number> {
   const totals = zeroByBucket(bucketKeys);
   for (const key of bucketKeys) {
-    let sum = 0;
-    for (const line of lines) {
-      sum += line.values[key] ?? 0;
-    }
-    totals[key] = normalizeZero(sum);
+    totals[key] = sumDecimals(lines.map((line) => line.values[key] ?? 0));
   }
   return totals;
 }
@@ -296,14 +287,17 @@ export function buildIndirectCashFlowSeries(
     };
   };
 
-  const netIncomeRaw = zeroByBucket(bucketKeys);
+  // Accumulate each bucket in one pass so large offsetting entries do not
+  // force the smaller entries through an intermediate floating-point sum.
+  const columns = () =>
+    Object.fromEntries(bucketKeys.map((key) => [key, [] as number[]]));
+  const income = columns();
+  const movements = columns();
   const nonCashLines: CashFlowLineItem[] = [];
   const workingCapitalLines: CashFlowLineItem[] = [];
   const investingLines: CashFlowLineItem[] = [];
   const financingLines: CashFlowLineItem[] = [];
   const cashAccounts: CashFlowLineItem[] = [];
-  const cashMovements = zeroByBucket(bucketKeys);
-  const endingCash = zeroByBucket(bucketKeys);
   const cashHasExplicitFlow = Object.fromEntries(
     bucketKeys.map((key) => [key, true])
   );
@@ -326,8 +320,7 @@ export function buildIndirectCashFlowSeries(
     if (category === null) {
       for (const key of bucketKeys) {
         const { flow } = readPeriod(account, key);
-        netIncomeRaw[key] =
-          (netIncomeRaw[key] ?? 0) - debitSigned(account.class, flow);
+        income[key]!.push(-debitSigned(account.class, flow));
       }
       continue;
     }
@@ -339,9 +332,8 @@ export function buildIndirectCashFlowSeries(
         const period = readPeriod(account, key);
         const ending = debitSigned(account.class, period.ending);
         const flow = debitSigned(account.class, period.flow);
-        cashEndingValues[key] = normalizeZero(ending);
-        endingCash[key] = (endingCash[key] ?? 0) + ending;
-        cashMovements[key] = (cashMovements[key] ?? 0) + flow;
+        cashEndingValues[key] = ending;
+        movements[key]!.push(flow);
         if (!period.hasExplicitFlow) {
           cashHasExplicitFlow[key] = false;
         }
@@ -366,7 +358,7 @@ export function buildIndirectCashFlowSeries(
     const values = zeroByBucket(bucketKeys);
     for (const key of bucketKeys) {
       const { flow } = readPeriod(account, key);
-      values[key] = normalizeZero(-debitSigned(account.class, flow));
+      values[key] = -debitSigned(account.class, flow) || 0;
     }
 
     if (!includeZeroAccounts && !hasNonZeroValue(values, bucketKeys)) {
@@ -402,11 +394,10 @@ export function buildIndirectCashFlowSeries(
   financingLines.sort(compareAccounts);
   cashAccounts.sort(compareAccounts);
 
-  const netIncome = zeroByBucket(bucketKeys);
-  for (const key of bucketKeys) {
-    netIncome[key] = normalizeZero(netIncomeRaw[key] ?? 0);
-  }
-
+  const netIncome = Object.fromEntries(
+    bucketKeys.map((key) => [key, sumDecimals(income[key]!)])
+  );
+  const endingCash = sumLineValues(cashAccounts, bucketKeys);
   const netIncomeLine: CashFlowLineItem = {
     id: "cash-flow:net-income",
     accountId: null,
@@ -428,9 +419,8 @@ export function buildIndirectCashFlowSeries(
 
   for (let index = 0; index < bucketKeys.length; index++) {
     const key = bucketKeys[index]!;
-    const ending = normalizeZero(endingCash[key] ?? 0);
-    endingCash[key] = ending;
-    const movement = normalizeZero(cashMovements[key] ?? 0);
+    const ending = endingCash[key] ?? 0;
+    const movement = sumDecimals(movements[key]!);
 
     let beginning: number;
     if (contiguousBuckets && index > 0) {
@@ -447,25 +437,25 @@ export function buildIndirectCashFlowSeries(
       if (prior == null || !Number.isFinite(prior)) {
         throw new Error(`Missing or invalid translated opening cash in ${key}`);
       }
-      beginning = normalizeZero(prior);
+      beginning = prior;
     } else {
-      beginning = normalizeZero(ending - movement);
+      beginning = sumDecimals([ending, -movement]);
     }
     beginningCash[key] = beginning;
 
-    const operating = normalizeZero(
-      (netIncome[key] ?? 0) +
-        (nonCashAdjustmentsTotal[key] ?? 0) +
-        (workingCapitalTotal[key] ?? 0)
-    );
+    const operating = sumDecimals([
+      netIncome[key] ?? 0,
+      nonCashAdjustmentsTotal[key] ?? 0,
+      workingCapitalTotal[key] ?? 0
+    ]);
     operatingTotal[key] = operating;
-
-    const netChange = normalizeZero(ending - beginning);
+    const netChange = sumDecimals([ending, -beginning]);
     netChangeInCash[key] = netChange;
-
-    const activity = normalizeZero(
-      operating + (investingTotal[key] ?? 0) + (financingTotal[key] ?? 0)
-    );
+    const activity = sumDecimals([
+      operating,
+      investingTotal[key] ?? 0,
+      financingTotal[key] ?? 0
+    ]);
 
     if (!useTranslated) {
       if (!equals(netChange, movement, tolerance)) {
@@ -493,7 +483,7 @@ export function buildIndirectCashFlowSeries(
           `Translated cash flow activities differ from translated cash postings by ${round(activity - movement)} in ${key}`
         );
       }
-      fxEffectOnCash[key] = normalizeZero(netChange - activity);
+      fxEffectOnCash[key] = sumDecimals([netChange, -activity]);
     }
   }
 

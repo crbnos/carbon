@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Permissions } from "@carbon/database/access";
+import { sumDecimals } from "@carbon/database/precision";
 import { useAction } from "@carbon/query";
 import {
   Button,
@@ -37,6 +38,7 @@ import { Enumerable } from "~/components/Enumerable";
 import { useUnitOfMeasure } from "~/components/Form/UnitOfMeasure";
 import {
   useCurrencyFormatter,
+  useQuantityFormatter,
   usePercentFormatter,
   usePermissions,
   useUrlParams
@@ -117,12 +119,11 @@ export function InventoryValuationWorkbench({
   const unitOfMeasures = useUnitOfMeasure();
 
   const money = useCallback(
-    (n: number) => (
-      <MoneyText value={Number(n)} formatter={currencyFormatter} />
-    ),
+    (n: number) => <MoneyText value={n} formatter={currencyFormatter} />,
     [currencyFormatter]
   );
-  const quantity = useCallback((n: number) => Number(n).toLocaleString(), []);
+  const quantity = useQuantityFormatter();
+  const rate = useCurrencyFormatter({ rate: true });
 
   const isDated = asOfDate < companyToday;
   const isFuture = asOfDate > companyToday;
@@ -134,7 +135,7 @@ export function InventoryValuationWorkbench({
   );
 
   const grandTotal = useMemo(
-    () => rows.reduce((acc, r) => acc + Number(r.totalValue), 0),
+    () => sumDecimals(rows.map((row) => row.totalValue)),
     [rows]
   );
 
@@ -157,38 +158,29 @@ export function InventoryValuationWorkbench({
     const sorted = [...byGroup.entries()].sort(([, a], [, b]) =>
       a.label.localeCompare(b.label)
     );
-    const groupRows = sorted.map(([id, { label, children }]) => ({
-      kind: "group" as const,
-      id,
-      label,
-      item:
-        groupBy === "item" && children[0]
-          ? {
-              itemId: children[0].itemId,
-              readableIdWithRevision: children[0].readableIdWithRevision,
-              name: children[0].name,
-              thumbnailPath: children[0].thumbnailPath,
-              type: children[0].type
-            }
-          : undefined,
-      quantityOnHand: children.reduce(
-        (s, c) => s + Number(c.quantityOnHand),
-        0
-      ),
-      quantityOnHold: children.reduce(
-        (s, c) => s + Number(c.quantityOnHold),
-        0
-      ),
-      quantityRejected: children.reduce(
-        (s, c) => s + Number(c.quantityRejected),
-        0
-      ),
-      totalValue: children.reduce((s, c) => s + Number(c.totalValue), 0),
-      pctOfTotal:
-        grandTotal === 0
-          ? 0
-          : children.reduce((s, c) => s + Number(c.totalValue), 0) / grandTotal
-    }));
+    const groupRows = sorted.map(([id, { label, children }]) => {
+      const totalValue = sumDecimals(children.map((c) => c.totalValue));
+      return {
+        kind: "group" as const,
+        id,
+        label,
+        item:
+          groupBy === "item" && children[0]
+            ? {
+                itemId: children[0].itemId,
+                readableIdWithRevision: children[0].readableIdWithRevision,
+                name: children[0].name,
+                thumbnailPath: children[0].thumbnailPath,
+                type: children[0].type
+              }
+            : undefined,
+        quantityOnHand: sumDecimals(children.map((c) => c.quantityOnHand)),
+        quantityOnHold: sumDecimals(children.map((c) => c.quantityOnHold)),
+        quantityRejected: sumDecimals(children.map((c) => c.quantityRejected)),
+        totalValue,
+        pctOfTotal: grandTotal === 0 ? 0 : totalValue / grandTotal
+      };
+    });
     const childMap: Record<string, InventoryValuationRow[]> = {};
     for (const [id, { children }] of sorted) childMap[id] = children;
     return { groups: groupRows, childrenByGroup: childMap };
@@ -217,8 +209,7 @@ export function InventoryValuationWorkbench({
             // One row per stock stripe (Projects Phase 2a).
             rowId: `${r.locationId}:${r.itemId}:${r.projectId ?? ""}`,
             groupId: g.id,
-            pctOfTotal:
-              grandTotal === 0 ? 0 : Number(r.totalValue) / grandTotal,
+            pctOfTotal: grandTotal === 0 ? 0 : r.totalValue / grandTotal,
             ...r
           });
         }
@@ -229,9 +220,9 @@ export function InventoryValuationWorkbench({
         kind: "group",
         id: "grand-total",
         label: t`Total`,
-        quantityOnHand: groups.reduce((s, g) => s + g.quantityOnHand, 0),
-        quantityOnHold: groups.reduce((s, g) => s + g.quantityOnHold, 0),
-        quantityRejected: groups.reduce((s, g) => s + g.quantityRejected, 0),
+        quantityOnHand: sumDecimals(groups.map((g) => g.quantityOnHand)),
+        quantityOnHold: sumDecimals(groups.map((g) => g.quantityOnHold)),
+        quantityRejected: sumDecimals(groups.map((g) => g.quantityRejected)),
         totalValue: grandTotal,
         pctOfTotal: grandTotal === 0 ? 0 : 1
       });
@@ -426,7 +417,7 @@ export function InventoryValuationWorkbench({
         header: t`Unit Cost`,
         cell: ({ row }) =>
           row.original.kind === "detail" ? (
-            <span className="tabular-nums">{money(row.original.unitCost)}</span>
+            <MoneyText value={row.original.unitCost} formatter={rate} rate />
           ) : null,
         meta: {
           exportValue: (row: ValuationRow) =>
@@ -476,6 +467,7 @@ export function InventoryValuationWorkbench({
     detailLabel,
     money,
     quantity,
+    rate,
     percentFormatter,
     unitOfMeasures
   ]);
@@ -486,9 +478,9 @@ export function InventoryValuationWorkbench({
   const tieOutTotal = useMemo(() => {
     const list = tieOut ?? [];
     return {
-      subledgerValue: list.reduce((s, r) => s + Number(r.subledgerValue), 0),
-      glBalance: list.reduce((s, r) => s + Number(r.glBalance), 0),
-      variance: list.reduce((s, r) => s + Number(r.variance), 0)
+      subledgerValue: sumDecimals(list.map((row) => row.subledgerValue)),
+      glBalance: sumDecimals(list.map((row) => row.glBalance)),
+      variance: sumDecimals(list.map((row) => row.variance))
     };
   }, [tieOut]);
 

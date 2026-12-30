@@ -13,8 +13,7 @@ import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useState } from "react";
-import type { LoaderFunctionArgs } from "react-router";
-import { useLoaderData } from "react-router";
+import { type LoaderFunctionArgs, useLoaderData } from "react-router";
 import { financialReportParamsValidator } from "~/modules/accounting/accounting.models";
 import {
   getConsolidatedBalancesForReport,
@@ -22,7 +21,10 @@ import {
   getTrialBalance,
   translateCompanyBalances
 } from "~/modules/accounting/accounting.service";
-import { selectReportCompanyIds } from "~/modules/accounting/accounting.utils";
+import {
+  reportCurrencies,
+  selectReportCompanyIds
+} from "~/modules/accounting/accounting.utils";
 import type { Chart } from "~/modules/accounting/types";
 import {
   exportTrialBalance,
@@ -250,6 +252,7 @@ export default function TrialBalanceRoute() {
     parentCurrency,
     fiscalStartMonth
   } = useLoaderData<typeof loader>();
+  const currencies = reportCurrencies(companies, selectedCompanyIds);
   const ledgerPath = useLedgerPath(path.to.trialBalanceLedger);
   const [search, setSearch] = useState("");
 
@@ -267,6 +270,7 @@ export default function TrialBalanceRoute() {
         fiscalStartMonth={fiscalStartMonth}
         onDownload={() =>
           exportTrialBalance({
+            translatedOnly: currencies.nativeCurrency === null,
             accounts: trialBalance,
             showTranslated,
             parentCurrency,
@@ -278,13 +282,14 @@ export default function TrialBalanceRoute() {
         onSearchChange={setSearch}
       />
       <TrialBalanceList
+        nativeCurrency={currencies.nativeCurrency}
         data={trialBalance}
         showTranslated={showTranslated}
         parentCurrency={parentCurrency}
         search={search}
         ledgerPath={ledgerPath}
       />
-      <RecordOutlet />
+      <RecordOutlet context={currencies} />
     </VStack>
   );
 }

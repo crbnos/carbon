@@ -40,7 +40,7 @@ import {
   Submit,
   Supplier
 } from "~/components/Form";
-import { useCurrencies } from "~/hooks/useCurrencies";
+import { useCurrencyDecimals } from "~/hooks/useCurrencies";
 import {
   createProjectPurchaseOrderLineValidator,
   NEW_PURCHASE_ORDER,
@@ -134,9 +134,7 @@ function AddPurchaseOrderBody({
   const options = optionsFetcher.data;
   const currencyCode = options?.currencyCode;
   const assets = options?.assets ?? [];
-  const decimals = useCurrencies().find(
-    (currency) => currency.code === currencyCode
-  )?.decimalPlaces;
+  const decimals = useCurrencyDecimals(currencyCode);
   const terms = lineType === "Item" ? options?.itemTerms : null;
   const purchaseQuantity = terms
     ? purchaseQuantityOfItem(terms, quantity)
@@ -314,7 +312,7 @@ function AddPurchaseOrderBody({
                   value={unitPrice}
                   onChange={setTypedPrice}
                   minValue={0}
-                  formatOptions={INPUT_FORMAT.rate(currencyCode, decimals ?? 2)}
+                  formatOptions={INPUT_FORMAT.rate(currencyCode, decimals)}
                   step={INPUT_STEP.rate}
                 />
               )}

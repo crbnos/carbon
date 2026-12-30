@@ -6,7 +6,7 @@ import type {
   CashFlowLineItem,
   CashFlowStatementResult
 } from "@carbon/database/cash-flow";
-import { round } from "@carbon/database/precision";
+import { sumDecimals } from "@carbon/database/precision";
 import type { FlatTree, FlatTreeItem } from "~/components/TreeView";
 
 export type CashFlowLabels = {
@@ -64,11 +64,7 @@ export function cashFlowRowTotal(
   if (row.totalMode === "ending") {
     return row.values[bucketKeys[bucketKeys.length - 1]!] ?? 0;
   }
-  let sum = 0;
-  for (const key of bucketKeys) {
-    sum += row.values[key] ?? 0;
-  }
-  return round(sum);
+  return sumDecimals(bucketKeys.map((key) => row.values[key] ?? 0));
 }
 
 type TreeDraftNode = {

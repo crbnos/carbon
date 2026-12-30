@@ -7693,7 +7693,6 @@ export async function createPurchaseReturnOrderCredit(
   {
     purchaseReturnOrderId,
     companyId,
-    companyGroupId,
     userId,
     memoDate,
     lines
@@ -7720,13 +7719,6 @@ export async function createPurchaseReturnOrderCredit(
       `Cannot issue credit for a return order in ${order.data.status} status`
     );
   }
-
-  const currency = await getCurrencyByCode(
-    client,
-    companyGroupId,
-    order.data.currencyCode
-  );
-  const decimalPlaces = currency.data?.decimalPlaces ?? 2;
 
   const requested = new Map(
     lines
@@ -7870,6 +7862,11 @@ export async function createPurchaseReturnOrderCredit(
     // One memo per tax rate. A rate whose lines credit nothing (zero-priced
     // returns) gets no memo of its own; its credit lines join the first memo
     // so the quantity still counts against the creditable cap.
+    const decimalPlaces = await currencyDecimals(
+      trx,
+      companyId,
+      order.data.currencyCode
+    );
     const groups = groupByTaxRate(credits, (credit) => credit.tax).map(
       (group) => ({
         ...group,

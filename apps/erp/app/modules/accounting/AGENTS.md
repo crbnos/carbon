@@ -30,6 +30,8 @@ cd apps/erp && pnpm exec vitest list app/modules/accounting
 
 - Which account a posting uses, and the stand-in: `resolveDefaultAccount` (`packages/database/src/journal-posting-status.ts`).
 - The one-way enable, step by step: `activateAccounting` (`accounting.service.ts`).
+- Use `summarizeBankOpening` for cutover previews. Only bank readers can see register details and staged items.
+- `reportCurrencies` resolves each company's currency. Use `sumDecimals` through the report and CSV. Apply display precision in `useCurrencyFormatter`.
 - `normalizeOpeningAsset` inherits omitted tax settings and clears explicit nulls.
 - `readDirectAssetFinancing` excludes noncash exchanges of assets for debt or equity before translation.
 - What a run claims and posts: `proposeRevenueRecognitionRun` (`accounting.service.ts`), `postRevenueRecognitionRun` (`accounting.server.ts`).

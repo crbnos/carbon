@@ -4,6 +4,7 @@
 
 import type { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { Database } from "@carbon/database";
+import { toDocumentAmount } from "@carbon/database/accounting-currency";
 import { classify } from "@carbon/database/database-error";
 import {
   isReminderItemStatus,
@@ -18,6 +19,11 @@ import {
   NotificationEvent,
   type RecurringInvoicingDocumentType
 } from "@carbon/notifications";
+import {
+  cldrCurrencyDecimals,
+  formatMoney,
+  moneyFormatOptions
+} from "@carbon/utils/format";
 import { NonRetriableError } from "inngest";
 
 const logger = getLogger("jobs", "notify");
@@ -109,17 +115,34 @@ export function formatDetailDate(value?: string | null): string | null {
 /** Format a monetary amount for a detail row using the document's currency. */
 export function formatDetailAmount(
   amount: number | null | undefined,
-  currencyCode: string | null | undefined
+  currencyCode: string | null | undefined,
+  decimalPlaces?: number | null
 ): string | null {
   if (amount === null || amount === undefined) return null;
+  const currency = currencyCode || "USD";
+  const decimals = decimalPlaces ?? cldrCurrencyDecimals(currency);
   try {
-    return new Intl.NumberFormat("en-US", {
-      currency: currencyCode || "USD",
-      style: "currency"
-    }).format(amount);
+    return formatMoney(amount, "en-US", currency, decimals);
   } catch {
-    return amount.toLocaleString("en-US", { minimumFractionDigits: 2 });
+    return amount.toLocaleString("en-US", moneyFormatOptions(decimals));
   }
+}
+
+export function formatPurchaseInvoiceAmount(
+  invoice: Pick<
+    Database["public"]["Views"]["purchaseInvoices"]["Row"],
+    "totalAmount" | "exchangeRate" | "currencyCode"
+  >,
+  decimalPlaces: number | undefined
+): string | null {
+  if (invoice.totalAmount === null || !(invoice.exchangeRate > 0)) return null;
+  const decimals = decimalPlaces ?? cldrCurrencyDecimals(invoice.currencyCode);
+  const amount = toDocumentAmount(
+    invoice.totalAmount,
+    invoice.exchangeRate,
+    decimals
+  );
+  return formatDetailAmount(amount, invoice.currencyCode, decimals);
 }
 
 /**
@@ -1025,9 +1048,13 @@ async function buildEventContent(
     }
 
     case NotificationEvent.PurchaseInvoiceAssignment: {
+      // The view computes the current total in base currency from the lines.
+      // The stored header total can predate line edits.
       const purchaseInvoice = await client
-        .from("purchaseInvoice")
-        .select("*, supplier!purchaseInvoice_supplierId_fkey(name)")
+        .from("purchaseInvoices")
+        .select(
+          "invoiceId, baseStatus, totalAmount, exchangeRate, currencyCode, supplier!purchaseInvoice_supplierId_fkey(name), company!purchaseInvoice_companyId_fkey(companyGroupId)"
+        )
         .eq("id", documentId)
         .eq("companyId", opts.companyId)
         .single();
@@ -1039,19 +1066,31 @@ async function buildEventContent(
         throw documentLookupError(purchaseInvoice.error);
       }
 
+      const invoice = purchaseInvoice.data;
+      const companyGroupId = invoice.company?.companyGroupId;
+      const currency = companyGroupId
+        ? await client
+            .from("currency")
+            .select("decimalPlaces")
+            .eq("companyGroupId", companyGroupId)
+            .eq("code", invoice.currencyCode)
+            .maybeSingle()
+        : null;
+      if (currency?.error) throw currency.error;
+
       return {
-        description: `Purchase Invoice ${purchaseInvoice?.data?.invoiceId} assigned to you`,
-        reference: purchaseInvoice?.data?.invoiceId ?? undefined,
+        description: `Purchase Invoice ${invoice.invoiceId} assigned to you`,
+        reference: invoice.invoiceId,
         details: buildDetails([
-          { label: "Supplier", value: purchaseInvoice.data?.supplier?.name },
+          { label: "Supplier", value: invoice.supplier?.name },
           {
             label: "Amount",
-            value: formatDetailAmount(
-              purchaseInvoice.data?.totalAmount,
-              purchaseInvoice.data?.currencyCode
+            value: formatPurchaseInvoiceAmount(
+              invoice,
+              currency?.data?.decimalPlaces
             )
           },
-          { label: "Status", value: purchaseInvoice.data?.status }
+          { label: "Status", value: invoice.baseStatus }
         ])
       };
     }

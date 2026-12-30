@@ -6,14 +6,74 @@
 // unit stays the customer's: it is never credited, and the whole-RMA
 // replacement leaves it out (it is replaced from its own line).
 
+import { callersOf } from "@tests/helpers/callers";
 import { PROJECT_TEST_USER } from "@tests/helpers/project";
 import { createReturnsCompany } from "@tests/helpers/service-return";
 import { expect, test } from "@tests/helpers/test";
+import * as sales from "~/modules/sales/sales.server";
 import {
   createReplacementSalesOrder,
   createSalesReturnOrderCredit,
   getCreditableQuantities
 } from "~/modules/sales/sales.service";
+
+test("a customer return needs the group's currency precision before it can issue a credit", async ({
+  client,
+  db
+}) => {
+  const company = await createReturnsCompany(db);
+  const { companyId, groupId } = company;
+  const { rmaId, lineIds } = await company.addRma([
+    { itemId: company.stockItemId, returnType: "Return to Stock" }
+  ]);
+  await db
+    .insertInto("sequence")
+    .values({
+      table: "creditMemo",
+      name: "Credit Memo",
+      prefix: "CM",
+      companyId
+    })
+    .onConflict((oc) => oc.doNothing())
+    .execute();
+  await db
+    .updateTable("salesReturnOrder")
+    .set({ currencyCode: "KWD" })
+    .where("companyId", "=", companyId)
+    .where("id", "=", rmaId)
+    .execute();
+  await db
+    .updateTable("salesReturnOrderLine")
+    .set({ quantityReceived: 1, unitPrice: 1.23456 })
+    .where("companyId", "=", companyId)
+    .where("id", "=", lineIds[0]!)
+    .execute();
+  const caller = callersOf({ db, companyId, groupId }, client).system();
+  const issue = () =>
+    sales.createSalesReturnOrderCredit(caller, {
+      salesReturnOrderId: rmaId,
+      memoDate: "2026-10-01",
+      lines: [{ salesReturnOrderLineId: lineIds[0]!, quantity: 1 }]
+    });
+  expect(await issue()).toBeRefused("Validation");
+  await db
+    .insertInto("currency")
+    .values({
+      code: "KWD",
+      decimalPlaces: 3,
+      companyGroupId: groupId,
+      createdBy: PROJECT_TEST_USER
+    })
+    .execute();
+  const id = (await issue()).unwrap();
+  const memo = await db
+    .selectFrom("memo")
+    .select(["amount", "currencyCode"])
+    .where("companyId", "=", companyId)
+    .where("id", "=", id)
+    .executeTakeFirstOrThrow();
+  expect(memo).toEqual({ amount: 1.235, currencyCode: "KWD" });
+});
 
 test("an RMA's Service and Warranty lines are not creditable, and the whole-RMA replacement leaves them out", async ({
   client,

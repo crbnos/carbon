@@ -382,6 +382,53 @@ function sumBalanceSheetCash(
   return round(sum);
 }
 
+test("the ledger, cash flow and translated balance sheet retain same-currency sub-cent amounts", async ({
+  db,
+  client
+}) => {
+  const f = await seedChartAndCompany(db, { baseCurrencyCode: "USD" });
+  await f.postJournal(f.companyId, "prior", "2025-12-31", [
+    ["cash", 29500.794999],
+    ["sales", 29500.794999]
+  ]);
+  await f.postJournal(f.companyId, "late-sale", "2026-01-03", [
+    ["cash", 125],
+    ["sales", 125]
+  ]);
+  const buckets = computeReportPeriodBuckets(
+    "2026-01-01",
+    "2026-01-31",
+    "month",
+    1
+  );
+  const report = (useTranslated: boolean) =>
+    getCashFlowStatementPeriodSeries(db, client, f.groupId, [f.companyId], {
+      buckets,
+      targetCurrency: "USD",
+      useTranslated
+    });
+  const [native, translated, balanceSheet] = await Promise.all([
+    report(false),
+    report(true),
+    getConsolidatedPeriodSeries(
+      client,
+      f.groupId,
+      [f.companyId],
+      "USD",
+      { buckets },
+      client
+    )
+  ]);
+  for (const result of [native, translated]) {
+    expect(result.error).toBeNull();
+    expect(result.data?.beginningCash["2026-01"]).toBe(29500.794999);
+    expect(result.data?.endingCash["2026-01"]).toBe(29625.794999);
+  }
+  expect(balanceSheet.error).toBeNull();
+  const cash = balanceSheet.data?.find((row) => row.id === f.id("cash"));
+  expect(cash?.periods["2026-01"]?.translatedBalance).toBe(29625.794999);
+});
+
 test("a seller note has no cash effect but a cash loan and purchase show both flows", async ({
   db,
   client

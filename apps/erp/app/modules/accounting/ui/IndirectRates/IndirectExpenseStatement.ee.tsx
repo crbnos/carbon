@@ -2,7 +2,7 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import { round } from "@carbon/database/precision";
+import { round, sumDecimals } from "@carbon/database/precision";
 import type { IndirectPool, IndirectRate } from "@carbon/ee/indirect-rates";
 import {
   cn,
@@ -92,12 +92,11 @@ const IndirectExpenseStatement = ({
       {sections.map(({ pool, rate, lines: poolLines }) => {
         const hours = pool.baseType === "Direct Labor Hours";
         const claimedTotal = round(
-          poolLines
-            .filter((line) => line.lineType !== "Absorbed Overhead")
-            .reduce(
-              (sum, line) => sum + line.amount - line.unallowableAmount,
-              0
-            )
+          sumDecimals(
+            poolLines
+              .filter((line) => line.lineType !== "Absorbed Overhead")
+              .flatMap((line) => [line.amount, -line.unallowableAmount])
+          )
         );
         return (
           <section key={pool.id} className="flex flex-col gap-2">
@@ -178,7 +177,10 @@ const IndirectExpenseStatement = ({
                             ""
                           ) : (
                             <Money
-                              value={line.amount - line.unallowableAmount}
+                              value={sumDecimals([
+                                line.amount,
+                                -line.unallowableAmount
+                              ])}
                               currency={baseCurrency}
                             />
                           )}

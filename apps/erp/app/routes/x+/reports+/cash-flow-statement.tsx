@@ -12,9 +12,9 @@ import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import { useMemo, useState } from "react";
-import type { LoaderFunctionArgs } from "react-router";
-import { useLoaderData } from "react-router";
+import { type LoaderFunctionArgs, useLoaderData } from "react-router";
 import { financialReportParamsValidator } from "~/modules/accounting/accounting.models";
+import { reportCurrencies } from "~/modules/accounting/accounting.utils";
 import {
   type CashFlowLabels,
   CashFlowStatementTree,
@@ -96,6 +96,7 @@ export default function CashFlowStatementRoute() {
     parentCurrency,
     fiscalStartMonth
   } = useLoaderData<typeof loader>();
+  const currencies = reportCurrencies(companies, selectedCompanyIds);
   const { t } = useLingui();
   const ledgerPath = useLedgerPath(path.to.cashFlowStatementAccount);
   const [search, setSearch] = useState("");
@@ -156,6 +157,7 @@ export default function CashFlowStatementRoute() {
         onSearchChange={setSearch}
       />
       <CashFlowStatementTree
+        nativeCurrency={currencies.nativeCurrency}
         statement={statement}
         periods={periods}
         columns={columns}
@@ -164,7 +166,7 @@ export default function CashFlowStatementRoute() {
         search={search}
         ledgerPath={ledgerPath}
       />
-      <RecordOutlet />
+      <RecordOutlet context={currencies} />
     </VStack>
   );
 }

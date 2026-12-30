@@ -4,6 +4,7 @@
 
 import type { Readable } from "node:stream";
 import { createGunzip } from "node:zlib";
+import { cldrCurrencyDecimals } from "@carbon/utils/format";
 
 import type { Actor, ServiceContext } from "@carbon/api/service-fn.server";
 import {
@@ -1841,7 +1842,7 @@ export async function updateCompanyWithBaseCurrencyChange(
     if (current.companyGroupId) {
       const decimalPlaces =
         currencies.find((currency) => currency.code === newBase)
-          ?.decimalPlaces ?? 2;
+          ?.decimalPlaces ?? cldrCurrencyDecimals(newBase);
       await trx
         .insertInto("currency")
         .values({

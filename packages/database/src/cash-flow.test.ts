@@ -118,6 +118,32 @@ describe("resolveCashFlowCategory", () => {
   });
 });
 
+it("retains sub-cent balances when large offsetting ledgers cancel", () => {
+  const accounts = [1e12, 0.794999, -1e12].flatMap((amount, index) => {
+    const line = {
+      name: String(index),
+      number: String(index),
+      periods: { jan: { balanceAtDate: amount, netChange: amount } }
+    };
+    return [
+      bsAccount(`cash-${index}`, {
+        ...line,
+        class: "Asset",
+        accountType: "Bank"
+      }),
+      isAccount(`sale-${index}`, {
+        ...line,
+        class: "Revenue",
+        accountType: "Income"
+      })
+    ];
+  });
+  const result = buildIndirectCashFlowSeries(accounts, { bucketKeys: ["jan"] });
+  expect(result.netIncome.jan).toBe(0.794999);
+  expect(result.endingCash.jan).toBe(0.794999);
+  expect(result.beginningCash.jan).toBe(0);
+});
+
 describe("buildIndirectCashFlowSeries", () => {
   // Two consecutive months (2026-01, 2026-02), starting with Cash $10,000 and
   // Equity $10,000.

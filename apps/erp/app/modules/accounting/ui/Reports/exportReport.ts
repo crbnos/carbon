@@ -89,6 +89,7 @@ export function exportExecutivePnl(args: {
  */
 export function exportTrialBalance(args: {
   accounts: TrialBalanceAccount[];
+  translatedOnly?: boolean;
   showTranslated?: boolean;
   parentCurrency?: string | null;
   search: string;
@@ -102,6 +103,12 @@ export function exportTrialBalance(args: {
     name: string,
     values: Omit<TrialBalanceRow, "id" | "number" | "name">
   ) => {
+    if (args.translatedOnly && args.showTranslated)
+      return {
+        Number: number,
+        Account: name,
+        [translatedHeader]: values.translatedEnding ?? ""
+      };
     const row: Record<string, unknown> = {
       Number: number,
       Account: name,

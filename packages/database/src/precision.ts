@@ -47,8 +47,17 @@ export function sumAtScale(values: Iterable<number>, scale: number): number {
     !Number.isFinite(10 ** scale)
   )
     return NaN;
+  return decimalSum(values, scale);
+}
+
+/** Sum stored decimals without first rounding to the internal or display scale. */
+export function sumDecimals(values: Iterable<number>): number {
+  return decimalSum(values);
+}
+
+function decimalSum(values: Iterable<number>, scale?: number): number {
   let total = 0n;
-  let places = scale;
+  let places = scale ?? 0;
   for (const value of values) {
     if (!Number.isFinite(value)) return NaN;
     const [mantissa, exponent] = value.toExponential().split("e");
@@ -60,6 +69,8 @@ export function sumAtScale(values: Iterable<number>, scale: number): number {
     }
     total += BigInt(whole + fraction) * 10n ** BigInt(places - digits);
   }
+
+  if (scale === undefined) return Number(`${total}e-${places}`);
 
   // BigInt division truncates toward zero. Add half a unit in the sum's direction.
   const unit = 10n ** BigInt(places - scale);

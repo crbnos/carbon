@@ -2,6 +2,7 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+import { sumDecimals } from "@carbon/database/precision";
 import {
   Card,
   CardContent,
@@ -13,12 +14,12 @@ import {
   Td,
   Th,
   Thead,
-  Tr,
-  MoneyText
+  Tr
 } from "@carbon/react";
 import { Trans } from "@lingui/react/macro";
 import { Hyperlink } from "~/components";
-import { useCurrencyFormatter, useUser } from "~/hooks";
+import Money from "~/components/Money";
+import { useBaseCurrency } from "~/hooks";
 import { usePercentFormatter } from "~/hooks/usePercentFormatter";
 import { path } from "~/utils/path";
 
@@ -51,13 +52,13 @@ export type ProjectRevenueRunLine = {
   } | null;
 };
 
-type ProgressRow = {
+type ProgressAmounts = {
   contractLine: ProgressContractLine;
   /** The latest progress month in the run (the snapshot it was built from). */
   snapshot: ProgressRevenue | null;
-  thisMonth: number;
-  costRelieved: number;
-  lossProvision: number;
+  thisMonth: number[];
+  costRelieved: number[];
+  lossProvision: number[];
 };
 
 /**
@@ -66,7 +67,7 @@ type ProgressRow = {
  * Cost Relief and Loss Provision rows. A line with none of them has no row.
  */
 export function projectRevenueRows(lines: ProjectRevenueRunLine[]) {
-  const rows = new Map<string, ProgressRow>();
+  const rows = new Map<string, ProgressAmounts>();
   const counted = new Set<string>();
   for (const line of lines) {
     const schedule = line.schedule;
@@ -78,29 +79,33 @@ export function projectRevenueRows(lines: ProjectRevenueRunLine[]) {
       schedule.type === "Cost Relief" || schedule.type === "Loss Provision";
     if (!isProgressMonth && !isProjectRow) continue;
 
-    const row = rows.get(contractLine.id) ?? {
+    const row: ProgressAmounts = rows.get(contractLine.id) ?? {
       contractLine,
       snapshot: null,
-      thisMonth: 0,
-      costRelieved: 0,
-      lossProvision: 0
+      thisMonth: [],
+      costRelieved: [],
+      lossProvision: []
     };
-    if (schedule.type === "Cost Relief")
-      row.costRelieved += Number(line.amount);
-    if (schedule.type === "Loss Provision")
-      row.lossProvision += Number(line.amount);
+    if (schedule.type === "Cost Relief") row.costRelieved.push(line.amount);
+    if (schedule.type === "Loss Provision") row.lossProvision.push(line.amount);
     // A month splits into a Deferral and an Accrual row; count it once.
     const revenue = schedule.revenue;
     if (isProgressMonth && revenue && !counted.has(revenue.id)) {
       counted.add(revenue.id);
-      row.thisMonth += Number(revenue.amount);
+      row.thisMonth.push(revenue.amount);
       if (!row.snapshot || revenue.periodStart > row.snapshot.periodStart) {
         row.snapshot = revenue;
       }
     }
     rows.set(contractLine.id, row);
   }
-  return [...rows.values()];
+  return [...rows.values()].map((row) => ({
+    contractLine: row.contractLine,
+    snapshot: row.snapshot,
+    thisMonth: sumDecimals(row.thisMonth),
+    costRelieved: sumDecimals(row.costRelieved),
+    lossProvision: sumDecimals(row.lossProvision)
+  }));
 }
 
 /**
@@ -114,20 +119,14 @@ export default function ProjectRevenueProgress({
 }: {
   lines: ProjectRevenueRunLine[];
 }) {
-  const { company } = useUser();
-  const formatMoney = useCurrencyFormatter({
-    currency: company.baseCurrencyCode
-  });
+  const baseCurrency = useBaseCurrency();
   const formatPercent = usePercentFormatter();
   const rows = projectRevenueRows(lines);
   if (rows.length === 0) return null;
 
-  const money = (value: number | null | undefined) =>
-    value === null || value === undefined ? (
-      "—"
-    ) : (
-      <MoneyText value={Number(value)} formatter={formatMoney} />
-    );
+  const money = (value: number | null | undefined) => (
+    <Money value={value} currency={baseCurrency} />
+  );
 
   return (
     <Card>

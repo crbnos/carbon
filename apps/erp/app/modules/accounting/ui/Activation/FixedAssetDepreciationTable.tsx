@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { CutoverFixedAsset } from "@carbon/database/accounting-cutover-reads";
-import { round } from "@carbon/database/precision";
+import { round, sumDecimals } from "@carbon/database/precision";
 import { useAction } from "@carbon/query";
 import {
   NumberField,
@@ -46,9 +46,9 @@ export default function FixedAssetDepreciationTable({
   cutoverDate: string;
 }) {
   const baseCurrency = useBaseCurrency();
-  const totalCost = round(assets.reduce((sum, asset) => sum + asset.cost, 0));
+  const totalCost = round(sumDecimals(assets.map((asset) => asset.cost)));
   const totalDepreciation = round(
-    assets.reduce((sum, asset) => sum + asset.accumulatedDepreciation, 0)
+    sumDecimals(assets.map((asset) => asset.accumulatedDepreciation))
   );
 
   return (
@@ -104,7 +104,7 @@ export default function FixedAssetDepreciationTable({
           </Th>
           <Th className="text-right tabular-nums">
             <Money
-              value={round(totalCost - totalDepreciation)}
+              value={round(sumDecimals([totalCost, -totalDepreciation]))}
               currency={baseCurrency}
             />
           </Th>
@@ -196,7 +196,9 @@ function FixedAssetDepreciationRow({
       </Td>
       <Td className="text-right tabular-nums">
         <Money
-          value={round(asset.cost - asset.accumulatedDepreciation)}
+          value={round(
+            sumDecimals([asset.cost, -asset.accumulatedDepreciation])
+          )}
           currency={baseCurrency}
         />
       </Td>

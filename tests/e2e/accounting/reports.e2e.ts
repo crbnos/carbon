@@ -48,6 +48,26 @@ test.describe("accounting.reports", () => {
     await ui.line(CAPITAL).shows({ credit: 500 });
   });
 
+  test("ending cash agrees with the opening ledger and the downloaded cash flow CSV", async ({
+    page,
+    baseURL,
+    ui
+  }) => {
+    const app = createApp(page, baseURL ?? "");
+    await app.goto("/x/reports/cash-flow-statement");
+    const label = "Cash at End of Period";
+    await ui.in("row", { holding: label }).sees(/500\.00/);
+
+    const downloading = page.waitForEvent("download");
+    await ui.press("Download");
+    const csv = await readFile(
+      (await (await downloading).path()) ?? "",
+      "utf8"
+    );
+    const ending = csv.split("\n").find((line) => line.includes(label));
+    expect(Number(ending?.split(",").at(-1)?.replaceAll('"', ""))).toBe(500);
+  });
+
   test("the balance sheet, its ledger drawer and the downloaded CSV agree on an account's balance", async ({
     page,
     baseURL,

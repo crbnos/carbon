@@ -2,9 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { cn } from "@carbon/react";
+import { MoneyText, cn } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useLocale } from "@react-aria/i18n";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { memo, useEffect, useMemo, useRef } from "react";
 import {
@@ -21,7 +20,13 @@ import {
   useRovingTreeFocus,
   useTree
 } from "~/components/TreeView";
-import { useRealtime, useUrlParams } from "~/hooks";
+import {
+  useCurrencyFormatter,
+  useQuantityFormatter,
+  usePercentFormatter,
+  useRealtime,
+  useUrlParams
+} from "~/hooks";
 import type {
   PivotMeasure,
   PivotState
@@ -78,23 +83,6 @@ type PivotTreeProps = {
   /** Opens a cell's lines. Without it the cells are plain values: the caller cannot read journal lines. */
   onCellClick?: (coordinates: PivotCellCoordinates) => void;
 };
-
-// Same money formatting as MultiPeriodStatementTree.formatCurrency.
-function formatAmount(value: number | null | undefined): string {
-  if (value == null) return "-";
-  return value.toLocaleString(undefined, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  });
-}
-
-function formatMeasureValue(value: number, measure: PivotMeasure): string {
-  if (measure === "amount") return formatAmount(value);
-  if (measure === "quantity") {
-    return value.toLocaleString(undefined, { maximumFractionDigits: 2 });
-  }
-  return value.toLocaleString(undefined, { maximumFractionDigits: 0 });
-}
 
 /** Enter/Space on a focused element runs the same action as a click on it. */
 function onActivateKey(action: () => void) {
@@ -166,7 +154,14 @@ const PivotTree = memo(
       onCellClick &&
       "cursor-pointer hover:text-foreground hover:underline underline-offset-2 decoration-border";
     const rowColumnWidth = ROW_COLUMN_WIDTH;
-    const { locale } = useLocale();
+    const money = useCurrencyFormatter();
+    const formatQuantity = useQuantityFormatter();
+    const formatMeasureValue = (value: number, measure: PivotMeasure) =>
+      measure === "amount" ? (
+        <MoneyText value={value} formatter={money} />
+      ) : (
+        formatQuantity(value)
+      );
     const [, setParams] = useUrlParams();
     useRealtime("journal");
     const parentRef = useRef<HTMLDivElement>(null);
@@ -232,22 +227,14 @@ const PivotTree = memo(
         ? (columnKeys[columnIndex] ?? null)
         : null;
 
-    const percentFormatter = useMemo(
-      () =>
-        new Intl.NumberFormat(locale, {
-          style: "percent",
-          minimumFractionDigits: 1,
-          maximumFractionDigits: 1
-        }),
-      [locale]
-    );
+    const percentFormatter = usePercentFormatter();
 
     const grandTotalValue = getPivotMeasureValue(grandTotal, state.measure);
 
     const formatCell = (
       cell: PivotCellValue | undefined,
       percent: number | undefined
-    ): string => {
+    ) => {
       if (state.percentOfTotal) {
         return percentFormatter.format((percent ?? 0) / 100);
       }
@@ -257,7 +244,7 @@ const PivotTree = memo(
       );
     };
 
-    const formatRowTotal = (total: PivotCellValue): string => {
+    const formatRowTotal = (total: PivotCellValue) => {
       const value = getPivotMeasureValue(total, state.measure);
       if (state.percentOfTotal) {
         const percent = grandTotalValue === 0 ? 0 : value / grandTotalValue;

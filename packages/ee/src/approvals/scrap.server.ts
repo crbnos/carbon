@@ -8,6 +8,7 @@ import { round } from "@carbon/database/precision";
 import { getScrappableParts } from "@carbon/database/scrappable-parts";
 import { getLogger } from "@carbon/logger";
 import { datetime } from "@carbon/utils/datetime";
+import { cldrCurrencyDecimals } from "@carbon/utils/format";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { employeesWithPin } from "../console.server";
 import { companyHasFeature, companyHasFeatureOrThrow } from "../plan.server";
@@ -599,14 +600,14 @@ async function baseCurrency(
     .eq("id", companyId)
     .maybeSingle();
   // Fail closed: the approver must not sign a value in the wrong currency.
-  if (company.error) {
+  if (company.error || !company.data?.baseCurrencyCode) {
     logger.error("Failed to read the company base currency", {
       companyId,
       error: company.error
     });
     throw new Error("Failed to read the company base currency");
   }
-  const currencyCode = company.data?.baseCurrencyCode ?? "USD";
+  const currencyCode = company.data.baseCurrencyCode;
   const currency = company.data?.companyGroupId
     ? await serviceRole
         .from("currency")
@@ -623,7 +624,11 @@ async function baseCurrency(
     });
     throw new Error("Failed to read the base currency's decimal places");
   }
-  return { currencyCode, decimalPlaces: currency?.data?.decimalPlaces ?? 2 };
+  return {
+    currencyCode,
+    decimalPlaces:
+      currency?.data?.decimalPlaces ?? cldrCurrencyDecimals(currencyCode)
+  };
 }
 
 /**

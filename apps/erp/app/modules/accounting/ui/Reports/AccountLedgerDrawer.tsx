@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
+  MoneyText,
   Badge,
   cn,
   Drawer,
@@ -19,12 +20,16 @@ import {
   Tr
 } from "@carbon/react";
 import { toDisplayCredit, toDisplayDebit } from "@carbon/utils/accounting";
+import { formatDate } from "@carbon/utils/date";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useNavigate } from "react-router";
+import { useLocale } from "@react-aria/i18n";
+import { useOutletContext, useNavigate } from "react-router";
+import Money from "~/components/Money";
 import { InfiniteStatus } from "~/components/Table/components/InfiniteStatus";
 import { useInfiniteRows } from "~/components/Table/useInfiniteRows";
 import { useInfiniteScroll } from "~/components/Table/useInfiniteScroll";
-import { useUrlParams } from "~/hooks";
+import { useBaseCurrency, useCurrencyFormatter, useUrlParams } from "~/hooks";
+import type { reportCurrencies } from "~/modules/accounting/accounting.utils";
 import type {
   AccountClass,
   AccountLedgerLine,
@@ -50,21 +55,6 @@ type AccountLedgerDrawerProps = {
   backTo: string;
 };
 
-function formatAmount(value: number): string {
-  return value.toLocaleString(undefined, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  });
-}
-
-function formatDate(value: string): string {
-  return new Intl.DateTimeFormat(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric"
-  }).format(new Date(`${value}T00:00:00`));
-}
-
 const AccountLedgerDrawer = ({
   account,
   lines,
@@ -76,6 +66,14 @@ const AccountLedgerDrawer = ({
   backTo
 }: AccountLedgerDrawerProps) => {
   const { t } = useLingui();
+  const { locale } = useLocale();
+  const currencies = useOutletContext<ReturnType<
+    typeof reportCurrencies
+  > | null>();
+  const baseCurrency = useBaseCurrency();
+  const money = useCurrencyFormatter({
+    currency: currencies?.nativeCurrency ?? baseCurrency
+  });
   const navigate = useNavigate();
   const [params] = useUrlParams();
 
@@ -95,11 +93,11 @@ const AccountLedgerDrawer = ({
 
   const periodLabel =
     startDate && endDate
-      ? `${formatDate(startDate)} – ${formatDate(endDate)}`
+      ? `${formatDate(startDate, undefined, locale)} – ${formatDate(endDate, undefined, locale)}`
       : endDate
-        ? t`Through ${formatDate(endDate)}`
+        ? t`Through ${formatDate(endDate, undefined, locale)}`
         : startDate
-          ? t`From ${formatDate(startDate)}`
+          ? t`From ${formatDate(startDate, undefined, locale)}`
           : t`All Time`;
 
   const accountClass = (account.class ?? "Asset") as AccountClass;
@@ -123,47 +121,56 @@ const AccountLedgerDrawer = ({
           </div>
         </DrawerHeader>
         <DrawerBody className="p-0 max-md:p-0">
-          <div
-            className={cn(
-              "grid w-full divide-x divide-border border-b border-border",
-              summary.close ? "grid-cols-4" : "grid-cols-3"
-            )}
-          >
-            <div className="px-4 py-3">
-              <p className="text-xs text-muted-foreground">
-                <Trans>Opening</Trans>
-              </p>
-              <p className="text-sm font-medium tabular-nums">
-                {formatAmount(summary.opening)}
-              </p>
-            </div>
-            <div className="px-4 py-3">
-              <p className="text-xs text-muted-foreground">
-                <Trans>Net Change</Trans>
-              </p>
-              <p className="text-sm font-medium tabular-nums">
-                {formatAmount(summary.netChange)}
-              </p>
-            </div>
-            {summary.close ? (
+          {currencies?.nativeCurrency === null ? (
+            <p className="p-4 text-muted-foreground text-xs">
+              <Trans>
+                Ledger entries use each company's base currency. Select one
+                company for totals.
+              </Trans>
+            </p>
+          ) : (
+            <div
+              className={cn(
+                "grid w-full divide-x divide-border border-b border-border",
+                summary.close ? "grid-cols-4" : "grid-cols-3"
+              )}
+            >
               <div className="px-4 py-3">
                 <p className="text-xs text-muted-foreground">
-                  <Trans>Year-End Close</Trans>
+                  <Trans>Opening</Trans>
                 </p>
                 <p className="text-sm font-medium tabular-nums">
-                  {formatAmount(summary.close)}
+                  <MoneyText value={summary.opening} formatter={money} />
                 </p>
               </div>
-            ) : null}
-            <div className="px-4 py-3">
-              <p className="text-xs text-muted-foreground">
-                <Trans>Closing</Trans>
-              </p>
-              <p className="text-sm font-medium tabular-nums">
-                {formatAmount(summary.closing)}
-              </p>
+              <div className="px-4 py-3">
+                <p className="text-xs text-muted-foreground">
+                  <Trans>Net Change</Trans>
+                </p>
+                <p className="text-sm font-medium tabular-nums">
+                  <MoneyText value={summary.netChange} formatter={money} />
+                </p>
+              </div>
+              {summary.close ? (
+                <div className="px-4 py-3">
+                  <p className="text-xs text-muted-foreground">
+                    <Trans>Year-End Close</Trans>
+                  </p>
+                  <p className="text-sm font-medium tabular-nums">
+                    <MoneyText value={summary.close} formatter={money} />
+                  </p>
+                </div>
+              ) : null}
+              <div className="px-4 py-3">
+                <p className="text-xs text-muted-foreground">
+                  <Trans>Closing</Trans>
+                </p>
+                <p className="text-sm font-medium tabular-nums">
+                  <MoneyText value={summary.closing} formatter={money} />
+                </p>
+              </div>
             </div>
-          </div>
+          )}
           {rows.length === 0 ? (
             <div className="flex w-full items-center justify-center py-16 text-sm text-muted-foreground">
               <Trans>No transactions in this period</Trans>
@@ -191,12 +198,15 @@ const AccountLedgerDrawer = ({
               </Thead>
               <Tbody>
                 {rows.map((line) => {
+                  const currency =
+                    currencies?.currencyByCompany.get(line.companyId) ??
+                    baseCurrency;
                   const debit = toDisplayDebit(line.amount, accountClass);
                   const credit = toDisplayCredit(line.amount, accountClass);
                   return (
                     <Tr key={line.id} className="hover:bg-muted/50">
                       <Td className="px-4 whitespace-nowrap text-muted-foreground">
-                        {formatDate(line.postingDate)}
+                        {formatDate(line.postingDate, undefined, locale)}
                       </Td>
                       <Td className="px-4 whitespace-nowrap">
                         <div className="flex items-center gap-2">
@@ -220,10 +230,18 @@ const AccountLedgerDrawer = ({
                         </p>
                       </Td>
                       <Td className="px-4 text-right tabular-nums">
-                        {debit !== 0 ? formatAmount(debit) : ""}
+                        {debit !== 0 ? (
+                          <Money value={debit} currency={currency} />
+                        ) : (
+                          ""
+                        )}
                       </Td>
                       <Td className="px-4 text-right tabular-nums">
-                        {credit !== 0 ? formatAmount(credit) : ""}
+                        {credit !== 0 ? (
+                          <Money value={credit} currency={currency} />
+                        ) : (
+                          ""
+                        )}
                       </Td>
                     </Tr>
                   );

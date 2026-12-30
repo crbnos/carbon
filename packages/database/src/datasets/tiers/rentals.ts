@@ -8,7 +8,14 @@ import {
   generateRentalBillingPeriods
 } from "../../rental-periods.ts";
 import { resolveDate, resolveTimestamp } from "../dates.ts";
-import { insertId, insertRow, maybeOne, need, nextSequence } from "../sql.ts";
+import {
+  insertId,
+  insertRow,
+  maybeOne,
+  need,
+  nextSequence,
+  one
+} from "../sql.ts";
 import type { Ctx } from "../types.ts";
 
 /** Writes what activation (ERP `sales.service.ts`) and a posted rental shipment
@@ -38,12 +45,12 @@ export async function seedRentalAgreements(ctx: Ctx): Promise<void> {
       settings.leaseSubstantiallyAllThresholdPercent
     )
   };
-  const currency = await maybeOne<{ decimalPlaces: number | null }>(
+  const currency = await one<{ decimalPlaces: number }>(
     client,
     `SELECT "decimalPlaces" FROM currency WHERE code = 'USD' AND "companyGroupId" = $1`,
     [companyGroupId]
   );
-  const decimals = Number(currency?.decimalPlaces ?? 2);
+  const decimals = currency.decimalPlaces;
 
   for (const spec of specs) {
     ctx.log(`rental agreement ${spec.key} — ${spec.status}`);
