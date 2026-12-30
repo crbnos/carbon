@@ -99,14 +99,17 @@ describe("answerTurn", () => {
     });
   });
 
-  it("shows a failed model call as a plain message, and keeps nothing of it", async () => {
+  it("shows a failed model call as a plain message of its run, and keeps nothing of it", async () => {
     const { events, result } = await runTurn([
       { error: "upstream 500: internal detail" }
     ]);
 
+    const started = events.find((event) => event.type === "RUN_STARTED");
     expect(events.filter((event) => event.type === "RUN_ERROR")).toEqual([
       expect.objectContaining({
-        message: "The assistant couldn't answer that. Please try again."
+        message: "The assistant couldn't answer that. Please try again.",
+        runId: started?.runId,
+        threadId: "thread-1"
       })
     ]);
     expect(JSON.stringify(events)).not.toContain("internal detail");

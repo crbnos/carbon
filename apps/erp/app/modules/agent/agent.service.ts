@@ -17,6 +17,7 @@ import {
   type AgentLoopStrategy,
   type ChatMiddleware,
   chat,
+  getChunkRunId,
   type ModelMessage,
   toolDefinition,
   toServerSentEventsResponse
@@ -417,21 +418,16 @@ function withAnswerId<T extends object>(chunk: T, answerId: string): T {
   };
 }
 
-/** A failed run, as the browser sees it: the run ids, a plain message, no internals. */
-function turnFailed(chunk: WireChunk) {
-  const meta = chunk.metadata as
-    | { tanstack?: { threadId?: string; runId?: string } }
-    | undefined;
+/**
+ * A failed run, as the browser sees it: a plain message, no internals. It names its
+ * run at the top level, as chat()'s own RUN_ERROR does, so the client ends that run.
+ */
+function turnFailed(run: { runId?: string; threadId: string }) {
   return {
-    type: chunk.type,
-    timestamp: chunk.timestamp,
+    type: "RUN_ERROR",
+    timestamp: Date.now(),
     message: TURN_FAILED_MESSAGE,
-    metadata: {
-      tanstack: {
-        threadId: meta?.tanstack?.threadId,
-        runId: meta?.tanstack?.runId
-      }
-    }
+    ...run
   };
 }
 
@@ -492,12 +488,14 @@ export function answerTurn(args: {
 
   async function* relay() {
     const answer = createAnswer(answerId);
+    const run = { runId: args.runId, threadId: model.threadId };
     let failed = false;
     let finished = false;
     let finishReason = "stop";
     try {
       for await (const event of stream) {
         const chunk = event as unknown as WireChunk;
+        if (chunk.type === "RUN_STARTED") run.runId = getChunkRunId(event);
         if (chunk.type === "RUN_ERROR") {
           failed = true;
           log.error("Agent model call failed", {
@@ -505,7 +503,7 @@ export function answerTurn(args: {
             message: chunk.message,
             code: chunk.code
           });
-          yield turnFailed(chunk) as unknown as typeof event;
+          yield turnFailed(run) as unknown as typeof event;
           continue;
         }
         if (
@@ -523,7 +521,7 @@ export function answerTurn(args: {
       if (abortController.signal.aborted) return;
       failed = true;
       log.error("Agent turn failed", { error, threadId: model.threadId });
-      yield turnFailed({ type: "RUN_ERROR" }) as never;
+      yield turnFailed(run) as never;
     } finally {
       await args.onEnd({
         message: answer.message(),

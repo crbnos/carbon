@@ -59,7 +59,8 @@ export function AgentMessageList({
           key={m.id}
           message={m}
           threadId={threadId}
-          isLast={i === lastAssistantIndex}
+          // A failed turn saves no answer, so there is nothing to rate.
+          isLast={i === lastAssistantIndex && !error}
           isStreaming={isStreaming}
         />
       ))}
