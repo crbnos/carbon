@@ -1220,7 +1220,8 @@ export const closeJob = defineServiceFn({
  * job and its operations open while allocating eligible WIP proportionally
  * without sweeping picked material remainders; pass `completionMode: "final"`
  * to settle all remaining eligible WIP and mark the job Completed (including
- * for an approved final short yield). When `completionMode` is omitted,
+ * for an approved final short yield). A final call with positive WIP requires
+ * new output to carry that cost. When `completionMode` is omitted,
  * partial quantities below planned still allocate WIP proportionally while
  * preserving existing status compatibility. It refuses a quantity of zero or
  * below what was received, a fractional quantity on a serial job, and the Make

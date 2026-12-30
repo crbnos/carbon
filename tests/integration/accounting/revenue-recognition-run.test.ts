@@ -18,6 +18,7 @@ import { createServiceCompany } from "@tests/helpers/service-job";
 import { operationContext } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
+import { vi } from "vitest";
 import {
   createRevenueRecognitionRun,
   postRevenueRecognitionRun,
@@ -449,7 +450,7 @@ async function serviceRecognitionFixture(db: Db, client: Client) {
       postSalesInvoice
     );
 
-  const invoiceAndPost = async (serviceJobId: string) => {
+  const invoiceAndPost = async (serviceJobId: string, discountPercent = 0) => {
     const created = await invokePosting(
       handlesOf(f.ctx),
       "create-service-invoice",
@@ -458,6 +459,25 @@ async function serviceRecognitionFixture(db: Db, client: Client) {
     );
     expect(created.error).toBeNull();
     const invoiceId = created.data!.salesInvoiceId;
+    if (discountPercent) {
+      await db
+        .updateTable("salesInvoiceLine")
+        .set({ discountPercent })
+        .where("companyId", "=", f.companyId)
+        .where("invoiceId", "=", invoiceId)
+        .where("serviceJobId", "=", serviceJobId)
+        .executeTakeFirstOrThrow();
+      await db
+        .updateTable("salesInvoice")
+        .set({
+          totalDiscount: sql<number>`subtotal * ${discountPercent}`,
+          totalAmount: sql<number>`subtotal * (1 - ${discountPercent}::numeric)`
+        })
+        .where("companyId", "=", f.companyId)
+        .where("id", "=", invoiceId)
+        .where("status", "=", "Draft")
+        .executeTakeFirstOrThrow();
+    }
     const posted = await postInvoice(invoiceId, "post");
     expect(posted.error).toBeNull();
     const lines = await db
@@ -795,6 +815,198 @@ test("service job recognition and later-period invoicing yield identical posted 
   await setupOrder("invoice-first");
   await setupOrder("proposal-then-invoice");
 });
+
+test.for(["accrual-first", "invoice-first"])(
+  "a discounted final service invoice closes the job until voided in %s order",
+  async (order, { db, client }) => {
+    const f = await serviceRecognitionFixture(db, client);
+    const job = await f.addJob({
+      locationId: f.locationId,
+      status: "Completed",
+      laborBillRate: 100
+    });
+    await f.addDatedTime(job.id, 3, f.priorMonth.start);
+    const propose = (periodEnd: string) =>
+      createRevenueRecognitionRun(f.opCtx, {
+        type: "Revenue Recognition",
+        periodEnd
+      });
+    const recognize = async () => {
+      const run = unwrap(await propose(f.priorMonth.end));
+      unwrap(await postRevenueRecognitionRun(f.opCtx, { runId: run.id }));
+    };
+    // Three $100 hours less a 20% final discount leave $240 due and no unbilled work.
+    if (order === "accrual-first") await recognize();
+    const { invoiceId } = await f.invoiceAndPost(job.id, 0.2);
+    if (order === "invoice-first") await recognize();
+    const balances = await f.balancesByPeriod();
+    expect(balances.byPeriod[f.priorMonth.end]).toEqual({
+      contractAsset: 300,
+      serviceRevenue: 300
+    });
+    expect(balances.cumulative).toEqual({
+      ar: 240,
+      contractAsset: 0,
+      serviceRevenue: 240
+    });
+    expect(await propose(f.currentMonth.end)).toBeRefused({ category: "rule" });
+    expect((await f.postInvoice(invoiceId, "void")).error).toBeNull();
+    expect((await f.balancesByPeriod()).cumulative).toEqual({
+      ar: 0,
+      contractAsset: 300,
+      serviceRevenue: 300
+    });
+    expect(await propose(f.currentMonth.end)).toBeRefused({ category: "rule" });
+  }
+);
+
+test("a sales invoice editor can insert a draft line but cannot mark a service bill final", async ({
+  db,
+  client
+}) => {
+  const f = await serviceRecognitionFixture(db, client);
+  const job = await f.addJob({
+    locationId: f.locationId,
+    status: "Completed",
+    laborBillRate: 100
+  });
+  await f.addDatedTime(job.id, 3, f.middleMonth.start);
+  const draft = await invokePosting(
+    handlesOf(f.ctx),
+    "create-service-invoice",
+    { serviceJobId: job.id },
+    createServiceInvoice
+  );
+  expect(draft.error).toBeNull();
+  const invoiceId = draft.data!.salesInvoiceId;
+  const editor = crypto.randomUUID();
+  await db
+    .insertInto("user")
+    .values({ id: editor, email: `${editor}@example.test` })
+    .execute();
+  await db
+    .insertInto("userToCompany")
+    .values({ userId: editor, companyId: f.companyId, role: "employee" })
+    .execute();
+  await db
+    .insertInto("permission")
+    .values({
+      companyId: f.companyId,
+      userId: editor,
+      module: "Invoicing",
+      level: "Edit",
+      createdBy: PROJECT_TEST_USER
+    })
+    .execute();
+  const asEditor = <T>(write: (tx: Db) => Promise<T>) =>
+    db.transaction().execute(async (tx) => {
+      await sql`SELECT set_config('request.jwt.claims', ${JSON.stringify({ sub: editor, role: "authenticated" })}, true)`.execute(
+        tx
+      );
+      await sql`SET LOCAL ROLE authenticated`.execute(tx);
+      return write(tx);
+    });
+  const line = {
+    companyId: f.companyId,
+    invoiceId,
+    invoiceLineType: "Service" as const,
+    serviceJobId: job.id,
+    quantity: 1,
+    unitPrice: 100,
+    unitOfMeasureCode: "EA",
+    createdBy: editor
+  };
+  const normal = await asEditor((tx) =>
+    tx
+      .insertInto("salesInvoiceLine")
+      .values(line)
+      .returning(["id", "serviceJobFinalBilling"])
+      .executeTakeFirstOrThrow()
+  );
+  expect(normal.serviceJobFinalBilling).toBe(false);
+  const refusal =
+    "Only the invoicing service can change final service job billing";
+  await expect(
+    asEditor((tx) =>
+      tx
+        .insertInto("salesInvoiceLine")
+        .values({ ...line, serviceJobFinalBilling: true })
+        .execute()
+    )
+  ).rejects.toThrow(refusal);
+  await expect(
+    asEditor((tx) =>
+      tx
+        .updateTable("salesInvoiceLine")
+        .set({ serviceJobFinalBilling: true })
+        .where("companyId", "=", f.companyId)
+        .where("id", "=", normal.id)
+        .execute()
+    )
+  ).rejects.toThrow(refusal);
+});
+
+test.for([20, 100])(
+  "a later void restores earnings only in the void month when the final bill had a %s%% discount before any accrual",
+  async (percent, { db, client }) => {
+    const f = await serviceRecognitionFixture(db, client);
+    const discount = percent / 100;
+    const job = await f.addJob({
+      locationId: f.locationId,
+      status: "Completed",
+      laborBillRate: 100
+    });
+    await f.addDatedTime(job.id, 3, f.middleMonth.start);
+    const propose = (periodEnd: string) =>
+      createRevenueRecognitionRun(f.opCtx, {
+        type: "Revenue Recognition",
+        periodEnd
+      });
+    let invoiceId: string;
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(`${f.middleMonth.start}T18:00:00Z`);
+      ({ invoiceId } = await f.invoiceAndPost(job.id, discount));
+    } finally {
+      vi.useRealTimers();
+    }
+    const invoice = await db
+      .selectFrom("salesInvoice")
+      .select(["status", "totalAmount"])
+      .where("companyId", "=", f.companyId)
+      .where("id", "=", invoiceId)
+      .executeTakeFirstOrThrow();
+    expect(invoice.status).toBe("Submitted");
+    expect(Number(invoice.totalAmount)).toBe(300 * (1 - discount));
+    expect((await f.balancesByPeriod()).byPeriod[f.middleMonth.end]).toEqual(
+      discount === 1
+        ? undefined
+        : {
+            ar: 240,
+            serviceRevenue: 240
+          }
+    );
+    expect(await propose(f.middleMonth.end)).toBeRefused({ category: "rule" });
+    expect((await f.postInvoice(invoiceId, "void")).error).toBeNull();
+    const lines = await db
+      .selectFrom("salesInvoiceLine")
+      .select("serviceJobFinalBilling")
+      .where("companyId", "=", f.companyId)
+      .where("invoiceId", "=", invoiceId)
+      .where("serviceJobId", "=", job.id)
+      .execute();
+    expect(lines).toEqual([{ serviceJobFinalBilling: true }]);
+    expect(await propose(f.middleMonth.end)).toBeRefused({ category: "rule" });
+    const run = unwrap(await propose(f.currentMonth.end));
+    unwrap(await postRevenueRecognitionRun(f.opCtx, { runId: run.id }));
+    expect((await f.balancesByPeriod()).cumulative).toEqual({
+      ...(discount === 1 ? {} : { ar: 0 }),
+      contractAsset: 300,
+      serviceRevenue: 300
+    });
+    expect(await propose(f.currentMonth.end)).toBeRefused({ category: "rule" });
+  }
+);
 
 test("partial invoices reconcile identically in accrual-first and invoice-first orders", async ({
   db,

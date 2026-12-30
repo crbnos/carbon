@@ -126468,6 +126468,9 @@ export default {
             $ref: "#/parameters/rowFilter.salesInvoiceLine.partNumberDisplay"
           },
           {
+            $ref: "#/parameters/rowFilter.salesInvoiceLine.serviceJobFinalBilling"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -126692,6 +126695,9 @@ export default {
             $ref: "#/parameters/rowFilter.salesInvoiceLine.partNumberDisplay"
           },
           {
+            $ref: "#/parameters/rowFilter.salesInvoiceLine.serviceJobFinalBilling"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -126868,6 +126874,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.salesInvoiceLine.partNumberDisplay"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesInvoiceLine.serviceJobFinalBilling"
           },
           {
             $ref: "#/parameters/body.salesInvoiceLine"
@@ -211388,7 +211397,8 @@ export default {
         "nonTaxableAddOnCost",
         "sortOrder",
         "discountPercent",
-        "taxesShipping"
+        "taxesShipping",
+        "serviceJobFinalBilling"
       ],
       properties: {
         id: {
@@ -211663,6 +211673,11 @@ export default {
           enum: ["Ours First", "Theirs First", "Theirs Only", "Ours Only"],
           format: 'public."partNumberDisplay"',
           type: "string"
+        },
+        serviceJobFinalBilling: {
+          default: false,
+          format: "boolean",
+          type: "boolean"
         }
       },
       type: "object"
@@ -280948,6 +280963,12 @@ export default {
     },
     "rowFilter.salesInvoiceLine.partNumberDisplay": {
       name: "partNumberDisplay",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesInvoiceLine.serviceJobFinalBilling": {
+      name: "serviceJobFinalBilling",
       required: false,
       in: "query",
       type: "string"

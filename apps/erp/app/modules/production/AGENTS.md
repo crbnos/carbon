@@ -70,7 +70,7 @@ cd apps/erp && pnpm exec vitest list app/modules/production
 - items — Get Method copies the item's make method; strict backflush checks a method's Pull From at activation.
 - inventory — the `issue` posting consumes materials; `issueItemToJob` runs it for `issuable` jobs; a receipt of an outside processing line restates its operation and locks the job.
 - purchasing — release raises a PO for outside operations (`purchaseOrderFromJob`); planning shares the worklist and planned orders.
-- accounting — `closeJob` writes the remaining WIP off as variance; a job with a fixed asset target completes to an asset, not to stock.
+- accounting — `closeJob` writes off residual WIP as variance in the same transaction as the status change. A job with a fixed asset target completes to an asset.
 - resources — work centers, shifts, abilities and maintenance.
 - `@carbon/planning` — `runLocationSchedule` and `runMrp` run in process.
 - MES — `apps/mes` records time and quantities on the same tables.

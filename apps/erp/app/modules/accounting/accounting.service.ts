@@ -28955,6 +28955,7 @@ type ServiceJobInvoiceFact = {
   billedBase: number;
   firstLineId: string | null;
   legacyFullBilling: boolean;
+  finalBill: boolean;
 };
 
 function isServiceInvoiceValidAsOf(
@@ -28997,6 +28998,7 @@ async function loadServiceJobInvoicesAndVoidDates(
   >();
   const jobToInvoiceIds = new Map<string, Set<string>>();
   const jobLineInvoices = new Set<string>();
+  const finalBills = new Set<string>();
   const legacyJobInvoices: { jobId: string; invoiceId: string }[] = [];
 
   for (const chunk of chunkArray(jobIds, 100)) {
@@ -29016,6 +29018,7 @@ async function loadServiceJobInvoicesAndVoidDates(
         )
         .select([
           "sil.serviceJobId",
+          "sil.serviceJobFinalBilling",
           "si.id",
           "si.invoiceId",
           "si.status",
@@ -29048,6 +29051,7 @@ async function loadServiceJobInvoicesAndVoidDates(
         )
         .select([
           "sj.id as serviceJobId",
+          "sj.status as jobStatus",
           "si.id",
           "si.invoiceId",
           "si.status",
@@ -29080,7 +29084,12 @@ async function loadServiceJobInvoicesAndVoidDates(
       const set = jobToInvoiceIds.get(row.serviceJobId) ?? new Set<string>();
       set.add(row.id);
       jobToInvoiceIds.set(row.serviceJobId, set);
-      jobLineInvoices.add(`${row.serviceJobId}|${row.id}`);
+      const key = `${row.serviceJobId}|${row.id}`;
+      jobLineInvoices.add(key);
+      // Only voids rely on the snapshot. Posted invoices still have the job's
+      // live link, including invoices from before the snapshot column existed.
+      if (row.status === "Voided" && row.serviceJobFinalBilling)
+        finalBills.add(key);
     }
     for (const row of headerInvoices) {
       invoiceMetaById.set(row.id, {
@@ -29092,7 +29101,9 @@ async function loadServiceJobInvoicesAndVoidDates(
         createdAt: row.createdAt,
         shippingCost: Number(row.shippingCost ?? 0)
       });
-      if (!jobLineInvoices.has(`${row.serviceJobId}|${row.id}`)) {
+      const key = `${row.serviceJobId}|${row.id}`;
+      if (row.jobStatus === "Invoiced") finalBills.add(key);
+      if (!jobLineInvoices.has(key)) {
         legacyJobInvoices.push({
           jobId: row.serviceJobId,
           invoiceId: row.id
@@ -29235,7 +29246,8 @@ async function loadServiceJobInvoicesAndVoidDates(
         createdAt: meta.createdAt,
         billedBase: billed?.billedBase ?? 0,
         firstLineId: billed?.firstLineId ?? null,
-        legacyFullBilling: false
+        legacyFullBilling: false,
+        finalBill: finalBills.has(`${jobId}|${invoiceId}`)
       });
     }
   }
@@ -29256,7 +29268,8 @@ async function loadServiceJobInvoicesAndVoidDates(
       createdAt: meta.createdAt,
       billedBase: 0,
       firstLineId: null,
-      legacyFullBilling: true
+      legacyFullBilling: true,
+      finalBill: true
     });
   }
 
@@ -29437,13 +29450,21 @@ async function computeServiceJobUnbilledDeltas(
     const validInvoices = (invoicesByJob.get(job.id) ?? []).filter((inv) =>
       isServiceInvoiceValidAsOf(inv, periodEnd)
     );
-    const fullyBilledByLegacyHeader = validInvoices.some(
-      (inv) => inv.legacyFullBilling
+    // A final bill settles the job even if the customer received a discount.
+    // Older voided bills have no final marker. A Contract Asset settlement
+    // above the billed amount also proves that the bill closed out a discount.
+    const fullyBilled = validInvoices.some(
+      (inv) =>
+        inv.finalBill ||
+        (inv.status === "Voided" &&
+          (settledThroughCutoff.byInvoiceAndJob.get(`${inv.id}|${job.id}`) ??
+            0) >
+            Math.max(0, inv.billedBase) + EPSILON)
     );
     const validBilled = round(
       validInvoices.reduce((sum, inv) => sum + inv.billedBase, 0)
     );
-    const targetUnbilled = fullyBilledByLegacyHeader
+    const targetUnbilled = fullyBilled
       ? 0
       : round(Math.max(0, earned - validBilled));
 

@@ -77444,6 +77444,7 @@ export type Database = {
           salesOrderId: string | null;
           salesOrderLineId: string | null;
           serviceEndDate: string | null;
+          serviceJobFinalBilling: boolean;
           serviceJobId: string | null;
           serviceStartDate: string | null;
           setupPrice: number;
@@ -77506,6 +77507,7 @@ export type Database = {
           salesOrderId?: string | null;
           salesOrderLineId?: string | null;
           serviceEndDate?: string | null;
+          serviceJobFinalBilling?: boolean;
           serviceJobId?: string | null;
           serviceStartDate?: string | null;
           setupPrice?: number;
@@ -77567,6 +77569,7 @@ export type Database = {
           salesOrderId?: string | null;
           salesOrderLineId?: string | null;
           serviceEndDate?: string | null;
+          serviceJobFinalBilling?: boolean;
           serviceJobId?: string | null;
           serviceStartDate?: string | null;
           setupPrice?: number;

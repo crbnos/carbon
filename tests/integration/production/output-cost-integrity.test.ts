@@ -30,7 +30,8 @@ import { sql } from "kysely";
 import { postShipment } from "~/modules/inventory/inventory.service";
 import {
   closeJob as closeJobOperation,
-  completeJob as completeJobOperation
+  completeJob as completeJobOperation,
+  reopenJob
 } from "~/modules/production/production.server";
 import { invokeCreate, invokePosting } from "~/modules/shared/shared.service";
 
@@ -400,6 +401,22 @@ test("explicit partial completion keeps job and operations open; explicit final 
     )
   });
 
+  const noOutput = await completeJobOperation(ctx, {
+    jobId: partialOrder.jobId,
+    quantityComplete: 5,
+    locationId: f.locationId,
+    completionMode: "final"
+  });
+  expect(noOutput).toBeRefused({
+    category: "rule",
+    message: expect.stringMatching(/remaining WIP/i)
+  });
+  expect(await jobReceived(f, partialOrder.jobId)).toEqual({
+    status: "In Progress",
+    received: 5
+  });
+  expect(await wipAccount(f)).toBe(50);
+
   // Finalize remaining 5 with explicit final mode.
   expect(
     (
@@ -659,6 +676,101 @@ test("legitimate zero-cost FIFO receipt writes an explicit zero-cost layer and l
     variance: 0
   });
   expect(await itemValuation(f)).toEqual({ qty: 0, stock: 0 });
+});
+
+test("a missing layer for posted inventory still blocks the next receipt", async ({
+  company: f
+}) => {
+  await stampCutover(f);
+  const { jobId, purchaseOrderId } = await outsideProcessingOrder(f, {
+    key: "missing-layer",
+    thenInHouse: true,
+    unitPrice: 10
+  });
+  await receive(f, purchaseOrderId, 10);
+  const ctx = operationContext(f, getTestServiceRoleClient(), USER);
+  const input = { jobId, locationId: f.locationId };
+  (
+    await completeJobOperation(ctx, {
+      ...input,
+      quantityComplete: 5,
+      completionMode: "partial"
+    })
+  ).unwrap();
+  await f.db
+    .deleteFrom("costLedger")
+    .where("companyId", "=", f.companyId)
+    .where("documentId", "=", jobId)
+    .where("documentType", "=", "Job Receipt")
+    .where("cost", ">", 0)
+    .execute();
+
+  const result = await completeJobOperation(ctx, {
+    ...input,
+    quantityComplete: 10,
+    completionMode: "final"
+  });
+  expect(result).toBeRefused({
+    category: "rule",
+    message: expect.stringMatching(/quantity coverage mismatch/i)
+  });
+  expect(await jobReceived(f, jobId)).toEqual({
+    status: "In Progress",
+    received: 5
+  });
+  expect(await wipAccount(f)).toBe(50);
+});
+
+test("a legacy zero-WIP receipt without an output layer can be completed after upgrade", async ({
+  company: f
+}) => {
+  await stampCutover(f);
+  await seedBatch(f, (trx) =>
+    trx
+      .updateTable("itemCost")
+      .set({ costingMethod: "FIFO", unitCost: 25 })
+      .where("companyId", "=", f.companyId)
+      .where("itemId", "=", f.assemblyId)
+      .execute()
+  );
+  const job = await createJob(f, "zero-cost", 5);
+  // Remove material so the job legitimately incurs $0 WIP.
+  await f.db
+    .deleteFrom("jobMaterial")
+    .where("jobId", "=", job.jobId)
+    .where("companyId", "=", f.companyId)
+    .execute();
+
+  await completeJobSql(f, job.jobId, 2);
+  await f.db
+    .deleteFrom("costLedger")
+    .where("companyId", "=", f.companyId)
+    .where("documentId", "=", job.jobId)
+    .where("documentType", "=", "Job Receipt")
+    .where("cost", "=", 0)
+    .execute();
+  expect((await finishedGoods(f, job.jobId)).layers).toEqual([]);
+  const ctx = operationContext(f, getTestServiceRoleClient(), USER);
+  (await reopenJob(ctx, { jobId: job.jobId })).unwrap();
+  (
+    await completeJobOperation(ctx, {
+      jobId: job.jobId,
+      quantityComplete: 5,
+      locationId: f.locationId,
+      completionMode: "final"
+    })
+  ).unwrap();
+  expect(await jobReceived(f, job.jobId)).toEqual({
+    status: "Completed",
+    received: 5
+  });
+  expect(await itemValuation(f)).toEqual({ qty: 5, stock: 0 });
+  expect((await finishedGoods(f, job.jobId)).layers).toEqual([
+    { quantity: 3, cost: 0 }
+  ]);
+  expect(await outputCoverageGaps(f, f.periodEnd)).toMatchObject([
+    { units: 5, covered: 3, gap: 2 }
+  ]);
 });
 
 test("repeating-decimal partial receipts (1, 2, 3 of 3 on $100) carry rounding remainder to final receipt", async ({

@@ -71,7 +71,7 @@ cd apps/erp && pnpm exec vitest list app/modules/invoicing
 - sales — orders and shipments convert to invoices (`convertDocument`); sales rules gate the post; rentals and contracts draft their own invoices.
 - purchasing — orders convert to invoices; lease payments become Lease lines (`createLeaseInvoices`).
 - projects — a line's charge number is checked with `chargeNumberError`; `loadInvoiceProjectCharges` says which lines debit a project.
-- service — a service job bills through `createServiceInvoice`.
+- service — `createServiceInvoice` bills a job. A void preserves `salesInvoiceLine.serviceJobFinalBilling` for prior cutoffs.
 - integrations — Ramp feeds charges and reimbursements; Xero and QuickBooks pulls may store a Paid status.
 
 ## Typecheck

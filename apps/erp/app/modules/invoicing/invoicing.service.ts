@@ -13398,13 +13398,34 @@ export async function postSalesInvoice(
             )
           ].sort();
           if (voidedServiceJobIds.length > 0) {
-            await trx
+            const linkedJobs = await trx
               .selectFrom("serviceJob")
-              .select("id")
+              .select(["id", "salesInvoiceId", "status"])
               .where("companyId", "=", companyId)
               .where("id", "in", voidedServiceJobIds)
               .orderBy("id")
               .forUpdate()
+              .execute();
+            // A void releases the job for rebilling. Preserve the locked link
+            // on the invoice lines for earlier cutoffs, even on a zero bill.
+            const closedJobIds = linkedJobs
+              .filter(
+                (job) =>
+                  job.status === "Invoiced" && job.salesInvoiceId === invoiceId
+              )
+              .map((job) => job.id);
+            const finalBilling = sql<boolean>`("serviceJobId" = ANY(${closedJobIds}::text[]))`;
+            await trx
+              .updateTable("salesInvoiceLine")
+              .set({
+                serviceJobFinalBilling: finalBilling,
+                updatedAt: datetime.timestamp(),
+                updatedBy: userId
+              })
+              .where("companyId", "=", companyId)
+              .where("invoiceId", "=", invoiceId)
+              .where("serviceJobId", "in", voidedServiceJobIds)
+              .where("serviceJobFinalBilling", "!=", finalBilling)
               .execute();
             await trx
               .selectFrom("revenueRecognitionSchedule")
