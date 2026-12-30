@@ -232,6 +232,7 @@ export const supplierQuoteFinalizeValidator = z
     supplierContact: zfd.text(z.string().optional()),
     cc: z.array(z.string()).optional(),
     bcc: z.array(z.string()).optional(),
+    message: z.string().trim().optional(),
     partFiles: z.array(z.string()).optional()
   })
   .refine(
@@ -936,6 +937,7 @@ export const purchasingRfqFinalizeValidator = z.object({
       contactId: zfd.text(z.string().optional())
     })
   ),
+  message: z.string().trim().optional(),
   partFiles: z.array(z.string()).optional()
 });
 

@@ -81,7 +81,10 @@ import {
   memoAmounts,
   type TaxCodeInput
 } from "@carbon/database/tax-components";
-import { PurchaseOrderEmail } from "@carbon/documents/email";
+import {
+  PurchaseOrderEmail,
+  SupplierQuoteEmail
+} from "@carbon/documents/email";
 import {
   getPurchaseOrderDisplayId,
   type PurchaseOrderApproval
@@ -342,6 +345,7 @@ import {
 } from "./purchasing.models";
 import { renderPurchaseOrderPdf } from "./purchasing.pdf";
 import { priceOutsideProcessingLines } from "./purchasing.utils";
+import { DEFAULT_SUPPLIER_QUOTE_MESSAGE } from "./supplierQuoteEmailDefaults";
 import type {
   PurchaseOrder,
   PurchaseOrderStatus,
@@ -9383,6 +9387,50 @@ export async function getItemSupplierFiles(
     ],
     onlyPaths
   );
+}
+
+export async function supplierQuoteEmailContent(
+  company: { name: string; logoLightIcon: string | null },
+  sender: { firstName: string | null; lastName: string | null },
+  firstName: string | null,
+  quoteId: string,
+  url: string,
+  message: string | undefined,
+  files: { html: string; text: string }
+) {
+  const greeting = firstName ? `Hi ${firstName},` : "Hi,";
+  const body = message ?? DEFAULT_SUPPLIER_QUOTE_MESSAGE;
+  const signature = [
+    "Thanks,",
+    [sender.firstName, sender.lastName].filter(Boolean).join(" "),
+    company.name
+  ]
+    .filter(Boolean)
+    .join("\n");
+  const subject = `Request for quote ${quoteId} from ${company.name}`;
+  return {
+    subject,
+    html: await render(
+      SupplierQuoteEmail({
+        company,
+        quoteId,
+        greeting,
+        message: body,
+        url,
+        signature,
+        fileLinksHtml: files.html
+      })
+    ),
+    text: [
+      subject,
+      greeting,
+      body,
+      `Review and submit quote: ${url}${files.text}`,
+      signature
+    ]
+      .filter(Boolean)
+      .join("\n\n")
+  };
 }
 
 /**

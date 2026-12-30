@@ -23,9 +23,10 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
 import { LuMailX } from "react-icons/lu";
 import { useFetcher } from "react-router";
-import { SupplierContact } from "~/components/Form";
+import { SupplierContact, TextArea } from "~/components/Form";
 import { useIntegrations } from "~/hooks/useIntegrations";
 import { purchasingRfqFinalizeValidator } from "~/modules/purchasing/purchasing.models";
+import { DEFAULT_SUPPLIER_QUOTE_MESSAGE } from "~/modules/purchasing/supplierQuoteEmailDefaults";
 import type { PurchasingRFQLine } from "~/modules/purchasing/types";
 import SupplierFilesPicker from "~/modules/purchasing/ui/SupplierQuote/SupplierFilesPicker";
 import { path } from "~/utils/path";
@@ -84,6 +85,7 @@ const FinalizeRFQBody = ({
 
   // Build default values with all suppliers
   const defaultValues = {
+    message: DEFAULT_SUPPLIER_QUOTE_MESSAGE,
     suppliers: suppliers.map((s) => ({
       supplierId: s.supplierId,
       rfqSupplierId: s.id,
@@ -160,6 +162,22 @@ const FinalizeRFQBody = ({
               </VStack>
             ))}
           </VStack>
+
+          {canEmail && (
+            <div className="w-full space-y-1">
+              <TextArea
+                name="message"
+                label={t`Email message for all suppliers`}
+                rows={4}
+              />
+              <p className="text-sm text-muted-foreground">
+                <Trans>
+                  RFQ notes stay private. Include any supplier instructions in
+                  the email message above.
+                </Trans>
+              </p>
+            </div>
+          )}
 
           <SupplierFilesPicker
             lines={lines}
