@@ -501,6 +501,10 @@ const BillOfProcess = ({
   };
 
   const onRemoveItem = (id: string) => onRemoveItems([id]);
+  // Only an unsaved operation blocks another: a saved one stays open after its
+  // first save, and adding the next one just closes it.
+  const isAddingOperation =
+    selectedItemId !== null && selectedItemId in temporaryItems;
   const checkedIds = items
     .filter((item) => item.checked)
     .map((item) => item.id);
@@ -873,7 +877,7 @@ const BillOfProcess = ({
             <Button
               ref={addOperationButtonRef}
               variant="secondary"
-              isDisabled={isReadOnly || selectedItemId !== null}
+              isDisabled={isReadOnly || isAddingOperation}
               onClick={onAddItem}
             >
               <Trans>Add Operation</Trans>
@@ -924,7 +928,7 @@ const BillOfProcess = ({
                 primaryAction={
                   <Button
                     variant="secondary"
-                    isDisabled={isReadOnly || selectedItemId !== null}
+                    isDisabled={isReadOnly || isAddingOperation}
                     onClick={onAddItem}
                   >
                     <Trans>Add Operation</Trans>
