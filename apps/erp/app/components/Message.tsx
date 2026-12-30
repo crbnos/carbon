@@ -3,11 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Avatar, cn } from "@carbon/react";
-import type { UIMessage } from "ai";
 import type { ComponentProps, HTMLAttributes } from "react";
 
 export type MessageProps = HTMLAttributes<HTMLDivElement> & {
-  from: UIMessage["role"];
+  from: "user" | "assistant" | "system";
 };
 
 export const Message = ({ className, from, ...props }: MessageProps) => (

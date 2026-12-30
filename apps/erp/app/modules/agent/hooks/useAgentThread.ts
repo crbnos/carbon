@@ -2,11 +2,17 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { useChat } from "@ai-sdk/react";
 import { getLogger } from "@carbon/logger";
-import { DefaultChatTransport, type UIMessage } from "ai";
+import type { UIMessage } from "@tanstack/ai";
+import { useChat } from "@tanstack/ai-react";
 import posthog from "posthog-js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type ChatMessage,
+  type ChatRequest,
+  fromUIMessage,
+  toUIMessage
+} from "~/modules/agent/agent.models";
 import { useAgentStore } from "~/stores/agent";
 import { path } from "~/utils/path";
 import { useBrowsingContext } from "./useBrowsingContext";
@@ -17,10 +23,13 @@ const logger = getLogger("erp", "agent", "thread");
 function lastUserText(messages: UIMessage[]): string | undefined {
   const last = messages.findLast((m) => m.role === "user");
   return last?.parts
-    .map((p) => (p.type === "text" ? p.text : ""))
+    .map((p) => (p.type === "text" ? p.content : ""))
     .join("")
     .trim();
 }
+
+const TURN_FAILED_MESSAGE =
+  "The assistant couldn't answer that. Please try again.";
 
 /**
  * Owns the agent's chat transport and thread lifecycle (send / load / reset),
@@ -39,35 +48,64 @@ export function useAgentThread() {
   const contextRef = useRef<typeof context | null>(context);
   contextRef.current = context;
 
-  const transport = useMemo(
-    () =>
-      new DefaultChatTransport({
-        api: path.to.api.agentChat,
-        // Only the newest question travels: the server loads the thread's history
-        // itself, so nothing held in the browser reaches the model. A retry sends it
-        // too, for when the first attempt was refused before the server saved it.
-        prepareSendMessagesRequest: ({ messages, trigger }) => ({
-          body: {
-            threadId: threadIdRef.current,
-            trigger,
-            text: lastUserText(messages),
-            context: contextRef.current
-          }
+  // Set just before reload(), so the request says it retries the stored question.
+  const retryingRef = useRef(false);
+
+  // The chat client reads the fetcher once, so it reads the latest values from refs.
+  // Only the newest question travels: the server loads the thread's history itself,
+  // so nothing held in the browser reaches the model. A retry sends it too, for when
+  // the first attempt was refused before the server saved it.
+  const fetcher = useCallback(
+    async (
+      { messages, runId }: { messages: UIMessage[]; runId: string },
+      { signal }: { signal: AbortSignal }
+    ) => {
+      const trigger: ChatRequest["trigger"] = retryingRef.current
+        ? "regenerate-message"
+        : "submit-message";
+      retryingRef.current = false;
+      const response = await fetch(path.to.api.agentChat, {
+        method: "POST",
+        signal,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          threadId: threadIdRef.current,
+          runId,
+          trigger,
+          text: lastUserText(messages),
+          context: contextRef.current
         })
-      }),
+      });
+      // A refusal (rate limit, AI off) carries the reason to show as its body.
+      if (!response.ok) {
+        throw new Error((await response.text()) || TURN_FAILED_MESSAGE);
+      }
+      return response;
+    },
     []
   );
 
+  // One chat client for the panel's lifetime: its id is not the thread's, because the
+  // thread is created on the first send and a new id would replace the client mid-send.
+  const [clientId] = useState(() => `agent-${crypto.randomUUID()}`);
   const {
-    messages,
+    messages: uiMessages,
     sendMessage,
     setMessages,
     status,
     stop,
-    error: chatError,
-    regenerate,
-    clearError
-  } = useChat({ transport });
+    clear,
+    reload,
+    error: chatError
+  } = useChat({ threadId: clientId, fetcher });
+  const messages = useMemo(
+    () =>
+      uiMessages.flatMap((message) => {
+        const shown = fromUIMessage(message);
+        return shown ? [shown] : [];
+      }),
+    [uiMessages]
+  );
   // Set when a send could not even start (no thread); the chat's own error covers the rest.
   const [sendError, setSendError] = useState<Error | null>(null);
   const error = chatError ?? sendError ?? undefined;
@@ -148,7 +186,7 @@ export function useAgentThread() {
         return;
       }
       unsentRef.current = null;
-      sendMessage({ text });
+      void sendMessage(text);
     } finally {
       isPreparingRef.current = false;
     }
@@ -164,8 +202,8 @@ export function useAgentThread() {
       return;
     }
     setSendError(null);
-    clearError();
-    void regenerate();
+    retryingRef.current = true;
+    void reload();
   };
 
   // Switching threads stops the current answer, and a slow response for a thread the
@@ -176,20 +214,19 @@ export function useAgentThread() {
   const newThread = useCallback(() => {
     ++loadSeq.current;
     unsentRef.current = null;
-    void stop();
-    // stop() and setMessages() leave useChat's error in place.
-    clearError();
-    setMessages([]);
+    stop();
+    // clear() empties the messages and the chat's error.
+    clear();
     setSendError(null);
     setThread(null);
     threadIdRef.current = null;
-  }, [clearError, setMessages, setThread, stop]);
+  }, [clear, setThread, stop]);
 
   const loadThread = useCallback(
     async (id: string) => {
       const seq = ++loadSeq.current;
-      void stop();
-      clearError();
+      stop();
+      clear();
       setSendError(null);
       setThread(id);
       threadIdRef.current = id;
@@ -202,11 +239,11 @@ export function useAgentThread() {
         return;
       }
       // The server returns the thread ready to show (`toDisplayMessages`).
-      const data = (await res.json()) as { messages: UIMessage[] };
+      const data = (await res.json()) as { messages: ChatMessage[] };
       if (seq !== loadSeq.current) return;
-      setMessages(data.messages);
+      setMessages(data.messages.map(toUIMessage));
     },
-    [clearError, newThread, setMessages, setThread, stop]
+    [clear, newThread, setMessages, setThread, stop]
   );
 
   // Resume the last chat when the panel opens: if it mounted with a persisted thread
@@ -229,6 +266,10 @@ export function useAgentThread() {
     loadThread,
     newThread,
     // Escape hatch for the dev-only block viewer; not for feature code.
-    setMessages
+    showMessage: useCallback(
+      (message: ChatMessage) =>
+        setMessages([...uiMessages, toUIMessage(message)]),
+      [setMessages, uiMessages]
+    )
   };
 }

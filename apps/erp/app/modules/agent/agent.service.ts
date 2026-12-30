@@ -2,8 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { anthropic } from "@ai-sdk/anthropic";
-import { openai } from "@ai-sdk/openai";
+import type { Ai, ResolvedModel } from "@carbon/ai";
 import { type AgentDoc, agentDocs } from "@carbon/content/agent-kb";
 import { DOCS_URL, docUrl } from "@carbon/content/links";
 import type { Database } from "@carbon/database";
@@ -12,31 +11,16 @@ import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { createDocSearch } from "@carbon/ee/mcp";
 import { getLogger } from "@carbon/logger";
 import { datetime } from "@carbon/utils/datetime";
-import {
-  agentChatModel,
-  agentProvider,
-  agentTitleModel,
-  type AgentProvider
-} from "@carbon/utils/llm";
 import { requireAffected } from "@carbon/utils/require-affected";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
-  consumeStream,
-  convertToModelMessages,
-  createIdGenerator,
-  createUIMessageStreamResponse,
-  generateText,
-  hasToolCall,
-  isStepCount,
+  type AgentLoopStrategy,
+  type ChatMiddleware,
+  chat,
   type ModelMessage,
-  streamText,
-  toUIMessageStream,
-  type UIMessage,
-  isToolUIPart,
-  getToolName,
-  type LanguageModel,
-  tool
-} from "ai";
+  toolDefinition,
+  toServerSentEventsResponse
+} from "@tanstack/ai";
 import { z } from "zod";
 import { path } from "~/utils/path";
 import {
@@ -46,7 +30,12 @@ import {
   choiceBlock,
   navigateBlock,
   linkBlock,
-  buttonBlock
+  buttonBlock,
+  type ChatMessage,
+  type ChatPart,
+  type ChatToolPart,
+  messageText,
+  parseToolJson
 } from "./agent.models";
 import type { BrowsingContext } from "./types";
 
@@ -278,134 +267,345 @@ const log = getLogger("erp", "agent");
 // read or two more at most, so a few steps cover it and bound the worst-case cost.
 const MAX_STEPS = 6;
 
-// The assistant message id is minted here and becomes the row's id, so the browser's
-// copy of an answer and its database row share one id (feedback targets it).
-const newAssistantMessageId = createIdGenerator({
-  prefix: "agm",
-  separator: "_",
-  size: 20
-});
+// The answer's id is minted here and becomes the row's id, so the browser's copy of an
+// answer and its database row share one id (feedback targets it).
+const newAssistantMessageId = () =>
+  `agm_${crypto.randomUUID().replaceAll("-", "").slice(0, 20)}`;
 
 // What the browser sees when a turn fails; the real error is logged, never streamed.
 const TURN_FAILED_MESSAGE =
   "The assistant couldn't answer that. Please try again.";
 
-/** Append the browsing context to the latest user message so it travels with the turn. */
-function withContext(
-  messages: ModelMessage[],
+/** The stored thread as model messages, with the browsing context on the newest question. */
+function toModelMessages(
+  history: ChatMessage[],
   context?: BrowsingContext | null
 ): ModelMessage[] {
+  const messages = history.map((message): ModelMessage => ({
+    role: message.role,
+    content: messageText(message)
+  }));
   if (!context) return messages;
-  const note = `\n\n[Current page: ${context.label}${context.route ? ` — ${context.route}` : ""}]`;
   const last = messages.findLast((m) => m.role === "user");
-  if (typeof last?.content === "string") {
-    last.content += note;
-  } else if (Array.isArray(last?.content)) {
-    last.content.push({ type: "text", text: note });
+  if (last && typeof last.content === "string") {
+    last.content += `\n\n[Current page: ${context.label}${context.route ? ` — ${context.route}` : ""}]`;
   }
   return messages;
 }
 
 /**
- * One turn: answer the last question in `history` (the stored thread, ending with the
- * question) and stream it as the AI SDK UI-message Response `useChat` reads. The answer
- * is saved when the stream ends; a failed turn saves nothing, so Retry answers the same
- * stored question.
+ * Keep answering while steps remain. present_choice hands the turn back to the user, so
+ * the answer ends after it.
+ */
+export const continueAnswering: AgentLoopStrategy = ({
+  iterationCount,
+  messages
+}) => {
+  if (iterationCount >= MAX_STEPS) return false;
+  const lastAnswer = messages.findLast((m) => m.role === "assistant");
+  return !lastAnswer?.toolCalls?.some(
+    (call) => call.function.name === "present_choice"
+  );
+};
+
+type TurnUsage = {
+  inputTokens: number;
+  outputTokens: number;
+  cachedInputTokens: number;
+  modelCalls: number;
+};
+
+function agentTurnMiddleware(usage: TurnUsage): ChatMiddleware {
+  return {
+    name: "carbon-agent-turn",
+    // On the final allowed step, forbid tools so the model must write an answer with what
+    // it has, instead of ending on a dangling tool call and returning no text.
+    onConfig: (ctx) =>
+      ctx.phase === "beforeModel" && ctx.iteration >= MAX_STEPS - 1
+        ? { toolChoice: "none" }
+        : undefined,
+    onUsage: (_ctx, call) => {
+      usage.inputTokens += call.promptTokens;
+      usage.outputTokens += call.completionTokens;
+      usage.cachedInputTokens += call.promptTokensDetails?.cachedTokens ?? 0;
+      usage.modelCalls += 1;
+    }
+  };
+}
+
+/** A stream event, read by the fields the agent uses. */
+type WireChunk = { type: string } & Record<string, unknown>;
+
+/**
+ * Builds the turn's answer from the stream's events, as Carbon stores and shows it: the
+ * text between tool calls, and each tool call with its input and result.
+ */
+export function createAnswer(id: string) {
+  const parts: ChatPart[] = [];
+  const tools = new Map<string, ChatToolPart>();
+  const args = new Map<string, string>();
+
+  return {
+    message: (): ChatMessage => ({ id, role: "assistant", parts }),
+    add(chunk: WireChunk) {
+      const toolCallId =
+        typeof chunk.toolCallId === "string" ? chunk.toolCallId : null;
+      switch (chunk.type) {
+        case "TEXT_MESSAGE_CONTENT": {
+          const delta = typeof chunk.delta === "string" ? chunk.delta : "";
+          const last = parts.at(-1);
+          if (last?.type === "text") last.text += delta;
+          else if (delta) parts.push({ type: "text", text: delta });
+          return;
+        }
+        case "TOOL_CALL_START": {
+          // A tool's result may announce its call again: keep the first.
+          if (!toolCallId || tools.has(toolCallId)) return;
+          const part: ChatToolPart = {
+            type: "tool",
+            toolCallId,
+            name: String(chunk.toolCallName),
+            state: "running",
+            input: undefined
+          };
+          tools.set(toolCallId, part);
+          parts.push(part);
+          return;
+        }
+        case "TOOL_CALL_ARGS": {
+          if (!toolCallId) return;
+          args.set(
+            toolCallId,
+            (args.get(toolCallId) ?? "") + String(chunk.delta ?? "")
+          );
+          return;
+        }
+        case "TOOL_CALL_END": {
+          const part = toolCallId ? tools.get(toolCallId) : undefined;
+          if (!part) return;
+          part.input = chunk.input ?? parseToolJson(args.get(part.toolCallId));
+          return;
+        }
+        case "TOOL_CALL_RESULT": {
+          const part = toolCallId ? tools.get(toolCallId) : undefined;
+          if (!part) return;
+          const meta = chunk.metadata as
+            | { tanstack?: { state?: string } }
+            | undefined;
+          part.state =
+            meta?.tanstack?.state === "output-error" ? "error" : "done";
+          part.output = parseToolJson(chunk.content);
+          return;
+        }
+      }
+    }
+  };
+}
+
+/** Every event of a turn names one assistant message: the answer's. */
+function withAnswerId<T extends object>(chunk: T, answerId: string): T {
+  const named = chunk as T & { messageId?: unknown; parentMessageId?: unknown };
+  if (named.messageId === undefined && named.parentMessageId === undefined) {
+    return chunk;
+  }
+  return {
+    ...chunk,
+    ...(named.messageId !== undefined ? { messageId: answerId } : {}),
+    ...(named.parentMessageId !== undefined
+      ? { parentMessageId: answerId }
+      : {})
+  };
+}
+
+/** A failed run, as the browser sees it: the run ids, a plain message, no internals. */
+function turnFailed(chunk: WireChunk) {
+  const meta = chunk.metadata as
+    | { tanstack?: { threadId?: string; runId?: string } }
+    | undefined;
+  return {
+    type: chunk.type,
+    timestamp: chunk.timestamp,
+    message: TURN_FAILED_MESSAGE,
+    metadata: {
+      tanstack: {
+        threadId: meta?.tanstack?.threadId,
+        runId: meta?.tanstack?.runId
+      }
+    }
+  };
+}
+
+export type TurnResult = {
+  /** The answer, with the id the browser saw. */
+  message: ChatMessage;
+  /** The model failed: nothing is saved, so Retry answers the same question. */
+  failed: boolean;
+  /** "aborted" when the browser disconnected before the end. */
+  finishReason: string;
+  usage: TurnUsage;
+};
+
+/**
+ * One turn's model run, with no I/O of its own: answer the last question in `history`
+ * (the stored thread, ending with the question) and yield the events the browser reads.
+ * Every event names one assistant message, the answer, and a failure reaches the
+ * browser as a plain message. `onEnd` gets the answer when the events end, also when
+ * the browser disconnects.
+ */
+export function answerTurn(args: {
+  model: Pick<ResolvedModel, "adapter" | "middleware" | "threadId">;
+  history: ChatMessage[];
+  context?: BrowsingContext | null;
+  /** The company's calendar day, YYYY-MM-DD. */
+  today: string;
+  runId?: string;
+  abortController: AbortController;
+  onEnd: (result: TurnResult) => Promise<void>;
+}) {
+  const { model, abortController } = args;
+  const usage: TurnUsage = {
+    inputTokens: 0,
+    outputTokens: 0,
+    cachedInputTokens: 0,
+    modelCalls: 0
+  };
+  const middleware: ChatMiddleware[] = [
+    ...model.middleware,
+    agentTurnMiddleware(usage)
+  ];
+  const stream = chat({
+    adapter: model.adapter,
+    middleware,
+    threadId: model.threadId,
+    ...(args.runId ? { runId: args.runId } : {}),
+    systemPrompts: [buildSystemPrompt({ today: args.today })],
+    messages: toModelMessages(args.history, args.context),
+    tools: createAgentTools(),
+    agentLoopStrategy: continueAnswering,
+    // One key for every turn: the system prompt and tool definitions are the same
+    // prefix each time, and a cached prefix is billed at a fraction of the price.
+    promptCache: { key: "carbon-agent" },
+    abortController
+  });
+
+  const answerId = newAssistantMessageId();
+
+  async function* relay() {
+    const answer = createAnswer(answerId);
+    let failed = false;
+    let finished = false;
+    let finishReason = "stop";
+    try {
+      for await (const event of stream) {
+        const chunk = event as unknown as WireChunk;
+        if (chunk.type === "RUN_ERROR") {
+          failed = true;
+          log.error("Agent model call failed", {
+            threadId: model.threadId,
+            message: chunk.message,
+            code: chunk.code
+          });
+          yield turnFailed(chunk) as unknown as typeof event;
+          continue;
+        }
+        if (
+          chunk.type === "RUN_FINISHED" &&
+          typeof chunk.finishReason === "string"
+        ) {
+          finishReason = chunk.finishReason;
+        }
+        const relayed = withAnswerId(event, answerId);
+        answer.add(relayed as unknown as WireChunk);
+        yield relayed;
+      }
+      finished = true;
+    } catch (error) {
+      if (abortController.signal.aborted) return;
+      failed = true;
+      log.error("Agent turn failed", { error, threadId: model.threadId });
+      yield turnFailed({ type: "RUN_ERROR" }) as never;
+    } finally {
+      await args.onEnd({
+        message: answer.message(),
+        failed,
+        finishReason: finished ? finishReason : "aborted",
+        usage
+      });
+    }
+  }
+
+  return relay();
+}
+
+/**
+ * One turn, streamed as server-sent AG-UI events (`answerTurn`). The answer is saved
+ * when the stream ends; a failed turn saves nothing, so Retry answers the same stored
+ * question.
  */
 export async function streamChat(
   client: SupabaseClient<Database>,
   db: Kysely<KyselyDatabase>,
   args: {
+    ai: Ai;
+    model: ResolvedModel;
     companyId: string;
     userId: string;
     threadId: string;
-    history: UIMessage[];
+    /** The browser's id for this run, so its client can follow the run's events. */
+    runId?: string;
+    history: ChatMessage[];
     context?: BrowsingContext | null;
     /** A new question (not a retry): the thread may need a title. */
     isNewQuestion: boolean;
     abortSignal?: AbortSignal;
   }
 ) {
-  const { companyId, userId, threadId, history } = args;
+  const { ai, model, companyId, userId, threadId, history } = args;
 
   // Titling needs only the questions, so it runs alongside the answer instead of
   // holding the stream open for another model round trip at the end.
   const titling = args.isNewQuestion
-    ? titleThread(client, { threadId, companyId, history }).catch((error) => {
-        log.error("Failed to title thread", { error, threadId });
-      })
+    ? titleThread(client, ai, { threadId, companyId, history }).catch(
+        (error) => {
+          log.error("Failed to title thread", { error, threadId });
+        }
+      )
     : Promise.resolve();
 
-  const [messages, timeZone] = await Promise.all([
-    convertToModelMessages(history),
-    getCompanyTimeZone(client, companyId)
-  ]);
-
-  // Usage and finish reason come from the model stream, the message parts from the UI
-  // stream; both end callbacks fire, the model stream's first.
-  let usage = { inputTokens: 0, outputTokens: 0, finishReason: "stop" };
-  let failed = false;
-
-  const tools = createAgentTools();
-  const result = streamText({
-    model: agentModel(agentChatModel),
-    instructions: buildSystemPrompt({
-      today: datetime.today(timeZone).toString()
-    }),
-    messages: withContext(messages, args.context),
-    tools,
-    abortSignal: args.abortSignal,
-    // present_choice hands the turn back to the user, so the answer ends there.
-    stopWhen: [isStepCount(MAX_STEPS), hasToolCall("present_choice")],
-    // On the final allowed step, forbid tools so the model must write an answer with what
-    // it has — instead of ending on a dangling tool call and returning no text.
-    prepareStep: ({ stepNumber }) =>
-      stepNumber >= MAX_STEPS - 1 ? { toolChoice: "none" } : undefined,
-    // One key for every turn: the system prompt and tool definitions are the same
-    // prefix each time, and OpenAI bills a cached prefix at a fraction of the price.
-    ...(agentProvider === "openai"
-      ? { providerOptions: { openai: { promptCacheKey: "carbon-agent" } } }
-      : {}),
-    onError: ({ error }) => {
-      failed = true;
-      log.error("Agent model call failed", { error, threadId });
-    },
-    onEnd: (event) => {
-      usage = {
-        inputTokens: event.usage.inputTokens ?? 0,
-        outputTokens: event.usage.outputTokens ?? 0,
-        finishReason: event.finishReason
-      };
-      log.info("Agent turn", {
-        threadId,
-        model: agentChatModel,
-        steps: event.steps.length,
-        cachedInputTokens: event.usage.inputTokenDetails.cacheReadTokens ?? 0,
-        ...usage
-      });
-    }
+  const timeZone = await getCompanyTimeZone(client, companyId);
+  const abortController = new AbortController();
+  args.abortSignal?.addEventListener("abort", () => abortController.abort(), {
+    once: true
   });
 
-  const stream = toUIMessageStream({
-    stream: result.stream,
-    tools,
-    // Needed for the SDK to use generateMessageId for the answer.
-    originalMessages: history,
-    generateMessageId: newAssistantMessageId,
-    onError: () => TURN_FAILED_MESSAGE,
-    onEnd: async ({ responseMessage, isAborted }) => {
-      const parts = toStoredParts(responseMessage);
+  const events = answerTurn({
+    model,
+    history,
+    context: args.context,
+    today: datetime.today(timeZone).toString(),
+    runId: args.runId,
+    abortController,
+    onEnd: async ({ message, failed, finishReason, usage }) => {
+      log.info("Agent turn", {
+        threadId,
+        provider: model.ref.provider,
+        model: model.ref.model,
+        keySource: model.keySource,
+        finishReason,
+        ...usage
+      });
+      const parts = toStoredParts(message);
       if (!failed && parts.length > 0) {
         try {
           await saveAssistantMessage(db, {
-            id: responseMessage.id,
+            id: message.id,
             threadId,
             companyId,
             userId,
             parts,
             inputTokens: usage.inputTokens,
             outputTokens: usage.outputTokens,
-            finishReason: isAborted ? "aborted" : usage.finishReason
+            finishReason
           });
         } catch (error) {
           log.error("Failed to save agent answer", { error, threadId });
@@ -415,38 +615,33 @@ export async function streamChat(
     }
   });
 
-  return createUIMessageStreamResponse({
-    stream,
-    // Keep reading the model stream if the browser disconnects, so onEnd still runs.
-    consumeSseStream: consumeStream
-  });
+  return toServerSentEventsResponse(events, { abortController });
 }
 
 /**
- * Auto-name the thread with a cheap model: after the 1st question (so it's named
+ * Auto-name the thread with the Fast model: after the 1st question (so it's named
  * immediately), and once more after the 3rd, by which point a real topic has emerged
  * past an opening "hi".
  */
 async function titleThread(
   client: SupabaseClient<Database>,
-  args: { threadId: string; companyId: string; history: UIMessage[] }
+  ai: Ai,
+  args: { threadId: string; companyId: string; history: ChatMessage[] }
 ) {
   const questions = args.history.filter((m) => m.role === "user").length;
   if (questions !== 1 && questions !== 3) return;
 
   const transcript = args.history
     .slice(0, 8)
-    .map(
-      (m) =>
-        `${m.role}: ${m.parts.map((p) => (p.type === "text" ? p.text : "")).join(" ")}`
-    )
+    .map((m) => `${m.role}: ${messageText(m)}`)
     .join("\n");
 
-  const { text } = await generateText({
-    model: agentModel(agentTitleModel),
-    prompt: `Give this chat a concise 3-6 word title describing what the user wants. No quotes, no trailing punctuation. If there's no clear topic yet, reply exactly "New chat".\n\n${transcript}`
+  // A failed call keeps the old title; createAi logged why.
+  const { data: text } = await ai.text("agentTitle", {
+    prompt: `Give this chat a concise 3-6 word title describing what the user wants. No quotes, no trailing punctuation. If there's no clear topic yet, reply exactly "New chat".\n\n${transcript}`,
+    threadId: args.threadId
   });
-  const title = text
+  const title = (text ?? "")
     .trim()
     .replace(/^["']|["']$/g, "")
     .slice(0, 80);
@@ -502,14 +697,11 @@ function choiceAsText(input: unknown): string | null {
   return `${prompt ? `${prompt}\n` : ""}[Choices offered: ${offered}]`;
 }
 
-const messageText = (m: UIMessage) =>
-  m.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
-
 export function windowByChars(
-  messages: UIMessage[],
+  messages: ChatMessage[],
   budget: number
-): UIMessage[] {
-  const kept: UIMessage[] = [];
+): ChatMessage[] {
+  const kept: ChatMessage[] = [];
   let total = 0;
   for (let i = messages.length - 1; i >= 0; i--) {
     const size = messageText(messages[i]!).length;
@@ -536,8 +728,8 @@ export function windowByChars(
 export function buildModelHistory(
   rows: StoredMessage[],
   budget = HISTORY_CHAR_BUDGET
-): UIMessage[] {
-  const messages = rows.flatMap((row): UIMessage[] => {
+): ChatMessage[] {
+  const messages = rows.flatMap((row): ChatMessage[] => {
     if (!isChatRole(row.role)) return [];
     const text = sortedParts(row)
       .flatMap((p): string[] => {
@@ -567,19 +759,20 @@ export function buildModelHistory(
  * The conversation as the panel shows it when a thread is reopened: text, plus the UI
  * blocks (choices, links, buttons) the answers carried. Read-tool steps are not replayed.
  */
-export function toDisplayMessages(rows: StoredMessage[]): UIMessage[] {
-  return rows.flatMap((row): UIMessage[] => {
+export function toDisplayMessages(rows: StoredMessage[]): ChatMessage[] {
+  return rows.flatMap((row): ChatMessage[] => {
     if (!isChatRole(row.role)) return [];
-    const parts = sortedParts(row).flatMap((p): UIMessage["parts"] => {
+    const parts = sortedParts(row).flatMap((p): ChatPart[] => {
       if (p.type === "text" && p.textContent) {
         return [{ type: "text", text: p.textContent }];
       }
       if (p.type === "tool" && p.toolName && isUiBlockTool(p.toolName)) {
         return [
           {
-            type: `tool-${p.toolName}`,
+            type: "tool",
             toolCallId: p.toolCallId ?? `${row.id}-${p.orderIndex}`,
-            state: "output-available",
+            name: p.toolName,
+            state: "done",
             input: p.toolInput,
             output: p.toolOutput
           }
@@ -599,18 +792,14 @@ export type StoredPart = Omit<
 const DOC_TOOLS = new Set(["search_docs", "read_doc"]);
 
 /** The parts of an answer worth keeping: text, and tool calls that completed. */
-export function toStoredParts(message: UIMessage): StoredPart[] {
+export function toStoredParts(message: ChatMessage): StoredPart[] {
   return message.parts.flatMap((part): StoredPart[] => {
     if (part.type === "text") {
       return part.text ? [{ type: "text", textContent: part.text }] : [];
     }
-    if (!isToolUIPart(part)) return [];
-    const name = getToolName(part);
+    const { name } = part;
     // Ephemeral tools (navigate) are never replayed; a call cut off by Stop has no result.
-    if (isEphemeralTool(name)) return [];
-    if (part.state !== "output-available" && part.state !== "output-error") {
-      return [];
-    }
+    if (isEphemeralTool(name) || part.state === "running") return [];
     return [
       {
         type: "tool",
@@ -622,12 +811,8 @@ export function toStoredParts(message: UIMessage): StoredPart[] {
             : "READ",
         toolCallId: part.toolCallId,
         toolInput: JSON.stringify(part.input ?? null),
-        toolOutput: JSON.stringify(
-          part.state === "output-error"
-            ? { error: part.errorText }
-            : (part.output ?? null)
-        ),
-        toolState: part.state === "output-available" ? "success" : "error"
+        toolOutput: JSON.stringify(part.output ?? null),
+        toolState: part.state === "done" ? "success" : "error"
       }
     ];
   });
@@ -928,35 +1113,6 @@ How to answer:
   return `${intro}\n\n${body}\n\n${uiTrailer}`;
 }
 
-// Model provider
-
-/**
- * Provider-agnostic model resolution for the in-app agent.
- *
- * The Vercel AI SDK (`ai`) is already provider-agnostic at the call site —
- * `streamText` / `generateText` accept any `LanguageModel`. This registry maps our
- * provider id (`agentProvider` in `@carbon/utils`) to the matching SDK provider
- * factory, so switching providers is a one-line config change with no call-site
- * edits. Each default provider reads its own key from the environment
- * (`OPENAI_API_KEY` / `ANTHROPIC_API_KEY`).
- *
- * Current default is OpenAI (see `agentProvider`). To add another provider
- * (e.g. DeepSeek): install `@ai-sdk/deepseek`, import its factory, add it to this
- * map, and extend the `AgentProvider` union in `@carbon/utils`.
- */
-const providerFactories: Record<
-  AgentProvider,
-  (modelId: string) => LanguageModel
-> = {
-  openai,
-  anthropic
-};
-
-/** Resolve a model id on the currently-configured agent provider. */
-export function agentModel(modelId: string): LanguageModel {
-  return providerFactories[agentProvider](modelId);
-}
-
 // Agent tools
 
 /**
@@ -964,65 +1120,65 @@ export function agentModel(modelId: string): LanguageModel {
  * the user at pages. It has no tool that reads or writes the customer's data.
  */
 export function createAgentTools() {
-  return {
-    search_docs: tool({
+  return [
+    toolDefinition({
+      name: "search_docs",
       description:
         "Search Carbon product documentation for how-to and conceptual answers. Returns matching sections: page title, section heading, a short snippet and a `url` (with #section). Answer from the snippets when they are enough; otherwise read_doc the url.",
       inputSchema: z.object({
         query: z.string(),
         limit: z.number().int().min(1).max(10).optional()
-      }),
-      execute: async ({ query, limit }) => searchDocs({ query, limit })
-    }),
+      })
+    }).server(({ query, limit }) => searchDocs({ query, limit })),
 
-    read_doc: tool({
+    toolDefinition({
+      name: "read_doc",
       description:
         "Read documentation by the `url` search_docs returned. A url with #section returns just that section; a page url returns the page, or for a long page its intro and the section urls to read next.",
-      inputSchema: z.object({ url: z.string() }),
-      execute: async ({ url }) => readDoc({ url })
-    }),
+      inputSchema: z.object({ url: z.string() })
+    }).server(({ url }) => readDoc({ url })),
 
     // UI blocks: the tool INPUT is the block the browser renders; the ack lets the model
     // continue.
-    present_choice: tool({
+    toolDefinition({
+      name: "present_choice",
       description:
         "Ask the user to pick from a set of options. Use when you need the user to choose or disambiguate. Call this as your final action; the user's pick arrives as their next message. Do not add text after it.",
-      inputSchema: choiceBlock,
-      execute: async () => ({ shown: true })
-    }),
-    present_link: tool({
+      inputSchema: choiceBlock
+    }).server(() => ({ shown: true })),
+    toolDefinition({
+      name: "present_link",
       description:
         "Show a labelled link the user can open (a Carbon record page or a docs URL).",
-      inputSchema: linkBlock,
-      execute: async () => ({ shown: true })
-    }),
-    present_button: tool({
+      inputSchema: linkBlock
+    }).server(() => ({ shown: true })),
+    toolDefinition({
+      name: "present_button",
       description:
         "Show a single suggested action button. When clicked it sends `message` as the user's next message.",
-      inputSchema: buttonBlock,
-      execute: async () => ({ shown: true })
-    }),
-    find_page: tool({
+      inputSchema: buttonBlock
+    }).server(() => ({ shown: true })),
+    toolDefinition({
+      name: "find_page",
       description:
         "Find an app page to send the user to. Query by what the user wants (e.g. 'getting started', 'jobs', 'settings', 'a specific part'). Returns candidate pages, each with a `key`, a label, a sample `url`, and `arity` (how many args it needs — usually 1 id for a record page, 0 for a list/module page). Pick the best `key`, then call navigate.",
-      inputSchema: z.object({ query: z.string() }),
-      execute: async ({ query }) => ({ pages: findPages(query) })
-    }),
+      inputSchema: z.object({ query: z.string() })
+    }).server(({ query }) => ({ pages: findPages(query) })),
     // Resolved here, not in the browser, so the model learns when a page can't be opened
     // instead of telling the user it took them somewhere. The browser goes to `url`.
-    navigate: tool({
+    toolDefinition({
+      name: "navigate",
       description:
         "Take the user to a page found via find_page. Pass `key` (from find_page) and, if that page has arity > 0, `params` — the positional args it needs, in order (usually the id of the record the user is viewing, from the current page; never a made-up value). For an arity-0 page, omit params. Never invent a key; only use one find_page returned. Fires once.",
-      inputSchema: navigateBlock,
-      execute: async ({ key, params }) => {
-        const url = resolvePage(key, params);
-        return url
-          ? { url }
-          : {
-              error:
-                "That page could not be opened: unknown key or missing params. Use a key from find_page and pass the params its arity needs."
-            };
-      }
+      inputSchema: navigateBlock
+    }).server(({ key, params }) => {
+      const url = resolvePage(key, params);
+      return url
+        ? { url }
+        : {
+            error:
+              "That page could not be opened: unknown key or missing params. Use a key from find_page and pass the params its arity needs."
+          };
     })
-  };
+  ];
 }

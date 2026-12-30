@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
+import type { ChatMessage } from "./agent.models";
 import {
   buildModelHistory,
   type StoredMessage,
@@ -112,40 +113,44 @@ describe("windowByChars", () => {
 });
 
 describe("toStoredParts → toDisplayMessages", () => {
-  const answer = {
+  const answer: ChatMessage = {
     id: "agm_answer",
     role: "assistant",
     parts: [
       {
-        type: "tool-search_docs",
+        type: "tool",
         toolCallId: "c1",
-        state: "output-available",
+        name: "search_docs",
+        state: "done",
         input: { query: "batching" },
         output: [{ title: "Batching" }]
       },
       {
-        type: "tool-navigate",
+        type: "tool",
         toolCallId: "c2",
-        state: "output-available",
+        name: "navigate",
+        state: "done",
         input: { key: "batches" },
         output: { url: "/x/production/batches" }
       },
       {
-        type: "tool-read_doc",
+        type: "tool",
         toolCallId: "c3",
-        state: "input-available",
+        name: "read_doc",
+        state: "running",
         input: { url: "https://docs.carbon.ms/docs/reference/batching" }
       },
       { type: "text", text: "Batching groups operations." },
       {
-        type: "tool-present_link",
+        type: "tool",
         toolCallId: "c4",
-        state: "output-available",
+        name: "present_link",
+        state: "done",
         input: { label: "Batching docs", url: "https://docs.carbon.ms/x" },
         output: { shown: true }
       }
     ]
-  } as unknown as Parameters<typeof toStoredParts>[0];
+  };
 
   // What the database hands back: JSON columns come back parsed.
   const stored = toStoredParts(answer).map((p, orderIndex) => ({
@@ -171,9 +176,10 @@ describe("toStoredParts → toDisplayMessages", () => {
     expect(message?.parts).toEqual([
       { type: "text", text: "Batching groups operations." },
       {
-        type: "tool-present_link",
+        type: "tool",
         toolCallId: "c4",
-        state: "output-available",
+        name: "present_link",
+        state: "done",
         input: { label: "Batching docs", url: "https://docs.carbon.ms/x" },
         output: { shown: true }
       }

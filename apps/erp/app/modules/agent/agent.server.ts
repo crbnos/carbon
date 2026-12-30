@@ -4,10 +4,8 @@
 
 import { defineServiceFn } from "@carbon/api/service-fn.server";
 import { Result } from "@carbon/database/postgrest";
-import { companyHasFeature } from "@carbon/ee/plan.server";
 import {
   ConflictError,
-  EntitlementError,
   InternalError,
   isServiceError,
   NotFoundError,
@@ -73,8 +71,9 @@ export const deleteAgentThread = defineServiceFn({
  * conversation its answer is drawn from.
  *
  * @remarks
- * Needs a plan that includes the AI agent, and is rate-limited per user and
- * company (30 messages in 5 minutes). The thread must be the caller's own. A
+ * The caller resolves the agent's model first (`ai.model("agentChat")`): that
+ * is where the plan and the company's AI settings decide. Rate-limited per
+ * user and company (30 messages in 5 minutes). The thread must be the caller's own. A
  * new question is saved to it. A retry (`regenerate-message`) answers the
  * stored, unanswered question when it is the one retried; otherwise that
  * question was refused before it was saved, so the retry's own text is saved
@@ -89,11 +88,6 @@ export const startAgentTurn = defineServiceFn({
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
-
-    const allowed = await companyHasFeature(companyId, {
-      feature: "AI_AGENT"
-    });
-    if (!allowed) return new EntitlementError({ message: "Upgrade required" });
 
     const { success } = await agentRatelimit.limit(
       `agent:${companyId}:${userId}`

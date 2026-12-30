@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { aiShellState } from "@carbon/ai/features";
 import {
   CarbonEdition,
   CarbonProvider,
@@ -297,6 +298,12 @@ export async function loader({ request }: LoaderFunctionArgs) {
     ),
     readableIntegrationIds
   );
+  // Read from the full row, before a user who can't read it loses its settings.
+  const ai = aiShellState(
+    (installed ?? integrations.data ?? []).find(
+      (integration) => integration.id === "ai"
+    )
+  );
   const companySettings = read(shell.data?.companySettings ?? undefined);
   const savedViews = read(shell.data?.savedViews);
   const user = read(shell.data?.user ?? undefined);
@@ -411,6 +418,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
       expiresIn,
       expiresAt
     },
+    ai,
     auditLogEnabled,
     // The board pages' module sidebar choice, so the first paint matches it.
     boardSidebarShown: isBoardSidebarShown(request.headers.get("cookie")),

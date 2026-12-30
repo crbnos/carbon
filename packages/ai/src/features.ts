@@ -169,3 +169,31 @@ export function isAiFeatureEnabled(
   const value = metadata?.[featureEnabledKey(feature)];
   return value !== false && value !== "false";
 }
+
+/** What the app shell knows of a company's AI settings. Holds no secret. */
+export type AiShellState = {
+  /** The features the company switched off. */
+  off: AiFeature[];
+  /** A provider of the company's own is switched on: plan gates do not apply. */
+  ownProvider: boolean;
+};
+
+/**
+ * Built on the server from the full AI integration row, so a user who cannot
+ * read the integration's settings still sees which entry points to hide.
+ */
+export function aiShellState(
+  integration: { active: boolean; metadata: unknown } | null | undefined
+): AiShellState {
+  if (!integration?.active) return { off: [], ownProvider: false };
+  const metadata = (integration.metadata ?? {}) as Record<string, unknown>;
+  return {
+    off: CONFIGURABLE_AI_FEATURES.filter(
+      (feature) => !isAiFeatureEnabled(metadata, feature)
+    ),
+    ownProvider: AI_PROVIDERS.some((provider) => {
+      const value = metadata[`${provider}Enabled`];
+      return value === true || value === "true";
+    })
+  };
+}

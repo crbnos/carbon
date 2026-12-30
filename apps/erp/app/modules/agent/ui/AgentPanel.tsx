@@ -60,7 +60,7 @@ export function AgentPanel() {
     stop,
     loadThread,
     newThread,
-    setMessages
+    showMessage
   } = useAgentThread();
 
   useEffect(() => {
@@ -95,7 +95,7 @@ export function AgentPanel() {
           </Tooltip>
         </div>
         <div className="flex items-center gap-1">
-          <AgentBlockViewer setMessages={setMessages} />
+          <AgentBlockViewer showMessage={showMessage} />
           <IconButton
             aria-label="New chat"
             icon={<LuPlus />}

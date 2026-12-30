@@ -4,6 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import {
+  aiShellState,
   CONFIGURABLE_AI_FEATURES,
   formatModelRef,
   isAiFeatureEnabled,
@@ -71,5 +72,35 @@ describe("CONFIGURABLE_AI_FEATURES", () => {
   it("leaves out the features that serve Carbon itself", () => {
     expect(CONFIGURABLE_AI_FEATURES).toHaveLength(8);
     expect(CONFIGURABLE_AI_FEATURES).not.toContain("leadClassification");
+  });
+});
+
+describe("aiShellState", () => {
+  it("lists the features switched off and whether a provider of the company's own is on", () => {
+    expect(
+      aiShellState({
+        active: true,
+        metadata: {
+          anthropicEnabled: "true",
+          openaiEnabled: "false",
+          agentChatEnabled: "false",
+          documentExtractionEnabled: false
+        }
+      })
+    ).toEqual({
+      off: ["agentChat", "documentExtraction"],
+      ownProvider: true
+    });
+  });
+
+  it("reads an inactive or missing integration as all on, with no provider", () => {
+    const allOn = { off: [], ownProvider: false };
+    expect(
+      aiShellState({
+        active: false,
+        metadata: { agentChatEnabled: "false", openaiEnabled: "true" }
+      })
+    ).toEqual(allOn);
+    expect(aiShellState(undefined)).toEqual(allOn);
   });
 });

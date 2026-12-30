@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Button } from "@carbon/react";
-import type { UIMessage } from "ai";
+import type { ChatMessage } from "~/modules/agent/agent.models";
 import { AgentGreeting } from "./AgentGreeting";
 import { AgentMessage } from "./AgentMessage";
 import { AgentThinking } from "./AgentThinking";
@@ -15,7 +15,7 @@ export function AgentMessageList({
   isStreaming,
   onRetry
 }: {
-  messages: UIMessage[];
+  messages: ChatMessage[];
   threadId: string | null;
   error?: Error;
   isStreaming: boolean;
