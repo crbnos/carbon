@@ -7,7 +7,8 @@ import type { PlanningActionCandidate } from "./planning-action-types";
 import {
   diffPlanningActions,
   type ExistingPlanningAction,
-  groupPatchUpdates
+  groupPatchUpdates,
+  planningActionChanges
 } from "./planning-action-write";
 
 describe("groupPatchUpdates", () => {
@@ -103,5 +104,118 @@ describe("diffPlanningActions on a re-run", () => {
       periods: [{ id: "p1" }]
     });
     expect(diff).toEqual({ inserts: [], updates: [], deleteIds: [] });
+  });
+});
+
+describe("planningActionChanges", () => {
+  const candidate: PlanningActionCandidate = {
+    itemId: "i1",
+    locationId: "l1",
+    periodId: "p1",
+    type: "Order",
+    suggestedQuantity: 10,
+    suggestedDate: "2027-01-08",
+    horizonDate: "2027-01-08",
+    latestOrderDate: "2027-01-01",
+    isASAP: false,
+    purchaseOrderLineId: null,
+    jobId: null,
+    plannedOrderId: null,
+    requiresManualAction: false,
+    supplierId: "s1",
+    policyName: "Fixed Reorder Quantity",
+    reason: "Below reorder point",
+    triggerValues: null,
+    assignee: null
+  };
+  const stored = (
+    id: string,
+    over: Partial<ExistingPlanningAction> = {}
+  ): ExistingPlanningAction => ({
+    ...candidate,
+    id,
+    status: "Open",
+    assigneeOverridden: false,
+    planningSegmentId: "",
+    fromProjectId: null,
+    toProjectId: null,
+    ...over
+  });
+
+  it("logs a created action with the id its insert returned, and a deleted one as it was", () => {
+    const changes = planningActionChanges({
+      existing: [stored("gone", { type: "Cancel", status: "Dismissed" })],
+      diff: { inserts: [candidate], updates: [], deleteIds: ["gone"] },
+      insertedIds: ["new"]
+    });
+    expect(changes).toMatchObject([
+      {
+        change: "Created",
+        planningActionId: "new",
+        status: "Open",
+        suggestedQuantity: 10,
+        reason: "Below reorder point",
+        fieldChanges: null
+      },
+      {
+        change: "Deleted",
+        planningActionId: "gone",
+        type: "Cancel",
+        status: "Dismissed",
+        fieldChanges: null
+      }
+    ]);
+  });
+
+  // The audit trail: what each column was, and what the run made it.
+  it("logs every column an update changed, from and to, and the action as the run left it", () => {
+    const [change] = planningActionChanges({
+      existing: [stored("a", { status: "Dismissed" })],
+      diff: {
+        inserts: [],
+        updates: [
+          { id: "a", patch: { status: "Open", suggestedQuantity: 14 } }
+        ],
+        deleteIds: []
+      },
+      insertedIds: []
+    });
+    expect(change).toMatchObject({
+      change: "Updated",
+      status: "Open",
+      suggestedQuantity: 14,
+      routine: false,
+      fieldChanges: {
+        status: { from: "Dismissed", to: "Open" },
+        suggestedQuantity: { from: 10, to: 14 }
+      }
+    });
+  });
+
+  // A week roll moves every action's week and dates: kept, but marked, and
+  // last, so a run past the log's limit loses those first.
+  it("marks an update of only the week, horizon, order-by date or owner as routine, and puts it last", () => {
+    const changes = planningActionChanges({
+      existing: [stored("roll"), stored("real"), stored("gone")],
+      diff: {
+        inserts: [],
+        updates: [
+          {
+            id: "roll",
+            patch: { periodId: "p2", latestOrderDate: "2027-01-02" }
+          },
+          { id: "real", patch: { periodId: "p2", suggestedQuantity: 3 } }
+        ],
+        deleteIds: ["gone"]
+      },
+      insertedIds: []
+    });
+    expect(
+      changes.map((change) => [change.planningActionId, change.routine])
+    ).toEqual([
+      ["real", false],
+      ["gone", false],
+      ["roll", true]
+    ]);
   });
 });
