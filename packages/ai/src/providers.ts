@@ -7,7 +7,8 @@ import type { AnyTextAdapter } from "@tanstack/ai";
 import { ANTHROPIC_MODELS, createAnthropicChat } from "@tanstack/ai-anthropic";
 import {
   BEDROCK_CONVERSE_MODELS,
-  createBedrockText
+  BedrockConverseTextAdapter,
+  type BedrockConverseModels
 } from "@tanstack/ai-bedrock";
 import { createGeminiChat, GEMINI_MODELS } from "@tanstack/ai-gemini";
 import {
@@ -63,6 +64,18 @@ const BUILT_IN_MODELS: Record<AiProviderId, readonly string[]> = {
 };
 
 /**
+ * Bedrock's Converse adapter, loading the AWS client with a static import. The
+ * adapter's own import names the package in a variable, which neither the
+ * server build nor a deployment's file trace follows, so the client would be
+ * missing at runtime.
+ */
+class BundledBedrockConverse extends BedrockConverseTextAdapter<BedrockConverseModels> {
+  protected override importBedrockRuntime() {
+    return import("@aws-sdk/client-bedrock-runtime");
+  }
+}
+
+/**
  * Builds the TanStack adapter for one model. Makes no network call. Throws
  * when the adapter refuses the model: the Bedrock adapter knows a fixed list.
  */
@@ -89,10 +102,15 @@ export function createAdapter(
         creds.apiKey
       );
     case "bedrock":
-      return createBedrockText(
-        model as (typeof BEDROCK_CONVERSE_MODELS)[number],
-        creds.apiKey,
-        { region: creds.region }
+      // Claude on Bedrock is served by Converse only; its list is fixed.
+      if (!(BEDROCK_CONVERSE_MODELS as readonly string[]).includes(model)) {
+        throw new Error(
+          `Model "${model}" is not available on the Bedrock Converse API.`
+        );
+      }
+      return new BundledBedrockConverse(
+        { apiKey: creds.apiKey, region: creds.region },
+        model as BedrockConverseModels
       );
     case "azure":
       return createAzureOpenaiText(model, creds.apiKey, {

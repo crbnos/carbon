@@ -14,6 +14,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@aws-sdk/client-bedrock-runtime": "catalog:",
     "@carbon/env": "workspace:*",
     "@carbon/logger": "workspace:*",
     "@opentelemetry/api": "catalog:",

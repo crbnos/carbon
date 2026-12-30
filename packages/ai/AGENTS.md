@@ -13,7 +13,7 @@ cd packages/ai && pnpm exec vitest list
 - `./features` is client-safe: it imports nothing. The settings drawer and ERP hooks import it. Never import `@tanstack/*` or `@carbon/env` there.
 - `instanceAiConfig()` reads env once per process.
 - `providerCapabilities` assumes every chat model can return structured output and use tools. Only image input comes from the adapter's model metadata.
-- Bedrock calls need `@aws-sdk/client-bedrock-runtime` at runtime. The adapter imports it on the first request, and the call fails with a clear error when it is missing.
+- Bedrock goes through Converse, the only Bedrock API that serves Claude. `BundledBedrockConverse` imports the AWS client by name, so the server build bundles it; TanStack's own import is a variable no bundler follows.
 
 ## Where to start reading
 
