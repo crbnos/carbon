@@ -1025,6 +1025,144 @@ describe("HTTP /api/v1 bulk migration & sub-ledger APIs", () => {
     }
   );
 
+  test.for(["customer", "supplier"] as const)(
+    "swapping two %s mappings expires the confirmed invoice assignments",
+    async (entityType, { db }) => {
+      const f = await setupMigrationCompany(db);
+      const key = await mintApiKey(
+        f.company,
+        FULL_MIGRATION_GRANTS,
+        "reassigned"
+      );
+      const source = envelope({
+        entityType,
+        dryRun: false,
+        rows: ["A", "B"].map((externalId) => ({
+          externalId,
+          data: { name: `Trading ${externalId}` }
+        }))
+      });
+      const created = await callV1(
+        "shared",
+        "importMasterDataBatch",
+        key,
+        source
+      );
+      expect(created.json.createdIds).toHaveLength(2);
+      const operation =
+        entityType === "customer"
+          ? "importOpenReceivables"
+          : "importOpenPayables";
+      const input = envelope({
+        rows: source.rows.map(({ externalId }, i) => ({
+          externalId: `invoice-${externalId}`,
+          documentNumber: `D-${externalId}`,
+          documentType: "Invoice",
+          postingDate: f.dates.dMinus10,
+          originalAmount: i === 0 ? 100 : 600,
+          [`${entityType}ExternalId`]: externalId
+        }))
+      });
+      const preview = await callV1("invoicing", operation, key, {
+        ...input,
+        dryRun: true
+      });
+      expect(preview.json.projectedTotals.toCreate).toBe(2);
+      expect(preview.json.confirmationToken).toMatch(
+        /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/
+      );
+      await db.transaction().execute(async (tx) => {
+        const relink = (from: string, to: string) =>
+          tx
+            .updateTable("externalIntegrationMapping")
+            .set({ externalId: to, updatedBy: USER })
+            .where("companyId", "=", f.company.companyId)
+            .where(
+              "integration",
+              "=",
+              migrationIntegrationKey(
+                source.sourceSystem,
+                source.sourceCompanyId
+              )
+            )
+            .where("entityType", "=", entityType)
+            .where("externalId", "=", from)
+            .returning("id")
+            .executeTakeFirstOrThrow();
+        await relink("A", "temporary");
+        await relink("B", "A");
+        await relink("temporary", "B");
+      });
+      const stale = await callV1("invoicing", operation, key, {
+        ...input,
+        dryRun: false,
+        confirmationToken: preview.json.confirmationToken
+      });
+      expect(stale.status).toBe(409);
+      expect(stale.json.data?.code).toBe("StaleConfirmation");
+      const invoices = await db
+        .selectFrom(
+          entityType === "customer" ? "salesInvoice" : "purchaseInvoice"
+        )
+        .select("id")
+        .where("companyId", "=", f.company.companyId)
+        .execute();
+      expect(invoices).toEqual([]);
+    }
+  );
+
+  test("swapping sales and discount accounts expires a confirmed opening invoice", async ({
+    db
+  }) => {
+    const f = await setupMigrationCompany(db);
+    const { customerId, companyId, account } = f.company;
+    const key = await mintApiKey(
+      f.company,
+      FULL_MIGRATION_GRANTS,
+      "account-swap"
+    );
+    const accounts = (reversed: boolean) =>
+      db
+        .updateTable("accountDefault")
+        .set({
+          salesAccount: account(reversed ? "shipping-revenue" : "sales"),
+          customerPaymentDiscountAccount: account(
+            reversed ? "sales" : "shipping-revenue"
+          ),
+          updatedBy: USER
+        })
+        .where("companyId", "=", companyId)
+        .executeTakeFirstOrThrow();
+    await accounts(false);
+    const input = envelope({
+      rows: [
+        {
+          externalId: "invoice",
+          documentType: "Invoice",
+          customerId,
+          postingDate: f.dates.dMinus10,
+          originalAmount: 125
+        }
+      ]
+    });
+    const preview = await callV1("invoicing", "importOpenReceivables", key, {
+      ...input,
+      dryRun: true
+    });
+    expect(preview.json.projectedTotals.toCreate).toBe(1);
+    expect(preview.json.confirmationToken).toMatch(
+      /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/
+    );
+    await accounts(true);
+    const stale = await callV1("invoicing", "importOpenReceivables", key, {
+      ...input,
+      dryRun: false,
+      confirmationToken: preview.json.confirmationToken
+    });
+    expect(stale.status).toBe(409);
+    expect(stale.json.data?.code).toBe("StaleConfirmation");
+  });
+
   test("stock, WIP and receipt previews reject an item ID that maps to two parts", async ({
     db
   }) => {

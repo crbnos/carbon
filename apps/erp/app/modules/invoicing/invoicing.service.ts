@@ -30865,9 +30865,44 @@ async function loadAndPlanSubledgerBatch(
     before: computeMigrationBeforeDigest({
       existingMappings: existingMappingsFlat,
       dependencies: {
-        partyIds: [...partyById.keys()].sort(),
-        accountIds: [...accountById.keys()].sort(),
-        currencyCodes: [...currencyDecimalsByCode.keys()].sort()
+        // A swap can preserve the set of IDs while changing who owes a
+        // particular balance or which account receives it.
+        rows: resolvedRows.map((row) => ({
+          party: row.party,
+          paymentTermId: row.paymentTermId,
+          locationId: row.locationId,
+          dueDate: row.dueDate,
+          salesOrderId: row.salesOrderId,
+          purchaseOrderId: row.purchaseOrderId,
+          offsetAccountId: row.offsetAccount?.id,
+          bankAccountId: row.bankAccount?.id,
+          settlementBankIds: row.partialSettlements.map(
+            (s) => s.bankAccount.id
+          ),
+          currencyCode: row.currencyCode,
+          currencyDecimals: row.currencyDecimals
+        })),
+        baseCurrencyCode,
+        defaultUomCode,
+        accounts: [...accountById.values()].sort((a, b) =>
+          a.id.localeCompare(b.id)
+        ),
+        controlAccount: isAR
+          ? defaults?.receivablesAccount
+          : defaults?.payablesAccount,
+        intercompanyAccount: isAR
+          ? defaults?.intercompanyReceivablesAccount
+          : defaults?.intercompanyPayablesAccount,
+        prepaymentAccount: isAR
+          ? defaults?.prepaymentAccount
+          : defaults?.supplierPrepaymentAccount,
+        discountAccount: isAR
+          ? defaults?.customerPaymentDiscountAccount
+          : defaults?.supplierPaymentDiscountAccount,
+        writeOffAccount: isAR
+          ? defaults?.customerWriteOffAccount
+          : defaults?.supplierWriteOffAccount,
+        clearingAccount: defaults?.migrationClearingAccount
       },
       naturalKeys: {
         invoices: [...existingInvoiceByNum.entries()].sort(([a], [b]) =>

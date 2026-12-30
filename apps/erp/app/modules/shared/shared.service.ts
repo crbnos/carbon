@@ -332,6 +332,7 @@ import {
   getChangeNoticeEngineeringLocks,
   getLockVerdict,
   type LockCheck,
+  lockMaterialReadableIds,
   type ReleaseControl
 } from "~/modules/items/items.service";
 import { getMethod } from "~/modules/production/production.service";
@@ -23662,7 +23663,19 @@ type NormalizedMasterDataRow = {
   schemaError: string | null;
 };
 
+const renumberedItemTables = {
+  Part: "part",
+  Material: "material",
+  Tool: "tool",
+  Consumable: "consumable"
+} as const;
+
 type ResolvedMasterRowContext = {
+  renumber?: {
+    table: (typeof renumberedItemTables)[keyof typeof renumberedItemTables];
+    previous: string;
+    next: string;
+  };
   dimensionId?: string;
   locationId?: string;
   parentStorageUnitId?: string | null;
@@ -23725,7 +23738,13 @@ async function loadAndPlanMasterDataBatch(
     updateOnNewRevision
   } = args;
 
-  const mappedItemTypes = new Map<string, string>();
+  const mappedItems = new Map<
+    string,
+    Pick<
+      Database["public"]["Tables"]["item"]["Row"],
+      "type" | "readableId" | "revision"
+    >
+  >();
   const existingByExternalId = await loadMigrationMappingsByExternalIds(db, {
     companyId,
     integration,
@@ -23741,20 +23760,18 @@ async function loadAndPlanMasterDataBatch(
           entityIds
         );
       }
-      // A renumbered item still belongs to its stored page. Hold its type
-      // through the system write, even if another editor changes the item.
+      // A renumbered item still belongs to its stored page. Check its
+      // identity again under lock after taking the material number locks.
       const items = await inChunks([...entityIds].sort(), (ids) =>
         db
           .selectFrom("item")
-          .select(["id", "type"])
+          .select(["id", "type", "readableId", "revision"])
           .where("companyId", "=", companyId)
           .where("id", "in", ids)
-          .orderBy("id")
-          .$if(db.isTransaction, (query) => query.forUpdate())
           .execute()
       );
-      for (const item of items) mappedItemTypes.set(item.id, item.type);
-      return new Set(mappedItemTypes.keys());
+      for (const item of items) mappedItems.set(item.id, item);
+      return new Set(mappedItems.keys());
     }
   });
 
@@ -24717,11 +24734,19 @@ async function loadAndPlanMasterDataBatch(
 
     case "item": {
       const gate: PageGate = {};
+      const renumbers = new Map<
+        number,
+        NonNullable<ResolvedMasterRowContext["renumber"]>
+      >();
+      const requestedNumbers = new Map<string, number>();
       for (const row of validRows) {
         const owned = ownedEntityIdByIndex.get(row.index);
-        const stored = owned ? mappedItemTypes.get(owned) : undefined;
+        const item = owned ? mappedItems.get(owned) : undefined;
+        const stored = item?.type;
         const supplied = row.parsedData!.type;
         const type = stored ?? String(supplied ?? "Part");
+        const key = `${type}\0${row.parsedData!.readableId}`;
+        requestedNumbers.set(key, (requestedNumbers.get(key) ?? 0) + 1);
         const page = ITEM_TYPE_PAGES[type];
         if (!page)
           throw new MigrationBatchInvalid({ message: "Unknown item type." });
@@ -24731,11 +24756,34 @@ async function loadAndPlanMasterDataBatch(
             code: "MigrationBatchInvalid",
             reason: `Cannot change the type of mapped item "${row.externalId}".`
           });
+        } else if (item && item.readableId !== row.parsedData!.readableId) {
+          if (item.type === "Service" || item.type === "Fixture") {
+            domainIssues.set(row.index, {
+              code: "MigrationBatchInvalid",
+              reason: `Rename this ${item.type} in Items before importing its new number.`
+            });
+          } else {
+            renumbers.set(row.index, {
+              table: renumberedItemTables[item.type],
+              previous: item.readableId,
+              next: String(row.parsedData!.readableId)
+            });
+          }
         }
       }
       if (validRows.length) {
         const denied = args.ctx.lacks(gate);
         if (denied) throw denied;
+      }
+      if (db.isTransaction && renumbers.size > 0) {
+        const materials = [...renumbers.values()].filter(
+          (row) => row.table === "material"
+        );
+        await lockMaterialReadableIds(
+          db as KyselyTx,
+          companyId,
+          materials.flatMap((row) => [row.previous, row.next])
+        );
       }
       const uomCodes = [
         ...new Set(
@@ -24758,8 +24806,11 @@ async function loadAndPlanMasterDataBatch(
         )
       ];
       const readableIds = [
-        ...new Set(validRows.map((r) => String(r.parsedData!.readableId)))
-      ];
+        ...new Set([
+          ...validRows.map((r) => String(r.parsedData!.readableId)),
+          ...[...renumbers.values()].map((row) => row.previous)
+        ])
+      ].sort();
 
       const [uomRows, livePgIds, mappedPgIds, accountRows, existingItems] =
         await Promise.all([
@@ -24805,6 +24856,9 @@ async function loadAndPlanMasterDataBatch(
                   .select(["id", "readableId", "revision", "type"])
                   .where("companyId", "=", companyId)
                   .where("readableId", "in", chunk)
+                  .$if(db.isTransaction && mappedItems.size > 0, (query) =>
+                    query.orderBy("readableId").orderBy("id").forUpdate()
+                  )
                   .execute()
               )
         ]);
@@ -24835,6 +24889,31 @@ async function loadAndPlanMasterDataBatch(
         }))
         .sort((a, b) => a.id.localeCompare(b.id));
 
+      const currentItems = new Map(
+        existingItems.map((item) => [item.id, item])
+      );
+      const itemsByNumber = Map.groupBy(
+        existingItems,
+        (item) => `${item.type}\0${item.readableId}`
+      );
+      for (const [index, move] of renumbers) {
+        const item = mappedItems.get(ownedEntityIdByIndex.get(index)!)!;
+        const from = `${item.type}\0${move.previous}`;
+        const to = `${item.type}\0${move.next}`;
+        // A type row serves all revisions. A row import cannot renumber
+        // siblings or merge their properties into a different item.
+        if (
+          itemsByNumber.get(from)?.length !== 1 ||
+          itemsByNumber.has(to) ||
+          requestedNumbers.has(from) ||
+          requestedNumbers.get(to) !== 1
+        ) {
+          domainIssues.set(index, {
+            code: "MigrationBatchInvalid",
+            reason: `Cannot renumber "${move.previous}" to "${move.next}" because another revision uses one of these numbers. Rename the item in Items first.`
+          });
+        }
+      }
       const seenKeys = new Set<string>();
       for (const row of validRows) {
         const data = row.parsedData!;
@@ -24859,7 +24938,11 @@ async function loadAndPlanMasterDataBatch(
           continue;
         }
 
-        let itemPostingGroupId: string | null = null;
+        let itemPostingGroupId: string | null | undefined =
+          data.itemPostingGroupId === null ||
+          data.itemPostingGroupExternalId === null
+            ? null
+            : undefined;
         if (typeof data.itemPostingGroupId === "string") {
           if (!livePgIds.has(data.itemPostingGroupId)) {
             domainIssues.set(row.index, {
@@ -24901,16 +24984,32 @@ async function loadAndPlanMasterDataBatch(
         }
 
         resolvedByIndex.set(row.index, {
+          renumber: renumbers.get(row.index),
           itemPostingGroupId,
           inventoryAccountId:
             (data.inventoryAccountId as string | null | undefined) ?? null
         });
 
         const readableId = String(data.readableId);
-        const revision = (data.revision as string | undefined) ?? "0";
         const ownedId = ownedEntityIdByIndex.get(row.index);
-        const type =
-          (ownedId && mappedItemTypes.get(ownedId)) ?? data.type ?? "Part";
+        const stored = ownedId ? mappedItems.get(ownedId) : undefined;
+        const current = ownedId ? currentItems.get(ownedId) : undefined;
+        if (
+          stored &&
+          !domainIssues.has(row.index) &&
+          (current?.type !== stored.type ||
+            current.readableId !== stored.readableId ||
+            current.revision !== stored.revision)
+        ) {
+          throw new StaleConfirmation({
+            integration,
+            entityType,
+            message:
+              "A mapped item changed during import. Preview the batch again."
+          });
+        }
+        const revision = data.revision ?? stored?.revision ?? "0";
+        const type = stored?.type ?? data.type ?? "Part";
         const key = `${readableId}\0${revision}\0${type}`;
         const existingId = idByKey.get(key);
         if (existingId && existingId !== ownedId) {
@@ -26010,6 +26109,28 @@ async function applyMasterDataBatchWrites(
       }
 
       if (updates.length > 0) {
+        // Each item type row is keyed by its readable number. Move those rows
+        // in the same transaction as the item, one statement per type.
+        const moves = updates.flatMap((row) => {
+          const move = resolvedByIndex.get(row.index)?.renumber;
+          return move ? [move] : [];
+        });
+        for (const [table, changes] of Map.groupBy(
+          moves,
+          (move) => move.table
+        )) {
+          const moved = await sql<{ id: string }>`
+            UPDATE ${sql.table(table)} AS target
+            SET id = changes.next, "updatedAt" = ${now}, "updatedBy" = ${userId}
+            FROM jsonb_to_recordset(${JSON.stringify(changes)}::jsonb) AS changes(previous text, next text)
+            WHERE target."companyId" = ${companyId} AND target.id = changes.previous
+            RETURNING target.id`.execute(trx);
+          if (moved.rows.length !== changes.length) {
+            throw new MigrationBatchInvalid({
+              message: `Cannot renumber an item without its ${table} record.`
+            });
+          }
+        }
         await updateRowsById(
           trx,
           "item",

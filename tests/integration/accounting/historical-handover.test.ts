@@ -58,6 +58,7 @@ import {
 } from "~/modules/accounting/accounting.service";
 import { NET_INCOME_ACCOUNT_ID } from "~/modules/accounting/types";
 import { postSalesInvoice } from "~/modules/invoicing/invoicing.service";
+import { importMasterDataBatch } from "~/modules/shared/shared.server";
 import { invokePosting } from "~/modules/shared/shared.service";
 import {
   importBundleHistoryAndAssets,
@@ -132,6 +133,89 @@ test("historical confirmation expires when the same two accounts swap numbers", 
       confirmationToken: preview.confirmationToken
     })
   ).toBeRefused("StaleConfirmation");
+});
+
+test("a split historical dimension value requires its explicit Carbon ID", async ({
+  db
+}) => {
+  const f = await createUnbookedCompany(db);
+  const ctx = systemServiceOf(f.ctx, f.groupId);
+  const source = {
+    sourceSystem: "sage50-us",
+    sourceCompanyId: "00142",
+    snapshotId: "dimension-split"
+  };
+  const dimension = (
+    await importMasterDataBatch(ctx, {
+      ...source,
+      dryRun: false,
+      entityType: "dimension",
+      rows: [
+        {
+          externalId: "DEPT",
+          data: { name: "Department", entityType: "Custom" }
+        }
+      ]
+    })
+  ).unwrap();
+  assert(dimension.status === "applied");
+  const split = (
+    await importMasterDataBatch(ctx, {
+      ...source,
+      dryRun: false,
+      entityType: "dimensionValue",
+      rows: ["North", "South"].map((name) => ({
+        externalId: "North",
+        parentExternalId: "DEPT",
+        allowDuplicateExternalId: true,
+        crosswalkKey: name,
+        data: { name }
+      }))
+    })
+  ).unwrap();
+  assert(split.status === "applied");
+  const journal = (dryRun: boolean, valueId?: string) =>
+    importHistoricalJournals(ctx, {
+      ...source,
+      dryRun,
+      cutoverDate: f.cutoverDate,
+      rows: [
+        {
+          externalId: "ops",
+          postingDate: f.beforeCutover,
+          description: "Operations",
+          lines: [
+            { accountId: f.account("bank"), debit: 600, credit: 0 },
+            {
+              accountId: f.account("sales"),
+              debit: 0,
+              credit: 600,
+              dimensions: [{ dimensionKey: "DEPT", valueKey: "North", valueId }]
+            }
+          ]
+        }
+      ]
+    });
+  expect((await journal(true)).unwrap()).toMatchObject({
+    canCommit: false,
+    confirmationToken: null
+  });
+  expect(await journal(false)).toBeRefused("MigrationDependencyMissing");
+  const valueId = split.createdIds[1]!;
+  const result = (await journal(false, valueId)).unwrap();
+  assert(result.status === "applied");
+  const tags = await db
+    .selectFrom("journalLineDimension as d")
+    .innerJoin("journalLine as l", (join) =>
+      join
+        .onRef("l.id", "=", "d.journalLineId")
+        .onRef("l.companyId", "=", "d.companyId")
+    )
+    .select("d.valueId")
+    .where("l.companyId", "=", f.companyId)
+    .where("l.journalId", "=", result.createdIds[0]!)
+    .execute();
+  expect(tags).toEqual([{ valueId }]);
 });
 
 test.for([

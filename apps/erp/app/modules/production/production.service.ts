@@ -37178,10 +37178,15 @@ export async function stageOpeningWipJobsBatch(
     const rowByIndex = new Map(planned.resolvedRows.map((r) => [r.index, r]));
     const creates = planned.plan.rows
       .filter((r) => r.disposition === "create")
-      .map((r) => rowByIndex.get(r.index)!);
+      .map(({ index }) => {
+        const row = rowByIndex.get(index);
+        if (!row)
+          throw new Error("Opening job is missing from the migration plan");
+        return row;
+      });
 
     const needJobSeq = creates.filter((r) => !r.raw.jobNumber).length;
-    const wipCreates = creates.filter((r) => r.wipBalance > EPSILON);
+    const journalCount = creates.filter((r) => r.wipBalance > EPSILON).length;
 
     const { finalRows, journalIds } = await withMigrationSyncSuppression(
       trx,
@@ -37190,13 +37195,8 @@ export async function stageOpeningWipJobsBatch(
           needJobSeq > 0
             ? getNextSequences(trx, "job", tx.company.id, needJobSeq)
             : Promise.resolve([]),
-          wipCreates.length > 0
-            ? getNextSequences(
-                trx,
-                "journalEntry",
-                tx.company.id,
-                wipCreates.length
-              )
+          journalCount > 0
+            ? getNextSequences(trx, "journalEntry", tx.company.id, journalCount)
             : Promise.resolve([])
         ]);
 
@@ -37237,23 +37237,30 @@ export async function stageOpeningWipJobsBatch(
           .returning(["id", "jobId"])
           .execute();
 
+        const byNumber = new Map(insertedJobs.map((job) => [job.jobId, job]));
         const writtenIds = new Map<number, string>();
-        const jobByIndex = new Map<number, { id: string; jobId: string }>();
-        for (let idx = 0; idx < creates.length; idx++) {
-          const job = insertedJobs[idx]!;
-          writtenIds.set(creates[idx]!.index, job.id);
-          jobByIndex.set(creates[idx]!.index, job);
-        }
+        const created = creates.map((row, index) => {
+          const job = byNumber.get(jobNumbers[index]!);
+          if (!job)
+            throw new Error(
+              "Opening job insert did not return the planned job"
+            );
+          writtenIds.set(row.index, job.id);
+          return { row, job };
+        });
+        const wipCreates = created.filter(
+          ({ row }) => row.wipBalance > EPSILON
+        );
 
         const createdJournalIds: string[] = [];
-        if (wipCreates.length > 0) {
+        if (journalCount > 0) {
           const insertedJournals = await trx
             .insertInto("journal")
             .values(
-              wipCreates.map((r, idx) => ({
+              wipCreates.map(({ row: r, job }, idx) => ({
                 journalEntryId: journalSeqs[idx]!,
                 accountingPeriodId: null,
-                description: `Opening WIP Job ${jobByIndex.get(r.index)!.jobId}`,
+                description: `Opening WIP Job ${job.jobId}`,
                 postingDate: r.postingDate,
                 // Non-'Historical' Provisional journal dated < D so
                 // `getWorkInProgressItems` lifts it cleanly into Opening Balance
@@ -37272,17 +37279,16 @@ export async function stageOpeningWipJobsBatch(
           const journalLinesToInsert: Insertable<
             KyselyDatabase["journalLine"]
           >[] = [];
-          const wipLineIndexByJournalIdx = new Map<number, number>();
-          for (let idx = 0; idx < wipCreates.length; idx++) {
-            const r = wipCreates[idx]!;
-            const job = jobByIndex.get(r.index)!;
+          const wipLineIndices: number[] = [];
+          for (let idx = 0; idx < journalCount; idx++) {
+            const { row: r, job } = wipCreates[idx]!;
             const journalId = insertedJournals[idx]!.id;
             createdJournalIds.push(journalId);
             const offsetType = accountTypeFromClass(
               r.offsetAccount!.class as AccountClass
             );
             const lineRef = nanoid();
-            wipLineIndexByJournalIdx.set(idx, journalLinesToInsert.length);
+            wipLineIndices.push(journalLinesToInsert.length);
             journalLinesToInsert.push(
               {
                 journalId,
@@ -37326,11 +37332,10 @@ export async function stageOpeningWipJobsBatch(
           const dimInserts: Insertable<
             KyselyDatabase["journalLineDimension"]
           >[] = [];
-          for (let idx = 0; idx < wipCreates.length; idx++) {
-            const r = wipCreates[idx]!;
+          for (let idx = 0; idx < journalCount; idx++) {
+            const { row: r } = wipCreates[idx]!;
             if (r.resolvedDimensions.length === 0) continue;
-            const wipLineId =
-              insertedLineIds[wipLineIndexByJournalIdx.get(idx)!]!;
+            const wipLineId = insertedLineIds[wipLineIndices[idx]!]!;
             for (const dim of r.resolvedDimensions) {
               dimInserts.push({
                 companyId: tx.company.id,
@@ -37351,13 +37356,10 @@ export async function stageOpeningWipJobsBatch(
         }
 
         const mappingEntries: MigrationMappingWriteEntry[] = [];
-        for (const p of planned.plan.rows) {
-          if (p.disposition !== "create") continue;
-          const entityId = writtenIds.get(p.index)!;
-          const norm = rowByIndex.get(p.index)!;
+        for (const { row: norm, job } of created) {
           mappingEntries.push({
             mode: "create",
-            entityId,
+            entityId: job.id,
             externalId: norm.externalId,
             allowDuplicateExternalId: norm.allowDuplicateExternalId,
             metadata: buildMigrationMappingMetadata({

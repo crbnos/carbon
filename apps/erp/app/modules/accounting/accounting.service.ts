@@ -189,6 +189,8 @@ import {
   computeMigrationPlanDigest,
   computeMigrationResultDigest,
   computeMigrationRowDigest,
+  CUTOVER_ACTIVATION_ENTITY_TYPE,
+  CUTOVER_ACTIVATION_INTEGRATION,
   isValidIsoCalendarDate,
   type MigrationConfirmationDigests,
   type MigrationConfirmationScope,
@@ -26937,8 +26939,6 @@ export type ActivateAccountingResult = {
 };
 
 const OPENING_JOURNAL_DESCRIPTION = "Opening Balance";
-const CUTOVER_ACTIVATION_INTEGRATION = "migration:accounting-cutover";
-const CUTOVER_ACTIVATION_ENTITY_TYPE = "accountingCutoverActivation";
 
 export type BankOpeningValidationBlocker = {
   bankAccountId: string;
@@ -35921,14 +35921,30 @@ async function loadAndPlanHistoricalJournals(
       v
     ])
   );
-  const mappedDimIdByExternal = new Map<string, string>();
-  const mappedValIdByExternal = new Map<string, string>();
+  // A split source key cannot fall back to an arbitrary target or a name.
+  // Distinguish that case (null) from a key with no live mapping (undefined).
+  const mappedDimIdByExternal = new Map<string, string | null>();
+  const mappedValIdByExternal = new Map<string, string | null>();
+  const addTarget = (
+    map: Map<string, string | null>,
+    key: string,
+    id: string
+  ) => {
+    const prior = map.get(key);
+    map.set(key, prior === undefined || prior === id ? id : null);
+  };
   for (const m of dimMappingRows) {
     if (!m.externalId) continue;
-    if (m.entityType === "dimension") {
-      mappedDimIdByExternal.set(m.externalId, m.entityId);
+    if (m.entityType === "dimension" && dimensionById.has(m.entityId)) {
+      addTarget(mappedDimIdByExternal, m.externalId, m.entityId);
     } else if (m.entityType === "dimensionValue") {
-      mappedValIdByExternal.set(m.externalId, m.entityId);
+      const value = valueById.get(m.entityId);
+      if (value)
+        addTarget(
+          mappedValIdByExternal,
+          `${value.dimensionId}\0${m.externalId}`,
+          m.entityId
+        );
     }
   }
 
@@ -36036,13 +36052,20 @@ async function loadAndPlanHistoricalJournals(
           [];
         const seenDimIds = new Set<string>();
         for (const dim of line.dimensions ?? []) {
+          const mappedDim = dim.dimensionKey
+            ? mappedDimIdByExternal.get(dim.dimensionKey)
+            : undefined;
+          if (!dim.dimensionId && mappedDim === null) {
+            domainIssue = {
+              code: "MigrationDependencyMissing",
+              reason: `Journal "${row.externalId}" line ${lineIdx + 1} has an ambiguous dimension "${dim.dimensionKey}". Supply dimensionId.`
+            };
+            break;
+          }
           const resolvedDim = dim.dimensionId
             ? dimensionById.get(dim.dimensionId)
             : dim.dimensionKey
-              ? (dimensionById.get(
-                  mappedDimIdByExternal.get(dim.dimensionKey) ?? ""
-                ) ??
-                dimensionById.get(dim.dimensionKey) ??
+              ? (dimensionById.get(mappedDim ?? dim.dimensionKey) ??
                 dimensionByLowerName.get(dim.dimensionKey.trim().toLowerCase()))
               : undefined;
           if (!resolvedDim) {
@@ -36061,11 +36084,20 @@ async function loadAndPlanHistoricalJournals(
           }
           seenDimIds.add(resolvedDim.id);
 
+          const mappedValue = dim.valueKey
+            ? mappedValIdByExternal.get(`${resolvedDim.id}\0${dim.valueKey}`)
+            : undefined;
+          if (!dim.valueId && mappedValue === null) {
+            domainIssue = {
+              code: "MigrationDependencyMissing",
+              reason: `Journal "${row.externalId}" line ${lineIdx + 1} has an ambiguous value "${dim.valueKey}" for dimension "${resolvedDim.name}". Supply valueId.`
+            };
+            break;
+          }
           const candidateVal = dim.valueId
             ? valueById.get(dim.valueId)
             : dim.valueKey
-              ? (valueById.get(mappedValIdByExternal.get(dim.valueKey) ?? "") ??
-                valueById.get(dim.valueKey) ??
+              ? (valueById.get(mappedValue ?? dim.valueKey) ??
                 valueByDimAndLowerName.get(
                   `${resolvedDim.id}\0${dim.valueKey.trim().toLowerCase()}`
                 ))

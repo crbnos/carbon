@@ -33,7 +33,7 @@ cd apps/erp && pnpm exec vitest list app/modules/settings/ui/Backups
 - Restore: `wipeAndLoad`, `resolveRestoreScope` (`company-restore.ts`). It has two more callers: `company-template.ts` and `purgeCompany`.
 - Restore and import check the register currency before loading and fill missing reconciliation defaults afterward (`src/backups/banking.ts`).
 - A restore keeps bank consent and removes account mappings, checkpoints and reviews. Link each register again after a restore.
-- Migration provenance — `withMigrationMappingsOnly` keeps the source crosswalks and checkpoints with the restored books. The target keeps its own provider links and restore marker. See the pre-activation restore in `tests/integration/accounting/manufacturing-parallel-close.test.ts`.
+- Migration provenance — `withMigrationMappingsOnly` keeps the source crosswalks and checkpoints with the restored books. Only the original company can reuse the activation checkpoint because its replay returns the original journal IDs. The target keeps its own provider links and restore marker. See `tests/integration/accounting/manufacturing-parallel-close.test.ts`.
 - Id remapping: `buildIdMaps`, `buildRowTransforms` (`company-backup.transforms.ts`).
 - The tenant-leak guard: `findExportScopeViolations` (`src/backups/scope.ts`).
 - ERP gate and list: `canManageBackups`, `getCompanyBackups` (`settings.service.ts`).

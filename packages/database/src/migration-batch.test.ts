@@ -569,6 +569,31 @@ describe("planMigrationBatchRows", () => {
     expect(allowed.rows[0]?.disposition).toBe("update");
     expect(allowed.rows[0]?.entityId).toBe("cust_1");
 
+    const collision = planMigrationBatchRows({
+      rows: [
+        {
+          index: 0,
+          externalId: "00101",
+          sourceRevision: "2",
+          payloadDigest: digestB,
+          allowDuplicateExternalId: false,
+          naturalKeyConflict: {
+            existingEntityId: "cust_2",
+            reason: "Number already in use"
+          }
+        }
+      ],
+      existingByExternalId: existing,
+      payloadBytes: 100,
+      updateOnNewRevision: true
+    });
+    expect(collision.canCommit).toBe(false);
+    expect(collision.rows[0]).toMatchObject({
+      disposition: "conflict",
+      code: "MigrationPayloadConflict",
+      reason: "Number already in use"
+    });
+
     const digestMismatch = planMigrationBatchRows({
       rows: [
         {

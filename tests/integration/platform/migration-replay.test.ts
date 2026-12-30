@@ -1218,6 +1218,89 @@ describe("source-independent migration batch staging and safe replay", () => {
     expect(await importMasterDataBatch(materialsUser, materialBatch)).toBeOk();
   });
 
+  test("a supplier revision cannot take another supplier's number", async ({
+    company
+  }) => {
+    const rows = ["A", "B"].map((externalId) => ({
+      externalId,
+      data: { name: `Vendor ${externalId}`, readableId: `SUP-${externalId}` }
+    }));
+    const initial = baseBatch({ entityType: "supplier", dryRun: false, rows });
+    expect(await importMasterDataBatch(company.service, initial)).toBeOk();
+    const revised = {
+      ...initial,
+      sourceRevision: "2",
+      updateOnNewRevision: true,
+      rows: [
+        { externalId: "B", data: { name: "Vendor B", readableId: "SUP-A" } }
+      ]
+    };
+    const preview = (
+      await importMasterDataBatch(company.service, { ...revised, dryRun: true })
+    ).unwrap();
+    expect(preview).toMatchObject({
+      canCommit: false,
+      confirmationToken: null,
+      rows: [{ disposition: "conflict", code: "MigrationPayloadConflict" }]
+    });
+    expect(await importMasterDataBatch(company.service, revised)).toBeRefused(
+      "MigrationPayloadConflict"
+    );
+  });
+
+  test("item revisions preserve omitted posting groups and honor an explicit clear", async ({
+    company
+  }) => {
+    const { companyId, db } = company;
+    const group = await db
+      .insertInto("itemPostingGroup")
+      .values({ companyId, name: "Raw stock", createdBy: USER })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    const batch = (
+      sourceRevision: string,
+      itemPostingGroupId?: string | null
+    ) =>
+      baseBatch({
+        entityType: "item",
+        sourceRevision,
+        updateOnNewRevision: true,
+        dryRun: false,
+        rows: [
+          {
+            externalId: "bar",
+            data: {
+              type: "Material",
+              readableId: "BAR",
+              name: `Bar ${sourceRevision}`,
+              ...(itemPostingGroupId !== undefined
+                ? { itemPostingGroupId }
+                : {})
+            }
+          }
+        ]
+      });
+    const created = (
+      await importMasterDataBatch(company.service, batch("1", group.id))
+    ).unwrap();
+    if (created.status !== "applied")
+      throw new Error("Expected an imported material");
+    const postingGroup = () =>
+      db
+        .selectFrom("itemCost")
+        .select("itemPostingGroupId")
+        .where("companyId", "=", companyId)
+        .where("itemId", "=", created.createdIds[0]!)
+        .executeTakeFirstOrThrow();
+    expect(await postingGroup()).toEqual({ itemPostingGroupId: group.id });
+    expect(await importMasterDataBatch(company.service, batch("2"))).toBeOk();
+    expect(await postingGroup()).toEqual({ itemPostingGroupId: group.id });
+    expect(
+      await importMasterDataBatch(company.service, batch("3", null))
+    ).toBeOk();
+    expect(await postingGroup()).toEqual({ itemPostingGroupId: null });
+  });
+
   test("a mapped material needs Materials Edit even if the caller omits or changes its type and number", async ({
     company,
     as
@@ -1272,6 +1355,55 @@ describe("source-independent migration batch staging and safe replay", () => {
     expect(applied.unwrap()).toMatchObject({
       status: "applied",
       summary: { updateCount: 1 }
+    });
+    const visible = await company.db
+      .selectFrom("materials")
+      .select(["readableId", "name"])
+      .where("companyId", "=", company.companyId)
+      .execute();
+    expect(visible).toEqual([
+      { readableId: "RENUMBERED", name: "Changed bar stock" }
+    ]);
+    expect(
+      (await importMasterDataBatch(materials, batch())).unwrap().status
+    ).toBe("unchanged");
+  });
+
+  test("a material number shared by two revisions cannot move in a single-row revision", async ({
+    company
+  }) => {
+    const initial = baseBatch({
+      entityType: "item",
+      dryRun: false,
+      rows: ["1", "2"].map((revision) => ({
+        externalId: `bar-${revision}`,
+        data: {
+          type: "Material",
+          readableId: "BAR",
+          name: `Bar ${revision}`,
+          revision
+        }
+      }))
+    });
+    expect(await importMasterDataBatch(company.service, initial)).toBeOk();
+    const preview = (
+      await importMasterDataBatch(company.service, {
+        ...initial,
+        dryRun: true,
+        sourceRevision: "2",
+        updateOnNewRevision: true,
+        rows: [
+          {
+            externalId: "bar-1",
+            data: { readableId: "NEW", name: "Bar 1", revision: "1" }
+          }
+        ]
+      })
+    ).unwrap();
+    expect(preview).toMatchObject({
+      canCommit: false,
+      confirmationToken: null,
+      rows: [{ disposition: "error", code: "MigrationBatchInvalid" }]
     });
   });
 

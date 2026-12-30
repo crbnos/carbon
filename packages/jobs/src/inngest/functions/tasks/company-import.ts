@@ -142,7 +142,10 @@ export const companyImportFunction = inngest.createFunction(
 
       const catalog = await getCompanyTableCatalog(db);
       // Renamed tables move onto their current names before the gate sees them.
-      const backup = withMigrationMappingsOnly(applyTableRenames(catalog, raw));
+      const backup = withMigrationMappingsOnly(
+        applyTableRenames(catalog, raw),
+        companyId
+      );
       const compatibility = assertBackupImportable(catalog, backup);
       if (!compatibility.ok) {
         throw new Error(

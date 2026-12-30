@@ -111,7 +111,7 @@ export async function wipeAndLoad(
     onProgress
   } = opts;
 
-  const backup = withMigrationMappingsOnly(sourceBackup);
+  const backup = withMigrationMappingsOnly(sourceBackup, companyId);
   // Refuse if the schema would let a kept row dangle once we wipe (drift guard).
   const safe = assertWipeSafe(catalog);
   if (!safe.ok) {

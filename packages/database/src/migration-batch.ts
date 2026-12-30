@@ -13,6 +13,8 @@ export const MIGRATION_BATCH_MAX_BYTES = 1_048_576;
 
 export const MIGRATION_INTEGRATION_PREFIX = "migration:";
 export const MIGRATION_CHECKPOINT_ENTITY_TYPE = "migrationCheckpoint";
+export const CUTOVER_ACTIVATION_INTEGRATION = "migration:accounting-cutover";
+export const CUTOVER_ACTIVATION_ENTITY_TYPE = "accountingCutoverActivation";
 
 export const MIGRATION_MASTER_DATA_ENTITY_TYPES = [
   "dimension",
@@ -713,6 +715,21 @@ export function planMigrationBatchRows(args: {
     const existing = row.allowDuplicateExternalId
       ? liveMappings.find((m) => m.crosswalkKey === crosswalkKey)
       : liveMappings[0];
+    // A revision can claim another row's number just as a new record can.
+    // An exact replay makes no change to the existing record.
+    if (
+      row.naturalKeyConflict &&
+      existing?.payloadDigest !== row.payloadDigest
+    ) {
+      planned.push({
+        ...base,
+        disposition: "conflict",
+        entityId: row.naturalKeyConflict.existingEntityId,
+        code: "MigrationPayloadConflict",
+        reason: row.naturalKeyConflict.reason
+      });
+      continue;
+    }
     if (existing) {
       const mapped = { ...base, entityId: existing.entityId };
       // Source revisions can be opaque. A retired revision must never overwrite its successor.
@@ -747,17 +764,6 @@ export function planMigrationBatchRows(args: {
             : `Conflicting payload digest for externalId "${row.externalId}" at sourceRevision "${row.sourceRevision}".`
         });
       }
-      continue;
-    }
-
-    if (row.naturalKeyConflict) {
-      planned.push({
-        ...base,
-        disposition: "conflict",
-        entityId: row.naturalKeyConflict.existingEntityId,
-        code: "MigrationPayloadConflict",
-        reason: row.naturalKeyConflict.reason
-      });
       continue;
     }
 

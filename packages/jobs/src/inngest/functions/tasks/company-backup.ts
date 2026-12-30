@@ -7,7 +7,11 @@ import { Readable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
 import { createGunzip, createGzip } from "node:zlib";
 import type { KyselyDatabase } from "@carbon/database/client";
-import { parseMigrationIntegrationKey } from "@carbon/database/migration-batch";
+import {
+  CUTOVER_ACTIVATION_ENTITY_TYPE,
+  CUTOVER_ACTIVATION_INTEGRATION,
+  parseMigrationIntegrationKey
+} from "@carbon/database/migration-batch";
 import { getCompanyPrivateBucket } from "@carbon/files";
 import { getLogger } from "@carbon/logger";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -201,7 +205,8 @@ export type CompanyBackup = {
 
 /** Migration provenance follows the books. Never import live bank account links. */
 export function withMigrationMappingsOnly(
-  backup: CompanyBackup
+  backup: CompanyBackup,
+  targetCompanyId: string
 ): CompanyBackup {
   const mappings = backup.data.externalIntegrationMapping ?? [];
   const provenance = mappings.filter(
@@ -212,7 +217,11 @@ export function withMigrationMappingsOnly(
         BANK_FEED_MAPPING_TYPES.includes(row.entityType)
       ) &&
       typeof row.integration === "string" &&
-      parseMigrationIntegrationKey(row.integration)
+      (parseMigrationIntegrationKey(row.integration) ||
+        // An activation retry returns IDs and a request digest for the original company.
+        (targetCompanyId === backup.manifest.sourceCompanyId &&
+          row.integration === CUTOVER_ACTIVATION_INTEGRATION &&
+          row.entityType === CUTOVER_ACTIVATION_ENTITY_TYPE))
   );
   return {
     ...backup,

@@ -681,15 +681,15 @@ test("standalone manufacturing parallel close, controlled reopen, fiscal rollove
       credit: bal < 0 ? round(-bal) : 0
     }));
 
-  const activated = (
-    await enableAccountingCutover(s.ctx, {
-      cutoverDate: s.cutoverDate,
-      confirmation: s.companyName,
-      confirmationToken: clearingPreview.confirmationToken!,
-      preservePreCutoverLayers: true,
-      expectedTrialBalance
-    })
-  ).unwrap();
+  const activation = {
+    cutoverDate: s.cutoverDate,
+    confirmation: s.companyName,
+    confirmationToken: clearingPreview.confirmationToken!,
+    idempotencyKey: `activation-${s.prefix}`,
+    preservePreCutoverLayers: true,
+    expectedTrialBalance
+  };
+  const activated = (await enableAccountingCutover(s.ctx, activation)).unwrap();
   expect(activated.historicalPeriodsClosed).toBe(34);
   expect(activated.historicalJournalsPromoted).toBe(
     bundle.historicalJournals.length
@@ -1775,6 +1775,18 @@ test("standalone manufacturing parallel close, controlled reopen, fiscal rollove
   const backup = await readBackup(backupClient, s.companyId, backupName);
 
   await wipeAndLoad(db, catalog, backup, {
+    companyId: s.companyId,
+    userId: USER,
+    remap: false,
+    includeGroup: true,
+    targetGroupId: s.groupId
+  });
+  expect((await enableAccountingCutover(s.ctx, activation)).unwrap()).toEqual({
+    ...activated,
+    replayed: true
+  });
+
+  await wipeAndLoad(db, catalog, backup, {
     companyId: target.companyId,
     userId: USER,
     remap: true,
@@ -1784,6 +1796,13 @@ test("standalone manufacturing parallel close, controlled reopen, fiscal rollove
   });
 
   // Zero export scope violations in the restored target company
+  const foreignActivation = await db
+    .selectFrom("externalIntegrationMapping")
+    .select("id")
+    .where("companyId", "=", target.companyId)
+    .where("integration", "=", "migration:accounting-cutover")
+    .execute();
+  expect(foreignActivation).toEqual([]);
   const byName = new Map(catalog.tables.map((t) => [t.name, t]));
   const { violations } = await findExportScopeViolationsDetailed(
     db,
