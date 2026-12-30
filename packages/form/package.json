@@ -25,7 +25,7 @@
     "@types/lodash.get": "4.4.9",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
-    "jsdom": "26.1.0",
+    "jsdom": "31.3.0",
     "react": "catalog:",
     "react-dom": "catalog:",
     "sst": "catalog:",
