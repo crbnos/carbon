@@ -101,8 +101,8 @@ function write(
   orders: GeneratedPlannedOrder[],
   overrides: Partial<Parameters<typeof writePlannedOrderDiff>[1]> = {}
 ) {
-  return f.db.transaction().execute((trx) =>
-    writePlannedOrderDiff(trx, {
+  return f.db.transaction().execute(async (trx) => {
+    const { idByKey } = await writePlannedOrderDiff(trx, {
       companyId: f.companyId,
       userId: USER,
       locationIds: [f.locationId],
@@ -110,8 +110,9 @@ function write(
       heldPlannedOrderIds: [],
       updatedAt: "2291-01-01T00:00:00Z",
       ...overrides
-    })
-  );
+    });
+    return idByKey;
+  });
 }
 
 /** A company's planned orders by split: id, status, quantity, last writer. */

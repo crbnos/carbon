@@ -17,36 +17,43 @@ import {
   USER,
   seedBatch
 } from "@tests/helpers/company";
+import type { Db } from "@tests/helpers/database";
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
 import {
   disposeFixedAsset,
+  insertFixedAsset,
   registerFixedAsset
 } from "~/modules/accounting/accounting.server";
+
+async function addAssetClass(trx: Db, { prefix, companyId, account }: Company) {
+  const id = `${prefix}-class`;
+  await trx
+    .insertInto("fixedAssetClass")
+    .values({
+      id,
+      name: "Machinery",
+      assetAccountId: account("filler"),
+      accumulatedDepreciationAccountId: account("wip"),
+      depreciationExpenseAccountId: account("supplies"),
+      writeOffAccountId: account("supplies"),
+      writeDownAccountId: account("supplies"),
+      gainOnDisposalAccountId: account("supplies"),
+      lossOnDisposalAccountId: account("scrap"),
+      companyId,
+      createdBy: USER
+    })
+    .execute();
+  return id;
+}
 
 /** An asset of 1000 in a Machinery class: asset account `filler`,
  *  accumulated depreciation `wip`, loss on disposal `scrap`. */
 async function addAsset(company: Company, status: "Draft" | "Active") {
-  const { prefix, companyId, account } = company;
-  const fixedAssetClassId = `${prefix}-class`;
+  const { prefix, companyId } = company;
   const id = `${prefix}-asset`;
   await seedBatch(company, async (trx) => {
-    await trx
-      .insertInto("fixedAssetClass")
-      .values({
-        id: fixedAssetClassId,
-        name: "Machinery",
-        assetAccountId: account("filler"),
-        accumulatedDepreciationAccountId: account("wip"),
-        depreciationExpenseAccountId: account("supplies"),
-        writeOffAccountId: account("supplies"),
-        writeDownAccountId: account("supplies"),
-        gainOnDisposalAccountId: account("supplies"),
-        lossOnDisposalAccountId: account("scrap"),
-        companyId,
-        createdBy: USER
-      })
-      .execute();
+    const fixedAssetClassId = await addAssetClass(trx, company);
     await trx
       .insertInto("fixedAsset")
       .values({
@@ -90,6 +97,53 @@ const disposalsOf = async (company: Company) =>
     netBookValueAtDisposal: Number(row.netBookValueAtDisposal),
     gainLoss: Number(row.gainLoss)
   }));
+
+describe("creating a fixed asset", () => {
+  test.for([
+    { refused: "Active", draft: {} },
+    { refused: "Disposed", draft: { status: "Draft" } }
+  ])(
+    "refuses $refused and accepts a Draft retry",
+    async ({ refused, draft }, { as, company }) => {
+      const fixedAssetClassId = await seedBatch(company, (trx) =>
+        addAssetClass(trx, company)
+      );
+      const fixedAssetId = `${company.prefix}-FA-1`;
+      const input = {
+        fixedAssetId,
+        fixedAssetClassId,
+        name: "Press",
+        depreciationMethod: "Straight Line",
+        usefulLifeMonths: 60,
+        residualValuePercent: 10
+      };
+      const assets = () =>
+        company.db
+          .selectFrom("fixedAsset")
+          .select(["status", "acquisitionDate"])
+          .where("fixedAssetId", "=", fixedAssetId)
+          .where("companyId", "=", company.companyId)
+          .execute();
+
+      // Registering an asset owns the lifecycle transition and its journal.
+      const result = await insertFixedAsset(as.system(), {
+        ...input,
+        status: refused
+      });
+      expect(result).toBeRefused({
+        category: "validation",
+        message: expect.stringContaining("registerFixedAsset")
+      });
+      expect(await assets()).toEqual([]);
+
+      const retry = await insertFixedAsset(as.system(), { ...input, ...draft });
+      expect(retry).toBeOk(expect.objectContaining({ fixedAssetId }));
+      expect(await assets()).toEqual([
+        { status: "Draft", acquisitionDate: null }
+      ]);
+    }
+  );
+});
 
 describe("registering a fixed asset", () => {
   test("posts the acquisition against retained earnings and makes the asset Active", async ({
