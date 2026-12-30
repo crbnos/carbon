@@ -173,7 +173,6 @@ import {
 } from "@carbon/utils/status";
 import { searchFilter } from "@carbon/utils/supabase";
 import { taxableBase } from "@carbon/utils/tax";
-import { escapeHTMLChars } from "@carbon/utils/tiptap";
 import { parseDate } from "@internationalized/date";
 import {
   PostgrestError,
@@ -9396,7 +9395,7 @@ export async function supplierQuoteEmailContent(
   quoteId: string,
   url: string,
   message: string | undefined,
-  files: { html: string; text: string }
+  files: Awaited<ReturnType<typeof supplierFileEmailParts>>
 ) {
   const greeting = firstName ? `Hi ${firstName},` : "Hi,";
   const body = message ?? DEFAULT_SUPPLIER_QUOTE_MESSAGE;
@@ -9418,7 +9417,8 @@ export async function supplierQuoteEmailContent(
         message: body,
         url,
         signature,
-        fileLinksHtml: files.html
+        fileLinks: files.links,
+        missingFiles: files.missing
       })
     ),
     text: [
@@ -9446,11 +9446,7 @@ export async function supplierFileEmailParts(
   companyId: string,
   files: ItemSupplierFile[],
   documentBytes: number
-): Promise<{
-  attachments: { filename: string; path: string }[];
-  html: string;
-  text: string;
-}> {
+) {
   const unique = [
     ...new Map(
       files.map((file) => [`${file.bucket}/${file.path}`, file])
@@ -9472,23 +9468,10 @@ export async function supplierFileEmailParts(
   );
   const links = split.link;
 
-  const linksHtml = links.length
-    ? `<br><br>Files too large to attach (links valid for 7 days):<br>${links
-        .map(
-          (link) =>
-            `<a href="${escapeHTMLChars(link.url)}">${escapeHTMLChars(link.filename)}</a>`
-        )
-        .join("<br>")}`
-    : "";
   const linksText = links.length
     ? `\n\nFiles too large to attach (links valid for 7 days):\n${links
         .map((link) => `${link.filename}: ${link.url}`)
         .join("\n")}`
-    : "";
-  const missingHtml = missing.length
-    ? `<br><br>These files could not be included; reply to ask for them: ${missing
-        .map(escapeHTMLChars)
-        .join(", ")}`
     : "";
   const missingText = missing.length
     ? `\n\nThese files could not be included; reply to ask for them: ${missing.join(", ")}`
@@ -9499,7 +9482,8 @@ export async function supplierFileEmailParts(
       filename: file.filename,
       path: file.url
     })),
-    html: linksHtml + missingHtml,
+    links: links.map(({ filename, url }) => ({ filename, url })),
+    missing,
     text: linksText + missingText
   };
 }

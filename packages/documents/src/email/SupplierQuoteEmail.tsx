@@ -25,7 +25,8 @@ type Props = {
   message: string;
   url: string;
   signature: string;
-  fileLinksHtml?: string;
+  fileLinks?: { filename: string; url: string }[];
+  missingFiles?: string[];
 };
 
 export default function SupplierQuoteEmail({
@@ -35,7 +36,8 @@ export default function SupplierQuoteEmail({
   message,
   url,
   signature,
-  fileLinksHtml
+  fileLinks = [],
+  missingFiles = []
 }: Props) {
   const theme = getEmailThemeClasses();
   const light = getEmailInlineStyles("light");
@@ -87,8 +89,24 @@ export default function SupplierQuoteEmail({
             <Text>{greeting}</Text>
             {message && <Text>{lines(message)}</Text>}
             <Button href={url}>Review and submit quote</Button>
-            {fileLinksHtml && (
-              <div dangerouslySetInnerHTML={{ __html: fileLinksHtml }} />
+            {fileLinks.length > 0 && (
+              <Text>
+                Files too large to attach (links valid for 7 days):
+                {fileLinks.map((file) => (
+                  <span key={file.url}>
+                    <br />
+                    <Link className={theme.link} href={file.url}>
+                      {file.filename}
+                    </Link>
+                  </span>
+                ))}
+              </Text>
+            )}
+            {missingFiles.length > 0 && (
+              <Text>
+                These files could not be included; reply to ask for them:{" "}
+                {missingFiles.join(", ")}
+              </Text>
             )}
             <Text>{lines(signature)}</Text>
             <Text

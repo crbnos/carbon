@@ -16,7 +16,13 @@ it("keeps the supplier link and file links separate from the buyer's plain text"
       message: "Please quote by Friday.\r\n\r\n<em>Include shipping</em>",
       url,
       signature: "Thanks,\nSam Lee",
-      fileLinksHtml: '<a href="https://example.com/file">Drawing.pdf</a>'
+      fileLinks: [
+        {
+          filename: "<em>Drawing</em>.pdf",
+          url: "https://example.com/file?a=1&b=2"
+        }
+      ],
+      missingFiles: ["<b>Missing</b>.step"]
     })
   );
   expect(html).toContain("Acme Manufacturing");
@@ -27,6 +33,9 @@ it("keeps the supplier link and file links separate from the buyer's plain text"
   expect(html).toContain("&lt;em&gt;Include shipping&lt;/em&gt;");
   expect(html).toContain("Review and submit quote");
   expect(html.split(`href="${url}"`)).toHaveLength(3);
-  expect(html).toContain("Drawing.pdf");
+  expect(html).toContain('href="https://example.com/file?a=1&amp;b=2"');
+  expect(html).toContain("&lt;em&gt;Drawing&lt;/em&gt;.pdf");
+  expect(html).toContain("links valid for 7 days");
+  expect(html).toContain("&lt;b&gt;Missing&lt;/b&gt;.step");
   expect(html).toContain("Sam Lee");
 });
