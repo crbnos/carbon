@@ -95,7 +95,54 @@ describe("createAi", () => {
     );
     expect(result).toEqual({
       data: null,
-      error: { kind: "error", message: "401 Incorrect API key" }
+      error: {
+        kind: "error",
+        message: "401 Incorrect API key",
+        cause: new Error("401 Incorrect API key")
+      }
+    });
+  });
+
+  // TanStack ends a cancelled run without an error: a text call resolves with
+  // the text it had, a structured call fails with "produced no result".
+  const answersOnAbort = (answer: () => unknown) =>
+    chatMock.mockImplementation(
+      ((options: { abortController: AbortController }) =>
+        new Promise((resolve, reject) =>
+          options.abortController.signal.addEventListener("abort", () => {
+            try {
+              resolve(answer());
+            } catch (error) {
+              reject(error);
+            }
+          })
+        )) as never
+    );
+
+  it("fails with the timeout, not the partial text, when a text call runs out of time", async () => {
+    answersOnAbort(() => ({ text: "Shop fl", chunks: [] }));
+    const result = await createAi(withInstance).text("agentTitle", {
+      prompt: "Name this thread",
+      timeoutMs: 5
+    });
+    expect(result.data).toBeNull();
+    expect(result.error).toMatchObject({
+      kind: "error",
+      message: "AI call timed out after 5 ms"
+    });
+  });
+
+  it("fails with the timeout when a structured call runs out of time", async () => {
+    answersOnAbort(() => {
+      throw new Error("structured output finalization produced no result");
+    });
+    const result = await createAi(withInstance).structured(
+      "documentExtraction",
+      { schema, prompt: "Read the invoice.", timeoutMs: 5 }
+    );
+    expect(result.error).toMatchObject({
+      kind: "error",
+      message: "AI call timed out after 5 ms"
     });
   });
 

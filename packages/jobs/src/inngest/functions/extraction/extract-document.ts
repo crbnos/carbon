@@ -172,9 +172,9 @@ export const extractDocumentFunction = inngest.createFunction(
           }
         );
         if (aiError) {
-          throw new Error(
-            aiError.kind === "off" ? aiError.reason : aiError.message
-          );
+          throw aiError.kind === "off"
+            ? new Error(aiError.reason)
+            : new Error(aiError.message, { cause: aiError.cause });
         }
 
         // 7. Filter by confidence threshold

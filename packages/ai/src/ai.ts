@@ -22,7 +22,8 @@ import {
 } from "./resolve";
 import { aiMiddleware } from "./telemetry";
 
-export type AiCallError = { kind: "error"; message: string };
+/** `cause` is what the provider or the SDK threw, for a caller to rethrow. */
+export type AiCallError = { kind: "error"; message: string; cause: unknown };
 
 export type AiResult<T> =
   | { data: T; error: null }
@@ -145,12 +146,19 @@ export function createAi({ companyId, ...inputs }: CreateAiArgs): Ai {
     const resolved = model(feature, args.threadId);
     if (resolved.kind === "off") return { data: null, error: resolved };
 
+    const abortController = abortAfter(args.timeoutMs);
+    // TanStack ends a cancelled run without an error: `text` resolves with the
+    // text it had, `structured` fails with "produced no result". The timeout
+    // is the failure either way.
+    const timedOut = () =>
+      abortController?.signal.aborted ? abortController.signal.reason : null;
     try {
-      return {
-        data: await call(resolved, abortAfter(args.timeoutMs)),
-        error: null
-      };
-    } catch (error) {
+      const data = await call(resolved, abortController);
+      const timeout = timedOut();
+      if (timeout) throw timeout;
+      return { data, error: null };
+    } catch (caught) {
+      const error = timedOut() ?? caught;
       const message = errorMessage(error);
       getLogger("ai", feature).error(
         "AI call failed on {provider}:{model}: {message}",
@@ -164,7 +172,7 @@ export function createAi({ companyId, ...inputs }: CreateAiArgs): Ai {
           error
         }
       );
-      return { data: null, error: { kind: "error", message } };
+      return { data: null, error: { kind: "error", message, cause: error } };
     }
   }
 
