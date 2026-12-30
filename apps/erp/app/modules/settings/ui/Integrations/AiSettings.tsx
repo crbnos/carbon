@@ -31,7 +31,7 @@ import {
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import type { ReactNode } from "react";
+import { type ReactNode, useMemo } from "react";
 import { FormSwitch } from "./IntegrationForm";
 
 type ModelOption = { value: string; label: string; helper?: string };
@@ -367,14 +367,19 @@ function SlotRow({
   placeholder: string;
 }) {
   const { t, i18n } = useLingui();
-  const users = new Intl.ListFormat(i18n.locale, {
-    style: "long",
-    type: "conjunction"
-  }).format(
-    CONFIGURABLE_AI_FEATURES.filter(
+  // The drawer renders again on every keystroke; the list changes only with
+  // the locale. `i18n` keeps its identity when the locale changes.
+  const locale = i18n.locale;
+  const users = useMemo(() => {
+    const titles = CONFIGURABLE_AI_FEATURES.filter(
       (feature) => AI_FEATURES[feature].slot === slot
-    ).map((feature) => i18n._(FEATURE_COPY[feature].title))
-  );
+    ).map((feature) => i18n._(FEATURE_COPY[feature].title));
+    const list = new Intl.ListFormat(locale, {
+      style: "long",
+      type: "conjunction"
+    });
+    return list.format(titles);
+  }, [i18n, locale, slot]);
   const title = slot === "smart" ? t`Smart model` : t`Fast model`;
 
   return (
