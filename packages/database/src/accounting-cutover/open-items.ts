@@ -186,6 +186,63 @@ async function getSettlementsBeforeCutover(
   }));
 }
 
+// Aging excludes a voided invoice even when its reversal posts after the
+// opening date. The original payable must offset that later journal exactly.
+async function getPurchaseInvoicesVoidedFromCutover(
+  db: CutoverDb,
+  companyId: string,
+  cutoverDate: string
+): Promise<OpenDocumentRow[]> {
+  const rows = await db
+    .selectFrom("purchaseInvoice as i")
+    .innerJoin("journalLine as l", (join) =>
+      join
+        .onRef("l.companyId", "=", "i.companyId")
+        .onRef("l.documentId", "=", "i.id")
+    )
+    .innerJoin("journal as j", (join) =>
+      join
+        .onRef("j.companyId", "=", "l.companyId")
+        .onRef("j.id", "=", "l.journalId")
+    )
+    .select([
+      "i.id as documentId",
+      "i.invoiceId as documentNumber",
+      "i.supplierId as partyId",
+      "i.exchangeRate",
+      sql<number | null>`sum(l.amount) filter (
+        where j."postingDate" < ${cutoverDate} and l.description = 'Accounts Payable'
+      )`.as("original"),
+      sql<number | null>`sum(l.amount) filter (
+        where j."postingDate" >= ${cutoverDate} and l.description = 'VOID: Accounts Payable'
+      )`.as("reversal")
+    ])
+    .where("i.companyId", "=", companyId)
+    .where("i.status", "=", "Voided")
+    .where("i.postingDate", "<", cutoverDate)
+    .where("l.documentType", "=", "Invoice")
+    .where("j.sourceType", "=", "Purchase Invoice")
+    .where("j.status", "in", [...DOCUMENT_JOURNAL_STATUSES])
+    .groupBy(["i.companyId", "i.id"])
+    .having(sql<boolean>`bool_or(j."postingDate" >= ${cutoverDate})`)
+    .execute();
+
+  return rows.map(({ original, reversal, ...invoice }) => {
+    const amount = Number(original);
+    if (original == null || reversal == null || Number(reversal) !== -amount) {
+      throw new Error(
+        `Reconcile purchase invoice ${invoice.documentNumber} and its void before setting up accounting.`
+      );
+    }
+    return {
+      ...invoice,
+      documentType: "Invoice",
+      totalAmount: amount,
+      openInBase: amount
+    };
+  });
+}
+
 /**
  * Receivables and payables open at the cutover: one item per invoice and
  * memo `get_ar_open_by_customer` / `get_ap_open_by_supplier` report open on
@@ -200,7 +257,8 @@ async function getReceivableAndPayableItems(
   companyId: string,
   cutoverDate: string,
   defaults: AccountDefaults,
-  settlements: SettlementRow[]
+  settlements: SettlementRow[],
+  laterVoids: OpenDocumentRow[]
 ): Promise<DraftItem[]> {
   const asOf = dayBeforeCutover(cutoverDate);
   const [receivables, payables] = await Promise.all([
@@ -219,7 +277,8 @@ async function getReceivableAndPayableItems(
   const customerIds = receivables.rows
     .map((row) => row.partyId)
     .filter((id): id is string => Boolean(id));
-  const supplierIds = payables.rows
+  const payableRows = payables.rows.concat(laterVoids);
+  const supplierIds = payableRows
     .map((row) => row.partyId)
     .filter((id): id is string => Boolean(id));
   const [customers, suppliers] = await Promise.all([
@@ -332,7 +391,7 @@ async function getReceivableAndPayableItems(
     });
   };
   for (const row of receivables.rows) build(row, true);
-  for (const row of payables.rows) build(row, false);
+  for (const row of payableRows) build(row, false);
 
   if (mismatches.length > 0) {
     throw new Error(
@@ -676,7 +735,8 @@ async function getReceivedNotInvoicedItems(
   db: CutoverDb,
   companyId: string,
   cutoverDate: string,
-  defaults: AccountDefaults
+  defaults: AccountDefaults,
+  laterVoidIds: string[]
 ): Promise<DraftItem[]> {
   const grIrAccountId = defaults.goodsReceivedNotInvoicedAccount;
   const receiptLines = await db
@@ -761,7 +821,13 @@ async function getReceivedNotInvoicedItems(
       ])
       .where("line.companyId", "=", companyId)
       .where("line.purchaseOrderLineId", "in", purchaseOrderLineIds)
-      .where("invoice.status", "not in", ["Draft", "Pending", "Voided"])
+      .where("invoice.status", "not in", ["Draft", "Pending"])
+      .where((eb) =>
+        eb.or([
+          eb("invoice.status", "!=", "Voided"),
+          sql<boolean>`invoice.id = ANY(${laterVoidIds}::text[])`
+        ])
+      )
       .where("invoice.postingDate", "<", cutoverDate)
       .execute()
   ]);
@@ -794,6 +860,7 @@ async function getReceivedNotInvoicedItems(
           ])
           .where("line.companyId", "=", companyId)
           .where("line.documentId", "in", invoiceIds)
+          .where("journal.postingDate", "<", cutoverDate)
           .where("journal.status", "in", [...DOCUMENT_JOURNAL_STATUSES])
           .where(EXCLUDE_HISTORICAL_JOURNALS)
           .groupBy(["line.documentId", "line.documentLineReference"])
@@ -953,7 +1020,8 @@ async function getInvoicedNotReceivedItems(
   db: CutoverDb,
   companyId: string,
   cutoverDate: string,
-  defaults: AccountDefaults
+  defaults: AccountDefaults,
+  laterVoidIds: string[]
 ): Promise<DraftItem[]> {
   const grIrAccountId = defaults.goodsReceivedNotInvoicedAccount;
   const invoiceLines = await db
@@ -975,7 +1043,13 @@ async function getInvoicedNotReceivedItems(
     .where("line.companyId", "=", companyId)
     .where("line.purchaseOrderLineId", "is not", null)
     .where("line.invoiceLineType", "in", [...GR_IR_ACCRUING_LINE_TYPES])
-    .where("invoice.status", "not in", ["Draft", "Pending", "Voided"])
+    .where("invoice.status", "not in", ["Draft", "Pending"])
+    .where((eb) =>
+      eb.or([
+        eb("invoice.status", "!=", "Voided"),
+        sql<boolean>`invoice.id = ANY(${laterVoidIds}::text[])`
+      ])
+    )
     .where("invoice.postingDate", "<", cutoverDate)
     .execute();
   if (invoiceLines.length === 0) return [];
@@ -1045,6 +1119,7 @@ async function getInvoicedNotReceivedItems(
       )
       .where("line.amount", "<=", 0)
       .where("line.quantity", ">", 0)
+      .where("journal.postingDate", "<", cutoverDate)
       .where("journal.status", "in", [
         ...DOCUMENT_JOURNAL_STATUSES,
         "Superseded"
@@ -1784,23 +1859,36 @@ export async function openItemsFor(
   db: CutoverDb,
   { companyId, cutoverDate, company, defaults }: CutoverContext
 ): Promise<OpenItem[]> {
-  const settlements = await getSettlementsBeforeCutover(
-    db,
-    companyId,
-    cutoverDate
-  );
+  const [settlements, laterVoids] = await Promise.all([
+    getSettlementsBeforeCutover(db, companyId, cutoverDate),
+    getPurchaseInvoicesVoidedFromCutover(db, companyId, cutoverDate)
+  ]);
+  const laterVoidIds = laterVoids.map((invoice) => invoice.documentId);
   const groups = await Promise.all([
     getReceivableAndPayableItems(
       db,
       companyId,
       cutoverDate,
       defaults,
-      settlements
+      settlements,
+      laterVoids
     ),
     getReimbursementItems(db, companyId, cutoverDate, defaults, settlements),
     getUnappliedPaymentItems(db, companyId, cutoverDate, defaults, settlements),
-    getReceivedNotInvoicedItems(db, companyId, cutoverDate, defaults),
-    getInvoicedNotReceivedItems(db, companyId, cutoverDate, defaults),
+    getReceivedNotInvoicedItems(
+      db,
+      companyId,
+      cutoverDate,
+      defaults,
+      laterVoidIds
+    ),
+    getInvoicedNotReceivedItems(
+      db,
+      companyId,
+      cutoverDate,
+      defaults,
+      laterVoidIds
+    ),
     getWorkInProgressItems(db, companyId, cutoverDate, defaults),
     getDeferredRevenueItems(db, companyId, cutoverDate, defaults),
     getLeaseNetInvestmentItems(db, companyId, cutoverDate, defaults),

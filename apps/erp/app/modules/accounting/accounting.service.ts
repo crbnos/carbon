@@ -25721,63 +25721,75 @@ export async function resetAndRecostInventory(
         .orderBy("entryNumber")
         .orderBy("id")
         .execute(),
-    () =>
-      preservePreCutoverLayers
-        ? trx
-            .selectFrom("costLedger")
-            .select([
-              "id",
-              "itemId",
-              "projectId",
-              "appliesToCostLedgerId",
-              "externalDocumentId",
-              "documentType",
-              "quantity",
-              "cost",
-              "remainingQuantity",
-              sql<string>`"postingDate"::text`.as("postingDate"),
-              sql<string>`to_char("createdAt" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as(
-                "createdAt"
+    () => {
+      const adjustments = afterCutover
+        .where("adjustment", "=", true)
+        .where("appliesToCostLedgerId", "is not", null);
+      const replay = preservePreCutoverLayers
+        ? adjustments
+        : adjustments.where((eb) =>
+            eb.or([
+              eb(
+                "appliesToCostLedgerId",
+                "in",
+                afterCutover.select("id").where(isCostLayer)
               ),
-              "entryNumber"
+              eb.and([
+                eb("documentType", "=", "Purchase Invoice"),
+                eb("quantity", "=", 0),
+                eb("externalDocumentId", "is not", null)
+              ])
             ])
-            .where("companyId", "=", companyId)
-            .where("adjustment", "=", true)
-            .where("appliesToCostLedgerId", "is not", null)
-            .where("postingDate", ">=", cutoverDate)
-            .where("itemId", "in", layeredItems)
-            .orderBy("createdAt")
-            .orderBy("entryNumber")
-            .orderBy("id")
-            .execute()
-        : trx
-            .selectFrom("costLedger")
-            .select([
-              "id",
-              "itemId",
-              "projectId",
-              "appliesToCostLedgerId",
-              "externalDocumentId",
-              "documentType",
-              "quantity",
-              "cost",
-              "remainingQuantity",
-              sql<string>`"postingDate"::text`.as("postingDate"),
-              sql<string>`to_char("createdAt" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as(
-                "createdAt"
-              ),
-              "entryNumber"
-            ])
-            .where("companyId", "=", companyId)
-            .where(
-              "appliesToCostLedgerId",
-              "in",
-              afterCutover.select("id").where(isCostLayer)
+          );
+      return replay
+        .select([
+          "id",
+          "itemId",
+          "projectId",
+          "appliesToCostLedgerId",
+          "externalDocumentId",
+          "documentType",
+          "quantity",
+          "cost",
+          "nominalCost",
+          "remainingQuantity",
+          sql<string>`"postingDate"::text`.as("postingDate"),
+          sql<string>`to_char("createdAt" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as(
+            "createdAt"
+          ),
+          "entryNumber"
+        ])
+        .select((eb) =>
+          eb
+            .exists(
+              eb
+                .selectFrom("costLedger as original")
+                .innerJoin("costLedger as parent", (join) =>
+                  join
+                    .onRef("parent.id", "=", "original.appliesToCostLedgerId")
+                    .onRef("parent.companyId", "=", "original.companyId")
+                )
+                .select("original.id")
+                .whereRef("original.companyId", "=", "costLedger.companyId")
+                .whereRef("original.id", "=", "costLedger.externalDocumentId")
+                .whereRef("original.documentId", "=", "costLedger.documentId")
+                .whereRef("original.itemId", "=", "costLedger.itemId")
+                .whereRef("parent.id", "=", "costLedger.appliesToCostLedgerId")
+                .where("original.documentType", "=", "Purchase Invoice")
+                .where("original.adjustment", "=", true)
+                .where("original.quantity", ">", 0)
+                .where("original.remainingQuantity", "=", 0)
+                .where("original.postingDate", "<", cutoverDate)
+                .where("parent.postingDate", "<", cutoverDate)
+                .where("parent.remainingQuantity", "=", 0)
             )
-            .orderBy("createdAt")
-            .orderBy("entryNumber")
-            .orderBy("id")
-            .execute(),
+            .as("closesDepletedAdjustment")
+        )
+        .orderBy("createdAt")
+        .orderBy("entryNumber")
+        .orderBy("id")
+        .execute();
+    },
     // The serial units each document's outbound rows took out.
     () =>
       trx
@@ -26013,9 +26025,20 @@ export async function resetAndRecostInventory(
           parentLayerId: preservedOpeningKey(parentId),
           pool: poolKey(preservedParent.itemId, preservedParent.projectId)
         });
+      } else if (
+        reversedInvoiceAdjustmentId(child) &&
+        child.closesDepletedAdjustment &&
+        Number(child.cost) === 0 &&
+        Number(child.nominalCost) === 0 &&
+        Number(child.remainingQuantity) === 0
+      ) {
+        // The last unit shipped before opening. Only the void journal moves value.
+        continue;
       } else {
         throw new ValidationError({
-          message: `Post-cutover cost adjustment ${child.id} references pre-cutover layer ${parentId}, which has no surviving opening balance at the cutover date.`
+          message: preservePreCutoverLayers
+            ? `Post-cutover cost adjustment ${child.id} references pre-cutover layer ${parentId}, which has no surviving opening balance at the cutover date.`
+            : "Preserve the opening cost layers to apply a later purchase invoice void to the correct stock."
         });
       }
     }

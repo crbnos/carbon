@@ -917,10 +917,21 @@ export async function getInventoryReconciliationEligibility(
             "projectId",
             0::numeric AS units,
             quantity::numeric AS covered
-          FROM "costLedger"
+          FROM "costLedger" cl
           WHERE "companyId" = ${companyId}
             AND "documentType" = 'Job Receipt'
-            AND "itemLedgerType" = 'Output'
+            AND (
+              "itemLedgerType" = 'Output'
+              -- A restored zero-cost layer must identify the exact receipt.
+              OR ("itemLedgerType" = 'Positive Adjmt.' AND cost = 0 AND EXISTS (
+                SELECT 1 FROM "itemLedger" il
+                WHERE il."companyId" = cl."companyId" AND il.id = cl."externalDocumentId"
+                  AND il."documentId" = cl."documentId" AND il."itemId" = cl."itemId"
+                  AND il."projectId" IS NOT DISTINCT FROM cl."projectId"
+                  AND il."documentType" = 'Job Receipt' AND il.quantity = cl.quantity
+                  AND il."postingDate" = cl."postingDate"
+              ))
+            )
             AND "costLedgerType" = 'Direct Cost'
             AND NOT adjustment
             AND (${cutoverDate}::date IS NULL OR "postingDate" >= ${cutoverDate}::date)
@@ -20741,6 +20752,32 @@ export async function postReceipt(
             if (unheld) throw new ValidationError({ message: unheld });
           }
           await fixedAssetWrites.apply(trx, companyId);
+          // Lock the rate used by both the inventory layer and its journal.
+          // Keep the supplier cost on nominalCost, including freight or an
+          // earlier invoice accrual. Split into project stripes afterwards.
+          const standards = new Map(
+            (
+              await inChunks(
+                pluckUnique(costLedgerInserts, (row) => row.itemId).sort(),
+                (ids) =>
+                  trx
+                    .selectFrom("itemCost")
+                    .select(["itemId", "standardCost"])
+                    .where("companyId", "=", companyId)
+                    .where("itemId", "in", ids)
+                    .where("costingMethod", "=", "Standard")
+                    .orderBy("itemId")
+                    .forUpdate()
+                    .execute()
+              )
+            ).map((row) => [row.itemId, Number(row.standardCost)])
+          );
+          for (const row of costLedgerInserts) {
+            const standard = row.itemId ? standards.get(row.itemId) : undefined;
+            if (standard === undefined) continue;
+            row.nominalCost = row.cost;
+            row.cost = round(Number(row.quantity) * standard);
+          }
           // Grouped PO lines (Projects Phase 3): harden the line's pegs and
           // split its item ledger rows and cost layers into the returned
           // member stripes. The journal is unchanged: one inventory debit.
@@ -21117,6 +21154,41 @@ export async function postReceipt(
             })),
             fixedAssets: fixedAssetJournalLines
           });
+          // The invoice clears the full GR/IR pair by its PO line reference.
+          // Keep the standard variance separate, after the indexed pairs.
+          for (const [index, line] of receiptJournalLines.entries()) {
+            const standard = line.itemId
+              ? standards.get(line.itemId)
+              : undefined;
+            const debitIndex = debitLineIndexes[index];
+            if (
+              standard === undefined ||
+              debitIndex == null ||
+              !receiptLineCosts[index]!.createsLayers ||
+              line.quantity <= 0
+            )
+              continue;
+            const inventory = journalLines[debitIndex]!;
+            const variance = round(
+              Number(inventory.amount) - round(line.quantity * standard)
+            );
+            if (variance === 0) continue;
+            const adjustment = {
+              ...inventory,
+              documentLineReference: null,
+              journalLineReference: nanoid(),
+              quantity: 0
+            };
+            journalLines.push(
+              { ...adjustment, amount: credit("asset", variance) },
+              {
+                ...adjustment,
+                accountId: accountDefaults.data.purchaseVarianceAccount,
+                amount: debit("expense", variance),
+                description: "Purchase Price Variance"
+              }
+            );
+          }
           let receiptJournalId: string | null = null;
           let receiptJournalLineIds: string[] = [];
           if (journalLines.length > 0) {

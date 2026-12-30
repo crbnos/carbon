@@ -1028,11 +1028,8 @@ export async function saveOpeningTrialBalance(
 }
 
 /**
- * Of `invoiceIds`, the invoices Carbon settles on or after the cutover: a
- * payment or memo application that is not in effect the day before it (the
- * complement of `getSettlementsBeforeCutover`, Voided documents aside), or a
- * Paid status dated on or after it. Such an invoice was open at the cutover
- * by Carbon's own record, so it cannot be ignored.
+ * A later settlement or purchase invoice void needs the opening balance
+ * that its journal clears. These invoices cannot be ignored at cutover.
  */
 async function getInvoicesSettledFromCutover(
   db: CutoverDb,
@@ -1109,8 +1106,12 @@ async function getInvoicesSettledFromCutover(
       .select("id")
       .where("companyId", "=", companyId)
       .where("id", "in", invoiceIds)
-      .where("status", "=", "Paid")
-      .where("datePaid", ">=", cutoverDate)
+      .where((eb) =>
+        eb.or([
+          eb("status", "=", "Voided"),
+          eb.and([eb("status", "=", "Paid"), eb("datePaid", ">=", cutoverDate)])
+        ])
+      )
       .execute()
   ]);
   return new Set([

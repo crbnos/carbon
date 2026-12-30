@@ -27,7 +27,10 @@ import {
 } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
-import { postShipment } from "~/modules/inventory/inventory.service";
+import {
+  getInventoryReconciliationEligibility,
+  postShipment
+} from "~/modules/inventory/inventory.service";
 import {
   closeJob as closeJobOperation,
   completeJob as completeJobOperation,
@@ -771,6 +774,29 @@ test("a legacy zero-WIP receipt without an output layer can be completed after u
   expect(await outputCoverageGaps(f, f.periodEnd)).toMatchObject([
     { units: 5, covered: 3, gap: 2 }
   ]);
+  const order = await outsideProcessingOrder(f, {
+    thenInHouse: true,
+    unitPrice: 10
+  });
+  await receive(f, order.purchaseOrderId, 10);
+  (
+    await completeJobOperation(ctx, {
+      jobId: order.jobId,
+      locationId: f.locationId,
+      quantityComplete: 5,
+      completionMode: "partial"
+    })
+  ).unwrap();
+  expect((await glBalances(f)).fg).toBe(50);
+  expect(await itemValuation(f)).toEqual({ qty: 10, stock: 50 });
+  expect(
+    await getInventoryReconciliationEligibility(f.db, f.companyId, f.today)
+  ).toMatchObject({ allowed: true });
+  await shipUnits(f, { key: "legacy", itemId: f.assemblyId, qty: 5 });
+  expect(await glBalances(f)).toMatchObject({ fg: 50, cogs: 0 });
+  expect(await itemValuation(f)).toEqual({ qty: 5, stock: 50 });
+  await shipUnits(f, { key: "paid", itemId: f.assemblyId, qty: 5 });
+  expect(await glBalances(f)).toMatchObject({ fg: 0, cogs: 50 });
 });
 
 test("repeating-decimal partial receipts (1, 2, 3 of 3 on $100) carry rounding remainder to final receipt", async ({

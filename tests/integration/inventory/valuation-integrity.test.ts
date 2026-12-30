@@ -2826,6 +2826,62 @@ test.for([
   }
 );
 
+test("native Standard receipts carry the effective standard and clear actual GRNI", async ({
+  db
+}) => {
+  const f = await createUnbookedCompany(db);
+  const dates = historicalMonthsFor(f.today);
+  await db
+    .updateTable("itemCost")
+    .set({ costingMethod: "Standard", standardCost: 10, unitCost: 0 })
+    .where("companyId", "=", f.companyId)
+    .where("itemId", "=", f.partId)
+    .execute();
+  await db
+    .updateTable("accountDefault")
+    .set({ purchaseVarianceAccount: f.account("travel") })
+    .where("companyId", "=", f.companyId)
+    .execute();
+  await activateCleanAt(f, dates.p1Start);
+  const purchaseOrderLineId = await postedOnDate(f, dates.p1Early, () =>
+    receiveFiveParts(f, { id: "po", unitPrice: 12 })
+  );
+  expect(await valuationSumAsOf(db, f.companyId, null)).toEqual({
+    qty: 5,
+    total: 50
+  });
+  expect(await valuationSumAsOf(db, f.companyId, dates.p1End)).toEqual({
+    qty: 5,
+    total: 50
+  });
+  expect(await glBalance(f, "inventory")).toBe(50);
+  expect(await glBalance(f, "grni")).toBe(60);
+  expect(await glBalance(f, "travel")).toBe(10);
+  await postPurchaseInvoiceForOrderLine(f, {
+    id: "bill",
+    purchaseOrderId: `${f.prefix}-po`,
+    purchaseOrderLineId,
+    quantity: 5,
+    unitPrice: 12
+  });
+  expect(await glBalance(f, "grni")).toBe(0);
+  expect(await glBalance(f, "travel")).toBe(10);
+  await db
+    .updateTable("itemCost")
+    .set({ standardCost: 13 })
+    .where("companyId", "=", f.companyId)
+    .where("itemId", "=", f.partId)
+    .execute();
+  expect(await valuationSumAsOf(db, f.companyId, null)).toEqual({
+    qty: 5,
+    total: 65
+  });
+  expect(await valuationSumAsOf(db, f.companyId, dates.p1End)).toEqual({
+    qty: 5,
+    total: 50
+  });
+});
+
 test("M3 preserve-mode FIFO historical valuation reproduces every tier date across cutover, relief, and replacement", async ({
   db
 }) => {
@@ -3059,11 +3115,13 @@ async function receiveAndVoidPriceAdjustment(
   f: UnbookedCompany,
   {
     adjustmentDate,
+    voidDate,
     receiveOnCutover = false,
     issued = 0,
     invoicePrice = 12
   }: {
     adjustmentDate?: string;
+    voidDate?: string;
     receiveOnCutover?: boolean;
     issued?: number;
     invoicePrice?: number;
@@ -3096,7 +3154,7 @@ async function receiveAndVoidPriceAdjustment(
     );
   }
   unwrap(
-    await postedOnDate(f, adjustmentDate ?? dates.p2Start, () =>
+    await postedOnDate(f, voidDate ?? adjustmentDate ?? dates.p2Start, () =>
       invokePosting(
         handlesOf(f.ctx),
         "post-purchase-invoice",
@@ -3203,6 +3261,71 @@ test.for([
     });
   }
 );
+
+test.for([false, true])(
+  "a post-cutover void reverses the original payable once after the last unit shipped (preserve %s)",
+  async (preservePreCutoverLayers, { db }) => {
+    const f = await createUnbookedCompany(db);
+    await receiveAndVoidPriceAdjustment(f, {
+      adjustmentDate: f.beforeCutover,
+      voidDate: f.today,
+      issued: 5
+    });
+
+    const net = await prepareAndActivate(f, {
+      preservePreCutoverLayers,
+      inventoryDebit: 0,
+      grniCredit: 50,
+      retainedEarningsCredit: -50
+    });
+    expect(net.error?.message).toContain("Reconcile control accounts");
+
+    unwrap(
+      await prepareAndActivate(f, {
+        preservePreCutoverLayers,
+        inventoryDebit: 0,
+        payablesCredit: 60,
+        retainedEarningsCredit: -60
+      })
+    );
+    expect(await glBalance(f, "inventory")).toBe(0);
+    expect(await glBalance(f, "grni")).toBe(50);
+    expect(await glBalance(f, "payables")).toBe(0);
+    expect(await glBalance(f, "travel")).toBe(-10);
+  }
+);
+
+test("a later invoice void needs the original cost layer when units remain at cutover", async ({
+  db
+}) => {
+  const f = await createUnbookedCompany(db);
+  await receiveAndVoidPriceAdjustment(f, {
+    adjustmentDate: f.beforeCutover,
+    voidDate: f.today,
+    issued: 2
+  });
+  const opening = {
+    inventoryDebit: 36,
+    payablesCredit: 60,
+    retainedEarningsCredit: -24
+  };
+
+  const reset = await prepareAndActivate(f, {
+    ...opening,
+    preservePreCutoverLayers: false
+  });
+  expect(reset.error?.message).toContain("Preserve");
+  unwrap(
+    await prepareAndActivate(f, { ...opening, preservePreCutoverLayers: true })
+  );
+  expect(await glBalance(f, "inventory")).toBe(30);
+  expect(await glBalance(f, "grni")).toBe(50);
+  expect(await glBalance(f, "payables")).toBe(0);
+  expect(await glBalance(f, "travel")).toBe(-4);
+  await shipPartsQuantity(f, { key: "after", quantity: 3 });
+  expect(await glBalance(f, "cogs")).toBe(30);
+  expect(await glBalance(f, "inventory")).toBe(0);
+});
 
 test("resetting opening layers honors a later invoice void after an interim shipment", async ({
   db
@@ -3650,7 +3773,7 @@ test("M3 zero-quantity inventory accounts with residual GL balances remain visib
   });
 });
 
-test("M3 complete valuation and tie-out handle over 1,000 detail rows without PostgREST truncation", async ({
+test("M3 complete valuation and tie-out handle 4,200 items across five PostgREST pages", async ({
   db,
   client
 }) => {
@@ -3658,7 +3781,7 @@ test("M3 complete valuation and tie-out handle over 1,000 detail rows without Po
   const dates = historicalMonthsFor(f.today);
   await activateCleanAt(f, dates.p1Start);
 
-  const ROW_COUNT = 1050;
+  const ROW_COUNT = 4200;
   const itemIds = Array.from(
     { length: ROW_COUNT },
     (_, i) => `${f.prefix}-bulk-${String(i).padStart(4, "0")}`
@@ -3727,7 +3850,7 @@ test("M3 complete valuation and tie-out handle over 1,000 detail rows without Po
         .execute();
     }
 
-    // Balanced Posted GL journal for the 1,050 items (2 * $10 * 1,050 = $21,000).
+    // Each item adds two units at $10 to the posted inventory balance.
     const j = await trx
       .insertInto("journal")
       .values({
@@ -3751,7 +3874,7 @@ test("M3 complete valuation and tie-out handle over 1,000 detail rows without Po
           journalId: j.id,
           accountId: f.account("inventory"),
           description: "Bulk RM",
-          amount: 21000,
+          amount: ROW_COUNT * 20,
           journalLineReference: ref
         },
         {
@@ -3759,14 +3882,14 @@ test("M3 complete valuation and tie-out handle over 1,000 detail rows without Po
           journalId: j.id,
           accountId: f.account("grni"),
           description: "Bulk GRNI",
-          amount: -21000,
+          amount: -ROW_COUNT * 20,
           journalLineReference: ref
         }
       ])
       .execute();
 
     // Add later movement on today at $50/unit for the first 25 items to ensure
-    // historical valuation ignores today's cost changes across all 1,050 rows.
+    // historical valuation ignores today's cost changes.
     const laterSlice = itemIds.slice(0, 25);
     await trx
       .insertInto("itemLedger")
@@ -3806,8 +3929,7 @@ test("M3 complete valuation and tie-out handle over 1,000 detail rows without Po
   });
 
   // getInventoryValuation pages past PostgREST's 1,000-row cap via fetchAll.
-  // Spy on .range(from, to) to prove two pages ([0..999] and [1000..1999]) are
-  // fetched with no duplicates or dropped rows.
+  // Check each requested range as well as the final count and value.
   const rangesRequested: [number, number][] = [];
   const spiedClient = new Proxy(client, {
     get(target, prop, receiver) {
@@ -3830,10 +3952,12 @@ test("M3 complete valuation and tie-out handle over 1,000 detail rows without Po
     asOfDate: dates.p1Early
   });
   expect(fullDetail.error).toBeNull();
-  expect(rangesRequested).toEqual([
-    [0, 999],
-    [1000, 1999]
-  ]);
+  expect(rangesRequested).toEqual(
+    Array.from({ length: Math.ceil(ROW_COUNT / 1000) }, (_, i) => [
+      1000 * i,
+      1000 * (i + 1) - 1
+    ])
+  );
   expect(fullDetail.data).toHaveLength(ROW_COUNT);
   expect(new Set((fullDetail.data ?? []).map((r) => r.itemId)).size).toBe(
     ROW_COUNT
@@ -3841,7 +3965,7 @@ test("M3 complete valuation and tie-out handle over 1,000 detail rows without Po
   const detailTotal = round(
     (fullDetail.data ?? []).reduce((sum, r) => sum + Number(r.totalValue), 0)
   );
-  expect(detailTotal).toBe(21000);
+  expect(detailTotal).toBe(ROW_COUNT * 20);
 
   // getInventoryValuationTieOut aggregates completely inside Postgres, independent of
   // PostgREST's 1,000-row response cap.
@@ -3854,8 +3978,8 @@ test("M3 complete valuation and tie-out handle over 1,000 detail rows without Po
   expect(
     tieOut.data?.find((row) => row.accountId === f.account("inventory"))
   ).toMatchObject({
-    subledgerValue: 21000,
-    glBalance: 21000,
+    subledgerValue: ROW_COUNT * 20,
+    glBalance: ROW_COUNT * 20,
     variance: 0
   });
 });
