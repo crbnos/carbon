@@ -120,14 +120,18 @@ export async function action({ request, params }: ActionFunctionArgs) {
       mediaType: mediaType ?? "image/png"
     });
   if (error) {
-    // Off: the company's AI settings refuse it. Else the provider failed.
+    // Off: the company's AI settings refuse it. Else the provider failed:
+    // createAi logged its error, which is not for the browser.
     return error.kind === "off"
       ? data(
           { success: false as const, message: error.reason },
           { status: 409 }
         )
       : data(
-          { success: false as const, message: error.message },
+          {
+            success: false as const,
+            message: "The drawing could not be read. Try again."
+          },
           { status: 502 }
         );
   }

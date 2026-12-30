@@ -2,6 +2,7 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+import { createHash } from "node:crypto";
 import {
   type Ai,
   AI_MODEL_FIELDS,
@@ -12,6 +13,7 @@ import {
   instanceAiConfig,
   listProviderModels,
   type ModelRef,
+  type ProviderCredentials,
   parseModelRef
 } from "@carbon/ai";
 import type { Database } from "@carbon/database";
@@ -29,15 +31,16 @@ const MODEL_LIST_TTL_SECONDS = 60 * 60;
 const MODEL_LIST_TIMEOUT_MS = 3000;
 
 // When a company's choice cannot be read, its features are off: they never
-// fall back to the server's key behind the company's back.
-const UNREADABLE: CompanyAiConfig = {
+// fall back to the server's key behind the company's back. A new object per
+// call: no company shares another's `off` set.
+const unreadable = (): CompanyAiConfig => ({
   providers: {},
   smart: null,
   fast: null,
   pins: {},
   off: new Set(),
   ownProvidersOnly: true
-};
+});
 
 /**
  * The company's AI integration metadata with its Vault keys filled in, or
@@ -78,7 +81,7 @@ export async function getAi(
       (metadata) => (metadata ? parseAiSettings(metadata) : null),
       (error) => {
         logger.error("Could not read the AI integration", { companyId, error });
-        return UNREADABLE;
+        return unreadable();
       }
     ),
     companyHasFeature(companyId, { feature: "AI_AGENT" })
@@ -91,6 +94,54 @@ export async function getAi(
     controlled: CONTROLLED_ENVIRONMENT,
     gates: { AI_AGENT: agent }
   });
+}
+
+/**
+ * One provider's models, cached for an hour per account: a changed key or base
+ * URL lists its own account's models at once. A cache that fails is skipped.
+ */
+async function providerModels(
+  companyId: string,
+  creds: ProviderCredentials
+): Promise<string[]> {
+  const account = createHash("sha256")
+    .update(JSON.stringify(creds))
+    .digest("hex")
+    .slice(0, 16);
+  const key = `ai-models:${companyId}:${creds.provider}:${account}`;
+
+  const cached = await redis.get(key).catch((error: unknown) => {
+    logger.warning("Could not read the cached AI model list", {
+      companyId,
+      provider: creds.provider,
+      error
+    });
+    return null;
+  });
+  const parsed: unknown = cached ? JSON.parse(cached) : null;
+  if (
+    Array.isArray(parsed) &&
+    parsed.every((model) => typeof model === "string")
+  ) {
+    return parsed;
+  }
+
+  const models = await listProviderModels(
+    creds,
+    AbortSignal.timeout(MODEL_LIST_TIMEOUT_MS)
+  );
+  if (models.length > 0) {
+    await redis
+      .set(key, JSON.stringify(models), "EX", MODEL_LIST_TTL_SECONDS)
+      .catch((error: unknown) => {
+        logger.warning("Could not cache the AI model list", {
+          companyId,
+          provider: creds.provider,
+          error
+        });
+      });
+  }
+  return models;
 }
 
 /**
@@ -108,29 +159,10 @@ export async function listAiModelOptions(
 
   const { providers } = parseAiSettings(metadata);
   const lists = await Promise.all(
-    Object.values(providers).map(async (creds) => {
-      const key = `ai-models:${companyId}:${creds.provider}`;
-      const cached = await redis.get(key);
-      if (cached)
-        return {
-          provider: creds.provider,
-          models: JSON.parse(cached) as string[]
-        };
-
-      const models = await listProviderModels(
-        creds,
-        AbortSignal.timeout(MODEL_LIST_TIMEOUT_MS)
-      );
-      if (models.length > 0) {
-        await redis.set(
-          key,
-          JSON.stringify(models),
-          "EX",
-          MODEL_LIST_TTL_SECONDS
-        );
-      }
-      return { provider: creds.provider, models };
-    })
+    Object.values(providers).map(async (creds) => ({
+      provider: creds.provider,
+      models: await providerModels(companyId, creds)
+    }))
   );
 
   const refs = new Map<string, ModelRef>();

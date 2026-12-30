@@ -80,9 +80,11 @@ export const aiSettingsSchema = z
     const providerOn = (provider: AiProviderId) =>
       values[`${provider}Enabled`] === true;
 
-    for (const [provider, required] of Object.entries(REQUIRED_FIELDS)) {
+    for (const provider of AI_PROVIDERS) {
+      const required = REQUIRED_FIELDS[provider];
+      if (!required || !providerOn(provider)) continue;
       const [field, message] = required;
-      if (providerOn(provider as AiProviderId) && !values[field]) {
+      if (!values[field]) {
         ctx.addIssue({ code: "custom", path: [field], message });
       }
     }
