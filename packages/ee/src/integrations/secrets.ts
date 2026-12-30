@@ -27,6 +27,16 @@ import type { SupabaseClient } from "@supabase/supabase-js";
  * as non-secret leaks — keep this map exhaustive and reviewed.
  */
 export const SECRET_KEYS: Record<string, string[]> = {
+  // Every key is optional (see OPTIONAL_SECRET_INTEGRATIONS).
+  ai: [
+    "openaiApiKey",
+    "anthropicApiKey",
+    "geminiApiKey",
+    "bedrockApiKey",
+    "azureApiKey",
+    "openrouterApiKey",
+    "compatibleApiKey"
+  ],
   linear: ["apiKey", "webhookSigningSecret"],
   mount: ["clientSecret"],
   // slack: none — its token lives on integrationConnection (piece "slack").
@@ -69,6 +79,13 @@ export const SECRET_KEYS: Record<string, string[]> = {
   // (top-level). splitSecrets omits whichever is absent for the active provider.
   email: ["apiKey", "password"]
 };
+
+/**
+ * Integrations whose every secret is optional: an AI integration on a
+ * self-hosted server with no key saves none, so its row has no `secretRef`.
+ * Its reader checks each provider's key itself.
+ */
+export const OPTIONAL_SECRET_INTEGRATIONS = new Set(["ai"]);
 
 /**
  * Metadata key of the OPTIONAL inbound-webhook signing secret for integrations
@@ -262,6 +279,7 @@ export async function persistIntegrationSecrets(
  *   plaintext has been scrubbed, so a missing vault pointer is a broken state,
  *   never "return the secret-free metadata as if complete". (The transitional
  *   plaintext fallback was removed with the backfill-and-scrub migration.)
+ *   An integration in `OPTIONAL_SECRET_INTEGRATIONS` returns the metadata.
  *
  * Pass `secretRef` from the row when you have it to skip the extra lookup.
  */
@@ -292,7 +310,9 @@ export async function resolveIntegrationSecrets(
   }
 
   // Fail closed: a secret-bearing integration must carry a vault pointer.
+  // Where every secret is optional, no pointer means none was saved.
   if (!ref) {
+    if (OPTIONAL_SECRET_INTEGRATIONS.has(integrationId)) return base;
     throw new IntegrationSecretUnavailableError(companyId, integrationId);
   }
 

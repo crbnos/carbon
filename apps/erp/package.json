@@ -13,6 +13,7 @@
   "devDependencies": {
     "@base-ui-components/react": "1.0.0-rc.0",
     "@carbon/account": "workspace:*",
+    "@carbon/ai": "workspace:*",
     "@carbon/api": "workspace:*",
     "@carbon/auth": "workspace:*",
     "@carbon/config": "workspace:*",

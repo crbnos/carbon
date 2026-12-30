@@ -1,0 +1,151 @@
+// SPDX-License-Identifier: LicenseRef-Carbon-Commercial
+// Carbon Enterprise file, licensed only under the Carbon Commercial License
+// (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
+
+import {
+  type Ai,
+  AI_MODEL_FIELDS,
+  AI_PROVIDER_LABELS,
+  type CompanyAiConfig,
+  createAi,
+  formatModelRef,
+  instanceAiConfig,
+  listProviderModels,
+  type ModelRef,
+  parseModelRef
+} from "@carbon/ai";
+import type { Database } from "@carbon/database";
+import { CONTROLLED_ENVIRONMENT } from "@carbon/env";
+import { redis } from "@carbon/kv";
+import { getLogger } from "@carbon/logger";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { resolveIntegrationSecrets } from "../integrations/secrets";
+import { companyHasFeature } from "../plan.server";
+import { parseAiSettings } from "./settings";
+
+const logger = getLogger("ee", "ai");
+
+const MODEL_LIST_TTL_SECONDS = 60 * 60;
+const MODEL_LIST_TIMEOUT_MS = 3000;
+
+// When a company's choice cannot be read, its features are off: they never
+// fall back to the server's key behind the company's back.
+const UNREADABLE: CompanyAiConfig = {
+  providers: {},
+  smart: null,
+  fast: null,
+  pins: {},
+  off: new Set(),
+  ownProvidersOnly: true
+};
+
+/**
+ * The company's AI integration metadata with its Vault keys filled in, or
+ * `null` when it is not installed.
+ */
+async function readAiMetadata(
+  serviceClient: SupabaseClient<Database>,
+  companyId: string
+): Promise<Record<string, unknown> | null> {
+  const { data, error } = await serviceClient
+    .from("companyIntegration")
+    .select("metadata, secretRef, active")
+    .eq("companyId", companyId)
+    .eq("id", "ai")
+    .maybeSingle();
+  if (error) throw error;
+  if (!data?.active) return null;
+
+  return (await resolveIntegrationSecrets(
+    serviceClient,
+    companyId,
+    "ai",
+    data.metadata,
+    data.secretRef
+  )) as Record<string, unknown>;
+}
+
+/**
+ * The AI entry point for a company: its own providers from the AI
+ * integration, then this server's key. Requires a SERVICE-ROLE client.
+ */
+export async function getAi(
+  serviceClient: SupabaseClient<Database>,
+  companyId: string
+): Promise<Ai> {
+  const [company, agent] = await Promise.all([
+    readAiMetadata(serviceClient, companyId).then(
+      (metadata) => (metadata ? parseAiSettings(metadata) : null),
+      (error) => {
+        logger.error("Could not read the AI integration", { companyId, error });
+        return UNREADABLE;
+      }
+    ),
+    companyHasFeature(companyId, { feature: "AI_AGENT" })
+  ]);
+
+  return createAi({
+    companyId,
+    company,
+    instance: instanceAiConfig(),
+    controlled: CONTROLLED_ENVIRONMENT,
+    gates: { AI_AGENT: agent }
+  });
+}
+
+/**
+ * The model choices of the settings drawer: every model of each connected
+ * provider, as `provider:model`. Each provider's list is cached for an hour.
+ * The values already saved stay in the list, so a model a provider stopped
+ * listing still shows.
+ */
+export async function listAiModelOptions(
+  serviceClient: SupabaseClient<Database>,
+  companyId: string
+): Promise<Array<{ value: string; label: string }>> {
+  const metadata = await readAiMetadata(serviceClient, companyId);
+  if (!metadata) return [];
+
+  const { providers } = parseAiSettings(metadata);
+  const lists = await Promise.all(
+    Object.values(providers).map(async (creds) => {
+      const key = `ai-models:${companyId}:${creds.provider}`;
+      const cached = await redis.get(key);
+      if (cached)
+        return {
+          provider: creds.provider,
+          models: JSON.parse(cached) as string[]
+        };
+
+      const models = await listProviderModels(
+        creds,
+        AbortSignal.timeout(MODEL_LIST_TIMEOUT_MS)
+      );
+      if (models.length > 0) {
+        await redis.set(
+          key,
+          JSON.stringify(models),
+          "EX",
+          MODEL_LIST_TTL_SECONDS
+        );
+      }
+      return { provider: creds.provider, models };
+    })
+  );
+
+  const refs = new Map<string, ModelRef>();
+  for (const { provider, models } of lists) {
+    for (const model of models) {
+      refs.set(formatModelRef({ provider, model }), { provider, model });
+    }
+  }
+  for (const field of AI_MODEL_FIELDS) {
+    const saved = parseModelRef(String(metadata[field] ?? ""));
+    if (saved) refs.set(formatModelRef(saved), saved);
+  }
+
+  return [...refs].map(([value, ref]) => ({
+    value,
+    label: `${AI_PROVIDER_LABELS[ref.provider]} · ${ref.model}`
+  }));
+}

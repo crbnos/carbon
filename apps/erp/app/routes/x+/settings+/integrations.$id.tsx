@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { AI_MODEL_FIELDS } from "@carbon/ai/features";
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
@@ -12,6 +13,7 @@ import {
   effectiveComponents
 } from "@carbon/database/tax-components";
 import {
+  AiIntegration,
   integrations as availableIntegrations,
   Email,
   emailSettingsForm,
@@ -61,6 +63,7 @@ import {
   unmappedNoTaxCodeDirections,
   type XeroProvider
 } from "@carbon/ee/accounting";
+import { listAiModelOptions } from "@carbon/ee/ai.server";
 import {
   ensureOnshapeReleaseWebhook,
   getIntegrationServerHooks,
@@ -631,6 +634,19 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       getCarbonServiceRole(),
       companyId
     );
+  }
+
+  // The AI model pickers list the models of the providers the company turned
+  // on. A failed read still opens the page; a model can be typed instead.
+  if (integrationId === AiIntegration.id) {
+    const models = await listAiModelOptions(
+      getCarbonServiceRole(),
+      companyId
+    ).catch((error) => {
+      logger.error("Failed to list the AI models", { companyId, error });
+      return [];
+    });
+    for (const field of AI_MODEL_FIELDS) dynamicOptions[field] = models;
   }
 
   // A failed read still opens the page, with no Gmail accounts to pick.

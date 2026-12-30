@@ -3,6 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
+import { aiHealthcheck } from "./ai/hooks.server";
 import { emailHealthcheck } from "./email/hooks.server";
 import { revokeConnectionsForPiece } from "./integrations/connections";
 import {
@@ -110,6 +111,9 @@ const pieceHooks: Record<string, IntegrationServerHooks> = Object.fromEntries(
  */
 const serverHooks: Record<string, IntegrationServerHooks> = {
   ...pieceHooks,
+  ai: {
+    onHealthcheck: aiHealthcheck
+  },
   email: {
     onHealthcheck: emailHealthcheck
   },

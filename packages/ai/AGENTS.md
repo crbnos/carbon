@@ -23,6 +23,7 @@ cd packages/ai && pnpm exec vitest list
 - The server's own key: `readInstanceAiConfig` in `src/instance.ts`.
 - The call helpers: `createAi` and `getInstanceAi` in `src/ai.ts`.
 - The span attributes: `src/telemetry.ts`.
+- A company's settings: `getAi` in `@carbon/ee/ai.server`, which builds `CompanyAiConfig` from the AI integration (`parseAiSettings`).
 
 ## Domain terms
 
@@ -58,6 +59,7 @@ cd packages/ai && pnpm exec vitest list
 
 - @carbon/env — the instance key.
 - @carbon/logger — the tracer (`@carbon/logger/span`) and the logger.
+- @carbon/ee — the AI integration: `getAi` and `listAiModelOptions` read it, and `aiHealthcheck` proves each model it names.
 - apps/erp, @carbon/jobs, @carbon/ee — the call sites.
 
 ## Typecheck

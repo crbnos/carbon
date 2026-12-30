@@ -77,7 +77,7 @@ describe("resolveModel", () => {
     });
   });
 
-  it("is off when the slot names a provider that is switched off", () => {
+  it("is off when the slot names a provider that is not set up", () => {
     expect(
       resolveModel(
         "documentExtraction",
@@ -90,7 +90,7 @@ describe("resolveModel", () => {
       )
     ).toEqual({
       kind: "off",
-      reason: "anthropic is not turned on in AI settings"
+      reason: "Anthropic is not set up in AI settings"
     });
   });
 

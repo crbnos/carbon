@@ -77,6 +77,12 @@ export type IntegrationSetting = {
    * renders as cards, which cannot be deselected; a dropdown clears instead.
    */
   noneLabel?: string;
+  /**
+   * An 'options' field that also takes a typed value, for an id its list does
+   * not have (a model released after the list was cached, a named deployment).
+   * Always renders as a dropdown.
+   */
+  creatable?: boolean;
   /** Whether the field is required */
   required: boolean;
   /** Default value for the field */

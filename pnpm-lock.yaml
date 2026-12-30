@@ -735,6 +735,9 @@ importers:
       '@carbon/account':
         specifier: workspace:*
         version: link:../../packages/account
+      '@carbon/ai':
+        specifier: workspace:*
+        version: link:../../packages/ai
       '@carbon/api':
         specifier: workspace:*
         version: link:../../packages/api
@@ -2543,6 +2546,9 @@ importers:
       '@ai-sdk/openai':
         specifier: 'catalog:'
         version: 4.0.78(zod@4.6.6)
+      '@carbon/ai':
+        specifier: workspace:*
+        version: link:../ai
       '@carbon/api':
         specifier: workspace:*
         version: link:../api

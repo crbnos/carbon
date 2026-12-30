@@ -154,6 +154,13 @@ export const featureEnabledKey = (feature: AiFeature) =>
 export const featureModelKey = (feature: AiFeature) =>
   `${feature}Model` as const;
 
+/** The setting keys of the model fields: the slots, then one pin per feature. */
+export const AI_MODEL_FIELDS = [
+  "smartModel",
+  "fastModel",
+  ...CONFIGURABLE_AI_FEATURES.map(featureModelKey)
+];
+
 /** False only when the stored metadata switches the feature off. Missing means on. */
 export function isAiFeatureEnabled(
   metadata: Record<string, unknown> | null | undefined,

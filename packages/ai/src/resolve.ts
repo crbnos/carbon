@@ -4,6 +4,7 @@
 
 import {
   AI_FEATURES,
+  AI_PROVIDER_LABELS,
   AI_PROVIDERS,
   type AiCapability,
   type AiFeature,
@@ -19,7 +20,7 @@ import {
 
 /** A company's AI integration, read from its metadata and Vault secrets. */
 export type CompanyAiConfig = {
-  /** Only the providers whose switch is on. */
+  /** Only the providers whose switch is on and whose credentials are set. */
   providers: Partial<Record<AiProviderId, ProviderCredentials>>;
   smart: ModelRef | null;
   fast: ModelRef | null;
@@ -89,7 +90,9 @@ function pick(
     if (ref) {
       const creds = company.providers[ref.provider];
       if (!creds) {
-        return off(`${ref.provider} is not turned on in AI settings`);
+        return off(
+          `${AI_PROVIDER_LABELS[ref.provider]} is not set up in AI settings`
+        );
       }
       return { kind: "model", ref, creds, keySource: "company" };
     }

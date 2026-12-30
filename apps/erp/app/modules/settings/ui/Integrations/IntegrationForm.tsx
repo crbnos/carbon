@@ -18,6 +18,7 @@ import {
 } from "@carbon/ee";
 import {
   ChoiceCardGroup,
+  CreatableCombobox,
   Array as FormArray,
   Input,
   Number as NumberInput,
@@ -355,6 +356,8 @@ function SettingFieldInner({ setting }: { setting: IntegrationSetting }) {
       );
 
     case "options": {
+      if (setting.creatable) return <CreatableOptionsField setting={setting} />;
+
       const listOptions = setting.listOptions ?? [];
 
       // Small static enums render as Choice cards (the same affordance as
@@ -405,6 +408,40 @@ function SettingFieldInner({ setting }: { setting: IntegrationSetting }) {
     default:
       return null;
   }
+}
+
+/**
+ * A dropdown that also takes a typed value. The current value is always an
+ * option, so a stored or typed id the list does not have still shows.
+ */
+function CreatableOptionsField({ setting }: { setting: IntegrationSetting }) {
+  const [value, setValue] = useControlField<string>(setting.name);
+  const listOptions = (setting.listOptions ?? []).map(normalizeOption);
+  const current = value == null ? "" : String(value);
+  const options = [
+    ...listOptions,
+    ...(current && !listOptions.some((option) => option.value === current)
+      ? [{ value: current, label: current }]
+      : [])
+  ].map((option) => ({ value: option.value, label: option.label }));
+
+  return (
+    <div className="w-full">
+      <CreatableCombobox
+        name={setting.name}
+        label={setting.label}
+        options={options}
+        value={current}
+        isOptional={!setting.required}
+        onCreateOption={(input) => setValue(input.trim())}
+      />
+      {setting.description && (
+        <p className="text-xs text-muted-foreground mt-1">
+          {setting.description}
+        </p>
+      )}
+    </div>
+  );
 }
 
 /**
