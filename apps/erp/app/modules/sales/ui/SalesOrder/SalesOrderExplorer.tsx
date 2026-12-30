@@ -32,7 +32,7 @@ import { getTestId } from "@carbon/testing";
 import { formatDate } from "@carbon/utils/date";
 import { SCALE_FORMAT } from "@carbon/utils/format";
 import { distinctItemText, getItemReadableId } from "@carbon/utils/items";
-import { Trans, useLingui } from "@lingui/react/macro";
+import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useLocale, useNumberFormatter } from "@react-aria/i18n";
 import { Suspense, useMemo, useState } from "react";
 import {
@@ -44,6 +44,7 @@ import {
   LuChevronRight,
   LuCirclePlus,
   LuEllipsisVertical,
+  LuHammer,
   LuSearch,
   LuSettings2,
   LuTrash,
@@ -202,6 +203,17 @@ export default function SalesOrderExplorer() {
     null,
     orderId
   );
+  // Schedules folded away by the user; every schedule starts open.
+  const [collapsedSchedules, setCollapsedSchedules] = useState<
+    ReadonlySet<string>
+  >(() => new Set());
+  const toggleSchedule = (scheduleId: string) =>
+    setCollapsedSchedules((current) => {
+      const next = new Set(current);
+      if (next.has(scheduleId)) next.delete(scheduleId);
+      else next.add(scheduleId);
+      return next;
+    });
   const lineIdsWithJobs = useMemo(
     () =>
       new Set(
@@ -358,25 +370,26 @@ export default function SalesOrderExplorer() {
                     <DeliveryScheduleHeader
                       schedule={schedulesById.get(entry.scheduleId)}
                       lines={entry.lines}
+                      isExpanded={!collapsedSchedules.has(entry.scheduleId)}
+                      onToggle={() => toggleSchedule(entry.scheduleId)}
                     />
-                    {/* The rule on the left ties the deliveries to their header. */}
-                    <VStack
-                      spacing={0}
-                      className="w-full border-l-2 border-muted-foreground/30"
-                    >
-                      {entry.lines.map((line, index) => (
-                        <SalesOrderLineItem
+                    {!collapsedSchedules.has(entry.scheduleId) &&
+                      entry.lines.map((line, index) => (
+                        <DeliveryBranch
                           key={line.id}
-                          line={line}
-                          hasJob={lineIdsWithJobs.has(line.id!)}
-                          delivery={{
-                            number: index + 1,
-                            count: entry.lines.length
-                          }}
-                          {...lineItemProps}
-                        />
+                          isLast={index === entry.lines.length - 1}
+                        >
+                          <SalesOrderLineItem
+                            line={line}
+                            hasJob={lineIdsWithJobs.has(line.id!)}
+                            delivery={{
+                              number: index + 1,
+                              count: entry.lines.length
+                            }}
+                            {...lineItemProps}
+                          />
+                        </DeliveryBranch>
                       ))}
-                    </VStack>
                   </VStack>
                 )
               )
@@ -477,13 +490,20 @@ export default function SalesOrderExplorer() {
   );
 }
 
-/** The summary row above the deliveries of a schedule. */
+/**
+ * The parent row of a schedule's deliveries. Clicking it folds them away.
+ * The calendar icon sits on the axis the branch lines below hang from.
+ */
 function DeliveryScheduleHeader({
   schedule,
-  lines
+  lines,
+  isExpanded,
+  onToggle
 }: {
   schedule: SalesOrderDeliverySchedule | undefined;
   lines: SalesOrderLine[];
+  isExpanded: boolean;
+  onToggle: () => void;
 }) {
   const { locale } = useLocale();
   const [items] = useItems();
@@ -507,19 +527,38 @@ function DeliveryScheduleHeader({
   const remainingText = quantityFormatter.format(
     total > shipped ? total - shipped : 0
   );
+  const count = lines.length;
 
   return (
-    <HStack
-      spacing={2}
-      className="w-full border-b bg-muted/40 px-3 py-2 text-xs text-muted-foreground"
+    <button
+      type="button"
+      aria-expanded={isExpanded}
+      onClick={onToggle}
+      className={cn(
+        "relative flex w-full items-start gap-2 bg-muted/40 px-3 py-2 text-left text-xs text-muted-foreground hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+        !isExpanded && "border-b"
+      )}
     >
-      <LuCalendarRange className="size-4 shrink-0" aria-hidden />
-      <VStack spacing={0} className="min-w-0">
+      <LuCalendarRange
+        className="relative z-10 mt-0.5 size-4 shrink-0 text-foreground"
+        aria-hidden
+      />
+      {/* The trunk the deliveries branch from. */}
+      {isExpanded && (
+        <span
+          aria-hidden
+          className="absolute bottom-0 left-5 top-6 border-l border-muted-foreground/40"
+        />
+      )}
+      <VStack spacing={0} className="min-w-0 flex-1">
         <span className="font-medium text-foreground line-clamp-1">
           {itemName} · {frequency}
         </span>
-        <span className="tabular-nums line-clamp-1">
-          {firstDate} – {lastDate}
+        <span className="tabular-nums">
+          {firstDate} – {lastDate} ·{" "}
+          <span className="whitespace-nowrap">
+            <Plural value={count} one="# delivery" other="# deliveries" />
+          </span>
         </span>
         <span className="tabular-nums">
           <Trans>
@@ -528,7 +567,43 @@ function DeliveryScheduleHeader({
           </Trans>
         </span>
       </VStack>
-    </HStack>
+      {isExpanded ? (
+        <LuChevronDown className="mt-0.5 size-4 shrink-0" aria-hidden />
+      ) : (
+        <LuChevronRight className="mt-0.5 size-4 shrink-0" aria-hidden />
+      )}
+    </button>
+  );
+}
+
+/**
+ * One delivery hung from its schedule's trunk: the trunk runs on past every
+ * delivery but the last, which ends it in an elbow. The elbow points at the
+ * delivery's date, a fixed height on desktop and phone alike, so opening a
+ * row's details below it does not move it.
+ */
+function DeliveryBranch({
+  isLast,
+  children
+}: {
+  isLast: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="relative w-full pl-8">
+      <span
+        aria-hidden
+        className={cn(
+          "absolute left-5 top-0 border-l border-muted-foreground/40",
+          isLast ? "h-[21px]" : "bottom-0"
+        )}
+      />
+      <span
+        aria-hidden
+        className="absolute left-5 top-[21px] w-3 border-t border-muted-foreground/40"
+      />
+      {children}
+    </div>
   );
 }
 
@@ -652,6 +727,7 @@ function SalesOrderLineItem({
   const searchDisclosure = useDisclosure();
   const { t } = useLingui();
   const { locale } = useLocale();
+  const quantityFormatter = useNumberFormatter(SCALE_FORMAT);
 
   useMount(() => {
     if (lineId === line.id) {
@@ -662,10 +738,14 @@ function SalesOrderLineItem({
   const isSelected =
     location.pathname === path.to.salesOrderLine(orderId, line.id!);
 
-  const lineName =
+  const itemName =
     line.salesOrderLineType === "Fixed Asset"
       ? (line as any).assetReadableId || t`Fixed Asset`
       : getItemReadableId(items, line.itemId);
+  // Deliveries share an item; their buttons are told apart by date.
+  const lineName = delivery
+    ? `${itemName} ${formatDate(line.promisedDate, undefined, locale)}`
+    : itemName;
 
   // A hint only: the server refuses a shipped line, one with a job, and one
   // already in a schedule.
@@ -678,6 +758,10 @@ function SalesOrderLineItem({
     permissions.has(Permissions.Sales.SalesOrders.Create);
   const deliveryNumber = delivery?.number ?? 0;
   const deliveryCount = delivery?.count ?? 0;
+  const shippedQuantity = line.quantitySent ?? 0;
+  const quantityText = quantityFormatter.format(line.saleQuantity ?? 0);
+  const shippedText = quantityFormatter.format(shippedQuantity);
+  const unitText = line.unitOfMeasureCode ?? "";
 
   const secondaryText =
     line.salesOrderLineType === "Fixed Asset"
@@ -699,38 +783,71 @@ function SalesOrderLineItem({
           to={path.to.salesOrderLine(orderId, line.id!)}
           className="flex min-w-0 flex-grow outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
         >
-          <HStack spacing={2} className="flex-grow min-w-0 pr-10">
-            <ItemThumbnail
-              thumbnailPath={line.thumbnailPath}
-              type="Part" // TODO
-            />
-
-            <VStack spacing={0} className="min-w-0 [&>*]:max-w-full">
+          {delivery ? (
+            // The item is named on the schedule above: a delivery leads with
+            // what tells it from its siblings, its date and quantity.
+            <VStack
+              spacing={0}
+              className="min-h-11 min-w-0 justify-center pr-16 [&>*]:max-w-full"
+            >
               <HStack spacing={1} className="min-w-0">
-                <span className="font-semibold line-clamp-1">
-                  {line.salesOrderLineType === "Fixed Asset"
-                    ? (line as any).assetReadableId || "Fixed Asset"
-                    : getSalesOrderLinePartNumber(line)}
+                <span className="font-semibold tabular-nums line-clamp-1">
+                  {formatDate(line.promisedDate, undefined, locale)}
                 </span>
                 <DeliveryDateFlag line={line} />
+                {hasJob && (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span className="relative z-10 shrink-0 text-muted-foreground">
+                        <LuHammer
+                          className="h-3.5 w-3.5"
+                          aria-label={t`On a job`}
+                        />
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      {t`A job builds this delivery. A reschedule keeps it.`}
+                    </TooltipContent>
+                  </Tooltip>
+                )}
               </HStack>
-              {secondaryText && (
-                <span className="text-muted-foreground text-xs truncate line-clamp-1">
-                  {secondaryText}
-                </span>
-              )}
-              {delivery && (
-                // The date first: a narrow explorer cuts the end off.
-                <span className="text-muted-foreground text-xs tabular-nums line-clamp-1">
-                  {line.promisedDate &&
-                    `${formatDate(line.promisedDate, undefined, locale)} · `}
-                  <Trans>
-                    Delivery {deliveryNumber} of {deliveryCount}
-                  </Trans>
-                </span>
-              )}
+              <span className="text-muted-foreground text-xs tabular-nums line-clamp-1">
+                <Trans>
+                  Delivery {deliveryNumber} of {deliveryCount} · {quantityText}{" "}
+                  {unitText}
+                </Trans>
+                {shippedQuantity > 0 && (
+                  <>
+                    {" · "}
+                    <Trans>{shippedText} shipped</Trans>
+                  </>
+                )}
+              </span>
             </VStack>
-          </HStack>
+          ) : (
+            <HStack spacing={2} className="flex-grow min-w-0 pr-10">
+              <ItemThumbnail
+                thumbnailPath={line.thumbnailPath}
+                type="Part" // TODO
+              />
+
+              <VStack spacing={0} className="min-w-0 [&>*]:max-w-full">
+                <HStack spacing={1} className="min-w-0">
+                  <span className="font-semibold line-clamp-1">
+                    {line.salesOrderLineType === "Fixed Asset"
+                      ? (line as any).assetReadableId || "Fixed Asset"
+                      : getSalesOrderLinePartNumber(line)}
+                  </span>
+                  <DeliveryDateFlag line={line} />
+                </HStack>
+                {secondaryText && (
+                  <span className="text-muted-foreground text-xs truncate line-clamp-1">
+                    {secondaryText}
+                  </span>
+                )}
+              </VStack>
+            </HStack>
+          )}
         </PrefetchLink>
         <div className="absolute right-2 z-10">
           <HStack spacing={1}>
