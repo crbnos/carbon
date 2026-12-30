@@ -57,6 +57,7 @@ import {
   resolveMemoJournalPartyFromClient,
   resolvePostingSyncSettings,
   resolveSyncConfig,
+  supportsDailyJournalSummaries,
   SYNC_OPERATION_STALE_IN_FLIGHT_MS,
   type SyncContext,
   SyncFactory,
@@ -591,7 +592,7 @@ export function applyEffectivePostingState(
   integrationId?: string
 ): EffectivePostingState {
   const applied = applyLedgerDelegation({
-    settings: resolvePostingSyncSettings(integrationMetadata),
+    settings: resolvePostingSyncSettings(integrationMetadata, integrationId),
     syncConfig: resolveSyncConfig(integrationMetadata),
     topology,
     integrationId
@@ -1083,8 +1084,11 @@ export async function drainSyncOperations(args: {
   }
 
   const postingSyncSettings = resolvePostingSyncSettings(
-    args.integrationMetadata
+    args.integrationMetadata,
+    args.integration
   );
+  // Also drain journals stamped by an older unsupported daily setting.
+  const holdDaily = supportsDailyJournalSummaries(args.integration);
   // Two hold mechanisms for the consolidation cron's work:
   // - transitional: pure-daily configs (v2 shims) hold ALL journal ops by
   //   entity type — covers legacy Pending rows with no granularity stamp;
@@ -1106,7 +1110,7 @@ export async function drainSyncOperations(args: {
           }
         : excludeEntityTypes
           ? { excludeEntityTypes }
-          : { holdDailySummaryJournalEntries: true })
+          : { holdDailySummaryJournalEntries: holdDaily })
     });
 
     if (claimed.error) {

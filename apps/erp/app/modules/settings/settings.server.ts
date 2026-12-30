@@ -56,6 +56,7 @@ import {
   POSTING_SYNC_SETTINGS_SOURCES,
   resolvePostingSyncSettings,
   suggestAccountMatchesWithAI,
+  supportsDailyJournalSummaries,
   upsertAccountMappings,
   upsertDimensionValueMapping,
   upsertTaxCodeMappings,
@@ -3958,12 +3959,12 @@ export const setIntegrationSyncEnabled = defineServiceFn({
  * @remarks
  * Manual, Opening Balance and Historical journals never sync. For eligible
  * journals, `sourceTypeConfigs` accepts "<source type>|individual" or
- * "<source type>|daily-summary". Append "|on" or "|off" to change an
+ * "<source type>|daily-summary" (Xero only). Append "|on" or "|off" to change an
  * opt-in journal's state. Otherwise it keeps its stored state. Unlisted
  * types use their default granularity. Receivables, payables, credit memos and supplier credits each go
  * as documents, as journals or not at all. A posting into a locked provider
  * period is parked or redated. Send null for `lockDate` to clear the
- * provider's lock date, or omit it to keep the stored date.
+ * manual lock date, or omit it to keep the stored date. Provider locks still apply.
  * Keys this form does not own (the weekly reconciliation's) are kept.
  *
  * @mcp
@@ -3990,7 +3991,11 @@ export const updatePostingSync = defineServiceFn({
         message: "Failed to load integration settings"
       });
     }
-    const current = resolvePostingSyncSettings(existing.metadata);
+    const current = resolvePostingSyncSettings(
+      existing.metadata,
+      input.integrationId
+    );
+    const allowDaily = supportsDailyJournalSummaries(input.integrationId);
     const sent = new Map(
       input.sourceTypeConfigs.map((config) => {
         const [sourceType, granularity, state] = config.split("|");
@@ -4008,6 +4013,12 @@ export const updatePostingSync = defineServiceFn({
       const policy = POSTING_POLICY[sourceType];
       if (policy.representation !== "journal") continue;
       const config = sent.get(sourceType);
+      if (!allowDaily && config?.granularity === "daily-summary") {
+        return new RuleError({
+          message:
+            "Only Xero supports daily journal summaries. Select individual journals."
+        });
+      }
       if (policy.defaultEnabled && config?.state) {
         return new RuleError({
           message: `${sourceType} cannot be turned on or off`

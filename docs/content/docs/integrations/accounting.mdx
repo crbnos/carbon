@@ -78,9 +78,10 @@ An accounting integration has these tabs beyond the basic connection settings. *
 The **Posting Sync** tab controls three things:
 
 <FieldTable>
-  <Field name="Source types">Use the switch beside a journal type to turn sync on or off. Optional types start off. Other eligible types show **Always on**. Manual, opening balance and historical journals never sync. **Daily summary** groups a day's journals of one type into one provider entry.</Field>
+  <Field name="Source types">Use the switch beside a journal type to turn sync on or off. Optional types start off. Other eligible types show **Always on**. Manual, opening balance and historical journals never sync. Only Xero supports **Daily summary**. It combines journals with the same source type and posting date into one entry. Carbon sends journals individually to other providers.</Field>
   <Field name="AR / AP representation">How receivables and payables reach the ledger. Each is either **Documents** (push the invoice or bill itself) or **Off — handled outside the sync**.</Field>
-  <Field name="Books lock date">A manual date before which Carbon will not push new entries, so a closed period stays closed. Clear the date and save to remove the lock.</Field>
+  <Field name="Books lock date (manual)">Carbon uses the later of the manual date and any lock date the provider reports. The lock includes that day. Clear the date and save to remove only the manual lock.</Field>
+  <Field name="Period lock policy">For a journal dated on or before the lock date, **Park as error** holds it with a warning. **Re-date to first open day** sends it with the next day's date and keeps the original date in the narration.</Field>
 </FieldTable>
 
 ### Tax rates

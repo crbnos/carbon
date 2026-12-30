@@ -53,6 +53,7 @@ import {
   type RilletProvider,
   resolveDimensionValueLabels,
   resolvePostingSyncSettings,
+  supportsDailyJournalSummaries,
   type SyncOperation,
   type SyncOperationStatus,
   SyncOperationStatusSchema,
@@ -1050,7 +1051,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     : null;
 
   const resolvedPostingSettings = isAccountingInstalled
-    ? resolvePostingSyncSettings(metadata)
+    ? resolvePostingSyncSettings(metadata, integrationId)
     : null;
 
   /**
@@ -1094,6 +1095,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     0;
   const postingSync = resolvedPostingSettings
     ? {
+        allowDaily: supportsDailyJournalSummaries(integrationId),
         delegatedFamilies,
         settings: {
           families: resolvedPostingSettings.families,
@@ -1876,6 +1878,7 @@ export default function IntegrationRoute() {
       content: (tabBar) => (
         <PostingSyncSettings
           tabs={tabBar}
+          allowDaily={postingSync.allowDaily}
           settings={postingSync.settings}
           policy={postingSync.policy}
           mappingReadiness={postingSync.mappingReadiness}

@@ -753,6 +753,27 @@ describe("runJournalEntryPreflight", () => {
 });
 
 describe("resolvePostingSyncSettings", () => {
+  it.each(["quickbooks", "rillet"])(
+    "uses individual journals for legacy and per-source daily settings on %s",
+    (integrationId) => {
+      for (const postingSync of [
+        { consolidation: "daily" },
+        {
+          sourceTypes: {
+            Lease: { enabled: true, granularity: "daily-summary" }
+          }
+        }
+      ]) {
+        const resolved = resolvePostingSyncSettings(
+          { settings: { postingSync } },
+          integrationId
+        );
+        expect(resolved.consolidation).toBe("individual");
+        expect(resolved.sourceTypes.Lease.granularity).toBe("individual");
+      }
+    }
+  );
+
   // Memo families are opt-in; invoices and bills sync as documents.
   it("defaults ar/ap to documents mode and the memo families to none", () => {
     expect(DEFAULT_POSTING_SYNC_SETTINGS.families).toEqual({

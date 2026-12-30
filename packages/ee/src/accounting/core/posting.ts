@@ -14,7 +14,8 @@ import {
   POSTING_POLICY,
   type PostingDecisionReasonCode,
   type PostingGranularity,
-  PostingSyncSettingsSchema
+  PostingSyncSettingsSchema,
+  ProviderID
 } from "./models";
 import type { Accounting } from "./types";
 
@@ -40,6 +41,11 @@ export type PostingSyncSettings = z.output<typeof PostingSyncSettingsSchema>;
 export const DEFAULT_POSTING_SYNC_SETTINGS: PostingSyncSettings =
   PostingSyncSettingsSchema.parse({});
 
+/** The daily worker currently posts Xero manual journals. */
+export function supportsDailyJournalSummaries(integrationId: string): boolean {
+  return integrationId === ProviderID.XERO;
+}
+
 /**
  * Resolve the per-company posting-sync settings stored at
  * `companyIntegration.metadata.settings.postingSync`. Missing or invalid
@@ -48,7 +54,8 @@ export const DEFAULT_POSTING_SYNC_SETTINGS: PostingSyncSettings =
  * resolveSyncConfig).
  */
 export function resolvePostingSyncSettings(
-  metadata: unknown
+  metadata: unknown,
+  integrationId?: string
 ): PostingSyncSettings {
   if (typeof metadata !== "object" || metadata === null) {
     return { ...DEFAULT_POSTING_SYNC_SETTINGS };
@@ -72,6 +79,14 @@ export function resolvePostingSyncSettings(
     return { ...DEFAULT_POSTING_SYNC_SETTINGS };
   }
 
+  // Older settings could request summaries for a provider without a worker.
+  // Normalize the parsed copy so the next journal posts individually.
+  if (integrationId && !supportsDailyJournalSummaries(integrationId)) {
+    parsed.data.consolidation = "individual";
+    for (const source of Object.values(parsed.data.sourceTypes)) {
+      source.granularity = "individual";
+    }
+  }
   return parsed.data;
 }
 

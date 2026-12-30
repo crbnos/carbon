@@ -856,12 +856,16 @@ describe("managing the companies of a group", () => {
 
 describe("an accounting integration", () => {
   const INTEGRATIONS = { "settings.integrations": "all" } as const;
-  const connect = (company: Company, stored: Record<string, unknown>) =>
+  const connect = (
+    company: Company,
+    stored: Record<string, unknown>,
+    integrationId = "xero"
+  ) =>
     seedBatch(company, (trx) =>
       trx
         .insertInto("companyIntegration")
         .values({
-          id: "xero",
+          id: integrationId,
           active: true,
           metadata: JSON.stringify({ tenantId: "t-1", settings: stored }),
           companyId: company.companyId
@@ -964,6 +968,21 @@ describe("an accounting integration", () => {
     familySupplierCredit: "none",
     periodLockPolicy: "park"
   } as const;
+
+  test.for(["quickbooks", "rillet"])(
+    "refuses daily summaries for %s and accepts individual journals",
+    async (integrationId, { as, company }) => {
+      await connect(company, { syncEnabled: true }, integrationId);
+      const save = (granularity: string) =>
+        settings.updatePostingSync(as.employee(INTEGRATIONS), {
+          ...POSTING,
+          integrationId,
+          sourceTypeConfigs: [`Sales Shipment|${granularity}`]
+        });
+      expect(await save("daily-summary")).toBeRefused({ category: "rule" });
+      expect(await save("individual")).toBeOk();
+    }
+  );
 
   test("turns a journal type on or off only when the save says so", async ({
     as,

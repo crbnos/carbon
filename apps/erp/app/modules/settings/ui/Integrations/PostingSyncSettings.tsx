@@ -70,6 +70,7 @@ export type PostingSyncPolicyRow = {
 type LedgerFamily = keyof PostingSyncSettingsValues["families"];
 
 type PostingSyncSettingsProps = {
+  allowDaily: boolean;
   /** Shared tab bar, rendered at the top of this tab's body card. */
   tabs?: ReactNode;
   settings: PostingSyncSettingsValues;
@@ -184,6 +185,7 @@ function FamilyRepresentationField({
 }
 
 export function PostingSyncSettings({
+  allowDaily,
   tabs,
   settings,
   policy,
@@ -322,11 +324,17 @@ export function PostingSyncSettings({
               <Trans>Source types</Trans>
             </Subheading>
             <p className="text-xs text-muted-foreground">
-              <Trans>
-                Choose which posted journals to send to the provider. Daily
-                summary groups a day's journals into one provider entry per
-                account.
-              </Trans>
+              {allowDaily ? (
+                <Trans>
+                  Choose which posted journals to send to Xero. Daily summary
+                  combines journals of the same source type and posting date
+                  into one entry.
+                </Trans>
+              ) : (
+                <Trans>
+                  Choose which posted journals to send individually.
+                </Trans>
+              )}
             </p>
           </div>
           <div className="flex w-full flex-col divide-y divide-border rounded-lg border border-border">
@@ -339,24 +347,26 @@ export function PostingSyncSettings({
                   className="flex items-center gap-3 px-3 py-2.5"
                 >
                   <span className="flex-1 text-sm">{row.sourceType}</span>
-                  <div className="flex items-center gap-2">
-                    <Checkbox
-                      id={`postingGranularity:${row.sourceType}`}
-                      checked={state.dailySummary}
-                      disabled={!canUpdate || !state.enabled}
-                      onCheckedChange={(next) =>
-                        setRow(row.sourceType, {
-                          dailySummary: next === true
-                        })
-                      }
-                    />
-                    <label
-                      htmlFor={`postingGranularity:${row.sourceType}`}
-                      className="cursor-pointer text-xs text-muted-foreground"
-                    >
-                      <Trans>Daily summary</Trans>
-                    </label>
-                  </div>
+                  {allowDaily && (
+                    <div className="flex items-center gap-2">
+                      <Checkbox
+                        id={`postingGranularity:${row.sourceType}`}
+                        checked={state.dailySummary}
+                        disabled={!canUpdate || !state.enabled}
+                        onCheckedChange={(next) =>
+                          setRow(row.sourceType, {
+                            dailySummary: next === true
+                          })
+                        }
+                      />
+                      <label
+                        htmlFor={`postingGranularity:${row.sourceType}`}
+                        className="cursor-pointer text-xs text-muted-foreground"
+                      >
+                        <Trans>Daily summary</Trans>
+                      </label>
+                    </div>
+                  )}
                   {row.optIn ? (
                     <Switch
                       aria-label={t`Sync ${sourceType} journals`}

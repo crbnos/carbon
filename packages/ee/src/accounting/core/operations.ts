@@ -381,6 +381,10 @@ export async function clearResolvedSyncOperations(
   return { error: error ? (error as { message: string }).message : null };
 }
 
+// Older recovery markers carry only the consolidation flag.
+const DAILY_SUMMARY_FILTER =
+  "metadata->>granularity.eq.daily-summary,metadata->>consolidation.eq.true";
+
 /**
  * Claim up to `limit` operations for a drain: Pending rows plus "In Flight"
  * rows whose lastAttemptAt is older than 10 minutes (abandoned by a crashed
@@ -419,6 +423,8 @@ export async function claimPendingOperations(
      * transitional consolidation flag.
      */
     holdDailySummaryJournalEntries?: boolean;
+    /** Drain previously stamped journals and their recovery markers. */
+    dailySummaryOnly?: boolean;
     direction?: SyncOperationDirection;
   }
 ): Promise<{ data: SyncOperation[]; error: string | null }> {
@@ -429,9 +435,9 @@ export async function claimPendingOperations(
   const inclusion =
     args.entityTypes && args.entityTypes.length > 0 ? args.entityTypes : null;
   const exclusion = getClaimEntityTypeExclusion(args.excludeEntityTypes);
-  // NOT (entityType = journalEntry AND metadata->>granularity = daily-summary)
+  // Leave both members and recovery markers for Xero's daily worker.
   const dailySummaryHold =
-    "entityType.neq.journalEntry,metadata->>granularity.is.null,metadata->>granularity.neq.daily-summary";
+    "entityType.neq.journalEntry,and(or(metadata->>granularity.is.null,metadata->>granularity.neq.daily-summary),or(metadata->>consolidation.is.null,metadata->>consolidation.neq.true))";
   const now = new Date();
   const staleBefore = new Date(
     now.getTime() - SYNC_OPERATION_STALE_IN_FLIGHT_MS
@@ -450,6 +456,9 @@ export async function claimPendingOperations(
   }
   if (args.holdDailySummaryJournalEntries) {
     pendingQuery = pendingQuery.or(dailySummaryHold);
+  }
+  if (args.dailySummaryOnly) {
+    pendingQuery = pendingQuery.or(DAILY_SUMMARY_FILTER);
   }
   if (args.direction) {
     pendingQuery = pendingQuery.eq("direction", args.direction);
@@ -475,6 +484,9 @@ export async function claimPendingOperations(
   }
   if (args.holdDailySummaryJournalEntries) {
     staleQuery = staleQuery.or(dailySummaryHold);
+  }
+  if (args.dailySummaryOnly) {
+    staleQuery = staleQuery.or(DAILY_SUMMARY_FILTER);
   }
   if (args.direction) {
     staleQuery = staleQuery.eq("direction", args.direction);
@@ -981,6 +993,7 @@ export async function getSyncOperations(
     integration: string;
     status?: SyncOperationStatus | SyncOperationStatus[];
     entityType?: string;
+    dailySummaryOnly?: boolean;
     limit?: number;
     offset?: number;
     after?: SyncOperationCursor;
@@ -1010,6 +1023,9 @@ export async function getSyncOperations(
 
   if (args.entityType) {
     query = query.eq("entityType", args.entityType);
+  }
+  if (args.dailySummaryOnly) {
+    query = query.or(DAILY_SUMMARY_FILTER);
   }
 
   if (args.after) query = query.or(afterSyncOperation(args.after));

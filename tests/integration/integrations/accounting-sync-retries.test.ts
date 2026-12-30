@@ -27,7 +27,10 @@ import {
   type XeroProvider
 } from "@carbon/ee/accounting";
 import { buildIntegrationTopology } from "@carbon/ee/sync";
-import { consolidateIntegration } from "@packages/jobs/src/inngest/functions/integrations/accounting-consolidation";
+import {
+  consolidateIntegration,
+  dailyConsolidationTargets
+} from "@packages/jobs/src/inngest/functions/integrations/accounting-consolidation";
 import { drainSyncOperations } from "@packages/jobs/src/inngest/functions/integrations/accounting-sync-operations";
 import { reconcileEntities } from "@packages/jobs/src/inngest/functions/integrations/reconcile-executor";
 import { createClient } from "@supabase/supabase-js";
@@ -412,7 +415,8 @@ describe("accounting sync retries (Postgres)", () => {
 
   async function postedJournal(
     scope: { companyId: string; prefix: string },
-    name: string
+    name: string,
+    sourceType: "Transfer Receipt" | "Sales Return Receipt" = "Transfer Receipt"
   ) {
     const id = `${scope.prefix}-${name}`;
     await db.transaction().execute(async (trx) => {
@@ -425,7 +429,7 @@ describe("accounting sync retries (Postgres)", () => {
           companyId: scope.companyId,
           postingDate: "2026-11-02",
           status: "Posted",
-          sourceType: "Transfer Receipt"
+          sourceType
         })
         .execute();
       await trx
@@ -774,13 +778,13 @@ describe("accounting sync retries (Postgres)", () => {
     const ops: SyncOperation[] = [];
     for (const name of names) ops.push(await queueMember(scope, name));
     // A fresh provider per run, as each cron run builds its own.
-    const consolidate = () =>
+    const consolidate = (integrationMetadata: unknown = scope.metadata) =>
       consolidateIntegration({
         client,
         database: db,
         companyId: scope.companyId,
         providerId: ProviderID.XERO,
-        integrationMetadata: scope.metadata,
+        integrationMetadata,
         provider: getProviderIntegration(
           client,
           scope.companyId,
@@ -812,6 +816,80 @@ describe("accounting sync retries (Postgres)", () => {
       .where("entityId", "like", "daily:%")
       .executeTakeFirstOrThrow();
   }
+
+  test("Xero finishes a queued summary after the last daily source switches to individual journals", async () => {
+    const { scope, ops, consolidate } = await dailyCompany("old-1", "old-2");
+    const settings = {
+      ...scope.metadata,
+      settings: { postingSync: { sourceTypes: {} } }
+    };
+    await db
+      .updateTable("companyIntegration")
+      .set({ metadata: JSON.stringify(settings) })
+      .where("companyId", "=", scope.companyId)
+      .where("id", "=", ProviderID.XERO)
+      .executeTakeFirstOrThrow();
+    expect(
+      (await dailyConsolidationTargets(db)).map((row) => row.companyId)
+    ).toContain(scope.companyId);
+    expect((await drain({ ...scope, metadata: settings })).claimed).toBe(0);
+    await consolidate(settings);
+    expect(fake.journals).toHaveLength(1);
+    expect(
+      (await dailyConsolidationTargets(db)).map((row) => row.companyId)
+    ).not.toContain(scope.companyId);
+    for (const op of ops) {
+      expect(await operation(scope.companyId, op.id)).toMatchObject({
+        status: "Completed",
+        externalId: "ManualJournals-1"
+      });
+    }
+  });
+
+  test("turning off the last daily source closes its queued journal without pushing it", async () => {
+    const { scope, consolidate } = await dailyCompany();
+    const op = await enqueue(
+      scope.companyId,
+      "journalEntry",
+      await postedJournal(scope, "disabled", "Sales Return Receipt"),
+      { granularity: "daily-summary", sourceType: "Sales Return Receipt" }
+    );
+    const result = await consolidate({
+      settings: {
+        postingSync: {
+          sourceTypes: {
+            "Sales Return Receipt": {
+              enabled: false,
+              granularity: "daily-summary"
+            }
+          }
+        }
+      }
+    });
+    expect(result.membersSkipped).toBe(1);
+    expect((await operation(scope.companyId, op.id)).status).toBe("Skipped");
+    expect(fake.journals).toEqual([]);
+  });
+
+  test("QuickBooks claims journals stamped for daily summary before individual posting was enforced", async () => {
+    const scope = await quickBooksCompany();
+    const op = await enqueue(
+      scope.companyId,
+      "journalEntry",
+      await postedJournal(scope, "old-summary"),
+      { granularity: "daily-summary" },
+      scope.integration
+    );
+    const result = await drain({
+      ...scope,
+      metadata: { settings: { postingSync: { consolidation: "daily" } } }
+    });
+    expect(result.claimed).toBe(1);
+    // No accounts are mapped, so the journal must reach preflight.
+    expect(await operation(scope.companyId, op.id)).toMatchObject({
+      status: "Warning"
+    });
+  });
 
   test("a consolidation that died after creating the day's summary journal does not create a second one", async () => {
     const { scope, ops, consolidate } = await dailyCompany("day-1", "day-2");
