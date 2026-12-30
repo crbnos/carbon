@@ -311,6 +311,14 @@ export async function getActivationReadiness(
   return { checks, passed: checks.every((check) => check.passed) };
 }
 
+/** Serialize period close, reopen and register corrections before taking row locks.
+ * Close and reopen of adjacent periods must see each other's results. */
+export async function lockPeriodLifecycle(db: CutoverDb, companyId: string) {
+  await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`accounting-period-lifecycle:${companyId}`}, 0))`.execute(
+    db
+  );
+}
+
 /**
  * Take this before a register lock. Activation locks settings exclusively
  * before it reads the registers.

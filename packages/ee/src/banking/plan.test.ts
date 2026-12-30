@@ -74,6 +74,24 @@ describe("bank feed changes", () => {
     ]);
   });
 
+  it("reviews a later withdrawal of an opening item and a restored charge without importing either again", () => {
+    const covered = planBankFeed(
+      collectBankChanges({ posted: [], removed: [line.externalId] }),
+      [{ ...stored, excluded: true, covered: true }],
+      null,
+      null
+    );
+    expect(covered.reviews[0]?.reason).toMatch(/opening statement/);
+    const restored = planBankFeed(
+      collectBankChanges({ posted: [line], removed: [] }),
+      [{ ...stored, excluded: true, covered: false }],
+      null,
+      null
+    );
+    expect(restored.reviews[0]?.reason).toMatch(/withdrawn/);
+    expect(restored.lines).toEqual([]);
+  });
+
   it("separates initial history, a late charge, and two identical purchases with distinct IDs", () => {
     const early = { ...line, externalId: "old", transactionDate: "2025-12-31" };
     const late = { ...line, externalId: "late", transactionDate: "2026-01-31" };

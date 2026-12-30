@@ -26,7 +26,13 @@ import {
 import { loadSubstrateIds } from "@packages/jobs/src/inngest/functions/tasks/company-backup.transforms";
 import { buildCompanyBackup } from "@packages/jobs/src/inngest/functions/tasks/company-export";
 import { wipeAndLoad } from "@packages/jobs/src/inngest/functions/tasks/company-restore";
-import { type Company, createJob, seed, USER } from "@tests/helpers/company";
+import {
+  type Company,
+  createJob,
+  seed,
+  stampCutover,
+  USER
+} from "@tests/helpers/company";
 import {
   payInvoice,
   postServiceInvoice,
@@ -34,6 +40,7 @@ import {
   shipSalesOrder,
   stockPart
 } from "@tests/helpers/documents";
+import { completeJob } from "@tests/helpers/outside-processing";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 import { afterAll, beforeAll, vi } from "vitest";
@@ -177,6 +184,64 @@ const restorable = (catalog: Catalog) =>
   selectWipeableTables(catalog, { includeGroup: true }).filter(
     ({ name }) => name !== CHANGE_LOG
   );
+
+test("restore puts an untouched zero-cost job back in FIFO at its original receipt time", async ({
+  company,
+  client
+}) => {
+  const { db, companyId, assemblyId } = company;
+  await stampCutover(company);
+  await db
+    .updateTable("itemCost")
+    .set({ costingMethod: "FIFO", unitCost: 25 })
+    .where("companyId", "=", companyId)
+    .where("itemId", "=", assemblyId)
+    .execute();
+  const { jobId } = await createJob(company, "free", 5);
+  await db
+    .deleteFrom("jobMaterial")
+    .where("companyId", "=", companyId)
+    .where("jobId", "=", jobId)
+    .execute();
+  await completeJob(company, jobId, 5);
+  const catalog = await getCompanyTableCatalog(db);
+  const backup = await backUp(company, client);
+  // Older backups contain the physical output but no entry for a zero-cost layer.
+  backup.manifest.schemaVersion = "20261230142255";
+  backup.data.costLedger = (backup.data.costLedger ?? []).filter(
+    (row) => row.documentId !== jobId || row.documentType !== "Job Receipt"
+  );
+  await restoreOwn(company, catalog, backup);
+  // A backup taken after the first repair must keep a single receipt layer.
+  await restoreOwn(company, catalog, await backUp(company, client));
+  const layers = await db
+    .selectFrom("costLedger as cl")
+    .innerJoin("itemLedger as il", (join) =>
+      join
+        .onRef("il.companyId", "=", "cl.companyId")
+        .onRef("il.id", "=", "cl.externalDocumentId")
+        .onRef("il.createdAt", "=", "cl.createdAt")
+        .onRef("il.postingDate", "=", "cl.postingDate")
+    )
+    .select([
+      "cl.itemLedgerType",
+      "cl.cost",
+      "cl.quantity",
+      "cl.remainingQuantity"
+    ])
+    .where("cl.companyId", "=", companyId)
+    .where("cl.documentId", "=", jobId)
+    .where("cl.documentType", "=", "Job Receipt")
+    .execute();
+  expect(layers).toEqual([
+    {
+      itemLedgerType: "Positive Adjmt.",
+      cost: 0,
+      quantity: 5,
+      remainingQuantity: 5
+    }
+  ]);
+});
 
 test("restoring a backup from before banking adds reconciliation numbering and the close blocker alongside manual checks", async ({
   company,

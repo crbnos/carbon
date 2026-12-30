@@ -28,6 +28,7 @@ import { createUnbookedCompany } from "@tests/helpers/accounting-activation";
 import { callersOf } from "@tests/helpers/callers";
 import { seedBatch, USER } from "@tests/helpers/company";
 import { systemServiceOf } from "@tests/helpers/handles";
+import { runBehindWrite } from "@tests/helpers/row-lock-race";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 import { beforeEach, vi } from "vitest";
@@ -134,6 +135,174 @@ test("historical confirmation expires when the same two accounts swap numbers", 
     })
   ).toBeRefused("StaleConfirmation");
 });
+
+test.for(["dimension", "dimensionValue", "journal"] as const)(
+  "a concurrent %s import waits for the other writer and rejects an inconsistent journal tag",
+  async (entityType, { db, connect }) => {
+    const f = await createUnbookedCompany(db);
+    const ctx = systemServiceOf(f.ctx, f.groupId);
+    const source = {
+      sourceSystem: "sage50-us",
+      sourceCompanyId: "00142",
+      snapshotId: "correction",
+      dryRun: false
+    };
+    const dimensions = (
+      await importMasterDataBatch(ctx, {
+        ...source,
+        entityType: "dimension",
+        rows: ["DEPT", "PLANT"].map((externalId) => ({
+          externalId,
+          data: { name: externalId, entityType: "Custom" }
+        }))
+      })
+    ).unwrap();
+    assert(dimensions.status === "applied");
+    const values = (
+      await importMasterDataBatch(ctx, {
+        ...source,
+        entityType: "dimensionValue",
+        rows: [
+          {
+            externalId: "North",
+            parentExternalId: "DEPT",
+            data: { name: "North" }
+          }
+        ]
+      })
+    ).unwrap();
+    assert(values.status === "applied");
+    const dimensionId = dimensions.createdIds[0]!;
+    const valueId = values.createdIds[0]!;
+    const journal = (tagged: boolean) =>
+      importHistoricalJournals(ctx, {
+        ...source,
+        cutoverDate: f.cutoverDate,
+        rows: [
+          {
+            externalId: "ops",
+            postingDate: f.beforeCutover,
+            description: "Operations",
+            lines: [
+              { accountId: f.account("bank"), debit: 600, credit: 0 },
+              {
+                accountId: f.account("sales"),
+                debit: 0,
+                credit: 600,
+                dimensions: tagged ? [{ dimensionId, valueId }] : undefined
+              }
+            ]
+          }
+        ]
+      });
+    if (entityType === "journal") {
+      // A former Custom value cannot stand in for a customer ID.
+      const result = await runBehindWrite(
+        connect,
+        await connect(),
+        (trx) =>
+          trx
+            .updateTable("dimension")
+            .set({ entityType: "Customer" })
+            .where("companyGroupId", "=", f.groupId)
+            .where("id", "=", dimensionId)
+            .execute(),
+        () => journal(true)
+      );
+      expect(result).toBeRefused("MigrationDependencyMissing");
+      return;
+    }
+    const history = (await journal(false)).unwrap();
+    assert(history.status === "applied");
+    const line = await db
+      .selectFrom("journalLine")
+      .select("id")
+      .where("companyId", "=", f.companyId)
+      .where("journalId", "=", history.createdIds[0]!)
+      .where("accountId", "=", f.account("sales"))
+      .executeTakeFirstOrThrow();
+    const revision = {
+      ...source,
+      entityType,
+      sourceRevision: "2",
+      updateOnNewRevision: true,
+      rows:
+        entityType === "dimension"
+          ? [
+              {
+                externalId: "DEPT",
+                data: { name: "DEPT", entityType: "Customer" }
+              }
+            ]
+          : [
+              {
+                externalId: "North",
+                parentExternalId: "PLANT",
+                data: { name: "North" }
+              }
+            ]
+    };
+    const unreferenced = (
+      await importMasterDataBatch(ctx, { ...revision, dryRun: true })
+    ).unwrap();
+    expect(unreferenced).toMatchObject({
+      canCommit: true,
+      summary: { updateCount: 1 }
+    });
+    // Historical journals hold these shared locks before inserting the tag.
+    const result = await runBehindWrite(
+      connect,
+      await connect(),
+      async (trx) => {
+        await trx
+          .selectFrom("dimension")
+          .select("id")
+          .where("companyGroupId", "=", f.groupId)
+          .where("id", "=", dimensionId)
+          .forShare()
+          .executeTakeFirstOrThrow();
+        await trx
+          .selectFrom("dimensionValue")
+          .select("id")
+          .where("companyGroupId", "=", f.groupId)
+          .where("id", "=", valueId)
+          .forShare()
+          .executeTakeFirstOrThrow();
+        await trx
+          .insertInto("journalLineDimension")
+          .values({
+            companyId: f.companyId,
+            journalLineId: line.id,
+            dimensionId,
+            valueId
+          })
+          .execute();
+      },
+      () => importMasterDataBatch(ctx, revision)
+    );
+    expect(result).toBeRefused("MigrationBatchInvalid");
+    const preview = (
+      await importMasterDataBatch(ctx, { ...revision, dryRun: true })
+    ).unwrap();
+    expect(preview).toMatchObject({
+      canCommit: false,
+      confirmationToken: null
+    });
+    const tag = await db
+      .selectFrom("journalLineDimension as tag")
+      .innerJoin("dimension as d", "d.id", "tag.dimensionId")
+      .innerJoin("dimensionValue as v", "v.id", "tag.valueId")
+      .select(["d.entityType", "tag.dimensionId", "v.dimensionId as parent"])
+      .where("tag.companyId", "=", f.companyId)
+      .where("tag.journalLineId", "=", line.id)
+      .executeTakeFirstOrThrow();
+    expect(tag).toEqual({
+      entityType: "Custom",
+      dimensionId,
+      parent: dimensionId
+    });
+  }
+);
 
 test("a split historical dimension value requires its explicit Carbon ID", async ({
   db

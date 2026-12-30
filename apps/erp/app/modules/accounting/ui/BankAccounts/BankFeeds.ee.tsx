@@ -328,8 +328,10 @@ export default function BankFeeds() {
                   </h3>
                   <p className="text-sm text-muted-foreground">
                     <Trans>
-                      Check each change against the bank statement. A review
-                      note leaves imported lines and matches unchanged.
+                      Check each change against the bank statement. Recording a
+                      removal excludes the unmatched transaction from
+                      reconciliation. Carbon keeps the original line and your
+                      explanation.
                     </Trans>
                   </p>
                   <Button variant="secondary" asChild>

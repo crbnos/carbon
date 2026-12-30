@@ -24,7 +24,10 @@ import {
   rebuildDerivedGroups
 } from "../../../backups/derived-groups";
 import { openMissingJobPauses } from "../../../backups/derived-job-pauses";
-import { refreshReceiptInspectionStatuses } from "../../../backups/derived-receipts";
+import {
+  refreshReceiptInspectionStatuses,
+  restoreZeroCostJobReceipts
+} from "../../../backups/derived-receipts";
 import { applyTableRenames } from "../../../backups/renames";
 import { removeBucketPrefix } from "../../../backups/storage";
 import { getJobDatabaseClient, type JobDatabase } from "../../../db";
@@ -307,6 +310,7 @@ export async function wipeAndLoad(
       wipedGroups.map((g) => g.id)
     );
     await refreshReceiptInspectionStatuses(trx, companyId);
+    await restoreZeroCostJobReceipts(trx, companyId);
     await openMissingJobPauses(trx, companyId);
     await ensureBankingDefaults(trx, companyId);
 

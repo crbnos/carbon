@@ -11,7 +11,13 @@ import { canonicalJson } from "@carbon/database/production-record";
 import { ConflictError, ValidationError } from "@carbon/errors";
 import type { BankFeedChanges, BankFeedLine } from "./types";
 
-type StoredLine = ReturnType<typeof bankStatementRow> & { id: string };
+type StoredLine = ReturnType<typeof bankStatementRow> & {
+  id: string;
+  excluded?: boolean;
+  covered?: boolean;
+};
+
+export const removedTransaction = "The bank removed an imported transaction.";
 
 type Review = {
   bankStatementLineId: string | null;
@@ -72,7 +78,10 @@ export function planBankFeed(
   through: string | null
 ) {
   const existing = new Map(
-    stored.map(({ id, ...row }) => [row.externalLineHash, { id, row }])
+    stored.map(({ id, excluded, covered, ...row }) => [
+      row.externalLineHash,
+      { id, row, excluded, covered }
+    ])
   );
   const reviews: Review[] = [];
   const lines: BankFeedLine[] = [];
@@ -82,7 +91,12 @@ export function planBankFeed(
     if (!observed) {
       // An expired pending authorization never reached the register.
       if (!previous) continue;
-      reason = "The bank removed an imported transaction.";
+      if (previous.excluded && !previous.covered) continue;
+      reason = previous.covered
+        ? "The bank removed a transaction included in the opening statement."
+        : removedTransaction;
+    } else if (previous?.excluded && !previous.covered) {
+      reason = "The bank reported a previously withdrawn transaction again.";
     } else if (
       previous &&
       canonicalJson(previous.row) !== canonicalJson(bankStatementRow(observed))

@@ -77,6 +77,8 @@ export async function exchangePlaidToken(publicToken: string) {
   return { accessToken: result.access_token, itemId: result.item_id };
 }
 
+export class PlaidItemMismatch extends Error {}
+
 /** The Item must originate from a Link session for the same company. */
 export async function validatePlaidItem(
   accessToken: string,
@@ -89,7 +91,7 @@ export async function validatePlaidItem(
     z.object({ item: z.object({ item_id: id, webhook: z.string().min(1) }) })
   );
   if (item.item_id !== itemId || item.webhook !== webhookUrl) {
-    throw new Error("Plaid Item does not match this company");
+    throw new PlaidItemMismatch("Plaid Item does not match this company");
   }
 }
 

@@ -4,8 +4,12 @@
 
 import { createHmac } from "node:crypto";
 import { getCompanyTimeZone } from "@carbon/database";
-import { lockBankCutover } from "@carbon/database/accounting-cutover-reads";
+import {
+  lockBankCutover,
+  lockPeriodLifecycle
+} from "@carbon/database/accounting-cutover-reads";
 import { type KyselyDatabase, withTransaction } from "@carbon/database/client";
+import { bankStatementLineMatchStatus } from "@carbon/database/lifecycle";
 import { canonicalJson } from "@carbon/database/production-record";
 import { getAppUrl } from "@carbon/env";
 import { ConflictError, RuleError, ValidationError } from "@carbon/errors";
@@ -13,10 +17,12 @@ import { datetime } from "@carbon/utils/datetime";
 import { type Kysely, sql } from "kysely";
 import { createMappingService } from "../accounting/core/external-mapping";
 import { requireEntitlement } from "../entitlements.server";
+import { PlaidItemGone } from "../plaid/client";
 import {
   createPlaidLinkToken,
   exchangePlaidToken,
   isPlaidConfigured,
+  PlaidItemMismatch,
   validatePlaidItem
 } from "../plaid/provider";
 import { companyHasFeature } from "../plan.server";
@@ -26,10 +32,12 @@ import {
   bankFeedProvider,
   isInstalled,
   loadBankFeed,
+  plaidWebhook,
   readConnection,
   revokeBankConnections,
   secretName
 } from "./connection";
+import { removedTransaction } from "./plan";
 import { createBankFeedProvider } from "./registry";
 import { previewBankFeed } from "./sync";
 import { BankFeedUnavailable } from "./types";
@@ -47,8 +55,6 @@ type Mapping = {
 };
 
 const linkIntegration = "plaid";
-const webhook = (origin: string, companyId: string) =>
-  `${origin}/api/webhook/plaid/${encodeURIComponent(companyId)}`;
 
 async function requireInstall(
   db: Db,
@@ -169,7 +175,7 @@ export async function createBankLink(
   return createPlaidLinkToken({
     companyId,
     userId,
-    webhookUrl: webhook(input.origin, companyId),
+    webhookUrl: plaidWebhook(input.origin, companyId),
     accessToken: connection
       ? await accessToken(db, companyId, connection)
       : undefined
@@ -211,6 +217,7 @@ async function repairBank({ db, companyId, userId }: Context, id: string) {
       .updateTable("bankFeedConnection")
       .set({
         status: "active",
+        validationPending: false,
         updatedBy: userId,
         updatedAt: datetime.timestamp()
       })
@@ -234,15 +241,31 @@ export async function finishBankLink(
   const { accessToken: token, itemId } = await exchangePlaidToken(
     input.publicToken
   );
-  await validatePlaidItem(token, itemId, webhook(getAppUrl(), companyId));
+  let validationPending = false;
   try {
-    return await withTransaction(db, async (tx) => {
+    await validatePlaidItem(
+      token,
+      itemId,
+      plaidWebhook(getAppUrl(), companyId)
+    );
+  } catch (error) {
+    // A public token is single-use. Keep interrupted checks recoverable, but
+    // never keep or revoke an Item known to belong to another company.
+    if (error instanceof PlaidItemMismatch || error instanceof PlaidItemGone)
+      throw error;
+    validationPending = true;
+  }
+  let connectionId: string;
+  try {
+    connectionId = await withTransaction(db, async (tx) => {
       await requireInstall(tx, companyId, linkIntegration, true);
       const { id } = await tx
         .insertInto("bankFeedConnection")
         .values({
           companyId,
           integration: linkIntegration,
+          status: validationPending ? "reconnect" : "active",
+          validationPending,
           createdBy: userId
         })
         .returning("id")
@@ -269,12 +292,25 @@ export async function finishBankLink(
       return id;
     });
   } catch {
-    // Avoid leaving a live consent behind if its local transaction rolled back.
-    await createBankFeedProvider(linkIntegration, token).disconnect();
+    // A duplicate exchange must not revoke an existing local connection.
+    if (
+      !validationPending &&
+      !(await createMappingService(db, companyId).getEntityId(
+        linkIntegration,
+        itemId,
+        "bankFeedConnection"
+      ))
+    )
+      await createBankFeedProvider(linkIntegration, token).disconnect();
     throw new RuleError({
       message: "Could not save this bank connection. Connect the bank again."
     });
   }
+  if (validationPending)
+    throw new RuleError({
+      message: "Bank verification is pending. Select Reconnect to retry."
+    });
+  return connectionId;
 }
 
 export async function listBankFeedAccounts(ctx: Context, connectionId: string) {
@@ -523,7 +559,113 @@ export async function disconnectBank(
   });
 }
 
-/** Acknowledge the difference without rewriting a posted or reconciled line. */
+/** Exclude a bank withdrawal only while the original charge can still be reviewed. */
+async function excludeWithdrawnCharge(
+  db: Db,
+  companyId: string,
+  userId: string,
+  review: {
+    feedId: string;
+    bankStatementLineId: string;
+    externalLineHash: string;
+  }
+) {
+  const settings = await lockBankCutover(db, companyId);
+  const bank = await db
+    .selectFrom("bankFeed as f")
+    .innerJoin("bankAccount as b", (j) =>
+      j
+        .onRef("b.companyId", "=", "f.companyId")
+        .onRef("b.id", "=", "f.bankAccountId")
+    )
+    .select(["b.id", "b.openingStatementDate"])
+    .where("f.companyId", "=", companyId)
+    .where("f.id", "=", review.feedId)
+    .where("b.active", "=", true)
+    .forUpdate("b")
+    .executeTakeFirstOrThrow();
+  const line = await db
+    .selectFrom("bankStatementLine")
+    .select(["id", "transactionDate"])
+    .where("companyId", "=", companyId)
+    .where("bankAccountId", "=", bank.id)
+    .where("id", "=", review.bankStatementLineId)
+    .where("externalLineHash", "=", review.externalLineHash)
+    .where("matchStatus", "=", "Unmatched")
+    .executeTakeFirst();
+  if (
+    !line ||
+    !bank.openingStatementDate ||
+    line.transactionDate <= bank.openingStatementDate
+  )
+    throw new RuleError({
+      message:
+        "Only an unmatched transaction after the opening statement can be excluded."
+    });
+  const periods = await db
+    .selectFrom("accountingPeriod")
+    .select(["closeStatus", "closedAt"])
+    .where("companyId", "=", companyId)
+    .where("startDate", "<=", line.transactionDate)
+    .where("endDate", ">=", line.transactionDate)
+    .forShare()
+    .execute();
+  if (
+    (settings.accountingCutoverDate &&
+      (line.transactionDate < settings.accountingCutoverDate ||
+        !periods.length)) ||
+    periods.some((p) => p.closeStatus !== "Open" || p.closedAt)
+  )
+    throw new RuleError({
+      message: "Reopen the period before excluding this transaction."
+    });
+  const excluded = await db
+    .updateTable("bankStatementLine")
+    .set({
+      matchStatus: "Excluded",
+      updatedBy: userId,
+      updatedAt: datetime.timestamp()
+    })
+    .where("companyId", "=", companyId)
+    .where("bankAccountId", "=", bank.id)
+    .where("id", "=", line.id)
+    .where(
+      "matchStatus",
+      "in",
+      bankStatementLineMatchStatus.from("Excluded", ["Unmatched"])
+    )
+    .where(({ not, exists, selectFrom }) =>
+      not(
+        exists(
+          selectFrom("bankReconciliationMatchStatementLine")
+            .select("matchId")
+            .where("companyId", "=", companyId)
+            .where("bankStatementLineId", "=", line.id)
+        )
+      )
+    )
+    .where(({ not, exists, selectFrom }) =>
+      not(
+        exists(
+          selectFrom("bankReconciliation")
+            .select("id")
+            .where("companyId", "=", companyId)
+            .where("bankAccountId", "=", bank.id)
+            .where("status", "=", "Completed")
+            .where("statementDate", ">=", line.transactionDate)
+        )
+      )
+    )
+    .returning("id")
+    .executeTakeFirst();
+  if (!excluded)
+    throw new RuleError({
+      message:
+        "Review the match or completed reconciliation before excluding this transaction."
+    });
+}
+
+/** Save the review and any exclusion together. Preserve the original statement and ledger. */
 export async function resolveBankFeedReview(
   { db, companyId, userId }: Context,
   { reviewId, resolution }: { reviewId: string; resolution: string }
@@ -532,20 +674,50 @@ export async function resolveBankFeedReview(
     throw new ValidationError({
       message: "Explain how you resolved the difference."
     });
-  const at = datetime.timestamp();
-  const updated = await db
-    .updateTable("bankFeedReview")
-    .set({
-      resolution: resolution.trim(),
-      resolvedAt: at,
-      updatedBy: userId,
-      updatedAt: at
-    })
-    .where("companyId", "=", companyId)
-    .where("id", "=", reviewId)
-    .where("resolvedAt", "is", null)
-    .returning("id")
-    .executeTakeFirst();
-  if (!updated)
-    throw new ConflictError({ message: "This review is no longer open." });
+  await withTransaction(db, async (tx) => {
+    await lockPeriodLifecycle(tx, companyId);
+    // Sync locks the register before it writes review rows. Do not take a
+    // review row lock while waiting for that same register.
+    const review = await tx
+      .selectFrom("bankFeedReview")
+      .select([
+        "feedId",
+        "reason",
+        "observed",
+        "bankStatementLineId",
+        "externalLineHash"
+      ])
+      .where("companyId", "=", companyId)
+      .where("id", "=", reviewId)
+      .where("resolvedAt", "is", null)
+      .executeTakeFirst();
+    if (!review)
+      throw new ConflictError({ message: "This review is no longer open." });
+    if (
+      review.reason === removedTransaction &&
+      review.observed === null &&
+      review.bankStatementLineId
+    ) {
+      await excludeWithdrawnCharge(tx, companyId, userId, {
+        ...review,
+        bankStatementLineId: review.bankStatementLineId
+      });
+    }
+    const at = datetime.timestamp();
+    const updated = await tx
+      .updateTable("bankFeedReview")
+      .set({
+        resolution: resolution.trim(),
+        resolvedAt: at,
+        updatedBy: userId,
+        updatedAt: at
+      })
+      .where("companyId", "=", companyId)
+      .where("id", "=", reviewId)
+      .where("resolvedAt", "is", null)
+      .returning("id")
+      .executeTakeFirst();
+    if (!updated)
+      throw new ConflictError({ message: "This review is no longer open." });
+  });
 }

@@ -20,7 +20,7 @@ The cutover readiness check now tests each historical journal and month for bala
 
 ## Service invoices
 
-On a void, Carbon saves the final billing decision in `salesInvoiceLine.serviceJobFinalBilling`. The field is read-only for invoice editors. It lets [service revenue runs](/docs/reference/service-jobs) recognize a final discount in the correct period, even when a full discount left no journal. For an older void, a historical run stops before accruing more revenue if it cannot verify whether the discounted bill was final.
+When a service invoice posts, Carbon records partial or final billing on its lines. Invoice editors cannot change that decision. After a later void, [service revenue runs](/docs/reference/service-jobs) still accrue the unbilled balance on a partial invoice and preserve a final discount, even when a full discount left no journal. For an older void, a historical run stops before accruing more revenue if it cannot verify whether the discounted bill was final.
 
 ## Financial reports
 

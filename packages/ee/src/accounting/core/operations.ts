@@ -434,6 +434,8 @@ export async function claimPendingOperations(
      * reference claim normally.
      */
     holdDailySummaryJournalEntries?: boolean;
+    /** Legacy operations need a durable owner before a provider can accept the batch. */
+    dailySummaryBatches?: ReadonlyMap<string, string>;
     /** Drain previously stamped journals and their recovery markers. */
     dailySummaryOnly?: boolean;
     direction?: SyncOperationDirection;
@@ -518,8 +520,12 @@ export async function claimPendingOperations(
   const claimed: SyncOperation[] = [];
 
   for (const candidate of candidates) {
+    const consolidationBatch = args.dailySummaryBatches?.get(candidate.id);
     const updated = await syncOperationTable(client)
       .update({
+        ...(consolidationBatch && !candidate.metadata?.granularity
+          ? { metadata: { ...candidate.metadata, consolidationBatch } }
+          : {}),
         status: "In Flight",
         lastAttemptAt: now.toISOString(),
         attemptCount: candidate.attemptCount + 1,

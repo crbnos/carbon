@@ -5,6 +5,7 @@
 // @vitest-environment-options {"CARBON_EDITION":"enterprise","PLAID_CLIENT_ID":"client","PLAID_SECRET":"fixture","PLAID_ENV":"sandbox"}
 
 import { registerPostings } from "@carbon/api/postings.server";
+import { saveOpeningTrialBalance } from "@carbon/database/accounting-cutover-reads";
 import { getIntegrationIdsByRole } from "@carbon/ee";
 import {
   connectBankFeedAccount,
@@ -23,20 +24,29 @@ import {
 import { getIntegrationServerHooks } from "@carbon/ee/hooks.server";
 import { getAppUrl } from "@carbon/env";
 import { createUnbookedCompany } from "@tests/helpers/accounting-activation";
+import { callersOf } from "@tests/helpers/callers";
+import { seedBatch } from "@tests/helpers/company";
 import type { Db } from "@tests/helpers/database";
 import { systemServiceOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 import { afterEach, vi } from "vitest";
-import { upsertBankAccount } from "~/modules/accounting/accounting.server";
+import {
+  completeBankReconciliation,
+  createBankReconciliation,
+  getBankReconciliation,
+  getCutoverReadiness,
+  upsertBankAccount
+} from "~/modules/accounting/accounting.server";
 import { postings } from "~/modules/postings.server";
 
 registerPostings(postings);
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
-async function setup(db: Db) {
+async function bankFixture(db: Db) {
   const f = await createUnbookedCompany(db);
   const { companyId, ctx } = f;
   const { id: bankAccountId } = (
@@ -110,6 +120,12 @@ async function setup(db: Db) {
     }
   });
   expect(await createBankLink(ctx, { origin: getAppUrl() })).toBe("link");
+  return { ...f, bankAccountId, accountRef, calls, itemId };
+}
+
+async function setup(db: Db) {
+  const f = await bankFixture(db);
+  const { ctx, bankAccountId, accountRef } = f;
   const connectionId = await finishBankLink(ctx, {
     publicToken: "fixture-public"
   });
@@ -119,8 +135,283 @@ async function setup(db: Db) {
     bankAccountId,
     startDate: f.today
   };
-  return { ...f, mapping, calls, itemId };
+  return { ...f, mapping };
 }
+
+async function startFeed(db: Db, f: Awaited<ReturnType<typeof setup>>) {
+  const { ctx, mapping, companyId } = f;
+  const { previewKey } = await previewBankFeedAccount(ctx, mapping);
+  const feedId = await connectBankFeedAccount(ctx, { ...mapping, previewKey });
+  expect(await syncBankFeed(db, companyId, feedId)).toMatchObject({
+    status: "ready",
+    imported: 1
+  });
+  return feedId;
+}
+
+test("a withdrawn unmatched charge needs an open period and an audited review before a zero reconciliation", async ({
+  db
+}) => {
+  const f = await setup(db);
+  const { ctx, companyId, cutoverDate, today, bankAccountId, mapping } = f;
+  const system = systemServiceOf(ctx, f.groupId);
+  await seedBatch({ db }, async (tx) => {
+    await tx
+      .updateTable("companySettings")
+      .set({ accountingCutoverDate: cutoverDate })
+      .where("id", "=", companyId)
+      .execute();
+    await tx
+      .insertInto("sequence")
+      .values({
+        table: "bankReconciliation",
+        name: "Bank Reconciliation",
+        prefix: "BR-",
+        companyId
+      })
+      .execute();
+    await tx
+      .insertInto("accountingPeriod")
+      .values({
+        startDate: cutoverDate,
+        endDate: today,
+        status: "Active",
+        companyId,
+        createdBy: ctx.userId
+      })
+      .execute();
+  });
+  const feedId = await startFeed(db, f);
+  vi.mocked(fetch).mockResolvedValueOnce(
+    Response.json({
+      added: [],
+      modified: [],
+      removed: [
+        {
+          transaction_id: "fixture-transaction",
+          account_id: mapping.accountRef
+        }
+      ],
+      has_more: false,
+      next_cursor: "next",
+      transactions_update_status: "HISTORICAL_UPDATE_COMPLETE"
+    })
+  );
+  expect(await syncBankFeed(db, companyId, feedId)).toMatchObject({
+    review: 1
+  });
+  const [review] = (await getBankFeeds(ctx)).reviews;
+  const resolution = {
+    reviewId: review!.id,
+    resolution: "Bank withdrew the charge without an offset."
+  };
+  const period = (closeStatus: "Closed" | "Locked" | "Open") =>
+    db
+      .updateTable("accountingPeriod")
+      .set({ closeStatus })
+      .where("companyId", "=", companyId)
+      .where("endDate", "=", today)
+      .execute();
+  await period("Closed");
+  await expect(resolveBankFeedReview(ctx, resolution)).rejects.toThrow();
+  await period("Locked");
+  await expect(resolveBankFeedReview(ctx, resolution)).rejects.toThrow();
+  await period("Open");
+  expect((await getBankFeeds(ctx)).reviews).toHaveLength(1);
+  const { id } = (
+    await createBankReconciliation(system, {
+      bankAccountId,
+      statementDate: today,
+      endingStatementBalance: 0
+    })
+  ).unwrap();
+  const key = { bankAccountId, id };
+  expect(await completeBankReconciliation(system, key)).toBeRefused("Rule");
+  await resolveBankFeedReview(ctx, resolution);
+  await expect(resolveBankFeedReview(ctx, resolution)).rejects.toThrow();
+  expect((await getBankFeeds(ctx)).reviews).toEqual([]);
+  expect(
+    await db
+      .selectFrom("bankFeedReview as r")
+      .innerJoin("bankStatementLine as l", (j) =>
+        j
+          .onRef("l.id", "=", "r.bankStatementLineId")
+          .onRef("l.companyId", "=", "r.companyId")
+      )
+      .select(["l.amount", "l.matchStatus", "r.resolution", "r.updatedBy"])
+      .where("r.companyId", "=", companyId)
+      .where("r.id", "=", review!.id)
+      .executeTakeFirstOrThrow()
+  ).toEqual({
+    amount: -15,
+    matchStatus: "Excluded",
+    resolution: resolution.resolution,
+    updatedBy: ctx.userId
+  });
+  expect((await getBankReconciliation(system, key)).unwrap()).toMatchObject({
+    summary: { bookVariance: 0, difference: 0 },
+    journalLines: [],
+    statementLines: []
+  });
+  (await completeBankReconciliation(system, key)).unwrap();
+});
+
+test("an expired opening only covers an unlinked feed with Full rights and an exact replacement balance", async ({
+  db,
+  client
+}) => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime("2026-09-29T18:00:00Z");
+  const f = await setup(db);
+  const { ctx, mapping, bankAccountId, companyId } = f;
+  const system = systemServiceOf(ctx, f.groupId);
+  const feedId = await startFeed(db, f);
+  vi.setSystemTime("2027-01-01T18:00:00Z");
+  const input = {
+    id: bankAccountId,
+    glAccountId: f.account("bank"),
+    name: "Operating",
+    currencyCode: "USD",
+    openingStatementDate: "2026-09-30",
+    openingStatementBalance: -15
+  };
+  expect(await upsertBankAccount(system, input)).toBeRefused("Rule");
+  await unlinkBankFeed(ctx, feedId);
+  await disconnectBank(ctx, mapping.connectionId);
+  const editor = callersOf(f, client).employee({
+    "accounting.companyBankAccounts": ["view", "create", "update"],
+    "accounting.bankReconciliation": ["view", "create", "update"]
+  });
+  expect(await upsertBankAccount(editor, input)).toBeRefused("Forbidden");
+  expect(
+    await upsertBankAccount(system, {
+      ...input,
+      openingStatementBalance: -14.99
+    })
+  ).toBeRefused("Rule");
+  (await upsertBankAccount(system, input)).unwrap();
+  const evidence = () =>
+    db
+      .selectFrom("bankStatementLine")
+      .select([
+        "amount",
+        "matchStatus",
+        "openingCoverage",
+        "updatedAt",
+        "updatedBy"
+      ])
+      .where("companyId", "=", companyId)
+      .where("bankAccountId", "=", bankAccountId)
+      .executeTakeFirstOrThrow();
+  const covered = await evidence();
+  expect(covered).toMatchObject({
+    amount: -15,
+    matchStatus: "Excluded",
+    openingCoverage: {
+      previousDate: f.beforeCutover,
+      previousBalance: 0,
+      statementDate: input.openingStatementDate,
+      statementBalance: -15,
+      coveredBy: system.auditUserId,
+      coveredAt: expect.any(String)
+    }
+  });
+  await saveOpeningTrialBalance(db, {
+    companyId,
+    cutoverDate: "2026-10-01",
+    userId: ctx.userId,
+    lines: [
+      { accountId: f.account("bank"), credit: 15, debit: 0 },
+      { accountId: f.account("retained-earnings"), credit: 0, debit: 15 }
+    ]
+  });
+  const result = (
+    await getCutoverReadiness(system, { cutoverDate: "2026-10-01" })
+  ).unwrap();
+  expect(result.checks.find((c) => c.key === "cutover-date")?.passed).toBe(
+    true
+  );
+  expect(result.bankOpening.passed).toBe(true);
+  const connectionId = await finishBankLink(ctx, { publicToken: "relink" });
+  const relink = { ...mapping, connectionId, startDate: "2026-10-01" };
+  const preview = await previewBankFeedAccount(ctx, relink);
+  const next = await connectBankFeedAccount(ctx, {
+    ...relink,
+    previewKey: preview.previewKey
+  });
+  vi.mocked(fetch).mockResolvedValueOnce(
+    Response.json({
+      added: [],
+      modified: [],
+      removed: [
+        {
+          transaction_id: "fixture-transaction",
+          account_id: mapping.accountRef
+        }
+      ],
+      has_more: false,
+      next_cursor: "removed",
+      transactions_update_status: "HISTORICAL_UPDATE_COMPLETE"
+    })
+  );
+  expect(await syncBankFeed(db, companyId, next)).toMatchObject({ review: 1 });
+  const [review] = (await getBankFeeds(ctx)).reviews;
+  expect(review!.reason).toMatch(/opening statement/);
+  await resolveBankFeedReview(ctx, {
+    reviewId: review!.id,
+    resolution: "Checked the original statement. No balance change."
+  });
+  expect(await evidence()).toEqual(covered);
+});
+
+test("an interrupted Item check keeps consent paused until ownership is proven for repair or removal", async ({
+  db
+}) => {
+  const { ctx, itemId, calls } = await bankFixture(db);
+  const exchange = () =>
+    Response.json({ access_token: "fixture-access", item_id: itemId });
+  const mismatch = () =>
+    Response.json({
+      item: { item_id: itemId, webhook: "https://other.example" }
+    });
+  vi.mocked(fetch)
+    .mockResolvedValueOnce(exchange())
+    .mockResolvedValueOnce(mismatch());
+  await expect(
+    finishBankLink(ctx, { publicToken: "wrong-company" })
+  ).rejects.toThrow();
+  expect((await getBankFeeds(ctx)).connections).toEqual([]);
+  vi.mocked(fetch)
+    .mockResolvedValueOnce(exchange())
+    .mockResolvedValueOnce(
+      Response.json({ error_code: "INTERNAL_SERVER_ERROR" }, { status: 503 })
+    );
+  await expect(
+    finishBankLink(ctx, { publicToken: "outage" })
+  ).rejects.toThrow();
+  const { connections } = await getBankFeeds(ctx);
+  expect(connections).toEqual([
+    { id: expect.any(String), status: "reconnect" }
+  ]);
+  const connectionId = connections[0]!.id;
+  await expect(listBankFeedAccounts(ctx, connectionId)).rejects.toThrow();
+  vi.mocked(fetch).mockResolvedValueOnce(mismatch());
+  await expect(
+    createBankLink(ctx, { origin: getAppUrl(), connectionId })
+  ).rejects.toThrow();
+  vi.mocked(fetch).mockResolvedValueOnce(mismatch());
+  await expect(finishBankLink(ctx, { connectionId })).rejects.toThrow();
+  vi.mocked(fetch).mockResolvedValueOnce(mismatch());
+  await expect(disconnectBank(ctx, connectionId)).rejects.toThrow();
+  expect(calls).toEqual(["/link/token/create"]);
+  await finishBankLink(ctx, { connectionId });
+  expect(calls.slice(-2)).toEqual(["/item/get", "/accounts/get"]);
+  expect((await getBankFeeds(ctx)).connections).toEqual([
+    { id: connectionId, status: "active" }
+  ]);
+  await disconnectBank(ctx, connectionId);
+  expect(calls.at(-1)).toBe("/item/remove");
+});
 
 test("banking installs coexist with each other, spend and accounting", async ({
   db

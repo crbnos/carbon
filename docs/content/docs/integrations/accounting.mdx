@@ -84,7 +84,7 @@ The **Posting Sync** tab controls three things:
   <Field name="Period lock policy">For a journal dated on or before the lock date, **Park as error** holds it with a warning. **Re-date to first open day** sends it with the next day's date and keeps the original date in the narration.</Field>
 </FieldTable>
 
-If you switch Xero from **Daily summary** to individual posting, Carbon still checks the original summary when you retry a journal. For example, if Xero already booked two $100 journals in a $200 summary, retrying one leaves the total at $200. Carbon also checks for the summary if Xero did not return a response.
+If you switch Xero from **Daily summary** to individual posting, Carbon still checks the original summary when you retry a journal. For example, if Xero already booked two $100 journals in a $200 summary, retrying one leaves the total at $200. If the worker stops before it records Xero’s response, Carbon uses the saved list of journals to look up the summary in Xero. This also covers older batches that saved the list only on the summary.
 
 ### Tax rates
 

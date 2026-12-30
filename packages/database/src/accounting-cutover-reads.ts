@@ -48,7 +48,8 @@ export {
   cutoverDateReason,
   eligibleBankOpening,
   getActivationReadiness,
-  lockBankCutover
+  lockBankCutover,
+  lockPeriodLifecycle
 } from "./accounting-cutover/readiness";
 export {
   ACCOUNT_DEFAULT_COLUMNS,

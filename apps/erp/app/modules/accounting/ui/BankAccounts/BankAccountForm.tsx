@@ -128,7 +128,11 @@ export default function BankAccountForm({
               <DatePicker
                 name="openingStatementDate"
                 label={t`Opening Statement Date`}
-                helperText={t`The last day covered by the opening balance.`}
+                helperText={
+                  account
+                    ? t`Enter the last day on your statement. If the opening expired before activation, saving a later date can include feed transactions in the new balance.`
+                    : t`The last day covered by the opening balance.`
+                }
               />
               <Number
                 name="openingStatementBalance"

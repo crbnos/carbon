@@ -64,6 +64,8 @@ async function importChanges(
       .selectFrom("bankStatementLine")
       .select([
         "id",
+        sql<boolean>`"matchStatus" = 'Excluded'`.as("excluded"),
+        sql<boolean>`"openingCoverage" IS NOT NULL`.as("covered"),
         "externalLineHash",
         "transactionDate",
         "valueDate",

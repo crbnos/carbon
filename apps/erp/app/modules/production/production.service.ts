@@ -36674,6 +36674,9 @@ async function loadAndPlanOpeningWipJobsBatch(
           .selectFrom("dimension")
           .select(["id", "name"])
           .where("companyGroupId", "=", companyGroupId)
+          .where("entityType", "=", "Custom")
+          .orderBy("id")
+          .$if(db.isTransaction, (query) => query.forShare())
           .execute()
       : Promise.resolve([]),
     hasDimensions
@@ -36681,6 +36684,8 @@ async function loadAndPlanOpeningWipJobsBatch(
           .selectFrom("dimensionValue")
           .select(["id", "dimensionId", "name"])
           .where("companyGroupId", "=", companyGroupId)
+          .orderBy("id")
+          .$if(db.isTransaction, (query) => query.forShare())
           .execute()
       : Promise.resolve([])
   ]);
@@ -37032,9 +37037,17 @@ async function loadAndPlanOpeningWipJobsBatch(
     before: computeMigrationBeforeDigest({
       existingMappings: existingMappingsFlat,
       dependencies: {
-        itemIds: [...itemById.keys()].sort(),
-        locationIds: [...validLocationIds].sort(),
-        accountIds: [...accountById.keys()].sort()
+        wipAccount,
+        rows: resolvedRows.map((row) => ({
+          item: row.item,
+          locationId: row.locationId,
+          storageUnitId: row.storageUnitId,
+          unitOfMeasureCode: row.unitOfMeasureCode,
+          projectId: row.projectId,
+          customerId: row.customerId,
+          offsetAccount: row.offsetAccount,
+          dimensions: row.resolvedDimensions
+        }))
       },
       naturalKeys: [...existingJobByNumber.entries()].sort(([a], [b]) =>
         a.localeCompare(b)

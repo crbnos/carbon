@@ -12398,6 +12398,22 @@ export async function postSalesInvoice(
                   "A service job's accrued revenue changed while this invoice was posting; post it again"
               });
             }
+            // Capture the same decision used to settle Contract Assets before a
+            // later void frees the job for rebilling.
+            const finalIds = [...currentServiceAccruals.finalJobIds];
+            await trx
+              .updateTable("salesInvoiceLine")
+              .set({
+                serviceJobFinalBilling: sql<boolean>`"serviceJobId" = ANY(${finalIds}::text[])`,
+                serviceJobPartialBilling: sql<boolean>`"serviceJobId" <> ALL(${finalIds}::text[])`,
+                updatedBy: userId,
+                updatedAt: datetime.timestamp()
+              })
+              .where("companyId", "=", companyId)
+              .where("invoiceId", "=", invoiceId)
+              .where("invoiceLineType", "!=", "Comment")
+              .where("serviceJobId", "in", serviceJobIds)
+              .execute();
           }
 
           // A line with no bin ships from a bin that holds its stock, never
@@ -13406,27 +13422,29 @@ export async function postSalesInvoice(
               .orderBy("id")
               .forUpdate()
               .execute();
-            // A void releases the job for rebilling. Preserve the locked link
-            // on the invoice lines for earlier cutoffs, even on a zero bill.
+            // Before billing evidence was captured at posting, only a locked
+            // closing link can prove finality. Leave other legacy lines unknown.
             const closedJobIds = linkedJobs
               .filter(
                 (job) =>
                   job.status === "Invoiced" && job.salesInvoiceId === invoiceId
               )
               .map((job) => job.id);
-            const finalBilling = sql<boolean>`("serviceJobId" = ANY(${closedJobIds}::text[]))`;
-            await trx
-              .updateTable("salesInvoiceLine")
-              .set({
-                serviceJobFinalBilling: finalBilling,
-                updatedAt: datetime.timestamp(),
-                updatedBy: userId
-              })
-              .where("companyId", "=", companyId)
-              .where("invoiceId", "=", invoiceId)
-              .where("serviceJobId", "in", voidedServiceJobIds)
-              .where("serviceJobFinalBilling", "!=", finalBilling)
-              .execute();
+            if (closedJobIds.length) {
+              await trx
+                .updateTable("salesInvoiceLine")
+                .set({
+                  serviceJobFinalBilling: true,
+                  updatedAt: datetime.timestamp(),
+                  updatedBy: userId
+                })
+                .where("companyId", "=", companyId)
+                .where("invoiceId", "=", invoiceId)
+                .where("serviceJobId", "in", closedJobIds)
+                .where("serviceJobFinalBilling", "=", false)
+                .where("serviceJobPartialBilling", "=", false)
+                .execute();
+            }
             await trx
               .selectFrom("revenueRecognitionSchedule")
               .select("id")

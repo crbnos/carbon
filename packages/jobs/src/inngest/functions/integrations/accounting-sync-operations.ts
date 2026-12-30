@@ -31,6 +31,7 @@
  * individually.
  */
 import { type Database, fetchAllFromTable } from "@carbon/database";
+import { accountingSyncOperationStatus } from "@carbon/database/lifecycle";
 import {
   AccountingAuthError,
   type AccountingEntityType,
@@ -79,6 +80,7 @@ import { groupBy } from "@carbon/utils/object";
 import { parseDate } from "@internationalized/date";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { RetryAfterError } from "inngest";
+import { sql } from "kysely";
 
 const logger = getLogger("jobs", "accounting-sync-operations");
 
@@ -1018,6 +1020,65 @@ async function enqueueAttachmentFollowUp(
   }
 }
 
+// Older workers recorded the provider request only on the marker. Hand its
+// members back to the summary worker before an individual push can escape.
+async function recoverLegacySummaryMembers(
+  {
+    database,
+    companyId,
+    integration
+  }: {
+    database: SyncContext["database"];
+    companyId: string;
+    integration: string;
+  },
+  operations: SyncOperation[]
+) {
+  const legacy = operations.filter(
+    (op) =>
+      op.entityType === "journalEntry" &&
+      op.direction === "push-to-accounting" &&
+      !op.metadata?.granularity &&
+      !op.metadata?.reversal &&
+      !isDailyConsolidationMarker(op.entityId)
+  );
+  if (!legacy.length) return operations;
+
+  const recovered = await database
+    .updateTable("accountingSyncOperation as member")
+    .from("accountingSyncOperation as marker")
+    .set({
+      status: "Pending",
+      updatedAt: sql<string>`now()`,
+      metadata: sql`coalesce(member.metadata, '{}'::jsonb) || jsonb_build_object('consolidationBatch',marker."entityId")`
+    })
+    .where("member.companyId", "=", companyId)
+    .where("member.integration", "=", integration)
+    .where("member.status", "in", accountingSyncOperationStatus.from("Pending"))
+    .where("member.status", "=", "In Flight")
+    .where((eb) =>
+      eb.or(
+        legacy.map((op) =>
+          eb.and([
+            eb("member.id", "=", op.id),
+            eb("member.attemptCount", "=", op.attemptCount)
+          ])
+        )
+      )
+    )
+    .whereRef("marker.companyId", "=", "member.companyId")
+    .whereRef("marker.integration", "=", "member.integration")
+    .where("marker.entityType", "=", "journalEntry")
+    .where("marker.entityId", "like", "daily:%")
+    .where(
+      sql<boolean>`(marker.metadata->'push'->'journalIds' ? member."entityId" OR marker.metadata->'journalIds' ? member."entityId")`
+    )
+    .returning("member.id")
+    .execute();
+  const held = new Set(recovered.map(({ id }) => id));
+  return operations.filter((op) => !held.has(op.id));
+}
+
 /**
  * Drain the ledger for one company + integration: claim Pending (and stale
  * In Flight) operations, run the same entity syncers the entry points used
@@ -1120,14 +1181,17 @@ export async function drainSyncOperations(args: {
 
     if (claimed.data.length === 0) break;
 
-    summary.claimed += claimed.data.length;
+    const operationsToDrain = holdDaily
+      ? await recoverLegacySummaryMembers(args, claimed.data)
+      : claimed.data;
+    summary.claimed += operationsToDrain.length;
 
     // Attempt-cap backstop: claiming increments attemptCount, so a
     // crash-looping op re-claims forever without this. Park it Failed —
     // visible and retryable in Sync Activity — instead of burning another
     // provider call every drain.
     const workable: SyncOperation[] = [];
-    for (const operation of claimed.data) {
+    for (const operation of operationsToDrain) {
       if (countedAttempts(operation) > MAX_SYNC_OPERATION_ATTEMPTS) {
         summary.failed++;
         await failOperation(args.client, {

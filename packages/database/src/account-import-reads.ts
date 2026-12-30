@@ -37,7 +37,14 @@ export function bankRegisterActivity(
                 .select("s.id")
                 .whereRef("s.companyId", "=", "bankAccount.companyId")
                 .whereRef("s.bankAccountId", "=", "bankAccount.id")
-                .where("s.transactionDate", "<=", repairOpeningThrough)
+                // A subsequent correction cannot backdate the opening past
+                // a transaction already retired into a verified balance.
+                .where((eb) =>
+                  eb.or([
+                    eb("s.transactionDate", "<=", repairOpeningThrough),
+                    eb("s.openingCoverage", "is not", null)
+                  ])
+                )
             )
           : exists(
               selectFrom("bankStatement as s")

@@ -6308,6 +6308,7 @@ export type Database = {
           status: string;
           updatedAt: string | null;
           updatedBy: string | null;
+          validationPending: boolean;
         };
         ComputedFields: never;
         Insert: {
@@ -6320,6 +6321,7 @@ export type Database = {
           status?: string;
           updatedAt?: string | null;
           updatedBy?: string | null;
+          validationPending?: boolean;
         };
         Update: {
           companyId?: string;
@@ -6331,6 +6333,7 @@ export type Database = {
           status?: string;
           updatedAt?: string | null;
           updatedBy?: string | null;
+          validationPending?: boolean;
         };
         Relationships: [
           {
@@ -7688,6 +7691,7 @@ export type Database = {
           id: string;
           matchStatus: Database["public"]["Enums"]["bankStatementLineStatus"];
           memo: string | null;
+          openingCoverage: Json | null;
           rawPayload: Json | null;
           reference: string | null;
           transactionDate: string;
@@ -7711,6 +7715,7 @@ export type Database = {
           id?: string;
           matchStatus?: Database["public"]["Enums"]["bankStatementLineStatus"];
           memo?: string | null;
+          openingCoverage?: Json | null;
           rawPayload?: Json | null;
           reference?: string | null;
           transactionDate: string;
@@ -7733,6 +7738,7 @@ export type Database = {
           id?: string;
           matchStatus?: Database["public"]["Enums"]["bankStatementLineStatus"];
           memo?: string | null;
+          openingCoverage?: Json | null;
           rawPayload?: Json | null;
           reference?: string | null;
           transactionDate?: string;
@@ -12932,6 +12938,7 @@ export type Database = {
           projectBorrowId: string | null;
           projectId: string | null;
           quantity: number;
+          receiptStandardCost: number | null;
           remainingQuantity: number;
           supplierId: string | null;
           trackedEntityId: string | null;
@@ -12958,6 +12965,7 @@ export type Database = {
           projectBorrowId?: string | null;
           projectId?: string | null;
           quantity?: number;
+          receiptStandardCost?: number | null;
           remainingQuantity?: number;
           supplierId?: string | null;
           trackedEntityId?: string | null;
@@ -12983,6 +12991,7 @@ export type Database = {
           projectBorrowId?: string | null;
           projectId?: string | null;
           quantity?: number;
+          receiptStandardCost?: number | null;
           remainingQuantity?: number;
           supplierId?: string | null;
           trackedEntityId?: string | null;
@@ -77929,6 +77938,7 @@ export type Database = {
           serviceEndDate: string | null;
           serviceJobFinalBilling: boolean;
           serviceJobId: string | null;
+          serviceJobPartialBilling: boolean;
           serviceStartDate: string | null;
           setupPrice: number;
           shippingCost: number;
@@ -77992,6 +78002,7 @@ export type Database = {
           serviceEndDate?: string | null;
           serviceJobFinalBilling?: boolean;
           serviceJobId?: string | null;
+          serviceJobPartialBilling?: boolean;
           serviceStartDate?: string | null;
           setupPrice?: number;
           shippingCost?: number;
@@ -78054,6 +78065,7 @@ export type Database = {
           serviceEndDate?: string | null;
           serviceJobFinalBilling?: boolean;
           serviceJobId?: string | null;
+          serviceJobPartialBilling?: boolean;
           serviceStartDate?: string | null;
           setupPrice?: number;
           shippingCost?: number;

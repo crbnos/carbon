@@ -17731,10 +17731,21 @@ async function loadAndPlanOpeningPoReceiptsBatch(
     before: computeMigrationBeforeDigest({
       existingMappings: existingMappingsFlat,
       dependencies: {
-        supplierIds: [...supplierById.keys()].sort(),
-        itemIds: [...itemById.keys()].sort(),
+        defaults,
+        baseCurrencyCode,
         layerCosts,
-        locationIds: [...validLocationIds].sort()
+        rows: resolvedRows.map((row) => ({
+          supplier: row.supplier,
+          locationId: row.locationId,
+          currencyCode: row.currencyCode,
+          lines: row.lines.map((line) => ({
+            item: line.item,
+            storageUnitId: line.storageUnitId,
+            projectId: line.projectId,
+            unitOfMeasureCode: line.uomCode,
+            purchaseOrderLineType: line.purchaseOrderLineType
+          }))
+        }))
       },
       naturalKeys: {
         purchaseOrders: [...existingPoByNum.entries()].sort(([a], [b]) =>
@@ -18218,6 +18229,8 @@ export async function stageOpeningPurchaseReceiptsBatch(
             remainingQuantity: entry.line.inventoryReceivedQuantity,
             cost: carryingValue,
             nominalCost: entry.line.receivedBaseCost,
+            receiptStandardCost:
+              cost?.costingMethod === "Standard" ? cost.standardCost : null,
             postingDate: entry.row.receiptDate
           });
         }

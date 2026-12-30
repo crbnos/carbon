@@ -499,6 +499,7 @@ async function serviceRecognitionFixture(db: Db, client: Client) {
     key: string;
     serviceJobId: string;
     amount: number;
+    discountPercent?: number;
   }) => {
     const invoiceId = `${f.prefix}-partial-${args.key}`;
     const lineId = `${f.prefix}-partial-line-${args.key}`;
@@ -517,7 +518,8 @@ async function serviceRecognitionFixture(db: Db, client: Client) {
         currencyCode: "USD",
         exchangeRate: 1,
         subtotal: args.amount,
-        totalAmount: args.amount,
+        totalDiscount: args.amount * (args.discountPercent ?? 0),
+        totalAmount: args.amount * (1 - (args.discountPercent ?? 0)),
         opportunityId: opportunity.id,
         companyId: f.companyId,
         createdBy: PROJECT_TEST_USER
@@ -541,6 +543,7 @@ async function serviceRecognitionFixture(db: Db, client: Client) {
         description: `Partial ${args.key}`,
         quantity: 1,
         unitPrice: args.amount,
+        discountPercent: args.discountPercent ?? 0,
         exchangeRate: 1,
         unitOfMeasureCode: "EA",
         serviceJobId: args.serviceJobId,
@@ -860,7 +863,7 @@ test.for(["accrual-first", "invoice-first"])(
   }
 );
 
-test("a sales invoice editor can insert a draft line but cannot mark a service bill final", async ({
+test("a sales invoice editor can insert a draft line but cannot mark a service bill final or partial", async ({
   db,
   client
 }) => {
@@ -925,7 +928,7 @@ test("a sales invoice editor can insert a draft line but cannot mark a service b
   );
   expect(normal.serviceJobFinalBilling).toBe(false);
   const refusal =
-    "Only the invoicing service can change final service job billing";
+    "Only the invoicing service can change service job billing evidence";
   await expect(
     asEditor((tx) =>
       tx
@@ -944,6 +947,16 @@ test("a sales invoice editor can insert a draft line but cannot mark a service b
         .execute()
     )
   ).rejects.toThrow(refusal);
+  await expect(
+    asEditor((tx) =>
+      tx
+        .updateTable("salesInvoiceLine")
+        .set({ serviceJobPartialBilling: true })
+        .where("companyId", "=", f.companyId)
+        .where("id", "=", normal.id)
+        .execute()
+    )
+  ).rejects.toThrow(/Only the invoicing service/);
 });
 
 test.for([20, 100])(
@@ -1025,6 +1038,54 @@ test.for([20, 100])(
     expect(await propose(f.currentMonth.end)).toBeRefused({ category: "rule" });
   }
 );
+
+test("a later void of a discounted installment preserves the unpaid portion of the earned job price", async ({
+  db,
+  client
+}) => {
+  const f = await serviceRecognitionFixture(db, client);
+  const job = await f.addJob({
+    locationId: f.locationId,
+    status: "In Progress",
+    laborBillRate: 100
+  });
+  await f.addDatedTime(job.id, 3, f.middleMonth.start);
+  let invoiceId: string;
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    vi.setSystemTime(f.middleMonth.start + "T18:00:00Z");
+    ({ invoiceId } = await f.draftAndPostPartialInvoice({
+      key: "discount",
+      serviceJobId: job.id,
+      amount: 125,
+      discountPercent: 0.2
+    }));
+  } finally {
+    vi.useRealTimers();
+  }
+  const evidence = await db
+    .selectFrom("salesInvoiceLine")
+    .select(["serviceJobPartialBilling", "serviceJobFinalBilling"])
+    .where("companyId", "=", f.companyId)
+    .where("invoiceId", "=", invoiceId)
+    .execute();
+  expect(evidence).toEqual([
+    { serviceJobPartialBilling: true, serviceJobFinalBilling: false }
+  ]);
+  expect((await f.balancesByPeriod()).byPeriod[f.middleMonth.end]?.ar).toBe(
+    100
+  );
+  expect((await f.postInvoice(invoiceId, "void")).error).toBeNull();
+  const result = await createRevenueRecognitionRun(f.opCtx, {
+    type: "Revenue Recognition",
+    periodEnd: f.middleMonth.end
+  });
+  const run = unwrap(result);
+  unwrap(await postRevenueRecognitionRun(f.opCtx, { runId: run.id }));
+  expect(
+    (await f.balancesByPeriod()).byPeriod[f.middleMonth.end]
+  ).toMatchObject({ contractAsset: 200, serviceRevenue: 300 });
+});
 
 test("partial invoices reconcile identically in accrual-first and invoice-first orders", async ({
   db,

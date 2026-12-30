@@ -58,7 +58,9 @@ import {
   createInventoryReconciliationJournal as createInventoryReconciliationJournalOp,
   getInventoryReconciliationDraft as getInventoryReconciliationDraftOp,
   getInventoryReconciliationEligibility as getInventoryReconciliationEligibilityOp,
-  importOpeningLayers
+  importOpeningLayers,
+  postReceipt as postReceiptOperation,
+  updateReceiptLines
 } from "~/modules/inventory/inventory.server";
 import {
   assertReconciliationAllowed,
@@ -2444,7 +2446,7 @@ async function postedOnDate<T>(
 }
 
 /** Receives `quantity` of `itemId` at `locationId` on a new PO and returns the PO line id. */
-async function receivePartsAt(
+async function partsOrder(
   f: UnbookedCompany,
   {
     id,
@@ -2462,7 +2464,7 @@ async function receivePartsAt(
 ): Promise<{
   purchaseOrderId: string;
   purchaseOrderLineId: string;
-  receiptId: string;
+  locationId: string;
 }> {
   const purchaseOrderId = `${f.prefix}-${id}`;
   const line = await seedBatch(f, async (trx) => {
@@ -2511,6 +2513,17 @@ async function receivePartsAt(
       .returning("id")
       .executeTakeFirstOrThrow();
   });
+  return { purchaseOrderId, purchaseOrderLineId: line.id, locationId };
+}
+
+async function receivePartsAt(
+  f: UnbookedCompany,
+  options: Parameters<typeof partsOrder>[1]
+) {
+  const { purchaseOrderId, purchaseOrderLineId, locationId } = await partsOrder(
+    f,
+    options
+  );
   const receipt = unwrap(
     await invokeCreate(handlesOf(f.ctx), {
       type: "receiptFromPurchaseOrder",
@@ -2526,11 +2539,7 @@ async function receivePartsAt(
       postReceipt
     )
   );
-  return {
-    purchaseOrderId,
-    purchaseOrderLineId: line.id,
-    receiptId: receipt.id
-  };
+  return { purchaseOrderId, purchaseOrderLineId, receiptId: receipt.id };
 }
 
 /** Activates an unbooked company cleanly at `cutoverDate` (with empty opening)
@@ -2807,6 +2816,18 @@ test.for([
       qty: 10,
       total
     });
+    if (method === "Standard") {
+      await db
+        .updateTable("itemCost")
+        .set({ standardCost: 14 })
+        .where("companyId", "=", f.companyId)
+        .where("itemId", "=", f.partId)
+        .execute();
+      expect(await valuationSumAsOf(db, f.companyId, postingDate)).toEqual({
+        qty: 10,
+        total
+      });
+    }
     const journal = await db
       .selectFrom("journalLine")
       .select((eb) => ["accountId", eb.fn.sum<number>("amount").as("amount")])
@@ -2826,61 +2847,203 @@ test.for([
   }
 );
 
-test("native Standard receipts carry the effective standard and clear actual GRNI", async ({
-  db
-}) => {
-  const f = await createUnbookedCompany(db);
-  const dates = historicalMonthsFor(f.today);
-  await db
+async function setPurchaseStandard(f: UnbookedCompany, standardCost: number) {
+  await f.db
     .updateTable("itemCost")
-    .set({ costingMethod: "Standard", standardCost: 10, unitCost: 0 })
+    .set({ costingMethod: "Standard", standardCost, unitCost: 0 })
     .where("companyId", "=", f.companyId)
     .where("itemId", "=", f.partId)
     .execute();
-  await db
+  await f.db
     .updateTable("accountDefault")
     .set({ purchaseVarianceAccount: f.account("travel") })
     .where("companyId", "=", f.companyId)
     .execute();
-  await activateCleanAt(f, dates.p1Start);
-  const purchaseOrderLineId = await postedOnDate(f, dates.p1Early, () =>
-    receiveFiveParts(f, { id: "po", unitPrice: 12 })
-  );
-  expect(await valuationSumAsOf(db, f.companyId, null)).toEqual({
-    qty: 5,
-    total: 50
-  });
-  expect(await valuationSumAsOf(db, f.companyId, dates.p1End)).toEqual({
-    qty: 5,
-    total: 50
-  });
-  expect(await glBalance(f, "inventory")).toBe(50);
-  expect(await glBalance(f, "grni")).toBe(60);
-  expect(await glBalance(f, "travel")).toBe(10);
-  await postPurchaseInvoiceForOrderLine(f, {
-    id: "bill",
-    purchaseOrderId: `${f.prefix}-po`,
-    purchaseOrderLineId,
-    quantity: 5,
-    unitPrice: 12
-  });
-  expect(await glBalance(f, "grni")).toBe(0);
-  expect(await glBalance(f, "travel")).toBe(10);
-  await db
-    .updateTable("itemCost")
-    .set({ standardCost: 13 })
-    .where("companyId", "=", f.companyId)
-    .where("itemId", "=", f.partId)
-    .execute();
-  expect(await valuationSumAsOf(db, f.companyId, null)).toEqual({
-    qty: 5,
-    total: 65
-  });
-  expect(await valuationSumAsOf(db, f.companyId, dates.p1End)).toEqual({
-    qty: 5,
-    total: 50
-  });
-});
+}
+
+test.for([10, 0])(
+  "a Standard purchase and return at $%s clear stock, GRNI and variance",
+  async (standardCost, { db, client }) => {
+    const f = await createUnbookedCompany(db);
+    await setPurchaseStandard(f, standardCost);
+    await activateCleanAt(f, f.cutoverDate);
+    const { purchaseOrderId, purchaseOrderLineId, locationId } =
+      await partsOrder(f, {
+        id: "po",
+        quantity: 10,
+        unitPrice: 12
+      });
+    const ctx = operationContext(f, client, USER);
+    async function postQuantity(quantity: number) {
+      const receipt = unwrap(
+        await invokeCreate(handlesOf(f.ctx), {
+          type: "receiptFromPurchaseOrder",
+          purchaseOrderId,
+          locationId
+        })
+      );
+      const line = await db
+        .selectFrom("receiptLine")
+        .select("id")
+        .where("companyId", "=", f.companyId)
+        .where("receiptId", "=", receipt.id)
+        .where("lineId", "=", purchaseOrderLineId)
+        .executeTakeFirstOrThrow();
+      unwrap(
+        await updateReceiptLines(ctx, {
+          ids: [line.id],
+          field: "receivedQuantity",
+          value: String(quantity)
+        })
+      );
+      unwrap(await postReceiptOperation(ctx, { receiptId: receipt.id }));
+    }
+    const balances = async () => ({
+      inventory: await glBalance(f, "inventory"),
+      grni: await glBalance(f, "grni"),
+      variance: await glBalance(f, "travel")
+    });
+    await postQuantity(5);
+    expect(await balances()).toEqual({
+      inventory: 5 * standardCost,
+      grni: 60,
+      variance: 60 - 5 * standardCost
+    });
+    await postQuantity(-5);
+    expect(await balances()).toEqual({ inventory: 0, grni: 0, variance: 0 });
+    const returned = await db
+      .selectFrom("costLedger")
+      .select(["cost", "nominalCost", "receiptStandardCost"])
+      .where("companyId", "=", f.companyId)
+      .where("documentType", "=", "Purchase Receipt")
+      .where("itemId", "=", f.partId)
+      .where("quantity", "=", -5)
+      .executeTakeFirstOrThrow();
+    expect(returned.receiptStandardCost).toBe(standardCost);
+    expect(returned.cost).toBe(standardCost === 0 ? 0 : -5 * standardCost);
+    expect(returned.nominalCost).toBe(-60);
+  }
+);
+
+test.for([true, false])(
+  "a legacy supplier price cannot establish a historical standard (opening %s)",
+  async (opening, { db }) => {
+    const f = await createUnbookedCompany(db);
+    const dates = historicalMonthsFor(f.today);
+    await setPurchaseStandard(f, 10);
+    if (opening) {
+      await postedOnDate(f, dates.beforeCutover, () =>
+        receiveFiveParts(f, { id: "opening", unitPrice: 10 })
+      );
+      unwrap(
+        await prepareAndActivate(
+          { ...f, cutoverDate: dates.p1Start },
+          {
+            inventoryDebit: 50,
+            grniCredit: 50
+          }
+        )
+      );
+    } else {
+      await activateCleanAt(f, dates.p1Start);
+    }
+    const { receiptId } = await postedOnDate(f, dates.p1Early, () =>
+      receivePartsAt(f, { id: "legacy", quantity: 5, unitPrice: 12 })
+    );
+    // Old receipts stored the supplier price in both columns and had no variance pair.
+    await withoutTriggers(db, async (trx) => {
+      await trx
+        .updateTable("costLedger")
+        .set({ cost: 60, receiptStandardCost: null })
+        .where("companyId", "=", f.companyId)
+        .where("documentType", "=", "Purchase Receipt")
+        .where("documentId", "=", receiptId)
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      await trx
+        .deleteFrom("journalLine")
+        .where("companyId", "=", f.companyId)
+        .where("documentId", "=", receiptId)
+        .where("documentType", "=", "Receipt")
+        .where("documentLineReference", "is", null)
+        .where("quantity", "=", 0)
+        .execute();
+    });
+    const eligibility = await getInventoryReconciliationEligibility(
+      db,
+      f.companyId,
+      dates.p1Early
+    );
+    if (opening) {
+      expect(await valuationSumAsOf(db, f.companyId, dates.p1Early)).toEqual({
+        qty: 10,
+        total: 100
+      });
+      expect(eligibility.allowed).toBe(true);
+    } else {
+      expect(eligibility).toMatchObject({
+        allowed: false,
+        code: "HISTORICAL_VALUATION_UNVERIFIED"
+      });
+    }
+  }
+);
+
+test.for([10, 12])(
+  "native Standard receipts at $%s carry the effective standard and clear actual GRNI",
+  async (unitPrice, { db }) => {
+    const f = await createUnbookedCompany(db);
+    const dates = historicalMonthsFor(f.today);
+    await setPurchaseStandard(f, 10);
+    await activateCleanAt(f, dates.p1Start);
+    const purchaseOrderLineId = await postedOnDate(f, dates.p1Early, () =>
+      receiveFiveParts(f, { id: "po", unitPrice })
+    );
+    expect(await valuationSumAsOf(db, f.companyId, null)).toEqual({
+      qty: 5,
+      total: 50
+    });
+    expect(await valuationSumAsOf(db, f.companyId, dates.p1End)).toEqual({
+      qty: 5,
+      total: 50
+    });
+    expect(await glBalance(f, "inventory")).toBe(50);
+    expect(await glBalance(f, "grni")).toBe(5 * unitPrice);
+    expect(await glBalance(f, "travel")).toBe(5 * unitPrice - 50);
+    await postPurchaseInvoiceForOrderLine(f, {
+      id: "bill",
+      purchaseOrderId: `${f.prefix}-po`,
+      purchaseOrderLineId,
+      quantity: 5,
+      unitPrice
+    });
+    expect(await glBalance(f, "grni")).toBe(0);
+    expect(await glBalance(f, "travel")).toBe(5 * unitPrice - 50);
+    await db
+      .updateTable("itemCost")
+      .set({ standardCost: 13 })
+      .where("companyId", "=", f.companyId)
+      .where("itemId", "=", f.partId)
+      .execute();
+    expect(await valuationSumAsOf(db, f.companyId, null)).toEqual({
+      qty: 5,
+      total: 65
+    });
+    expect(await valuationSumAsOf(db, f.companyId, dates.p1End)).toEqual({
+      qty: 5,
+      total: 50
+    });
+    expect(
+      (
+        await getInventoryReconciliationEligibility(
+          db,
+          f.companyId,
+          dates.p1End
+        )
+      ).allowed
+    ).toBe(true);
+  }
+);
 
 test("M3 preserve-mode FIFO historical valuation reproduces every tier date across cutover, relief, and replacement", async ({
   db
@@ -3164,6 +3327,46 @@ async function receiveAndVoidPriceAdjustment(
     )
   );
 }
+
+test("Average stock opens at the pre-void invoice price and promotes the reversal only once", async ({
+  db
+}) => {
+  const f = await createUnbookedCompany(db);
+  await db
+    .updateTable("itemCost")
+    .set({ costingMethod: "Average", unitCost: 0 })
+    .where("companyId", "=", f.companyId)
+    .where("itemId", "=", f.partId)
+    .execute();
+  await receiveAndVoidPriceAdjustment(f, {
+    adjustmentDate: f.beforeCutover,
+    voidDate: f.cutoverDate
+  });
+  const opening = await getCutoverInventoryValuation(db, {
+    companyId: f.companyId,
+    cutoverDate: f.cutoverDate
+  });
+  expect(opening.total).toBe(60);
+  expect(await valuationSumAsOf(db, f.companyId, f.beforeCutover)).toEqual({
+    qty: 5,
+    total: 60
+  });
+  unwrap(
+    await prepareAndActivate(f, {
+      preservePreCutoverLayers: true,
+      inventoryDebit: opening.total,
+      payablesCredit: 60,
+      expectedInventoryTotal: opening.total
+    })
+  );
+  expect(await valuationSumAsOf(db, f.companyId, null)).toEqual({
+    qty: 5,
+    total: 50
+  });
+  expect(await glBalance(f, "inventory")).toBe(50);
+  expect(await glBalance(f, "grni")).toBe(50);
+  expect(await glBalance(f, "payables")).toBe(0);
+});
 
 test("a later invoice void preserves the receipt price adjustment through the day before the void", async ({
   db

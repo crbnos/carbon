@@ -85,7 +85,7 @@ const FULL_MIGRATION_GRANTS: Record<string, PermissionLevel> = {
   "production.jobs": "Edit",
   "accounting.journalEntries": "Edit",
   "parts.parts": "Edit",
-  "settings.locations": "Edit"
+  "resources.locations": "Edit"
 };
 
 async function setupMigrationCompany(db: Db): Promise<MigrationTestFixture> {
@@ -420,6 +420,32 @@ function envelope<T extends Record<string, unknown>>(overrides: T) {
     sourceRevision: "1",
     ...overrides
   };
+}
+
+/** Simulate a mapping correction between preview and commit without changing the set of IDs. */
+async function exchangeSourceMappings(
+  company: UnbookedCompany,
+  source: { entityType: string; sourceSystem: string; sourceCompanyId: string }
+) {
+  await company.db.transaction().execute(async (tx) => {
+    const relink = (from: string, to: string) =>
+      tx
+        .updateTable("externalIntegrationMapping")
+        .set({ externalId: to, updatedBy: USER })
+        .where("companyId", "=", company.companyId)
+        .where(
+          "integration",
+          "=",
+          migrationIntegrationKey(source.sourceSystem, source.sourceCompanyId)
+        )
+        .where("entityType", "=", source.entityType)
+        .where("externalId", "=", from)
+        .returning("id")
+        .executeTakeFirstOrThrow();
+    await relink("A", "temporary");
+    await relink("B", "A");
+    await relink("temporary", "B");
+  });
 }
 
 function partiallyPaidInvoices(f: MigrationTestFixture, count: number) {
@@ -1071,28 +1097,7 @@ describe("HTTP /api/v1 bulk migration & sub-ledger APIs", () => {
       expect(preview.json.confirmationToken).toMatch(
         /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/
       );
-      await db.transaction().execute(async (tx) => {
-        const relink = (from: string, to: string) =>
-          tx
-            .updateTable("externalIntegrationMapping")
-            .set({ externalId: to, updatedBy: USER })
-            .where("companyId", "=", f.company.companyId)
-            .where(
-              "integration",
-              "=",
-              migrationIntegrationKey(
-                source.sourceSystem,
-                source.sourceCompanyId
-              )
-            )
-            .where("entityType", "=", entityType)
-            .where("externalId", "=", from)
-            .returning("id")
-            .executeTakeFirstOrThrow();
-        await relink("A", "temporary");
-        await relink("B", "A");
-        await relink("temporary", "B");
-      });
+      await exchangeSourceMappings(f.company, source);
       const stale = await callV1("invoicing", operation, key, {
         ...input,
         dryRun: false,
@@ -1162,6 +1167,150 @@ describe("HTTP /api/v1 bulk migration & sub-ledger APIs", () => {
     expect(stale.status).toBe(409);
     expect(stale.json.data?.code).toBe("StaleConfirmation");
   });
+
+  test.for([
+    {
+      module: "inventory",
+      operation: "importOpeningLayers",
+      entityType: "location"
+    },
+    {
+      module: "production",
+      operation: "importOpeningWipJobs",
+      entityType: "location"
+    },
+    {
+      module: "purchasing",
+      operation: "importOpeningPurchaseReceipts",
+      entityType: "location"
+    },
+    {
+      module: "purchasing",
+      operation: "importOpeningPurchaseReceipts",
+      entityType: "item"
+    }
+  ])(
+    "swapping $entityType mappings invalidates the $operation preview",
+    async ({ module, operation, entityType }, { db }) => {
+      const f = await setupMigrationCompany(db);
+      const key = await mintApiKey(
+        f.company,
+        FULL_MIGRATION_GRANTS,
+        "opening-swap"
+      );
+      const source = envelope({
+        entityType,
+        dryRun: false,
+        rows: ["A", "B"].map((externalId) => ({
+          externalId,
+          data:
+            entityType === "item"
+              ? {
+                  name: `Part ${externalId}`,
+                  readableId: `P-${externalId}`,
+                  type: "Part"
+                }
+              : { name: `Site ${externalId}` }
+        }))
+      });
+      const created = await callV1(
+        "shared",
+        "importMasterDataBatch",
+        key,
+        source
+      );
+      expect(created.json).toMatchObject({
+        status: "applied",
+        summary: { createCount: 2 }
+      });
+      const receipt = {
+        supplierId: f.company.supplierId,
+        orderDate: f.dates.dMinus15,
+        receiptDate: f.dates.dMinus5,
+        createInventoryLayers: false
+      };
+      const line = (quantity: number) => ({
+        orderQuantity: quantity,
+        receivedQuantity: quantity,
+        unitCost: 100
+      });
+      const rows =
+        entityType === "item"
+          ? [
+              {
+                ...receipt,
+                externalId: "goods",
+                locationId: f.company.locationId,
+                lines: source.rows.map(({ externalId }, i) => ({
+                  ...line(i === 0 ? 1 : 12),
+                  itemExternalId: externalId
+                }))
+              }
+            ]
+          : source.rows.map(({ externalId }, i) => {
+              const base = {
+                externalId: `balance-${externalId}`,
+                locationExternalId: externalId
+              };
+              const quantity = i === 0 ? 1 : 12;
+              if (module === "purchasing")
+                return {
+                  ...base,
+                  ...receipt,
+                  lines: [{ ...line(quantity), itemId: f.items.fifoPartId }]
+                };
+              const postingDate = f.dates.dMinus5;
+              if (module === "production")
+                return {
+                  ...base,
+                  postingDate,
+                  itemId: f.items.makePartId,
+                  status: "In Progress",
+                  startedDate: f.dates.dMinus10,
+                  quantityOrdered: quantity,
+                  wipBalance: 100 * quantity
+                };
+              return {
+                ...base,
+                postingDate,
+                itemId: f.items.fifoPartId,
+                quantity,
+                unitCost: 100
+              };
+            });
+      const input = envelope({ cutoverDate: f.dates.cutoverDate, rows });
+      const preview = await callV1(module, operation, key, {
+        ...input,
+        dryRun: true
+      });
+      expect(preview.json).toMatchObject({
+        status: "preview",
+        canCommit: true,
+        confirmationToken: expect.any(String)
+      });
+      await exchangeSourceMappings(f.company, source);
+      const stale = await callV1(module, operation, key, {
+        ...input,
+        dryRun: false,
+        confirmationToken: preview.json.confirmationToken
+      });
+      expect(stale).toMatchObject({
+        status: 409,
+        json: { data: { code: "StaleConfirmation" } }
+      });
+      const written = await db
+        .selectFrom("externalIntegrationMapping")
+        .select("entityType")
+        .where("companyId", "=", f.company.companyId)
+        .where(
+          "externalId",
+          "in",
+          rows.map((row) => row.externalId)
+        )
+        .execute();
+      expect(written).toEqual([]);
+    }
+  );
 
   test("stock, WIP and receipt previews reject an item ID that maps to two parts", async ({
     db

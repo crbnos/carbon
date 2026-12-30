@@ -431,12 +431,18 @@ export async function consolidateIntegration(args: {
   }
 
   // ── 3. Claim (include-only journalEntry) ─────────────────────────────────
+  const dailySummaryBatches = new Map(
+    candidateGroups.flatMap(({ batchKey, operations }) =>
+      operations.map(({ id }) => [id, batchKey] as const)
+    )
+  );
   const claimedOperations: SyncOperation[] = [];
   for (let iteration = 0; iteration < MAX_CLAIM_ITERATIONS; iteration++) {
     const claimed = await claimPendingOperations(client, {
       companyId,
       integration: providerId,
       dailySummaryOnly,
+      dailySummaryBatches,
       entityTypes: ["journalEntry"]
     });
     if (claimed.error) {

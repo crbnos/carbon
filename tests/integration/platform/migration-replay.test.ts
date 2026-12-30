@@ -17,6 +17,7 @@ import {
 } from "@carbon/database/migration-batch";
 import { type Company, seed, USER } from "@tests/helpers/company";
 import { systemServiceOf } from "@tests/helpers/handles";
+import { setMethod } from "@tests/helpers/method";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 import { describe } from "vitest";
@@ -1246,6 +1247,94 @@ describe("source-independent migration batch staging and safe replay", () => {
     expect(await importMasterDataBatch(company.service, revised)).toBeRefused(
       "MigrationPayloadConflict"
     );
+  });
+
+  test("an item sourcing revision reaches Draft methods once and leaves Active methods unchanged", async ({
+    company
+  }) => {
+    const batch = (
+      sourceRevision: string,
+      sourcingType: string,
+      defaultMethodType?: string
+    ) =>
+      baseBatch({
+        sourceRevision,
+        entityType: "item",
+        updateOnNewRevision: true,
+        dryRun: false,
+        rows: [
+          {
+            externalId: "part",
+            data: {
+              readableId: "PART-1",
+              name: "Part",
+              type: "Part",
+              sourcingType,
+              defaultMethodType
+            }
+          }
+        ]
+      });
+    const created = (
+      await importMasterDataBatch(
+        company.service,
+        batch("1", "Specified", "Pull from Inventory")
+      )
+    ).unwrap();
+    if (created.status !== "applied")
+      throw new Error("Expected an imported part");
+    const itemId = created.createdIds[0]!;
+    const uses = [{ itemId, quantity: 1 }];
+    const active = await setMethod(company, company.assemblyId, {
+      uses,
+      operation: "assemble",
+      status: "Active"
+    });
+    const draft = await setMethod(company, company.assemblyId, {
+      uses,
+      operation: "reassemble",
+      status: "Draft",
+      version: 2
+    });
+    const revision = batch("2", "Drop Ship");
+    expect(
+      (await importMasterDataBatch(company.service, revision)).unwrap()
+    ).toMatchObject({ status: "applied", summary: { updateCount: 1 } });
+    expect(
+      (await importMasterDataBatch(company.service, revision)).unwrap().status
+    ).toBe("unchanged");
+    const item = await company.db
+      .selectFrom("item")
+      .select(["sourcingType", "defaultMethodType"])
+      .where("id", "=", itemId)
+      .where("companyId", "=", company.companyId)
+      .executeTakeFirstOrThrow();
+    expect(item).toEqual({
+      sourcingType: "Drop Ship",
+      defaultMethodType: "Purchase to Order"
+    });
+    const lines = await company.db
+      .selectFrom("methodMaterial")
+      .select(["makeMethodId", "sourcingType", "methodType"])
+      .where("itemId", "=", itemId)
+      .where("companyId", "=", company.companyId)
+      .execute();
+    expect(lines).toHaveLength(2);
+    expect(lines).toContainEqual({
+      makeMethodId: draft,
+      sourcingType: "Drop Ship",
+      methodType: "Purchase to Order"
+    });
+    expect(lines).toContainEqual({
+      makeMethodId: active,
+      sourcingType: "Specified",
+      methodType: "Pull from Inventory"
+    });
+    const invalid = await importMasterDataBatch(
+      company.service,
+      batch("3", "Ship from Inventory", "Purchase to Order")
+    );
+    expect(invalid).toBeRefused("MigrationBatchInvalid");
   });
 
   test("item revisions preserve omitted posting groups and honor an explicit clear", async ({

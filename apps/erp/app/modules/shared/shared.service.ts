@@ -326,9 +326,11 @@ import type {
 } from "~/modules/invoicing/invoicing.service";
 import {
   canEditChangeNoticeWorkflow,
-  changeNoticeLockedMessage
+  changeNoticeLockedMessage,
+  deriveItemMethodUpdate
 } from "~/modules/items/items.models";
 import {
+  cascadeSourcingAndMethodTypeToMethodMaterials,
   getChangeNoticeEngineeringLocks,
   getLockVerdict,
   type LockCheck,
@@ -23671,6 +23673,7 @@ const renumberedItemTables = {
 } as const;
 
 type ResolvedMasterRowContext = {
+  defaultMethodType?: Database["public"]["Enums"]["methodType"] | null;
   renumber?: {
     table: (typeof renumberedItemTables)[keyof typeof renumberedItemTables];
     previous: string;
@@ -23713,6 +23716,39 @@ function defaultPartnerReadableId(row: NormalizedMasterDataRow): string {
   return row.allowDuplicateExternalId && row.crosswalkKey
     ? `${row.externalId}-${row.crosswalkKey}`
     : row.externalId;
+}
+
+// Dimensions belong to a company group. An editor may only learn which
+// submitted IDs are fixed by an existing tag, never its journal or company.
+async function referencedDimensionIds(
+  db: Kysely<KyselyDatabase>,
+  companyGroupId: string,
+  entityType: "dimension" | "dimensionValue",
+  ids: string[]
+) {
+  const column = entityType === "dimension" ? "tag.dimensionId" : "tag.valueId";
+  const tags = await db
+    .selectFrom("journalLineDimension as tag")
+    .innerJoin("company", "company.id", "tag.companyId")
+    .select((eb) => eb.ref(column).as("id"))
+    .distinct()
+    .where("company.companyGroupId", "=", companyGroupId)
+    .where(column, "in", ids)
+    // valueId is polymorphic. An unrelated entity can have the same ID.
+    .$if(entityType === "dimensionValue", (query) =>
+      query.where((eb) =>
+        eb.exists(
+          eb
+            .selectFrom("dimensionValue as value")
+            .select("value.id")
+            .where("value.companyGroupId", "=", companyGroupId)
+            .whereRef("value.id", "=", "tag.valueId")
+            .whereRef("value.dimensionId", "=", "tag.dimensionId")
+        )
+      )
+    )
+    .execute();
+  return new Set(tags.map(({ id }) => id));
 }
 
 async function loadAndPlanMasterDataBatch(
@@ -24853,7 +24889,15 @@ async function loadAndPlanMasterDataBatch(
             : inChunks(readableIds, (chunk) =>
                 db
                   .selectFrom("item")
-                  .select(["id", "readableId", "revision", "type"])
+                  .select([
+                    "id",
+                    "readableId",
+                    "revision",
+                    "type",
+                    "replenishmentSystem",
+                    "defaultMethodType",
+                    "sourcingType"
+                  ])
                   .where("companyId", "=", companyId)
                   .where("readableId", "in", chunk)
                   .$if(db.isTransaction && mappedItems.size > 0, (query) =>
@@ -24881,12 +24925,7 @@ async function loadAndPlanMasterDataBatch(
       };
       dependencyDigestSnapshot.accounts = [...validAccounts].sort();
       naturalKeyDigestSnapshot.items = existingItems
-        .map((i) => ({
-          id: i.id,
-          readableId: i.readableId,
-          revision: i.revision,
-          type: i.type
-        }))
+        .slice()
         .sort((a, b) => a.id.localeCompare(b.id));
 
       const currentItems = new Map(
@@ -24964,17 +25003,34 @@ async function loadAndPlanMasterDataBatch(
           itemPostingGroupId = mapped;
         }
 
+        const ownedId = ownedEntityIdByIndex.get(row.index);
+        const current = ownedId ? currentItems.get(ownedId) : undefined;
         const replenishmentSystem =
-          (data.replenishmentSystem as string | undefined) ?? "Buy";
-        const defaultMethodType = data.defaultMethodType as
-          | string
-          | null
-          | undefined;
+          (data.replenishmentSystem as string | undefined) ??
+          current?.replenishmentSystem ??
+          "Buy";
+        const derived =
+          typeof data.sourcingType === "string"
+            ? deriveItemMethodUpdate("sourcingType", data.sourcingType)
+                .itemUpdate.defaultMethodType
+            : undefined;
+        if (
+          derived &&
+          data.defaultMethodType !== undefined &&
+          data.defaultMethodType !== derived
+        ) {
+          domainIssues.set(row.index, {
+            code: "MigrationBatchInvalid",
+            reason: `Sourcing "${data.sourcingType}" requires method "${derived}".`
+          });
+          continue;
+        }
+        const defaultMethodType =
+          derived ??
+          (data.defaultMethodType as ResolvedMasterRowContext["defaultMethodType"]);
         if (
           defaultMethodType &&
-          !getValidMethodTypes(replenishmentSystem).includes(
-            defaultMethodType as "Pull from Inventory"
-          )
+          !getValidMethodTypes(replenishmentSystem).includes(defaultMethodType)
         ) {
           domainIssues.set(row.index, {
             code: "MigrationBatchInvalid",
@@ -24985,15 +25041,14 @@ async function loadAndPlanMasterDataBatch(
 
         resolvedByIndex.set(row.index, {
           renumber: renumbers.get(row.index),
+          defaultMethodType,
           itemPostingGroupId,
           inventoryAccountId:
             (data.inventoryAccountId as string | null | undefined) ?? null
         });
 
         const readableId = String(data.readableId);
-        const ownedId = ownedEntityIdByIndex.get(row.index);
         const stored = ownedId ? mappedItems.get(ownedId) : undefined;
-        const current = ownedId ? currentItems.get(ownedId) : undefined;
         if (
           stored &&
           !domainIssues.has(row.index) &&
@@ -25027,6 +25082,69 @@ async function loadAndPlanMasterDataBatch(
         }
       }
       break;
+    }
+  }
+
+  if (
+    updateOnNewRevision &&
+    (entityType === "dimension" || entityType === "dimensionValue")
+  ) {
+    const changes = validRows.flatMap((row) => {
+      const mapped = existingMappingByIndex.get(row.index);
+      const target =
+        entityType === "dimension"
+          ? row.parsedData!.entityType
+          : resolvedByIndex.get(row.index)?.dimensionId;
+      if (!mapped || mapped.payloadDigest === row.payloadDigest || !target)
+        return [];
+      return [{ index: row.index, id: mapped.entityId, target }];
+    });
+    if (changes.length) {
+      const ids = [...new Set(changes.map((change) => change.id))].sort();
+      // Historical journals and opening jobs take shared locks in this order.
+      // A second statement after the wait sees the tags they just committed.
+      const current =
+        entityType === "dimension"
+          ? await db
+              .selectFrom("dimension")
+              .select(["id", "entityType as target"])
+              .where("companyGroupId", "=", companyGroupId)
+              .where("id", "in", ids)
+              .orderBy("id")
+              .$if(db.isTransaction, (q) => q.forUpdate())
+              .execute()
+          : await db
+              .selectFrom("dimensionValue")
+              .select(["id", "dimensionId as target"])
+              .where("companyGroupId", "=", companyGroupId)
+              .where("id", "in", ids)
+              .orderBy("id")
+              .$if(db.isTransaction, (q) => q.forUpdate())
+              .execute();
+      dependencyDigestSnapshot.mappedDimensions = current;
+      const targets = new Map(current.map((row) => [row.id, row.target]));
+      const moved = changes.filter(
+        ({ id, target }) => targets.get(id) !== target
+      );
+      if (moved.length) {
+        const referenced = await referencedDimensionIds(
+          db,
+          companyGroupId,
+          entityType,
+          moved.map(({ id }) => id)
+        );
+        for (const { index, id } of moved) {
+          if (referenced.has(id)) {
+            domainIssues.set(index, {
+              code: "MigrationBatchInvalid",
+              reason:
+                entityType === "dimension"
+                  ? "A journal uses this dimension. Its type cannot change."
+                  : "A journal uses this value. Its parent dimension cannot change."
+            });
+          }
+        }
+      }
     }
   }
 
@@ -26023,7 +26141,8 @@ async function applyMasterDataBatchWrites(
                     data.itemTrackingType ??
                     (type === "Service" ? "Non-Inventory" : "Inventory"),
                   replenishmentSystem: data.replenishmentSystem ?? "Buy",
-                  defaultMethodType: data.defaultMethodType ?? null,
+                  defaultMethodType:
+                    resolvedByIndex.get(p.index)?.defaultMethodType ?? null,
                   sourcingType: data.sourcingType ?? "Specified",
                   unitOfMeasureCode: data.unitOfMeasureCode ?? null,
                   active: data.active ?? true,
@@ -26147,7 +26266,9 @@ async function applyMasterDataBatchWrites(
                 mpn: data.mpn,
                 itemTrackingType: data.itemTrackingType,
                 replenishmentSystem: data.replenishmentSystem,
-                defaultMethodType: data.defaultMethodType,
+                defaultMethodType: resolvedByIndex.get(p.index)
+                  ?.defaultMethodType,
+                sourcingType: data.sourcingType,
                 unitOfMeasureCode: data.unitOfMeasureCode,
                 active: data.active,
                 taxable: data.taxable,
@@ -26157,8 +26278,32 @@ async function applyMasterDataBatchWrites(
             };
           })
         );
-        for (const p of updates) {
-          entityIdByIndex.set(p.index, p.entityId!);
+        // One update per distinct sourcing/method pair, in the same transaction
+        // as the item and its mapping. Active and Archived methods stay frozen.
+        const cascades = updates.flatMap((p) => {
+          const itemId = p.entityId!;
+          entityIdByIndex.set(p.index, itemId);
+          const { sourcingType } = dataFor(entityType, p);
+          const methodType =
+            resolvedByIndex.get(p.index)?.defaultMethodType ?? undefined;
+          return sourcingType || methodType
+            ? [{ itemId, sourcingType, methodType }]
+            : [];
+        });
+        for (const group of Map.groupBy(
+          cascades,
+          (row) => `${row.sourcingType}\0${row.methodType}`
+        ).values()) {
+          const { sourcingType, methodType } = group[0]!;
+          await withTransaction(trx, (tx) =>
+            cascadeSourcingAndMethodTypeToMethodMaterials(tx, {
+              companyId,
+              userId,
+              itemIds: group.map((row) => row.itemId),
+              newSourcingType: sourcingType,
+              newMethodType: methodType
+            })
+          );
         }
       }
       const costUpdates = [...creates, ...updates].flatMap((p) => {

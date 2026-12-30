@@ -86,8 +86,8 @@ type CutoverInventoryItemMeta = {
 
 /**
  * The unit cost an item opens at. A FIFO or LIFO item takes the cost typed on
- * the wizard's Inventory step, else its layer value; an Average item its
- * `itemCost.unitCost`; a Standard item its standard cost.
+ * the wizard's Inventory step, else its layer value. An Average item takes
+ * its moving average before cutover. A Standard item takes its standard cost.
  */
 export function openingUnitCost(args: {
   costingMethod: string;
@@ -194,7 +194,7 @@ export async function getCutoverInventoryValuation(
  * Standard item; for a FIFO or LIFO item, the cost typed on the Inventory
  * step (`accountingCutoverItemCost`), else the value of its stock at the
  * cutover replayed from movements dated before it (`unitCostAtCutover`); for
- * an Average item, `itemCost.unitCost`. The inventory account follows the
+ * an Average item, the dated valuation through the preceding day. The inventory account follows the
  * item's replenishment, as the postings resolve it.
  */
 export async function getCutoverInventory(
@@ -476,6 +476,19 @@ async function readInventorySnapshot(
       .execute()
   ]);
 
+  // A later invoice or void can already have changed the live moving average.
+  // Activation promotes those later journals separately. Use the same dated
+  // rate as the report, one company-wide average per item across all locations.
+  const averageByItem = new Map<string, number>();
+  if (onHand.some((row) => row.costingMethod === "Average")) {
+    const { rows } = await sql<{ itemId: string; unitCost: number }>`
+      SELECT DISTINCT "itemId", "unitCost"
+      FROM public.get_inventory_valuation(${companyId}, ${cutoverDate}::date - 1)
+      WHERE "costingMethod" = 'Average'
+    `.execute(db);
+    for (const row of rows) averageByItem.set(row.itemId, row.unitCost);
+  }
+
   const typedCostByItem = new Map(
     typedCosts.map((row) => [row.itemId, Number(row.unitCost)])
   );
@@ -649,8 +662,8 @@ async function readInventorySnapshot(
       costingMethod,
       layerUnitCost,
       typedUnitCost: typedCostByItem.get(row.itemId) ?? null,
-      unitCost: Number(row.unitCost ?? 0),
-      standardCost: Number(row.standardCost ?? 0)
+      unitCost: averageByItem.get(row.itemId) ?? row.unitCost ?? 0,
+      standardCost: row.standardCost ?? 0
     });
     const isMade =
       row.replenishmentSystem === "Make" ||

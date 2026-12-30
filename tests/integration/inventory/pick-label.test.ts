@@ -13,8 +13,6 @@
 
 import type { Database } from "@carbon/database";
 import { getPickLabel, type PickLabelData } from "@carbon/database/pick-labels";
-import { loader as pdfDownload } from "@mes/routes/file+/picking-list-line+/$id.label[.]pdf";
-import { loader as zplDownload } from "@mes/routes/file+/picking-list-line+/$id.label[.]zpl";
 import { path } from "@mes/utils/path";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { callersOf } from "@tests/helpers/callers";
@@ -483,6 +481,14 @@ const PICKING_LISTS = {
 } as const;
 /** What a download needs: the MES Picking screen and the line's own page. */
 const READER = [PICKING, PICKING_LISTS];
+
+// The MES runs in its own server. An ERP suite in this worker may have
+// registered in-place loader refusals on the shared auth module.
+vi.resetModules();
+const [{ loader: pdfDownload }, { loader: zplDownload }] = await Promise.all([
+  import("@mes/routes/file+/picking-list-line+/$id.label[.]pdf"),
+  import("@mes/routes/file+/picking-list-line+/$id.label[.]zpl")
+]);
 
 /** Each MES download route, with the path it is served at. */
 const DOWNLOADS = {

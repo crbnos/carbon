@@ -1138,6 +1138,9 @@ export async function getInventoryReconciliationEligibility(
                 cl."projectId",
                 cl."adjustment",
                 cl."appliesToCostLedgerId",
+                cl."documentType",
+                cl."documentId",
+                cl."receiptStandardCost",
                 cl."quantity"
               FROM "costLedger" cl
               LEFT JOIN voided_receipt_posts vr
@@ -1175,6 +1178,11 @@ export async function getInventoryReconciliationEligibility(
                   AND ec."adjustment" = false
                   AND ec."appliesToCostLedgerId" IS NULL
                   AND ec."quantity" <> 0
+                  -- As in get_inventory_valuation, an unstamped supplier
+                  -- price is not evidence of a historical standard.
+                  AND (ec."documentType" IS DISTINCT FROM 'Purchase Receipt'
+                       OR ec."documentId" IS NULL
+                       OR ec."receiptStandardCost" IS NOT NULL)
               )
             ) OR (
               ss."costingMethod" = 'Average'
@@ -20758,7 +20766,10 @@ export async function postReceipt(
           const standards = new Map(
             (
               await inChunks(
-                pluckUnique(costLedgerInserts, (row) => row.itemId).sort(),
+                pluckUnique(
+                  [...costLedgerInserts, ...negativeReceiptConsumptions],
+                  (row) => row.itemId
+                ).sort(),
                 (ids) =>
                   trx
                     .selectFrom("itemCost")
@@ -20770,13 +20781,14 @@ export async function postReceipt(
                     .forUpdate()
                     .execute()
               )
-            ).map((row) => [row.itemId, Number(row.standardCost)])
+            ).map((row) => [row.itemId, row.standardCost])
           );
           for (const row of costLedgerInserts) {
             const standard = row.itemId ? standards.get(row.itemId) : undefined;
             if (standard === undefined) continue;
+            row.receiptStandardCost = standard;
             row.nominalCost = row.cost;
-            row.cost = round(Number(row.quantity) * standard);
+            row.cost = round((row.quantity ?? 0) * standard);
           }
           // Grouped PO lines (Projects Phase 3): harden the line's pegs and
           // split its item ledger rows and cost layers into the returned
@@ -20889,32 +20901,32 @@ export async function postReceipt(
             }
           }
 
-          // Negative receipts: consume layers at layer cost (FIFO/LIFO with
-          // adjustment children), and the journal books what was relieved so
-          // the GL credit matches what actually left the subledger. A
-          // grouped return has one consumption per stripe on the same line,
-          // so the relieved costs add up per line.
+          // Standard returns reverse the gross GRNI pair at purchase cost.
+          // The separate variance pair brings inventory back to standard.
+          // Other methods book the cost relieved across all project stripes.
           const relievedCostByLine = new Map<number, number>();
           for (const consumption of negativeReceiptConsumptions) {
-            const cogsResult = await calculateCOGS(trx, {
-              itemId: consumption.itemId,
-              quantity: consumption.quantity,
-              companyId,
-              projectId: consumption.projectId
-            });
-            // A consumed layer's total is authoritative even at zero or
-            // negative (free goods, credit-adjusted layers): the GL credit
-            // must match the value actually relieved from the subledger. The
-            // PO-cost fallback applies only when nothing was consumed and no
-            // cost basis was found.
-            const consumedCost =
-              cogsResult.layersConsumed.length > 0 || cogsResult.totalCost > 0
-                ? cogsResult.totalCost
-                : consumption.fallbackCost;
-            relievedCostByLine.set(
-              consumption.index,
-              (relievedCostByLine.get(consumption.index) ?? 0) + consumedCost
-            );
+            const standard = standards.get(consumption.itemId);
+            let consumedCost: number;
+            if (standard !== undefined) {
+              consumedCost = consumption.quantity * standard;
+            } else {
+              const cogsResult = await calculateCOGS(trx, {
+                itemId: consumption.itemId,
+                quantity: consumption.quantity,
+                companyId,
+                projectId: consumption.projectId
+              });
+              // A consumed layer is authoritative even at zero or below.
+              consumedCost =
+                cogsResult.layersConsumed.length > 0 || cogsResult.totalCost > 0
+                  ? cogsResult.totalCost
+                  : consumption.fallbackCost;
+              relievedCostByLine.set(
+                consumption.index,
+                (relievedCostByLine.get(consumption.index) ?? 0) + consumedCost
+              );
+            }
             averageCostChanges.push({
               itemId: consumption.itemId,
               quantity: -consumption.quantity,
@@ -20929,6 +20941,12 @@ export async function postReceipt(
               itemId: consumption.itemId,
               quantity: round(-consumption.quantity),
               cost: round(-consumedCost),
+              ...(standard === undefined
+                ? {}
+                : {
+                    receiptStandardCost: standard,
+                    nominalCost: round(-consumption.fallbackCost)
+                  }),
               remainingQuantity: 0,
               supplierId: purchaseOrder.data?.supplierId ?? undefined,
               projectId: consumption.projectId,
@@ -21164,13 +21182,12 @@ export async function postReceipt(
             if (
               standard === undefined ||
               debitIndex == null ||
-              !receiptLineCosts[index]!.createsLayers ||
-              line.quantity <= 0
+              !receiptLineCosts[index]!.createsLayers
             )
               continue;
             const inventory = journalLines[debitIndex]!;
             const variance = round(
-              Number(inventory.amount) - round(line.quantity * standard)
+              inventory.amount - round(line.quantity * standard)
             );
             if (variance === 0) continue;
             const adjustment = {
@@ -45750,10 +45767,15 @@ async function loadAndPlanOpeningLayersBatch(
     before: computeMigrationBeforeDigest({
       existingMappings: existingMappingsFlat,
       dependencies: {
-        itemIds: [...itemById.keys()].sort(),
-        locationIds: [...validLocationIds].sort(),
-        storageUnitIds: [...storageUnitById.keys()].sort(),
-        projectIds: [...validProjectIds].sort()
+        // Swapping the plants of unequal layers leaves the set of IDs unchanged.
+        rows: resolvedRows.map(
+          ({ item, locationId, storageUnitId, projectId }) => ({
+            item,
+            locationId,
+            storageUnitId,
+            projectId
+          })
+        )
       },
       naturalKeys: [...existingTrackedByKey.entries()]
         .map(([k, list]) => [k, list.map((te) => te.id).sort()])

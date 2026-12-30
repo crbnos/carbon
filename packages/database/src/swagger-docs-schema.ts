@@ -2005,6 +2005,9 @@ export default {
             $ref: "#/parameters/rowFilter.bankFeedConnection.updatedAt"
           },
           {
+            $ref: "#/parameters/rowFilter.bankFeedConnection.validationPending"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -2091,6 +2094,9 @@ export default {
             $ref: "#/parameters/rowFilter.bankFeedConnection.updatedAt"
           },
           {
+            $ref: "#/parameters/rowFilter.bankFeedConnection.validationPending"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -2129,6 +2135,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.bankFeedConnection.updatedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedConnection.validationPending"
           },
           {
             $ref: "#/parameters/body.bankFeedConnection"
@@ -15603,6 +15612,9 @@ export default {
             $ref: "#/parameters/rowFilter.bankStatementLine.feedConfirmedAt"
           },
           {
+            $ref: "#/parameters/rowFilter.bankStatementLine.openingCoverage"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -15722,6 +15734,9 @@ export default {
             $ref: "#/parameters/rowFilter.bankStatementLine.feedConfirmedAt"
           },
           {
+            $ref: "#/parameters/rowFilter.bankStatementLine.openingCoverage"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -15793,6 +15808,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.bankStatementLine.feedConfirmedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankStatementLine.openingCoverage"
           },
           {
             $ref: "#/parameters/body.bankStatementLine"
@@ -89184,6 +89202,9 @@ export default {
             $ref: "#/parameters/rowFilter.costLedger.projectBorrowId"
           },
           {
+            $ref: "#/parameters/rowFilter.costLedger.receiptStandardCost"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -89306,6 +89327,9 @@ export default {
             $ref: "#/parameters/rowFilter.costLedger.projectBorrowId"
           },
           {
+            $ref: "#/parameters/rowFilter.costLedger.receiptStandardCost"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -89380,6 +89404,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.costLedger.projectBorrowId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.costLedger.receiptStandardCost"
           },
           {
             $ref: "#/parameters/body.costLedger"
@@ -127083,6 +127110,9 @@ export default {
             $ref: "#/parameters/rowFilter.salesInvoiceLine.serviceJobFinalBilling"
           },
           {
+            $ref: "#/parameters/rowFilter.salesInvoiceLine.serviceJobPartialBilling"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -127310,6 +127340,9 @@ export default {
             $ref: "#/parameters/rowFilter.salesInvoiceLine.serviceJobFinalBilling"
           },
           {
+            $ref: "#/parameters/rowFilter.salesInvoiceLine.serviceJobPartialBilling"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -127489,6 +127522,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.salesInvoiceLine.serviceJobFinalBilling"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesInvoiceLine.serviceJobPartialBilling"
           },
           {
             $ref: "#/parameters/body.salesInvoiceLine"
@@ -153206,7 +153242,8 @@ export default {
         "integration",
         "status",
         "createdBy",
-        "createdAt"
+        "createdAt",
+        "validationPending"
       ],
       properties: {
         id: {
@@ -153256,6 +153293,11 @@ export default {
         updatedAt: {
           format: "timestamp with time zone",
           type: "string"
+        },
+        validationPending: {
+          default: false,
+          format: "boolean",
+          type: "boolean"
         }
       },
       type: "object"
@@ -159237,6 +159279,9 @@ export default {
         feedConfirmedAt: {
           format: "timestamp with time zone",
           type: "string"
+        },
+        openingCoverage: {
+          format: "jsonb"
         }
       },
       type: "object"
@@ -193914,6 +193959,10 @@ export default {
         projectBorrowId: {
           format: "text",
           type: "string"
+        },
+        receiptStandardCost: {
+          format: "numeric",
+          type: "number"
         }
       },
       type: "object"
@@ -212238,7 +212287,8 @@ export default {
         "sortOrder",
         "discountPercent",
         "taxesShipping",
-        "serviceJobFinalBilling"
+        "serviceJobFinalBilling",
+        "serviceJobPartialBilling"
       ],
       properties: {
         id: {
@@ -212515,6 +212565,11 @@ export default {
           type: "string"
         },
         serviceJobFinalBilling: {
+          default: false,
+          format: "boolean",
+          type: "boolean"
+        },
+        serviceJobPartialBilling: {
           default: false,
           format: "boolean",
           type: "boolean"
@@ -215834,6 +215889,12 @@ export default {
     },
     "rowFilter.bankFeedConnection.updatedAt": {
       name: "updatedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankFeedConnection.validationPending": {
+      name: "validationPending",
       required: false,
       in: "query",
       type: "string"
@@ -222544,6 +222605,12 @@ export default {
     },
     "rowFilter.bankStatementLine.feedConfirmedAt": {
       name: "feedConfirmedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankStatementLine.openingCoverage": {
+      name: "openingCoverage",
       required: false,
       in: "query",
       type: "string"
@@ -261283,6 +261350,12 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.costLedger.receiptStandardCost": {
+      name: "receiptStandardCost",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.projectMember": {
       name: "projectMember",
       description: "projectMember",
@@ -282064,6 +282137,12 @@ export default {
     },
     "rowFilter.salesInvoiceLine.serviceJobFinalBilling": {
       name: "serviceJobFinalBilling",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesInvoiceLine.serviceJobPartialBilling": {
+      name: "serviceJobPartialBilling",
       required: false,
       in: "query",
       type: "string"

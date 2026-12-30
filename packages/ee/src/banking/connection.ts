@@ -4,10 +4,13 @@
 
 import { createHash } from "node:crypto";
 import { type KyselyDatabase, withTransaction } from "@carbon/database/client";
+import { getAppUrl } from "@carbon/env";
 import { RuleError } from "@carbon/errors";
 import { datetime } from "@carbon/utils/datetime";
 import { type Kysely, type Selectable, sql } from "kysely";
 import { createMappingService } from "../accounting/core/external-mapping";
+import { PlaidItemGone } from "../plaid/client";
+import { validatePlaidItem } from "../plaid/provider";
 import { createBankFeedProvider } from "./registry";
 import { BankFeedUnavailable } from "./types";
 
@@ -19,6 +22,20 @@ export const accountRefHash = (ref: string) =>
 
 export const secretName = (companyId: string, connectionId: string) =>
   `bank-feed:${companyId}:${connectionId}`;
+
+export const plaidWebhook = (origin: string, companyId: string) =>
+  `${origin}/api/webhook/plaid/${encodeURIComponent(companyId)}`;
+
+async function verifyPendingConsent(
+  companyId: string,
+  integration: string,
+  itemId: string | null,
+  token: string
+) {
+  if (integration !== "plaid" || !itemId)
+    throw new BankFeedUnavailable("Bank connection unavailable.");
+  await validatePlaidItem(token, itemId, plaidWebhook(getAppUrl(), companyId));
+}
 
 export async function isInstalled(
   db: Db,
@@ -120,6 +137,19 @@ export async function accessToken(
   `.execute(db);
   if (!rows[0]?.token)
     throw new RuleError({ message: "Reconnect the bank to continue." });
+  if (connection.validationPending) {
+    const itemId = await createMappingService(db, companyId).getExternalId(
+      "bankFeedConnection",
+      connection.id,
+      connection.integration
+    );
+    await verifyPendingConsent(
+      companyId,
+      connection.integration,
+      itemId,
+      rows[0].token
+    );
+  }
   return rows[0].token;
 }
 
@@ -158,15 +188,35 @@ export async function revokeBankConnections(
   if (single) pause = pause.where("id", "=", single.connectionId);
   const paused = await pause.returning("id").execute();
   if (!paused.length) return;
-  const { rows } = await sql<{ id: string; token: string }>`
-    SELECT c.id, s.decrypted_secret AS token
+  const { rows } = await sql<{
+    id: string;
+    token: string;
+    validationPending: boolean;
+    itemId: string | null;
+  }>`
+    SELECT c.id, s.decrypted_secret AS token, c."validationPending", m."externalId" AS "itemId"
     FROM "bankFeedConnection" c JOIN vault.decrypted_secrets s
       ON s.id::text = c."secretRef" AND s.name = 'bank-feed:' || c."companyId" || ':' || c.id
+    LEFT JOIN "externalIntegrationMapping" m ON m."companyId" = c."companyId"
+      AND m.integration = c.integration AND m."entityType" = 'bankFeedConnection' AND m."entityId" = c.id
     WHERE c."companyId" = ${companyId} AND c."integration" = ${integration}
       AND c.id = ANY(${paused.map((c) => c.id)}::text[])
   `.execute(db);
   const results = await Promise.allSettled(
     rows.map(async (row) => {
+      if (row.validationPending) {
+        try {
+          await verifyPendingConsent(
+            companyId,
+            integration,
+            row.itemId,
+            row.token
+          );
+        } catch (error) {
+          if (error instanceof PlaidItemGone) return row.id;
+          throw error;
+        }
+      }
       await createBankFeedProvider(integration, row.token).disconnect();
       return row.id;
     })
@@ -178,7 +228,12 @@ export async function revokeBankConnections(
     await withTransaction(db, async (tx) => {
       await tx
         .updateTable("bankFeedConnection")
-        .set({ status: "disconnected", secretRef: null, ...audit })
+        .set({
+          status: "disconnected",
+          validationPending: false,
+          secretRef: null,
+          ...audit
+        })
         .where("companyId", "=", companyId)
         .where("integration", "=", integration)
         .where("id", "in", revoked)

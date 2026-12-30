@@ -75,13 +75,15 @@ import {
   bankFeedOpenings,
   bankOpeningError,
   CUTOVER_MAX_PERIODS_BACK,
+  cutoverDateReason,
   dayBeforeCutover,
   eligibleBankOpening,
   getActivationReadiness,
   type getCutoverInventory,
   getCutoverInventoryPlan,
   getMigrationClearing,
-  lockBankCutover
+  lockBankCutover,
+  lockPeriodLifecycle
 } from "@carbon/database/accounting-cutover-reads";
 import {
   OPEN_ITEM_JOURNAL_STATUSES,
@@ -4629,15 +4631,6 @@ async function setPeriodCloseStatus(
   if (result.error) return { data: null, error: result.error };
   if (!result.data) return { data: null, error: { message: refusal } };
   return { data: result.data, error: null };
-}
-
-/** Serializes the close and the reopen of a company's periods. Each checks
- *  its neighbours (no earlier period open, no later period Closed), so a
- *  close and a reopen of adjacent periods running at once could both pass. */
-async function lockPeriodLifecycle(trx: Kysely<DB>, companyId: string) {
-  await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`accounting-period-lifecycle:${companyId}`}, 0))`.execute(
-    trx
-  );
 }
 
 /**
@@ -29103,7 +29096,7 @@ type ServiceJobInvoiceFact = {
   billedBase: number;
   firstLineId: string | null;
   legacyFullBilling: boolean;
-  finalBill: boolean;
+  billing: "Final" | "Partial" | null;
   discounted: boolean;
 };
 
@@ -29147,7 +29140,7 @@ async function loadServiceJobInvoicesAndVoidDates(
   >();
   const jobToInvoiceIds = new Map<string, Set<string>>();
   const jobLineInvoices = new Set<string>();
-  const finalBills = new Set<string>();
+  const billing = new Map<string, ServiceJobInvoiceFact["billing"]>();
   const legacyJobInvoices: { jobId: string; invoiceId: string }[] = [];
 
   for (const chunk of chunkArray(jobIds, 100)) {
@@ -29168,6 +29161,7 @@ async function loadServiceJobInvoicesAndVoidDates(
         .select([
           "sil.serviceJobId",
           "sil.serviceJobFinalBilling",
+          "sil.serviceJobPartialBilling",
           "si.id",
           "si.invoiceId",
           "si.status",
@@ -29235,10 +29229,17 @@ async function loadServiceJobInvoicesAndVoidDates(
       jobToInvoiceIds.set(row.serviceJobId, set);
       const key = `${row.serviceJobId}|${row.id}`;
       jobLineInvoices.add(key);
-      // Only voids rely on the snapshot. Posted invoices still have the job's
-      // live link, including invoices from before the snapshot column existed.
-      if (row.status === "Voided" && row.serviceJobFinalBilling)
-        finalBills.add(key);
+      // A partial bill needs proof on every line for this job. One unstamped
+      // line keeps the historical review guard in force.
+      if (row.serviceJobFinalBilling) billing.set(key, "Final");
+      else if (billing.get(key) !== "Final") {
+        billing.set(
+          key,
+          row.serviceJobPartialBilling && billing.get(key) !== null
+            ? "Partial"
+            : null
+        );
+      }
     }
     for (const row of headerInvoices) {
       invoiceMetaById.set(row.id, {
@@ -29251,7 +29252,7 @@ async function loadServiceJobInvoicesAndVoidDates(
         shippingCost: Number(row.shippingCost ?? 0)
       });
       const key = `${row.serviceJobId}|${row.id}`;
-      if (row.jobStatus === "Invoiced") finalBills.add(key);
+      if (row.jobStatus === "Invoiced") billing.set(key, "Final");
       if (!jobLineInvoices.has(key)) {
         legacyJobInvoices.push({
           jobId: row.serviceJobId,
@@ -29399,7 +29400,7 @@ async function loadServiceJobInvoicesAndVoidDates(
         firstLineId: billed?.firstLineId ?? null,
         legacyFullBilling: false,
         discounted: billed?.discounted ?? false,
-        finalBill: finalBills.has(`${jobId}|${invoiceId}`)
+        billing: billing.get(`${jobId}|${invoiceId}`) ?? null
       });
     }
   }
@@ -29422,7 +29423,7 @@ async function loadServiceJobInvoicesAndVoidDates(
       firstLineId: null,
       legacyFullBilling: true,
       discounted: false,
-      finalBill: true
+      billing: "Final"
     });
   }
 
@@ -29608,8 +29609,9 @@ async function computeServiceJobUnbilledDeltas(
     // above the billed amount also proves that the bill closed out a discount.
     const fullyBilled = validInvoices.some(
       (inv) =>
-        inv.finalBill ||
-        (inv.status === "Voided" &&
+        inv.billing === "Final" ||
+        (inv.billing === null &&
+          inv.status === "Voided" &&
           (settledThroughCutoff.byInvoiceAndJob.get(`${inv.id}|${job.id}`) ??
             0) >
             Math.max(0, inv.billedBase) + EPSILON)
@@ -29631,7 +29633,10 @@ async function computeServiceJobUnbilledDeltas(
     const amount = round(targetUnbilled - outstandingAccruals);
     if (amount >= EPSILON && targetUnbilled > 0) {
       const uncertain = validInvoices.find(
-        (invoice) => invoice.status === "Voided" && invoice.discounted
+        (invoice) =>
+          invoice.billing === null &&
+          invoice.status === "Voided" &&
+          invoice.discounted
       );
       if (uncertain) {
         throw new RuleError({
@@ -30510,6 +30515,117 @@ async function requireEligibleBankOpening(
   if (message) throw new ValidationError({ message });
 }
 
+// The register and company cutover are locked. An expired opening can move
+// over permanent feed rows only when a replacement statement proves their sum.
+async function coverExpiredBankOpening(
+  ctx: ServiceContext,
+  bank: Awaited<ReturnType<typeof lockBankAccount>>,
+  statementDate: string,
+  statementBalance: number
+) {
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  const blocked = await db
+    .selectFrom("bankAccount")
+    .select("id")
+    .where("companyId", "=", companyId)
+    .where("id", "=", bank.id)
+    .where(({ or, exists, selectFrom }) =>
+      or([
+        exists(
+          selectFrom("bankReconciliation")
+            .select("id")
+            .where("companyId", "=", companyId)
+            .where("bankAccountId", "=", bank.id)
+        ),
+        exists(
+          selectFrom("accountingCutoverBankItem")
+            .select("id")
+            .where("companyId", "=", companyId)
+            .where("bankAccountId", "=", bank.id)
+        ),
+        exists(
+          selectFrom("bankFeed as f")
+            .leftJoin("bankFeedReview as r", (j) =>
+              j
+                .onRef("r.companyId", "=", "f.companyId")
+                .onRef("r.feedId", "=", "f.id")
+                .on("r.resolvedAt", "is", null)
+            )
+            .select("f.id")
+            .where("f.companyId", "=", companyId)
+            .where("f.bankAccountId", "=", bank.id)
+            .where((eb) =>
+              eb.or([eb("f.active", "=", true), eb("r.id", "is not", null)])
+            )
+        )
+      ])
+    )
+    .executeTakeFirst();
+  if (blocked)
+    throw new RuleError({
+      message:
+        "Resolve feed reviews, unlink the register and clear staged items first. A reconciliation locks the opening."
+    });
+  const coverage = await db
+    .selectFrom("bankStatementLine as l")
+    .innerJoin("bankStatement as s", (join) =>
+      join
+        .onRef("s.companyId", "=", "l.companyId")
+        .onRef("s.id", "=", "l.bankStatementId")
+        .onRef("s.bankAccountId", "=", "l.bankAccountId")
+    )
+    .leftJoin("bankReconciliationMatchStatementLine as m", (join) =>
+      join
+        .onRef("m.companyId", "=", "l.companyId")
+        .onRef("m.bankStatementLineId", "=", "l.id")
+    )
+    .select([
+      sql<boolean>`bool_and(
+        (s."statementSource" = 'Feed' OR l."feedConfirmedAt" IS NOT NULL)
+        AND l."currencyCode" = ${bank.currencyCode}
+        AND l."matchStatus" <> 'Matched' AND m."matchId" IS NULL
+      )`.as("eligible"),
+      sql<boolean>`${bank.openingStatementBalance}::numeric
+        + coalesce(sum(l.amount) FILTER (WHERE l."matchStatus" = 'Unmatched'), 0)
+        = ${statementBalance}::numeric`.as("balanced")
+    ])
+    .where("l.companyId", "=", companyId)
+    .where("l.bankAccountId", "=", bank.id)
+    .where("l.transactionDate", "<=", statementDate)
+    .executeTakeFirstOrThrow();
+  if (!coverage.eligible || !coverage.balanced)
+    throw new RuleError({
+      message:
+        "Cover only confirmed feed transactions. The new statement balance must equal the previous balance plus the signed transactions."
+    });
+  const coveredAt = datetime.timestamp();
+  await db
+    .updateTable("bankStatementLine")
+    .set({
+      matchStatus: "Excluded",
+      openingCoverage: {
+        previousDate: bank.openingStatementDate,
+        previousBalance: bank.openingStatementBalance,
+        statementDate,
+        statementBalance,
+        coveredBy: ctx.auditUserId,
+        coveredAt
+      },
+      updatedBy: ctx.auditUserId,
+      updatedAt: coveredAt
+    })
+    .where("companyId", "=", companyId)
+    .where("bankAccountId", "=", bank.id)
+    .where("transactionDate", "<=", statementDate)
+    .where(
+      "matchStatus",
+      "in",
+      bankStatementLineMatchStatus.from("Excluded", ["Unmatched"])
+    )
+    .execute();
+}
+
 /**
  * Create a register or update its settings in the caller's transaction.
  * @throws If the register is invalid or activity has locked the opening details.
@@ -30560,8 +30676,8 @@ export async function upsertBankAccount(
     bank.openingStatementBalance !== input.openingStatementBalance
   ) {
     // Older feeds could freeze an ineligible date or conflicting month ends.
-    // A valid locked date can move only to another feed's date. Activity
-    // still forbids covering a line or changing a reconciliation or staged item.
+    // A valid locked date can move only to another feed's date. Only an
+    // expired date can move across confirmed lines with verified coverage.
     const canMoveOpening =
       !settings.accountingCutoverDate &&
       bank.glAccountId === input.glAccountId &&
@@ -30571,13 +30687,21 @@ export async function upsertBankAccount(
     const openings = canMoveOpening
       ? await bankFeedOpenings(db, companyId)
       : [];
+    // Once one delayed register has recovered, the others must join it.
+    // Freezing a second month end could strand both sets of covered lines.
+    const eligibleDates = new Set(
+      openings
+        .filter((row) =>
+          eligibleBankOpening(row.openingStatementDate, timeZone)
+        )
+        .map((row) => row.openingStatementDate)
+    );
     const repair =
       canMoveOpening &&
-      (!eligibleBankOpening(bank.openingStatementDate, timeZone) ||
+      ((!eligibleDates.size &&
+        !eligibleBankOpening(bank.openingStatementDate, timeZone)) ||
         (openings.some((row) => row.id === id) &&
-          openings.some(
-            (row) => row.openingStatementDate === input.openingStatementDate
-          )));
+          eligibleDates.has(input.openingStatementDate)));
     const { hasActivity } = await bankRegisterActivity(
       db,
       [companyId],
@@ -30585,7 +30709,29 @@ export async function upsertBankAccount(
     )
       .where("id", "=", id)
       .executeTakeFirstOrThrow();
-    if (hasActivity)
+    if (
+      hasActivity &&
+      repair &&
+      bank.openingStatementDate &&
+      cutoverDateReason(
+        parseDate(bank.openingStatementDate).add({ days: 1 }).toString(),
+        timeZone
+      ) === "cutover-date-too-far-back"
+    ) {
+      const refused = ctx.lacks(
+        Permissions.all(
+          Permissions.Accounting.CompanyBankAccounts.Full,
+          Permissions.Accounting.BankReconciliation.Full
+        )
+      );
+      if (refused) return refused;
+      await coverExpiredBankOpening(
+        ctx,
+        bank,
+        input.openingStatementDate,
+        input.openingStatementBalance
+      );
+    } else if (hasActivity)
       throw new RuleError({
         message:
           "Bank activity locks the ledger account, currency and opening statement."
@@ -31417,6 +31563,7 @@ async function lockReconciliation(
     )
     .where("s.companyId", "=", companyId)
     .where("s.bankAccountId", "=", bankAccountId)
+    .where("s.matchStatus", "!=", "Excluded")
     .where("s.transactionDate", ">", through)
     .where("s.transactionDate", "<=", reconciliation.statementDate);
   return {
@@ -35886,6 +36033,9 @@ async function loadAndPlanHistoricalJournals(
           .selectFrom("dimension")
           .select(["id", "name", "updatedAt"])
           .where("companyGroupId", "=", companyGroupId)
+          // This importer resolves dimensionValue IDs. Other dimension types
+          // require an entity ID, even if an old custom value still exists.
+          .where("entityType", "=", "Custom")
           .orderBy("id")
           .$if(db.isTransaction, (query) => query.forShare())
           .execute()

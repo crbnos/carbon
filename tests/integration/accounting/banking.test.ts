@@ -837,6 +837,97 @@ test("concurrent first feeds cannot lock a company to different cutover dates", 
   expect(refused).toBeRefused({ category: "validation" });
 });
 
+test("two delayed registers can move together but cannot retreat past a covered charge", async ({
+  db,
+  connect
+}) => {
+  const {
+    ctx,
+    companyId,
+    groupId,
+    first,
+    second,
+    feed,
+    earlier,
+    beforeCutover,
+    line
+  } = await twoRegisters(db);
+  const one = (await upsertBankAccount(ctx, first)).unwrap();
+  const two = (await upsertBankAccount(ctx, second)).unwrap();
+  (await feed(one.id, earlier)).unwrap();
+  (await feed(two.id, earlier)).unwrap();
+  // Both feeds were set up while their common month end was still eligible.
+  await db
+    .updateTable("bankAccount")
+    .set({
+      openingStatementDate: parseDate(earlier)
+        .subtract({ months: 4, days: 1 })
+        .toString()
+    })
+    .where("companyId", "=", companyId)
+    .execute();
+  const other = systemServiceOf(
+    { db: await connect(), companyId, userId: USER },
+    groupId
+  );
+  const replacement = {
+    openingStatementDate: beforeCutover,
+    openingStatementBalance: line.amount
+  };
+  const results = await Promise.all([
+    upsertBankAccount(ctx, { ...first, ...one, ...replacement }),
+    upsertBankAccount(other, { ...second, ...two, ...replacement })
+  ]);
+  for (const result of results) expect(result).toBeOk();
+  expect(
+    await db
+      .selectFrom("bankStatementLine")
+      .select("matchStatus")
+      .where("companyId", "=", companyId)
+      .execute()
+  ).toEqual([{ matchStatus: "Excluded" }, { matchStatus: "Excluded" }]);
+  // A legacy register with an earlier, valid date cannot reopen the first charge.
+  await db
+    .updateTable("bankAccount")
+    .set({ openingStatementDate: second.openingStatementDate })
+    .where("companyId", "=", companyId)
+    .where("id", "=", two.id)
+    .execute();
+  expect(await upsertBankAccount(ctx, { ...first, ...one })).toBeRefused(
+    "Rule"
+  );
+});
+
+test("an expired register must align with a feed that already has an eligible opening", async ({
+  db
+}) => {
+  const { ctx, companyId, first, second, feed, earlier, beforeCutover, line } =
+    await twoRegisters(db);
+  const one = (await upsertBankAccount(ctx, first)).unwrap();
+  const two = (await upsertBankAccount(ctx, second)).unwrap();
+  (await feed(one.id, earlier)).unwrap();
+  (await feed(two.id, earlier)).unwrap();
+  await db
+    .updateTable("bankAccount")
+    .set({
+      openingStatementDate: parseDate(earlier)
+        .subtract({ months: 4, days: 1 })
+        .toString()
+    })
+    .where("companyId", "=", companyId)
+    .where("id", "=", two.id)
+    .execute();
+  expect(
+    await upsertBankAccount(ctx, {
+      ...second,
+      ...two,
+      openingStatementDate: beforeCutover,
+      openingStatementBalance: line.amount
+    })
+  ).toBeRefused("Rule");
+  expect(await upsertBankAccount(ctx, { ...second, ...two })).toBeOk();
+});
+
 test("conflicting legacy feeds can align their opening dates without hiding or removing a transaction", async ({
   db
 }) => {

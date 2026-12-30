@@ -846,6 +846,71 @@ describe("accounting sync retries (Postgres)", () => {
     }
   });
 
+  test.for(["at claim", "from a legacy marker"])(
+    "Xero recovers interrupted summary members %s after switching to individual posting",
+    async (evidence) => {
+      const { scope, consolidate } = await dailyCompany();
+      const { companyId } = scope;
+      const first = await enqueue(
+        companyId,
+        "journalEntry",
+        await postedJournal(scope, "one")
+      );
+      const second = await enqueue(
+        companyId,
+        "journalEntry",
+        await postedJournal(scope, "two")
+      );
+      fake.next("hold");
+      const abandoned = consolidate();
+      await fake.heldCreate();
+      try {
+        expect(fake.journals).toHaveLength(1);
+        expect((await marker(companyId)).metadata).toMatchObject({
+          push: {
+            journalIds: expect.arrayContaining([
+              first.entityId,
+              second.entityId
+            ])
+          }
+        });
+        expect((await operation(companyId, first.id)).status).toBe("In Flight");
+        if (evidence === "from a legacy marker") {
+          // A worker from before member stamping left only the marker's push.
+          await db
+            .updateTable("accountingSyncOperation")
+            .set({ metadata: "{}" })
+            .where("companyId", "=", companyId)
+            .where("id", "in", [first.id, second.id])
+            .execute();
+        } else {
+          expect(
+            (await operation(companyId, first.id)).metadata?.consolidationBatch
+          ).toMatch(/^daily:/);
+        }
+        await age(companyId, 24 * 60);
+        const metadata = {
+          ...scope.metadata,
+          settings: { postingSync: { sourceTypes: {} } }
+        };
+        await drain({ ...scope, metadata });
+        await consolidate(metadata);
+      } finally {
+        fake.release(500);
+        await abandoned;
+      }
+      expect(fake.journals.map((row) => row.ManualJournalID)).toEqual([
+        "ManualJournals-1"
+      ]);
+      for (const op of [first, second]) {
+        expect(await operation(companyId, op.id)).toMatchObject({
+          status: "Completed",
+          externalId: "ManualJournals-1"
+        });
+      }
+    }
+  );
+
   // Legacy members have only a batch reference. Retrying one of two $100
   // entries must not add another $100 to the $200 summary already in Xero.
   test.for([

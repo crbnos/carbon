@@ -116,7 +116,13 @@ Plaid supports US and Canadian deposit and credit accounts. Carbon requests up t
 
 Carbon imports posted transactions for reconciliation. It leaves [ledger sync](/docs/integrations/accounting) unchanged. Bank notifications and an hourly check request updates. Choose **Sync now** to request one yourself. **Refresh status** shows the latest result.
 
-When the bank changes or removes an imported transaction, open **Transactions to review**. With Full access to Bank Reconciliation, select **Review**, check the statement, explain how you resolved the difference and select **Record review**. This records your explanation and keeps the original line and matches.
+If verification stops after Plaid accepts your login, select **Refresh status** and **Reconnect**. Carbon pauses the connection until it can verify the bank and company. **Disconnect bank** also checks that the connection belongs to this company before it revokes a pending login.
+
+When the bank changes or removes an imported transaction, open **Transactions to review**. With Full access to Bank Reconciliation, select **Review** and check the bank statement. Explain how you resolved the difference and select **Record review**.
+
+If the bank withdrew a charge without an offset, recording the removal excludes that unmatched line from reconciliation. Carbon keeps the original amount and your explanation. It records who made the correction and when. It creates no journal. After activation, the period must be open. Reopen any completed reconciliation and undo the match before you record a removal.
+
+If a replacement opening statement already covers that charge, a review leaves the opening balance and its history intact. A review also leaves the original line in place when the bank changes an amount or description.
 
 **Unlink register** stops one feed. **Disconnect bank** revokes the login and stops all its feeds. Both require Full access. After you restore a company backup, link each account again and confirm the first uncovered day.
 
@@ -142,7 +148,13 @@ If the bank issued a revised statement, select **More options → Correct Ending
 
 For an October 1 start, set **Opening Statement Date** to September 30 on every register. Before activation, the first bank feed sets the common opening date for the company. Carbon refuses `importBankStatementLines` on a register with a different date. This includes a feed that only confirms transactions from a file.
 
-If older feeds locked different month ends, correct them before activation. Choose one of those month ends that precedes every imported transaction and allows an eligible cutover. If a feed locked an ineligible date, you can also correct it. Clear any staged opening items first. Keep the ledger account and currency unchanged. Enter the statement balance for the corrected date. Carbon keeps all transactions and refuses a change that would cover an imported transaction or affect a reconciliation.
+If older feeds locked different month ends, correct them before activation. Choose one of those month ends that precedes every imported transaction and allows an eligible cutover. If a feed locked an ineligible date, you can also correct it. Clear any staged opening items first. Keep the ledger account and currency unchanged. Enter the statement balance for the corrected date. A reconciliation locks the opening.
+
+If the original start date is more than three periods old, a later statement can cover feed transactions before activation. You need Full access to Company Bank Accounts and Bank Reconciliation.
+
+1. Resolve all feed reviews, unlink the register and clear any staged opening items. Only feed transactions and file transactions that the feed confirmed can enter the replacement balance.
+2. In **Bank Accounts**, edit the register. Enter the new month end and balance from the statement. Use the same date on every register. The balance must equal the previous opening balance plus deposits less withdrawals through that date. For example, a $0 opening and a $15 withdrawal require a −$15 balance.
+3. Save the register. Carbon keeps the transactions and records both openings, your name and the time of the change. The first reconciliation excludes the covered transactions. Check the new opening against the trial balance before activation. When you link the register again, start after the last day already imported.
 
 If you use the API to stage outstanding checks or deposits, set the opening statement date to the day before an eligible [accounting start date](#setting-up-accounting). In `importOpeningUnclearedBankItems`, preview with `dryRun` set to true. To correct the register before activation, use Full access and set `replaceStagedItems` to true. Send the complete replacement list in `items`, or an empty list to clear it. Submit with `dryRun` set to false to apply the change.
 

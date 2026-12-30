@@ -42,11 +42,13 @@ The ledger is append-only — a posted movement is never edited or deleted. To f
 
 ## Value
 
-Average costing uses the moving average for stock on hand. Standard costing records purchased stock at the standard in effect on the receipt date. The difference between the purchase cost and the standard goes to purchase price variance. For example, five units purchased for $12 each at a $10 standard add $50 to inventory and $10 to variance. A later change to the standard does not change the receipt-date report.
+Average costing uses the moving average for stock on hand. At [accounting cutover](/docs/reference/accounting#setting-up-accounting), the opening value uses the average through the preceding day. Later invoices and voids affect inventory when their journals post.
 
-Some older receipts recorded only the supplier price. If the receipt has no record of the standard in effect that day, compare its original cost with your source records before cutover. Carbon does not substitute today’s standard for missing history.
+Standard costing records the rate in effect when you post a purchase receipt. For example, five units at $12 each with a $10 standard add $50 to inventory and $10 to purchase price variance. Goods received, not invoiced (GRNI) increases by $60. Returning all five at the same prices reverses all three amounts. A zero standard assigns the full purchase cost to variance.
 
-FIFO and LIFO use the remaining costs of the receipt layers. Some older jobs received stock at zero cost without a layer. When the receipt and ledger records confirm an untouched zero-cost quantity, Carbon restores a layer at the original receipt date. This keeps later paid output at its own cost. If a job receipt still lacks cost coverage, Carbon blocks reconciliation until you resolve the gap.
+A later rate change leaves the original receipt’s standard intact. Older receipts may contain only the supplier price. Carbon uses other dated evidence, such as the opening standard, for those receipts. If no dated evidence exists, Carbon blocks historical reconciliation. Check the rate against your source records.
+
+FIFO and LIFO use the remaining costs of the receipt layers. Some older jobs received stock at zero cost without a layer. During an upgrade or backup restore, Carbon checks the receipt and ledger records for untouched zero-cost units. It restores their layer at the original receipt date so later paid output keeps its own cost. If a job receipt still lacks cost coverage, Carbon blocks reconciliation until you resolve the gap.
 
 A purchase invoice void takes effect on the void date. Earlier valuations keep the original price adjustment. For FIFO and LIFO, a void reverses the adjustment on units still in stock. The part that belongs to units already issued goes to purchase price variance. For Average costing, the remaining stock absorbs the adjustment. With no stock left, it goes to purchase price variance.
 

@@ -64,7 +64,8 @@
   "apps/erp/app/modules/shared/shared.service.ts": [
     "claimJournalReference",
     "documentJournalLines",
-    "loadJournalEntryImportLookups"
+    "loadJournalEntryImportLookups",
+    "referencedDimensionIds"
   ],
   "apps/erp/app/routes/x+/invoicing+/charges.$id.tsx": ["loader"],
   "apps/erp/app/routes/x+/reimbursements+/$reimbursementId.tsx": ["loader"],

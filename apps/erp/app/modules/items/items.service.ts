@@ -3899,7 +3899,7 @@ export async function updateItemMethodAndSourcing(
  * the item update above. Only method materials on Draft make methods are
  * touched.
  */
-async function cascadeSourcingAndMethodTypeToMethodMaterials(
+export async function cascadeSourcingAndMethodTypeToMethodMaterials(
   trx: KyselyTx,
   args: {
     itemIds: string[];

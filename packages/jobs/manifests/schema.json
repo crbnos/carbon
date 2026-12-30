@@ -1,11 +1,11 @@
 {
   "kind": "carbon-company-backup",
   "version": 1,
-  "schemaVersion": "20261230163700",
+  "schemaVersion": "20261230184325",
   "sourceCompanyId": "schema-baseline",
   "sourceCompanyGroupId": null,
   "sourceCompanyName": null,
-  "exportedAt": "2026-12-30T17:25:21.463Z",
+  "exportedAt": "2026-12-30T19:08:20.933Z",
   "exportedBy": "schema-baseline",
   "label": "schema baseline",
   "includeStorage": "none",
@@ -488,7 +488,8 @@
         "createdAt",
         "updatedBy",
         "updatedAt",
-        "feedConfirmedAt"
+        "feedConfirmedAt",
+        "openingCoverage"
       ]
     },
     {
@@ -7963,7 +7964,8 @@
         "appliesToCostLedgerId",
         "trackedEntityId",
         "projectId",
-        "projectBorrowId"
+        "projectBorrowId",
+        "receiptStandardCost"
       ]
     },
     {
@@ -8846,7 +8848,8 @@
         "taxCodeId",
         "taxesShipping",
         "partNumberDisplay",
-        "serviceJobFinalBilling"
+        "serviceJobFinalBilling",
+        "serviceJobPartialBilling"
       ]
     },
     {
