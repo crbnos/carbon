@@ -1,0 +1,37 @@
+---
+title: "Job costs, accounting cutover and cash flow reports"
+description: "Job closes now roll back on posting errors. Accounting imports check permissions and preserve opening inventory costs through restore."
+date: "2026-12-30"
+tags: ["accounting", "production", "inventory"]
+image: "/changelog/2026-12-30-job-costs-and-accounting-cutover.svg"
+---
+
+Before you switch on [accounting](/docs/reference/accounting), check the opening balances and confirm that your migration user can post each document type.
+
+## Job completion and close
+
+A final [job receipt](/docs/reference/jobs) needs new units to absorb remaining work in process. If a variance fails to post, `production_closeJob` returns an error and leaves the job Completed. Integrations that checked for a warning after a successful close should handle the error and retry after correcting the posting problem.
+
+## Opening balances and permissions
+
+Opening [invoices](/docs/reference/invoices) with cash settlements require Payments Edit. For memos, grant Credit Memos Edit or Supplier Credits Edit as appropriate. If a source ID identifies several customers or suppliers, specify the Carbon ID.
+
+The cutover readiness check now tests each historical journal and month for balance. To see private bank details, a reviewer needs View on both Company Bank Accounts and Bank Reconciliation. Other reviewers can use `bankOpening.passed`.
+
+## Service invoices
+
+On a void, Carbon saves the final billing decision in `salesInvoiceLine.serviceJobFinalBilling`. The field is read-only for invoice editors. It lets [service revenue runs](/docs/reference/service-jobs) recognize a final discount in the correct period, even when a full discount left no journal.
+
+## Financial reports
+
+[Cash flow and trial balance](/docs/reference/financial-reports) totals keep ledger precision until display. The report uses the selected company's currency or the parent currency for translated amounts.
+
+## Posting summaries
+
+Choose daily summaries for [Xero](/docs/integrations/accounting). QuickBooks Online and Rillet send individual journals.
+
+<Accordion title="Fixes">
+- Restoring a backup keeps imported opening layers and their migration checkpoints together.
+- A later invoice void preserves inventory values for earlier report dates.
+- A bank feed can no longer lock an opening date that prevents cutover.
+</Accordion>
