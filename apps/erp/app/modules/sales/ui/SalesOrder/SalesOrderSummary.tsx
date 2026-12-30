@@ -75,6 +75,7 @@ import {
 } from "~/hooks";
 import JobStatus from "~/modules/production/ui/Jobs/JobStatus";
 import { isSalesOrderLocked } from "~/modules/sales/sales.models";
+import { groupLinesBySchedule } from "~/modules/sales/sales.utils";
 import type {
   Customer,
   Quotation,
@@ -84,10 +85,7 @@ import type {
 } from "~/modules/sales/types";
 import { getPrivateUrl, path } from "~/utils/path";
 import type { SalesOrderDeliverySchedule } from "./DeliveryScheduleModal";
-import {
-  groupLinesBySchedule,
-  useDeliveryFrequencyLabels
-} from "./DeliveryScheduleModal";
+import { useDeliveryFrequencyLabels } from "./DeliveryScheduleModal";
 import { SalesOrderJobItem } from "./SalesOrderLineJobs";
 
 const SalesOrderSummary = ({
@@ -592,9 +590,8 @@ function LineItems({
                         {formatDate(line.promisedDate, undefined, locale)}
                       </span>
                       <span>
-                        ·{" "}
                         <Trans>
-                          Delivery {deliveryNumber} of {deliveryCount}
+                          · Delivery {deliveryNumber} of {deliveryCount}
                         </Trans>
                       </span>
                     </HStack>
@@ -938,7 +935,7 @@ function DeliveryScheduleGroup({
           <LuCalendarRange className="mt-1 size-4 shrink-0" aria-hidden />
           <VStack spacing={0} className="min-w-0">
             <span className="font-semibold truncate">
-              {itemName} · {frequency}
+              {frequency ? `${itemName} · ${frequency}` : itemName}
             </span>
             <span className="text-sm text-muted-foreground tabular-nums">
               {firstDate} – {lastDate} ·{" "}

@@ -50,8 +50,12 @@ import {
 import { useCompanyToday } from "~/hooks";
 import { deliveryScheduleFormValidator } from "~/modules/sales/sales.models";
 import type { DeliveryScheduleFrequency } from "~/modules/sales/sales.utils";
+import type { DeliveryPlanError } from "~/modules/sales/sales.utils";
 import {
+  compareDeliveries,
   deliveryScheduleFrequencies,
+  MAX_DELIVERIES,
+  MIN_DELIVERIES,
   planDeliverySchedule
 } from "~/modules/sales/sales.utils";
 import type { SalesOrderLine } from "~/modules/sales/types";
@@ -83,50 +87,7 @@ type GeneratorInputs = {
 
 type RowEdit = { date?: string; quantity?: number };
 
-const DEFAULT_DELIVERY_COUNT = 2;
-
-/** The deliveries of a schedule in order: by promised date, then line order. */
-export function compareDeliveries(a: SalesOrderLine, b: SalesOrderLine) {
-  return (
-    (a.promisedDate ?? "\uffff").localeCompare(b.promisedDate ?? "\uffff") ||
-    a.sortOrder - b.sortOrder
-  );
-}
-
-export type ScheduledLineEntry =
-  | { type: "line"; line: SalesOrderLine }
-  | { type: "schedule"; scheduleId: string; lines: SalesOrderLine[] };
-
-/** Unscheduled lines in their order; the deliveries of a schedule together,
- *  where its first line sits, by promised date then line order. */
-export function groupLinesBySchedule(
-  lines: SalesOrderLine[]
-): ScheduledLineEntry[] {
-  const byScheduleId = new Map<string, SalesOrderLine[]>();
-  for (const line of lines) {
-    if (!line.deliveryScheduleId) continue;
-    const group = byScheduleId.get(line.deliveryScheduleId) ?? [];
-    group.push(line);
-    byScheduleId.set(line.deliveryScheduleId, group);
-  }
-  const entries: ScheduledLineEntry[] = [];
-  const placed = new Set<string>();
-  for (const line of lines) {
-    const scheduleId = line.deliveryScheduleId;
-    if (!scheduleId) {
-      entries.push({ type: "line", line });
-      continue;
-    }
-    if (placed.has(scheduleId)) continue;
-    placed.add(scheduleId);
-    entries.push({
-      type: "schedule",
-      scheduleId,
-      lines: (byScheduleId.get(scheduleId) ?? []).toSorted(compareDeliveries)
-    });
-  }
-  return entries;
-}
+const DEFAULT_DELIVERY_COUNT = MIN_DELIVERIES;
 
 /** How each frequency reads. */
 export function useDeliveryFrequencyLabels(): Record<
@@ -139,6 +100,36 @@ export function useDeliveryFrequencyLabels(): Record<
     "2 Weeks": t`Every 2 weeks`,
     Month: t`Monthly`,
     Quarter: t`Quarterly`
+  };
+}
+
+/** The sentence for each reason a schedule cannot be planned. */
+function useDeliveryPlanErrorText() {
+  const { t } = useLingui();
+  const { locale } = useLocale();
+  return (error: DeliveryPlanError): string => {
+    switch (error.code) {
+      case "firstDate":
+        return t`Enter a valid first delivery date.`;
+      case "quantity":
+        return t`Enter a total quantity above zero.`;
+      case "frequency":
+        return t`Choose how often the deliveries come.`;
+      case "countNotWhole":
+        return t`Enter a whole number of deliveries.`;
+      case "countRange":
+        return t`A delivery schedule has ${MIN_DELIVERIES} to ${MAX_DELIVERIES} deliveries.`;
+      case "endDate":
+        return t`Enter a valid end date.`;
+      case "endBeforeFirst":
+        return t`The end date is before the first delivery.`;
+      case "tooSmall":
+        return t`The total quantity is too small for this number of deliveries.`;
+      case "noWorkingDay": {
+        const date = formatDate(error.date, undefined, locale);
+        return t`There is no working day near ${date}.`;
+      }
+    }
   };
 }
 
@@ -200,23 +191,25 @@ function DeliveryScheduleBody({
   const [items] = useItems();
   const companyToday = useCompanyToday();
   const frequencyLabels = useDeliveryFrequencyLabels();
+  const planErrorText = useDeliveryPlanErrorText();
   const quantityFormatter = useNumberFormatter(SCALE_FORMAT);
 
   const isReschedule = !!schedule;
+  const action = schedule
+    ? path.to.salesOrderDeliverySchedule(orderId, schedule.id)
+    : path.to.salesOrderLineSchedule(orderId, line.id!);
   const { holidays, failed: holidaysFailed } = useScheduleHolidays(
     path.to.salesOrderLineSchedule(orderId, line.id!)
   );
 
-  const rules = useRuleViolations({
-    action: schedule
-      ? path.to.salesOrderDeliverySchedule(orderId, schedule.id)
-      : path.to.salesOrderLineSchedule(orderId, line.id!),
-    onSuccess: onClose
-  });
+  const rules = useRuleViolations({ action, onSuccess: onClose });
 
+  // In date order whatever order the caller passes: the first replaced
+  // delivery is where a reschedule starts.
+  const orderedLines = scheduleLines.toSorted(compareDeliveries);
   const kept = new Set(schedule?.keptLineIds ?? []);
-  const keptLines = scheduleLines.filter((l) => kept.has(l.id!));
-  const replacedLines = scheduleLines.filter((l) => !kept.has(l.id!));
+  const keptLines = orderedLines.filter((l) => kept.has(l.id!));
+  const replacedLines = orderedLines.filter((l) => !kept.has(l.id!));
 
   const [inputs, setInputs] = useState<GeneratorInputs>(() => {
     if (schedule) {
@@ -308,11 +301,7 @@ function DeliveryScheduleBody({
     <>
       <ValidatedForm
         method="post"
-        action={
-          schedule
-            ? path.to.salesOrderDeliverySchedule(orderId, schedule.id)
-            : path.to.salesOrderLineSchedule(orderId, line.id!)
-        }
+        action={action}
         validator={deliveryScheduleFormValidator}
         fetcher={rules.fetcher}
         defaultValues={{
@@ -359,6 +348,7 @@ function DeliveryScheduleBody({
               <DatePicker
                 name="startDate"
                 label={t`First Delivery`}
+                value={inputs.startDate}
                 onChange={(value) => updateInputs({ startDate: value ?? "" })}
               />
               <Select
@@ -395,7 +385,8 @@ function DeliveryScheduleBody({
                   label={t`Number of Deliveries`}
                   isOptional={false}
                   value={inputs.count}
-                  minValue={DEFAULT_DELIVERY_COUNT}
+                  minValue={MIN_DELIVERIES}
+                  maxValue={MAX_DELIVERIES}
                   step={1}
                   onChange={(value) =>
                     updateInputs({ count: Number.isNaN(value) ? 0 : value })
@@ -426,7 +417,9 @@ function DeliveryScheduleBody({
               </Alert>
             )}
             {plan.error && (
-              <p className="text-sm text-destructive">{plan.error}</p>
+              <p className="text-sm text-destructive">
+                {planErrorText(plan.error)}
+              </p>
             )}
             {inputs.totalQuantity > 0 &&
               !equals(inputs.totalQuantity, replacedTotal) && (
@@ -458,9 +451,8 @@ function DeliveryScheduleBody({
                 </span>
                 <p className="text-xs text-muted-foreground">
                   <Trans>
-                    These deliveries have shipped, been invoiced, or are on a
-                    job, shipment, invoice, contract or return. They stay as
-                    they are.
+                    These deliveries have shipped, or another record such as a
+                    job or a shipment names them. They stay as they are.
                   </Trans>
                 </p>
                 <Table>

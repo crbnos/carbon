@@ -22,6 +22,10 @@ import { parseDate } from "@internationalized/date";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import { useId, useState } from "react";
+import {
+  isDeliveryAfterDueBy,
+  isOpenGoodsLine
+} from "~/modules/sales/sales.utils";
 import type { SalesOrder, SalesOrderLine } from "~/modules/sales/types";
 import { useSalesOrder } from "./useSalesOrder";
 
@@ -38,6 +42,7 @@ type ShipDueByModalProps = {
     | "saleQuantity"
     | "quantitySent"
     | "salesOrderLineType"
+    | "sentComplete"
   >[];
   onClose: () => void;
 };
@@ -74,24 +79,25 @@ const ShipDueByBody = ({
     defaultDueBy ? parseDate(defaultDueBy) : null
   );
 
-  // The same rule as the server's: an undated or past-due delivery ships.
+  // The server's rules (`sales.utils`): goods lines with quantity left, and
+  // fixed assets not yet sent, which ship whatever the date.
   const openLines = lines.filter(
     (line) =>
-      line.salesOrderLineType !== "Service" &&
-      line.salesOrderLineType !== "Comment" &&
-      (line.saleQuantity ?? 0) > (line.quantitySent ?? 0)
+      isOpenGoodsLine(line) ||
+      (line.salesOrderLineType === "Fixed Asset" &&
+        !line.sentComplete &&
+        (line.saleQuantity ?? 0) > (line.quantitySent ?? 0))
   );
   const openDeliveries = openLines.filter((line) => line.deliveryScheduleId);
-  // Lines outside a schedule ship whatever the date.
   const othersCount = openLines.length - openDeliveries.length;
   const othersOpen = othersCount > 0;
-  const dueByText = dueBy?.toString() ?? "";
-  const dueCount = openDeliveries.filter(
-    (line) => !line.promisedDate || line.promisedDate.slice(0, 10) <= dueByText
-  ).length;
-  const nextDate = openDeliveries
-    .map((line) => line.promisedDate?.slice(0, 10) ?? "")
-    .filter((date) => date > dueByText)
+  const dueByText = dueBy?.toString() ?? null;
+  const laterDeliveries = openDeliveries.filter((line) =>
+    isDeliveryAfterDueBy(line, dueByText)
+  );
+  const dueCount = openDeliveries.length - laterDeliveries.length;
+  const nextDate = laterDeliveries
+    .map((line) => line.promisedDate!.slice(0, 10))
     .sort()[0];
   const nextDateText = nextDate ? formatDate(nextDate, undefined, locale) : "";
 
@@ -147,10 +153,7 @@ const ShipDueByBody = ({
         </Button>
         <Button
           data-testid={getTestId("action", "submit")}
-          isDisabled={
-            !dueBy ||
-            (openDeliveries.length > 0 && dueCount === 0 && !othersOpen)
-          }
+          isDisabled={!dueBy || (dueCount === 0 && !othersOpen)}
           onClick={() => {
             if (!dueBy) return;
             ship(salesOrder, dueBy.toString());

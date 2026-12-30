@@ -93,7 +93,10 @@ import {
   isSalesOrderLocked,
   salesOrderLineValidator
 } from "~/modules/sales/sales.models";
-import { methodTakesConfiguration } from "~/modules/sales/sales.utils";
+import {
+  compareDeliveries,
+  methodTakesConfiguration
+} from "~/modules/sales/sales.utils";
 import type {
   PriceTraceStep,
   SalesOrder,
@@ -105,7 +108,6 @@ import { itemType, methodType } from "~/modules/shared/shared.models";
 import { useItems } from "~/stores";
 import { path } from "~/utils/path";
 import { DeliveryDateCheckAlert } from "./DeliveryDateCheckAlert";
-import { compareDeliveries } from "./DeliveryScheduleModal";
 
 type SalesOrderLineFormProps = {
   initialValues: z.infer<typeof salesOrderLineValidator> & {

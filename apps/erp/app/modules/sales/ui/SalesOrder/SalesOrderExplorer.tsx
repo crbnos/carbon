@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import type { Database } from "@carbon/database";
 import { Permissions } from "@carbon/database/access";
 import { getSalesOrderLinePartNumber } from "@carbon/documents/utils";
 import {
@@ -75,8 +76,13 @@ import {
   useUser
 } from "~/hooks";
 import { useResolved } from "~/hooks/useResolved";
+import ShipmentStatus from "~/modules/inventory/ui/Shipments/ShipmentStatus";
 import { getLinkToItemDetails } from "~/modules/items/ui/Item/ItemForm";
 import { isSalesOrderLocked } from "~/modules/sales/sales.models";
+import {
+  groupLinesBySchedule,
+  schedulableLineTypes
+} from "~/modules/sales/sales.utils";
 import type {
   Customer,
   SalesOrder,
@@ -92,7 +98,6 @@ import { path } from "~/utils/path";
 import DeleteSalesOrderLine from "./DeleteSalesOrderLine";
 import type { SalesOrderDeliverySchedule } from "./DeliveryScheduleModal";
 import DeliveryScheduleModal, {
-  groupLinesBySchedule,
   useDeliveryFrequencyLabels
 } from "./DeliveryScheduleModal";
 import SalesOrderLineForm from "./SalesOrderLineForm";
@@ -181,15 +186,6 @@ export default function SalesOrderExplorer() {
       else next.add(scheduleId);
       return next;
     });
-  const lineIdsWithJobs = useMemo(
-    () =>
-      new Set(
-        (relatedItems?.jobs ?? [])
-          .map((job) => job.salesOrderLineId)
-          .filter((id): id is string => !!id)
-      ),
-    [relatedItems]
-  );
   // What a delivery row marks: the jobs that build it and the shipments that
   // hold it, by line id.
   const recordsByLineId = useMemo(() => {
@@ -215,6 +211,8 @@ export default function SalesOrderExplorer() {
     }
     return records;
   }, [relatedItems]);
+  const hasJob = (lineId: string) =>
+    (recordsByLineId.get(lineId)?.jobs.length ?? 0) > 0;
 
   const salesOrderLineInitialValues = {
     salesOrderId: orderId,
@@ -292,14 +290,17 @@ export default function SalesOrderExplorer() {
     scheduleDisclosure.onOpen();
   };
 
-  const scheduleLine = scheduleTarget
-    ? lines.find((line) => line.id === scheduleTarget.lineId)
-    : undefined;
   const targetSchedule = scheduleTarget?.scheduleId
     ? schedulesById.get(scheduleTarget.scheduleId)
     : undefined;
   const targetScheduleLines = targetSchedule
     ? lines.filter((line) => line.deliveryScheduleId === targetSchedule.id)
+    : undefined;
+  // A reschedule can replace the line the dialog was opened from; the
+  // schedule's other lines still name it.
+  const scheduleLine = scheduleTarget
+    ? (lines.find((line) => line.id === scheduleTarget.lineId) ??
+      targetScheduleLines?.[0])
     : undefined;
 
   const onUnschedule = (line: SalesOrderLine) => {
@@ -354,7 +355,7 @@ export default function SalesOrderExplorer() {
                   <SalesOrderLineItem
                     key={entry.line.id}
                     line={entry.line}
-                    hasJob={lineIdsWithJobs.has(entry.line.id!)}
+                    hasJob={hasJob(entry.line.id!)}
                     {...lineItemProps}
                   />
                 ) : (
@@ -373,7 +374,7 @@ export default function SalesOrderExplorer() {
                         >
                           <SalesOrderLineItem
                             line={line}
-                            hasJob={lineIdsWithJobs.has(line.id!)}
+                            hasJob={hasJob(line.id!)}
                             delivery={{
                               number: index + 1,
                               count: entry.lines.length,
@@ -540,12 +541,12 @@ function DeliveryScheduleHeader({
       {isExpanded && (
         <span
           aria-hidden
-          className="absolute bottom-0 left-5 top-6 border-l border-muted-foreground/40"
+          className={cn("absolute bottom-0 top-6", BRANCH_LINE)}
         />
       )}
       <VStack spacing={0} className="min-w-0 flex-1">
         <span className="font-medium text-foreground line-clamp-1">
-          {itemName} · {frequency}
+          {frequency ? `${itemName} · ${frequency}` : itemName}
         </span>
         <span className="tabular-nums">
           {firstDate} – {lastDate} ·{" "}
@@ -569,11 +570,18 @@ function DeliveryScheduleHeader({
   );
 }
 
+// The branch lines hang from the schedule header's calendar icon (`left-5`,
+// its centre). The elbow meets a delivery row at its date line: the row's
+// padding plus half that line, the same on desktop and phone.
+const BRANCH_LINE = "left-5 border-l border-muted-foreground/40";
+const BRANCH_ELBOW_TOP = "top-[21px]";
+const BRANCH_ELBOW_HEIGHT = "h-[21px]";
+
 /**
  * One delivery hung from its schedule's trunk: the trunk runs on past every
- * delivery but the last, which ends it in an elbow. The elbow points at the
- * delivery's date, a fixed height on desktop and phone alike, so opening a
- * row's details below it does not move it.
+ * delivery but the last, which ends it in an elbow. The elbow sits at a
+ * fixed height (`BRANCH_ELBOW_TOP`), so opening a row's details below it
+ * does not move it.
  */
 function DeliveryBranch({
   isLast,
@@ -594,13 +602,17 @@ function DeliveryBranch({
       <span
         aria-hidden
         className={cn(
-          "absolute left-5 top-0 border-l border-muted-foreground/40",
-          isLast ? "h-[21px]" : "bottom-0"
+          "absolute top-0",
+          BRANCH_LINE,
+          isLast ? BRANCH_ELBOW_HEIGHT : "bottom-0"
         )}
       />
       <span
         aria-hidden
-        className="absolute left-5 top-[21px] w-3 border-t border-muted-foreground/40"
+        className={cn(
+          "absolute left-5 w-3 border-t border-muted-foreground/40",
+          BRANCH_ELBOW_TOP
+        )}
       />
       {children}
     </div>
@@ -641,7 +653,10 @@ function SalesOrderLineBody({
 /** The jobs (by readable id) and shipments that name one delivery. */
 type DeliveryRecords = {
   jobs: string[];
-  shipments: { id: string; status: string }[];
+  shipments: {
+    id: string;
+    status: Database["public"]["Enums"]["shipmentStatus"];
+  }[];
 };
 
 type SalesOrderLineItemProps = {
@@ -754,11 +769,13 @@ function SalesOrderLineItem({
     ? `${itemName} ${formatDate(line.promisedDate, undefined, locale)}`
     : itemName;
 
-  // A hint only: the server refuses a shipped line, one with a job, and one
-  // already in a schedule.
+  // A hint only: the server decides (`writeDeliverySchedule`).
   const canSchedule =
     !isLocked &&
     !!line.itemId &&
+    (schedulableLineTypes as readonly string[]).includes(
+      line.salesOrderLineType ?? ""
+    ) &&
     (line.saleQuantity ?? 0) > 0 &&
     (line.quantitySent ?? 0) === 0 &&
     !hasJob &&
@@ -770,10 +787,7 @@ function SalesOrderLineItem({
   const shippedText = quantityFormatter.format(shippedQuantity);
   const unitText = line.unitOfMeasureCode ?? "";
   const jobText = delivery?.records?.jobs.join(", ") ?? "";
-  const shipmentText =
-    delivery?.records?.shipments
-      .map((shipment) => `${shipment.id} (${shipment.status})`)
-      .join(", ") ?? "";
+  const shipments = delivery?.records?.shipments ?? [];
 
   const secondaryText =
     line.salesOrderLineType === "Fixed Asset"
@@ -824,7 +838,7 @@ function SalesOrderLineItem({
                     </TooltipContent>
                   </Tooltip>
                 )}
-                {shipmentText && (
+                {shipments.length > 0 && (
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <span className="relative z-10 shrink-0 text-muted-foreground">
@@ -835,21 +849,32 @@ function SalesOrderLineItem({
                       </span>
                     </TooltipTrigger>
                     <TooltipContent>
-                      {t`On shipment ${shipmentText}. A reschedule keeps it.`}
+                      <VStack spacing={1}>
+                        <span>
+                          <Trans>On a shipment. A reschedule keeps it.</Trans>
+                        </span>
+                        {shipments.map((shipment) => (
+                          <HStack key={shipment.id} spacing={2}>
+                            <span>{shipment.id}</span>
+                            <ShipmentStatus status={shipment.status} />
+                          </HStack>
+                        ))}
+                      </VStack>
                     </TooltipContent>
                   </Tooltip>
                 )}
               </HStack>
               <span className="text-muted-foreground text-xs tabular-nums line-clamp-1">
-                <Trans>
-                  Delivery {deliveryNumber} of {deliveryCount} · {quantityText}{" "}
-                  {unitText}
-                </Trans>
-                {shippedQuantity > 0 && (
-                  <>
-                    {" · "}
-                    <Trans>{shippedText} shipped</Trans>
-                  </>
+                {shippedQuantity > 0 ? (
+                  <Trans>
+                    Delivery {deliveryNumber} of {deliveryCount} ·{" "}
+                    {quantityText} {unitText} · {shippedText} shipped
+                  </Trans>
+                ) : (
+                  <Trans>
+                    Delivery {deliveryNumber} of {deliveryCount} ·{" "}
+                    {quantityText} {unitText}
+                  </Trans>
                 )}
               </span>
             </VStack>
@@ -997,7 +1022,8 @@ function SalesOrderLineItem({
         </div>
       </HStack>
       {disclosure.isOpen && (
-        <VStack className="border-b border-border p-1">
+        // A delivery's details stay inside its schedule's block: no divider.
+        <VStack className={cn("p-1", !delivery && "border-b border-border")}>
           <RelatedItems
             lineId={line.id!}
             isSearchExpanded={searchDisclosure.isOpen}
@@ -1183,10 +1209,10 @@ function RelatedItemLink({
   return (
     <Hyperlink
       to={getLinkForItem()}
-      className="flex h-8 cursor-pointer items-center overflow-hidden rounded-sm px-1 gap-4 text-sm hover:bg-accent w-full font-medium whitespace-nowrap"
+      className="flex h-8 cursor-pointer items-center overflow-hidden rounded-sm px-1 gap-3 text-sm hover:bg-accent w-full font-medium whitespace-nowrap"
     >
-      <LevelLine isSelected={false} className="mr-2" />
-      <div className="mr-2">{getIcon()}</div>
+      <LevelLine isSelected={false} className="mr-1" />
+      <div className="mr-1">{getIcon()}</div>
       <span className="truncate">{item.documentReadableId}</span>
     </Hyperlink>
   );
