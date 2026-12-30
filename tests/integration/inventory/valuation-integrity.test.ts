@@ -57,7 +57,8 @@ import { activateAccounting } from "~/modules/accounting/accounting.service";
 import {
   createInventoryReconciliationJournal as createInventoryReconciliationJournalOp,
   getInventoryReconciliationDraft as getInventoryReconciliationDraftOp,
-  getInventoryReconciliationEligibility as getInventoryReconciliationEligibilityOp
+  getInventoryReconciliationEligibility as getInventoryReconciliationEligibilityOp,
+  importOpeningLayers
 } from "~/modules/inventory/inventory.server";
 import {
   assertReconciliationAllowed,
@@ -75,6 +76,7 @@ import {
   closeJob as closeJobOp,
   completeJob as completeJobOp
 } from "~/modules/production/production.server";
+import { importOpeningPurchaseReceipts } from "~/modules/purchasing/purchasing.server";
 import {
   buildCostLedgerRow,
   buildItemLedgerRow,
@@ -2673,6 +2675,157 @@ async function tieOutByAccount(
   );
 }
 
+async function importOpeningReceipt(
+  f: UnbookedCompany,
+  ctx: ReturnType<typeof operationContext>
+) {
+  const postingDate = parseDate(f.cutoverDate)
+    .subtract({ days: 30 })
+    .toString();
+  const source = {
+    sourceSystem: "sage50",
+    sourceCompanyId: f.prefix,
+    snapshotId: "opening",
+    cutoverDate: f.cutoverDate
+  };
+  const rows = [
+    {
+      externalId: "receipt",
+      purchaseOrderNumber: `${f.prefix}-opening-order`,
+      receiptNumber: `${f.prefix}-opening-receipt`,
+      supplierId: f.supplierId,
+      locationId: f.locationId,
+      receiptDate: postingDate,
+      createInventoryLayers: true,
+      lines: [
+        {
+          itemId: f.partId,
+          orderQuantity: 10,
+          receivedQuantity: 10,
+          unitCost: 12
+        }
+      ]
+    }
+  ];
+  const preview = unwrap(
+    await importOpeningPurchaseReceipts(ctx, { ...source, rows, dryRun: true })
+  );
+  if (preview.status !== "preview" || !preview.confirmationToken)
+    throw new Error("Opening purchase receipt preview failed");
+  const result = unwrap(
+    await importOpeningPurchaseReceipts(ctx, {
+      ...source,
+      rows,
+      dryRun: false,
+      confirmationToken: preview.confirmationToken
+    })
+  );
+  expect(result.status).toBe("applied");
+  return { postingDate, source };
+}
+
+test("opening layers stay visible after a snapshot of a receipt dated 30 days before cutover", async ({
+  db,
+  client
+}) => {
+  const f = await createUnbookedCompany(db);
+  const ctx = operationContext(f, client, USER);
+  const { postingDate, source } = await importOpeningReceipt(f, ctx);
+  // The first receipt has aged into the snapshot before we import the next layer.
+  await seedBatch(f, (trx) =>
+    trx
+      .updateTable("itemLedger")
+      .set({ createdAt: `${postingDate}T12:00:00Z` })
+      .where("companyId", "=", f.companyId)
+      .execute()
+  );
+  await sql`REFRESH MATERIALIZED VIEW CONCURRENTLY "itemLedgerSnapshot"`.execute(
+    db
+  );
+  const rows = [
+    {
+      externalId: "another-layer",
+      itemId: f.partId,
+      locationId: f.locationId,
+      postingDate,
+      quantity: 5,
+      unitCost: 8
+    }
+  ];
+  const preview = unwrap(
+    await importOpeningLayers(ctx, { ...source, rows, dryRun: true })
+  );
+  if (preview.status !== "preview" || !preview.confirmationToken)
+    throw new Error("Opening inventory preview failed");
+  const result = unwrap(
+    await importOpeningLayers(ctx, {
+      ...source,
+      rows,
+      dryRun: false,
+      confirmationToken: preview.confirmationToken
+    })
+  );
+  expect(result.status).toBe("applied");
+  expect(await valuationSumAsOf(db, f.companyId, postingDate)).toEqual({
+    qty: 15,
+    total: 160
+  });
+  expect(await valuationSumAsOf(db, f.companyId, null)).toEqual({
+    qty: 15,
+    total: 160
+  });
+});
+
+test.for([
+  { method: "Average", total: 120 },
+  { method: "Standard", total: 100 }
+] as const)(
+  "an opening purchase receipt carries the same $method cost on its posting date and today",
+  async ({ method, total }, { db, client }) => {
+    const f = await createUnbookedCompany(db);
+    await db
+      .updateTable("itemCost")
+      .set({ costingMethod: method, unitCost: 0, standardCost: 10 })
+      .where("companyId", "=", f.companyId)
+      .where("itemId", "=", f.partId)
+      .executeTakeFirstOrThrow();
+    await db
+      .updateTable("accountDefault")
+      .set({ purchaseVarianceAccount: f.account("cogs") })
+      .where("companyId", "=", f.companyId)
+      .executeTakeFirstOrThrow();
+    // 10 units cost $120 at the supplier's price, $100 at standard.
+    const { postingDate } = await importOpeningReceipt(
+      f,
+      operationContext(f, client, USER)
+    );
+    expect(await valuationSumAsOf(db, f.companyId, null)).toEqual({
+      qty: 10,
+      total
+    });
+    expect(await valuationSumAsOf(db, f.companyId, postingDate)).toEqual({
+      qty: 10,
+      total
+    });
+    const journal = await db
+      .selectFrom("journalLine")
+      .select((eb) => ["accountId", eb.fn.sum<number>("amount").as("amount")])
+      .where("companyId", "=", f.companyId)
+      .where("documentType", "=", "Receipt")
+      .groupBy("accountId")
+      .execute();
+    expect(
+      Object.fromEntries(
+        journal.map((row) => [row.accountId, Number(row.amount)])
+      )
+    ).toEqual({
+      [f.account("inventory")]: total,
+      [f.account("grni")]: 120,
+      ...(method === "Standard" ? { [f.account("cogs")]: 20 } : {})
+    });
+  }
+);
+
 test("M3 preserve-mode FIFO historical valuation reproduces every tier date across cutover, relief, and replacement", async ({
   db
 }) => {
@@ -2901,6 +3054,205 @@ test("M3 historical invoice price adjustment appears only on and after the invoi
     (await tieOutByAccount(db, f.companyId, f.today)).get("rawMaterials")
   ).toMatchObject({ subledgerValue: 125, glBalance: 125, variance: 0 });
 });
+
+async function receiveAndVoidPriceAdjustment(
+  f: UnbookedCompany,
+  {
+    adjustmentDate,
+    receiveOnCutover = false,
+    issued = 0,
+    invoicePrice = 12
+  }: {
+    adjustmentDate?: string;
+    receiveOnCutover?: boolean;
+    issued?: number;
+    invoicePrice?: number;
+  } = {}
+) {
+  const dates = historicalMonthsFor(f.today);
+  await f.db
+    .updateTable("accountDefault")
+    .set({ purchaseVarianceAccount: f.account("travel") })
+    .where("companyId", "=", f.companyId)
+    .execute();
+  const receipt = await postedOnDate(
+    f,
+    receiveOnCutover ? f.cutoverDate : dates.p1Early,
+    () => receivePartsAt(f, { id: "received", quantity: 5, unitPrice: 10 })
+  );
+  const invoiceId = await postedOnDate(f, adjustmentDate ?? dates.p1Late, () =>
+    postPurchaseInvoiceForOrderLine(f, {
+      id: "invoiced",
+      purchaseOrderId: receipt.purchaseOrderId,
+      purchaseOrderLineId: receipt.purchaseOrderLineId,
+      quantity: 5,
+      unitPrice: invoicePrice,
+      postingDate: adjustmentDate ?? dates.p1Late
+    })
+  );
+  if (issued > 0) {
+    await postedOnDate(f, adjustmentDate ?? dates.p1Late, () =>
+      shipPartsQuantity(f, { key: "during", quantity: issued })
+    );
+  }
+  unwrap(
+    await postedOnDate(f, adjustmentDate ?? dates.p2Start, () =>
+      invokePosting(
+        handlesOf(f.ctx),
+        "post-purchase-invoice",
+        { type: "void", invoiceId },
+        postPurchaseInvoice
+      )
+    )
+  );
+}
+
+test("a later invoice void preserves the receipt price adjustment through the day before the void", async ({
+  db
+}) => {
+  const f = await createUnbookedCompany(db);
+  const dates = historicalMonthsFor(f.today);
+  await activateCleanAt(f, dates.p1Start);
+  await receiveAndVoidPriceAdjustment(f);
+  // The $10 write-up raises stock from $50 to $60 until its reversal.
+  expect(
+    (await tieOutByAccount(db, f.companyId, dates.p1End)).get("rawMaterials")
+  ).toMatchObject({
+    subledgerValue: 60,
+    glBalance: 60,
+    variance: 0
+  });
+  expect(
+    (await tieOutByAccount(db, f.companyId, dates.p2Start)).get("rawMaterials")
+  ).toMatchObject({
+    subledgerValue: 50,
+    glBalance: 50,
+    variance: 0
+  });
+  expect(await valuationSumAsOf(db, f.companyId, null)).toEqual({
+    qty: 5,
+    total: 50
+  });
+  await shipFiveParts(f);
+  expect(await glBalance(f, "cogs")).toBe(50);
+});
+
+test("a later invoice void releases only the on-hand share and credits purchase variance for the issued share", async ({
+  db
+}) => {
+  const f = await createUnbookedCompany(db);
+  const dates = historicalMonthsFor(f.today);
+  await activateCleanAt(f, dates.p1Start);
+  await receiveAndVoidPriceAdjustment(f, { issued: 2 });
+  expect(
+    (await tieOutByAccount(db, f.companyId, dates.p1End)).get("rawMaterials")
+  ).toMatchObject({ subledgerValue: 36, glBalance: 36, variance: 0 });
+  expect(
+    (await tieOutByAccount(db, f.companyId, dates.p2Start)).get("rawMaterials")
+  ).toMatchObject({ subledgerValue: 30, glBalance: 30, variance: 0 });
+  expect(await valuationSumAsOf(db, f.companyId, null)).toEqual({
+    qty: 3,
+    total: 30
+  });
+  expect(await glBalance(f, "travel")).toBe(-4);
+  expect(await glBalance(f, "cogs")).toBe(24);
+});
+
+test.for([
+  { issued: 5, invoicePrice: 12, inventory: 0, variance: -10 },
+  { issued: 5, invoicePrice: 8, inventory: 0, variance: 10 },
+  { issued: 3, invoicePrice: 12, inventory: 14, variance: 0 }
+])(
+  "an Average invoice void uses purchase variance only for an empty pool ($issued shipped at $invoicePrice per unit)",
+  async ({ issued, invoicePrice, inventory, variance }, { db }) => {
+    const f = await createUnbookedCompany(db);
+    const dates = historicalMonthsFor(f.today);
+    await db
+      .updateTable("itemCost")
+      .set({ costingMethod: "Average", unitCost: 0 })
+      .where("companyId", "=", f.companyId)
+      .where("itemId", "=", f.partId)
+      .execute();
+    await activateCleanAt(f, dates.p1Start);
+    await receiveAndVoidPriceAdjustment(f, { issued, invoicePrice });
+    expect(await glBalance(f, "inventory")).toBe(inventory);
+    expect(await glBalance(f, "travel")).toBe(variance);
+    expect(await glBalance(f, "cogs")).toBe(issued * invoicePrice);
+    expect(await valuationSumAsOf(db, f.companyId, dates.p1End)).toEqual({
+      qty: 5 - issued,
+      total: (5 - issued) * invoicePrice
+    });
+    expect(await valuationSumAsOf(db, f.companyId, null)).toEqual({
+      qty: 5 - issued,
+      total: inventory
+    });
+    // The next receipt must not inherit a cost left behind in an empty pool.
+    await postedOnDate(f, dates.p2Day5, () =>
+      receivePartsAt(f, { id: "restock", quantity: 4, unitPrice: 10 })
+    );
+    expect(
+      (await tieOutByAccount(db, f.companyId, dates.p2End)).get("rawMaterials")
+    ).toMatchObject({
+      subledgerValue: inventory + 40,
+      glBalance: inventory + 40,
+      variance: 0
+    });
+    expect(await valuationSumAsOf(db, f.companyId, null)).toEqual({
+      qty: 9 - issued,
+      total: inventory + 40
+    });
+  }
+);
+
+test("resetting opening layers honors a later invoice void after an interim shipment", async ({
+  db
+}) => {
+  const f = await createUnbookedCompany(db);
+  await receiveAndVoidPriceAdjustment(f, {
+    adjustmentDate: f.cutoverDate,
+    receiveOnCutover: true,
+    issued: 2
+  });
+  await activateCleanAt(f, f.cutoverDate);
+  expect(await glBalance(f, "cogs")).toBe(24);
+  await shipPartsQuantity(f, { key: "after", quantity: 3 });
+  expect(await glBalance(f, "cogs")).toBe(54);
+  expect(await glBalance(f, "inventory")).toBe(0);
+});
+
+test.for([
+  { timing: "before", issueDuringInvoice: false },
+  { timing: "before", issueDuringInvoice: true },
+  { timing: "on", issueDuringInvoice: false },
+  { timing: "on", issueDuringInvoice: true }
+])(
+  "preserving opening layers honors an invoice void $timing cutover (interim shipment $issueDuringInvoice)",
+  async ({ timing, issueDuringInvoice }, { db }) => {
+    const f = await createUnbookedCompany(db);
+    await receiveAndVoidPriceAdjustment(f, {
+      adjustmentDate: timing === "on" ? f.cutoverDate : undefined,
+      issued: issueDuringInvoice ? 2 : 0
+    });
+    const shippedBefore = timing === "before" && issueDuringInvoice;
+    unwrap(
+      await prepareAndActivate(f, {
+        preservePreCutoverLayers: true,
+        inventoryDebit: shippedBefore ? 30 : 50,
+        grniCredit: 50,
+        retainedEarningsCredit: shippedBefore ? -20 : 0
+      })
+    );
+    if (issueDuringInvoice) {
+      expect(await glBalance(f, "cogs")).toBe(shippedBefore ? 0 : 24);
+      await shipPartsQuantity(f, { key: "after", quantity: 3 });
+      expect(await glBalance(f, "cogs")).toBe(shippedBefore ? 30 : 54);
+      expect(await glBalance(f, "inventory")).toBe(0);
+    } else {
+      await shipFiveParts(f);
+      expect(await glBalance(f, "cogs")).toBe(50);
+    }
+  }
+);
 
 test("a later standard changes current valuation without blocking current or historical reconciliation", async ({
   company: f,

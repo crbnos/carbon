@@ -22,7 +22,7 @@ cd apps/erp && pnpm exec vitest list app/modules/purchasing
 
 ## Where to start reading
 
-- Before accounting activation, use `importOpeningPurchaseReceipts` for released orders with posted receipts. Use `inventory_importOpeningLayers` for serial and batch stock. Leave `createInventoryLayers` false when you import stock separately. See `tests/integration/platform/migration-http.test.ts`.
+- Before accounting activation, use `importOpeningPurchaseReceipts` for released orders with posted receipts. Use `inventory_importOpeningLayers` for serial and batch stock. Leave `createInventoryLayers` false when you import stock separately. Otherwise the receipt updates Average cost or records the Standard cost variance. See `tests/integration/platform/migration-http.test.ts`.
 - Any edit of a released order: `amendPurchaseOrder` (`purchasing.service.ts`).
 - May this order be received or invoiced: `purchaseOrderFundsGate` (`purchasing.service.ts`).
 - Release and approval: `finalizePurchaseOrderAndNotify`, `decidePurchaseOrderApproval` (`purchasing.server.ts`).

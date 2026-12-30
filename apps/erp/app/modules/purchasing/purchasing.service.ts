@@ -244,7 +244,9 @@ import {
 import * as sharedPostings from "~/modules/shared/shared.service";
 import {
   allocateJournalLineIds,
+  applyAverageCostChanges,
   attributesContain,
+  type AverageCostChange,
   type BookAdjustmentArgs,
   bookAdjustment,
   createAdjustmentJournal,
@@ -17060,6 +17062,7 @@ async function loadAndPlanOpeningPoReceiptsBatch(
       .selectFrom("accountDefault")
       .select([
         "goodsReceivedNotInvoicedAccount",
+        "purchaseVarianceAccount",
         "rawMaterialsAccount",
         "finishedGoodsAccount",
         "indirectCostAccount"
@@ -17246,6 +17249,7 @@ async function loadAndPlanOpeningPoReceiptsBatch(
     supplierRows,
     locationRows,
     itemRows,
+    layerCosts,
     storageUnitRows,
     projectRows,
     currencyRows,
@@ -17293,6 +17297,18 @@ async function loadAndPlanOpeningPoReceiptsBatch(
             ])
             .where("companyId", "=", companyId)
             .where("id", "in", chunk)
+            .execute()
+        )
+      : Promise.resolve([]),
+    rows.some((row) => row.createInventoryLayers)
+      ? inChunks([...itemIds].sort(), (chunk) =>
+          db
+            .selectFrom("itemCost")
+            .select(["itemId", "costingMethod", "standardCost"])
+            .where("companyId", "=", companyId)
+            .where("itemId", "in", chunk)
+            .orderBy("itemId")
+            .$if(db.isTransaction, (query) => query.forUpdate())
             .execute()
         )
       : Promise.resolve([]),
@@ -17720,6 +17736,7 @@ async function loadAndPlanOpeningPoReceiptsBatch(
       dependencies: {
         supplierIds: [...supplierById.keys()].sort(),
         itemIds: [...itemById.keys()].sort(),
+        layerCosts,
         locationIds: [...validLocationIds].sort()
       },
       naturalKeys: {
@@ -17740,6 +17757,7 @@ async function loadAndPlanOpeningPoReceiptsBatch(
     digests,
     resolvedRows,
     existingByExternalId,
+    costByItem: new Map(layerCosts.map((row) => [row.itemId, row])),
     defaults
   };
 }
@@ -18084,6 +18102,7 @@ export async function stageOpeningPurchaseReceiptsBatch(
         [];
       const itemLedgerInserts: Insertable<KyselyDatabase["itemLedger"]>[] = [];
       const costLedgerInserts: Insertable<KyselyDatabase["costLedger"]>[] = [];
+      const averageChanges: AverageCostChange[] = [];
 
       for (let flatIdx = 0; flatIdx < flatLines.length; flatIdx++) {
         const entry = flatLines[flatIdx]!;
@@ -18133,6 +18152,44 @@ export async function stageOpeningPurchaseReceiptsBatch(
         );
 
         if (entry.row.createInventoryLayers && isStocked) {
+          const cost = planned.costByItem.get(entry.line.item.id);
+          const quantity = entry.line.inventoryReceivedQuantity;
+          const carryingValue =
+            cost?.costingMethod === "Standard"
+              ? round(quantity * cost.standardCost)
+              : entry.line.receivedBaseCost;
+          if (cost?.costingMethod === "Average") {
+            averageChanges.push({
+              itemId: entry.line.item.id,
+              quantity,
+              value: carryingValue
+            });
+          }
+          const variance = round(entry.line.receivedBaseCost - carryingValue);
+          if (variance !== 0) {
+            // Invoice clearing reads the original receipt pair at the PO
+            // price. Keep the standard cost adjustment off that reference.
+            const adjustment = {
+              ...common,
+              documentLineReference: null,
+              journalLineReference: nanoid(),
+              quantity: 0
+            };
+            journalLinesToInsert.push(
+              {
+                ...adjustment,
+                accountId: debitSide.account,
+                amount: credit("asset", variance),
+                description: debitSide.description
+              },
+              {
+                ...adjustment,
+                accountId: defaults.purchaseVarianceAccount,
+                amount: debit("expense", variance),
+                description: "Purchase Price Variance"
+              }
+            );
+          }
           itemLedgerInserts.push({
             companyId: tx.company.id,
             itemId: entry.line.item.id,
@@ -18162,7 +18219,7 @@ export async function stageOpeningPurchaseReceiptsBatch(
             externalDocumentId: entry.row.raw.supplierReference ?? null,
             quantity: entry.line.inventoryReceivedQuantity,
             remainingQuantity: entry.line.inventoryReceivedQuantity,
-            cost: entry.line.receivedBaseCost,
+            cost: carryingValue,
             nominalCost: entry.line.receivedBaseCost,
             postingDate: entry.row.receiptDate
           });
@@ -18172,6 +18229,10 @@ export async function stageOpeningPurchaseReceiptsBatch(
       for (const chunk of chunkArray(journalLinesToInsert, 200)) {
         await trx.insertInto("journalLine").values(chunk).execute();
       }
+      await applyAverageCostChanges(trx, {
+        companyId: tx.company.id,
+        changes: averageChanges
+      });
       for (const chunk of chunkArray(itemLedgerInserts, 200)) {
         await trx.insertInto("itemLedger").values(chunk).execute();
       }

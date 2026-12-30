@@ -1327,6 +1327,18 @@ export type PreCutoverChildAdjustmentInput = {
   supplierId?: string | null;
 };
 
+/** A zero-unit invoice reversal references the exact adjustment it closes. */
+export function reversedInvoiceAdjustmentId(child: {
+  documentType?: string | null;
+  quantity: number;
+  externalDocumentId?: string | null;
+}): string | undefined {
+  return child.documentType === "Purchase Invoice" &&
+    Number(child.quantity) === 0
+    ? (child.externalDocumentId ?? undefined)
+    : undefined;
+}
+
 /** A pre-cutover (`< D`) outbound cost relief row (unsigned positive quantity). */
 export type PreCutoverReliefInput = {
   id: string;
@@ -1623,7 +1635,10 @@ export function derivePreCutoverCostLayers(args: {
       layer
     })),
     ...args.children
-      .filter((child) => child.quantity > EPSILON)
+      .filter(
+        (child) =>
+          child.quantity > EPSILON || reversedInvoiceAdjustmentId(child)
+      )
       .map((child): ChronologicalEvent => ({
         kind: "child",
         createdAt: child.createdAt,
@@ -1708,6 +1723,14 @@ export function derivePreCutoverCostLayers(args: {
     if (event.kind === "child") {
       const parent = runtimeById.get(event.child.appliesToCostLedgerId);
       if (parent) {
+        const reversed = reversedInvoiceAdjustmentId(event.child);
+        if (reversed) {
+          const original = parent.children.find(
+            (child) => child.source.id === reversed
+          );
+          if (original) original.remainingQuantity = 0;
+          continue;
+        }
         parent.children.push({
           source: event.child,
           remainingQuantity: event.child.quantity
@@ -2583,6 +2606,7 @@ export type RecostOutbound = {
 export type RecostChildAttachment = {
   parentLayerId: string;
   itemId: string;
+  reversesChildId?: string;
   child: ReliefChild;
 };
 
@@ -2706,6 +2730,18 @@ export function recostOutbound(
         throw new Error(
           `Cost adjustment ${event.child.child.id} references layer ${event.child.parentLayerId}, which is not open`
         );
+      }
+      if (event.child.reversesChildId) {
+        const original = parent.children.find(
+          (child) => child.id === event.child.reversesChildId
+        );
+        // A fully relieved adjustment before cutover has no opening child.
+        if (original) {
+          original.remainingQuantity = 0;
+          remainingById.set(original.id, 0);
+        }
+        remainingById.set(event.child.child.id, 0);
+        continue;
       }
       const childCopy: ReliefChild = { ...event.child.child };
       parent.children.push(childCopy);

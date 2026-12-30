@@ -21036,7 +21036,8 @@ export async function postPurchaseInvoice(
         throw new Error("Failed to fetch cost ledger entries");
 
       const invoiceLinesVoid = await many(db, "purchaseInvoiceLine", {
-        invoiceId
+        invoiceId,
+        companyId
       });
       if (invoiceLinesVoid.error)
         throw new Error("Failed to fetch purchase invoice lines");
@@ -21344,6 +21345,8 @@ export async function postPurchaseInvoice(
         accountDefaultsVoid.data.rawMaterialsAccount,
         accountDefaultsVoid.data.finishedGoodsAccount
       ]);
+      const purchaseVarianceAccountVoid =
+        accountDefaultsVoid.data.purchaseVarianceAccount;
       const itemIdByLineReferenceVoid = new Map(
         invoiceLinesVoid.data.flatMap((line) =>
           line.purchaseOrderLineId && line.itemId
@@ -21445,6 +21448,91 @@ export async function postPurchaseInvoice(
           companyId,
           { documentId: invoiceId, documentType: "Invoice" }
         );
+        // Lock the same children that relief consumes. The on-hand share at
+        // void time determines both the cost reversal and the journal.
+        const children = adjustmentChildrenVoid.length
+          ? await trx
+              .selectFrom("costLedger")
+              .selectAll()
+              .where("companyId", "=", companyId)
+              .where("documentId", "=", invoiceId)
+              .where("documentType", "in", [
+                "Purchase Invoice",
+                "Purchase Receipt"
+              ])
+              .where("adjustment", "=", true)
+              .where("appliesToCostLedgerId", "is not", null)
+              .orderBy("createdAt", "asc")
+              .forUpdate()
+              .execute()
+          : [];
+        if (children.length !== adjustmentChildrenVoid.length) {
+          throw new ValidationError({
+            message: "The invoice cost changed. Void the invoice again."
+          });
+        }
+        // Average issues never draw down receipt children. Lock the same
+        // costs as applyAverageCostChanges, then check the whole item pool.
+        // A positive pool absorbs the reversal. Empty pools have no stock
+        // to revalue, so the original inventory charge goes to PPV.
+        const adjustedItemIds = [
+          ...new Set(
+            children.flatMap((child) => (child.itemId ? [child.itemId] : []))
+          )
+        ].sort();
+        const averages = await inChunks(adjustedItemIds, (ids) =>
+          trx
+            .selectFrom("itemCost")
+            .select("itemId")
+            .where("companyId", "=", companyId)
+            .where("itemId", "in", ids)
+            .where("costingMethod", "=", "Average")
+            .orderBy("itemId")
+            .forUpdate()
+            .execute()
+        );
+        const depleted = new Set(averages.map((row) => row.itemId));
+        const stocked = await inChunks([...depleted], (ids) =>
+          trx
+            .selectFrom("itemLedger")
+            .select("itemId")
+            .where("companyId", "=", companyId)
+            .where("itemId", "in", ids)
+            .groupBy("itemId")
+            .having(sql<number>`sum("quantity")`, ">", EPSILON)
+            .execute()
+        );
+        for (const row of stocked) depleted.delete(row.itemId);
+
+        const issuedByItem = new Map<string, number>();
+        const adjustments = children.map((child) => {
+          const quantity = Number(child.quantity);
+          const remaining = Number(child.remainingQuantity);
+          if (
+            !child.itemId ||
+            quantity <= 0 ||
+            remaining < 0 ||
+            remaining > quantity
+          ) {
+            throw new ValidationError({
+              message: "The invoice cost adjustment has an invalid quantity."
+            });
+          }
+          const held = depleted.has(child.itemId) ? 0 : remaining;
+          const cost = round((child.cost * held) / quantity);
+          const issued = round(child.cost - cost);
+          if (issued !== 0) {
+            issuedByItem.set(
+              child.itemId,
+              round((issuedByItem.get(child.itemId) ?? 0) + issued)
+            );
+          }
+          return {
+            child,
+            cost,
+            nominalCost: round((child.nominalCost * held) / quantity)
+          };
+        });
         const reversingJournalLines: Omit<
           Database["public"]["Tables"]["journalLine"]["Insert"],
           "journalId"
@@ -21466,6 +21554,54 @@ export async function postPurchaseInvoice(
           journalLineReference: entry.journalLineReference,
           companyId
         }));
+        // Reverse the document exactly, then move the issued share to
+        // purchase variance. Earlier shipments keep their actual cost.
+        const varianceLines: { originalLineId: string; index: number }[] = [];
+        for (const [index, line] of originalJournalLines.entries()) {
+          if (
+            !line.documentLineReference ||
+            !line.accountId ||
+            !inventoryAccountsVoid.has(line.accountId)
+          )
+            continue;
+          const itemId = itemIdByLineReferenceVoid.get(
+            line.documentLineReference
+          );
+          if (!itemId) continue;
+          const issued = depleted.has(itemId)
+            ? Number(line.amount)
+            : issuedByItem.get(itemId);
+          if (!issued) continue;
+          issuedByItem.delete(itemId);
+          varianceLines.push({
+            originalLineId: line.id,
+            index: reversingJournalLines.length
+          });
+          const keys = {
+            ...reversingJournalLines[index]!,
+            quantity: 0
+          };
+          reversingJournalLines.push(
+            {
+              ...keys,
+              description: "Issued inventory price adjustment",
+              amount: issued
+            },
+            {
+              ...keys,
+              accountId: purchaseVarianceAccountVoid,
+              accountDefaultRole: null,
+              description: "Purchase Price Variance",
+              amount: -issued
+            }
+          );
+        }
+        if ([...issuedByItem.values()].some((amount) => amount !== 0)) {
+          throw new ValidationError({
+            message:
+              "The invoice has no inventory journal line for an issued price adjustment."
+          });
+        }
         const averageCostChangesVoid: AverageCostChange[] = [
           ...stockAverageCostChangesVoid,
           ...originalJournalLines.flatMap((entry) => {
@@ -21473,6 +21609,7 @@ export async function postPurchaseInvoice(
               ? itemIdByLineReferenceVoid.get(entry.documentLineReference)
               : undefined;
             return itemId &&
+              !depleted.has(itemId) &&
               entry.accountId &&
               inventoryAccountsVoid.has(entry.accountId)
               ? [{ itemId, quantity: 0, value: -Number(entry.amount) }]
@@ -21591,6 +21728,19 @@ export async function postPurchaseInvoice(
             )
           });
 
+          if (varianceLines.length) {
+            const copyVarianceDimensions = (offset: number) =>
+              copyJournalLineDimensions(trx, {
+                companyId,
+                reversals: varianceLines.map(({ originalLineId, index }) => ({
+                  originalLineId,
+                  reversingLineId: reversingLineIds[index + offset]!
+                }))
+              });
+            await copyVarianceDimensions(0);
+            await copyVarianceDimensions(1);
+          }
+
           await negateDocumentTaxLedger(trx, {
             companyId,
             documentType: "Purchase Invoice",
@@ -21657,42 +21807,46 @@ export async function postPurchaseInvoice(
             .execute();
         }
 
-        // Reverse variance adjustment children created by this invoice.
-        // Untouched children are deleted; partially consumed ones get a
-        // counter-child with the SAME remainingQuantity while the original
-        // stays live — future consumption applies +bump and −bump together,
-        // netting remaining units back to base cost. Already-consumed bumps
-        // stay in posted COGS (no retroactive restatement).
-        for (const child of adjustmentChildrenVoid) {
-          if (Number(child.remainingQuantity ?? 0) === Number(child.quantity)) {
-            await trx
-              .deleteFrom("costLedger")
-              .where("id", "=", child.id)
-              .where("companyId", "=", companyId)
-              .execute();
-          } else {
-            await trx
+        // A dated valuation needs both sides of the adjustment. Close both
+        // children because FIFO and LIFO apply open children one at a time.
+        if (adjustments.length > 0) {
+          await trx
+            .updateTable("costLedger")
+            .set({ remainingQuantity: 0 })
+            .where("companyId", "=", companyId)
+            .where(
+              "id",
+              "in",
+              children.map((child) => child.id)
+            )
+            .execute();
+          await inChunks(adjustments, (rows) =>
+            trx
               .insertInto("costLedger")
-              .values({
-                itemLedgerType: child.itemLedgerType,
-                costLedgerType: child.costLedgerType,
-                adjustment: true,
-                appliesToCostLedgerId: child.appliesToCostLedgerId,
-                documentType: child.documentType,
-                documentId: child.documentId,
-                externalDocumentId: child.externalDocumentId,
-                itemId: child.itemId,
-                quantity: round(child.quantity),
-                nominalCost: round(-child.nominalCost),
-                cost: round(-child.cost),
-                remainingQuantity: round(child.remainingQuantity),
-                supplierId: child.supplierId,
-                projectId: child.projectId,
-                companyId,
-                postingDate: voidDate
-              })
-              .execute();
-          }
+              .values(
+                rows.map(({ child, cost, nominalCost }) => ({
+                  itemLedgerType: child.itemLedgerType,
+                  costLedgerType: child.costLedgerType,
+                  adjustment: true,
+                  appliesToCostLedgerId: child.appliesToCostLedgerId,
+                  documentType: child.documentType,
+                  documentId: child.documentId,
+                  // A zero-unit reversal tells replay which adjustment to
+                  // close at the void, after any intervening shipments.
+                  externalDocumentId: child.id,
+                  itemId: child.itemId,
+                  quantity: 0,
+                  nominalCost: -nominalCost,
+                  cost: -cost,
+                  remainingQuantity: 0,
+                  supplierId: child.supplierId,
+                  projectId: child.projectId,
+                  companyId,
+                  postingDate: voidDate
+                }))
+              )
+              .execute()
+          );
         }
 
         // Reverse legacy self-heal layers created by this invoice. Unconsumed

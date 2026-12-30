@@ -45838,26 +45838,19 @@ export async function stageOpeningInventoryLayersBatch(
       );
 
     const distinctDates = [...new Set(creates.map((r) => r.postingDate))];
-    // Find existing max intra-day offset on each postingDate so sequential
-    // batches on the same date advance strictly after prior batches.
+    // A receipt can be entered months after its posting date. Limit the
+    // offset before converting to milliseconds in a 32-bit integer.
     const existingOffsets = await sql<{
       postingDate: string;
       maxOffsetMs: number;
     }>`
       SELECT
         "postingDate"::text AS "postingDate",
-        CEIL(
-          COALESCE(
-            MAX(
-              EXTRACT(
-                EPOCH FROM (
-                  "createdAt" - ("postingDate"::timestamp AT TIME ZONE 'UTC')
-                )
-              ) * 1000
-            ),
-            0
-          )
-        )::int AS "maxOffsetMs"
+        LEAST(86300000, GREATEST(0, CEIL(
+          EXTRACT(EPOCH FROM (
+            MAX("createdAt") - ("postingDate"::timestamp AT TIME ZONE 'UTC')
+          )) * 1000
+        )))::int AS "maxOffsetMs"
       FROM "costLedger"
       WHERE "companyId" = ${tx.company.id}
         AND "postingDate"::text = ANY(${distinctDates})
@@ -45866,11 +45859,7 @@ export async function stageOpeningInventoryLayersBatch(
 
     const nextOffsetByDate = new Map<string, number>();
     for (const row of existingOffsets.rows) {
-      const clamped = Math.max(
-        0,
-        Math.min(86_300_000, Number(row.maxOffsetMs ?? 0))
-      );
-      nextOffsetByDate.set(row.postingDate, clamped);
+      nextOffsetByDate.set(row.postingDate, row.maxOffsetMs);
     }
 
     const layerTimestampByIndex = new Map<number, string>();
@@ -46041,7 +46030,9 @@ export async function stageOpeningInventoryLayersBatch(
           });
         }
 
-        // 3. Item ledger rows (documentType = null, historical postingDate)
+        // Keep the database insertion time on the movement. Current stock
+        // reads only rows created since the last snapshot. The posting date
+        // and cost layer timestamp carry the historical order.
         const itemLedgerRows: Insertable<KyselyDatabase["itemLedger"]>[] =
           creates.map((r) => ({
             companyId: tx.company.id,
@@ -46061,8 +46052,7 @@ export async function stageOpeningInventoryLayersBatch(
             postingDate: r.postingDate,
             comment:
               r.raw.comment ?? `Opening inventory layer (${r.externalId})`,
-            createdBy: userId,
-            createdAt: layerTimestampByIndex.get(r.index)!
+            createdBy: userId
           }));
 
         for (const chunk of chunked(itemLedgerRows)) {

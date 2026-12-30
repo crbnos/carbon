@@ -63,6 +63,7 @@ import {
   type PreservedInventoryCutoverPlan,
   type RecostEvent,
   recostOutbound,
+  reversedInvoiceAdjustmentId,
   splitOpeningLayersByStripe,
   type TrialBalanceLine,
   validateBankOpeningTieOut,
@@ -25679,6 +25680,8 @@ export async function resetAndRecostInventory(
               "itemId",
               "projectId",
               "appliesToCostLedgerId",
+              "externalDocumentId",
+              "documentType",
               "quantity",
               "cost",
               "remainingQuantity",
@@ -25704,6 +25707,8 @@ export async function resetAndRecostInventory(
               "itemId",
               "projectId",
               "appliesToCostLedgerId",
+              "externalDocumentId",
+              "documentType",
               "quantity",
               "cost",
               "remainingQuantity",
@@ -25844,7 +25849,34 @@ export async function resetAndRecostInventory(
   const pendingReliefs = new Map<string, string[]>();
   const events: RecostEvent[] = [];
 
-  if (preservePreCutoverLayers) {
+  if (!preservePreCutoverLayers) {
+    // Legacy reset mode: one blended layer per `(itemId, projectId)` stripe.
+    events.push(
+      ...openingLayers
+        .filter((layer) => methodByItem.has(layer.itemId))
+        .map((layer) => ({
+          layer: {
+            id: openingKey(layer.itemId, layer.projectId),
+            itemId: poolKey(layer.itemId, layer.projectId),
+            postingDate: cutoverDate,
+            quantity: layer.quantity,
+            cost: layer.cost,
+            remainingQuantity: layer.quantity,
+            trackedEntityId: null,
+            children: []
+          }
+        }))
+    );
+  }
+
+  // A void can fall between shipments in either mode. Replay it in order
+  // instead of attaching both sides when the receipt first opens.
+  if (preservePreCutoverLayers || children.some(reversedInvoiceAdjustmentId)) {
+    const openingChildIds = new Set(
+      preservedLayers.flatMap((layer) =>
+        layer.children.map((child) => child.sourceChildId)
+      )
+    );
     for (const layer of preservedLayers) {
       if (!methodByItem.has(layer.itemId)) continue;
       events.push({
@@ -25948,10 +25980,15 @@ export async function resetAndRecostInventory(
 
     for (const entry of postEvents) {
       if (entry.kind === "child") {
+        const reversed = reversedInvoiceAdjustmentId(entry.child);
         events.push({
           child: {
             parentLayerId: entry.parentLayerId,
             itemId: entry.pool,
+            reversesChildId:
+              reversed && openingChildIds.has(reversed)
+                ? preservedChildKey(reversed)
+                : reversed,
             child: {
               id: entry.child.id,
               quantity: Number(entry.child.quantity),
@@ -26023,22 +26060,7 @@ export async function resetAndRecostInventory(
       }
     }
   } else {
-    // Legacy reset mode: one blended layer per `(itemId, projectId)` stripe.
     events.push(
-      ...openingLayers
-        .filter((layer) => methodByItem.has(layer.itemId))
-        .map((layer) => ({
-          layer: {
-            id: openingKey(layer.itemId, layer.projectId),
-            itemId: poolKey(layer.itemId, layer.projectId),
-            postingDate: cutoverDate,
-            quantity: layer.quantity,
-            cost: layer.cost,
-            remainingQuantity: layer.quantity,
-            trackedEntityId: null,
-            children: []
-          }
-        })),
       ...ledger.map((row): RecostEvent => {
         const itemId = row.itemId!;
         const pool = poolKey(itemId, row.projectId);

@@ -42,7 +42,11 @@ The ledger is append-only — a posted movement is never edited or deleted. To f
 
 ## Value
 
-Inventory value is on-hand quantity multiplied by item unit cost, aggregated by item and location. The Valuation report groups by location or item. Its **Tie-Out** panel compares subledger value with GL inventory balances. If they differ, **Reconcile** creates a draft adjusting journal for review and posting.
+Average costing uses the moving average for stock on hand. Standard costing uses the standard cost and records purchase price differences as variance. FIFO and LIFO use the remaining costs of the receipt layers.
+
+A purchase invoice void takes effect on the void date. Earlier valuations keep the original price adjustment. For FIFO and LIFO, a void reverses the adjustment on units still in stock. The part that belongs to units already issued goes to purchase price variance. For Average costing, the remaining stock absorbs the adjustment. With no stock left, it goes to purchase price variance.
+
+The Valuation report groups by location or item. Its **Tie-Out** panel compares subledger value with GL inventory balances. If they differ, **Reconcile** creates a draft adjusting journal for review and posting.
 
 ### Serial unit cost
 

@@ -1,6 +1,6 @@
 # Inventory Module
 
-Stock by location and storage unit: receipts, shipments, stock and warehouse transfers, picking lists, kanbans, inventory counts, serial and batch tracking, traceability, and storage rules.
+Stock by location and storage unit, warehouse operations, tracking and valuation. Keep the insertion time on opening movements for snapshot deltas. Backdate the posting date.
 
 ## The rules are the test titles
 
