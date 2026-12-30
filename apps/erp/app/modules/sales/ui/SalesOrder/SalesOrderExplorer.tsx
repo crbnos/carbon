@@ -92,7 +92,7 @@ import { path } from "~/utils/path";
 import DeleteSalesOrderLine from "./DeleteSalesOrderLine";
 import type { SalesOrderDeliverySchedule } from "./DeliveryScheduleModal";
 import DeliveryScheduleModal, {
-  compareDeliveries,
+  groupLinesBySchedule,
   useDeliveryFrequencyLabels
 } from "./DeliveryScheduleModal";
 import SalesOrderLineForm from "./SalesOrderLineForm";
@@ -148,39 +148,6 @@ function getRelatedItems(
   ];
 }
 
-type ExplorerEntry =
-  | { type: "line"; line: SalesOrderLine }
-  | { type: "schedule"; scheduleId: string; lines: SalesOrderLine[] };
-
-/** Unscheduled lines in their order; the deliveries of a schedule together,
- *  where its first line sits, by promised date then line order. */
-function groupLinesBySchedule(lines: SalesOrderLine[]): ExplorerEntry[] {
-  const byScheduleId = new Map<string, SalesOrderLine[]>();
-  for (const line of lines) {
-    if (!line.deliveryScheduleId) continue;
-    const group = byScheduleId.get(line.deliveryScheduleId) ?? [];
-    group.push(line);
-    byScheduleId.set(line.deliveryScheduleId, group);
-  }
-  const entries: ExplorerEntry[] = [];
-  const placed = new Set<string>();
-  for (const line of lines) {
-    const scheduleId = line.deliveryScheduleId;
-    if (!scheduleId) {
-      entries.push({ type: "line", line });
-      continue;
-    }
-    if (placed.has(scheduleId)) continue;
-    placed.add(scheduleId);
-    entries.push({
-      type: "schedule",
-      scheduleId,
-      lines: (byScheduleId.get(scheduleId) ?? []).toSorted(compareDeliveries)
-    });
-  }
-  return entries;
-}
-
 /** The line the delivery dialog is for, and the schedule it reschedules. */
 type ScheduleTarget = { lineId: string; scheduleId: string | null };
 
@@ -223,6 +190,31 @@ export default function SalesOrderExplorer() {
       ),
     [relatedItems]
   );
+  // What a delivery row marks: the jobs that build it and the shipments that
+  // hold it, by line id.
+  const recordsByLineId = useMemo(() => {
+    const records = new Map<string, DeliveryRecords>();
+    const recordsOf = (lineId: string) => {
+      const found = records.get(lineId) ?? { jobs: [], shipments: [] };
+      records.set(lineId, found);
+      return found;
+    };
+    for (const job of relatedItems?.jobs ?? []) {
+      if (job.salesOrderLineId && job.jobId) {
+        recordsOf(job.salesOrderLineId).jobs.push(job.jobId);
+      }
+    }
+    for (const shipment of relatedItems?.shipments ?? []) {
+      for (const shipmentLine of shipment.shipmentLine ?? []) {
+        if (!shipmentLine.lineId) continue;
+        recordsOf(shipmentLine.lineId).shipments.push({
+          id: shipment.shipmentId,
+          status: shipment.status
+        });
+      }
+    }
+    return records;
+  }, [relatedItems]);
 
   const salesOrderLineInitialValues = {
     salesOrderId: orderId,
@@ -384,7 +376,8 @@ export default function SalesOrderExplorer() {
                             hasJob={lineIdsWithJobs.has(line.id!)}
                             delivery={{
                               number: index + 1,
-                              count: entry.lines.length
+                              count: entry.lines.length,
+                              records: recordsByLineId.get(line.id!)
                             }}
                             {...lineItemProps}
                           />
@@ -590,7 +583,14 @@ function DeliveryBranch({
   children: React.ReactNode;
 }) {
   return (
-    <div className="relative w-full pl-8">
+    // An open schedule reads as one block: no divider between its deliveries,
+    // one under the last, drawn across the full width under the branch lines.
+    <div
+      className={cn(
+        "relative w-full pl-8 [&>*]:border-b-0",
+        isLast && "border-b"
+      )}
+    >
       <span
         aria-hidden
         className={cn(
@@ -638,13 +638,20 @@ function SalesOrderLineBody({
   );
 }
 
+/** The jobs (by readable id) and shipments that name one delivery. */
+type DeliveryRecords = {
+  jobs: string[];
+  shipments: { id: string; status: string }[];
+};
+
 type SalesOrderLineItemProps = {
   line: SalesOrderLine;
   isDisabled: boolean;
   isLocked: boolean;
   hasJob: boolean;
-  /** Set on a delivery of a schedule: its place in the schedule. */
-  delivery?: { number: number; count: number };
+  /** Set on a delivery of a schedule: its place in the schedule and the
+   *  records naming it. */
+  delivery?: { number: number; count: number; records?: DeliveryRecords };
   onDelete: (line: SalesOrderLine) => void;
   onSchedule: (line: SalesOrderLine) => void;
   onReschedule: (line: SalesOrderLine) => void;
@@ -762,6 +769,11 @@ function SalesOrderLineItem({
   const quantityText = quantityFormatter.format(line.saleQuantity ?? 0);
   const shippedText = quantityFormatter.format(shippedQuantity);
   const unitText = line.unitOfMeasureCode ?? "";
+  const jobText = delivery?.records?.jobs.join(", ") ?? "";
+  const shipmentText =
+    delivery?.records?.shipments
+      .map((shipment) => `${shipment.id} (${shipment.status})`)
+      .join(", ") ?? "";
 
   const secondaryText =
     line.salesOrderLineType === "Fixed Asset"
@@ -806,7 +818,24 @@ function SalesOrderLineItem({
                       </span>
                     </TooltipTrigger>
                     <TooltipContent>
-                      {t`A job builds this delivery. A reschedule keeps it.`}
+                      {jobText
+                        ? t`${jobText} builds this delivery. A reschedule keeps it.`
+                        : t`A job builds this delivery. A reschedule keeps it.`}
+                    </TooltipContent>
+                  </Tooltip>
+                )}
+                {shipmentText && (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span className="relative z-10 shrink-0 text-muted-foreground">
+                        <LuTruck
+                          className="h-3.5 w-3.5"
+                          aria-label={t`On a shipment`}
+                        />
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      {t`On shipment ${shipmentText}. A reschedule keeps it.`}
                     </TooltipContent>
                   </Tooltip>
                 )}

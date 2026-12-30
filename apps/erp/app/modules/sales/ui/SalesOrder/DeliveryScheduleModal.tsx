@@ -93,6 +93,41 @@ export function compareDeliveries(a: SalesOrderLine, b: SalesOrderLine) {
   );
 }
 
+export type ScheduledLineEntry =
+  | { type: "line"; line: SalesOrderLine }
+  | { type: "schedule"; scheduleId: string; lines: SalesOrderLine[] };
+
+/** Unscheduled lines in their order; the deliveries of a schedule together,
+ *  where its first line sits, by promised date then line order. */
+export function groupLinesBySchedule(
+  lines: SalesOrderLine[]
+): ScheduledLineEntry[] {
+  const byScheduleId = new Map<string, SalesOrderLine[]>();
+  for (const line of lines) {
+    if (!line.deliveryScheduleId) continue;
+    const group = byScheduleId.get(line.deliveryScheduleId) ?? [];
+    group.push(line);
+    byScheduleId.set(line.deliveryScheduleId, group);
+  }
+  const entries: ScheduledLineEntry[] = [];
+  const placed = new Set<string>();
+  for (const line of lines) {
+    const scheduleId = line.deliveryScheduleId;
+    if (!scheduleId) {
+      entries.push({ type: "line", line });
+      continue;
+    }
+    if (placed.has(scheduleId)) continue;
+    placed.add(scheduleId);
+    entries.push({
+      type: "schedule",
+      scheduleId,
+      lines: (byScheduleId.get(scheduleId) ?? []).toSorted(compareDeliveries)
+    });
+  }
+  return entries;
+}
+
 /** How each frequency reads. */
 export function useDeliveryFrequencyLabels(): Record<
   DeliveryScheduleFrequency,

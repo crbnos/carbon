@@ -83,7 +83,8 @@ const ShipDueByBody = ({
   );
   const openDeliveries = openLines.filter((line) => line.deliveryScheduleId);
   // Lines outside a schedule ship whatever the date.
-  const othersOpen = openLines.length > openDeliveries.length;
+  const othersCount = openLines.length - openDeliveries.length;
+  const othersOpen = othersCount > 0;
   const dueByText = dueBy?.toString() ?? "";
   const dueCount = openDeliveries.filter(
     (line) => !line.promisedDate || line.promisedDate.slice(0, 10) <= dueByText
@@ -113,7 +114,8 @@ const ShipDueByBody = ({
           <FormHelperText>
             <Trans>
               Deliveries due later stay on the order. Past-due deliveries are
-              always included.
+              always included. A Make to Order line ships what its jobs have
+              finished.
             </Trans>
           </FormHelperText>
         </FormControl>
@@ -122,10 +124,20 @@ const ShipDueByBody = ({
             <Plural
               value={dueCount}
               _0="No delivery is due by this date."
-              one="# delivery ships."
-              other="# deliveries ship."
+              one="# delivery is due."
+              other="# deliveries are due."
             />{" "}
             {nextDate && <Trans>The next is due on {nextDateText}.</Trans>}
+            {othersOpen && (
+              <>
+                {" "}
+                <Plural
+                  value={othersCount}
+                  one="# other line is open, whatever its date."
+                  other="# other lines are open, whatever their date."
+                />
+              </>
+            )}
           </p>
         )}
       </ModalBody>
