@@ -71,7 +71,6 @@ import { trackWorkEvent } from "@carbon/lib/telemetry";
 import { raiseMoment } from "@carbon/lib/workflows";
 import { getLogger } from "@carbon/logger";
 import { NotificationEvent } from "@carbon/notifications";
-import type { JSONContent } from "@carbon/react";
 import { colorNames } from "@carbon/utils/color";
 import { PO_EMAIL_ATTACHMENT_LIMIT_MB } from "@carbon/utils/const";
 import { datetime } from "@carbon/utils/datetime";
@@ -80,7 +79,6 @@ import { groupBy, patchOf } from "@carbon/utils/object";
 import { requireAffected } from "@carbon/utils/require-affected";
 import { sanitize } from "@carbon/utils/supabase";
 import { taxableBase } from "@carbon/utils/tax";
-import { tiptapToHTML } from "@carbon/utils/tiptap";
 import { type CalendarDate, parseDate } from "@internationalized/date";
 import { z } from "zod";
 import {
@@ -467,7 +465,7 @@ export const listItemSupplierFiles = defineServiceFn({
 });
 
 /**
- * Send an RFQ to its suppliers.
+ * Send an RFQ to its suppliers. Optional `message` replaces the default request text.
  *
  * @remarks
  * Creates one supplier quote per invited supplier, with the RFQ's lines and a
@@ -492,7 +490,7 @@ export const finalizePurchasingRfqAndNotify = defineServiceFn({
   input: purchasingRfqFinalizeValidator.extend({ rfqId: z.string() }),
   permission: finalizePurchasingRfqAndNotifyPermission,
 
-  async run(ctx, { rfqId, suppliers, partFiles }) {
+  async run(ctx, { rfqId, suppliers, partFiles, message }) {
     if (suppliers.some((supplier) => supplier.contactId)) {
       const noEmail = await refuseWithoutEmailDelivery(ctx);
       if (noEmail) return noEmail;
@@ -504,15 +502,7 @@ export const finalizePurchasingRfqAndNotify = defineServiceFn({
     const owned = await refuseUnlessOwned(ctx, "purchasingRfq", { id: rfqId });
     if (owned) return owned;
 
-    const [rfq, lines] = await Promise.all([
-      service.getPurchasingRFQ(client, rfqId),
-      service.getPurchasingRFQLines(client, rfqId)
-    ]);
-    if (rfq.error)
-      return new InternalError({
-        message: "Failed to load RFQ",
-        cause: rfq.error
-      });
+    const lines = await service.getPurchasingRFQLines(client, rfqId);
     if (lines.error) {
       return new InternalError({
         message: "Failed to load RFQ lines",
@@ -598,29 +588,24 @@ export const finalizePurchasingRfqAndNotify = defineServiceFn({
         sharedFiles,
         attachments.reduce((sum, file) => sum + (file.size ?? 0), 0)
       );
-      const notesHtml = tiptapToHTML(
-        (rfq.data?.internalNotes ?? {}) as JSONContent
-      );
 
       for (const email of emails) {
         const sent = await Result.tryPromise({
           try: async () => {
             const link = `${ERP_URL}${path.to.externalSupplierQuote(email.externalLinkId)}`;
-            const body = `Hey ${email.firstName},\n\nPlease provide pricing and lead time(s) for the linked quote:`;
-            const signature = `Thanks,\n${user.data.firstName} ${user.data.lastName}\n${company.data.name}`;
             await trigger("send-email", {
               document: true,
               to: [user.data.email, email.to],
               from: user.data.email,
-              subject: `Supplier Quote ${email.quoteReadableId} from ${company.data.name}`,
-              html: [
-                body.replace(/\n/g, "<br>"),
-                `<br><a href="${link}">${link}</a>`,
-                itemFiles.html,
-                notesHtml ? `<br><br>${notesHtml}` : "",
-                `<br><br>${signature.replace(/\n/g, "<br>")}`
-              ].join(""),
-              text: `${body}\n\n${link}${itemFiles.text}\n\n${signature}`,
+              ...(await service.supplierQuoteEmailContent(
+                company.data,
+                user.data,
+                email.firstName,
+                email.quoteReadableId,
+                link,
+                message,
+                itemFiles
+              )),
               attachments: [
                 ...attachments.map(({ filename, path }) => ({
                   filename,
@@ -831,7 +816,7 @@ export const finalizeSupplierQuoteWithLink = defineServiceFn({
  *
  * @remarks
  * Makes sure the quote has a share link and stamps it sent; the status stays
- * as it is. With `notification` Email, emails `supplierContact` (required
+ * as it is. Optional `message` replaces the default request text. With `notification` Email, emails `supplierContact` (required
  * then, and it needs an email address) the link, copying `cc`, with the
  * interaction's and the lines' documents and the picked part files attached
  * (`supplierFileEmailParts`). The sender is also a recipient. Share sends
@@ -856,7 +841,15 @@ export const sendSupplierQuoteToSupplier = defineServiceFn({
 
   async run(
     ctx,
-    { supplierQuoteId, notification, supplierContact, cc, bcc, partFiles }
+    {
+      supplierQuoteId,
+      notification,
+      supplierContact,
+      cc,
+      bcc,
+      partFiles,
+      message
+    }
   ) {
     if (notification === "Email") {
       const noEmail = await refuseWithoutEmailDelivery(ctx);
@@ -981,12 +974,8 @@ export const sendSupplierQuoteToSupplier = defineServiceFn({
     );
 
     const url = `${ERP_URL}${path.to.externalSupplierQuote(link)}`;
-    const body = `Hey ${
-      contact.data.contact.firstName || "there"
-    },\n\nPlease provide pricing and lead time(s) for the linked quote:`;
-    const signature = `Thanks,\n${user.data.firstName} ${user.data.lastName}\n${company.data.name}`;
     const sent = await Result.tryPromise({
-      try: () =>
+      try: async () =>
         trigger("send-email", {
           document: true,
           to: [user.data.email, contact.data.contact.email].filter(
@@ -995,9 +984,15 @@ export const sendSupplierQuoteToSupplier = defineServiceFn({
           cc: cc?.length ? cc : undefined,
           bcc: bcc?.length ? bcc : undefined,
           from: user.data.email,
-          subject: `Supplier Quote ${quote.data.supplierQuoteId} from ${company.data.name}`,
-          html: `${body.replace(/\n/g, "<br>")}<br><a href="${url}">${url}</a>${itemFiles.html}<br><br>${signature.replace(/\n/g, "<br>")}`,
-          text: `${body}\n\n${url}${itemFiles.text}\n\n${signature}`,
+          ...(await service.supplierQuoteEmailContent(
+            company.data,
+            user.data,
+            contact.data.contact.firstName,
+            quote.data.supplierQuoteId,
+            url,
+            message,
+            itemFiles
+          )),
           attachments: [
             ...attachments.map(({ filename, path }) => ({ filename, path })),
             ...itemFiles.attachments
