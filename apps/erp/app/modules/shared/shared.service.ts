@@ -11653,7 +11653,9 @@ export async function convertDocument(
             remainingToInvoice
           );
 
-          if (quantityToInvoice > 0) {
+          // A line a contract bills is invoicedComplete with quantity left:
+          // no invoice bills it, so it adds no line and no subtotal.
+          if (quantityToInvoice > 0 && !line.invoicedComplete) {
             acc.push({
               ...line,
               quantityToInvoice
