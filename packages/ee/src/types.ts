@@ -59,7 +59,11 @@ export type IntegrationSetting = {
   description?: string;
   /** Optional group name for organizing settings into collapsible sections */
   group?: string;
-  /** Field input type */
+  /**
+   * Field input type. 'combobox' is a dropdown that also takes a typed value,
+   * for an id its list does not have (a model released after the list was
+   * cached, a named deployment).
+   */
   type:
     | "text"
     | "number"
@@ -68,21 +72,16 @@ export type IntegrationSetting = {
     | "switch"
     | "processes"
     | "options"
+    | "combobox"
     | "cards"
     | "array";
-  /** Options for 'options' type fields */
+  /** Options for 'options' and 'combobox' fields */
   listOptions?: IntegrationSettingOption[];
   /**
    * An optional 'options' field's choice that clears its value. A short list
    * renders as cards, which cannot be deselected; a dropdown clears instead.
    */
   noneLabel?: string;
-  /**
-   * An 'options' field that also takes a typed value, for an id its list does
-   * not have (a model released after the list was cached, a named deployment).
-   * Always renders as a dropdown.
-   */
-  creatable?: boolean;
   /** Whether the field is required */
   required: boolean;
   /** Default value for the field */

@@ -72,8 +72,7 @@ const modelPicker = (
   name,
   label,
   description,
-  type: "options",
-  creatable: true,
+  type: "combobox",
   required: false,
   value: "",
   listOptions: []

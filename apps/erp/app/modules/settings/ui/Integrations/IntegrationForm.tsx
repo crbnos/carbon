@@ -355,9 +355,10 @@ function SettingFieldInner({ setting }: { setting: IntegrationSetting }) {
         </div>
       );
 
-    case "options": {
-      if (setting.creatable) return <CreatableOptionsField setting={setting} />;
+    case "combobox":
+      return <ComboboxSettingField setting={setting} />;
 
+    case "options": {
       const listOptions = setting.listOptions ?? [];
 
       // Small static enums render as Choice cards (the same affordance as
@@ -405,8 +406,11 @@ function SettingFieldInner({ setting }: { setting: IntegrationSetting }) {
       );
     }
 
-    default:
-      return null;
+    default: {
+      // A new setting type fails to compile here until it has a case.
+      const unhandled: never = setting.type;
+      return unhandled;
+    }
   }
 }
 
@@ -414,16 +418,16 @@ function SettingFieldInner({ setting }: { setting: IntegrationSetting }) {
  * A dropdown that also takes a typed value. The current value is always an
  * option, so a stored or typed id the list does not have still shows.
  */
-function CreatableOptionsField({ setting }: { setting: IntegrationSetting }) {
+function ComboboxSettingField({ setting }: { setting: IntegrationSetting }) {
   const [value, setValue] = useControlField<string>(setting.name);
-  const listOptions = (setting.listOptions ?? []).map(normalizeOption);
   const current = value == null ? "" : String(value);
-  const options = [
-    ...listOptions,
-    ...(current && !listOptions.some((option) => option.value === current)
-      ? [{ value: current, label: current }]
-      : [])
-  ].map((option) => ({ value: option.value, label: option.label }));
+  const options = (setting.listOptions ?? []).map((option) => {
+    const normalized = normalizeOption(option);
+    return { value: normalized.value, label: normalized.label };
+  });
+  if (current && !options.some((option) => option.value === current)) {
+    options.push({ value: current, label: current });
+  }
 
   return (
     <div className="w-full">
