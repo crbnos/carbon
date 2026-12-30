@@ -151,13 +151,15 @@ const REJOIN_WAIT_MS = 3_000;
 function Subscription({
   companyId,
   table,
-  onChange
+  onChange,
+  onJoined
 }: {
   companyId: string;
   table: RealtimeTable;
   onChange: (change: BroadcastChange | null) => void;
+  onJoined: () => void;
 }) {
-  useTableChanges({ companyId, table, onChange });
+  useTableChanges({ companyId, table, onChange, onJoined });
   return null;
 }
 
@@ -429,9 +431,10 @@ export function LiveLists({
   );
 
   // Cold load: IndexedDB first so pickers have options at once, then the log.
+  const coldLoad = useRef<Promise<void>>(Promise.resolve());
   useEffect(() => {
     let cancelled = false;
-    (async () => {
+    coldLoad.current = (async () => {
       // Without storage (blocked, or no driver) the lists come from the server.
       try {
         const idb = await storage();
@@ -559,7 +562,7 @@ export function LiveLists({
         if (change) {
           batch.timer ??= setTimeout(batch.run, 50);
         } else {
-          // The channels rejoin one after another, a round trip each. Asking
+          // The channels join one after another, a round trip each. Asking
           // once, after the last of them, covers what all of them missed; a
           // channel that never rejoins does not hold the others up for long.
           batch.rejoined.add(`${list.name}:${table}`);
@@ -584,6 +587,14 @@ export function LiveLists({
     [sync, readIds, commit, inTurn, topicCount]
   );
 
+  // The lists are read while their channels still join, and a change between
+  // the two is never sent: ask the log once more after the first join. The cold
+  // load ends first, or a list with no cursor yet would be fetched in full twice.
+  const onJoined = async (list: AnyLiveList, table: RealtimeTable) => {
+    await coldLoad.current;
+    if (active.current === companyId) await onChange(list, table, null);
+  };
+
   if (!ready) return null;
 
   return (
@@ -597,6 +608,14 @@ export function LiveLists({
               table={table}
               onChange={(change) => {
                 onChange(list, table, change).catch((error) =>
+                  logger.error("live list update failed", {
+                    list: list.name,
+                    error
+                  })
+                );
+              }}
+              onJoined={() => {
+                onJoined(list, table).catch((error) =>
                   logger.error("live list update failed", {
                     list: list.name,
                     error
