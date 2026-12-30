@@ -6,6 +6,8 @@ import { describe, expect, it } from "vitest";
 import type { ReceiptReceivedStock } from "./purchasing.models";
 import {
   canCreatePurchaseOrderRevision,
+  purchasingRfqFinalizeValidator,
+  supplierQuoteFinalizeValidator,
   defaultPurchaseOrderSupplierParties,
   isPurchaseOrderBulkDeletable,
   isPurchaseOrderForceDeleteConfirmed,
@@ -1292,5 +1294,45 @@ describe("purchaseOrderLineMoveRefusal", () => {
     ]
   ])("refuses a line with %o", (over, message) => {
     expect(purchaseOrderLineMoveRefusal(line(over))).toBe(message);
+  });
+});
+
+describe("supplier quote messages", () => {
+  it("distinguishes a cleared message from an omitted one", () => {
+    for (const message of ["", "  ", undefined]) {
+      const expected = message?.trim();
+      expect(
+        purchasingRfqFinalizeValidator.parse({ suppliers: [], message }).message
+      ).toBe(expected);
+      expect(
+        supplierQuoteFinalizeValidator.parse({
+          notification: "Email",
+          supplierContact: "contact",
+          message
+        }).message
+      ).toBe(expected);
+    }
+  });
+  it("preserves the buyer's multiline message for bulk and individual sends", () => {
+    const message = "Please quote by Friday.\nInclude shipping.";
+    expect(
+      purchasingRfqFinalizeValidator.parse({
+        suppliers: [
+          {
+            supplierId: "supplier",
+            rfqSupplierId: "invite",
+            contactId: "contact"
+          }
+        ],
+        message
+      }).message
+    ).toBe(message);
+    expect(
+      supplierQuoteFinalizeValidator.parse({
+        notification: "Email",
+        supplierContact: "contact",
+        message
+      }).message
+    ).toBe(message);
   });
 });

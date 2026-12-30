@@ -81,7 +81,10 @@ import {
   memoAmounts,
   type TaxCodeInput
 } from "@carbon/database/tax-components";
-import { PurchaseOrderEmail } from "@carbon/documents/email";
+import {
+  PurchaseOrderEmail,
+  SupplierQuoteEmail
+} from "@carbon/documents/email";
 import {
   getPurchaseOrderDisplayId,
   type PurchaseOrderApproval
@@ -170,7 +173,6 @@ import {
 } from "@carbon/utils/status";
 import { searchFilter } from "@carbon/utils/supabase";
 import { taxableBase } from "@carbon/utils/tax";
-import { escapeHTMLChars } from "@carbon/utils/tiptap";
 import { parseDate } from "@internationalized/date";
 import {
   PostgrestError,
@@ -280,6 +282,7 @@ import type {
   supplierValidator
 } from "./purchasing.models";
 import {
+  DEFAULT_SUPPLIER_QUOTE_MESSAGE,
   exceedsApprovedAmount,
   isPurchaseOrderAmendable,
   outsideProcessingTargetRefusal,
@@ -9385,6 +9388,51 @@ export async function getItemSupplierFiles(
   );
 }
 
+export async function supplierQuoteEmailContent(
+  company: { name: string; logoLightIcon: string | null },
+  sender: { firstName: string | null; lastName: string | null },
+  firstName: string | null,
+  quoteId: string,
+  url: string,
+  message: string | undefined,
+  files: Awaited<ReturnType<typeof supplierFileEmailParts>>
+) {
+  const greeting = firstName ? `Hi ${firstName},` : "Hi,";
+  const body = message ?? DEFAULT_SUPPLIER_QUOTE_MESSAGE;
+  const signature = [
+    "Thanks,",
+    [sender.firstName, sender.lastName].filter(Boolean).join(" "),
+    company.name
+  ]
+    .filter(Boolean)
+    .join("\n");
+  const subject = `Request for quote ${quoteId} from ${company.name}`;
+  return {
+    subject,
+    html: await render(
+      SupplierQuoteEmail({
+        company,
+        quoteId,
+        greeting,
+        message: body,
+        url,
+        signature,
+        fileLinks: files.links,
+        missingFiles: files.missing
+      })
+    ),
+    text: [
+      subject,
+      greeting,
+      body,
+      `Review and submit quote: ${url}${files.text}`,
+      signature
+    ]
+      .filter(Boolean)
+      .join("\n\n")
+  };
+}
+
 /**
  * The item files of a supplier email: attached in order while the email stays
  * under the attachment limit (`documentBytes` already used by its documents),
@@ -9398,11 +9446,7 @@ export async function supplierFileEmailParts(
   companyId: string,
   files: ItemSupplierFile[],
   documentBytes: number
-): Promise<{
-  attachments: { filename: string; path: string }[];
-  html: string;
-  text: string;
-}> {
+) {
   const unique = [
     ...new Map(
       files.map((file) => [`${file.bucket}/${file.path}`, file])
@@ -9424,23 +9468,10 @@ export async function supplierFileEmailParts(
   );
   const links = split.link;
 
-  const linksHtml = links.length
-    ? `<br><br>Files too large to attach (links valid for 7 days):<br>${links
-        .map(
-          (link) =>
-            `<a href="${escapeHTMLChars(link.url)}">${escapeHTMLChars(link.filename)}</a>`
-        )
-        .join("<br>")}`
-    : "";
   const linksText = links.length
     ? `\n\nFiles too large to attach (links valid for 7 days):\n${links
         .map((link) => `${link.filename}: ${link.url}`)
         .join("\n")}`
-    : "";
-  const missingHtml = missing.length
-    ? `<br><br>These files could not be included; reply to ask for them: ${missing
-        .map(escapeHTMLChars)
-        .join(", ")}`
     : "";
   const missingText = missing.length
     ? `\n\nThese files could not be included; reply to ask for them: ${missing.join(", ")}`
@@ -9451,7 +9482,8 @@ export async function supplierFileEmailParts(
       filename: file.filename,
       path: file.url
     })),
-    html: linksHtml + missingHtml,
+    links: links.map(({ filename, url }) => ({ filename, url })),
+    missing,
     text: linksText + missingText
   };
 }
