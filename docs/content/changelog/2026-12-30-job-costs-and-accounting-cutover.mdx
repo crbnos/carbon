@@ -20,7 +20,7 @@ The cutover readiness check now tests each historical journal and month for bala
 
 ## Service invoices
 
-On a void, Carbon saves the final billing decision in `salesInvoiceLine.serviceJobFinalBilling`. The field is read-only for invoice editors. It lets [service revenue runs](/docs/reference/service-jobs) recognize a final discount in the correct period, even when a full discount left no journal.
+On a void, Carbon saves the final billing decision in `salesInvoiceLine.serviceJobFinalBilling`. The field is read-only for invoice editors. It lets [service revenue runs](/docs/reference/service-jobs) recognize a final discount in the correct period, even when a full discount left no journal. For an older void, a historical run stops before accruing more revenue if it cannot verify whether the discounted bill was final.
 
 ## Financial reports
 
@@ -28,10 +28,11 @@ On a void, Carbon saves the final billing decision in `salesInvoiceLine.serviceJ
 
 ## Posting summaries
 
-Choose daily summaries for [Xero](/docs/integrations/accounting). QuickBooks Online and Rillet send individual journals.
+Choose daily summaries for [Xero](/docs/integrations/accounting). QuickBooks Online and Rillet send individual journals. Retrying an older Xero batch keeps its members in the summary, even after you switch to individual posting.
 
 <Accordion title="Fixes">
 - Restoring a backup keeps imported opening layers and their migration checkpoints together.
 - A later invoice void preserves inventory values for earlier report dates.
-- A bank feed can no longer lock an opening date that prevents cutover.
+- Use the same opening statement date for every bank register before activation. [Correct conflicting dates](/docs/reference/accounting#opening-items-before-activation) before importing another feed.
+- The opening trial balance includes a payable that was still outstanding at cutoff, even if you later voided the bill.
 </Accordion>

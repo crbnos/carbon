@@ -140,9 +140,9 @@ If the bank issued a revised statement, select **More options → Correct Ending
 
 ### Opening items before activation
 
-Before you import a bank feed with `importBankStatementLines`, set the opening statement date to the day before an eligible cutover. For example, use September 30 for an October 1 start. The same rule applies when a feed confirms a file import.
+For an October 1 start, set **Opening Statement Date** to September 30 on every register. Before activation, the first bank feed sets the common opening date for the company. Carbon refuses `importBankStatementLines` on a register with a different date. This includes a feed that only confirms transactions from a file.
 
-If a previous feed locked an ineligible date, correct it before activation. Choose an eligible date before every imported transaction. Keep the ledger account and currency unchanged. Clear any staged opening items first. Carbon keeps the feed transactions and refuses the change if the register has a reconciliation.
+If older feeds locked different month ends, correct them before activation. Choose one of those month ends that precedes every imported transaction and allows an eligible cutover. If a feed locked an ineligible date, you can also correct it. Clear any staged opening items first. Keep the ledger account and currency unchanged. Enter the statement balance for the corrected date. Carbon keeps all transactions and refuses a change that would cover an imported transaction or affect a reconciliation.
 
 If you use the API to stage outstanding checks or deposits, set the opening statement date to the day before an eligible [accounting start date](#setting-up-accounting). In `importOpeningUnclearedBankItems`, preview with `dryRun` set to true. To correct the register before activation, use Full access and set `replaceStagedItems` to true. Send the complete replacement list in `items`, or an empty list to clear it. Submit with `dryRun` set to false to apply the change.
 
@@ -256,6 +256,10 @@ A FIFO or LIFO item opens at the value of its cost layers dated before the cutov
 </Step>
 <Step>
 **Trial balance.** Enter your prior system's trial balance as of the day before the cutover, for every account, or **Import CSV** with the columns `accountNumber`, `debit` and `credit`.
+
+Include any payable that was valid at the end of the prior day, even if you voided the bill later. Carbon posts the reversal on the void date. If the bill was already incorrect at cutoff, reconcile the correction with your accountant before activation.
+
+If the void affects units still in stock at cutover, preserve the opening cost layers so Carbon can reverse the price adjustment on the correct units.
 
 Keep account numbers as text. Carbon treats `01-AP.TX` and `01-ap.tx` as the same code, while `0010` and `10` identify different accounts. Each code must match exactly one active posting account. Resolve duplicate or ambiguous codes before importing.
 
