@@ -688,6 +688,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       // A fresh Email install starts on server mail where the server has it.
       metadata: emailForm?.initialMetadata ?? {},
       dynamicOptions,
+      // The AI drawer installs from its own layout too.
+      aiSettings,
       syncActivity: null,
       accountMapping: null,
       accountingSync: null,

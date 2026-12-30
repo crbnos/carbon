@@ -152,6 +152,10 @@ msgstr "{0, plural, one {# элемент изменён} few {# элемент�
 msgid "{0, plural, one {# element} other {# elements}}"
 msgstr "{0, plural, one {# элемент} few {# элемента} other {# элементов}}"
 
+#. placeholder {0}: model.count
+msgid "{0, plural, one {# feature} other {# features}}"
+msgstr "{0, plural, one {# функция} few {# функции} many {# функций} other {# функций}}"
+
 #. placeholder {0}: fields.length
 msgid "{0, plural, one {# field changed} other {# fields changed}}"
 msgstr "{0, plural, one {изменено # поле} few {изменено # поля} many {изменено # полей} other {изменено # поля}}"
@@ -1418,8 +1422,8 @@ msgid "{off} off until {0}"
 msgstr "{off} скидка до {0}"
 
 #. placeholder {0}: CONFIGURABLE_AI_FEATURES.length
-msgid "{onCount} of {0} features on"
-msgstr "включено {onCount} из {0} функций"
+msgid "{onCount} of {0} on"
+msgstr "{onCount} из {0} включено"
 
 msgid "{onHand} on hand"
 msgstr "{onHand} в наличии"
@@ -2152,8 +2156,8 @@ msgstr "Набор изменений плана в черновике с наз
 msgid "A Draft's lines are edited directly. Once confirmed, changes are made with Amend and recorded here."
 msgstr "Строки черновика редактируются непосредственно. После подтверждения изменения вносятся через функцию изменения и записываются здесь."
 
-msgid "A feature shows the model it will use. Leave it empty to use the Smart or Fast model."
-msgstr "Функция показывает модель, которую будет использовать. Оставьте поле пустым, чтобы использовать модель Smart или Fast."
+msgid "A feature on Auto uses its slot's model."
+msgstr "Функция в режиме «Авто» использует модель своего слота."
 
 #. placeholder {0}: file.name
 msgid "A file named {0} already exists — delete or rename it first"
@@ -4646,6 +4650,9 @@ msgstr "Другая система подключена к Ramp как сист
 msgid "Answers questions in the assistant panel and opens pages."
 msgstr "Отвечает на вопросы в панели ассистента и открывает страницы."
 
+msgid "Anthropic"
+msgstr "Anthropic"
+
 msgid "Any"
 msgstr "Любой"
 
@@ -5904,6 +5911,9 @@ msgstr "Авторизация отклонена. Попробуйте подк
 msgid "Authorized overtime on top of the shift"
 msgstr "Разрешена переработка поверх смены"
 
+msgid "Auto"
+msgstr "Авто"
+
 msgid "Auto apply"
 msgstr "Автоматически применить"
 
@@ -5924,6 +5934,9 @@ msgstr "Автозапуск производственного заказа"
 
 msgid "Auto Start Job"
 msgstr "Автоматический запуск задания"
+
+msgid "Auto uses the slot's model. Custom picks one for this feature."
+msgstr "«Авто» использует модель слота. «Вручную» выбирает модель для этой функции."
 
 msgid "Auto-assigned on release"
 msgstr "Автоматически назначен при запуске в работу"
@@ -6039,6 +6052,9 @@ msgstr "Ожидает утверждения"
 
 msgid "Awaiting Approval"
 msgstr "Ожидание утверждения"
+
+msgid "Azure"
+msgstr "Azure"
 
 msgid "Azure lists no models. Type a deployment in a model field as azure:name."
 msgstr "Azure не показывает модели. Введите развёртывание в поле модели в виде azure:имя."
@@ -6304,6 +6320,9 @@ msgstr "BCWS"
 
 msgid "Becomes"
 msgstr "Становится"
+
+msgid "Bedrock"
+msgstr "Bedrock"
 
 msgid "Before"
 msgstr "Перед"
@@ -8430,6 +8449,9 @@ msgstr "Сравнивает дату со сроком поставки поз�
 
 msgid "Compatibility rules"
 msgstr "Правила совместимости"
+
+msgid "Compatible"
+msgstr "Совместимый"
 
 msgid "complete"
 msgstr "завершено"
@@ -12632,9 +12654,6 @@ msgstr "Каждая ячейка — это назначенные сотруд
 msgid "Each contract modification that funds this line, by ACRN."
 msgstr "Каждое изменение контракта, финансирующее эту строку, по ACRN."
 
-msgid "Each feature uses the Smart or the Fast model, unless you pick a model for it below."
-msgstr "Каждая функция использует модель Smart или Fast, если вы не выберете для неё модель ниже."
-
 msgid "Each final asset is built in this Construction in Progress class"
 msgstr "Каждый финальный актив построен в этом классе Construction in Progress"
 
@@ -13945,6 +13964,9 @@ msgstr "Каждый элемент сохраняет свой текущий �
 msgid "Every entry in the range and every change made to it"
 msgstr "Каждая запись в диапазоне и каждое внесенное в нее изменение"
 
+msgid "Every feature is off."
+msgstr "Все функции выключены."
+
 msgid "Every field this update changed"
 msgstr "Каждое поле, изменённое этим обновлением"
 
@@ -14812,9 +14834,6 @@ msgstr "Отказы по рабочим центрам"
 msgid "Fair Value"
 msgstr "Справедливая стоимость"
 
-msgid "Fallback: {fallback}"
-msgstr "Запасной вариант: {fallback}"
-
 msgid "Fast model"
 msgstr "Быстрая модель"
 
@@ -14826,6 +14845,9 @@ msgstr "Факс"
 
 msgid "Fax Number"
 msgstr "Номер факса"
+
+msgid "Feature"
+msgstr "Функция"
 
 msgid "Features"
 msgstr "Функции"
@@ -15616,6 +15638,9 @@ msgstr "средства измерения"
 msgid "Gauges"
 msgstr "Средства измерения"
 
+msgid "Gemini"
+msgstr "Gemini"
+
 msgid "Genealogy"
 msgstr "Генеалогия"
 
@@ -16135,9 +16160,6 @@ msgstr "Скрыть нижний колонтитул"
 
 msgid "Hide Header"
 msgstr "Скрыть заголовок"
-
-msgid "Hide key"
-msgstr "Скрыть ключ"
 
 msgid "Hide lines"
 msgstr "Скрыть строки"
@@ -20175,6 +20197,9 @@ msgstr "Мобильный телефон"
 msgid "Mode"
 msgstr "Режим"
 
+msgid "Model"
+msgstr "Модель"
+
 msgid "Model cache invalidated; re-converting from the source file"
 msgstr "Кэш модели аннулирован; переконвертация из исходного файла"
 
@@ -21979,6 +22004,9 @@ msgstr "Нет вех"
 msgid "No milestones yet."
 msgstr "Вех еще нет."
 
+msgid "No model"
+msgstr "Нет модели"
+
 msgid "No modules found"
 msgstr "Модули не найдены"
 
@@ -22759,6 +22787,9 @@ msgid "Not restorable"
 msgstr "Восстановление невозможно"
 
 msgid "Not Run"
+msgstr "Не запущено"
+
+msgid "Not running"
 msgstr "Не запущено"
 
 msgid "Not scheduled"
@@ -23697,6 +23728,9 @@ msgstr "Открыть рабочий процесс"
 msgid "Open-ended"
 msgstr "Открытое"
 
+msgid "OpenAI"
+msgstr "OpenAI"
+
 msgid "Opened"
 msgstr "Открыт"
 
@@ -23720,6 +23754,9 @@ msgstr "Открывающая стоимость"
 
 msgid "Opening WIP"
 msgstr "Незавершенное производство на начало"
+
+msgid "OpenRouter"
+msgstr "OpenRouter"
 
 msgid "Operating"
 msgstr "Операционный"
@@ -26923,6 +26960,9 @@ msgstr "Чтение документа..."
 
 msgid "Reads a dimension and its tolerances from a drawing."
 msgstr "Считывает измерение и допуски с чертежа."
+
+msgid "Reads documents and answers questions."
+msgstr "Читает документы и отвечает на вопросы."
 
 msgid "Reads purchase invoices and RFQs from PDFs."
 msgstr "Считывает полученные счета-фактуры и запросы цен из PDF."
@@ -31355,6 +31395,9 @@ msgstr "Дефицит по производственным заказам в �
 
 msgid "Short pick {itemName}"
 msgstr "Короткий отбор {itemName}"
+
+msgid "Short tasks: names, matches and part numbers."
+msgstr "Короткие задачи: названия, сопоставление и номера деталей."
 
 msgid "Short-Term"
 msgstr "Краткосрочный"
@@ -37592,10 +37635,6 @@ msgstr "Используйте, когда счет-фактура внесен�
 msgid "Used by"
 msgstr "Используется"
 
-#. placeholder {0}: slotUsers[slot]
-msgid "Used by {0}."
-msgstr "Используют: {0}."
-
 msgid "Used in"
 msgstr "Используется в"
 
@@ -38802,6 +38841,9 @@ msgstr "Где работает операция; несет ставки тру
 msgid "Where and how you make things."
 msgstr "Где и как вы производите товары."
 
+msgid "Where each feature sends its requests. It follows your changes before you save."
+msgstr "Куда каждая функция отправляет запросы. Схема отражает ваши изменения до сохранения."
+
 msgid "Where goods on this PO are shipped to by default; per-line delivery locations on the PO override this for drop-ship and split-delivery scenarios."
 msgstr "Куда по умолчанию отправляются товары на этом РП; места доставки на уровне строки РП переопределяют это для сценариев прямой поставки и разделенной доставки."
 
@@ -38816,6 +38858,9 @@ msgstr "Куда новый запас этого товара попадает 
 
 msgid "Where received stock goes when no member needs it"
 msgstr "Куда поступившие запасы направляются, если они никому не нужны"
+
+msgid "Where requests go"
+msgstr "Куда уходят запросы"
 
 msgid "Where stock lives and how it ships."
 msgstr "Где находится запас и как он отправляется."
@@ -39044,9 +39089,6 @@ msgstr "Почему это не будет заказано? Это увиди�
 
 msgid "Will remain as a comment line"
 msgstr "Останется в виде строки комментария"
-
-msgid "Will use"
-msgstr "Будет использовать"
 
 msgid "Window:"
 msgstr "Окно:"

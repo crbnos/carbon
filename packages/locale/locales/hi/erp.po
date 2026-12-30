@@ -152,6 +152,10 @@ msgstr "{0, plural, one {# तत्व बदल गया} other {# तत्�
 msgid "{0, plural, one {# element} other {# elements}}"
 msgstr "{0, plural, one {# तत्व} other {# तत्व}}"
 
+#. placeholder {0}: model.count
+msgid "{0, plural, one {# feature} other {# features}}"
+msgstr "{0, plural, one {# सुविधा} other {# सुविधाएँ}}"
+
 #. placeholder {0}: fields.length
 msgid "{0, plural, one {# field changed} other {# fields changed}}"
 msgstr "{0, plural, one {# फ़ील्ड बदला गया} other {# फ़ील्ड बदले गए}}"
@@ -1418,8 +1422,8 @@ msgid "{off} off until {0}"
 msgstr "{off} छूट {0} तक"
 
 #. placeholder {0}: CONFIGURABLE_AI_FEATURES.length
-msgid "{onCount} of {0} features on"
-msgstr "{0} में से {onCount} सुविधाएँ चालू"
+msgid "{onCount} of {0} on"
+msgstr "{onCount} में से {0} चालू"
 
 msgid "{onHand} on hand"
 msgstr "{onHand} हाथ में"
@@ -2152,8 +2156,8 @@ msgstr "एक शीर्षक और कारण के साथ योज
 msgid "A Draft's lines are edited directly. Once confirmed, changes are made with Amend and recorded here."
 msgstr "एक ड्राफ्ट की पंक्तियां सीधे संपादित की जाती हैं। एक बार पुष्टि के बाद, परिवर्तन संशोधन के साथ किए जाते हैं और यहां दर्ज किए जाते हैं।"
 
-msgid "A feature shows the model it will use. Leave it empty to use the Smart or Fast model."
-msgstr "कोई सुविधा वह मॉडल दिखाती है जिसका वह उपयोग करेगी। स्मार्ट या फ़ास्ट मॉडल इस्तेमाल करने के लिए इसे खाली छोड़ें।"
+msgid "A feature on Auto uses its slot's model."
+msgstr "ऑटो पर सेट कोई सुविधा अपने स्लॉट का मॉडल उपयोग करती है।"
 
 #. placeholder {0}: file.name
 msgid "A file named {0} already exists — delete or rename it first"
@@ -4646,6 +4650,9 @@ msgstr "एक अन्य सिस्टम Ramp से इसके ले�
 msgid "Answers questions in the assistant panel and opens pages."
 msgstr "सहायक पैनल में प्रश्नों का उत्तर देता है और पेज खोलता है।"
 
+msgid "Anthropic"
+msgstr "Anthropic"
+
 msgid "Any"
 msgstr "कोई भी"
 
@@ -5904,6 +5911,9 @@ msgstr "प्राधिकरण को अस्वीकार कर द�
 msgid "Authorized overtime on top of the shift"
 msgstr "शिफ्ट के अतिरिक्त अधिकृत ओवरटाइम"
 
+msgid "Auto"
+msgstr "ऑटो"
+
 msgid "Auto apply"
 msgstr "स्वचालित रूप से लागू करें"
 
@@ -5924,6 +5934,9 @@ msgstr "जॉब स्वतः प्रारंभ करें"
 
 msgid "Auto Start Job"
 msgstr "ऑटो स्टार्ट जॉब"
+
+msgid "Auto uses the slot's model. Custom picks one for this feature."
+msgstr "ऑटो स्लॉट का मॉडल उपयोग करता है। कस्टम इस सुविधा के लिए एक मॉडल चुनता है।"
 
 msgid "Auto-assigned on release"
 msgstr "जारी करने पर स्वचालित-असाइन"
@@ -6039,6 +6052,9 @@ msgstr "अनुमोदन की प्रतीक्षा में"
 
 msgid "Awaiting Approval"
 msgstr "अनुमोदन की प्रतीक्षा में"
+
+msgid "Azure"
+msgstr "Azure"
 
 msgid "Azure lists no models. Type a deployment in a model field as azure:name."
 msgstr "Azure में कोई मॉडल सूचीबद्ध नहीं है। मॉडल फ़ील्ड में डिप्लॉयमेंट को azure:name के रूप में लिखें।"
@@ -6304,6 +6320,9 @@ msgstr "BCWS"
 
 msgid "Becomes"
 msgstr "बन जाता है"
+
+msgid "Bedrock"
+msgstr "Bedrock"
 
 msgid "Before"
 msgstr "पहले"
@@ -8430,6 +8449,9 @@ msgstr "तारीख की तुलना आइटम के लीड ट
 
 msgid "Compatibility rules"
 msgstr "अनुकूलता नियम"
+
+msgid "Compatible"
+msgstr "संगत"
 
 msgid "complete"
 msgstr "पूर्ण करें"
@@ -12632,9 +12654,6 @@ msgstr "प्रत्येक सेल उन लोगों को दर�
 msgid "Each contract modification that funds this line, by ACRN."
 msgstr "प्रत्येक अनुबंध संशोधन जो इस पंक्ति को निधि देता है, ACRN द्वारा।"
 
-msgid "Each feature uses the Smart or the Fast model, unless you pick a model for it below."
-msgstr "हर सुविधा स्मार्ट या फ़ास्ट मॉडल का उपयोग करती है, जब तक आप नीचे उसके लिए कोई मॉडल न चुनें।"
-
 msgid "Each final asset is built in this Construction in Progress class"
 msgstr "प्रत्येक अंतिम संपत्ति इस निर्माणाधीन कक्षा में बनाई जाती है"
 
@@ -13945,6 +13964,9 @@ msgstr "हर तत्व अपना वर्तमान WBS कोड र
 msgid "Every entry in the range and every change made to it"
 msgstr "सीमा में प्रत्येक प्रविष्टि और इसमें किए गए प्रत्येक परिवर्तन"
 
+msgid "Every feature is off."
+msgstr "सभी सुविधाएँ बंद हैं।"
+
 msgid "Every field this update changed"
 msgstr "इस अपडेट में बदला गया हर फ़ील्ड"
 
@@ -14812,9 +14834,6 @@ msgstr "वर्क सेंटर के अनुसार विफलत�
 msgid "Fair Value"
 msgstr "उचित मूल्य"
 
-msgid "Fallback: {fallback}"
-msgstr "फ़ॉलबैक: {fallback}"
-
 msgid "Fast model"
 msgstr "तेज़ मॉडल"
 
@@ -14826,6 +14845,9 @@ msgstr "फैक्स"
 
 msgid "Fax Number"
 msgstr "फैक्स नंबर"
+
+msgid "Feature"
+msgstr "सुविधा"
 
 msgid "Features"
 msgstr "सुविधाएँ"
@@ -15616,6 +15638,9 @@ msgstr "गेज"
 msgid "Gauges"
 msgstr "गेज"
 
+msgid "Gemini"
+msgstr "Gemini"
+
 msgid "Genealogy"
 msgstr "वंशावली"
 
@@ -16135,9 +16160,6 @@ msgstr "फ़ुटर छिपाएँ"
 
 msgid "Hide Header"
 msgstr "हेडर छिपाएँ"
-
-msgid "Hide key"
-msgstr "कुंजी छिपाएँ"
 
 msgid "Hide lines"
 msgstr "पंक्तियां छुपाएं"
@@ -20175,6 +20197,9 @@ msgstr "मोबाइल फोन"
 msgid "Mode"
 msgstr "मोड"
 
+msgid "Model"
+msgstr "मॉडल"
+
 msgid "Model cache invalidated; re-converting from the source file"
 msgstr "मॉडल कैश अमान्य किया गया; स्रोत फ़ाइल से पुनः रूपांतरण"
 
@@ -21979,6 +22004,9 @@ msgstr "अभी कोई माइलस्टोन नहीं"
 msgid "No milestones yet."
 msgstr "अभी कोई माइलस्टोन नहीं।"
 
+msgid "No model"
+msgstr "कोई मॉडल नहीं"
+
 msgid "No modules found"
 msgstr "कोई मॉड्यूल नहीं मिला"
 
@@ -22760,6 +22788,9 @@ msgstr "पुनर्स्थापना योग्य नहीं"
 
 msgid "Not Run"
 msgstr "चलाया नहीं गया"
+
+msgid "Not running"
+msgstr "चल नहीं रहा"
 
 msgid "Not scheduled"
 msgstr "अनुसूचित नहीं"
@@ -23697,6 +23728,9 @@ msgstr "वर्कफ़्लो खोलें"
 msgid "Open-ended"
 msgstr "खुली अवधि"
 
+msgid "OpenAI"
+msgstr "OpenAI"
+
 msgid "Opened"
 msgstr "खुला हुआ"
 
@@ -23720,6 +23754,9 @@ msgstr "प्रारंभिक मूल्य"
 
 msgid "Opening WIP"
 msgstr "आरंभिक WIP"
+
+msgid "OpenRouter"
+msgstr "OpenRouter"
 
 msgid "Operating"
 msgstr "परिचालन"
@@ -26923,6 +26960,9 @@ msgstr "दस्तावेज़ पढ़ा जा रहा है..."
 
 msgid "Reads a dimension and its tolerances from a drawing."
 msgstr "ड्रॉइंग से एक आयाम और उसकी सहनशीलता पढ़ता है।"
+
+msgid "Reads documents and answers questions."
+msgstr "दस्तावेज़ पढ़ता है और प्रश्नों के उत्तर देता है।"
 
 msgid "Reads purchase invoices and RFQs from PDFs."
 msgstr "PDF से क्रय चालान और RFQ पढ़ता है।"
@@ -31355,6 +31395,9 @@ msgstr "उत्पादन में जॉब्स के लिए कम�
 
 msgid "Short pick {itemName}"
 msgstr "Short pick {itemName}"
+
+msgid "Short tasks: names, matches and part numbers."
+msgstr "छोटे कार्य: नाम, मिलान और पार्ट नंबर।"
 
 msgid "Short-Term"
 msgstr "अल्पकालिक"
@@ -37592,10 +37635,6 @@ msgstr "इसका उपयोग तब करें जब चालान 
 msgid "Used by"
 msgstr "द्वारा प्रयुक्त"
 
-#. placeholder {0}: slotUsers[slot]
-msgid "Used by {0}."
-msgstr "{0} द्वारा उपयोग किया गया।"
-
 msgid "Used in"
 msgstr "में प्रयुक्त"
 
@@ -38802,6 +38841,9 @@ msgstr "ऑपरेशन कहाँ चलता है; श्रम और
 msgid "Where and how you make things."
 msgstr "जहां और कैसे आप चीजें बनाते हैं।"
 
+msgid "Where each feature sends its requests. It follows your changes before you save."
+msgstr "हर सुविधा अपने अनुरोध कहाँ भेजती है। सहेजने से पहले आपके बदलाव इसमें दिखते हैं।"
+
 msgid "Where goods on this PO are shipped to by default; per-line delivery locations on the PO override this for drop-ship and split-delivery scenarios."
 msgstr "इस पीओ पर माल डिफ़ॉल्ट रूप से आपूर्तिकर्ता द्वारा कहां भेजे जाते हैं; पीओ पर प्रति-पंक्ति डिलीवरी स्थान ड्रॉप-शिप और विभाजित-डिलीवरी परिदृश्यों के लिए इसे ओवरराइड करते हैं।"
 
@@ -38816,6 +38858,9 @@ msgstr "जहां इस आइटम की नई स्टॉक डिफ
 
 msgid "Where received stock goes when no member needs it"
 msgstr "प्राप्त स्टॉक कहां जाता है जब कोई सदस्य इसकी जरूरत नहीं है।"
+
+msgid "Where requests go"
+msgstr "अनुरोध कहाँ जाते हैं"
 
 msgid "Where stock lives and how it ships."
 msgstr "स्टॉक कहाँ रहता है और यह कैसे भेजा जाता है।"
@@ -39044,9 +39089,6 @@ msgstr "इसका ऑर्डर क्यों नहीं होगा? 
 
 msgid "Will remain as a comment line"
 msgstr "टिप्पणी पंक्ति के रूप में रहेगा"
-
-msgid "Will use"
-msgstr "उपयोग करेगा"
 
 msgid "Window:"
 msgstr "विंडो:"

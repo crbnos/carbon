@@ -152,6 +152,10 @@ msgstr "{0, plural, one {# 要素が変更されました} other {# 要素が変
 msgid "{0, plural, one {# element} other {# elements}}"
 msgstr "{0, plural, one {# 要素} other {# 要素}}"
 
+#. placeholder {0}: model.count
+msgid "{0, plural, one {# feature} other {# features}}"
+msgstr "{0, plural, one {# 機能} other {# 機能}}"
+
 #. placeholder {0}: fields.length
 msgid "{0, plural, one {# field changed} other {# fields changed}}"
 msgstr "{0, plural, one {#件のフィールドが変更されました} other {#件のフィールドが変更されました}}"
@@ -1418,8 +1422,8 @@ msgid "{off} off until {0}"
 msgstr "{off} の割引は {0} まで有効"
 
 #. placeholder {0}: CONFIGURABLE_AI_FEATURES.length
-msgid "{onCount} of {0} features on"
-msgstr "{0}件のうち{onCount}件の機能がオン"
+msgid "{onCount} of {0} on"
+msgstr "{0} 件中 {onCount} 件が有効"
 
 msgid "{onHand} on hand"
 msgstr "{onHand}在庫"
@@ -2152,8 +2156,8 @@ msgstr "タイトルと理由を持つ計画変更の下書きセット。現在
 msgid "A Draft's lines are edited directly. Once confirmed, changes are made with Amend and recorded here."
 msgstr "下書きの明細は直接編集されます。確定済みになると、変更は修正で行われここに記録されます。"
 
-msgid "A feature shows the model it will use. Leave it empty to use the Smart or Fast model."
-msgstr "機能ごとに使用するモデルを表示します。空欄のままにすると、スマートモデルまたは高速モデルを使用します。"
+msgid "A feature on Auto uses its slot's model."
+msgstr "自動の機能は、そのスロットのモデルを使用します。"
 
 #. placeholder {0}: file.name
 msgid "A file named {0} already exists — delete or rename it first"
@@ -4646,6 +4650,9 @@ msgstr "別のシステムがRampの会計システムとして接続されて�
 msgid "Answers questions in the assistant panel and opens pages."
 msgstr "アシスタントパネルで質問に回答し、ページを開きます。"
 
+msgid "Anthropic"
+msgstr "Anthropic"
+
 msgid "Any"
 msgstr "いずれか"
 
@@ -5904,6 +5911,9 @@ msgstr "認可が拒否されました。もう一度接続してみてくださ
 msgid "Authorized overtime on top of the shift"
 msgstr "シフトを超えた認可残業"
 
+msgid "Auto"
+msgstr "自動"
+
 msgid "Auto apply"
 msgstr "自動適用"
 
@@ -5924,6 +5934,9 @@ msgstr "製造指図を自動開始"
 
 msgid "Auto Start Job"
 msgstr "自動ジョブ開始"
+
+msgid "Auto uses the slot's model. Custom picks one for this feature."
+msgstr "自動はスロットのモデルを使用します。カスタムでは、この機能用のモデルを選択します。"
 
 msgid "Auto-assigned on release"
 msgstr "リリース時に自動割り当て"
@@ -6039,6 +6052,9 @@ msgstr "承認待ち"
 
 msgid "Awaiting Approval"
 msgstr "承認待ち"
+
+msgid "Azure"
+msgstr "Azure"
 
 msgid "Azure lists no models. Type a deployment in a model field as azure:name."
 msgstr "Azureではモデルが一覧表示されません。モデル欄には azure:name の形式でデプロイ名を入力してください。"
@@ -6304,6 +6320,9 @@ msgstr "BCWS"
 
 msgid "Becomes"
 msgstr "変更後"
+
+msgid "Bedrock"
+msgstr "Bedrock"
 
 msgid "Before"
 msgstr "前"
@@ -8430,6 +8449,9 @@ msgstr "日付を品目のリードタイム（部品表を含む）と比較し
 
 msgid "Compatibility rules"
 msgstr "互換性ルール"
+
+msgid "Compatible"
+msgstr "互換"
 
 msgid "complete"
 msgstr "完了する"
@@ -12632,9 +12654,6 @@ msgstr "各セルは、その日の作業に必要な人員に対して配置さ
 msgid "Each contract modification that funds this line, by ACRN."
 msgstr "この明細に資金を提供する契約変更書（ACRN 別）。"
 
-msgid "Each feature uses the Smart or the Fast model, unless you pick a model for it below."
-msgstr "下で機能ごとにモデルを選択しない限り、各機能はスマートモデルまたは高速モデルを使用します。"
-
 msgid "Each final asset is built in this Construction in Progress class"
 msgstr "各最終資産はこの「建設進行中」クラスで構築されます"
 
@@ -13945,6 +13964,9 @@ msgstr "すべての要素は、移動した場合でも現在のWBSコードを
 msgid "Every entry in the range and every change made to it"
 msgstr "範囲内のすべてのエントリーと、それに加えられたすべての変更"
 
+msgid "Every feature is off."
+msgstr "すべての機能が無効です。"
+
 msgid "Every field this update changed"
 msgstr "今回の更新で変更されたすべての項目"
 
@@ -14812,9 +14834,6 @@ msgstr "作業区別の不良"
 msgid "Fair Value"
 msgstr "公正価値"
 
-msgid "Fallback: {fallback}"
-msgstr "フォールバック: {fallback}"
-
 msgid "Fast model"
 msgstr "高速モデル"
 
@@ -14826,6 +14845,9 @@ msgstr "ファックス"
 
 msgid "Fax Number"
 msgstr "ファックス番号"
+
+msgid "Feature"
+msgstr "機能"
 
 msgid "Features"
 msgstr "機能"
@@ -15616,6 +15638,9 @@ msgstr "測定器"
 msgid "Gauges"
 msgstr "測定器"
 
+msgid "Gemini"
+msgstr "Gemini"
+
 msgid "Genealogy"
 msgstr "系譜"
 
@@ -16135,9 +16160,6 @@ msgstr "フッターを非表示"
 
 msgid "Hide Header"
 msgstr "ヘッダーを非表示"
-
-msgid "Hide key"
-msgstr "キーを非表示"
 
 msgid "Hide lines"
 msgstr "明細を非表示"
@@ -20175,6 +20197,9 @@ msgstr "携帯電話"
 msgid "Mode"
 msgstr "モード"
 
+msgid "Model"
+msgstr "モデル"
+
 msgid "Model cache invalidated; re-converting from the source file"
 msgstr "モデルキャッシュが無効化されました。ソースファイルから再変換しています"
 
@@ -21979,6 +22004,9 @@ msgstr "マイルストーンがまだありません"
 msgid "No milestones yet."
 msgstr "まだマイルストーンはありません"
 
+msgid "No model"
+msgstr "モデルなし"
+
 msgid "No modules found"
 msgstr "モジュールが見つかりません"
 
@@ -22760,6 +22788,9 @@ msgstr "復元不可"
 
 msgid "Not Run"
 msgstr "未実行"
+
+msgid "Not running"
+msgstr "停止中"
 
 msgid "Not scheduled"
 msgstr "未スケジュール"
@@ -23697,6 +23728,9 @@ msgstr "ワークフローを開く"
 msgid "Open-ended"
 msgstr "無期限"
 
+msgid "OpenAI"
+msgstr "OpenAI"
+
 msgid "Opened"
 msgstr "開いている"
 
@@ -23720,6 +23754,9 @@ msgstr "期首価額"
 
 msgid "Opening WIP"
 msgstr "期首仕掛品"
+
+msgid "OpenRouter"
+msgstr "OpenRouter"
 
 msgid "Operating"
 msgstr "運用"
@@ -26923,6 +26960,9 @@ msgstr "文書を読み込み中です..."
 
 msgid "Reads a dimension and its tolerances from a drawing."
 msgstr "図面から寸法と公差を読み取ります。"
+
+msgid "Reads documents and answers questions."
+msgstr "ドキュメントを読み取り、質問に回答します。"
 
 msgid "Reads purchase invoices and RFQs from PDFs."
 msgstr "PDFから仕入先請求書と見積依頼を読み取ります。"
@@ -31355,6 +31395,9 @@ msgstr "生産中の製造指図の不足"
 
 msgid "Short pick {itemName}"
 msgstr "短いピック {itemName}"
+
+msgid "Short tasks: names, matches and part numbers."
+msgstr "短いタスク: 名前、照合、部品番号。"
 
 msgid "Short-Term"
 msgstr "短期"
@@ -37592,10 +37635,6 @@ msgstr "請求書が Carbon に入力済みで、同じ請求書が Ramp にも�
 msgid "Used by"
 msgstr "で使用"
 
-#. placeholder {0}: slotUsers[slot]
-msgid "Used by {0}."
-msgstr "{0}が使用中。"
-
 msgid "Used in"
 msgstr "で使用"
 
@@ -38802,6 +38841,9 @@ msgstr "工程を実行する場所。労務率と見積率を持ち、間接費
 msgid "Where and how you make things."
 msgstr "あなたが物を作る場所と方法。"
 
+msgid "Where each feature sends its requests. It follows your changes before you save."
+msgstr "各機能がリクエストを送信する先です。保存前の変更も反映されます。"
+
 msgid "Where goods on this PO are shipped to by default; per-line delivery locations on the PO override this for drop-ship and split-delivery scenarios."
 msgstr "このPO上の商品がデフォルトで出荷される場所。PO上の明細ごとの配送場所は、直送と分割配送のシナリオでこれを上書きします。"
 
@@ -38816,6 +38858,9 @@ msgstr "このアイテムの新しいストックが受取時にデフォルト
 
 msgid "Where received stock goes when no member needs it"
 msgstr "メンバーが必要としない場合に受け取った在庫が送られる場所"
+
+msgid "Where requests go"
+msgstr "リクエストの送信先"
 
 msgid "Where stock lives and how it ships."
 msgstr "在庫がどこに保管され、どのように出荷されるか。"
@@ -39044,9 +39089,6 @@ msgstr "この依頼が発注されない理由は何ですか？依頼者にも
 
 msgid "Will remain as a comment line"
 msgstr "コメント行として残ります"
-
-msgid "Will use"
-msgstr "使用予定"
 
 msgid "Window:"
 msgstr "ウィンドウ:"

@@ -152,6 +152,10 @@ msgstr "{0, plural, one {# element değişti} other {# elementler değişti}}"
 msgid "{0, plural, one {# element} other {# elements}}"
 msgstr "{0, plural, one {# element} other {# elementler}}"
 
+#. placeholder {0}: model.count
+msgid "{0, plural, one {# feature} other {# features}}"
+msgstr "{0, plural, one {# özellik} other {# özellik}}"
+
 #. placeholder {0}: fields.length
 msgid "{0, plural, one {# field changed} other {# fields changed}}"
 msgstr "{0, plural, one {# alan değişti} other {# alan değişti}}"
@@ -1418,7 +1422,7 @@ msgid "{off} off until {0}"
 msgstr "{off} indirim {0} tarihine kadar"
 
 #. placeholder {0}: CONFIGURABLE_AI_FEATURES.length
-msgid "{onCount} of {0} features on"
+msgid "{onCount} of {0} on"
 msgstr "{0} özellikten {onCount} tanesi açık"
 
 msgid "{onHand} on hand"
@@ -2152,8 +2156,8 @@ msgstr "Başlık ve bir nedeni olan taslak plan değişiklikleri seti. Mevcut pl
 msgid "A Draft's lines are edited directly. Once confirmed, changes are made with Amend and recorded here."
 msgstr "Taslak satırları doğrudan düzenlenir. Teyit edildikten sonra, değişiklikler Düzelt ile yapılır ve buraya kaydedilir."
 
-msgid "A feature shows the model it will use. Leave it empty to use the Smart or Fast model."
-msgstr "Bir özellik kullanacağı modeli gösterir. Akıllı veya Hızlı modeli kullanmak için boş bırakın."
+msgid "A feature on Auto uses its slot's model."
+msgstr "Otomatik modundaki bir özellik, kendi yuvasının modelini kullanır."
 
 #. placeholder {0}: file.name
 msgid "A file named {0} already exists — delete or rename it first"
@@ -4646,6 +4650,9 @@ msgstr "Başka bir sistem Ramp'a muhasebe sistemi olarak bağlı"
 msgid "Answers questions in the assistant panel and opens pages."
 msgstr "Asistan panelinde soruları yanıtlar ve sayfaları açar."
 
+msgid "Anthropic"
+msgstr "Anthropic"
+
 msgid "Any"
 msgstr "Herhangi bir"
 
@@ -5904,6 +5911,9 @@ msgstr "Yetkilendirme reddedildi. Tekrar bağlanmayı deneyin."
 msgid "Authorized overtime on top of the shift"
 msgstr "Vardiyayı çok aşan yetkili fazla mesai"
 
+msgid "Auto"
+msgstr "Otomatik"
+
 msgid "Auto apply"
 msgstr "Otomatik uygula"
 
@@ -5924,6 +5934,9 @@ msgstr "Otomatik iş emri başlatma"
 
 msgid "Auto Start Job"
 msgstr "Otomatik İş Başlatma"
+
+msgid "Auto uses the slot's model. Custom picks one for this feature."
+msgstr "Otomatik, yuvanın modelini kullanır. Özel, bu özellik için bir model seçer."
 
 msgid "Auto-assigned on release"
 msgstr "Serbest bırakma sırasında otomatik atanır"
@@ -6039,6 +6052,9 @@ msgstr "Onay bekliyor"
 
 msgid "Awaiting Approval"
 msgstr "Onay Bekleniyor"
+
+msgid "Azure"
+msgstr "Azure"
 
 msgid "Azure lists no models. Type a deployment in a model field as azure:name."
 msgstr "Azure model listelemez. Bir model alanına dağıtımı azure:ad biçiminde yazın."
@@ -6304,6 +6320,9 @@ msgstr "BCWS"
 
 msgid "Becomes"
 msgstr "Olur"
+
+msgid "Bedrock"
+msgstr "Bedrock"
 
 msgid "Before"
 msgstr "Önce"
@@ -8430,6 +8449,9 @@ msgstr "Tarihi, ürün ağacı dahil olmak üzere kalemin tedarik süresiyle kar
 
 msgid "Compatibility rules"
 msgstr "Uyumluluk Kuralları"
+
+msgid "Compatible"
+msgstr "Uyumlu"
 
 msgid "complete"
 msgstr "tamamlandı"
@@ -12632,9 +12654,6 @@ msgstr "Her hücre, atanmış personeli ile günün işinin gerektirdiği person
 msgid "Each contract modification that funds this line, by ACRN."
 msgstr "Bu satırı finanse eden her sözleşme değişikliği, ACRN'ye göre."
 
-msgid "Each feature uses the Smart or the Fast model, unless you pick a model for it below."
-msgstr "Aşağıda bir model seçmediğiniz sürece her özellik Akıllı veya Hızlı modeli kullanır."
-
 msgid "Each final asset is built in this Construction in Progress class"
 msgstr "Her nihai varlık bu İnşaat Sürüyor sınıfında yapılır"
 
@@ -13945,6 +13964,9 @@ msgstr "Her öğe, taşındığında bile mevcut WBS kodunu tutar. Kodlar sözle
 msgid "Every entry in the range and every change made to it"
 msgstr "Aralıktaki her giriş ve buna yapılan her değişiklik"
 
+msgid "Every feature is off."
+msgstr "Tüm özellikler kapalı."
+
 msgid "Every field this update changed"
 msgstr "Bu güncellemenin değiştirdiği her alan"
 
@@ -14812,9 +14834,6 @@ msgstr "İş merkezine göre hatalar"
 msgid "Fair Value"
 msgstr "Gerçeğe Uygun Değer"
 
-msgid "Fallback: {fallback}"
-msgstr "Yedek: {fallback}"
-
 msgid "Fast model"
 msgstr "Hızlı model"
 
@@ -14826,6 +14845,9 @@ msgstr "Faks"
 
 msgid "Fax Number"
 msgstr "Faks Numarası"
+
+msgid "Feature"
+msgstr "Özellik"
 
 msgid "Features"
 msgstr "Özellikler"
@@ -15616,6 +15638,9 @@ msgstr "ölçüm aletleri"
 msgid "Gauges"
 msgstr "Ölçüm aletleri"
 
+msgid "Gemini"
+msgstr "Gemini"
+
 msgid "Genealogy"
 msgstr "Soy ağacı"
 
@@ -16135,9 +16160,6 @@ msgstr "Alt bilgiyi gizle"
 
 msgid "Hide Header"
 msgstr "Üstbilgiyi gizle"
-
-msgid "Hide key"
-msgstr "Anahtarı gizle"
 
 msgid "Hide lines"
 msgstr "Satırları Gizle"
@@ -20175,6 +20197,9 @@ msgstr "Cep Telefonu"
 msgid "Mode"
 msgstr "Mod"
 
+msgid "Model"
+msgstr "Model"
+
 msgid "Model cache invalidated; re-converting from the source file"
 msgstr "Model önbelleği geçersiz kılındı; kaynak dosyadan yeniden dönüştürülüyor"
 
@@ -21979,6 +22004,9 @@ msgstr "Henüz kilometre taşı yok"
 msgid "No milestones yet."
 msgstr "Henüz kilometre taşı yok."
 
+msgid "No model"
+msgstr "Model yok"
+
 msgid "No modules found"
 msgstr "Modül bulunamadı"
 
@@ -22760,6 +22788,9 @@ msgstr "Geri yüklenemez"
 
 msgid "Not Run"
 msgstr "Çalıştırılmadı"
+
+msgid "Not running"
+msgstr "Çalışmıyor"
 
 msgid "Not scheduled"
 msgstr "Planlanmadı"
@@ -23697,6 +23728,9 @@ msgstr "İş Akışını Aç"
 msgid "Open-ended"
 msgstr "Açık Uçlu"
 
+msgid "OpenAI"
+msgstr "OpenAI"
+
 msgid "Opened"
 msgstr "Açık"
 
@@ -23720,6 +23754,9 @@ msgstr "Açılış değeri"
 
 msgid "Opening WIP"
 msgstr "Açılış yarı mamulü"
+
+msgid "OpenRouter"
+msgstr "OpenRouter"
 
 msgid "Operating"
 msgstr "İşletme"
@@ -26923,6 +26960,9 @@ msgstr "Belge okunuyor..."
 
 msgid "Reads a dimension and its tolerances from a drawing."
 msgstr "Bir çizimden boyutu ve toleranslarını okur."
+
+msgid "Reads documents and answers questions."
+msgstr "Belgeleri okur ve sorulara yanıt verir."
 
 msgid "Reads purchase invoices and RFQs from PDFs."
 msgstr "Alış faturalarını ve teklif taleplerini PDF dosyalarından okur."
@@ -31355,6 +31395,9 @@ msgstr "Üretimdeki İş Emirleri İçin Eksik"
 
 msgid "Short pick {itemName}"
 msgstr "Kısmi toplama {itemName}"
+
+msgid "Short tasks: names, matches and part numbers."
+msgstr "Kısa görevler: adlar, eşleşmeler ve parça numaraları."
 
 msgid "Short-Term"
 msgstr "Kısa Vadeli"
@@ -37592,10 +37635,6 @@ msgstr "Fatura Carbon'da girilmişse ve aynı fatura Ramp'te de bulunuyorsa bunu
 msgid "Used by"
 msgstr "Tarafından kullanılan"
 
-#. placeholder {0}: slotUsers[slot]
-msgid "Used by {0}."
-msgstr "{0} tarafından kullanılıyor."
-
 msgid "Used in"
 msgstr "Kullanıldığı Yer"
 
@@ -38802,6 +38841,9 @@ msgstr "Operasyonun çalıştığı yer; işçilik ve teklif oranlarını taşı
 msgid "Where and how you make things."
 msgstr "Nerede ve nasıl şeyler yaparsınız."
 
+msgid "Where each feature sends its requests. It follows your changes before you save."
+msgstr "Her özelliğin isteklerini nereye göndereceğini belirler. Kaydetmeden önce yaptığınız değişiklikleri izler."
+
 msgid "Where goods on this PO are shipped to by default; per-line delivery locations on the PO override this for drop-ship and split-delivery scenarios."
 msgstr "Bu satın alma siparişindeki mallar varsayılan olarak nereye sevk edilir; doğrudan sevkiyat ve bölünmüş teslimat senaryoları için satın alma siparişindeki satır başına teslimat lokasyonları bunu geçersiz kılar."
 
@@ -38816,6 +38858,9 @@ msgstr "Bu öğenin yeni stoğu varsayılan olarak mal kabul sırasında nereye 
 
 msgid "Where received stock goes when no member needs it"
 msgstr "Alınan stok hiçbir üye buna ihtiyaç duymadığında nereye gider"
+
+msgid "Where requests go"
+msgstr "İstekler nereye gider"
 
 msgid "Where stock lives and how it ships."
 msgstr "Stokun nerede bulunduğu ve nasıl gönderildiği."
@@ -39044,9 +39089,6 @@ msgstr "Bu neden sipariş edilmeyecek? Talebi açan kişi bunu görür."
 
 msgid "Will remain as a comment line"
 msgstr "Yorum satırı olarak kalacak"
-
-msgid "Will use"
-msgstr "Kullanacak"
 
 msgid "Window:"
 msgstr "Pencere:"

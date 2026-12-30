@@ -152,6 +152,10 @@ msgstr "{0, plural, one {# 元素已更改} other {# 元素已更改}}"
 msgid "{0, plural, one {# element} other {# elements}}"
 msgstr "{0, plural, one {# 元素} other {# 元素}}"
 
+#. placeholder {0}: model.count
+msgid "{0, plural, one {# feature} other {# features}}"
+msgstr "{0, plural, one {# 项功能} other {# 项功能}}"
+
 #. placeholder {0}: fields.length
 msgid "{0, plural, one {# field changed} other {# fields changed}}"
 msgstr "{0, plural, one {# 个字段已更改} other {# 个字段已更改}}"
@@ -1418,8 +1422,8 @@ msgid "{off} off until {0}"
 msgstr "{off} 折扣至 {0}"
 
 #. placeholder {0}: CONFIGURABLE_AI_FEATURES.length
-msgid "{onCount} of {0} features on"
-msgstr "{onCount} / {0} 项功能已开启"
+msgid "{onCount} of {0} on"
+msgstr "已开启 {onCount} / {0}"
 
 msgid "{onHand} on hand"
 msgstr "{onHand}库存"
@@ -2152,8 +2156,8 @@ msgstr "一份包含标题和原因的草稿计划变更集。当前计划在请
 msgid "A Draft's lines are edited directly. Once confirmed, changes are made with Amend and recorded here."
 msgstr "草稿的行直接编辑。确认后，更改通过修订进行并在此处记录。"
 
-msgid "A feature shows the model it will use. Leave it empty to use the Smart or Fast model."
-msgstr "功能会显示其使用的模型。留空则使用智能模型或快速模型。"
+msgid "A feature on Auto uses its slot's model."
+msgstr "设为自动的功能使用其槽位的模型。"
 
 #. placeholder {0}: file.name
 msgid "A file named {0} already exists — delete or rename it first"
@@ -4646,6 +4650,9 @@ msgstr "另一个系统已连接到 Ramp 作为其会计系统"
 msgid "Answers questions in the assistant panel and opens pages."
 msgstr "在助手面板中回答问题并打开页面。"
 
+msgid "Anthropic"
+msgstr "Anthropic"
+
 msgid "Any"
 msgstr "任何"
 
@@ -5904,6 +5911,9 @@ msgstr "授权被拒绝。请尝试重新连接。"
 msgid "Authorized overtime on top of the shift"
 msgstr "班次之外的授权加班"
 
+msgid "Auto"
+msgstr "自动"
+
 msgid "Auto apply"
 msgstr "自动应用"
 
@@ -5924,6 +5934,9 @@ msgstr "自动开始工单"
 
 msgid "Auto Start Job"
 msgstr "自动启动作业"
+
+msgid "Auto uses the slot's model. Custom picks one for this feature."
+msgstr "自动使用槽位的模型。自定义则为此功能单独选择一个模型。"
 
 msgid "Auto-assigned on release"
 msgstr "下达时自动分配"
@@ -6039,6 +6052,9 @@ msgstr "等待审批"
 
 msgid "Awaiting Approval"
 msgstr "等待审批"
+
+msgid "Azure"
+msgstr "Azure"
 
 msgid "Azure lists no models. Type a deployment in a model field as azure:name."
 msgstr "Azure 不列出模型。请在模型字段中以 azure:名称 的形式输入部署名称。"
@@ -6304,6 +6320,9 @@ msgstr "BCWS"
 
 msgid "Becomes"
 msgstr "变为"
+
+msgid "Bedrock"
+msgstr "Bedrock"
 
 msgid "Before"
 msgstr "之前"
@@ -8430,6 +8449,9 @@ msgstr "将日期与物品的提前期（含物料清单）进行比较。"
 
 msgid "Compatibility rules"
 msgstr "兼容性规则"
+
+msgid "Compatible"
+msgstr "兼容"
 
 msgid "complete"
 msgstr "完成"
@@ -12632,9 +12654,6 @@ msgstr "每个单元格显示分配的人员与该天工作所需的人员对比
 msgid "Each contract modification that funds this line, by ACRN."
 msgstr "每个为此行提供资金的合同修改（按 ACRN）。"
 
-msgid "Each feature uses the Smart or the Fast model, unless you pick a model for it below."
-msgstr "除非您在下方为功能选择模型，否则每项功能将使用智能模型或快速模型。"
-
 msgid "Each final asset is built in this Construction in Progress class"
 msgstr "每个最终资产都在此\"在建工程\"类别中建立"
 
@@ -13945,6 +13964,9 @@ msgstr "每个要素保持其当前WBS代码，即使在移动时也是如此。
 msgid "Every entry in the range and every change made to it"
 msgstr "范围内的每个条目和对其所做的每项更改"
 
+msgid "Every feature is off."
+msgstr "所有功能均已关闭。"
+
 msgid "Every field this update changed"
 msgstr "本次更新变更的每个字段"
 
@@ -14812,9 +14834,6 @@ msgstr "按工作中心统计的不合格项"
 msgid "Fair Value"
 msgstr "公允价值"
 
-msgid "Fallback: {fallback}"
-msgstr "备用：{fallback}"
-
 msgid "Fast model"
 msgstr "快速模型"
 
@@ -14826,6 +14845,9 @@ msgstr "传真"
 
 msgid "Fax Number"
 msgstr "传真号码"
+
+msgid "Feature"
+msgstr "功能"
 
 msgid "Features"
 msgstr "功能"
@@ -15616,6 +15638,9 @@ msgstr "量具"
 msgid "Gauges"
 msgstr "量具"
 
+msgid "Gemini"
+msgstr "Gemini"
+
 msgid "Genealogy"
 msgstr "谱系"
 
@@ -16135,9 +16160,6 @@ msgstr "隐藏页脚"
 
 msgid "Hide Header"
 msgstr "隐藏页眉"
-
-msgid "Hide key"
-msgstr "隐藏密钥"
 
 msgid "Hide lines"
 msgstr "隐藏行"
@@ -20175,6 +20197,9 @@ msgstr "手机"
 msgid "Mode"
 msgstr "模式"
 
+msgid "Model"
+msgstr "模型"
+
 msgid "Model cache invalidated; re-converting from the source file"
 msgstr "模型缓存已失效；正在从源文件重新转换"
 
@@ -21979,6 +22004,9 @@ msgstr "还没有里程碑"
 msgid "No milestones yet."
 msgstr "尚无里程碑。"
 
+msgid "No model"
+msgstr "无模型"
+
 msgid "No modules found"
 msgstr "未找到模块"
 
@@ -22759,6 +22787,9 @@ msgid "Not restorable"
 msgstr "无法恢复"
 
 msgid "Not Run"
+msgstr "未运行"
+
+msgid "Not running"
 msgstr "未运行"
 
 msgid "Not scheduled"
@@ -23697,6 +23728,9 @@ msgstr "打开工作流"
 msgid "Open-ended"
 msgstr "开放式"
 
+msgid "OpenAI"
+msgstr "OpenAI"
+
 msgid "Opened"
 msgstr "打开"
 
@@ -23720,6 +23754,9 @@ msgstr "期初价值"
 
 msgid "Opening WIP"
 msgstr "期初在制品"
+
+msgid "OpenRouter"
+msgstr "OpenRouter"
 
 msgid "Operating"
 msgstr "经营"
@@ -26923,6 +26960,9 @@ msgstr "正在读取文件..."
 
 msgid "Reads a dimension and its tolerances from a drawing."
 msgstr "从图纸读取尺寸及其公差。"
+
+msgid "Reads documents and answers questions."
+msgstr "读取文档并回答问题。"
 
 msgid "Reads purchase invoices and RFQs from PDFs."
 msgstr "从 PDF 中读取采购发票和询价单。"
@@ -31355,6 +31395,9 @@ msgstr "生产中工单的缺料"
 
 msgid "Short pick {itemName}"
 msgstr "短缺拣货 {itemName}"
+
+msgid "Short tasks: names, matches and part numbers."
+msgstr "简短任务：名称、匹配和零件编号。"
 
 msgid "Short-Term"
 msgstr "短期"
@@ -37592,10 +37635,6 @@ msgstr "当发票已在 Carbon 中录入，而同一张账单也存在于 Ramp �
 msgid "Used by"
 msgstr "使用情况"
 
-#. placeholder {0}: slotUsers[slot]
-msgid "Used by {0}."
-msgstr "被 {0} 使用。"
-
 msgid "Used in"
 msgstr "用在"
 
@@ -38802,6 +38841,9 @@ msgstr "工序运行的位置；携带人工和报价费率，制造费用是它
 msgid "Where and how you make things."
 msgstr "你在哪里以及如何制造产品。"
 
+msgid "Where each feature sends its requests. It follows your changes before you save."
+msgstr "每项功能的请求发送到何处。保存前会同步你的更改。"
+
 msgid "Where goods on this PO are shipped to by default; per-line delivery locations on the PO override this for drop-ship and split-delivery scenarios."
 msgstr "此采购订单上的货物默认发货到的位置；采购订单上的按行交货地点为直发和分割交货情景覆盖此设置。"
 
@@ -38816,6 +38858,9 @@ msgstr "此项目的新库存在收据时默认登陆到哪里;收据上每行�
 
 msgid "Where received stock goes when no member needs it"
 msgstr "当没有成员需要时，接收的库存流向位置"
+
+msgid "Where requests go"
+msgstr "请求的去向"
 
 msgid "Where stock lives and how it ships."
 msgstr "库存存放位置及其发货方式。"
@@ -39044,9 +39089,6 @@ msgstr "为何不予订购？申请人会看到此说明。"
 
 msgid "Will remain as a comment line"
 msgstr "将保留为注释行"
-
-msgid "Will use"
-msgstr "将使用"
 
 msgid "Window:"
 msgstr "窗口："

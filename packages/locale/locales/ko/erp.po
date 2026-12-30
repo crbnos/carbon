@@ -152,6 +152,10 @@ msgstr "{0, plural, one {# 요소 변경됨} other {# 요소들 변경됨}}"
 msgid "{0, plural, one {# element} other {# elements}}"
 msgstr "{0, plural, one {# 요소} other {# 요소들}}"
 
+#. placeholder {0}: model.count
+msgid "{0, plural, one {# feature} other {# features}}"
+msgstr "{0, plural, one {기능 #개} other {기능 #개}}"
+
 #. placeholder {0}: fields.length
 msgid "{0, plural, one {# field changed} other {# fields changed}}"
 msgstr "{0, plural, one {필드 #개 변경됨} other {필드 #개 변경됨}}"
@@ -1418,8 +1422,8 @@ msgid "{off} off until {0}"
 msgstr "{0}까지 {off} 할인"
 
 #. placeholder {0}: CONFIGURABLE_AI_FEATURES.length
-msgid "{onCount} of {0} features on"
-msgstr "{0}개 기능 중 {onCount}개 켜짐"
+msgid "{onCount} of {0} on"
+msgstr "{0}개 중 {onCount}개 켜짐"
 
 msgid "{onHand} on hand"
 msgstr "{onHand}개 재고"
@@ -2152,8 +2156,8 @@ msgstr "제목과 사유가 있는 계획 변경 초안 집합입니다. 현재 
 msgid "A Draft's lines are edited directly. Once confirmed, changes are made with Amend and recorded here."
 msgstr "초안의 라인은 직접 편집됩니다. 확정된 후에는 수정(Amend)으로 변경을 수행하고 여기에 기록됩니다."
 
-msgid "A feature shows the model it will use. Leave it empty to use the Smart or Fast model."
-msgstr "기능에 사용할 모델이 표시됩니다. 비워 두면 Smart 또는 Fast 모델을 사용합니다."
+msgid "A feature on Auto uses its slot's model."
+msgstr "자동으로 설정된 기능은 해당 슬롯의 모델을 사용합니다."
 
 #. placeholder {0}: file.name
 msgid "A file named {0} already exists — delete or rename it first"
@@ -4646,6 +4650,9 @@ msgstr "다른 시스템이 Ramp에 회계 시스템으로 연결되어 있습�
 msgid "Answers questions in the assistant panel and opens pages."
 msgstr "어시스턴트 패널에서 질문에 답하고 페이지를 엽니다."
 
+msgid "Anthropic"
+msgstr "Anthropic"
+
 msgid "Any"
 msgstr "아무거나"
 
@@ -5904,6 +5911,9 @@ msgstr "인증이 거부되었습니다. 다시 연결해보세요."
 msgid "Authorized overtime on top of the shift"
 msgstr "교대조 위의 허가된 초과근무"
 
+msgid "Auto"
+msgstr "자동"
+
 msgid "Auto apply"
 msgstr "자동 적용"
 
@@ -5924,6 +5934,9 @@ msgstr "작업 지시 자동 시작"
 
 msgid "Auto Start Job"
 msgstr "작업 자동 시작"
+
+msgid "Auto uses the slot's model. Custom picks one for this feature."
+msgstr "자동은 슬롯의 모델을 사용합니다. 사용자 지정은 이 기능에 쓸 모델을 직접 고릅니다."
 
 msgid "Auto-assigned on release"
 msgstr "릴리스 시 자동으로 할당됨"
@@ -6039,6 +6052,9 @@ msgstr "승인 대기 중"
 
 msgid "Awaiting Approval"
 msgstr "승인 대기 중"
+
+msgid "Azure"
+msgstr "Azure"
 
 msgid "Azure lists no models. Type a deployment in a model field as azure:name."
 msgstr "Azure에 모델 목록이 없습니다. 모델 필드에 배포 이름을 azure:name 형식으로 입력하세요."
@@ -6304,6 +6320,9 @@ msgstr "BCWS"
 
 msgid "Becomes"
 msgstr "변환"
+
+msgid "Bedrock"
+msgstr "Bedrock"
 
 msgid "Before"
 msgstr "이전"
@@ -8430,6 +8449,9 @@ msgstr "날짜를 품목의 리드타임(자재 명세서 포함)과 비교합�
 
 msgid "Compatibility rules"
 msgstr "호환성 규칙"
+
+msgid "Compatible"
+msgstr "호환"
 
 msgid "complete"
 msgstr "완료"
@@ -12632,9 +12654,6 @@ msgstr "각 셀은 그 날 일에 필요한 인원 대비 할당된 인원입니
 msgid "Each contract modification that funds this line, by ACRN."
 msgstr "이 라인에 자금을 제공하는 각 계약 수정사항(ACRN별)"
 
-msgid "Each feature uses the Smart or the Fast model, unless you pick a model for it below."
-msgstr "아래에서 모델을 선택하지 않으면 각 기능은 Smart 또는 Fast 모델을 사용합니다."
-
 msgid "Each final asset is built in this Construction in Progress class"
 msgstr "각 최종 자산은 이 건설 중(CIP) 분류에서 생성됩니다"
 
@@ -13945,6 +13964,9 @@ msgstr "모든 요소는 이동할 때에도 현재 WBS 코드를 유지합니�
 msgid "Every entry in the range and every change made to it"
 msgstr "범위의 모든 항목 및 이에 대한 모든 변경"
 
+msgid "Every feature is off."
+msgstr "모든 기능이 꺼져 있습니다."
+
 msgid "Every field this update changed"
 msgstr "이번 업데이트에서 변경된 모든 필드"
 
@@ -14812,9 +14834,6 @@ msgstr "작업장별 불량"
 msgid "Fair Value"
 msgstr "공정가치"
 
-msgid "Fallback: {fallback}"
-msgstr "대체: {fallback}"
-
 msgid "Fast model"
 msgstr "빠른 모델"
 
@@ -14826,6 +14845,9 @@ msgstr "팩스"
 
 msgid "Fax Number"
 msgstr "팩스 번호"
+
+msgid "Feature"
+msgstr "기능"
 
 msgid "Features"
 msgstr "기능"
@@ -15616,6 +15638,9 @@ msgstr "계측기"
 msgid "Gauges"
 msgstr "계측기"
 
+msgid "Gemini"
+msgstr "Gemini"
+
 msgid "Genealogy"
 msgstr "계보"
 
@@ -16135,9 +16160,6 @@ msgstr "바닥글 숨기기"
 
 msgid "Hide Header"
 msgstr "머리글 숨기기"
-
-msgid "Hide key"
-msgstr "키 숨기기"
 
 msgid "Hide lines"
 msgstr "라인 숨기기"
@@ -20175,6 +20197,9 @@ msgstr "휴대전화"
 msgid "Mode"
 msgstr "모드"
 
+msgid "Model"
+msgstr "모델"
+
 msgid "Model cache invalidated; re-converting from the source file"
 msgstr "모델 캐시 무효화됨; 소스 파일에서 다시 변환 중"
 
@@ -21979,6 +22004,9 @@ msgstr "아직 마일스톤이 없습니다"
 msgid "No milestones yet."
 msgstr "아직 마일스톤이 없습니다."
 
+msgid "No model"
+msgstr "모델 없음"
+
 msgid "No modules found"
 msgstr "모듈이 없습니다"
 
@@ -22760,6 +22788,9 @@ msgstr "복원 불가"
 
 msgid "Not Run"
 msgstr "미실행"
+
+msgid "Not running"
+msgstr "실행 안 됨"
 
 msgid "Not scheduled"
 msgstr "예약되지 않음"
@@ -23697,6 +23728,9 @@ msgstr "워크플로우 열기"
 msgid "Open-ended"
 msgstr "무기한"
 
+msgid "OpenAI"
+msgstr "OpenAI"
+
 msgid "Opened"
 msgstr "열림"
 
@@ -23720,6 +23754,9 @@ msgstr "개시 가액"
 
 msgid "Opening WIP"
 msgstr "기초 재공품"
+
+msgid "OpenRouter"
+msgstr "OpenRouter"
 
 msgid "Operating"
 msgstr "운영"
@@ -26923,6 +26960,9 @@ msgstr "문서를 읽는 중..."
 
 msgid "Reads a dimension and its tolerances from a drawing."
 msgstr "도면에서 치수와 공차를 읽습니다."
+
+msgid "Reads documents and answers questions."
+msgstr "문서를 읽고 질문에 답합니다."
 
 msgid "Reads purchase invoices and RFQs from PDFs."
 msgstr "PDF에서 매입 송장과 견적 요청을 읽습니다."
@@ -31355,6 +31395,9 @@ msgstr "생산 중인 작업 지시 부족분"
 
 msgid "Short pick {itemName}"
 msgstr "{itemName} 부족 피킹"
+
+msgid "Short tasks: names, matches and part numbers."
+msgstr "짧은 작업: 이름, 매칭, 부품 번호."
 
 msgid "Short-Term"
 msgstr "단기"
@@ -37592,10 +37635,6 @@ msgstr "송장을 Carbon에 입력했고 같은 청구서가 Ramp에도 있을 �
 msgid "Used by"
 msgstr "사용처"
 
-#. placeholder {0}: slotUsers[slot]
-msgid "Used by {0}."
-msgstr "{0} 사용 중."
-
 msgid "Used in"
 msgstr "사용 위치"
 
@@ -38802,6 +38841,9 @@ msgstr "공정작업이 실행되는 곳으로, 노무 및 견적 요율을 가�
 msgid "Where and how you make things."
 msgstr "무엇을, 어떻게 만드는지."
 
+msgid "Where each feature sends its requests. It follows your changes before you save."
+msgstr "각 기능이 요청을 보내는 곳입니다. 저장하기 전에 변경 사항이 반영됩니다."
+
 msgid "Where goods on this PO are shipped to by default; per-line delivery locations on the PO override this for drop-ship and split-delivery scenarios."
 msgstr "이 발주서의 물품이 기본적으로 배송되는 위치; 발주서의 라인별 배송 사업장은 직송 및 분할 배송 시나리오에서 이를 재정의합니다."
 
@@ -38816,6 +38858,9 @@ msgstr "이 품목의 신규 재고가 입고 시 기본적으로 저장되는 �
 
 msgid "Where received stock goes when no member needs it"
 msgstr "수령한 재고가 필요한 구성원이 없을 때 가는 곳"
+
+msgid "Where requests go"
+msgstr "요청이 가는 곳"
 
 msgid "Where stock lives and how it ships."
 msgstr "재고가 어디에 있고 어떻게 출하되는지."
@@ -39044,9 +39089,6 @@ msgstr "왜 발주되지 않나요? 요청자에게 이 내용이 표시됩니�
 
 msgid "Will remain as a comment line"
 msgstr "댓글 라인으로 유지됩니다"
-
-msgid "Will use"
-msgstr "사용 예정"
 
 msgid "Window:"
 msgstr "구간:"

@@ -152,6 +152,10 @@ msgstr "{0, plural, one {# Element geändert} other {# Elemente geändert}}"
 msgid "{0, plural, one {# element} other {# elements}}"
 msgstr "{0, plural, one {# Element} other {# Elemente}}"
 
+#. placeholder {0}: model.count
+msgid "{0, plural, one {# feature} other {# features}}"
+msgstr "{0, plural, one {# Funktion} other {# Funktionen}}"
+
 #. placeholder {0}: fields.length
 msgid "{0, plural, one {# field changed} other {# fields changed}}"
 msgstr "{0, plural, one {# Feld geändert} other {# Felder geändert}}"
@@ -1418,8 +1422,8 @@ msgid "{off} off until {0}"
 msgstr "{off} Rabatt bis {0}"
 
 #. placeholder {0}: CONFIGURABLE_AI_FEATURES.length
-msgid "{onCount} of {0} features on"
-msgstr "{onCount} von {0} Funktionen aktiviert"
+msgid "{onCount} of {0} on"
+msgstr "{onCount} von {0} aktiv"
 
 msgid "{onHand} on hand"
 msgstr "{onHand} verfügbar"
@@ -2152,8 +2156,8 @@ msgstr "Eine Entwurfsserie von Planänderungen mit einem Titel und einem Grund. 
 msgid "A Draft's lines are edited directly. Once confirmed, changes are made with Amend and recorded here."
 msgstr "Die Positionen eines Entwurfs werden direkt bearbeitet. Nach der Bestätigung werden Änderungen mit Ändern durchgeführt und hier aufgezeichnet."
 
-msgid "A feature shows the model it will use. Leave it empty to use the Smart or Fast model."
-msgstr "Eine Funktion zeigt das Modell, das sie verwendet. Lassen Sie das Feld leer, um das Smart- oder das Fast-Modell zu verwenden."
+msgid "A feature on Auto uses its slot's model."
+msgstr "Eine Funktion auf Auto nutzt das Modell ihres Slots."
 
 #. placeholder {0}: file.name
 msgid "A file named {0} already exists — delete or rename it first"
@@ -4646,6 +4650,9 @@ msgstr "Ein anderes System ist mit Ramp als Buchhaltungssystem verbunden"
 msgid "Answers questions in the assistant panel and opens pages."
 msgstr "Beantwortet Fragen im Assistenten-Panel und öffnet Seiten."
 
+msgid "Anthropic"
+msgstr "Anthropic"
+
 msgid "Any"
 msgstr "Alle"
 
@@ -5904,6 +5911,9 @@ msgstr "Die Autorisierung wurde abgelehnt. Versuchen Sie erneut, sich zu verbind
 msgid "Authorized overtime on top of the shift"
 msgstr "Genehmigte Überstunden zusätzlich zur Schicht"
 
+msgid "Auto"
+msgstr "Auto"
+
 msgid "Auto apply"
 msgstr "Automatisch anwenden"
 
@@ -5924,6 +5934,9 @@ msgstr "Fertigungsauftrag automatisch starten"
 
 msgid "Auto Start Job"
 msgstr "Auftrag automatisch starten"
+
+msgid "Auto uses the slot's model. Custom picks one for this feature."
+msgstr "Auto nutzt das Modell des Slots. Benutzerdefiniert wählt ein Modell für diese Funktion."
 
 msgid "Auto-assigned on release"
 msgstr "Wird automatisch bei Freigabe zugewiesen"
@@ -6039,6 +6052,9 @@ msgstr "Genehmigung ausstehend"
 
 msgid "Awaiting Approval"
 msgstr "Genehmigung ausstehend"
+
+msgid "Azure"
+msgstr "Azure"
 
 msgid "Azure lists no models. Type a deployment in a model field as azure:name."
 msgstr "Azure listet keine Modelle auf. Geben Sie eine Bereitstellung in einem Modellfeld als azure:name ein."
@@ -6304,6 +6320,9 @@ msgstr "BCWS"
 
 msgid "Becomes"
 msgstr "Wird zu"
+
+msgid "Bedrock"
+msgstr "Bedrock"
 
 msgid "Before"
 msgstr "Vorher"
@@ -8430,6 +8449,9 @@ msgstr "Vergleicht das Datum mit der Beschaffungszeit des Artikels, einschließl
 
 msgid "Compatibility rules"
 msgstr "Kompatibilitätsregeln"
+
+msgid "Compatible"
+msgstr "Kompatibel"
 
 msgid "complete"
 msgstr "abgeschlossen"
@@ -12632,9 +12654,6 @@ msgstr "Jede Zelle zeigt die zugewiesenen Personen gegen die Personen, die die T
 msgid "Each contract modification that funds this line, by ACRN."
 msgstr "Jede Vertragsänderung, die diese Position finanziert, nach ACRN."
 
-msgid "Each feature uses the Smart or the Fast model, unless you pick a model for it below."
-msgstr "Jede Funktion verwendet das Smart- oder das Fast-Modell, sofern Sie unten kein eigenes Modell auswählen."
-
 msgid "Each final asset is built in this Construction in Progress class"
 msgstr "Jeder endgültige Vermögenswert wird in dieser Klasse „Im Bau\" errichtet"
 
@@ -13945,6 +13964,9 @@ msgstr "Jedes Element behält seinen aktuellen WBS-Code, auch wenn es sich beweg
 msgid "Every entry in the range and every change made to it"
 msgstr "Jeden Eintrag im Bereich und jede daran vorgenommene Änderung"
 
+msgid "Every feature is off."
+msgstr "Alle Funktionen sind aus."
+
 msgid "Every field this update changed"
 msgstr "Jedes Feld, das diese Aktualisierung geändert hat"
 
@@ -14812,9 +14834,6 @@ msgstr "Störungen nach Arbeitsplatz"
 msgid "Fair Value"
 msgstr "Zeitwert"
 
-msgid "Fallback: {fallback}"
-msgstr "Ersatz: {fallback}"
-
 msgid "Fast model"
 msgstr "Schnelles Modell"
 
@@ -14826,6 +14845,9 @@ msgstr "Fax"
 
 msgid "Fax Number"
 msgstr "Faxnummer"
+
+msgid "Feature"
+msgstr "Funktion"
 
 msgid "Features"
 msgstr "Funktionen"
@@ -15616,6 +15638,9 @@ msgstr "prüfmittel"
 msgid "Gauges"
 msgstr "Prüfmittel"
 
+msgid "Gemini"
+msgstr "Gemini"
+
 msgid "Genealogy"
 msgstr "Genealogie"
 
@@ -16135,9 +16160,6 @@ msgstr "Fußzeile ausblenden"
 
 msgid "Hide Header"
 msgstr "Kopfzeile ausblenden"
-
-msgid "Hide key"
-msgstr "Schlüssel ausblenden"
 
 msgid "Hide lines"
 msgstr "Positionen ausblenden"
@@ -20175,6 +20197,9 @@ msgstr "Mobiltelefon"
 msgid "Mode"
 msgstr "Modus"
 
+msgid "Model"
+msgstr "Modell"
+
 msgid "Model cache invalidated; re-converting from the source file"
 msgstr "Modellcache ungültig gemacht; wird aus der Quelldatei neu konvertiert"
 
@@ -21979,6 +22004,9 @@ msgstr "Noch keine Meilensteine vorhanden"
 msgid "No milestones yet."
 msgstr "Noch keine Meilensteine."
 
+msgid "No model"
+msgstr "Kein Modell"
+
 msgid "No modules found"
 msgstr "Keine Module gefunden"
 
@@ -22760,6 +22788,9 @@ msgstr "Nicht wiederherstellbar"
 
 msgid "Not Run"
 msgstr "Nicht ausgeführt"
+
+msgid "Not running"
+msgstr "Nicht aktiv"
 
 msgid "Not scheduled"
 msgstr "Nicht geplant"
@@ -23697,6 +23728,9 @@ msgstr "Workflow öffnen"
 msgid "Open-ended"
 msgstr "Offen"
 
+msgid "OpenAI"
+msgstr "OpenAI"
+
 msgid "Opened"
 msgstr "Geöffnet"
 
@@ -23720,6 +23754,9 @@ msgstr "Eröffnungswert"
 
 msgid "Opening WIP"
 msgstr "WIP zu Periodenbeginn"
+
+msgid "OpenRouter"
+msgstr "OpenRouter"
 
 msgid "Operating"
 msgstr "Betrieb"
@@ -26923,6 +26960,9 @@ msgstr "Das Dokument wird gelesen..."
 
 msgid "Reads a dimension and its tolerances from a drawing."
 msgstr "Liest eine Dimension und ihre Toleranzen aus einer Zeichnung."
+
+msgid "Reads documents and answers questions."
+msgstr "Liest Dokumente und beantwortet Fragen."
 
 msgid "Reads purchase invoices and RFQs from PDFs."
 msgstr "Liest Eingangsrechnungen und Anfragen aus PDFs."
@@ -31355,6 +31395,9 @@ msgstr "Fehlmenge bei Fertigungsaufträgen in Produktion"
 
 msgid "Short pick {itemName}"
 msgstr "Kurzbestand {itemName}"
+
+msgid "Short tasks: names, matches and part numbers."
+msgstr "Kurze Aufgaben: Namen, Zuordnungen und Teilenummern."
 
 msgid "Short-Term"
 msgstr "Kurzfristig"
@@ -37592,10 +37635,6 @@ msgstr "Verwenden Sie dies, wenn die Rechnung in Carbon erfasst wurde und diesel
 msgid "Used by"
 msgstr "Verwendet von"
 
-#. placeholder {0}: slotUsers[slot]
-msgid "Used by {0}."
-msgstr "Verwendet von {0}."
-
 msgid "Used in"
 msgstr "Verwendet in"
 
@@ -38802,6 +38841,9 @@ msgstr "Wo ein Arbeitsgang läuft; trägt Personal- und Angebotstarife, mit Geme
 msgid "Where and how you make things."
 msgstr "Wo und wie Sie Dinge herstellen."
 
+msgid "Where each feature sends its requests. It follows your changes before you save."
+msgstr "Wohin jede Funktion ihre Anfragen schickt. Sie übernimmt Ihre Änderungen schon vor dem Speichern."
+
 msgid "Where goods on this PO are shipped to by default; per-line delivery locations on the PO override this for drop-ship and split-delivery scenarios."
 msgstr "Wohin die Waren auf dieser Bestellung standardmäßig versendet werden; pro Position Lieferstandorte der Bestellung setzen das für Direktlieferung und geteilte Lieferungen außer Kraft."
 
@@ -38816,6 +38858,9 @@ msgstr "Wohin neue Bestände dieses Artikels standardmäßig bei Wareneingang la
 
 msgid "Where received stock goes when no member needs it"
 msgstr "Wohin empfangener Bestand geht, wenn ihn kein Mitglied benötigt."
+
+msgid "Where requests go"
+msgstr "Wohin Anfragen gehen"
 
 msgid "Where stock lives and how it ships."
 msgstr "Wo Bestände lagern und wie sie versendet werden."
@@ -39044,9 +39089,6 @@ msgstr "Warum wird das nicht bestellt? Der Anforderer sieht das."
 
 msgid "Will remain as a comment line"
 msgstr "Bleibt als Kommentarzeile erhalten"
-
-msgid "Will use"
-msgstr "Wird verwenden"
 
 msgid "Window:"
 msgstr "Fenster:"

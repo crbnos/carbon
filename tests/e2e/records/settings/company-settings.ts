@@ -66,10 +66,8 @@ export function companySettings({ app, ui }: RecordContext) {
      *  uninstalled: each feature uses the server's key. */
     async aiFeature(feature: "Assistant chat", on: boolean) {
       await app.goto("/x/settings/integrations/ai");
-      const toggle = ui.switch(feature);
-      await expect(toggle).toBeChecked({ checked: !on });
-      await ui.press(feature);
-      await expect(toggle).toBeChecked({ checked: on });
+      // Each feature is a radio group named by its title: Off, Auto or Custom.
+      await ui.in("radiogroup", feature).press(on ? "Auto" : "Off");
       const installed = (await ui.named("Update").count()) > 0;
       await ui.press(installed ? "Update" : "Install", { saves: true });
     },
