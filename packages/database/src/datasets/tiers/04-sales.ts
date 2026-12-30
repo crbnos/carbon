@@ -975,7 +975,9 @@ export async function runTier4(ctx: Ctx): Promise<void> {
  * schedule row and one ordinary line per delivery, each with its own promised
  * date and quantity, all at the line's unit price. Ended by a count, so the
  * schedule has no end date. A first delivery on a weekend moves to the Monday
- * after, so weekly deliveries keep one weekday. Returns the first line's id.
+ * after, so weekly deliveries keep one weekday; unlike the app, which keeps
+ * the date the user typed, the seed stores that Monday as the start date.
+ * Returns the first line's id.
  */
 async function insertScheduledOrderLine(
   ctx: Ctx,

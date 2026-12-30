@@ -877,10 +877,7 @@ export type SalesOrderLineSpec = {
 };
 
 export type DeliveryScheduleFrequency =
-  | "Week"
-  | "2 Weeks"
-  | "Month"
-  | "Quarter";
+  Database["public"]["Enums"]["deliveryScheduleFrequency"];
 
 export type SalesOrderDeliveryScheduleSpec = {
   frequency: DeliveryScheduleFrequency;
