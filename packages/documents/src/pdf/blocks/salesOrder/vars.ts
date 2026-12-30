@@ -155,6 +155,38 @@ function compareDates(a: string | null, b: string | null): number {
 export function salesOrderDeliveryPlaces(
   lines: readonly SalesOrderLine[]
 ): Map<string, DeliveryPlace> {
+  const places = new Map<string, DeliveryPlace>();
+  for (const schedule of deliverySchedulesOf(lines).values()) {
+    schedule.forEach((line, index) => {
+      places.set(line.id, { number: index + 1, count: schedule.length });
+    });
+  }
+  return places;
+}
+
+/**
+ * The lines in the order they print: each schedule's deliveries together, in
+ * date order, where its first line sits, as the order screen groups them.
+ * Other lines keep their place.
+ */
+export function salesOrderLinesInPrintOrder(
+  lines: readonly SalesOrderLine[]
+): SalesOrderLine[] {
+  const schedules = deliverySchedulesOf(lines);
+  const printed = new Set<string>();
+  return lines.flatMap((line) => {
+    const scheduleId = line.deliveryScheduleId;
+    if (!scheduleId) return [line];
+    if (printed.has(scheduleId)) return [];
+    printed.add(scheduleId);
+    return schedules.get(scheduleId) ?? [];
+  });
+}
+
+/** The deliveries of each schedule, by promised date then sort order. */
+function deliverySchedulesOf(
+  lines: readonly SalesOrderLine[]
+): Map<string, SalesOrderLine[]> {
   const schedules = new Map<string, SalesOrderLine[]>();
   for (const line of lines) {
     if (!line.deliveryScheduleId) continue;
@@ -162,18 +194,14 @@ export function salesOrderDeliveryPlaces(
     schedule.push(line);
     schedules.set(line.deliveryScheduleId, schedule);
   }
-  const places = new Map<string, DeliveryPlace>();
   for (const schedule of schedules.values()) {
     schedule.sort(
       (a, b) =>
         compareDates(a.promisedDate, b.promisedDate) ||
         (a.sortOrder ?? 0) - (b.sortOrder ?? 0)
     );
-    schedule.forEach((line, index) => {
-      places.set(line.id, { number: index + 1, count: schedule.length });
-    });
   }
-  return places;
+  return schedules;
 }
 
 /**

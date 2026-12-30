@@ -17,7 +17,11 @@ import { columnWidths } from "../columns";
 import { breakLongItemWord, itemTextOverflowStyle } from "../itemText";
 import { useTw } from "../tw";
 import type { SalesOrderData } from "./types";
-import { buildSalesOrderLineVars, salesOrderDeliveryPlaces } from "./vars";
+import {
+  buildSalesOrderLineVars,
+  salesOrderDeliveryPlaces,
+  salesOrderLinesInPrintOrder
+} from "./vars";
 
 export function LineItemsBlock({
   block,
@@ -66,7 +70,7 @@ export function LineItemsBlock({
         </TextCell>
       </View>
 
-      {salesOrderLines.map((line) => {
+      {salesOrderLinesInPrintOrder(salesOrderLines).map((line) => {
         const isEven = rowIndex % 2 === 0;
         rowIndex++;
 

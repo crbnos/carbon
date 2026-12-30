@@ -11,7 +11,8 @@ import {
 import { buildPurchaseOrderLineVars } from "./purchaseOrder/vars";
 import {
   buildSalesOrderLineVars,
-  salesOrderDeliveryPlaces
+  salesOrderDeliveryPlaces,
+  salesOrderLinesInPrintOrder
 } from "./salesOrder/vars";
 import { buildStockTransferLineVars } from "./stockTransfer/vars";
 import { addressVars } from "./textVars";
@@ -258,6 +259,31 @@ describe("a sales order delivery schedule", () => {
     // A tie on the date keeps the schedule's sort order.
     expect(places.get("b")).toEqual({ number: 1, count: 3 });
     expect(places.get("c")).toEqual({ number: 2, count: 3 });
+  });
+
+  it("a schedule's deliveries print together in date order, where its first line sits", () => {
+    const lines = [
+      soLine({ id: "first" }),
+      soLine({
+        id: "late",
+        deliveryScheduleId: "s1",
+        promisedDate: "2027-03-01",
+        sortOrder: 1
+      }),
+      soLine({ id: "middle", sortOrder: 2 }),
+      soLine({
+        id: "early",
+        deliveryScheduleId: "s1",
+        promisedDate: "2027-01-04",
+        sortOrder: 3
+      }),
+      soLine({ id: "last", sortOrder: 4 })
+    ];
+    expect(
+      salesOrderLinesInPrintOrder(lines).map(
+        (line) => (line as { id: string }).id
+      )
+    ).toEqual(["first", "early", "late", "middle", "last"]);
   });
 
   it("a line outside a schedule prints no delivery text", () => {
