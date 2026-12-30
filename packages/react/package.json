@@ -92,7 +92,7 @@
     "@types/react-dom": "catalog:",
     "@types/react-window": "1.8.8",
     "intl-parse-accept-language": "catalog:",
-    "jsdom": "26.1.0",
+    "jsdom": "31.3.0",
     "react": "catalog:",
     "react-resizable-panels": "catalog:",
     "sst": "catalog:",

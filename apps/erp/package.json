@@ -109,7 +109,7 @@
     "nanoid": "catalog:",
     "non.geist": "catalog:",
     "oxc-parser": "0.159.0",
-    "papaparse": "5.3.2",
+    "papaparse": "5.7.2",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "5.4.296",
     "performant-array-to-tree": "1.11.0",

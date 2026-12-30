@@ -128,15 +128,15 @@ overrides:
   "@types/react-dom": 18.3.7
   # One Node types version everywhere, so vite/vitest and third-party @types never load a second copy.
   "@types/node": "catalog:"
-  semver: 7.7.4
+  semver: 7.8.6
   # --- Security pins for transitive/leaf deps (advisories, critical/high) ---
   # Major-qualified selectors where multiple majors coexist in the tree.
   "@babel/core": 7.29.6
   "body-parser@1": 1.20.9
   "body-parser@2": 2.4.0
-  "@grpc/grpc-js": 1.14.5
+  "@grpc/grpc-js": 1.14.7
   "ajv@8": 8.18.0
-  axios: 1.20.0
+  axios: 1.22.0
   "@opentelemetry/auto-instrumentations-node": 0.81.0
   "@opentelemetry/exporter-prometheus": 0.223.0
   "@opentelemetry/propagator-jaeger": 2.12.0
@@ -147,10 +147,14 @@ overrides:
   "@rvf/set-get": 7.0.2
   "brace-expansion@1": 1.1.21
   "brace-expansion@2": 2.1.7
-  "brace-expansion@5": 5.0.12
+  "brace-expansion@5": 5.1.6
   "cross-spawn@6": 6.0.8
   "cross-spawn@7": 7.1.1
+  # htmlparser2 8 and 10 (html-to-text, for plain-text emails) take domutils 3,
+  # which has no fixed release. They load it but call only getFeed.
+  "domutils@3": 4.1.2
   engine.io: 6.6.13
+  es-toolkit: 1.53.2
   fast-uri: 3.1.9
   fast-xml-parser: 5.12.1
   follow-redirects: 1.16.2
@@ -169,16 +173,19 @@ overrides:
   "linguito>ai": 5.0.294
   "linguito>ollama-ai-provider": npm:ollama-ai-provider-v2@1.5.5
   "linguito>ts-deepmerge": 8.0.0
+  # Listed as a dependency, never imported.
+  "linguito>npm-check-updates": "-"
   lodash: 4.18.1
   markdown-it: 14.3.3
-  "minimatch@9": 11.0.9
-  "minimatch@10": 11.0.9
+  "minimatch@9": 11.0.28
+  "minimatch@10": 11.0.28
+  "minimatch@11": 11.0.28
   "nanoid@3": 3.3.18
   "nanoid@5": 5.1.16
   next: 16.4.6
   postcss: 8.5.32
-  "postcss-selector-parser@6": 6.1.5
-  protobufjs: 7.6.5
+  "postcss-selector-parser@6": 6.1.6
+  protobufjs: 7.6.6
   qs: 6.16.1
   sharp: 0.35.5
   seroval: 1.6.11
@@ -283,7 +290,7 @@ catalog:
   '@vercel/analytics': 1.6.1
   '@vercel/functions': 3.9.9
   '@vercel/react-router': 1.2.6
-  axios: 1.20.0
+  axios: 1.22.0
   better-result: 3.0.1
   botid: 1.5.11
   class-variance-authority: 0.7.1

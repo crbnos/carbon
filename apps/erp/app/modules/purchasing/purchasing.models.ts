@@ -226,12 +226,16 @@ export const purchaseOrderValidator = z.object({
   exchangeRateUpdatedAt: zfd.text(z.string().optional())
 });
 
+export const DEFAULT_SUPPLIER_QUOTE_MESSAGE =
+  "Please provide pricing and lead times for the items in this request.";
+
 export const supplierQuoteFinalizeValidator = z
   .object({
     notification: z.enum(["Email", "Share"]).optional(),
     supplierContact: zfd.text(z.string().optional()),
     cc: z.array(z.string()).optional(),
     bcc: z.array(z.string()).optional(),
+    message: z.string().trim().optional(),
     partFiles: z.array(z.string()).optional()
   })
   .refine(
@@ -936,6 +940,7 @@ export const purchasingRfqFinalizeValidator = z.object({
       contactId: zfd.text(z.string().optional())
     })
   ),
+  message: z.string().trim().optional(),
   partFiles: z.array(z.string()).optional()
 });
 
